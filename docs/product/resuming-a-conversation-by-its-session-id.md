@@ -5,7 +5,7 @@ resume command takes — instead of starting a new one: a conversation the user 
 (an agent run in a terminal), or one a session of the same project already holds, which is then
 reopened, resumed or gone to rather than continued a second time, since one conversation is never shared by two
 sessions. The session dialog's **Resume conversation** tab, beside the default **New conversation** tab at the head of
-the dialog, does this. The tabs are offered for a project session only, from the project list, the terminal's **New
+the dialog, does this. The tabs are offered for a project session only, from the project list, the conversation view's **New
 session** offer and a project's focus mode alike: the dialog for a console session has none, and neither has the dialog
 opened from a console session's focus mode, whose session always reports to that console session. A session started with
 the `open_session` tool never resumes one. A session can ask the user to do what the tab does, with the same limits,
@@ -87,7 +87,7 @@ session, or its project or console, the error says only that the conversation be
 
 **Reopen** reopens the archived session exactly as its **Reopen** action does (see "Archiving, interruption and
 resuming" in `docs/product/archiving-and-resuming-sessions.md`): with its own agent, account, model and reasoning
-effort, its terminal saying it is being resumed. The conversation is never opened in a second session. The session is
+effort, its conversation view saying it is being resumed. The conversation is never opened in a second session. The session is
 then selected and the dialog closes. There is no Advanced section, since the session keeps its own launch settings. The
 **Name** field opens on the session's current name; the session is renamed once it is reopened only when the field
 holds, after surrounding whitespace is removed, a name that is not empty and differs from it (see "Renaming a session"
@@ -101,7 +101,7 @@ session stays reopened.
 A session of this project that is not archived keeps its own name, agent, account and launch settings: the **Name**
 field and the agent and account are locked, there is no Advanced section, and no new session is opened.
 
-- **An interrupted session** — **Resume** resumes that same session exactly as its terminal's "Resume" does (see
+- **An interrupted session** — **Resume** resumes that same session exactly as its conversation view's "Resume" does (see
   "Archiving, interruption and resuming" in `docs/product/archiving-and-resuming-sessions.md`), then selects it and
   closes the dialog. A refusal of the resume is shown in an error alert and the dialog stays open; a resume that finds
   the session already running counts as done.
@@ -130,9 +130,9 @@ the default account.
 - **A conversation not found in the session's account directory still opens.** It is looked for in the config
   directory of the account the session will use (see "Which account a session uses" in
   `docs/product/opening-sessions.md`), as in the search above. With no record of it there, the session opens all the
-  same and is launched with the agent's own resume of that ID, and its terminal's banner carries the standing notice
+  same and is launched with the agent's own resume of that ID, and the banner over its conversation view carries the standing notice
   `conversation_record_not_found` (see `docs/product/standing-session-notices.md`), saying that the record was not found
-  and the agent was asked to resume the conversation anyway, what the agent finds being shown in the terminal. For the
+  and the agent was asked to resume the conversation anyway, what the agent finds being shown in the conversation view. For the
   default account the directory is resolved from the launch environment, a fallback one where the login shell
   environment could not be captured (see "The launch environment" in `docs/product/launching-agents.md`).
   `conversation_to_resume_not_found`, which refused such an open, is no longer sent; a window still words it for an

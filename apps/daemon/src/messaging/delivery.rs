@@ -410,7 +410,7 @@ fn write_message_inner(
     if !writable && when_blocked == WhenBlocked::Refuse {
         return Err(CodedError::raised(
             error_code::SESSION_WAITING_FOR_USER,
-            "this session is waiting for you — answer it in the terminal first",
+            "this session is waiting for you — answer it in the conversation view first",
             &[("session", id)],
         ));
     }

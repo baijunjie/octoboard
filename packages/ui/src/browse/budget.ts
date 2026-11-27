@@ -36,14 +36,19 @@ export interface BrowseShare {
  *   never cancels the read of a patch still on its way. It also counts for the parts of a file's download
  *   (`BROWSE_SLOTS.download`), which are asked one at a time and only for a file shown, never beside a change's
  *   bodies, but for the one part still out when the download is given up.
+ * - `droppedImages`: the reads of images dropped on the composer in the desktop window (`composer/composerActions.ts`),
+ *   one at a time in one slot (`BROWSE_SLOTS.droppedImage`). It has a place of its own rather than the
+ *   download's borrowed one, as a change's bodies can be on their way while an image is dropped. The reads are asked one
+ *   after the other, so none replaces another and no unit is reserved.
  */
 export const BROWSE_SHARES = {
-  listings: { places: 4, replacementUnits: 0 },
+  listings: { places: 3, replacementUnits: 0 },
   lists: { places: 2, replacementUnits: 2 },
   documentImages: { places: 1, replacementUnits: 1 },
   viewer: { places: 1, replacementUnits: 1 },
   viewerBodies: { places: 1, replacementUnits: 1 },
   contentSearch: { places: 1, replacementUnits: 1 },
+  droppedImages: { places: 1, replacementUnits: 0 },
 } as const satisfies Record<string, BrowseShare>;
 
 /** The slots shared across the window. A window shows one subject at a time, whichever project and mode it is from,
@@ -56,6 +61,8 @@ export const BROWSE_SLOTS = {
   contentSearch: "content-search",
   /** The parts of the file a remote window copies to this computer (`viewer/download/downloadFile.ts`). */
   download: "download",
+  /** The reads of an image dropped on the composer (`composer/composerActions.ts`): one at a time in the window. */
+  droppedImage: "dropped-image",
 } as const;
 
 /** The lane of directory listings. */
@@ -65,3 +72,5 @@ export const listLane = createBrowseLane(BROWSE_SHARES.lists.places, { replacing
 /** The lane of a document's images, all in `BROWSE_SLOTS.documentImage`: they wait for each other rather than replace
  * each other. */
 export const documentImageLane = createBrowseLane(BROWSE_SHARES.documentImages.places, { slot: BROWSE_SLOTS.documentImage });
+/** The lane of the reads of dropped images, all in `BROWSE_SLOTS.droppedImage`: they wait for each other. */
+export const droppedImageLane = createBrowseLane(BROWSE_SHARES.droppedImages.places, { slot: BROWSE_SLOTS.droppedImage });

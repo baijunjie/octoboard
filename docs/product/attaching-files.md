@@ -4,7 +4,7 @@ A client that shares no file system with the daemon, such as a phone, hands a ru
 to the daemon's host: the daemon saves it in the session's scratch directory and answers with the saved file's absolute
 path, which the client puts into the message it sends the agent. The agent reads the file with its own tools, as it
 reads any file named by path. A remote window of the desktop application and a browser attach a file this way when it
-is dropped onto a session's terminal, and paste the saved file's path into it (see "In a remote window and in a
+is dropped onto a session's conversation view, and paste the saved file's path into it (see "In a remote window and in a
 browser" in `docs/product/dropping-files-onto-a-terminal.md`); with the message composer on, every window attaches
 picked, pasted and dropped files to a message this way too (see "Attaching files" in
 `docs/product/message-composer.md`).

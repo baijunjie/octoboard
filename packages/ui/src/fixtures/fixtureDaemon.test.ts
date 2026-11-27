@@ -687,6 +687,14 @@ describe("the fixture daemon's pasted images", () => {
     expect(next.path).not.toBe(saved.path);
     await expect(daemon.request({ type: "save_pasted_image", session: "missing", data: "aGVsbG8=" })).rejects.toMatchObject({ code: "unknown_session" });
   });
+
+  it("never answers an image while the scenario holds its saving", async () => {
+    const daemon = createFixtureDaemon({ ...scenario, pastedImageSave: "pending" });
+    let settled = false;
+    void daemon.request({ type: "save_pasted_image", session: hub.id, data: "aGVsbG8=" }).then(() => { settled = true; }, () => { settled = true; });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(settled).toBe(false);
+  });
 });
 
 describe("the fixture daemon's project file trees", () => {

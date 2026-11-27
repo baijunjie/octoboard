@@ -1,13 +1,13 @@
 # The floating sidebar
 
-When the sidebar cannot fit beside the terminal, it floats instead of taking a column (see "Docking capacity" in
+When the sidebar cannot fit beside the conversation view, it floats instead of taking a column (see "Docking capacity" in
 `docs/product/pane-docking.md`). At 768 px and below the rail comes in with it as part of the same card. The layout
 thresholds and hover entry areas are in "A hidden pane floats in on hover" in `docs/product/pane-docking.md`; what the
 sidebar shows is in `docs/product/sidebar.md`.
 
 ## When the sidebar cannot dock
 
-The sidebar starts closed and overlays the terminal, so opening or closing it never resizes the agent terminal. Its
+The sidebar starts closed and overlays the conversation view, so opening or closing it never resizes the conversation view. Its
 docking preference is kept separately: widening until it can dock restores the sidebar as the user left it. The top bar
 stays reachable, and above 768 px the rail stays in the row beside the floating card.
 
@@ -37,10 +37,10 @@ stays reachable, and above 768 px the rail stays in the row beside the floating 
   with View all closes an explicitly opened overlay, which would cover the view (see
   `docs/product/archive-view.md`); a hover-revealed card is left to its usual dismissal.
 - **Selection**: at 768 px and below, selecting a session in the sidebar or its rail closes the card so the session's
-  terminal shows. Above 768 px, selecting a session leaves the floating sidebar up until its normal dismissal.
-- **Focus**: dismissing the sidebar while it holds keyboard focus hands focus to the terminal. A dialog opened from an
+  conversation view shows. Above 768 px, selecting a session leaves the floating sidebar up until its normal dismissal.
+- **Focus**: dismissing the sidebar while it holds keyboard focus hands focus to the conversation view. A dialog opened from an
   explicitly opened sidebar or its rail can return focus to its opening control when it closes. Widening until the
-  sidebar can dock closes the overlay, handing focus to the terminal if the restored docked sidebar is hidden. Deleting
+  sidebar can dock closes the overlay, handing focus to the conversation view if the restored docked sidebar is hidden. Deleting
   the last console also closes it because no sidebar remains (see `docs/product/welcome-screen.md`).
 
 ## At 768 px and below: the rail comes in with the sidebar
@@ -53,7 +53,7 @@ sidebar's surface. The rail retains its controls and contents (see "The rail" in
 
 The rail appears and disappears with the card over the same 240 ms. While closed, its exit included, none of the rail
 takes presses, keyboard focus or assistive-technology attention. `F6` skips it. Focus left on the rail when it goes
-away, including when narrowing to 768 px or less with the sidebar closed, is handed to the terminal.
+away, including when narrowing to 768 px or less with the sidebar closed, is handed to the conversation view.
 
 With no console, and no page of the window shown, there is no sidebar, so the rail stays in the row at every width
 as the way to New console and Settings; the content panel keeps its rounded corner (see

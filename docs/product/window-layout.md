@@ -4,7 +4,7 @@ The window is made of **window chrome** and a **content panel**. The chrome is a
 width and, under it, a narrow **rail** down the window's left edge (its right edge under a right-to-left language, see
 `docs/product/right-to-left-layout.md`). Everything else is the content panel, which holds up to three panes, left to
 right: the **sidebar**, showing one console's console sessions, projects and sessions (see `docs/product/sidebar.md`),
-the selected session's **terminal**, which the archive view covers while it is open (see "The archive view" in
+the selected session's **conversation view**, which the archive view covers while it is open (see "The archive view" in
 `docs/product/archive-view.md`), and the **right pane**, a stack of panel cards belonging to its owner: a console
 session's **report panel** (see `docs/product/report-panel.md`), or a project's **Files panel** (see
 `docs/product/project-pane.md`) and its other panels (see `docs/product/right-pane-panels.md`). The right pane is not
@@ -22,11 +22,11 @@ offering the one thing there is to do, and the top bar carries no sidebar toggle
 console exists.
 
 **The pages of the window** take the place of a console's sessions while one shows, one at a time: the sidebar lists
-the page's items, the selected one stands in the terminal's place, and there is no right pane. Every window of a daemon
+the page's items, the selected one stands in the conversation view's place, and there is no right pane. Every window of a daemon
 has the **Scheduled tasks page** (see `docs/product/scheduled-tasks-page.md`); the main window of the desktop application
 also has the **Remote devices page** (see `docs/product/remote-devices-page.md`).
 
-Above **768 px**, each side docks only when the panes actually shown leave the terminal its **400 px** minimum. The
+Above **768 px**, each side docks only when the panes actually shown leave the conversation view its **400 px** minimum. The
 sidebar has priority; a right pane that cannot fit floats as a group. Each side keeps its own docking preference through
 these changes. Widths, capacity thresholds and resizing are in "Docking capacity" and "Pane widths" in
 `docs/product/pane-docking.md`.
@@ -65,13 +65,13 @@ right-to-left language), where the top bar meets the rail, is rounded; at 768 px
 row while there is a console, the content panel starts at the window's edge and that corner is square. No line runs
 along its edges: it is set apart from the chrome by the contrast between its surfaces and the chrome and by a soft
 shadow along its edges, and it reaches the window's other side and its bottom (or the connection banner) with no gap.
-Inside it no line runs down the inner edge of the docked sidebar either: while the sidebar is docked the terminal's area
-casts the same soft shadow as the panel's edges over the docked sidebar, so the terminal reads as the layer above it.
-Where the sidebar is closed the terminal's area reaches the content panel's edge and casts no shadow on that side. It
+Inside it no line runs down the inner edge of the docked sidebar either: while the sidebar is docked the conversation view's area
+casts the same soft shadow as the panel's edges over the docked sidebar, so the conversation view reads as the layer above it.
+Where the sidebar is closed the conversation view's area reaches the content panel's edge and casts no shadow on that side. It
 casts none on the right pane's side either: the right pane has no surface of its own, only its panel cards, which lie on
-the terminal's area across a gap of its background (see "The panel cards" in `docs/product/right-pane-panels.md`). The
-terminal's area is the colour of the terminal's own background. The sidebar and the right pane's cards share the same
-background — a touch greyer than the terminal in the light appearance, a touch lighter in the dark one — whether docked
+the conversation view's area across a gap of its background (see "The panel cards" in `docs/product/right-pane-panels.md`). The
+conversation view's area is the colour of its own background. The sidebar and the right pane's cards share the same
+background — a touch greyer than the conversation view in the light appearance, a touch lighter in the dark one — whether docked
 or floating. A report page has no surface of its own: it is drawn on its card's background (see "What a page may
 contain, and what it cannot do" in `docs/product/report-panel.md`).
 
@@ -114,8 +114,8 @@ in the layout takes the soft one.** The panel cards — the floating sidebar (se
 in `docs/product/pane-docking.md` and "When the sidebar cannot dock" in `docs/product/sidebar-drawer.md`), and the
 right pane's cards, docked and floating alike (see "The panel cards" in `docs/product/right-pane-panels.md`) — have
 the hairline edge and a light card shadow, short and faint. Whatever else floats over the content, such as the
-notice floating over the terminal (see "Resuming on selection, and the card" in
-`docs/product/session-terminal-interrupted-and-archived-sessions.md`), casts a large elevation shadow. A card lying in
+notice floating over the conversation view (see "Resuming on selection, and the card" in
+`docs/product/conversation-view-of-interrupted-and-archived-sessions.md`), casts a large elevation shadow. A card lying in
 the layout, such as a focus mode's session card (see "What both views show" in `docs/product/focus-mode.md`), has no
 outline and is set apart by the same soft shadow as the content panel's edges.
 
@@ -220,7 +220,7 @@ the strip is drawn above a dialog's overlay and above an open menu or popover, s
 everything else — it looks exactly as it does with nothing open — and a press where it is drawn lands on the strip
 rather than on what the strip is drawn over (for what its button then does, see "Losing the daemon connection" in
 `docs/product/application-lifecycle.md`). **That press dismisses nothing**: the dialog, menu or popover it was drawn
-over stays open, where a press anywhere else outside a menu or popover — in the terminal, say — closes it. Retry
+over stays open, where a press anywhere else outside a menu or popover — in the conversation view, say — closes it. Retry
 pressed with a selector's list open inside a dialog leaves both the list and the dialog open. Toasts float above in
 the same way (see `docs/product/toasts.md`), and nothing else does: everything else stays unusable, dimmed as well
 behind a dialog, and `Escape` still closes what is open.
@@ -264,9 +264,9 @@ It runs, left to right:
 - The selected session's **breadcrumb** — *console › project › session title* for a project session, *console ›
   session title* for a console session, which belongs to no project — followed by the session's status icon. The
   session title follows "Displayed names" in `docs/product/session-titles.md`. Nothing in the bar reports the
-  session's terminal connection; the terminal itself does (see "Reconnecting" in
-  `docs/product/session-terminal-reconnecting-and-loading.md`). While the sidebar is docked and shown, the breadcrumb
-  starts where the terminal's area does, over the sidebar's inner edge, and follows that edge while the sidebar is
+  connection of the session's conversation view; the conversation view itself does (see "Reconnecting" in
+  `docs/product/conversation-view-reconnecting-and-loading.md`). While the sidebar is docked and shown, the breadcrumb
+  starts where the conversation view's area does, over the sidebar's inner edge, and follows that edge while the sidebar is
   resized and while the docked column eases open or closed (see "Hiding the sidebar" in `docs/product/pane-docking.md`).
   The start of the bar never becomes narrower than the buttons there — in the macOS application, that includes the clear
   space kept for the window buttons. Once the column no longer reaches past that start, the breadcrumb stays beside the
@@ -406,7 +406,7 @@ alike, they show the same faint fill the buttons show under the pointer.
 Every control in the top bar and on the rail has a tooltip, except the rail's Account usage, Processes and Forwarded
 ports buttons (see "Tooltips on icon-only controls" in `docs/product/labels-and-tooltips.md`); the rail's open toward
 the content panel.
-Pressing any of them leaves keyboard focus where it was, so after a mouse press the terminal keeps receiving
+Pressing any of them leaves keyboard focus where it was, so after a mouse press the conversation view keeps receiving
 keystrokes. Account usage, Processes and Forwarded ports pressed from the keyboard are the exception: each moves focus
 into the panel or popover it opens (see "Opening the panel" in `docs/product/account-quota-panel.md`, "Opening and
 closing the popover" in `docs/product/processes-on-the-rail.md` and "Forwarded ports on the rail" in
@@ -414,17 +414,17 @@ closing the popover" in `docs/product/processes-on-the-rail.md` and "Forwarded p
 the page it opens, from the mouse too (see "Keyboard and assistive technology" in
 `docs/product/scheduled-tasks-page.md` and in `docs/product/remote-devices-page.md`). Turn on
 notifications pressed from the keyboard keeps focus on itself while the browser's prompt is up, so no keystrokes reach
-the session meanwhile; once the browser answers and the bell goes away, focus moves to the terminal, or to the top bar's
-first enabled control when the terminal cannot take it.
+the session meanwhile; once the browser answers and the bell goes away, focus moves to the conversation view, or to the top bar's
+first enabled control when the conversation view cannot take it.
 
 ## What the right pane shows
 
 The right pane has one **owner** at a time: a console session, whose report panel and Processes panel it holds, or a
 project, whose Terminal, Files and Processes panels it holds, together with the selected project session's report panel
 while that session has pages (see `docs/product/right-pane-panels.md`). With no owner there is no right pane at all, no
-panel toggle in the top bar, and its width goes to the terminal. With an owner, the right pane is on screen while one of
+panel toggle in the top bar, and its width goes to the conversation view. With an owner, the right pane is on screen while one of
 its owner's panels is open. The owner is set only by what the user does, never worked out from whatever else is on
-screen, so a project's Files panel can be shown with no session selected, or beside the terminal of a session of another
+screen, so a project's Files panel can be shown with no session selected, or beside the conversation view of a session of another
 project.
 
 Each session has a **pane of its own**: a console session its report panel and Processes panel, a project session its
@@ -439,9 +439,9 @@ Report panel" in `docs/product/right-pane-panels.md`).
 - **Open panel** in a project's action menu (see "Opening a panel from a project's action menu" in
   `docs/product/right-pane-panels.md`) gives the right pane to that project and opens the chosen panel (see "Opening and
   closing panels" in `docs/product/right-pane-panels.md`), which puts the pane on screen — at 768 px and below it floats
-  the panel over the terminal instead (see "At 768 px and below: one panel floats over the terminal" in
+  the panel over the conversation view instead (see "At 768 px and below: one panel floats over the conversation view" in
   `docs/product/right-pane-panels.md`); when the sidebar floats automatically it also closes its overlay. It selects,
-  starts and resumes no session: the selected session's terminal stays, and the breadcrumb still names it.
+  starts and resumes no session: the selected session's conversation view stays, and the breadcrumb still names it.
 - **Open panel while a console session's report panel is shown** puts the project's chosen panel in its place. Selecting
   the console session again brings the report panel back, on its newest page, with what was typed into its pages' forms
   and not submitted still there (see "Paging through the history" in `docs/product/report-panel.md`).
@@ -460,7 +460,7 @@ Report panel" in `docs/product/right-pane-panels.md`).
 - **When the owner stops existing** — its project removed, its console session deleted — there is no right pane. Nothing
   takes its place: not another project, and not the selected session's own owner.
 
-When the owner changes while keyboard focus is inside the right pane, focus goes to the terminal.
+When the owner changes while keyboard focus is inside the right pane, focus goes to the conversation view.
 
 ## The window's minimum size
 
@@ -468,7 +468,7 @@ The desktop window has a **minimum size of 1168×600**, not counting the title b
 on Windows. This native limit is separate from the responsive
 layout capacities: at this width the sidebar and a right pane of one or two cards can both dock; a right pane of
 three or four cards floats while the sidebar is shown. The minimum height leaves the
-terminal about 30 rows.
+conversation view about 30 rows.
 
 Nothing enforces a minimum when the UI is opened in a browser, so it can also reach the mobile layout.
 
@@ -477,19 +477,20 @@ For pane sizing, docking, hiding and hover reveal, see `docs/product/pane-dockin
 ## Right-click menus
 
 **In the desktop app** a right-click (or Control-click) shows the system's own menu only in an input field, a text area
-or editable text outside the terminal. In the terminal it shows no system menu. Anywhere else it shows nothing, unless
+or editable text outside a terminal. In a terminal, the conversation view or a shell terminal of the Terminal panel, it
+shows no system menu. Anywhere else it shows nothing, unless
 what was clicked offers its own action menu: the sidebar's rows and headers open theirs at the pointer (see "Rows, names
 and keyboard focus" in `docs/product/sidebar.md`), and so do the consoles' avatars on the rail (see "The console
 switcher" in `docs/product/console-switcher.md`). The project pane's file and change rows also open their own menu (see
 "A row's actions" in `docs/product/project-pane.md`). A report page's fields are input fields and text areas like any
 other.
 
-**The terminal has its own editing menu** in both the desktop app and a browser (see "The editing menu" in
+**A terminal has its own editing menu** in both the desktop app and a browser (see "The editing menu" in
 `docs/product/terminal-copy-paste-and-selection.md`), and so do the file viewer's code regions and rendered Markdown
 documents (see "Selecting and copying" in `docs/product/file-viewer.md`).
 
 **In a browser** the browser's own menu stays everywhere except over the rows, headers and avatars that open an action
-menu, over the terminal, and over the file viewer's text, apart from a link or an image inside a rendered document.
+menu, over a terminal, and over the file viewer's text, apart from a link or an image inside a rendered document.
 
 A menu that a second right-click opens again while it is still open takes keyboard focus anew, as on its first
 opening, so the arrow keys and Escape keep working in it.

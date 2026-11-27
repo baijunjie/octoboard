@@ -17,6 +17,7 @@ export const MAC_HOST: HostFacts = {
   permissionsPane: true,
   notificationSettings: "system-pane",
   updater: "in-place",
+  fileDropPositions: "logical",
   terms: { trash: "trash", settings: "systemSettings", menuBarIcon: "menuBar" },
 };
 
@@ -36,6 +37,7 @@ export const WINDOWS_HOST: HostFacts = {
   permissionsPane: false,
   notificationSettings: "system-pane",
   updater: "installer",
+  fileDropPositions: "physical",
   terms: { trash: "recycleBin", settings: "settings", menuBarIcon: "notificationArea" },
 };
 

@@ -1,7 +1,7 @@
 # A terminal shown on several clients
 
 How one terminal behaves while several clients show it at once — desktop windows, browser tabs, another machine
-reaching the same daemon. This holds for a session's terminal (see `docs/product/session-terminal.md`) and a shell
+reaching the same daemon. This holds for a session's conversation view (see `docs/product/conversation-view.md`) and a shell
 terminal of the Terminal panel (see `docs/product/shell-terminals.md`) alike.
 
 Every client attached to a terminal shows the same program, which runs at one size and reads one set of colours.
@@ -27,7 +27,7 @@ clients (see "Sending output to clients" in `docs/product/terminal-output-scroll
     below);
   - the terminal attaches again by itself once its process can be reached again, when keyboard focus was on the cover
     shown meanwhile as that happened, wherever focus then goes (see "While the session's process cannot be reached" in
-    `docs/product/session-terminal-reconnecting-and-loading.md`).
+    `docs/product/conversation-view-reconnecting-and-loading.md`).
 
   This makes the client the most recently active one with nothing typed. A reconnect made in the background (after a
   dropped connection) and a size change in a window the user is not in do not count as turning to the terminal, and

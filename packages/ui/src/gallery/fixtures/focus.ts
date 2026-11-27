@@ -460,7 +460,7 @@ export const focusScenarios: Scenario[] = [
     state: consoleFocusState,
     sessionRecords: unusedBoundRecords,
     preferences: { sidebarConsole: console_.id, sidebarFocus: `consoleSession:${hub1.id}` },
-    description: "Pressing Hub's card in the sidebar selects the console session: the card takes the selected highlight, the breadcrumb and the terminal switch to Hub, and no card in the list is selected. Compare it with the unselected card of Console session focus.",
+    description: "Pressing Hub's card in the sidebar selects the console session: the card takes the selected highlight, the breadcrumb and the conversation view switch to Hub, and no card in the list is selected. Compare it with the unselected card of Console session focus.",
     steps: [
       (ui) => ui.press(ui.session("Hub")),
     ],

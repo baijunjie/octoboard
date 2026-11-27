@@ -321,21 +321,23 @@ describe("editing a queued message in the composer", () => {
 });
 
 describe("attachments", () => {
+  /** The context of an agent that takes no images, so a dropped image goes by its path with nothing read. */
+  const noImages = () => ({ t, request: () => Promise.reject(new Error("no daemon")), attachmentLimits: null, takesImages: () => false });
   it("adds files given by their own paths, each named by its file name and as a file", () => {
     const { store } = setUp();
-    attachLocalPaths(store, "s", ["/Users/u/Desktop/report.pdf", "/Users/u/shot.png"], "unix");
+    attachLocalPaths(store, "s", ["/Users/u/Desktop/report.pdf", "/Users/u/shot.png"], "unix", noImages);
     expect(composerDraft(store, "s").attachments.map(({ name, image, path }) => ({ name, image, path }))).toEqual([
       { name: "report.pdf", image: false, path: "/Users/u/Desktop/report.pdf" },
       { name: "shot.png", image: false, path: "/Users/u/shot.png" },
     ]);
     const before = composerDraft(store, "s");
-    attachLocalPaths(store, "s", [], "unix");
+    attachLocalPaths(store, "s", [], "unix", noImages);
     expect(composerDraft(store, "s")).toBe(before);
   });
 
   it("names a file by a Windows path's last part where the host is Windows", () => {
     const { store } = setUp();
-    attachLocalPaths(store, "s", ["C:\\Users\\u\\report.pdf"], "windows");
+    attachLocalPaths(store, "s", ["C:\\Users\\u\\report.pdf"], "windows", noImages);
     expect(composerDraft(store, "s").attachments[0]?.name).toBe("report.pdf");
   });
 

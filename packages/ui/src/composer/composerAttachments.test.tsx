@@ -2,17 +2,21 @@
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { sessionOf, snapshotState } from "../fixtures/builders";
+import { queuedMessage, sessionOf, snapshotState } from "../fixtures/builders";
 import { errorAlerts } from "../components/alerts/errorAlerts";
 import { t } from "../i18n/language";
 import { acknowledgeAllAlerts } from "../test/alertQueue";
+import { afterQueuedWork } from "../test/clock";
+import { MAX_PASTED_IMAGE_BYTES } from "../terminal/pastedImage";
 import type { FileDragEvent, PlatformAdapter } from "../platform";
 import type { ClientRequestBody } from "../protocol";
 import type { Daemon } from "../store";
 import { click } from "../test/dom";
 import { MAC_HOST } from "../test/hosts";
 import { mountHost } from "../test/mountHost";
+import { encodeBase64, fileRangeReply, sampleBytes } from "../test/fileRange";
 import { testDaemon } from "../test/testDaemon";
+import { MAX_MESSAGE_IMAGES } from "./composerActions";
 import { composerDraft, setComposerDraft } from "./composerDrafts";
 import { sessionComposerEnabled } from "./composerSetting";
 import { SessionComposer } from "./SessionComposer";
@@ -30,17 +34,25 @@ async function attached(store: Daemon["store"], count: number): Promise<void> {
   });
 }
 
-function setUp({ platform, takesImages = true, refuseSave = false, onViewFile }: { platform?: PlatformAdapter; takesImages?: boolean; refuseSave?: boolean; onViewFile?: (file: ViewedFile, returnFocus?: () => boolean) => void } = {}) {
+function setUp({ platform, takesImages = true, refuseSave = false, onViewFile, localFiles = {}, readGate, refuseImages = false, queue = [] }: { queue?: ReturnType<typeof queuedMessage>[]; refuseImages?: boolean; readGate?: Promise<void>; localFiles?: Record<string, Uint8Array>; platform?: PlatformAdapter; takesImages?: boolean; refuseSave?: boolean; onViewFile?: (file: ViewedFile, returnFocus?: () => boolean) => void } = {}) {
   const sent: ClientRequestBody[] = [];
   const session = sessionOf("s", "c", "p", "Work", "idle");
-  const state = snapshotState({ sessions: [session], messageQueues: {} });
+  const state = snapshotState({ sessions: [session], messageQueues: { s: queue } });
   const providers = state.providers!.map((provider) => (provider.id === session.agent ? { ...provider, capabilities: { ...provider.capabilities, message_images: takesImages } } : provider));
   const daemon = testDaemon({
     state: { ...state, providers },
     request: async (body) => {
       sent.push(body);
       switch (body.type) {
-        case "save_pasted_image": return { type: "pasted_image_saved", id: null, path: "/home/u/.octoboard/run/s/pasted/paste-1.png" };
+        case "read_file_range": {
+          await readGate;
+          const bytes = localFiles[body.file.path];
+          if (!bytes) throw daemonError("file_not_found", {});
+          return fileRangeReply(bytes, body);
+        }
+        case "save_pasted_image":
+          if (refuseImages) throw daemonError("limit_exceeded", { limit: "pasted_image_bytes", max: "1" });
+          return { type: "pasted_image_saved", id: null, path: "/home/u/.octoboard/run/s/pasted/paste-1.png" };
         case "create_attachment_upload": return { type: "attachment_upload_created", id: null, upload: "up-1" };
         case "save_attachment":
           if (refuseSave) throw daemonError("limit_exceeded", { limit: "attachment_upload_bytes", max: "104857600" });
@@ -55,12 +67,13 @@ function setUp({ platform, takesImages = true, refuseSave = false, onViewFile }:
   return { sent, daemon, container, field };
 }
 
-function paste(field: HTMLTextAreaElement, files: File[]) {
+function paste(field: HTMLTextAreaElement, files: File[], text = "") {
   const event = new Event("paste", { bubbles: true, cancelable: true }) as ClipboardEvent;
-  Object.defineProperty(event, "clipboardData", { value: { files } });
+  Object.defineProperty(event, "clipboardData", { value: { files, getData: (type: string) => (type === "text/plain" ? text : "") } });
   act(() => {
     field.dispatchEvent(event);
   });
+  return event;
 }
 
 beforeEach(() => sessionComposerEnabled.set(true));
@@ -99,21 +112,312 @@ describe("SessionComposer attachments", () => {
     expect(composerDraft(daemon.store, "s").attachments[0]?.image).toBe(false);
   });
 
-  it("gives a file dropped in the desktop application's own window by its own path", () => {
+  it("attaches the image the platform clipboard holds when a paste carries no file and no text, and leaves a text paste to the field", async () => {
+    const readImage = vi.fn(async () => new Blob([new Uint8Array([137, 80, 78, 71])], { type: "image/png" }));
+    const platform: PlatformAdapter = { kind: "tauri", host: MAC_HOST, clipboard: { writeText: async () => {}, readImage } };
+    const { sent, daemon, field } = setUp({ platform });
+    expect(paste(field(), [], "some text").defaultPrevented).toBe(false);
+    expect(readImage).not.toHaveBeenCalled();
+    expect(paste(field(), []).defaultPrevented).toBe(true);
+    await attached(daemon.store, 1);
+    expect(sent.map((body) => body.type)).toEqual(["save_pasted_image"]);
+    expect(composerDraft(daemon.store, "s").attachments[0]).toMatchObject({ name: "image.png", image: true, path: "/home/u/.octoboard/run/s/pasted/paste-1.png" });
+  });
+
+  it("attaches nothing for a paste with no file and no text where the platform clipboard holds no image", async () => {
+    const platform: PlatformAdapter = { kind: "tauri", host: MAC_HOST, clipboard: { writeText: async () => {}, readImage: async () => undefined } };
+    const { daemon, field } = setUp({ platform });
+    paste(field(), []);
+    await act(async () => {});
+    expect(composerDraft(daemon.store, "s").attachments).toEqual([]);
+  });
+
+  /** A drop of `paths` in the desktop application's own window; `files` are what the daemon's host holds at them. */
+  async function dropLocal(paths: string[], files: Record<string, Uint8Array>, takesImages = true, readGate?: Promise<void>, refuseImages = false) {
     let listener: ((event: FileDragEvent) => void) | undefined;
     const platform: PlatformAdapter = { kind: "browser", host: MAC_HOST, fileDrop: { listen: (handler) => { listener = handler; return () => {}; } } };
-    const { daemon, container } = setUp({ platform });
-    const section = container.querySelector("section")!;
+    const base = setUp({ platform, takesImages, localFiles: files, readGate, refuseImages });
+    const section = base.container.querySelector("section")!;
     const elementFromPoint = document.elementFromPoint;
     document.elementFromPoint = () => section;
     try {
-      act(() => listener!({ kind: "drop", position: { x: 1, y: 1 }, paths: ["/Users/u/Desktop/report.pdf"] }));
+      await act(async () => listener!({ kind: "drop", position: { x: 1, y: 1 }, paths }));
     } finally {
       document.elementFromPoint = elementFromPoint;
     }
+    return base;
+  }
+
+  it("attaches an image dropped in the desktop application's own window as an image of the message, as Attach files does, and another file by its own path", async () => {
+    const { sent, daemon } = await dropLocal(["/Users/u/Desktop/shot.PNG", "/Users/u/Desktop/report.pdf"], { "/Users/u/Desktop/shot.PNG": new Uint8Array([137, 80, 78, 71]) });
+    await attached(daemon.store, 2);
+    expect(sent.map((body) => body.type)).toEqual(["read_file_range", "read_file_range", "save_pasted_image"]);
+    expect(composerDraft(daemon.store, "s").attachments.map(({ name, image, path }) => ({ name, image, path }))).toEqual([
+      { name: "shot.PNG", image: true, path: "/home/u/.octoboard/run/s/pasted/paste-1.png" },
+      { name: "report.pdf", image: false, path: "/Users/u/Desktop/report.pdf" },
+    ]);
+  });
+
+  it("shows a dropped image's tag with the wait indicator at once, before the file has been read", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const { daemon, container } = await dropLocal(["/Users/u/Desktop/shot.png"], { "/Users/u/Desktop/shot.png": new Uint8Array([137, 80, 78, 71]) }, true, gate);
+    const [tag] = composerDraft(daemon.store, "s").attachments;
+    expect(tag).toMatchObject({ name: "shot.png", image: true });
+    expect(tag!.path).toBeUndefined();
+    expect(container.querySelector("[data-attachment]")?.querySelector('[role="progressbar"], [aria-label*="shot.png"]')).not.toBeNull();
+    release();
+    await attached(daemon.store, 1);
+    expect(composerDraft(daemon.store, "s").attachments[0]).toMatchObject({ id: tag!.id, image: true, path: "/home/u/.octoboard/run/s/pasted/paste-1.png" });
+  });
+
+  it("attaches a dropped image by its own path where the agent takes no images, or where it could not be read", async () => {
+    const noImages = await dropLocal(["/Users/u/Desktop/shot.png"], { "/Users/u/Desktop/shot.png": new Uint8Array([1]) }, false);
+    expect(noImages.sent).toEqual([]);
+    expect(composerDraft(noImages.daemon.store, "s").attachments).toMatchObject([{ name: "shot.png", image: false, path: "/Users/u/Desktop/shot.png" }]);
+    const unreadable = await dropLocal(["/Users/u/Desktop/gone.png"], {});
+    await attached(unreadable.daemon.store, 1);
+    expect(composerDraft(unreadable.daemon.store, "s").attachments).toMatchObject([{ name: "gone.png", image: false, path: "/Users/u/Desktop/gone.png" }]);
+  });
+
+  it("gives a file dropped in the desktop application's own window by its own path", async () => {
+    const { daemon } = await dropLocal(["/Users/u/Desktop/report.pdf"], {});
     expect(composerDraft(daemon.store, "s").attachments.map(({ name, image, path }) => ({ name, image, path }))).toEqual([
       { name: "report.pdf", image: false, path: "/Users/u/Desktop/report.pdf" },
     ]);
+  });
+
+  describe("a paste with no file and no text", () => {
+    const png = () => new Blob([new Uint8Array([137, 80, 78, 71])], { type: "image/png" });
+    const withClipboard = (readImage: (() => Promise<Blob | undefined>) | undefined, options: { queue?: ReturnType<typeof queuedMessage>[]; takesImages?: boolean; kind?: "tauri" | "browser" } = {}) =>
+      setUp({ ...options, platform: { kind: options.kind ?? "tauri", host: MAC_HOST, clipboard: { writeText: async () => {}, readImage } } });
+
+    it("marks the clipboard image with the Image badge where the agent takes images", async () => {
+      const { daemon, field, container } = withClipboard(async () => png());
+      paste(field(), []);
+      await attached(daemon.store, 1);
+      expect(container.querySelector("[data-attachment]")!.textContent).toContain(t("composer.image"));
+    });
+
+    it("is left to the field, nothing read, where the agent takes no images or the window is a browser's", () => {
+      const readImage = vi.fn(async () => png());
+      expect(paste(withClipboard(readImage, { takesImages: false }).field(), []).defaultPrevented).toBe(false);
+      expect(paste(withClipboard(readImage, { kind: "browser" }).field(), []).defaultPrevented).toBe(false);
+      expect(readImage).not.toHaveBeenCalled();
+    });
+
+    it("shows the image's tag at once, before the clipboard has been read", async () => {
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => (release = resolve));
+      const { daemon, field } = withClipboard(async () => {
+        await gate;
+        return png();
+      });
+      paste(field(), []);
+      expect(composerDraft(daemon.store, "s").attachments).toMatchObject([{ name: "image.png", image: true }]);
+      release();
+      await attached(daemon.store, 1);
+    });
+
+    it("does not read the clipboard image for a paste that carries a file, which is attached as itself", async () => {
+      const readImage = vi.fn(async () => png());
+      const { daemon, field } = withClipboard(readImage);
+      paste(field(), [new File(["hello"], "notes.txt", { type: "text/plain" })]);
+      await attached(daemon.store, 1);
+      expect(readImage).not.toHaveBeenCalled();
+      expect(composerDraft(daemon.store, "s").attachments[0]?.name).toBe("notes.txt");
+    });
+
+    it("is left to the browser where the platform cannot read the clipboard's image", () => {
+      const noRead = withClipboard(undefined);
+      expect(paste(noRead.field(), []).defaultPrevented).toBe(false);
+      const noClipboard = setUp({ platform: { kind: "browser", host: MAC_HOST } });
+      expect(paste(noClipboard.field(), []).defaultPrevented).toBe(false);
+    });
+
+    it("takes the tag back and raises the clipboard paste alert where reading the clipboard image fails", async () => {
+      const { daemon, field } = withClipboard(async () => {
+        throw new Error("clipboard unavailable");
+      });
+      paste(field(), []);
+      await act(async () => {
+        await vi.waitFor(() => expect(errorAlerts.getSnapshot()).toHaveLength(1));
+      });
+      expect(errorAlerts.getSnapshot()[0]?.title).toBe(t("terminal.pasteFailedTitle"));
+      expect(composerDraft(daemon.store, "s").attachments).toEqual([]);
+    });
+
+    it("takes the tag back, raising nothing, where the clipboard holds no image", async () => {
+      const { daemon, field } = withClipboard(async () => undefined);
+      paste(field(), []);
+      await act(async () => {});
+      expect(composerDraft(daemon.store, "s").attachments).toEqual([]);
+      expect(errorAlerts.getSnapshot()).toEqual([]);
+    });
+
+    it("resolves a tag still on its way where a queued message's edit began meanwhile", async () => {
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => (release = resolve));
+      const { daemon, field } = withClipboard(async () => {
+        await gate;
+        return png();
+      }, { queue: [queuedMessage({ id: "m", text: "queued" })] });
+      paste(field(), []);
+      const [pending] = composerDraft(daemon.store, "s").attachments;
+      // As an edit begins, the composer's attachments go to the message set aside.
+      act(() => setComposerDraft(daemon.store, "s", { text: "", attachments: [], editing: { message: "m", images: [], files: [], set: { text: "", attachments: [pending!] } } }));
+      release();
+      await act(async () => {
+        await vi.waitFor(() => expect(composerDraft(daemon.store, "s").editing?.set.attachments[0]?.path).toBeDefined());
+      });
+      expect(composerDraft(daemon.store, "s").editing?.set.attachments[0]).toMatchObject({ id: pending!.id, image: true });
+    });
+
+    it("counts the clipboard image among the message's images, so an eleventh one keeps the message from being sent", async () => {
+      const { sent, daemon, field, container } = withClipboard(async () => png());
+      const held = Array.from({ length: MAX_MESSAGE_IMAGES }, (_, index) => ({ id: `i${index}`, name: `shot-${index}.png`, image: true, path: `/home/u/shot-${index}.png` }));
+      act(() => setComposerDraft(daemon.store, "s", { text: "", attachments: held }));
+      paste(field(), []);
+      await attached(daemon.store, MAX_MESSAGE_IMAGES + 1);
+      expect(composerDraft(daemon.store, "s").attachments.filter((attachment) => attachment.image)).toHaveLength(MAX_MESSAGE_IMAGES + 1);
+      await click([...container.querySelectorAll("button")].find((b) => b.textContent === "Send"));
+      expect(sent.map((body) => body.type)).not.toContain("create_queued_message");
+      expect(document.body.textContent).toContain(t("composer.tooManyImages", { count: MAX_MESSAGE_IMAGES }));
+    });
+  });
+
+  describe("an image dropped in the desktop application's own window", () => {
+    const PNG = new Uint8Array([137, 80, 78, 71]);
+
+    it.each(["shot.gif", "shot.JPG", "shot.jpeg", "shot.webp"])("is attached as an image where it is %s", async (name) => {
+      const path = `/Users/u/Desktop/${name}`;
+      const { daemon } = await dropLocal([path], { [path]: PNG });
+      await attached(daemon.store, 1);
+      expect(composerDraft(daemon.store, "s").attachments[0]).toMatchObject({ name, image: true, path: "/home/u/.octoboard/run/s/pasted/paste-1.png" });
+    });
+
+    it.each(["shot.bmp", "shot.svg", "shot", "png"])("is given by its own path, with nothing read, where it is %s", async (name) => {
+      const path = `/Users/u/Desktop/${name}`;
+      const { sent, daemon } = await dropLocal([path], { [path]: PNG });
+      expect(sent).toEqual([]);
+      expect(composerDraft(daemon.store, "s").attachments).toMatchObject([{ name, image: false, path }]);
+    });
+
+    it("is sent with every byte the daemon gave it, read in as many parts as the daemon answers", async () => {
+      const path = "/Users/u/Desktop/big.png";
+      const bytes = sampleBytes(1.5 * 1024 * 1024);
+      const { sent, daemon } = await dropLocal([path], { [path]: bytes });
+      await attached(daemon.store, 1);
+      expect(sent.filter((body) => body.type === "read_file_range").length).toBeGreaterThan(2);
+      const saved = sent.find((body) => body.type === "save_pasted_image");
+      expect(saved && "data" in saved && saved.data).toBe(encodeBase64(bytes));
+    });
+
+    it("is attached by its own path where the file is empty", async () => {
+      const path = "/Users/u/Desktop/empty.png";
+      const { sent, daemon } = await dropLocal([path], { [path]: new Uint8Array(0) });
+      await act(async () => {
+        await vi.waitFor(() => expect(composerDraft(daemon.store, "s").attachments[0]?.path).toBe(path));
+      });
+      expect(composerDraft(daemon.store, "s").attachments).toMatchObject([{ name: "empty.png", image: false, path }]);
+      expect(sent.map((body) => body.type)).not.toContain("save_pasted_image");
+    });
+
+    it("is attached by its own path where the file is over the size an image may be, and not read", async () => {
+      const path = "/Users/u/Desktop/huge.png";
+      const { sent, daemon } = await dropLocal([path], { [path]: new Uint8Array(MAX_PASTED_IMAGE_BYTES + 1) });
+      await act(async () => {
+        await vi.waitFor(() => expect(composerDraft(daemon.store, "s").attachments[0]?.path).toBe(path));
+      });
+      expect(composerDraft(daemon.store, "s").attachments).toMatchObject([{ name: "huge.png", image: false, path }]);
+      expect(sent.map((body) => body.type)).toEqual(["read_file_range"]);
+    });
+
+    it("is attached as an image where the file is as large as an image may be", async () => {
+      const path = "/Users/u/Desktop/limit.png";
+      const { daemon } = await dropLocal([path], { [path]: new Uint8Array(MAX_PASTED_IMAGE_BYTES) });
+      await attached(daemon.store, 1);
+      expect(composerDraft(daemon.store, "s").attachments[0]).toMatchObject({ name: "limit.png", image: true });
+    });
+
+    it("is told in one alert with the other images the daemon refused, as a picked set's are", async () => {
+      const paths = ["/Users/u/Desktop/a.png", "/Users/u/Desktop/b.png"];
+      const { daemon, sent } = await dropLocal(paths, { [paths[0]!]: PNG, [paths[1]!]: PNG }, true, undefined, true);
+      await act(async () => {
+        await vi.waitFor(() => expect(errorAlerts.getSnapshot()).toHaveLength(1));
+      });
+      expect(errorAlerts.getSnapshot()[0]?.title).toBe(t("terminal.dropFilesFailedTitle"));
+      expect(sent.filter((body) => body.type === "save_pasted_image")).toHaveLength(2);
+      expect(composerDraft(daemon.store, "s").attachments).toEqual([]);
+    });
+
+    it("is skipped, and nothing is sent, where its tag was removed while the file was being read", async () => {
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => (release = resolve));
+      const path = "/Users/u/Desktop/shot.png";
+      const { sent, daemon, container } = await dropLocal([path], { [path]: PNG }, true, gate);
+      expect(composerDraft(daemon.store, "s").attachments).toHaveLength(1);
+      await click(container.querySelector("[data-attachment] button"));
+      expect(composerDraft(daemon.store, "s").attachments).toEqual([]);
+      release();
+      await act(async () => {
+        await vi.waitFor(() => expect(sent.filter((body) => body.type === "read_file_range").length).toBeGreaterThanOrEqual(2));
+        await afterQueuedWork();
+      });
+      expect(sent.map((body) => body.type)).not.toContain("save_pasted_image");
+      expect(composerDraft(daemon.store, "s").attachments).toEqual([]);
+    });
+
+    it("keeps the order of the drop among the files dropped with it, as tags at once and as attachments once read", async () => {
+      const paths = ["/Users/u/Desktop/one.png", "/Users/u/Desktop/two.pdf", "/Users/u/Desktop/three.jpg", "/Users/u/Desktop/four.txt"];
+      const { daemon } = await dropLocal(paths, { [paths[0]!]: PNG, [paths[2]!]: PNG });
+      expect(composerDraft(daemon.store, "s").attachments.map(({ name }) => name)).toEqual(["one.png", "two.pdf", "three.jpg", "four.txt"]);
+      await attached(daemon.store, 4);
+      expect(composerDraft(daemon.store, "s").attachments.map(({ name, image }) => [name, image])).toEqual([["one.png", true], ["two.pdf", false], ["three.jpg", true], ["four.txt", false]]);
+    });
+
+    it("shows the wait indicator named for the file in its tag while it is read, and the Image badge at once", async () => {
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => (release = resolve));
+      const path = "/Users/u/Desktop/shot.png";
+      const { daemon, container } = await dropLocal([path], { [path]: PNG }, true, gate);
+      const tag = container.querySelector("[data-attachment]")!;
+      expect(tag.querySelector(`[aria-label="${t("composer.attaching", { name: "shot.png" })}"]`)).not.toBeNull();
+      expect(tag.textContent).toContain(t("composer.image"));
+      release();
+      await attached(daemon.store, 1);
+      expect(container.querySelector("[data-attachment]")!.querySelector(`[aria-label="${t("composer.attaching", { name: "shot.png" })}"]`)).toBeNull();
+    });
+  });
+
+  describe("an attachment's remove button", () => {
+    function attachedFile() {
+      const base = setUp();
+      act(() => setComposerDraft(base.daemon.store, "s", { text: "", attachments: [{ id: "a1", name: "report.pdf", image: false, path: "/Users/u/report.pdf" }] }));
+      return { ...base, remove: () => base.container.querySelector<HTMLButtonElement>("[data-attachment] button")! };
+    }
+
+    it("is round and takes a fill on hover and while pressed", () => {
+      const { remove } = attachedFile();
+      expect(remove().className).toContain("rounded-full");
+      expect(remove().className).toContain("hover:bg-");
+      expect(remove().className).toContain("active:bg-");
+    });
+
+    it("has the bare Remove for its name and its tooltip, and nothing it is described by", async () => {
+      const { remove } = attachedFile();
+      act(() => {
+        document.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true }));
+      });
+      await act(async () => {});
+      act(() => remove().focus());
+      await act(async () => {});
+      expect(document.querySelector('[role="tooltip"]')?.textContent).toBe("Remove");
+      expect(remove().getAttribute("aria-label")).toBe("Remove");
+      expect(remove().getAttribute("aria-describedby")).toBeFalsy();
+      act(() => remove().blur());
+      expect(document.querySelector('[role="tooltip"]')).toBeNull();
+    });
   });
 
   it("removes an attachment", async () => {

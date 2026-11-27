@@ -58,11 +58,12 @@ async function layout(platform: PlatformAdapter, state: Partial<State> = {}) {
 const DESKTOP: PlatformAdapter = { kind: "tauri", host: MAC_HOST, launchAtLogin, backgroundRun, statusItem };
 const BROWSER: PlatformAdapter = { kind: "browser", host: BROWSER_HOST };
 
-it("shows the language row on its own, then Sorting, Terminals, Power, Window and Startup, where the platform and the daemon's host offer everything", async () => {
+it("shows the language row on its own, then Sorting, Conversation, Terminals, Power, Window and Startup, where the platform and the daemon's host offer everything", async () => {
   const { ungrouped, groups } = await layout(DESKTOP, { host: { ...HOST, keep_awake: true } });
   expect(ungrouped).toEqual(["language"]);
   expect(groups.map(({ key }) => key)).toEqual([
     "settings.sort.group",
+    "settings.general.group.conversation",
     "settings.general.group.terminals",
     "settings.general.group.power",
     "settings.general.group.window",
@@ -70,6 +71,7 @@ it("shows the language row on its own, then Sorting, Terminals, Power, Window an
   ]);
   expect(groups.map(({ title }) => title)).toEqual([
     t("settings.sort.group"),
+    t("settings.general.group.conversation"),
     t("settings.general.group.terminals"),
     t("settings.general.group.power"),
     t("settings.general.group.window"),
@@ -77,7 +79,8 @@ it("shows the language row on its own, then Sorting, Terminals, Power, Window an
   ]);
   expect(groups.map(({ ids }) => ids)).toEqual([
     ["session-order.sessions", "session-order.activeProjects", "session-order.inactiveProjects"],
-    ["session-composer", "auto_close_idle_shell_terminals"],
+    ["session-composer"],
+    ["auto_close_idle_shell_terminals"],
     ["keep_awake"],
     ["run-in-background", "menu-bar-icon"],
     ["launch-at-login", "resume_sessions_on_start"],
@@ -89,7 +92,8 @@ it("leaves out the Window and Power groups and the launch-at-login row in a brow
   expect(ungrouped).toEqual(["language"]);
   expect(groups.map(({ key, ids }) => [key, ids])).toEqual([
     ["settings.sort.group", ["session-order.sessions", "session-order.activeProjects", "session-order.inactiveProjects"]],
-    ["settings.general.group.terminals", ["session-composer", "auto_close_idle_shell_terminals"]],
+    ["settings.general.group.conversation", ["session-composer"]],
+    ["settings.general.group.terminals", ["auto_close_idle_shell_terminals"]],
     ["settings.general.group.startup", ["resume_sessions_on_start"]],
   ]);
 });
@@ -128,6 +132,7 @@ it("shows the Command line group, after Startup, only where the platform has the
   const offered = await layout({ ...DESKTOP, commandLine }, { host: { ...HOST, keep_awake: true } });
   expect(offered.groups.map(({ key }) => key)).toEqual([
     "settings.sort.group",
+    "settings.general.group.conversation",
     "settings.general.group.terminals",
     "settings.general.group.power",
     "settings.general.group.window",

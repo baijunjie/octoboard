@@ -293,7 +293,7 @@ another directory (see "When quotas are read" in `docs/product/account-quota-rea
 launches a session opened on it even when the account is in fact not logged in, and refuses a new one only once that
 reading is held. A session opened before the reading arrives is not refused or ended when it does.
 
-An account that is not logged in is treated as unusable wherever nobody may be at the terminal to log in, and as
+An account that is not logged in is treated as unusable wherever nobody may be at the conversation view to log in, and as
 usable with a warning for a session the user opens:
 
 - **The daemon refuses to hand a session off to it, switch a session onto it, or open a session on it for anyone
@@ -301,7 +301,7 @@ usable with a warning for a session the user opens:
   with `account_not_signed_in` (see "When the agent or the account cannot open a session" in
   `docs/product/opening-sessions.md`). A session already on it keeps running, and resuming, restarting or reopening a
   session is never refused for this.
-- **A session the user opens from a window opens on it all the same**, its terminal's banner saying that the account
+- **A session the user opens from a window opens on it all the same**, the banner over its conversation view saying that the account
   was last read as logged out (`account_sign_in_unconfirmed`), until a later reading finds it logged in (see the same
   section).
 - **Automatic account selection passes over it** (see "Which account a session uses" in

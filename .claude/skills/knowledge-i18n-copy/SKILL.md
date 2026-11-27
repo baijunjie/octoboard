@@ -497,9 +497,14 @@ are now wrong or it leaves out one thing, the meaning has changed.
     "Usage reset" once used; zh-CN 用量限额重置, 兑换重置, 使用重置, 用量已重置. The title and Confirm deliberately use
     different verbs, as Codex does, overriding the "Destructive actions" rule above that they share the trigger's
     word. (the user's decision; `packages/ui/src/i18n/messages/en.ts`, `quota.resetCredits`)
+- **Conversation view**: the session's agent terminal is the "conversation view" in copy (zh-CN 对话视窗, zh-TW 對話視窗,
+  and one natural term per language); "terminal" names the terminals of the Terminal panel and a terminal in general (the
+  system terminal, "a plain terminal"). A string both views show (disconnected, reconnecting, terminal input, copy and
+  paste) keeps "terminal". Provider modules' copy (`packages/ui/src/providers/`) follows the same rule, in every language
+  a module carries. Code identifiers and code comments keep "terminal". (the user's decision)
 - **Prompts and requests**: three things English may all call a prompt or a request each have a noun of their own in
   every language, never shared: the user's prompt (what is sent to the agent as a turn), a prompt the agent is waiting
-  on (a permission prompt or a question in its terminal, `Session.interaction`), and a session request (a session
+  on (a permission prompt or a question in its conversation view, `Session.interaction`), and a session request (a session
   asking for another session to be started). A session request is always qualified as one, never a bare "request". A
   compound that names its kind (权限提示 permission prompt, 系统提示 a system's prompt, 提示符 the shell prompt) is not
   either sense and keeps its own word.

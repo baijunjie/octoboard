@@ -71,9 +71,9 @@ and every client has its own. It holds the **100** most recent places; older one
   the window falls back by itself, as described where each of those is, and the place it falls back to takes the place
   of the one that has gone rather than counting as a visit.
 - When a move leaves keyboard focus on nothing, or on a control the move has just disabled, such as Back or Forward,
-  focus goes to the terminal, or to the archive view when the place moved to has it open, after a tap too (see "The
-  archive view" in `docs/product/archive-view.md`). Where the terminal takes none — no session selected and no creation
-  action in its place (see "With no session selected" in `docs/product/session-terminal-with-no-session-selected.md`),
+  focus goes to the conversation view, or to the archive view when the place moved to has it open, after a tap too (see "The
+  archive view" in `docs/product/archive-view.md`). Where the conversation view takes none — no session selected and no creation
+  action in its place (see "With no session selected" in `docs/product/conversation-view-with-no-session-selected.md`),
   or after a tap (see "Focus after a tap" in `docs/product/moving-focus-between-regions.md`) — it goes to the top bar's
   first enabled control.
 
@@ -83,8 +83,8 @@ and every client has its own. It holds the **100** most recent places; older one
 user has changed them (see `docs/product/keyboard-shortcuts.md`), matched on the physical keys whatever the keyboard
 layout, and only with no other modifier held.
 
-- They work wherever keyboard focus is, the terminal included, and the keys never reach the terminal, so the agent
+- They work wherever keyboard focus is, the conversation view included, and the keys never reach the conversation view, so the agent
   never receives them.
 - They do nothing while a dialog or a menu is open, and are left alone during an input-method composition.
-- In a browser there are no such shortcuts: the keys are left to the browser and the terminal. The buttons work
+- In a browser there are no such shortcuts: the keys are left to the browser and the conversation view. The buttons work
   everywhere.

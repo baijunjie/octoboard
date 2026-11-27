@@ -1,26 +1,26 @@
-# Pasting an image into a session's terminal
+# Pasting an image into the conversation view
 
-An image on the clipboard pasted into an agent session's terminal reaches the agent as an attached image: Octoboard
-saves it as a file on the machine the daemon runs on and pastes that file's absolute path into the terminal, as a
+An image on the clipboard pasted into a session's conversation view reaches the agent as an attached image: Octoboard
+saves it as a file on the machine the daemon runs on and pastes that file's absolute path into the conversation view, as a
 system terminal pastes the path of an image file dragged onto it. This is done for an agent whose provider declares
 that it takes a pasted image file's path as an attached image (`message_images` in its capabilities): Claude Code,
 Codex and Grok Build each do (`[Image #1]` in their input). Because the agent reads the file, not the clipboard, it
 works also when the daemon runs on another machine than the window, and in a browser as well as in the desktop app.
 Pasting text, and the editing menu itself, are described in
-`docs/product/terminal-copy-paste-and-selection.md`; dropping image files onto the terminal, in
+`docs/product/terminal-copy-paste-and-selection.md`; dropping image files onto the conversation view, in
 `docs/product/dropping-files-onto-a-terminal.md`.
 
 ## Which pastes paste an image
 
-- **Only a session's terminal**: the terminal of the selected project or console session, whose program is its agent.
+- **Only the conversation view**: that of the selected project or console session, whose program is its agent.
   A shell terminal in the Terminal panel pastes no image: a clipboard holding only an image is pasted there as an empty
   paste, as before.
 - **Only an agent that takes images.** A session whose agent's provider does not declare `message_images`, or whose
-  agent's provider the daemon does not serve, pastes no image either: its terminal behaves as a shell terminal's, the
+  agent's provider the daemon does not serve, pastes no image either: its conversation view behaves as a shell terminal does, the
   clipboard is not read for an image and nothing is saved. A daemon that does not send `message_images` at all (one
   older than the capability) is taken as declaring it for every agent it serves.
 - **Both ways of pasting**: the platform's paste shortcut (Cmd+V on macOS, Ctrl+V elsewhere) and Paste in the
-  terminal's editing menu.
+  conversation view's editing menu.
 - **Only a paste with no text.** When the clipboard holds text, the text is pasted, whether or not it also holds an
   image.
 - **The image** is the one the paste itself carries, or, where it carries none, the one read from the clipboard when
@@ -81,7 +81,7 @@ The window saves an image with the control request `save_pasted_image`:
 
 | Field | Value |
 |---|---|
-| `session` | The session whose terminal the image is pasted or dropped into |
+| `session` | The session whose conversation view the image is pasted or dropped into |
 | `data` | The image file's bytes, base64-encoded: a PNG, JPEG, GIF or WebP file (judged by its signature, which also gives the file's extension), at most 10 MiB decoded |
 | `upload` | In place of `data`, an upload of the same connection whose parts hold the image (see "Uploading the image in parts" below). Exactly one of `data` and `upload` is given; the window always sends `data` |
 

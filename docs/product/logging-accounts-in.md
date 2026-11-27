@@ -74,7 +74,7 @@ The hint stands in these places:
 - in the account field of the handoff dialog and the forms in which the user approves a session's request, when the
   account chosen is not logged in: the field says the account is not logged in, so a session cannot use it, followed by
   the hint in place of the advice to choose another account or log in. The session dialog, which opens a session on
-  such an account all the same, warns instead that the session's agent may ask to log in, and to log in in the terminal
+  such an account all the same, warns instead that the session's agent may ask to log in, and to log in in the conversation view
   if it does (see "The session dialog" in `docs/product/opening-sessions.md`);
 - in the error alert of a switch confirmed onto an account found not logged in after the confirmation opened (see
   "Confirming a switch" in `docs/product/switching-session-accounts.md`), which says the same and offers no **Manage

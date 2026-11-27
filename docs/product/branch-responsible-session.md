@@ -118,7 +118,7 @@ the caller itself, and the two must differ. No approval is asked: the caller own
   resumed, handed off, switched to another account or having its owner changed, a transfer from or to it is refused,
   changing nothing; and none of that can begin on either of them while the transfer is carried out. Messages for a
   `from` other than the caller are queued meanwhile, and delivered once the branches have moved; what the user types
-  into its terminal waits meanwhile too (see "Typing and the mouse" in `docs/product/session-terminal.md`). The checks
+  into its conversation view waits meanwhile too (see "Typing and the mouse" in `docs/product/conversation-view.md`). The checks
   above are made under that protection, so they still hold when the branches move.
 - **Nothing in git or on disk changes.** A branch stays checked out wherever it is, with whatever uncommitted changes
   its worktree holds; uncommitted changes do not stop the move. The result carries `from`, `to`, and per branch moved,
@@ -240,7 +240,7 @@ can be one of the other project's.
   cannot already fails every git the user runs, and the session is given nothing.
 
 Where any of these is missing the session runs as it would without attribution, and without the revert gate, and its
-terminal's banner says so with the standing notice `session_git_hooks_unavailable`, whose `cause` tells an old git
+conversation view's banner says so with the standing notice `session_git_hooks_unavailable`, whose `cause` tells an old git
 (`git_too_old`, naming its version), a `GIT_CONFIG_PARAMETERS` git rejects (`user_configuration`) and anything else
 (`other`) apart (see "The launch environment" in `docs/product/launching-agents.md`). Each git and daemon executable is
 checked at the first launch that uses it; a check that failed is tried again by a launch at least ten minutes later,

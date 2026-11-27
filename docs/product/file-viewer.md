@@ -9,7 +9,7 @@ is opened from four places:
   `docs/product/project-pane.md`);
 - **a change in the project pane's Git mode**; what the viewer shows of a change, how it moves through the change list,
   closes and follows a change is in `docs/product/project-pane-git-change-viewer.md`;
-- **a file or folder path link in a session's terminal or a shell terminal** (see "File paths" in
+- **a file or folder path link in a session's conversation view or a shell terminal** (see "File paths" in
   `docs/product/terminal-links.md`), whether the file lies in the project or anywhere else on the machine the daemon
   runs on; how
   that differs is in "Opened from the terminal" below;
@@ -290,13 +290,13 @@ button. Its items form one group:
   session shown is archived, cannot accept input, or is held by an account switch (see "While a session is switching"
   in `docs/product/switching-session-accounts.md`); and, saying that the program is not accepting pasted lines, while
   the program on that session's screen has bracketed paste mode off. Chosen, it writes the quote once the menu has
-  closed and, in one step, closes the viewer and uncovers the session terminal: what of the right pane covers the
-  terminal's area is cleared as the layout stands (see "Clearing what covers the terminal's area" in
+  closed and, in one step, closes the viewer and uncovers the conversation view: what of the right pane covers the
+  conversation view's area is cleared as the layout stands (see "Clearing what covers the conversation view's area" in
   `docs/product/right-pane-panels.md`), an open archive view is closed, and the Remote devices or Scheduled tasks page
   is left. Leaving a page whose form holds changes not saved asks first (see "The question" in
   `docs/product/leaving-a-form-with-unsaved-changes.md`): **Keep editing** keeps the page, and keyboard focus goes to
-  it; **Discard** leaves it. Keyboard focus then goes to the terminal's input, so the user can go on typing under the
-  quote; after a tap it goes to a control that takes no text instead, as any focus handed to the terminal does (see
+  it; **Discard** leaves it. Keyboard focus then goes to the conversation view's input, so the user can go on typing under the
+  quote; after a tap it goes to a control that takes no text instead, as any focus handed to the conversation view does (see
   "Focus after a tap" in `docs/product/moving-focus-between-regions.md`). With another dialog still open once the
   viewer has gone, focus is left where it is. Nothing announces the quote. If the session can no longer take the quote
   by the time the menu has closed, nothing is written and an error alert says so (see "What Quote writes" in
@@ -358,8 +358,8 @@ menu or popover covers" in `docs/product/window-layout.md`). While the find bar 
 and only the next Escape closes the viewer (see "Closing the find bar" in `docs/product/finding-in-the-file-viewer.md`).
 Keyboard focus then goes, for a viewer opened from Files, to the tree row of the file it showed last, not necessarily
 the one it was opened from; for one opened from a Find in files result, to the Files panel's Find in files button
-while the panel still shows it, and to the agent terminal otherwise; for one opened from the terminal, back to the terminal — from a shell terminal of the
-Terminal panel, back to that shell terminal while its tab is still there and shown, and to the agent terminal
+while the panel still shows it, and to the conversation view otherwise; for one opened from a terminal, back to that terminal — from a shell terminal of the
+Terminal panel, back to that shell terminal while its tab is still there and shown, and to the conversation view
 otherwise. A change viewer's closing is in `docs/product/project-pane-git-change-viewer.md`.
 
 ## When the open file changes
@@ -385,7 +385,7 @@ connection was lost and that it is read again once the connection is back.
 
 ## Opened from the terminal
 
-A click on a file path link in a session's terminal, or in a shell terminal of the Terminal panel (see "The shell
+A click on a file path link in a session's conversation view, or in a shell terminal of the Terminal panel (see "The shell
 terminal" in `docs/product/terminal-panel.md`), always opens the file in the file viewer, whatever kind of file it is
 and wherever the link may lead (see "File paths" in `docs/product/terminal-links.md`): a file inside that terminal's
 project — its directory or its place in a worktree of the same repository — from the directory it was found in, and a

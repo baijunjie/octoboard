@@ -161,7 +161,7 @@ Once the archive is made, a failure leaves the session archived.
 `session_did_not_stop` with `cause: "open_in_app"`: the application is not asked, the session stays archived, and its
 process may still be running. The alert says that the session did not stop in time, so its conversation was not opened
 in the agent's app, and that the session is archived but may still be running; as its remedy, to wait a moment and try
-again, and, if it keeps failing, to exit the agent from the session's terminal with its quit command. A retry waits for
+again, and, if it keeps failing, to exit the agent from the session's conversation view with its quit command. A retry waits for
 the process again.
 
 **The application cannot be asked.** The daemon answers `native_app_unavailable` when the application is not installed, the

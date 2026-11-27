@@ -34,6 +34,9 @@ export type HostFacts = {
   permissionsPane: boolean;
   notificationSettings: "system-pane" | "none";
   updater: "in-place" | "installer" | "none";
+  /** What the shell measures the positions of a file drag over the window in (`FileDropPositions` in `host_facts.rs`):
+   * physical pixels, which the device pixel ratio turns into CSS pixels, or the logical points CSS pixels already are. */
+  fileDropPositions: "physical" | "logical";
   /** The system's own words for what the copy names. */
   terms: {
     trash: "trash" | "recycleBin";
@@ -77,6 +80,8 @@ export function browserHost(
     permissionsPane: false,
     notificationSettings: "none",
     updater: "none",
+    // What the shell reports on each system, for a shell window that reported no facts.
+    fileDropPositions: os === "windows" ? "physical" : "logical",
     terms: TERMS[os],
   };
 }
@@ -88,6 +93,7 @@ const OPTIONS = {
   statusItem: ["rich", "plain", "none"],
   notificationSettings: ["system-pane", "none"],
   updater: ["in-place", "installer", "none"],
+  fileDropPositions: ["physical", "logical"],
 } as const;
 
 const TERM_OPTIONS = {

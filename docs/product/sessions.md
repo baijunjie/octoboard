@@ -1,7 +1,7 @@
 # Sessions
 
 A **session** is one agent CLI process, running in a console's or a project's working directory and rendered in a
-terminal the user types into directly. Octoboard is not an agent and not a terminal of its own: it starts the agent's
+terminal the user types into directly, the session's **conversation view**. Octoboard is not an agent and not a terminal of its own: it starts the agent's
 own binary and shows it as it is. What it adds to each launch, and what it guarantees it does not change, is in
 `docs/product/launching-agents.md`.
 
@@ -57,7 +57,7 @@ information from a session other than its parent does not redirect its work (see
 `docs/product/information-between-sessions.md`). Every session can also ask the user to start an independent session in
 any project or console (see `docs/product/session-requests.md`).
 
-Selecting a session also gives the window's right pane, beside the terminal, to the session's own owner: a console
+Selecting a session also gives the window's right pane, beside the conversation view, to the session's own owner: a console
 session, whose **report panel** it holds (see `docs/product/report-panel.md`), or a project session's project, whose
 **Files panel** it holds (see `docs/product/project-pane.md`). When the right pane shows something else is in "What the
 right pane shows" in `docs/product/window-layout.md`.
@@ -119,9 +119,9 @@ rename field contains the created name alone; an empty name is rejected. The dae
 owner's `rename_session` tool still accept archived sessions. An agent's terminal title remains separate (see "Displayed
 names" in `docs/product/session-titles.md`).
 
-## The terminal
+## The conversation view
 
-The selected session's terminal — what its area shows with no session selected, typing into it, its output and
+The selected session's conversation view — what its area shows with no session selected, typing into it, its output and
 scrollback, reconnecting and loading, an interrupted session's saved preview, links in its output, and what it offers
-while a console has nothing in it — is described in `docs/product/session-terminal.md` and the docs it points to;
+while a console has nothing in it — is described in `docs/product/conversation-view.md` and the docs it points to;
 what an archived session shows in its place, in `docs/product/session-history.md`.

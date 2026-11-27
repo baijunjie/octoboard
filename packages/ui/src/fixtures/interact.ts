@@ -321,6 +321,10 @@ export interface Ui {
    * of no image type, so it is uploaded as an attachment. Waits as `dragFileOverTerminal` does, and leaves no drag over the
    * terminal afterwards. */
   dropFilesOnTerminal: (files: Array<{ name: string; bytes?: number }>) => Promise<void>;
+  /** Drops files on the message composer, as a drop from the system's file manager does in a browser: each is a file of
+   * `bytes` (1 by default) of the media type `type` (none by default), which the composer takes as a tag waiting for the
+   * file to be sent to the daemon. Waits for the composer to be there and leaves no drag over it afterwards. */
+  dropFilesOnComposer: (files: Array<{ name: string; bytes?: number; type?: string }>) => Promise<void>;
   /** Waits until the program in the agent terminal has switched mouse reporting on, which lands a moment after its
    * output is first drawn. Put it before a step that reads the mode once, such as the edit menu opening. */
   terminalMouseReporting: () => Promise<void>;
@@ -1587,6 +1591,13 @@ export function createUi(doc: Document, language: Language, daemon?: Daemon | Fi
     async dropFilesOnTerminal(files) {
       const { view, dragged } = await holdFilesOverTerminal(files);
       view.dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: dragged }));
+    },
+    async dropFilesOnComposer(files) {
+      const dragged = new DataTransfer();
+      for (const { name, bytes = 1, type = "" } of files) dragged.items.add(new File([new Uint8Array(bytes)], name, { type }));
+      const composer = await waitFor(() => doc.querySelector<HTMLElement>("[data-region=composer]") ?? undefined, "No message composer to drop files on");
+      composer.dispatchEvent(new DragEvent("dragenter", { bubbles: true, cancelable: true, dataTransfer: dragged }));
+      composer.dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: dragged }));
     },
     async terminalMouseReporting() {
       // xterm marks the element while the program's mouse tracking mode is on, and only then does it keep a plain

@@ -1,11 +1,12 @@
 # General settings
 
 Settings' **General** section (see "General" in `docs/product/settings.md`): the **Language** row first, on its own
-because it governs the whole interface, then app-wide settings in six groups, each under a heading (see "Group
+because it governs the whole interface, then app-wide settings in seven groups, each under a heading (see "Group
 headings" in `docs/product/settings.md`). The groups are ordered by how often each is used, most frequent first:
 
 - **Sorting**: **Sessions**, **Active projects** and **Inactive projects**, in every client;
-- **Terminals**: **Message composer**, then **Close idle terminals when closing the panel**, in every client;
+- **Conversation**: **Message composer**, in every client;
+- **Terminals**: **Close idle terminals when closing the panel**, in every client;
 - **Power**, in every client, where the daemon's host can be held awake: **Prevent sleep**, and under it, while it is
   on, **When to prevent sleep**;
 - **Window**, in the desktop application's main window only: **Keep running in the background**, then **Show menu bar
@@ -16,7 +17,7 @@ headings" in `docs/product/settings.md`). The groups are ordered by how often ea
   below).
 
 A group with nothing to show in the client is left out, so a browser, and a remote window of the desktop application
-(see "The remote window" in `docs/product/remote-daemons.md`), show Language, then Sorting, Terminals, Power where the
+(see "The remote window" in `docs/product/remote-daemons.md`), show Language, then Sorting, Conversation, Terminals, Power where the
 daemon's host can be held awake, and Startup with Resume sessions on start alone. In a remote window
 every setting of the section that the daemon keeps is the remote daemon's.
 
@@ -149,7 +150,7 @@ when, is in `docs/product/keeping-the-computer-awake.md`.
 
 ## Message composer
 
-A switch, **off to begin with**: whether the message composer shows below the session terminal, where a message is
+A switch, **off to begin with**: whether the message composer shows below the conversation view, where a message is
 written in full, given files and sent or added to the session's queue (see `docs/product/message-composer.md`). The
 description says so, and that the choice applies to this device or browser only: it is kept by the client rather than
 the daemon, and takes effect as it is turned (see "Turning the composer on" in `docs/product/message-composer.md`). A

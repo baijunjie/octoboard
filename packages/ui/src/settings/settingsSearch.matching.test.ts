@@ -291,12 +291,12 @@ describe("sectionMatches", () => {
       expect([...found.groups]).toContain("settings.shortcuts.group.navigation");
     });
 
-    it("finds the three font size commands under the Terminal group, by its heading and by their names", () => {
+    it("finds the three font size commands under the Conversation view group, by its heading and by their names", () => {
       const ids = ["increaseTerminalFontSize", "decreaseTerminalFontSize", "resetTerminalFontSize"] as const;
       const byHeading = find("shortcuts", t("settings.shortcuts.group.terminal"), context({ platform: BROWSER }));
       expect([...byHeading.ids].sort()).toEqual(ids.map((id) => `shortcut.${id}`).sort());
       expect([...byHeading.groups]).toEqual(["settings.shortcuts.group.terminal"]);
-      const byName = find("shortcuts", "terminal font size", context({ platform: BROWSER }));
+      const byName = find("shortcuts", "conversation view font size", context({ platform: BROWSER }));
       for (const id of ids) expect([...byName.ids]).toContain(`shortcut.${id}`);
     });
   });
@@ -353,6 +353,15 @@ describe("which section each row is indexed under", () => {
     ]);
   });
 
+  it("finds the message composer row by the Conversation group's heading and not by the Terminals one, and the font size row by the conversation view", () => {
+    const given = context({ platform: DESKTOP, keepAwake: true });
+    const conversation = find("general", "conversation", given);
+    expect([...conversation.ids]).toEqual(["session-composer"]);
+    expect([...conversation.groups]).toEqual(["settings.general.group.conversation"]);
+    expect(find("general", "terminals", given).ids.has("session-composer")).toBe(false);
+    expect([...find("appearance", "conversation view", given).ids]).toEqual(["terminal-font-size"]);
+  });
+
   it("finds the idle terminals row from General and not from Appearance, and the theme and the Markdown style from Appearance and not from General", () => {
     const given = context({ platform: DESKTOP, keepAwake: true });
     expect(find("general", "idle terminals", given).ids.has("auto_close_idle_shell_terminals")).toBe(true);
@@ -363,7 +372,7 @@ describe("which section each row is indexed under", () => {
 
   it("names the General section's groups by its own headings", () => {
     const groups = new Set(SETTINGS_SEARCH_INDEX.general.map((entry) => entry.group));
-    expect(groups).toEqual(new Set([undefined, "settings.general.group.startup", "settings.general.group.window", "settings.general.group.commandLine", "settings.general.group.power", "settings.general.group.terminals", "settings.sort.group"]));
+    expect(groups).toEqual(new Set([undefined, "settings.general.group.startup", "settings.general.group.window", "settings.general.group.commandLine", "settings.general.group.power", "settings.general.group.conversation", "settings.general.group.terminals", "settings.sort.group"]));
   });
 });
 

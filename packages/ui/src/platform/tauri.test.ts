@@ -90,6 +90,14 @@ describe("the host facts", () => {
     }
   });
 
+  it("fall back to what the browser says when the shell does not say what its file drag positions are measured in", () => {
+    const { fileDropPositions: _, ...old } = MAC_HOST;
+    for (const facts of [old, { ...MAC_HOST, fileDropPositions: "points" }]) {
+      reportHost(facts);
+      expect(tauriPlatform().host).toEqual(browserHost());
+    }
+  });
+
   it("decide which capabilities the adapter has: the traffic lights' inset, the material, the menu, the status item, the badge, background running, the updater, the notification pane", () => {
     const mac = tauriPlatform();
     expect(mac.windowChrome?.leftInset()).toBe(MAC_HOST.trafficLightInset);
@@ -996,7 +1004,8 @@ describe("the files dragged over the window", () => {
     expect(tauriPlatform().fileDrop).toBeUndefined();
   });
 
-  it("are reported to the handler with the position in CSS pixels, the shell's physical pixels divided by the device pixel ratio", async () => {
+  it("are reported to the handler with the position in CSS pixels, which a shell measuring in logical points (macOS, Linux) gives as they are", async () => {
+    // On a Retina display, where halving them would hit-test each point at half its distance from the top left corner.
     vi.stubGlobal("devicePixelRatio", 2);
     const handler = vi.fn();
     const stop = tauriPlatform().fileDrop!.listen(handler);
@@ -1006,21 +1015,27 @@ describe("the files dragged over the window", () => {
     dragDrop!({ payload: { type: "drop", paths: ["/Users/u/a.txt", "/Users/u/folder"], position: { x: 10, y: 20 } } });
     dragDrop!({ payload: { type: "leave" } });
     expect(handler.mock.calls.map(([event]) => event)).toEqual([
-      { kind: "over", position: { x: 100, y: 50.5 } },
-      { kind: "over", position: { x: 150, y: 25 } },
-      { kind: "drop", position: { x: 5, y: 10 }, paths: ["/Users/u/a.txt", "/Users/u/folder"] },
+      { kind: "over", position: { x: 200, y: 101 } },
+      { kind: "over", position: { x: 300, y: 50 } },
+      { kind: "drop", position: { x: 10, y: 20 }, paths: ["/Users/u/a.txt", "/Users/u/folder"] },
       { kind: "leave" },
     ]);
     stop();
   });
 
-  it("are positioned as they are where the device pixel ratio is 1", async () => {
-    vi.stubGlobal("devicePixelRatio", 1);
+  it("are reported in CSS pixels by a shell measuring in physical pixels (Windows), divided by the device pixel ratio", async () => {
+    vi.stubGlobal("__TAURI_INTERNALS__", {});
+    reportHost(WINDOWS_HOST);
+    vi.stubGlobal("devicePixelRatio", 1.5);
     const handler = vi.fn();
     const stop = tauriPlatform().fileDrop!.listen(handler);
     await afterQueuedWork();
-    dragDrop!({ payload: { type: "over", position: { x: 33, y: 44 } } });
-    expect(handler).toHaveBeenCalledExactlyOnceWith({ kind: "over", position: { x: 33, y: 44 } });
+    dragDrop!({ payload: { type: "over", position: { x: 300, y: 151.5 } } });
+    dragDrop!({ payload: { type: "drop", paths: ["C:\\Users\\u\\a.txt"], position: { x: 30, y: 60 } } });
+    expect(handler.mock.calls.map(([event]) => event)).toEqual([
+      { kind: "over", position: { x: 200, y: 101 } },
+      { kind: "drop", position: { x: 20, y: 40 }, paths: ["C:\\Users\\u\\a.txt"] },
+    ]);
     stop();
   });
 

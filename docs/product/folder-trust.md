@@ -38,9 +38,9 @@ project's instructions, hooks or MCP servers.
 
 Once Octoboard recognises a confirmation that needs the user — a project session's that no permission covers — the
 session reads as *waiting for the user* and raises its hand everywhere that status is shown or counted (see "The raised
-hand" in `docs/product/session-statuses.md`). Closing the dialog with **Not now**, moving the terminal's cursor or a
+hand" in `docs/product/session-statuses.md`). Closing the dialog with **Not now**, moving the conversation view's cursor or a
 failed attempt to press the confirmation leaves the hand up. It comes down when Octoboard successfully presses the
-confirmation, the agent sends its first hook report, or, for Codex answered in the terminal, Octoboard sees that the
+confirmation, the agent sends its first hook report, or, for Codex answered in the conversation view, Octoboard sees that the
 confirmation has been replaced by the next screen — or, for Grok Build, which may run no hook at all (see "Messages held
 until a session can take them" in `docs/product/message-delivery.md`), sees that the session's screen no longer shows
 the confirmation, however it was answered. The session then shows the agent's last reported status, or its launch status
@@ -69,7 +69,7 @@ and no permission of Octoboard's is recorded for it. How the directory comes to 
 
 A press for a console session is made with the same keys and checks, and reported the same way when it fails, as any
 other confirmation Octoboard presses (see "How a confirmation is pressed" below): a failed press leaves a notice on the
-session and the confirmation for the user to answer in the terminal, the session reading as *waiting for the user*. A
+session and the confirmation for the user to answer in the conversation view, the session reading as *waiting for the user*. A
 go-ahead for a console session's confirmation (`confirm_trust` in the daemon's client protocol) is refused with the
 error code `console_session_trust_not_asked`, whose message says that the application presses a console session's
 trust confirmation without asking.
@@ -107,7 +107,7 @@ Octoboard's own record, not any agent's trust record, and it comes in two forms;
 Because it is shared, agreeing when one agent asks covers a later confirmation from either of the other two in the same
 project. Pressing one agent's confirmation records that agent's trust only; each of the others records its own when its
 own confirmation is pressed. Either form is recorded only after Octoboard's own press of the confirmation has
-succeeded. A confirmation the person answers in the terminal records no permission.
+succeeded. A confirmation the person answers in the conversation view records no permission.
 
 ## The trust dialog
 
@@ -154,7 +154,7 @@ Its buttons:
     that could not be checked in time, the alert says that the project or the folder above it did not respond in time,
     and that the user can untick the folder to trust the project on its own, or try again once the volume responds.
 - **Not now** — also what Escape and the dialog's close button do. Nothing is sent and nothing is
-  recorded; the confirmation stays for the user to answer in the session's terminal. The same session is asked about
+  recorded; the confirmation stays for the user to answer in the session's conversation view. The same session is asked about
   again only if the application reloads its state (a reconnect, or catching up after falling behind) while the
   confirmation is still up, and a later session of the project is asked about again, since the project still has no
   permission.
@@ -174,7 +174,7 @@ in `docs/product/error-alerts.md`) — except for Grok Build when the confirmati
 trust entry into the user's store failed: that alert keeps the failure's own title, "Trust not carried over", the one
 the session notice of that failure has as an error alert (see "Carrying Grok Build's trust record" below). Two outcomes
 differ: the refusal of the folder before anything is pressed keeps the dialog open, and a go-ahead for a confirmation
-that is no longer waiting — already answered, whether from another client, in the terminal or by Octoboard itself —
+that is no longer waiting — already answered, whether from another client, in the conversation view or by Octoboard itself —
 closes the dialog without any message when the box was unticked, since nothing went wrong; with the box ticked it shows
 a message, under the same title, saying the folder was not trusted, because that choice was not carried out.
 
@@ -196,11 +196,11 @@ the daemon alone (see "Which projects it covers" below). A prompt still waiting 
   covering the project becomes trusted;
 - when its project gains the permission;
 - when Octoboard's attempt to press that session's confirmation failed, since it is then left for the user to answer in
-  the terminal, as the notice about the failure says.
+  the conversation view, as the notice about the failure says.
 
 Prompts for other sessions stay queued. Whenever the application reloads its state (a connect, a reconnect, or catching
 up after falling behind), the daemon asks again about every confirmation still waiting, so a prompt the user never saw
-comes back; with no client connected the confirmation simply waits for the user to answer it in the terminal. Once one
+comes back; with no client connected the confirmation simply waits for the user to answer it in the conversation view. Once one
 client has answered, a go-ahead from another changes nothing.
 
 ## How a confirmation is pressed
@@ -230,7 +230,7 @@ for a confirmation that is no longer waiting, and an attempt of Octoboard's to p
 When any check fails the attempt stops without sending the next key and the confirmation is left for the user. A
 session's confirmation is pressed at most once per run, so a failed attempt is not retried; the user is told in a notice
 on the session that Octoboard could not press that agent's confirmation, with the reason, and that they should answer it
-in the terminal. The window shows it as an error alert titled "Could not answer the trust confirmation"; a reason that
+in the conversation view. The window shows it as an error alert titled "Could not answer the trust confirmation"; a reason that
 carries the system's text, such as a failed write to the terminal, keeps that text under **Error details**, and one the
 window has no words for is given as something unexpected having gone wrong. For Claude Code and Codex the confirmation
 counts as pressed once the agent is seen past it after the Enter: its first hook report arrives, or the confirmation is
@@ -249,7 +249,7 @@ For a Grok Build console session, which carries nothing, the press counts once G
 the session's screen is seen no longer to show the confirmation, whichever is first, within about 12 seconds of the
 key. Only a console session's confirmation is pressed with nothing to carry: a Grok Build project session that has
 lost where its entry is carried to — one adopted after a daemon restart whose launch record could not be read, say —
-is not pressed, and the attempt fails with the notice above, leaving the confirmation for the user in the terminal.
+is not pressed, and the attempt fails with the notice above, leaving the confirmation for the user in the conversation view.
 
 **Recognition is limited to the start of a session.** A confirmation is looked for only in the session's own terminal
 output, and only for as long as it can still come up, so the same words appearing later in a session are never taken
@@ -278,12 +278,12 @@ A Grok Build session runs against a per-session Grok home (see "The per-session 
 `docs/product/per-agent-launch-specifics.md`), so the entry Grok writes when its confirmation is accepted lands only in
 that session's copy of the trust store and would be lost with the session. For a project session, once the
 confirmation has been accepted —
-pressed by Octoboard, or answered by the person in the terminal — Octoboard copies exactly that one entry, as Grok wrote
+pressed by Octoboard, or answered by the person in the conversation view — Octoboard copies exactly that one entry, as Grok wrote
 it, into `trusted_folders.toml` in the session's source home, adding it or replacing that folder's entry there, and
 leaving every other entry as it is. It holds the store's lock file, `trusted_folders.toml.lock`, exclusively while it
 reads and writes; Grok takes the same lock before it saves the store, so the two never write at once. Octoboard writes
 only an entry Grok itself wrote, never one of its own. An answer that writes no entry — a decline — changes nothing and
-is not reported. A person's answer in the terminal is carried the same way, so Grok keeps it as Claude Code and Codex
+is not reported. A person's answer in the conversation view is carried the same way, so Grok keeps it as Claude Code and Codex
 keep an answer given in their own terminal, but it records no permission of Octoboard's. A console session carries
 nothing (see "Console sessions' trust confirmations" above): answering it writes nothing to the user's
 `trusted_folders.toml`. A session adopted by a daemon start with its confirmation still up (see "What a daemon start

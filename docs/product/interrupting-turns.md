@@ -14,7 +14,7 @@ ended (see `docs/product/session-statuses.md`), and an interrupted turn leaves t
   refused in prose naming who owns it, as `instruct_session` is, and nothing is sent.
 - **A client, through the daemon's `interrupt_session` request.** It checks no ownership: any session can be named.
 - **The window has no control for it.** The user interrupts a turn by pressing the agent's own key in the session's
-  terminal.
+  conversation view.
 
 ## The call
 
@@ -57,7 +57,7 @@ came (see "Reports as the sign that a turn is running" in `docs/product/program-
 2.1.322 reports and drops the glyphs from its title. When either fails at that moment — the turn has just ended, or the
 terminal does not show it running — nothing is sent and the answer is `interrupted: false`, with a note saying which.
 The same goes for a screen of the agent's own coming up just then, and for anything else being written into the
-session's terminal between the check and the key. None of these is an error.
+session's conversation view between the check and the key. None of these is an error.
 
 Wherever the sections below go by the title showing a turn running or back at the prompt, the same holds: once the
 agent reports its status, its reports say it in place of the title, `working` being a turn running and any other state,
@@ -133,7 +133,7 @@ during an interrupt" below).
   not count as text.
 - Codex leaves its composer empty after an Esc, and nothing is cleared there.
 
-A cancel the user makes in the terminal is left as the agent leaves it; only an interrupt made with
+A cancel the user makes in the conversation view is left as the agent leaves it; only an interrupt made with
 `interrupt_session` clears the input box.
 
 ## After the keys
@@ -194,7 +194,7 @@ into its terminal are counted apart, and each kind gets its own sentence, so bot
   cancel. Once the interrupt has stopped the turn, Octoboard starts the first of its own messages waiting in the queue
   of the session's own conversation, so they run as turns of their own, one after another — unless a message someone
   else queued is ahead of them (see "After a cancelled turn" in `docs/product/message-delivery.md`, which applies to a
-  cancel the user makes in the terminal too). Nothing of this delays the key: the queue is looked at only once the key
+  cancel the user makes in the conversation view too). Nothing of this delays the key: the queue is looked at only once the key
   is in. The note says what starting the queue came to:
   - **started:** how many of Octoboard's messages were waiting in Codex's queue, that they were not part of the
     cancelled turn and now run as turns of their own, one after another, and not to send them again. When the cancel's

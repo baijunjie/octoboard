@@ -6,7 +6,7 @@ What each agent's launch does differently is in `docs/product/per-agent-launch-s
 A session always starts and runs as its agent's CLI would in a plain terminal. What Octoboard adds to a launch — its
 hooks, its MCP server, the role description, the approval mode and the rest of "What is injected on every launch"
 below — is an addition the session can run without: where Octoboard cannot add it, the session starts without it and
-its terminal says so (see `docs/product/launching-without-octoboards-additions.md`). No agent version is refused for being
+its conversation view says so (see `docs/product/launching-without-octoboards-additions.md`). No agent version is refused for being
 unmeasured or old.
 
 ## What Octoboard never modifies
@@ -133,7 +133,7 @@ and project session metadata, and Grok Build's session files and tip cursor.
   `docs/product/sharing-the-default-configuration.md`.
 - **Grok Build's trust entry for a project's folder** — once Grok's own trust confirmation has been accepted in a
   project session: pressed by Octoboard after the user agreed in the trust dialog or under the trust permission the
-  user gave, or answered by the user in the session's terminal. The one entry Grok wrote into its session's copy of
+  user gave, or answered by the user in the session's conversation view. The one entry Grok wrote into its session's copy of
   the trust store is carried, unchanged, into `trusted_folders.toml` in the session's source Grok home, every other
   entry there left as it is (see "Carrying Grok Build's trust record" in `docs/product/folder-trust.md`). Nothing is
   carried for a console session, whose directory is trusted in the session's own copy of the store alone, for that
@@ -516,10 +516,10 @@ environment.** A capture does not complete in three ways, and the failure names 
 
 The launch is not refused for it, whatever starts it — an opening, a resume, an account switch or a change of model
 that relaunches the session: it runs on the last capture Octoboard holds, however old, or,
-with none, on the daemon's own environment as it stands outside any session it was started in. Its terminal's banner
-then carries the standing notice `shell_environment_unavailable` (see `docs/product/standing-session-notices.md`), whose
+with none, on the daemon's own environment as it stands outside any session it was started in. The banner over its
+conversation view then carries the standing notice `shell_environment_unavailable` (see `docs/product/standing-session-notices.md`), whose
 `cause` says which it ran on (`earlier_capture` or `daemon`) and whose `detail` is the capture's failure; it says that
-tools the user's shell setup provides may be missing, and that the terminal works as usual. The checks a launch or an
+tools the user's shell setup provides may be missing, and that the conversation view works as usual. The checks a launch or an
 opening makes beforehand — where the default account's directory is, whether a conversation to resume has a record —
 read the same environment the launch then runs on, as do the checks before an account switch or a resume. The agent's binary is still required: where it is not found on the
 fallback environment's `PATH`, the launch is refused with `binary_not_found` nesting the capture's failure and its
@@ -588,7 +588,7 @@ Besides the terminal type, the variables set over the snapshot are:
 - for a Grok Build session on a host that makes no file links, `GROK_AUTH_PATH`, set to the source home's `auth.json`
   unless the environment snapshot already holds it (see "On a host without file links" in
   `docs/product/per-agent-launch-specifics.md`);
-- for every Grok Build session, `GROK_THEME`, which picks Grok's own colour theme to match the session terminal (see
+- for every Grok Build session, `GROK_THEME`, which picks Grok's own colour theme to match the conversation view (see
   "Grok Build's theme" in `docs/product/per-agent-launch-specifics.md`);
 - for a Grok Build session while Grok Build's Claude compatibility is on, the five `GROK_CLAUDE_*_ENABLED` variables, set
   to `true`, except `GROK_CLAUDE_MCPS_ENABLED`, set to `false` where Octoboard gives Claude Code's MCP servers itself,
@@ -615,8 +615,8 @@ Besides the terminal type, the variables set over the snapshot are:
   git hooks" and "What attribution needs" in `docs/product/branch-responsible-session.md`), and run the revert gate (see
   `docs/product/revert-gate.md`). The key itself is never in the environment, which an agent may write into files of its
   own, and no name among them holds `KEY`, `SECRET` or `TOKEN`, which an agent's filter of secrets strips. A console
-  session gets none of them. A project session that cannot be given them still launches, and its terminal's banner
-  carries the standing notice `session_git_hooks_unavailable`: the branches it creates are not attributed to it and
+  session gets none of them. A project session that cannot be given them still launches, and the banner over its
+  conversation view carries the standing notice `session_git_hooks_unavailable`: the branches it creates are not attributed to it and
   the revert gate does not check its git, while git itself works as usual. Its `cause` says why: `git_too_old` (the
   installed `git`, whose `version` it names, is older than the dispatchers need, and the notice says to update it),
   `user_configuration` (a `GIT_CONFIG_PARAMETERS` the user's shell exports that git rejects) or `other` (no `git`

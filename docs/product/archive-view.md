@@ -1,6 +1,6 @@
 # The archive view
 
-A project's, a console session's or a console's full archive opens in the archive view, over the terminal.
+A project's, a console session's or a console's full archive opens in the archive view, over the conversation view.
 
 **View all** — in a project's or console's "View archive" submenu, or in a focus mode's archived list — opens the
 archive view: **every** archived session of that project, every archived session under that console session (bound to
@@ -31,12 +31,12 @@ first, in place of the relative wording; in a submenu they are part of the item'
 no known archive time shows no time, with no creation-time fallback. The agent icon carries no tooltip in a
 submenu. Focus mode's preview rows are described in "What both views show" in `docs/product/focus-mode.md`.
 
-- It **covers the terminal's area only**: of the right pane only what covers the terminal's area is cleared, so the
-  view shows (see "Clearing what covers the terminal's area" in `docs/product/right-pane-panels.md`). A docked sidebar
-  stays as it is. A sidebar opened over the terminal by a press — at 768 px and below, or where the sidebar cannot dock
+- It **covers the conversation view's area only**: of the right pane only what covers the conversation view's area is cleared, so the
+  view shows (see "Clearing what covers the conversation view's area" in `docs/product/right-pane-panels.md`). A docked sidebar
+  stays as it is. A sidebar opened over the conversation view by a press — at 768 px and below, or where the sidebar cannot dock
   on a device whose primary input cannot hover (see "When the sidebar cannot dock" in
   `docs/product/sidebar-drawer.md`) — is closed when View all opens the view, since it would cover it; a sidebar card
-  revealed by hover is left to its usual dismissal, and arriving at the view by Back or Forward closes no sidebar. The terminal goes on running beneath it and is not resized.
+  revealed by hover is left to its usual dismissal, and arriving at the view by Back or Forward closes no sidebar. The conversation view goes on running beneath it and is not resized.
 - Its header says how many archived sessions there are, over the title "Archived sessions" (for console sessions,
   "Archived console sessions"; for sessions under a console session, "Archived bound sessions"), with **Delete all**
   while there is at least one, and a **Close** button. Which project, console session or console it is for is shown in
@@ -74,7 +74,7 @@ submenu. Focus mode's preview rows are described in "What both views show" in `d
   rows are counted as rows, so an inset row is never shown before the row it is inset under.
 - **Selecting a row** — clicking it, or `Enter` or `Space` on it — selects its session, which closes the view (see
   "Selecting a session" in `docs/product/sidebar.md`): the session is shown still archived, its history in place of its
-  terminal and the card that offers Reopen over it, just as when it is selected from a preview. Selecting it does not
+  conversation view and the card that offers Reopen over it, just as when it is selected from a preview. Selecting it does not
   reopen it. Pressing one of the row's action buttons does not select the row. The row of the selected session is
   marked as selected.
 - **Open in the agent's app** — labelled for the application, as "Open in Claude app" — opens the session's
@@ -109,10 +109,10 @@ from anywhere else, as in "Selecting a session" in `docs/product/sidebar.md`), w
 when another console is made the current one (see "What switching console shows" in `docs/product/console-switcher.md`),
 on a move Back or Forward to a place without it (see `docs/product/navigation-history.md`), and by itself when its
 project, its console session or its console no longer exists. Closing it hands the keyboard focus it held, or focus left
-on nothing, to the terminal once the view has closed, or where the terminal cannot take it, to what takes it in the
-terminal's place: an archived session's history (see "Keyboard focus" in `docs/product/session-history.md`), or, with no
+on nothing, to the conversation view once the view has closed, or where the conversation view cannot take it, to what takes it in the
+conversation view's place: an archived session's history (see "Keyboard focus" in `docs/product/session-history.md`), or, with no
 session selected, the creation action the empty panel offers, else the top bar's first enabled control (see "With no
-session selected" in `docs/product/session-terminal-with-no-session-selected.md`). After a close the user made — every
+session selected" in `docs/product/conversation-view-with-no-session-selected.md`). After a close the user made — every
 way above but the last — the focus ring follows the input that closed it: it shows after a key, and not after a pointer
 press. After the view closed by itself, the ring shows only when the last input was a key (see "The focus ring after a
 focus move the window makes on its own" in `docs/product/moving-focus-between-regions.md`).
@@ -121,15 +121,15 @@ The view slides up from below on opening and slides down on closing, each over 2
 once: selection and navigation do not wait for the animation, and the departing view no longer accepts input or
 keyboard focus. With reduced motion requested by the system, the view opens and closes without animation.
 
-It takes keyboard focus as it opens, so keystrokes stop reaching the terminal it covers. While it is open, nothing it
-covers in the terminal's area — the terminal, an archived session's history, and the covers, cards and bars over them —
+It takes keyboard focus as it opens, so keystrokes stop reaching the conversation view it covers. While it is open, nothing it
+covers in the conversation view's area — the conversation view, an archived session's history, and the covers, cards and bars over them —
 can be focused or reached by assistive technology, so `Tab` from the view's last control does not reach them. Keyboard
-focus in that area as the view opens moves to the view at once. Whatever hands keyboard focus to the terminal while the
+focus in that area as the view opens moves to the view at once. Whatever hands keyboard focus to the conversation view while the
 view is open — a move Back or Forward that leaves focus on nothing, for one (see "Moving back and forward" in
 `docs/product/navigation-history.md`) — puts it on the view itself instead, after a tap too, unless a panel covers the
-terminal's area, maximized or floating over it at 768 px and below (see "Maximizing a panel" and "At 768 px and below:
-one panel floats over the terminal" in `docs/product/right-pane-panels.md`). What the covered area would tell assistive
-technology meanwhile — the sentences of the session terminal's covers and card, its recovered-display note, and the
+conversation view's area, maximized or floating over it at 768 px and below (see "Maximizing a panel" and "At 768 px and below:
+one panel floats over the conversation view" in `docs/product/right-pane-panels.md`). What the covered area would tell assistive
+technology meanwhile — the sentences of the conversation view's covers and card, its recovered-display note, and the
 session history's loading, empty and unavailable states — is told once the view has closed; a failed history is still
 announced as it appears. Focus stays in it after a deletion: when the deletion takes away the control focus was on or
 would go back to — a row's Delete, or Delete all, including a Delete all confirmation that closes by itself because the

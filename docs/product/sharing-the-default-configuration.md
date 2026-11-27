@@ -281,12 +281,12 @@ not restarted; its next step says that the messages were never written to a term
 running, and asks the user to resume the session if it is still needed and send the messages again. The messages were
 never part-written into a terminal, so the notice says nothing of an input line.
 
-**A draft typed but not sent is lost.** Text the user has typed into an idle session's terminal without sending it
+**A draft typed but not sent is lost.** Text the user has typed into an idle session's conversation view without sending it
 cannot be seen by Octoboard, so it does not make the session count as working, and it is lost when the session's
-process is ended for the change; a prompt submitted straight into the terminal in the moment before the session is
+process is ended for the change; a prompt submitted straight into the conversation view in the moment before the session is
 claimed has its turn ended. What is typed once the session has been claimed is not written into it: it waits, goes in
 only if the session is still running when the change lets it go, and is otherwise reported as lost terminal input
-(see "Typing and the mouse" in `docs/product/session-terminal.md`).
+(see "Typing and the mouse" in `docs/product/conversation-view.md`).
 
 **A change stopped before it records its choice keeps the earlier failure.** The account's last `failure` stays as it
 was while a change waits or stops sessions, and after one refused or stopped before its choice is recorded; it is
@@ -375,7 +375,7 @@ it is being signed in, and `account_still_sharing` that sharing cannot be turned
 working or it is being signed in; both ask to wait for the working sessions to finish and any sign-in to end, then to
 try again; `account_sharing_in_progress` asks to wait for the change to finish, saying that its progress is shown at
 the account's switch; `sharing_session_did_not_stop` names the session that did not stop in time, says sharing was
-not changed, and asks to try again, ending that session in its terminal first if it keeps running.
+not changed, and asks to try again, ending that session in its conversation view first if it keeps running.
 
 ## The account's sharing state
 

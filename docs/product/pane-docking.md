@@ -1,16 +1,16 @@
 # Pane docking and resizing
 
-The sidebar and right pane can take columns beside the agent terminal or float over it. The window's chrome and
+The sidebar and right pane can take columns beside the conversation view or float over it. The window's chrome and
 other regions are in `docs/product/window-layout.md`.
 
 ## Docking capacity
 
-Above **768 px**, docking depends on the panes actually shown. The terminal keeps **400 px**, the rail **48 px**, and
+Above **768 px**, docking depends on the panes actually shown. The conversation view keeps **400 px**, the rail **48 px**, and
 the sidebar and each right-pane card keep **260 px** of usable width. The right group also reserves **16 px** of outer
 gaps and, with two columns, **10 px** between them. One or two open cards need at least one column; three or four need
 two columns (see "Opening and closing panels" in `docs/product/right-pane-panels.md`).
 
-- Above **768 px**, the sidebar can dock: the rail, sidebar and terminal fit their minimum widths. Its saved docking
+- Above **768 px**, the sidebar can dock: the rail, sidebar and conversation view fit their minimum widths. Its saved docking
   choice takes priority over the right group; insufficient space for both makes the right group float while the sidebar
   stays docked.
 - With the sidebar hidden or floating, a right group of one or two cards can also dock above **768 px**, and one of
@@ -25,43 +25,43 @@ its remembered docking choice; it is restored when space allows. The two sides c
 
 At **768 px and below**, the rail comes in with the floating sidebar and only one right panel floats at a time (see "At
 768 px and below: the rail comes in with the sidebar" in `docs/product/sidebar-drawer.md` and "At 768 px and below: one
-panel floats over the terminal" in `docs/product/right-pane-panels.md`).
+panel floats over the conversation view" in `docs/product/right-pane-panels.md`).
 
 ## Pane widths
 
 | Pane | Default | Range the user can choose |
 |---|---|---|
 | Sidebar | 280 px | 260–480 px |
-| Docked right pane | 420 px | from 276 px up to the space available beside the terminal; at least 546 px with three or four cards |
-| Terminal | everything left over | never below 400 px (about 40 columns) |
+| Docked right pane | 420 px | from 276 px up to the space available beside the conversation view; at least 546 px with three or four cards |
+| Conversation view | everything left over | never below 400 px (about 40 columns) |
 
 The right pane's width includes the gaps around its cards (see "The panel cards" in
 `docs/product/right-pane-panels.md`). The sidebar and the right pane are drawn at the width the user chose (see
 "Resizing the sidebar and the right pane" below), subject to the effective minimums below and automatic adjustments when
 opening or closing panels changes the number of columns (see "Opening and closing panels" in
-`docs/product/right-pane-panels.md`). Extra width a wider window frees goes to the terminal. The right pane has one
+`docs/product/right-pane-panels.md`). Extra width a wider window frees goes to the conversation view. The right pane has one
 width, whoever owns it.
 
 **The docked right pane has no fixed maximum width.** It can widen to the window's width less the **48 px rail**,
-the displayed width of the docked sidebar while shown, and the terminal's **400 px** minimum. A hidden or floating
+the displayed width of the docked sidebar while shown, and the conversation view's **400 px** minimum. A hidden or floating
 sidebar reserves no width.
 
-**The terminal always keeps its 400 px.** Where the window cannot afford every pane its chosen width, the right pane
+**The conversation view always keeps its 400 px.** Where the window cannot afford every pane its chosen width, the right pane
 gives up width first, down to its effective minimum, and only then the sidebar, down to 260 px. Three or four cards
 require a 546 px right pane: two 260 px columns, their 10 px gap and 8 px at each outer edge. These bounds do not
 rewrite the width preference. When the window widens again, each pane gets its chosen width back, including any
 current automatic column-width adjustment in the right pane.
 
 A sidebar the user has hidden takes no width at all once it is hidden, and neither does one only floating in: its
-width goes to the terminal. While the sidebar's docked column is easing closed, it still takes the width it has
+width goes to the conversation view. While the sidebar's docked column is easing closed, it still takes the width it has
 reached (see "Hiding the sidebar" below). A right pane with none of its panels open, or with no owner, is not in the
 row, takes no width and stops holding back the sidebar's width; a floating right group or a mobile panel takes none
 either.
 
-Anything that changes the terminal's size — resizing the window, resizing a pane, hiding or showing the sidebar, the
+Anything that changes the conversation view's size — resizing the window, resizing a pane, hiding or showing the sidebar, the
 right pane coming or going as its first panel opens or its last closes or with its owner — resizes the agent's
 terminal (see "The character grid and its size" in `docs/product/terminal-output-scrollback-and-size.md`). A panel
-floating over the terminal, alone or as a whole floating group, coming or going does not.
+floating over the conversation view, alone or as a whole floating group, coming or going does not.
 
 ### Resizing the sidebar and the right pane
 
@@ -73,7 +73,7 @@ edge:
   both scrollbars, drawn on hover and keyboard focus as a line along the whole edge;
 - the **floating sidebar's** in the 8 px gap outside its inner edge, drawn as the same grip as the right pane's;
 - the **right pane's** drawn as a **grip**, a short rounded bar in the middle of the handle's height. Its nearest
-  edge stays 3 px outside the cards' inner edge, docked and floating alike. While docked it shares the terminal's
+  edge stays 3 px outside the cards' inner edge, docked and floating alike. While docked it shares the conversation view's
   existing gutter; while floating it sits in the 8 px gap beside the cards. It is light grey while the pointer or
   keyboard focus is on the handle, and strong only while it is pressed or dragged. While a mouse pointer rests on it,
   a tooltip saying "Resize" opens beside the grip, toward the pane. It is named "Resize panel area". The floating
@@ -90,7 +90,7 @@ The handles work the same way:
   right-to-left language, where the panes have swapped sides), by 16 px, by 64 px with Shift held; Home sets the pane's
   minimum, and End the widest the window currently allows. While it has keyboard focus the docked sidebar's handle
   is drawn as a solid accent-coloured bar with a focus ring around it, and a grip shows with a focus ring around the
-  handle. Pressing the handle with the mouse does not take keyboard focus off the terminal, and while it is dragged
+  handle. Pressing the handle with the mouse does not take keyboard focus off the conversation view, and while it is dragged
   the pointer shows the resize cursor wherever it is.
 - The separators between stacked panel cards take 24 px for the pointer, centred on their gap and reaching into the
   cards' edges where the gap is narrower.
@@ -104,10 +104,10 @@ docked column is easing and at 768 px and below. The floating sidebar uses the s
 The right pane's handle is available while docked and while its whole group floats, including when it floats
 automatically. It remains reachable at the floating group's inner edge and changes the group's total width. It is
 absent for a mobile panel and a column folded away under a maximized panel (see "Maximizing a panel" in
-`docs/product/right-pane-panels.md`). Its pointer target is 14 px wide while docked, sharing the terminal's existing
+`docs/product/right-pane-panels.md`). Its pointer target is 14 px wide while docked, sharing the conversation view's existing
 gutter directly outside the cards' inner edge without adding spacing. While floating, its pointer target is 24 px
 wide, centred on the 8 px gap outside the cards' inner edge. Resizing a floating sidebar or right group keeps it
-revealed throughout the drag and does not resize the agent terminal.
+revealed throughout the drag and does not resize the conversation view.
 
 **A floating right pane can widen to the sidebar's content-side edge**, keeping the cards' usual insets. Its maximum
 total width is the window's width less the **48 px rail** and the width of the docked sidebar while shown. With the
@@ -124,10 +124,10 @@ allow.
 
 When the sidebar can dock, the sidebar toggle in the top bar hides and shows the docked sidebar. The sidebar is shown by
 default, and **whether it is hidden is remembered per client**, the same way as the panes' widths. Hiding it hands
-its width to the terminal. The right pane has a separate remembered docking choice (see "Floating a panel in" in
+its width to the conversation view. The right pane has a separate remembered docking choice (see "Floating a panel in" in
 `docs/product/right-pane-panels.md`).
 
-Hiding the sidebar while it holds keyboard focus — a sidebar row reached with Tab, say — moves focus to the terminal,
+Hiding the sidebar while it holds keyboard focus — a sidebar row reached with Tab, say — moves focus to the conversation view,
 or to the top bar when no session is selected.
 
 When the sidebar can dock, hiding or showing the docked sidebar eases its column over **200 ms**. Where the system asks
@@ -139,13 +139,13 @@ During the ease the sidebar stays a full-height column, from below the top bar t
 that banner is shown, and does not become the rounded card in "A hidden pane floats in on hover" below. Its contents
 stay at the width the open column is drawn at, including where the window is holding that width back (see "Pane
 widths" above), anchored against the rail. The inner edge covers them as the column closes and uncovers them as it
-opens, so the text does not reflow. The shadow the terminal's area casts over the sidebar follows the column's inner
+opens, so the text does not reflow. The shadow the conversation view's area casts over the sidebar follows the column's inner
 edge through the ease and is gone once the column has closed. A hover card comes up only once the column has closed.
 
-As the sidebar's column closes, the width it gives up goes to the terminal. When the right pane is docked and had been
+As the sidebar's column closes, the width it gives up goes to the conversation view. When the right pane is docked and had been
 held below the width the user chose, it can grow into that room as the room appears. Showing the sidebar limits the
 right pane again as soon as the sidebar is shown, when the window cannot afford both panes their chosen widths, and
-the opening column takes its own width from the terminal as it eases open. The terminal is not refitted while the
+the opening column takes its own width from the conversation view as it eases open. The conversation view is not refitted while the
 column moves: it keeps its size through the ease and is fitted once the column comes to rest (see "The character grid
 and its size" in `docs/product/terminal-output-scrollback-and-size.md`).
 
@@ -181,11 +181,11 @@ above).
   height**, over **240 ms**, with the same `cubic-bezier(0.2, 0, 0, 1)` easing as switching consoles. The whole card
   fades and rises together — its edge, fill, shadow and content. Neither slides horizontally. Where the system asks for
   reduced motion, they appear at once. Each uses the pane's chosen width within its current limits (see "Resizing the
-  sidebar and the right pane" above), with a shadow and no dimming behind it. It overlays the terminal, so **the
-  terminal is not resized** and the agent is sent no size change. - The **sidebar's card** keeps an 8 px gap from the
+  sidebar and the right pane" above), with a shadow and no dimming behind it. It overlays the conversation view, so **the
+  conversation view is not resized** and the agent is sent no size change. - The **sidebar's card** keeps an 8 px gap from the
   rail, from the top bar and from the window's bottom (or the connection banner), never drawn over the rail. - The
   **right pane's card** keeps 8 px from the top bar, from the window's end edge, from the window's bottom (or the
-  connection banner), and on the terminal's side. - A card's own headers are 8 px shorter
+  connection banner), and on the conversation view's side. - A card's own headers are 8 px shorter
   than the docked sidebar's — the 8 px gap, the card's edge taking no space — so the line under a header stays level
   across the panel (see "The window chrome and the content panel" in `docs/product/window-layout.md`).
 - **How it goes away**: 200 ms after the pointer has left it, the card fades out while sinking back by 4% of its height
@@ -203,7 +203,7 @@ above).
   field holding text (the project pane's change filter) it only clears the field, and the next one sends the pane away.
   Inside a shell terminal of the Terminal panel `Escape` goes to the shell and never sends the pane away (see "The shell
   terminal" in `docs/product/terminal-panel.md`). A floating pane that holds keyboard focus as it goes away hands focus
-  to the terminal, except a floating right pane that goes because the pane's column takes its place — a panel docked, a
+  to the conversation view, except a floating right pane that goes because the pane's column takes its place — a panel docked, a
   maximized panel restored (see "Maximizing a panel" in `docs/product/right-pane-panels.md`): focus is then not moved. A
   floating sidebar previewing a console that is deleted goes away as if the pointer had left that console's avatar.
 - **What keeps it up**, whatever the pointer does: keyboard focus inside it, an open menu, a dialog or a resize drag. A
@@ -223,14 +223,14 @@ above).
 
 ## Floating pane widths
 
-Above **768 px**, floating panes take no width from the terminal. Only one floating side is revealed at a time, without
-changing the terminal's size; the other side can remain docked. The right group uses the remembered total width and the
+Above **768 px**, floating panes take no width from the conversation view. Only one floating side is revealed at a time, without
+changing the conversation view's size; the other side can remain docked. The right group uses the remembered total width and the
 automatic adjustments in "Opening and closing panels" in `docs/product/right-pane-panels.md`, within the floating bounds
 in "Resizing the sidebar and the right pane" above. Its minimum is **546 px with three or four cards**, and **276 px
 with one or two cards**: a 260 px column and two 8 px outer gaps. These bounds do not rewrite the remembered width. The
 group retains its column-width and panel-height handles as well as its total-width handle.
 
-**At 768 px and below**, only one right-pane panel floats at a time, or the sidebar with its rail. The terminal has no
+**At 768 px and below**, only one right-pane panel floats at a time, or the sidebar with its rail. The conversation view has no
 minimum width and keeps the content panel's whole width, so the row never scrolls sideways. See "At 768 px and below:
-one panel floats over the terminal" in `docs/product/right-pane-panels.md` and "At 768 px and below: the rail comes in
+one panel floats over the conversation view" in `docs/product/right-pane-panels.md` and "At 768 px and below: the rail comes in
 with the sidebar" in `docs/product/sidebar-drawer.md`.

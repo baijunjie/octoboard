@@ -54,7 +54,7 @@ the sidebar's header carries (see "The console header" in `docs/product/sidebar.
 
 **The current console is remembered per client**, in that client's own browser storage, as the panes' widths are
 (see "Resizing the sidebar and the right pane" in `docs/product/pane-docking.md`). A remembered console that no
-longer exists falls back to the first console. Switching console switches the terminal's area and the right pane with
+longer exists falls back to the first console. Switching console switches the conversation view's area and the right pane with
 it (see "What switching console shows" below). Selecting a session anywhere switches the sidebar to that session's
 console (see "Selecting a session" in `docs/product/sidebar.md`).
 
@@ -64,12 +64,12 @@ Making another console the current one — pressing its avatar, a press inside t
 that console (see "Previewing a console from the rail" below), or a console created from this window appearing —
 switches the whole window to that console, not only the sidebar:
 
-- **The terminal's area shows the session last selected in that console**, the way Back and Forward show a place: an
+- **The conversation view's area shows the session last selected in that console**, the way Back and Forward show a place: an
   interrupted session is shown without being resumed, and an archived one is shown still archived, not reopened (see
   "Selecting a session" in `docs/product/sidebar.md` for what selecting does instead). With no session remembered for
-  the console, or with the remembered one no longer existing, nothing is selected, and the terminal's area shows its
+  the console, or with the remembered one no longer existing, nothing is selected, and the conversation view's area shows its
   empty state for that console (see "With no session selected" in
-  `docs/product/session-terminal-with-no-session-selected.md`); a console just created always shows that.
+  `docs/product/conversation-view-with-no-session-selected.md`); a console just created always shows that.
 - **The right pane goes to that session's own owner** — a console session with its report panel, a project session's
   project with its Files panel — and with nothing selected there is no right pane (see "What the right pane shows" in
   `docs/product/window-layout.md`).
@@ -100,11 +100,11 @@ on its avatar is a **preview**:
   history all stay as they were.
 - **A press anywhere inside the floating sidebar**, with any mouse button, makes the previewed console the current one,
   and the press then goes on to do what it does there — select a row, open a menu, start a dialog. Pressing the avatar
-  itself makes it current too, as always. Such a press closes an open archive view at once, but the terminal's area and
+  itself makes it current too, as always. Such a press closes an open archive view at once, but the conversation view's area and
   the right pane change only **once the press has ended**, and to what the press chose itself where it chose something:
   a session the press selected is shown, with its own pane; otherwise the console's remembered session is shown as
   described in "What switching console shows" above. A press that only gave the right pane to something, as Open panel
-  in a project's action menu does, still brings the remembered session into the terminal's area, and the right pane
+  in a project's action menu does, still brings the remembered session into the conversation view's area, and the right pane
   keeps what the press gave it. In the window's history the console change together with the press's selection, or with
   the remembered session shown at its end, counts as one visit (see "What counts as a place" in
   `docs/product/navigation-history.md`).

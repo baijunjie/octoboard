@@ -3,7 +3,7 @@
 Every text one session writes into another session, and every text Octoboard writes into a session, on a session's
 behalf or of its own, **opens with a header** saying who it comes from, how that sender stands to the receiving session,
 and what the text is — except the brief a session is started with, whose sender its role description names. What the
-user types or pastes into a session's terminal has **no header**: that absence is how a
+user types or pastes into a session's conversation view has **no header**: that absence is how a
 session tells the user's own words from everything else that reaches it.
 
 A header is framing, not enforcement: it is text in the receiving session's input like the rest, and how a model acts

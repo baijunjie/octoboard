@@ -8,7 +8,7 @@ A session's status follows the hook events its agent reports (see "What the stat
 and Octoboard reads them from somewhere else instead: the agent's own record of the conversation, or its terminal title
 or the status it reports in its terminal.
 This doc covers each of those cases, what Octoboard reads for it, and where that reading fails. They apply whoever
-caused them: a cancel the user makes in the terminal and one an owner's `interrupt_session` makes (see
+caused them: a cancel the user makes in the conversation view and one an owner's `interrupt_session` makes (see
 `docs/product/interrupting-turns.md`) are recovered the same way. Each ending recovered here leaves the session *paused*
 (see "Paused" in `docs/product/session-statuses.md`).
 
@@ -89,7 +89,7 @@ has for the session from then on, whether the session reads *working* or at its 
 draft like one the user typed (see `docs/product/draft-preservation.md`): where the agent's native stash is used, it
 is set aside around the message and put back after; otherwise the message waits out the draft protection grace period,
 and then the text is cleared from the input box before the message goes in, the user being sent the text it held. A cancel made by `interrupt_session` clears that text first (see "The input box
-afterwards" in `docs/product/interrupting-turns.md`); a cancel the user makes in the terminal is left as the agent
+afterwards" in `docs/product/interrupting-turns.md`); a cancel the user makes in the conversation view is left as the agent
 leaves it.
 
 - **When the watches run.** Both start each time a hook event moves the session into *working* — a submitted prompt, or
@@ -184,7 +184,7 @@ What follows the move:
 - The prompt Grok put back in its composer stays there, and for a message Octoboard writes from then on it is a draft
   like one the user typed (see `docs/product/draft-preservation.md`). A cancel made by `interrupt_session` clears it
   first (see "The input box afterwards" in
-  `docs/product/interrupting-turns.md`); a cancel the user makes in the terminal is left as Grok leaves it.
+  `docs/product/interrupting-turns.md`); a cancel the user makes in the conversation view is left as Grok leaves it.
 - The agent's process is still running, so the session is at its prompt, *paused*, and not *interrupted*.
 
 How the watch is kept to the right turn:
@@ -262,7 +262,7 @@ reported at once as above.
   owner gets the usual synthesised report (see "When a session does not report" in
   `docs/product/reporting-to-owners.md`).
 
-**Ending a wait without a word.** A turn of the session starting — the user submitting a prompt in its terminal, say —
+**Ending a wait without a word.** A turn of the session starting — the user submitting a prompt in its conversation view, say —
 or a message being queued for it, such as an owner's instruction, ends the wait: no retry is sent and the owner hears
 nothing more of that failure. The session is at work again, and that turn is reported on as usual; the count stays for
 that turn's end to settle.

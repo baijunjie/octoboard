@@ -83,7 +83,8 @@ fn held_notice() -> crate::protocol::Notice {
         held_code(),
         format!(
             "Messages {} wrote for this session are waiting, because Codex is not taking them \
-             yet. They go in once it does; nothing is written into the terminal meanwhile.",
+             yet. They go in once it does; nothing is written into the conversation view \
+             meanwhile.",
             crate::APP_NAME
         ),
         &[],

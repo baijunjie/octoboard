@@ -77,14 +77,14 @@ as well as sessions started by the owner.
 - Sessions outside those bindings are not touched. Ending an owner's process for an account switch archives
   nothing (see `docs/product/switching-session-accounts.md`).
 
-**Resuming** an interrupted session happens by selecting it, or by pressing "Resume" on its terminal's card (see
-"Resuming on selection, and the card" in `docs/product/session-terminal-interrupted-and-archived-sessions.md`, which
+**Resuming** an interrupted session happens by selecting it, or by pressing "Resume" on its conversation view's card (see
+"Resuming on selection, and the card" in `docs/product/conversation-view-of-interrupted-and-archived-sessions.md`, which
 also names the two ways of showing an interrupted session that do not resume it), or, for a project session, by giving
 its conversation's session ID in the session dialog's **Resume conversation** tab (see "Resuming or going to a session
 of this project from the tab" in `docs/product/resuming-a-conversation-by-its-session-id.md`). **Reopening** an archived
 session is the same relaunch, but selecting an archived session does not do it: the session is shown, still archived,
-with its history in place of its terminal (see `docs/product/session-history.md`), and is reopened by pressing "Reopen"
-on its terminal's card, in a focus mode's archived-row action menu (see "What both views show" in
+with its history in place of its conversation view (see `docs/product/session-history.md`), and is reopened by pressing "Reopen"
+on its conversation view's card, in a focus mode's archived-row action menu (see "What both views show" in
 `docs/product/focus-mode.md`), in the archive view (see "The archive view" in `docs/product/archive-view.md`), or, for a
 project session, by giving its conversation's session ID in the session dialog's **Resume conversation** tab (see
 "Reopening an archived session from the tab" in `docs/product/resuming-a-conversation-by-its-session-id.md`). Each
@@ -120,8 +120,8 @@ by its conversation's session ID, with `request_resume_session` (see
   refusals: a pinned account directory that no longer exists is still refused as in the bullet above
   (`config_dir_unreachable`). A record that was looked for everywhere and not found, without that being proof (see
   "When a conversation can no longer be resumed" below), resumes with the agent's own resume of the conversation, and
-  the session's terminal banner carries the standing notice `conversation_record_not_found`, saying the record was not
-  found and the agent was asked to resume anyway, what it finds being shown in the terminal (see
+  the banner over the session's conversation view carries the standing notice `conversation_record_not_found`, saying the record was not
+  found and the agent was asked to resume anyway, what it finds being shown in the conversation view (see
   `docs/product/standing-session-notices.md`).
 - **A Codex conversation that Codex itself archived is brought back first.** When the session's rollout is only in the
   account's `archived_sessions/`, Octoboard runs `codex unarchive` for it under the session's account, then resumes it.
@@ -176,7 +176,7 @@ holder kept running and the start adopted (see "Starting up" in `docs/product/ap
 own, every session that is interrupted by then: the ones the previous run had a process for when it ended and that no
 holder kept running, however it ended (a quit, a termination signal, the system ending the user's session, or a crash
 or restart whose holder did not survive or was not taken over), and the ones already
-interrupted before, whether a session whose agent the user quit in its terminal, one an earlier run left or one whose
+interrupted before, whether a session whose agent the user quit in its conversation view, one an earlier run left or one whose
 resume failed. An archived session is not among them, and neither is an adopted one, which never stopped, nor one a
 process holder the start cannot connect to may still run, which stays claimed (see "A holder that cannot be connected
 to" in `docs/product/process-holders.md`); while such a holder may run a session the daemon has no record of placing,
@@ -197,7 +197,7 @@ on later resumes nothing until the next start. The daemon does this whichever cl
 
 Nothing records why a session is interrupted, so none of this depends on how the previous run ended: a session still
 starting when the run ended, or one a quit mid-burst never got to, is simply interrupted at the next start like any
-other. In return, a session whose agent the user quit in its terminal, or one whose resume failed, is resumed again at
+other. In return, a session whose agent the user quit in its conversation view, or one whose resume failed, is resumed again at
 the next start while the setting is on; the user archives a session they do not want back.
 
 ### When a conversation can no longer be resumed

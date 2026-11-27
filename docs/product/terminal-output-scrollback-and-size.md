@@ -1,6 +1,6 @@
 # Terminal output, scrollback and size
 
-How the session terminal (see `docs/product/session-terminal.md`) is attached to and receives its output, what
+How the conversation view (see `docs/product/conversation-view.md`) is attached to and receives its output, what
 scrollback it shows, and how its size and colours are set.
 
 ## Attaching and scrollback
@@ -15,7 +15,7 @@ scrollback it shows, and how its size and colours are set.
   cursor, disabled line wrap), the cursor style the agent chose and the window title. Attaching covers selecting a
   session, reconnecting and reloading the window. The terminal itself keeps 10,000 lines of scrollback. An interrupted
   session shows the saved preview described in "The saved terminal preview" in
-  `docs/product/session-terminal-interrupted-and-archived-sessions.md`; an archived one shows its history instead.
+  `docs/product/conversation-view-of-interrupted-and-archived-sessions.md`; an archived one shows its history instead.
 - **A newly attached or reconnecting terminal therefore shows the agent's exact current screen however much output it
   has written**, and a full-screen agent stays full-screen and keeps answering the mouse, the wheel included. Its
   scrollback is the daemon's parsed scrollback, up to 10,000 rows. Lines the output wrapped stay joined, so they reflow
@@ -55,11 +55,11 @@ scrollback it shows, and how its size and colours are set.
 
 - The character grid has a 14px base gutter on each physical side, in either reading direction. The right gutter is
   the terminal's internal scrollbar area, reserved even while the scrollbar is hidden or the agent uses a full-screen
-  interface; it has no additional outer padding. Docked panels add no extra gap beside the terminal, and resize handles
+  interface; it has no additional outer padding. Docked panels add no extra gap beside the conversation view, and resize handles
   add no terminal padding. Any space left after fitting whole character columns is shared between the two sides.
-- Whatever changes the terminal pane's size resizes the agent's terminal: resizing the window, resizing the sidebar or
+- Whatever changes the conversation view's size resizes the agent's terminal: resizing the window, resizing the sidebar or
   the right pane, hiding or showing the sidebar, and the right pane coming or going as its panels open and close all do;
-  a pane floating in or the sidebar's drawer opening over the terminal does not (see `docs/product/pane-docking.md` and
+  a pane floating in or the sidebar's drawer opening over the conversation view does not (see `docs/product/pane-docking.md` and
   `docs/product/sidebar-drawer.md`).
   The screen follows at once (except while a resize handle is dragged or a docked column eases, below), but the agent
   is told the new size only once it has held still for about 120 ms, and only when it differs from the size the agent
@@ -68,12 +68,12 @@ scrollback it shows, and how its size and colours are set.
   another client shows the same terminal; one made in a window the user is not in waits while another client showing
   the same terminal is more recently active, until this one is again (see "The terminal's size" in
   `docs/product/terminals-on-several-clients.md`). The
-  window has a minimum size, sized so that the sidebar, the terminal and the right pane all stay usable side by
+  window has a minimum size, sized so that the sidebar, the conversation view and the right pane all stay usable side by
   side — see "The window's minimum size" in `docs/product/window-layout.md`.
 - While any pane-width, panel-height or column-width handle is being dragged, the terminal keeps its grid size and
   continues showing the agent's output. After the drag ends, a shown terminal whose area changed is fitted once to
   its current area; a terminal whose area did not change needs no fit. Resizing a floating sidebar therefore leaves
-  the agent terminal's grid unchanged. A hidden terminal fits when it is shown. The agent is told a changed size
+  the conversation view's grid unchanged. A hidden terminal fits when it is shown. The agent is told a changed size
   with the same delay as above.
 - While the docked sidebar's column is easing open or closed (see "Hiding the sidebar" in
   `docs/product/pane-docking.md`), the terminal's grid keeps the size it had when the ease began, and is fitted to its

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { opencode } from "./opencode";
 import { served } from "./opencode.fixture";
 import { providerColour, providerMark, providerPresentation } from "./registry";
+import { expectConversationViewNotices } from "../test/conversationViewNotices";
 
 describe("the OpenCode presentation module", () => {
   it("is the registered module of its id, and draws its mark in one path with the text colour as its fill", () => {
@@ -128,4 +129,8 @@ describe("the OpenCode presentation module", () => {
     expect(served.settings.map((setting) => setting.id)).toEqual(["approval_mode", "claude_compatibility"]);
     expect(served.quota_windows.kinds).toEqual([]);
   });
+});
+
+it("calls the agent's terminal the conversation view in its notices, in every language the module carries", () => {
+  expectConversationViewNotices(opencode.messages, ["provider.opencode.version_unmeasured"]);
 });

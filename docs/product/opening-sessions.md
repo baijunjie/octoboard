@@ -1,6 +1,6 @@
 # Opening a session
 
-New console session from the console header, the console sessions section's empty row, and the terminal's offer of the
+New console session from the console header, the console sessions section's empty row, and the conversation view's offer of the
 same action open a dialog before anything is launched. New session under a project opens the same dialog for that
 project. The sidebar's **+** buttons can also open a session without the dialog, on the values the dialog would open on;
 see "Opening a session with defaults" below.
@@ -55,13 +55,13 @@ A dialog without tabs, and the **New conversation** tab, offer these fields in t
   over it as it passes over a used-up account; and when the chosen account is one all the same, the field says under its
   pickers that its sharing is being changed, to choose another account or wait, and the dialog cannot be submitted until
   then. An account that is not logged in (see "An account that is not logged in" in `docs/product/account-quotas.md`) is
-  listed and can be picked, since the reading may be wrong and the user is at the session's terminal to log in: a short
+  listed and can be picked, since the reading may be wrong and the user is at the session's conversation view to log in: a short
   note under its name reads "Not logged in", and its description says it was last read as logged out and that a session
   may ask to log in. The field still passes over it as it passes over a used-up account; when the chosen account is one
   all the same — the user picked it, every account of the agent is one, or a reading arrives while the dialog is open —
   nothing is marked invalid and the dialog can be submitted, and a warning under the pickers says that the account was
   last read as logged out, that the session opens all the same and its agent may ask to log in, and to log in in the
-  terminal if it does, or to choose another account. The session then opens and says so in its terminal (see "When the
+  conversation view if it does, or to choose another account. The session then opens and says so in its conversation view (see "When the
   agent or the account cannot open a session" below). A turned-off
   account (see "Turning an account off" in `docs/product/agent-accounts.md`) is not listed, and the field passes over it
   as it passes over a used-up account. When the agent has no usable account, the field passes over an account that is
@@ -94,7 +94,7 @@ A dialog without tabs, and the **New conversation** tab, offer these fields in t
   releases the session, leaving it independent; see `docs/product/changing-session-owners.md`. A session the console
   session itself starts is always bound to it, and one a project session starts is bound to that project session; one
   started on another session's request is bound to nobody; see "Which sessions an owner drives" in
-  `docs/product/hub-orchestration.md`. The choice is offered from the project list and the terminal's **New session**
+  `docs/product/hub-orchestration.md`. The choice is offered from the project list and the conversation view's **New session**
   offer outside focus mode. Opened from a project's focus mode the dialog has no such field and the session is always an
   independent project coordinator; opened from a console session's focus mode it has none either, and shows a line
   saying the session reports to that console session instead, which is the binding it gets (see
@@ -123,8 +123,8 @@ localized default explicitly when no custom name was entered.
 
 **Every new session is listed at once as *starting*,** before its agent has been launched, and the launch goes on behind
 it (see "The launch environment" in `docs/product/launching-agents.md`). The dialog does not wait for the launch: it
-closes as soon as the session is recorded, and the session's terminal says it is starting until the agent is up (see
-"Loading" in `docs/product/session-terminal-reconnecting-and-loading.md`). A refusal that can be known before anything
+closes as soon as the session is recorded, and the session's conversation view says it is starting until the agent is up (see
+"Loading" in `docs/product/conversation-view-reconnecting-and-loading.md`). A refusal that can be known before anything
 is recorded — an unknown owner, an unavailable agent or one that is not added, a turned-off account or one not logged
 in, a model the agent does not offer, the refusals about a conversation to resume (see "Opening a new session on a found conversation" in
 `docs/product/resuming-a-conversation-by-its-session-id.md`) — is still shown while the dialog is open, in an error
@@ -134,7 +134,7 @@ but the agent's call, or the approval, is answered only once the launch has sett
 it fails.
 
 The dialog takes no task: once up, a session the user opens by hand is in *awaiting instructions*, sitting at the
-agent's prompt, and is given its work by typing into its terminal; one opened on a found conversation is *done* instead,
+agent's prompt, and is given its work by typing into its conversation view; one opened on a found conversation is *done* instead,
 since it has a conversation from the start (see "Done, awaiting instructions and child sessions working" in
 `docs/product/session-statuses.md`). Only a session started with `open_session` — by a
 console session or a project session — or on another session's request that the user approved is handed an opening
@@ -153,7 +153,7 @@ fallback environment where the user's shell environment could not be captured, w
 in `docs/product/launching-agents.md`), or another of the refusals in "What refuses a launch" in
 `docs/product/launching-without-octoboards-additions.md` — the *starting* session is removed again and no session is left behind. What only
 keeps Octoboard's additions from the launch refuses nothing: the session starts without them and says so in its
-terminal (see the same doc). For a session opened from the dialog, or with defaults (see "Opening a session with defaults" below), the
+conversation view (see the same doc). For a session opened from the dialog, or with defaults (see "Opening a session with defaults" below), the
 failure is reported in an error alert titled "Could not start the session", whose first line names the session, and
 which gives the reason, worded from the failure's own code in the UI's language, with any raw text the cause carried
 under **Error details** (see "The error alert" in `docs/product/error-alerts.md`); for an agent binary not found on a
@@ -175,11 +175,11 @@ open a session with defaults (see "Opening a session with defaults" below). The 
 reason and icon as the console sessions section, replacing the offer to create its first session. Where the window
 says why:
 
-- when some supported agent is installed, or not yet determined unavailable, but none of those is added, the terminal's
+- when some supported agent is installed, or not yet determined unavailable, but none of those is added, the conversation view's
   empty panel, where it would otherwise offer a new session, says that no agent is added and offers **Add agent** (see
-  "A console with nothing in it" in `docs/product/session-terminal-with-no-session-selected.md`); the console sessions
+  "A console with nothing in it" in `docs/product/conversation-view-with-no-session-selected.md`); the console sessions
   section and a project's empty row, with room for less, say only that no agent is added, beside a bot icon;
-- when every agent has been determined unavailable, the terminal's empty panel, where it would otherwise offer a new
+- when every agent has been determined unavailable, the conversation view's empty panel, where it would otherwise offer a new
   session, says that no agent was found and how to make one available; the console sessions section and a project's
   empty row say only that no agent was found on the user's `PATH`, beside a crossed-out bot icon (see "The console
   sessions section and the project list" in `docs/product/sidebar.md`).
@@ -229,16 +229,16 @@ keeps running, and resuming, reopening or restarting it is never refused for thi
 from a window — the `open_session` request a window sends, from the dialog or a session opened with defaults, with
 `resume_agent_session_id` too — whose account, once resolved, is found not logged in by the reading the daemon holds at
 that moment (see "An account that is not logged in" in `docs/product/account-quotas.md`) is not refused: a quota
-reading can be wrong, and the user is at the terminal to log in if the agent asks. The session opens on that account
-with the standing notice `account_sign_in_unconfirmed` in its terminal's banner (see
+reading can be wrong, and the user is at the conversation view to log in if the agent asks. The session opens on that account
+with the standing notice `account_sign_in_unconfirmed` in its conversation view's banner (see
 `docs/product/standing-session-notices.md`), carrying `agent`, `agent_id`, `account` and `config_dir` as the refusal
 below does; it says the account was last read as logged out, so the session may not be logged in, and to log in in the
-terminal if the agent asks. It is withdrawn from every running session on that account, its directory compared as the
+conversation view if the agent asks. It is withdrawn from every running session on that account, its directory compared as the
 same directory under any spelling, as soon as a later reading of the account finds it logged in. A reading that failed
 for another reason raises nothing.
 
 **The daemon refuses to open a session for anyone else on an account that is not logged in**, since nobody may be at
-that terminal to log in. Whatever opens it — a console or project session's `open_session` tool, a handoff's receiving
+that conversation view to log in. Whatever opens it — a console or project session's `open_session` tool, a handoff's receiving
 session, an approved session request — a new session whose account, once resolved, is found not logged in by the
 reading the daemon holds at that moment is refused with `account_not_signed_in`, and nothing is recorded; the user's own
 handoff is refused too. Where the quota is
@@ -307,7 +307,7 @@ dialog. These are:
   chosen from a menu opened in this form is opened with defaults (see "A console session's focus mode" in
   `docs/product/focus-mode.md`).
 
-The empty rows' and the terminal's **New session** and **New console session** offers have no quick form; they always
+The empty rows' and the conversation view's **New session** and **New console session** offers have no quick form; they always
 open the dialog.
 
 A **+** button pressed with the modifier opens with defaults even when the hold had not been noticed before the press.

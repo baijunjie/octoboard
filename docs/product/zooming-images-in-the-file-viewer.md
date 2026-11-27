@@ -3,7 +3,7 @@
 An image the file viewer shows as an image (see "What it shows" in `docs/product/file-viewer.md`) opens **fitted** —
 scaled down so all of it fits the view, never scaled above its actual size, so an image smaller than the view opens at
 100% — and can then be zoomed and panned, as in a system image viewer. This holds wherever the viewer is opened from,
-the terminal included. How the two sides of an image change zoom together is in "An image change's two sides" below.
+a terminal included. How the two sides of an image change zoom together is in "An image change's two sides" below.
 
 ## Images that cannot be zoomed
 
@@ -35,7 +35,7 @@ Each of the three buttons is an icon button whose tooltip is its name (see "Tool
   out, and **⌘0** goes back to fitted (Ctrl instead of ⌘ off macOS). Shift may be held, as `+` needs it on many layouts;
   with Alt held they do nothing. They step as the bar's buttons do. Actual size has no key: it is the fit button and a
   double-click. These keys are fixed: they cannot be changed and are not listed in Settings' Keyboard shortcuts section.
-  They do not clash with the session terminal font size shortcuts, which act only while a session terminal has keyboard
+  They do not clash with the conversation view font size shortcuts, which act only while a conversation view has keyboard
   focus. In a browser, while the viewer shows an image that can be zoomed, they zoom the image and not the page;
   otherwise they are the browser's as usual.
 - **⌘ or Ctrl with the wheel, and a trackpad pinch**, over the image's area, zoom continuously, keeping the point of the

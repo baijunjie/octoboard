@@ -224,7 +224,7 @@ export const noticeScenarios: Scenario[] = [
     group: TRUST,
     category: "normal",
     title: "Queued trust prompts for all agents",
-    description: "Claude Code and Codex offer their projects' parent folders as an unchecked \"Trust every project under ~/code\" option, whose description reads \"Once checked, the folder is trusted instead of this project alone.\" and with no alert under it, while the Grok Build project is the home directory itself, whose parent is too broad to offer, so its dialog has no such option. The caution is plain body text, with no Alert and no \"Caution:\" prefix: a single sentence for that agent, whose configuration-file token and the project path are neutral chips. Each agent has its own caution, and Codex names its repository-root trust. All three asking sessions raise their hands. Not now advances through the queued prompts while the hands stay raised until trust is answered in the terminal.",
+    description: "Claude Code and Codex offer their projects' parent folders as an unchecked \"Trust every project under ~/code\" option, whose description reads \"Once checked, the folder is trusted instead of this project alone.\" and with no alert under it, while the Grok Build project is the home directory itself, whose parent is too broad to offer, so its dialog has no such option. The caution is plain body text, with no Alert and no \"Caution:\" prefix: a single sentence for that agent, whose configuration-file token and the project path are neutral chips. Each agent has its own caution, and Codex names its repository-root trust. All three asking sessions raise their hands. Not now advances through the queued prompts while the hands stay raised until trust is answered in the conversation view.",
     state: snapshotState({
       consoles: [console_],
       projects: [web, api, grokProject],
@@ -256,7 +256,7 @@ export const noticeScenarios: Scenario[] = [
     category: "normal",
     title: "Trust still waiting after Not now",
     description:
-      "The folder-trust dialog has been deferred. Fix the summary layout keeps its raised hand because the agent is still waiting for trust in the terminal.",
+      "The folder-trust dialog has been deferred. Fix the summary layout keeps its raised hand because the agent is still waiting for trust in the conversation view.",
     state: snapshotState({
       consoles: [console_],
       projects: [web],

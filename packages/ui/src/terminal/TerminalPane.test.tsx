@@ -198,13 +198,13 @@ it("builds the agent terminal's controller to send Shift+Enter as a newline", ()
 it("keeps the loading cover up past the limit while the first connect hangs", () => {
   const { container } = mount();
   act(() => void vi.advanceTimersByTime(LOADING_LIMIT_MS + 1));
-  expect(status(container)).toBe("Loading terminal…");
+  expect(status(container)).toBe("Loading conversation view…");
 });
 
 it("keeps the cover up past the loading limit while the connection is failing", () => {
   const { container } = mount();
   speak();
-  expect(status(container)).toBe("Loading terminal…");
+  expect(status(container)).toBe("Loading conversation view…");
   expect(container.querySelector("[data-slot=spinner]")).not.toBeNull();
   failAttempt();
   expect(status(container)).toBe("Reconnecting the terminal…");
@@ -232,11 +232,11 @@ it("covers a session again when it is shown once more while it reconnects, thoug
   // Another session is shown, then the first again, whose terminal is not painted yet.
   render(root, other);
   render(root, session);
-  expect(status(container)).toBe("Loading terminal…");
+  expect(status(container)).toBe("Loading conversation view…");
   // Its wait begins afresh: the earlier expiry does not uncover it.
   FakeController.last.settle("open");
   act(() => void vi.advanceTimersByTime(LOADING_LIMIT_MS - 1));
-  expect(status(container)).toBe("Loading terminal…");
+  expect(status(container)).toBe("Loading conversation view…");
   act(() => void vi.advanceTimersByTime(2));
   expect(status(container)).toBe("");
 });
@@ -250,7 +250,7 @@ it("does not let the wait of a session left behind uncover the one shown next", 
   FakeController.last.settle("open");
   // The first session's limit falls due now, while the second is shown and has waited only a moment.
   act(() => void vi.advanceTimersByTime(2));
-  expect(status(container)).toBe("Loading terminal…");
+  expect(status(container)).toBe("Loading conversation view…");
 });
 
 it("shows a static disconnected cover with a Reconnect button once the attempts are spent", () => {
@@ -736,7 +736,7 @@ it("covers a starting session with its own message and attaches only once it is 
 
   render(root, { ...starting, status: "idle" });
   expect(controller.attaches).toBe(1);
-  expect(status(container)).toBe("Loading terminal…");
+  expect(status(container)).toBe("Loading conversation view…");
 });
 
 it("reports a native terminal opener failure with the shared actionable destination fallback", async () => {
@@ -1195,11 +1195,11 @@ it("mounts the cover's status region empty and writes its first text after the f
   const { container } = mount();
   const [region] = statusRegions(container);
   expect(region.textContent).toBe("");
-  expect(container.textContent).toContain("Loading terminal…");
+  expect(container.textContent).toContain("Loading conversation view…");
   act(() => void vi.advanceTimersByTime(FIRST_WRITE_DELAY_MS - 1));
   expect(region.textContent).toBe("");
   act(() => void vi.advanceTimersByTime(1));
-  expect(region.textContent).toBe("Loading terminal…");
+  expect(region.textContent).toBe("Loading conversation view…");
   // Later changes go into the same region at once.
   FakeController.last.settle("closed");
   expect(statusRegions(container)[0]).toBe(region);
@@ -1644,9 +1644,9 @@ describe("a session whose process the daemon cannot reach", () => {
     expect(FakeController.last.attaches).toBe(attaches + 1);
     expect(region(container)).toBeNull();
     speak();
-    expect(status(container)).toBe("Loading terminal…");
+    expect(status(container)).toBe("Loading conversation view…");
     FakeController.last.settle("open");
-    expect(status(container)).toBe("Loading terminal…");
+    expect(status(container)).toBe("Loading conversation view…");
     // A broadcast meanwhile attaches nothing more.
     render(root, { ...session, title: "Renamed" });
     expect(FakeController.last.attaches).toBe(attaches + 1);
@@ -1887,7 +1887,7 @@ describe("a session whose process the daemon cannot reach", () => {
     speak();
     expect(spoken(container)).toEqual([]);
     // The loading cover that follows holds it too, and its own sentence is not overwritten.
-    expect(status(container)).toBe("Loading terminal…");
+    expect(status(container)).toBe("Loading conversation view…");
     expect(recovered(container)).toEqual([]);
     // However long the loading cover stays, the wait of attended time has not begun.
     advance(AFTER_FOCUS_MOVE_DELAY_MS * 3);
@@ -2101,7 +2101,7 @@ describe("the pane's sentences while the agent area is inert", () => {
       advance(AFTER_FOCUS_MOVE_DELAY_MS - 1);
       expect(status(container)).toBe("");
       advance(1);
-      expect(status(container)).toBe("Loading terminal…");
+      expect(status(container)).toBe("Loading conversation view…");
     });
 
     it("holds a disconnection that comes while inert, and says the state current at exposure", () => {
@@ -2350,7 +2350,7 @@ describe("the terminal's focus ring", () => {
     const { container } = mountUncovered();
     expect(surface(container).className).toMatch(FOCUS_RING);
     FakeController.last.settle("closed");
-    expect(status(container) ?? "").not.toBe("Loading terminal…");
+    expect(status(container) ?? "").not.toBe("Loading conversation view…");
     expect(surface(container).className).not.toMatch(FOCUS_RING);
     for (let i = 0; i < 5; i++) failAttempt();
     FakeController.last.settle("closed");
@@ -2658,7 +2658,7 @@ describe("the compact notice bar", () => {
 });
 
 describe("the standing notices' banner", () => {
-  const HOOKS = `${isolate("Claude Code")} has not reported to Octoboard, so this session's status and messages from the app may not work as usual. The terminal itself works as usual.`;
+  const HOOKS = `${isolate("Claude Code")} has not reported to Octoboard, so this session's status and messages from the app may not work as usual. The conversation view itself works as usual.`;
   const hooks = standingNoticeOf("hooks_not_received", { agent: "Claude Code" }, "No hooks came.", 1);
   const unknown = standingNoticeOf("provider.claude.from_the_future", {}, "A notice this window has no words for.", 2);
   const banner = (container: HTMLElement) => container.querySelector<HTMLElement>("[data-region=notices]");

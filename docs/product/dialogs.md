@@ -76,7 +76,7 @@ from that dialog. Closing that dialog puts focus back in the question.
 When the last waiting question closes and keyboard focus has nowhere to return to — as when the question came in the
 same moment a press without a pointer opened the dialog under it, which never had focus — focus goes where it goes when
 the last error alert is acknowledged with nowhere to return to: into the dialog still open, on the control that dialog
-opens on, else to the selected session's terminal, the sidebar or the rail (see "The error alert" in
+opens on, else to the selected session's conversation view, the sidebar or the rail (see "The error alert" in
 `docs/product/error-alerts.md`). Where focus had a control to return to when the question came, it goes back there.
 
 ## What a confirmation's confirm button names

@@ -31,7 +31,7 @@ presentation, with these exceptions:
 
 Errors never use timed toasts or a failure line inside the dialog that started the operation. Notices that are not
 errors use toasts (see `docs/product/toasts.md`), except a notice to acknowledge (see "Notices to acknowledge" below)
-and a standing notice, which is shown in the banner over its session's terminal for as long as it holds (see
+and a standing notice, which is shown in the banner over its session's conversation view for as long as it holds (see
 `docs/product/standing-session-notices.md`). Background states that are not reported as errors, such as the
 daemon's reconnecting banner, keep their own status and recovery presentation (see "Losing the daemon connection" in
 `docs/product/application-lifecycle.md`).
@@ -150,9 +150,9 @@ for a dialog that opens on itself, the dialog. Settings opens on its selected se
 opened by **View in Settings** on its sharing switch, and the project filter's popover, which counts as such a dialog,
 on its search field; form dialogs and confirmations are in "Where keyboard focus starts in a form dialog" and "Where
 keyboard focus starts in a confirmation" in `docs/product/dialogs.md`.
-Otherwise it goes to the selected session's terminal. With no session selected, or no console at all, neither the
-terminal's empty panel nor the welcome screen takes it, as neither takes focus while it is on nothing (see "With no
-session selected" in `docs/product/session-terminal-with-no-session-selected.md` and "Keyboard focus" in
+Otherwise it goes to the selected session's conversation view. With no session selected, or no console at all, neither the
+conversation view's empty panel nor the welcome screen takes it, as neither takes focus while it is on nothing (see "With no
+session selected" in `docs/product/conversation-view-with-no-session-selected.md` and "Keyboard focus" in
 `docs/product/welcome-screen.md`): it goes to the sidebar instead, else, when the sidebar is not shown or has no control
 to take it, to the rail. Each region lands focus where `F6` would (see "Moving focus between regions with F6" in
 `docs/product/moving-focus-between-regions.md`).
@@ -170,8 +170,8 @@ version), drawn as references as in the failure's message. A request for somethi
 (starting a usage window), `reset_credit` (redeeming a usage limit reset), `config_sharing` (sharing the default
 account's configuration), `cli_update` (updating the agent's CLI), `mcp_sign_in` (signing an account in to or out of
 an MCP server), `owned_accounts` (an account beyond the default one), `interactions` (answering the agent's prompts
-outside its terminal), `message_images` (images attached to a message, or an image pasted or dropped into its
-terminal), `slash_commands` (slash commands sent as commands), `mcp_inventory` (listing an account's connectors and
+outside its conversation view), `message_images` (images attached to a message, or an image pasted or dropped into its
+conversation view), `slash_commands` (slash commands sent as commands), `mcp_inventory` (listing an account's connectors and
 MCP servers) or `native_app` (a desktop application to open a conversation in). The window does not offer such an action for such an agent; where the refusal is shown
 anyway, its sentence says what the agent does not offer, with no remedy and no request to report an issue.
 
@@ -540,7 +540,7 @@ instance, that the user's own settings, permission rules among them, are not in 
 - **Which notices**: only those the agent's provider marks so, on the notice's own code. A notice that is not marked is
   a toast, exactly as before, for every agent; no notice of Octoboard's own and none of Claude Code, Codex or Grok Build
   is marked. A standing notice is never shown here, even where its code is marked: it is shown in the banner over its
-  session's terminal (see `docs/product/standing-session-notices.md`). A window of an earlier build, which does not
+  session's conversation view (see `docs/product/standing-session-notices.md`). A window of an earlier build, which does not
   know a notice as standing, still shows a marked one here.
 - **Its alert** is the error alert, with the same acknowledgement and close buttons and no dismissal by Escape, an
   outside press or time, but drawn as what it is, no failure: the warning icon in place of the danger one, and its
@@ -666,7 +666,7 @@ For example:
 - A Quote refused as it was about to be written, though it was offered when its menu opened (see "What Quote writes"
   in `docs/product/terminal-copy-paste-and-selection.md`), is titled "Could not quote the selection", and its body says
   nothing was written to the input box, and why. The cause and its remedy:
-  - **the session takes no input now** (from the session terminal's menu, this session; from the file viewer or the
+  - **the session takes no input now** (from the conversation view's menu, this session; from the file viewer or the
     Find in files preview, no session ready for input): quote again once the session is ready for input;
   - **the program is not accepting pasted lines now**: quote again once the agent is back at its prompt.
 - A failure of Git — Git could not read something (`git_failed`), or a clone, push or pull failed — asks the user to

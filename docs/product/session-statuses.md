@@ -5,7 +5,7 @@
 | Starting | `starting` | the grey spinner | A newly opened session — from the dialog, by an agent's `open_session`, or by an approved session request — whose agent is still being launched; it has no process yet. Once the process is up it becomes *working* for a session started with a brief, *done* for one opened on an existing conversation, and *awaiting instructions* otherwise; it is removed again if the launch fails (see "Starting the session" in `docs/product/opening-sessions.md`). |
 | Working | `working` | a solid blue (accent) dot pinging a fading copy of itself outward | The agent is executing a turn. |
 | Waiting for the user | `waiting_user` | an orange (warning) raised hand that waves now and then | The agent is waiting on a permission decision, including its folder-trust confirmation, or has asked the user a question through its own ask-the-user tool; or Octoboard is asking the user on the agent's behalf while the agent's call waits, which is a session request (see "Waiting for the answer" in `docs/product/session-requests.md`). |
-| Dormant | `dormant` | an orange (warning) "zz", two Zs rising | The terminal of a running Claude Code session shows one of its views of its background agents, and the session is held there until the user leaves it. See "Dormant" below. |
+| Dormant | `dormant` | an orange (warning) "zz", two Zs rising | The conversation view of a running Claude Code session shows one of its views of its background agents, and the session is held there until the user leaves it. See "Dormant" below. |
 | Paused | `idle`, with `paused` true | a green pause sign in a circle | The process is sitting at its prompt after a turn that ended abnormally — cancelled, ended by a declined prompt, stopped on a usage limit, failed, or cut short by the session's process ending. See "Paused" below. |
 | Done | `idle`, with `has_conversation` true | a green circle with a check mark | The process is running and sitting at its prompt with nothing left running in the background and no delegated work in progress, and the session has a conversation. See "Done, awaiting instructions and child sessions working" below. |
 | Awaiting instructions | `idle`, with `has_conversation` false | a green speech bubble | The process is running and sitting at its prompt, and the session has never had a conversation: it waits for its first instruction. |
@@ -394,7 +394,7 @@ status, wherever they are.
 
 ## Paused
 
-**Paused is a session at its prompt whose last turn ended abnormally**: cancelled — by the user in the terminal, or by an
+**Paused is a session at its prompt whose last turn ended abnormally**: cancelled — by the user in the conversation view, or by an
 owner's `interrupt_session` (see `docs/product/interrupting-turns.md`) — ended by a declined permission prompt or
 question, stopped on a usage limit, failed, such as on an overloaded model or a network or API error, or cut short by
 the session's process ending while the turn was in progress. On the wire it
@@ -479,7 +479,7 @@ application until that work is over, and its owner reads as *child sessions work
 
 ## Dormant
 
-**Dormant is a running Claude Code session whose terminal shows one of its views of its background agents**: a
+**Dormant is a running Claude Code session whose conversation view shows one of its views of its background agents**: a
 background subagent's view (`claude_subagent_view`), its agents view (`claude_agents_view`), or its list of background
 agents with the focus moved onto it (`claude_agent_list_focus`) — the screens of those codes in "Messages held until a
 session can take them" in `docs/product/message-delivery.md`. The person is looking at the agents rather than being
@@ -524,7 +524,7 @@ and nothing is decided from that status:
   "Quitting" in `docs/product/application-lifecycle.md`); it raises no hand (see "The raised hand" below); it is not
   among the statuses of the menu bar icon's session list or a console's avatar badge (see "The top status" above); and
   it is not among the running sessions a removal of its account or a deletion of its project lists.
-- **Nothing resumes or reconnects it**: selecting it does not resume it, and its terminal offers neither Resume nor
+- **Nothing resumes or reconnects it**: selecting it does not resume it, and its conversation view offers neither Resume nor
   Reconnect.
 - **Nothing that depends on the status is offered for it.** Its action menu leaves those actions out (see "Session rows"
   in `docs/product/sidebar-session-rows.md`), and Change model opens for it from nowhere else either: an error alert
@@ -578,7 +578,7 @@ switch-strip chips.
   the menu bar icon's menu does (see "Choosing a session" in `docs/product/menu-bar-icon.md`): the sidebar follows it to
   its console, whichever console was shown, a page shown in the window is left — asking first where its form holds
   changes not saved (see `docs/product/leaving-a-form-with-unsaved-changes.md`) — and keyboard focus goes to its
-  terminal. A session gone by then only brings the window forward, and where the window that raised it has closed
+  conversation view. A session gone by then only brings the window forward, and where the window that raised it has closed
   since, the main window comes forward and nothing is opened. In a browser, the click asks the browser to focus the tab
   and opens the session the same way. On Windows the click is seen only while the notification is on screen, not once
   it is in the notification centre.
@@ -606,7 +606,7 @@ status as before. The system notification follows the stored status alone: it fi
 the user*, whatever is shown, and a session whose process is reached again does not notify again for a wait it already
 notified.
 
-**Where the hand is the agent's own, the user answers in the session's terminal**, or, for a prompt Octoboard
+**Where the hand is the agent's own, the user answers in the session's conversation view**, or, for a prompt Octoboard
 publishes, from a client (see `docs/product/pending-interactions.md`), and the status leaves *waiting for the user* on
 the agent's next event, once a published prompt is seen gone from the screen, when its Codex action title clears or when
 the screen that held it is no longer shown — or, where the answer was a decline and no event follows, on the decline
@@ -635,8 +635,8 @@ next prompt. A prompt whose call Octoboard did not see start comes down with the
 permission prompt comes down with the next call to start or end, since it holds back the other calls of its response
 until it is answered.
 
-A hand raised for a project session's folder-trust confirmation can be answered in its trust dialog or the terminal, and
-one raised for a console session's, which Octoboard could not press, in the terminal alone; see "What happens when a
+A hand raised for a project session's folder-trust confirmation can be answered in its trust dialog or the conversation view, and
+one raised for a console session's, which Octoboard could not press, in the conversation view alone; see "What happens when a
 confirmation comes up" in `docs/product/folder-trust.md`.
 
 A hand Octoboard raised for a waiting session request is answered in that request's dialog instead, so a message
@@ -645,7 +645,7 @@ addressed to such a session is not held (see "Waiting for the answer" in `docs/p
 Where Codex's effective approval mode enables **automatic approval review** (`auto_review`) — from the explicit choice
 made for Codex or the account's own configuration (see "Approval modes" in `docs/product/per-agent-settings.md`) — a
 permission event alone raises no hand: requests Codex resolves itself keep the session reading as *working*. If a manual
-prompt does reach the terminal, its `Action Required` title raises the hand, including a prompt labelled as belonging to
+prompt does reach the conversation view, its `Action Required` title raises the hand, including a prompt labelled as belonging to
 a Codex subagent. Messages addressed to the session are held while that signal is present. When Codex changes the title
 back after the answer, the session returns to its last hook-reported status and queued messages are released if that
 status permits delivery, without waiting for another hook event.

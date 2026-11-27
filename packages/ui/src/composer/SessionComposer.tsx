@@ -16,7 +16,7 @@ import { isImeKey } from "../input/imeKey";
 import { isPrimaryModifier } from "../input/keys";
 import { usePlatform } from "../platform/react";
 import { useAnnouncedOnRise } from "../terminal/useAnnouncedOnRise";
-import { Button, liveAnnouncerProps, Spinner, Tag, TagGroup, TagList, TagRemoveButton, TextArea, TextField } from "../primitives";
+import { Button, liveAnnouncerProps, Spinner, Tag, TagGroup, TagList, TagRemoveButton, TextArea, TextField, Tooltip } from "../primitives";
 import type { SendMode, Session } from "../protocol";
 import { hasNoProcess } from "../sessions/sessionStatus";
 import { BindingKbd } from "../shortcuts/ShortcutKbd";
@@ -26,6 +26,7 @@ import type { UploadContext } from "../terminal/droppedFiles";
 import { FILE_DROP_TARGET_CLASS, watchFileDrops } from "../terminal/watchFileDrops";
 import type { ViewedFile } from "../viewer/viewedFile";
 import {
+  attachClipboardImage,
   attachFiles,
   attachLocalPaths,
   canSendDraft,
@@ -59,7 +60,8 @@ const SEND_BINDING = { code: "Enter", primary: true } as const;
  * mode selector shows and sets the session's default send mode (`Session.send_mode`); the send button sends the message
  * by it, at once or onto the queue. A lone slash command goes as a command. Files are attached by the button, by
  * pasting and by dropping them on the composer: in the desktop application's own window a dropped file is given by its
- * own path, elsewhere it is sent to the daemon, an image as one where the agent takes images. The text being written
+ * own path (an image where the agent takes images is read and sent as one), elsewhere it is sent to the daemon, an image
+ * as one where the agent takes images. The text being written
  * is this window's alone, kept per session as the user moves between sessions (`composerDrafts`); the queue shown is
  * always the daemon's. A queued message is edited in the editor itself, the new message being written set aside until
  * the edit ends. The terminal still takes typing: the composer only adds a place to write.
@@ -107,7 +109,7 @@ export function SessionComposer({ session, onViewFile, exposed = true }: {
       updateComposerDraft(store, sessionId, (current) => ({ ...current, text }));
     },
   });
-  const latest = useLatest({ context, slashCommands, draft, mode, sending, uploads, style, sessionId });
+  const latest = useLatest({ context, slashCommands, draft, mode, sending, uploads, style, sessionId, clipboard: platform.clipboard, desktop: platform.kind === "tauri" });
   const tagsRef = useRef<HTMLDivElement>(null);
 
   // A message being edited that left the queue (sent, withdrawn, dropped) leaves the editor as a new message.
@@ -142,7 +144,16 @@ export function SessionComposer({ session, onViewFile, exposed = true }: {
     };
     const paste = (event: ClipboardEvent) => {
       const files = Array.from(event.clipboardData?.files ?? []);
-      if (files.length === 0) return;
+      if (files.length === 0) {
+        // The desktop webview gives a copied image (a screenshot) no file on the paste, so the platform's clipboard is
+        // read for it, as the terminal's paste does; only for a session whose agent takes images, and not in a browser,
+        // where reading the clipboard asks for permission. A paste with text is left to the field.
+        const { clipboard, desktop, uploads: upload, sessionId: id } = latest.current;
+        if (!clipboard?.readImage || !desktop || !upload().takesImages(id) || event.clipboardData?.getData("text/plain")) return;
+        event.preventDefault();
+        attachClipboardImage(store, id, () => clipboard.readImage!(), upload);
+        return;
+      }
       event.preventDefault();
       attachFiles(store, latest.current.sessionId, files.map((file): DroppedFile => ({ file, folder: false })), latest.current.uploads);
     };
@@ -167,7 +178,7 @@ export function SessionComposer({ session, onViewFile, exposed = true }: {
     return watchFileDrops(root, fileDrop, {
       // Not while the composer is inert (behind the archive view), as the terminal takes nothing under its cover.
       accepting: () => root.closest("[inert]") === null,
-      paths: (paths) => attachLocalPaths(store, latest.current.sessionId, paths, latest.current.style),
+      paths: (paths) => attachLocalPaths(store, latest.current.sessionId, paths, latest.current.style, latest.current.uploads),
       files: (files) => attachFiles(store, latest.current.sessionId, files, latest.current.uploads),
     });
   }, []);
@@ -281,7 +292,9 @@ export function SessionComposer({ session, onViewFile, exposed = true }: {
                     {path === undefined ? <Spinner size="xs" label={t("composer.attaching", { name: attachment.name })} /> : <Paperclip className="size-3 shrink-0" />}
                     <FadeOverflow as="span" dir="auto" titleWhenClipped={attachment.name} className="min-w-0">{attachment.name}</FadeOverflow>
                     {attachment.image && <StatusBadge variant="soft" size="sm">{t("composer.image")}</StatusBadge>}
-                    <TagRemoveButton label={t("composer.removeAttachmentTooltip")} />
+                    <Tooltip content={t("composer.removeAttachmentTooltip")}>
+                      <TagRemoveButton label={t("composer.removeAttachmentTooltip")} describedBy="" />
+                    </Tooltip>
                   </Tag>
                 );
               })}
@@ -290,8 +303,12 @@ export function SessionComposer({ session, onViewFile, exposed = true }: {
         )}
         <div className="relative">
           {mention.pickerOpen && <MentionList id={mention.listId} options={mention.options} files={mention.files} active={mention.activeIndex} onActive={mention.setActive} onPick={mention.pick} />}
+          {/* The sunken (secondary) variant of the text area and the selects below is the user's choice, an exception to the
+              UI standard's default variant for a field on a pane background ("Fields and choices"): the default reads as
+              a raised white field against the pane. */}
           <TextField
             fullWidth
+            variant="secondary"
             value={draft.text}
             onChange={(text) => {
               updateComposerDraft(store, sessionId, (current) => ({ ...current, text }));
@@ -322,9 +339,9 @@ export function SessionComposer({ session, onViewFile, exposed = true }: {
           <input ref={pickerRef} type="file" multiple hidden tabIndex={-1} aria-hidden onChange={(event) => pick(event.target.files)} />
           {!editing && (mode === undefined ? (
             // A mode this client does not know shows as none chosen.
-            <OptionSelect<SendMode> inline variant="primary" label={t("composer.mode.label")} placeholder={t("composer.mode.label")} options={modeOptions} value={null} onChange={changeMode} />
+            <OptionSelect<SendMode> inline variant="secondary" label={t("composer.mode.label")} placeholder={t("composer.mode.label")} options={modeOptions} value={null} onChange={changeMode} />
           ) : (
-            <OptionSelect<SendMode> inline variant="primary" label={t("composer.mode.label")} options={modeOptions} value={mode} onChange={changeMode} />
+            <OptionSelect<SendMode> inline variant="secondary" label={t("composer.mode.label")} options={modeOptions} value={mode} onChange={changeMode} />
           ))}
           <div className="ms-auto flex items-center gap-2">
             {editing && (

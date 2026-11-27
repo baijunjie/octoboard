@@ -136,9 +136,9 @@ pub(super) fn is_notice(notice: &Notice) -> bool {
 /// user can turn the hooks back on, and where: the variable by its name, the setting by its name
 /// and the file that holds it.
 pub(super) fn notice(switch: &Switch) -> Notice {
-    let consequence = "so this session's status follows what its terminal reports. Edits to \
-                       another project's files are not blocked, and its prompts can be answered \
-                       only in its terminal";
+    let consequence = "so this session's status follows what its conversation view reports. \
+                       Edits to another project's files are not blocked, and its prompts can be \
+                       answered only in its conversation view";
     let notice = match switch {
         Switch::Variable(variable) => Notice::new(
             Code::of_provider(HOOKS_OFF),
@@ -380,7 +380,7 @@ mod tests {
         for consequence in [
             "hooks are turned off by",
             "Edits to another project's files are not blocked",
-            "its prompts can be answered only in its terminal",
+            "its prompts can be answered only in its conversation view",
             "then launch the session again.",
         ] {
             assert!(notice.message.contains(consequence), "{}", notice.message);
@@ -405,7 +405,7 @@ mod tests {
         for consequence in [
             "hooks are turned off by",
             "Edits to another project's files are not blocked",
-            "its prompts can be answered only in its terminal",
+            "its prompts can be answered only in its conversation view",
             "then launch the session again.",
         ] {
             assert!(notice.message.contains(consequence), "{}", notice.message);

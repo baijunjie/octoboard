@@ -1,14 +1,14 @@
-# Copy, paste and selection in the session terminal
+# Copy, paste and selection in the conversation view
 
-The editing menu of the session terminal (see `docs/product/session-terminal.md`), selecting its text with the mouse,
+The editing menu of the conversation view (see `docs/product/conversation-view.md`), selecting its text with the mouse,
 and the text a program running in it copies.
 
 ## The editing menu
 
-With a session selected that is not archived, right-clicking its terminal opens an editing menu in both the desktop app
-and a browser. On macOS, Control-click opens it too. With keyboard focus in the terminal, the context-menu key or
-`Shift+F10` opens the same menu; neither key is sent to the agent. Opening it preserves the terminal's selection, and
-closing it returns keyboard focus to the terminal. There is no separate menu button. Copy, Paste, Quote and Select all
+With a session selected that is not archived, right-clicking its conversation view opens an editing menu in both the desktop app
+and a browser. On macOS, Control-click opens it too. With keyboard focus in the conversation view, the context-menu key or
+`Shift+F10` opens the same menu; neither key is sent to the agent. Opening it preserves the conversation view's selection, and
+closing it returns keyboard focus to the conversation view. There is no separate menu button. Copy, Paste, Quote and Select all
 form one group, in that order, with no divider between them.
 
 - **Open in** is a submenu for the file path link under the pointer: **File manager**, then, for a file, **Default
@@ -32,13 +32,13 @@ form one group, in that order, with no divider between them.
   paste mode, as Cmd+V / Ctrl+V does. A clipboard holding no text but an image pastes the path of a file the image is
   saved as (see `docs/product/pasting-images.md`); one holding neither is pasted as an empty paste rather than refused.
   It is disabled without clipboard reading support, saying under its name that the clipboard is unavailable, and while
-  the selected session cannot accept input, with no reason given (the terminal itself shows why, by its reconnecting
+  the selected session cannot accept input, with no reason given (the conversation view itself shows why, by its reconnecting
   cover, its disconnected notice or the cover of a process that cannot be reached).
 - **Quote** writes the text Copy would copy — the terminal's selection or, failing that, the text a program last copied
   — into the session's input as a block quote, without sending it (see "What Quote writes" below). It is disabled with
   neither, with no reason given; while the selected session cannot accept input, with no reason given, as for Paste;
   and while the program on screen has bracketed paste mode off, saying under its name that the program is not
-  accepting pasted lines. Only the session terminal offers it: a shell terminal's editing menu has no Quote, since a
+  accepting pasted lines. Only the conversation view offers it: a shell terminal's editing menu has no Quote, since a
   shell would run the quoted lines. It closes and uncovers nothing. While the session's message composer is on, the
   quote goes into the composer instead, and Quote is disabled only with nothing to quote (see "Text from elsewhere:
   Quote and Add as context" in `docs/product/message-composer.md`).
@@ -75,8 +75,8 @@ terminal, and only the first three rules below apply to it (see "Text from elsew
 - A quote the session can no longer take by the time it is written — the session stopped accepting input, or the
   program turned bracketed paste mode off, after the menu opened — is not written, and an error alert says the
   selection could not be quoted and that nothing was written to the input box, with the remedy to quote again once
-  the cause has passed (see "Recovery and unexpected errors" in `docs/product/error-alerts.md`). From the session
-  terminal's own editing menu the alert speaks of that session not taking input; from the file viewer or the Find in
+  the cause has passed (see "Recovery and unexpected errors" in `docs/product/error-alerts.md`). From the conversation
+  view's own editing menu the alert speaks of that session not taking input; from the file viewer or the Find in
   files preview, of no session being ready for input. A file viewer or Find in files dialog stays open then, with its
   selection kept.
 

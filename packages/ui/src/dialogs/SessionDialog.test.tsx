@@ -439,7 +439,7 @@ it("opens on a usable agent automatically and retains an explicit agent pick on 
   expect(pickerNamed("Claude Code account")).toBeDefined();
   // The pick is the user's own open, which the daemon lets onto the account: a warning under the field, not a refusal.
   expect(document.body.textContent).toContain("was last read as logged out");
-  expect(document.body.textContent).toContain("If the agent asks, log in in the terminal, or choose another account.");
+  expect(document.body.textContent).toContain("If the agent asks, log in in the conversation view, or choose another account.");
   const open = buttons().find((button) => button.textContent === "Open")!;
   expect(open.disabled).toBe(false);
   await act(async () => open.click());

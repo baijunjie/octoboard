@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { errorAlerts } from "../components/alerts/errorAlerts";
 import { translatorFor } from "../i18n/catalog";
 import { looseRequestSender, type RequestHandler } from "../requests";
-import { base64Of, imageInPaste, isSavedAsIs, MAX_PASTED_IMAGE_BYTES, pasteImageHandlers, pastedPath, savePastedImagePath } from "./pastedImage";
+import { base64Of, imageInPaste, isSavedAsIs, MAX_PASTED_IMAGE_BYTES, pasteImageHandlers, pastedImageFile, pastedPath, savedImageTypeOfName, savePastedImagePath } from "./pastedImage";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -267,5 +267,20 @@ describe("saving an image on the daemon of a session", () => {
       throw new Error("refused");
     });
     await expect(savePastedImagePath(new Blob(["abc"], { type: "image/png" }), "s-9", { t, request })).rejects.toThrow("refused");
+  });
+});
+
+describe("savedImageTypeOfName and pastedImageFile", () => {
+  it("tells the saved image types by extension, whatever its case", () => {
+    expect(savedImageTypeOfName("a.PNG")).toBe("image/png");
+    expect(savedImageTypeOfName("a.b.jpeg")).toBe("image/jpeg");
+    expect(savedImageTypeOfName("a.webp")).toBe("image/webp");
+    expect(savedImageTypeOfName("a.bmp")).toBeUndefined();
+    expect(savedImageTypeOfName("png")).toBeUndefined();
+  });
+
+  it("names a clipboard image by its type", () => {
+    expect(pastedImageFile(new Blob(["x"], { type: "image/jpeg" })).name).toBe("image.jpg");
+    expect(pastedImageFile(new Blob(["x"])).name).toBe("image.png");
   });
 });

@@ -214,7 +214,7 @@ naming its version.
 The notice is a stop of the `F6` cycle while it is shown (see "Moving focus between regions with F6" in
 `docs/product/moving-focus-between-regions.md`). Pressing its buttons with the mouse leaves keyboard focus where it was.
 When a button holding keyboard focus goes away because the notice changes or disappears, focus goes to an open modal
-dialog, otherwise to the terminal, as when the connection banner's Retry goes away.
+dialog, otherwise to the conversation view, as when the connection banner's Retry goes away.
 
 While a dialog is open the notice stays on screen under the dialog's dimmed overlay, like the rest of the window, and
 its buttons cannot be pressed or reached with `F6`: unlike the connection banner it is not drawn above the overlay (see

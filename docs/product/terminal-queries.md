@@ -1,7 +1,7 @@
 # Answers to a program's terminal queries
 
-How the queries a program puts to its terminal are answered, in a session's terminal (see
-`docs/product/session-terminal.md`) and in a shell terminal of the Terminal panel (see
+How the queries a program puts to its terminal are answered, in a session's conversation view (see
+`docs/product/conversation-view.md`) and in a shell terminal of the Terminal panel (see
 `docs/product/terminal-panel.md`) alike.
 
 A program can ask its terminal about itself through its output — the cursor's position, the background colour, the

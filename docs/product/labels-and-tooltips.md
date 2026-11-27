@@ -27,7 +27,7 @@ keeps its own width, padding and text sizes, being a panel):
 - Where the system asks for reduced motion, it appears and goes at once, without fading or scaling.
 - A tooltip on clipped text or a change row's status letter closes on any pointer press or key press in the window, even
   while waiting to open. It stays closed until the pointer leaves and returns, including when the press opens a dialog
-  without moving the pointer. The tooltip showing an OSC 8 hyperlink's target in a session's terminal also closes on any
+  without moving the pointer. The tooltip showing an OSC 8 hyperlink's target in a session's conversation view also closes on any
   pointer press or key press (see `docs/product/terminal-links.md`). So does the tooltip on the tab of an added agent
   that is not installed, in Settings, Escape included, and it stays closed until the pointer is off the tab and the tab
   has lost keyboard focus, or until keyboard focus arrives on the tab again (see "Tooltips on indicators" below).
@@ -37,7 +37,7 @@ keeps its own width, padding and text sizes, being a panel):
   next Escape closes it as usual. A tooltip still waiting to open does not hold the key back, so that Escape closes the
   menu or list at once. Elsewhere Escape is not held back by a tooltip on clipped text: in a dialog it closes the dialog
   together with any tooltip open in it, and outside dialogs and popups it goes on to whatever takes it, such as the
-  agent in a session's terminal.
+  agent in a session's conversation view.
 - **A touch has no hover, so on a touch screen the same text opens in a popover.** Which of the two shows follows the
   input of the interaction, not the device: a mouse hover and keyboard focus open the tooltip, and a finger's or a pen's
   press opens the popover, on a phone, on a tablet with a trackpad and on a touch-screen laptop alike. A mouse press
@@ -118,7 +118,7 @@ application buttons and the Keyboard shortcuts section's Cancel and Reset button
   Reopen and Delete — whose tooltip is the action's short name ("Open in Claude app", "Reopen", "Delete"), while the
   name announced for each also names the session it acts on (see `docs/product/archive-view.md`);
 - the three options of Settings' Theme row — Light, Dark and System (see "Theme" in `docs/product/settings.md`);
-- the Session terminal font size row's **Reset font size** button (see "Session terminal font size" in
+- the Conversation view font size row's **Reset font size** button (see "Conversation view font size" in
   `docs/product/settings.md`);
 - the Reset button at the end of a row in Settings' Keyboard shortcuts section, whose tooltip is a short "Reset", while
   the name announced for it says that it resets the shortcut for that row's command to its default (see "The Keyboard
@@ -188,10 +188,10 @@ The row it sits on tints under the pointer, and a press anywhere on that row exp
 "Rows and the keyboard" in `docs/product/project-pane.md`). Assistive technology names the arrow "Expand" or
 "Collapse", followed by the row's name.
 
-The **−** and **+** buttons of a number field, such as the Session terminal font size row's in Settings, are an
+The **−** and **+** buttons of a number field, such as the Conversation view font size row's in Settings, are an
 exception too: they have **no tooltip**, their glyphs being the convention for stepping a number down and up. Assistive
-technology names each by what it does — "Decrease session terminal font size" and "Increase session terminal font size"
-there (see "Session terminal font size" in `docs/product/settings.md`).
+technology names each by what it does — "Decrease conversation view font size" and "Increase conversation view font size"
+there (see "Conversation view font size" in `docs/product/settings.md`).
 
 The floating sidebar's width grip and the right pane's resize grips — its width handle and the handles between its
 panels or columns — have a tooltip too, a short "Resize" shown beside the grip only while a mouse pointer rests on

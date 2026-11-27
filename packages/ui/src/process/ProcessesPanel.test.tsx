@@ -329,7 +329,7 @@ it("offers Stop and Keep on a session's tree, each named by the command, and onl
   expect(button("Stop", rows()[2]).getAttribute("aria-label")).toContain("node old.js");
 });
 
-const AGENT_CONSOLE_REASON = "This process runs in the agent's own terminal, which closes when the session ends, so it cannot be kept.";
+const AGENT_CONSOLE_REASON = "This process shares the agent's own conversation view, which closes when the session ends, so it cannot be kept.";
 const keepOf = (row: Element) => row.querySelector<HTMLButtonElement>('button[aria-label^="Keep "]')!;
 const describedBy = (element: Element) => (element.getAttribute("aria-describedby") ?? "").split(" ").filter(Boolean).map((id) => document.getElementById(id)?.textContent).join(" ");
 

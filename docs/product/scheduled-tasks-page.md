@@ -218,7 +218,7 @@ and no outcome (see `docs/product/values-a-newer-daemon-sends.md`).
   the drawer closes. A page opened with the mouse shows no focus ring there.
 - **The content area is a region of its own** in the `F6` cycle, right after the sidebar (see "Moving focus between
   regions with F6" in `docs/product/moving-focus-between-regions.md`), named by the page's heading: the task's name, New
-  scheduled task, or the empty state's heading. Where the window would hand focus to the terminal, it hands it to the
+  scheduled task, or the empty state's heading. Where the window would hand focus to the conversation view, it hands it to the
   page.
 - **Each button and menu is named with its task**: "Run now: Nightly backup check", "Delete Nightly backup check", and the
   row's ⋮ "Actions for scheduled task Nightly backup check".

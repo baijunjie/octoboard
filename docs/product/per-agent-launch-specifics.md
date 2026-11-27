@@ -276,13 +276,13 @@ agent's environment holds: Codex's terminal takes the token only from a variable
 (`--remote-auth-token-env`), never from a file. Only the terminal has it; the server, which runs the agent's commands
 and writes its shell snapshots, does not, and the token opens that session's server alone.
 
-**Requests of the server's.** Approvals and the other requests the server sends a client are answered in the terminal
+**Requests of the server's.** Approvals and the other requests the server sends a client are answered in the conversation view
 alone: Octoboard's own connections to the server, which carry its messages, leave them unanswered. A turn that runs on a
 conversation Octoboard had the server load again (see "Messages through Codex's own queue" in
-`docs/product/message-delivery.md`) while the terminal shows another task, and a turn a message started before a
+`docs/product/message-delivery.md`) while the conversation view shows another task, and a turn a message started before a
 resumed session's terminal attached, send their approval requests to Octoboard's connection while it is open, which
 never answers them; the request then waits. Codex's agent command center lists that task as "Needs input", and opening
-it shows the approval in the terminal, where it can be answered (measured on Codex 0.166.0).
+it shows the approval in the conversation view, where it can be answered (measured on Codex 0.166.0).
 
 **Its lifetime.** The server belongs to the running session, and runs as long as its terminal does. When the terminal
 exits, the server is ended. When the server exits by itself, the terminal is ended too, as if the agent had exited by
@@ -328,8 +328,8 @@ started again once with less, according to what Codex wrote as it exited (measur
 - **Anything else**, an option Codex does not take among it: the launch is started again without the review bypass,
   Octoboard's hooks and the private app server, which a release may not take as a whole, and with every other
   addition. The banner `provider.codex.hooks_left_out` says so: the session's status follows what Codex reports through
-  its terminal, which it does by itself, edits to another project's files are not blocked, and its prompts can be
-  answered only in the terminal. Its automatic messages take the guarded terminal delivery. A new session started
+  its conversation view, which it does by itself, edits to another project's files are not blocked, and its prompts
+  can be answered only in the conversation view. Its automatic messages take the guarded terminal delivery. A new session started
   this way has no hook to report its conversation's id, so the banner also carries `conversation_id_unknown`: its next
   start opens a new conversation.
 
@@ -339,7 +339,7 @@ terminal would, and when that exits too the session ends with Codex's own messag
 
 A launch with Octoboard's hooks expects its first hook with its first turn: Codex runs none before the first prompt is
 submitted, on a new conversation and on a resume alike. A launch whose first turn brings no hook within half a minute
-is from then on read as a launch without them, its status following what Codex reports through its terminal.
+is from then on read as a launch without them, its status following what Codex reports through its conversation view.
 
 ## Grok Build
 
@@ -498,7 +498,7 @@ A host that makes file links builds the home as described above.
 
 **A Grok Build launch that would run under Grok's own sandbox starts bare**: no per-session home is built, and Grok runs
 against the account's own home as it would in a plain terminal, with only the conversation to resume, the model and the
-task on its command line (a bare launch). The terminal banner says the
+task on its command line (a bare launch). The conversation view's banner says the
 session started without Octoboard's additions, with `provider.grok.sandbox_unsupported` as the reason, naming the
 sandbox profile and what sets it. The sandbox lets Grok write only to its own home, the working directory and temporary
 directories, judged by where links really lead, and the per-session home's login and session records are links back
@@ -535,7 +535,7 @@ in a session Octoboard starts.
 
 `grok --help` does not list the flag, and Octoboard passes it whatever the installed version. A release that refuses it
 exits as it starts, printing that it does not take the argument; the session is then started again with everything else
-of Octoboard's but `--no-leader`, and its terminal banner says (`provider.grok.leader_not_overridden`) that where the Grok
+of Octoboard's but `--no-leader`, and its conversation view's banner says (`provider.grok.leader_not_overridden`) that where the Grok
 configuration turns leader mode on, stopping the session cuts off a running turn without Grok's own shutdown. Any other
 option Grok refuses as it starts, or any other exit as it starts, starts it again bare, with nothing of Octoboard's on
 its command line.
@@ -557,7 +557,7 @@ user's is touched, and the injected MCP entry is never carried into the user's o
 
 ### Grok Build's theme
 
-**Grok Build's theme follows the session terminal's appearance.** Grok's own default theme is a dark one, which would
+**Grok Build's theme follows the conversation view's appearance.** Grok's own default theme is a dark one, which would
 paint dark bands across a terminal in the light appearance, so every Grok Build launch sets `GROK_THEME`:
 
 | The launch | `GROK_THEME` |
@@ -591,7 +591,7 @@ per-session home, which is discarded with the session's process, so neither the 
 Octoboard does not check this when the directory is set — a user pointing it at a directory they are about to create
 should not be stopped. It is checked at **launch** instead: a Grok Build session pinned to a directory that is not an
 initialized Grok home starts bare against that directory, as `GROK_HOME=<directory> grok` would in a plain terminal, so
-Grok signs in and keeps its conversation there, and the terminal banner gives `provider.grok.home_not_initialized`,
+Grok signs in and keeps its conversation there, and the conversation view's banner gives `provider.grok.home_not_initialized`,
 naming the directory, as the reason the session has no Octoboard additions. Moving a session to such an account is still
 refused before anything is copied into it, with the same code. A session on the default account is never held to this,
 since that directory is the user's own existing setup.
@@ -629,7 +629,7 @@ agent signs in" in `docs/product/logging-accounts-in.md`.
 - **An option a Copilot release does not take.** Copilot refuses an option it does not know and exits at once, before
   it draws anything, and its message does not tell one of Octoboard's options from another. Octoboard has no reduced
   launch for it: such a launch is started again bare, with only the conversation, the model and the task, and the
-  terminal's banner says that the session runs without Octoboard's additions.
+  banner over its conversation view says that the session runs without Octoboard's additions.
 - **When its hooks are expected.** Copilot runs its first hook with the session's first prompt, not as it starts, so
   an idle session waits for no hook. Once a prompt has gone in and no hook follows within the bound, the session is
   read as one without hooks and the banner says so.
@@ -657,7 +657,7 @@ directly. A launch can create the native `antigravity-cli` and `config/projects`
 when they are missing. Model listing runs in a private directory and leaves the user's home as it was.
 
 When Octoboard cannot prepare its additions, the session still starts, as `agy` does in a plain terminal, and the
-terminal's banner says why: this version of `agy` does not take the option that names the launch's directory, a
+banner over its conversation view says why: this version of `agy` does not take the option that names the launch's directory, a
 hooks, MCP server or global rule file cannot be used, or the configuration is still in an earlier version's layout.
 Only an account with a directory of its own is refused, since `agy` has one sign-in whatever directory it is given.
 
@@ -681,7 +681,7 @@ the launch (`provider.antigravity.settings_not_read`), naming the file to repair
 
 Octoboard launches any OpenCode version; it was measured on 1.19.6, 2.3.2, 2.4.0 and 2.4.1, and a newer one is
 not refused for being unmeasured. A version of a minor not measured shows a standing notice that some Octoboard
-features may be unavailable for the session; the terminal works as usual. The major version picks how a session is
+features may be unavailable for the session; the conversation view works as usual. The major version picks how a session is
 launched: a version from 2.0.0 on, or one that cannot be read, is launched as OpenCode 2. For session messages, see
 "Messages through OpenCode's private server" in `docs/product/message-delivery.md`.
 
@@ -709,7 +709,7 @@ launched: a version from 2.0.0 on, or one that cannot be read, is launched as Op
 
 When a Pi release no longer takes one of the options Octoboard adds, or cannot load Octoboard's extension, Pi
 exits as it starts. Octoboard then starts it again without its additions: the conversation, the model and the task
-only. The terminal shows a notice that the session runs without Octoboard's additions. If Octoboard's extension
+only. The conversation view shows a notice that the session runs without Octoboard's additions. If Octoboard's extension
 loads but cannot set itself up under a changed extension interface, Pi keeps running without it. The session then
 shows a notice that no hooks arrive.
 

@@ -1,6 +1,6 @@
 # Report panel
 
-The **report panel** is the right pane's Report panel, to the right of the terminal (to its left under a right-to-left
+The **report panel** is the right pane's Report panel, to the right of the conversation view (to its left under a right-to-left
 language, see `docs/product/right-to-left-layout.md`): a card like any other in the right pane, with its own toggle in
 the top bar (see `docs/product/right-pane-panels.md`), showing the pages a session pushed. Two kinds of session push
 pages: a **console session** and a **project coordinator**, whether independent or reporting to a parent (see
@@ -26,7 +26,7 @@ maximized is in `docs/product/right-pane-panels.md`, and how wide the pane is an
 
 A page is a tree of components the session builds from a fixed catalogue — Markdown, callouts, tables, charts, form
 fields and the rest — which Octoboard draws with its own interface components, for anything better shown than typed
-into the terminal: a table, a comparison, a report, a set of choices, a question with a form. The catalogue is in
+into the conversation view: a table, a comparison, a report, a set of choices, a question with a form. The catalogue is in
 `docs/product/report-page-components.md`. A page may carry a form, and what the user submits comes back into the
 session as a message, once.
 

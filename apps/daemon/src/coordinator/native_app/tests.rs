@@ -703,7 +703,8 @@ async fn a_tree_that_cannot_be_kept_refuses_the_open_and_leaves_the_session_runn
 
     assert_eq!(code_of(&err), error_code::PROCESS_SHARES_AGENT_CONSOLE);
     assert!(
-        err.to_string().contains("runs in the agent's own terminal"),
+        err.to_string()
+            .contains("shares the agent's own conversation view"),
         "{err}"
     );
     assert!(!asked.load(Ordering::SeqCst));

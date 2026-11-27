@@ -160,7 +160,7 @@ describe("SessionComposer state", () => {
     const { container, rerender } = setUp({ session: sessionWith({ status: "interrupted" }) });
     expect(container.textContent).toContain("The session is not running.");
     rerender(sessionWith({ status: "waiting_user" }));
-    expect(container.textContent).toContain("The agent is waiting for your answer in the terminal.");
+    expect(container.textContent).toContain("The agent is waiting for your answer in the conversation view.");
   });
 
   it("shows text appended from elsewhere in the editor on screen, and holds it while none is", () => {
@@ -513,7 +513,7 @@ describe("the waiting-for-you announcement", () => {
     rerender(sessionWith({ status: "waiting_user" }));
     expect(spoken(container)).toBe("");
     wait();
-    expect(spoken(container)).toBe("The agent is waiting for your answer in the terminal.");
+    expect(spoken(container)).toBe("The agent is waiting for your answer in the conversation view.");
   });
 
   it("holds it while the composer is out of reach, and says it once it is exposed", () => {
@@ -523,6 +523,6 @@ describe("the waiting-for-you announcement", () => {
     expect(spoken(container)).toBe("");
     rerender(sessionWith({ status: "waiting_user" }), true);
     wait();
-    expect(spoken(container)).toBe("The agent is waiting for your answer in the terminal.");
+    expect(spoken(container)).toBe("The agent is waiting for your answer in the conversation view.");
   });
 });

@@ -100,16 +100,26 @@ function TagDescription({ text }: { text: string }): React.ReactElement {
   return <span ref={ref} id={id} hidden>{text}</span>;
 }
 
-/** A removable tag's remove button, named by `label` (the tag's own text is added to the name by the tag). It is out of
+/** The remove button's shape, always applied: a 1rem circle around the 0.75rem glyph. The round hover and pressed fill
+ * is the look the user chose over HeroUI's own square one. */
+const REMOVE_BUTTON_SHAPE = "size-4 rounded-full [&>svg]:size-3";
+
+/** Where the button sits and how it is filled when the caller gives no `className`. */
+const REMOVE_BUTTON_DEFAULT = "-mx-0.5 transition-colors duration-100 hover:bg-foreground/20 active:bg-foreground/30 motion-reduce:transition-none";
+
+/** A removable tag's remove button, a 1rem circle around the 0.75rem glyph (its negative margin keeps the glyph where
+ * it was in the row), named by `label` (the tag's own text is added to the name by the tag). It is out of
  * the tab order, as the tag group is one tab stop: a tag is removed from the keyboard with Delete or Backspace on the
  * tag itself, which React Aria describes on it. `describedBy` `""` keeps a tooltip that repeats the name from
- * describing it. */
+ * describing it. Its hover and pressed fills are the foreground at low opacity, which stay visible on the tag's own
+ * default fill and hover tint; a `className` replaces the position and fills (the accent tag draws its own), never the
+ * circle. */
 export function TagRemoveButton({ label, describedBy, className }: {
   label: string;
   describedBy?: string;
   className?: string;
 }): React.ReactElement {
-  return <HeroTag.RemoveButton excludeFromTabOrder isDisabled={useDisabled()} aria-label={label} aria-describedby={describedBy} className={className} />;
+  return <HeroTag.RemoveButton excludeFromTabOrder isDisabled={useDisabled()} aria-label={label} aria-describedby={describedBy} className={`${REMOVE_BUTTON_SHAPE} ${className ?? REMOVE_BUTTON_DEFAULT}`} />;
 }
 
 /** A small HeroUI tag drawn on its own, outside a `TagGroup` (a read-only summary), which would otherwise bring a

@@ -61,7 +61,7 @@ Where to start, by question:
 - [Interrupting a session's turn](product/interrupting-turns.md) — how a parent stops a child session's running turn.
 - [Message delivery](product/message-delivery.md) — how messages are written into a running session and held when it
   cannot take them.
-- [Message composer](product/message-composer.md) — the optional per-client editor below the session terminal: the
+- [Message composer](product/message-composer.md) — the optional per-client editor below the conversation view: the
   switch, writing and sending a message, attachments, editing a queued message, the `@` picker, and Quote and Add as
   context into it.
 - [Composer queue](product/composer-queue.md) — the daemon's queue of unsent messages shared by all clients: send modes,
@@ -228,7 +228,7 @@ Where to start, by question:
 - [Issue reports](product/issue-reports.md) — what Report issue prefills into a new Issue and what is removed from
   it first.
 - [Toasts](product/toasts.md) — the notices that need no answer.
-- [Standing session notices](product/standing-session-notices.md) — the banner over a session's terminal for
+- [Standing session notices](product/standing-session-notices.md) — the banner over a session's conversation view for
   conditions that last, and the codes it shows.
 - [Empty states](product/empty-states.md) — how a view with nothing to show says so.
 - [Labels and tooltips](product/labels-and-tooltips.md) — tooltips, help tips and handling of names that do not fit.
@@ -240,22 +240,22 @@ Where to start, by question:
 
 ### Terminals, files and the project pane
 
-- [The session terminal](product/session-terminal.md) — the terminal showing the selected session: typing, the mouse
+- [The conversation view](product/conversation-view.md) — the view showing the selected session: typing, the mouse
   and the macOS editing keys, typing waiting while the session's messages are held, and links; points to the docs
   below.
-- [The session terminal with no session selected](product/session-terminal-with-no-session-selected.md) — what the
+- [The conversation view with no session selected](product/conversation-view-with-no-session-selected.md) — what the
   terminal's area shows with no session selected, where focus goes, and the creation action in an empty console.
-- [Copy, paste and selection in the session terminal](product/terminal-copy-paste-and-selection.md) — the terminal's
+- [Copy, paste and selection in the conversation view](product/terminal-copy-paste-and-selection.md) — the terminal's
   editing menu (Copy, Paste, Quote, Select all, Open in on a path link), what Quote writes into a session's input,
   selecting with the mouse under mouse reporting, and text a program copies with OSC 52.
 - [Terminal output, scrollback and size](product/terminal-output-scrollback-and-size.md) — attaching from a first
   paint, the scrollback, a client that falls behind the output, gutters and resizing, and colours.
-- [Reconnecting and loading in the session terminal](product/session-terminal-reconnecting-and-loading.md) — automatic
+- [Reconnecting and loading in the conversation view](product/conversation-view-reconnecting-and-loading.md) — automatic
   reconnecting and the disconnected panel, lost input, the cover while the session's process cannot be reached, and
   the loading state.
-- [The terminal of interrupted and archived sessions](product/session-terminal-interrupted-and-archived-sessions.md) —
+- [The conversation view of interrupted and archived sessions](product/conversation-view-of-interrupted-and-archived-sessions.md) —
   resuming on selection, the Resume or Reopen card, an archived session's history, and the saved terminal preview.
-- [Pasting an image into a session's terminal](product/pasting-images.md) — which pastes paste a clipboard image, the
+- [Pasting an image into the conversation view](product/pasting-images.md) — which pastes paste a clipboard image, the
   saved file's path that is pasted, where the file is kept and how a failure shows.
 - [Attaching a file to a session](product/attaching-files.md) — how a client with no shared file system uploads any
   file in parts to a session's scratch directory, its limits, the saved file's name and how a failure shows.
@@ -268,8 +268,8 @@ Where to start, by question:
   recently active, how a terminal's size is decided while several clients show it, how clients are told the size, a
   client that only watches without sizing it, and where its colours come from.
 - [Terminal panel](product/terminal-panel.md) — the right pane's Terminal panel: tabs, actions and the shell terminal.
-- [Session terminal font size](product/terminal-font-size.md) — the session terminals' font size: the Appearance row,
-  the shortcuts, how every open session terminal follows it and where it is kept (Terminal panel shells keep the code
+- [Conversation view font size](product/terminal-font-size.md) — the conversation view's font size: the Appearance row,
+  the shortcuts, how every open conversation view follows it and where it is kept (Terminal panel shells keep the code
   text size).
 - [Shell terminals](product/shell-terminals.md) — plain shells the daemon runs for a project: ownership, title and
   closing.

@@ -627,7 +627,7 @@ it("offers no checkbox at all when every process of an archive is a console sess
 
 it("lists a tree that cannot be kept as a checked, unavailable checkbox with the reason as its description, and never sends it to be kept", async () => {
   const unkeepable = { ...TREE, id: "4500:4", command: "node shared.js", keepable: false, unkeepable_reason: "agent_console" as const };
-  const reason = "This process runs in the agent's own terminal, which closes when the session ends, so it cannot be kept.";
+  const reason = "This process shares the agent's own conversation view, which closes when the session ends, so it cannot be kept.";
   const { daemon } = mount({ kind: "archive-session", session: owner, inspection: { sessions: [owner.id], items: [], processes: [unkeepable, TREE] } }, [owner]);
   await act(async () => {});
   const dialog = document.querySelector("[role=alertdialog]")!;

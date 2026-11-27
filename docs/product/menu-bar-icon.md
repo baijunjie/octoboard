@@ -276,7 +276,7 @@ one change the menu shows while open.
 
 Choosing a session in the menu brings its daemon's window back as Open board does, then selects that session as if it
 had been selected in the sidebar — the sidebar follows it to its console, and an interrupted session is resumed (see
-"Selecting a session" in `docs/product/sidebar.md`) — and puts keyboard focus in its terminal. A session that has gone
+"Selecting a session" in `docs/product/sidebar.md`) — and puts keyboard focus in its conversation view. A session that has gone
 away since the menu was opened only brings the window back.
 
 ### Disconnecting

@@ -132,7 +132,7 @@ cover:
   - **Native project sessions**: each session being the agent's own command-line program in one project, so the
     project's instructions, skills, hooks and MCP servers load as usual.
   - **Session status and intervention**: telling which sessions are working, waiting or at rest, being called to the
-    ones waiting for the user, and typing straight into their terminal.
+    ones waiting for the user, and typing straight into their conversation view.
   - **Scheduled tasks**: what a task holds and the schedules it can run on, times being read on the computer that runs
     the daemon, missed runs being caught up once, the run history and the notification for a failed run, which
     sessions can read and change tasks, that reading needs no approval while every change waits for the user's answer

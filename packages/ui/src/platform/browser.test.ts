@@ -164,6 +164,15 @@ describe("the host facts", () => {
     expect(host.trafficLightInset).toBeUndefined();
   });
 
+  it("measure a file drag where the desktop shell of the same system would, for its window when it reported no facts", () => {
+    vi.stubGlobal("navigator", { platform: "Win32" });
+    expect(browserPlatform().host.fileDropPositions).toBe("physical");
+    for (const platform of ["MacIntel", "Linux x86_64"]) {
+      vi.stubGlobal("navigator", { platform });
+      expect(browserPlatform().host.fileDropPositions).toBe("logical");
+    }
+  });
+
   it("name the system's own words for each system", () => {
     vi.stubGlobal("navigator", { platform: "Win32" });
     expect(browserPlatform().host.terms).toEqual({ trash: "recycleBin", settings: "settings", menuBarIcon: "notificationArea" });

@@ -989,7 +989,7 @@ fn answer_failed(
 
 fn answer_failed_message(agent: AgentId, reason: &str) -> String {
     format!(
-        "{} could not press {}'s trust confirmation ({reason}). Answer it in the terminal.",
+        "{} could not press {}'s trust confirmation ({reason}). Answer it in the conversation view.",
         crate::APP_NAME,
         agent.label()
     )

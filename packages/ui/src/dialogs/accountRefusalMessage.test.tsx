@@ -64,5 +64,5 @@ it("words the warning of a signed-out account that may be chosen all the same, n
   expect(name!.textContent).toBe("حساب العمل");
   expect(name!.getAttribute("dir")).toBe("auto");
   expect(mount(<>{warning.message}</>).textContent).toBe("The session opens all the same, and its agent may ask you to log in.");
-  expect(mount(<>{warning.remedy}</>).textContent).toBe("If the agent asks, log in in the terminal, or choose another account.");
+  expect(mount(<>{warning.remedy}</>).textContent).toBe("If the agent asks, log in in the conversation view, or choose another account.");
 });

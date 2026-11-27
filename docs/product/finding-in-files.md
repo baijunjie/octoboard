@@ -141,7 +141,7 @@ them (see "Opening at a line" in `docs/product/file-viewer.md`). A Markdown file
 text, or cannot be read, shows what the file viewer would. Its code is selected, copied and quoted as the file viewer's
 is, with the same text menu (see "Selecting and copying" in `docs/product/file-viewer.md`). Its Quote does what the
 file viewer's does, closing the Find in files modal in the viewer's place: it writes the quote, closes the modal,
-uncovers the session terminal and puts keyboard focus on its input. Opening the modal again shows the last search run
+uncovers the conversation view and puts keyboard focus on its input. Opening the modal again shows the last search run
 afresh, as any reopening does, with the first result selected. A result in another file is shown once the selection has
 rested on it for **150 ms**, so moving quickly through the results reads only the file it stops on; moving within one
 file shows the new line at once.

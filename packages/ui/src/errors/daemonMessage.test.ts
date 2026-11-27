@@ -57,7 +57,7 @@ it("shows a shell terminal param by the terminal's name, and by its id once the 
 it("names the terminal whose input was lost by its session or shell terminal, and words it without a name for an older daemon", () => {
   const named = { ...records, shellTerminals: new Map([["t1", { id: "t1", title: "npm run dev" } as ShellTerminal]]) };
   expect(daemonMessage("en", "terminal_input_lost", { session: "s1" }, "x", named, true)).toBe(
-    `The terminal of session ${isolate("Hub")} disconnected before it had taken everything typed into it.`,
+    `The conversation view of session ${isolate("Hub")} disconnected before it had taken everything typed into it.`,
   );
   expect(daemonMessage("en", "terminal_input_lost", { shell_terminal: "t1" }, "x", named, true)).toBe(
     `Terminal ${isolate("npm run dev")} disconnected before it had taken everything typed into it.`,
@@ -83,10 +83,10 @@ it("words a trust answer's failure from its reason code, keeping the English rea
   const agent = "Codex";
   const params = { agent, reason, reason_code: "screen_not_dismissed" };
   expect(daemonMessage("en", "trust_answer_failed", params, "x", records)).toBe(
-    `${appConfig.name} could not press ${isolate("Codex")}'s trust confirmation (${reason}). Answer it in the terminal.`,
+    `${appConfig.name} could not press ${isolate("Codex")}'s trust confirmation (${reason}). Answer it in the conversation view.`,
   );
   expect(daemonMessage("en", "trust_answer_failed", { agent, reason: "why", reason_code: "newer" }, "x", records)).toBe(
-    `${appConfig.name} could not press ${isolate("Codex")}'s trust confirmation (${isolate("why")}). Answer it in the terminal.`,
+    `${appConfig.name} could not press ${isolate("Codex")}'s trust confirmation (${isolate("why")}). Answer it in the conversation view.`,
   );
 });
 
@@ -182,7 +182,7 @@ it("words the standing notices that name an agent or an account, showing the acc
   expect(daemonMessage("en", "conversation_record_not_found", { agent: "Codex" }, "x", records)).toContain("could not find this conversation's record");
   expect(daemonMessage("en", "conversation_id_unknown", {}, "x", records)).toContain("does not know this session's conversation ID");
   expect(daemonMessage("en", "account_sign_in_unconfirmed", { agent: "Claude Code", account: "Work" }, "x", records)).toBe(
-    `${isolate("Work")} (${isolate("Claude Code")}) was last read as logged out, so this session may not be logged in. If the agent asks you to log in, log in in the terminal.`,
+    `${isolate("Work")} (${isolate("Claude Code")}) was last read as logged out, so this session may not be logged in. If the agent asks you to log in, log in in the conversation view.`,
   );
   // The default account is worded in the window's language, as for the other account refusals.
   const toDefault = { agent: "Claude Code", account: DEFAULT_ACCOUNT_NAME };

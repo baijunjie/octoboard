@@ -54,3 +54,40 @@ it("tells the group which tag is removed by Delete or Backspace on the focused t
     expect(onRemove, key).toHaveBeenCalledExactlyOnceWith(["a"]);
   }
 });
+
+it("gives the remove button a hover fill of its own unless the caller sets its classes", () => {
+  const container = mountHost(group({}));
+  expect(container.querySelector("button")!.className).toContain("hover:bg-foreground/20");
+  expect(container.querySelector("button")!.className).toContain("active:bg-foreground/30");
+  expect(container.querySelector("button")!.className).toContain("rounded-full");
+  container.render(
+    <TagGroup label="Files">
+      <TagList>
+        <Tag id="a" data-tag="a">
+          <TagRemoveButton label="Remove" className="custom-remove" />
+        </Tag>
+      </TagList>
+    </TagGroup>,
+  );
+  const button = container.querySelector("button")!;
+  expect(button.className).toContain("custom-remove");
+  expect(button.className).not.toContain("hover:bg-foreground/20");
+  expect(button.className).not.toContain("active:bg-foreground/30");
+  // The circle stays: a caller's classes replace the position and the fills only.
+  expect(button.className).toContain("rounded-full");
+});
+
+it("names the remove button by its label and, with an empty describedBy, leaves it described by nothing", () => {
+  const container = mountHost(
+    <TagGroup label="Files">
+      <TagList>
+        <Tag id="a" data-tag="a">
+          <TagRemoveButton label="Remove" describedBy="" />
+        </Tag>
+      </TagList>
+    </TagGroup>,
+  );
+  const button = container.querySelector("button")!;
+  expect(button.getAttribute("aria-label")).toBe("Remove");
+  expect(button.getAttribute("aria-describedby") ?? "").toBe("");
+});

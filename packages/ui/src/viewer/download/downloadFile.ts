@@ -14,7 +14,8 @@ export class DownloadCancelled extends Error {
   }
 }
 
-function bytesOf(data: string): Uint8Array {
+/** The bytes of base64 `data`. */
+export function bytesOf(data: string): Uint8Array<ArrayBuffer> {
   const text = atob(data);
   const bytes = new Uint8Array(text.length);
   for (let i = 0; i < text.length; i += 1) bytes[i] = text.charCodeAt(i);

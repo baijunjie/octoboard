@@ -145,7 +145,7 @@ risk confirmations.
 
 An approval mode chosen here is not applied to a launch started without Octoboard's additions, nor, for Codex, to a
 launch started again without the permission preset after Codex refused it as it started: the agent's own
-configuration then decides what the session may do, and the session's terminal banner says so (see `docs/product/launching-without-octoboards-additions.md` and "When Codex exits as it starts" in
+configuration then decides what the session may do, and the banner over the session's conversation view says so (see `docs/product/launching-without-octoboards-additions.md` and "When Codex exits as it starts" in
 `docs/product/per-agent-launch-specifics.md`).
 
 Codex's choices, in menu order:

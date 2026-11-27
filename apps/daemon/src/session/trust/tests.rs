@@ -1765,7 +1765,7 @@ async fn a_failed_answer_records_no_consent_and_tells_the_user() {
     let mut told = false;
     while let Ok(event) = events.try_recv() {
         told |= matches!(event, Event::SessionNotice { session, message, .. }
-            if session == "project-session-1" && message.contains("Answer it in the terminal"));
+            if session == "project-session-1" && message.contains("Answer it in the conversation view"));
     }
     assert!(told, "a notice, for a dialog that may be closed");
 }
@@ -1800,7 +1800,7 @@ async fn an_automatic_answer_that_fails_leaves_a_notice() {
     .expect("the notice");
     assert_eq!(notice.0, "console-session-1");
     assert!(
-        notice.1.contains("Answer it in the terminal"),
+        notice.1.contains("Answer it in the conversation view"),
         "{}",
         notice.1
     );

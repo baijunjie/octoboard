@@ -165,7 +165,7 @@ it("points at reopening when the record is unavailable", async () => {
   expect(panel.querySelector(".bg-danger-soft")).toBeNull();
   expect(panel.querySelector("h2")?.textContent).toBe("History unavailable");
   expect(panel.querySelector("p")?.textContent).toBe("The agent's record of this session could not be read.");
-  expect(panel.querySelectorAll("p")[1]?.textContent).toBe("Reopen the session to see its terminal.");
+  expect(panel.querySelectorAll("p")[1]?.textContent).toBe("Reopen the session to see its conversation view.");
   expect(panel.querySelector("button")).toBeNull();
   // The status region speaks it, so the panel is silent and does not announce itself as well.
   expect(panel.getAttribute("aria-hidden")).toBe("true");
@@ -218,7 +218,7 @@ it("speaks an unavailable and an empty history through a status", async () => {
   fakeTimers();
   const unavailable = await mount({ type: "session_history", id: null, session: "s-1", messages: [], unavailable: true });
   await act(async () => void vi.advanceTimersByTime(FIRST_WRITE_DELAY_MS));
-  expect(unavailable.querySelector("[role=status]")?.textContent).toContain("Reopen the session to see its terminal.");
+  expect(unavailable.querySelector("[role=status]")?.textContent).toContain("Reopen the session to see its conversation view.");
   const empty = await mount({ type: "session_history", id: null, session: "s-1", messages: [] });
   await act(async () => void vi.advanceTimersByTime(FIRST_WRITE_DELAY_MS));
   expect(empty.querySelector("[role=status]")?.textContent).toContain("No messages in this session");
@@ -244,7 +244,7 @@ describe("its status sentence while the history is not exposed", () => {
 
   it.each([
     ["an empty history", { type: "session_history", id: null, session: "s-1", messages: [] } as Event, "No messages in this session"],
-    ["an unavailable one", { type: "session_history", id: null, session: "s-1", messages: [], unavailable: true } as Event, "Reopen the session to see its terminal."],
+    ["an unavailable one", { type: "session_history", id: null, session: "s-1", messages: [], unavailable: true } as Event, "Reopen the session to see its conversation view."],
   ])("holds the sentence of %s while it sits under the archive view, and says it once after the focus move that exposure makes", async (_case, reply, sentence) => {
     const { container, show } = await mountHeld(reply, false);
     await act(async () => void vi.advanceTimersByTime(AFTER_FOCUS_MOVE_DELAY_MS * 3));

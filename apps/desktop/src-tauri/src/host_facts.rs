@@ -49,6 +49,20 @@ pub enum Updater {
     None,
 }
 
+/// What the positions of a file drag over the webview are measured in, as the webview library
+/// reports them (`wry`'s `DragDropEvent`, which `tauri-runtime-wry` passes on as a
+/// `PhysicalPosition` whatever it is): Windows gives the pointer in the webview's client pixels
+/// (`ScreenToClient` in `wry`'s `webview2/drag_drop.rs`), while AppKit's `draggingLocation`
+/// (`wkwebview/drag_drop.rs`) and GTK's `drag-motion` (`webkitgtk/drag_drop.rs`) give it in the
+/// logical points CSS pixels are measured in. Check it whenever the `wry` or `tauri-runtime-wry`
+/// release `Cargo.lock` resolves changes.
+#[derive(Serialize, Debug, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum FileDropPositions {
+    Physical,
+    Logical,
+}
+
 #[derive(Serialize, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub enum Trash {
@@ -123,6 +137,7 @@ pub struct HostFacts {
     pub permissions_pane: bool,
     pub notification_settings: NotificationSettings,
     pub updater: Updater,
+    pub file_drop_positions: FileDropPositions,
     pub terms: Terms,
 }
 
@@ -147,6 +162,7 @@ fn macos() -> HostFacts {
         permissions_pane: true,
         notification_settings: NotificationSettings::SystemPane,
         updater: Updater::InPlace,
+        file_drop_positions: FileDropPositions::Logical,
         terms: Terms {
             trash: Trash::Trash,
             settings: SettingsApp::SystemSettings,
@@ -175,6 +191,7 @@ fn windows() -> HostFacts {
         permissions_pane: false,
         notification_settings: NotificationSettings::SystemPane,
         updater: Updater::Installer,
+        file_drop_positions: FileDropPositions::Physical,
         terms: Terms {
             trash: Trash::RecycleBin,
             settings: SettingsApp::Settings,
@@ -202,6 +219,7 @@ fn linux() -> HostFacts {
         permissions_pane: false,
         notification_settings: NotificationSettings::None,
         updater: Updater::None,
+        file_drop_positions: FileDropPositions::Logical,
         terms: Terms {
             trash: Trash::Trash,
             settings: SettingsApp::Settings,
@@ -293,6 +311,7 @@ mod tests {
                 "permissionsPane": true,
                 "notificationSettings": "system-pane",
                 "updater": "in-place",
+                "fileDropPositions": "logical",
                 "terms": {
                     "trash": "trash",
                     "settings": "systemSettings",
@@ -321,6 +340,7 @@ mod tests {
                 "permissionsPane": false,
                 "notificationSettings": "system-pane",
                 "updater": "installer",
+                "fileDropPositions": "physical",
                 "terms": {
                     "trash": "recycleBin",
                     "settings": "settings",
@@ -328,6 +348,20 @@ mod tests {
                 }
             })
         );
+    }
+
+    #[test]
+    fn file_drop_positions_are_physical_only_on_windows_and_logical_on_macos_and_linux() {
+        for (facts, expected, wire) in [
+            (macos(), FileDropPositions::Logical, "logical"),
+            (windows(), FileDropPositions::Physical, "physical"),
+            (linux(), FileDropPositions::Logical, "logical"),
+        ] {
+            assert_eq!(facts.file_drop_positions, expected);
+            assert_eq!(json(&facts)["fileDropPositions"], wire);
+            // A remote window is the same webview of the same system, so it measures a drag the same way.
+            assert_eq!(json(&for_remote_window(facts))["fileDropPositions"], wire);
+        }
     }
 
     #[test]
@@ -368,6 +402,7 @@ mod tests {
             "terms",
             "appMenu",
             "translucent",
+            "fileDropPositions",
         ] {
             assert_eq!(remote[kept], current[kept], "{kept}");
         }

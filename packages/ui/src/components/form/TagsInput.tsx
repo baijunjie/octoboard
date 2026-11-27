@@ -2,9 +2,8 @@ import React, { useRef, useState } from "react";
 
 import { MotionListBox } from "../motion/MotionListBox";
 import { Tag } from "./Tag";
-import { InlineReference } from "../../i18n/InlineReference";
 import { useListMotion } from "../motion/useListMotion";
-import { Message, useT } from "../../i18n/react";
+import { useT } from "../../i18n/react";
 import { ComboBox, ComboBoxInputGroup, ComboBoxPopover, ComboBoxTrigger, Description, Input, Label, ListBoxItem, TagGroup, TagList, Tooltip, useBusy, useKeyboardModality } from "../../primitives";
 
 const GROUP_CLASS =
@@ -114,11 +113,7 @@ export function TagsInput({
         >
           <TagList className="contents">
             {value.map((tag) => (
-              <Tag
-                key={tag}
-                tag={tag}
-                removeTitle={<Message id="dialog.project.removeTag" params={{ tag: <InlineReference dir="auto" wrap>{tag}</InlineReference> }} />}
-              />
+              <Tag key={tag} tag={tag} />
             ))}
           </TagList>
         </TagGroup>

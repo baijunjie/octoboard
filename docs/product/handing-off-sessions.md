@@ -415,7 +415,7 @@ moved. The held queue is kept even if the original's process ends meanwhile.
   `docs/product/slash-commands-and-image-messages.md`). Either way every window is sent the `handoff_messages_dropped`
   notice about the session the messages ended up with — the original, or the receiving session — shown as an error alert
   saying that messages held back for a session during a handoff could not be delivered and were dropped, and asking
-  the user to open the session they were meant for, or the one that took over, check its terminal, and send again
+  the user to open the session they were meant for, or the one that took over, check its conversation view, and send again
   anything that did not arrive. These messages were never part-written into a terminal, so the notice says nothing of
   an input line. The exception is a forwarded message lost because the receiving session stopped taking input part way
   through a write: that is reported as any such loss is (see `docs/product/message-delivery.md`), not again as
@@ -426,7 +426,7 @@ moved. The held queue is kept even if the original's process ends meanwhile.
 - What the user types into the original's terminal meanwhile is held too, but is not part of the queue and is never
   forwarded: it goes into the original if the hold is released with the original still running, and is reported as
   lost terminal input once the original is archived (see "Typing and the mouse" in
-  `docs/product/session-terminal.md`).
+  `docs/product/conversation-view.md`).
 
 ## When a handoff fails
 
@@ -453,7 +453,7 @@ Every refusal comes before anything is written or started. After that:
 - **Branches that cannot be moved** do not fail the handoff: they stay with the original, and the receiving session is
   told so.
 - **The first work prompt is immediately refused by message delivery** — every window is sent the
-  `handoff_messages_dropped` notice about the receiving session, with the same guidance to check its terminal and
+  `handoff_messages_dropped` notice about the receiving session, with the same guidance to check its conversation view and
   resend missing content as for undeliverable forwarded messages above. The completed move and archive still count as
   a successful handoff; they are not undone. A prompt accepted into the queue follows ordinary delivery rules. A prompt
   that Codex's own queue may have taken without confirming it raises no `handoff_messages_dropped` notice: it may have

@@ -91,7 +91,7 @@ the cue is lifted as soon as the mouse enters the panel.
 
 The panel closes:
 
-- on **Escape**, which then goes no further: it reaches neither the agent in the terminal nor a drawer or a floating
+- on **Escape**, which then goes no further: it reaches neither the agent in the conversation view nor a drawer or a floating
   pane under the panel, which stay open. A panel the mouse floated in holds no focus, so it leaves the key alone while
   focus is in a terminal (the agent's or a shell's) or in a text field holding text, where the key does what it does
   there and the panel stays, and while an input method is composing. A panel opened by a tap or the keyboard holds focus

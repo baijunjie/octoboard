@@ -74,6 +74,7 @@ const STARTUP: PlainMessageKey = "settings.general.group.startup";
 const WINDOW: PlainMessageKey = "settings.general.group.window";
 const COMMAND_LINE: PlainMessageKey = "settings.general.group.commandLine";
 const POWER: PlainMessageKey = "settings.general.group.power";
+const CONVERSATION: PlainMessageKey = "settings.general.group.conversation";
 const TERMINALS: PlainMessageKey = "settings.general.group.terminals";
 const REPOSITORY: PlainMessageKey = "settings.git.group.repository";
 const DEVELOPMENT: PlainMessageKey = "settings.git.group.development";
@@ -107,7 +108,7 @@ const INDEX = {
       description: [SESSION_ORDER_WORDS[part].description],
       group: SORTING,
     })),
-    { id: "session-composer", label: "settings.composer.label", description: ["settings.composer.description"], group: TERMINALS },
+    { id: "session-composer", label: "settings.composer.label", description: ["settings.composer.description"], group: CONVERSATION },
     daemonSwitch("auto_close_idle_shell_terminals", TERMINALS),
     daemonSwitch("keep_awake", POWER, ({ keepAwake }) => keepAwake),
     {

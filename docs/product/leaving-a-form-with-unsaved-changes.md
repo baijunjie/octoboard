@@ -27,7 +27,7 @@ changed. **While a save of the form is under way, an action that would leave it 
   on the Scheduled tasks page, the menu bar icon's menu or a waiting session's notification;
 - **Back** and **Forward**, by their buttons and their shortcuts: a move declined is not made, and nothing is recorded
   (see "Moving back and forward" in `docs/product/navigation-history.md`);
-- Quote in the file viewer or the Find in files preview, which leaves the page to show the session terminal it writes
+- Quote in the file viewer or the Find in files preview, which leaves the page to show the conversation view it writes
   into (see "Selecting and copying" in `docs/product/file-viewer.md`); kept, the page stays and nothing else is undone:
   the quote is written and the dialog it came from is closed;
 - choosing the notification of a failed scheduled run (see "The notification of a failed run" in

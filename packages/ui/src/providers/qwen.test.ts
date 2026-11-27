@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { qwen } from "./qwen";
 import { served } from "./qwen.fixture";
 import { providerColour, providerMark, providerPresentation } from "./registry";
+import { expectConversationViewNotices } from "../test/conversationViewNotices";
 
 describe("the Qwen Code presentation module", () => {
   it("is the registered module of its id, and draws its mark in one path in its blue", () => {
@@ -115,11 +116,11 @@ describe("the Qwen Code presentation module", () => {
 
   // A prompt the agent waits on is named by the core catalog's own word for it
   // (`daemon.provider_unsupported.interactions`), never by the word for the user's prompt or for a session request.
-  it("names the prompts its notices say are answered only in the terminal by the core catalog's word", () => {
+  it("names the prompts its notices say are answered only in the conversation view by the core catalog's word", () => {
     const words = {
-      "zh-CN": "其询问也只能在终端中回应",
-      "zh-TW": "其詢問也只能在終端機中回應",
-      ja: "問いかけにはターミナルでしか回答できません",
+      "zh-CN": "其询问也只能在对话视窗中回应",
+      "zh-TW": "其詢問也只能在對話視窗中回應",
+      ja: "問いかけには会話ビューでしか回答できません",
       ko: "요청",
       de: "Rückfragen",
       hi: "सवाल",
@@ -154,4 +155,8 @@ describe("the Qwen Code presentation module", () => {
     expect(served.settings.map((setting) => setting.id)).toEqual(["approval_mode", "claude_instructions"]);
     expect(served.quota_windows.kinds).toEqual([]);
   });
+});
+
+it("calls the agent's terminal the conversation view in its notices, in every language the module carries", () => {
+  expectConversationViewNotices(qwen.messages, ["provider.qwen.hooks_off", "provider.qwen.hooks_off_by_setting"]);
 });

@@ -168,7 +168,7 @@ empty row instead explains why no agent is available, with the same icon and no 
   its action menu is the console session's row's (see "Session rows" in `docs/product/sidebar-session-rows.md`) without
   **Pin** / **Unpin** and **Focus mode**. Its lock button while locked, and its Delete or Archive shortcut, are as on
   any card.
-  Pressing it selects the console session, showing its terminal and report panel, which the view has no other row
+  Pressing it selects the console session, showing its conversation view and report panel, which the view has no other row
   for; right-clicking it opens its action menu. It is not counted in **Sessions (n)**.
 - **Sessions (n)**: the projects of the console that have a session bound to this console session which is not archived,
   in the order of the project list, and under each project's name the sessions bound to this console session as cards,
@@ -259,7 +259,7 @@ console session's focus mode, and only while the console has at least two consol
 - For assistive technology the strip is a group named for switching console session, and each chip's name is the
   console session's title followed by that top status, in words.
 
-**Pressing a chip** enters that console session's focus mode and selects the console session, showing its terminal and
+**Pressing a chip** enters that console session's focus mode and selects the console session, showing its conversation view and
 its report panel; this is a single visit in the window's history (see `docs/product/navigation-history.md`). As
 selecting its row does, it resumes the console session when it is interrupted (see "Selecting a session" in
 `docs/product/sidebar.md`). Pressing it with the mouse does not move keyboard focus into the sidebar.
@@ -271,14 +271,14 @@ included; a browser keeps the keys for its own tabs.
 
 - It works only while the sidebar is shown — docked, or revealed while it cannot dock; not while it is hidden or
   only previewing while docking is available (see "Hiding the sidebar" in `docs/product/pane-docking.md`) — in a
-  console session's focus mode, with the strip there. Anywhere else the keys go on to the terminal as usual.
-- Where it works, the keys never reach the terminal, so the agent never receives them. It does nothing while a dialog or
+  console session's focus mode, with the strip there. Anywhere else the keys go on to the conversation view as usual.
+- Where it works, the keys never reach the conversation view, so the agent never receives them. It does nothing while a dialog or
   a menu is open, and is left alone during an input-method composition. A key held down moves one chip only.
 - It enters the next console session's focus mode and selects it, like pressing its chip, except that **it does not
   resume an interrupted console session**: it only shows it, with its "Not running" card (see "Resuming on selection,
-  and the card" in `docs/product/session-terminal-interrupted-and-archived-sessions.md`), so stepping through the chips
+  and the card" in `docs/product/conversation-view-of-interrupted-and-archived-sessions.md`), so stepping through the chips
   never starts a process.
-- Wherever keyboard focus was, it goes to the terminal of the console session moved to, an interrupted one's included.
+- Wherever keyboard focus was, it goes to the conversation view of the console session moved to, an interrupted one's included.
 
 ## Leaving focus mode, and what is remembered
 
@@ -291,7 +291,7 @@ console shown is ignored.
 
 **What belongs to what.** Every session of a project belongs to **that project's focus mode**, regardless of its status,
 binding or whether its card is shown. The combined-view switch changes only what the list shows: turning it off keeps
-project focus mode and the selected session's terminal, even when that session is represented only by the summary chips.
+project focus mode and the selected session's conversation view, even when that session is represented only by the summary chips.
 Selecting another session of the same project, reopening a session with a parent, or its owner starting to report to a
 console session also keeps project focus mode. Back and Forward use this same project membership rule, independently of
 the switch. A session belongs to **a console session's focus mode** when it is that console session itself, when it is
@@ -342,19 +342,19 @@ Holding a combination does not repeat its action: the key's repeats do nothing.
 **A press that would change nothing** — Enter focus mode in focus mode or with no context to enter, Leave focus mode
 outside it, or either where the shortcuts do nothing — is left to the browser in a browser client, so the browser's own
 use of the key, such as Chrome's tab switch, still happens; the desktop app, which has no tabs, takes it. Either way a
-focus mode key never reaches the terminal, so the agent never receives it.
+focus mode key never reaches the conversation view, so the agent never receives it.
 
 ## Keyboard focus on entering and leaving
 
-**Entering or leaving focus mode by selecting a session hands keyboard focus to that session's terminal**, as
+**Entering or leaving focus mode by selecting a session hands keyboard focus to that session's conversation view**, as
 selecting any session does: pressing a switch strip chip, Next or Previous console session (see "The switch strip"
 above), or selecting a session that does not belong to what is in focus. A console session that a chip press resumes
 gets it once it is running again.
 
 Where nothing takes keyboard focus that way — focus mode entered or left without a selection (a Focus mode menu item,
-a chip in a project's focus mode, the back button, the focus mode shortcuts), or a selection whose terminal does not
+a chip in a project's focus mode, the back button, the focus mode shortcuts), or a selection whose conversation view does not
 take it, such as an archived session or one still being resumed — and keyboard focus was in the sidebar, it moves to
 somewhere useful in the new view: after going from one console session's focus mode to another's, to the switch
 strip's current chip; otherwise, on entering, to the back button, and on leaving, to the row of the project or console
-session that was in focus. When it was not in the sidebar — the mouse used, or the shortcut pressed from the terminal —
-it stays where it was, normally on the terminal.
+session that was in focus. When it was not in the sidebar — the mouse used, or the shortcut pressed from the conversation view —
+it stays where it was, normally on the conversation view.

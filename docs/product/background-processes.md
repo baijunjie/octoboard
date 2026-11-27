@@ -263,8 +263,8 @@ process inside a command the agent is still running, on macOS and Linux. For suc
 On a Windows daemon host the agent runs on a pseudo console, and ending its launch closes that console, which ends every
 process attached to it whatever keeps it (see "Automatic stopping and its boundaries" above). So a session's tree with a
 process attached to the agent's own console cannot be kept: it is listed with `unkeepable_reason: "agent_console"`, and
-a keep naming it is refused with `process_shares_agent_console`. The window's sentence says that the process runs in the
-agent's own terminal, which closes when the session ends, so it cannot be kept. The error's message says the same and
+a keep naming it is refused with `process_shares_agent_console`. The window's sentence says that the process shares the
+agent's own conversation view, which closes when the session ends, so it cannot be kept. The error's message says the same and
 adds that, to keep it running, it is to be started in a window of its own.
 
 A process whose console cannot be told — it cannot be opened, or the system does not say which console it is on — is

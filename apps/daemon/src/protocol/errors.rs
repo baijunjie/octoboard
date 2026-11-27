@@ -226,7 +226,9 @@ impl ProviderOperation {
             ProviderOperation::CliUpdate => "an update of its CLI",
             ProviderOperation::McpSignIn => "signing in to an MCP server",
             ProviderOperation::OwnedAccounts => "accounts beyond the default one",
-            ProviderOperation::Interactions => "answering its prompts outside the terminal",
+            ProviderOperation::Interactions => {
+                "answering its prompts outside the conversation view"
+            }
             ProviderOperation::MessageImages => "images attached to a message",
             ProviderOperation::SlashCommands => "slash commands sent as commands",
             ProviderOperation::McpInventory => "a list of its MCP servers and connectors",

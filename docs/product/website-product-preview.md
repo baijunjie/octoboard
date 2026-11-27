@@ -8,11 +8,11 @@ three scenes show the same ongoing development and integration snapshot for the 
 the eight independent example projects named in `docs/product/website.md`, "Homepage and navigation". They show the
 coordinating and project sessions, a project in focus mode with its files and shell terminal, and a selected
 order-validation diff. Choosing a scene resets the demonstration to that view of the shared snapshot. The coordinator's
-terminal gives the same progress summary in every scene.
+conversation view gives the same progress summary in every scene.
 
 The focus-mode scene opens Restaurant order API's project focus mode, including its three sessions bound to the
 coordinator. Its working Codex session is selected. On desktop, the Files and Terminal panels open together beside
-the agent terminal, with Files above Terminal. The Terminal panel contains a sample `zsh` shell whose `pwd` and
+the conversation view, with Files above Terminal. The Terminal panel contains a sample `zsh` shell whose `pwd` and
 `git branch --show-current` output match the project's directory and branch.
 
 Seven sessions, including the coordinator, are working. The sessions for Promotion console and Checkout register are
@@ -21,7 +21,7 @@ order-validation review session is at its prompt while a test watcher (`pnpm tes
 it shows as working in background. Its order-checking session waits for the user to confirm the discount rule. These
 statuses retain their application meanings in `docs/product/session-statuses.md`.
 
-Each session's agent terminal imitates its agent's own terminal interface: Claude Code, Codex and Grok Build each
+Each session's conversation view imitates its agent's own terminal interface: Claude Code, Codex and Grok Build each
 have a distinct header, prompt, tool-call rows, input area and hints. These looks are approximations and name no
 model or version. A terminal shows the session's task prompt, then what its agent has done so far (file reads, edits
 with their added and removed line counts and, for some, the changed lines, command runs and the agent's remarks),
@@ -33,7 +33,7 @@ then a state that follows the session's status:
   session shows the steps already reached instead of replaying them, and a tab returning from the background catches
   up at once.
 - A session at its prompt shows its finished summary and an empty input area; the order-validation review
-  session's terminal also names its running background task (`pnpm test --watch`).
+  session's conversation view also names its running background task (`pnpm test --watch`).
 - The order-checking session waiting for the user shows its agent's question on whether meal deals can be combined
   with member discounts, with numbered choices and keeping them separate selected.
 
@@ -93,14 +93,14 @@ The standalone link opens the selected scene and language in a new tab at `previ
 to the site's deployment root. The standalone preview displays its sample-data label above the application.
 
 The embedded preview never takes keyboard focus by itself. While focus is elsewhere on the homepage, the application's
-own focus moves, such as its agent terminal focusing itself as the preview loads or the steps that set up a scene,
+own focus moves, such as its conversation view focusing itself as the preview loads or the steps that set up a scene,
 leave focus where it is. Focus enters the preview only when the visitor tabs into it or presses (clicks or taps)
 inside it; a press inside gives the preview focus as a click in any frame does, and from then on the application moves
 focus inside it as usual. Tab and Shift+Tab, with or without Option, move through the preview's controls and, from its
 first or last control, leave it for the homepage's previous or next control, so keyboard visitors can reach the rest of
 the homepage, including the footer and the analytics consent prompt. This holds in the preview's terminals too, where
 Tab moves focus instead of reaching the terminal as it does in the application (see "Typing and the mouse" in
-`docs/product/session-terminal.md`), and in the code-review scene's diff viewer, an open modal dialog, where Tab at
+`docs/product/conversation-view.md`), and in the code-review scene's diff viewer, an open modal dialog, where Tab at
 its first or last control leaves the preview instead of wrapping around within the dialog. A menu or list box the
 visitor opens inside the preview keeps the application's Tab behavior, and Escape closes it. Tab combined with Ctrl or
 Meta keeps its application meaning. The standalone preview keeps the application's own focus and Tab behavior.
@@ -125,8 +125,8 @@ glide. Visitors who prefer reduced motion get no glide.
 
 When the embedded preview's container is 800 pixels wide or narrower, the application uses that width in a
 640-pixel-high viewport. Both the embedded and standalone previews support the application's responsive layout;
-on narrow screens the sidebar is a drawer, while the report, Files and Terminal panels dock beside the agent terminal,
-or, on phones, float over it one at a time and close with a tap beside them. The overview scene shows the agent terminal
+on narrow screens the sidebar is a drawer, while the report, Files and Terminal panels dock beside the conversation view,
+or, on phones, float over it one at a time and close with a tap beside them. The overview scene shows the conversation view
 with no panel open. On phones, the focus-mode scene initially floats the Terminal panel, and visitors can switch to
 Files; switching floating panels leaves the desktop layout with both panels open. The session-list toggle opens the
 project's focus cards. The code-review scene opens the Files panel and the sample

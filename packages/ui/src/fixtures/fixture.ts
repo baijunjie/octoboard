@@ -261,6 +261,8 @@ export interface Fixture {
    * of `write_attachment_part` answered and the next never answered (0 holds the first), so a file of several parts is
    * held part-way. */
   attachmentUpload?: { answeredParts: number };
+  /** A pasted or dropped image (`save_pasted_image`) is never answered, so its tag in the composer keeps waiting for its path. */
+  pastedImageSave?: "pending";
   /** A refusal of every request that puts a message on a session's composer queue or sends one from it
    * (`fixtureComposer.ts`), for a refusal shown in place. */
   composerRefusal?: FixtureError;

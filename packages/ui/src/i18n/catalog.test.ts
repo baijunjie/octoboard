@@ -279,3 +279,81 @@ it("fixes the shared wording on every host", () => {
   );
   expect(messageText("en", "daemon.directory_unreadable.accountPermissions.recovery")).toBe("Check that the user account the daemon runs as can read the folder, then try again.");
 });
+
+/** The messages that name the session's agent terminal, which the copy calls the conversation view. */
+const CONVERSATION_VIEW_KEYS: MessageKey[] = [
+  "error.recovery.stopProcess",
+  "error.recovery.stopProcessWait",
+  "error.recovery.sharingStop",
+  "error.recovery.sharingLostMessages",
+  "error.recovery.lostMessages",
+  "error.recovery.trust",
+  "error.recovery.refreshMessages",
+  "daemon.session_waiting_for_user",
+  "daemon.session_waiting_for_user.recovery",
+  "daemon.terminal_input_lost.session",
+  "daemon.terminal_input_lost.session.summary",
+  "daemon.terminal_input_lost.session.recovery",
+  "daemon.trust_answer_failed",
+  "daemon.trust_answer_failed.recovery",
+  "daemon.interaction_answer_failed",
+  "daemon.interaction_answer_failed.recovery",
+  "daemon.process_shares_agent_console",
+  "daemon.provider_unsupported.interactions",
+  "daemon.hooks_not_received",
+  "daemon.conversation_id_unknown",
+  "daemon.conversation_record_not_found",
+  "daemon.account_sign_in_unconfirmed",
+  "daemon.shell_environment_unavailable",
+  "daemon.shell_environment_unavailable.earlier_capture",
+  "daemon.shell_environment_unavailable.daemon",
+  "daemon.session_git_hooks_unavailable",
+  "daemon.session_git_hooks_unavailable.git_too_old",
+  "daemon.session_git_hooks_unavailable.user_configuration",
+  "daemon.trust_reason.screen_gone",
+  "daemon.trust_reason.terminal_not_settled",
+  "daemon.trust_reason.input_touched",
+  "daemon.trust_reason.terminal_write_failed",
+  "daemon.trust_reason.terminal_write_failed.summary",
+  "terminal.empty.description",
+  "terminal.loading",
+  "history.unavailable.remedy",
+  "history.unavailable.sentence",
+  "configuration.export.appearance.description",
+  "settings.shortcuts.command.increaseTerminalFontSize",
+  "settings.shortcuts.command.decreaseTerminalFontSize",
+  "settings.shortcuts.command.resetTerminalFontSize",
+  "settings.shortcuts.group.terminal",
+  "settings.terminalFontSize.label",
+  "accountChoice.signedOut.warningRemedy",
+  "settings.composer.description",
+  "composer.waitingUser",
+];
+
+it("calls the session's agent terminal the conversation view in every language, never by the word for a terminal", () => {
+  for (const [language, catalog] of Object.entries(CATALOGS)) {
+    const terminal = formsOf(catalog["common.terminal"]!)[0]!.toLowerCase();
+    for (const key of CONVERSATION_VIEW_KEYS) {
+      for (const form of formsOf(catalog[key]!)) expect(form.toLowerCase(), `${language} ${key}`).not.toContain(terminal);
+    }
+  }
+});
+
+it("says conversation view in English where it names the session's agent terminal, and terminal only for the Terminal panel's", () => {
+  for (const key of CONVERSATION_VIEW_KEYS) {
+    for (const form of formsOf(en[key])) expect(form, key).toMatch(/conversation view/i);
+  }
+  expect(messageText("en", "settings.terminalFontSize.description")).toContain("conversation views");
+  expect(messageText("en", "settings.terminalFontSize.description")).toContain("The Terminal panel's terminals");
+  for (const key of ["common.terminal", "panel.terminal.name", "shellTerminal.new", "shellTerminal.close", "titleBar.terminal.show", "settings.closeIdleTerminals.label", "settings.general.group.terminals"] as const) {
+    expect(messageText("en", key), key).toMatch(/terminal/i);
+    expect(messageText("en", key), key).not.toMatch(/conversation/i);
+  }
+});
+
+it("names the Conversation group of the General settings apart from the Terminals group in every language", () => {
+  expect(messageText("en", "settings.general.group.conversation")).toBe("Conversation");
+  for (const [language, catalog] of Object.entries(CATALOGS)) {
+    expect(catalog["settings.general.group.conversation"], language).not.toEqual(catalog["settings.general.group.terminals"]);
+  }
+});

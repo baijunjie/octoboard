@@ -97,6 +97,17 @@ describe("files dropped on a terminal where the platform reports their paths", (
     expect(marked(view)).toBe(false);
   });
 
+  it("takes a drop on any part of the terminal view, outside the element xterm mounts in as well as inside it", () => {
+    const { native, controller, view, point } = setup();
+    const chrome = document.createElement("div");
+    view.append(chrome);
+    point.mockImplementation(() => chrome);
+    native.send(over(5, 5));
+    expect(marked(view)).toBe(true);
+    native.send(drop(5, 5, ["/Users/u/a.txt"]));
+    expect(controller.pasteDroppedPaths).toHaveBeenCalledExactlyOnceWith(["/Users/u/a.txt"], "s-1");
+  });
+
   it("hit-tests the position as the platform gave it, in CSS pixels", () => {
     const { native, point } = setup();
     native.send(over(12.5, 99.25));

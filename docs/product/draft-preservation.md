@@ -1,6 +1,6 @@
 # Draft preservation
 
-How Octoboard keeps a message it writes into a running session's terminal — an instruction from an owner, a report,
+How Octoboard keeps a message it writes into a running session's conversation view — an instruction from an owner, a report,
 information shared by another session, a report panel form submission, a notice (see `docs/product/message-delivery.md`)
 — from being sent together with text the user has in the session's input box (the composer), what it tells the
 user when it has to set that text aside or clear it, and what it does when the text cannot be cleared: delivering the
@@ -263,7 +263,7 @@ measured clearing key, a composer that shows text holds the message as "When the
   holds those messages, and each is written again, in that order. Text that follows them, set off by whitespace, is the
   user's: it is cleared with them and handed back by `draft_discarded`, alone. A composer where the user's text comes
   first, or that only begins as a message does, is a draft, cleared and told whole (`draft_discarded`), and what it
-  held is not written again; so is one that shows messages of a turn before the last. A cancel the user types in the terminal is a key typed after the message, but the composer it leaves,
+  held is not written again; so is one that shows messages of a turn before the last. A cancel the user types in the conversation view is a key typed after the message, but the composer it leaves,
   showing that message's own text and nothing else, is still the message given back and is handled as one. A clear that
   leaves part of the message in the composer still has it written again, once: what is left of it there is neither that
   message nor a draft, and a later clear of it tells nobody. Where such a clear leaves text and the next message's
@@ -385,7 +385,7 @@ is lost: it is not sent again, and what the input holds is unknown — a paste l
 without its Enter, the draft perhaps still stashed. Native stashing is off for the rest of the process, and Octoboard
 sends the `typing_blocked` notice. Then:
 
-- Typing retained while the message was written is never replayed. The user's next key in the terminal — not what an
+- Typing retained while the message was written is never replayed. The user's next key in the conversation view — not what an
   attached terminal sends by itself — discards it and goes straight into the session, as every key after it does.
 - Everything else Octoboard writes into the session — messages, interrupt keys, trust answers, the submit-key retry of
   a message left unsent — stays held until the agent reports a prompt sent after the user has typed again, or until

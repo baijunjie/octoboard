@@ -2,8 +2,8 @@
 
 A **standing notice** tells the user that a running session lacks something Octoboard would have given it — it
 started without Octoboard's additions, its hooks never arrived, its account was last read as logged out — for as long
-as that holds. It is shown in a banner over the session's terminal, in every window, whenever the window connects, and
-goes when its condition ends or the session's process does. It needs no answer and blocks nothing: the terminal works
+as that holds. It is shown in a banner over the session's conversation view, in every window, whenever the window connects, and
+goes when its condition ends or the session's process does. It needs no answer and blocks nothing: the conversation view works
 as usual underneath. Why sessions run with less than Octoboard's additions is in `docs/product/launching-without-octoboards-additions.md`.
 
 A standing notice is never a toast and never an error alert, in a window that knows it as standing (see "A window
@@ -11,37 +11,37 @@ that predates standing notices" below for one that does not).
 
 ## The banner
 
-- **Where**: in the selected session's terminal, floating over the terminal's top rows, centred, at most the
-  terminal's width less its margins; it covers none of the terminal around it, and the output under it stays as it
+- **Where**: in the selected session's conversation view, floating over the conversation view's top rows, centred, at most the
+  conversation view's width less its margins; it covers none of the conversation view around it, and the output under it stays as it
   is. It leads with a warning mark, so its kind is not told by colour alone. The upload notice of dropped files, which
   shares the top edge, stacks under it (see "The upload notice" in
   `docs/product/dropping-files-onto-a-terminal.md`).
-- **What it says**: the newest notice's sentence, on one line however narrow the terminal; a sentence too long for it
+- **What it says**: the newest notice's sentence, on one line however narrow the conversation view; a sentence too long for it
   fades where it is clipped, and the whole sentence shows as its tooltip.
 - **Details**, or **All notices** while the session has more than one, opens a popover listing every notice of the
   session, newest first: each with its sentence, then, where it has them, its remedy, the failure it nests and that
   failure's remedy, and its details (the agent's own output, a path), laid out as a failure's details are elsewhere
   (see "Names and diagnostic details" in `docs/product/error-alerts.md`), with the link a remedy offers where it has
   one. A notice whose sentence already carries its step (an account read as logged out says to log in in the
-  terminal) gets no further remedy line.
+  conversation view) gets no further remedy line.
 - **The close button** (named "Dismiss notice") hides the notice the banner shows, in this window only; the next newest
   then shows, and the banner goes with the last. Nothing is sent to the daemon: other windows keep showing it, and it
   shows again in this window after a reload. A notice raised again — by a later launch, or with a new reading — is a
   new notice and shows even where the earlier one was dismissed.
-- **Not shown** for an archived session, whose history covers its terminal (see `docs/product/session-history.md`),
+- **Not shown** for an archived session, whose history covers its conversation view (see `docs/product/session-history.md`),
   nor for a session with no process, which has no standing notices.
 - **A notice of a kind the window has no words for**, such as one a newer daemon sends, is shown by the daemon's own
   English text, in that text's own direction, and listed the same way with nothing else.
 
-Its two controls are compact and take no keyboard focus when pressed, so typing goes on reaching the terminal. From
+Its two controls are compact and take no keyboard focus when pressed, so typing goes on reaching the conversation view. From
 the keyboard the banner is a stop of the `F6` cycle while it shows (see "Moving focus between regions with F6" in
 `docs/product/moving-focus-between-regions.md`), landing on **Details** or **All notices**; when the banner goes while
-one of its controls has focus, focus goes back to the terminal.
+one of its controls has focus, focus goes back to the conversation view.
 
 **Assistive technology** hears each notice once, as it arrives for the session on screen, through a status
 announcement; the banner's own sentence is hidden from it, so nothing is said twice. Notices the session already has
-when it is selected, or when the window connects, are read with the terminal and not announced apart. An arrival is
-held while the terminal is out of reach (a maximized panel, or one floating over it at 768 px and below) or while its
+when it is selected, or when the window connects, are read with the conversation view and not announced apart. An arrival is
+held while the conversation view is out of reach (a maximized panel, or one floating over it at 768 px and below) or while its
 session's process cannot be reached, and said once it is back unless it was said already; one dismissed or withdrawn
 before it is said is not said. Of several arriving before one is said, only the newest is.
 
@@ -73,7 +73,7 @@ are Octoboard's own:
 | `launch_retried_plain` | The agent's CLI exited as it started, and the plain launch that followed stayed up. It says the same of the approval; `detail` is what the CLI wrote as it exited | never |
 | `hooks_not_received` | A hook was due and none arrived within 30 seconds | when a hook arrives |
 | `conversation_id_unknown` | The launch has no conversation id and nothing will report one, so its next start opens a new conversation | when an id is recorded for the session |
-| `conversation_record_not_found` | A resume went ahead though the conversation's record was not found, the agent's own resume saying in the terminal what it finds | never |
+| `conversation_record_not_found` | A resume went ahead though the conversation's record was not found, the agent's own resume saying in the conversation view what it finds | never |
 | `account_sign_in_unconfirmed` | The user opened the session on an account last read as logged out; `agent`, `agent_id`, `account`, `config_dir` | when a reading finds the account logged in |
 | `shell_environment_unavailable` | The login shell's environment could not be read, so the launch ran on a fallback; `cause` is `earlier_capture` or `daemon`, `detail` the capture's failure | never |
 | `session_git_hooks_unavailable` | A project session could not be given Octoboard's git hooks; `cause` is `git_too_old` (with the git `version`), `user_configuration` or `other` | never |

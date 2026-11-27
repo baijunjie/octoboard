@@ -57,9 +57,9 @@ impl LeftOut {
             Self::Hooks => Notice::new(
                 Code::of_provider(codex::HOOKS_LEFT_OUT),
                 "Codex exited as it started, so it was started again without Octoboard's hooks \
-                 and its message queue. This session's status follows what its terminal reports, \
-                 edits to another project's files are not blocked, and its prompts can be \
-                 answered only in its terminal.",
+                 and its message queue. This session's status follows what its conversation \
+                 view reports, edits to another project's files are not blocked, and its \
+                 prompts can be answered only in its conversation view.",
                 &[],
             ),
             Self::Setting(key) => Notice::new(

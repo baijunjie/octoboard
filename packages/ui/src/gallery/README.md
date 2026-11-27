@@ -130,7 +130,7 @@ which scenarios to write against copy, form-control values and viewing condition
   768px and narrower for the rail) makes the lookup press the drawer's toggle first. A panel of the right pane is not
   reached so: at 768px and narrower the panels float, none is open and a closed one is not in the page, so a step that
   presses a control in one calls `ui.showPanel("files" | "terminal" | "report")` after selecting the session. Where a
-  session pick leaves the drawer up over the terminal area the target is in (the floating sidebar, above 768 px while it
+  session pick leaves the drawer up over the conversation view area the target is in (the floating sidebar, above 768 px while it
   cannot dock or is hidden), follow the pick with `ui.closeDrawer()`.
 - **Width and height fields.** The page opens at 1440 unless a scenario writes a `width`, which it does only where the
   window itself is part of the scenario: the target can be reached only in a band of widths the default is outside of,
@@ -153,7 +153,7 @@ which scenarios to write against copy, form-control values and viewing condition
 - **Quote in the viewer.** A `viewer` scenario's window has a quote target that can take a quote (the viewer's Quote
   item is enabled); `viewer: { quote: "unavailable" }` stages one that cannot (its `blocked()` answers `"input"`, no
   session ready for input), where Quote is disabled with its reason. A quote goes nowhere in these scenarios. The
-  session terminal's own Quote item is in the app scenarios, over an agent's terminal sample, which turns bracketed
+  conversation view's own Quote item is in the app scenarios, over an agent's conversation view sample, which turns bracketed
   paste on.
 - **Live changes.** Written with the builders in `fixtures/liveChanges.ts` (`accountAdded`, `accountRemoved`,
   `agentAvailability`, `terminalOpened`, `terminalClosed`, `pagePushed`, `latestPageDeleted` and `allPagesDeleted`), not

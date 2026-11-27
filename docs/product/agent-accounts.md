@@ -485,7 +485,7 @@ reason the switch is unavailable, where it has one, is its tooltip and its descr
 | A change running | Unavailable | None: a progress bar (below) describes it. |
 | The last change incomplete | Its position before that change (on, after a moved default directory) | None; an amber warning mark follows the switch (below), and the switch is described by the mark's title. |
 
-Text typed into an idle session's terminal but not yet sent is not seen, and is lost when the change ends that session
+Text typed into an idle session's conversation view but not yet sent is not seen, and is lost when the change ends that session
 (see "When a change is carried out" in `docs/product/sharing-the-default-configuration.md`); the switch does not warn
 of it.
 

@@ -12,15 +12,15 @@ are depends on the pane's owner:
 A project's Terminal, Files and Processes panels are the project's own, the same whichever of its sessions is selected;
 its Report panel is the selected project session's own.
 
-**Above 768 px the right pane docks beside the terminal by default when there is room.** Its separate top bar toggle
+**Above 768 px the right pane docks beside the conversation view by default when there is room.** Its separate top bar toggle
 switches all open cards between docked and floating as a group when docking is available. With insufficient room the
-group floats automatically without changing the stored choice or taking width from the terminal (see "Docking capacity"
+group floats automatically without changing the stored choice or taking width from the conversation view (see "Docking capacity"
 in `docs/product/pane-docking.md`). At **768 px and below**, one panel floats at a time (see "At 768 px and below: one
-panel floats over the terminal" below).
+panel floats over the conversation view" below).
 
 The panel toggles and each card's Close panel control decide which cards are open. With none open the pane takes no
 width and stays hidden until a panel is opened. A docked Report or Terminal panel can be maximized over the
-terminal's area (see "Maximizing a panel" below).
+conversation view's area (see "Maximizing a panel" below).
 
 How wide the right pane is and how it is resized is in "Pane widths" and "Resizing the sidebar and the right pane"
 in `docs/product/pane-docking.md`.
@@ -31,12 +31,12 @@ The right pane has **no frame or surface of its own**: it is its cards. Each car
 floating card (see "A hidden pane floats in on hover" in `docs/product/pane-docking.md`): rounded corners, the hairline
 edge, the light card shadow and the sidebar's background, docked and floating alike. Above 768 px the cards keep **8
 px** from the top bar, from the window's end edge and from its bottom (or the connection banner), and **10 px** from
-each other. A floating group also keeps an **8 px** gap on its terminal side, holding its width grip. Docked cards add
-no spacing beyond the terminal's existing **14 px** gutter. The width grip's nearest edge stays **3 px** outside the
+each other. A floating group also keeps an **8 px** gap on its conversation view side, holding its width grip. Docked cards add
+no spacing beyond the conversation view's existing **14 px** gutter. The width grip's nearest edge stays **3 px** outside the
 cards' inner edge, docked and floating alike (see "Resizing the sidebar and the right pane" in
 `docs/product/pane-docking.md`). The gaps between cards hold their resize grips (see "Resizing panels" below). At
-768 px and below the gaps are in "At 768 px and below: one panel floats over the terminal" below.
-What shows around and between the cards is the terminal's area, in the terminal's own background, so the cards read
+768 px and below the gaps are in "At 768 px and below: one panel floats over the conversation view" below.
+What shows around and between the cards is the conversation view's area, in the conversation view's own background, so the cards read
 as lying on the content. A single
 panel in a column takes that column's full height. Columns divide the pane's chosen total width, with a 10 px gap
 between them; their widths start equal and can be adjusted in that gap (see "Resizing panels" below). Changing their
@@ -89,7 +89,7 @@ is measured from the card's edge.
 ## Opening and closing panels
 
 What follows is how panels open and close in a window wider than 768 px; at 768 px and below see "At 768 px and below:
-one panel floats over the terminal" below.
+one panel floats over the conversation view" below.
 
 - **Each kind is in its owner's stack at most once.**
 - **Panels are arranged in a fixed order of kinds**, whatever order they were opened in: Report, Terminal, Files,
@@ -97,7 +97,7 @@ one panel floats over the terminal" below.
   the remaining ones in this order using the layout rules below.
 - **Close panel** takes a panel out of the stack. Each remaining pair shares its column's height in proportion to its
   height weights; a panel alone fills its column.
-- **Closing the last panel hides the right pane**, at once; when it was docked, the terminal takes its width back.
+- **Closing the last panel hides the right pane**, at once; when it was docked, the conversation view takes its width back.
 - **Open panel** in a project's action menu opens the chosen panel in the project's stack, and so puts the pane on
   screen; a maximized panel stays maximized (see "Opening a panel from a project's action menu" below).
 - An opening panel receives an equal height weight among the open panels; the others keep their relative weights. Each
@@ -138,7 +138,7 @@ The leading column is on the left in a left-to-right language and on the right i
 alone in a column take its full height; a pair divides its column using its height weights. Resizing the pane can
 switch two panels between side by side and stacked without restarting their content or discarding their weights.
 
-In docked mode, opening the first panel shows the pane at once and takes its width from the terminal, which is
+In docked mode, opening the first panel shows the pane at once and takes its width from the conversation view, which is
 resized (see "The character grid and its size" in `docs/product/terminal-output-scrollback-and-size.md`).
 
 ## The panel toggles in the top bar
@@ -179,8 +179,8 @@ to keyboard activation. The toggle's label and tooltip offer to hide a card whil
 otherwise; its pressed and expanded states follow that same visibility. Close panel in the card also closes it.
 Leaving or Escape hides the floating group without closing its cards.
 
-At 768 px and below pressing a toggle floats its panel over the terminal, or closes it while it is the one floating (see
-"At 768 px and below: one panel floats over the terminal" below).
+At 768 px and below pressing a toggle floats its panel over the conversation view, or closes it while it is the one floating (see
+"At 768 px and below: one panel floats over the conversation view" below).
 
 Pressing a panel toggle leaves keyboard focus where it was, as every control in the top bar does (see "Pressing the
 chrome's controls" in `docs/product/window-layout.md`), except that at 768 px and below a panel it opens takes focus.
@@ -199,8 +199,8 @@ mirrored under a right-to-left language (see "What is mirrored" in `docs/product
 - **Choosing an entry** gives the right pane to the project (see "What the right pane shows" in
   `docs/product/window-layout.md`) and opens that panel in the project's stack, as pressing its toggle while the panel
   is not open does: showing the docked pane or revealing its floating group, with a docked maximized panel staying
-  maximized; at 768 px and below it floats the panel over the terminal instead (see "At 768 px and below: one panel
-  floats over the terminal" below). It selects, starts and resumes no session.
+  maximized; at 768 px and below it floats the panel over the conversation view instead (see "At 768 px and below: one panel
+  floats over the conversation view" below). It selects, starts and resumes no session.
 - **Files** shows the Files panel in its Files mode (see "Opening a project's files" in `docs/product/project-pane.md`).
 - **Processes** lists the processes of all the project's sessions and its project processes, with the session filter
   empty even while a session of the project is selected (see "The session filter" in `docs/product/processes-panel.md`).
@@ -212,7 +212,7 @@ mirrored under a right-to-left language (see "What is mirrored" in `docs/product
 Above **768 px**, the right pane has a group toggle before its individual panel toggles in the top bar.
 
 - **When the right group can dock**, the toggle switches between docking the whole group and floating it over the
-  terminal. The choice is remembered per client and independently of which cards are open. Floating immediately reveals
+  conversation view. The choice is remembered per client and independently of which cards are open. Floating immediately reveals
   any open cards; docking keeps the open cards and returns their width to the row. Its icon distinguishes docked and
   floating, and its label describes the action it will take.
 - **When the right group cannot dock**, it floats automatically. The group toggle only reveals it, including when
@@ -223,7 +223,7 @@ Above **768 px**, the right pane has a group toggle before its individual panel 
   after 200 ms. Hovering a closed panel's icon reveals only the cards already open in that group. No hover entry
   operates while the group is docked, at 768 px and below, or on a device whose primary input cannot hover.
 - **All open cards float together**, using their usual columns, gaps and height proportions, with no dimmed layer and no
-  change to the agent terminal's size. Their contents stay alive while the group is hidden. The total-width handle,
+  change to the conversation view's size. Their contents stay alive while the group is hidden. The total-width handle,
   column-width handle and the height handles between stacked cards remain usable. A resize drag keeps the group visible,
   and the total-width handle follows the same viewport cap as the group. Floating cards offer no Maximize panel control;
   a remembered maximization is shown restored while the group floats and returns on docking.
@@ -233,10 +233,10 @@ Above **768 px**, the right pane has a group toggle before its individual panel 
 - **Closing the last open card** dismisses the floating group. It stays hidden until a panel is opened explicitly.
   Revealing one side hides the other floating side.
 
-## At 768 px and below: one panel floats over the terminal
+## At 768 px and below: one panel floats over the conversation view
 
 At **768 px and below**, including a portrait iPad at exactly 768 px, the right pane's open panel **floats over the
-terminal**, the agent terminal taking the content panel's whole width under it. The boundary is the same whichever
+conversation view**, the conversation view taking the content panel's whole width under it. The boundary is the same whichever
 panels are open. Above it the panes dock or float as a group according to their space needs (see "Docking capacity" in
 `docs/product/pane-docking.md`).
 
@@ -247,7 +247,7 @@ panels are open. Above it the panes dock or float as a group according to their 
   the Terminal panel on a project with no shell starts one, as it does docked (see "Starting a terminal" in
   `docs/product/terminal-panel.md`).
 - **How it is drawn**: the panel's own card at the right pane's chosen width, capped to what the content panel leaves
-  beside a **dimmed strip** of the terminal, with a **4 px** gap all round the card, from the top bar, the window's end
+  beside a **dimmed strip** of the conversation view, with a **4 px** gap all round the card, from the top bar, the window's end
   edge, its bottom (or the connection banner) and the strip. It has no width handle and no Maximize panel. The strip is
   on the side away from the window's end, reaching the window's start edge, the rail not being in the row there (see "At
   768 px and below: the rail comes in with the sidebar" in `docs/product/sidebar-drawer.md`); it is **48 px** wide, or
@@ -258,23 +258,23 @@ panels are open. Above it the panes dock or float as a group according to their 
   Opening another panel in its place plays the entrance again for the new panel. The dimmed strip fades in and out with
   the card over the same 240 ms. While they fade out, neither the card nor the strip takes presses, and the card takes
   no keyboard focus. Where the system asks for reduced motion both appear and go at once.
-- **Opening or closing it never resizes the terminal**, and the terminal has no minimum width here, so the row never
+- **Opening or closing it never resizes the conversation view**, and the conversation view has no minimum width here, so the row never
   scrolls sideways.
 - **It closes** on Close panel in its header, on its toggle, on a press on the dimmed strip or in the card's 4 px gap,
-  on a touch swipe (see `docs/product/touch-swipes.md`), when what covers the terminal's area is cleared (see "Clearing
-  what covers the terminal's area" below), and on `Escape`, which does not reach the running agent. In a field holding
+  on a touch swipe (see `docs/product/touch-swipes.md`), when what covers the conversation view's area is cleared (see "Clearing
+  what covers the conversation view's area" below), and on `Escape`, which does not reach the running agent. In a field holding
   text `Escape` only clears the field first, and inside a shell terminal of the Terminal panel it goes to
   the shell and leaves the panel open.
-- **While it is shown the agent terminal under it cannot be used**, with the pointer or the keyboard, and is not an `F6`
+- **While it is shown the conversation view under it cannot be used**, with the pointer or the keyboard, and is not an `F6`
   stop (see "Moving focus between regions with F6" in `docs/product/moving-focus-between-regions.md`). Opening a panel
   moves keyboard focus into it, where `F6` would land in it — opened by a tap, where no on-screen keyboard is raised
   instead (see "Focus after a tap" in `docs/product/moving-focus-between-regions.md`). Closing it while it holds focus,
-  or the window crossing 768 px with focus left on nothing, hands focus to the agent terminal, or to the top bar's first
-  enabled control where the terminal takes none: no session selected and no creation action in its place, or after a
+  or the window crossing 768 px with focus left on nothing, hands focus to the conversation view, or to the top bar's first
+  enabled control where the conversation view takes none: no session selected and no creation action in its place, or after a
   tap.
-- **The floating sidebar and a panel floating over the terminal are never on screen together.** Opening the sidebar
+- **The floating sidebar and a panel floating over the conversation view are never on screen together.** Opening the sidebar
   overlay closes the floating panel, for every kind of owner, and no panel floats while the sidebar overlay is open.
-  Selecting a session in the sidebar overlay closes the sidebar overlay, showing the session's terminal with no panel
+  Selecting a session in the sidebar overlay closes the sidebar overlay, showing the session's conversation view with no panel
   over it. Opening a panel closes the sidebar overlay.
 - **The stacks are left as they are.** Nothing done at 768 px and below opens, closes, resizes or restores a panel in
   the remembered stacks (see "What is remembered" below). Widening the window to more than 768 px shows the stack
@@ -283,14 +283,14 @@ panels are open. Above it the panes dock or float as a group according to their 
   panel in stacking order, and nothing when none is open; with the sidebar overlay open it floats nothing. Each kind of
   owner keeps its own floating panel, as it keeps its own stack.
 - **The panel last on screen** is kept per kind of owner, in this window only: the panel last opened, docked or
-  floating, or the panel last floating over the terminal when it was closed or opening the sidebar overlay closed it.
+  floating, or the panel last floating over the conversation view when it was closed or opening the sidebar overlay closed it.
   Besides narrowing the window, a touch swipe brings it back (see `docs/product/touch-swipes.md`).
 
 ## Resizing panels
 
 **Column widths.** Whenever a docked or floating group has two columns, a full-height resize handle sits in their gap,
 including while another panel is maximized. It changes the columns' relative widths within the pane, leaving the pane's
-total width and the agent terminal's size unchanged. Its accessible name identifies it as resizing the panel columns,
+total width and the conversation view's size unchanged. Its accessible name identifies it as resizing the panel columns,
 and its hover tooltip says "Resize".
 
 - **Dragging** moves the boundary between the columns.
@@ -312,7 +312,7 @@ remembered" below.
 drawn as a grip like the right pane's width handle (see "Resizing the sidebar and the right pane" in
 `docs/product/pane-docking.md`), with the same "Resize" tooltip. It moves only the boundary between that pair: the pair
 keeps its combined height, neither panel goes under 120 px, and the other panels and the stack's own height stay as they
-are, so **resizing panels never resizes the terminal**. Its name says which pair it resizes, naming both panels' kinds,
+are, so **resizing panels never resizes the conversation view**. Its name says which pair it resizes, naming both panels' kinds,
 upper one first. Each column's pair is resized independently, whether the group is docked or floating. No panel-height
 resize handle is shown while a panel is maximized; restoring it brings those handles back.
 
@@ -322,7 +322,7 @@ resize handle is shown while a panel is maximized; restoring it brings those han
   by 16 px, by 64 px with Shift held; Home makes the upper panel as short as it can be and End as tall. The handle is
   not mirrored under a right-to-left language.
 - Its pointer target is **24 px** tall, centred on the gap, so it reaches 7 px into the cards on either side.
-- Pressing it with the mouse does not take keyboard focus off the terminal, and while it is dragged the pointer shows
+- Pressing it with the mouse does not take keyboard focus off the conversation view, and while it is dragged the pointer shows
   the resize cursor wherever it is.
 
 ## Maximizing a panel
@@ -331,11 +331,11 @@ The Report and Terminal panels can be maximized, from **Maximize panel** in thei
 above), while docked, alone or beside other panels. Only one panel is maximized at a time; maximizing the other puts its
 predecessor back in the docked layout.
 
-**Maximized, the card leaves the docked layout and covers the terminal's area** — the agent terminal's, or what stands
-in its place, the archive view included — and nothing else:
+**Maximized, the card leaves the docked layout and covers the conversation view's area** — or what stands in
+its place, the archive view included — and nothing else:
 
 - The card is inset **8 px** from every side of that area, the side beside the docked panels excepted, where the pane's
-  own 8 px gap parts them; the gaps show the terminal's background, and nothing of what it covers shows through. The
+  own 8 px gap parts them; the gaps show the conversation view's background, and nothing of what it covers shows through. The
   covered area cannot be used, with the pointer or the keyboard, while it is covered.
 - **The sidebar keeps its own state**, docked, hidden or floating. Its floating card comes up above the maximized
   card as usual.
@@ -343,28 +343,28 @@ in its place, the archive view included — and nothing else:
   closing panels" above), with their height weights and chosen column proportion preserved. Their panel-height resize
   handles are hidden until the maximized panel is restored; the column-width handle remains while two columns are
   docked. The right pane's width handle stays with the docked panels.
-- **With no other panel open, the docked pane folds away**: the terminal's area, and the maximized card over it, reach
+- **With no other panel open, the docked pane folds away**: the conversation view's area, and the maximized card over it, reach
   the window's end edge, and the pane's width handle goes with it. Opening or closing another panel meanwhile — its
   toggle, Open panel in a project's action menu — brings the docked pane back or folds it again, and leaves the
   maximized panel maximized.
 - **Opening another panel**: with the docked pane folded away, pressing another panel's toggle opens it beside the
   maximized card. Hovering the toggle leaves it closed.
 
-If keyboard focus was in the terminal's area when Maximize panel is pressed, it moves into the maximized panel first,
+If keyboard focus was in the conversation view's area when Maximize panel is pressed, it moves into the maximized panel first,
 where `F6` would land in it (see "Moving focus between regions with F6" in
-`docs/product/moving-focus-between-regions.md`). While the card covers the terminal's area, keyboard focus that would be
-handed to the agent terminal — a panel holding focus closing, a floating pane or the floating sidebar going — goes there
+`docs/product/moving-focus-between-regions.md`). While the card covers the conversation view's area, keyboard focus that would be
+handed to the conversation view — a panel holding focus closing, a floating pane or the floating sidebar going — goes there
 in the maximized panel instead.
 
 **Restore panel size** in its header puts the card back in the docked layout, with the height weights preserved.
 Maximizing or restoring does not restart its content: a report page keeps its form input and a terminal keeps its
 connections. `Escape` never restores it. The panel is also restored:
 
-- when it is closed, from its header or its toggle, after which keyboard focus that was in it goes to the agent
-  terminal;
+- when it is closed, from its header or its toggle, after which keyboard focus that was in it goes to the conversation
+  view;
 - when the right pane passes to a different kind of owner (project to console session or the reverse), or to no owner;
-- when what covers the terminal's area is cleared, for an archive view or a quote (see "Clearing what covers the
-  terminal's area" below). Going Back or Forward to a place without an archive view does not by itself restore it.
+- when what covers the conversation view's area is cleared, for an archive view or a quote (see "Clearing what covers the
+  conversation view's area" below). Going Back or Forward to a place without an archive view does not by itself restore it.
 
 Maximization stays in effect between owners of the same kind: a maximized Terminal panel shows the new project's tabs,
 and a maximized Report panel shows the newly selected session's pages while its Report panel is available and open. A
@@ -373,13 +373,13 @@ Terminal panel also stays maximized when its last tab is closed, showing its emp
 
 Which panel is maximized is not remembered: a reload shows the panels docked.
 
-## Clearing what covers the terminal's area
+## Clearing what covers the conversation view's area
 
-Two things clear what of the right pane covers the agent terminal's area, so that what is asked for there shows:
+Two things clear what of the right pane covers the conversation view's area, so that what is asked for there shows:
 
 - an archive view opened — View all in a project's "View archive" submenu, say — or arrived at by Back or Forward (see
   "The archive view" in `docs/product/archive-view.md`);
-- Quote in the file viewer or the Find in files preview, which writes into the session terminal's input (see
+- Quote in the file viewer or the Find in files preview, which writes into the conversation view's input (see
   "Selecting and copying" in `docs/product/file-viewer.md`).
 
 What is cleared depends on the layout as it stands, and nothing else changes:
@@ -387,8 +387,8 @@ What is cleared depends on the layout as it stands, and nothing else changes:
 - **docked**: a maximized panel is restored (see "Maximizing a panel" above);
 - **a right group floating above 768 px**: a group floated in on hover is sent away; a remembered maximization is left
   as it is and returns on docking (see "Floating a panel in" above);
-- **at 768 px and below**: the panel floating over the terminal is closed, and the remembered stacks are left as they
-  are (see "At 768 px and below: one panel floats over the terminal" above).
+- **at 768 px and below**: the panel floating over the conversation view is closed, and the remembered stacks are left as they
+  are (see "At 768 px and below: one panel floats over the conversation view" above).
 
 ## A project session's Report panel
 
@@ -407,9 +407,9 @@ pushes pages. With no project session of that project selected, the stack has no
   for that session (see "What is remembered" below).
 - **When the session's last page is deleted** (see "Withdrawing pages" in `docs/product/report-panel.md`), the panel and
   its toggle go at once, docked or floating, and the pane goes too when that was its only open panel. An open Report
-  card in a floating group goes with them. Keyboard focus held in the panel or on the toggle is handed to the agent
-  terminal, as when a panel holding focus closes (see "Panels and keyboard focus" below).
-- **At 768 px and below**, a Report panel floating over the terminal that went because its pages were deleted does not
+  card in a floating group goes with them. Keyboard focus held in the panel or on the toggle is handed to the conversation
+  view, as when a panel holding focus closes (see "Panels and keyboard focus" below).
+- **At 768 px and below**, a Report panel floating over the conversation view that went because its pages were deleted does not
   float back by itself when a page is pushed later: only its toggle comes back, and pressing it floats the panel again.
 
 ## Switching projects under an open panel
@@ -434,7 +434,7 @@ session the second, so passing the right pane to another project keeps the open 
 maximized, and passing it to another console session keeps its panels, heights and maximization. Until the user changes
 it, the Files panel is open and the Processes and Terminal panels closed in the projects' stack, and the report panel is
 open and the Processes panel closed in the console sessions' stack, so the right pane is shown. A stored stack that
-cannot be read counts as that default. Which panel floats over the terminal at 768 px and below is not part of the
+cannot be read counts as that default. Which panel floats over the conversation view at 768 px and below is not part of the
 stacks and is not remembered. A right pane the user had hidden with the earlier pane toggle of Octoboard starts with no
 panel open in either stack.
 
@@ -451,8 +451,8 @@ in stacking order (Report, Terminal, Files, Processes), except that a maximized 
 between regions with F6" in `docs/product/moving-focus-between-regions.md`). Cards in a revealed floating group and a
 panel floating alone at 768 px and below are stops; a hidden group is skipped.
 
-**Closing a panel that holds keyboard focus hands focus to the terminal** — or, where the terminal cannot take it,
-where it goes instead (see "With no session selected" in `docs/product/session-terminal-with-no-session-selected.md`).
+**Closing a panel that holds keyboard focus hands focus to the conversation view** — or, where the conversation view cannot take it,
+where it goes instead (see "With no session selected" in `docs/product/conversation-view-with-no-session-selected.md`).
 So does the right pane going while its width handle holds focus, a project session's Report panel going with its last
 page while it holds focus, and a panel toggle going from the top bar while it holds focus (see "A project session's
 Report panel" above).

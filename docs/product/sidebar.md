@@ -5,7 +5,7 @@ The sidebar is the left-hand pane of the window's content panel (its width and h
 shows **one console at a time**, the one picked on the rail (see `docs/product/console-switcher.md`): a header naming that console at its top, then its console sessions, then its
 projects with their sessions. A **focus mode** gives the whole sidebar over to one project or one console session (see
 `docs/product/focus-mode.md`), and a project's, a console session's or a console's full archive opens in the **archive
-view**, over the terminal (see `docs/product/archive-view.md`).
+view**, over the conversation view (see `docs/product/archive-view.md`).
 What consoles, projects and sessions are is in `docs/product/consoles.md`, `docs/product/projects.md` and
 `docs/product/sessions.md`. The rows the sidebar lists are in `docs/product/sidebar-project-rows.md` and
 `docs/product/sidebar-session-rows.md`, and the order it lists them in, with pinning, in
@@ -98,9 +98,9 @@ With no agent both added and installed, the section instead carries an empty row
 is disabled, since no session can be opened from the window (see "When no agent can open a session" in
 `docs/product/opening-sessions.md`, which gives the full rule). When an installed agent waits to be added, the row
 carries the bot icon and says that no agent is added; otherwise it carries a crossed-out bot icon and says that no agent
-was found on the user's `PATH`. It says that much and no more, and offers nothing to press: the terminal's empty panel,
+was found on the user's `PATH`. It says that much and no more, and offers nothing to press: the conversation view's empty panel,
 where it would otherwise offer a new session, says the rest, with **Add agent** when an agent waits to be added (see "A
-console with nothing in it" in `docs/product/session-terminal-with-no-session-selected.md`); the welcome screen's
+console with nothing in it" in `docs/product/conversation-view-with-no-session-selected.md`); the welcome screen's
 supported-tool list and hint are described in "What the welcome screen shows" in `docs/product/welcome-screen.md`. The
 row shows whatever the section lists — a console session left interrupted from before an agent went off the `PATH` still
 has its row — and it takes the place of the "no console session" row.
@@ -108,9 +108,9 @@ has its row — and it takes the place of the "no console session" row.
 Below it, a **Projects** heading and the console's projects (see "Order of projects and sessions" in
 `docs/product/order-of-projects-and-sessions.md`). With no project, an empty row saying the console has none yet takes
 their place; the whole row is a button opening the new-project dialog, as the console's **Add project** does (see "The
-console header" above and "Empty rows" below). The terminal's area chooses its own next action from the console's
+console header" above and "Empty rows" below). The conversation view's area chooses its own next action from the console's
 console sessions and projects (see "A console with nothing in it" in
-`docs/product/session-terminal-with-no-session-selected.md`).
+`docs/product/conversation-view-with-no-session-selected.md`).
 
 The Projects heading appends the number of projects listed in parentheses, including inactive and collapsed projects.
 The count follows the current project filter and shows zero when the console has no projects or none match.
@@ -211,8 +211,8 @@ The rows with nothing to do about them are not buttons and carry no tooltip: the
 filter (see "Filtering the project list" above), and those explaining why no agent is available in the console sessions
 section or a project's empty session list (see "When no agent can open a session" in `docs/product/opening-sessions.md`).
 Focus mode's empty lists use the same compact rows (see "What both views show" in `docs/product/focus-mode.md`). The
-terminal's empty state is a full panel carrying the next action for the current scope (see "A console with nothing in
-it" in `docs/product/session-terminal-with-no-session-selected.md`).
+conversation view's empty state is a full panel carrying the next action for the current scope (see "A console with nothing in
+it" in `docs/product/conversation-view-with-no-session-selected.md`).
 
 ## Rows, names and keyboard focus
 
@@ -236,9 +236,9 @@ it" in `docs/product/session-terminal-with-no-session-selected.md`).
   the same in the desktop app and in a browser, where the browser's own menu is not shown over these rows; what a
   right-click shows anywhere else is in "Right-click menus" in `docs/product/window-layout.md`.
 - Closing an action menu that was opened with the pointer, by its button or by a right-click, gives keyboard focus back
-  to whatever had it before, typically the terminal; one opened from the keyboard gives it back to its button. An
+  to whatever had it before, typically the conversation view; one opened from the keyboard gives it back to its button. An
   entry that opens a dialog leaves focus in the dialog.
-- Clicking a row deliberately does not move keyboard focus away from the terminal; a row reached with Tab can be
+- Clicking a row deliberately does not move keyboard focus away from the conversation view; a row reached with Tab can be
   activated with Enter or Space.
 - Each row tells assistive technology what its icons show: a session row its title, agent (Claude Code, Codex or Grok
   Build) and the account it runs under, status, whether it is pinned, and, for a project session with a parent, the
@@ -251,13 +251,13 @@ it" in `docs/product/session-terminal-with-no-session-selected.md`).
 
 ## Selecting a session
 
-Selecting a session shows its terminal; selecting an interrupted one resumes it, except by Next or Previous console
+Selecting a session shows its conversation view; selecting an interrupted one resumes it, except by Next or Previous console
 session (`Ctrl+Tab` or `Ctrl+Shift+Tab` by default) in a console session's focus mode, which only shows an interrupted
 console session (see "The switch strip" in `docs/product/focus-mode.md`). Selecting an archived one does not reopen it:
-it is shown still archived, with its history in place of its terminal (see `docs/product/session-history.md`), and
+it is shown still archived, with its history in place of its conversation view (see `docs/product/session-history.md`), and
 pressing Reopen reopens it (see "Archiving, interruption and resuming" in
 `docs/product/archiving-and-resuming-sessions.md` and "Resuming on selection, and the card" in
-`docs/product/session-terminal-interrupted-and-archived-sessions.md`). Selecting a session also gives the window's right
+`docs/product/conversation-view-of-interrupted-and-archived-sessions.md`). Selecting a session also gives the window's right
 pane to its own owner: a console session's report panel, a project session's project's Files panel (see "What the right
 pane shows" in `docs/product/window-layout.md`). Whatever it is selected from — a sidebar row, a project or console
 "View archive" submenu, focus mode and its switch strip, the archive view, the rail's waiting count, or the menu bar
@@ -273,10 +273,10 @@ open. A session that appears any other way, such as one the console session star
 daemon opened, is listed unselected and is put on screen by the user selecting it.
 
 When the selected session stops existing — deleted from the archive, by this client or another, for instance — nothing
-is selected in its place, and the terminal's area shows its empty state: the panel asking for a session to be selected,
+is selected in its place, and the conversation view's area shows its empty state: the panel asking for a session to be selected,
 or the next creation action for the current scope (see "With no session selected" in
-`docs/product/session-terminal-with-no-session-selected.md`). The one exception is the session going with the last
-console: there is then no terminal at all, and the content panel shows the welcome screen (see
+`docs/product/conversation-view-with-no-session-selected.md`). The one exception is the session going with the last
+console: there is then no conversation view at all, and the content panel shows the welcome screen (see
 `docs/product/welcome-screen.md`).
 
 ## How the sidebar's view changes

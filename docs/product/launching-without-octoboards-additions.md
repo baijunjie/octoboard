@@ -16,8 +16,8 @@ launch is made at one of three levels, tried from the top and only ever downward
 - **plain**: the agent's CLI as a person would start it for this session (see "The plain launch" below).
 
 What Octoboard tells the user of a session that runs with less than its additions is a standing notice in the
-session's terminal banner, kept there while it holds, for every window, whenever it connects (see
-`docs/product/standing-session-notices.md`). The terminal itself works as usual.
+banner over the session's conversation view, kept there while it holds, for every window, whenever it connects (see
+`docs/product/standing-session-notices.md`). The conversation view itself works as usual.
 
 ## What refuses a launch
 

@@ -253,7 +253,7 @@ export const quotaGatingScenarios: Scenario[] = [
     group: GROUP,
     category: "exceptional",
     title: "New session, an account not logged in chosen",
-    description: "Work, whose last reading found it not logged in, has been picked in the Claude Code account field of the New conversation tab: it stays chosen and marked \"Not logged in\", the field is not marked invalid, and a warning Alert directly under it, titled \"Account Work was last read as logged out\", says the session opens all the same and its agent may ask for a login, then suggests logging in in the terminal or choosing another account. Open is enabled.",
+    description: "Work, whose last reading found it not logged in, has been picked in the Claude Code account field of the New conversation tab: it stays chosen and marked \"Not logged in\", the field is not marked invalid, and a warning Alert directly under it, titled \"Account Work was last read as logged out\", says the session opens all the same and its agent may ask for a login, then suggests logging in in the conversation view or choosing another account. Open is enabled.",
     state: launchState([website], signedOutQuotas),
     steps: [
       openSessionDialog,

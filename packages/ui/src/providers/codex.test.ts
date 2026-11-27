@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { codex } from "./codex";
 import { providerPresentation } from "./registry";
+import { expectConversationViewNotices } from "../test/conversationViewNotices";
 
 const placeholders = (text: string) => [...new Set([...text.matchAll(/\{(\w+)\}/g)].map((match) => match[1]))].sort();
 
@@ -42,4 +43,8 @@ describe("the Codex notices of a launch that left something out", () => {
     }
     expect(codex.messages.en[remedy]).toBe("Reinstall {codex}, then try again.");
   });
+});
+
+it("calls the agent's terminal the conversation view in its notices, in every language the module carries", () => {
+  expectConversationViewNotices(codex.messages, ["provider.codex.messages_held", "provider.codex.hooks_left_out", "provider.codex.setting_left_out"]);
 });

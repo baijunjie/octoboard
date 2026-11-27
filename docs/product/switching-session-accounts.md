@@ -107,12 +107,12 @@ While a session is shown as switching:
   reached, when they show *reconnecting* over both;
 - where sessions are ranked by status, it shares the loading rank with *starting*. If shown as *reconnecting* during
   the switch, it ranks by its stored status (see "The status order" in `docs/product/order-of-projects-and-sessions.md`);
-- its terminal shows a cover with the grey spinner and a message that the session is switching its account,
+- its conversation view shows a cover with the grey spinner and a message that the session is switching its account,
   whatever state its connection passes through meanwhile, and takes no input: no key reaches the session's process.
-  The terminal offers no Resume. When the session stops being shown as switching, the cover gives way to whatever the
-  terminal would show otherwise, and keyboard focus that was in the terminal when the cover came goes back to it,
+  The conversation view offers no Resume. When the session stops being shown as switching, the cover gives way to whatever the
+  conversation view would show otherwise, and keyboard focus that was in the conversation view when the cover came goes back to it,
   unless it has been put somewhere else meanwhile. While its process cannot be reached, the cover of "While the
-  session's process cannot be reached" in `docs/product/session-terminal-reconnecting-and-loading.md` takes this cover's
+  session's process cannot be reached" in `docs/product/conversation-view-reconnecting-and-loading.md` takes this cover's
   place, and this one comes back once the process is reached again with the switch still under way;
 - selecting it does not resume it, though it reads *interrupted* while its process is down;
 - archiving it asks for confirmation first;
@@ -418,7 +418,7 @@ says that a session that ended this way is no longer running and is to be resume
 **Report issue** (see "The alert for failed switches" above). Octoboard tells that last case from a success by the process ending within a few seconds of the relaunch, never by reading what the agent
 printed. An account that is not signed in but has no reading saying so — not read yet, or its last reading failed for
 another reason — is therefore not a failed switch: every agent, Grok Build included, comes up on its own sign-in rather
-than exiting, so the switch succeeds and the session's terminal shows that agent's sign-in, which may start its sign-in
+than exiting, so the switch succeeds and the session's conversation view shows that agent's sign-in, which may start its sign-in
 flow.
 
 **A conversation that could not be moved says why**, as one of these causes, each of which the window answers with

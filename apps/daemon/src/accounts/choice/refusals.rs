@@ -133,7 +133,7 @@ pub(crate) fn sign_in_unconfirmed_notice(
             notice_code::ACCOUNT_SIGN_IN_UNCONFIRMED,
             format!(
                 "{} ({}) was last read as logged out, so this session may not be logged in. If {} \
-                 asks for a login, log in in the terminal.",
+                 asks for a login, log in in the conversation view.",
                 signed_out.account,
                 agent.label(),
                 agent.label()

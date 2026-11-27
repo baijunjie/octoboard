@@ -1,10 +1,11 @@
 # Session history
 
-What the terminal's area shows for an archived session: a read-only **Session history** of what was said in it, read
+What the conversation view's area shows for an archived session: a read-only **Session history** of what was said in it, read
 from the agent's own conversation record, so the user can recall what the session was about. It stands in for the
-terminal; the way back to the session's terminal is reopening it. The terminal itself is in "An archived session", and
+conversation view; the way back to the session's conversation view is reopening it. What the conversation view does for
+an archived session is in "An archived session", and
 the floating bar that offers Reopen in "Resuming on selection, and the card", both in
-`docs/product/session-terminal-interrupted-and-archived-sessions.md`; reopening is in "Archiving, interruption and
+`docs/product/conversation-view-of-interrupted-and-archived-sessions.md`; reopening is in "Archiving, interruption and
 resuming" in `docs/product/archiving-and-resuming-sessions.md`. Sessions read the same record, of any session, with
 `read_session_history` (see "Reading a session's history" in `docs/product/what-every-session-reads.md`). A client
 following a session's conversation as it happens reads the same record through the live conversation feed instead
@@ -12,14 +13,14 @@ following a session's conversation as it happens reads the same record through t
 
 ## When the history is shown
 
-- **Selecting an archived session shows its history in place of its terminal**, wherever it is selected from, and so
+- **Selecting an archived session shows its history in place of its conversation view**, wherever it is selected from, and so
   does showing one by Back or Forward or a console switch. The session stays archived. A session shown while it is
-  archived — by the user, its owner or another client — has its terminal replaced by the history at once.
-- **The terminal underneath is out of reach**: nothing typed or pasted goes anywhere, there is no editing menu, and
+  archived — by the user, its owner or another client — has its conversation view replaced by the history at once.
+- **The conversation view underneath is out of reach**: nothing typed or pasted goes anywhere, there is no editing menu, and
   typing does not reopen the session. Its saved terminal screen is not shown.
 - **While a reopen is under way** the loading state covers the history (see "Loading" in
-  `docs/product/session-terminal-reconnecting-and-loading.md`), and the history cannot be reached. A reopen that
-  succeeds shows the session's live terminal; one that is refused leaves the session archived, with its history shown
+  `docs/product/conversation-view-reconnecting-and-loading.md`), and the history cannot be reached. A reopen that
+  succeeds shows the session's live conversation view; one that is refused leaves the session archived, with its history shown
   again.
 - **The history is read afresh each time it is shown**, from the agent's record as it is then; nothing is kept between
   showings, and nothing is written to the agent's record.
@@ -135,7 +136,7 @@ unavailable or failed state.
   agent replies.
 - **Unavailable**: a neutral empty panel in the history's place (no danger glyph, since the record's state is not a
   failed load and reading it again would not change it), headed that the history is unavailable, saying the agent's
-  record of the session could not be found or read and suggesting reopening the session to see its terminal. It has
+  record of the session could not be found or read and suggesting reopening the session to see its conversation view. It has
   no Try again.
 - **Failed**: the request for the history itself failed — the connection to the daemon dropped, or the daemon
   refused it. An empty-state failure in the history's place, headed that the history could not be loaded, gives the
@@ -151,30 +152,30 @@ announced by its failure when it appears after the history was drawn.
 ## Keyboard focus
 
 The messages are a scrolling region of their own, which takes keyboard focus so they can be scrolled from the
-keyboard. Whatever hands keyboard focus to the terminal — `F6` reaching the terminal's region, for one (see "Moving
+keyboard. Whatever hands keyboard focus to the conversation view — `F6` reaching the conversation view's region, for one (see "Moving
 focus between regions with F6" in `docs/product/moving-focus-between-regions.md`) — puts it on that region instead for
 an archived session; while there are no messages to list, on the history's first available control below its header,
 such as Try again in a failed state, never on the header's owner link; otherwise on the history view itself, and
-failing that, on the floating bar's Reopen. Focus in the terminal when the session on screen is archived moves to the
+failing that, on the floating bar's Reopen. Focus in the conversation view when the session on screen is archived moves to the
 history the same way, and so does focus left on nothing by a refused reopen. When Try again holds focus and goes away
 as the history reloads, focus goes to the messages, or to the history view itself while there are none. Both the
 scrolling region and the history view show a visible ring when focused from the keyboard.
 
 The owner link is a `Tab` stop in the history, with a visible ring when focused from the keyboard. Pressing it while it
-holds keyboard focus hands focus to the terminal once the owner is shown: into a panel covering the terminal when
-showing the owner brings one up, such as a console session owner's report panel floating over the terminal at 768 px and
-below (see "At 768 px and below: one panel floats over the terminal" in `docs/product/right-pane-panels.md`), and
+holds keyboard focus hands focus to the conversation view once the owner is shown: into a panel covering the conversation view when
+showing the owner brings one up, such as a console session owner's report panel floating over the conversation view at 768 px and
+below (see "At 768 px and below: one panel floats over the conversation view" in `docs/product/right-pane-panels.md`), and
 otherwise into the owner's terminal, or, for an archived owner, its history as described above. When the link goes away
-while holding focus, because its owner did, focus is handed to the terminal the same way, so it lands in this session's
+while holding focus, because its owner did, focus is handed to the conversation view the same way, so it lands in this session's
 history.
 
 Selecting another session while keyboard focus is in the history — from a sidebar row, Back or Forward, the rail or the
-owner link — hands focus to the terminal of what is now shown: another archived session's history as described above, a
-live session's terminal, or a panel covering the terminal; after a tap, as described in "Focus after a tap" in
+owner link — hands focus to the conversation view of what is now shown: another archived session's history as described above, a
+live session's conversation view, or a panel covering the conversation view; after a tap, as described in "Focus after a tap" in
 `docs/product/moving-focus-between-regions.md`. The focus ring follows the input that made the selection: it shows after
 a key, and not after a pointer press. Where nothing there can take focus, such as a live session shown as switching its
 account (see `docs/product/switching-session-accounts.md`), focus goes to the top bar's first enabled control, its focus
 ring showing only when the last input was a key. Selecting no session from the history, or the selected session's record
-going away by itself, hands focus on as the session going away from a live terminal does (see "With no session selected"
-in `docs/product/session-terminal-with-no-session-selected.md`). While the archive view is open, the history cannot hold
+going away by itself, hands focus on as the session going away from a live conversation view does (see "With no session selected"
+in `docs/product/conversation-view-with-no-session-selected.md`). While the archive view is open, the history cannot hold
 focus at all (see "The archive view" in `docs/product/archive-view.md`).

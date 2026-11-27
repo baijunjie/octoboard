@@ -66,9 +66,9 @@ remain reachable. On narrow windows, the action row and tool row contents wrap r
   no panel to float in. The Scheduled tasks page, and in the main window of the desktop application the Remote devices
   page, can still be opened from the rail; while one shows, it takes the welcome screen's place, with its list in the
   sidebar (see `docs/product/scheduled-tasks-page.md` and `docs/product/remote-devices-page.md`).
-- **No terminal.** None of the terminal's empty states appears here: the panel asking for a session to be selected, or
+- **No conversation view.** None of the conversation view's empty states appears here: the panel asking for a session to be selected, or
   the panel offering **Add project**, **New session** or **New console session** for the current scope (see "With no
-  session selected" and "A console with nothing in it" in `docs/product/session-terminal-with-no-session-selected.md`).
+  session selected" and "A console with nothing in it" in `docs/product/conversation-view-with-no-session-selected.md`).
 - **No toggle in the top bar**: there is no sidebar for the sidebar toggle to control, and the panel toggles, at the
   bar's end, are there only while the right pane has an owner (see "The sidebar toggle and the panel toggles" in
   `docs/product/window-layout.md`). The top bar keeps **Back** and **Forward**, and **both are disabled** unless a
@@ -103,14 +103,14 @@ still hidden.
 - The content area itself becomes a Tab stop only when it overflows, so the keyboard can scroll it; the tool rows
   and their badges do not add Tab stops. The trigger of the disclosure of tools not detected, while there is one, is
   the next Tab stop after the actions. `F6` continues to land on New console even while the area scrolls.
-- Wherever the window would hand keyboard focus to the terminal — the connection banner's Retry going away, a toast
+- Wherever the window would hand keyboard focus to the conversation view — the connection banner's Retry going away, a toast
   being dealt with — it hands focus to the New console button instead, and leaves focus on nothing when it is already on
-  nothing. This is the rule the terminal itself follows with no session selected and nothing to offer in its place,
+  nothing. This is the rule the conversation view itself follows with no session selected and nothing to offer in its place,
   which hands focus to the top bar (see "With no session selected" in
-  `docs/product/session-terminal-with-no-session-selected.md`); here the top bar has no enabled control to take it.
+  `docs/product/conversation-view-with-no-session-selected.md`); here the top bar has no enabled control to take it.
 - **When the first console is created** from the welcome screen's New console, focus moves to the first control in the
   top bar a keyboard can reach. The handoff is New console's alone: consoles arriving through Import configuration
   appear while its dialog is still open on the import's result, and get no such handoff.
-- **When the last console goes away** while keyboard focus is inside the sidebar, the archive view, the terminal or
+- **When the last console goes away** while keyboard focus is inside the sidebar, the archive view, the conversation view or
   the right pane — all of which go with it — focus is handed to the rail's New console button. Focus that was already
   on nothing stays on nothing.

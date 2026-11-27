@@ -306,8 +306,8 @@ pub async fn keep(state: &Arc<AppState>, ids: Vec<String>) -> Result<Vec<String>
         let (code, message) = match reason {
             UnkeepableReason::AgentConsole => (
                 error_code::PROCESS_SHARES_AGENT_CONSOLE,
-                "This process runs in the agent's own terminal, so it ends with the session and \
-                 cannot be kept. Start it in a window of its own to keep it running.",
+                "This process shares the agent's own conversation view, so it ends with the \
+                 session and cannot be kept. Start it in a window of its own to keep it running.",
             ),
             UnkeepableReason::AgentCommandGroup => (
                 error_code::PROCESS_IN_AGENT_COMMAND_GROUP,

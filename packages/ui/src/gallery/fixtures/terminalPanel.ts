@@ -72,7 +72,7 @@ export const terminalPanelScenarios: Scenario[] = [
     category: "normal",
     title: "Terminal panel with one tab",
     description:
-      "The Terminal panel alone in the right pane, as the top bar's Terminal toggle (pressed) opens it. Its first row runs only the Terminal name, Maximize panel and Close panel. The selected shell and its always-visible close mark sit at the start of a separate row below; New terminal and the terminal actions menu stay fixed at that row's end. The selected tab is a rounded rectangle with a blue outline and tinted fill. Terminal offers maximize even as the only panel. The shell draws on the card's own terminal background, inset as the agent terminal is. Its text is drawn at the 12px code size of the other panels and does not follow the Session terminal font size setting. Choose Phone (390px) to see it float over the agent terminal as a card, with a dimmed strip of the terminal beside it, and no Maximize panel, which a floating card does not offer; Escape closes the card only outside the shell: typing in the shell leaves it open. Below 390px the strip narrows from 48px to 24px to leave the card room, and the first row still shows the Terminal name and panel controls, with the tab and terminal controls kept on the second row. Compare Desktop, Phone (390px) and 389px with the width controls.",
+      "The Terminal panel alone in the right pane, as the top bar's Terminal toggle (pressed) opens it. Its first row runs only the Terminal name, Maximize panel and Close panel. The selected shell and its always-visible close mark sit at the start of a separate row below; New terminal and the terminal actions menu stay fixed at that row's end. The selected tab is a rounded rectangle with a blue outline and tinted fill. Terminal offers maximize even as the only panel. The shell draws on the card's own terminal background, inset as the conversation view is. Its text is drawn at the 12px code size of the other panels and does not follow the Conversation view font size setting. Choose Phone (390px) to see it float over the conversation view as a card, with a dimmed strip of the conversation view beside it, and no Maximize panel, which a floating card does not offer; Escape closes the card only outside the shell: typing in the shell leaves it open. Below 390px the strip narrows from 48px to 24px to leave the card room, and the first row still shows the Terminal name and panel controls, with the tab and terminal controls kept on the second row. Compare Desktop, Phone (390px) and 389px with the width controls.",
     state: stateOf(oneShell),
     preferences: TERMINAL_ONLY,
     steps: [openWebsite, (ui) => ui.showPanel("terminal")],
@@ -149,7 +149,7 @@ export const terminalPanelScenarios: Scenario[] = [
     category: "normal",
     title: "Two panels adapt to the pane width",
     description:
-      "Terminal and Files each have their own card and header. The sidebar starts hidden with a remembered pane width of 1000px, rendered at the 720px docked limit so Terminal and Files stand side by side. Drag the pane width handle: at 530px of content width or more, Terminal fills the first column and Files the second; below 530px they stack, Terminal above Files. While side by side, drag the full-height grip between the columns to change their relative widths; double-click restores equal widths. Close either card and reopen it: the pair returns to two columns with the same column widths, while the remaining card keeps its width while alone. When the cards stack, that grip disappears, and widening the pane again brings back the chosen proportion. In the stacked layout, drag the height separator, or focus it and use the arrow keys, to share the height; double-click resets an even split. Only Terminal offers Maximize panel. The top bar lists Terminal before Files, both pressed. Choose Tablet landscape (1024px): with the sidebar hidden, both cards stay docked while the group narrows to preserve a 400px agent terminal. Choose 700px to see the group float, reaching the rail rather than covering it. Drag the floating group’s outer width handle: it can expand to the rail’s content edge, with the card inset preserved. Choose Desktop to compare how the same 1000px preferred width is limited to 720px while docked. Choose Tablet portrait (768px) to see both cards fit within the available space, keeping their titles and controls; choose Phone (390px) to see a single floating card.",
+      "Terminal and Files each have their own card and header. The sidebar starts hidden with a remembered pane width of 1000px, rendered at the 720px docked limit so Terminal and Files stand side by side. Drag the pane width handle: at 530px of content width or more, Terminal fills the first column and Files the second; below 530px they stack, Terminal above Files. While side by side, drag the full-height grip between the columns to change their relative widths; double-click restores equal widths. Close either card and reopen it: the pair returns to two columns with the same column widths, while the remaining card keeps its width while alone. When the cards stack, that grip disappears, and widening the pane again brings back the chosen proportion. In the stacked layout, drag the height separator, or focus it and use the arrow keys, to share the height; double-click resets an even split. Only Terminal offers Maximize panel. The top bar lists Terminal before Files, both pressed. Choose Tablet landscape (1024px): with the sidebar hidden, both cards stay docked while the group narrows to preserve a 400px conversation view. Choose 700px to see the group float, reaching the rail rather than covering it. Drag the floating group’s outer width handle: it can expand to the rail’s content edge, with the card inset preserved. Choose Desktop to compare how the same 1000px preferred width is limited to 720px while docked. Choose Tablet portrait (768px) to see both cards fit within the available space, keeping their titles and controls; choose Phone (390px) to see a single floating card.",
     state: stateOf(severalShells),
     preferences: { sidebarVisible: false, asideWidth: 1000, panelStacks: { project: { open: ["terminal", "files"], shares: {} } } },
     steps: [...openWebsiteWithFiles, showTerminal],
@@ -162,7 +162,7 @@ export const terminalPanelScenarios: Scenario[] = [
     // Maximize needs a docked one-column group beside the rail, sidebar and 400px terminal.
     minWidth: 984,
     description:
-      "Files and Terminal are both open and the Terminal is maximized: its card leaves the right pane's column and covers only the agent terminal's area, which is inert beneath it, while the sidebar stays as it was. Files stays docked in the column at its full height, with no separator above it, and both toggles in the top bar stay pressed. The Terminal header offers Restore panel size in place of Maximize; restoring returns the card ahead of Files, side by side when the pane is wide enough and stacked above Files otherwise.",
+      "Files and Terminal are both open and the Terminal is maximized: its card leaves the right pane's column and covers only the conversation view's area, which is inert beneath it, while the sidebar stays as it was. Files stays docked in the column at its full height, with no separator above it, and both toggles in the top bar stay pressed. The Terminal header offers Restore panel size in place of Maximize; restoring returns the card ahead of Files, side by side when the pane is wide enough and stacked above Files otherwise.",
     state: stateOf(severalShells),
     preferences: { panelStacks: { project: { open: ["files", "terminal"], shares: {} } } },
     steps: [...openWebsiteWithFiles, (ui) => ui.pressInPanel("terminal", ui.t("panel.maximize"))],
@@ -175,7 +175,7 @@ export const terminalPanelScenarios: Scenario[] = [
     // Maximize needs a docked one-column group beside the rail, sidebar and 400px terminal.
     minWidth: 984,
     description:
-      "The Terminal panel is the only panel and is maximized: the right pane's column folds away, with its width handle, and the card spans over the agent terminal's area to the window's end. Its header offers Restore panel size, and the Files toggle in the top bar is not pressed. Hovering Files leaves it closed; pressing its toggle opens it beside the maximized Terminal.",
+      "The Terminal panel is the only panel and is maximized: the right pane's column folds away, with its width handle, and the card spans over the conversation view's area to the window's end. Its header offers Restore panel size, and the Files toggle in the top bar is not pressed. Hovering Files leaves it closed; pressing its toggle opens it beside the maximized Terminal.",
     state: stateOf(severalShells),
     preferences: TERMINAL_ONLY,
     steps: [openWebsite, (ui) => ui.pressInPanel("terminal", ui.t("panel.maximize"))],
@@ -223,7 +223,7 @@ export const terminalPanelScenarios: Scenario[] = [
     // Hover reveals a pane above 768px; at that width and narrower only a press opens a single mobile card.
     minWidth: 769,
     description:
-      "The stored open Terminal card is revealed by hovering its toggle in floating mode, with the pointer now resting on the card. It has the same rounded corners, hairline edge and shadow as the floating Files card; the agent terminal shows in the gaps around it without resizing. The Terminal toggle is pressed while the group is visible. Hovering Files reveals only the existing Terminal card; pressing Files opens it in the same group. Closing the last card keeps the group hidden until a panel is explicitly opened.",
+      "The stored open Terminal card is revealed by hovering its toggle in floating mode, with the pointer now resting on the card. It has the same rounded corners, hairline edge and shadow as the floating Files card; the conversation view shows in the gaps around it without resizing. The Terminal toggle is pressed while the group is visible. Hovering Files reveals only the existing Terminal card; pressing Files opens it in the same group. Closing the last card keeps the group hidden until a panel is explicitly opened.",
     state: stateOf(oneShell),
     preferences: { ...TERMINAL_ONLY, asideDocked: false },
     steps: [openWebsite, (ui) => ui.floatPane(ui.t("titleBar.terminal.show"))],
@@ -293,7 +293,7 @@ export const terminalPanelScenarios: Scenario[] = [
     category: "exceptional",
     title: "Shell tab reconnecting",
     description:
-      "The shell is running but its terminal socket never connects: after the first failed attempt the tab is covered by a grey spinner and \"Reconnecting the terminal…\", while the agent terminal beside it is unaffected. The tab strip stays usable.",
+      "The shell is running but its terminal socket never connects: after the first failed attempt the tab is covered by a grey spinner and \"Reconnecting the terminal…\", while the conversation view beside it is unaffected. The tab strip stays usable.",
     state: stateOf(oneShell),
     preferences: TERMINAL_ONLY,
     shellTerminal: "refuse",
@@ -305,7 +305,7 @@ export const terminalPanelScenarios: Scenario[] = [
     category: "exceptional",
     title: "Shell tab disconnected",
     description:
-      "The automatic attempts are spent: the tab is covered by the unplugged icon, \"Terminal disconnected\" and a centred Reconnect button, reachable with F6. The agent terminal beside it is unaffected.",
+      "The automatic attempts are spent: the tab is covered by the unplugged icon, \"Terminal disconnected\" and a centred Reconnect button, reachable with F6. The conversation view beside it is unaffected.",
     state: stateOf(oneShell),
     preferences: TERMINAL_ONLY,
     shellTerminal: "refuse",
@@ -318,7 +318,7 @@ export const terminalPanelScenarios: Scenario[] = [
     category: "exceptional",
     title: "Shell tab whose process cannot be reached",
     description:
-      "The shown git log shell is still running but the daemon cannot reach it: the tab's view is covered by a grey spinner, \"Reconnecting to the terminal…\", and a line saying input is unavailable until the connection returns and that reconnection is automatic, with no button. The tab itself is unchanged, and so is the agent terminal beside it. Press zsh or pnpm dev: those shells are reached as usual and show their terminals; press git log again for the cover. \"The daemon reaches the process again\" clears the cover and the shell connects; \"The daemon loses the process again\" covers it once more over the output drawn by then. The pane is widened to 560px so all three tabs show whole.",
+      "The shown git log shell is still running but the daemon cannot reach it: the tab's view is covered by a grey spinner, \"Reconnecting to the terminal…\", and a line saying input is unavailable until the connection returns and that reconnection is automatic, with no button. The tab itself is unchanged, and so is the conversation view beside it. Press zsh or pnpm dev: those shells are reached as usual and show their terminals; press git log again for the cover. \"The daemon reaches the process again\" clears the cover and the shell connects; \"The daemon loses the process again\" covers it once more over the output drawn by then. The pane is widened to 560px so all three tabs show whole.",
     state: stateOf(outOfReachShells),
     preferences: WIDE_TERMINAL,
     steps: [openWebsite, showTerminal],

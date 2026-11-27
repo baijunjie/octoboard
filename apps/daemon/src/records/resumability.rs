@@ -357,7 +357,7 @@ pub(crate) fn record_not_found_notice(agent: AgentId) -> Notice {
         notice_code::CONVERSATION_RECORD_NOT_FOUND,
         format!(
             "Octoboard could not find this conversation's record, so it asked {} to resume the \
-             conversation anyway. What {} finds is shown in the terminal.",
+             conversation anyway. What {} finds is shown in the conversation view.",
             agent.label(),
             agent.label()
         ),

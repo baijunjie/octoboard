@@ -1,6 +1,6 @@
 # Links in terminal output
 
-Web addresses and file paths in a session's terminal are links; how a shell terminal of the Terminal panel follows the
+Web addresses and file paths in a session's conversation view are links; how a shell terminal of the Terminal panel follows the
 same rules is in "The shell terminal" in `docs/product/terminal-panel.md`. What makes each one a link, and where it
 opens, is described under "Web addresses" and "File paths" below; the rest holds for both:
 

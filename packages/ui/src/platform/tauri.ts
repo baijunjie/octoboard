@@ -74,7 +74,7 @@ export function tauriPlatform(): PlatformAdapter {
     statusItem: host.statusItem === "none" ? undefined : tauriStatusItem(local),
     trayFlyout: kind === "flyout" ? tauriTrayFlyout() : undefined,
     clipboard: tauriClipboard(),
-    fileDrop: local ? tauriFileDrop() : undefined,
+    fileDrop: local ? tauriFileDrop(host) : undefined,
     configurationFile: tauriConfigurationFile(),
     directoryPicker: local ? tauriDirectoryPicker() : undefined,
     links: tauriLinks(kind === "remote"),
@@ -366,9 +366,10 @@ function tauriNotifications(host: HostFacts): NotificationCapability {
 }
 
 /** The shell's drag-and-drop of files over the webview, which stays on for the local daemon's window (a remote window
- * turns it off: `build_window` in `apps/desktop/src-tauri/src/window_factory.rs`). The shell reports positions in
- * physical pixels, which `devicePixelRatio` turns into the CSS pixels the page hit-tests with. */
-function tauriFileDrop(): FileDropCapability {
+ * turns it off: `build_window` in `apps/desktop/src-tauri/src/window_factory.rs`). Its positions come typed as
+ * physical pixels, but are those only where the host facts say so (`fileDropPositions`): there `devicePixelRatio` turns
+ * them into the CSS pixels the page hit-tests with, while elsewhere they are logical points, CSS pixels already. */
+function tauriFileDrop(host: HostFacts): FileDropCapability {
   return {
     listen(handler) {
       const { track, undo } = unlistenTracker();
@@ -376,7 +377,8 @@ function tauriFileDrop(): FileDropCapability {
         .then(({ getCurrentWebview }) =>
           getCurrentWebview().onDragDropEvent(({ payload }) => {
             if (payload.type === "leave") return handler({ kind: "leave" });
-            const position = { x: payload.position.x / window.devicePixelRatio, y: payload.position.y / window.devicePixelRatio };
+            const scale = host.fileDropPositions === "physical" ? window.devicePixelRatio : 1;
+            const position = { x: payload.position.x / scale, y: payload.position.y / scale };
             if (payload.type === "drop") handler({ kind: "drop", position, paths: payload.paths });
             else handler({ kind: "over", position });
           }),

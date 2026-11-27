@@ -312,7 +312,7 @@ while no nonempty file-name filter is active (see "Filtering by file name" above
 - on the header's **Refresh**;
 - **10 seconds after the tree was last refreshed**, whatever refreshed it (Refresh, a reconnect, or the previous
   refresh on its own), while the Files mode is on screen — the Files panel docked, floating in or floating over the
-  terminal — and the window is visible; one that falls due while a listing of the pane is still out waits another 10
+  conversation view — and the window is visible; one that falls due while a listing of the pane is still out waits another 10
   seconds;
 - when the window comes back to the front or becomes visible again, with the Files mode on screen, or when it comes
   back on screen — the Files panel opened or floating in, or the Files tab chosen —
@@ -373,9 +373,9 @@ desktop app).
   without sending it. The path is the relative path as Copy relative path copies it, bare, or in single quotes as a
   POSIX shell quotes it when it contains whitespace. While that session's message composer is on, the path goes at the
   end of the composer's text, on a line of its own (see "Text from elsewhere: Quote and Add as context" in
-  `docs/product/message-composer.md`); otherwise it is pasted into the session terminal's input, after a space where
+  `docs/product/message-composer.md`); otherwise it is pasted into the conversation view's input, after a space where
   the cursor follows other text on its row. It is unavailable, saying under its name that no session is ready for
-  input, while the composer is off and the terminal cannot take input. A session that stopped taking input after the menu opened gets nothing, and an error
+  input, while the composer is off and the conversation view cannot take input. A session that stopped taking input after the menu opened gets nothing, and an error
   alert says the path could not be added as context, as no session was ready for input, with the remedy to add it again
   once the session is ready (see "Recovery and unexpected errors" in `docs/product/error-alerts.md`).
 - **Copy relative path** and **Copy absolute path** appear immediately when the menu opens. The relative path is slash
@@ -492,7 +492,7 @@ commits and a change — but for the read of the lines a diff is expanded from, 
 The Files panel's own code loads the first time a Files panel is shown in the window. Meanwhile its card is in place,
 empty. A load that fails shows, in the Files panel only, under its header — the project's name as its title, and the
 panel's own controls — an empty-state failure headed that the project pane could not be loaded, with **Try again**; the
-rest of the window is unaffected. Try again pressed from the keyboard hands keyboard focus to the terminal while the
+rest of the window is unaffected. Try again pressed from the keyboard hands keyboard focus to the conversation view while the
 next load runs. A project pane that fails while it is shown, with keyboard focus inside it, shows the same failure and
 puts keyboard focus on its Try again.
 

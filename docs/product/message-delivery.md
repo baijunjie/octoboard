@@ -82,7 +82,7 @@ soon after it took the message, even before Octoboard has finished handing it ov
 delivered the message: none of the released agents gives back what its channel took.
 
 **Several messages given back at one cancel are each written again, in the order they were written in.** Octoboard
-keeps the text of every message it wrote into a session's terminal while the turn ran (the latest sixteen), until the
+keeps the text of every message it wrote into a session's conversation view while the turn ran (the latest sixteen), until the
 next turn begins, the agent reports sending one, or a message is written at the prompt. An input box that begins with
 the latest of them, one after another in their order, whatever the agent puts between two (an empty row, a row break),
 holds those messages given back; what follows them, set off by whitespace, is the user's own text. The box is cleared
@@ -259,7 +259,7 @@ any notice it begins with (see "Continuing after a switch" in `docs/product/swit
 Code session that resumes a conversation is given that instruction as its launch prompt (see below), so what was
 carried is written after it. While the restart runs, what it keeps is written nowhere and is not reported in
 `writes_held`, the session showing as switching its account or as starting meanwhile; it holds nothing typed into the
-session's terminal. Once the relaunched process has started, what was carried is written as into any session, under
+session's conversation view. Once the relaunched process has started, what was carried is written as into any session, under
 the holds of this section; the old process's hold after a usage limit (see below) does not come along. A message with
 images among it is refused there, its images having gone with the old process (see "Queued commands and image
 messages" in `docs/product/slash-commands-and-image-messages.md`).
@@ -282,7 +282,7 @@ on screen and, for Claude Code, until the agent is reading its input:
 
 - for Claude Code, until both of two things have happened, whichever comes last releasing the queue: the session's
   first hook report has arrived, which Claude Code sends only once it is past the confirmation — with none to answer,
-  within a couple of seconds of starting, a launch or a resume with no prompt included — and the session's terminal
+  within a couple of seconds of starting, a launch or a resume with no prompt included — and the session's conversation view
   has bracketed paste on, which Claude Code turns on, and keeps on, once it starts reading its input. Bracketed paste
   has to be on when the first hook report arrives, or come on after it: bracketed paste turned on and off again
   before the report does not count. That covers Claude Code's probe of the terminal as it starts, which turns
@@ -303,7 +303,7 @@ on screen and, for Claude Code, until the agent is reading its input:
 - for Codex, which reports nothing until its first prompt, until Octoboard's watch for the confirmation ends with none
   shown — at the first terminal title Codex sets, once its session has started; when that watch ends is in "How a
   confirmation is pressed" in `docs/product/folder-trust.md`. Once a confirmation is shown, they are held until
-  Octoboard's press of it succeeds, a hook report arrives, or the person's own answer in the terminal is seen to
+  Octoboard's press of it succeeds, a hook report arrives, or the person's own answer in the conversation view is seen to
   replace it on screen. A Codex session launched with Octoboard's hooks that neither sets a terminal title nor sends a
   hook report holds its messages for as long as it runs: they are never let through on time alone.
 
@@ -314,7 +314,7 @@ after a restart is: once its rendered screen shows its input box with no trust c
 confirmation was seen and answered on the way, and whether or not the agent has set a terminal title. A confirmation
 still up keeps the hold until it is answered.
 
-These startup and trust holds do not prevent the user from answering in the terminal. The temporary retention of
+These startup and trust holds do not prevent the user from answering in the conversation view. The temporary retention of
 typing during native draft preservation is described in "Draft preservation has a bounded wait" in
 `docs/product/draft-preservation.md`. A client's direct request to write into a session
 (`send_message` in the daemon's client protocol) is refused instead of queued while the trust hold lasts, with the
@@ -356,7 +356,7 @@ in `docs/product/session-statuses.md`) — except Claude Code's three views of i
 "Dormant" in `docs/product/session-statuses.md`), and a view the person opened themselves over the conversation (a
 list of commands, a picker, a help screen, where a provider marks its screens so), for which the session keeps the
 status it had, raises no hand and has nobody told that it waits, while its messages are held all the same; the moment its screen no longer shows one, the queue is written,
-oldest first, and the hand comes down. Octoboard never answers such a screen: the user does, in the session's terminal. A client's
+oldest first, and the hand comes down. Octoboard never answers such a screen: the user does, in the session's conversation view. A client's
 `send_message` request meanwhile is queued like any other message, not refused.
 
 **And while an interrupt is typing into the session.** While `interrupt_session` sends its keys into a Claude Code or
@@ -703,7 +703,7 @@ once more only when the first became a line break: the box's rows changed, end i
 message, and the box held still so. A box the Enter did not change is waited on, not pressed into again. If neither
 comes within 15 seconds of an Enter, or the box still holds the message after the second, the message is left unsent,
 but its Enter has had its chance: no further Enter is pressed for it. This applies to every message Octoboard writes
-into such a session's terminal, mid-turn or at its prompt; a message that goes into Codex's own queue (see "Messages
+into such a session's conversation view, mid-turn or at its prompt; a message that goes into Codex's own queue (see "Messages
 through Codex's own queue" above) is not written into the terminal, so none of this applies to it.
 
 **A message that went elsewhere.** For a provider that declares an empty input box after an unconfirmed write to mean

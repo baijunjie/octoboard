@@ -132,15 +132,15 @@ the queued message could not be changed.
 ## The queue line with the composer off
 
 In a window with the composer off, while the selected session — not archived — has queued messages, a compact line over
-the top of its terminal says how many are queued, so messages queued from another client never go out unseen. It
-comes after the banner of standing notices and the upload notice among the bars over the terminal (see `docs/product/standing-session-notices.md` and
+the top of its conversation view says how many are queued, so messages queued from another client never go out unseen. It
+comes after the banner of standing notices and the upload notice among the bars over the conversation view (see `docs/product/standing-session-notices.md` and
 "The upload notice" in `docs/product/dropping-files-onto-a-terminal.md`). Its **View** button opens a popover listing
 the messages as the composer does, each with only **Send now** and **Withdraw**. Screen readers are told once, as the
 line appears under the open session, how many messages are queued.
 
-**Keyboard**: the line is a stop of its own in the `F6` cycle, just before the terminal, while it shows (see "Moving
+**Keyboard**: the line is a stop of its own in the `F6` cycle, just before the conversation view, while it shows (see "Moving
 focus between regions with F6" in `docs/product/moving-focus-between-regions.md`); `F6` lands on View. When the line
-goes while one of its controls holds keyboard focus, focus returns to the terminal.
+goes while one of its controls holds keyboard focus, focus returns to the conversation view.
 
 ## Requests and events
 

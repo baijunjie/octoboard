@@ -408,7 +408,7 @@ pub(super) fn screen_gone(agent: AgentId) -> anyhow::Error {
     answer_failed(
         agent,
         trust_reason::SCREEN_GONE,
-        "the trust confirmation is no longer on the terminal",
+        "the trust confirmation is no longer in the conversation view",
         &[],
     )
 }
@@ -426,7 +426,7 @@ pub(super) fn not_settled(agent: AgentId) -> anyhow::Error {
     answer_failed(
         agent,
         trust_reason::TERMINAL_NOT_SETTLED,
-        "the terminal did not settle, so Enter was not sent",
+        "the conversation view did not settle, so Enter was not sent",
         &[],
     )
 }
@@ -460,7 +460,7 @@ pub(super) fn write(live: &LiveSession, writes: u64, keys: &[Input]) -> Result<(
         Ok(false) => Err(answer_failed(
             live.agent,
             trust_reason::INPUT_TOUCHED,
-            "something else wrote into the terminal meanwhile, so the keys were not sent",
+            "something else wrote into the conversation view meanwhile, so the keys were not sent",
             &[],
         )),
         Err(err) => {
@@ -468,7 +468,7 @@ pub(super) fn write(live: &LiveSession, writes: u64, keys: &[Input]) -> Result<(
             Err(answer_failed(
                 live.agent,
                 trust_reason::TERMINAL_WRITE_FAILED,
-                format!("writing to the terminal failed: {detail}"),
+                format!("writing to the conversation view failed: {detail}"),
                 &[("detail", &detail)],
             ))
         }

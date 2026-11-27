@@ -57,7 +57,7 @@ const degradedNotices = [
     agent_id: "antigravity",
     account: "Work",
     config_dir: "/Users/dev/.antigravity-work",
-  }, "Work (Antigravity CLI) was last read as logged out, so this session may not be logged in. If Antigravity CLI asks for a login, log in in the terminal.", 1_767_225_602_000),
+  }, "Work (Antigravity CLI) was last read as logged out, so this session may not be logged in. If Antigravity CLI asks for a login, log in in the conversation view.", 1_767_225_602_000),
   standingNoticeOf("provider.antigravity.extensions_skipped", { agent: "Antigravity CLI" }, "Antigravity CLI skipped the extensions Octoboard adds, so this session runs without them.", 1_767_225_603_000),
 ];
 const degraded = sessionOf("s-degraded", console_.id, project.id, "Resume the parser rewrite", "idle", {
@@ -279,8 +279,8 @@ export const connectionScenarios: Scenario[] = [
     id: "terminal-native-session",
     group: TERMINAL,
     category: "normal",
-    title: "A project session's terminal, the agent's own CLI",
-    description: "The session's terminal is the agent's own command-line interface, drawn as it runs in a terminal: Claude Code's welcome box with the project folder, one exchange in which the agent reads the project's CLAUDE.md, and the empty prompt box with the shortcuts hint under it. The other terminal scenarios draw the scrolling sample output; this one is a quiet, settled CLI screen with no panel open.",
+    title: "A project session's conversation view, the agent's own CLI",
+    description: "The session's conversation view is the agent's own command-line interface, drawn as it runs in a terminal: Claude Code's welcome box with the project folder, one exchange in which the agent reads the project's CLAUDE.md, and the empty prompt box with the shortcuts hint under it. The other terminal scenarios draw the scrolling sample output; this one is a quiet, settled CLI screen with no panel open.",
     terminal: "native",
     preferences: { panelStacks: { project: { open: [], shares: {} }, report: { open: [], shares: {} } } },
     state: snapshotState({
@@ -306,7 +306,7 @@ export const connectionScenarios: Scenario[] = [
     group: TERMINAL,
     category: "normal",
     title: "A file dragged over the terminal",
-    description: "A file is held over the session's terminal, as when it is dragged in from the system's file manager: the whole terminal view takes a soft accent tint under an accent ring inset at its edge, which marks it as taking the drop. The tint lies over the output and the cursor without moving them, and the ring with the tint tells the drop target from the keyboard focus ring, which is the ring alone.",
+    description: "A file is held over the session's conversation view, as when it is dragged in from the system's file manager: the whole conversation view takes a soft accent tint under an accent ring inset at its edge, which marks it as taking the drop. The tint lies over the output and the cursor without moving them, and the ring with the tint tells the drop target from the keyboard focus ring, which is the ring alone.",
     state: connected("open"),
     steps: [pickSession, (ui) => ui.dragFileOverTerminal()],
   },
@@ -315,7 +315,7 @@ export const connectionScenarios: Scenario[] = [
     group: TERMINAL,
     category: "normal",
     title: "Dropped files uploading",
-    description: "Three files were dropped on the session's terminal and the first, 4 MiB with a long unbroken name, is half uploaded: a single notice line sits at the top of the terminal with a progress ring about half full, \"Uploading 1 of 3:\", the file name in monospace and a small Cancel at the end. The name stays on the line and fades at its edge where it does not fit, with its full name in a tooltip on hover; narrow the window to see it fade sooner. F6 reaches Cancel.",
+    description: "Three files were dropped on the session's conversation view and the first, 4 MiB with a long unbroken name, is half uploaded: a single notice line sits at the top of the conversation view with a progress ring about half full, \"Uploading 1 of 3:\", the file name in monospace and a small Cancel at the end. The name stays on the line and fades at its edge where it does not fit, with its full name in a tooltip on hover; narrow the window to see it fade sooner. F6 reaches Cancel.",
     attachmentUpload: { answeredParts: 2 },
     state: connected("open"),
     steps: [

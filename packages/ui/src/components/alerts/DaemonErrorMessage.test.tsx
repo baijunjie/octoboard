@@ -732,7 +732,7 @@ it.each(["terminal_write_failed", "store_io_failed"])("keeps nested trust %s dia
   expect(body.querySelector("pre")).toBeNull();
   expect(raw.querySelector("pre")?.textContent).toBe(detail);
   expect(raw.querySelectorAll("pre")).toHaveLength(1);
-  expect(body.textContent).toContain("Answer it in the terminal.");
+  expect(body.textContent).toContain("Answer it in the conversation view.");
 });
 
 it("retains the login producer's detail-only shell failure without inventing a command", () => {
@@ -814,7 +814,7 @@ it.each(["accountSharing", "accountChanging"] as const)("names the sharing switc
 
 it("keeps generic terminal nouns as prose rather than treating them as named controls", () => {
   const container = mount(<RecoveryGuidance recovery="stopProcess" />);
-  expect(container.textContent).toBe("Open the affected session’s terminal and exit the agent using its quit command, then retry.");
+  expect(container.textContent).toBe("Open the affected session’s conversation view and exit the agent using its quit command, then retry.");
   expect(container.querySelector("[data-inline-reference]")).toBeNull();
 });
 
@@ -869,7 +869,7 @@ it("retains a named key inside a structured trust reason as a technical chip", (
   expect(container.querySelector("code")?.textContent).toBe("Enter");
   expect(container.querySelector("code")?.getAttribute("dir")).toBe("ltr");
   expect(container.textContent).toContain("so Enter was not sent");
-  expect(container.textContent).toContain("Answer it in the terminal.");
+  expect(container.textContent).toContain("Answer it in the conversation view.");
   const plain = daemonMessage("en", "trust_answer_failed", params, "fallback", createStateStore({}).getState());
   expect(plain).toContain("so \u2068Enter\u2069 was not sent");
 });

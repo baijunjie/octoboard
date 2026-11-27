@@ -207,7 +207,7 @@ pub(super) fn press(
             }
             Err(err) => {
                 return Err(Stopped::Failed(format!(
-                    "writing to the terminal failed: {err}"
+                    "writing to the conversation view failed: {err}"
                 )))
             }
         }
@@ -279,7 +279,7 @@ pub(crate) fn not_waiting(session: &str) -> anyhow::Error {
 
 fn answer_failed_message(agent: AgentId, reason: &str) -> String {
     format!(
-        "{} could not press the answer into {} ({reason}). Answer it in the terminal.",
+        "{} could not press the answer into {} ({reason}). Answer it in the conversation view.",
         crate::APP_NAME,
         agent.label()
     )

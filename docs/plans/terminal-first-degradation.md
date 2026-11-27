@@ -238,11 +238,11 @@ by two milestones at once, which is why 10 comes last.
 
 Product docs (`docs/product/`), by what changes:
 
-- The banner and what it replaces: `session-terminal.md`, `toasts.md`, `error-alerts.md` ("Notices to acknowledge"),
+- The banner and what it replaces: `conversation-view.md`, `toasts.md`, `error-alerts.md` ("Notices to acknowledge"),
   `moving-focus-between-regions.md` (its stop in the F6 cycle), `values-a-newer-daemon-sends.md` (a standing notice
   with a code the window does not know).
 - Launch tiers, what a bare launch carries and loses, the early-exit relaunch: `launching-agents.md`,
-  `session-terminal-interrupted-and-archived-sessions.md`, `hub-orchestration.md`, `reporting-to-owners.md` (a bare
+  `conversation-view-of-interrupted-and-archived-sessions.md`, `hub-orchestration.md`, `reporting-to-owners.md` (a bare
   session has no Octoboard tools), `per-agent-settings.md` (an approval mode is not applied to a bare launch).
 - Each provider's former refusals and new notices: `per-agent-launch-specifics.md`, `supported-agents.md` where it
   states a floor.
@@ -389,7 +389,7 @@ UI (`packages/ui/src/store`, `packages/ui/src/terminal`):
   compatibility"), `docs/conventions/daemon.md` ("State"), `docs/conventions/ui-standard.md`,
   `docs/conventions/ui-components.md`, `docs/conventions/ui-accessibility.md` ("Announcements"),
   `docs/conventions/tests.md` ("UI component tests", "The UI state gallery and its fixtures"),
-  `packages/ui/src/gallery/README.md`, `docs/product/toasts.md`, `docs/product/session-terminal.md`.
+  `packages/ui/src/gallery/README.md`, `docs/product/toasts.md`, `docs/product/conversation-view.md`.
 
 ## Milestone 03: Launch tiers and the bare plan
 

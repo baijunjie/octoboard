@@ -15,22 +15,22 @@ product docs name for parts of the window:
   `docs/product/sidebar-drawer.md`) — the sidebar on the right inside the content panel, beside the rail, and the right
   pane on the left; the content panel's rounded corner is its top right. The top bar's Back, Forward and sidebar toggle
   are at its right end, in mirrored order, the panel toggles at its left end, and the breadcrumb runs leftward from
-  them, starting over the terminal's area while the sidebar is shown and ending where the right pane does, on the
+  them, starting over the conversation view's area while the sidebar is shown and ending where the right pane does, on the
   window's left, while the right pane is docked, following each pane's inner edge while that pane is resized or eases,
   as in "The top bar" in `docs/product/window-layout.md`.
 - Above 768 px the floating sidebar and the floating cards keep their vertical fade and drift in either reading
   direction. At 768 px and below the sidebar overlay slides in from the window's right edge and a panel floating over
-  the terminal from its left edge, and the touch swipes that open and close them are mirrored with them (see
+  the conversation view from its left edge, and the touch swipes that open and close them are mirrored with them (see
   `docs/product/touch-swipes.md`).
 - Each resize handle stays on its pane's inner edge, the sidebar's left edge and the right pane's right one. Dragging
-  toward the terminal still widens the pane, and so does the arrow key pointing away from the pane.
+  toward the conversation view still widens the pane, and so does the arrow key pointing away from the pane.
 - Settings and the other dialogs are mirrored the same way, and toasts sit at the bottom left. So is the file viewer's
   layout: an image change's Before and After images, side by side, have Before on the right, and an image's zoom bar
   floats over its top left corner. The image's own area is not mirrored, an image having no reading direction (see
   `docs/product/zooming-images-in-the-file-viewer.md`).
-- A number field, such as the Session terminal font size row's in Settings, is mirrored with its row: its **−** button
+- A number field, such as the Conversation view font size row's in Settings, is mirrored with its row: its **−** button
   at the field's start, on the right, and its **+** button at its end, on the left, with the row's **Reset font size**
-  button before the field, on its right (see "Session terminal font size" in `docs/product/settings.md`).
+  button before the field, on its right (see "Conversation view font size" in `docs/product/settings.md`).
 - A name or breadcrumb too long for its space fades out where it ends in its own direction: a name the user typed is
   laid out in the direction of its own text, so a Latin name in an Arabic window still fades at its right edge. A path
   and a branch name fade where they begin instead (see "Names too long for their space" in

@@ -154,7 +154,7 @@ Octoboard sets it above Octoboard's own instead (see below).
 comes down as the request ends — when the user answers, and equally when the request times out or is withdrawn; a
 request that takes an earlier one's place continues the same wait. It is the ordinary raised hand throughout: shown
 wherever a hand is shown, counted in the rail's waiting count and firing the same system notification as any other (see
-"The raised hand" in `docs/product/session-statuses.md`). What answers it is the dialog, not the session's terminal, so
+"The raised hand" in `docs/product/session-statuses.md`). What answers it is the dialog, not the session's conversation view, so
 unlike a hand the agent itself raised it holds nothing back: a message addressed to the session is still accepted rather
 than queued (see "Messages held until a session can take them" in `docs/product/message-delivery.md`).
 
@@ -188,7 +188,7 @@ only one of the two endings leaves the request alive:
 **A Codex session is not held silent while its call waits.** For as long as the request is waiting, that session goes on
 taking short turns of its own, one after another at its own interval, each saying only that the tool is still running.
 So a request left on the dialog until the 8 minutes run out costs that session several such turns — tokens on its
-account, and activity in its terminal — and none of them answers the request or shortens the wait.
+account, and activity in its conversation view — and none of them answers the request or shortens the wait.
 
 **A Grok Build session is held silent.** Between the turn that makes the call and the turn that carries its outcome it
 takes no turns of its own and spends no tokens, however long the request waits, so a request left on the dialog until
@@ -233,7 +233,7 @@ scheduled task change never take one another's place.
 
 A request made while an approval of a request it would take the place of — from the dialog or automatic — is being
 carried out is refused, saying the earlier request has just been approved and is being carried out, and that its
-outcome will arrive in the session's terminal as a message.
+outcome will arrive in the session's conversation view as a message.
 
 Nothing about a request is persisted. A daemon that ends fails every call still waiting on it, even for a session
 whose process runs on in its process holder (see "Session helpers and the holder" in

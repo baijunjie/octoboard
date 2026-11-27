@@ -58,7 +58,7 @@ closes at once; the terminals are checked and closed in the background, and any 
 
 An explicit close is the panel header's **Close panel**, its top bar toggle or its keyboard shortcut while it closes the
 panel. At 768 px and below, dismissing the Terminal panel by pressing its dimmed strip or outer gap, `Escape` where it
-closes the panel, or a closing swipe also counts (see "At 768 px and below: one panel floats over the terminal" in
+closes the panel, or a closing swipe also counts (see "At 768 px and below: one panel floats over the conversation view" in
 `docs/product/right-pane-panels.md`). `Escape` inside the shell still goes to the shell and leaves the panel open.
 
 Only terminals of the project being closed that were already present at that close are considered. Which terminals
@@ -147,16 +147,16 @@ The shown tab's terminal fills the panel under its tab row. It is live: keystrok
 `Shift+Tab` included. `F6` and `Shift+F6` never reach the shell: they move keyboard focus to another region (see
 "Moving focus between regions with F6" in `docs/product/moving-focus-between-regions.md`).
 
-The macOS editing keys follow "Typing and the mouse" in `docs/product/session-terminal.md`; the running shell or
-program decides how it interprets their commands. `Shift+Enter` is not mapped as it is in the session terminal: it
+The macOS editing keys follow "Typing and the mouse" in `docs/product/conversation-view.md`; the running shell or
+program decides how it interprets their commands. `Shift+Enter` is not mapped as it is in the conversation view: it
 sends a carriage return, the same as `Enter`.
 
 **`Escape` goes to the shell**, also while the right pane is only floating in, so programs that need it (vim, less,
 fzf) get it there too: from inside a shell terminal it does not send a floating pane away. A floating Terminal card is
-then sent away with its Close panel button or by moving the pointer away. In the agent terminal in the centre,
+then sent away with its Close panel button or by moving the pointer away. In the conversation view in the centre,
 `Escape` behaves as described in "A hidden pane floats in on hover" in `docs/product/pane-docking.md`.
 
-- **Copy, paste and select all**: the same editing menu as a session's terminal, opened the same ways (see
+- **Copy, paste and select all**: the same editing menu as a session's conversation view, opened the same ways (see
   `docs/product/terminal-copy-paste-and-selection.md`), except that it pastes no image (see "Which pastes paste an
   image" in `docs/product/pasting-images.md`) and has no Quote, which a shell would run as commands. Paste is unavailable while the terminal is not connected, a
   terminal whose shell has exited or whose shell's process cannot be reached included. Selecting under mouse reporting,
@@ -172,7 +172,7 @@ then sent away with its Close panel button or by moving the pointer away. In the
 - **Links**: web addresses and file paths in the output are links by the rules of `docs/product/terminal-links.md`, with
   the terminal's project in the place of the session's. **A file opened in the file viewer from a shell terminal hands
   keyboard focus back to that terminal** when the viewer closes, while its tab is still there and shown; otherwise focus
-  goes to the agent terminal.
+  goes to the conversation view.
 - **Start size**: when this window starts a shell, it measures the project's Terminal panel and asks for the grid the
   new terminal will be shown at, so the shell's first prompt is drawn for that width (see "Starting a shell terminal"
   in `docs/product/shell-terminals.md`). The measure keeps one column back, as it can come out a column wider than the
@@ -184,13 +184,13 @@ then sent away with its Close panel button or by moving the pointer away. In the
   ends (see "The character grid and its size" in `docs/product/terminal-output-scrollback-and-size.md`). Output
   continues during the drag. A terminal whose tab has not been shown yet tells the shell no size until it is first
   shown. While the panel is maximized and the docked sidebar's column eases open or closed, the shown terminal keeps its
-  size, whatever else changes it meanwhile, and is fitted once, when the column comes to rest, as the agent terminal is.
+  size, whatever else changes it meanwhile, and is fitted once, when the column comes to rest, as the conversation view is.
 - **Drawing**: a shell terminal is drawn without GPU acceleration, so however many tabs are open none of them takes a
-  graphics context from the agent terminal. Its text is drawn at a fixed **12 px**, the size of the code text in the
-  other panels, such as the file viewer's; it does not follow the session terminal font size, and the font size
+  graphics context from the conversation view. Its text is drawn at a fixed **12 px**, the size of the code text in the
+  other panels, such as the file viewer's; it does not follow the conversation view font size, and the font size
   shortcuts change nothing while keyboard focus is in a shell terminal (see "The size and how it is changed" in
   `docs/product/terminal-font-size.md`). Its colours, and the minimum contrast its text is held to, follow the
-  window's appearance as the agent terminal's do (see "What follows the choice" in `docs/product/appearance.md`).
+  window's appearance as the conversation view's do (see "What follows the choice" in `docs/product/appearance.md`).
 
 ## When the shell exits
 
@@ -203,8 +203,8 @@ part of what is said; it is reached as any other control. The tab stays until it
 
 ## Reconnecting
 
-A running shell's terminal whose connection drops reconnects by itself, as a session's terminal does (see "Reconnecting"
-in `docs/product/session-terminal-reconnecting-and-loading.md`): with a backoff, up to five times, under a cover with the
+A running shell's terminal whose connection drops reconnects by itself, as a session's conversation view does (see "Reconnecting"
+in `docs/product/conversation-view-reconnecting-and-loading.md`): with a backoff, up to five times, under a cover with the
 grey spinner and a line saying it is reconnecting. Once the attempts are spent, the cover says it is disconnected,
 with a **Reconnect** button offered only while the connection to the daemon is open. Pressing Reconnect starts the
 attempts over and puts keyboard focus in the terminal; a tap on it leaves focus where the button's going away puts it after a tap (below). A terminal whose attempts
@@ -212,8 +212,8 @@ are spent is tried again by Reconnect, or by itself when the application re-read
 connection to the daemon. Each tab reconnects on its own, shown or hidden; only the shown tab's state is told to
 assistive technology, as it begins, and, for a tab already reconnecting or disconnected, about 1.5 seconds after the tab
 is shown. A reconnect in the background never moves keyboard focus. Typing a dropped connection had not yet written into
-the shell is reported as for a session's terminal, naming the shell terminal (see "Reconnecting" in
-`docs/product/session-terminal-reconnecting-and-loading.md`).
+the shell is reported as for a session's conversation view, naming the shell terminal (see "Reconnecting" in
+`docs/product/conversation-view-reconnecting-and-loading.md`).
 
 Keyboard focus and Reconnect:
 
@@ -229,8 +229,8 @@ Keyboard focus and Reconnect:
 
 A running shell terminal whose process Octoboard cannot reach for now — its record carries `holder_link: "pending"`, as
 "A holder that cannot be connected to" in `docs/product/process-holders.md` describes — keeps the state *running*, and
-its tab stays as it was. Its terminal follows the same rules as a session's terminal in that case (see "While the
-session's process cannot be reached" in `docs/product/session-terminal-reconnecting-and-loading.md`): a cover at once,
+its tab stays as it was. Its terminal follows the same rules as a session's conversation view in that case (see "While the
+session's process cannot be reached" in `docs/product/conversation-view-reconnecting-and-loading.md`): a cover at once,
 over its last screen, with the grey spinner, a heading saying it is reconnecting to the terminal and a line
 saying that the shell's process is still running, that input is unavailable until the connection returns and that reconnection is
 automatic; no button; nothing sent to the shell and nothing kept to be sent later; no automatic reconnect attempt made
@@ -239,14 +239,14 @@ been spent. Each tab goes by its own terminal's record. A shell that exits meanw
 (see "When the shell exits" above); a tab first shown while its shell's process could not be reached is then attached
 once, for the shell's last screen.
 
-Keyboard focus follows the session terminal's rules too: the cover is a region named by the terminal's name, as its tab
+Keyboard focus follows the conversation view's rules too: the cover is a region named by the terminal's name, as its tab
 is, and described by its heading and line; focus in the shell terminal, or on a Reconnect that goes away, moves to the
 cover; `F6` and a maximize land on it; when the cover goes, focus moves on only if it is still on the cover, back to the
 terminal or, when the last interaction was a tap, to the panel's first control that takes no text, otherwise the top
 bar's, with no focus ring; and a recovery in the background never moves focus. Assistive technology is told the cover's
 heading and line once, only for the shown tab: as the cover comes while the tab is shown, or, for a tab already covered
-when it is shown, after the attended wait the session terminal uses for a session shown already covered (see "While the
-session's process cannot be reached" in `docs/product/session-terminal-reconnecting-and-loading.md`), dropped unsaid if
+when it is shown, after the attended wait the conversation view uses for a session shown already covered (see "While the
+session's process cannot be reached" in `docs/product/conversation-view-reconnecting-and-loading.md`), dropped unsaid if
 the tab is hidden, another tab is shown or the process can be reached again first; and not when keyboard focus is on the
 cover at the moment it would be said. A tab hidden throughout is never told. A recovered-display announcement for the
 shown tab waits until the cover is gone.

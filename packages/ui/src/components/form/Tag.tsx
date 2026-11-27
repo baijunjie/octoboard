@@ -16,19 +16,19 @@ const TAG_CLASS =
   `group/tag min-w-0 hover:min-w-12 ui-keyboard-focus:min-w-12 max-w-full ${ACCENT_CLASS} hover:bg-accent-soft-hover`;
 
 /** Laid over the tag's end rather than in the row, so it does not reserve space in the row:
- * 0.25rem from the end, inside the tag's 0.5rem end padding, so the 0.75rem glyph
+ * a 1rem circle 0.125rem from the end, inside the tag's 0.5rem end padding, so the 0.75rem glyph
  * covers the label's last 0.5rem (`LABEL_CLASS`'s fade is measured from these). Shown while the tag
  * is hovered or has keyboard focus. `group-hover` rather than react-aria's `data-hovered`: react-aria
  * leaves hover tracking off on a tag that is only removable, so the tag never gets that attribute.
  * `bg-transparent` cancels the button's own fill so the tag's hover fill is not left with a pill
  * inside it. */
 const REMOVE_CLASS =
-  "absolute inset-y-0 end-1 my-auto opacity-0 transition-opacity duration-100 motion-reduce:transition-none group-hover/tag:opacity-100 group-ui-keyboard-focus/tag:opacity-100 bg-transparent";
+  "absolute inset-y-0 end-0.5 my-auto opacity-0 transition-opacity duration-100 motion-reduce:transition-none group-hover/tag:opacity-100 group-ui-keyboard-focus/tag:opacity-100 bg-transparent";
 
-/** The glyph takes the tag's text colour; its hover fill is HeroUI's accent soft hover, the fill a
- * selected tag takes on hover. */
+/** The glyph takes the tag's text colour; its hover and pressed fills are that colour at low opacity, which
+ * stay visible on the tag's own hover fill. */
 const REMOVE_COLOUR_CLASS =
-  "text-(--tint-accent-fg) hover:bg-accent-soft-hover";
+  "text-(--tint-accent-fg) hover:bg-(--tint-accent-fg)/20 active:bg-(--tint-accent-fg)/30";
 
 /** While the remove button shows, the label fades out ahead of it: opaque until 0.75rem before the
  * button's edge, fading to transparent at it, toward the tag's end, where the button sits.
@@ -67,9 +67,6 @@ type ReadOnlyTagProps = TagProps & {
 
 type RemovableTagProps = TagProps & {
   isReadOnly?: false;
-  /** The remove button's tooltip, naming the tag. Its accessible name is the bare verb; the row adds
-   * the tag's own text to it through react-aria's `aria-labelledby`, so it is not announced twice. */
-  removeTitle: React.ReactNode;
 };
 
 /** A picked tag, either removable in a `TagGroup` or static in a read-only summary. */
@@ -89,7 +86,7 @@ function ReadOnlyTag({ tag, tone = "accent", wrap = false, motionKey }: ReadOnly
 
 /** A removable tag's label fades and runs as a marquee when clipped. The remove button overlays
  * its text end on hover or keyboard focus, widening short tags only while the button is visible. */
-function RemovableTag({ tag, removeTitle, motionKey }: RemovableTagProps): React.ReactElement {
+function RemovableTag({ tag, motionKey }: RemovableTagProps): React.ReactElement {
   const t = useT();
   const dir = tagDirection(tag, textDirection(useCurrentLanguage()));
   return (
@@ -116,7 +113,9 @@ function RemovableTag({ tag, removeTitle, motionKey }: RemovableTagProps): React
           </span>
         </FadeOverflow>
       </span>
-      <Tooltip content={removeTitle}>
+      {/* The tooltip is the bare verb, as the button's accessible name is; the row adds the tag's own text
+          to that name through react-aria's `aria-labelledby`, and the tag sits next to the button. */}
+      <Tooltip content={t("common.removeTag")}>
         <TagRemoveButton
           label={t("common.removeTag")}
           describedBy=""

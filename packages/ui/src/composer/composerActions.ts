@@ -1,4 +1,6 @@
 import { raiseError } from "../components/alerts/raiseError";
+import { BROWSE_SLOTS, droppedImageLane } from "../browse/budget";
+import { ActionableError } from "../errors/actionableError";
 import { CodedError } from "../errors/codedError";
 import { CODE } from "../errors/codes";
 import { basename, type PathStyle } from "../format/hostPath";
@@ -6,9 +8,10 @@ import type { Translate } from "../i18n/catalog";
 import type { QueuedMessage, QueuedMode, SendMode } from "../protocol";
 import type { RequestSender } from "../requests";
 import type { Daemon } from "../store";
-import { isSavedAsIs } from "../terminal/pastedImage";
+import { isSavedAsIs, MAX_PASTED_IMAGE_BYTES, pastedImageFile, savedImageTypeOfName } from "../terminal/pastedImage";
 import type { DroppedFile } from "../terminal/fileDrag";
 import { uploadFiles, type UploadContext } from "../terminal/droppedFiles";
+import { bytesOf } from "../viewer/download/downloadFile";
 import { composerDraft, setComposerDraft, updateComposerDraft, type ComposerAttachment, type ComposerDraft } from "./composerDrafts";
 import { isLoneSlashCommand, queuedMode } from "./messageQueue";
 
@@ -209,14 +212,89 @@ export async function saveEdit(context: ComposerContext, session: string, slashC
   return true;
 }
 
+/** The image at `path` on this computer as a file the page can send, read through the daemon, which runs on this computer
+ * (`read_file_range`, in parts as the daemon answers, one read at a time in the window's lane for it); `undefined` where it is not one the daemon saves as an image
+ * (by its extension and size) or could not be read. */
+async function readLocalImage(path: string, style: PathStyle, request: RequestSender): Promise<File | undefined> {
+  const name = basename(path, style);
+  const type = savedImageTypeOfName(name);
+  if (type === undefined) return undefined;
+  try {
+    const file = { kind: "path_link" as const, path };
+    const read = (offset: number, length: number, version?: string) =>
+      droppedImageLane.send(() => request({ type: "read_file_range", file, offset, length, ...(version !== undefined && { version }), slot: BROWSE_SLOTS.droppedImage }));
+    const first = await read(0, 0);
+    if (first.size === 0 || first.size > MAX_PASTED_IMAGE_BYTES) return undefined;
+    const parts: Uint8Array<ArrayBuffer>[] = [];
+    for (let received = 0; received < first.size;) {
+      const reply = await read(received, first.size - received, first.version);
+      const bytes = bytesOf(reply.data);
+      if (bytes.length === 0) return undefined;
+      parts.push(bytes);
+      received += bytes.length;
+    }
+    return new File(parts, name, { type });
+  } catch {
+    return undefined;
+  }
+}
+
 /** Adds files the platform gave as absolute paths on this computer (a drop in the desktop application's own window, whose
- * daemon runs on the same computer) to `session`'s composer, each as a file the message names. */
-export function attachLocalPaths(store: Daemon["store"], session: string, paths: readonly string[], style: PathStyle): void {
+ * daemon runs on the same computer) to `session`'s composer. An image the daemon saves as it is, for a session whose
+ * agent takes images, shows at once waiting for its path, as a picked one does, while it is read through the daemon and
+ * saved as an image of the message (`attachFiles`); where it could not be read, its tag becomes a file attached by its
+ * own path. Any other file is attached by its own path as a file the message names, with nothing uploaded. */
+export function attachLocalPaths(store: Daemon["store"], session: string, paths: readonly string[], style: PathStyle, latest: UploadContext): void {
   if (paths.length === 0) return;
-  updateComposerDraft(store, session, (draft) => ({
-    ...draft,
-    attachments: [...draft.attachments, ...paths.map((path) => ({ id: nextAttachmentId(), name: basename(path, style), image: false, path }))],
-  }));
+  const { request, takesImages } = latest();
+  const takes = takesImages(session);
+  const reading: Array<{ path: string; attachment: ComposerAttachment }> = [];
+  const attachments = paths.map((path): ComposerAttachment => {
+    const name = basename(path, style);
+    if (takes && savedImageTypeOfName(name) !== undefined) {
+      const attachment = { id: nextAttachmentId(), name, image: true };
+      reading.push({ path, attachment });
+      return attachment;
+    }
+    return { id: nextAttachmentId(), name, image: false, path };
+  });
+  updateComposerDraft(store, session, (draft) => ({ ...draft, attachments: [...draft.attachments, ...attachments] }));
+  if (reading.length === 0) return;
+  void (async () => {
+    // Every image is read before any is sent, so those the daemon refuses are told in one alert, as a picked set's are.
+    const placed = new Map<DroppedFile, ComposerAttachment>();
+    for (const { path, attachment } of reading) {
+      const image = await readLocalImage(path, style, request);
+      if (!holdsAttachment(composerDraft(store, session), attachment.id)) continue;
+      if (image) placed.set({ file: image, folder: false }, attachment);
+      else updateComposerDraft(store, session, (draft) => mapAttachments(draft, (list) => list.map((one) => (one.id === attachment.id ? { ...one, image: false, path } : one))));
+    }
+    if (placed.size > 0) sendPlaced(store, session, [...placed.keys()], latest, placed);
+  })();
+}
+
+/** Adds the image `read` finds on the platform's clipboard to `session`'s composer, for a paste that carried no file (a
+ * desktop webview gives none for a copied image). Its tag shows at once, waiting for its path, and is sent as
+ * `attachFiles` sends a pasted image; a clipboard holding no image takes the tag back, and one that could not be read
+ * raises the clipboard paste alert, as a failed paste in a terminal does. */
+export function attachClipboardImage(store: Daemon["store"], session: string, read: () => Promise<Blob | undefined>, latest: UploadContext): void {
+  const { t, takesImages } = latest();
+  const attachment: ComposerAttachment = { id: nextAttachmentId(), name: "image.png", image: takesImages(session) };
+  updateComposerDraft(store, session, (draft) => ({ ...draft, attachments: [...draft.attachments, attachment] }));
+  const drop = () => updateComposerDraft(store, session, (draft) => mapAttachments(draft, (list) => list.filter((one) => one.id !== attachment.id)));
+  void new Promise<Blob | undefined>((resolve) => resolve(read())).then(
+    (blob) => {
+      if (!blob || !holdsAttachment(composerDraft(store, session), attachment.id)) return drop();
+      const file = pastedImageFile(blob);
+      updateComposerDraft(store, session, (draft) => mapAttachments(draft, (list) => list.map((one) => (one.id === attachment.id ? { ...one, name: file.name, image: takesImages(session) && isSavedAsIs(file) } : one))));
+      const dropped: DroppedFile = { file, folder: false };
+      sendPlaced(store, session, [dropped], latest, new Map([[dropped, attachment]]));
+    },
+    (cause: unknown) => {
+      drop();
+      raiseError(new ActionableError(t("terminal.pasteFailed"), "clipboardPaste", { cause }), { title: t("terminal.pasteFailedTitle"), session });
+    },
+  );
 }
 
 /** Adds files the page read (picked, pasted or dropped) to `session`'s composer, sending each to the daemon as a pasted
@@ -228,25 +306,43 @@ export function attachFiles(store: Daemon["store"], session: string, files: Drop
   const { takesImages } = latest();
   const takes = takesImages(session);
   const placed = new Map(files.map((dropped) => [dropped, { id: nextAttachmentId(), name: dropped.file.name, image: takes && isSavedAsIs(dropped.file) }] as const));
-  const ids = new Set([...placed.values()].map((attachment) => attachment.id));
   updateComposerDraft(store, session, (draft) => ({ ...draft, attachments: [...draft.attachments, ...placed.values()] }));
-  const stillWanted = () => composerDraft(store, session).attachments.some((attachment) => ids.has(attachment.id));
+  sendPlaced(store, session, files, latest, placed);
+}
+
+/** Sends `files`, each already in `session`'s composer as the attachment `placed` maps it to (still waiting for its
+ * path), and fills in each path as it arrives; what does not arrive leaves the composer. */
+function sendPlaced(store: Daemon["store"], session: string, files: DroppedFile[], latest: UploadContext, placed: Map<DroppedFile, ComposerAttachment>): void {
+  const ids = new Set([...placed.values()].map((attachment) => attachment.id));
+  const stillWanted = () => [...ids].some((id) => holdsAttachment(composerDraft(store, session), id));
   void uploadFiles(files, session, latest, {
     wanted: stillWanted,
     onUploaded: ({ file, path, image }) => {
       const id = placed.get(file)?.id;
-      updateComposerDraft(store, session, (draft) => ({
-        ...draft,
-        attachments: draft.attachments.map((attachment) => (attachment.id === id ? { ...attachment, path, image } : attachment)),
-      }));
+      updateComposerDraft(store, session, (draft) => mapAttachments(draft, (list) => list.map((attachment) => (attachment.id === id ? { ...attachment, path, image } : attachment))));
     },
   }).finally(() => {
     // What did not arrive (refused, cancelled, or no longer wanted) leaves the composer.
-    updateComposerDraft(store, session, (draft) => {
-      const kept = draft.attachments.filter((attachment) => !ids.has(attachment.id) || attachment.path !== undefined);
-      return kept.length === draft.attachments.length ? draft : { ...draft, attachments: kept };
-    });
+    updateComposerDraft(store, session, (draft) => mapAttachments(draft, (list) => {
+      const kept = list.filter((attachment) => !ids.has(attachment.id) || attachment.path !== undefined);
+      return kept.length === list.length ? list : kept;
+    }));
   });
+}
+
+/** `draft` with `change` applied to its attachments and, while a queued message is being edited, to those of the message
+ * set aside: an attachment still on its way when the edit began is among the latter, and still has to be resolved. The
+ * same draft where `change` leaves every list as it was. */
+function mapAttachments(draft: ComposerDraft, change: (list: readonly ComposerAttachment[]) => readonly ComposerAttachment[]): ComposerDraft {
+  const attachments = change(draft.attachments);
+  const set = draft.editing && change(draft.editing.set.attachments);
+  if (attachments === draft.attachments && (!draft.editing || set === draft.editing.set.attachments)) return draft;
+  return { ...draft, attachments, ...(draft.editing && set && { editing: { ...draft.editing, set: { ...draft.editing.set, attachments: set } } }) };
+}
+
+/** Whether `draft` holds the attachment `id`, in the editor or in the message set aside by an edit. */
+function holdsAttachment(draft: ComposerDraft, id: string): boolean {
+  return draft.attachments.some((attachment) => attachment.id === id) || (draft.editing?.set.attachments.some((attachment) => attachment.id === id) ?? false);
 }
 
 /** Takes the attachment `id` off `session`'s composer. */

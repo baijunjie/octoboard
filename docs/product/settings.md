@@ -95,8 +95,8 @@ Settings opens from:
   while the window has nothing to show yet (before the daemon's state has first arrived), while Settings is already
   open, and while another dialog or an action menu — a row's or a header's, its submenus included — is open;
 - where there is no native menu — the Windows application and a browser — the Open settings shortcut itself (`Ctrl+,`
-  unless the user has changed it), which the page takes wherever keyboard focus is, the terminal included, so the key
-  never reaches the terminal. It does nothing in the situations the macOS menu item does nothing in;
+  unless the user has changed it), which the page takes wherever keyboard focus is, a terminal included, so the key
+  never reaches a terminal. It does nothing in the situations the macOS menu item does nothing in;
 - in the macOS application, the application menu's **About Octoboard** item, which opens it on the About section
   (there is no separate About panel) and, while Settings is already open, moves it there; it does nothing in the
   situations the Settings… item does nothing in, except that an open Settings does not stop it;
@@ -105,8 +105,8 @@ Settings opens from:
   `docs/product/consoles.md`);
 - the **Manage accounts** button in the rail's account quota panel, which closes the panel and opens it on the Agent
   accounts section (see `docs/product/account-quota-panel.md`);
-- the **Add agent** button of the "No agent added" states — the terminal's empty panel (see "A console with nothing
-  in it" in `docs/product/session-terminal-with-no-session-selected.md`) and the rail's account quota panel, which it
+- the **Add agent** button of the "No agent added" states — the conversation view's empty panel (see "A console with nothing
+  in it" in `docs/product/conversation-view-with-no-session-selected.md`) and the rail's account quota panel, which it
   closes first — which opens it on the Agent accounts section with the Add agent dialog in front (see "Adding an agent"
   in `docs/product/agent-accounts.md`);
 - an error alert's **Add agent** or **Manage accounts** button, which acknowledges the alert and opens it the same
@@ -122,25 +122,25 @@ keeps its lifecycle (see `docs/product/logging-accounts-in.md`).
 
 Settings closes on `Escape` — except in the search field while it holds text, where `Escape` clears it (see "The search
 field" in `docs/product/searching-settings.md`) — on its close button, and on a press on the dimmed area around it.
-Closing it puts keyboard focus back on the selected session's terminal, unless a dialog is open beneath it: focus then
+Closing it puts keyboard focus back on the selected session's conversation view, unless a dialog is open beneath it: focus then
 stays in that dialog. It goes to the control in that dialog that opened Settings — the console dialog's Manage accounts
 button, say — while that control is still there, even when the press gave it no focus; else to the control that dialog
 opens on (see "Where keyboard focus starts in a form dialog" in `docs/product/dialogs.md`); and only else to the dialog
 itself. Opened from the rail while the floating sidebar is open, it gives focus back to the rail instead (see "When the
 sidebar cannot dock" in `docs/product/sidebar-drawer.md`).
 
-With no dialog beneath it and no session's terminal to take focus — no session is selected, or Settings was opened
+With no dialog beneath it and no session's conversation view to take focus — no session is selected, or Settings was opened
 from the open sidebar overlay — focus is still handed to something. It goes, in order:
 
 1. to the control whose press opened Settings, while that control is still on screen, even when the press gave it no
-   focus — a screen reader's press on the terminal empty panel's **Add agent**, say, or on the rail's **Settings**
+   focus — a screen reader's press on the conversation view's empty panel's **Add agent**, say, or on the rail's **Settings**
    button. Settings opened from the macOS application menu has no such control;
 2. else to what held keyboard focus when Settings opened, while that is still there;
 3. else to the sidebar, or, when the sidebar is not shown or has no control to take it, to the rail, each landing where
    `F6` would — where focus goes when the last error alert is acknowledged with nowhere to return to (see "The error
    alert" in `docs/product/error-alerts.md`).
 
-While Settings is open everything under it stays as it was, the terminal included, and its size does not change.
+While Settings is open everything under it stays as it was, the conversation view included, and its size does not change.
 
 ## Group headings
 
@@ -203,14 +203,13 @@ client in the same way (see "Check for updates automatically" in `docs/product/u
 
 ## General
 
-App-wide settings: the **Language** row first, then the groups **Sorting**, **Terminals**, **Power**, **Window**,
-**Startup** and **Command line**, each under a heading (see "Group headings" above), some of them only in the desktop
-application. Which rows
-each group holds, where each is shown and what each does are in `docs/product/general-settings.md`.
+App-wide settings: the **Language** row first, then the groups **Sorting**, **Conversation**, **Terminals**, **Power**,
+**Window**, **Startup** and **Command line**, each under a heading (see "Group headings" above), some of them only in
+the desktop application. Which rows each group holds, where each is shown and what each does are in `docs/product/general-settings.md`.
 
 ## Appearance
 
-How the window looks: three rows, **Theme**, **Markdown style** and **Session terminal font size**, under no group
+How the window looks: three rows, **Theme**, **Markdown style** and **Conversation view font size**, under no group
 heading.
 
 ### Theme
@@ -226,16 +225,16 @@ How a rendered Markdown document in the project pane's file viewer looks, chosen
 names are proper names, the same in every language. What each style looks like, which one is the default and where the
 choice is kept are in `docs/product/markdown-documents.md`.
 
-### Session terminal font size
+### Conversation view font size
 
-The size of the session terminals' text in whole pixels, as a number field: the number centred between a **−** button
+The size of the conversation views' text in whole pixels, as a number field: the number centred between a **−** button
 before it and a **+** button after it, with no unit shown. The field's name is the row's, and the two buttons are named
-**Decrease session terminal font size** and **Increase session terminal font size**, with no tooltip; they are not
+**Decrease conversation view font size** and **Increase conversation view font size**, with no tooltip; they are not
 reached with Tab, and each is unavailable at its end of the range. In the field the Up and Down arrow keys step the
 size by one pixel, Page Up and Page Down by ten, and Home and End go to the smallest and largest sizes. A size typed
 into the field is taken when the field loses focus or on `Enter`, held to the range and rounded to a whole pixel; an
-emptied field goes back to showing the size. Every change applies to the session terminals as it is taken. The row's
-description says what the size is, that the font size shortcuts change it too while a session terminal has focus, and
+emptied field goes back to showing the size. Every change applies to the conversation views as it is taken. The row's
+description says what the size is, that the font size shortcuts change it too while a conversation view has focus, and
 that the Terminal panel's terminals are drawn at the code text size of the other panels instead.
 
 Before the field stands an icon button, **Reset font size** (its tooltip and its name), which sets the size back to the

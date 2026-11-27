@@ -16,7 +16,7 @@ panel" in `docs/product/terminal-panel.md`). A terminal otherwise lives on after
 window is closed while the daemon keeps running, and across a lost and restored connection. A client that connects is
 given every shell terminal the daemon holds, running or exited, oldest first,
 and attaching to a running one starts from a first paint of its screen and scrollback before live output follows, the
-same way a session's terminal is attached to (see "Attaching and scrollback" in
+same way a session's conversation view is attached to (see "Attaching and scrollback" in
 `docs/product/terminal-output-scrollback-and-size.md`); attaching to an exited one is in "When the shell exits on its
 own" below.
 

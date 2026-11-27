@@ -83,7 +83,7 @@ export const remoteWindowScenarios: Scenario[] = [
     category: "normal",
     title: "General settings in a remote daemon's window",
     description:
-      "Settings of the window opened on Staging, a Linux server. The section opens on the Language row, which is the remote daemon's own setting: a remote window shows the language its daemon holds and changes that daemon's. Under it only what is the daemon's: Sorting, Terminals and Startup (only Resume sessions on start). The application's own groups (Launch at login, Window, Command line, and Power, which a Linux server cannot offer) are absent, and so are the Permissions, Access and Updates sections in the list on the left.",
+      "Settings of the window opened on Staging, a Linux server. The section opens on the Language row, which is the remote daemon's own setting: a remote window shows the language its daemon holds and changes that daemon's. Under it come Sorting, Conversation (the Message composer switch, this device's own choice), Terminals and Startup (only Resume sessions on start), the daemon's own settings apart from that switch. The application's own groups (Launch at login, Window, Command line, and Power, which a Linux server cannot offer) are absent, and so are the Permissions, Access and Updates sections in the list on the left.",
     state: remoteState,
     host: REMOTE_WINDOW_HOST,
     desktopApp: true,
@@ -157,7 +157,7 @@ export const remoteWindowScenarios: Scenario[] = [
     category: "normal",
     title: "File paths in a remote daemon's terminal",
     description:
-      "The terminal of the window opened on Staging names the same paths as on this computer, found on the daemon's machine: the project's files and the temp-folder image are in the accent text colour, and so is the address on the last line. docs/plans/summary-layout is plain text here, since it has no README or index file to show and the window has no file manager for the daemon's machine. " +
+      "The conversation view of the window opened on Staging names the same paths as on this computer, found on the daemon's machine: the project's files and the temp-folder image are in the accent text colour, and so is the address on the last line. docs/plans/summary-layout is plain text here, since it has no README or index file to show and the window has no file manager for the daemon's machine. " +
       "The right-click was made on src/summary/Summary.tsx:42:7: the menu is only Copy, Paste and Select all, with no Open in, since the daemon's file manager and applications are not this computer's. A click on a path opens it in the viewer: see the next scenario.",
     ...REMOTE_PATH_LINKS,
     clipboard: { text: "echo hello" },
@@ -169,7 +169,7 @@ export const remoteWindowScenarios: Scenario[] = [
     category: "normal",
     title: "A file of the daemon's machine opened from its terminal",
     description:
-      "Clicking /private/tmp/octoboard/scratchpad/icon/sheet3.png in the terminal of the window opened on Staging opened the viewer on it, read through the daemon: the screenshot is drawn as an image, and the header names the path on the daemon's machine. " +
+      "Clicking /private/tmp/octoboard/scratchpad/icon/sheet3.png in the conversation view of the window opened on Staging opened the viewer on it, read through the daemon: the screenshot is drawn as an image, and the header names the path on the daemon's machine. " +
       "The header ends with Download and open alone, where this computer's window has File manager and Default application: they act on the daemon's machine, so they are not offered.",
     ...REMOTE_PATH_LINKS,
     remoteFiles: true,
@@ -197,7 +197,7 @@ export const remoteWindowScenarios: Scenario[] = [
     category: "exceptional",
     title: "An address in a remote daemon's terminal that nothing serves",
     description:
-      "Clicking http://localhost:5176/gallery.html in the terminal of the window opened on Staging, where nothing listens on port 5176, opened the error alert titled \"Could not open the link\" and saying nothing is listening on that port on Staging. The browser stays shut, and there is no address to open by hand: as written it would lead to this computer. The sentence has no remedy line.",
+      "Clicking http://localhost:5176/gallery.html in the conversation view of the window opened on Staging, where nothing listens on port 5176, opened the error alert titled \"Could not open the link\" and saying nothing is listening on that port on Staging. The browser stays shut, and there is no address to open by hand: as written it would lead to this computer. The sentence has no remedy line.",
     ...REMOTE_PATH_LINKS,
     forwardFailure: "nothing_listening",
     steps: [pickSession, (ui) => ui.wait(800), (ui) => ui.clickTerminalLink("http://localhost:5176/gallery.html")],
@@ -208,7 +208,7 @@ export const remoteWindowScenarios: Scenario[] = [
     category: "exceptional",
     title: "An address in a remote daemon's terminal whose server forbids forwarding",
     description:
-      "Clicking http://localhost:5176/gallery.html in the terminal of the window opened on Staging, whose SSH server does not allow port forwarding, opened the error alert titled \"Could not open the link\" and saying so, with the remedy line under it: allow TCP forwarding in that server's settings or open the address on that computer. " +
+      "Clicking http://localhost:5176/gallery.html in the conversation view of the window opened on Staging, whose SSH server does not allow port forwarding, opened the error alert titled \"Could not open the link\" and saying so, with the remedy line under it: allow TCP forwarding in that server's settings or open the address on that computer. " +
       "The alert for a connection that is down is laid out the same, with its own sentence (the connection to Staging is down) and the connection remedy.",
     ...REMOTE_PATH_LINKS,
     forwardFailure: "forwarding_refused",

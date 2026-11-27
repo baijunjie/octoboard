@@ -326,6 +326,7 @@ export function createSessionReplies({ scenario, store, fail, refuseLocked }: Fi
     save_pasted_image: (body) => {
       const session = store.getState().sessions.get(body.session);
       if (!session) return fail({ code: "unknown_session", params: { session: body.session }, message: `unknown session ${body.session}` });
+      if (scenario.pastedImageSave === "pending") return neverReplied();
       // Where the daemon writes it (the session's scratch directory); the image itself is not kept.
       return { type: "pasted_image_saved", id: null, path: `${HOME}/.octoboard/run/${session.id}/pasted/paste-${Date.now()}-${++pastedImageCount}.png` };
     },
@@ -379,7 +380,7 @@ export function createSessionReplies({ scenario, store, fail, refuseLocked }: Fi
       const notFound: StandingNotice | undefined = resumeId && typeof located === "object" && "kind" in located && located.kind === "not_found" ? {
         code: "conversation_record_not_found",
         params: { agent: servedLabel(agent) },
-        message: `Octoboard could not find this conversation's record, so it asked ${servedLabel(agent)} to resume the conversation anyway. What ${servedLabel(agent)} finds is shown in the terminal.`,
+        message: `Octoboard could not find this conversation's record, so it asked ${servedLabel(agent)} to resume the conversation anyway. What ${servedLabel(agent)} finds is shown in the conversation view.`,
         at: Date.now(),
       } : undefined;
       const standing = [unconfirmed, notFound].filter((notice): notice is StandingNotice => notice !== undefined);

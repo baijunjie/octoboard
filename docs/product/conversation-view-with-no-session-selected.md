@@ -1,33 +1,33 @@
-# The session terminal with no session selected
+# The conversation view with no session selected
 
-What the session terminal's area (see `docs/product/session-terminal.md`) shows while no session is selected, and the
+What the conversation view's area (see `docs/product/conversation-view.md`) shows while no session is selected, and the
 creation action it offers in a console with nothing in it.
 
 ## With no session selected
 
-With no session selected, the terminal's area shows a full empty panel (see "The full panel" in
+With no session selected, the conversation view's area shows a full empty panel (see "The full panel" in
 `docs/product/empty-states.md`). It offers the next creation action for the current console and focus scope (see "A
 console with nothing in it" below); otherwise a terminal glyph, a heading saying no session is selected and a line
-asking for a session to be selected. With no button in that panel, the terminal cannot take keyboard focus: whatever
+asking for a session to be selected. With no button in that panel, the conversation view cannot take keyboard focus: whatever
 would hand focus to it (hiding a pane that holds focus, for one) puts focus on the top bar's first enabled control
 instead, and leaves it on nothing when it is already on nothing. While the archive view is open, focus meant for the
-terminal goes to the archive view instead (see "The archive view" in `docs/product/archive-view.md`). With **no
-console at all** there is no terminal in the window and the welcome screen fills the content panel instead (see
+conversation view goes to the archive view instead (see "The archive view" in `docs/product/archive-view.md`). With **no
+console at all** there is no conversation view in the window and the welcome screen fills the content panel instead (see
 `docs/product/welcome-screen.md`).
 
-**When the session on screen goes away while keyboard focus is in its terminal**, focus is handed on to the creation
+**When the session on screen goes away while keyboard focus is in its conversation view**, focus is handed on to the creation
 action the empty panel now offers, or, with none, to the top bar's first enabled control; after a tap, to the top bar's
 first enabled control (see "Focus after a tap" in `docs/product/moving-focus-between-regions.md`). Where the user
 cleared the selection — a console with no session to show chosen from the rail, say, or Back to where none was selected
 — the focus ring follows the input that cleared it: it shows after a key, and not after a pointer press. Where the
 selected session's record goes away by itself, which nobody chose, the ring shows only when the last input was a key
 (see "The focus ring after a focus move the window makes on its own" in `docs/product/moving-focus-between-regions.md`).
-The same holds when focus is in an archived session's history instead of the terminal (see "Keyboard focus" in
+The same holds when focus is in an archived session's history instead of the conversation view (see "Keyboard focus" in
 `docs/product/session-history.md`).
 
 ## A console with nothing in it
 
-With nothing selected, the terminal's full empty panel offers the next action for the **current** console and focus
+With nothing selected, the conversation view's full empty panel offers the next action for the **current** console and focus
 scope:
 
 - **In a project's focus mode**, when its live session list is empty, it offers **New session** for that project. The
@@ -67,13 +67,13 @@ The sidebar's empty lists stay compact alongside this panel (see "Empty rows" in
   session, a console just created among them, shows this panel for itself.
 - The console read is the **current** one, not the one the sidebar is previewing while the pointer rests on another
   console's avatar on the rail (see "Previewing a console from the rail" in `docs/product/console-switcher.md`).
-- **The archive view covering the terminal suppresses the creation offer**: while it is open, the underlying area shows
+- **The archive view covering the conversation view suppresses the creation offer**: while it is open, the underlying area shows
   the no-session panel instead (see "The archive view" in `docs/product/archive-view.md`).
-- **Keyboard**: while the panel offers a creation button, the terminal's area is a stop in the `F6` cycle, and whatever
-  hands keyboard focus to the terminal puts it on that button, just as with the cover's Reconnect button (see "Moving
+- **Keyboard**: while the panel offers a creation button, the conversation view's area is a stop in the `F6` cycle, and whatever
+  hands keyboard focus to the conversation view puts it on that button, just as with the cover's Reconnect button (see "Moving
   focus between regions with F6" in `docs/product/moving-focus-between-regions.md`). A panel with no button is skipped.
   Focus that is on nothing is left on nothing. When the creation button goes away while holding focus, because a session
   is selected or the console's sessions or projects change from this window or another client, focus goes to the
-  terminal when it can take it, otherwise to the creation action the panel offers next, if any, and else to the top
+  conversation view when it can take it, otherwise to the creation action the panel offers next, if any, and else to the top
   bar's first enabled control, its focus ring showing only when the last input was a key; after a tap, to the top bar's
   first enabled control.

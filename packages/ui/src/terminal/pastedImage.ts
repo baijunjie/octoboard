@@ -2,6 +2,7 @@ import { raiseError } from "../components/alerts/raiseError";
 import { ActionableError } from "../errors/actionableError";
 import type { Translate } from "../i18n/catalog";
 import type { RequestSender } from "../requests";
+import { imageMediaTypeOfName } from "../viewer/content";
 import type { TerminalControllerHandlers } from "./TerminalController";
 
 /** The largest image sent, in bytes: what the daemon takes (`MAX_BYTES` in `apps/daemon/src/session/pasted_image.rs`). */
@@ -9,6 +10,12 @@ export const MAX_PASTED_IMAGE_BYTES = 10 * 1024 * 1024;
 
 /** The image formats the daemon saves as they are; any other the clipboard holds is sent as a PNG. */
 const SAVED_AS_IS = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
+
+/** The image type a file name's extension says, where it is one the daemon saves as it is. */
+export function savedImageTypeOfName(name: string): string | undefined {
+  const type = imageMediaTypeOfName(name);
+  return type !== undefined && SAVED_AS_IS.has(type) ? type : undefined;
+}
 
 /** Whether the daemon saves `file` as a pasted image just as it is: one of its formats, and no larger than it takes. */
 export function isSavedAsIs(file: Blob): boolean {
@@ -18,6 +25,12 @@ export function isSavedAsIs(file: Blob): boolean {
 /** The image a paste event carries, if any: the file a browser or webview makes of an image on the clipboard. */
 export function imageInPaste(data: DataTransfer | null): File | undefined {
   return Array.from(data?.files ?? []).find((file) => file.type.startsWith("image/"));
+}
+
+/** The file a clipboard image read through the platform stands for, named as a browser names a pasted one. */
+export function pastedImageFile(image: Blob): File {
+  const type = image.type || "image/png";
+  return new File([image], `image.${type === "image/jpeg" ? "jpg" : type.slice(type.indexOf("/") + 1)}`, { type });
 }
 
 /** `path` as it is pasted: a path with whitespace is quoted as a POSIX shell does, as a terminal quotes a file dropped

@@ -160,7 +160,7 @@ impl AgentProvider for OpenCodeProvider {
         vec![Notice::new(
             Code::of_provider(crate::providers::opencode::VERSION_UNMEASURED),
             format!(
-                "OpenCode {version} has not been tested with {}, so some of its features may be unavailable for this session; the terminal works as usual.",
+                "OpenCode {version} has not been tested with {}, so some of its features may be unavailable for this session; the conversation view works as usual.",
                 crate::APP_NAME
             ),
             &[("version", &version)],

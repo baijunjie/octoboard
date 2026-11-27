@@ -1,10 +1,10 @@
 # Pending interactions
 
-While a session waits on the user, its agent shows a prompt in its terminal: a tool permission prompt, or the questions
+While a session waits on the user, its agent shows a prompt in its conversation view: a tool permission prompt, or the questions
 of its own ask-the-user tool. The daemon reads that prompt off the agent's screen, publishes it to its clients as the
 session's `interaction`, and takes the user's answer from a client (`answer_interaction`), which it presses into the
-agent's terminal key by key. A prompt it does not publish, and any prompt a client offers no form for, is answered in
-the session's terminal as before. Octoboard's own window offers no answer form today: it answers in the terminal, and
+agent's conversation view key by key. A prompt it does not publish, and any prompt a client offers no form for, is answered in
+the session's conversation view as before. Octoboard's own window offers no answer form today: it answers in the conversation view, and
 shows the failure notice below.
 
 ## Which agents publish their prompts
@@ -26,15 +26,15 @@ A prompt is published as `Session.interaction` only while all of these hold:
   whose status comes from its program's reports, which also start the watch of the screen when they say the agent
   waits on the user);
 - the prompt is as it first appears: nothing picked, ticked or typed in it and no text field open, and for questions,
-  their first page. A prompt the user has begun answering in the terminal is left to the terminal.
+  their first page. A prompt the user has begun answering in the conversation view is left to the conversation view.
 
 So nothing is published for a prompt no hook reported a call for (Codex's MCP elicitations, a prompt that was already
 up when the daemon started), for one in a layout the provider does not know, or for one that would take more than
 32 KiB as published.
 
 Each prompt published gets a new `id`, which an answer has to name. A prompt that changes on screen is published again
-under a new `id`; so is one still up and unchanged after anything was typed into the session's terminal since it was
-published: from then on the earlier `id` is refused. A prompt the user is part way through answering in the terminal
+under a new `id`; so is one still up and unchanged after anything was typed into the session's conversation view since it was
+published: from then on the earlier `id` is refused. A prompt the user is part way through answering in the conversation view
 can stay published meanwhile, but an answer to it is refused all the same. For an agent whose prompt shows what is
 selected in colour alone, so that a key typed into it cannot be read back off the screen, a prompt anything was typed
 into since the daemon first saw it up is not published at all, and one published is withdrawn once anything is typed
@@ -66,7 +66,7 @@ PendingInteraction { id,
   effects, which none of the agents publishes today. An option that has the agent record a permission rule, whether
   for the rest of the session or in its settings, is `allow_remember` or `deny_remember`, published with the agent's
   label. **An option that switches the agent's permission mode is never published**: it is answered only in the
-  terminal. A
+  conversation view. A
   choice with `text: "optional"` can carry text for the agent with the answer.
 - **Questions** carry each question's text, its short header where it has one, its options, whether several options
   may be chosen, and whether a written answer is taken `instead` of an option or `with` the options chosen (absent
@@ -87,32 +87,32 @@ removed (see "Messages held until a session can take them" in `docs/product/mess
 counts as none. An answer that does not fit the prompt is refused before anything is pressed: with `field_required`
 for a missing field and `unreadable_request` for one that does not fit, each naming the `field`.
 
-The daemon then presses the answer into the agent's terminal key by key. Each key is chosen from the screen as it
+The daemon then presses the answer into the agent's conversation view key by key. Each key is chosen from the screen as it
 stands, written only while the screen still shows what the key was chosen for and nothing has been typed into the
-terminal since the prompt was published, and waited on, for up to 30 seconds, to change the screen before the next is
+conversation view since the prompt was published, and waited on, for up to 30 seconds, to change the screen before the next is
 chosen. Where the screen tells nothing between keys (a selection drawn in colour alone), the provider chooses the keys
 together, and they are written as one write under the same rules and waited on as one key; each counts towards the 64
 keys an answer may take, and keys that would take it past that are not written; the only text written is the user's own, pasted into a field the prompt opened for it. While an answer is being
 pressed, nothing Octoboard queued for the session is written into it, and a second answer for the session is refused.
 The request is answered with `ack` once the prompt is seen gone.
 
-- **`interaction_not_waiting`** (`session`): the prompt named is no longer up — answered already, in the terminal or by
+- **`interaction_not_waiting`** (`session`): the prompt named is no longer up — answered already, in the conversation view or by
   another client, replaced by another prompt, or gone with the session's process — or something was typed into the
-  terminal since it was published, which leaves the prompt to the person typing; also for a session with no process
+  conversation view since it was published, which leaves the prompt to the person typing; also for a session with no process
   and while another answer is being pressed. Nothing is pressed after that is seen. A client drops its answer form and
   shows the session as it now is.
 - **`interaction_answer_failed`** (`agent`, `detail`): the answer could not be pressed — the screen was not as the next
-  key needed, a key did not take, the prompt was still up after 64 keys, or the terminal could not be written. Keys may
-  have been pressed before it stopped, and the prompt is left to the terminal. Every client is also sent the
+  key needed, a key did not take, the prompt was still up after 64 keys, or the conversation view could not be written. Keys may
+  have been pressed before it stopped, and the prompt is left to the conversation view. Every client is also sent the
   `interaction_answer_failed` notice about the session; the window shows it as an error alert titled "Could not answer
-  the prompt", saying Octoboard could not enter the answer in the agent and to answer the prompt in the terminal, with
+  the prompt", saying Octoboard could not enter the answer in the agent and to answer the prompt in the conversation view, with
   the reason (`detail`, English, shown as it is) under its details.
 - `unknown_session` for a session the daemon does not know, and `provider_unsupported` as above.
 
 ## When the prompt leaves the screen
 
 Once a published prompt is seen gone from the screen — the agent's input box back on two looks in a row — whoever
-answered it, the user in the terminal or a client, the interaction is withdrawn and the session's hand comes down: the
+answered it, the user in the conversation view or a client, the interaction is withdrawn and the session's hand comes down: the
 session is put back to *working*, and what is queued for it may be written. The answer itself is reported by no hook
 event, and the next one is normally the end of the call the prompt let through, which can be minutes away for a build
 or a test run; so the hand does not wait for it. What the agent does next moves the session on from *working*: the

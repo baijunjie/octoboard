@@ -151,7 +151,7 @@ told apart.
     `docs/product/session-statuses.md`) and covers the terminal of each such session and shell terminal, which sends
     nothing and keeps nothing typed meanwhile to send later, then attaches again by itself once the holder is
     connected to (see "While the session's process cannot be reached" in
-    `docs/product/session-terminal-reconnecting-and-loading.md` and "While the shell's process cannot be reached" in
+    `docs/product/conversation-view-reconnecting-and-loading.md` and "While the shell's process cannot be reached" in
     `docs/product/terminal-panel.md`);
   - each of its sessions **stays claimed**, with the status it was stored with: it is not interrupted, a resume or a
     launch of it is refused, and the processes its agent started are not stopped as a previous run's leftovers;
@@ -197,7 +197,7 @@ program drew before those last bytes is missing.
   before then, the flag clears, the view is hidden (a shell terminal's tab no longer shown) or another session or
   terminal is shown. One that comes, or is still waiting, while the view is covered because its process cannot be
   reached waits until that cover is gone (see "While the session's process cannot be reached" in
-  `docs/product/session-terminal-reconnecting-and-loading.md`). A mark already there when the view is opened or shown is
+  `docs/product/conversation-view-reconnecting-and-loading.md`). A mark already there when the view is opened or shown is
   not announced on its own. It says only how faithful the screen is, apart from whether the process can be reached: a
   terminal can carry both the mark and the *Reconnecting* presentation at once, each in its own place.
 - The program is made to **redraw**: its terminal is resized one row smaller and back (one row larger and back at a
@@ -265,7 +265,7 @@ a later planned stop carrying them over.
 and its holder then ended — with the system shutting down, say — the next start, finding the holder gone, or finding
 that a holder it could not connect to at the start is gone, keeps that screen as the session's saved terminal preview,
 and the session is interrupted with it, as an ordinary stop would have frozen it (see "The saved terminal preview" in
-`docs/product/session-terminal-interrupted-and-archived-sessions.md`). The preview is restored from the saved screen as
+`docs/product/conversation-view-of-interrupted-and-archived-sessions.md`). The preview is restored from the saved screen as
 an adoption restores it; where it is of a size no screen can have, it is drawn at 24 rows by 80 columns. A holder the
 daemon ends itself (see "A holder that cannot be connected to" and "After a quit of the application" above) hands back
 the output it kept: where that output holds the whole of what was written since the handover the screen was saved at,

@@ -22,7 +22,7 @@ Pasting an image from the clipboard is in `docs/product/pasting-images.md`, past
 In the main window of the desktop application, whose daemon runs on this computer, the system hands the window the
 dropped files' paths on this computer, and those are pasted as they are, nothing being uploaded:
 
-- **Every terminal that can take input takes a drop**: the selected session's terminal and the shell terminals of the
+- **Every terminal that can take input takes a drop**: the selected session's conversation view and the shell terminals of the
   Terminal panel (see `docs/product/terminal-panel.md`). A terminal that cannot take input at that moment, such as one
   under a cover or reconnecting, takes nothing.
 - **Folders are pasted too**, by their paths, like files.
@@ -38,8 +38,7 @@ share no file system with the daemon, so a dropped file is uploaded to the daemo
 
 ### Which terminals take a drop
 
-- **Only an agent session's terminal**: the terminal of the selected project or console session, while it can take
-  input. A shell terminal of the Terminal panel refuses the drag (the drag shows that nothing can be dropped there), and
+- **Only the conversation view**: that of the selected project or console session, while it can take input. A shell terminal of the Terminal panel refuses the drag (the drag shows that nothing can be dropped there), and
   so does a terminal under a cover.
 
 ### How each file is sent
@@ -49,7 +48,7 @@ Each file is sent in the way that lets the agent take it best:
 - **A PNG, JPEG, GIF or WebP image of up to 10 MiB**, for a session whose agent takes pasted images (see "Which pastes
   paste an image" in `docs/product/pasting-images.md`), is saved as a pasted image (`save_pasted_image`, see "The
   request" in `docs/product/pasting-images.md`), so the agent takes its path as an attached image.
-- **Any other file**, an image in another format or over 10 MiB included, and any image dropped onto the terminal of a
+- **Any other file**, an image in another format or over 10 MiB included, and any image dropped onto the conversation view of a
   session whose agent takes no pasted images, is attached: uploaded in parts and saved in
   the session's scratch directory (see "Uploading and saving a file" in `docs/product/attaching-files.md`), up to the
   largest file the daemon takes, `max_bytes` of the `snapshot`'s `attachments`, 100 MiB today (see "Limits" in
@@ -99,20 +98,20 @@ Typing does not wait for the uploads: what is typed meanwhile reaches the agent 
 
 ### One file at a time
 
-All the window's drops share one queue: files are sent one at a time, across every drop onto any session's terminal,
+All the window's drops share one queue: files are sent one at a time, across every drop onto any session's conversation view,
 and a drop made while others are under way waits for them to end.
 
 ### The upload notice
 
-While files dropped onto the selected session's terminal are queued or under way, a one-line notice floats centred over
-the top of the terminal, which leaves the terminal's last rows, where an agent's input and cursor are, clear. It is not
+While files dropped onto the selected session's conversation view are queued or under way, a one-line notice floats centred over
+the top of the conversation view, which leaves its last rows, where an agent's input and cursor are, clear. It is not
 shown for a session without a running process, which shows its own notice at the bottom instead.
 
 - **A progress ring** shows the share of the file under way that the daemon has acknowledged, part by part. It spins
   where that cannot be told: for an image saved as a pasted image, which goes in one message, and while the session's
   files wait for another drop to end.
 - **The sentence** says that a file is being uploaded, its place among the files queued for the session, how many
-  there are, and the file's name. The count takes in every drop onto the session's terminal since its uploads were last
+  there are, and the file's name. The count takes in every drop onto the session's conversation view since its uploads were last
   cancelled. The name stays on the line: where it does not fit it fades out at its end, and hovering it then shows the
   full name in a tooltip.
 - **Cancel**, a small button, whose accessible name says it cancels the uploads.
@@ -125,9 +124,10 @@ more files join the count.
 pasted, and the notice goes. The files refused before Cancel are still told. A drop made after Cancel is counted
 afresh, from one.
 
-**Keyboard**: the terminal keeps `Tab`, so the notice is a stop of its own in the `F6` cycle, just before the terminal,
+**Keyboard**: the conversation view keeps `Tab`, so the notice is a stop of its own in the `F6` cycle, just before the
+conversation view,
 while it shows (see "Moving focus between regions with F6" in `docs/product/moving-focus-between-regions.md`); `F6`
-lands on Cancel. When the notice goes while Cancel holds keyboard focus, focus returns to the terminal.
+lands on Cancel. When the notice goes while Cancel holds keyboard focus, focus returns to the conversation view.
 
 ## The drop target
 

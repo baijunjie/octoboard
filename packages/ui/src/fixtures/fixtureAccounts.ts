@@ -199,7 +199,7 @@ export function createAccountGuards({ store, fail }: Pick<FixtureContext, "store
     return {
       code: "account_sign_in_unconfirmed",
       params: { agent: label, agent_id: agent, account: name, ...(account && { config_dir: account.config_dir }) },
-      message: `${name} (${label}) was last read as logged out, so this session may not be logged in. If ${label} asks for a login, log in in the terminal.`,
+      message: `${name} (${label}) was last read as logged out, so this session may not be logged in. If ${label} asks for a login, log in in the conversation view.`,
       at: Date.now(),
     };
   };

@@ -141,10 +141,10 @@ given the report; the automatic account switch does not judge a turn being retri
 are used up or a retry does not go ahead, and says which. See "When the selected model is at capacity" in
 `docs/product/turns-hooks-do-not-report.md`.
 
-**No report is synthesised for a turn that was cancelled** — by the user in the terminal, or by its owner's
+**No report is synthesised for a turn that was cancelled** — by the user in the conversation view, or by its owner's
 `interrupt_session` (see `docs/product/interrupting-turns.md`): the session is back at its prompt, awaiting
 instructions. How a cancel that fires no hook event is recognised is in `docs/product/turns-hooks-do-not-report.md`,
-and how one is read from the status the program in the session's terminal reports is in "From the root record to the
+and how one is read from the status the program in the session's conversation view reports is in "From the root record to the
 session's status" and "What reports can say beside an agent's hooks" in `docs/product/program-status-reports.md`.
 
 Grok Build reports no turn end at all for some turns, and the backstop Octoboard falls back on
@@ -153,7 +153,7 @@ arrives that much later. Independent sessions are never reported on.
 
 **A session started without Octoboard's additions cannot `report`**: its launch carries no Octoboard MCP server, so
 it has none of Octoboard's tools (see "The plain launch" in `docs/product/launching-without-octoboards-additions.md`). Its owner is told
-nothing of that launch by Octoboard; only the user is, through the session's terminal banner. **No report is
+nothing of that launch by Octoboard; only the user is, through the banner over the session's conversation view. **No report is
 synthesised for a turn its terminal title closed**, in a session whose hooks are absent and whose program reports
 nothing: the title cannot tell a turn's end from a cancel (see "A session whose hooks are absent and whose program
 reports nothing" in `docs/product/turns-hooks-do-not-report.md`).

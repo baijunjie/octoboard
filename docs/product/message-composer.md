@@ -1,32 +1,32 @@
 # The message composer
 
-An optional editor below the session terminal, where the user writes a whole message to the session's agent, attaches
+An optional editor below the conversation view, where the user writes a whole message to the session's agent, attaches
 images and files to it, and sends it in one piece, at once or onto the session's queue, without what Octoboard or
-another session writes into the terminal meanwhile getting in the way. The queue a message goes onto, shared by every
+another session writes into the conversation view meanwhile getting in the way. The queue a message goes onto, shared by every
 client, how and when the daemon sends what is on it, and how its messages are managed, are in
 `docs/product/composer-queue.md`.
 
 ## Turning the composer on
 
-**Message composer**, a switch in Settings' General section, in its Terminals group (see "Message composer" in
+**Message composer**, a switch in Settings' General section, in its Conversation group (see "Message composer" in
 `docs/product/general-settings.md`), is **off to begin with**. It is kept by each client for itself, never by the
 daemon: every window of the desktop application, its remote windows included, follows the application's choice, a
 change in one window taking effect in the others at once, while a browser keeps its own, so a phone can use the
-composer while the Mac uses the terminal. A configuration export that includes the General section carries it (see
+composer while the Mac uses the conversation view. A configuration export that includes the General section carries it (see
 "The settings a client holds" in `docs/product/settings-in-a-configuration.md`).
 
-While it is on, the composer shows below the terminal of the selected session, taking at most 60% of the column's
+While it is on, the composer shows below the conversation view of the selected session, taking at most 60% of the column's
 height, when:
 
 - a session is selected and it is not archived (an archived session shows its history and no composer); and
 - the daemon keeps a composer queue: a daemon that predates it (see `docs/product/composer-queue.md`) gets no composer,
   whatever the switch says.
 
-**The terminal still takes typing directly** with the composer on: answering an agent's menus, permission prompts and
-questions still happens there. While the archive view covers the terminal, the composer is covered with it and takes
+**The conversation view still takes typing directly** with the composer on: answering an agent's menus, permission prompts and
+questions still happens there. While the archive view covers the conversation view, the composer is covered with it and takes
 nothing.
 
-While the switch is off, a session with queued messages shows a compact line over its terminal instead (see "The queue
+While the switch is off, a session with queued messages shows a compact line over its conversation view instead (see "The queue
 line with the composer off" in `docs/product/composer-queue.md`). Turning the switch off ends every edit of a queued
 message under way in that window (see "Editing a queued message" below).
 
@@ -39,7 +39,7 @@ to the message; the text area; and a row of controls.
 - **The text area**, named **Message**, three lines high, takes the message's text; its direction follows what is
   typed. It is where `F6` lands in the composer (see "Moving focus between regions with F6" in
   `docs/product/moving-focus-between-regions.md`).
-- **The note**: while the session waits on the user, that the agent is waiting for an answer in the terminal, which is
+- **The note**: while the session waits on the user, that the agent is waiting for an answer in the conversation view, which is
   also said once by screen readers as the session starts waiting under the open composer; while the session has no
   process (interrupted), that queued messages wait until it is resumed and that sending now resumes it.
 - **Attach files**, an icon button that opens the system's file picker, several files at once (see "Attaching files"
@@ -88,8 +88,15 @@ Files are attached with **Attach files**, by pasting files into the text area, o
 which shows the same drop target as a terminal while a drag over it would be taken (see "The drop target" in
 `docs/product/dropping-files-onto-a-terminal.md`); a composer covered by the archive view takes no drop.
 
-- **A file dropped in the desktop application's main window**, whose daemon runs on this computer, is attached by its
-  own path on this computer, as a file the message names; nothing is uploaded, and an image goes as a file too.
+- **A file dropped in the desktop application's main window**, whose daemon runs on this computer, is taken from where
+  it is on this computer:
+  - an image, by its name's extension a PNG, JPEG, GIF or WebP, for a session whose agent takes pasted images, is
+    attached as an image of the message, as one picked with Attach files is: its tag shows at once, with the Image badge
+    and a wait indicator, while the image is read from this computer through the daemon (one image at a time) and then
+    sent to the daemon as a picked file is (see below). An image that cannot be read, is empty or is larger than 10 MiB
+    is attached by its own path instead, as any other file;
+  - any other file, and an image for a session whose agent takes none, is attached by its own path on this computer, as
+    a file the message names; nothing is uploaded.
 - **Every other file** — a file picked or pasted in any window, or dropped in a remote window or a browser — is sent to
   the daemon as a file dropped onto a terminal in a remote window is, one at a time in the window's queue of uploads
   (see "How each file is sent", "Files refused" and "One file at a time" in
@@ -98,10 +105,18 @@ which shows the same drop target as a terminal while a drag over it would be tak
   any other file is attached and named by its path. A session with no process takes them too (see "Files of queued
   messages" in `docs/product/composer-queue.md`).
 
-Each file shows at once in the composer's list of **attached files**, with a wait indicator until it has arrived; one
-refused or cancelled leaves the list, its failure told as a dropped file's is, and removing one still on its way stops
+In the desktop application, a paste into the text area that carries neither a file nor text (a screenshot copied to the
+clipboard) attaches the image the system clipboard holds, for a session whose agent takes pasted images, and is then
+sent as a pasted image file is: its tag shows at once; a clipboard holding no image takes the tag away again without a
+word, and a clipboard that could not be read takes it away and raises the same error alert as a failed paste into a
+terminal. A browser never reads the clipboard this way, and a session whose agent takes no images leaves such a paste
+to the text area.
+
+Each file shows at once in the composer's list of **attached files**, in the order the files were picked, pasted or
+dropped, with a wait indicator until it has arrived; one refused or cancelled leaves the list, its failure told as a
+dropped file's is — several refused from one pick or drop in one error alert — and removing one still on its way stops
 the files after it. Each file is a tag with its name, an **Image** badge for an image the message carries as one, and a
-remove button. The list is one tab stop: the arrow keys move between the tags, Delete or Backspace removes the one
+remove button whose tooltip says **Remove**. The list is one tab stop: the arrow keys move between the tags, Delete or Backspace removes the one
 focused, and Enter or a press opens it in the file viewer (see `docs/product/file-viewer.md`), read from the daemon's
 host by its path as a path link in a terminal is, keyboard focus going back to the tag as the viewer closes (or to the
 text area where the tag has gone meanwhile). A tag still on its way opens nothing.
@@ -158,19 +173,19 @@ with the caret after it:
 ## Text from elsewhere: Quote and Add as context
 
 While the composer shows for the session the window shows, the actions that write into a session's input write into
-the composer instead of the terminal, without sending anything:
+the composer instead of the conversation view, without sending anything:
 
-- **Quote** in the session terminal's editing menu (see "The editing menu" in
+- **Quote** in the conversation view's editing menu (see "The editing menu" in
   `docs/product/terminal-copy-paste-and-selection.md`) writes its block quote into the composer, keyboard focus staying
-  where the menu leaves it. It is offered whenever there is text to quote, whatever the terminal could take.
+  where the menu leaves it. It is offered whenever there is text to quote, whatever the conversation view could take.
 - **Quote** in the file viewer's text menu and the Find in files preview (see "Selecting and copying" in
   `docs/product/file-viewer.md`) writes its block quote into the composer of the session the window shows; once the
-  dialog has closed and the terminal is uncovered, keyboard focus goes to the composer's text area. It is offered
+  dialog has closed and the conversation view is uncovered, keyboard focus goes to the composer's text area. It is offered
   whenever text is selected.
 - **Add as context** on a file or folder of the Files mode (see "A row's actions" in `docs/product/project-pane.md`)
   writes the entry's path, relative to the project's root and quoted as a picked file's is.
 
 The quote is built as everywhere (see "What Quote writes" in `docs/product/terminal-copy-paste-and-selection.md`), but
-the rules that read the terminal's screen and its bracketed paste mode do not apply. What is written goes at the end of
+the rules that read the conversation view's screen and its bracketed paste mode do not apply. What is written goes at the end of
 the composer's text, on a line of its own: after a line break where the text does not end with one; a composer holding
 only whitespace is replaced. It is written also while the composer is not on screen, and is there when it next shows.
