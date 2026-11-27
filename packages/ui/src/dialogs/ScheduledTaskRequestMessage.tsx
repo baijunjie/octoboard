@@ -1,8 +1,12 @@
 import React from "react";
+import { useShallow } from "zustand/react/shallow";
 
 import { joinValues } from "../i18n/joinPhrases";
 import { Message, useCurrentLanguage, useT } from "../i18n/react";
 import { scheduleWords } from "../scheduledTasks/scheduleText";
+import { timeoutWords } from "../format/duration";
+import { SCRIPT_CONDITION_LABELS } from "../scheduledTasks/scriptText";
+import { display, hostPathsOf } from "../format/hostPath";
 import { taskName } from "../scheduledTasks/taskName";
 import { useTaskZone } from "../scheduledTasks/useTaskZone";
 import { useDaemonStore, type ScheduledTaskRequest } from "../store";
@@ -21,10 +25,13 @@ const QUESTIONS = {
 /** What a request for a scheduled task says: the sentence (the requesting session as the `start` dialog names it, the
  * action, the task, and the project and console, or the console alone, it starts its sessions in), under it, for a
  * delete, what is not affected, for an update, which parts change, and, for a create and for an update for what it
- * changes, the new values as a list: the schedule in the page's own words (in the daemon's time zone), and the launch
+ * changes, the new values as a list: the schedule in the page's own words (in the daemon's time zone), the automatic-archiving
+ * switch where the request carries it, the script step where it carries one (its condition and timeout, the file and its
+ * arguments of a file script, in full, or that it is removed; an inline script's text is the dialog's disclosure,
+ * `RequestScript`), and the launch
  * settings the task names, each as the page and the session dialogs show it, a setting left open left out, and each
  * compatibility switch its launch holds (`ScheduledTaskLaunchRows`). A name is the page's (`taskName`): of an existing task
- * the window holds, from its list, else its id; of a task to create, from its launch settings and prompt. The task's
+ * the window holds, from its list, else its id; of a task to create, from its launch settings, prompt and script. The task's
  * name (a create's, an update's Name row) is the one thing here the requesting session wrote, a short title or the first
  * line of its prompt, shown as the page shows a name; the prompt itself is the dialog's disclosure (`RequestPrompt`). The
  * task's own target is the request's console and project, and the request's agent means nothing. */
@@ -34,6 +41,7 @@ export function ScheduledTaskRequestMessage({ request }: { request: ScheduledTas
   const zone = useTaskZone();
   const requesting = useDaemonStore((s) => s.sessions.get(request.session));
   const consoles = useDaemonStore((s) => s.consoles);
+  const hostPaths = hostPathsOf(useDaemonStore(useShallow((s) => ({ homeDir: s.homeDir, host: s.host }))));
   const projects = useDaemonStore((s) => s.projects);
   const existing = useDaemonStore((s) => ("task" in request ? s.scheduledTasks?.get(request.task) : undefined));
   const launch = request.action === "create_scheduled_task" || request.action === "update_scheduled_task" ? request.launch : undefined;
@@ -43,8 +51,8 @@ export function ScheduledTaskRequestMessage({ request }: { request: ScheduledTas
     ? <Message id="dialog.sessionRequest.task.target.project" params={{ project: recordReference(projects.get(request.project)?.name, request.project), console: console_ }} />
     : <Message id="dialog.sessionRequest.task.target.console" params={{ console: console_ }} />;
   const name = request.action === "create_scheduled_task"
-    ? taskName({ launch: request.launch, prompt: request.prompt })
-    : existing && taskName(existing);
+    ? taskName({ launch: request.launch, prompt: request.prompt, script: request.script }, hostPaths.style)
+    : existing && taskName(existing, hostPaths.style);
   const task = "task" in request ? recordReference(name, request.task) : recordReference(name, "");
   const params = { requester, task, target };
 
@@ -63,6 +71,8 @@ export function ScheduledTaskRequestMessage({ request }: { request: ScheduledTas
       request.prompt !== undefined && t("dialog.sessionRequest.task.change.prompt"),
       request.schedule !== undefined && t("dialog.sessionRequest.task.change.schedule"),
       request.launch !== undefined && t("dialog.sessionRequest.task.change.launch"),
+      request.autoArchive !== undefined && t("dialog.sessionRequest.task.change.autoArchive"),
+      request.script !== undefined && t("dialog.sessionRequest.task.change.script"),
       existing !== undefined && (existing.console_id !== request.console || existing.project_id !== request.project) && t("dialog.sessionRequest.task.change.target"),
     ].filter((part) => part !== false);
     if (parts.length > 0) changes = t("dialog.sessionRequest.task.changes", { changes: joinValues(language, parts) });
@@ -74,6 +84,26 @@ export function ScheduledTaskRequestMessage({ request }: { request: ScheduledTas
   const when = schedule && scheduleWords(t, language, schedule, zone);
   if (when) rows.push({ label: t("scheduledTasks.form.schedule"), value: when });
   if (request.action === "create_scheduled_task") rows.push({ label: t("scheduledTasks.form.enabled"), value: t(request.enabled ? "dialog.sessionRequest.task.enabled.on" : "dialog.sessionRequest.task.enabled.off") });
+  const autoArchive = request.action === "create_scheduled_task" || request.action === "update_scheduled_task" ? request.autoArchive : undefined;
+  if (autoArchive !== undefined) rows.push({ label: t("scheduledTasks.form.autoArchive"), value: t(autoArchive ? "dialog.sessionRequest.task.enabled.on" : "dialog.sessionRequest.task.enabled.off") });
+  // A prompt an update clears is told here, since there is no text for the dialog's disclosure.
+  if (request.action === "update_scheduled_task" && request.prompt === "") rows.push({ label: t("scheduledTasks.form.prompt"), value: t("dialog.sessionRequest.task.removed") });
+  const script = request.action === "create_scheduled_task" || request.action === "update_scheduled_task" ? request.script : undefined;
+  if (script === null) rows.push({ label: t("scheduledTasks.form.section.script"), value: t("dialog.sessionRequest.task.removed") });
+  if (script) {
+    const { source } = script;
+    if (source.kind === "file") {
+      rows.push({ label: t("scheduledTasks.form.script.path"), value: <span dir="ltr" className="font-mono">{display(source.path, hostPaths)}</span> });
+      if (source.args.length > 0) {
+        rows.push({
+          label: t("scheduledTasks.form.script.args"),
+          value: <ul>{source.args.map((arg, index) => <li key={index} dir="ltr" className="font-mono whitespace-pre-wrap">{arg}</li>)}</ul>,
+        });
+      }
+    }
+    rows.push({ label: t("scheduledTasks.form.script.condition"), value: t(SCRIPT_CONDITION_LABELS[script.condition]) });
+    rows.push({ label: t("scheduledTasks.form.script.timeout"), value: timeoutWords(language, script.timeout_seconds) });
+  }
   const projectTask = request.project !== null;
   return (
     <div className="flex flex-col gap-3 [overflow-wrap:anywhere]">

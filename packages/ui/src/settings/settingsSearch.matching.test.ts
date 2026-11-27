@@ -257,10 +257,11 @@ describe("sectionMatches", () => {
   });
 
   describe("an entry whose description is live status", () => {
-    it("finds the notifications row by its name, with no group", () => {
-      const { ids, groups } = find("notifications", "waiting");
+    it("finds the system notifications row by its name, with no group, and not by the Sessions switch's words", () => {
+      const { ids, groups } = find("notifications", "system notifications");
       expect([...ids]).toEqual(["notifications"]);
       expect(groups.size).toBe(0);
+      expect([...find("notifications", "waiting").ids]).toEqual(["notify_session_waiting"]);
     });
 
     it("finds the updates version row by its name and by its section, and not by a word that is not its name", () => {

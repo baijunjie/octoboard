@@ -6,6 +6,10 @@
 //! are ended one by one, by handle, or left. A server's private reach is owner-bound instead:
 //! closing its last handle ends every member, including after forced owner termination.
 //!
+//! A group kill also ends what the reach does not list: a process started by a packaged program
+//! (the Microsoft Store's PowerShell) does not join its parent's job, so the kill walks the
+//! process table for what descends from the reach's members ([`terminate_descendants`]).
+//!
 //! A session here is what is attached to its leader's console: what a process starts shares its
 //! console unless it is started detached or on a console of its own, which is how a process leaves
 //! the session. A session's sweep ([`ChildHandle::kill_leftovers`]) reaches only what is still on
@@ -54,7 +58,7 @@ use super::{
     PendingSweep, Polite, ProcessId, ProcessIdentity, Reach, Sent, SetEnv, Signal, Swept,
     UnitState, Unreaped,
 };
-use crate::platform::proc_table::{is_running, start_of_handle, Process};
+use crate::platform::proc_table::{is_running, snapshot, start_of_handle, Process};
 
 /// `JOB_OBJECT_ALL_ACCESS` (winnt.h): what a job is opened again with, to list, assign and query.
 const JOB_OBJECT_ALL_ACCESS: u32 = 0x001F_001F;
@@ -505,7 +509,13 @@ impl ChildHandle {
         if self.session {
             return terminate(self.process());
         }
-        let pending = terminate_members(&self.reach, &[], None, None);
+        // Taken before the members end, while what they started can still be told from a pid that
+        // passed to another process.
+        let kin = kin_of(&self.reach, self.pid);
+        let mut pending = terminate_members(&self.reach, &[], None, None);
+        let (killed, held) = terminate_descendants(&kin);
+        pending.swept.killed += killed;
+        pending.waiter.0.extend(held);
         // Not a repeat of the sweep's end of the child where the reach could not be listed: the
         // sweep then ended nothing, and this ends the child (unwaited). Otherwise it finds the
         // child ended already, and what it answers is used only when the sweep killed nothing.
@@ -744,6 +754,112 @@ fn terminate_members(
         },
         waiter: Waiter(ending),
     }
+}
+
+/// A process held by its handle, which keeps its pid its own, with when it started.
+pub(super) struct Kin {
+    pid: u32,
+    pub(super) start: u64,
+    _held: Process,
+}
+
+impl Kin {
+    /// Takes hold of `pid`, or `None` when there is no such process or it is refused.
+    pub(super) fn open(pid: u32) -> Option<Self> {
+        let process = Process::open(pid, PROCESS_QUERY_LIMITED_INFORMATION)?;
+        let start = process.start()?;
+        Some(Self {
+            pid,
+            start,
+            _held: process,
+        })
+    }
+}
+
+/// The members of `job`, and the leader `leader` where it is not listed, as [`Kin`]: the roots
+/// [`terminate_descendants`] looks for what descends from.
+fn kin_of(job: &Job, leader: ProcessId) -> Vec<Kin> {
+    let mut pids = job.pids().unwrap_or_default();
+    if !pids.contains(&leader.0) {
+        pids.push(leader.0);
+    }
+    pids.into_iter().filter_map(Kin::open).collect()
+}
+
+/// Ends what `roots` started and a job does not list, which no job's termination reaches: a
+/// process started by a packaged program (the Microsoft Store's PowerShell) does not join the job
+/// its parent is in. The process table lists every process under the pid that started it, and
+/// Windows never reparents, so what descends from a root is found through it, transitively and
+/// whether or not the root is still running. A process counts as a descendant only if it started
+/// no earlier than its parent: a pid passed to another process, which started earlier than the
+/// process it is taken for the parent of, is never ended. The roots themselves, console hosts and
+/// the daemon are left. Passes repeat while one ends a process the last did not, since a process
+/// may start another just before it is ended. Gives how many were ended, and the handles on every
+/// process found (they keep its pid its own), for [`PendingSweep::wait`] to wait on.
+pub(super) fn terminate_descendants(roots: &[Kin]) -> (usize, Vec<Process>) {
+    const MAX_PASSES: usize = 3;
+    let own = std::process::id();
+    // The pid and start of everything known to descend from a root, the roots included.
+    let mut known: std::collections::HashMap<u32, u64> =
+        roots.iter().map(|kin| (kin.pid, kin.start)).collect();
+    let mut killed = 0;
+    let mut held = Vec::new();
+    for _ in 0..MAX_PASSES {
+        let Some(listed) = snapshot() else { break };
+        let first_new = held.len();
+        let before = killed;
+        // Each round finds what the last found started, down to the leaves.
+        loop {
+            let found = held.len();
+            for entry in &listed {
+                if entry.pid == own || known.contains_key(&entry.pid) {
+                    continue;
+                }
+                let Some(&parent_start) = known.get(&entry.ppid) else {
+                    continue;
+                };
+                let Some(process) = Process::open(
+                    entry.pid,
+                    PROCESS_TERMINATE | PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_SYNCHRONIZE,
+                ) else {
+                    continue;
+                };
+                let Some(start) = process.start() else {
+                    continue;
+                };
+                if start < parent_start || runs_console_host(process.raw()) {
+                    continue;
+                }
+                known.insert(entry.pid, start);
+                held.push((entry.pid, process));
+            }
+            if held.len() == found {
+                break;
+            }
+        }
+        if held.len() == first_new {
+            break;
+        }
+        for (pid, process) in &held[first_new..] {
+            match terminate(process.raw()) {
+                Sent::Delivered => killed += 1,
+                Sent::Gone => {}
+                // Ending a process already on its way out is refused while it is not signalled
+                // yet; it is waited for all the same.
+                Sent::Failed(err) if err.raw_os_error() == Some(ERROR_ACCESS_DENIED as i32) => {}
+                Sent::Failed(err) => {
+                    tracing::warn!(pid, %err, "ending a process a member started failed");
+                }
+            }
+        }
+        if killed == before {
+            break;
+        }
+    }
+    (
+        killed,
+        held.into_iter().map(|(_, process)| process).collect(),
+    )
 }
 
 /// What [`PendingSweep::wait`] waits on: handles on the processes a sweep ended, or found already

@@ -9,10 +9,14 @@ import { SettingRow } from "./SettingRow";
 import { useSectionRefocus } from "./useSectionRefocus";
 import { raiseError } from "../components/alerts/raiseError";
 import { Button } from "../primitives";
+import { DaemonSwitchSetting } from "./DaemonSwitchSetting";
+import { SettingsGroup } from "./SettingsGroup";
 
 /** Whether Octoboard may notify when a session raises its hand, with the ask where the platform
  * wants it made from a user gesture (a browser). Pressing the Enable button is that gesture. Where the system
- * has a pane for the app's notifications (the desktop app, `notificationSettings`) there is a button to it instead. */
+ * has a pane for the app's notifications (the desktop app, `notificationSettings`) there is a button to it instead.
+ * Below it the Sessions group (whether a session that starts waiting for the user notifies) and the Scheduled tasks
+ * group (which outcomes of a task's run raise a notification): switches the daemon holds, so every window follows them. */
 export function NotificationsSection(): React.ReactElement {
   const t = useT();
   const { notifications, host } = usePlatform();
@@ -38,17 +42,30 @@ export function NotificationsSection(): React.ReactElement {
   else state = t("settings.notifications.allowed");
 
   return (
-    <SettingRow compact searchId="notifications" label={t("settings.notifications.label")} description={state}>
-      {request && status === "undecided" && (
-        <Button size="sm" variant="primary" focusOnPress={false} onPress={() => void request()}>
-          {t("settings.notifications.enable")}
-        </Button>
-      )}
-      {notifications?.openSystemSettings && status === undefined && (
-        <Button size="sm" variant="secondary" focusOnPress={false} onPress={() => void open()}>
-          {t("settings.notifications.openSettings")}
-        </Button>
-      )}
-    </SettingRow>
+    <>
+      {/* Wrapped so the ungrouped row ends with the gap above the group's heading, not a second line. */}
+      <div>
+        <SettingRow compact searchId="notifications" label={t("settings.notifications.label")} description={state}>
+          {request && status === "undecided" && (
+            <Button size="sm" variant="primary" focusOnPress={false} onPress={() => void request()}>
+              {t("settings.notifications.enable")}
+            </Button>
+          )}
+          {notifications?.openSystemSettings && status === undefined && (
+            <Button size="sm" variant="secondary" focusOnPress={false} onPress={() => void open()}>
+              {t("settings.notifications.openSettings")}
+            </Button>
+          )}
+        </SettingRow>
+      </div>
+      <SettingsGroup title="sidebar.sessions">
+        <DaemonSwitchSetting field="notify_session_waiting" />
+      </SettingsGroup>
+      <SettingsGroup title="scheduledTasks.label">
+        <DaemonSwitchSetting field="notify_scheduled_task_failed" />
+        <DaemonSwitchSetting field="notify_scheduled_task_condition_not_met" />
+        <DaemonSwitchSetting field="notify_scheduled_task_started" />
+      </SettingsGroup>
+    </>
   );
 }

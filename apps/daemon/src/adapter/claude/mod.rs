@@ -570,9 +570,8 @@ impl AgentProvider for ClaudeProvider {
         // The prompt, a new session's task or a resume's instruction, comes last, after a bare
         // `--`: Claude Code refuses a prompt that starts with `-` anywhere else ("unknown
         // option"), and the `--` also closes the list-valued flags before it (`--mcp-config`
-        // reads a prompt left after it as another config path) ([`task_args`]).
-        let (task, shaped_prompt) = task_args(spec);
-        args.extend(task);
+        // reads a prompt left after it as another config path) ([`place_task`]).
+        let (first_message, shaped_prompt) = place_task(&mut args, spec);
 
         let mut env = source_servers.env;
         if let Some(dir) = pinned {
@@ -607,12 +606,13 @@ impl AgentProvider for ClaudeProvider {
             env,
             notice: untrusted_workspace_notice(spec, pinned),
             shaped_prompt,
+            first_message,
             ..LaunchPlan::default()
         })
     }
 
     /// `--resume <id>` for a resume, `--model`, and the task after a bare `--` as the plan gives
-    /// it ([`prompt_argument`]); a new conversation is Claude Code's own, given no id.
+    /// it ([`place_task`]); a new conversation is Claude Code's own, given no id.
     fn bare_plan(&self, spec: &LaunchSpec<'_>) -> super::BarePlan {
         let mut args = Vec::new();
         if let Some(id) = spec.resume_agent_session_id {
@@ -623,12 +623,11 @@ impl AgentProvider for ClaudeProvider {
             args.push("--model".to_string());
             args.push(model.to_string());
         }
-        let (task, shaped_prompt) = task_args(spec);
-        args.extend(task);
+        let (first_message, shaped_prompt) = place_task(&mut args, spec);
         super::BarePlan {
             args,
             shaped_prompt,
-            first_message: None,
+            first_message,
         }
     }
 
@@ -665,26 +664,32 @@ impl AgentProvider for ClaudeProvider {
 /// The environment entry that turns Claude Code's auto memory off for one launch.
 const AUTO_MEMORY_OFF: (&str, &str) = ("CLAUDE_CODE_DISABLE_AUTO_MEMORY", "1");
 
-/// The arguments that give Claude Code the task of `spec`, a new session's task or a resume's
-/// instruction, last on the command line: a bare `--`, then the prompt ([`prompt_argument`]); and
-/// that prompt where it is not the task as written ([`LaunchPlan::shaped_prompt`]). The plan and the
-/// bare plan alike.
+/// Gives Claude Code the task of `spec`, a new session's task or a resume's instruction, last on
+/// `args`: a bare `--`, then the prompt ([`prompt_argument`]); and answers that prompt where it is
+/// not the task as written ([`LaunchPlan::shaped_prompt`]). Where the command line has no room for
+/// it beside `args`, of which the role text takes much on Windows, it answers the task as the
+/// session's first message instead
+/// ([`super::place_first_task`]), which a resume's dialog holds until it is answered
+/// (`claude_resume_at_launch`). The plan and the bare plan alike: `(first_message, shaped_prompt)`.
 ///
 /// The text is passed as it was written, invisible characters included: Claude Code removes those
 /// it takes for invisible itself and keeps the ones a script's spelling needs (2.1.330, measured),
 /// and the prompt it then reports is matched with them ignored
 /// (`screen::ClaudeScreen::same_as_submitted`). Nothing is passed of a prompt that is blank
 /// without them.
-fn task_args(spec: &LaunchSpec<'_>) -> (Vec<String>, Option<String>) {
+fn place_task(args: &mut Vec<String>, spec: &LaunchSpec<'_>) -> (Option<String>, Option<String>) {
     let Some(prompt) = spec
         .task
         .filter(|prompt| !crate::session::term::is_blank_once_stripped(prompt))
         .map(prompt_argument)
     else {
-        return (Vec::new(), None);
+        return (None, None);
     };
     let shaped = (Some(prompt.as_str()) != spec.task).then(|| prompt.clone());
-    (vec!["--".to_string(), prompt], shaped)
+    match super::place_first_task(args, vec!["--".to_string(), prompt], spec.task) {
+        Some(first_message) => (Some(first_message), None),
+        None => (None, shaped),
+    }
 }
 
 /// `text` as the prompt argument after the bare `--`: as it is, except that one word shaped like

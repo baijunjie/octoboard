@@ -12,7 +12,7 @@ use jiff::tz::TimeZone;
 use tokio::sync::Notify;
 use tokio::task::JoinHandle;
 
-use crate::protocol::{Event, Schedule, ScheduledRunTrigger, ScheduledTask};
+use crate::protocol::{Schedule, ScheduledRunTrigger, ScheduledTask};
 use crate::state::AppState;
 use crate::time::now_millis;
 
@@ -149,9 +149,7 @@ pub(super) fn run_due(
             }
         };
         note(next);
-        state.broadcast(Event::ScheduledTaskUpserted {
-            task: taken.clone(),
-        });
+        super::broadcast_task(state, taken.clone());
         match run {
             Some((trigger, due)) => spawn_run(state, taken, trigger, due, stored, launch.clone()),
             None => tracing::info!(
@@ -185,7 +183,7 @@ fn spawn_run(
             .store
             .give_back_scheduled_occurrence(&task.id, stored, task.next_run_at)
         {
-            Ok(Some(restored)) => state.broadcast(Event::ScheduledTaskUpserted { task: restored }),
+            Ok(Some(restored)) => super::broadcast_task(&state, restored),
             Ok(None) => {}
             Err(err) => {
                 tracing::warn!(task = %task.id, %err, "giving back a scheduled task's run failed")

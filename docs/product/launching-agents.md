@@ -448,6 +448,24 @@ What cannot be carried over is having no status line at all. With any status lin
 "? for shortcuts" footer hint and, in fullscreen, keeps a blank row for the line, so a user with no status line of
 their own sees those two differences in sessions Octoboard runs. Running `claude` outside Octoboard is unaffected.
 
+## The first task
+
+A new session opened with a task (a client's `task`, a session opened by another, a scheduled task's prompt with its
+script's result), and a resumed Claude Code session given an instruction to start with, is given that text on the
+agent's command line where the agent takes it there (how, for each agent, is in "How each agent is given the
+injection" in `docs/product/per-agent-launch-specifics.md`). It is never cut, whatever its length. To put the first
+task on the command line, the daemon counts it together with the other arguments, including the role description most
+agents take there. The budget for adding the task is 96 KiB on macOS and Linux, counted in bytes, and 24 KiB on Windows,
+counted in UTF-16 units after quoting (a `"` takes two). Windows allows 32,767 UTF-16 units for the whole command line,
+including the program path and the terminating NUL. A task that would take the launch past the budget is written
+into the session as its first message instead, as Antigravity CLI and OpenCode are always given it: ahead of anything
+else queued for the session, once the agent is past its startup screens, and kept until it is written (see
+"Messages held until a session can take them" in `docs/product/message-delivery.md`). The session then comes up at
+its prompt rather than working, and works once the message is in. On Windows the role description alone takes much of
+the budget, so a long task, such as a scheduled task's script result, usually goes this way there. A Claude Code resume
+whose instruction goes this way may first ask "Resume this conversation?", which holds the message until the user
+answers it.
+
 ## The model and reasoning effort
 
 The session's model and reasoning effort are resolved under the inheritance and override rules in

@@ -59,8 +59,9 @@ Some parts of Settings are found differently:
   place of the two rows (see `docs/product/macos-privacy-permissions.md`), is one block. It is found by its own title
   and text, by the names and descriptions of the Screen Recording and Accessibility rows it stands in for, and by the
   section's name, so a search for a permission finds the alert, counted as one, rather than saying no setting matches.
-- **Notifications** and the Updates section's **Version** row are found by their name only, since their line of text says
-  where things stand rather than what the setting does. So are **Website**, **GitHub repository** and **Issue
+- The Notifications section's **System notifications** row and the Updates section's **Version** row are found by their
+  name only, since their line of text says where things stand rather than what the setting does; the switches of the
+  Notifications section's Sessions and Scheduled tasks groups are rows like any other. So are **Website**, **GitHub repository** and **Issue
   tracker**, whose addresses are not searched.
 
 The user's own data — account names, directories, folder paths — is never searched.

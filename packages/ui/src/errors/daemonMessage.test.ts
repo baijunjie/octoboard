@@ -845,3 +845,9 @@ describe("a slash command the agent would not run as written", () => {
     expect(CATALOGS.en?.["daemon.command_not_found.alertTitle"]).toBe("Command not sent");
   });
 });
+
+it("words the timeout a script was stopped at in its unit, whatever the language, with no plural noun after a number", () => {
+  expect(daemonMessage("en", "script_timed_out", { timeout_seconds: "600" }, "x", records)).toBe("The script did not finish within 10 minutes, so it was stopped and no session was started. Shorten the script or raise its timeout.");
+  expect(daemonMessage("en", "script_timed_out", { timeout_seconds: "45" }, "x", records)).toContain("within 45 seconds,");
+  expect(daemonMessage("ja", "script_timed_out", { timeout_seconds: "7200" }, "x", records)).toContain("2 時間以内");
+});

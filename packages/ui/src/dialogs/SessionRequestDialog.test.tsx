@@ -878,6 +878,28 @@ it("a create lists the compatibility switches its launch holds, named as the pro
   expect(document.querySelectorAll("dl [data-inline-reference]")).toHaveLength(0);
 });
 
+it("a create lists the automatic-archiving switch as On or Off", () => {
+  mountTask(taskRequest({ ...create, autoArchive: true }));
+  expect(dialogText()).toContain("Archive sessions automaticallyOn");
+});
+
+it("a create that does not carry the automatic-archiving switch lists none", () => {
+  mountTask(taskRequest(create));
+  expect(dialogText()).not.toContain("Archive sessions automatically");
+});
+
+it("an update that changes the automatic-archiving switch says so and lists its new value", () => {
+  mountTask(taskRequest({ action: "update_scheduled_task", task: "t-1", autoArchive: false }));
+  expect(dialogText()).toContain("It would change the automatic archiving.");
+  expect(dialogText()).toContain("Archive sessions automaticallyOff");
+});
+
+it("an update that leaves the automatic-archiving switch alone does not mention it", () => {
+  mountTask(taskRequest({ action: "update_scheduled_task", task: "t-1", prompt: "New prompt" }));
+  expect(dialogText()).not.toContain("archiving");
+  expect(dialogText()).not.toContain("Archive sessions automatically");
+});
+
 it("an update that carries no launch lists no compatibility switch", () => {
   mountTask(taskRequest({ action: "update_scheduled_task", task: "t-1", prompt: "New prompt" }));
   expect(dialogText()).not.toContain("compatibility");
@@ -937,4 +959,65 @@ it.each(["switch", "resume"])("a %s has no disclosure of text the session wrote"
   expect(dialogText()).toContain(action === "switch" ? "Switch account?" : "Resume a session?");
   for (const label of ["Brief written by the session", "Note written by the session", "Prompt written by the session"]) expect(findButton(label)).toBeUndefined();
   expect(document.body.querySelector("[role=alertdialog] pre")).toBeNull();
+});
+
+// The script step of a task request: its condition and timeout among the new values, the script in full.
+const inlineScript = { source: { kind: "inline", text: "git fetch\n  git status -sb\n" }, condition: "stdout_not_empty", timeout_seconds: 600 };
+
+it("a create with an inline script lists its condition and timeout, and shows the whole text in a folded disclosure", async () => {
+  mountTask(taskRequest({ ...create, script: inlineScript }));
+  expect(dialogText()).toContain("Start a sessionWhen standard output is not empty");
+  expect(dialogText()).toContain("Timeout10 minutes");
+  const trigger = findButton("Script written by the session")!;
+  expect(trigger.getAttribute("aria-expanded")).toBe("false");
+  await act(async () => trigger.click());
+  expect(trigger.getAttribute("aria-expanded")).toBe("true");
+  expect([...document.body.querySelectorAll("[role=alertdialog] pre")].map((block) => block.textContent)).toContain("git fetch\n  git status -sb\n");
+  // The prompt's own disclosure stands beside it.
+  expect(findButton("Prompt written by the session")).toBeDefined();
+});
+
+it("a create with a file script lists the file and each argument in full, and no disclosure for the script", () => {
+  const path = "/opt/very/long/path/to/some/tools/check-disk-usage-and-report.sh";
+  mountTask(taskRequest({ ...create, script: { source: { kind: "file", path, args: ["--root", "/var/data dir"] }, condition: "exit_code_nonzero", timeout_seconds: 7200 } }));
+  expect(dialogText()).toContain(`File path${path}`);
+  expect(dialogText()).toContain("Arguments--root/var/data dir");
+  expect(dialogText()).toContain("When the exit code is not 0");
+  expect(dialogText()).toContain("Timeout2 hours");
+  expect(findButton("Script written by the session")).toBeUndefined();
+});
+
+it("a create whose script never starts a session has no prompt to show and is named by its script", () => {
+  mountTask(taskRequest({ ...create, prompt: "", launch: { compatibility: {} }, script: { ...inlineScript, condition: "never" } }));
+  expect(dialogText()).toContain("asks to create the scheduled task git fetch.");
+  expect(dialogText()).toContain("Never, only run the script");
+  expect(findButton("Prompt written by the session")).toBeUndefined();
+  expect(findButton("Script written by the session")).toBeDefined();
+});
+
+it("an update that changes the script says so and lists its new values", () => {
+  mountTask(taskRequest({ action: "update_scheduled_task", task: "t-1", script: { ...inlineScript, timeout_seconds: 90 } }));
+  expect(dialogText()).toContain("It would change the script.");
+  expect(dialogText()).toContain("Timeout90 seconds");
+  expect(findButton("Script written by the session")).toBeDefined();
+});
+
+it("an update that removes the script says so", () => {
+  mountTask(taskRequest({ action: "update_scheduled_task", task: "t-1", script: null }));
+  expect(dialogText()).toContain("It would change the script.");
+  expect(dialogText()).toContain("ScriptRemoved");
+  expect(findButton("Script written by the session")).toBeUndefined();
+});
+
+it("an update that leaves the script alone does not mention it", () => {
+  mountTask(taskRequest({ action: "update_scheduled_task", task: "t-1", prompt: "New prompt" }));
+  expect(dialogText()).not.toContain("script");
+  expect(dialogText()).not.toContain("Timeout");
+});
+
+it("an update that clears the prompt says so in its changes and shows the prompt as removed, with no prompt disclosure", () => {
+  mountTask(taskRequest({ action: "update_scheduled_task", task: "t-1", prompt: "" }));
+  expect(dialogText()).toContain("It would change the prompt.");
+  expect(dialogText()).toContain("PromptRemoved");
+  expect(findButton("Prompt written by the session")).toBeUndefined();
 });

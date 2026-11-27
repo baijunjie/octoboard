@@ -132,12 +132,15 @@ cover:
   - **Native project sessions**: each session being the agent's own command-line program in one project, so the
     project's instructions, skills, hooks and MCP servers load as usual.
   - **Session status and intervention**: telling which sessions are working, waiting or at rest, being called to the
-    ones waiting for the user, and typing straight into their conversation view.
-  - **Scheduled tasks**: what a task holds and the schedules it can run on, times being read on the computer that runs
-    the daemon, missed runs being caught up once, the run history and the notification for a failed run, which
-    sessions can read and change tasks, that reading needs no approval while every change waits for the user's answer
-    in a dialog unless automatic approval is on, what that dialog shows and the check made again at approval, the
-    limits, and creating, running by hand, enabling or disabling and deleting a task, or asking a session to do it.
+    ones waiting for the user, with the switch that turns the notification of a waiting session off, and typing
+    straight into their conversation view.
+  - **Scheduled tasks**: what a task holds and the schedules it can run on, the script a task can run first and the
+    condition on its result that decides whether the session starts, automatic archiving of the sessions a run starts,
+    times being read on the computer that runs the daemon, missed runs being caught up once, the run history and the
+    switches for which run outcomes raise a notification, which sessions can read and change tasks, that reading needs
+    no approval while every change waits for the user's answer in a dialog unless automatic approval is on, what that
+    dialog shows and the check made again at approval, the limits, and creating, running by hand, enabling or disabling
+    and deleting a task, or asking a session to do it.
   - **Process monitoring**: the processes agents start, with their memory, ports and local web links, and stopping
     them when a session ends unless they are kept.
   - **Prevent sleep**: keeping the computer that runs the daemon awake, and where the system allows it its display from

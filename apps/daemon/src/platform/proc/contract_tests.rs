@@ -504,6 +504,54 @@ fn a_group_kill_reaches_what_the_leader_started() {
     guard.0.clear();
 }
 
+/// The descendant sweep of a group kill ends what a process started though no job lists it, as
+/// what a packaged PowerShell starts is: the leader here is in no job at all. The leader itself
+/// is left running.
+#[cfg(windows)]
+#[test]
+fn the_descendant_sweep_ends_what_a_process_outside_any_job_started() {
+    use super::windows::{terminate_descendants, Kin};
+
+    let dir = ScratchDir::new("proc-descendants");
+    let pid_file = dir.join("leader");
+    let mut leader = start("lead_same_group", &pid_file, |_| {});
+    let helper = wait_for_pid(&pid_file);
+    let mut guard = KillOnDrop(vec![leader.id() as i32, helper]);
+
+    let roots = [Kin::open(leader.id()).expect("the leader is taken hold of")];
+    let (killed, held) = terminate_descendants(&roots);
+    assert_eq!(killed, 1);
+    assert_eq!(held.len(), 1);
+    assert_gone_by(helper, Instant::now() + PATIENCE);
+    assert!(is_running(leader.id() as i32), "the leader was left");
+    leader.kill().expect("the leader is ended");
+    wait_for_exit(&mut leader);
+    guard.0.clear();
+}
+
+/// A process that started earlier than the root whose pid it names as its parent's is another
+/// process that holds a pid passed on, and is never ended.
+#[cfg(windows)]
+#[test]
+fn the_descendant_sweep_leaves_a_process_older_than_its_parent() {
+    use super::windows::{terminate_descendants, Kin};
+
+    let dir = ScratchDir::new("proc-descendants-older");
+    let pid_file = dir.join("leader");
+    let mut leader = start("lead_same_group", &pid_file, |_| {});
+    let helper = wait_for_pid(&pid_file);
+    let _guard = KillOnDrop(vec![leader.id() as i32, helper]);
+
+    let mut root = Kin::open(leader.id()).expect("the leader is taken hold of");
+    // As if the pid the helper names as its parent's were now another, later process's.
+    root.start += 3_600_000_000;
+    let (killed, held) = terminate_descendants(&[root]);
+    assert_eq!((killed, held.len()), (0, 0));
+    assert!(is_running(helper), "the helper was ended");
+    leader.kill().expect("the leader is ended");
+    wait_for_exit(&mut leader);
+}
+
 /// How a child ended is read while the caller holds it unreaped, and not at all while it runs.
 #[test]
 fn how_a_child_ended_is_read_without_reaping_it() {

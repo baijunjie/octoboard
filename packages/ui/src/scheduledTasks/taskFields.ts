@@ -2,10 +2,14 @@ import { applyCompatibility } from "../agents/launchCompatibility";
 import type { LaunchOverrides } from "../agents/agentLaunchSettings";
 import type { AccountChoice } from "../accounts/choiceEntries";
 import type { LaunchPreset } from "../dialogs/useLaunchChoice";
-import type { Schedule, ScheduledTask, ScheduledTaskLaunch, Weekday } from "../protocol";
+import type { Schedule, ScheduledTask, ScheduledTaskLaunch, ScheduledTaskScript, Weekday } from "../protocol";
+import { display, expandHome, type HostPaths, isHomeRelative } from "../format/hostPath";
 import { sameValue } from "../values/sameValue";
 import { isKnownScheduleKind, type ScheduleKind } from "../values/scheduleKind";
+import { isKnownScriptSourceKind } from "../values/scriptCondition";
 import { dayOfMonthAt, instantInputValue, parseInstantInput, parseTimeInput, timeInputValue, WEEKDAYS } from "./scheduleText";
+import { TIMEOUT_UNITS, timeoutParts, type TimeoutUnit } from "../format/duration";
+import { argsOf, DEFAULT_TIMEOUT_SECONDS } from "./scriptText";
 
 /** `OptionSelect`'s value for Report to's "None"; a session id is never this. */
 export const NO_OWNER = "none";
@@ -38,7 +42,27 @@ export interface TaskFields {
   /** A weekly schedule's days, in week order. */
   days: Weekday[];
   enabled: boolean;
+  /** Whether the sessions a run starts are archived once their first turn ends. */
+  autoArchive: boolean;
+  /** The script step: none, an inline script's text, or a file with arguments. The text, the path and the arguments are
+   * each kept while another form is picked, so switching back finds what was typed. */
+  scriptKind: ScriptKind;
+  scriptText: string;
+  scriptPath: string;
+  /** A file script's arguments, one to a line, as the field holds them. */
+  scriptArgs: string;
+  /** The condition as the task holds it, which may be one this client does not know (a newer daemon's): the form shows
+   * none picked and a save keeps it until one is picked. */
+  scriptCondition: ScheduledTaskScript["condition"];
+  /** The script's timeout as a number of `scriptTimeoutUnit`s. */
+  scriptTimeout: number;
+  scriptTimeoutUnit: TimeoutUnit;
 }
+
+/** The forms of script step the form offers; `none` is a task whose runs start the session at once. A saved task whose
+ * script's source is of a kind this client does not know (a newer daemon's) is `unknown`: shown as none picked, and not
+ * changed or sent until a known kind is picked. */
+export type ScriptKind = "none" | "inline" | "file" | "unknown";
 
 /** The time a new schedule starts at, until one is picked. */
 const DEFAULT_TIME = { hour: 9, minute: 0 };
@@ -47,10 +71,12 @@ const DEFAULT_TIME = { hour: 9, minute: 0 };
  * after `now`, a monthly schedule on the day of the month `now` falls on, and a console session of `consoleId`. A schedule's other kinds start at their defaults, so switching to
  * one shows sensible values. A one-off's date and time and a new monthly schedule's day are read in `zone`, the daemon's (the window's own where
  * `undefined`). A saved task whose schedule is of a kind this client does not know has no kind, and the defaults. */
-export function fieldsOf(task: ScheduledTask | undefined, consoleId: string | undefined, now: number, zone?: string): TaskFields {
+export function fieldsOf(task: ScheduledTask | undefined, consoleId: string | undefined, now: number, zone?: string, paths?: HostPaths): TaskFields {
   const nextHour = Math.ceil((now + 1) / 3_600_000) * 3_600_000;
   const schedule = task && isKnownScheduleKind(task.schedule.kind) ? task.schedule : undefined;
   const time = schedule && "time" in schedule ? schedule.time : DEFAULT_TIME;
+  const script = task?.script;
+  const timeout = timeoutParts(script?.timeout_seconds ?? DEFAULT_TIMEOUT_SECONDS);
   return {
     consoleId: task?.console_id ?? consoleId ?? "",
     projectId: task?.project_id ?? NO_PROJECT,
@@ -64,7 +90,60 @@ export function fieldsOf(task: ScheduledTask | undefined, consoleId: string | un
     time: timeInputValue(time),
     days: schedule?.kind === "weekly" ? WEEKDAYS.filter((day) => schedule.days.includes(day)) : ["monday"],
     enabled: task?.enabled ?? true,
+    autoArchive: task?.auto_archive ?? false,
+    scriptKind: !script ? "none" : isKnownScriptSourceKind(script.source.kind) ? script.source.kind : "unknown",
+    scriptText: script?.source.kind === "inline" ? script.source.text : "",
+    scriptPath: script?.source.kind === "file" ? shownPath(script.source.path, paths) : "",
+    scriptArgs: script?.source.kind === "file" ? script.source.args.join("\n") : "",
+    scriptCondition: script?.condition ?? "always",
+    scriptTimeout: timeout.value,
+    scriptTimeoutUnit: timeout.unit,
   };
+}
+
+/** A stored path as the form shows it: as the host's paths are (`display`, the home directory as `~`), but only where
+ * `filePath` gives the stored path back from that, so a path stored with a literal `~` is shown as it is. */
+function shownPath(stored: string, paths?: HostPaths): string {
+  if (!paths) return stored;
+  const shown = display(stored, paths);
+  return filePath(shown, paths) === stored ? shown : stored;
+}
+
+/** A file script's path as it is saved: trimmed, and a leading `~` taken to the host's home directory where it is known, since
+ * the daemon starts the file directly, with no shell to expand it. */
+function filePath(shown: string, paths?: HostPaths): string {
+  const path = shown.trim();
+  return paths?.home && isHomeRelative(path, paths.style) ? expandHome(path, paths.home.replace(/[\\/]+$/, ""), paths.style) : path;
+}
+
+/** What `scriptOf` reads of a script whose source is of a kind this client does not know. */
+export const UNKNOWN_SCRIPT = "unknown";
+
+/** What is wrong with the script step the fields describe, by field; none when it can be saved. The timeout cannot be
+ * out of the daemon's range, since its field is bounded by the unit it is in (`maxTimeout`). */
+export function scriptProblems(fields: TaskFields): { text?: "missing"; path?: "missing" } {
+  if (fields.scriptKind === "inline") return fields.scriptText.trim() === "" ? { text: "missing" } : {};
+  if (fields.scriptKind === "file") return fields.scriptPath.trim() === "" ? { path: "missing" } : {};
+  return {};
+}
+
+/** The script step the fields describe: `null` for none, `undefined` while its text or path is blank, and `UNKNOWN_SCRIPT`
+ * for a source of a kind this client does not know, which stands for the saved one and is never sent. An inline script is
+ * the text as written, a file's path trimmed and its leading `~` expanded to the host's home (`paths`). */
+export function scriptOf(fields: TaskFields, paths?: HostPaths): ScheduledTaskScript | null | typeof UNKNOWN_SCRIPT | undefined {
+  if (fields.scriptKind === "none") return null;
+  if (fields.scriptKind === "unknown") return UNKNOWN_SCRIPT;
+  if (Object.keys(scriptProblems(fields)).length > 0) return undefined;
+  return {
+    source: fields.scriptKind === "inline" ? { kind: "inline", text: fields.scriptText } : { kind: "file", path: filePath(fields.scriptPath, paths), args: argsOf(fields.scriptArgs) },
+    condition: fields.scriptCondition,
+    timeout_seconds: fields.scriptTimeout * TIMEOUT_UNITS[fields.scriptTimeoutUnit],
+  };
+}
+
+/** Whether the script step may leave the prompt blank: its condition is Never, so no session is ever started. */
+export function promptOptional(fields: Pick<TaskFields, "scriptKind" | "scriptCondition">): boolean {
+  return fields.scriptKind !== "none" && fields.scriptCondition === "never";
 }
 
 /** What is wrong with the schedule the fields describe, by field; none when it can be saved. A one-off's time, read in

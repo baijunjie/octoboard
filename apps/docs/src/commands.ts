@@ -132,3 +132,15 @@ export const system = {
   uninstallLogWindows: "%USERPROFILE%\\.octoboard\\logs\\uninstall-clean-up.log",
   uninstallScript: `curl --proto '=https' --tlsv1.2 -fsSL ${websiteUrl}install.sh | sh -s -- --uninstall`,
 } as const;
+
+// The variables a scheduled task's script gets in its environment, and the values `OCTOBOARD_TRIGGER` takes
+// (`apps/daemon/src/coordinator/scheduled_tasks/script.rs`).
+export const scheduledTasks = {
+  taskIdVariable: "OCTOBOARD_TASK_ID",
+  runIdVariable: "OCTOBOARD_RUN_ID",
+  triggerVariable: "OCTOBOARD_TRIGGER",
+  projectDirVariable: "OCTOBOARD_PROJECT_DIR",
+  triggerScheduled: "scheduled",
+  triggerCatchUp: "catch_up",
+  triggerRunNow: "run_now",
+};

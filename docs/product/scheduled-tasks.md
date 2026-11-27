@@ -1,11 +1,12 @@
 # Scheduled tasks
 
 A **scheduled task** has Octoboard start a session at a set time, once or on a repeating schedule, handing it a prompt
-to work on. The daemon owns the tasks: it stores them, works out when each next runs, starts the session when one comes
-due, and keeps a record of each task's recent runs. Every window of a daemon lists and edits that daemon's tasks on its
-Scheduled tasks page (see `docs/product/scheduled-tasks-page.md`), and console sessions and project coordinators read
-and, with the user's approval, change them through Octoboard's tools (see "The scheduled task tools" below); the wire
-contract is "Scheduled tasks" in `apps/daemon/PROTOCOL.md`.
+to work on; a task can run a script first and start the session only when the script's result calls for it. The daemon
+owns the tasks: it stores them, works out when each next runs, starts the session when one comes due, and keeps a
+record of each task's recent runs. Every window of a daemon lists and edits that daemon's tasks on its Scheduled tasks
+page (see `docs/product/scheduled-tasks-page.md`), and console sessions and project coordinators read and, with the
+user's approval, change them through Octoboard's tools (see "The scheduled task tools" below); the wire contract is
+"Scheduled tasks" in `apps/daemon/PROTOCOL.md`.
 
 ## What a task holds
 
@@ -19,12 +20,19 @@ contract is "Scheduled tasks" in `apps/daemon/PROTOCOL.md`.
 - **Report to**, for a project task only: by default, each session the task starts reports directly to the user. Choosing
   a console session of the task's console directs reports to that session (see "Coordinators with a parent session" in
   `docs/product/hub-orchestration.md`).
-- **The prompt**, required: what each session it starts is handed as its opening task, so the session comes up working
-  on it.
+- **The prompt**: what each session it starts is handed as its opening task, so the session comes up working on it.
+  It is required, except for a task whose script step never starts a session (see "The script step" below).
+- **The script step**, optional: a script each run executes before deciding whether to start the session (see "The
+  script step" below). A task without one starts its session at once.
 - **The schedule** (below).
 - **Whether it is enabled**. A new task is enabled unless it is created turned off.
+- **Whether it archives the sessions it starts automatically**, off unless it is created or changed to do so (see
+  "Archiving the sessions a run starts" below).
 
-A task is called by its name, else by the first line of its prompt.
+A task is called by its name, else by the first line of its prompt, else — a task whose prompt is blank — by its script:
+the first line of its script text that is not blank, or the last part of its file's path, split as the daemon host
+writes paths (a Windows host's at `\` or `/`, any other's at `/`). The Scheduled tasks page, the notification of a
+run's outcome and the confirmation of a task change all name it so.
 
 ## Schedules
 
@@ -54,7 +62,8 @@ again, so the first run after the change comes at the old zone's time; runs afte
 **A run starts the task's session as the session dialog would open it**, in the task's console or project with its
 launch settings, and goes through the same launch rules, refusals and failures (see `docs/product/opening-sessions.md`).
 The session is the user's own, as one the user opens is. A run's refusal or launch failure is recorded on the task as a
-failed run (below) and is never an error alert in a window.
+failed run (below) and is never an error alert in a window. A task with a script step executes its script first, on
+every kind of run, and starts the session only when the script's condition holds (see "The script step" below).
 
 - **Due runs.** The daemon starts each enabled task's session when it comes due, and works out the task's next run at
   once; a one-off has none after it has run.
@@ -62,15 +71,16 @@ failed run (below) and is never an error alert in a window.
   once: its most recent missed occurrence runs, as a catch-up, if it is no more than **24 hours** old, and nothing runs
   for it otherwise. Several missed occurrences never make more than one catch-up run. An occurrence the running daemon
   reaches more than two minutes late, as after the machine slept, is caught up the same way. A scheduled or catch-up run
-  that the daemon's own stop refuses is not recorded, and the next daemon catches it up.
+  that the daemon's own stop refuses, or ends while its script is executing, is not recorded, and the next daemon
+  catches it up.
 - **Run now** runs a task once at once, whatever its schedule and whether it is enabled, and leaves its schedule as it
   is. A session's `run_scheduled_task` is a Run now too (see "Changing tasks from a session" below).
 - **A disabled task** does not run on its schedule and is not caught up; it has no next run. Turning it on works out
   its next run from that moment, so occurrences passed while it was off are not run.
 - **A one-off that has run** stays listed, with no next run, until it is deleted; it can still be run with Run now, and
   edited.
-- **Overlapping runs are not skipped**: a run that comes due while the session an earlier run started is still at work
-  starts another session.
+- **Overlapping runs are not skipped**: a run that comes due while the session an earlier run started is still at work,
+  or while an earlier run's script is still executing, runs as well.
 - **The account at run time.** An account that is turned off, has used up its quota or is not logged in when the task
   runs — whether the task names it or inherits it — gives way, while **Automatically select an account** is on, to the
   account a new session that names none would get (see "Automatically select an account" in
@@ -83,26 +93,166 @@ failed run (below) and is never an error alert in a window.
 - If the chosen **Report to** session is archived, deleted or still starting, the run starts an independent session
   that reports directly to the user. The run record notes that it started independently.
 - **While the daemon is stopping**, nothing is started (see "Quitting" in `docs/product/application-lifecycle.md`): a
-  Run now asked for then is refused, and one the stop overtakes once it was accepted is recorded as a failed run.
+  Run now asked for then is refused, and one the stop overtakes once it was accepted — its script ended by the stop
+  included — is recorded as a failed run.
+
+## The script step
+
+**A task's script step is a script each run executes before it decides whether to start the session.** It holds what
+runs, the condition under which the session is started, and a timeout. Scheduled runs, catch-ups and Run now all go
+through it alike.
+
+**What runs** is one of:
+
+- **Script text**, run on macOS and Linux by the user's login shell program — the one `$SHELL` names, else the one the
+  user database names, else `/bin/sh` — as `-c <text>`; on Windows by PowerShell found on the daemon's `PATH` (`pwsh`,
+  else Windows PowerShell) as `-NoProfile -Command <text>`, and where neither is found, by Git for Windows' `bash -c`,
+  else `cmd /d /s /c`.
+- **An executable file with arguments**, started directly with those arguments and no shell in between. Its path is
+  taken as follows: one starting with `~/` (or `~\` on Windows) is in the home directory of the user the daemon runs
+  as; another relative path with a folder part (`./check.sh`, `bin/check`) is taken from the task's working directory
+  (below); an absolute path as it is; and a bare name (`make`) is looked up on the script environment's `PATH`, as a
+  shell would. A file that cannot be started that way — missing, not executable, or on Windows a `.ps1` or another file
+  that is not itself a program — cannot start (below).
+
+**The condition** decides, from how the script ended, whether the session is started:
+
+| Condition | The session is started when |
+|---|---|
+| `always` | the script ended, whatever its result |
+| `exit_code_zero` | the script exited with code 0 |
+| `exit_code_nonzero` | the script exited with any other code, or a signal ended it |
+| `stdout_not_empty` | the script wrote something other than whitespace to its standard output at any point, a part since cut from the kept end included |
+| `never` | never: the run only executes the script, and the task's prompt may be blank |
+
+**The timeout** is 1 to 86,400 seconds (one day). The agents' tools take 600 seconds (ten minutes) when a call leaves it
+out.
+
+**Where and how the script runs:**
+
+- in the project's directory for a project task, and in the console's working directory for a console task; a directory
+  that is not there means the script cannot start;
+- with the environment agents are launched with, the fallback environment included where the login shell's cannot be
+  read (see "The launch environment" in `docs/product/launching-agents.md`), plus `OCTOBOARD_TASK_ID`, the task's id;
+  `OCTOBOARD_RUN_ID`, the id the run is recorded under; `OCTOBOARD_TRIGGER`, `scheduled`, `catch_up` or `run_now`; and,
+  for a project task only, `OCTOBOARD_PROJECT_DIR`, the project's directory;
+- with no standard input.
+
+**A script still running when its timeout passes, or when the daemon stops, is ended with everything it started**: on
+macOS and Linux everything in its process group is sent `SIGTERM`, and whatever is still there 2 seconds later is
+killed. A process the script left behind that still holds its output open after the script exited is killed too.
+
+**The last 16 KB of the script's standard output and of its standard error are kept**, as text, each with whether
+earlier output was cut; bytes that are not text are replaced.
+
+What comes of the run (see "Run records" below):
+
+- **The condition holds**: the task is read again, since it may have changed while the script ran. A task deleted
+  meanwhile starts no session and records no run. Otherwise the session is started from the task as it is now — its
+  target, launch settings, Report to and prompt, as edited meanwhile — as a task without a script starts it; only
+  whether it archives the session automatically stays as it was when the run began (see "Archiving the sessions a run
+  starts" below). The session is handed the prompt followed by a block giving the script's result: a line opening the
+  block, then the exit code (or that a signal ended the script), then the standard output and the standard error, each
+  `(empty)` when there is none and noting where earlier output was cut. For example:
+
+  ```text
+  Check last night's failed builds and summarize what broke.
+
+  --- Result of the script this task ran before starting this session ---
+  Exit code: 1
+  Standard output:
+  2 builds failed: api, web
+  Standard error:
+  (empty)
+  ```
+
+  The block carries all of the output the run's record keeps, up to 16 KB of each (see "Run records" below), nothing
+  of it cut again. A first task that long may not fit an agent's command line beside what else the launch passes there
+  (its role text, above all on Windows); the session is then given it as its first message instead (see "The first
+  task" in `docs/product/launching-agents.md`).
+
+  A refusal or launch failure after the script ran its course fails the run as it would without a script.
+- **The script ended and the condition does not hold**: no session is started, and the run is recorded as
+  **condition not met**, which is not a failure.
+- **The script ran past its timeout**: it is ended as above, no session is started, and the run fails with
+  `script_timed_out`, worded that the script did not finish within its timeout, named in the largest unit that holds it
+  in whole numbers ("10 minutes"), and so was stopped and started no session, with the remedy to shorten the script or
+  raise its timeout.
+- **The script could not start**: no session is started, and the run fails with `script_could_not_start`, worded that
+  the script could not be started and so started no session, with the remedy to check that its file exists and can run
+  and that the task's working folder is still there.
+
+**While a run's script executes, its task counts as running** (see "Run records" below): every window is told when a
+script starts and again when it ends.
+
+## Archiving the sessions a run starts
+
+**A task with automatic archiving on archives the session each run starts once that session's first turn ends** — the
+turn working on the prompt the run handed it — while the session is at its prompt. Whether the task archives
+automatically is read when the run begins — before its script, for a task with one — so changing it later, even while
+the script runs, does not change what happens to the session that run starts.
+The archive is an ordinary one, as the user's archive from the session's row makes it, but with nothing asked: the
+session's background processes are stopped, except those marked Keep (see `docs/product/background-processes.md`), and
+the branches and worktrees bound to it are removed only as far as that needs no force (see "Which archives and
+deletions remove them" in `docs/product/branch-and-worktree-cleanup.md`).
+
+- **Waiting on the user does not end the turn.** A first turn that stops on a permission prompt or a question goes on
+  once it is answered, and the session is archived when that turn finally ends at the prompt.
+- **A first turn that ends abnormally is not archived**: one that is cancelled, fails, is declined, or stops on the
+  account's usage limit — the session shown paused (see "Paused" in `docs/product/session-statuses.md`) — or that ends
+  with a usage-limit dialog up. The session is left for the user, and no later turn archives it: the first turn's end
+  settles it either way.
+- **A session that reports to a console session** — a project task's Report to, where that session took it — is not
+  archived by this; it archives itself when it reports done with nothing left open, as any coordinator with a parent
+  does (see "Automatic archiving" in `docs/product/reporting-to-owners.md`). A session started independent because its
+  Report to session could not take it is archived as any other.
+- **An archive that is refused is not tried again**: where the session or a session under it is locked (see "Locking a
+  session" in `docs/product/sessions.md`), or a session under it is not archived, the session stays as it is.
+- **The intention lives only in the running daemon.** A session whose first turn has not ended when the daemon
+  restarts, or that is resumed or switched to another account before then, is never archived automatically. A session
+  archived, interrupted or deleted before its first turn ends is left as it is.
+
+Nothing is reported when a session is archived this way, or left unarchived: the session moves to the archive as any
+archived session does (see `docs/product/archive-view.md`).
 
 ## Run records
 
-Each run is recorded with when it ran, what started it — its **schedule**, a **catch-up** or **Run now** — and what came
-of it:
+Each run is recorded with when it ran (when it ended: for a task with a script step, after the script), what started it
+— its **schedule**, a **catch-up** or **Run now** — and what came of it:
 
 - **started**, with the session it started (which may since have been archived or deleted), and whether it started
   independent because its Report to session could not take it;
+- **condition not met**, for a run whose script ended with its condition not holding, so that no session was started;
+  this is not a failure;
 - **failed**, with the reason, as an error alert would word the same refusal or failure.
 
+For a task with a script step, each outcome also carries what the script came to — how it ended (its exit code, or a
+signal; past its timeout; or unable to start, with why), the kept ends of its standard output and standard error, and
+whether its condition held — except a failure that came before the script ran, and a Run now whose script the daemon's
+stop ended, which is recorded as failed for the stop with nothing of the script.
+
 **The last 50 runs of each task are kept**; older ones are dropped, and deleting the task deletes its runs. A task is
-**running** while a session one of its kept runs started is starting or working; the rail's Scheduled tasks button counts
-such tasks (see "Opening and leaving the page" in `docs/product/scheduled-tasks-page.md`).
+**running** while one of its runs is executing its script, or while a session one of its kept runs started is starting
+or working. The rail's Scheduled tasks button counts the enabled tasks, not the running ones (see "Opening and leaving
+the page" in `docs/product/scheduled-tasks-page.md`).
 
-## The notification of a failed run
+## The notification of a run's outcome
 
-**A run that fails raises a system notification**, titled that a scheduled task could not start a session, naming the
-task and the reason in the application's words. A run that starts its session raises none: the session shows in the
-sidebar as any other. Each open window of the daemon raises its own, under the system's
+**A run raises a system notification for its outcome when that outcome's switch is on.** Each of the three outcomes
+has a switch of its own, one for every task, in the Scheduled tasks group of Settings' Notifications section; by
+default only a failed run raises one (see "The Scheduled tasks group" in `docs/product/notification-settings.md`).
+
+| Outcome (see "Run records" above) | The notification's title says | Its text |
+|---|---|---|
+| failed | a scheduled task could not start a session | the task's name and the reason in the application's words |
+| condition not met | a scheduled task did not start a session | the task's name |
+| started | a scheduled task started a session | the task's name and the started session's title |
+
+Where the window does not hold what the text names, it is left out: a window that does not hold the task gives the
+reason alone for a failed run, the session's title alone for a started run, and, for a run whose condition was not met,
+that the condition was not met and no session started; a started run whose session the window does not hold gives the
+task's name alone, or, holding neither, that a session was started. The switches are read as each run is
+recorded, so a change applies from the next run. Each open window of the daemon raises its own, under the system's
 notification settings and, in a browser, only once the browser allows notifications (see
 `docs/product/notification-settings.md`); a notification that cannot be shown is not reported.
 
@@ -119,7 +269,9 @@ Creating or changing a task checks it as a whole, and a task that fails a check 
 - the prompt is not blank: one that is nothing but whitespace once its control and invisible characters are ignored is
   refused as a missing prompt, since a launch would hand the session no task (see "How each agent is given the
   injection" in `docs/product/per-agent-launch-specifics.md`); it is saved without the blanks around it, and so is the
-  name;
+  name. A task whose script step has the condition `never` starts no session and may have a blank prompt;
+- a script step's text or file path is not blank (each refused as a missing field); a file path is saved without the
+  blanks around it, script text as written; its timeout is 1 to 86,400 seconds;
 - an Every week schedule has at least one day; hours, minutes and days of the month are in range;
 - a one-off's time is in the future — when the task is created, and when an edit changes its schedule, so a one-off
   that has run can still be edited otherwise;
@@ -166,7 +318,8 @@ console by its id, or by its name where that is unambiguous in the console.
 
 **Tasks belong to the user.** Each tool's description, a coordinator's role description and the console session's
 instruction file tell the agent so: it creates, changes, turns on or off, deletes or runs a task only when the user
-asked it to. They also tell it that the sessions a task starts are the user's own — they report to the user, and the
+asked it to (the `script` argument's description adds that it gives a task a script step only when the user asked for
+one). They also tell it that the sessions a task starts are the user's own — they report to the user, and the
 caller can only share information with them (see `docs/product/information-between-sessions.md`) — unless the task's
 `launch.bound_to` names a console session, which then owns them; and that the writes ask the user first, unless the
 user has chosen to have scheduled task changes approved without asking. A worker's role description names none of the
@@ -184,20 +337,36 @@ and `time_zone`, the IANA name of the zone schedules are read in (the daemon mac
 | `console` | Its console. |
 | `project` | Its project, or `null` for a console task. |
 | `launch` | Its launch settings as stored, `{title?, agent?, account?, model?, effort?, compatibility, bound_to?}`: `title` is the task's name, `account` an account's id, and `compatibility` the switches it holds, by setting id. A setting left out follows the project's, else the console's, at each run (see "What a task holds" above); `null` for `account`, `model` or `effort` is the agent's default account, its default model and its own reasoning effort. |
-| `prompt` | The prompt each session it starts is handed. |
+| `prompt` | The prompt each session it starts is handed; blank only for a task whose script step has the condition `never`. |
 | `schedule` | Its schedule, in the shape `create_scheduled_task` takes (below). |
 | `enabled` | Whether it is on. |
+| `auto_archive` | Whether it archives the sessions it starts automatically (see "Archiving the sessions a run starts" above). |
+| `script` | Its script step, in the shape `create_scheduled_task` takes (below), with `timeout_seconds` always given; `null` for a task without one. |
+| `script_running` | Whether one of its runs is executing its script now. |
 | `next_run_at` | When it next runs on its schedule, in epoch milliseconds; `null` for a manual-only task, a one-off whose time has passed, or a task that is off. |
 | `last_run_at` | When it last ran, `null` until it first runs. |
 | `created_at`, `updated_at` | When it was created and last changed, in epoch milliseconds. |
 | `run_sessions` | The sessions its kept runs started, most recent run first, each once, leaving out archived sessions and those the daemon no longer holds. |
 
 `list_scheduled_task_runs` takes `task` and answers with `task` and `runs`, the task's kept runs (see "Run records"
-above), most recent first, each with its `id`, `task_id`, `ran_at` (epoch milliseconds), `due_at` (the occurrence of
-the schedule it stands for; `null` for a Run now), `trigger` (`scheduled`, `catch_up` or `run_now`) and `outcome`:
-`{kind: "started", session, started_independent}` for a run that started the session `session`, where
-`started_independent` is true when the chosen Report to session could not take it and the new session reports directly
-to the user, or `{kind: "failed", code, params, message}` for a run that started none.
+above), most recent first, each with its `id`, `task_id`, `ran_at` (when the run ended, in epoch milliseconds),
+`due_at` (the occurrence of the schedule it stands for; `null` for a Run now), `trigger` (`scheduled`, `catch_up` or
+`run_now`) and `outcome`:
+
+- `{kind: "started", session, started_independent}` for a run that started the session `session`, where
+  `started_independent` is true when the chosen Report to session could not take it and the new session reports
+  directly to the user;
+- `{kind: "condition_not_met", script}` for a run whose script ended with its condition not holding, so that it started
+  no session and did not fail;
+- `{kind: "failed", code, params, message}` for a run that started none and failed; a script that ran past its timeout
+  fails with `script_timed_out` (`params` holding `timeout_seconds`), one that could not start with
+  `script_could_not_start` (`params` holding `detail`, why).
+
+For a task with a script step, each outcome carries `script`, what the script came to — left out of a failure that came
+before the script ran and of a Run now whose script the daemon's stop ended: `end`, `{kind: "exited", code}` (`code` `null` when a signal ended it), `{kind: "timed_out"}` or
+`{kind: "could_not_start", message}`; `stdout_tail` and `stderr_tail`, the last 16 KB of each; `stdout_cut` and
+`stderr_cut`, whether earlier output was cut; and `condition_held`, false for a script that timed out or could not
+start.
 
 Neither read asks the user.
 
@@ -205,8 +374,8 @@ Neither read asks the user.
 
 | Tool | Arguments | What it does |
 |---|---|---|
-| `create_scheduled_task` | `prompt`, `schedule`, `launch?`, `enabled?`, `project?` | Creates a task. `prompt` is required and not blank; `enabled` is true when left out, and a task created off has no next run until it is turned on. For a console session, `project` names one of its console's projects for a project task; left out or `null`, the task is a console task. A coordinator's tool has no `project`: the task is always of its own project, and a `project` naming another, or `null`, is refused. |
-| `update_scheduled_task` | `task`, `project?`, `launch?`, `prompt?`, `schedule?` | Changes a task. At least one of the four is required, and one left out leaves that part as it is. `launch` replaces the task's launch settings whole, so a setting it leaves out goes back to following the project or console; `prompt` and `schedule` replace theirs. `project`, for a console session only: left out, the task stays where it is; `null` makes it a console task; a project moves it to that project of the console. A coordinator's tool has no `project`: its task stays of its own project, and a `project` naming another, or `null`, is refused. The task as changed is checked whole, not only its changed parts. It never turns the task on or off. |
+| `create_scheduled_task` | `schedule`, `prompt?`, `launch?`, `script?`, `enabled?`, `auto_archive?`, `project?` | Creates a task. `prompt` is not blank, except for a task whose `script` has the condition `never`, where it may be left out; `script` left out or `null` gives the task no script step; `enabled` is true when left out, and a task created off has no next run until it is turned on; `auto_archive` is false when left out. For a console session, `project` names one of its console's projects for a project task; left out or `null`, the task is a console task. A coordinator's tool has no `project`: the task is always of its own project, and a `project` naming another, or `null`, is refused. |
+| `update_scheduled_task` | `task`, `project?`, `launch?`, `prompt?`, `schedule?`, `script?`, `auto_archive?` | Changes a task. At least one of the six is required, and one left out leaves that part as it is; a call naming only `auto_archive` is a valid change. `launch` replaces the task's launch settings whole, so a setting it leaves out goes back to following the project or console; `script` replaces the task's script step whole, and `null` removes it; `prompt`, `schedule` and `auto_archive` replace theirs. `project`, for a console session only: left out, the task stays where it is; `null` makes it a console task; a project moves it to that project of the console. A coordinator's tool has no `project`: its task stays of its own project, and a `project` naming another, or `null`, is refused. The task as changed is checked whole, not only its changed parts. It never turns the task on or off. |
 | `set_scheduled_task_enabled` | `task`, `enabled` | Turns a task on or off (see "Running a task" above). Turning on a task that is already on leaves its next run as it is. |
 | `delete_scheduled_task` | `task` | Deletes a task and its runs; the sessions it already started stay as they are. |
 | `run_scheduled_task` | `task` | Runs a task once now, as Run now does, whatever its schedule and whether it is on, leaving its schedule as it is. The call returns once the run has been started; what came of it is the run's record, in `list_scheduled_task_runs`, once the launch has settled. |
@@ -237,6 +406,28 @@ example:
 }
 ```
 
+`script` is the task's script step (see "The script step" above), an object of:
+
+| Field | Contents |
+|---|---|
+| `source` | What runs: `{kind: "inline", text}`, script text, or `{kind: "file", path, args?}`, an executable file and its arguments, a list of strings (none when left out). The text or path is not blank. |
+| `condition` | `always`, `exit_code_zero`, `exit_code_nonzero`, `stdout_not_empty` or `never`. |
+| `timeout_seconds` | How long the script may run, 1 to 86400; left out, 600. |
+
+For example, a task that starts a session only when a check prints something:
+
+```json
+{
+  "prompt": "Look into the failing checks listed below and fix what you can.",
+  "schedule": { "kind": "daily", "time": { "hour": 7, "minute": 30 } },
+  "script": {
+    "source": { "kind": "inline", "text": "./scripts/failing-checks.sh" },
+    "condition": "stdout_not_empty",
+    "timeout_seconds": 300
+  }
+}
+```
+
 `create_scheduled_task`, `update_scheduled_task` and `set_scheduled_task_enabled` answer with `task`, the task as
 stored, in the shape `list_scheduled_tasks` gives, and a `note` saying what was done and whether the task runs on its
 schedule: off, so not until it is turned on; on, next running at `next_run_at`; or on with no next run, its schedule
@@ -254,10 +445,11 @@ cancelling the call included — with an approval's outcome also written into th
 answer", "How a request ends" and "The outcome message" in `docs/product/session-requests.md`).
 
 **What could never be carried out is refused before the user is asked**, with the reason in prose and no dialog shown:
-a task or project that is unknown or outside the caller's reach, a blank prompt, a schedule that is not one or is out of
-range, a one-off time that is not in the future, launch settings that saving the task would refuse, a Report to that is
-not a console session of the task's console, an update that names nothing to change, and a run asked for while the
-daemon is stopping.
+a task or project that is unknown or outside the caller's reach, a blank prompt (where the task's script step does not
+have the condition `never`), a script step that is not one or whose text or path is blank or timeout out of range, a
+schedule that is not one or is out of range, a one-off time that is not in the future, launch settings that saving the
+task would refuse, a Report to that is not a console session of the task's console, an update that names nothing to
+change, and a run asked for while the daemon is stopping.
 
 **The change is checked again when the approval is carried out**, the caller's reach included, as the task, its target
 and the caller then stand: a task deleted or moved out of the caller's reach meanwhile, a project removed, a one-off time
@@ -295,27 +487,43 @@ A plain confirmation, with **Refuse** and a confirm button for what an approval 
 - **One sentence says who asks and for what.** It names the requesting session as a request for a session names it
   (see "The confirmation dialog" in `docs/product/session-requests.md`), what it asks to do, the task, and where the
   task starts sessions — a session in a project of a console, or a console session in a console — after the change. The
-  task is named as the Scheduled tasks page names it, by its name, else by the first line of its prompt: a task to
-  create by what it would be saved with, any other by the window's list of tasks, and by its id, as code, where the
-  window does not hold that task. A project or console the window does not know is named by its id.
+  task is named as a task is called (see "What a task holds" above): a task to create by what it would be saved with,
+  any other by the window's list of tasks, and by its id, as code, where the window does not hold that task. A project
+  or console the window does not know is named by its id.
 - **A delete** adds that the task will not run again and that the sessions it already started stay as they are.
-- **An update** adds which parts of the task it changes: the prompt, the schedule, the launch settings, and where it
-  starts sessions — the last only where the window holds the task to compare with.
+- **An update** adds which parts of the task it changes: the prompt (clearing it included), the schedule, the launch
+  settings, the automatic archiving, the script, and where it starts sessions — the last only where the window holds the
+  task to compare with. An update that sets the prompt (once trimmed), automatic archiving or the script step to what
+  the task already has does not count as changing it.
 - **A list of the new values** follows for a create, and for an update for what it changes: **Name**, for an update
   whose launch settings give the task a name; **Runs**, the schedule as the Scheduled tasks page words it, in the zone
-  schedules are read in; **Enabled**, On or Off, for a create only; and the launch settings the task names — **Agent**,
+  schedules are read in; **Enabled**, On or Off, for a create only; **Archive sessions automatically**, On or Off, for a
+  create, and for an update that changes it; **Prompt**, Removed, for an update that clears the prompt; the script step,
+  for a create of a task with one and for an update that changes it — **Script**, Removed, for an update that removes
+  it, else, for a file script, **File path**, written as the window writes the daemon host's paths, with the home
+  directory as `~` where those are written so (see "How paths are shown" in `docs/product/settings.md`), and, where it has any, **Arguments**, one to a line,
+  each as code read left to right, then **Start a session**, the condition as the Scheduled tasks page words it, and
+  **Timeout**, in words in the largest unit that holds it in whole numbers ("10 minutes"); and
+  the launch settings the task names — **Agent**,
   **Account** (the default account by the name the account pickers give it where the task names the agent, else
   "Default"), **Model**, **Reasoning effort** (an explicit default shown as the default), **Report to** (a project task
   only, by the session's displayed name), and each compatibility switch the task holds, named as the session dialog
   names it and valued On or Off, in the order the agent declares its switches, then any it does not declare, by id. A
   setting the task leaves open is not listed. The launch settings are shown as the task would be saved with them,
   after the daemon's checks. Every value is plain text; one the window cannot name is shown by its id, as code.
-- **The prompt the session wrote**, for a create and for an update that changes it, is in a disclosure folded away
-  under the list, titled "Prompt written by the session" (see "The confirmation dialog" in
-  `docs/product/session-requests.md`). A request to turn a task on or off, delete it or run it carries no text of the
-  agent's and has no disclosure.
+- **The prompt the session wrote**, for a create and for an update that changes it as counted above, where it is not
+  blank, is in a
+  disclosure folded away under the list, titled "Prompt written by the session" (see "The confirmation dialog" in
+  `docs/product/session-requests.md`).
+- **The script text the session wrote**, for a create or an update that carries an inline script, is in a disclosure
+  folded away under the prompt's, titled "Script written by the session", shown as that one shows the prompt, whole and
+  read left to right whatever the window's direction, since approving runs it. A file script's path and arguments are
+  in the list instead. A request to turn a task on or off, delete it or run it carries no text of the agent's and has
+  no disclosure.
 - The text wraps anywhere, so a long name or id does not widen the dialog.
 
 **A task request the window cannot describe is not offered** — one lacking the task it acts on or what it creates or
-changes, or carrying a schedule of a kind this version of the application does not know — as any request the window
-cannot describe (see "The confirmation dialog" in `docs/product/session-requests.md`).
+changes, or carrying a schedule of a kind, a script source of a kind or a script condition this version of the
+application does not know — as any request the window cannot describe (see "The confirmation dialog" in
+`docs/product/session-requests.md`). From an older daemon of the same generation, which does not carry an update's new
+prompt among the request's details, an update's prompt is read from the request's own text.

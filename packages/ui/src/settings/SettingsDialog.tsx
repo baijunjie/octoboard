@@ -66,7 +66,7 @@ const SECTIONS: Record<SettingsSectionId, Section> = {
   "trusted-folders": { label: "settings.section.trustedFolders", Icon: FolderCheck, Content: TrustedFoldersSection },
   permissions: { label: "settings.section.permissions", Icon: ShieldCheck, Content: PermissionsSection },
   "remote-access": { label: "settings.section.access", Icon: Cable, Content: RemoteAccessSection, stickyHeadingHeight: STICKY_HEADING_HEIGHT.group },
-  notifications: { label: "settings.section.notifications", Icon: Bell, Content: NotificationsSection },
+  notifications: { label: "settings.section.notifications", Icon: Bell, Content: NotificationsSection, stickyHeadingHeight: STICKY_HEADING_HEIGHT.group },
   shortcuts: { label: "settings.section.shortcuts", Icon: Keyboard, Content: ShortcutsSection, stickyHeadingHeight: STICKY_HEADING_HEIGHT.group },
   cleanup: { label: "settings.section.cleanup", Icon: BrushCleaning, Content: CleanupSection },
   configuration: { label: "settings.section.configuration", Icon: FileCog, Content: ConfigurationSection },

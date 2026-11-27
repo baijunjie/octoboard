@@ -1,8 +1,9 @@
 // What the fixture daemon answers for the scheduled tasks: listing, creating, changing, turning on and off, deleting and
 // running them, and listing their runs.
 import { CodedError } from "../errors/codedError";
-import { type Schedule, type ScheduledRunOutcome, type ScheduledTask, type ScheduledTaskLaunch, type ScheduledTaskRun } from "../protocol";
+import { type Schedule, type ScheduledRunOutcome, type ScheduledTask, type ScheduledTaskLaunch, type ScheduledTaskRun, type ScheduledTaskScript, type ScriptOutcome } from "../protocol";
 import { isBlankPrompt } from "../scheduledTasks/blankPrompt";
+import { MAX_TIMEOUT_SECONDS, MIN_TIMEOUT_SECONDS } from "../scheduledTasks/scriptText";
 import { applyDaemonEvent } from "../store";
 import { refuseUnfillable } from "./banner";
 import type { FixtureContext, Handler, Handlers } from "./fixtureContext";
@@ -31,6 +32,14 @@ const canonical = (value: unknown): string =>
 
 /** Whether two schedules are the same one, as the daemon compares them to keep a task's next run. */
 const sameSchedule = (a: Schedule, b: Schedule): boolean => canonical(a) === canonical(b);
+
+/** What a run of `script` comes to in the fixture daemon, which executes nothing: the script exits with code 0 and writes
+ * one line, so each condition has its answer (the exit code is 0, standard output is not empty), and a run of a script
+ * whose condition is Never ends with the condition not held. */
+function simulatedScript(script: ScheduledTaskScript): ScriptOutcome {
+  const held = script.condition === "always" || script.condition === "exit_code_zero" || script.condition === "stdout_not_empty";
+  return { end: { kind: "exited", code: 0 }, stdout_tail: "Simulated script output\n", stderr_tail: "", stdout_cut: false, stderr_cut: false, condition_held: held };
+}
 
 /** The `updated_at` a change of `task`'s definition or of whether it is on is stored with at `now`: past the task's
  * previous one even within one millisecond, as the daemon stamps it (`apps/daemon/PROTOCOL.md`, "Scheduled tasks"). */
@@ -91,9 +100,19 @@ export function createScheduledTaskReplies({ scenario, store, fail }: FixtureCon
   /** The definition as the daemon stores it, or the refusal, in its order: a blank prompt, a schedule that is not well
    * formed, a project of another console, a console session to report to that is none. The launch settings are not
    * checked as `open_session` checks them; the fixture takes them as given. */
-  const checked = (definition: { console_id: string; project_id: string | null; launch: ScheduledTaskLaunch; prompt: string; schedule: Schedule }, checkOnce: boolean) => {
+  const checked = (definition: { console_id: string; project_id: string | null; launch: ScheduledTaskLaunch; prompt: string; schedule: Schedule; script: ScheduledTaskScript | null }, checkOnce: boolean) => {
+    const { script } = definition;
+    if (script) {
+      const { source } = script;
+      if (source.kind === "inline" && source.text.trim() === "") return fail({ code: "field_required", params: { field: "script.text" }, message: "script.text is required" });
+      if (source.kind === "file" && source.path.trim() === "") return fail({ code: "field_required", params: { field: "script.path" }, message: "script.path is required" });
+      if (!(Number.isInteger(script.timeout_seconds) && script.timeout_seconds >= MIN_TIMEOUT_SECONDS && script.timeout_seconds <= MAX_TIMEOUT_SECONDS)) {
+        return fail({ code: "unreadable_request", params: {}, message: "the script's timeout is out of range" });
+      }
+    }
     const prompt = definition.prompt.trim();
-    if (isBlankPrompt(prompt)) return fail({ code: "field_required", params: { field: "prompt" }, message: "prompt is required" });
+    // A script whose condition is Never starts no session, so needs no prompt.
+    if (isBlankPrompt(prompt) && script?.condition !== "never") return fail({ code: "field_required", params: { field: "prompt" }, message: "prompt is required" });
     const { schedule } = definition;
     if (schedule.kind === "once" && checkOnce && schedule.run_at <= Date.now()) {
       return fail({ code: "scheduled_time_passed", params: { run_at: String(schedule.run_at) }, message: "the one-off time is not in the future" });
@@ -116,6 +135,8 @@ export function createScheduledTaskReplies({ scenario, store, fail }: FixtureCon
     return {
       ...definition,
       prompt,
+      // A path is stored trimmed, the text as written.
+      script: script && script.source.kind === "file" ? { ...script, source: { ...script.source, path: script.source.path.trim() } } : script,
       launch: { ...rest, ...(named && { title: named }), ...(bound !== undefined && { bound_to: bound }) },
       // A weekly schedule's days are stored in week order, each once.
       schedule: schedule.kind === "weekly" ? { ...schedule, days: WEEK_ORDER.filter((day) => schedule.days.includes(day)) } : schedule,
@@ -145,6 +166,12 @@ export function createScheduledTaskReplies({ scenario, store, fail }: FixtureCon
     const held = owner === undefined ? undefined : store.getState().sessions.get(owner);
     const reportsTo = held?.kind === "console" && held.status !== "archived" && held.status !== "starting" && held.console_id === task.console_id ? held.id : undefined;
     const { title, agent, account, model, effort, compatibility } = task.launch;
+    // A task with a script executes it first; the session starts only where its condition holds.
+    const script = task.script ? simulatedScript(task.script) : undefined;
+    if (script && !script.condition_held) {
+      record(task, { kind: "condition_not_met", script });
+      return;
+    }
     let outcome: ScheduledRunOutcome;
     try {
       const { session } = await openSession({
@@ -160,20 +187,25 @@ export function createScheduledTaskReplies({ scenario, store, fail }: FixtureCon
         ...(title !== undefined && { title }),
         ...(reportsTo !== undefined && { bound_to: reportsTo }),
       });
-      outcome = { kind: "started", session: session.id, started_independent: owner !== undefined && reportsTo === undefined };
+      outcome = { kind: "started", session: session.id, started_independent: owner !== undefined && reportsTo === undefined, ...(script && { script }) };
     } catch (error) {
       if (!(error instanceof CodedError)) throw error;
-      outcome = { kind: "failed", code: error.code, params: error.params, message: error.message };
+      outcome = { kind: "failed", code: error.code, params: error.params, message: error.message, ...(script && { script }) };
     }
-    const record: ScheduledTaskRun = { id: `r-gallery-${++recorded}`, task_id: task.id, ran_at: Date.now(), due_at: null, trigger: "run_now", outcome };
+    record(task, outcome);
+  };
+
+  /** Records a run of `task` that came to `outcome`, and tells every window. */
+  const record = (task: ScheduledTask, outcome: ScheduledRunOutcome): void => {
+    const ran: ScheduledTaskRun = { id: `r-gallery-${++recorded}`, task_id: task.id, ran_at: Date.now(), due_at: null, trigger: "run_now", outcome };
     // A task deleted while its session was starting leaves no record.
     const current = tasks.get(task.id);
     if (!current) return;
-    runs.set(task.id, [record, ...(runs.get(task.id) ?? [])].slice(0, RUNS_KEPT));
+    runs.set(task.id, [ran, ...(runs.get(task.id) ?? [])].slice(0, RUNS_KEPT));
     // Never moved back: another run that settled later in real time may carry an earlier time than one recorded already.
-    saved({ ...current, last_run_at: Math.max(current.last_run_at ?? 0, record.ran_at) });
-    applyDaemonEvent(store, { type: "scheduled_task_run_added", run: record });
-    deliverRun(record);
+    saved({ ...current, last_run_at: Math.max(current.last_run_at ?? 0, ran.ran_at) });
+    applyDaemonEvent(store, { type: "scheduled_task_run_added", run: ran });
+    deliverRun(ran);
   };
 
   return {
@@ -186,13 +218,15 @@ export function createScheduledTaskReplies({ scenario, store, fail }: FixtureCon
     },
     create_scheduled_task: (body) => {
       const now = Date.now();
-      const definition = checked({ console_id: body.console_id, project_id: body.project_id ?? null, launch: body.launch ?? { compatibility: {} }, prompt: body.prompt, schedule: body.schedule }, true);
+      const definition = checked({ console_id: body.console_id, project_id: body.project_id ?? null, launch: body.launch ?? { compatibility: {} }, prompt: body.prompt, schedule: body.schedule, script: body.script ?? null }, true);
       // A task created off has no next run until it is turned on.
       const enabled = body.enabled ?? true;
       return saved({
         id: `t-gallery-created-${++created}`,
         ...definition,
         enabled,
+        auto_archive: body.auto_archive ?? false,
+        script_running: false,
         created_at: now,
         updated_at: now,
         next_run_at: enabled ? nextRun(definition.schedule, now, zone) : null,
@@ -212,13 +246,14 @@ export function createScheduledTaskReplies({ scenario, store, fail }: FixtureCon
           launch: body.launch ?? task.launch,
           prompt: body.prompt ?? task.prompt,
           schedule: body.schedule ?? task.schedule,
+          script: body.script === undefined ? task.script : body.script,
         },
         body.schedule !== undefined,
       );
       // An edit never turns the task on or off; a schedule left as it was keeps the next run it had, a changed one
       // computes it anew, and an off task has none.
       const nextRunAt = !task.enabled ? null : sameSchedule(definition.schedule, task.schedule) ? task.next_run_at : nextRun(definition.schedule, now, zone);
-      return saved({ ...task, ...definition, updated_at: stampAfter(task, now), next_run_at: nextRunAt });
+      return saved({ ...task, ...definition, auto_archive: body.auto_archive ?? task.auto_archive, updated_at: stampAfter(task, now), next_run_at: nextRunAt });
     },
     set_scheduled_task_enabled: (body) => {
       const task = require(body.task);

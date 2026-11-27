@@ -19,7 +19,7 @@ use crate::providers::AgentId;
 pub(crate) type Paths = BTreeMap<String, Value>;
 
 /// The settings fields `update_settings` takes as a path of their own.
-pub(crate) const SETTINGS_FIELDS: [&str; 21] = [
+pub(crate) const SETTINGS_FIELDS: [&str; 25] = [
     "auto_close_idle_shell_terminals",
     "auto_pull_repositories",
     "auto_delete_unresumable_archives",
@@ -41,6 +41,10 @@ pub(crate) const SETTINGS_FIELDS: [&str; 21] = [
     "resume_sessions_on_start",
     "daemon_update_check",
     "daemon_update_channel",
+    "notify_session_waiting",
+    "notify_scheduled_task_failed",
+    "notify_scheduled_task_condition_not_met",
+    "notify_scheduled_task_started",
 ];
 
 /// The launch fields of one agent's pair.

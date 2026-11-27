@@ -7,7 +7,8 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { consoleOf, sessionOf } from "../fixtures/builders";
 import { setLanguage, t } from "../i18n/language";
 import type { PlatformAdapter } from "../platform";
-import type { Session } from "../protocol";
+import type { Session, Settings } from "../protocol";
+import { DEFAULT_SETTINGS } from "../store";
 import { applyDaemonEvent } from "../store";
 import { withoutIsolates } from "../test/dom";
 import { flushPromises } from "../test/clock";
@@ -33,7 +34,7 @@ function Probe({ ready, onOpen }: { ready: boolean; onOpen: (session: Session) =
 
 type Notification = { title: string; body: string; target?: string };
 
-function mount({ sessions = [fix, triage], ready = true, withChosen = true }: { sessions?: Session[]; ready?: boolean; withChosen?: boolean } = {}) {
+function mount({ sessions = [fix, triage], ready = true, withChosen = true, settings = {} }: { sessions?: Session[]; ready?: boolean; withChosen?: boolean; settings?: Partial<Settings> } = {}) {
   let choose!: (target: string) => void;
   const unsubscribe = vi.fn();
   const notify = vi.fn((_: Notification) => Promise.resolve());
@@ -55,11 +56,12 @@ function mount({ sessions = [fix, triage], ready = true, withChosen = true }: { 
     },
     badge: { set: setBadge },
   };
-  const daemon = testDaemon({ state: { consoles: new Map([main, second].map((c) => [c.id, c])), sessions: new Map(sessions.map((s) => [s.id, s])) } });
+  const daemon = testDaemon({ state: { consoles: new Map([main, second].map((c) => [c.id, c])), sessions: new Map(sessions.map((s) => [s.id, s])), settings: { ...DEFAULT_SETTINGS, ...settings } } });
   const onOpen = vi.fn<(session: Session) => void>();
   const host = mountHost(<Probe ready={ready} onOpen={onOpen} />, { daemon, platform });
   const settled = () => act(async () => void (await flushPromises()));
   return {
+    daemon,
     notify,
     setBadge,
     onOpen,
@@ -91,6 +93,30 @@ it("notifies a session that starts waiting, naming it and where it is, and carry
   expect(withoutIsolates(shown.body)).toContain(triage.title);
   expect(withoutIsolates(shown.body)).toContain(second.name);
   expect(shown.target).toBe(`session:${triage.id}`);
+});
+
+it("raises no notification while the daemon's switch is off, keeps the badge, and notifies a session that waits after it is turned on", async () => {
+  const { notify, setBadge, change, settled, daemon } = mount({ settings: { notify_session_waiting: false } });
+  await settled();
+  await change(waiting(triage));
+  expect(notify).not.toHaveBeenCalled();
+  expect(setBadge).toHaveBeenLastCalledWith(1);
+
+  await change(fix);
+  await change(triage);
+  daemon.store.setState({ settings: { ...DEFAULT_SETTINGS, notify_session_waiting: true } });
+  await change(waiting(triage));
+  expect(notify).toHaveBeenCalledTimes(1);
+  expect(notify.mock.calls[0]![0].target).toBe(`session:${triage.id}`);
+});
+
+it("notifies as before for a daemon that sends no such setting", async () => {
+  const { notify, change, settled, daemon } = mount();
+  const { notify_session_waiting: _, ...older } = DEFAULT_SETTINGS;
+  daemon.store.setState({ settings: older as Settings });
+  await settled();
+  await change(waiting(triage));
+  expect(notify).toHaveBeenCalledTimes(1);
 });
 
 it("notifies once for each transition into waiting, so a session answered and waiting again notifies again", async () => {

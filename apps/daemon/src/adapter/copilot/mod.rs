@@ -148,7 +148,7 @@ impl AgentProvider for CopilotProvider {
     }
 
     /// `--resume=<id>` for a resume, `--model`, and a new conversation's task joined to
-    /// `--interactive=`.
+    /// `--interactive=` where it fits ([`place_task`]).
     fn bare_plan(&self, spec: &LaunchSpec<'_>) -> super::BarePlan {
         let mut args = Vec::new();
         if let Some(id) = spec.resume_agent_session_id {
@@ -158,9 +158,10 @@ impl AgentProvider for CopilotProvider {
             args.push("--model".to_string());
             args.push(model.to_string());
         }
-        args.extend(task_arg(spec));
+        let first_message = place_task(&mut args, spec);
         super::BarePlan {
             args,
+            first_message,
             ..super::BarePlan::default()
         }
     }
@@ -213,7 +214,7 @@ impl AgentProvider for CopilotProvider {
             args.push("--reasoning-effort".to_string());
             args.push(effort.to_string());
         }
-        args.extend(task_arg(spec));
+        let first_message = place_task(&mut args, spec);
 
         let mut env = Vec::new();
         // Set only for a pinned directory; otherwise the shell snapshot's own value, if any,
@@ -233,6 +234,7 @@ impl AgentProvider for CopilotProvider {
         Ok(LaunchPlan {
             args,
             env,
+            first_message,
             ..LaunchPlan::default()
         })
     }
@@ -471,13 +473,17 @@ fn instructions_dirs(spec: &LaunchSpec<'_>, own: &Path) -> String {
     dirs
 }
 
-/// A new conversation's task, the plan and the bare plan alike: `--interactive`, which starts
-/// interactive mode on the prompt, joined to the flag, since a task that starts with `-` given as
-/// an argument of its own is refused as an unknown option. A resume is given no task.
-fn task_arg(spec: &LaunchSpec<'_>) -> Option<String> {
-    spec.task
-        .filter(|_| spec.resume_agent_session_id.is_none())
-        .map(|task| format!("--interactive={task}"))
+/// A new conversation's task, the plan and the bare plan alike, put last on `args`, or the
+/// session's first message where the command line has no room for it beside them
+/// ([`super::place_first_task`]): `--interactive`, which starts interactive mode on the prompt,
+/// joined to the flag, since a task that starts with `-` given as an argument of its own is refused
+/// as an unknown option. A resume is given no task.
+fn place_task(args: &mut Vec<String>, spec: &LaunchSpec<'_>) -> Option<String> {
+    let task = spec.task.filter(|_| spec.resume_agent_session_id.is_none());
+    let task_args = task
+        .map(|task| vec![format!("--interactive={task}")])
+        .unwrap_or_default();
+    super::place_first_task(args, task_args, task)
 }
 
 #[cfg(test)]

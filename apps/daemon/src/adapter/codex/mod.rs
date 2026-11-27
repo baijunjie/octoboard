@@ -445,7 +445,7 @@ impl AgentProvider for CodexProvider {
     }
 
     /// `resume <id>` for a resume, the model as the configuration override every version takes,
-    /// and a new conversation's task after a bare `--`.
+    /// and a new conversation's task after a bare `--` where it fits ([`place_task`]).
     fn bare_plan(&self, spec: &LaunchSpec<'_>) -> super::BarePlan {
         let mut args = Vec::new();
         if let Some(id) = spec.resume_agent_session_id {
@@ -456,12 +456,10 @@ impl AgentProvider for CodexProvider {
             args.push("-c".to_string());
             args.push(format!("model={}", toml_string(model)));
         }
-        if let Some(task) = spec.task.filter(|_| spec.resume_agent_session_id.is_none()) {
-            args.push("--".to_string());
-            args.push(task.to_string());
-        }
+        let first_message = place_task(&mut args, spec);
         super::BarePlan {
             args,
+            first_message,
             ..super::BarePlan::default()
         }
     }
@@ -699,35 +697,47 @@ fn planned(spec: &LaunchSpec<'_>, left_out: Option<&LeftOut>) -> anyhow::Result<
     }
     let preset = mode.map(PermissionMode::preset);
 
-    let task = spec.task.filter(|_| spec.resume_agent_session_id.is_none());
+    let options = args.clone();
+    let first_message = place_task(&mut args, spec);
     // The private server runs the hooks, and a resume through it trusts them by their
     // fingerprints, so a launch without them goes without it too; an exit that names no setting
-    // may as well be a refusal of `--remote` as of the hook-trust bypass.
+    // may as well be a refusal of `--remote` as of the hook-trust bypass. Its terminal is given
+    // the task as the ordinary one is, on its command line unless that has no room for it.
     let private_server = hooks.then(|| {
         Box::new(PrivateServerPlan::new(
-            &args,
+            &options,
             spec.cwd,
-            task,
+            spec.task
+                .filter(|_| spec.resume_agent_session_id.is_none() && first_message.is_none()),
             command.clone(),
             guard_command.clone(),
             spec.resume_agent_session_id,
             preset,
         )) as Box<dyn crate::session::term::PrivateServer>
     });
-    // After a bare `--`, which Codex takes only after every option: a task that starts with
-    // `-` is otherwise refused as an unexpected argument, or read as an option.
-    if let Some(task) = task {
-        args.push("--".to_string());
-        args.push(task.to_string());
-    }
 
     Ok(LaunchPlan {
         args,
         private_server,
+        first_message,
         env,
         resolves_approvals_itself: resolves_approvals_itself(mode, &config),
         ..LaunchPlan::default()
     })
+}
+
+/// A new conversation's task, the plan and the bare plan alike, put last on `args`, or the
+/// session's first message where the command line has no room for it beside them
+/// ([`super::place_first_task`]), which the role text the plan passes there too, in its developer
+/// instructions, takes much of on Windows: after a bare `--`, which Codex takes only
+/// after every option, since a task that starts with `-` is otherwise refused as an unexpected
+/// argument, or read as an option. A resume is given no task.
+fn place_task(args: &mut Vec<String>, spec: &LaunchSpec<'_>) -> Option<String> {
+    let task = spec.task.filter(|_| spec.resume_agent_session_id.is_none());
+    let task_args = task
+        .map(|task| vec!["--".to_string(), task.to_string()])
+        .unwrap_or_default();
+    super::place_first_task(args, task_args, task)
 }
 
 /// Whether Codex handles permission-request hooks without asking the user.

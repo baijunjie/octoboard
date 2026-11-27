@@ -10,10 +10,11 @@ use super::ToolDef;
 macro_rules! about_tasks {
     () => {
         "A scheduled task starts a session on a schedule and hands it the task's `prompt` as its \
-         opening task; schedules are read in the daemon machine's local time zone. The sessions \
-         a task starts are the user's own: they report to the user, not to you, and you and they \
-         can only exchange information (`inform_session`) — unless the task reports to a console \
-         session (`launch.bound_to`), which then owns them. Tasks belong to the user: create, \
+         opening task, after running the task's script first when it has one; schedules are read \
+         in the daemon machine's local time zone. The sessions a task starts are the user's own: \
+         they report to the user, not to you, and you and they can only exchange information \
+         (`inform_session`) — unless the task reports to a console session (`launch.bound_to`), \
+         which then owns them. Tasks belong to the user: create, \
          change, turn on or off, delete or run one only when the user asked you to."
     };
 }
@@ -37,8 +38,10 @@ macro_rules! task_fields {
          `effort`, `compatibility` and `bound_to`; one left out follows the project's, else the \
          console's, setting at each run, and `null` for `account`, `model` or `effort` is the \
          default account, the default model and the agent's own effort), `prompt`, `schedule`, \
-         `enabled`, `next_run_at` (epoch milliseconds; null for a manual-only task, a one-off \
-         whose time has passed or a task that is off), `last_run_at` (null until it first runs), \
+         `enabled`, `auto_archive`, `script` (the script step as `create_scheduled_task` takes it; \
+         null for a task without one), `script_running` (whether a run's script is executing \
+         now), `next_run_at` (epoch milliseconds; null for a manual-only task, a one-off whose \
+         time has passed or a task that is off), `last_run_at` (null until it first runs), \
          `created_at`, `updated_at` and `run_sessions` (the sessions its kept runs started, most \
          recent run first, leaving out archived ones)"
     };
@@ -155,6 +158,80 @@ fn schedule_schema() -> Value {
     })
 }
 
+/// The schema of a task's `auto_archive` argument.
+fn auto_archive_schema() -> Value {
+    json!({
+        "type": "boolean",
+        "description": "Whether the session a run starts is archived once its first turn ends \
+                        while it is not waiting on the user (a permission prompt or a question \
+                        keeps it open until that turn finally ends); its background processes \
+                        are stopped as in any archive, except those marked Keep. A first turn \
+                        that stops on the account's usage limit, was cancelled or failed is not \
+                        archived, and neither is a later turn. It does nothing for a session \
+                        that reports to a console session (`launch.bound_to`), which archives \
+                        itself on its `done` report. Left out, false on a create, and unchanged \
+                        on an update. Set it only when the user asked for the sessions to be \
+                        cleaned up after they ran.",
+    })
+}
+
+/// The schema of a task's `script` argument.
+fn script_schema() -> Value {
+    json!({
+        "type": ["object", "null"],
+        "description": "A script each run executes first, before it decides whether to start the \
+                        task's session; the script's exit code and the last 16 KB of its \
+                        standard output and of its standard error are recorded on the run, and \
+                        handed to the session after the prompt. It runs in the project's \
+                        directory (the console's directory for a console task), with the user's \
+                        login shell environment plus `OCTOBOARD_TASK_ID`, `OCTOBOARD_RUN_ID`, \
+                        `OCTOBOARD_TRIGGER` (`scheduled`, `catch_up` or `run_now`) and, for a \
+                        project task, `OCTOBOARD_PROJECT_DIR`. It is killed, with everything it \
+                        started, when its timeout passes or the daemon stops; a script that \
+                        times out or cannot start fails the run. Where the `condition` does not \
+                        hold no session is started and the run is recorded as `condition_not_met`. \
+                        On an update it replaces the task's script step whole, and null removes \
+                        it. Set one only when the user asked for it.",
+        "properties": {
+            "source": {
+                "type": "object",
+                "description": "What runs: `{\"kind\": \"inline\", \"text\": ...}`, script text \
+                                run by the user's login shell (PowerShell on Windows), or \
+                                `{\"kind\": \"file\", \"path\": ..., \"args\": [...]}`, an \
+                                executable file run directly with those arguments. The text or \
+                                path is not blank.",
+                "properties": {
+                    "kind": { "type": "string", "enum": ["inline", "file"] },
+                    "text": { "type": "string" },
+                    "path": { "type": "string" },
+                    "args": { "type": "array", "items": { "type": "string" } },
+                },
+                "required": ["kind"],
+            },
+            "condition": {
+                "type": "string",
+                "enum": [
+                    "always", "exit_code_zero", "exit_code_nonzero", "stdout_not_empty", "never",
+                ],
+                "description": "When the session is started: `always`; `exit_code_zero` (the \
+                                script exited with 0); `exit_code_nonzero` (it exited with \
+                                another code, or a signal ended it); `stdout_not_empty` (it \
+                                printed something other than whitespace to standard output); or \
+                                `never` (the run only executes the script, and the task's prompt \
+                                may be left blank).",
+            },
+            "timeout_seconds": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 86400,
+                "description": "How long the script may run before it is killed. Left out, 600 \
+                                (ten minutes).",
+            },
+        },
+        "required": ["source", "condition"],
+    })
+}
+
 /// The `project` argument of the tools of a console session, which names one among its console's.
 fn console_project(what: &str) -> Value {
     json!({
@@ -199,7 +276,15 @@ pub(super) const LIST_SCHEDULED_TASK_RUNS: ToolDef = ToolDef {
                   started_independent}` for a run that started the session `session` \
                   (`started_independent` is true when the task names a console session to report \
                   to that could not take sessions by then, so the session reports to none), or \
-                  `{kind: \"failed\", code, params, message}` for one that started none.",
+                  `{kind: \"condition_not_met\", script}` for one whose script ended but whose \
+                  condition did not hold, so it started none and did not fail, or \
+                  `{kind: \"failed\", code, params, message}` for one that started none. For a \
+                  task with a script, each of the three carries `script` (left out of a failure \
+                  that came before the script ran): `end` (`{kind: \"exited\", code}`, `code` \
+                  null when a signal ended it, `{kind: \"timed_out\"}` or `{kind: \
+                  \"could_not_start\", message}`), `stdout_tail` and `stderr_tail` (the last 16 KB \
+                  of each), `stdout_cut` and `stderr_cut` (whether more was written) and \
+                  `condition_held`.",
     schema: || object_schema(json!({ "task": task_schema() }), &["task"]),
 };
 
@@ -240,15 +325,19 @@ fn create_schema(with_project: bool) -> Value {
     let mut properties = json!({
         "prompt": {
             "type": "string",
-            "description": "The opening task the started session is handed; not blank.",
+            "description": "The opening task the started session is handed; not blank, except \
+                            for a task whose script's `condition` is `never`, which starts no \
+                            session.",
         },
         "schedule": schedule_schema(),
         "launch": launch_schema(),
+        "script": script_schema(),
         "enabled": {
             "type": "boolean",
             "description": "Whether the task runs on its schedule. Left out, true. A task \
                             created off has no next run until it is turned on.",
         },
+        "auto_archive": auto_archive_schema(),
     });
     if with_project {
         properties["project"] = console_project(
@@ -256,7 +345,7 @@ fn create_schema(with_project: bool) -> Value {
              out or null, it is a console task, which starts a console session.",
         );
     }
-    object_schema(properties, &["prompt", "schedule"])
+    object_schema(properties, &["schedule"])
 }
 
 /// `update_scheduled_task` as a console session has it.
@@ -265,9 +354,9 @@ pub(super) const CONSOLE_UPDATE_SCHEDULED_TASK: ToolDef = ToolDef {
     description: concat!(
         "Change a scheduled task of this console. Name only what changes: `project` moves the \
          task to another project of this console, or to the console with null; `launch` replaces \
-         its launch settings whole; `prompt` and `schedule` replace theirs. Every field of the \
-         result is checked, not only the changed ones. Turning the task on or off is \
-         `set_scheduled_task_enabled`. ",
+         its launch settings whole; `prompt`, `schedule`, `script` (null removes it) and \
+         `auto_archive` replace theirs. Every field of the result is checked, not only the changed \
+         ones. Turning the task on or off is `set_scheduled_task_enabled`. ",
         about_tasks!(),
         " ",
         asks_first!(),
@@ -284,10 +373,10 @@ pub(super) const PROJECT_UPDATE_SCHEDULED_TASK: ToolDef = ToolDef {
     name: "update_scheduled_task",
     description: concat!(
         "Change a scheduled task of this project. Name only what changes: `launch` replaces its \
-         launch settings whole; `prompt` and `schedule` replace theirs. The task stays a task of \
-         this project: you cannot move it to another project or to the console. Every field of \
-         the result is checked, not only the changed ones. Turning the task on or off is \
-         `set_scheduled_task_enabled`. ",
+         launch settings whole; `prompt`, `schedule`, `script` (null removes it) and \
+         `auto_archive` replace theirs. The task stays a task of this project: you cannot move it \
+         to another project or to the console. Every field of the result is checked, not only the \
+         changed ones. Turning the task on or off is `set_scheduled_task_enabled`. ",
         about_tasks!(),
         " ",
         asks_first!(),
@@ -303,10 +392,13 @@ fn update_schema(with_project: bool) -> Value {
         "task": task_schema(),
         "prompt": {
             "type": "string",
-            "description": "The new opening task; not blank. Left out, it stays.",
+            "description": "The new opening task; not blank, except for a task whose script's \
+                            `condition` is `never`. Left out, it stays.",
         },
         "schedule": schedule_schema(),
         "launch": launch_schema(),
+        "script": script_schema(),
+        "auto_archive": auto_archive_schema(),
     });
     if with_project {
         properties["project"] = console_project(

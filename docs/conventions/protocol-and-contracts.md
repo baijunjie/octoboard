@@ -48,8 +48,8 @@ bindings). What goes beyond it:
   request holds its read slot for as long as any of its threads read. Where it gives the slot back while it waits on
   the reply queue, its readers pause until the slot is taken back.
 - **Derived state reaches clients as an event of its own carrying the whole record**, replayed inside `snapshot`
-  (console and project state), or, for one session, as a `Session` field the store never reads or writes, filled in by
-  `AppState::wire_session`, through which every `Session` record a client receives passes. Why: every `*_upserted`
+  (console and project state), or, for one record, as a field of it the store never reads or writes, filled in by the
+  one function every send of that record goes through (`AppState::wire_session` for a `Session`). Why: every `*_upserted`
   event carries the whole record, so a field some write path has to fill is blanked at the next upsert. Where the state
   is held is in `docs/conventions/daemon.md`, "State".
 - **A record a form edits reaches clients only through `AppState::publish_settings` (or `broadcast_settings`),
@@ -116,7 +116,9 @@ tolerates) are in `apps/daemon/PROTOCOL.md`, "Versions and compatibility". What 
 - **A capability or switch added to a served type within a generation is read with the meaning released daemons had
   when the field is absent** (for a capability every released provider has, present), so a client connected to an
   older daemon of the same generation never takes an action away. Not: reading `capabilities.owned_accounts === true`,
-  which would hide Add account for every agent against a daemon that predates the field.
+  which would hide Add account for every agent against a daemon that predates the field. Settings get this from the
+  store, which fills a field the daemon did not send from `DEFAULT_SETTINGS`, so a new setting's entry there must be
+  the released daemons' meaning.
 - **Never read a request with `deny_unknown_fields`, and never add a required input within a generation.** A change that
   breaks a released generation raises `GENERATION`; `protocol::compatibility` fails against the last release's snapshot
   in `contracts/protocol/released/` (refreshed by `release:version`) until it does.
@@ -129,7 +131,9 @@ tolerates) are in `apps/daemon/PROTOCOL.md`, "Versions and compatibility". What 
   version once, and later changes before the next release fold into it. A developer database an earlier build brought to
   the amended version is moved aside, never bridged by a second step or a guard that tolerates the missing column.
 - **A version is released once a `desktop-v*` tag is on a commit that carries it**; check the remote's tags
-  (`git ls-remote --tags origin 'desktop-v[0-9]*'`), not only local ones. A prerelease tag counts.
+  (`git ls-remote --tags origin 'desktop-v[0-9]*'`), not only local ones. A prerelease tag counts. A branch that
+  amended an unreleased version in place re-checks this after every catch-up with its target branch: a version found
+  released by then has the in-place changes moved into a new step, with the tag's schema kept as `schema/v{N}.sql`.
 - **After a release, a removed, moved or renamed field or column is bridged by the raised version and its step**, never
   by keeping the old one readable beside the new. A renamed stored value (an enum-like string such as a language tag) is
   bridged the same way: by the raised version's step in the daemon store and in the configuration document, while a

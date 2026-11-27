@@ -23,8 +23,8 @@
 //! - a pinned account's directory as `PI_CODING_AGENT_DIR`.
 //!
 //! A new session's first task is a positional argument after a bare `--`, except one that starts
-//! with `@`, which Pi would read as a file to include: that one is queued as the session's first
-//! message ([`LaunchPlan::first_message`]).
+//! with `@`, which Pi would read as a file to include, or one the command line has no room for:
+//! that one is queued as the session's first message ([`LaunchPlan::first_message`]).
 //!
 //! A new session passes `--session-id`, which opens the working directory's session of that id and
 //! creates it where there is none; a resume passes `--session`, which opens the stored one and
@@ -180,7 +180,7 @@ impl AgentProvider for PiProvider {
 
     /// `--session <id>` for a resume (after `--session-dir` where the record is kept in an earlier
     /// launch's records directory, [`resume_args`]), `--model`, and a new conversation's task as
-    /// the plan gives it ([`task_args`]).
+    /// the plan gives it ([`place_task`]).
     fn bare_plan(&self, spec: &LaunchSpec<'_>) -> super::BarePlan {
         let mut args = Vec::new();
         if let Some(id) = spec.resume_agent_session_id {
@@ -190,8 +190,7 @@ impl AgentProvider for PiProvider {
             args.push("--model".to_string());
             args.push(model.to_string());
         }
-        let (task, first_message) = task_args(spec);
-        args.extend(task);
+        let first_message = place_task(&mut args, spec);
         super::BarePlan {
             args,
             shaped_prompt: None,
@@ -246,8 +245,7 @@ impl AgentProvider for PiProvider {
         args.push("--extension".to_string());
         args.push(extension.to_string_lossy().into_owned());
 
-        let (task, first_message) = task_args(spec);
-        args.extend(task);
+        let first_message = place_task(&mut args, spec);
 
         Ok(LaunchPlan {
             args,
@@ -258,17 +256,20 @@ impl AgentProvider for PiProvider {
     }
 }
 
-/// How a launch gives Pi a new conversation's task, the plan and the bare plan alike: the
-/// arguments, and the session's first message where it is not one. Positional messages start the
-/// first turn and stay interactive; after `--`, so a task that starts with `-` is not read as an
-/// option. One that starts with `@` is read as a file to include even there, and Pi exits where
-/// there is no such file (1.5.2), so it is queued as the session's first message instead: pasted
-/// into the input box it is taken as text. A resume is given no task.
-fn task_args(spec: &LaunchSpec<'_>) -> (Vec<String>, Option<String>) {
+/// How a launch gives Pi a new conversation's task, the plan and the bare plan alike: put last on
+/// `args`, or answered as the session's first message. Positional messages start the first turn
+/// and stay interactive; after `--`, so a task that starts with `-` is not read as an option.
+/// One that starts with `@` is read as a file to include even there, and Pi exits where there is
+/// no such file (1.5.2), so it is queued as the session's first message instead: pasted into the
+/// input box it is taken as text. So is one the command line has no room for beside `args`
+/// ([`super::place_first_task`]). A resume is given no task.
+fn place_task(args: &mut Vec<String>, spec: &LaunchSpec<'_>) -> Option<String> {
     match spec.task.filter(|_| spec.resume_agent_session_id.is_none()) {
-        Some(task) if task.starts_with('@') => (Vec::new(), Some(task.to_string())),
-        Some(task) => (vec!["--".to_string(), task.to_string()], None),
-        None => (Vec::new(), None),
+        Some(task) if task.starts_with('@') => Some(task.to_string()),
+        Some(task) => {
+            super::place_first_task(args, vec!["--".to_string(), task.to_string()], Some(task))
+        }
+        None => None,
     }
 }
 

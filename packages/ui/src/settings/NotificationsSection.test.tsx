@@ -1,35 +1,28 @@
 // @vitest-environment jsdom
 import { act } from "react";
-import { createRoot } from "react-dom/client";
-import { expect, it, onTestFinished, vi } from "vitest";
+import { expect, it, vi } from "vitest";
 
 import type { NotificationCapability, PlatformAdapter } from "../platform";
+import type { Event, Settings } from "../protocol";
+import { DEFAULT_SETTINGS } from "../store";
 import { errorAlerts } from "../components/alerts/errorAlerts";
-import { PlatformProvider } from "../platform/react";
 import { NotificationsSection } from "./NotificationsSection";
 import type { HostFacts } from "../platform/host";
 import { BROWSER_HOST, MAC_HOST, WINDOWS_HOST } from "../test/hosts";
+import { mountHost } from "../test/mountHost";
+import { testDaemon } from "../test/testDaemon";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-/** Mounts the section over a platform with `notifications`. */
-async function mount(notifications: NotificationCapability, host: HostFacts = BROWSER_HOST) {
+/** Mounts the section over a platform with `notifications`, the daemon's settings starting from `settings`. */
+async function mount(notifications: NotificationCapability, host: HostFacts = BROWSER_HOST, settings: Partial<Settings> = {}) {
   const platform: PlatformAdapter = { kind: "tauri", host, notifications };
-  const container = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(container);
-  onTestFinished(() => {
-    act(() => root.unmount());
-    container.remove();
-  });
-  await act(async () => {
-    root.render(
-      <PlatformProvider value={platform}>
-        <NotificationsSection />
-      </PlatformProvider>,
-    );
-  });
+  const request = vi.fn(async (): Promise<Event> => ({ type: "ack", id: null }));
+  const daemon = testDaemon({ state: { settings: { ...DEFAULT_SETTINGS, ...settings } }, request });
+  const container = mountHost(<NotificationsSection />, { platform, daemon });
+  await act(async () => {});
   const buttons = () => [...container.querySelectorAll("button")].map((button) => button.textContent);
-  return { container, buttons };
+  return { container, buttons, request };
 }
 
 const base = {
@@ -82,7 +75,7 @@ it("offers no link to the system's settings where the page asks for the permissi
 
 it("raises an error alert when the system's settings did not open", async () => {
   const cause = "the system did not open the pane";
-  const { container } = await mount({ ...base, openSystemSettings: vi.fn(() => Promise.reject(cause)) });
+  const { container } = await mount({ ...base, openSystemSettings: vi.fn(() => Promise.reject(cause)) }, MAC_HOST);
   await act(async () => {
     container.querySelector("button")!.click();
   });
@@ -90,4 +83,39 @@ it("raises an error alert when the system's settings did not open", async () => 
   expect(raised.title).toBe("Could not open System Settings");
   expect(raised.message).toContain("Open it yourself and choose Notifications.");
   expect(raised.error).toMatchObject({ recovery: "none", cause });
+});
+
+it("shows the Sessions group and the Scheduled tasks group, each switch at the daemon's value: a waiting session's and a failed run's on by default", async () => {
+  const { container } = await mount({ ...base });
+  const groups = [...container.querySelectorAll("section")];
+  expect(groups).toHaveLength(2);
+  expect(groups[0]!.textContent).toContain("Sessions");
+  expect(groups[1]!.textContent).toContain("Scheduled tasks");
+  const switches = [...container.querySelectorAll<HTMLInputElement>("section input[type=checkbox]")].map((toggle) => [toggle.getAttribute("aria-label"), toggle.checked]);
+  expect(switches).toEqual([
+    ["Notify when a session is waiting for you", true],
+    ["Notify when a scheduled task run fails", true],
+    ["Notify when a script's condition is not met", false],
+    ["Notify when a run starts a session", false],
+  ]);
+});
+
+it.each([
+  { label: "Notify when a session is waiting for you", field: "notify_session_waiting", value: false },
+  { label: "Notify when a scheduled task run fails", field: "notify_scheduled_task_failed", value: false },
+  { label: "Notify when a script's condition is not met", field: "notify_scheduled_task_condition_not_met", value: true },
+  { label: "Notify when a run starts a session", field: "notify_scheduled_task_started", value: true },
+])("writes the daemon's setting when the switch $label is pressed", async ({ label, field, value }) => {
+  const { container, request } = await mount({ ...base });
+  await act(async () => {
+    container.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)!.click();
+  });
+  expect(request).toHaveBeenCalledExactlyOnceWith({ type: "update_settings", [field]: value });
+});
+
+it("shows the switches where the platform has no notifications at all, since the daemon holds them for every window", async () => {
+  const daemon = testDaemon({ state: { settings: DEFAULT_SETTINGS } });
+  const container = mountHost(<NotificationsSection />, { platform: { kind: "browser", host: BROWSER_HOST }, daemon });
+  expect(container.textContent).toContain("Notifications are not available here.");
+  expect(container.querySelectorAll("input[type=checkbox]")).toHaveLength(4);
 });

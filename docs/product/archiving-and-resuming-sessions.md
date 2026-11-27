@@ -49,11 +49,13 @@ choice of taking them along (see `docs/product/branch-and-worktree-cleanup.md`).
 *starting* stands: it is archived at once, and its agent's process is ended as soon as it comes up. An archived session
 keeps its pin, if it had one (see "Order of projects and sessions" in `docs/product/order-of-projects-and-sessions.md`).
 
-Besides the user, four things archive a session: its owner, explicitly; a project session's own report saying the work
+Besides the user, five things archive a session: its owner, explicitly; a project session's own report saying the work
 is finished with nothing left open (see "Automatic archiving" in `docs/product/reporting-to-owners.md`); a console
 session or independent project session archiving itself, which it can do only once every session under it is archived
-(see "A session archiving itself" in `docs/product/hub-orchestration.md`); and a handoff to another agent, which
-archives the original once its place has moved (see `docs/product/handing-off-sessions.md`). Each archives that one
+(see "A session archiving itself" in `docs/product/hub-orchestration.md`); a handoff to another agent, which
+archives the original once its place has moved (see `docs/product/handing-off-sessions.md`); and a scheduled task with
+automatic archiving on, which archives a session its run started once that session's first turn ends (see "Archiving
+the sessions a run starts" in `docs/product/scheduled-tasks.md`). Each archives that one
 session and nothing else, except that an owner archiving a coordinator archives it as an owner, under the
 rules below.
 

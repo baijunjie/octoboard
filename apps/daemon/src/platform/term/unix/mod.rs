@@ -43,6 +43,13 @@ pub(super) fn host_facts() -> TermFacts {
     }
 }
 
+/// How much of the host's argument budget (`crate::platform::proc::ARGUMENT_BYTES`) `args` take
+/// as `exec` carries them to the program a terminal starts: each argument's bytes and the NUL
+/// that ends it.
+pub(crate) fn argument_length(args: &[String]) -> usize {
+    args.iter().map(|arg| arg.len() + 1).sum()
+}
+
 /// A PTY's output is the process's own from its first byte.
 #[cfg(test)]
 pub(super) fn host_output_preamble() -> &'static [u8] {

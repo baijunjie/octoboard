@@ -412,10 +412,12 @@ Every session request's dialog behaves as follows:
 - **Text the agent wrote is shown only folded away, and only as written.** A request that carries text its agent wrote
   for the request shows it under what the dialog says, below a handoff's form, in a disclosure that is collapsed to
   begin with: "Brief written by the session" for a `request_session`, "Note written by the session" for a handoff whose
-  call passed a note, and "Prompt written by the session" for a scheduled task create and for an update that changes
-  the task's prompt. Opened, it shows the text exactly as the agent wrote it, as plain text — never as Markdown, and
-  with no links — keeping its whitespace and wrapping long lines anywhere, in a block at most 40% of the window's height
-  that scrolls within itself, with a button that copies the whole text. A request without such text — to resume a
+  call passed a note, "Prompt written by the session" for a scheduled task create and for an update that changes the
+  task's prompt, where the prompt is not blank, and "Script written by the session", below that, for a scheduled task
+  create or update that carries script text (see "The confirmation of a task change" in
+  `docs/product/scheduled-tasks.md`). Opened, it shows the text exactly as the agent wrote it, as plain text — never as
+  Markdown, and with no links — keeping its whitespace and wrapping long lines anywhere, in a block at most 40% of the
+  window's height that scrolls within itself, with a button that copies the whole text. A request without such text — to resume a
   conversation or reopen a session, a switch, a handoff without a note, a request to turn a scheduled task on or off,
   delete it or run it — has no disclosure.
 - **Keyboard focus starts on the dialog itself** rather than on a button, for each request it shows, so Enter answers

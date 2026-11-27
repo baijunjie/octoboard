@@ -64,6 +64,13 @@ impl Store {
             resume_sessions_on_start: read_setting(&conn, "resume_sessions_on_start")?,
             daemon_update_check: read_setting(&conn, "daemon_update_check")?,
             daemon_update_channel: read_daemon_update_channel(&conn)?,
+            notify_session_waiting: read_setting(&conn, "notify_session_waiting")?,
+            notify_scheduled_task_failed: read_setting(&conn, "notify_scheduled_task_failed")?,
+            notify_scheduled_task_condition_not_met: read_setting(
+                &conn,
+                "notify_scheduled_task_condition_not_met",
+            )?,
+            notify_scheduled_task_started: read_setting(&conn, "notify_scheduled_task_started")?,
             default_clone_dir: clone_dir_or_built_in(read_setting(&conn, "default_clone_dir")?),
             accounts: read_accounts(&conn)?,
             account_order: read_account_order(&conn)?,
@@ -376,6 +383,10 @@ bool_settings! {
     resume_sessions_on_start, set_resume_sessions_on_start;
     keep_awake, set_keep_awake;
     daemon_update_check, set_daemon_update_check;
+    notify_session_waiting, set_notify_session_waiting;
+    notify_scheduled_task_failed, set_notify_scheduled_task_failed;
+    notify_scheduled_task_condition_not_met, set_notify_scheduled_task_condition_not_met;
+    notify_scheduled_task_started, set_notify_scheduled_task_started;
     allow_remote_access, set_allow_remote_access;
     allow_browser_access, set_allow_browser_access;
 }
@@ -790,6 +801,34 @@ mod tests {
                 read: |settings| settings.resume_sessions_on_start,
                 get: Store::resume_sessions_on_start,
                 set: Store::set_resume_sessions_on_start,
+            },
+            Setting {
+                column: "notify_session_waiting",
+                default: true,
+                read: |settings| settings.notify_session_waiting,
+                get: Store::notify_session_waiting,
+                set: Store::set_notify_session_waiting,
+            },
+            Setting {
+                column: "notify_scheduled_task_failed",
+                default: true,
+                read: |settings| settings.notify_scheduled_task_failed,
+                get: Store::notify_scheduled_task_failed,
+                set: Store::set_notify_scheduled_task_failed,
+            },
+            Setting {
+                column: "notify_scheduled_task_condition_not_met",
+                default: false,
+                read: |settings| settings.notify_scheduled_task_condition_not_met,
+                get: Store::notify_scheduled_task_condition_not_met,
+                set: Store::set_notify_scheduled_task_condition_not_met,
+            },
+            Setting {
+                column: "notify_scheduled_task_started",
+                default: false,
+                read: |settings| settings.notify_scheduled_task_started,
+                get: Store::notify_scheduled_task_started,
+                set: Store::set_notify_scheduled_task_started,
             },
         ];
 

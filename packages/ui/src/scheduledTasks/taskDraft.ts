@@ -1,4 +1,4 @@
-import type { Schedule, ScheduledTask, ScheduledTaskLaunch } from "../protocol";
+import type { Schedule, ScheduledTask, ScheduledTaskLaunch, ScheduledTaskScript } from "../protocol";
 import { sameValue } from "../values/sameValue";
 import { sameLaunchSettings, type TaskFields } from "./taskFields";
 
@@ -11,6 +11,9 @@ export interface TaskSave {
   prompt?: string;
   schedule?: Schedule;
   enabled?: boolean;
+  autoArchive?: boolean;
+  /** The script step, `null` where it is removed. */
+  script?: ScheduledTaskScript | null;
 }
 
 /** The fields each part of a save is made from; the launch's agent, account and settings are the pickers'
@@ -21,6 +24,8 @@ const PART_FIELDS: { [Part in keyof TaskSave]-?: (keyof TaskFields)[] } = {
   prompt: ["prompt"],
   schedule: ["kind", "runAt", "minute", "day", "time", "days"],
   enabled: ["enabled"],
+  autoArchive: ["autoArchive"],
+  script: ["scriptKind", "scriptText", "scriptPath", "scriptArgs", "scriptCondition", "scriptTimeout", "scriptTimeoutUnit"],
 };
 
 /** The values of `fields` that the parts `save` holds were made from. */
@@ -32,7 +37,7 @@ export function fieldsSaved(fields: TaskFields, save: TaskSave): Partial<TaskFie
 /** `task` as it is once the parts `save` holds are stored over it. */
 export function withSave(task: ScheduledTask, save: TaskSave | undefined): ScheduledTask {
   if (!save) return task;
-  const { target, launch, prompt, schedule, enabled } = save;
+  const { target, launch, prompt, schedule, enabled, autoArchive, script } = save;
   return {
     ...task,
     ...(target?.console_id !== undefined && { console_id: target.console_id }),
@@ -41,6 +46,8 @@ export function withSave(task: ScheduledTask, save: TaskSave | undefined): Sched
     ...(prompt !== undefined && { prompt }),
     ...(schedule && { schedule }),
     ...(enabled !== undefined && { enabled }),
+    ...(autoArchive !== undefined && { auto_archive: autoArchive }),
+    ...(script !== undefined && { script }),
   };
 }
 

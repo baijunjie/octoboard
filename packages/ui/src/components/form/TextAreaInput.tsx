@@ -20,6 +20,7 @@ export function TextAreaInput({
   rows = 6,
   errorMessage,
   characterLimit,
+  code = false,
   onBlur,
 }: {
   label: string;
@@ -31,6 +32,9 @@ export function TextAreaInput({
   rows?: number;
   errorMessage?: string;
   characterLimit?: number;
+  /** The text is code: set in the monospace face and, once there is any, read left to right whatever the UI's direction;
+   * the placeholder, which is prose, follows the UI's. */
+  code?: boolean;
   /** Called as the field loses focus. */
   onBlur?: () => void;
 }): React.ReactElement {
@@ -38,7 +42,7 @@ export function TextAreaInput({
   return (
     <TextField fullWidth variant="secondary" value={value} onChange={onChange} onBlur={onBlur} disabled={isDisabled} invalid={invalid}>
       <Label>{label}</Label>
-      <TextArea rows={rows} placeholder={placeholder} />
+      <TextArea rows={rows} placeholder={placeholder} code={code} dir={code && value ? "ltr" : undefined} />
       <TextFieldDescription value={value} characterLimit={characterLimit} description={description} />
       <FieldErrorMessage>
         {invalid ? errorMessage : null}

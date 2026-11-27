@@ -428,10 +428,23 @@ describe("what is found by name only or as a whole", () => {
     expect(shownEntries().length).toBeLessThan(entries().length);
   });
 
-  it("finds the notifications row by its name", async () => {
+  it("finds the system notifications row by its name, apart from the Sessions switch of the same words", async () => {
     await open({ section: "general" });
+    await search("system notifications");
+    expect(tabNames()).toEqual(["Notifications, 1 matching setting"]);
     await search("waiting for you");
     expect(tabNames()).toEqual(["Notifications, 1 matching setting"]);
+  });
+
+  it("finds a scheduled task notification switch by its name or by its group's, within the Notifications section", async () => {
+    await open({ section: "general" });
+    await search("condition is not met");
+    expect(tabNames()).toEqual(["Notifications, 1 matching setting"]);
+    await search("scheduled tasks");
+    const notifications = tabs().find((tab) => (tab.getAttribute("aria-label") ?? "").startsWith("Notifications"));
+    expect(notifications?.getAttribute("aria-label")).toBe("Notifications, 3 matching settings");
+    await search("sessions");
+    expect(shownEntries()).toContain("notify_session_waiting");
   });
 
   it("finds the agent accounts as one block, by Agents and by the section's name", async () => {

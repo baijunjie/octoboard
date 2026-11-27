@@ -64,6 +64,26 @@ pub fn command_runner(_dialect: Dialect) -> ShellCommand {
     }
 }
 
+/// The shell that runs a user's script text, the text to follow its arguments: the user's login
+/// shell, started as a command runner. Not as a login shell: the environment a script runs with is
+/// the login shell's snapshot, which a second login would only read again.
+pub fn script_shell() -> ShellCommand {
+    ShellCommand {
+        program: login_shell().program,
+        args: vec!["-c".into()],
+    }
+}
+
+/// [`script_shell`] as a test runs script text with: `/bin/sh`, so that what a test's script does
+/// does not depend on the login shell of the machine it runs on.
+#[cfg(test)]
+pub fn test_script_shell() -> ShellCommand {
+    ShellCommand {
+        program: PathBuf::from("/bin/sh"),
+        args: vec!["-c".into()],
+    }
+}
+
 /// The language of the shell that runs a hook command an agent registers by the path of a script
 /// ([`script_command`](super::script_command)): `sh`.
 pub fn hook_dialect() -> Dialect {
@@ -231,6 +251,13 @@ mod tests {
     #[test]
     fn the_login_shell_is_started_as_one() {
         assert_eq!(login_shell().args, ["-l"]);
+    }
+
+    #[test]
+    fn a_script_runs_in_the_login_shell_as_a_command_runner() {
+        let shell = script_shell();
+        assert_eq!(shell.program, login_shell().program);
+        assert_eq!(shell.args, ["-c"]);
     }
 
     #[test]

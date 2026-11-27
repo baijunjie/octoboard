@@ -2,8 +2,9 @@ import type { ConnectionState } from "../daemon-client";
 import { accountQuotaOf } from "../accounts/accountQuotaOf";
 import { accountKey, loginIsActive } from "../accounts/accountRecords";
 import { sameValue } from "../values/sameValue";
-import { type AccountLogin, type AccountQuota, type AccountSharing, type Agent, type AgentCliStatus, type Event, type Page, type Project, type QueuedMessage, type ScheduledTask, type ScheduledTaskRun, type ShellTerminal } from "../protocol";
+import { type AccountLogin, type AccountQuota, type AccountSharing, type Agent, type AgentCliStatus, type Event, type Page, type Project, type QueuedMessage, type ScheduledTask, type ScheduledTaskRun, type Settings, type ShellTerminal } from "../protocol";
 import { CODE } from "../errors/codes";
+import { DEFAULT_SETTINGS } from "./defaultSettings";
 import type { PageSubmission, State, TrustPrompt } from "./state";
 import { sessionRequestOf, withRequest } from "./sessionRequests";
 import { standingNoticeSession } from "./standingNotices";
@@ -78,6 +79,13 @@ function keepSameQuotas(previous: AccountQuota[], quotas: AccountQuota[]): Accou
     const held = accountQuotaOf(previous, quota.agent, quota.account);
     return held !== undefined && sameValue(held, quota) ? held : quota;
   });
+}
+
+/** The settings a daemon sent with each field it did not send taken from `DEFAULT_SETTINGS`: a daemon of the same
+ * generation that predates a setting sends none of it, and the store holds exactly what it is given (see "Versions and
+ * compatibility" in docs/conventions/protocol-and-contracts.md). */
+function withDefaults(settings: Settings): Settings {
+  return { ...DEFAULT_SETTINGS, ...settings };
 }
 
 /** `next` with each field the value `previous` already holds when it is the same data, or `previous` itself when every
@@ -246,7 +254,7 @@ export function reducer(state: State, action: Action): State {
             trustedDirectories: event.trusted_directories,
             sessionRequests: [],
             gitStatuses: keepSame(state.gitStatuses, event.git_statuses, (s) => s.project),
-            settings: keepSameFields(state.settings, event.settings),
+            settings: keepSameFields(state.settings, withDefaults(event.settings)),
             providers: sameValue(state.providers, event.providers) ? state.providers : event.providers,
             agentAvailability: new Map(event.agent_availability.map((a) => [a.agent, a])),
             agentCliStatuses: keepSame(state.agentCliStatuses, event.agent_cli_statuses, (s) => s.agent),
@@ -538,7 +546,7 @@ export function reducer(state: State, action: Action): State {
           return { ...state, shellTerminals };
         }
         case "settings_updated": {
-          const settings = keepSameFields(state.settings, event.settings);
+          const settings = keepSameFields(state.settings, withDefaults(event.settings));
           return settings === state.settings ? state : { ...state, settings };
         }
         case "keep_awake_held_updated":

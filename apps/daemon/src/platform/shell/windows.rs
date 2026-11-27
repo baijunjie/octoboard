@@ -295,6 +295,19 @@ pub fn command_runner(dialect: Dialect) -> ShellCommand {
     }
 }
 
+/// The shell that runs a user's script text, the text to follow its arguments: PowerShell, else
+/// what [`command_runner`] falls back to.
+pub fn script_shell() -> ShellCommand {
+    command_runner(Dialect::PowerShell)
+}
+
+/// [`script_shell`] as a test runs script text with: the same, PowerShell being what the host
+/// has whoever runs the test.
+#[cfg(test)]
+pub fn test_script_shell() -> ShellCommand {
+    script_shell()
+}
+
 /// Git for Windows' `bash.exe`: in its default install location, else beside the `git.exe` on the
 /// `PATH`. Not a `bash.exe` found on the `PATH`, which is the WSL launcher in `System32`.
 fn git_bash() -> Option<PathBuf> {

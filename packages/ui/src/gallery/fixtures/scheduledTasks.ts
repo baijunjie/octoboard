@@ -1,8 +1,9 @@
 import { SAMPLE, minutesAgo, sessionOf, snapshotState } from "../../fixtures/builders";
 import { describing, type Ui } from "../../fixtures/interact";
 import { lastOccurrence, scheduledRunOf, scheduledTaskOf } from "../../fixtures/scheduledTaskBuilders";
-import type { Schedule, ScheduledTask, ScheduledTaskRun } from "../../protocol";
+import type { Schedule, ScheduledTask, ScheduledTaskRun, ScheduledTaskScript, ScriptOutcome } from "../../protocol";
 import { weekdayName } from "../../scheduledTasks/scheduleText";
+import { taskName } from "../../scheduledTasks/taskName";
 import type { Scenario } from "../scenario";
 import { production, staging } from "./remoteDaemons";
 
@@ -246,6 +247,95 @@ const PLAIN_RUNS: ScheduledTaskRun[] = [
   ),
 ];
 
+/** A script step as the daemon stores it. */
+const inlineScript = (text: string, condition: ScheduledTaskScript["condition"], timeout_seconds: number): ScheduledTaskScript => ({ source: { kind: "inline", text }, condition, timeout_seconds });
+
+/** The script outcome of a run whose script exited, with what it wrote; `held` is whether the task's condition held. */
+function exitedScript(code: number, held: boolean, stdout: string, stderr = "", cut: { stdout?: boolean; stderr?: boolean } = {}): ScriptOutcome {
+  return { end: { kind: "exited", code }, stdout_tail: stdout, stderr_tail: stderr, stdout_cut: cut.stdout ?? false, stderr_cut: cut.stderr ?? false, condition_held: held };
+}
+
+/** A task that checks the disk before it starts a session, and is running: its script is executing at the moment. It
+ * archives its sessions as they finish, and its prompt is the session's opening task. */
+const DISK_TASK = scheduledTaskOf("t-disk", console_.id, {
+  project_id: api.id,
+  launch: { title: "Disk space check", compatibility: {} },
+  prompt: "Find what filled the disk and list what is safe to delete.",
+  schedule: { kind: "hourly", minute: 5 },
+  auto_archive: true,
+  script_running: true,
+  script: inlineScript("df -h / | awk 'NR == 2 && $5+0 > 90 { print $5 \" used\" }'", "stdout_not_empty", 600),
+  last_run_at: minutesAgo(25),
+});
+
+/** A task with no name and no prompt, which only runs its script (a file with arguments) and starts no session, so the
+ * script's file names it. */
+const NIGHTLY_TASK = scheduledTaskOf("t-nightly", console_.id, {
+  project_id: web.id,
+  prompt: "",
+  schedule: { kind: "daily", time: { hour: 3, minute: 0 } },
+  script: { source: { kind: "file", path: "/usr/local/bin/rotate-logs", args: ["--keep", "14", "--compress"] }, condition: "never", timeout_seconds: 90 },
+});
+
+/** A task whose script decides whether the session starts, with runs of each kind its script can come to. */
+const WATCH_TASK = scheduledTaskOf("t-watch", console_.id, {
+  project_id: web.id,
+  launch: { title: "Failing services watch", compatibility: {} },
+  prompt: "Look into the services the script named and report what is failing.",
+  schedule: { kind: "hourly", minute: 0 },
+  script: inlineScript("./scripts/failing-services.sh", "stdout_not_empty", 120),
+  last_run_at: minutesAgo(12),
+});
+
+const WATCH_OUTPUT = Array.from({ length: 6 }, (_, index) => `checked service ${index + 16} of 22: healthy`).concat("checked service 22 of 22: search-api is not answering").join("\n") + "\n";
+
+/** What the watch task's runs hold, most recent first: a script whose condition was not met (the latest, so the header's
+ * Last run says it too), a session started after a script that wrote to both streams and was cut, a script that timed
+ * out with some output, and one that could not be started. */
+const WATCH_RUNS: ScheduledTaskRun[] = [
+  scheduledRunOf("r-watch-quiet", "t-watch", 12, { kind: "condition_not_met", script: exitedScript(0, false, "") }, { trigger: "scheduled", due_at: minutesAgo(12) }),
+  scheduledRunOf(
+    "r-watch-started",
+    "t-watch",
+    72,
+    { kind: "started", session: "s-watch-1", started_independent: false, script: exitedScript(0, true, WATCH_OUTPUT, "warning: the status page answered slowly\n", { stdout: true }) },
+    { trigger: "scheduled", due_at: minutesAgo(72) },
+  ),
+  scheduledRunOf(
+    "r-watch-timeout",
+    "t-watch",
+    132,
+    {
+      kind: "failed",
+      code: "script_timed_out",
+      params: { timeout_seconds: "120" },
+      message: "the script did not finish within 120 seconds",
+      script: { end: { kind: "timed_out" }, stdout_tail: "checked service 1 of 22: healthy\nchecked service 2 of 22: healthy\n", stderr_tail: "", stdout_cut: false, stderr_cut: false, condition_held: false },
+    },
+    { trigger: "scheduled", due_at: minutesAgo(132) },
+  ),
+  scheduledRunOf(
+    "r-watch-missing",
+    "t-watch",
+    192,
+    {
+      kind: "failed",
+      code: "script_could_not_start",
+      params: {},
+      message: "the script could not be started",
+      script: { end: { kind: "could_not_start", message: "failed to start ./scripts/failing-services.sh: No such file or directory (os error 2)" }, stdout_tail: "", stderr_tail: "", stdout_cut: false, stderr_cut: false, condition_held: false },
+    },
+    { trigger: "run_now" },
+  ),
+];
+
+/** The window the script scenarios open on: the console and projects, with the session the started run opened. */
+const scriptState = snapshotState({
+  consoles: [console_],
+  projects: [web, api],
+  sessions: [consoleSession, sessionOf("s-watch-1", console_.id, web.id, "Failing services watch", "idle", { bound_to: consoleSession.id, started_at: minutesAgo(72) })],
+});
+
 /** Closes the sidebar's drawer that pressing the rail button leaves up in a narrow window, which would hide the page the
  * scenario shows; a docked sidebar is left alone. */
 const closeDrawer = (ui: Ui) => ui.closeDrawer();
@@ -264,7 +354,7 @@ const showPage = (ui: Ui) => ui.press(describing("the rail's Scheduled tasks but
 const scrollToSchedule = (id: string) => (ui: Ui) => ui.scrollRegion(rowOf(id), 100_000);
 
 /** The name a task's row in the sidebar goes by. */
-const rowOf = (id: string): string => ([...TASKS, NEWER_KIND_TASK].find((task) => task.id === id)!.launch.title ?? "");
+const rowOf = (id: string): string => taskName([...TASKS, NEWER_KIND_TASK, DISK_TASK, NIGHTLY_TASK, WATCH_TASK].find((task) => task.id === id)!, "unix");
 
 export const scheduledTasksScenarios: Scenario[] = [
   {
@@ -273,7 +363,7 @@ export const scheduledTasksScenarios: Scenario[] = [
     category: "normal",
     title: "Scheduled tasks page with several tasks",
     description:
-      "The rail's Scheduled tasks button, directly above Remote devices, is drawn as the current item while the page shows, and no console avatar button is drawn as the current one (no filled circle behind an avatar); it carries a green badge reading 8, the tasks that are enabled (nine are listed and Nightly backup check is off). The sidebar lists the tasks, oldest first, one row of two lines each, with no icons: the name (the first line of the prompt for the one with no name), then the schedule in short form and the name of what the task starts (\"Mon, Wed, Fri 9:30 AM · Web app\", \"Daily 8:00 AM\", \"Hourly :15\", \"Monthly, day 31 9:00 AM\", a date for the one-off, \"Manual\"), fading at its end, and at the line's end a one-unit countdown to the next run (\"in 2 hr\", whose tooltip is the exact next run time) or Off for the one that is off. The long name is cut at the row's end. The first, a project task that reports to the console session, is selected: the header is its name and Run now, which stays beside a long name, then a quiet line of the target's icon and name and the schedule in words; below it one card holds two figures, Next run (the countdown over its time) and Last run (the time ago with an outcome mark, over its time); then two tabs, Settings (selected) and Run history: the Session card (Console and Project side by side, Name, Agent and account, Report to, Prompt, which shows an example as its placeholder, and the Advanced settings), the Schedule card (the kind and the fields it needs in one row where the area is wide, and stacked where it is narrow; Enabled below) and the Delete card, with Save and Revert (disabled until something changes) pinned in a bar at the bottom of the area that stays in view while the form scrolls. Choose a narrow width to see the sidebar become a drawer.",
+      "The rail's Scheduled tasks button, directly above Remote devices, is drawn as the current item while the page shows, and no console avatar button is drawn as the current one (no filled circle behind an avatar); it carries a green badge reading 8, the tasks that are enabled (nine are listed and Nightly backup check is off). The sidebar lists the tasks, oldest first, one row of two lines each, with no icons: the name (the first line of the prompt for the one with no name), then the schedule in short form and the name of what the task starts (\"Mon, Wed, Fri 9:30 AM · Web app\", \"Daily 8:00 AM\", \"Hourly :15\", \"Monthly, day 31 9:00 AM\", a date for the one-off, \"Manual\"), fading at its end, and at the line's end a one-unit countdown to the next run (\"in 2 hr\", whose tooltip is the exact next run time) or Off for the one that is off. The long name is cut at the row's end. The first, a project task that reports to the console session, is selected: the header is its name and Run now, which stays beside a long name, then a quiet line of the target's icon and name and the schedule in words; below it one card holds two figures, Next run (the countdown over its time) and Last run (the time ago with an outcome mark, over its time); then two tabs, Settings (selected) and Run history: the Session card (Console and Project side by side, Name, Agent and account, Report to, Prompt, which shows an example as its placeholder, the Advanced settings, and last the switch Archive sessions automatically, off), the Script card (only Source, set to None, as this task has no script), the Schedule card (the kind and the fields it needs in one row where the area is wide, and stacked where it is narrow; Enabled below) and the Delete card, with Save and Revert (disabled until something changes) pinned in a bar at the bottom of the area that stays in view while the form scrolls. Choose a narrow width to see the sidebar become a drawer.",
     state,
     desktopApp: true,
     remoteDaemons: { entries: [staging, production] },
@@ -365,6 +455,51 @@ export const scheduledTasksScenarios: Scenario[] = [
   },
 
   {
+    id: "scheduled-tasks-script",
+    group: GROUP,
+    category: "normal",
+    title: "Scheduled task with a script that is running",
+    description:
+      "Disk space check selected while its script is executing: its row in the sidebar carries a small spinner after the name (its tooltip says Running), and the header has a Running badge with a spinner after the name. Below, the Settings view (scroll down): the Session card now ends with the switch Archive sessions automatically, on, with its explanation; the new Script card sits between Session and Schedule: Source reads Script text and the script is in a monospace field, then Start a session (When standard output is not empty) and Timeout as a number beside its unit (10 and Minutes; where the card is narrow they stack). The second task in the sidebar has no name and no prompt, so its row is named by its script's file.",
+    state: scriptState,
+    scheduledTasks: { tasks: [DISK_TASK, NIGHTLY_TASK] },
+    steps: [showPage, closeDrawer],
+  },
+
+  {
+    id: "scheduled-tasks-script-file",
+    group: GROUP,
+    category: "normal",
+    title: "Scheduled task that only runs a script file",
+    description:
+      "A task with no name, no prompt and a script condition of Never, which runs the script and starts no session: it is named by its script's file (rotate-logs) in the sidebar and as the page's heading. In its Settings view the Prompt is empty and its explanation says it is optional when the script never starts a session; the Script card (scroll down) has Source File, the File path (monospace, left to right) and the Arguments field with one argument to a line, then Start a session (Never, only run the script) and a Timeout of 90 Seconds.",
+    state: scriptState,
+    scheduledTasks: { tasks: [DISK_TASK, NIGHTLY_TASK] },
+    steps: [showPage, closeDrawer, (ui) => ui.press(rowOf("t-nightly")), (ui) => ui.scrollRegion(rowOf("t-nightly"), 900)],
+  },
+
+  {
+    id: "scheduled-tasks-runs-script",
+    group: GROUP,
+    category: "normal",
+    title: "Run history of a task with a script",
+    description:
+      "The Run history view of Failing services watch, whose runs each say what the script came to. Most recent first: a run whose script exited with code 0 and wrote nothing, so its condition was not met: a muted minus mark and Condition not met, no session started, with no output to open, and the header's Last run shows the same muted mark; a run that started a session, its script line (The script exited with code 0 · Condition met) and its Script output opened, with Standard output (a note says earlier output was cut, then the last lines) and Standard error in separate bounded blocks; a run that failed because the script timed out, with Could not start a session, Details, The script timed out and a folded Script output with the output so far; a run that failed because the script could not be started, with its reason opened under Why it could not start.",
+    state: scriptState,
+    scheduledTasks: { tasks: [WATCH_TASK], runs: { "t-watch": WATCH_RUNS } },
+    steps: [
+      showPage,
+      closeDrawer,
+      (ui) => ui.press(ui.t("scheduledTasks.view.runs")),
+      // The first of the two disclosures of this name is the started run's, the more recent.
+      (ui) => ui.press(ui.t("scheduledTasks.runs.script.output")),
+      (ui) => ui.press(ui.t("scheduledTasks.runs.script.reason")),
+      // Pressing a disclosure scrolls the page to it; back to the top, where the header and the latest run are.
+      (ui) => ui.scrollRegion(rowOf("t-watch"), 0),
+    ],
+  },
+
+  {
     id: "scheduled-tasks-zone",
     group: GROUP,
     category: "normal",
@@ -394,7 +529,7 @@ export const scheduledTasksScenarios: Scenario[] = [
     category: "normal",
     title: "New scheduled task form",
     description:
-      "New scheduled task in the sidebar's header opens the blank form under its own title, with no task selected in the sidebar: the Name field has focus, Console is the current console and Project is None (console session), the schedule is every day at 9:00 (the Time field is the application's own segmented field) and Enabled is on. Changing the schedule to a one-off shows the application's date and time field, whose calendar opens in a popover. Save and Cancel are pinned in a bar at the bottom, with no tabs, no run history and no Delete card. Choosing a project in Project adds Report to; choosing another console puts Project back to None.",
+      "New scheduled task in the sidebar's header opens the blank form under its own title, with no task selected in the sidebar: the Name field has focus, Console is the current console and Project is None (console session), the schedule is every day at 9:00 (the Time field is the application's own segmented field) and Enabled is on. Changing the schedule to a one-off shows the application's date and time field, whose calendar opens in a popover. Save and Cancel are pinned in a bar at the bottom, with no tabs, no run history and no Delete card; the Script card below Session holds Source set to None alone. Choosing a project in Project adds Report to; choosing another console puts Project back to None.",
     state,
     scheduledTasks: { tasks: TASKS },
     steps: [showPage, (ui) => ui.press(ui.t("scheduledTasks.new"))],
@@ -476,7 +611,7 @@ export const scheduledTasksScenarios: Scenario[] = [
     category: "exceptional",
     title: "New scheduled task form with invalid fields",
     description:
-      "The blank form after its schedule was set to every week with Monday, the day it starts on, unchecked, and Save was pressed with the Prompt blank: each invalid field shows its own error under it (Enter a prompt; Choose at least one day) and focus is on the first, the Prompt. Save stays enabled, since it is the press that reports what is wrong. A field that is only edited shows its error when it is left.",
+      "The blank form after its schedule was set to every week with Monday, the day it starts on, unchecked, the Script card's Source set to Script text with the text left blank, and Save was pressed with the Prompt blank: each invalid field shows its own error under it (Enter a prompt; Enter the script, in the Script card below; Choose at least one day, in the Schedule card) and focus is on the first, the Prompt. Save stays enabled, since it is the press that reports what is wrong. A field that is only edited shows its error when it is left.",
     state,
     scheduledTasks: { tasks: TASKS },
     steps: [
@@ -486,6 +621,9 @@ export const scheduledTasksScenarios: Scenario[] = [
       (ui) => ui.press(ui.t("scheduledTasks.schedule.daily")),
       (ui) => ui.press(ui.t("scheduledTasks.schedule.weekly")),
       (ui) => ui.press(weekdayName(ui.language, "monday", "long")),
+      // The Script card's Source picker is named by its value, None; the script text is left blank.
+      (ui) => ui.press(ui.t("scheduledTasks.form.script.kind.none")),
+      (ui) => ui.press(ui.t("scheduledTasks.form.script.kind.inline")),
       (ui) => ui.press(ui.t("common.save")),
     ],
   },

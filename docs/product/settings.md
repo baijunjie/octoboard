@@ -144,10 +144,10 @@ While Settings is open everything under it stays as it was, the conversation vie
 
 ## Group headings
 
-A section whose rows fall into groups — General, Git, Access and Keyboard shortcuts — heads each group
+A section whose rows fall into groups — General, Git, Access, Notifications and Keyboard shortcuts — heads each group
 with a heading of its own, and orders its groups by how often each is used, most frequent first (the Access
 groups by where each is used instead: This computer's browser, Other computers, Key). A row of no group — General's
-Language — comes first, above the groups. Once the section is scrolled far enough for a group's heading to reach the top of the section's
+Language, Notifications' System notifications row — comes first, above the groups. Once the section is scrolled far enough for a group's heading to reach the top of the section's
 area, the heading stays pinned there, opaque, and the group's rows scroll beneath it, until the next group's heading
 arrives and pushes it out; the top fade then begins below the pinned heading (see "The edge that hides content fades" in
 `docs/product/scrolling-surfaces.md`).
@@ -178,7 +178,7 @@ A row's switch whose value the daemon holds saves when it is turned, on its own:
 start**, **Prevent sleep** and **Close idle terminals when closing the panel**; in Git, **Automatically pull
 repositories**, **Squash commits before delivery**, **Rebase before delivery** and **Revert gate**; in Agent accounts,
 **Automatically select an account**, **Automatically switch accounts at the usage limit** and **Start usage windows
-automatically**; the seven of Agent behavior; in Memory, **Let sessions share Octoboard's memory**; in Cleanup, **Automatically delete archived sessions whose conversation
+automatically**; the seven of Agent behavior; in Memory, **Let sessions share Octoboard's memory**; the four of Notifications' Sessions and Scheduled tasks groups; in Cleanup, **Automatically delete archived sessions whose conversation
 is gone**; and, in a browser open on a daemon that updates itself, Updates' **Check for updates automatically**. The
 switch always shows the value the daemon has stored, which every window shares: it moves when that value changes, not
 on the press itself. Once a press has sent a save, further presses are ignored until the stored value shows
@@ -306,8 +306,10 @@ both ways in share. What the section shows, and what each row does, are in `docs
 
 ## Notifications
 
-Whether Octoboard may show a system notification when a session starts waiting for the user. What the section shows
-and offers in each client is in `docs/product/notification-settings.md`.
+Whether Octoboard may show a system notification at all, in the **System notifications** row; in the **Sessions**
+group, a switch for whether a session that starts waiting for the user raises one; and, in the **Scheduled tasks** group,
+three switches for which outcomes of a scheduled task's run raise one. What the section shows and offers in each client, and what each switch does, are in
+`docs/product/notification-settings.md`.
 
 ## Keyboard shortcuts
 

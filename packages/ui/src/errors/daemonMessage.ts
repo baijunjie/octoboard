@@ -6,6 +6,7 @@ import { sessionDisplayTitle } from "../sessions/sessionLabel";
 import { countdown, quotaWindowPhrase, type QuotaNaming } from "../accounts/quotaFormat";
 import type { Language } from "../i18n/languages";
 import { hostPathsOf } from "../format/hostPath";
+import { timeoutWords } from "../format/duration";
 import { droppedFileEntries, droppedFilesText } from "./droppedFileEntries";
 import { leftBranchesText, leftBranchGroups, leftBranchItems } from "./branchCleanupItems";
 import { providerLabel } from "../agents/providers";
@@ -207,6 +208,8 @@ export function daemonParams<V = never>(
   // A count arrives as text; as a number it selects the singular or plural wording.
   if (/^\d+$/.test(all.count ?? "")) shown.count = Number(all.count);
   if ((code === CODE.account_in_use || code === CODE.account_has_running_sessions) && /^\d+$/.test(all.sessions ?? "")) shown.count = Number(all.sessions);
+  // The timeout a script was stopped at, in the unit that holds it in whole numbers ("10 minutes").
+  if (code === CODE.script_timed_out && /^\d+$/.test(all.timeout_seconds ?? "")) shown.timeout = timeoutWords(language, Number(all.timeout_seconds));
   if (code === CODE.field_too_long && /^\d+$/.test(all.limit ?? "")) shown.limit = Number(all.limit);
   if ((code === CODE.dropped_file_too_large || code === CODE.dropped_file_images_only) && /^\d+$/.test(all.limit_mib ?? "")) shown.limit_mib = Number(all.limit_mib);
   // Where a refused regular expression fails, as the 1-based character it is shown as. The daemon's `offset` counts

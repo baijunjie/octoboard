@@ -210,6 +210,9 @@ it("renders App when a form comes to hold changes and when they go, and not for 
     updated_at: 1,
     next_run_at: null,
     last_run_at: null,
+    auto_archive: false,
+    script: null,
+    script_running: false,
     run_sessions: [],
   };
   mountApp({ scheduledTasks: new Map([[task.id, task]]), scheduledTaskRuns: new Map([[task.id, []]]) });
@@ -242,6 +245,9 @@ it("does not render App when a save starts, and renders it no more than twice wh
     updated_at: 1,
     next_run_at: null,
     last_run_at: null,
+    auto_archive: false,
+    script: null,
+    script_running: false,
     run_sessions: [],
   };
   let answerSave!: () => void;

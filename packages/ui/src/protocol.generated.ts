@@ -5496,6 +5496,10 @@ export type Request = {
   resume_sessions_on_start?: boolean,
   daemon_update_check?: boolean,
   daemon_update_channel?: DaemonUpdateChannel,
+  notify_session_waiting?: boolean,
+  notify_scheduled_task_failed?: boolean,
+  notify_scheduled_task_condition_not_met?: boolean,
+  notify_scheduled_task_started?: boolean,
   /**
    * A blank value goes back to the built-in default.
    */
@@ -5783,12 +5787,23 @@ export type Request = {
    * Absent is every launch setting left to its default.
    */
   launch?: ScheduledTaskLaunch,
+  /**
+   * May be blank only for a task whose script's condition is `never`.
+   */
   prompt: string,
   schedule: Schedule,
   /**
    * Absent is true. A task created with false has no next run until it is turned on.
    */
   enabled?: boolean,
+  /**
+   * Absent is false: the sessions the task's runs start are left in the sidebar.
+   */
+  auto_archive?: boolean,
+  /**
+   * Absent makes a task whose runs start the session at once.
+   */
+  script?: ScheduledTaskScript,
 }
   | {
   "type": "update_scheduled_task",
@@ -5806,6 +5821,12 @@ export type Request = {
   launch?: ScheduledTaskLaunch,
   prompt?: string,
   schedule?: Schedule,
+  auto_archive?: boolean,
+  /**
+   * Absent leaves the script step alone; a value replaces it whole; an explicit `null`
+   * clears it.
+   */
+  script?: ScheduledTaskScript | null,
 }
   | {
   "type": "set_scheduled_task_enabled",
@@ -6713,6 +6734,10 @@ export type RequestBody = {
   resume_sessions_on_start?: boolean,
   daemon_update_check?: boolean,
   daemon_update_channel?: DaemonUpdateChannel,
+  notify_session_waiting?: boolean,
+  notify_scheduled_task_failed?: boolean,
+  notify_scheduled_task_condition_not_met?: boolean,
+  notify_scheduled_task_started?: boolean,
   /**
    * A blank value goes back to the built-in default.
    */
@@ -7000,12 +7025,23 @@ export type RequestBody = {
    * Absent is every launch setting left to its default.
    */
   launch?: ScheduledTaskLaunch,
+  /**
+   * May be blank only for a task whose script's condition is `never`.
+   */
   prompt: string,
   schedule: Schedule,
   /**
    * Absent is true. A task created with false has no next run until it is turned on.
    */
   enabled?: boolean,
+  /**
+   * Absent is false: the sessions the task's runs start are left in the sidebar.
+   */
+  auto_archive?: boolean,
+  /**
+   * Absent makes a task whose runs start the session at once.
+   */
+  script?: ScheduledTaskScript,
 }
 | {
   "type": "update_scheduled_task",
@@ -7023,6 +7059,12 @@ export type RequestBody = {
   launch?: ScheduledTaskLaunch,
   prompt?: string,
   schedule?: Schedule,
+  auto_archive?: boolean,
+  /**
+   * Absent leaves the script step alone; a value replaces it whole; an explicit `null`
+   * clears it.
+   */
+  script?: ScheduledTaskScript | null,
 }
 | {
   "type": "set_scheduled_task_enabled",
@@ -7148,6 +7190,14 @@ export type ScheduledRunOutcome = {
   "kind": "started",
   session: string,
   started_independent: boolean,
+  /**
+   * What the task's script came to; left out for a task without one.
+   */
+  script?: ScriptOutcome,
+}
+| {
+  "kind": "condition_not_met",
+  script: ScriptOutcome,
 }
 | {
   "kind": "failed",
@@ -7156,6 +7206,11 @@ export type ScheduledRunOutcome = {
     [key in string]: string
   },
   message: string,
+  /**
+   * What the task's script came to, where it was executed; left out for a task without one
+   * and for a run that failed before the script was executed.
+   */
+  script?: ScriptOutcome,
 };
 
 /**
@@ -7176,7 +7231,8 @@ export type ScheduledTask = {
    */
   launch: ScheduledTaskLaunch,
   /**
-   * The opening task the started session is handed; never blank.
+   * The opening task the started session is handed; never blank, except for a task whose
+   * script's condition is [`ScriptCondition::Never`], which starts no session.
    */
   prompt: string,
   schedule: Schedule,
@@ -7184,6 +7240,24 @@ export type ScheduledTask = {
    * A disabled task does not run on its schedule.
    */
   enabled: boolean,
+  /**
+   * Whether the session a run starts is archived once its first turn ends while it is not
+   * waiting on the user. Read at each run; a session that reports to a console session is left
+   * to that session's own archiving on its `done` report, so this does nothing for it.
+   */
+  auto_archive: boolean,
+  /**
+   * What each run executes first, and by what of its result the run starts the session; null
+   * for a task whose runs start the session at once.
+   */
+  script: ScheduledTaskScript | null,
+  /**
+   * Whether a run's script is executing now. Not stored: the daemon's own knowledge, true from
+   * the moment a run starts its script until it ends, and told to every client by each
+   * `scheduled_task_upserted` at either moment. A run's session starting or working is not
+   * part of it: the client reads that from the sessions in `run_sessions`.
+   */
+  script_running: boolean,
   created_at: number,
   updated_at: number,
   /**
@@ -7209,7 +7283,8 @@ export type ScheduledTask = {
 /**
  * What a `session_request` for a scheduled task change asks for, in the event's `scheduled_task`
  * field. Every field is left out where the request does not carry it, so a client reads only
- * what is there; the task's prompt is the event's own `prompt`, since it is text an agent wrote.
+ * what is there; the text of the task's prompt is also the event's own `prompt`, since it is text
+ * an agent wrote.
  */
 export type ScheduledTaskAsked = {
   /**
@@ -7225,6 +7300,13 @@ export type ScheduledTaskAsked = {
    */
   launch?: ScheduledTaskLaunch,
   /**
+   * For a create, the prompt the task would be saved with, blank for a task whose script never
+   * starts a session; for an update, present only when the call changes the prompt, and then
+   * the prompt it would be saved with, blank where the call clears it. The text itself, where
+   * there is any, is also the event's `prompt`.
+   */
+  prompt?: string,
+  /**
    * For a create, the schedule the task would be saved with; for an update, present only when
    * the call changes the schedule.
    */
@@ -7234,6 +7316,18 @@ export type ScheduledTaskAsked = {
    * is set to; left out otherwise.
    */
   enabled?: boolean,
+  /**
+   * For a create, whether the task would archive the sessions its runs start; for an update,
+   * present only when the call changes it; left out otherwise.
+   */
+  auto_archive?: boolean,
+  /**
+   * For a create of a task with a script, the script it would be saved with; for an update,
+   * present only when the call changes the script, and then the script it would be saved with,
+   * or null where the call clears it; left out otherwise. In full, with the text an agent
+   * wrote.
+   */
+  script?: ScheduledTaskScript | null,
 };
 
 /**
@@ -7287,7 +7381,8 @@ export type ScheduledTaskRun = {
   id: string,
   task_id: string,
   /**
-   * When the run started its session, or failed to.
+   * When the run ended: its session was started, it failed, or its script's condition did not
+   * hold. After the script, for a task with one.
    */
   ran_at: number,
   /**
@@ -7297,6 +7392,80 @@ export type ScheduledTaskRun = {
   due_at: number | null,
   trigger: Received<ScheduledRunTrigger>,
   outcome: ScheduledRunOutcome,
+};
+
+/**
+ * The script step of a scheduled task: what a run executes before it decides whether to start
+ * the task's session. See "Scheduled tasks" in `apps/daemon/PROTOCOL.md`.
+ */
+export type ScheduledTaskScript = {
+  source: ScriptSource,
+  /**
+   * What of the script's result starts the session.
+   */
+  condition: Received<ScriptCondition>,
+  /**
+   * How long the script may run before it is killed, in seconds, from
+   * [`SCRIPT_TIMEOUT_MIN_SECONDS`] to [`SCRIPT_TIMEOUT_MAX_SECONDS`]. A client names it; the
+   * agents' tools fill in [`DEFAULT_SCRIPT_TIMEOUT_SECONDS`] when a call leaves it out.
+   */
+  timeout_seconds: number,
+};
+
+/**
+ * What of a script's result makes a run start the task's session.
+ */
+export type ScriptCondition = "always" | "exit_code_zero" | "exit_code_nonzero" | "stdout_not_empty" | "never";
+
+/**
+ * How a script ended.
+ */
+export type ScriptEnd = {
+  "kind": "exited",
+  code: number | null,
+}
+| {
+  "kind": "timed_out"
+}
+| {
+  "kind": "could_not_start",
+  message: string,
+};
+
+/**
+ * What a run's script came to. The tails are the last [`SCRIPT_OUTPUT_TAIL_BYTES`] bytes of each
+ * stream (text, with any invalid UTF-8 replaced), cut at a character boundary.
+ */
+export type ScriptOutcome = {
+  end: ScriptEnd,
+  stdout_tail: string,
+  stderr_tail: string,
+  /**
+   * Whether the script wrote more to standard output than `stdout_tail` holds.
+   */
+  stdout_cut: boolean,
+  /**
+   * Whether the script wrote more to standard error than `stderr_tail` holds.
+   */
+  stderr_cut: boolean,
+  /**
+   * Whether the task's condition held for the script's result; false for a script that timed
+   * out or could not start.
+   */
+  condition_held: boolean,
+};
+
+/**
+ * What a script is.
+ */
+export type ScriptSource = {
+  "kind": "inline",
+  text: string,
+}
+| {
+  "kind": "file",
+  path: string,
+  args: Array<string>,
 };
 
 /**
@@ -7828,6 +7997,28 @@ export type Settings = {
    * The release line the daemon's update check follows. `stable` unless the user chose `beta`.
    */
   daemon_update_channel: Received<DaemonUpdateChannel>,
+  /**
+   * Whether a session that starts waiting for the user raises a notification in every window.
+   * On unless the user turned it off. Only the notification: the app icon's badge and the
+   * raised hand do not depend on it.
+   */
+  notify_session_waiting: boolean,
+  /**
+   * Whether a scheduled task's run that failed (its session could not start, or its script
+   * timed out or could not start) raises a notification in every window. On unless the user
+   * turned it off; one switch for every task.
+   */
+  notify_scheduled_task_failed: boolean,
+  /**
+   * Whether a run whose script ended with its condition not met, so that no session started,
+   * raises a notification in every window. Off unless the user turned it on.
+   */
+  notify_scheduled_task_condition_not_met: boolean,
+  /**
+   * Whether a run that started its session raises a notification in every window. Off unless
+   * the user turned it on.
+   */
+  notify_scheduled_task_started: boolean,
   /**
    * The directory a `git` association clones into when none is named: the one the user set, or
    * `~/Projects` (expanded) while none is. Always an absolute, lexically normalised path.

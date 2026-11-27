@@ -26,6 +26,9 @@ const TARGET_PREFIX = "session:";
  * true (`hosts` is never cleared again), so a reconnect's re-sent snapshot still diffs against the
  * pre-drop waiting set and correctly notifies nothing for sessions that were already waiting.
  *
+ * The notification is raised only while the daemon's `notify_session_waiting` setting is on (the badge and the
+ * tree's marker do not depend on it).
+ *
  * Both the notification and the badge are best-effort capabilities of the platform adapter: where
  * the platform has none (a browser without notifications, any browser's badge) the feature is
  * absent, and with the permission declined or a call failing they are swallowed rather than
@@ -71,6 +74,11 @@ export function useWaitingNotifications(ready: boolean, onOpen: (session: Sessio
       .filter((id) => !previousIds.has(id))
       .flatMap((id) => store.getState().sessions.get(id) ?? []);
     if (newlyWaiting.length === 0) return;
+    // The daemon's switch, read as the session starts waiting: off, the badge and the raised hand stay and only the
+    // notification is left out, and a session already waiting when it is turned on is not notified then.
+    // Off only when the daemon says so. The store already takes a setting a daemon does not send from its default
+    // (`DEFAULT_SETTINGS`), so this is a second safeguard: a missing value never turns the notification off.
+    if (store.getState().settings.notify_session_waiting === false) return;
 
     void (async () => {
       if (!(await notifications.ensurePermission())) return;

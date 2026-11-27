@@ -445,6 +445,9 @@ mod tests {
             updated_at: created_at,
             next_run_at: None,
             last_run_at: None,
+            auto_archive: false,
+            script: None,
+            script_running: false,
             run_sessions: vec![],
         };
         let tasks = [

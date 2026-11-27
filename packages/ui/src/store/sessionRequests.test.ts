@@ -86,3 +86,38 @@ it("tells the requests that act on a scheduled task from the others", () => {
   }
   for (const action of ["start", "handoff", "switch"] as const) expect(isScheduledTaskRequest(sessionRequestOf({ ...event, action })!)).toBe(false);
 });
+
+it("carries the script of a create and of an update, a removal as null, and takes a create with no prompt only for a script that never starts a session", () => {
+  const launch = { compatibility: {} };
+  const schedule = { kind: "manual" } as const;
+  const script = { source: { kind: "inline", text: "backup.sh" }, condition: "never", timeout_seconds: 600 } as const;
+  expect(sessionRequestOf(taskEvent({ action: "create_scheduled_task", prompt: "Do it", scheduled_task: { launch, schedule, enabled: true, script: { ...script, condition: "always" } } })))
+    .toMatchObject({ action: "create_scheduled_task", prompt: "Do it", script: { condition: "always" } });
+  expect(sessionRequestOf(taskEvent({ action: "create_scheduled_task", scheduled_task: { launch, schedule, enabled: true, script } })))
+    .toMatchObject({ action: "create_scheduled_task", prompt: "", script });
+  expect(sessionRequestOf(taskEvent({ action: "create_scheduled_task", scheduled_task: { launch, schedule, enabled: true, script: { ...script, condition: "always" } } }))).toBeUndefined();
+  expect(sessionRequestOf(taskEvent({ scheduled_task: { task: "t", script } }))).toMatchObject({ action: "update_scheduled_task", script });
+  expect(sessionRequestOf(taskEvent({ scheduled_task: { task: "t", script: null } }))).toMatchObject({ script: null });
+  expect(sessionRequestOf(taskEvent({ scheduled_task: { task: "t" } }))).not.toMatchObject({ script: null });
+});
+
+it("carries the prompt an update changes, blank where it clears it, and leaves it out where the call does not change it", () => {
+  expect(sessionRequestOf(taskEvent({ scheduled_task: { task: "t", prompt: "" } }))).toMatchObject({ action: "update_scheduled_task", prompt: "" });
+  expect(sessionRequestOf(taskEvent({ prompt: "New", scheduled_task: { task: "t", prompt: "New" } }))).toMatchObject({ prompt: "New" });
+  expect(sessionRequestOf(taskEvent({ scheduled_task: { task: "t" } }))).not.toHaveProperty("prompt", "");
+});
+
+it("takes an update's prompt from what the request says it changes, else from the event's own text, which an older daemon sends alone", () => {
+  expect(sessionRequestOf(taskEvent({ prompt: "Old daemon's", scheduled_task: { task: "t", launch: { compatibility: {} } } }))).toMatchObject({ action: "update_scheduled_task", prompt: "Old daemon's" });
+  expect(sessionRequestOf(taskEvent({ prompt: "Text", scheduled_task: { task: "t", prompt: "Asked" } }))).toMatchObject({ prompt: "Asked" });
+});
+
+it.each([
+  ["a source of a kind it does not know", { source: { kind: "from_a_newer_daemon" } as never, condition: "never" as const, timeout_seconds: 60 }],
+  ["a condition it does not know", { source: { kind: "inline" as const, text: "ls" }, condition: "from_a_newer_daemon", timeout_seconds: 60 }],
+])("does not offer a create or an update whose script has %s", (_, script) => {
+  const launch = { compatibility: {} };
+  const schedule = { kind: "manual" } as const;
+  expect(sessionRequestOf(taskEvent({ action: "create_scheduled_task", prompt: "Do it", scheduled_task: { launch, schedule, enabled: true, script } }))).toBeUndefined();
+  expect(sessionRequestOf(taskEvent({ scheduled_task: { task: "t", script } }))).toBeUndefined();
+});

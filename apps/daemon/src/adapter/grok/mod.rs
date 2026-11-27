@@ -285,9 +285,9 @@ impl AgentProvider for GrokProvider {
         Some(summary.get("generated_title")?.as_str()?.to_owned())
     }
 
-    /// `--resume <id>` for a resume, `--model`, and a new conversation's task after a bare `--`,
-    /// run against the account's own home (the pinned one exported by the launch) rather than a
-    /// per-session one.
+    /// `--resume <id>` for a resume, `--model`, and a new conversation's task after a bare `--`
+    /// where it fits ([`place_task`]), run against the account's own home (the pinned one exported
+    /// by the launch) rather than a per-session one.
     fn bare_plan(&self, spec: &LaunchSpec<'_>) -> super::BarePlan {
         let mut args = Vec::new();
         if let Some(id) = spec.resume_agent_session_id {
@@ -298,9 +298,10 @@ impl AgentProvider for GrokProvider {
             args.push("--model".to_string());
             args.push(model.to_string());
         }
-        args.extend(task_args(spec));
+        let first_message = place_task(&mut args, spec);
         super::BarePlan {
             args,
+            first_message,
             ..super::BarePlan::default()
         }
     }
@@ -475,7 +476,7 @@ fn plan_with(
     }
 
     // Everything after the `--` is the prompt, so it comes last.
-    args.extend(task_args(spec));
+    let first_message = place_task(&mut args, spec);
 
     let session_store = grok_home.join(grok::GROK_TRUST_STORE);
     let folder = canonical_cwd(spec.cwd);
@@ -565,6 +566,7 @@ fn plan_with(
     Ok(LaunchPlan {
         args,
         env,
+        first_message,
         carried_trust: carried_trust.map(|carried| {
             std::sync::Arc::new(carried) as std::sync::Arc<dyn crate::session::trust::TrustCarrier>
         }),
@@ -667,12 +669,15 @@ pub(super) fn require_initialized_grok_home(dir: &Path) -> Result<()> {
     ))
 }
 
-/// A new conversation's task, the plan and the bare plan alike: after a bare `--`, which ends
-/// Grok's options, since a task that starts with `-` is otherwise refused as an unexpected
-/// argument, or read as an option (`-p x` runs a headless turn). A resume is given no task.
-fn task_args(spec: &LaunchSpec<'_>) -> Vec<String> {
-    spec.task
-        .filter(|_| spec.resume_agent_session_id.is_none())
+/// A new conversation's task, the plan and the bare plan alike, put last on `args`, or the
+/// session's first message where the command line has no room for it beside them
+/// ([`super::place_first_task`]): after a bare `--`, which ends Grok's options, since a task that
+/// starts with `-` is otherwise refused as an unexpected argument, or read as an option (`-p x`
+/// runs a headless turn). A resume is given no task.
+fn place_task(args: &mut Vec<String>, spec: &LaunchSpec<'_>) -> Option<String> {
+    let task = spec.task.filter(|_| spec.resume_agent_session_id.is_none());
+    let task_args = task
         .map(|task| vec!["--".to_string(), task.to_string()])
-        .unwrap_or_default()
+        .unwrap_or_default();
+    super::place_first_task(args, task_args, task)
 }

@@ -846,6 +846,34 @@ fn each_settings_change_names_the_path_it_writes() {
                 ..SettingsChanges::default()
             },
         ),
+        (
+            "notify_session_waiting",
+            SettingsChanges {
+                notify_session_waiting: Some(false),
+                ..SettingsChanges::default()
+            },
+        ),
+        (
+            "notify_scheduled_task_failed",
+            SettingsChanges {
+                notify_scheduled_task_failed: Some(false),
+                ..SettingsChanges::default()
+            },
+        ),
+        (
+            "notify_scheduled_task_condition_not_met",
+            SettingsChanges {
+                notify_scheduled_task_condition_not_met: Some(true),
+                ..SettingsChanges::default()
+            },
+        ),
+        (
+            "notify_scheduled_task_started",
+            SettingsChanges {
+                notify_scheduled_task_started: Some(true),
+                ..SettingsChanges::default()
+            },
+        ),
     ];
     let named: Vec<&str> = fields.iter().map(|(name, _)| *name).collect();
     assert_eq!(named, SETTINGS_FIELDS, "every field has a case, in order");

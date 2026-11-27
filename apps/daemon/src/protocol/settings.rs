@@ -132,6 +132,20 @@ pub struct Settings {
     pub daemon_update_check: bool,
     /// The release line the daemon's update check follows. `stable` unless the user chose `beta`.
     pub daemon_update_channel: DaemonUpdateChannel,
+    /// Whether a session that starts waiting for the user raises a notification in every window.
+    /// On unless the user turned it off. Only the notification: the app icon's badge and the
+    /// raised hand do not depend on it.
+    pub notify_session_waiting: bool,
+    /// Whether a scheduled task's run that failed (its session could not start, or its script
+    /// timed out or could not start) raises a notification in every window. On unless the user
+    /// turned it off; one switch for every task.
+    pub notify_scheduled_task_failed: bool,
+    /// Whether a run whose script ended with its condition not met, so that no session started,
+    /// raises a notification in every window. Off unless the user turned it on.
+    pub notify_scheduled_task_condition_not_met: bool,
+    /// Whether a run that started its session raises a notification in every window. Off unless
+    /// the user turned it on.
+    pub notify_scheduled_task_started: bool,
     /// The directory a `git` association clones into when none is named: the one the user set, or
     /// `~/Projects` (expanded) while none is. Always an absolute, lexically normalised path.
     pub default_clone_dir: String,
@@ -208,6 +222,10 @@ impl Default for Settings {
             resume_sessions_on_start: false,
             daemon_update_check: true,
             daemon_update_channel: DaemonUpdateChannel::Stable,
+            notify_session_waiting: true,
+            notify_scheduled_task_failed: true,
+            notify_scheduled_task_condition_not_met: false,
+            notify_scheduled_task_started: false,
             default_clone_dir: String::new(),
             accounts: Vec::new(),
             account_order: Default::default(),

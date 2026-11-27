@@ -28,7 +28,9 @@ Sessions store no branch or worktree of their own.
 - **An agent's**: `archive_session`, `archive_self`, and the archive a `done` report with no open items brings (see
   "Archives made by an agent" below).
 - **Octoboard's own** deletion of archived sessions whose conversation is gone (see "Deleting archived sessions whose
-  conversation is gone" in `docs/product/deleting-sessions.md`). It asks nothing, so it forces nothing.
+  conversation is gone" in `docs/product/deleting-sessions.md`), and a scheduled task's automatic archive of a session
+  its run started (see "Archiving the sessions a run starts" in `docs/product/scheduled-tasks.md`). They ask nothing,
+  so they force nothing.
 
 Ending a session's process otherwise — an interruption, an account switch — removes nothing, and neither does the
 archive that ends a handoff to another agent (see `docs/product/handing-off-sessions.md`). Removing a project
@@ -229,8 +231,8 @@ What is not reported:
 
 Nothing is shown when nothing is left.
 
-What Octoboard's own deletion of archived sessions whose conversation is gone leaves is not reported to anyone: it is
-only written to the daemon's log.
+What Octoboard's own deletion of archived sessions whose conversation is gone, or a scheduled task's automatic archive,
+leaves is not reported to anyone: it is only written to the daemon's log.
 
 ## Archives made by an agent
 

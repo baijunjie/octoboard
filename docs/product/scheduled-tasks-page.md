@@ -21,8 +21,8 @@ The page is opened by:
   enabled one-off already past or an enabled manual-only task counts too — placed as the waiting count's and shown only
   while at least one is (99+ beyond 99). Its tooltip and name are Scheduled tasks, followed while any is enabled by how
   many are;
-- choosing the notification of a failed run, which opens the page on that task (see "The notification of a failed run"
-  in `docs/product/scheduled-tasks.md`).
+- choosing the notification of a run's outcome, which opens the page on that task (see "The notification of a run's
+  outcome" in `docs/product/scheduled-tasks.md`).
 
 **The page is left by going to another place of the window**, as the Remote devices page is (see "Opening and leaving
 the page" in `docs/product/remote-devices-page.md`): a console's avatar on the rail, the current console's included,
@@ -70,10 +70,12 @@ technology it is named Scheduled tasks; the dimmed area behind the drawer is nam
   the language's own digits and notation, such as "Hourly :15", 每小时 15 分 or 毎時 15 分),
   then the name of the console or project it starts a session in, and at the line's end how long until it next runs, in
   one unit ("in 3 days", "in 2 hr", "in < 1 min"), whose tooltip is the exact time. A disabled task's name is drawn
-  muted and its line ends with **Off**; a task with no next run has nothing there. A part of the line too long for the
-  row fades, with the whole line in its tooltip. To assistive technology the row is named by the task and described by
-  its target, its schedule in words and its next run's time, or Off. The row of the task the content area shows is
-  marked as the selected one, and choosing a row shows that task.
+  muted and its line ends with **Off**; a task with no next run has nothing there. While the task is running (see "Run
+  records" in `docs/product/scheduled-tasks.md`), a small spinner follows its name, with the tooltip **Running**. A part
+  of the line too long for the row fades, with the whole line in its tooltip. To assistive technology the row is named
+  by the task and described by its target, its schedule in words and its next run's time, or Off, followed by Running
+  while it runs. The row of the task the content area shows is marked as the selected one, and choosing a row shows
+  that task.
 - **A row's ⋮ menu**, also opened by a right-click on the row, holds **Run now** (unavailable while that task's own Run
   now is being asked for), **Enable** or **Disable**, and, after a separator, **Delete**.
 - **With no task**, one compact empty row says there are no scheduled tasks yet; pressing it starts New scheduled task,
@@ -90,7 +92,8 @@ The content area shows the selected task under a header, then two tabs, **Settin
 
 **The header** holds:
 
-- the task's name, as the page's heading, with an **Off** badge beside it while the task is disabled, and **Run now**,
+- the task's name, as the page's heading, with an **Off** badge beside it while the task is disabled and a **Running**
+  badge with a spinner while it is running (see "Run records" in `docs/product/scheduled-tasks.md`), and **Run now**,
   there whatever the schedule and whether the task is enabled, and showing that it is under way while its request awaits
   the daemon's answer;
 - under the name, one quiet line: a glyph and the name of the console (a console task) or the project (a project task),
@@ -98,8 +101,9 @@ The content area shows the selected task under a header, then two tabs, **Settin
   AM", "Every hour at minute 15", "Once, …", "Manual only");
 - a card with two figures, side by side or stacked where the area is narrow: **Next run**, a countdown in up to two
   units ("in 2 hr 15 min") with the exact time under it, or **Off** for a disabled task, or **None** where there is no
-  next run; and **Last run**, how long ago with a mark of what came of it (a check for a run that started a session, an
-  alert for one that failed) and the exact time under it, or **Never**. The countdown and the time ago are hidden from
+  next run; and **Last run**, how long ago with a mark of what came of it (a check for a run that started a session, a
+  muted minus for one whose script's condition was not met, an alert for one that failed) and the exact time under it,
+  or **Never**. The countdown and the time ago are hidden from
   assistive technology, which reads the times under them;
 - where the daemon's zone differs from the window's, a line saying which zone the times are in.
 
@@ -109,7 +113,8 @@ changed on the form and not saved; the tab chosen is kept as another task is cho
 
 **Run now**, from the header or the row's menu, runs the task once (see "Running a task" in
 `docs/product/scheduled-tasks.md`); a request the daemon refuses is an error alert titled that the task could not be
-run. What the run then does is recorded in Run history, and only a failed run is announced, by its notification.
+run. What the run then does is recorded in Run history, and announced by a notification only where that outcome's switch
+is on (see "The notification of a run's outcome" in `docs/product/scheduled-tasks.md`).
 **Enable** and **Disable** turn the task on or off at once; a refusal is an error alert titled that the task could not be
 enabled, or disabled.
 
@@ -126,9 +131,24 @@ The task's kept runs, most recent first, in a card, each with a mark of what cam
   choosing it in the sidebar would. A session the window no longer holds is said to no longer exist, with no link. A run
   that started independent says the session started without reporting to a console session, because the one it was to
   report to could not take it.
+- **Condition not met, no session started**, with a muted minus as its mark, for a run whose script ended with its
+  condition not holding; it is not a failure.
 - **Could not start a session**, with a **Details** button whose popover holds the reason in the application's words,
   the one thing to do about it and what more there is, such as the raw text (see "Failures shown on the screen" in
   `docs/product/error-alerts.md`). No reason is written into the run's line itself.
+
+**A run whose script ran says what the script came to**, under its outcome (see "The script step" in
+`docs/product/scheduled-tasks.md`):
+
+- one quiet line saying how the script ended — that it exited with its code, that a signal ended it, that it timed out,
+  or that it could not start — followed, for a script that exited, by whether its condition was met; a condition-not-met
+  run leaves that part out, its outcome already saying so;
+- where the script wrote anything, a **Script output** disclosure, folded away to begin with, holding **Standard output**
+  and **Standard error**, each only where there is some, as the end the daemon kept, under a note saying earlier output
+  was cut where it was. Each is shown as written, as plain text, in a block at most 40% of the window's height that
+  scrolls within itself, with a button that copies the whole of it;
+- for a script that could not start where the system gave a reason, the disclosure is titled **Why it could not start**
+  and holds that reason, in the same kind of block, above any output.
 
 With no runs, the card says there are none yet. Nothing is drawn until the runs have been read; when they cannot be, a
 failure takes the card's place, with **Try again** where trying again can help.
@@ -159,7 +179,7 @@ are read again whenever the window's connection to the daemon is made again.
 
 ## The form
 
-The form holds a task's fields, whose meaning and rules are in `docs/product/scheduled-tasks.md`, in two cards, with
+The form holds a task's fields, whose meaning and rules are in `docs/product/scheduled-tasks.md`, in three cards, with
 **Save** and **Revert** (**Save** and **Cancel** for a new task) in a bar pinned along the bottom of the content area, so
 they stay in view while the form scrolls.
 
@@ -167,10 +187,36 @@ they stay in view while the form scrolls.
   session)**, which makes a console task, then the chosen console's projects; changing the console sets Project back to
   None (console session) and resets the reporting choice to direct reporting to the user. Then **Name**, whose empty
   field previews the session's default name, saying it names the task and the sessions it starts; **Agent** with its
-  account picker; **Report to**, for a project task only (see below); **Prompt**, required,
-  with an example as its placeholder and saying it is handed to each session as its opening task; and the **Advanced**
+  account picker; **Report to**, for a project task only (see below); **Prompt**, with an example as its placeholder and
+  saying it is handed to each session as its opening task, required except while the Script card holds a script whose
+  Start a session is Never, when its description adds that it is optional; the **Advanced**
   section of the session dialog, with its note on what is inherited (see "The session dialog" in
-  `docs/product/opening-sessions.md`).
+  `docs/product/opening-sessions.md`); and last **Archive sessions automatically**, a switch, off for a new task (see
+  "Archiving the sessions a run starts" in `docs/product/scheduled-tasks.md`). Its description depends on its state:
+  off, it says that once it is on each session a run starts is archived once its first turn ends; on, it says that each
+  such session is archived once its first turn ends, a turn that stopped to wait for the user and went on once answered
+  included, that a session whose first turn is cancelled, fails, is declined or stops at the usage limit is not
+  archived, and that a session that reports to a session archives itself when it reports done.
+- **Script**, the task's script step (see "The script step" in `docs/product/scheduled-tasks.md`): **Source**, **None**
+  for a task without one, the choice for a new task, **Script text** or **File**. Script text shows a multi-line
+  monospace **Script text** field, saying the script runs in the login shell, or in PowerShell on Windows, in the
+  project's folder, or the console's for a console task; it is saved as written. File shows **File path**, read left to
+  right once it holds text and saying the file is an executable started directly rather than through a shell, saved
+  without the blanks around it, and **Arguments**, a multi-line monospace field reading No arguments while empty and
+  taking one argument to a line: blank lines, those of only whitespace included, are skipped, and every other line is
+  an argument as written, its spaces included. File path shows a saved path as the window writes the daemon host's
+  paths, with the home directory as `~` where those are written so (see "How paths are shown" in
+  `docs/product/settings.md`), but only where saving what it shows would give the stored path back, so a path stored
+  with a literal `~` is shown as stored; a leading `~` typed in it is saved as the daemon host's home directory, where
+  the window knows it, since the file is started with no shell to expand it. What was
+  typed in each source is kept while another
+  is picked. With a source chosen, **Start a session**, the condition: **Always**, **When the exit code is 0**, **When
+  the exit code is not 0**, **When standard output is not empty**, or **Never, only run the script**, Always for a new
+  script; and **Timeout**, a number with its unit, **Seconds**, **Minutes** or **Hours**, side by side where the card is
+  wide enough, saying the script is stopped if it runs longer. A new script's timeout is 10 minutes, and a saved one
+  opens in the largest unit that holds it in whole numbers. The number is kept between 1 and the most its unit allows
+  within a day (86,400 seconds, 1,440 minutes or 24 hours), and changing the unit keeps the number, lowered to that
+  most where it is over it.
 - **Schedule**: **Runs**, the kind of schedule, then the fields that kind needs, in two columns where the card is wide
   enough: **Date and time** for Once; **Minute past the hour** (0 to 59) for Every hour; **Time** for Every day,
   Weekdays, Every week and Every month; **Day of month** (1 to 31) for Every month, which for days 29 to 31 notes that a
@@ -187,11 +233,11 @@ of the saved console session.
 
 - **Save** is available whenever the form would save something other than what is saved — always, for a new task — and
   is disabled only then or while a save is under way. Only the parts changed are sent, so a change made elsewhere to
-  another part stands. A save that fails is an error alert titled that the scheduled task could not be saved, and leaves
+  another part stands; the script step is one part, sent whole, or as removed where Source is set back to None. A save that fails is an error alert titled that the scheduled task could not be saved, and leaves
   the form as it was.
 - **Revert** drops what was changed; **Cancel** drops the new task. Neither asks.
 - **What is wrong with a field is said under it** once the field was edited and then left, and from a pressed Save on:
-  a blank prompt, a missing date and time or time, a one-off's time not in the future (checked only while the schedule
+  a blank prompt where one is required, blank script text, a blank file path, a missing date and time or time, a one-off's time not in the future (checked only while the schedule
   is being changed), no day chosen for Every week, and an agent's account that is turned off. Pressing Save while
   anything is wrong saves nothing and moves focus to the first such field. An account that is not logged in or has used
   up its quota is accepted, being decided when the task runs.
@@ -199,6 +245,10 @@ of the saved console session.
   from the row's menu, an account removed — and a changed part the saved task comes to match follows it again from then
   on. A part being edited keeps the user's value, and what is changed while a save is under way is kept as a change
   once the save lands; a save that fails leaves its values on the form as changes.
+- **A task whose script step this window cannot read in full**, from a newer daemon: a source of a kind it does not
+  know shows Source empty, with no Start a session or Timeout, and the script step is left as it is, nothing of it sent,
+  until a known source is picked; a condition it does not know shows Start a session empty and is kept, sent as it is
+  with any other change to the script step, until one is picked.
 - **A task whose agent or account can no longer be picked** shows both pickers empty, saying the agent or account it
   uses is no longer available and to choose another, with the Advanced section unavailable; it is saved as it is until
   one is picked.
@@ -207,8 +257,10 @@ of the saved console session.
 
 A schedule of a kind this window does not know is shown as no schedule: the row and the header show the target alone,
 and the form's Runs select is empty, with no field after it; the schedule is left as it is unless another kind is
-picked. A run's trigger of a kind the window does not know is left blank, and an outcome it does not know shows no mark
-and no outcome (see `docs/product/values-a-newer-daemon-sends.md`).
+picked. A script source of a kind the window does not know, and a script condition it does not know, are shown empty
+and left as they are until a known one is picked (see "The form" above). A run's trigger of a kind the window does not
+know is left blank, an outcome it does not know shows no mark and no outcome, and a way a script ended that it does not
+know leaves out the line saying how it ended (see `docs/product/values-a-newer-daemon-sends.md`).
 
 ## Keyboard and assistive technology
 

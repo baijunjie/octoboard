@@ -16,8 +16,7 @@ use crate::agents::availability;
 use crate::hostfs;
 use crate::hostfs::dir_key;
 use crate::protocol::{
-    error_code, Account, AgentId, Availability, CodedError, Console, Event, Project,
-    ProviderOperation,
+    error_code, Account, AgentId, Availability, CodedError, Console, Project, ProviderOperation,
 };
 use crate::state::{broadcast_settings, AppState, RecordKey};
 use crate::store::ReorderOutcome;
@@ -542,7 +541,7 @@ fn delete_account(state: &Arc<AppState>, id: &str) -> Result<()> {
         state.publish_project(&project_id)?;
     }
     for task in cleared_tasks {
-        state.broadcast(Event::ScheduledTaskUpserted { task });
+        super::scheduled_tasks::broadcast_task(state, task);
     }
     broadcast_settings(state)?;
     Ok(())

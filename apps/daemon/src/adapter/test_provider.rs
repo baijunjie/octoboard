@@ -175,7 +175,9 @@ impl AgentProvider for TestProvider {
     }
 
     /// `bare`, then `--resume <id>` for a resume, `--model <model>` and the task as the last
-    /// argument, so a test reads back what the bare launch was given.
+    /// argument, so a test reads back what the bare launch was given; a task the command line has
+    /// no room for is the first message instead, as for every provider that takes the task there
+    /// (`super::place_first_task`).
     fn bare_plan(&self, spec: &LaunchSpec<'_>) -> super::BarePlan {
         let mut args = vec!["bare".to_string()];
         if let Some(id) = spec.resume_agent_session_id {
@@ -184,9 +186,11 @@ impl AgentProvider for TestProvider {
         if let Some(model) = spec.model {
             args.extend(["--model".to_string(), model.to_string()]);
         }
-        args.extend(spec.task.map(str::to_string));
+        let task_args = spec.task.map(str::to_string).into_iter().collect();
+        let first_message = super::place_first_task(&mut args, task_args, spec.task);
         super::BarePlan {
             args,
+            first_message,
             ..super::BarePlan::default()
         }
     }

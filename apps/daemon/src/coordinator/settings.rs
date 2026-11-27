@@ -81,6 +81,10 @@ pub struct SettingsChanges {
     pub resume_sessions_on_start: Option<bool>,
     pub daemon_update_check: Option<bool>,
     pub daemon_update_channel: Option<DaemonUpdateChannel>,
+    pub notify_session_waiting: Option<bool>,
+    pub notify_scheduled_task_failed: Option<bool>,
+    pub notify_scheduled_task_condition_not_met: Option<bool>,
+    pub notify_scheduled_task_started: Option<bool>,
     /// Blank text goes back to the built-in default.
     pub default_clone_dir: Option<String>,
     pub git_workflow: GitWorkflowSettingsChanges,
@@ -121,6 +125,10 @@ impl SettingsChanges {
             self.resume_sessions_on_start.is_some(),
             self.daemon_update_check.is_some(),
             self.daemon_update_channel.is_some(),
+            self.notify_session_waiting.is_some(),
+            self.notify_scheduled_task_failed.is_some(),
+            self.notify_scheduled_task_condition_not_met.is_some(),
+            self.notify_scheduled_task_started.is_some(),
         ];
         let git = &self.git_workflow;
         let git_items: [bool; GIT_WORKFLOW_ITEMS.len()] = [
@@ -205,6 +213,10 @@ pub(crate) fn update_settings(state: &Arc<AppState>, changes: SettingsChanges) -
         resume_sessions_on_start,
         daemon_update_check,
         daemon_update_channel,
+        notify_session_waiting,
+        notify_scheduled_task_failed,
+        notify_scheduled_task_condition_not_met,
+        notify_scheduled_task_started,
         default_clone_dir,
         git_workflow,
         provider_settings,
@@ -315,6 +327,20 @@ pub(crate) fn update_settings(state: &Arc<AppState>, changes: SettingsChanges) -
         channel_changed = state.store.set_daemon_update_channel(value)?;
         check_again |= channel_changed;
         changed |= channel_changed;
+    }
+    if let Some(value) = notify_session_waiting {
+        changed |= state.store.set_notify_session_waiting(value)?;
+    }
+    if let Some(value) = notify_scheduled_task_failed {
+        changed |= state.store.set_notify_scheduled_task_failed(value)?;
+    }
+    if let Some(value) = notify_scheduled_task_condition_not_met {
+        changed |= state
+            .store
+            .set_notify_scheduled_task_condition_not_met(value)?;
+    }
+    if let Some(value) = notify_scheduled_task_started {
+        changed |= state.store.set_notify_scheduled_task_started(value)?;
     }
     if let Some(value) = default_clone_dir {
         changed |= state.store.set_default_clone_dir(value.as_deref())?;

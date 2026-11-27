@@ -42,7 +42,7 @@ platform's newest file (see `docs/product/website-download-page.md`).
   `docs/product/in-app-updates.md`). Everything these
   docs describe of the Windows application holds alike on Windows 10 21H2 and on Windows 11, and on x64 hardware as on
   Arm: the installer, the notification-area icon (see "The notification-area icon on Windows" in
-  `docs/product/menu-bar-icon.md`), the Notifications row of Settings and its **Open Windows Settings** button (see
+  `docs/product/menu-bar-icon.md`), the System notifications row of Settings and its **Open Windows Settings** button (see
   "Opening the system's notification settings" in `docs/product/notification-settings.md`), the WebView2 runtime's installation below, and in-app updates.
 - **WebView2**: the window is drawn with Microsoft Edge WebView2. Where the system lacks that runtime, the installer
   downloads Microsoft's WebView2 bootstrapper and installs the runtime, which needs an internet connection at that

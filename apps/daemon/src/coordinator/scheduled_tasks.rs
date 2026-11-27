@@ -1,17 +1,28 @@
 //! Scheduled tasks: the requests that list, create, change, turn on and off and delete them. A
 //! task's launch settings are checked as `open_session` checks them, through
 //! [`check_saved_open`], so a task is refused for whatever would refuse the session it opens; its
-//! next run is computed by [`next_run`] in the daemon machine's time zone. The [`scheduler`] runs
-//! a task when it comes due and [`runs`] runs it once and records the run; every change of a task
+//! next run is computed by [`next_run`] in the daemon machine's time zone, and its script step is
+//! checked by [`checked_script`]. The [`scheduler`] runs a task when it comes due and [`runs`] runs
+//! it once (its [`script`] first, when it has one) and records the run; every change of a task
 //! here wakes the scheduler. The agents' scheduled task tools (`mcp::tools::scheduled_tasks`) call
 //! the same functions, and the `check_*` ones to refuse before the user is asked whatever the
 //! operation would refuse.
 
+mod auto_archive;
+#[cfg(test)]
+mod auto_archive_tests;
 mod next_run;
 #[cfg(test)]
 mod run_tests;
 mod runs;
 pub mod scheduler;
+pub(crate) mod script;
+#[cfg(test)]
+mod script_test_support;
+#[cfg(all(test, unix))]
+mod script_tests;
+#[cfg(all(test, windows))]
+mod script_windows_tests;
 #[cfg(test)]
 mod tests;
 
@@ -23,7 +34,8 @@ use uuid::Uuid;
 
 use crate::protocol::{
     error_code, CodedError, Event, Origin, Schedule, ScheduledTask, ScheduledTaskLaunch,
-    SessionKind,
+    ScheduledTaskScript, ScriptCondition, ScriptSource, SessionKind, SCRIPT_TIMEOUT_MAX_SECONDS,
+    SCRIPT_TIMEOUT_MIN_SECONDS,
 };
 use crate::state::AppState;
 use crate::store::ScheduledTaskEdit;
@@ -62,6 +74,8 @@ pub(crate) struct NewScheduledTask {
     pub prompt: String,
     pub schedule: Schedule,
     pub enabled: bool,
+    pub auto_archive: bool,
+    pub script: Option<ScheduledTaskScript>,
 }
 
 /// What an `update_scheduled_task` changes; `None` leaves a field alone, and for `project_id`
@@ -72,6 +86,9 @@ pub(crate) struct ScheduledTaskChanges {
     pub launch: Option<ScheduledTaskLaunch>,
     pub prompt: Option<String>,
     pub schedule: Option<Schedule>,
+    pub auto_archive: Option<bool>,
+    /// `Some(None)` clears the script step; `Some(Some(_))` replaces it whole.
+    pub script: Option<Option<ScheduledTaskScript>>,
 }
 
 pub(crate) fn list_scheduled_tasks(
@@ -80,7 +97,12 @@ pub(crate) fn list_scheduled_tasks(
 ) -> Result<Option<Event>> {
     Ok(Some(Event::ScheduledTasksListed {
         id: request_id,
-        tasks: state.store.list_scheduled_tasks()?,
+        tasks: state
+            .store
+            .list_scheduled_tasks()?
+            .into_iter()
+            .map(|task| wire_task(state, task))
+            .collect(),
         time_zone: zone_name(&local_zone()),
     }))
 }
@@ -95,6 +117,7 @@ async fn checked_new(state: &Arc<AppState>, new: &NewScheduledTask) -> Result<De
             launch: new.launch.clone().unwrap_or_default(),
             prompt: new.prompt.clone(),
             schedule: new.schedule.clone(),
+            script: new.script.clone(),
         },
         true,
         now_millis(),
@@ -131,6 +154,9 @@ pub(crate) async fn create_scheduled_task(
         prompt: definition.prompt,
         schedule: definition.schedule,
         enabled,
+        auto_archive: new.auto_archive,
+        script: definition.script,
+        script_running: false,
         created_at: now,
         updated_at: now,
         last_run_at: None,
@@ -201,6 +227,8 @@ pub(crate) async fn update_scheduled_task(
             launch: definition.launch,
             prompt: definition.prompt,
             schedule: definition.schedule,
+            auto_archive: changes.auto_archive.unwrap_or(task.auto_archive),
+            script: definition.script,
             updated_at: now,
             ..task.clone()
         };
@@ -244,6 +272,10 @@ fn changed_definition(task: &ScheduledTask, changes: &ScheduledTaskChanges) -> D
             .schedule
             .clone()
             .unwrap_or_else(|| task.schedule.clone()),
+        script: changes
+            .script
+            .clone()
+            .unwrap_or_else(|| task.script.clone()),
     }
 }
 
@@ -298,10 +330,26 @@ pub(crate) fn delete_scheduled_task(state: &Arc<AppState>, task_id: &str) -> Res
     Ok(())
 }
 
+/// `task` as every client is told of it, which every send of a task goes through: as the store
+/// reads it (its `run_sessions` are derived there, each time) and with `script_running`, which the
+/// daemon alone knows ([`AppState::scripts_running`]).
+pub(crate) fn wire_task(state: &Arc<AppState>, mut task: ScheduledTask) -> ScheduledTask {
+    task.script_running = state.scripts_running.is_running(&task.id);
+    task
+}
+
+/// Tells every client of `task`, as [`wire_task`] has it.
+pub(crate) fn broadcast_task(state: &Arc<AppState>, task: ScheduledTask) {
+    state.broadcast(Event::ScheduledTaskUpserted {
+        task: wire_task(state, task),
+    });
+}
+
 /// Tells every client of the stored `task` and answers the request with it. Wakes the scheduler,
 /// whose earliest next run may have changed.
 fn saved(state: &Arc<AppState>, request_id: Option<String>, task: ScheduledTask) -> Event {
     state.scheduler_wake.wake();
+    let task = wire_task(state, task);
     state.broadcast(Event::ScheduledTaskUpserted { task: task.clone() });
     Event::ScheduledTaskSaved {
         id: request_id,
@@ -316,16 +364,18 @@ struct Definition {
     launch: ScheduledTaskLaunch,
     prompt: String,
     schedule: Schedule,
+    script: Option<ScheduledTaskScript>,
 }
 
 /// `definition` as it is stored, or the refusal: a blank prompt, a schedule that is not well
-/// formed (a one-off time not after `now` only when `check_once`), a project of another console,
-/// and whatever `open_session` would refuse the launch settings for. The prompt and title are
-/// trimmed, a weekly schedule's days sorted with each named once, the model and effort normalised
-/// as a session records them, and a console task's `bound_to` dropped, as `open_session` ignores
-/// it for a console session. A `bound_to` has to name a console session of the task's console that
-/// the daemon holds, whatever its status: whether it can take a session is decided when the task
-/// runs.
+/// formed (a one-off time not after `now` only when `check_once`), a script step that is not well
+/// formed ([`checked_script`]), a project of another console, and whatever `open_session` would
+/// refuse the launch settings for. The prompt is required unless the script's condition is
+/// `never`, which starts no session. The prompt and title are trimmed, a weekly schedule's days
+/// sorted with each named once, the model and effort normalised as a session records them, and a
+/// console task's `bound_to` dropped, as `open_session` ignores it for a console session. A
+/// `bound_to` has to name a console session of the task's console that the daemon holds, whatever
+/// its status: whether it can take a session is decided when the task runs.
 async fn checked_definition(
     state: &Arc<AppState>,
     definition: Definition,
@@ -338,8 +388,17 @@ async fn checked_definition(
         mut launch,
         prompt,
         schedule,
+        script,
     } = definition;
-    let prompt = required_prompt("prompt", &prompt)?;
+    let script = script.map(checked_script).transpose()?;
+    let prompt = if script
+        .as_ref()
+        .is_some_and(|script| script.condition == ScriptCondition::Never)
+    {
+        prompt.trim().to_string()
+    } else {
+        required_prompt("prompt", &prompt)?
+    };
     let schedule = checked_schedule(schedule, check_once, now)?;
     if let Some(project_id) = &project_id {
         let project = state.store.require_project(project_id)?;
@@ -377,7 +436,7 @@ async fn checked_definition(
                 .iter()
                 .map(|(id, value)| (id.clone(), Some(*value)))
                 .collect::<BTreeMap<_, _>>(),
-            task: Some(prompt.clone()),
+            task: Some(prompt.clone()).filter(|prompt| !prompt.is_empty()),
             title: launch.title.clone(),
             origin: Origin::User,
             bound_to: None,
@@ -395,7 +454,40 @@ async fn checked_definition(
         launch,
         prompt,
         schedule,
+        script,
     })
+}
+
+/// `script` as stored, or the refusal: script text or a file path that is blank (`field_required`,
+/// `script.text` or `script.path`), and a timeout outside
+/// `SCRIPT_TIMEOUT_MIN_SECONDS..=SCRIPT_TIMEOUT_MAX_SECONDS` (`unreadable_request`, a shape no
+/// client sends). A file's path is trimmed.
+fn checked_script(mut script: ScheduledTaskScript) -> Result<ScheduledTaskScript> {
+    match &mut script.source {
+        ScriptSource::Inline { text } => {
+            if text.trim().is_empty() {
+                return Err(field_required("script.text"));
+            }
+        }
+        ScriptSource::File { path, .. } => {
+            *path = path.trim().to_string();
+            if path.is_empty() {
+                return Err(field_required("script.path"));
+            }
+        }
+    }
+    if !(SCRIPT_TIMEOUT_MIN_SECONDS..=SCRIPT_TIMEOUT_MAX_SECONDS).contains(&script.timeout_seconds)
+    {
+        return Err(CodedError::raised(
+            error_code::UNREADABLE_REQUEST,
+            format!(
+                "the script's timeout is out of range ({SCRIPT_TIMEOUT_MIN_SECONDS} to \
+                 {SCRIPT_TIMEOUT_MAX_SECONDS} seconds)"
+            ),
+            &[],
+        ));
+    }
+    Ok(script)
 }
 
 /// `schedule` as stored, or the refusal: an hour, minute or day of the month out of range

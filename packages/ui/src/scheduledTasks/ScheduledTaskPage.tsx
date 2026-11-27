@@ -1,4 +1,4 @@
-import { CircleAlert, CircleCheck, Clock, Folder, Play, Plus, SquareTerminal, type LucideIcon } from "lucide-react";
+import { CircleAlert, CircleCheck, CircleMinus, Clock, Folder, Play, Plus, SquareTerminal, type LucideIcon } from "lucide-react";
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 
@@ -13,11 +13,12 @@ import { FadedScroller, useFadeRegion } from "../components/scroll/scrollFade";
 import { StatusBadge } from "../components/status/StatusBadge";
 import { TextTabStrip } from "../components/tabs/TextTabStrip";
 import { formatRelativeTime } from "../format/relativeTime";
+import { useHostPaths } from "../components/hooks/useHostPaths";
 import { useNow } from "../format/useNow";
 import { isolate } from "../i18n/isolate";
 import { useCurrentLanguage, useT } from "../i18n/react";
 import { ringForAutomaticFocus } from "../input/lastInput";
-import { Button, TabPanel, Tabs, Tooltip } from "../primitives";
+import { Button, Spinner, TabPanel, Tabs, Tooltip } from "../primitives";
 import { SettingRow } from "../settings/SettingRow";
 import type { Console, Project, ScheduledTask, ScheduledTaskRun, Session } from "../protocol";
 import { useDaemonStore } from "../store";
@@ -26,6 +27,7 @@ import { ScheduledTaskRuns } from "./ScheduledTaskRuns";
 import { useScheduledTasks } from "./ScheduledTasks";
 import { countdownWords, formatInstant, scheduleWords } from "./scheduleText";
 import { taskName } from "./taskName";
+import { useTaskAtWork } from "./taskAtWork";
 import { useTarget } from "./useTarget";
 import { useScheduledTaskRuns } from "./useScheduledTaskRuns";
 import { useTaskDraft } from "./useTaskDraft";
@@ -39,7 +41,7 @@ const BODY_CLASS = "mx-auto flex w-full min-w-0 max-w-3xl flex-col gap-6 px-4 pt
 
 /**
  * The Scheduled tasks page's content area: the selected task under a header with its name, whether it is off, what it
- * starts, its schedule, Run now, and a card with its next and last run, then two views switched under it, Settings
+ * starts, its schedule, Run now, and a card with its next and last run (a badge while the task is running), then two views switched under it, Settings
  * (the task as a form, `ScheduledTaskForm`, and Delete, the one destructive action, in a row of its own) and Run history
  * (`ScheduledTaskRuns`); the chosen view is kept as another task is chosen. Settings' Save and Revert are pinned in an
  * action bar at the bottom of the area, below the scroll, while that view shows; a new task's form, titled New scheduled
@@ -187,6 +189,7 @@ function TaskView({ titleId, task, view, onViewChange, consoleId, consoles, proj
   onDelete: (task: ScheduledTask) => void;
 }): React.ReactElement {
   const t = useT();
+  const hostPaths = useHostPaths();
   const { save } = useScheduledTasks();
   const runs = useScheduledTaskRuns(task.id);
   const draft = useTaskDraft({ task, consoleId, consoles, projects, onSave: (change) => save(task.id, change) });
@@ -201,7 +204,7 @@ function TaskView({ titleId, task, view, onViewChange, consoleId, consoles, proj
             {/* The row's own padding is the card's. */}
             <div className="-my-4">
               <SettingRow label={t("scheduledTasks.deleteTitle")} compact>
-                <Button size="sm" variant="danger-soft" focusOnPress={false} describedBy="" label={t("scheduledTasks.deleteLabel", { name: isolate(taskName(task)) })} onPress={() => onDelete(task)}>
+                <Button size="sm" variant="danger-soft" focusOnPress={false} describedBy="" label={t("scheduledTasks.deleteLabel", { name: isolate(taskName(task, hostPaths.style)) })} onPress={() => onDelete(task)}>
                   {t("common.delete")}
                 </Button>
               </SettingRow>
@@ -230,10 +233,12 @@ function TaskHeader({ titleId, task, runs }: { titleId: string; task: ScheduledT
   const zone = useTaskZone();
   const now = useNow();
   const { running, runNow } = useScheduledTasks();
-  const name = taskName(task);
+  const hostPaths = useHostPaths();
+  const name = taskName(task, hostPaths.style);
   const target = useTarget(task.console_id, task.project_id);
   const when = scheduleWords(t, language, task.schedule, zone);
   const TargetIcon = task.project_id ? Folder : SquareTerminal;
+  const executing = useTaskAtWork(task);
   const next = task.next_run_at;
   const last = task.last_run_at;
   // The latest kept run is the last one, once the runs have been listed.
@@ -245,6 +250,14 @@ function TaskHeader({ titleId, task, runs }: { titleId: string; task: ScheduledT
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <h1 id={titleId} dir="auto" className="min-w-0 text-2xl font-semibold [overflow-wrap:anywhere]">{name}</h1>
             {!task.enabled && <StatusBadge variant="soft">{t("scheduledTasks.row.off")}</StatusBadge>}
+            {executing && (
+              <StatusBadge variant="soft" color="accent">
+                <span className="inline-flex items-center gap-1 align-top">
+                  <Spinner size="compact" color="current" />
+                  {t("scheduledTasks.running")}
+                </span>
+              </StatusBadge>
+            )}
           </div>
           <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-sm text-app-muted">
             <span className="flex min-w-0 items-center gap-1.5">
@@ -287,6 +300,7 @@ function TaskHeader({ titleId, task, runs }: { titleId: string; task: ScheduledT
               <span className="flex min-w-0 items-center gap-2">
                 <FigureValue hidden>{formatRelativeTime(language, last, now)}</FigureValue>
                 {lastOutcome === "started" && <OutcomeMark icon={CircleCheck} label={t("scheduledTasks.header.lastRun.started")} className="text-success-soft-foreground" />}
+                {lastOutcome === "condition_not_met" && <OutcomeMark icon={CircleMinus} label={t("scheduledTasks.runs.conditionNotMet")} className="text-app-muted" />}
                 {lastOutcome === "failed" && <OutcomeMark icon={CircleAlert} label={t("scheduledTasks.runs.failed")} className="text-danger-soft-foreground" />}
               </span>
               <FigureNote>{formatInstant(language, last, zone)}</FigureNote>

@@ -56,6 +56,7 @@ export const SETTINGS_VERSIONS = versionsOf([
   "memory_enabled",
   "interface_language", "keep_awake", "keep_awake_when", "auto_select_account", "auto_switch_on_usage_limit",
   "auto_start_quota_windows", "default_clone_dir", "resume_sessions_on_start", "daemon_update_check", "daemon_update_channel",
+  "notify_session_waiting", "notify_scheduled_task_failed", "notify_scheduled_task_condition_not_met", "notify_scheduled_task_started",
   ...GIT_WORKFLOW_ITEM_KEYS.map((item) => `git_workflow.${item}`),
   ...forEachAgent((agent) => [`agent_tags.${agent}`]),
   ...FIXTURE_PROVIDERS.flatMap(({ id, settings }) => settings.map((setting) => `provider_settings.${id}.${setting.id}`)),

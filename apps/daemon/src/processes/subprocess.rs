@@ -16,6 +16,9 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result};
 
+mod tailed;
+pub use tailed::{run_tailed, Tail, Tailed, TailedEnd};
+
 use crate::platform::fs::create_private;
 use crate::platform::proc::{
     self, bounded_pipe_reader, BoundedChunk, ChildHandle, Polite, ProcessId, Reach, REAP_GRACE,

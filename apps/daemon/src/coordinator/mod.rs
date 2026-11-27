@@ -1198,6 +1198,8 @@ async fn handle_inner(
             prompt,
             schedule,
             enabled,
+            auto_archive,
+            script,
         } => {
             create_scheduled_task(
                 state,
@@ -1209,6 +1211,8 @@ async fn handle_inner(
                     prompt,
                     schedule,
                     enabled,
+                    auto_archive,
+                    script,
                 },
             )
             .await
@@ -1221,6 +1225,8 @@ async fn handle_inner(
             launch,
             prompt,
             schedule,
+            auto_archive,
+            script,
         } => {
             update_scheduled_task(
                 state,
@@ -1232,6 +1238,8 @@ async fn handle_inner(
                     launch,
                     prompt,
                     schedule,
+                    auto_archive,
+                    script,
                 },
             )
             .await
@@ -1325,6 +1333,10 @@ async fn handle_inner(
             resume_sessions_on_start,
             daemon_update_check,
             daemon_update_channel,
+            notify_session_waiting,
+            notify_scheduled_task_failed,
+            notify_scheduled_task_condition_not_met,
+            notify_scheduled_task_started,
             default_clone_dir,
             git_workflow,
             agent_tags,
@@ -1353,6 +1365,10 @@ async fn handle_inner(
                     resume_sessions_on_start,
                     daemon_update_check,
                     daemon_update_channel,
+                    notify_session_waiting,
+                    notify_scheduled_task_failed,
+                    notify_scheduled_task_condition_not_met,
+                    notify_scheduled_task_started,
                     default_clone_dir,
                     git_workflow: git_workflow.unwrap_or_default(),
                     // Only a configuration import chooses provider settings in bulk.

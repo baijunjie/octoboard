@@ -20,6 +20,7 @@ import type { ConfirmDialogProps } from "../components/dialog/ConfirmDialog";
 import { dialogAround } from "../components/dialog/dialogElement";
 import { useFailureWhenBlocked } from "../components/dialog/useFailureWhenBlocked";
 import { RequestPrompt } from "./RequestPrompt";
+import { RequestScript } from "./RequestScript";
 import { ScheduledTaskRequestMessage } from "./ScheduledTaskRequestMessage";
 import { recordAccount, recordReference, requesterOf } from "./sessionRequestReferences";
 import { HandoffRequestForm, IncompleteSharingAnnouncer, IncompleteSharingMark, isChangeRequest, SwitchRequestForm, type RequestFormState } from "./SessionRequestForms";
@@ -248,6 +249,9 @@ export function useSessionRequestDialogProps(request: SessionRequest | undefined
   };
 
   const text = actionText(request);
+  // The inline script a task request carries, which the user reads in full before approving it.
+  const script = request.action === "create_scheduled_task" || request.action === "update_scheduled_task" ? request.script : undefined;
+  const scriptText = script?.source.kind === "inline" ? script.source.text : undefined;
   return {
     resetKey: `request:${request.requestId}`,
     failure,
@@ -256,13 +260,14 @@ export function useSessionRequestDialogProps(request: SessionRequest | undefined
     message: isScheduledTaskRequest(request)
       ? <ScheduledTaskRequestMessage key={request.requestId} request={request} />
       : <SessionRequestMessage key={request.requestId} request={request} />,
-    extraControl: isChangeRequest(request) || request.prompt !== undefined
+    extraControl: isChangeRequest(request) || request.prompt || scriptText !== undefined
       ? (
         <div key={request.requestId} className="flex flex-col gap-4">
           {isChangeRequest(request) && (request.action === "switch"
             ? <SwitchRequestForm request={request} onReport={setReported} />
             : <HandoffRequestForm request={request} onReport={setReported} />)}
-          {request.prompt !== undefined && <RequestPrompt action={request.action} prompt={request.prompt} />}
+          {request.prompt && <RequestPrompt action={request.action} prompt={request.prompt} />}
+          {scriptText !== undefined && <RequestScript text={scriptText} />}
         </div>
       )
       : undefined,

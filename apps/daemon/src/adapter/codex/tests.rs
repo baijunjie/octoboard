@@ -258,6 +258,22 @@ fn a_model_and_effort_are_config_overrides_ahead_of_the_task() {
     assert_eq!(plan.args[plan.args.len() - 2..], ["--", "do it"]);
 }
 
+/// A task the command line has no room for is the session's first message, given to neither the
+/// ordinary terminal nor the private server's, whose options are the same.
+#[test]
+fn a_task_the_command_line_has_no_room_for_is_the_first_message_of_either_terminal() {
+    let fixture = spec_fixture();
+    let task = "\"".repeat(crate::platform::proc::ARGUMENT_BYTES);
+    let mut spec = fixture.spec();
+    spec.task = Some(&task);
+    let plan = CodexProvider.plan(&spec).expect("plan");
+    assert_eq!(plan.first_message.as_deref(), Some(task.as_str()));
+    assert!(!plan.args.iter().any(|arg| arg == "--" || arg == &task));
+    let private = private_plan(&plan);
+    assert_eq!(private.task, None);
+    assert_eq!(private.tui_args[2..], plan.args);
+}
+
 /// A new session's task is the one argument after a bare `--` that ends the arguments, in the
 /// ordinary arguments and in the private server's plan alike, so a task that starts with `-` (a
 /// list, "--help me with this") is the prompt and not an option. A resume carries no task and no

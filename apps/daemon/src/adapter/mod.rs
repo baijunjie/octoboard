@@ -350,6 +350,37 @@ pub fn pinned_config_dir_export(
     )))
 }
 
+/// Whether a launch can include a first task in `args` within the host's argument budget
+/// ([`crate::platform::proc::ARGUMENT_BYTES`]) as the host carries them
+/// (`crate::platform::term::argument_length`).
+pub fn fits_command_line(args: &[String]) -> bool {
+    crate::platform::term::argument_length(args) <= crate::platform::proc::ARGUMENT_BYTES
+}
+
+/// Where a plan gives a launch's first task `task`, for a provider that takes it on its command
+/// line as `task_args`, its last arguments: after `args` where the whole still fits the command
+/// line ([`fits_command_line`]), and `None`; else `task` itself, which the plan gives as its
+/// [`LaunchPlan::first_message`], leaving `args` as they were. A first task can be of any length
+/// (a scheduled task's script result, a pasted document), and beside a role text the provider
+/// passes on the command line too it can outgrow a host's (Windows'), where the launch would fail.
+/// No `task_args` is no task.
+pub fn place_first_task(
+    args: &mut Vec<String>,
+    task_args: Vec<String>,
+    task: Option<&str>,
+) -> Option<String> {
+    if task_args.is_empty() {
+        return None;
+    }
+    let whole = args.len();
+    args.extend(task_args);
+    if fits_command_line(args) {
+        return None;
+    }
+    args.truncate(whole);
+    task.map(str::to_string)
+}
+
 /// How much of Octoboard a launch adds to its agent's CLI, ordered from the floor up: a launch is
 /// planned at the highest tier it may use that can be prepared, and walks only downwards
 /// (`docs/plans/terminal-first-degradation.md`, D1).
@@ -448,7 +479,8 @@ pub struct LaunchPlan {
     pub notice: Option<Notice>,
     /// The launch's first task, for a launch that cannot give it to the agent on its command line
     /// (an agent that would run it before a startup screen of its own is answered, or that takes
-    /// no prompt there): the launch queues it as the session's first message instead, ahead of
+    /// no prompt there, or a task the command line has no room for, [`place_first_task`]): the
+    /// launch queues it as the session's first message instead, ahead of
     /// anything else queued for the session and kept in the store until it is written
     /// (`AppState::queue_first_task`), which is once the agent is past its startup
     /// (`crate::session::trust`). No prompt is taken to have been submitted at launch, and the
@@ -1901,6 +1933,216 @@ pub mod tests {
                     arg != "--key" && !arg.contains("feedface"),
                     "{agent:?}: {arg}"
                 );
+            }
+        }
+    }
+
+    /// A launch fixture for `agent`'s plan whose home, and the default account's directory its
+    /// layout exports, are scratch directories, so that no plan reads the user's own.
+    fn fixture_with_home(agent: crate::protocol::AgentId) -> SpecFixture {
+        let mut fixture = spec_fixture();
+        fixture.agent_version = super::provider(agent).launch_fixture_version();
+        let home = fixture.scratch.join("home");
+        let layout = agent.descriptor().layout;
+        let config = home.join(
+            layout
+                .required_dir_name()
+                .unwrap_or(std::ffi::OsStr::new("agent-config")),
+        );
+        std::fs::create_dir_all(&config).expect("home");
+        fixture
+            .shell_env
+            .insert("HOME".to_string(), home.to_string_lossy().into_owned());
+        if let Some((variable, value)) = layout.config_dir_export(&config) {
+            fixture
+                .shell_env
+                .insert(variable.to_string(), value.to_string_lossy().into_owned());
+        }
+        fixture
+    }
+
+    /// The plan `agent`'s provider makes of a new session given `task`, with a role text as long
+    /// as a launch makes it: every owner tried, under the development rule, with the sections on
+    /// asking and on the user's language, and the memory index filled to its limit; the plan whose
+    /// arguments are the longest is kept.
+    pub(crate) fn plan_with_the_longest_role(
+        agent: crate::protocol::AgentId,
+        task: &str,
+    ) -> super::LaunchPlan {
+        let memory: Vec<crate::protocol::MemoryIndexEntry> = (0..200)
+            .map(|at| crate::protocol::MemoryIndexEntry {
+                id: format!("memory-{at:04}"),
+                summary: "s".repeat(200),
+                local: true,
+                created_at: 0,
+                updated_at: 0,
+                updated_by: crate::protocol::MemoryWriter::User,
+                version: 1,
+            })
+            .collect();
+        let owners = [
+            None,
+            Some(Owner::Console),
+            Some(Owner::ConsoleOfCoordinator),
+            Some(Owner::Project {
+                session_id: "0".repeat(36),
+            }),
+        ];
+        let mut fixture = fixture_with_home(agent);
+        fixture.ask_questions_as_choices = true;
+        fixture.user_language = Some("ja".to_string());
+        owners
+            .into_iter()
+            .map(|owner| {
+                fixture.owner = owner;
+                let mut spec = fixture.spec();
+                spec.task = Some(task);
+                spec.memory = &memory;
+                spec.memory_enabled = true;
+                super::provider(agent)
+                    .plan(&spec)
+                    .unwrap_or_else(|err| panic!("{agent:?}: {err:#}"))
+            })
+            .max_by_key(|plan| crate::platform::term::argument_length(&plan.args))
+            .expect("a plan")
+    }
+
+    /// The first task of a scheduled task's session with the longest script result it can be
+    /// handed after a long prompt, every character of both `filler`.
+    pub(crate) fn the_longest_script_result(filler: char) -> String {
+        use crate::protocol::{ScriptEnd, ScriptOutcome, SCRIPT_OUTPUT_TAIL_BYTES};
+        let tail = filler.to_string().repeat(SCRIPT_OUTPUT_TAIL_BYTES);
+        let result = ScriptOutcome {
+            end: ScriptEnd::Exited { code: Some(1) },
+            stdout_tail: tail.clone(),
+            stderr_tail: tail,
+            stdout_cut: true,
+            stderr_cut: true,
+            condition_held: true,
+        };
+        crate::messaging::script_result::prompt_with_result(
+            &filler.to_string().repeat(2_000),
+            &result,
+        )
+    }
+
+    /// Whether `plan` gives `task` at most once. A task on the command line must leave the entire
+    /// argument list within the budget for adding a task there.
+    fn gives_task_within_the_command_line(
+        agent: crate::protocol::AgentId,
+        plan: &super::LaunchPlan,
+        task: &str,
+    ) -> bool {
+        let on_command_line = plan.args.iter().any(|arg| arg.contains(task));
+        let as_message = plan.first_message.as_deref() == Some(task);
+        assert!(
+            (cfg!(windows) && !on_command_line) || super::fits_command_line(&plan.args),
+            "{agent:?}: {} > {}",
+            crate::platform::term::argument_length(&plan.args),
+            crate::platform::proc::ARGUMENT_BYTES
+        );
+        assert!(!(on_command_line && as_message), "{agent:?}: given twice");
+        on_command_line || as_message
+    }
+
+    /// The plan and the bare plan of `agent`'s new session given `task`.
+    fn plans_given(agent: crate::protocol::AgentId, task: &str) -> [super::LaunchPlan; 2] {
+        let fixture = fixture_with_home(agent);
+        let mut spec = fixture.spec();
+        spec.task = Some(task);
+        let provider = super::provider(agent);
+        let plan = provider
+            .plan(&spec)
+            .unwrap_or_else(|err| panic!("{agent:?}: {err:#}"));
+        [plan, provider.bare_plan(&spec).into_launch_plan()]
+    }
+
+    /// A first task goes after the arguments where the whole fits the command line, and is
+    /// answered as the first message, the arguments left as they were, where it does not. No task
+    /// arguments is no task.
+    #[test]
+    fn a_first_task_goes_on_the_command_line_only_where_it_fits() {
+        let budget = crate::platform::proc::ARGUMENT_BYTES;
+        let base = vec!["--role".to_string(), "r".repeat(budget / 2)];
+
+        let mut args = base.clone();
+        let fits =
+            super::place_first_task(&mut args, vec!["--".into(), "do it".into()], Some("do it"));
+        assert_eq!(fits, None);
+        assert_eq!(args[2..], ["--", "do it"]);
+
+        let long = "t".repeat(budget / 2);
+        let mut args = base.clone();
+        let moved =
+            super::place_first_task(&mut args, vec!["--".into(), long.clone()], Some(&long));
+        assert_eq!(moved.as_deref(), Some(long.as_str()));
+        assert_eq!(args, base);
+
+        let mut args = base.clone();
+        assert_eq!(super::place_first_task(&mut args, Vec::new(), None), None);
+        assert_eq!(args, base);
+    }
+
+    /// Every provider's plan and bare plan keep within the host's command line however long a new
+    /// session's first task is, and one that gives a short task gives one as long as the whole
+    /// budget too, of the character a Windows command line quotes at twice its length: as the
+    /// session's first message, the command line having no room for it.
+    #[test]
+    fn every_providers_first_task_of_any_length_keeps_within_the_command_line() {
+        let long = "\"".repeat(crate::platform::proc::ARGUMENT_BYTES);
+        for agent in crate::protocol::AgentId::ALL {
+            let short_plans = plans_given(agent, "write the tests");
+            let long_plans = plans_given(agent, &long);
+            for (short_plan, long_plan) in short_plans.iter().zip(&long_plans) {
+                let gives_short =
+                    gives_task_within_the_command_line(agent, short_plan, "write the tests");
+                assert_eq!(
+                    gives_task_within_the_command_line(agent, long_plan, &long),
+                    gives_short,
+                    "{agent:?}"
+                );
+                if gives_short {
+                    assert_eq!(
+                        long_plan.first_message.as_deref(),
+                        Some(long.as_str()),
+                        "{agent:?}"
+                    );
+                }
+            }
+        }
+    }
+
+    /// The longest script result a scheduled task hands its session, beside the longest role text
+    /// a provider passes on its command line too, keeps every provider's launch within the host's
+    /// command line, every character a `"` included, and is given wherever a short task is: on the
+    /// command line where it fits, else as the session's first message. On Windows the command
+    /// line the terminal starts the agent with holds it within the 32767 UTF-16 units a command
+    /// line takes, its terminating NUL included.
+    #[test]
+    fn every_providers_plan_with_the_longest_role_and_script_result_fits_the_command_line() {
+        for filler in ['x', '"'] {
+            let task = the_longest_script_result(filler);
+            for agent in crate::protocol::AgentId::ALL {
+                let [short_plan, _] = plans_given(agent, "write the tests");
+                let gives_short =
+                    gives_task_within_the_command_line(agent, &short_plan, "write the tests");
+                let plan = plan_with_the_longest_role(agent, &task);
+                assert_eq!(
+                    gives_task_within_the_command_line(agent, &plan, &task),
+                    gives_short,
+                    "{agent:?} {filler:?}"
+                );
+                #[cfg(windows)]
+                {
+                    let mut command = crate::platform::term::Command::new(Path::new(
+                        r"C:\Users\octoboard-test\AppData\Local\Programs\agent\bin\agent.exe",
+                    ));
+                    command.args(&plan.args);
+                    let line = crate::platform::term::process_parameters(&command)
+                        .expect("a command line")
+                        .line;
+                    assert!(line.len() <= 32_767, "{agent:?} {filler:?}: {}", line.len());
+                }
             }
         }
     }

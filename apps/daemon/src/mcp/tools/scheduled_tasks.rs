@@ -27,7 +27,8 @@ use crate::mcp::lookup::{
 };
 use crate::protocol::{
     AgentId, CodedError, Event, Schedule, ScheduledTask, ScheduledTaskAsked, ScheduledTaskLaunch,
-    Session, SessionKind, SessionRequestAction,
+    ScheduledTaskScript, Session, SessionKind, SessionRequestAction,
+    DEFAULT_SCRIPT_TIMEOUT_SECONDS,
 };
 use crate::session_request::{
     self, run_replacing, TaskChange, TaskPerform, TaskPlace, ANSWER_TIME_LIMIT,
@@ -163,6 +164,9 @@ fn describe_task(task: &ScheduledTask) -> Value {
         "prompt": task.prompt,
         "schedule": task.schedule,
         "enabled": task.enabled,
+        "auto_archive": task.auto_archive,
+        "script": task.script,
+        "script_running": task.script_running,
         "next_run_at": task.next_run_at,
         "last_run_at": task.last_run_at,
         "created_at": task.created_at,
@@ -228,6 +232,25 @@ fn schedule_from(wanted: &Value) -> Result<Schedule> {
             "`schedule` is not a schedule ({err}): it is an object whose `kind` is one of `once`, \
              `hourly`, `daily`, `weekdays`, `weekly`, `monthly` or `manual`, with the fields that \
              kind needs"
+        )
+    })
+}
+
+/// The `script` argument as the control requests carry it.
+fn script_from(wanted: &Value) -> Result<ScheduledTaskScript> {
+    let mut wanted = wanted.clone();
+    // The timeout is optional for an agent, as the tool's schema says.
+    if let Some(fields) = wanted.as_object_mut() {
+        fields
+            .entry("timeout_seconds")
+            .or_insert_with(|| json!(DEFAULT_SCRIPT_TIMEOUT_SECONDS));
+    }
+    serde_json::from_value(wanted).map_err(|err| {
+        anyhow!(
+            "`script` is not a script step ({err}): it is an object with `source` (`{{\"kind\": \
+             \"inline\", \"text\": ...}}` or `{{\"kind\": \"file\", \"path\": ..., \"args\": \
+             [...]}}`), `condition` (one of `always`, `exit_code_zero`, `exit_code_nonzero`, \
+             `stdout_not_empty` or `never`) and optionally `timeout_seconds`"
         )
     })
 }
@@ -369,9 +392,16 @@ async fn create_scheduled_task_to_the_end(
         Some(wanted) => launch_from(state, wanted)?,
         None => ScheduledTaskLaunch::default(),
     };
-    let prompt = raw_text(arguments, "prompt")?.ok_or_else(|| anyhow!("`prompt` is required"))?;
+    let script = match arguments.get("script") {
+        None | Some(Value::Null) => None,
+        Some(wanted) => Some(script_from(wanted)?),
+    };
+    // Left out, the prompt is blank, which a task is saved with only when its script never starts
+    // a session.
+    let prompt = raw_text(arguments, "prompt")?.unwrap_or_default();
     let schedule = schedule_argument(arguments)?;
     let enabled = optional_bool(arguments, "enabled")?.unwrap_or(true);
+    let auto_archive = optional_bool(arguments, "auto_archive")?.unwrap_or(false);
     let new = NewScheduledTask {
         console_id: caller.console_id.clone(),
         project_id: project_id.clone(),
@@ -379,6 +409,8 @@ async fn create_scheduled_task_to_the_end(
         prompt: prompt.clone(),
         schedule: schedule.clone(),
         enabled,
+        auto_archive,
+        script: script.clone(),
     };
     // Read once: the call acts on it.
     let automatic = state.store.auto_approve_scheduled_task_changes()?;
@@ -395,10 +427,13 @@ async fn create_scheduled_task_to_the_end(
         asked: ScheduledTaskAsked {
             task: None,
             launch: Some(launch),
+            prompt: Some(prompt.trim().to_string()),
             schedule: Some(schedule),
             enabled: Some(enabled),
+            auto_archive: Some(auto_archive),
+            script: script.map(Some),
         },
-        prompt: Some(prompt),
+        prompt: Some(prompt).filter(|prompt| !prompt.trim().is_empty()),
     };
     let state_for_run = state.clone();
     submit(state, caller, automatic, write, async move {
@@ -439,13 +474,24 @@ async fn update_scheduled_task_to_the_end(
             .transpose()?,
         prompt: raw_text(arguments, "prompt")?,
         schedule: arguments.get("schedule").map(schedule_from).transpose()?,
+        auto_archive: optional_bool(arguments, "auto_archive")?,
+        script: match arguments.get("script") {
+            None => None,
+            Some(Value::Null) => Some(None),
+            Some(wanted) => Some(Some(script_from(wanted)?)),
+        },
     };
     if changes.project_id.is_none()
         && changes.launch.is_none()
         && changes.prompt.is_none()
         && changes.schedule.is_none()
+        && changes.auto_archive.is_none()
+        && changes.script.is_none()
     {
-        bail!("name what to change: at least one of `project`, `launch`, `prompt` or `schedule`");
+        bail!(
+            "name what to change: at least one of `project`, `launch`, `prompt`, `schedule`, \
+             `auto_archive` or `script`"
+        );
     }
     let automatic = state.store.auto_approve_scheduled_task_changes()?;
     // What the dialog shows is the launch as it would be saved.
@@ -466,6 +512,12 @@ async fn update_scheduled_task_to_the_end(
         Some(launch) => launch.agent,
         None => task.launch.agent,
     };
+    // Only a prompt other than the task's current one is asked about.
+    let asked_prompt = changes
+        .prompt
+        .as_ref()
+        .map(|asked| asked.trim().to_string())
+        .filter(|asked| *asked != task.prompt);
     let write = Write {
         tool: "update_scheduled_task",
         action: SessionRequestAction::UpdateScheduledTask,
@@ -473,10 +525,15 @@ async fn update_scheduled_task_to_the_end(
         asked: ScheduledTaskAsked {
             task: Some(task.id.clone()),
             launch,
+            prompt: asked_prompt.clone(),
             schedule: changes.schedule.clone(),
             enabled: None,
+            auto_archive: changes
+                .auto_archive
+                .filter(|asked| *asked != task.auto_archive),
+            script: changes.script.clone().filter(|asked| *asked != task.script),
         },
-        prompt: changes.prompt.clone(),
+        prompt: asked_prompt.filter(|prompt| !prompt.is_empty()),
     };
     let (state_for_run, caller_id, id) = (state.clone(), caller.id.clone(), task.id.clone());
     submit(state, caller, automatic, write, async move {

@@ -22,6 +22,7 @@ import { Toasts } from "./shell/Toasts";
 import { useFirstConsoleHandoff } from "./shell/useFirstConsoleHandoff";
 import { UnsavedChangesProvider, useUnsavedChangesGuard } from "./components/dialog/UnsavedChanges";
 import { QuoteTargetContext } from "./components/host/quoteTarget";
+import { useHostPaths } from "./components/hooks/useHostPaths";
 import { useStableHandler } from "./components/hooks/useLatest";
 import { focusAfterLoss, setFocusAfterModalLoss } from "./components/focus/modalFocus";
 import type { DialogRequest } from "./dialogs/dialogRequest";
@@ -128,6 +129,7 @@ const NO_PROJECTS = new Map<string, Project>();
  */
 export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {}): React.ReactElement {
   const t = useT();
+  const hostPaths = useHostPaths();
   const { request, reconnect, store, isLocal, retriesUntilConnected = false } = useDaemon();
   const connectionState = useDaemonStore((s) => s.connectionState);
   const retryPending = useDaemonStore((s) => s.retryPending);
@@ -862,7 +864,7 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
           devicesShown
             ? [t("remoteDevices.label"), ...(devices.device !== undefined && !devices.adding ? [devices.list.entries.find((entry) => entry.id === devices.device)!.name] : [])]
             : tasksShown
-              ? [t("scheduledTasks.label"), ...(tasks.task !== undefined && !tasks.adding ? [taskName(tasks.tasks!.find((task) => task.id === tasks.task)!)] : [])]
+              ? [t("scheduledTasks.label"), ...(tasks.task !== undefined && !tasks.adding ? [taskName(tasks.tasks!.find((task) => task.id === tasks.task)!, hostPaths.style)] : [])]
               : archiveOpen && archiveConsole
                 ? archiveProject
                   ? [archiveConsole.name, archiveProject.name, t("archive.heading.project")]

@@ -643,9 +643,10 @@ pub enum Event {
         task: String,
         runs: Vec<ScheduledTaskRun>,
     },
-    /// A run of a scheduled task was recorded, started or failed. The task's own
-    /// `scheduled_task_upserted`, with its new `last_run_at`, is sent with it. A client raises the
-    /// system notification of a failed run from this.
+    /// A run of a scheduled task was recorded: started, failed, or its script's condition not met.
+    /// The task's own `scheduled_task_upserted`, with its new `last_run_at`, is sent with it. A
+    /// client raises the system notification of the run's outcome from this, where the outcome's
+    /// notification setting is on.
     ScheduledTaskRunAdded {
         run: ScheduledTaskRun,
     },
@@ -1270,10 +1271,13 @@ mod tests {
                     title: Some("Nightly".to_owned()),
                     ..Default::default()
                 }),
+                prompt: Some("Check the build".to_owned()),
                 schedule: Some(Schedule::Daily {
                     time: TimeOfDay { hour: 9, minute: 0 },
                 }),
                 enabled: Some(true),
+                auto_archive: Some(true),
+                script: None,
             }),
             Some("Check the build"),
         );
@@ -1282,8 +1286,10 @@ mod tests {
             created["scheduled_task"],
             serde_json::json!({
                 "launch": { "title": "Nightly", "compatibility": {} },
+                "prompt": "Check the build",
                 "schedule": { "kind": "daily", "time": { "hour": 9, "minute": 0 } },
                 "enabled": true,
+                "auto_archive": true,
             })
         );
 

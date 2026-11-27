@@ -187,6 +187,13 @@ pub mod error_code {
     /// changed, to a time that is not in the future. `params` names it as `run_at`, in
     /// milliseconds since the epoch.
     pub const SCHEDULED_TIME_PASSED: Code = Code("scheduled_time_passed");
+    /// A scheduled task's script was still running when its timeout passed and was killed, which
+    /// fails the run. Only a run's record carries it. `params` names the `timeout_seconds`.
+    pub const SCRIPT_TIMED_OUT: Code = Code("script_timed_out");
+    /// A scheduled task's script could not be started (a missing or non-executable file, a
+    /// missing working directory), which fails the run. Only a run's record carries it. `params`
+    /// carries the system's own wording as `detail`.
+    pub const SCRIPT_COULD_NOT_START: Code = Code("script_could_not_start");
     /// A request names two fields that exclude each other. `params` names them as `first` and
     /// `second`, as on the wire.
     pub const CONFLICTING_FIELDS: Code = Code("conflicting_fields");

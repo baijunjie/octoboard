@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 
 import type { ScheduledTask } from "../protocol";
-import { fieldsOf, launchOf, launchPresetOf, NO_OWNER, NO_PROJECT, sameLaunch, scheduleOf, scheduleProblems, type TaskFields } from "./taskFields";
+import { fieldsOf, launchOf, launchPresetOf, NO_OWNER, NO_PROJECT, promptOptional, sameLaunch, scheduleOf, scheduleProblems, scriptOf, scriptProblems, type TaskFields, UNKNOWN_SCRIPT } from "./taskFields";
 
 function taskOf(extra: Partial<ScheduledTask> = {}): ScheduledTask {
   return {
@@ -16,6 +16,9 @@ function taskOf(extra: Partial<ScheduledTask> = {}): ScheduledTask {
     updated_at: 1,
     next_run_at: null,
     last_run_at: null,
+    auto_archive: false,
+    script: null,
+    script_running: false,
     run_sessions: [],
     ...extra,
   };
@@ -38,6 +41,14 @@ it("starts a new task as a daily one at 9:00 in the console it opened on, with a
     time: "09:00",
     days: ["monday"],
     enabled: true,
+    autoArchive: false,
+    scriptKind: "none",
+    scriptText: "",
+    scriptPath: "",
+    scriptArgs: "",
+    scriptCondition: "always",
+    scriptTimeout: 10,
+    scriptTimeoutUnit: "minutes",
   });
   expect(fieldsOf(undefined, undefined, NOW, "UTC").consoleId).toBe("");
   // Exactly on the hour, the next full hour is the one after it, not now.
@@ -163,4 +174,79 @@ it("starts the pickers from the agent and account a saved launch names, with wha
     effort: null,
     compatibility: { x: true },
   });
+});
+
+it("holds a saved task's inline script, its condition and its timeout as the form edits them", () => {
+  const fields = fieldsOf(taskOf({ script: { source: { kind: "inline", text: "git fetch\n" }, condition: "exit_code_nonzero", timeout_seconds: 7200 } }), "c-1", NOW, "UTC");
+  expect(fields).toMatchObject({ scriptKind: "inline", scriptText: "git fetch\n", scriptPath: "", scriptArgs: "", scriptCondition: "exit_code_nonzero", scriptTimeout: 2, scriptTimeoutUnit: "hours" });
+});
+
+it("holds a saved task's file script with its arguments one to a line", () => {
+  const fields = fieldsOf(taskOf({ script: { source: { kind: "file", path: "/bin/check", args: ["-v", "/var/data"] }, condition: "never", timeout_seconds: 45 } }), "c-1", NOW, "UTC");
+  expect(fields).toMatchObject({ scriptKind: "file", scriptText: "", scriptPath: "/bin/check", scriptArgs: "-v\n/var/data", scriptCondition: "never", scriptTimeout: 45, scriptTimeoutUnit: "seconds" });
+});
+
+it("keeps a condition this client does not know as it is, so the script reads back as the saved one until one is picked", () => {
+  const script = { source: { kind: "inline" as const, text: "ls" }, condition: "from_a_newer_daemon", timeout_seconds: 600 };
+  const fields = fieldsOf(taskOf({ script }), "c-1", NOW, "UTC");
+  expect(fields.scriptCondition).toBe("from_a_newer_daemon");
+  expect(scriptOf(fields)).toEqual(script);
+});
+
+it("holds a script whose source is of a kind this client does not know as one that stands for the saved script", () => {
+  const script = { source: { kind: "from_a_newer_daemon" } as never, condition: "always" as const, timeout_seconds: 600 };
+  const fields = fieldsOf(taskOf({ script }), "c-1", NOW, "UTC");
+  expect(fields.scriptKind).toBe("unknown");
+  expect(scriptOf(fields)).toBe(UNKNOWN_SCRIPT);
+  expect(scriptProblems(fields)).toEqual({});
+  expect(promptOptional({ ...fields, scriptCondition: "never" })).toBe(true);
+});
+
+function scripted(patch: Partial<TaskFields>): TaskFields {
+  return fieldsWith({ scriptKind: "inline", scriptText: "ls", ...patch });
+}
+
+it("builds the script the fields describe: none, an inline script as written, a file's path trimmed with its arguments", () => {
+  expect(scriptOf(fieldsWith({ scriptText: "ls" }))).toBeNull();
+  expect(scriptOf(scripted({ scriptText: "  ls -la\n", scriptCondition: "stdout_not_empty" }))).toEqual({ source: { kind: "inline", text: "  ls -la\n" }, condition: "stdout_not_empty", timeout_seconds: 600 });
+  expect(scriptOf(scripted({ scriptKind: "file", scriptPath: " /bin/check ", scriptArgs: "-v\n\n--all\r\n", scriptTimeout: 2, scriptTimeoutUnit: "hours" })))
+    .toEqual({ source: { kind: "file", path: "/bin/check", args: ["-v", "--all"] }, condition: "always", timeout_seconds: 7200 });
+});
+
+it("finds the script's text or path missing while it is blank, and checks only the form picked", () => {
+  expect(scriptProblems(scripted({ scriptText: " \n\t" }))).toEqual({ text: "missing" });
+  expect(scriptOf(scripted({ scriptText: " " }))).toBeUndefined();
+  expect(scriptProblems(scripted({ scriptKind: "file", scriptPath: "  ", scriptText: "ls" }))).toEqual({ path: "missing" });
+  expect(scriptProblems(scripted({ scriptKind: "file", scriptPath: "/bin/check", scriptText: "" }))).toEqual({});
+  expect(scriptProblems(fieldsWith({ scriptKind: "none", scriptText: "" }))).toEqual({});
+});
+
+it("makes the prompt optional only for a script whose condition is Never", () => {
+  expect(promptOptional(scripted({ scriptCondition: "never" }))).toBe(true);
+  expect(promptOptional(scripted({ scriptKind: "file", scriptCondition: "never" }))).toBe(true);
+  expect(promptOptional(scripted({ scriptCondition: "always" }))).toBe(false);
+  expect(promptOptional(fieldsWith({ scriptKind: "none", scriptCondition: "never" }))).toBe(false);
+});
+
+it("shows a file script's path as the host's paths are, the home directory as ~, and saves it expanded", () => {
+  const script = { source: { kind: "file" as const, path: "/Users/dev/bin/check", args: [] }, condition: "always" as const, timeout_seconds: 600 };
+  const paths = { home: "/Users/dev/", style: "unix" as const };
+  const fields = fieldsOf(taskOf({ script }), "c-1", NOW, "UTC", paths);
+  expect(fields.scriptPath).toBe("~/bin/check");
+  // The task as the form reads it equals the saved one, so a task opened and left alone is not a change.
+  expect(scriptOf(fields, paths)).toEqual(script);
+  expect(scriptOf({ ...fields, scriptPath: " ~/other " }, paths)).toMatchObject({ source: { path: "/Users/dev/other" } });
+  // With no home known, or on a path that is not home-relative, it stays as typed.
+  expect(scriptOf({ ...fields, scriptPath: "~/x" }, { home: null, style: "unix" })).toMatchObject({ source: { path: "~/x" } });
+  expect(scriptOf({ ...fields, scriptPath: "/opt/x" }, paths)).toMatchObject({ source: { path: "/opt/x" } });
+  expect(fieldsOf(taskOf({ script }), "c-1", NOW, "UTC").scriptPath).toBe("/Users/dev/bin/check");
+});
+
+it("shows a stored path that starts with a literal ~ as it is, so that it is not a change on open", () => {
+  const script = { source: { kind: "file" as const, path: "~/bin/x", args: [] }, condition: "always" as const, timeout_seconds: 600 };
+  const paths = { home: "/Users/dev", style: "unix" as const };
+  const fields = fieldsOf(taskOf({ script }), "c-1", NOW, "UTC", paths);
+  expect(fields.scriptPath).toBe("~/bin/x");
+  // A stored path inside the home directory is still shown with the ~, which expands back to it.
+  expect(fieldsOf(taskOf({ script: { ...script, source: { ...script.source, path: "/Users/dev/bin/x" } } }), "c-1", NOW, "UTC", paths).scriptPath).toBe("~/bin/x");
 });

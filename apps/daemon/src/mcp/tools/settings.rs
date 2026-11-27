@@ -222,6 +222,11 @@ pub(in crate::mcp) fn get_settings(state: &Arc<AppState>) -> Result<Value> {
         "keep_awake_when": state.store.keep_awake_when()?,
         "daemon_update_check": state.store.daemon_update_check()?,
         "daemon_update_channel": state.store.daemon_update_channel()?,
+        "notify_session_waiting": state.store.notify_session_waiting()?,
+        "notify_scheduled_task_failed": state.store.notify_scheduled_task_failed()?,
+        "notify_scheduled_task_condition_not_met":
+            state.store.notify_scheduled_task_condition_not_met()?,
+        "notify_scheduled_task_started": state.store.notify_scheduled_task_started()?,
         "memory_enabled": state.store.memory_enabled()?,
         "auto_select_account": state.store.auto_select_account()?,
         "interface_language": state.store.interface_language()?,
@@ -304,6 +309,16 @@ pub(in crate::mcp) fn update_settings(
             resume_sessions_on_start: optional_bool(arguments, "resume_sessions_on_start")?,
             daemon_update_check: optional_bool(arguments, "daemon_update_check")?,
             daemon_update_channel: daemon_update_channel_argument(arguments)?,
+            notify_session_waiting: optional_bool(arguments, "notify_session_waiting")?,
+            notify_scheduled_task_failed: optional_bool(arguments, "notify_scheduled_task_failed")?,
+            notify_scheduled_task_condition_not_met: optional_bool(
+                arguments,
+                "notify_scheduled_task_condition_not_met",
+            )?,
+            notify_scheduled_task_started: optional_bool(
+                arguments,
+                "notify_scheduled_task_started",
+            )?,
             provider_settings: Default::default(),
             agent_tags: Default::default(),
             interface_language: raw_text(arguments, "interface_language")?

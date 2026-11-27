@@ -4,6 +4,7 @@ import { alertFailure } from "../components/alerts/raiseError";
 import { ConfirmDialog } from "../components/dialog/ConfirmDialog";
 import { useLeaveGuard } from "../components/dialog/UnsavedChanges";
 import { focusAfterModalCloses } from "../components/focus/modalFocus";
+import { useHostPaths } from "../components/hooks/useHostPaths";
 import { useStableHandler } from "../components/hooks/useLatest";
 import { InlineReference } from "../i18n/InlineReference";
 import { Message, useT } from "../i18n/react";
@@ -81,6 +82,7 @@ export function ScheduledTasksProvider({ tasks, listing, selectedId, adding, onS
   const t = useT();
   const { request } = useDaemon();
   const canAdd = useDaemonStore((s) => s.consoles.size > 0);
+  const hostPaths = useHostPaths();
   // Counts what ends or replaces a new task's form, however it ends, so that a save answered after is selects nothing.
   const addEpoch = useRef(0);
   useEffect(() => {
@@ -131,10 +133,10 @@ export function ScheduledTasksProvider({ tasks, listing, selectedId, adding, onS
     cancelAdd: onCancelAdd,
     save: async (id, save) => {
       if (id !== undefined) {
-        const { target, launch, prompt, schedule, enabled } = save;
+        const { target, launch, prompt, schedule, enabled, autoArchive, script } = save;
         let last: ScheduledTask | undefined;
-        if (target || launch || prompt !== undefined || schedule) {
-          last = (await request({ type: "update_scheduled_task", task: id, ...target, ...(launch && { launch }), ...(prompt !== undefined && { prompt }), ...(schedule && { schedule }) })).task;
+        if (target || launch || prompt !== undefined || schedule || autoArchive !== undefined || script !== undefined) {
+          last = (await request({ type: "update_scheduled_task", task: id, ...target, ...(launch && { launch }), ...(prompt !== undefined && { prompt }), ...(schedule && { schedule }), ...(autoArchive !== undefined && { auto_archive: autoArchive }), ...(script !== undefined && { script }) })).task;
         }
         if (enabled !== undefined) last = (await request({ type: "set_scheduled_task_enabled", task: id, enabled })).task;
         return last;
@@ -148,6 +150,8 @@ export function ScheduledTasksProvider({ tasks, listing, selectedId, adding, onS
         prompt: save.prompt!,
         schedule: save.schedule!,
         ...(save.enabled === false && { enabled: false }),
+        ...(save.autoArchive && { auto_archive: true }),
+        ...(save.script && { script: save.script }),
       });
       if (epoch === addEpoch.current) onSelect(task.id);
       return undefined;
@@ -166,7 +170,7 @@ export function ScheduledTasksProvider({ tasks, listing, selectedId, adding, onS
         <ConfirmDialog
           title={t("scheduledTasks.deleteTitle")}
           errorTitle={t("scheduledTasks.deleteFailedTitle")}
-          subject={<Message id="scheduledTasks.deleteSubject" params={{ name: <InlineReference dir="auto" wrap>{taskName(deleting)}</InlineReference> }} />}
+          subject={<Message id="scheduledTasks.deleteSubject" params={{ name: <InlineReference dir="auto" wrap>{taskName(deleting, hostPaths.style)}</InlineReference> }} />}
           message={t("scheduledTasks.deleteMessage")}
           confirmLabel={t("common.delete")}
           destructive

@@ -76,6 +76,8 @@ const COMMAND_LINE: PlainMessageKey = "settings.general.group.commandLine";
 const POWER: PlainMessageKey = "settings.general.group.power";
 const CONVERSATION: PlainMessageKey = "settings.general.group.conversation";
 const TERMINALS: PlainMessageKey = "settings.general.group.terminals";
+const SESSIONS_NOTIFICATIONS: PlainMessageKey = "sidebar.sessions";
+const SCHEDULED_TASKS_NOTIFICATIONS: PlainMessageKey = "scheduledTasks.label";
 const REPOSITORY: PlainMessageKey = "settings.git.group.repository";
 const DEVELOPMENT: PlainMessageKey = "settings.git.group.development";
 const PROTECTION: PlainMessageKey = "settings.git.group.protection";
@@ -334,7 +336,13 @@ const INDEX = {
     },
   ],
   // Its description is where notifications stand, not what the setting does, so it is not searched.
-  notifications: [{ id: "notifications", label: "settings.notifications.label" }],
+  notifications: [
+    { id: "notifications", label: "settings.notifications.label" },
+    daemonSwitch("notify_session_waiting", SESSIONS_NOTIFICATIONS),
+    daemonSwitch("notify_scheduled_task_failed", SCHEDULED_TASKS_NOTIFICATIONS),
+    daemonSwitch("notify_scheduled_task_condition_not_met", SCHEDULED_TASKS_NOTIFICATIONS),
+    daemonSwitch("notify_scheduled_task_started", SCHEDULED_TASKS_NOTIFICATIONS),
+  ],
   // One entry per command the client has, in the list's order by group, found by its name and its group's.
   shortcuts: SHORTCUT_GROUPS.flatMap((group) => ALL_COMMANDS.filter((command) => command.group === group).map((command): SettingsSearchEntry<`shortcut.${typeof command.id}`> => ({
     id: `shortcut.${command.id}`,

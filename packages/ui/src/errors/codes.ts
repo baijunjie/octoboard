@@ -463,6 +463,9 @@ const CORE_CODES = {
   unknown_page: { origin: "daemon", recovery: "refresh", recordIds: ["page"], nameParams: ["page"] },
   unknown_scheduled_task: { origin: "daemon", recovery: "refresh" },
   scheduled_time_passed: { origin: "daemon", recovery: "none" },
+  // Only a scheduled task run's record carries these two, shown on the run's failure mark; each sentence says what to do.
+  script_timed_out: { origin: "daemon", recovery: "none" },
+  script_could_not_start: { origin: "daemon", recovery: "none" },
   unknown_project: { origin: "daemon", recovery: "refresh", recordIds: ["project"], nameParams: ["project"] },
   unknown_session: { origin: "daemon", recovery: "session", recordIds: ["session"], nameParams: ["session"] },
   unknown_shell_terminal: { origin: "daemon", recovery: "refresh", recordIds: ["shell_terminal"], nameParams: ["shell_terminal"] },

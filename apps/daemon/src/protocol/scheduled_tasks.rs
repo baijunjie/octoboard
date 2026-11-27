@@ -19,11 +19,24 @@ pub struct ScheduledTask {
     pub project_id: Option<String>,
     /// What the session is started with, as the session dialog's New conversation offers it.
     pub launch: ScheduledTaskLaunch,
-    /// The opening task the started session is handed; never blank.
+    /// The opening task the started session is handed; never blank, except for a task whose
+    /// script's condition is [`ScriptCondition::Never`], which starts no session.
     pub prompt: String,
     pub schedule: Schedule,
     /// A disabled task does not run on its schedule.
     pub enabled: bool,
+    /// Whether the session a run starts is archived once its first turn ends while it is not
+    /// waiting on the user. Read at each run; a session that reports to a console session is left
+    /// to that session's own archiving on its `done` report, so this does nothing for it.
+    pub auto_archive: bool,
+    /// What each run executes first, and by what of its result the run starts the session; null
+    /// for a task whose runs start the session at once.
+    pub script: Option<ScheduledTaskScript>,
+    /// Whether a run's script is executing now. Not stored: the daemon's own knowledge, true from
+    /// the moment a run starts its script until it ends, and told to every client by each
+    /// `scheduled_task_upserted` at either moment. A run's session starting or working is not
+    /// part of it: the client reads that from the sessions in `run_sessions`.
+    pub script_running: bool,
     pub created_at: i64,
     pub updated_at: i64,
     /// When the task next runs on its schedule; null for a manual-only task, a one-off whose time
@@ -38,6 +51,76 @@ pub struct ScheduledTask {
     /// A session archived or deleted after the task was sent may still be listed until the task is
     /// next sent.
     pub run_sessions: Vec<String>,
+}
+
+/// The script step of a scheduled task: what a run executes before it decides whether to start
+/// the task's session. See "Scheduled tasks" in `apps/daemon/PROTOCOL.md`.
+#[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ScheduledTaskScript {
+    pub source: ScriptSource,
+    /// What of the script's result starts the session.
+    pub condition: ScriptCondition,
+    /// How long the script may run before it is killed, in seconds, from
+    /// [`SCRIPT_TIMEOUT_MIN_SECONDS`] to [`SCRIPT_TIMEOUT_MAX_SECONDS`]. A client names it; the
+    /// agents' tools fill in [`DEFAULT_SCRIPT_TIMEOUT_SECONDS`] when a call leaves it out.
+    pub timeout_seconds: u32,
+}
+
+/// The shortest timeout a script may be given.
+pub const SCRIPT_TIMEOUT_MIN_SECONDS: u32 = 1;
+/// The longest timeout a script may be given: one day.
+pub const SCRIPT_TIMEOUT_MAX_SECONDS: u32 = 24 * 60 * 60;
+/// The timeout of a script whose tool call names none: ten minutes, which a client offers as the
+/// default.
+pub const DEFAULT_SCRIPT_TIMEOUT_SECONDS: u32 = 10 * 60;
+
+/// What a script is.
+#[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum ScriptSource {
+    /// Script text, run by the user's login shell (PowerShell on Windows). Not blank.
+    Inline { text: String },
+    /// The executable file at `path`, run directly with `args` as its arguments. `path` is not
+    /// blank.
+    File {
+        path: String,
+        #[serde(default)]
+        args: Vec<String>,
+    },
+}
+
+/// What of a script's result makes a run start the task's session.
+#[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ScriptCondition {
+    /// Whatever the result.
+    Always,
+    /// The script exited with code 0.
+    ExitCodeZero,
+    /// The script exited with a code other than 0, or was ended by a signal.
+    ExitCodeNonzero,
+    /// The script ended and printed something other than whitespace to standard output.
+    StdoutNotEmpty,
+    /// Never: the run only executes the script.
+    Never,
+}
+
+impl ScriptCondition {
+    /// Whether the condition holds for a script that ended with `exit_code` (`None` when a signal
+    /// ended it) and printed something other than whitespace to standard output, or not
+    /// (`stdout_has_text`).
+    pub fn holds(self, exit_code: Option<i32>, stdout_has_text: bool) -> bool {
+        match self {
+            Self::Always => true,
+            Self::ExitCodeZero => exit_code == Some(0),
+            Self::ExitCodeNonzero => exit_code != Some(0),
+            Self::StdoutNotEmpty => stdout_has_text,
+            Self::Never => false,
+        }
+    }
 }
 
 /// The launch settings of a scheduled task's session, with the rules `open_session` gives the same
@@ -137,7 +220,8 @@ pub enum Weekday {
 
 /// What a `session_request` for a scheduled task change asks for, in the event's `scheduled_task`
 /// field. Every field is left out where the request does not carry it, so a client reads only
-/// what is there; the task's prompt is the event's own `prompt`, since it is text an agent wrote.
+/// what is there; the text of the task's prompt is also the event's own `prompt`, since it is text
+/// an agent wrote.
 #[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 pub struct ScheduledTaskAsked {
@@ -153,6 +237,13 @@ pub struct ScheduledTaskAsked {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(optional))]
     pub launch: Option<ScheduledTaskLaunch>,
+    /// For a create, the prompt the task would be saved with, blank for a task whose script never
+    /// starts a session; for an update, present only when the call changes the prompt, and then
+    /// the prompt it would be saved with, blank where the call clears it. The text itself, where
+    /// there is any, is also the event's `prompt`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub prompt: Option<String>,
     /// For a create, the schedule the task would be saved with; for an update, present only when
     /// the call changes the schedule.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -163,6 +254,18 @@ pub struct ScheduledTaskAsked {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(optional))]
     pub enabled: Option<bool>,
+    /// For a create, whether the task would archive the sessions its runs start; for an update,
+    /// present only when the call changes it; left out otherwise.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub auto_archive: Option<bool>,
+    /// For a create of a task with a script, the script it would be saved with; for an update,
+    /// present only when the call changes the script, and then the script it would be saved with,
+    /// or null where the call clears it; left out otherwise. In full, with the text an agent
+    /// wrote.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional), schemars(transform = super::schema::nullable))]
+    pub script: Option<Option<ScheduledTaskScript>>,
 }
 
 /// One run of a scheduled task: what started it and what came of it. The daemon keeps the last
@@ -172,7 +275,8 @@ pub struct ScheduledTaskAsked {
 pub struct ScheduledTaskRun {
     pub id: String,
     pub task_id: String,
-    /// When the run started its session, or failed to.
+    /// When the run ended: its session was started, it failed, or its script's condition did not
+    /// hold. After the script, for a task with one.
     pub ran_at: i64,
     /// The occurrence of the schedule the run stands for; null for `run_now`. A catch-up's is the
     /// missed occurrence it makes up for, earlier than `ran_at`.
@@ -203,20 +307,68 @@ pub enum ScheduledRunTrigger {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum ScheduledRunOutcome {
-    /// The session `session` was started and handed the prompt. `started_independent` is true
-    /// when the task names a console session to report to that could not take sessions by then
-    /// (archived, deleted or still starting), so the session was started reporting to none.
+    /// The session `session` was started and handed the prompt (and the script's result, for a
+    /// task with a script). `started_independent` is true when the task names a console session
+    /// to report to that could not take sessions by then (archived, deleted or still starting),
+    /// so the session was started reporting to none.
     Started {
         session: String,
         started_independent: bool,
+        /// What the task's script came to; left out for a task without one.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        script: Option<ScriptOutcome>,
     },
+    /// The task's script ended and its condition did not hold, so no session was started. Not a
+    /// failure.
+    ConditionNotMet { script: ScriptOutcome },
     /// No session was started: the refusal or launch failure, as an `error` reply would carry it
-    /// (`code`, `params`, and `message`, its English account with the raw detail).
+    /// (`code`, `params`, and `message`, its English account with the raw detail). A script that
+    /// timed out or could not start fails the run with `script_timed_out` or
+    /// `script_could_not_start`.
     Failed {
         code: String,
         params: super::Params,
         message: String,
+        /// What the task's script came to, where it was executed; left out for a task without one
+        /// and for a run that failed before the script was executed.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        script: Option<ScriptOutcome>,
     },
+}
+
+/// What a run's script came to. The tails are the last [`SCRIPT_OUTPUT_TAIL_BYTES`] bytes of each
+/// stream (text, with any invalid UTF-8 replaced), cut at a character boundary.
+#[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ScriptOutcome {
+    pub end: ScriptEnd,
+    pub stdout_tail: String,
+    pub stderr_tail: String,
+    /// Whether the script wrote more to standard output than `stdout_tail` holds.
+    pub stdout_cut: bool,
+    /// Whether the script wrote more to standard error than `stderr_tail` holds.
+    pub stderr_cut: bool,
+    /// Whether the task's condition held for the script's result; false for a script that timed
+    /// out or could not start.
+    pub condition_held: bool,
+}
+
+/// How many bytes of each of a script's output streams a run keeps.
+pub const SCRIPT_OUTPUT_TAIL_BYTES: usize = 16 * 1024;
+
+/// How a script ended.
+#[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum ScriptEnd {
+    /// It ended by itself; `code` is null when a signal ended it.
+    Exited { code: Option<i32> },
+    /// It was still running when its timeout passed and was killed.
+    TimedOut,
+    /// It could not be started: the English account of why, with the system's own wording.
+    CouldNotStart { message: String },
 }
 
 #[cfg(test)]
@@ -357,7 +509,7 @@ mod tests {
         .unwrap();
         assert!(matches!(
             create,
-            RequestBody::CreateScheduledTask { console_id, project_id: None, launch: None, prompt, schedule: Schedule::Manual, enabled: true }
+            RequestBody::CreateScheduledTask { console_id, project_id: None, launch: None, prompt, schedule: Schedule::Manual, enabled: true, auto_archive: false, script: None }
                 if console_id == "c-1" && prompt == "Check the build"
         ));
 
@@ -369,7 +521,7 @@ mod tests {
         .unwrap();
         assert!(matches!(
             update,
-            RequestBody::UpdateScheduledTask { task, console_id: None, project_id: None, launch: None, prompt: Some(prompt), schedule: None }
+            RequestBody::UpdateScheduledTask { task, console_id: None, project_id: None, launch: None, prompt: Some(prompt), schedule: None, auto_archive: None, script: None }
                 if task == "t-1" && prompt == "Another"
         ));
 
@@ -439,6 +591,7 @@ mod tests {
             outcome: ScheduledRunOutcome::Started {
                 session: "s-1".to_string(),
                 started_independent: true,
+                script: None,
             },
         };
         assert_eq!(
@@ -455,6 +608,7 @@ mod tests {
                 code: "account_disabled".to_string(),
                 params: Params::from([("account".to_string(), "Work".to_string())]),
                 message: "The account is disabled".to_string(),
+                script: None,
             },
             ..started
         };
@@ -466,5 +620,205 @@ mod tests {
             })
         );
         assert_eq!(json!(ScheduledRunTrigger::Scheduled), json!("scheduled"));
+    }
+
+    /// A script step has the wire shape the clients write, each source form and condition by name.
+    #[test]
+    fn a_script_step_has_its_wire_shape() {
+        let inline: ScheduledTaskScript = serde_json::from_value(json!({
+            "source": {"kind": "inline", "text": "make check"},
+            "condition": "stdout_not_empty",
+            "timeout_seconds": 600,
+        }))
+        .unwrap();
+        assert_eq!(
+            inline,
+            ScheduledTaskScript {
+                source: ScriptSource::Inline {
+                    text: "make check".to_string()
+                },
+                condition: ScriptCondition::StdoutNotEmpty,
+                timeout_seconds: DEFAULT_SCRIPT_TIMEOUT_SECONDS,
+            }
+        );
+        assert_eq!(DEFAULT_SCRIPT_TIMEOUT_SECONDS, 600);
+        assert_eq!(
+            serde_json::to_value(&inline).unwrap(),
+            json!({
+                "source": {"kind": "inline", "text": "make check"},
+                "condition": "stdout_not_empty",
+                "timeout_seconds": 600,
+            })
+        );
+        let file = json!({
+            "source": {"kind": "file", "path": "/usr/bin/check", "args": ["-a", "b c"]},
+            "condition": "exit_code_nonzero",
+            "timeout_seconds": 5,
+        });
+        assert_eq!(
+            serde_json::to_value(
+                serde_json::from_value::<ScheduledTaskScript>(file.clone()).unwrap()
+            )
+            .unwrap(),
+            file
+        );
+        let no_args: ScheduledTaskScript = serde_json::from_value(json!({
+            "source": {"kind": "file", "path": "/x"},
+            "condition": "never",
+            "timeout_seconds": 5,
+        }))
+        .unwrap();
+        assert_eq!(
+            no_args.source,
+            ScriptSource::File {
+                path: "/x".to_string(),
+                args: vec![]
+            }
+        );
+        for name in [
+            "always",
+            "exit_code_zero",
+            "exit_code_nonzero",
+            "stdout_not_empty",
+            "never",
+        ] {
+            serde_json::from_value::<ScriptCondition>(json!(name)).unwrap();
+        }
+        assert!(serde_json::from_value::<ScriptCondition>(json!("sometimes")).is_err());
+    }
+
+    /// Each condition holds for the results it names: a signal-ended script has no exit code, so it
+    /// is not zero.
+    #[test]
+    fn a_condition_holds_for_the_result_it_names() {
+        use ScriptCondition::*;
+        let cases = [
+            (Always, Some(0), false, true),
+            (Always, None, false, true),
+            (ExitCodeZero, Some(0), false, true),
+            (ExitCodeZero, Some(1), true, false),
+            (ExitCodeZero, None, true, false),
+            (ExitCodeNonzero, Some(0), true, false),
+            (ExitCodeNonzero, Some(-1), false, true),
+            (ExitCodeNonzero, None, false, true),
+            (StdoutNotEmpty, Some(0), true, true),
+            (StdoutNotEmpty, Some(1), false, false),
+            (Never, Some(0), true, false),
+            (Never, Some(1), true, false),
+        ];
+        for (condition, code, text, holds) in cases {
+            assert_eq!(
+                condition.holds(code, text),
+                holds,
+                "{condition:?} {code:?} {text}"
+            );
+        }
+    }
+
+    /// An update's `script` tells a missing key (leave it) from `null` (remove it) from a script,
+    /// and a create's script is optional.
+    #[test]
+    fn an_updates_script_is_tri_state() {
+        let script = |wire: serde_json::Value| {
+            let mut request = json!({"type": "update_scheduled_task", "task": "t-1"});
+            request
+                .as_object_mut()
+                .unwrap()
+                .extend(wire.as_object().unwrap().clone());
+            match serde_json::from_value::<RequestBody>(request).unwrap() {
+                RequestBody::UpdateScheduledTask { script, .. } => script,
+                other => panic!("not an update: {other:?}"),
+            }
+        };
+        assert_eq!(script(json!({})), None);
+        assert_eq!(script(json!({"script": null})), Some(None));
+        let given = script(json!({"script": {
+            "source": {"kind": "inline", "text": "true"}, "condition": "always",
+            "timeout_seconds": 5,
+        }}));
+        assert!(matches!(given, Some(Some(_))));
+
+        let create: RequestBody = serde_json::from_value(json!({
+            "type": "create_scheduled_task",
+            "console_id": "c-1",
+            "prompt": "",
+            "schedule": {"kind": "manual"},
+            "script": {"source": {"kind": "inline", "text": "true"}, "condition": "never", "timeout_seconds": 5},
+        }))
+        .unwrap();
+        assert!(matches!(
+            create,
+            RequestBody::CreateScheduledTask {
+                script: Some(_),
+                ..
+            }
+        ));
+    }
+
+    /// The outcomes that carry a script's result are written as the clients read them, and a
+    /// started or failed run without a script leaves the key out.
+    #[test]
+    fn a_runs_script_outcome_has_its_wire_shape() {
+        let script = |end: ScriptEnd| ScriptOutcome {
+            end,
+            stdout_tail: "out".to_string(),
+            stderr_tail: String::new(),
+            stdout_cut: false,
+            stderr_cut: true,
+            condition_held: false,
+        };
+        let run = |outcome| ScheduledTaskRun {
+            id: "r-1".to_string(),
+            task_id: "t-1".to_string(),
+            ran_at: 20,
+            due_at: None,
+            trigger: ScheduledRunTrigger::Scheduled,
+            outcome,
+        };
+        let not_met = serde_json::to_value(run(ScheduledRunOutcome::ConditionNotMet {
+            script: script(ScriptEnd::Exited { code: Some(0) }),
+        }))
+        .unwrap();
+        assert_eq!(
+            not_met["outcome"],
+            json!({
+                "kind": "condition_not_met",
+                "script": {
+                    "end": {"kind": "exited", "code": 0},
+                    "stdout_tail": "out", "stderr_tail": "", "stdout_cut": false,
+                    "stderr_cut": true, "condition_held": false,
+                },
+            })
+        );
+        let ends = [
+            (
+                ScriptEnd::Exited { code: None },
+                json!({"kind": "exited", "code": null}),
+            ),
+            (ScriptEnd::TimedOut, json!({"kind": "timed_out"})),
+            (
+                ScriptEnd::CouldNotStart {
+                    message: "no such file".to_string(),
+                },
+                json!({"kind": "could_not_start", "message": "no such file"}),
+            ),
+        ];
+        for (end, wire) in ends {
+            let failed = serde_json::to_value(run(ScheduledRunOutcome::Failed {
+                code: "script_timed_out".to_string(),
+                params: Params::new(),
+                message: String::new(),
+                script: Some(script(end)),
+            }))
+            .unwrap();
+            assert_eq!(failed["outcome"]["script"]["end"], wire);
+        }
+        let started = serde_json::to_value(run(ScheduledRunOutcome::Started {
+            session: "s-1".to_string(),
+            started_independent: false,
+            script: Some(script(ScriptEnd::TimedOut)),
+        }))
+        .unwrap();
+        assert!(started["outcome"]["script"].is_object());
     }
 }

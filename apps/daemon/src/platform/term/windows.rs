@@ -534,6 +534,24 @@ fn write_all(input: HANDLE, data: &[u8]) -> Result<(), PartialWrite> {
 
 // --- Command lines and environments.
 
+/// How much of the host's argument budget (`crate::platform::proc::ARGUMENT_BYTES`) `args` take
+/// on the command line of a program a terminal starts directly: the UTF-16 units of each, quoted
+/// as the C runtime splits them ([`push_arg`]), and the space before it. A `"` or a run of
+/// backslashes before one takes twice its length there, which the arguments' bytes do not show.
+/// What the budget leaves below the 32767 units a command line holds is the room of the program's
+/// path and the arguments that start it (a launcher's script). An argument no command line can
+/// carry (one holding a NUL) takes more than any budget.
+pub(crate) fn argument_length(args: &[String]) -> usize {
+    let mut line = Vec::new();
+    for arg in args {
+        line.push(u16::from(b' '));
+        if push_arg(&mut line, OsStr::new(arg)).is_err() {
+            return usize::MAX;
+        }
+    }
+    line.len()
+}
+
 /// The command line and the application `command` is started with: the program and its arguments
 /// quoted as the C runtime splits them, or, for a batch file, `cmd` running it with its arguments
 /// quoted as `cmd` reads them.

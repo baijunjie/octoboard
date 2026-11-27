@@ -211,8 +211,9 @@ Where to start, by question:
   Development and Protection.
 - [Agent behavior settings](product/agent-behavior-settings.md) — the auto-approval switches and Ask questions as
   choices.
-- [Notification settings](product/notification-settings.md) — the Notifications row per client, asking a browser, and
-  opening the system's notification settings.
+- [Notification settings](product/notification-settings.md) — the System notifications row per client, asking a
+  browser, opening the system's notification settings, and the Sessions and Scheduled tasks groups of switches for
+  which events notify.
 - [About Octoboard](product/about-octoboard.md) — the About section's rows and the third-party licenses dialog.
 - [Searching Settings](product/searching-settings.md) — the Settings search field: what a query matches, how sections,
   rows and groups are filtered, the empty state, and Find and Escape on the field.
@@ -344,10 +345,10 @@ Where to start, by question:
   questions and failures handed to it, and using it while the local daemon cannot be used.
 - [Scheduled tasks](product/scheduled-tasks.md) — having Octoboard start a session at a set time: what a task holds,
   the schedule kinds and the daemon machine's time zone, due runs, the single catch-up after a missed run, Run now, the
-  account fallback, run records, the failed-run notification, what saving checks, and what deleting a console, project
+  account fallback, automatic archiving of the sessions a run starts, run records, the failed-run notification, what saving checks, and what deleting a console, project
   or account does to tasks.
 - [The Scheduled tasks page](product/scheduled-tasks-page.md) — the page for listing, adding, editing, running and
-  deleting scheduled tasks: the rail button and its running count, the task list in the sidebar, the header, the
+  deleting scheduled tasks: the rail button and its count of enabled tasks, the task list in the sidebar, the header, the
   settings form and how it follows a task changed elsewhere, Run history, and its empty and failed states.
 - [Leaving a form with unsaved changes](product/leaving-a-form-with-unsaved-changes.md) — the Discard changes question
   asked before a page form (Remote devices, Scheduled tasks) that holds unsaved changes is left: what asks, what does

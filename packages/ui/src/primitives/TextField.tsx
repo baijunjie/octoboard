@@ -147,13 +147,15 @@ export function Input({
 /** HeroUI's text area, the multi-line input of a `TextField`; Enter adds a line rather than submitting. `ref` holds the
  * element, for a caller that handles its keys or pastes on the element itself; `resizable` false keeps the user from
  * dragging its size. */
-export function TextArea({ ref, rows, placeholder, dir, required, resizable = true, landing, suggestions }: {
+export function TextArea({ ref, rows, placeholder, dir, required, resizable = true, code, landing, suggestions }: {
   ref?: React.Ref<HTMLTextAreaElement>;
   rows?: number;
   placeholder?: string;
-  dir?: "auto";
+  dir?: "auto" | "ltr";
   required?: boolean;
   resizable?: boolean;
+  /** Sets the text in the monospace face, for code. */
+  code?: boolean;
   /** Makes the area where F6 lands in its region (`data-region-landing`), which no other control of the region then is. */
   landing?: boolean;
   /** For an area that offers suggestions for what is being typed in a list of their own while it keeps focus: the area
@@ -164,7 +166,7 @@ export function TextArea({ ref, rows, placeholder, dir, required, resizable = tr
   suggestions?: { list: string; expanded: boolean; active?: string };
 }): React.ReactElement {
   const locked = useFieldLocked();
-  const classes = [locked || !resizable ? "resize-none" : "", locked ? LOCKED_FIELD_CLASS : ""].filter(Boolean).join(" ");
+  const classes = [locked || !resizable ? "resize-none" : "", code ? "font-mono placeholder:font-sans" : "", locked ? LOCKED_FIELD_CLASS : ""].filter(Boolean).join(" ");
   return (
     <HeroTextArea
       ref={ref}

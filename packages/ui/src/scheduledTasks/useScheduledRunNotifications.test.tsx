@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
-// The system notification of a scheduled task's failed run: raised only for a failure, naming the task and the failure,
-// and choosing it opens the page on that task.
+// The system notification of a scheduled task's run: raised for the outcomes whose switch is on (a failure alone by
+// default), naming the task and the outcome, and choosing it opens the page on that task.
 import { act } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 
-import { consoleOf } from "../fixtures/builders";
+import { consoleOf, sessionOf } from "../fixtures/builders";
 import { setLanguage } from "../i18n/language";
 import type { PlatformAdapter } from "../platform";
-import type { ScheduledTask, ScheduledTaskRun } from "../protocol";
+import type { ScheduledTask, ScheduledTaskRun, Session, Settings } from "../protocol";
+import { DEFAULT_SETTINGS } from "../store";
 import { BROWSER_HOST } from "../test/hosts";
 import { mountHost } from "../test/mountHost";
 import { testDaemon } from "../test/testDaemon";
@@ -29,6 +30,9 @@ const REPORT: ScheduledTask = {
   updated_at: 1,
   next_run_at: null,
   last_run_at: null,
+  auto_archive: false,
+  script: null,
+  script_running: false,
   run_sessions: [],
 };
 
@@ -38,12 +42,18 @@ function runOf(outcome: ScheduledTaskRun["outcome"]): ScheduledTaskRun {
 
 beforeEach(() => setLanguage("en"));
 
+const SCRIPT_OUTCOME: Extract<ScheduledTaskRun["outcome"], { kind: "condition_not_met" }>["script"] = { end: { kind: "exited", code: 1 }, stdout_tail: "", stderr_tail: "", stdout_cut: false, stderr_cut: false, condition_held: false };
+
+const STARTED = { kind: "started", session: "s-1", started_independent: false } as const;
+const FAILED = { kind: "failed", code: "some_future_failure", params: {}, message: "spawn failed" } as const;
+const NOT_MET = { kind: "condition_not_met", script: SCRIPT_OUTCOME } as const;
+
 function Probe({ onOpen }: { onOpen: (taskId: string) => void }): null {
   useScheduledRunNotifications(onOpen);
   return null;
 }
 
-async function mount({ permitted = true, tasks = [REPORT], notifyFails = false }: { permitted?: boolean; tasks?: ScheduledTask[]; notifyFails?: boolean } = {}) {
+async function mount({ permitted = true, tasks = [REPORT], notifyFails = false, settings = {}, sessions = [] }: { permitted?: boolean; tasks?: ScheduledTask[]; notifyFails?: boolean; settings?: Partial<Settings>; sessions?: Session[] } = {}) {
   let record!: (run: ScheduledTaskRun) => void;
   let choose!: (target: string) => void;
   const notify = vi.fn((_: { title: string; body: string; target?: string }) => (notifyFails ? Promise.reject(new Error("no notifications")) : Promise.resolve()));
@@ -60,7 +70,7 @@ async function mount({ permitted = true, tasks = [REPORT], notifyFails = false }
     },
   };
   const daemon = testDaemon({
-    state: { consoles: new Map([[main.id, main]]), scheduledTasks: new Map(tasks.map((task) => [task.id, task])) },
+    state: { consoles: new Map([[main.id, main]]), scheduledTasks: new Map(tasks.map((task) => [task.id, task])), sessions: new Map(sessions.map((session) => [session.id, session])), settings: { ...DEFAULT_SETTINGS, ...settings } },
     onScheduledTaskRun: (listener) => {
       record = listener;
       return () => {};
@@ -71,9 +81,10 @@ async function mount({ permitted = true, tasks = [REPORT], notifyFails = false }
   return { notify, onOpen, record: (run: ScheduledTaskRun) => act(async () => record(run)), choose: (target: string) => act(async () => choose(target)) };
 }
 
-it("notifies a failed run, naming the task and the failure, and nothing for a started one", async () => {
+it("notifies a failed run, naming the task and the failure, and by default nothing for a started run or one whose condition was not met", async () => {
   const { notify, record } = await mount();
   await record(runOf({ kind: "started", session: "s-1", started_independent: false }));
+  await record(runOf({ kind: "condition_not_met", script: SCRIPT_OUTCOME }));
   expect(notify).not.toHaveBeenCalled();
   await record(runOf({ kind: "failed", code: "some_future_failure", params: {}, message: "spawn failed" }));
   expect(notify).toHaveBeenCalledTimes(1);
@@ -123,4 +134,75 @@ it("raises nothing on a platform that has no notifications", async () => {
   await act(async () => void mountHost(<Probe onOpen={vi.fn()} />, { daemon, platform: { kind: "browser", host: BROWSER_HOST } }));
   // No listener was taken, as there is nothing to raise one with.
   expect(record).toBeUndefined();
+});
+
+it("raises each outcome's notification only while its own switch is on, the others as they were", async () => {
+  const allOutcomes = [FAILED, NOT_MET, STARTED].map(runOf);
+  const titles = async (settings: Partial<Settings>) => {
+    const { notify, record } = await mount({ settings });
+    for (const run of allOutcomes) await record(run);
+    return notify.mock.calls.map(([shown]) => shown.title);
+  };
+  const FAILED_TITLE = "A scheduled task could not start a session";
+  const NOT_MET_TITLE = "A scheduled task did not start a session";
+  const STARTED_TITLE = "A scheduled task started a session";
+  expect(await titles({})).toEqual([FAILED_TITLE]);
+  expect(await titles({ notify_scheduled_task_failed: false })).toEqual([]);
+  expect(await titles({ notify_scheduled_task_condition_not_met: true })).toEqual([FAILED_TITLE, NOT_MET_TITLE]);
+  expect(await titles({ notify_scheduled_task_started: true })).toEqual([FAILED_TITLE, STARTED_TITLE]);
+  expect(await titles({ notify_scheduled_task_failed: false, notify_scheduled_task_condition_not_met: true, notify_scheduled_task_started: true })).toEqual([NOT_MET_TITLE, STARTED_TITLE]);
+});
+
+it("words the two further outcomes by the task's name alone, and opens the page on the task when chosen", async () => {
+  const { notify, record, choose, onOpen } = await mount({ settings: { notify_scheduled_task_condition_not_met: true, notify_scheduled_task_started: true } });
+  await record(runOf(NOT_MET));
+  await record(runOf(STARTED));
+  const [notMet, started] = notify.mock.calls.map(([shown]) => shown);
+  // The title says what happened, so the body names the task alone (and the session a run started, where this window holds it).
+  expect(withoutIsolates(notMet!.body)).toBe("Morning report");
+  expect(withoutIsolates(started!.body)).toBe("Morning report");
+  expect(notMet!.target).toBe("scheduled-task:t-report");
+  expect(started!.target).toBe("scheduled-task:t-report");
+  await choose(started!.target!);
+  expect(onOpen).toHaveBeenCalledWith("t-report");
+});
+
+it("words the two further outcomes alone for a task this window does not hold", async () => {
+  const { notify, record } = await mount({ tasks: [], settings: { notify_scheduled_task_condition_not_met: true, notify_scheduled_task_started: true } });
+  await record(runOf(NOT_MET));
+  await record(runOf(STARTED));
+  // Nothing else to say of a task and a session this window does not hold.
+  expect(notify.mock.calls.map(([shown]) => shown.body)).toEqual(["Condition not met, no session started", "Started a session"]);
+});
+
+it("names the session a started run opened after the task, where this window holds the session", async () => {
+  const { notify, record } = await mount({ settings: { notify_scheduled_task_started: true }, sessions: [sessionOf("s-1", main.id, undefined, "Summary of commits", "working")] });
+  await record(runOf(STARTED));
+  expect(withoutIsolates(notify.mock.calls[0]![0].body)).toBe("Morning report: Summary of commits");
+});
+
+it("follows a switch changed while the window is open, from the next run", async () => {
+  let record!: (run: ScheduledTaskRun) => void;
+  const daemon = testDaemon({
+    state: { consoles: new Map([[main.id, main]]), scheduledTasks: new Map([[REPORT.id, REPORT]]), settings: DEFAULT_SETTINGS },
+    onScheduledTaskRun: (listener) => {
+      record = listener;
+      return () => {};
+    },
+  });
+  const notify = vi.fn((_: { title: string; body: string; target?: string }) => Promise.resolve());
+  const platform: PlatformAdapter = { kind: "browser", host: BROWSER_HOST, notifications: { ensurePermission: () => Promise.resolve(true), notify } };
+  await act(async () => void mountHost(<Probe onOpen={vi.fn()} />, { daemon, platform }));
+  await act(async () => record(runOf(STARTED)));
+  expect(notify).not.toHaveBeenCalled();
+  daemon.store.setState({ settings: { ...DEFAULT_SETTINGS, notify_scheduled_task_started: true } });
+  await act(async () => record(runOf(STARTED)));
+  expect(notify).toHaveBeenCalledTimes(1);
+});
+
+it("notifies a failed run for a daemon that sends no such setting", async () => {
+  // The store holds what the daemon sent, here without the switch.
+  const { notify, record } = await mount({ settings: { notify_scheduled_task_failed: undefined } as unknown as Partial<Settings> });
+  await record(runOf({ kind: "failed", code: "some_future_failure", params: {}, message: "spawn failed" }));
+  expect(notify).toHaveBeenCalledTimes(1);
 });

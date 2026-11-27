@@ -3491,6 +3491,18 @@
             "daemon_update_channel": {
               "$ref": "#/$defs/DaemonUpdateChannel"
             },
+            "notify_session_waiting": {
+              "type": "boolean"
+            },
+            "notify_scheduled_task_failed": {
+              "type": "boolean"
+            },
+            "notify_scheduled_task_condition_not_met": {
+              "type": "boolean"
+            },
+            "notify_scheduled_task_started": {
+              "type": "boolean"
+            },
             "default_clone_dir": {
               "type": "string",
               "description": "A blank value goes back to the built-in default."
@@ -4566,7 +4578,8 @@
               "description": "Absent is every launch setting left to its default."
             },
             "prompt": {
-              "type": "string"
+              "type": "string",
+              "description": "May be blank only for a task whose script's condition is `never`."
             },
             "schedule": {
               "$ref": "#/$defs/Schedule"
@@ -4574,6 +4587,14 @@
             "enabled": {
               "type": "boolean",
               "description": "Absent is true. A task created with false has no next run until it is turned on."
+            },
+            "auto_archive": {
+              "type": "boolean",
+              "description": "Absent is false: the sessions the task's runs start are left in the sidebar."
+            },
+            "script": {
+              "$ref": "#/$defs/ScheduledTaskScript",
+              "description": "Absent makes a task whose runs start the session at once."
             },
             "type": {
               "type": "string",
@@ -4613,6 +4634,20 @@
             },
             "schedule": {
               "$ref": "#/$defs/Schedule"
+            },
+            "auto_archive": {
+              "type": "boolean"
+            },
+            "script": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ScheduledTaskScript"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Absent leaves the script step alone; a value replaces it whole; an explicit `null`\nclears it."
             },
             "type": {
               "type": "string",
@@ -4963,6 +4998,105 @@
         }
       },
       "description": "The launch settings of a scheduled task's session, with the rules `open_session` gives the same\nfields: each is checked as `open_session` checks it when the task is saved, and read again at\nevery run."
+    },
+    "ScheduledTaskScript": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/ScriptSource"
+        },
+        "condition": {
+          "$ref": "#/$defs/ScriptCondition",
+          "description": "What of the script's result starts the session."
+        },
+        "timeout_seconds": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "description": "How long the script may run before it is killed, in seconds, from\n[`SCRIPT_TIMEOUT_MIN_SECONDS`] to [`SCRIPT_TIMEOUT_MAX_SECONDS`]. A client names it; the\nagents' tools fill in [`DEFAULT_SCRIPT_TIMEOUT_SECONDS`] when a call leaves it out."
+        }
+      },
+      "required": [
+        "source",
+        "condition",
+        "timeout_seconds"
+      ],
+      "description": "The script step of a scheduled task: what a run executes before it decides whether to start\nthe task's session. See \"Scheduled tasks\" in `apps/daemon/PROTOCOL.md`."
+    },
+    "ScriptCondition": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "always",
+          "description": "Whatever the result."
+        },
+        {
+          "type": "string",
+          "const": "exit_code_zero",
+          "description": "The script exited with code 0."
+        },
+        {
+          "type": "string",
+          "const": "exit_code_nonzero",
+          "description": "The script exited with a code other than 0, or was ended by a signal."
+        },
+        {
+          "type": "string",
+          "const": "stdout_not_empty",
+          "description": "The script ended and printed something other than whitespace to standard output."
+        },
+        {
+          "type": "string",
+          "const": "never",
+          "description": "Never: the run only executes the script."
+        }
+      ],
+      "description": "What of a script's result makes a run start the task's session."
+    },
+    "ScriptSource": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "inline"
+            }
+          },
+          "required": [
+            "kind",
+            "text"
+          ],
+          "description": "Script text, run by the user's login shell (PowerShell on Windows). Not blank."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string"
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "kind": {
+              "type": "string",
+              "const": "file"
+            }
+          },
+          "required": [
+            "kind",
+            "path"
+          ],
+          "description": "The executable file at `path`, run directly with `args` as its arguments. `path` is not\nblank."
+        }
+      ],
+      "description": "What a script is."
     },
     "SecretLoginText": {
       "type": "string",

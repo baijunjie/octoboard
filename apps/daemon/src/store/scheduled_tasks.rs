@@ -11,12 +11,13 @@ use super::rows::{compatibility_from_text, compatibility_to_text};
 use super::Store;
 use crate::protocol::{
     AgentId, CodedError, Params, Schedule, ScheduledRunOutcome, ScheduledRunTrigger, ScheduledTask,
-    ScheduledTaskLaunch, ScheduledTaskRun, SCHEDULED_TASK_RUNS_KEPT,
+    ScheduledTaskLaunch, ScheduledTaskRun, ScheduledTaskScript, ScriptOutcome,
+    SCHEDULED_TASK_RUNS_KEPT,
 };
 
 const SCHEDULED_TASK_COLUMNS: &str = "id, console_id, project_id, title, agent, account_id, \
      account_set, model, model_set, effort, effort_set, compatibility, bound_to, prompt, schedule, \
-     enabled, created_at, updated_at, next_run_at, last_run_at";
+     enabled, created_at, updated_at, next_run_at, last_run_at, auto_archive, script";
 
 impl Store {
     /// Stores a new task. Refused with `unknown_account` when its launch settings name an account
@@ -29,7 +30,7 @@ impl Store {
             &format!(
                 "INSERT INTO scheduled_tasks ({SCHEDULED_TASK_COLUMNS})
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16,
-                         ?17, ?18, ?19, ?20)"
+                         ?17, ?18, ?19, ?20, ?21, ?22)"
             ),
             params![
                 task.id,
@@ -52,6 +53,8 @@ impl Store {
                 task.updated_at,
                 task.next_run_at,
                 task.last_run_at,
+                task.auto_archive,
+                script_to_text(task)?,
             ],
         )?;
         Ok(())
@@ -70,8 +73,8 @@ impl Store {
     }
 
     /// Every task, oldest first (`id` breaking a tie of `created_at`). A task naming an agent this
-    /// build does not register, or a schedule of a kind it does not know, is kept in the store and
-    /// left out.
+    /// build does not register, or a schedule or script of a kind it does not know, is kept in the
+    /// store and left out.
     pub fn list_scheduled_tasks(&self) -> Result<Vec<ScheduledTask>> {
         let conn = self.lock();
         let mut stmt = conn.prepare(&format!(
@@ -89,7 +92,8 @@ impl Store {
     }
 
     /// Writes what an edit of `task` changes, an edit made from `read`, the task as the editor
-    /// read it: its target, launch settings, prompt, schedule and `updated_at`, leaving `enabled`,
+    /// read it: its target, launch settings, prompt, schedule, automatic archiving, script step and
+    /// `updated_at`, leaving `enabled`,
     /// `created_at` and `last_run_at`, which only turning the task on or off, creating it and
     /// running it write (`task`'s own `enabled`, `next_run_at`, `created_at` and `last_run_at` are
     /// ignored). Nothing is written, and [`ScheduledTaskEdit::Changed`] answered, when the stored
@@ -128,7 +132,8 @@ impl Store {
             "UPDATE scheduled_tasks SET console_id = ?2, project_id = ?3, title = ?4, agent = ?5,
                  account_id = ?6, account_set = ?7, model = ?8, model_set = ?9, effort = ?10,
                  effort_set = ?11, compatibility = ?12, bound_to = ?13, prompt = ?14,
-                 schedule = ?15, updated_at = MAX(?16, updated_at + 1), next_run_at = ?17
+                 schedule = ?15, updated_at = MAX(?16, updated_at + 1), next_run_at = ?17,
+                 auto_archive = ?18, script = ?19
              WHERE id = ?1",
             params![
                 task.id,
@@ -148,6 +153,8 @@ impl Store {
                 serde_json::to_string(&task.schedule)?,
                 task.updated_at,
                 next_run_at,
+                task.auto_archive,
+                script_to_text(task)?,
             ],
         )?;
         let edited = scheduled_task_in(&tx, &task.id)?;
@@ -264,25 +271,31 @@ impl Store {
         if changed == 0 {
             return Ok(None);
         }
-        let (session_id, started_independent, failure) = match &run.outcome {
+        let (session_id, started_independent, failure, script) = match &run.outcome {
             ScheduledRunOutcome::Started {
                 session,
                 started_independent,
-            } => (Some(session.as_str()), *started_independent, None),
+                script,
+            } => (Some(session.as_str()), *started_independent, None, script),
+            ScheduledRunOutcome::ConditionNotMet { script } => {
+                (None, false, None, &Some(script.clone()))
+            }
             ScheduledRunOutcome::Failed {
                 code,
                 params,
                 message,
+                script,
             } => (
                 None,
                 false,
                 Some((code, serde_json::to_string(params)?, message)),
+                script,
             ),
         };
         tx.execute(
             "INSERT INTO scheduled_task_runs (id, task_id, ran_at, due_at, trigger, session_id,
-                 started_independent, failure_code, failure_params, failure_message)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+                 started_independent, failure_code, failure_params, failure_message, script_outcome)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
             params![
                 run.id,
                 run.task_id,
@@ -294,6 +307,7 @@ impl Store {
                 failure.as_ref().map(|(code, _, _)| code.as_str()),
                 failure.as_ref().map(|(_, params, _)| params.as_str()),
                 failure.as_ref().map(|(_, _, message)| message.as_str()),
+                script.as_ref().map(serde_json::to_string).transpose()?,
             ],
         )?;
         tx.execute(
@@ -315,7 +329,7 @@ impl Store {
         let conn = self.lock();
         let mut stmt = conn.prepare(
             "SELECT id, task_id, ran_at, due_at, trigger, session_id, started_independent,
-                 failure_code, failure_params, failure_message
+                 failure_code, failure_params, failure_message, script_outcome
              FROM scheduled_task_runs WHERE task_id = ?1 ORDER BY seq DESC",
         )?;
         let runs = stmt
@@ -344,6 +358,17 @@ fn same_definition(a: &ScheduledTask, b: &ScheduledTask) -> bool {
         && a.launch == b.launch
         && a.prompt == b.prompt
         && a.schedule == b.schedule
+        && a.auto_archive == b.auto_archive
+        && a.script == b.script
+}
+
+/// The task's script step as the `script` column holds it.
+fn script_to_text(task: &ScheduledTask) -> Result<Option<String>> {
+    Ok(task
+        .script
+        .as_ref()
+        .map(serde_json::to_string)
+        .transpose()?)
 }
 
 /// The task `id` as `conn` reads it, with its `run_sessions`.
@@ -451,23 +476,36 @@ fn trigger_of(name: &str) -> Option<ScheduledRunTrigger> {
 }
 
 /// A row of the runs table; `None` for a trigger this build does not know. A run with no session
-/// is a failed one; failure columns that cannot be read are read as empty.
+/// and no failure code but a script outcome is one whose condition did not hold, and one with no
+/// session otherwise is a failed one; failure columns that cannot be read are read as empty, and a
+/// script outcome that cannot be read as none.
 fn read_scheduled_task_run(row: &Row<'_>) -> rusqlite::Result<Option<ScheduledTaskRun>> {
     let Some(trigger) = trigger_of(&row.get::<_, String>(4)?) else {
         return Ok(None);
     };
-    let outcome = match row.get::<_, Option<String>>(5)? {
-        Some(session) => ScheduledRunOutcome::Started {
+    let script = row
+        .get::<_, Option<String>>(10)?
+        .and_then(|text| serde_json::from_str::<ScriptOutcome>(&text).ok());
+    let outcome = match (
+        row.get::<_, Option<String>>(5)?,
+        row.get::<_, Option<String>>(7)?,
+    ) {
+        (Some(session), _) => ScheduledRunOutcome::Started {
             session,
             started_independent: row.get(6)?,
+            script,
         },
-        None => ScheduledRunOutcome::Failed {
-            code: row.get::<_, Option<String>>(7)?.unwrap_or_default(),
+        (None, None) if script.is_some() => ScheduledRunOutcome::ConditionNotMet {
+            script: script.expect("checked"),
+        },
+        (None, code) => ScheduledRunOutcome::Failed {
+            code: code.unwrap_or_default(),
             params: row
                 .get::<_, Option<String>>(8)?
                 .and_then(|text| serde_json::from_str::<Params>(&text).ok())
                 .unwrap_or_default(),
             message: row.get::<_, Option<String>>(9)?.unwrap_or_default(),
+            script,
         },
     };
     Ok(Some(ScheduledTaskRun {
@@ -525,6 +563,13 @@ fn read_scheduled_task(row: &Row<'_>) -> rusqlite::Result<Option<ScheduledTask>>
     let Ok(schedule) = serde_json::from_str::<Schedule>(&row.get::<_, String>(14)?) else {
         return Ok(None);
     };
+    let script = match row.get::<_, Option<String>>(21)? {
+        None => None,
+        Some(text) => match serde_json::from_str::<ScheduledTaskScript>(&text) {
+            Ok(script) => Some(script),
+            Err(_) => return Ok(None),
+        },
+    };
     let chosen = |value: Option<String>, set: bool| set.then_some(value);
     Ok(Some(ScheduledTask {
         id: row.get(0)?,
@@ -546,6 +591,9 @@ fn read_scheduled_task(row: &Row<'_>) -> rusqlite::Result<Option<ScheduledTask>>
         updated_at: row.get(17)?,
         next_run_at: row.get(18)?,
         last_run_at: row.get(19)?,
+        auto_archive: row.get(20)?,
+        script,
+        script_running: false,
         run_sessions: Vec::new(),
     }))
 }
@@ -554,7 +602,7 @@ fn read_scheduled_task(row: &Row<'_>) -> rusqlite::Result<Option<ScheduledTask>>
 mod tests {
     use super::super::test_support::{console, project, temp_db};
     use super::*;
-    use crate::protocol::{TimeOfDay, Weekday};
+    use crate::protocol::{ScriptCondition, ScriptEnd, ScriptSource, TimeOfDay, Weekday};
     use std::collections::BTreeMap;
 
     fn task(id: &str, created_at: i64) -> ScheduledTask {
@@ -570,6 +618,9 @@ mod tests {
             updated_at: created_at,
             next_run_at: None,
             last_run_at: None,
+            auto_archive: false,
+            script: None,
+            script_running: false,
             run_sessions: vec![],
         }
     }
@@ -616,6 +667,201 @@ mod tests {
         let plain = task("task-2", 2);
         store.insert_scheduled_task(&plain).unwrap();
         assert_eq!(store.get_scheduled_task("task-2").unwrap(), Some(plain));
+    }
+
+    /// The automatic-archiving switch reads back as written, an edit changes it, and an edit made
+    /// from a read that predates a change of it is not written.
+    #[test]
+    fn the_archiving_switch_reads_back_and_an_edit_changes_it() {
+        let (_path, store) = store_with_project("scheduled-auto-archive");
+        let on = ScheduledTask {
+            auto_archive: true,
+            ..task("on", 1)
+        };
+        store.insert_scheduled_task(&on).unwrap();
+        assert_eq!(store.get_scheduled_task("on").unwrap(), Some(on.clone()));
+
+        let off = ScheduledTask {
+            auto_archive: false,
+            updated_at: 5,
+            ..on.clone()
+        };
+        let edited = match store.edit_scheduled_task(&off, &on, |_| None).unwrap() {
+            ScheduledTaskEdit::Edited(task) => *task,
+            other => panic!("{other:?}"),
+        };
+        assert!(!edited.auto_archive);
+        assert!(!store.require_scheduled_task("on").unwrap().auto_archive);
+        assert_eq!(
+            store
+                .edit_scheduled_task(
+                    &ScheduledTask {
+                        updated_at: 6,
+                        ..on.clone()
+                    },
+                    &on,
+                    |_| None
+                )
+                .unwrap(),
+            ScheduledTaskEdit::Changed
+        );
+    }
+
+    /// A script step reads back as written, each source form; an edit writes it, replaces it or
+    /// clears it, and a script of a shape this build cannot read leaves its task out of the
+    /// listing, as an unreadable schedule does.
+    #[test]
+    fn a_script_step_reads_back_and_an_edit_replaces_or_clears_it() {
+        let (_path, store) = store_with_project("scheduled-script");
+        let inline = ScheduledTaskScript {
+            source: ScriptSource::Inline {
+                text: "make check\necho done".to_string(),
+            },
+            condition: ScriptCondition::ExitCodeNonzero,
+            timeout_seconds: 90,
+        };
+        let file = ScheduledTaskScript {
+            source: ScriptSource::File {
+                path: "/usr/bin/check".to_string(),
+                args: vec!["--all".to_string(), "a b".to_string()],
+            },
+            condition: ScriptCondition::Never,
+            timeout_seconds: 1,
+        };
+        for (id, script) in [("inline", &inline), ("file", &file)] {
+            let with = ScheduledTask {
+                script: Some(script.clone()),
+                ..task(id, 1)
+            };
+            store.insert_scheduled_task(&with).unwrap();
+            assert_eq!(store.get_scheduled_task(id).unwrap(), Some(with));
+        }
+
+        let read = store.require_scheduled_task("inline").unwrap();
+        let edit = |script: Option<ScheduledTaskScript>| ScheduledTask {
+            script,
+            updated_at: 5,
+            ..read.clone()
+        };
+        let replaced = match store
+            .edit_scheduled_task(&edit(Some(file.clone())), &read, |_| None)
+            .unwrap()
+        {
+            ScheduledTaskEdit::Edited(task) => *task,
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(replaced.script, Some(file.clone()));
+        // An edit made from a read that predates a script change is not written.
+        assert_eq!(
+            store
+                .edit_scheduled_task(&edit(None), &read, |_| None)
+                .unwrap(),
+            ScheduledTaskEdit::Changed
+        );
+        let cleared = match store
+            .edit_scheduled_task(&edit(None), &replaced, |_| None)
+            .unwrap()
+        {
+            ScheduledTaskEdit::Edited(task) => *task,
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(cleared.script, None);
+
+        store
+            .lock()
+            .execute(
+                "UPDATE scheduled_tasks SET script = '{\"source\":{\"kind\":\"telepathy\"}}' WHERE id = 'file'",
+                [],
+            )
+            .unwrap();
+        let ids: Vec<String> = store
+            .list_scheduled_tasks()
+            .unwrap()
+            .into_iter()
+            .map(|task| task.id)
+            .collect();
+        assert_eq!(ids, ["inline"]);
+        assert_eq!(store.get_scheduled_task("file").unwrap(), None);
+    }
+
+    /// Each kind of run reads back as recorded with the script outcome it carries, and a run of a
+    /// task without a script has none: a started run, one whose condition was not met, a failed
+    /// one after the script ran and one before it.
+    #[test]
+    fn runs_read_back_with_the_scripts_outcome() {
+        let (_path, store) = store_with_project("scheduled-script-runs");
+        store.insert_scheduled_task(&task("task-1", 1)).unwrap();
+        let outcome = |end: ScriptEnd, held: bool| ScriptOutcome {
+            end,
+            stdout_tail: "out \u{e9}\n".to_string(),
+            stderr_tail: "err\n".to_string(),
+            stdout_cut: true,
+            stderr_cut: false,
+            condition_held: held,
+        };
+        let exited = outcome(ScriptEnd::Exited { code: Some(1) }, true);
+        let outcomes = [
+            ScheduledRunOutcome::Started {
+                session: "s-1".to_string(),
+                started_independent: true,
+                script: Some(exited.clone()),
+            },
+            ScheduledRunOutcome::Started {
+                session: "s-2".to_string(),
+                started_independent: false,
+                script: None,
+            },
+            ScheduledRunOutcome::ConditionNotMet {
+                script: outcome(ScriptEnd::Exited { code: None }, false),
+            },
+            ScheduledRunOutcome::Failed {
+                code: "script_timed_out".to_string(),
+                params: [("timeout_seconds".to_string(), "30".to_string())].into(),
+                message: "timed out".to_string(),
+                script: Some(outcome(ScriptEnd::TimedOut, false)),
+            },
+            ScheduledRunOutcome::Failed {
+                code: "script_could_not_start".to_string(),
+                params: Default::default(),
+                message: "no such file".to_string(),
+                script: Some(outcome(
+                    ScriptEnd::CouldNotStart {
+                        message: "no such file".to_string(),
+                    },
+                    false,
+                )),
+            },
+            ScheduledRunOutcome::Failed {
+                code: "account_disabled".to_string(),
+                params: Default::default(),
+                message: "disabled".to_string(),
+                script: Some(exited),
+            },
+            ScheduledRunOutcome::Failed {
+                code: "account_disabled".to_string(),
+                params: Default::default(),
+                message: "disabled".to_string(),
+                script: None,
+            },
+        ];
+        let mut recorded = Vec::new();
+        for (index, outcome) in outcomes.into_iter().enumerate() {
+            let run = ScheduledTaskRun {
+                id: format!("run-{index}"),
+                task_id: "task-1".to_string(),
+                ran_at: 10 + index as i64,
+                due_at: None,
+                trigger: ScheduledRunTrigger::RunNow,
+                outcome,
+            };
+            store
+                .record_scheduled_task_run(&run)
+                .unwrap()
+                .expect("recorded");
+            recorded.push(run);
+        }
+        recorded.reverse();
+        assert_eq!(store.list_scheduled_task_runs("task-1").unwrap(), recorded);
     }
 
     #[test]
@@ -953,11 +1199,13 @@ mod tests {
         let started = |session: &str| ScheduledRunOutcome::Started {
             session: session.to_string(),
             started_independent: false,
+            script: None,
         };
         let failed = ScheduledRunOutcome::Failed {
             code: "x".to_string(),
             params: Default::default(),
             message: String::new(),
+            script: None,
         };
         for (id, task_id, outcome) in [
             ("r-1", "task-1", started("s-1")),

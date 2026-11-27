@@ -216,7 +216,7 @@ impl AgentProvider for QwenProvider {
     }
 
     /// `--resume <id>` for a resume, `--model`, and a new conversation's task joined to
-    /// `--prompt-interactive`.
+    /// `--prompt-interactive` where it fits ([`place_task`]).
     fn bare_plan(&self, spec: &LaunchSpec<'_>) -> super::BarePlan {
         let mut args = Vec::new();
         if let Some(id) = spec.resume_agent_session_id {
@@ -227,9 +227,10 @@ impl AgentProvider for QwenProvider {
             args.push("--model".to_string());
             args.push(model.to_string());
         }
-        args.extend(task_arg(spec));
+        let first_message = place_task(&mut args, spec);
         super::BarePlan {
             args,
+            first_message,
             ..super::BarePlan::default()
         }
     }
@@ -289,7 +290,7 @@ impl AgentProvider for QwenProvider {
             args.push(model.to_string());
         }
         // It has no reasoning-effort flag, so an effort is not passed.
-        args.extend(task_arg(spec));
+        let first_message = place_task(&mut args, spec);
 
         let settings_file = settings::write(spec)?;
         let mut env = vec![
@@ -327,6 +328,7 @@ impl AgentProvider for QwenProvider {
         Ok(LaunchPlan {
             args,
             env,
+            first_message,
             notice: hooks_off::switched_off_by(spec)
                 .as_ref()
                 .map(hooks_off::notice),
@@ -373,14 +375,19 @@ fn hooks_switched_off(plan: &LaunchPlan) -> bool {
     plan.notice.as_ref().is_some_and(hooks_off::is_notice)
 }
 
-/// A new conversation's task, the plan and the bare plan alike. A positional prompt is one-shot;
-/// `--prompt-interactive` (`-i`) runs it and stays interactive. The task goes in the same argument
-/// as the flag: given as the next one, a task that starts with a dash (a list, "--help me with
-/// X") is read as options, and Qwen Code prints its usage and exits. A resume is given no task.
-fn task_arg(spec: &LaunchSpec<'_>) -> Option<String> {
-    spec.task
-        .filter(|_| spec.resume_agent_session_id.is_none())
-        .map(|task| format!("{PROMPT_FLAG}={task}"))
+/// A new conversation's task, the plan and the bare plan alike, put last on `args`, or the
+/// session's first message where the command line has no room for it beside them
+/// ([`super::place_first_task`]: the role text the plan passes is some 20 KB, and a Windows
+/// command line holds 32767 characters). A positional prompt is one-shot; `--prompt-interactive`
+/// (`-i`) runs it and stays interactive. The task goes in the same argument as the flag: given as
+/// the next one, a task that starts with a dash (a list, "--help me with X") is read as options,
+/// and Qwen Code prints its usage and exits. A resume is given no task.
+fn place_task(args: &mut Vec<String>, spec: &LaunchSpec<'_>) -> Option<String> {
+    let task = spec.task.filter(|_| spec.resume_agent_session_id.is_none());
+    let task_args = task
+        .map(|task| vec![format!("{PROMPT_FLAG}={task}")])
+        .unwrap_or_default();
+    super::place_first_task(args, task_args, task)
 }
 
 #[cfg(test)]
@@ -1080,6 +1087,47 @@ mod tests {
                 assert!(!whole.contains("Usage:"));
             }
             assert!(QwenProvider.reduced_plan(&spec, &exit).is_none());
+        }
+    }
+
+    /// On Windows, the command line the terminal starts Qwen Code with (Node on the npm package's
+    /// entry point) keeps within the 32767 UTF-16 units a command line takes, its terminating NUL
+    /// included, with the longest role text and a first task of the longest script result, even
+    /// where every character of the result needs escaping: the task, which the command line has no
+    /// room for beside the role text, is the session's first message.
+    #[cfg(windows)]
+    #[test]
+    fn the_longest_script_result_fits_the_windows_command_line_however_it_is_quoted() {
+        let scratch = crate::test_support::ScratchDir::new("qwen-npm-command-line");
+        let launcher = scratch.join("qwen.cmd");
+        let node = scratch.join("node.exe");
+        let package = scratch.join("node_modules").join(NPM_PACKAGE);
+        std::fs::create_dir_all(&package).unwrap();
+        for path in [
+            &launcher,
+            &node,
+            &package.join("cli-entry.js"),
+            &package.join("package.json"),
+        ] {
+            std::fs::write(path, "").unwrap();
+        }
+        let binary = QwenProvider
+            .terminal_binary(ResolvedBinary::new(launcher), &HashMap::new())
+            .unwrap();
+        for filler in ['x', '"'] {
+            let task = crate::adapter::tests::the_longest_script_result(filler);
+            let plan = crate::adapter::tests::plan_with_the_longest_role(AgentId::QWEN, &task);
+            assert_eq!(
+                plan.first_message.as_deref(),
+                Some(task.as_str()),
+                "{filler:?}"
+            );
+            let mut command = crate::platform::term::Command::new(&binary.program);
+            command.args(&binary.leading_args).args(&plan.args);
+            let line = crate::platform::term::process_parameters(&command)
+                .expect("a command line")
+                .line;
+            assert!(line.len() <= 32_767, "{filler:?}: {}", line.len());
         }
     }
 

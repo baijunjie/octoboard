@@ -19,7 +19,7 @@ use super::git_workflow::{
     GitWorkflowOverride, GitWorkflowOverrideChanges, GitWorkflowSettingsChanges,
 };
 use super::records::{ConsoleSessionColour, ProjectAccount, ProjectSource};
-use super::scheduled_tasks::{Schedule, ScheduledTaskLaunch};
+use super::scheduled_tasks::{Schedule, ScheduledTaskLaunch, ScheduledTaskScript};
 use super::session_branches::SessionBranchTarget;
 use super::settings::KeepAwakeWhen;
 use crate::providers::SettingValue;
@@ -1199,6 +1199,18 @@ pub enum RequestBody {
         #[serde(default)]
         #[cfg_attr(test, ts(optional))]
         daemon_update_channel: Option<DaemonUpdateChannel>,
+        #[serde(default)]
+        #[cfg_attr(test, ts(optional))]
+        notify_session_waiting: Option<bool>,
+        #[serde(default)]
+        #[cfg_attr(test, ts(optional))]
+        notify_scheduled_task_failed: Option<bool>,
+        #[serde(default)]
+        #[cfg_attr(test, ts(optional))]
+        notify_scheduled_task_condition_not_met: Option<bool>,
+        #[serde(default)]
+        #[cfg_attr(test, ts(optional))]
+        notify_scheduled_task_started: Option<bool>,
         /// A blank value goes back to the built-in default.
         #[cfg_attr(test, ts(optional))]
         default_clone_dir: Option<String>,
@@ -1818,12 +1830,21 @@ pub enum RequestBody {
         #[serde(default)]
         #[cfg_attr(test, ts(optional))]
         launch: Option<ScheduledTaskLaunch>,
+        /// May be blank only for a task whose script's condition is `never`.
         prompt: String,
         schedule: Schedule,
         /// Absent is true. A task created with false has no next run until it is turned on.
         #[serde(default = "default_true")]
         #[cfg_attr(test, ts(optional = nullable))]
         enabled: bool,
+        /// Absent is false: the sessions the task's runs start are left in the sidebar.
+        #[serde(default)]
+        #[cfg_attr(test, ts(optional = nullable))]
+        auto_archive: bool,
+        /// Absent makes a task whose runs start the session at once.
+        #[serde(default)]
+        #[cfg_attr(test, ts(optional))]
+        script: Option<ScheduledTaskScript>,
     },
     /// Changes a scheduled task and answers `scheduled_task_saved`. A field left out is left
     /// alone; `launch` replaces the task's launch settings whole.
@@ -1848,6 +1869,14 @@ pub enum RequestBody {
         #[serde(default)]
         #[cfg_attr(test, ts(optional))]
         schedule: Option<Schedule>,
+        #[serde(default)]
+        #[cfg_attr(test, ts(optional))]
+        auto_archive: Option<bool>,
+        /// Absent leaves the script step alone; a value replaces it whole; an explicit `null`
+        /// clears it.
+        #[serde(default, deserialize_with = "present_option")]
+        #[cfg_attr(test, ts(optional), schemars(transform = super::schema::nullable))]
+        script: Option<Option<ScheduledTaskScript>>,
     },
     /// Turns a scheduled task on or off and answers `scheduled_task_saved`.
     SetScheduledTaskEnabled {

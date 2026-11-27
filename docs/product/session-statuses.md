@@ -570,6 +570,8 @@ switch-strip chips.
   waiting (see "The switch strip" in `docs/product/focus-mode.md`).
 - A system notification fires once as a session enters that state, naming the session by its title and the project it
   runs in — or the console whose console session it is. A session that is answered and later waits again notifies again.
+  It fires only while **Notify when a session is waiting for you** is on (on unless the user turned it off; see "The
+  Sessions group" in `docs/product/notification-settings.md`); with it off, the rest of this section holds as it is.
   The macOS application asks for no notification permission, and macOS showed no prompt for one. The banner has been
   seen while Octoboard was not the frontmost application, and not while it was. A notification that cannot be shown is
   not reported as having failed — the sidebar's own marker carries the same signal. In the desktop application each

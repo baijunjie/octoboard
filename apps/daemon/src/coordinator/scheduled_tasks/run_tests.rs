@@ -35,6 +35,9 @@ fn task(id: &str, schedule: Schedule, next_run_at: Option<i64>, enabled: bool) -
         updated_at: 0,
         next_run_at,
         last_run_at: None,
+        auto_archive: false,
+        script: None,
+        script_running: false,
         run_sessions: vec![],
     }
 }
@@ -123,6 +126,7 @@ async fn a_due_task_starts_its_session_with_the_prompt_and_records_the_run() {
         ScheduledRunOutcome::Started {
             session: launched[0].0.clone(),
             started_independent: false,
+            script: None,
         }
     );
     assert_eq!(
@@ -396,6 +400,7 @@ async fn a_stored_task_whose_prompt_is_blank_fails_its_run_for_the_missing_promp
             code,
             params,
             message,
+            ..
         } => {
             assert_eq!(code, error_code::FIELD_REQUIRED.as_str());
             assert_eq!(params.get("field").map(String::as_str), Some("prompt"));
@@ -465,6 +470,7 @@ async fn a_task_whose_console_session_is_gone_starts_independent() {
     let ScheduledRunOutcome::Started {
         session,
         started_independent,
+        ..
     } = run.outcome
     else {
         panic!("not started: {run:?}");
@@ -544,6 +550,7 @@ async fn the_last_runs_of_a_task_are_kept_and_go_with_it() {
                     code: "internal_error".to_string(),
                     params: [("detail".to_string(), format!("{n}"))].into(),
                     message: format!("{n}"),
+                    script: None,
                 },
             })
             .unwrap();
@@ -755,6 +762,7 @@ async fn a_project_task_reports_to_its_console_session_unless_it_is_archived() {
     let ScheduledRunOutcome::Started {
         session,
         started_independent,
+        ..
     } = next_run_added(&mut events).await.outcome
     else {
         panic!("not started");
@@ -770,6 +778,7 @@ async fn a_project_task_reports_to_its_console_session_unless_it_is_archived() {
     let ScheduledRunOutcome::Started {
         session,
         started_independent,
+        ..
     } = next_run_added(&mut events).await.outcome
     else {
         panic!("not started");
@@ -1058,6 +1067,7 @@ async fn a_console_session_that_cannot_take_sessions_leaves_the_run_independent(
         let ScheduledRunOutcome::Started {
             session,
             started_independent,
+            ..
         } = run.outcome
         else {
             panic!("{id}: not started: {run:?}");
@@ -1096,6 +1106,8 @@ async fn an_edit_does_not_drop_a_run_that_is_due() {
                     console_id: None,
                     project_id: None,
                     launch: None,
+                    auto_archive: None,
+                    script: None,
                 },
             )
             .await

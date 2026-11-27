@@ -1,14 +1,15 @@
 # Notification settings
 
 Settings' **Notifications** section (see "Notifications" in `docs/product/settings.md`): whether Octoboard may show a
-system notification when a session starts waiting for the user (see "The raised hand" in
-`docs/product/session-statuses.md`) and when a scheduled task's run fails to start its session (see "The notification
-of a failed run" in `docs/product/scheduled-tasks.md`), together with the rail's **Turn on notifications** button, which
-asks a browser the same thing.
+system notification at all, in its **System notifications** row, together with the rail's **Turn on notifications**
+button, which asks a browser the same thing; in its **Sessions** group, whether a session that starts waiting for the
+user raises one (see "The raised hand" in `docs/product/session-statuses.md`); and, in its **Scheduled tasks** group,
+which outcomes of a scheduled task's run raise one (see "The notification of a run's outcome" in
+`docs/product/scheduled-tasks.md`).
 
-## What the Notifications row shows
+## What the System notifications row shows
 
-The section's one row says what the current state is:
+The section's first row, **System notifications**, under no group heading, says what the current state is:
 
 | Client | What the row shows |
 |---|---|
@@ -41,3 +42,44 @@ In the Windows application, **Open Windows Settings** opens the Notifications pa
 Notifications), which lists every application's notifications, Octoboard's among them. When it does not open, an error
 alert titled "Could not open Settings" says that Settings did not open and to open it by hand and choose Notifications,
 with the same buttons as macOS's.
+
+## The Sessions group
+
+Below the System notifications row, under the group heading **Sessions** (see "Group headings" in
+`docs/product/settings.md`), one switch, **Notify when a session is waiting for you**, on by default, daemon setting
+`notify_session_waiting`, chooses whether a session that starts waiting for the user raises a notification (see "The
+raised hand" in `docs/product/session-statuses.md`). Off, that notification is not raised; everything else the raised
+hand makes findable stays as it is: the raised hand on the session's row, its project and its console's avatar, the
+rail's count, the Dock badge and the menu bar icon. The switch is read as each session starts waiting, so a session
+already waiting when it is turned on is not notified for that wait. Its line of text says what it notifies about,
+worded for the switch being on or off.
+
+## The Scheduled tasks group
+
+Below the Sessions group, under the group heading **Scheduled tasks**, three switches choose which outcomes of a
+scheduled task's run raise a notification (see "Run records" and "The notification of a run's outcome" in
+`docs/product/scheduled-tasks.md`):
+
+| Switch | Turns on a notification for | Default | Daemon setting |
+|---|---|---|---|
+| **Notify when a scheduled task run fails** | a run that failed: its session could not start, or its script timed out or could not start | on | `notify_scheduled_task_failed` |
+| **Notify when a script's condition is not met** | a run whose script ended with its condition not met, so that no session started | off | `notify_scheduled_task_condition_not_met` |
+| **Notify when a run starts a session** | a run that started its session | off | `notify_scheduled_task_started` |
+
+Each switch's line of text says what it notifies about, worded for the switch being on or off. A change applies from
+the next run recorded.
+
+## How the group switches are held
+
+**The daemon holds the switches of the Sessions and Scheduled tasks groups**, one value each, which applies to every
+session and every task: every window of that daemon, a browser included, shows and follows the same values, and in a
+remote window they are the remote daemon's (see "The remote window" in `docs/product/remote-daemons.md`). They save as
+the other switches the daemon holds do (see "How switches save" in `docs/product/settings.md`). A console session reads
+and changes them through the settings tools (see "Application settings: `get_settings` and `update_settings`" in
+`docs/product/agent-settings-tools.md`); no configuration document carries them (see "Which settings travel" in
+`docs/product/settings-in-a-configuration.md`). Each is found by a settings search as any row is (see
+`docs/product/searching-settings.md`).
+
+Both groups are shown on every client, one with no notifications at all included, whatever the System notifications
+row says: a switch only chooses what is announced, and a notification the system or the browser does not allow is
+still not shown.

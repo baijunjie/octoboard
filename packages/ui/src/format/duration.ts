@@ -1,0 +1,20 @@
+import type { Language } from "../i18n/languages";
+
+/** The units a timeout is entered in, with the seconds each holds. */
+export const TIMEOUT_UNITS = { seconds: 1, minutes: 60, hours: 3600 } as const;
+
+export type TimeoutUnit = keyof typeof TIMEOUT_UNITS;
+
+/** A duration in seconds as the number and unit that hold it in whole numbers, the largest unit that does. */
+export function timeoutParts(seconds: number): { value: number; unit: TimeoutUnit } {
+  const unit: TimeoutUnit = seconds % TIMEOUT_UNITS.hours === 0 ? "hours" : seconds % TIMEOUT_UNITS.minutes === 0 ? "minutes" : "seconds";
+  return { value: seconds / TIMEOUT_UNITS[unit], unit };
+}
+
+const INTL_UNITS = { seconds: "second", minutes: "minute", hours: "hour" } as const;
+
+/** A duration in seconds in words ("10 minutes"), in the largest unit that holds it in whole numbers. */
+export function timeoutWords(language: Language, seconds: number): string {
+  const { value, unit } = timeoutParts(seconds);
+  return new Intl.NumberFormat(language, { style: "unit", unit: INTL_UNITS[unit], unitDisplay: "long" }).format(value);
+}

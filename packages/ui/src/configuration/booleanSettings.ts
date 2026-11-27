@@ -19,14 +19,15 @@ export type AgentBooleanField = SwitchFields<DocumentAgentSettings>;
 type Untravelled<K extends Exclude<SwitchFields<Settings>, keyof DocumentSettings>> = K;
 
 /** The application settings that are a switch the daemon holds but a configuration document does not carry: whether
- * Octoboard's memory is on, which the daemon keeps to the machine it runs on. No import card lists them. */
-export type UntravelledBooleanField = Untravelled<"memory_enabled">;
+ * Octoboard's memory is on, which the daemon keeps to the machine it runs on, and which sessions and outcomes of a
+ * scheduled task's run raise a notification, which belong to the Notifications section. No import card lists them. */
+export type UntravelledBooleanField = Untravelled<"memory_enabled" | "notify_session_waiting" | "notify_scheduled_task_failed" | "notify_scheduled_task_condition_not_met" | "notify_scheduled_task_started">;
 
 export type BooleanField = ApplicationBooleanField | AgentBooleanField | UntravelledBooleanField;
 
-/** The Settings dialog sections a switch is shown in: the four of the application settings that travel, Memory, whose
- * switch does not, and the Agent accounts section, whose settings travel with the accounts. */
-export type SwitchSection = "general" | "git" | "agentBehavior" | "cleanup" | "memory" | "agentAccounts";
+/** The Settings dialog sections a switch is shown in: the four of the application settings that travel, Memory and
+ * Notifications, whose switches do not, and the Agent accounts section, whose settings travel with the accounts. */
+export type SwitchSection = "general" | "git" | "agentBehavior" | "cleanup" | "memory" | "notifications" | "agentAccounts";
 
 /** One daemon setting that is a switch: its field (see `Settings.<field>` in protocol.generated.ts for what it
  * does), the Settings dialog section it is shown in and its place among that section's lines, the name and the two
@@ -100,6 +101,36 @@ const COPY: { [F in BooleanField]: Copy<F> } = {
     label: "settings.memory.enabled.label",
     description: { on: "settings.memory.enabled.sharedDescription.on", off: "settings.memory.enabled.sharedDescription.off" },
     // It does not travel in a configuration document, so no import card words it.
+    consequence: null,
+  },
+  notify_session_waiting: {
+    section: "notifications",
+    order: 1,
+    label: "settings.notifySessionWaiting.label",
+    description: { on: "settings.notifySessionWaiting.description.on", off: "settings.notifySessionWaiting.description.off" },
+    // It does not travel in a configuration document, so no import card words it.
+    consequence: null,
+  },
+  notify_scheduled_task_failed: {
+    section: "notifications",
+    order: 2,
+    label: "settings.notifyScheduledTaskFailed.label",
+    description: { on: "settings.notifyScheduledTaskFailed.description.on", off: "settings.notifyScheduledTaskFailed.description.off" },
+    // It does not travel in a configuration document, so no import card words it.
+    consequence: null,
+  },
+  notify_scheduled_task_condition_not_met: {
+    section: "notifications",
+    order: 3,
+    label: "settings.notifyScheduledTaskConditionNotMet.label",
+    description: { on: "settings.notifyScheduledTaskConditionNotMet.description.on", off: "settings.notifyScheduledTaskConditionNotMet.description.off" },
+    consequence: null,
+  },
+  notify_scheduled_task_started: {
+    section: "notifications",
+    order: 4,
+    label: "settings.notifyScheduledTaskStarted.label",
+    description: { on: "settings.notifyScheduledTaskStarted.description.on", off: "settings.notifyScheduledTaskStarted.description.off" },
     consequence: null,
   },
   auto_select_account: {

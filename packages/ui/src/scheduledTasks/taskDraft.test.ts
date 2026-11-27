@@ -20,6 +20,9 @@ const SAVED: ScheduledTask = {
   updated_at: 1,
   next_run_at: null,
   last_run_at: null,
+  auto_archive: false,
+  script: null,
+  script_running: false,
   run_sessions: [],
 };
 const CLAUDE = SAVED.launch;
@@ -283,4 +286,15 @@ it("drops every edit on Revert, but not a save that has yet to land", () => {
   expect(form.launch()).toEqual(CLAUDE);
   form.land(storedAt(2, { prompt: "New" }));
   expect(form.unsettled()).toBe(false);
+});
+
+it("takes the script among the parts of a save: stored over the task, null removing it, and its fields moved into what was sent", () => {
+  const script = { source: { kind: "inline" as const, text: "ls" }, condition: "never" as const, timeout_seconds: 60 };
+  expect(withSave(SAVED, { script }).script).toEqual(script);
+  expect(withSave({ ...SAVED, script }, { script: null }).script).toBeNull();
+  expect(withSave({ ...SAVED, script }, { prompt: "x" }).script).toEqual(script);
+  const fields = { ...fieldsOf(SAVED, "c-1", NOW, "UTC"), scriptKind: "inline" as const, scriptText: "ls", scriptTimeout: 5 };
+  expect(Object.keys(fieldsSaved(fields, { script }))).toEqual(["scriptKind", "scriptText", "scriptPath", "scriptArgs", "scriptCondition", "scriptTimeout", "scriptTimeoutUnit"]);
+  expect(fieldsSaved(fields, { script: null })).toMatchObject({ scriptKind: "inline" });
+  expect(fieldsSaved(fields, { prompt: "x" })).toEqual({ prompt: fields.prompt });
 });

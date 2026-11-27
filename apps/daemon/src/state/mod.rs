@@ -70,6 +70,7 @@ mod recoveries;
 pub(crate) mod refusals;
 mod requests;
 pub(crate) mod restart_screens;
+mod scripts_running;
 pub(crate) mod session_as_left;
 mod sessions;
 mod sharing_lock;
@@ -318,6 +319,9 @@ pub struct AppState {
     /// What wakes the scheduler of the scheduled tasks when one changes
     /// (`crate::coordinator::scheduled_tasks::scheduler`). Held in memory only.
     pub scheduler_wake: crate::coordinator::scheduled_tasks::scheduler::SchedulerWake,
+    /// The scheduled tasks whose scripts are executing now (see [`scripts_running`]). Held in memory
+    /// only.
+    pub scripts_running: scripts_running::ScriptsRunning,
     /// The accounts a `delete_account` that moves the directory to the Trash is running for, each
     /// with the number of such removals; see [`AppState::begin_account_removal`]. Held in memory
     /// only. A plain mutex, never held across an `.await`.
@@ -569,6 +573,7 @@ impl AppState {
             agent_clis: Default::default(),
             daemon_update: Default::default(),
             scheduler_wake: Default::default(),
+            scripts_running: Default::default(),
             accounts_being_removed: Default::default(),
             account_sharing: Default::default(),
             sharing_status: Default::default(),

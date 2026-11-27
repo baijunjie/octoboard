@@ -14,7 +14,7 @@ import { BindingBadge } from "../components/status/BindingBadge";
 import { AgentAccountField } from "../dialogs/AgentAccountField";
 import { LaunchSettingsFields } from "../dialogs/LaunchSettingsFields";
 import { useCurrentLanguage, useT } from "../i18n/react";
-import type { Console, Project } from "../protocol";
+import type { Console, Project, ScriptCondition } from "../protocol";
 import { Button, Checkbox, NumberField, Switch } from "../primitives";
 import { liveConsoleSessions } from "../sessions/order";
 import { sessionChoiceTitle, sessionDisplayTitle } from "../sessions/sessionLabel";
@@ -22,7 +22,10 @@ import { SettingRow } from "../settings/SettingRow";
 import { useConsoleSessions, useDaemonStore } from "../store";
 import { SCHEDULE_KINDS, type ScheduleKind } from "../values/scheduleKind";
 import { SCHEDULE_KIND_LABELS, weekdayName, WEEKDAYS } from "./scheduleText";
-import { NO_OWNER, NO_PROJECT } from "./taskFields";
+import type { TimeoutUnit } from "../format/duration";
+import { isKnownScriptCondition, SCRIPT_CONDITIONS } from "../values/scriptCondition";
+import { maxTimeout, MIN_TIMEOUT_SECONDS, SCRIPT_CONDITION_LABELS } from "./scriptText";
+import { NO_OWNER, NO_PROJECT, type ScriptKind } from "./taskFields";
 import type { useTaskDraft } from "./useTaskDraft";
 
 type TaskDraft = ReturnType<typeof useTaskDraft>;
@@ -36,6 +39,9 @@ const ROW = "grid grid-cols-1 gap-5 @md:grid-cols-2 @md:items-start";
  * a draft (`useTaskDraft`), which the page holds above its tabs so that unsaved edits survive a look at Run history.
  * A saved task whose agent or account can no longer be picked shows both pickers empty with the reason, as the session
  * dialog's handoff does, and is saved as it is until one is picked.
+ * The Script card holds the optional script step each run executes first: its source (none, script text in a monospace
+ * field, or a file path with its arguments one to a line), when it starts the session (the condition), and the timeout as
+ * a number and a unit, bounded so that it stays within a day. The Prompt is optional while the condition is Never.
  * Save is available while the form would save something other than the task holds (always, for a new task); Revert
  * drops every change (Cancel, for a new task, leaves it: `onCancel`); neither asks, each being the user's own discard, and
  * both wait while a save is in flight. Save and Revert, which disable themselves as
@@ -76,6 +82,17 @@ export function ScheduledTaskForm({ draft, consoles, projects, actionBar, onCanc
     ...projects.filter((project) => project.console_id === target.console.id).map((project) => ({ value: project.id, label: project.name })),
   ];
   const kindOptions: Option<ScheduleKind | "">[] = SCHEDULE_KINDS.map((kind) => ({ value: kind, label: t(SCHEDULE_KIND_LABELS[kind]) }));
+  const scriptKindOptions: Option<ScriptKind | "">[] = [
+    { value: "none", label: t("scheduledTasks.form.script.kind.none") },
+    { value: "inline", label: t("scheduledTasks.form.script.kind.inline") },
+    { value: "file", label: t("scheduledTasks.form.script.kind.file") },
+  ];
+  const conditionOptions: Option<ScriptCondition | "">[] = SCRIPT_CONDITIONS.map((condition) => ({ value: condition, label: t(SCRIPT_CONDITION_LABELS[condition]) }));
+  const unitOptions: Option<TimeoutUnit>[] = [
+    { value: "seconds", label: t("scheduledTasks.form.script.unit.seconds") },
+    { value: "minutes", label: t("scheduledTasks.form.script.unit.minutes") },
+    { value: "hours", label: t("scheduledTasks.form.script.unit.hours") },
+  ];
 
   return (
     <form
@@ -131,11 +148,98 @@ export function ScheduledTaskForm({ draft, consoles, projects, actionBar, onCanc
           onChange={(value) => change({ prompt: value })}
           onBlur={() => leave("prompt")}
           placeholder={t("common.example", { example: t("scheduledTasks.form.prompt.example") })}
-          description={t("scheduledTasks.form.prompt.description")}
+          description={t(draft.promptOptional ? "scheduledTasks.form.prompt.descriptionOptional" : "scheduledTasks.form.prompt.description")}
           errorMessage={shownError("prompt")}
           rows={5}
         />
         <LaunchSettingsFields {...launchPickers.settings} isDisabled={launchPickers.gone} note={t(projectTask ? "dialog.session.launchInheritanceNote" : "dialog.consoleSession.launchInheritanceNote")} />
+        {/* The row's own padding is the card's. */}
+        <div className="-my-4">
+          <SettingRow label={t("scheduledTasks.form.autoArchive")} description={t(fields.autoArchive ? "scheduledTasks.form.autoArchive.descriptionOn" : "scheduledTasks.form.autoArchive.descriptionOff")} compact>
+            <Switch label={t("scheduledTasks.form.autoArchive")} selected={fields.autoArchive} onSelectedChange={(autoArchive) => change({ autoArchive })} />
+          </SettingRow>
+        </div>
+      </FormCard>
+      <FormCard title={t("scheduledTasks.form.section.script")}>
+        {/* A source of a kind this client does not know shows no value, as a schedule of an unknown kind does. */}
+        <OptionSelect<ScriptKind | "">
+          label={t("scheduledTasks.form.script")}
+          options={scriptKindOptions}
+          value={fields.scriptKind === "unknown" ? "" : fields.scriptKind}
+          onChange={(scriptKind) => scriptKind !== "" && change({ scriptKind })}
+        />
+        {fields.scriptKind === "inline" && (
+          <TextAreaInput
+            label={t("scheduledTasks.form.script.text")}
+            value={fields.scriptText}
+            onChange={(scriptText) => change({ scriptText })}
+            onBlur={() => leave("scriptText")}
+            placeholder={t("common.example", { example: t("scheduledTasks.form.script.text.example") })}
+            description={t("scheduledTasks.form.script.text.description")}
+            errorMessage={shownError("scriptText")}
+            rows={6}
+            code
+          />
+        )}
+        {fields.scriptKind === "file" && (
+          <>
+            <TextInput
+              label={t("scheduledTasks.form.script.path")}
+              value={fields.scriptPath}
+              onChange={(scriptPath) => change({ scriptPath })}
+              onBlur={() => leave("scriptPath")}
+              placeholder={t("common.example", { example: t("scheduledTasks.form.script.path.example") })}
+              description={t("scheduledTasks.form.script.path.description")}
+              errorMessage={shownError("scriptPath")}
+              dir={fields.scriptPath ? "ltr" : undefined}
+            />
+            <TextAreaInput
+              label={t("scheduledTasks.form.script.args")}
+              value={fields.scriptArgs}
+              onChange={(scriptArgs) => change({ scriptArgs })}
+              placeholder={t("scheduledTasks.form.script.args.placeholder")}
+              description={t("scheduledTasks.form.script.args.description")}
+              rows={3}
+              code
+            />
+          </>
+        )}
+        {(fields.scriptKind === "inline" || fields.scriptKind === "file") && (
+          <>
+            {/* A condition this client does not know shows no value and is kept until one is picked. */}
+            <OptionSelect<ScriptCondition | "">
+              label={t("scheduledTasks.form.script.condition")}
+              options={conditionOptions}
+              value={isKnownScriptCondition(fields.scriptCondition) ? fields.scriptCondition : ""}
+              onChange={(scriptCondition) => scriptCondition !== "" && change({ scriptCondition })}
+            />
+            <div className={ROW}>
+              <div className="min-w-0">
+                <NumberField
+                  label={t("scheduledTasks.form.script.timeout")}
+                  visibleLabel
+                  description={t("scheduledTasks.form.script.timeout.description")}
+                  value={fields.scriptTimeout}
+                  onChange={(scriptTimeout) => change({ scriptTimeout })}
+                  min={MIN_TIMEOUT_SECONDS}
+                  max={maxTimeout(fields.scriptTimeoutUnit)}
+                  incrementLabel={t("scheduledTasks.form.script.timeout.increment")}
+                  decrementLabel={t("scheduledTasks.form.script.timeout.decrement")}
+                  variant="secondary"
+                  className="w-full"
+                />
+              </div>
+              <div className="min-w-0">
+                <OptionSelect<TimeoutUnit>
+                  label={t("scheduledTasks.form.script.unit")}
+                  options={unitOptions}
+                  value={fields.scriptTimeoutUnit}
+                  onChange={(scriptTimeoutUnit) => change({ scriptTimeoutUnit, scriptTimeout: Math.min(fields.scriptTimeout, maxTimeout(scriptTimeoutUnit)) })}
+                />
+              </div>
+            </div>
+          </>
+        )}
       </FormCard>
       <FormCard title={t("scheduledTasks.form.section.schedule")}>
         {/* The kind and its time in one row where the card is wide enough, and stacked where it is not, as the remote

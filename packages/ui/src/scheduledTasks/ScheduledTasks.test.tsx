@@ -15,7 +15,7 @@ import { setLanguage, t } from "../i18n/language";
 import { UnsavedChangesProvider, useUnsavedChangesGuard } from "../components/dialog/UnsavedChanges";
 import { LanguageProvider } from "../i18n/react";
 import { errorAlerts } from "../components/alerts/errorAlerts";
-import type { Account, AccountQuota, ClientRequestBody, Event, ScheduledTask, ScheduledTaskRun, Session } from "../protocol";
+import type { Account, AccountQuota, ClientRequestBody, Event, ScheduledTask, ScheduledTaskRun, ScriptOutcome, Session } from "../protocol";
 import { applyDaemonEvent, type Daemon } from "../store";
 import { acknowledgeAllAlerts } from "../test/alertQueue";
 import { daemonError } from "../test/daemonError";
@@ -49,6 +49,9 @@ function taskOf(id: string, extra: Partial<ScheduledTask> = {}): ScheduledTask {
     updated_at: 1,
     next_run_at: null,
     last_run_at: null,
+    auto_archive: false,
+    script: null,
+    script_running: false,
     run_sessions: [],
     ...extra,
   };
@@ -140,7 +143,7 @@ function daemonOver(): Daemon {
         case "create_scheduled_task": {
           await createAnswer();
           if (saveRefused) throw daemonError("internal_error", { detail: "database is locked" });
-          const task = taskOf(`t-${held.length + 1}`, { console_id: body.console_id, project_id: body.project_id ?? null, launch: body.launch ?? { compatibility: {} }, prompt: body.prompt, schedule: body.schedule, enabled: body.enabled ?? true });
+          const task = taskOf(`t-${held.length + 1}`, { console_id: body.console_id, project_id: body.project_id ?? null, launch: body.launch ?? { compatibility: {} }, prompt: body.prompt, schedule: body.schedule, enabled: body.enabled ?? true, auto_archive: body.auto_archive ?? false, script: body.script ?? null });
           held = [...held, task];
           reply = { type: "scheduled_task_saved", id: null, task };
           break;
@@ -774,6 +777,51 @@ it("creates a task that is off with it off from the start", async () => {
   expect(lastSent("create_scheduled_task")).toMatchObject({ enabled: false });
   expect(lastSent("set_scheduled_task_enabled")).toBeUndefined();
   expect(rows(container)[1].textContent).toContain("Off");
+});
+
+it("creates a task that archives its sessions with the switch on, and sends nothing of it with the switch off", async () => {
+  const { container } = await mount();
+  await press(named(sidebar(container), "New scheduled task"));
+  type(prompt(container), "Tidy the backlog");
+  expect((named(page(container)!, "Archive sessions automatically") as HTMLInputElement).checked).toBe(false);
+  await press(buttonNamed(page(container)!, "Save"));
+  expect(lastSent("create_scheduled_task")).not.toHaveProperty("auto_archive");
+  expect(lastSent("create_scheduled_task")).not.toHaveProperty("script");
+
+  await press(named(sidebar(container), "New scheduled task"));
+  type(prompt(container), "Tidy the backlog again");
+  await press(named(page(container)!, "Archive sessions automatically"));
+  await press(buttonNamed(page(container)!, "Save"));
+  expect(lastSent("create_scheduled_task")).toMatchObject({ auto_archive: true });
+});
+
+it("saves the automatic-archiving switch of a saved task alone, and makes the form dirty and revertable like any field", async () => {
+  const { container } = await mount();
+  const archive = () => named(page(container)!, "Archive sessions automatically") as HTMLInputElement;
+  const save = () => buttonNamed(page(container)!, "Save");
+  expect(archive().checked).toBe(false);
+  expect(isDisabled(save())).toBe(true);
+  await press(archive());
+  expect(isDisabled(save())).toBe(false);
+  await press(buttonNamed(page(container)!, "Revert"));
+  expect(archive().checked).toBe(false);
+  expect(isDisabled(save())).toBe(true);
+
+  await press(archive());
+  await press(save());
+  expect(lastSent("update_scheduled_task")).toEqual({ type: "update_scheduled_task", task: REPORT.id, auto_archive: true });
+  expect(lastSent("set_scheduled_task_enabled")).toBeUndefined();
+  expect(archive().checked).toBe(true);
+  expect(isDisabled(save())).toBe(true);
+});
+
+it("shows a task that archives its sessions with the switch on, and leaves the switch alone when another part is edited", async () => {
+  held = [{ ...REPORT, auto_archive: true }];
+  const { container } = await mount();
+  expect((named(page(container)!, "Archive sessions automatically") as HTMLInputElement).checked).toBe(true);
+  type(prompt(container), "Summarise last week");
+  await press(buttonNamed(page(container)!, "Save"));
+  expect(lastSent("update_scheduled_task")).toEqual({ type: "update_scheduled_task", task: REPORT.id, prompt: "Summarise last week" });
 });
 
 it("keeps a task when its deletion is cancelled", async () => {
@@ -1597,4 +1645,307 @@ it("keeps the agent picked when the save of it is refused, with Save still avail
   acknowledgeAllAlerts();
   expect(withoutIsolates(pickerNamed("Agent").textContent)).toContain("Codex");
   expect(isDisabled(saveButton(container))).toBe(false);
+});
+
+// The script step.
+
+const INLINE_SCRIPT = { source: { kind: "inline" as const, text: "git fetch\ngit status -sb" }, condition: "stdout_not_empty" as const, timeout_seconds: 600 };
+const scriptTextField = (container: ParentNode) => page(container)!.querySelectorAll("textarea")[1] as HTMLTextAreaElement;
+const timeoutField = (container: ParentNode) => [...page(container)!.querySelectorAll<HTMLInputElement>("[data-slot=number-field-group] input")].at(-1)!;
+const fieldNamed = (container: ParentNode, label: string) => [...page(container)!.querySelectorAll("label")].find((one) => one.textContent === label)!.control as HTMLInputElement | HTMLTextAreaElement;
+
+it("shows no script fields until a script is chosen, and asks for the text of an inline one before saving", async () => {
+  const { container } = await mount();
+  await press(named(sidebar(container), "New scheduled task"));
+  expect(page(container)!.textContent).toContain("Script");
+  expect(pickerNamed("Source")).toBeDefined();
+  expect(page(container)!.querySelectorAll("textarea")).toHaveLength(1);
+  expect(page(container)!.textContent).not.toContain("Start a session");
+  await choose("Source", "Script text");
+  expect(page(container)!.querySelectorAll("textarea")).toHaveLength(2);
+  expect(scriptTextField(container).classList.contains("font-mono")).toBe(true);
+  type(prompt(container), "Look into it");
+  await press(buttonNamed(page(container)!, "Save"));
+  expect(page(container)!.textContent).toContain("Enter the script.");
+  expect(document.activeElement).toBe(scriptTextField(container));
+  expect(lastSent("create_scheduled_task")).toBeUndefined();
+});
+
+it("creates a task with an inline script, its condition and its timeout in the unit chosen", async () => {
+  const { container } = await mount();
+  await press(named(sidebar(container), "New scheduled task"));
+  type(prompt(container), "Look into it");
+  await choose("Source", "Script text");
+  type(scriptTextField(container), "git fetch\ngit status -sb");
+  // Ten minutes to start with; the unit changes what the number means.
+  expect(timeoutField(container).value).toBe("10");
+  await choose("Start a session", "When standard output is not empty");
+  await choose("Timeout unit", "Hours");
+  expect(timeoutField(container).value).toBe("10");
+  await choose("Timeout unit", "Seconds");
+  act(() => timeoutField(container).focus());
+  type(timeoutField(container), "90");
+  await act(async () => timeoutField(container).blur());
+  await press(buttonNamed(page(container)!, "Save"));
+  expect(lastSent("create_scheduled_task")).toMatchObject({ prompt: "Look into it", script: { source: { kind: "inline", text: "git fetch\ngit status -sb" }, condition: "stdout_not_empty", timeout_seconds: 90 } });
+});
+
+it("clamps a timeout typed above a day to the day", async () => {
+  const { container } = await mount();
+  await press(named(sidebar(container), "New scheduled task"));
+  type(prompt(container), "Look into it");
+  await choose("Source", "Script text");
+  type(scriptTextField(container), "ls");
+  await choose("Timeout unit", "Seconds");
+  act(() => timeoutField(container).focus());
+  type(timeoutField(container), "999999");
+  await act(async () => timeoutField(container).blur());
+  await press(buttonNamed(page(container)!, "Save"));
+  expect(lastSent("create_scheduled_task")).toMatchObject({ script: { timeout_seconds: 86400 } });
+});
+
+it("creates a task with a file script, its path trimmed and its arguments one to a line, blank lines skipped", async () => {
+  const { container } = await mount();
+  await press(named(sidebar(container), "New scheduled task"));
+  type(prompt(container), "Look into it");
+  await choose("Source", "File");
+  await press(buttonNamed(page(container)!, "Save"));
+  expect(page(container)!.textContent).toContain("Enter the path of the file.");
+  expect(lastSent("create_scheduled_task")).toBeUndefined();
+  type(fieldNamed(container, "File path"), "  /usr/local/bin/check-disk ");
+  type(fieldNamed(container, "Arguments"), "--verbose\n\n/var/data");
+  await press(buttonNamed(page(container)!, "Save"));
+  expect(lastSent("create_scheduled_task")).toMatchObject({ script: { source: { kind: "file", path: "/usr/local/bin/check-disk", args: ["--verbose", "/var/data"] }, condition: "always", timeout_seconds: 600 } });
+});
+
+it("makes the prompt optional while the script's condition is Never, and sends it blank", async () => {
+  const { container } = await mount();
+  await press(named(sidebar(container), "New scheduled task"));
+  await choose("Source", "Script text");
+  type(scriptTextField(container), "backup.sh");
+  await press(buttonNamed(page(container)!, "Save"));
+  expect(page(container)!.textContent).toContain("Enter a prompt.");
+  expect(lastSent("create_scheduled_task")).toBeUndefined();
+  await choose("Start a session", "Never, only run the script");
+  expect(page(container)!.textContent).not.toContain("Enter a prompt.");
+  expect(page(container)!.textContent).toContain("Optional when the script is set to never start a session.");
+  await press(buttonNamed(page(container)!, "Save"));
+  expect(lastSent("create_scheduled_task")).toMatchObject({ prompt: "", script: { condition: "never" } });
+});
+
+it("shows a saved task's script, sends it whole when a part changes, and null when it is removed", async () => {
+  held = [{ ...REPORT, script: INLINE_SCRIPT }];
+  const { container } = await mount();
+  expect(scriptTextField(container).value).toBe("git fetch\ngit status -sb");
+  expect(isDisabled(saveButton(container))).toBe(true);
+  await choose("Start a session", "Always");
+  expect(isDisabled(saveButton(container))).toBe(false);
+  await press(buttonNamed(page(container)!, "Revert"));
+  expect(isDisabled(saveButton(container))).toBe(true);
+  await choose("Start a session", "Always");
+  await press(saveButton(container));
+  expect(lastSent("update_scheduled_task")).toEqual({ type: "update_scheduled_task", task: REPORT.id, script: { ...INLINE_SCRIPT, condition: "always" } });
+  await choose("Source", "None");
+  expect(page(container)!.textContent).not.toContain("Start a session");
+  await press(saveButton(container));
+  expect(lastSent("update_scheduled_task")).toEqual({ type: "update_scheduled_task", task: REPORT.id, script: null });
+});
+
+it("leaves a task's script out of a save that changes another part", async () => {
+  held = [{ ...REPORT, script: INLINE_SCRIPT }];
+  const { container } = await mount();
+  type(prompt(container), "Summarise last week");
+  await press(saveButton(container));
+  expect(lastSent("update_scheduled_task")).toEqual({ type: "update_scheduled_task", task: REPORT.id, prompt: "Summarise last week" });
+});
+
+it.each([
+  [7200, "2", "Hours"],
+  [600, "10", "Minutes"],
+  [90, "90", "Seconds"],
+])("shows a timeout of %i seconds as %s %s, the largest unit that holds it in whole numbers", async (seconds, value, unit) => {
+  held = [{ ...REPORT, script: { ...INLINE_SCRIPT, timeout_seconds: seconds } }];
+  const { container } = await mount();
+  expect(timeoutField(container).value).toBe(value);
+  expect(pickerNamed("Timeout unit")!.textContent).toContain(unit);
+  expect(isDisabled(saveButton(container))).toBe(true);
+});
+
+it("names a task with a blank prompt and no name by its script: the first line of its text, or its file's name", async () => {
+  held = [
+    taskOf("t-inline", { prompt: "", script: { ...INLINE_SCRIPT, source: { kind: "inline", text: "\n  backup --all\nrest" }, condition: "never" } }),
+    taskOf("t-file", { prompt: "", script: { source: { kind: "file", path: "/opt/tools/check-disk.sh", args: [] }, condition: "never", timeout_seconds: 600 } }),
+  ];
+  const { container } = await mount();
+  expect(rows(container).map((row) => row.getAttribute("aria-label"))).toEqual(["backup --all", "check-disk.sh"]);
+  expect(heading(container)).toBe("backup --all");
+});
+
+const outcomeOf = (extra: Partial<ScriptOutcome> = {}): ScriptOutcome => ({ end: { kind: "exited", code: 0 }, stdout_tail: "", stderr_tail: "", stdout_cut: false, stderr_cut: false, condition_held: true, ...extra });
+
+it("shows a run's script outcome beside the run's own: the exit code and whether the condition held", async () => {
+  heldRuns = {
+    [REPORT.id]: [
+      runOf("r-3", { kind: "started", session: fixSession.id, started_independent: false, script: outcomeOf() }),
+      runOf("r-2", { kind: "started", session: fixSession.id, started_independent: false, script: outcomeOf({ end: { kind: "exited", code: null } }) }),
+      runOf("r-1", { kind: "failed", code: "script_timed_out", params: { timeout_seconds: "600" }, message: "no", script: outcomeOf({ end: { kind: "timed_out" }, condition_held: false }) }),
+    ],
+  };
+  const { container } = await mount();
+  await showRuns(container);
+  const [exited, signalled, timedOut] = runEntries(container);
+  expect(exited.textContent).toContain("The script exited with code 0 · Condition met");
+  expect(signalled.textContent).toContain("A signal ended the script · Condition met");
+  expect(timedOut.textContent).toContain("Could not start a session");
+  expect(timedOut.textContent).toContain("The script timed out");
+  expect(timedOut.textContent).not.toContain("Condition");
+});
+
+it("keeps the script's line on a run that failed after its script ran its course, and has none for a failure that came before a script", async () => {
+  heldRuns = {
+    [REPORT.id]: [
+      runOf("r-2", { kind: "failed", code: "some_future_failure", params: {}, message: "no agent", script: outcomeOf({ end: { kind: "exited", code: 3 } }) }),
+      runOf("r-1", { kind: "failed", code: "some_future_failure", params: {}, message: "no agent" }),
+    ],
+  };
+  const { container } = await mount();
+  await showRuns(container);
+  const [after, before] = runEntries(container);
+  expect(after.textContent).toContain("Could not start a session");
+  expect(after.textContent).toContain("The script exited with code 3 · Condition met");
+  expect(before.textContent).toContain("Could not start a session");
+  expect(before.textContent).not.toContain("script");
+});
+
+it("words a run whose script's condition did not hold as no failure, with a mark of its own, in the history and the header", async () => {
+  fakeTimers({ now: EVENING });
+  held = [{ ...REPORT, last_run_at: new Date(2026, 10, 19, 9, 0).getTime() }];
+  heldRuns = { [REPORT.id]: [runOf("r-1", { kind: "condition_not_met", script: outcomeOf({ end: { kind: "exited", code: 1 }, condition_held: false }) })] };
+  const { container } = await mount();
+  expect(named(page(container)!, "Condition not met, no session started")).toBeDefined();
+  expect(named(page(container)!, t("scheduledTasks.runs.failed"))).toBeUndefined();
+  await showRuns(container);
+  const [entry] = runEntries(container);
+  expect(entry.textContent).toContain("Condition not met, no session started");
+  expect(entry.textContent).toContain("The script exited with code 1");
+  expect(entry.querySelector("svg")?.classList.contains("lucide-circle-minus")).toBe(true);
+  expect(entry.querySelector("svg")?.classList.contains("lucide-circle-alert")).toBe(false);
+});
+
+it("keeps a script's output and the reason it could not start behind a disclosure, with a note where the output was cut", async () => {
+  heldRuns = {
+    [REPORT.id]: [
+      runOf("r-2", { kind: "failed", code: "script_could_not_start", params: { detail: "x" }, message: "no", script: outcomeOf({ end: { kind: "could_not_start", message: "No such file or directory" }, condition_held: false }) }),
+      runOf("r-1", { kind: "started", session: fixSession.id, started_independent: false, script: outcomeOf({ stdout_tail: "three files changed\n", stdout_cut: true, stderr_tail: "warning: x" }) }),
+    ],
+  };
+  const { container } = await mount();
+  await showRuns(container);
+  const [couldNot, started] = runEntries(container);
+  expect(couldNot.textContent).toContain("The script could not start");
+  const reason = buttonNamed(couldNot, "Why it could not start")!;
+  expect(reason.getAttribute("aria-expanded")).toBe("false");
+  await press(reason);
+  expect(reason.getAttribute("aria-expanded")).toBe("true");
+  expect(couldNot.textContent).toContain("No such file or directory");
+  const output = buttonNamed(started, "Script output")!;
+  expect(output.getAttribute("aria-expanded")).toBe("false");
+  await press(output);
+  expect(output.getAttribute("aria-expanded")).toBe("true");
+  expect(started.textContent).toContain("Standard output");
+  expect(started.textContent).toContain("Earlier output was cut; this is the end of it.");
+  expect(started.textContent).toContain("three files changed");
+  expect(started.textContent).toContain("Standard error");
+  expect(started.textContent).toContain("warning: x");
+  // A stream that wrote nothing has no block; one that was not cut has no note.
+  expect(started.textContent?.match(/Earlier output was cut/g)).toHaveLength(1);
+});
+
+it("marks a task as running on its row and in its header while its script executes, and not otherwise", async () => {
+  held = [{ ...REPORT, script_running: true }, taskOf("t-quiet", { prompt: "Quiet task" })];
+  const { container } = await mount();
+  const [running, quiet] = rows(container);
+  expect(running.querySelector("[data-task-running]")).not.toBeNull();
+  expect(withoutIsolates(running.textContent)).toContain("Running");
+  expect(quiet.querySelector("[data-task-running]")).toBeNull();
+  expect(page(container)!.querySelector("header")!.textContent).toContain("Running");
+  await press(quiet);
+  expect(page(container)!.querySelector("header")!.textContent).not.toContain("Running");
+});
+
+it.each([
+  ["starting", true],
+  ["working", true],
+  ["idle", false],
+  ["archived", false],
+] as const)("marks a task whose run's session is %s as running: %s", async (status, marked) => {
+  held = [{ ...REPORT, run_sessions: [fixSession.id] }];
+  const daemon = daemonOver();
+  daemon.store.setState((state) => ({ sessions: new Map(state.sessions).set(fixSession.id, { ...fixSession, status }) }));
+  let container!: HTMLElement;
+  await act(async () => {
+    container = mountHost(<LanguageProvider><Harness /></LanguageProvider>, { daemon });
+  });
+  expect(rows(container)[0].querySelector("[data-task-running]") !== null).toBe(marked);
+});
+
+it("follows the session of a run as it starts working and goes idle", async () => {
+  held = [{ ...REPORT, run_sessions: [fixSession.id] }];
+  const daemon = daemonOver();
+  let container!: HTMLElement;
+  await act(async () => {
+    container = mountHost(<LanguageProvider><Harness /></LanguageProvider>, { daemon });
+  });
+  const marked = () => rows(container)[0].querySelector("[data-task-running]") !== null;
+  const setStatus = (status: Session["status"]) => act(async () => daemon.store.setState((state) => ({ sessions: new Map(state.sessions).set(fixSession.id, { ...fixSession, status }) })));
+  expect(marked()).toBe(false);
+  await setStatus("working");
+  expect(marked()).toBe(true);
+  expect(page(container)!.querySelector("header")!.textContent).toContain("Running");
+  await setStatus("idle");
+  expect(marked()).toBe(false);
+  expect(page(container)!.querySelector("header")!.textContent).not.toContain("Running");
+});
+
+it("opens a task from a daemon that sends no automatic-archiving switch clean, with the switch off", async () => {
+  held = [{ ...REPORT, auto_archive: undefined as never }];
+  const { container } = await mount();
+  expect((named(page(container)!, "Archive sessions automatically") as HTMLInputElement).checked).toBe(false);
+  expect(isDisabled(saveButton(container))).toBe(true);
+});
+
+it("describes the automatic-archiving switch by its state", async () => {
+  const { container } = await mount();
+  expect(page(container)!.textContent).toContain("Once this is on, each session a run starts is archived once its first turn ends.");
+  await press(named(page(container)!, "Archive sessions automatically"));
+  expect(page(container)!.textContent).toContain("including a turn that stopped to wait for you and went on once you answered");
+  expect(page(container)!.textContent).not.toContain("Once this is on");
+});
+
+it("shows no value for a script condition or source kind this client does not know, keeps the condition in a save until one is picked, and never sends an unknown source", async () => {
+  held = [{ ...REPORT, script: { ...INLINE_SCRIPT, condition: "from_a_newer_daemon" } }];
+  const { container } = await mount();
+  expect(pickerNamed("Start a session")!.textContent).not.toContain("Always");
+  expect(isDisabled(saveButton(container))).toBe(true);
+  type(prompt(container), "Changed");
+  await press(saveButton(container));
+  expect(lastSent("update_scheduled_task")).toEqual({ type: "update_scheduled_task", task: REPORT.id, prompt: "Changed" });
+  await choose("Start a session", "Never, only run the script");
+  await press(saveButton(container));
+  expect(lastSent("update_scheduled_task")).toMatchObject({ script: { condition: "never" } });
+
+  held = [{ ...REPORT, script: { source: { kind: "from_a_newer_daemon" } as never, condition: "always", timeout_seconds: 600 } }];
+  const other = await mount();
+  expect(isDisabled(saveButton(other.container))).toBe(true);
+  expect(page(other.container)!.textContent).not.toContain("Timeout");
+});
+
+it("has a placeholder for a file script's empty arguments", async () => {
+  const { container } = await mount();
+  await press(named(sidebar(container), "New scheduled task"));
+  await choose("Source", "File");
+  expect(fieldNamed(container, "Arguments").placeholder).toBe("No arguments");
+  expect(fieldNamed(container, "File path").getAttribute("dir")).toBeNull();
+  type(fieldNamed(container, "File path"), "/bin/x");
+  expect(fieldNamed(container, "File path").getAttribute("dir")).toBe("ltr");
 });

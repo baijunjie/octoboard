@@ -1,7 +1,8 @@
-import type { Agent, Event, Schedule, ScheduledTaskLaunch, SessionKind, SessionRequestAction } from "../protocol";
+import type { Agent, Event, Schedule, ScheduledTaskLaunch, ScheduledTaskScript, ScriptCondition, SessionKind, SessionRequestAction } from "../protocol";
 import { isSessionKind } from "../sessions/sessionKind";
 import { knownValues } from "../values/knownValue";
 import { isKnownScheduleKind } from "../values/scheduleKind";
+import { isKnownScriptCondition, isKnownScriptSourceKind } from "../values/scriptCondition";
 
 /** What approving a `session_request` does, every value this client knows. A request with a value it does not know is
  * not offered, and the daemon's timeout ends the call. */
@@ -74,24 +75,44 @@ export type SessionRequest = SessionRequestBase & (
   }
   | {
     action: "create_scheduled_task";
-    /** The task's prompt, which a create always carries. */
+    /** The task's prompt; blank (not carried) for a task whose script's condition is Never. */
     prompt: string;
     /** The whole task as it would be saved: its launch settings (`launch.title` is its name), its schedule and whether it is on. */
     launch: ScheduledTaskLaunch;
     schedule: Schedule;
     enabled: boolean;
+    /** Whether the task would archive the sessions its runs start; absent from a daemon that does not say. */
+    autoArchive?: boolean;
+    /** The script step the task would be saved with, absent for a task without one. */
+    script?: AskedScript;
   }
   | {
     action: "update_scheduled_task";
     task: string;
+    /** The new prompt, present only where the call changes it; blank where it clears it. */
+    prompt?: string;
     /** The whole new launch settings, present only where the call changes them. */
     launch?: ScheduledTaskLaunch;
     /** The new schedule, present only where the call changes it. */
     schedule?: Schedule;
+    /** The new automatic-archiving switch, present only where the call changes it. */
+    autoArchive?: boolean;
+    /** The script step as the task would hold it, present only where the call changes it; `null` where it removes it. */
+    script?: AskedScript | null;
   }
   | { action: "set_scheduled_task_enabled"; task: string; enabled: boolean }
   | { action: "delete_scheduled_task" | "run_scheduled_task"; task: string }
 );
+
+/** A script step a task request carries, of a source kind and a condition this client knows: a request with any other is
+ * not offered (`sessionRequestOf`). */
+export type AskedScript = Omit<ScheduledTaskScript, "condition"> & { condition: ScriptCondition };
+
+/** Whether `script`, which a request carries (none for a create without one, `null` for an update that removes it), is one
+ * this client can show in full: a newer daemon's source kind or condition is not. */
+function scriptKnown(script: ScheduledTaskScript | null | undefined): script is AskedScript | null | undefined {
+  return !script || (isKnownScriptSourceKind(script.source.kind) && isKnownScriptCondition(script.condition));
+}
 
 /** The actions that act on a scheduled task. */
 const TASK_ACTIONS = ["create_scheduled_task", "update_scheduled_task", "set_scheduled_task_enabled", "delete_scheduled_task", "run_scheduled_task"] as const satisfies readonly SessionRequestAction[];
@@ -140,11 +161,14 @@ export function sessionRequestOf(event: Extract<Event, { type: "session_request"
       if (event.target === null) return undefined;
       return { ...base, action, target: event.target, account: event.account, model: event.model, effort: event.effort, compatibility: event.compatibility };
     case "create_scheduled_task":
-      if (!asked?.launch || !asked.schedule || asked.enabled === undefined || !base.prompt || !isKnownScheduleKind(asked.schedule.kind)) return undefined;
-      return { ...base, action, prompt: base.prompt, launch: asked.launch, schedule: asked.schedule, enabled: asked.enabled };
+      if (!asked?.launch || !asked.schedule || asked.enabled === undefined || !isKnownScheduleKind(asked.schedule.kind) || !scriptKnown(asked.script)) return undefined;
+      // A prompt is blank only where the script's condition is Never.
+      if (!(asked.prompt ?? base.prompt) && asked.script?.condition !== "never") return undefined;
+      return { ...base, action, prompt: asked.prompt ?? base.prompt ?? "", launch: asked.launch, schedule: asked.schedule, enabled: asked.enabled, autoArchive: asked.auto_archive, script: asked.script ?? undefined };
     case "update_scheduled_task":
-      if (!asked?.task || (asked.schedule && !isKnownScheduleKind(asked.schedule.kind))) return undefined;
-      return { ...base, action, task: asked.task, launch: asked.launch, schedule: asked.schedule };
+      if (!asked?.task || (asked.schedule && !isKnownScheduleKind(asked.schedule.kind)) || !scriptKnown(asked.script)) return undefined;
+      // An older daemon sends an update's new prompt only as the event's own text.
+      return { ...base, action, task: asked.task, prompt: asked.prompt ?? base.prompt, launch: asked.launch, schedule: asked.schedule, autoArchive: asked.auto_archive, script: asked.script };
     case "set_scheduled_task_enabled":
       if (!asked?.task || asked.enabled === undefined) return undefined;
       return { ...base, action, task: asked.task, enabled: asked.enabled };

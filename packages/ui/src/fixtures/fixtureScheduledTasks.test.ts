@@ -168,6 +168,54 @@ describe("the fixture daemon's running scheduled tasks", () => {
   });
 });
 
+describe("the fixture daemon's script step", () => {
+  const script = (condition: "always" | "exit_code_zero" | "exit_code_nonzero" | "stdout_not_empty" | "never") => ({ source: { kind: "inline" as const, text: "ls" }, condition, timeout_seconds: 600 });
+  const base = { type: "create_scheduled_task" as const, console_id: main.id, prompt: "Report", schedule: { kind: "manual" as const } };
+
+  it("stores the script a task is created and changed with, and removes it with null", async () => {
+    const daemon = make([]);
+    const created = await daemon.request({ ...base, script: { ...script("always"), source: { kind: "file", path: "  /bin/check ", args: ["-v"] } } });
+    expect(created).toMatchObject({ task: { script: { source: { kind: "file", path: "/bin/check", args: ["-v"] }, condition: "always", timeout_seconds: 600 } } });
+    const id = created.task.id;
+    expect(await daemon.request({ type: "update_scheduled_task", task: id, prompt: "Again" })).toMatchObject({ task: { script: { condition: "always" } } });
+    expect(await daemon.request({ type: "update_scheduled_task", task: id, script: script("never") })).toMatchObject({ task: { script: { condition: "never" } } });
+    expect(await daemon.request({ type: "update_scheduled_task", task: id, script: null })).toMatchObject({ task: { script: null } });
+  });
+
+  it.each([
+    ["a blank script text", { ...script("always"), source: { kind: "inline" as const, text: " \n" } }, { code: "field_required", params: { field: "script.text" } }],
+    ["a blank file path", { ...script("always"), source: { kind: "file" as const, path: " ", args: [] } }, { code: "field_required", params: { field: "script.path" } }],
+    ["a timeout of 0", { ...script("always"), timeout_seconds: 0 }, { code: "unreadable_request" }],
+    ["a timeout above a day", { ...script("always"), timeout_seconds: 86401 }, { code: "unreadable_request" }],
+  ])("refuses %s", async (_, given, error) => {
+    await expect(make([]).request({ ...base, script: given })).rejects.toMatchObject(error);
+  });
+
+  it("needs no prompt where the condition is never, and refuses a blank one otherwise", async () => {
+    const daemon = make([]);
+    await expect(daemon.request({ ...base, prompt: " ", script: script("never") })).resolves.toMatchObject({ task: { prompt: "" } });
+    await expect(daemon.request({ ...base, prompt: " ", script: script("always") })).rejects.toMatchObject({ code: "field_required", params: { field: "prompt" } });
+    await expect(daemon.request({ ...base, prompt: " " })).rejects.toMatchObject({ code: "field_required", params: { field: "prompt" } });
+  });
+
+  it("records the script's outcome beside the session a run started", async () => {
+    const daemon = make([task({ script: script("stdout_not_empty") })]);
+    await daemon.request({ type: "list_scheduled_tasks" });
+    await daemon.request({ type: "run_scheduled_task", task: "t" });
+    expect((await recordedRuns(daemon))[0]!.outcome).toMatchObject({ kind: "started", script: { end: { kind: "exited", code: 0 }, condition_held: true } });
+  });
+
+  it("records a run whose condition did not hold as such, starting no session", async () => {
+    const daemon = make([task({ script: script("exit_code_nonzero") })]);
+    await daemon.request({ type: "list_scheduled_tasks" });
+    await daemon.request({ type: "run_scheduled_task", task: "t" });
+    const [run] = await recordedRuns(daemon);
+    expect(run!.outcome).toMatchObject({ kind: "condition_not_met", script: { condition_held: false } });
+    expect(saved(daemon)?.run_sessions).toEqual([]);
+    expect(saved(daemon)?.last_run_at).toBe(run!.ran_at);
+  });
+});
+
 describe("a scenario's failing scheduled task listings", () => {
   const error = { code: "internal_error", params: { detail: "database is locked" }, message: "database is locked" };
 

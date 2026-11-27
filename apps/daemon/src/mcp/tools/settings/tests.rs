@@ -989,6 +989,31 @@ async fn settings_are_listed_without_directories_and_the_general_switches_are_wr
     .await;
     assert!(unknown.contains("stable"), "{unknown}");
     assert!(!state.store.daemon_update_check().unwrap());
+    // The notification rules of scheduled task runs are the Notifications section's, which an
+    // agent may read and change.
+    assert_eq!(read["notify_session_waiting"], true);
+    assert_eq!(read["notify_scheduled_task_failed"], true);
+    assert_eq!(read["notify_scheduled_task_condition_not_met"], false);
+    assert_eq!(read["notify_scheduled_task_started"], false);
+    let updated = call(
+        &state,
+        "a",
+        "update_settings",
+        &arguments(json!({
+            "notify_session_waiting": false,
+            "notify_scheduled_task_failed": false,
+            "notify_scheduled_task_started": true,
+        })),
+    )
+    .await
+    .unwrap();
+    assert_eq!(updated["notify_scheduled_task_failed"], false);
+    assert_eq!(updated["notify_scheduled_task_condition_not_met"], false);
+    assert_eq!(updated["notify_scheduled_task_started"], true);
+    assert_eq!(updated["notify_session_waiting"], false);
+    assert!(!state.store.notify_session_waiting().unwrap());
+    assert!(!state.store.notify_scheduled_task_failed().unwrap());
+    assert!(state.store.notify_scheduled_task_started().unwrap());
     // Each agent's default account, and the one account the state holds.
     assert_eq!(
         read["accounts"].as_array().unwrap().len(),

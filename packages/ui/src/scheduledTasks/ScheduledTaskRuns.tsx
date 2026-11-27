@@ -1,4 +1,4 @@
-import { CircleAlert, CircleCheck, ListX } from "lucide-react";
+import { CircleAlert, CircleCheck, CircleMinus, ListX } from "lucide-react";
 import React, { useRef } from "react";
 
 import { DaemonErrorMessage } from "../components/alerts/DaemonErrorMessage";
@@ -16,6 +16,7 @@ import { Message, useCurrentLanguage, useT } from "../i18n/react";
 import type { ScheduledRunTrigger, ScheduledTaskRun, Session } from "../protocol";
 import { useSession } from "../store";
 import { knownValues } from "../values/knownValue";
+import { RunScriptResult } from "./RunScriptResult";
 import { formatInstant } from "./scheduleText";
 import type { useScheduledTaskRuns } from "./useScheduledTaskRuns";
 import { useTaskZone } from "./useTaskZone";
@@ -35,8 +36,10 @@ const TRIGGER_LABELS: Record<ScheduledRunTrigger, PlainMessageKey> = {
 /**
  * The Run history view of a saved task: its kept runs (`runs`, listed by the page), most recent first, each with when it
  * ran, what started it (its schedule, a catch-up or Run now) and what came of it: the session it started, as a link
- * that shows that session (`onOpenSession`, which leaves the page), or the failure, whose reason, remedy and further
- * details are behind a Details button. A run whose session this window no longer holds says so, without a link; one
+ * that shows that session (`onOpenSession`, which leaves the page), or that its script ended with its condition not met
+ * and no session was started (not a failure), or the failure, whose reason, remedy and further
+ * details are behind a Details button; a run of a task with a script also says what the script came to
+ * (`RunScriptResult`). A run whose session this window no longer holds says so, without a link; one
  * that started its session without the console session it was to report to says that too. Until the runs have been
  * listed nothing is drawn, and a failure to list them takes the history's place as the failure of a whole subject, with
  * Try again; with none, it says there are none yet. Each run leads with a small mark of what came of it, which its
@@ -99,12 +102,13 @@ export function ScheduledTaskRuns({ runs: listing, onOpenSession }: { runs: Task
   );
 }
 
-/** The mark a run leads with: a check for one that started its session, an alert for one that could not; its place is
- * kept for an outcome this client does not know, so the runs' words stay in one column. */
+/** The mark a run leads with: a check for one that started its session, a muted minus for one whose script's condition
+ * did not hold, an alert for one that failed; its place is kept for an outcome this client does not know, so the runs' words stay in one column. */
 function RunMark({ kind }: { kind: string }): React.ReactElement {
   return (
     <span aria-hidden="true" className="flex h-5 w-4 shrink-0 items-center">
       {kind === "started" && <CircleCheck className="size-4 text-success-soft-foreground" />}
+      {kind === "condition_not_met" && <CircleMinus className="size-4 text-app-muted" />}
       {kind === "failed" && <CircleAlert className="size-4 text-danger-soft-foreground" />}
     </span>
   );
@@ -122,16 +126,20 @@ function RunEntry({ run, onOpenSession }: { run: ScheduledTaskRun; onOpenSession
         {trigger && <span className="text-app-muted">{trigger}</span>}
       </p>
       <RunOutcome run={run} onOpenSession={onOpenSession} />
+      {"script" in run.outcome && run.outcome.script && <RunScriptResult script={run.outcome.script} showCondition={run.outcome.kind !== "condition_not_met"} />}
     </>
   );
 }
 
 /** What came of a run; nothing for an outcome a newer daemon names that this client does not know. */
 function RunOutcome({ run, onOpenSession }: { run: ScheduledTaskRun; onOpenSession: (session: Session) => void }): React.ReactElement | null {
+  const t = useT();
   const outcome = run.outcome;
   switch (outcome.kind) {
     case "started":
       return <StartedOutcome sessionId={outcome.session} independent={outcome.started_independent} onOpenSession={onOpenSession} />;
+    case "condition_not_met":
+      return <p className="text-sm font-medium">{t("scheduledTasks.runs.conditionNotMet")}</p>;
     case "failed":
       return <FailedOutcome failure={outcome} />;
     default:

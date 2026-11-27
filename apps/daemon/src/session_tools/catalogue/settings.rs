@@ -200,15 +200,22 @@ pub(super) const UPDATE_CONSOLE: ToolDef = ToolDef {
 pub(super) const GET_SETTINGS: ToolDef = ToolDef {
     name: "get_settings",
     description: "The application-wide settings: `auto_close_idle_shell_terminals`, \
-                  `auto_pull_repositories`, `auto_delete_unresumable_archives`, `resume_sessions_on_start`, \
-                  `keep_awake` (Prevent sleep: whether Octoboard keeps the computer it runs on \
-                  awake), `keep_awake_when` (`always`, or `working` for while any session \
-                  works), `daemon_update_check` (whether a daemon that updates itself checks \
-                  for a newer release on its own), `daemon_update_channel` (`stable` or \
-                  `beta`, the release line it follows), `memory_enabled` (whether Octoboard's \
-                  memory is on: sessions launched while it is on are offered the memory tools \
-                  and are given the memory's index, and their agents' own memory is turned \
-                  off where one launch can turn it off), `auto_select_account`, \
+                  `auto_pull_repositories`, `auto_delete_unresumable_archives`, \
+                  `resume_sessions_on_start`, `keep_awake` (Prevent sleep: whether Octoboard \
+                  keeps the computer it runs on awake), `keep_awake_when` (`always`, or `working` \
+                  for while any session works), `daemon_update_check` (whether a daemon that \
+                  updates itself checks for a newer release on its own), `daemon_update_channel` \
+                  (`stable` or \
+                  `beta`, the release line it follows), `notify_session_waiting` (whether a \
+                  session that starts waiting for the user raises a system notification in the \
+                  user's windows), `notify_scheduled_task_failed`, \
+                  `notify_scheduled_task_condition_not_met` and `notify_scheduled_task_started` \
+                  (whether a scheduled task's run that failed, whose script ended with its \
+                  condition not met so that no session started, or that started its session \
+                  raises a system notification in the user's windows), `memory_enabled` (whether \
+                  Octoboard's memory is on: sessions launched while it is on are offered the \
+                  memory tools and are given the memory's index, and their agents' own memory \
+                  is turned off where one launch can turn it off), `auto_select_account`, \
                   `interface_language` (the language of the windows connected to this daemon \
                   and the one you are told to reply in, a tag; \
                   `null` until a window reported one), \
@@ -298,6 +305,30 @@ pub(super) const UPDATE_SETTINGS: ToolDef = ToolDef {
                                     `stable`, or `beta`, which also offers prereleases. A \
                                     change withdraws what the old channel offered, and \
                                     checks at once while automatic checks are on.",
+                },
+                "notify_session_waiting": {
+                    "type": "boolean",
+                    "description": "Whether a session that starts waiting for the user raises a \
+                                    notification in the user's windows. On by default; the \
+                                    app icon's badge does not depend on it.",
+                },
+                "notify_scheduled_task_failed": {
+                    "type": "boolean",
+                    "description": "Whether a scheduled task's run that failed (its session \
+                                    could not start, or its script timed out or could not \
+                                    start) raises a notification in the user's windows. On by \
+                                    default.",
+                },
+                "notify_scheduled_task_condition_not_met": {
+                    "type": "boolean",
+                    "description": "Whether a run whose script ended with its condition not \
+                                    met, so that no session started, raises a notification in \
+                                    the user's windows. Off by default.",
+                },
+                "notify_scheduled_task_started": {
+                    "type": "boolean",
+                    "description": "Whether a run that started its session raises a \
+                                    notification in the user's windows. Off by default.",
                 },
                 "interface_language": {
                     "type": "string",

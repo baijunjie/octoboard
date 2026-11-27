@@ -647,6 +647,15 @@ it("keeps each setting an update leaves as it was, so what reads only that setti
   expect(daemon.store.getState().settings).toBe(after);
 });
 
+it("completes the settings a daemon of the same generation sends from their defaults, one that predates the notification switches included", () => {
+  const daemon = createDaemon({ origin: "http://localhost:1234", key: "k" });
+  const { notify_session_waiting: _a, notify_scheduled_task_failed: _b, notify_scheduled_task_condition_not_met: _c, notify_scheduled_task_started: _d, ...older } = DEFAULT_SETTINGS;
+  client.onEvents!([{ type: "settings_updated", settings: { ...older, interface_language: "ja" } as typeof DEFAULT_SETTINGS }]);
+  const settings = daemon.store.getState().settings;
+  expect(settings.interface_language).toBe("ja");
+  expect([settings.notify_session_waiting, settings.notify_scheduled_task_failed, settings.notify_scheduled_task_condition_not_met, settings.notify_scheduled_task_started]).toEqual([true, true, false, false]);
+});
+
 it("holds the providers a snapshot serves, empty before one arrives, and keeps the same array when a later snapshot repeats them", () => {
   const daemon = createDaemon({ origin: "http://localhost:1234", key: "k" });
   expect(daemon.store.getState().providers).toEqual([]);

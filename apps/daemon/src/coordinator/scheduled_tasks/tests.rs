@@ -11,6 +11,8 @@ fn new_task(prompt: &str, schedule: Schedule) -> NewScheduledTask {
         prompt: prompt.to_string(),
         schedule,
         enabled: true,
+        auto_archive: false,
+        script: None,
     }
 }
 
@@ -27,6 +29,8 @@ fn no_changes() -> ScheduledTaskChanges {
         launch: None,
         prompt: None,
         schedule: None,
+        auto_archive: None,
+        script: None,
     }
 }
 
@@ -481,6 +485,9 @@ async fn an_update_is_refused_for_a_changed_passed_time_and_unknown_tasks() {
             updated_at: 1,
             next_run_at: None,
             last_run_at: Some(past),
+            auto_archive: false,
+            script: None,
+            script_running: false,
             run_sessions: vec![],
         })
         .unwrap();
@@ -1258,6 +1265,9 @@ async fn the_update_check_refuses_what_an_update_refuses_and_changes_nothing() {
             updated_at: 1,
             next_run_at: None,
             last_run_at: Some(past),
+            auto_archive: false,
+            script: None,
+            script_running: false,
             run_sessions: vec![],
         })
         .unwrap();
@@ -1393,4 +1403,365 @@ async fn the_run_check_refuses_an_unknown_task_and_a_stopping_daemon_and_runs_no
     state.stop_all_sessions().await;
     let err = check_run_scheduled_task(&state, &task.id).expect_err("stopping");
     assert_eq!(code_of(&err), error_code::DAEMON_SHUTTING_DOWN, "{err:#}");
+}
+
+fn script(source: ScriptSource, condition: ScriptCondition) -> ScheduledTaskScript {
+    ScheduledTaskScript {
+        source,
+        condition,
+        timeout_seconds: crate::protocol::DEFAULT_SCRIPT_TIMEOUT_SECONDS,
+    }
+}
+
+fn inline_script(text: &str, condition: ScriptCondition) -> ScheduledTaskScript {
+    script(
+        ScriptSource::Inline {
+            text: text.to_string(),
+        },
+        condition,
+    )
+}
+
+/// A script step is stored as given (a file's path trimmed), read back, and announced with the
+/// task; a task created without one has none.
+#[tokio::test]
+async fn a_script_step_is_stored_with_the_task() {
+    let (state, _dir) = console_with_project_and_accounts("scheduled-script-stored");
+    let file = script(
+        ScriptSource::File {
+            path: "  /usr/bin/check  ".to_string(),
+            args: vec!["--fast".to_string(), " a b ".to_string()],
+        },
+        ScriptCondition::StdoutNotEmpty,
+    );
+    let task = create(
+        &state,
+        NewScheduledTask {
+            script: Some(file),
+            ..new_task("Look into it", daily())
+        },
+    )
+    .await
+    .expect("created");
+
+    let expected = ScheduledTaskScript {
+        source: ScriptSource::File {
+            path: "/usr/bin/check".to_string(),
+            args: vec!["--fast".to_string(), " a b ".to_string()],
+        },
+        condition: ScriptCondition::StdoutNotEmpty,
+        timeout_seconds: 600,
+    };
+    assert_eq!(task.script.as_ref(), Some(&expected));
+    assert!(!task.script_running);
+    assert_eq!(
+        state.store.require_scheduled_task(&task.id).unwrap().script,
+        Some(expected)
+    );
+    let plain = create(&state, new_task("Plain", daily()))
+        .await
+        .expect("created");
+    assert_eq!(plain.script, None);
+}
+
+/// A script step is refused, with nothing stored, for blank text or path and a timeout out of range,
+/// and the timeout's bounds themselves are accepted.
+#[tokio::test]
+async fn a_blank_script_or_a_timeout_out_of_range_is_refused() {
+    let (state, _dir) = console_with_project_and_accounts("scheduled-script-refused");
+    let create_with = |script: ScheduledTaskScript| {
+        let state = state.clone();
+        async move {
+            create(
+                &state,
+                NewScheduledTask {
+                    script: Some(script),
+                    ..new_task("Look into it", daily())
+                },
+            )
+            .await
+        }
+    };
+    for text in ["", "  \n\t "] {
+        let err = create_with(inline_script(text, ScriptCondition::Always))
+            .await
+            .unwrap_err();
+        assert_refused(
+            &err,
+            error_code::FIELD_REQUIRED,
+            "`script.text` is required",
+        );
+    }
+    let err = create_with(script(
+        ScriptSource::File {
+            path: "  ".to_string(),
+            args: vec![],
+        },
+        ScriptCondition::Always,
+    ))
+    .await
+    .unwrap_err();
+    assert_refused(
+        &err,
+        error_code::FIELD_REQUIRED,
+        "`script.path` is required",
+    );
+    for timeout_seconds in [0, SCRIPT_TIMEOUT_MAX_SECONDS + 1] {
+        let err = create_with(ScheduledTaskScript {
+            timeout_seconds,
+            ..inline_script("true", ScriptCondition::Always)
+        })
+        .await
+        .unwrap_err();
+        assert_refused(
+            &err,
+            error_code::UNREADABLE_REQUEST,
+            "timeout is out of range",
+        );
+    }
+    assert!(state.store.list_scheduled_tasks().unwrap().is_empty());
+    for timeout_seconds in [SCRIPT_TIMEOUT_MIN_SECONDS, SCRIPT_TIMEOUT_MAX_SECONDS] {
+        create_with(ScheduledTaskScript {
+            timeout_seconds,
+            ..inline_script("true", ScriptCondition::Always)
+        })
+        .await
+        .expect("a timeout at its bound");
+    }
+}
+
+/// The prompt is optional only while the script's condition is `never`: blank, it is stored blank;
+/// with any other condition, or no script, it is still required.
+#[tokio::test]
+async fn the_prompt_may_be_blank_only_for_a_script_that_never_starts_a_session() {
+    let (state, _dir) = console_with_project_and_accounts("scheduled-script-prompt");
+    let never = create(
+        &state,
+        NewScheduledTask {
+            script: Some(inline_script("true", ScriptCondition::Never)),
+            ..new_task("   ", daily())
+        },
+    )
+    .await
+    .expect("a blank prompt with never");
+    assert_eq!(never.prompt, "");
+
+    for condition in [
+        ScriptCondition::Always,
+        ScriptCondition::ExitCodeZero,
+        ScriptCondition::ExitCodeNonzero,
+        ScriptCondition::StdoutNotEmpty,
+    ] {
+        let err = create(
+            &state,
+            NewScheduledTask {
+                script: Some(inline_script("true", condition)),
+                ..new_task("", daily())
+            },
+        )
+        .await
+        .unwrap_err();
+        assert_refused(&err, error_code::FIELD_REQUIRED, "`prompt` is required");
+    }
+    let err = create(&state, new_task("", daily())).await.unwrap_err();
+    assert_refused(&err, error_code::FIELD_REQUIRED, "`prompt` is required");
+
+    // Changing the condition away from `never` on a task whose prompt is blank is refused as a
+    // create is; changing the prompt back is allowed.
+    let err = update_scheduled_task(
+        &state,
+        None,
+        &never.id,
+        ScheduledTaskChanges {
+            script: Some(Some(inline_script("true", ScriptCondition::Always))),
+            ..no_changes()
+        },
+    )
+    .await
+    .unwrap_err();
+    assert_refused(&err, error_code::FIELD_REQUIRED, "`prompt` is required");
+    let both = saved_task(
+        update_scheduled_task(
+            &state,
+            None,
+            &never.id,
+            ScheduledTaskChanges {
+                prompt: Some("Now it starts".to_string()),
+                script: Some(Some(inline_script("true", ScriptCondition::Always))),
+                ..no_changes()
+            },
+        )
+        .await
+        .unwrap(),
+    );
+    assert_eq!(both.prompt, "Now it starts");
+}
+
+/// An update leaves the script step alone when it names none, replaces it whole when it names one,
+/// and removes it with `Some(None)`, which makes the task one whose runs start the session at once.
+#[tokio::test]
+async fn an_update_leaves_replaces_or_clears_the_script_step() {
+    let (state, _dir) = console_with_project_and_accounts("scheduled-script-update");
+    let first = inline_script("echo one", ScriptCondition::ExitCodeZero);
+    let task = create(
+        &state,
+        NewScheduledTask {
+            script: Some(first.clone()),
+            ..new_task("Check", daily())
+        },
+    )
+    .await
+    .unwrap();
+
+    let unchanged = saved_task(
+        update_scheduled_task(
+            &state,
+            None,
+            &task.id,
+            ScheduledTaskChanges {
+                prompt: Some("Another".to_string()),
+                ..no_changes()
+            },
+        )
+        .await
+        .unwrap(),
+    );
+    assert_eq!(unchanged.script.as_ref(), Some(&first));
+
+    let second = script(
+        ScriptSource::File {
+            path: "/bin/true".to_string(),
+            args: vec![],
+        },
+        ScriptCondition::Always,
+    );
+    let replaced = saved_task(
+        update_scheduled_task(
+            &state,
+            None,
+            &task.id,
+            ScheduledTaskChanges {
+                script: Some(Some(second.clone())),
+                ..no_changes()
+            },
+        )
+        .await
+        .unwrap(),
+    );
+    assert_eq!(replaced.script.as_ref(), Some(&second));
+
+    let err = update_scheduled_task(
+        &state,
+        None,
+        &task.id,
+        ScheduledTaskChanges {
+            script: Some(Some(inline_script(" ", ScriptCondition::Always))),
+            ..no_changes()
+        },
+    )
+    .await
+    .unwrap_err();
+    assert_refused(
+        &err,
+        error_code::FIELD_REQUIRED,
+        "`script.text` is required",
+    );
+    assert_eq!(
+        state.store.require_scheduled_task(&task.id).unwrap().script,
+        Some(second)
+    );
+
+    let cleared = saved_task(
+        update_scheduled_task(
+            &state,
+            None,
+            &task.id,
+            ScheduledTaskChanges {
+                script: Some(None),
+                ..no_changes()
+            },
+        )
+        .await
+        .unwrap(),
+    );
+    assert_eq!(cleared.script, None);
+    assert_eq!(
+        state.store.require_scheduled_task(&task.id).unwrap().script,
+        None
+    );
+}
+
+/// An update that blanks the prompt of a task whose script starts a session is refused as a create
+/// is; one that leaves a blank prompt in place on a `never` task, or blanks it on a task that
+/// never starts a session, is saved.
+#[tokio::test]
+async fn an_update_blanking_the_prompt_is_refused_unless_the_script_never_starts_a_session() {
+    let (state, _dir) = console_with_project_and_accounts("scheduled-script-blank-update");
+    let starting = create(
+        &state,
+        NewScheduledTask {
+            script: Some(inline_script("true", ScriptCondition::Always)),
+            ..new_task("Check", daily())
+        },
+    )
+    .await
+    .unwrap();
+    let err = update_scheduled_task(
+        &state,
+        None,
+        &starting.id,
+        ScheduledTaskChanges {
+            prompt: Some("  ".to_string()),
+            ..no_changes()
+        },
+    )
+    .await
+    .unwrap_err();
+    assert_refused(&err, error_code::FIELD_REQUIRED, "`prompt` is required");
+    assert_eq!(
+        state
+            .store
+            .require_scheduled_task(&starting.id)
+            .unwrap()
+            .prompt,
+        "Check"
+    );
+
+    let never = create(
+        &state,
+        NewScheduledTask {
+            script: Some(inline_script("true", ScriptCondition::Never)),
+            ..new_task("Check", daily())
+        },
+    )
+    .await
+    .unwrap();
+    let blanked = saved_task(
+        update_scheduled_task(
+            &state,
+            None,
+            &never.id,
+            ScheduledTaskChanges {
+                prompt: Some(String::new()),
+                ..no_changes()
+            },
+        )
+        .await
+        .unwrap(),
+    );
+    assert_eq!(blanked.prompt, "");
+    let rescheduled = saved_task(
+        update_scheduled_task(
+            &state,
+            None,
+            &never.id,
+            ScheduledTaskChanges {
+                schedule: Some(Schedule::Manual),
+                ..no_changes()
+            },
+        )
+        .await
+        .unwrap(),
+    );
+    assert_eq!(rescheduled.prompt, "");
 }

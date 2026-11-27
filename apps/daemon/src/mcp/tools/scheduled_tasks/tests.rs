@@ -34,6 +34,9 @@ fn stored(state: &Arc<AppState>, id: &str, console: &str, project: Option<&str>,
             updated_at: now,
             next_run_at: None,
             last_run_at: None,
+            auto_archive: false,
+            script: None,
+            script_running: false,
             run_sessions: Vec::new(),
         })
         .unwrap();
@@ -129,6 +132,9 @@ async fn the_reads_show_only_the_tasks_within_the_callers_reach() {
         "prompt",
         "schedule",
         "enabled",
+        "auto_archive",
+        "script",
+        "script_running",
         "next_run_at",
         "last_run_at",
         "created_at",
@@ -1523,11 +1529,13 @@ async fn the_descriptions_name_every_field_the_tools_return() {
             ScheduledRunOutcome::Started {
                 session: "of-a".to_string(),
                 started_independent: false,
+                script: None,
             },
             ScheduledRunOutcome::Failed {
                 code: "unknown_session".to_string(),
                 params: Default::default(),
                 message: "unknown session".to_string(),
+                script: None,
             },
         ]
         .into_iter()
@@ -1555,6 +1563,9 @@ async fn the_descriptions_name_every_field_the_tools_return() {
         "prompt",
         "schedule",
         "enabled",
+        "auto_archive",
+        "script",
+        "script_running",
         "next_run_at",
         "last_run_at",
         "created_at",
@@ -1867,4 +1878,294 @@ async fn creates_replace_nothing_and_are_answered_apart() {
         .collect();
     prompts.sort_unstable();
     assert_eq!(prompts, ["one", "three", "two"]);
+}
+
+/// The switch is taken by a create, stored and shown with the task; an update naming only it is
+/// valid and changes only it, and an update that leaves it out leaves it as it is. The dialog is
+/// told the switch of a create.
+#[tokio::test]
+async fn the_automatic_archiving_switch_is_created_updated_and_shown_to_the_user() {
+    let (state, _dir) = shared_console_state("scheduled-auto-archive");
+    three_tasks(&state);
+    running(&state, "loose");
+
+    let create = spawn_call(
+        &state,
+        "loose",
+        "create_scheduled_task",
+        json!({ "prompt": "own", "schedule": { "kind": "manual" }, "auto_archive": true }),
+    );
+    let Event::SessionRequest { scheduled_task, .. } = wait_for_request(&state, "loose").await
+    else {
+        panic!("a session request");
+    };
+    assert_eq!(scheduled_task.unwrap().auto_archive, Some(true));
+    approve(&state, "loose").await;
+    let created = create.await.unwrap().unwrap();
+    assert_eq!(created["task"]["auto_archive"], true);
+    let id = created["task"]["id"].as_str().unwrap().to_string();
+    assert!(
+        state
+            .store
+            .require_scheduled_task(&id)
+            .unwrap()
+            .auto_archive
+    );
+
+    state
+        .store
+        .set_auto_approve_scheduled_task_changes(true)
+        .unwrap();
+    // Left out, a create is off.
+    let plain = call(
+        &state,
+        "loose",
+        "create_scheduled_task",
+        &arguments(json!({ "prompt": "plain", "schedule": { "kind": "manual" } })),
+    )
+    .await
+    .unwrap();
+    assert_eq!(plain["task"]["auto_archive"], false);
+
+    // An update naming only the switch is valid and changes only it.
+    let before = state.store.require_scheduled_task(&id).unwrap();
+    let off = call(
+        &state,
+        "loose",
+        "update_scheduled_task",
+        &arguments(json!({ "task": id, "auto_archive": false })),
+    )
+    .await
+    .unwrap();
+    assert_eq!(off["task"]["auto_archive"], false);
+    let after = state.store.require_scheduled_task(&id).unwrap();
+    assert_eq!(
+        ScheduledTask {
+            auto_archive: true,
+            updated_at: before.updated_at,
+            ..after
+        },
+        before
+    );
+
+    // An update that leaves it out leaves it as it is.
+    for input in [
+        json!({ "task": id, "auto_archive": true }),
+        json!({ "task": id, "prompt": "changed" }),
+    ] {
+        call(&state, "loose", "update_scheduled_task", &arguments(input))
+            .await
+            .unwrap();
+    }
+    let kept = state.store.require_scheduled_task(&id).unwrap();
+    assert!(kept.auto_archive);
+    assert_eq!(kept.prompt, "changed");
+}
+
+/// A script step is taken by a create and an update (null removing it), stored and shown with the
+/// task, and the dialog is told it in full, for a create and for an update that changes it and not
+/// for one that does not; a script a call names badly is refused before the user is asked, and the
+/// automatic approval applies to it as to any other field.
+#[tokio::test]
+async fn the_script_step_is_created_updated_cleared_and_shown_to_the_user() {
+    let (state, _dir) = shared_console_state("scheduled-script");
+    three_tasks(&state);
+    running(&state, "loose");
+    let script = json!({
+        "source": { "kind": "inline", "text": "git fetch && git log HEAD..@{u} --oneline" },
+        "condition": "stdout_not_empty",
+        "timeout_seconds": 90,
+    });
+
+    let create = spawn_call(
+        &state,
+        "loose",
+        "create_scheduled_task",
+        json!({ "prompt": "Review", "schedule": { "kind": "manual" }, "script": script }),
+    );
+    let Event::SessionRequest { scheduled_task, .. } = wait_for_request(&state, "loose").await
+    else {
+        panic!("a session request");
+    };
+    let asked = serde_json::to_value(scheduled_task.unwrap()).unwrap();
+    assert_eq!(asked["script"], script);
+    approve(&state, "loose").await;
+    let created = create.await.unwrap().unwrap();
+    assert_eq!(created["task"]["script"], script);
+    assert_eq!(created["task"]["script_running"], false);
+    let id = created["task"]["id"].as_str().unwrap().to_string();
+    assert!(state
+        .store
+        .require_scheduled_task(&id)
+        .unwrap()
+        .script
+        .is_some());
+
+    // A call that changes nothing of the script does not show it to the user.
+    let update = spawn_call(
+        &state,
+        "loose",
+        "update_scheduled_task",
+        json!({ "task": id, "prompt": "Review it", "script": script }),
+    );
+    let Event::SessionRequest { scheduled_task, .. } = wait_for_request(&state, "loose").await
+    else {
+        panic!("a session request");
+    };
+    let asked = serde_json::to_value(scheduled_task.unwrap()).unwrap();
+    assert!(asked.get("script").is_none(), "{asked}");
+    approve(&state, "loose").await;
+    update.await.unwrap().unwrap();
+
+    // A different script, then its removal, are shown as what they would save.
+    let file = json!({
+        "source": { "kind": "file", "path": "/usr/local/bin/check", "args": ["--all"] },
+        "condition": "exit_code_nonzero",
+        "timeout_seconds": 600,
+    });
+    let replace = spawn_call(
+        &state,
+        "loose",
+        "update_scheduled_task",
+        json!({ "task": id, "script": { "source": file["source"], "condition": "exit_code_nonzero" } }),
+    );
+    let Event::SessionRequest { scheduled_task, .. } = wait_for_request(&state, "loose").await
+    else {
+        panic!("a session request");
+    };
+    assert_eq!(
+        serde_json::to_value(scheduled_task.unwrap()).unwrap()["script"],
+        file
+    );
+    approve(&state, "loose").await;
+    assert_eq!(replace.await.unwrap().unwrap()["task"]["script"], file);
+
+    let clear = spawn_call(
+        &state,
+        "loose",
+        "update_scheduled_task",
+        json!({ "task": id, "script": null }),
+    );
+    let Event::SessionRequest { scheduled_task, .. } = wait_for_request(&state, "loose").await
+    else {
+        panic!("a session request");
+    };
+    let asked = serde_json::to_value(scheduled_task.unwrap()).unwrap();
+    assert_eq!(asked["script"], serde_json::Value::Null);
+    approve(&state, "loose").await;
+    assert_eq!(
+        clear.await.unwrap().unwrap()["task"]["script"],
+        serde_json::Value::Null
+    );
+    assert_eq!(
+        state.store.require_scheduled_task(&id).unwrap().script,
+        None
+    );
+
+    // What is wrong with a script is refused before the user is asked.
+    for (bad, wanted) in [
+        (json!("echo hi"), "`script` is not a script step"),
+        (
+            json!({ "source": { "kind": "inline", "text": "x" }, "condition": "sometimes" }),
+            "`script` is not a script step",
+        ),
+        (
+            json!({ "source": { "kind": "inline", "text": "  " }, "condition": "always" }),
+            "`script.text` is required",
+        ),
+        (
+            json!({ "source": { "kind": "inline", "text": "x" }, "condition": "always", "timeout_seconds": 0 }),
+            "out of range",
+        ),
+    ] {
+        let err = call(
+            &state,
+            "loose",
+            "update_scheduled_task",
+            &arguments(json!({ "task": id, "script": bad })),
+        )
+        .await
+        .unwrap_err();
+        assert!(format!("{err:#}").contains(wanted), "{err:#}");
+    }
+
+    // With scheduled task changes approved automatically, the script goes through at once; a
+    // blank prompt is accepted with `never` and left out of the call.
+    state
+        .store
+        .set_auto_approve_scheduled_task_changes(true)
+        .unwrap();
+    let never = call(
+        &state,
+        "loose",
+        "create_scheduled_task",
+        &arguments(json!({
+            "schedule": { "kind": "manual" },
+            "script": { "source": { "kind": "inline", "text": "true" }, "condition": "never" },
+        })),
+    )
+    .await
+    .unwrap();
+    assert_eq!(never["task"]["prompt"], "");
+    assert_eq!(never["task"]["script"]["timeout_seconds"], 600);
+    let err = call(
+        &state,
+        "loose",
+        "create_scheduled_task",
+        &arguments(json!({ "schedule": { "kind": "manual" } })),
+    )
+    .await
+    .unwrap_err();
+    assert!(
+        format!("{err:#}").contains("`prompt` is required"),
+        "{err:#}"
+    );
+}
+
+/// What the dialog is shown of an update's automatic-archiving switch: its new value when the call
+/// changes it, and nothing when the call names the value the task already has.
+#[tokio::test]
+async fn an_update_shows_the_archiving_switch_only_when_it_changes() {
+    let (state, _dir) = shared_console_state("scheduled-auto-archive-dialog");
+    three_tasks(&state);
+    running(&state, "loose");
+    state
+        .store
+        .set_auto_approve_scheduled_task_changes(true)
+        .unwrap();
+    let created = call(
+        &state,
+        "loose",
+        "create_scheduled_task",
+        &arguments(json!({
+            "prompt": "own",
+            "schedule": { "kind": "manual" },
+            "auto_archive": true,
+        })),
+    )
+    .await
+    .unwrap();
+    let id = created["task"]["id"].as_str().unwrap().to_string();
+    state
+        .store
+        .set_auto_approve_scheduled_task_changes(false)
+        .unwrap();
+
+    for (input, shown) in [
+        (
+            json!({ "task": id, "auto_archive": true, "prompt": "p1" }),
+            None,
+        ),
+        (json!({ "task": id, "auto_archive": false }), Some(false)),
+        (json!({ "task": id, "auto_archive": true }), Some(true)),
+    ] {
+        let update = spawn_call(&state, "loose", "update_scheduled_task", input);
+        let Event::SessionRequest { scheduled_task, .. } = wait_for_request(&state, "loose").await
+        else {
+            panic!("a session request");
+        };
+        assert_eq!(scheduled_task.unwrap().auto_archive, shown);
+        approve(&state, "loose").await;
+        update.await.unwrap().unwrap();
+    }
 }

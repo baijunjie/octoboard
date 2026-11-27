@@ -19,7 +19,7 @@ use rusqlite::Connection;
 /// result with a fresh one. A version is released once a `desktop-v*` tag is on a commit that carries
 /// it; prerelease tags count. The number is also stated in docs/product/files-octoboard-owns.md's
 /// "The database's schema version" section.
-pub(super) const SCHEMA_VERSION: i64 = 7;
+pub(super) const SCHEMA_VERSION: i64 = 8;
 
 /// The `application_id` of an Octoboard database, "OCTB" in ASCII, written into the file's header
 /// when it is created, so that a SQLite file of another program is told apart from one of ours.
@@ -197,6 +197,17 @@ pub(super) const MIGRATIONS: &[&str] = &[
          owned      TEXT NOT NULL DEFAULT '[]'
      );
      CREATE INDEX queued_messages_session_id ON queued_messages (session_id, position);",
+    // 7 to 8: a scheduled task's switch for archiving the sessions its runs start, its script step,
+    // and the record of what a run's script came to; and the switches for which notifications the
+    // user gets, those of a scheduled task's run outcomes and of a session that starts waiting
+    // (see `SCHEMA`).
+    "ALTER TABLE scheduled_tasks ADD COLUMN auto_archive INTEGER NOT NULL DEFAULT 0;
+     ALTER TABLE scheduled_tasks ADD COLUMN script TEXT;
+     ALTER TABLE scheduled_task_runs ADD COLUMN script_outcome TEXT;
+     ALTER TABLE settings ADD COLUMN notify_scheduled_task_failed INTEGER NOT NULL DEFAULT 1;
+     ALTER TABLE settings ADD COLUMN notify_scheduled_task_condition_not_met INTEGER NOT NULL DEFAULT 0;
+     ALTER TABLE settings ADD COLUMN notify_scheduled_task_started INTEGER NOT NULL DEFAULT 0;
+     ALTER TABLE settings ADD COLUMN notify_session_waiting INTEGER NOT NULL DEFAULT 1;",
 ];
 
 /// Every table, index and trigger of the current schema.
@@ -522,16 +533,19 @@ CREATE TABLE settings (
     squash_before_delivery INTEGER NOT NULL DEFAULT 0,
     rebase_before_delivery INTEGER NOT NULL DEFAULT 1,
     delivery            TEXT NOT NULL DEFAULT 'ask',
-    revert_gate         INTEGER NOT NULL DEFAULT 0 , resume_sessions_on_start INTEGER NOT NULL DEFAULT 0, keep_awake INTEGER NOT NULL DEFAULT 0, keep_awake_when TEXT NOT NULL DEFAULT 'working', keep_sessions_in_own_project INTEGER NOT NULL DEFAULT 0, daemon_update_check INTEGER NOT NULL DEFAULT 1, daemon_update_channel TEXT NOT NULL DEFAULT 'stable', allow_remote_access INTEGER NOT NULL DEFAULT 0, remote_access_port INTEGER, memory_enabled INTEGER NOT NULL DEFAULT 0, allow_browser_access INTEGER NOT NULL DEFAULT 0, auto_approve_scheduled_task_changes INTEGER NOT NULL DEFAULT 0, last_terminal_colors TEXT);
+    revert_gate         INTEGER NOT NULL DEFAULT 0 , resume_sessions_on_start INTEGER NOT NULL DEFAULT 0, keep_awake INTEGER NOT NULL DEFAULT 0, keep_awake_when TEXT NOT NULL DEFAULT 'working', keep_sessions_in_own_project INTEGER NOT NULL DEFAULT 0, daemon_update_check INTEGER NOT NULL DEFAULT 1, daemon_update_channel TEXT NOT NULL DEFAULT 'stable', allow_remote_access INTEGER NOT NULL DEFAULT 0, remote_access_port INTEGER, memory_enabled INTEGER NOT NULL DEFAULT 0, allow_browser_access INTEGER NOT NULL DEFAULT 0, auto_approve_scheduled_task_changes INTEGER NOT NULL DEFAULT 0, last_terminal_colors TEXT, notify_scheduled_task_failed INTEGER NOT NULL DEFAULT 1, notify_scheduled_task_condition_not_met INTEGER NOT NULL DEFAULT 0, notify_scheduled_task_started INTEGER NOT NULL DEFAULT 0, notify_session_waiting INTEGER NOT NULL DEFAULT 1);
 -- `resume_sessions_on_start`, `keep_awake`, `keep_awake_when`, `keep_sessions_in_own_project`,
 -- `daemon_update_check`, `daemon_update_channel`, `allow_remote_access`, `remote_access_port`,
--- `memory_enabled`, `allow_browser_access`, `auto_approve_scheduled_task_changes` and
--- `last_terminal_colors` are the last columns, spelled as a migration leaves them; see
+-- `memory_enabled`, `allow_browser_access`, `auto_approve_scheduled_task_changes`,
+-- `last_terminal_colors`, the three `notify_scheduled_task_*` and `notify_session_waiting` are the
+-- last columns, spelled as a migration leaves them; see
 -- `Store::resume_sessions_on_start`, `Store::keep_awake`,
 -- `Store::keep_sessions_in_own_project`, `Store::daemon_update_check`,
 -- `Store::allow_remote_access`, `Store::remote_access_port`, `Store::memory_enabled`,
--- `Store::allow_browser_access`, `Store::auto_approve_scheduled_task_changes` and
--- `Store::last_terminal_colors` (NULL until a client first reports a display).
+-- `Store::allow_browser_access`, `Store::auto_approve_scheduled_task_changes`,
+-- `Store::last_terminal_colors` (NULL until a client first reports a display) and
+-- `Store::notify_scheduled_task_failed`, `Store::notify_scheduled_task_condition_not_met` and
+-- `Store::notify_scheduled_task_started` and `Store::notify_session_waiting`.
 -- The user's explicit choice for a setting of a provider, as JSON (`true`, `false` or a quoted
 -- choice); a setting with no row follows its default. Rows naming a provider or setting this
 -- build does not declare are kept and ignored. See `Store::provider_settings`.
@@ -608,7 +622,9 @@ END;
 -- it (`account_set` back to 0, so the task inherits again), in the same locked step as the
 -- account's removal, and an insert or edit refuses an account that is no longer there. `schedule`
 -- is the `Schedule` as its wire JSON. `next_run_at` and `last_run_at` are instants in
--- milliseconds, NULL for none.
+-- milliseconds, NULL for none. `auto_archive` says the session a run starts is archived once its
+-- first turn ends. `script` is the task's `ScheduledTaskScript` as its wire JSON, NULL for a task
+-- without a script step.
 CREATE TABLE scheduled_tasks (
     id            TEXT PRIMARY KEY,
     console_id    TEXT NOT NULL REFERENCES consoles(id) ON DELETE CASCADE,
@@ -630,7 +646,7 @@ CREATE TABLE scheduled_tasks (
     updated_at    INTEGER NOT NULL,
     next_run_at   INTEGER,
     last_run_at   INTEGER
-);
+, auto_archive INTEGER NOT NULL DEFAULT 0, script TEXT);
 CREATE INDEX scheduled_tasks_console_id ON scheduled_tasks (console_id);
 CREATE INDEX scheduled_tasks_project_id ON scheduled_tasks (project_id);
 -- A run of a scheduled task (see `Store::record_scheduled_task_run`), the last
@@ -639,7 +655,9 @@ CREATE INDEX scheduled_tasks_project_id ON scheduled_tasks (project_id);
 -- occurrence it stands for (NULL for a run now). A started run holds its session in `session_id`
 -- (no `REFERENCES`: the session may be deleted while the record is kept) and whether it started
 -- independent; a failed one holds the coded failure in the `failure_*` columns, `failure_params`
--- as a JSON object.
+-- as a JSON object; a run with neither is one whose script's condition did not hold. A run of a
+-- task with a script holds what the script came to in `script_outcome`, as its wire JSON, in
+-- whichever of the three it is.
 CREATE TABLE scheduled_task_runs (
     seq                 INTEGER PRIMARY KEY AUTOINCREMENT,
     id                  TEXT NOT NULL UNIQUE,
@@ -652,7 +670,7 @@ CREATE TABLE scheduled_task_runs (
     failure_code        TEXT,
     failure_params      TEXT,
     failure_message     TEXT
-);
+, script_outcome TEXT);
 CREATE INDEX scheduled_task_runs_task_id ON scheduled_task_runs (task_id, seq);
 -- The name the user gave a shell terminal, by its id, which a daemon that puts the terminal back
 -- from its holder shows again. Forgotten with the terminal. See `Store::shell_terminal_title`.
@@ -1248,6 +1266,7 @@ mod tests {
         include_str!("schema/v4.sql"),
         include_str!("schema/v5.sql"),
         include_str!("schema/v6.sql"),
+        include_str!("schema/v7.sql"),
     ];
 
     /// The files next to `path` that are backups from before a migration.
@@ -1410,6 +1429,9 @@ mod tests {
             updated_at: 1,
             next_run_at: None,
             last_run_at: None,
+            auto_archive: false,
+            script: None,
+            script_running: false,
             run_sessions: vec![],
         };
         store.insert_scheduled_task(&task).unwrap();
@@ -1752,6 +1774,75 @@ mod tests {
         }
         let reopened = Store::open(&path).expect("reopened");
         assert!(reopened.auto_approve_scheduled_task_changes().unwrap());
+    }
+
+    /// Migrating a version 7 database (as beta 9 released it) adds the scheduled task script step,
+    /// archiving switch and run record, and the notification switches, each at its default, and keeps
+    /// the values the settings row holds.
+    #[test]
+    fn migrating_version_7_adds_the_scheduled_task_columns_and_the_notification_switches() {
+        let path = temp_db("migrate-v7");
+        {
+            let conn = Connection::open(&path).expect("version 7 database");
+            conn.execute_batch(PAST_SCHEMAS[6])
+                .expect("version 7 schema");
+            conn.pragma_update(None, "user_version", 7)
+                .expect("version");
+            conn.pragma_update(None, "application_id", APPLICATION_ID)
+                .expect("application id");
+            conn.execute_batch(
+                "INSERT INTO settings (id, auto_pull_repositories, last_terminal_colors)
+                 VALUES ('singleton', 1, 'colors');",
+            )
+            .expect("settings");
+        }
+        let store = Store::open(&path).expect("migrated");
+        assert_eq!(user_version(&store.lock()).unwrap(), SCHEMA_VERSION);
+        let conn = store.lock();
+        let columns = |table: &str| -> Vec<String> {
+            conn.prepare(&format!("SELECT name FROM pragma_table_info('{table}')"))
+                .unwrap()
+                .query_map([], |row| row.get(0))
+                .unwrap()
+                .collect::<rusqlite::Result<_>>()
+                .unwrap()
+        };
+        let tasks = columns("scheduled_tasks");
+        assert!(tasks.contains(&"auto_archive".to_string()));
+        assert!(tasks.contains(&"script".to_string()));
+        assert!(columns("scheduled_task_runs").contains(&"script_outcome".to_string()));
+        let (failed, not_met, started, waiting, pull, colors): (
+            bool,
+            bool,
+            bool,
+            bool,
+            bool,
+            String,
+        ) = conn
+            .query_row(
+                "SELECT notify_scheduled_task_failed, notify_scheduled_task_condition_not_met,
+                        notify_scheduled_task_started, notify_session_waiting,
+                        auto_pull_repositories, last_terminal_colors
+                 FROM settings WHERE id = 'singleton'",
+                [],
+                |row| {
+                    Ok((
+                        row.get(0)?,
+                        row.get(1)?,
+                        row.get(2)?,
+                        row.get(3)?,
+                        row.get(4)?,
+                        row.get(5)?,
+                    ))
+                },
+            )
+            .unwrap();
+        assert_eq!(
+            (failed, not_met, started, waiting),
+            (true, false, false, true)
+        );
+        assert!(pull, "the row's values stay");
+        assert_eq!(colors, "colors");
     }
 
     /// Migrating a version 3 database adds the switch that keeps sessions to their own project,

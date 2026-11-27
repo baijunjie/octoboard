@@ -200,7 +200,10 @@ Either way it says that the daemon's own web interface, which matches its versio
 instead. **Open in browser** connects again, holding the connection for the browser (see below).
 
 A remote daemon of the same protocol generation is connected whatever its release version. What a newer one reports
-that this application does not know is handled as `docs/product/values-a-newer-daemon-sends.md` says.
+that this application does not know is handled as `docs/product/values-a-newer-daemon-sends.md` says. A setting an
+older one does not send, having been added after it, is taken as that setting's default, which is what the daemons
+released before it did, so its switch shows and behaves with that meaning: **Notify when a session is waiting for you**,
+say, shows on, and a waiting session notifies.
 
 ## Opening a remote daemon in the browser
 

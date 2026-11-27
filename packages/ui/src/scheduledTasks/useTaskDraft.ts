@@ -6,7 +6,9 @@ import { useUnsavedChanges } from "../components/dialog/UnsavedChanges";
 import { useValidationMarks } from "../components/form/useValidationMarks";
 import { accountRefusalMessage } from "../dialogs/accountRefusalMessage";
 import { useChoiceGroups } from "../dialogs/useLaunchChoice";
+import { useHostPaths } from "../components/hooks/useHostPaths";
 import { useNow } from "../format/useNow";
+import type { HostPaths } from "../format/hostPath";
 import { isolate } from "../i18n/isolate";
 import { useT } from "../i18n/react";
 import type { Console, Project, Schedule, ScheduledTask, ScheduledTaskLaunch } from "../protocol";
@@ -14,7 +16,7 @@ import { type State, useDaemonStore } from "../store";
 import { sameValue } from "../values/sameValue";
 import { isBlankPrompt } from "./blankPrompt";
 import { draftAfter, draftBase, draftOver, fieldsSaved, NO_DRAFT, type TaskDraftEvent, type TaskSave, withSave } from "./taskDraft";
-import { fieldsOf, NO_OWNER, NO_PROJECT, sameLaunch, scheduleOf, scheduleProblems, type TaskFields } from "./taskFields";
+import { fieldsOf, NO_OWNER, NO_PROJECT, promptOptional, sameLaunch, scheduleOf, scheduleProblems, scriptOf, scriptProblems, type TaskFields, UNKNOWN_SCRIPT } from "./taskFields";
 import { useTaskLaunch } from "./useTaskLaunch";
 import { useTaskZone } from "./useTaskZone";
 
@@ -42,7 +44,7 @@ function withoutOwner(launch: ScheduledTaskLaunch): ScheduledTaskLaunch {
   return rest;
 }
 
-/** Which parts of a saved task the form, showing `fields`, `prompt` (trimmed), `schedule` and `launch`, would change. */
+/** Which parts of a saved task the form, showing `fields`, `prompt` (trimmed), `schedule`, `script` and `launch`, would change. */
 interface Differences {
   console: boolean;
   project: boolean;
@@ -50,17 +52,22 @@ interface Differences {
   prompt: boolean;
   schedule: boolean;
   enabled: boolean;
+  autoArchive: boolean;
+  script: boolean;
 }
 
-/** The parts the form changes of `task`, whose launch the form compares with is `taskLaunch` and whose schedule it reads as
- * `taskSchedule`: the schedule through the fields' own reading (a one-off's time to the minute), and the target by the
+/** The parts the form changes of `task`, whose launch the form compares with is `taskLaunch`, whose schedule it reads as
+ * `taskSchedule`, and whose script and automatic archiving it reads through `taskFields`, the fields of the task as the form
+ * reads them (so a task from a daemon that sends no `auto_archive` is not changed): the schedule through the fields' own reading (a one-off's time to the minute), and the target by the
  * ids the task names, so a console or project the window does not hold yet does not read as changed. A schedule of a
  * kind this client does not know is changed only once a kind is picked. */
 function differences(
-  shown: { fields: TaskFields; prompt: string; schedule: Schedule | undefined; launch: ScheduledTaskLaunch },
+  shown: { fields: TaskFields; prompt: string; schedule: Schedule | undefined; script: ReturnType<typeof scriptOf>; launch: ScheduledTaskLaunch },
   task: ScheduledTask,
   taskLaunch: ScheduledTaskLaunch,
   taskSchedule: Schedule | undefined,
+  taskFields: TaskFields,
+  paths: HostPaths,
 ): Differences {
   const { fields } = shown;
   return {
@@ -70,6 +77,8 @@ function differences(
     prompt: shown.prompt !== task.prompt,
     schedule: fields.kind !== undefined && (!shown.schedule || !sameValue(shown.schedule, taskSchedule)),
     enabled: fields.enabled !== task.enabled,
+    autoArchive: fields.autoArchive !== taskFields.autoArchive,
+    script: shown.script === undefined || !sameValue(shown.script, scriptOf(taskFields, paths)),
   };
 }
 
@@ -83,6 +92,8 @@ function eitherDiffers(left: Differences, right: Differences | undefined): Diffe
     prompt: left.prompt || right.prompt,
     schedule: left.schedule || right.schedule,
     enabled: left.enabled || right.enabled,
+    autoArchive: left.autoArchive || right.autoArchive,
+    script: left.script || right.script,
   };
 }
 
@@ -97,11 +108,11 @@ function eitherDiffers(left: Differences, right: Differences | undefined): Diffe
  * settings are one part of it, held by the pickers (`useTaskLaunch`). The draft is brought up to the saved task during
  * render, so that no render shows a task beside a draft that has not taken it in.
  *
- * Whether each part (the target, the launch, the prompt, the schedule, being on) differs from the saved task is
+ * Whether each part (the target, the launch, the prompt, the schedule, being on, automatic archiving, the script) differs from the saved task is
  * `changed`, and the form is `dirty` while any does (always, for a new task); a part left as it is is not sent. While a
  * save of the form has not landed, a part also counts as changed where it differs from what that save sent, so a second
  * save pressed before the first landed sends it. The schedule and the launch are compared with the saved task run
- * through the same reading as the fields (a one-off's time is read to the minute), and the target by the ids the task
+ * through the same reading as the fields (a one-off's time is read to the minute, a condition this client does not know is Always), and the target by the ids the task
  * names, so that a form nothing was changed in is never dirty for what the window cannot show of it. What this client
  * does not know of the saved task (a schedule kind a newer daemon sends, a console session that is not among the
  * console's sessions it holds as the one to report to) is shown as none and does not make the form dirty; a console
@@ -132,7 +143,8 @@ export function useTaskDraft({ task, consoleId, consoles, projects, onSave }: {
   // The form's starting values are taken once, so a new one-off's time does not move while the form is open.
   const [opened] = useState(now);
   const zone = useTaskZone();
-  const fieldsFor = (one: ScheduledTask | undefined) => fieldsOf(one, consoleId, opened, zone.zone);
+  const paths = useHostPaths();
+  const fieldsFor = (one: ScheduledTask | undefined) => fieldsOf(one, consoleId, opened, zone.zone, paths);
   const [state, setState] = useState(NO_DRAFT);
   // Brought up to the saved task as it is now: set during render, behind the check that it changes something.
   const draft = draftOver(state, task, fieldsFor);
@@ -165,10 +177,11 @@ export function useTaskDraft({ task, consoleId, consoles, projects, onSave }: {
   };
 
   const schedule = scheduleOf(fields, zone.zone);
+  const script = scriptOf(fields, paths);
   const prompt = fields.prompt.trim();
-  const shown = { fields, prompt, schedule, launch: builtLaunch };
-  const fromTask = task && differences(shown, task, savedOwnerExists ? task.launch : withoutOwner(task.launch), scheduleOf(fieldsFor(task), zone.zone));
-  const fromSent = base && draft.sent && differences(shown, base, baseOwnerExists ? base.launch : withoutOwner(base.launch), scheduleOf(fieldsFor(base), zone.zone));
+  const shown = { fields, prompt, schedule, script, launch: builtLaunch };
+  const fromTask = task && differences(shown, task, savedOwnerExists ? task.launch : withoutOwner(task.launch), scheduleOf(fieldsFor(task), zone.zone), fieldsFor(task), paths);
+  const fromSent = base && draft.sent && differences(shown, base, baseOwnerExists ? base.launch : withoutOwner(base.launch), scheduleOf(fieldsFor(base), zone.zone), fieldsFor(base), paths);
   const moved = fromTask && eitherDiffers(fromTask, fromSent);
   const consoleChanged = !moved || moved.console;
   const changed = {
@@ -177,8 +190,10 @@ export function useTaskDraft({ task, consoleId, consoles, projects, onSave }: {
     prompt: !moved || moved.prompt,
     schedule: !moved || moved.schedule,
     enabled: moved !== undefined && moved.enabled,
+    autoArchive: moved !== undefined && moved.autoArchive,
+    script: moved !== undefined && moved.script,
   };
-  const dirty = changed.target || changed.launch || changed.prompt || changed.schedule || changed.enabled;
+  const dirty = changed.target || changed.launch || changed.prompt || changed.schedule || changed.enabled || changed.autoArchive || changed.script;
   const problems = scheduleProblems(fields, now, changed.schedule, zone.zone);
 
   // What the daemon refuses at save: an account that is turned off, where the save names one (a launch that leaves it to
@@ -187,13 +202,17 @@ export function useTaskDraft({ task, consoleId, consoles, projects, onSave }: {
   const named = sentLaunch?.agent !== undefined && sentLaunch.account !== undefined ? findEntry(groups, choiceKey({ agent: sentLaunch.agent, account: sentLaunch.account })) : undefined;
   const accountError = named?.disabled ? accountRefusalMessage("accountChoice.disabled.description", named.name) : undefined;
 
+  const scriptWrong = scriptProblems(fields);
   const errors = {
-    prompt: isBlankPrompt(prompt) ? t("scheduledTasks.form.prompt.required") : undefined,
+    // The prompt is optional where the script's condition is Never, which starts no session.
+    prompt: isBlankPrompt(prompt) && !promptOptional(fields) ? t("scheduledTasks.form.prompt.required") : undefined,
+    scriptText: scriptWrong.text ? t("scheduledTasks.form.script.text.required") : undefined,
+    scriptPath: scriptWrong.path ? t("scheduledTasks.form.script.path.required") : undefined,
     runAt: problems.runAt === "missing" ? t("scheduledTasks.form.runAt.required") : problems.runAt === "past" ? t("scheduledTasks.form.runAt.past") : undefined,
     time: problems.time ? t("scheduledTasks.form.time.required") : undefined,
     days: problems.days ? t("scheduledTasks.form.days.required") : undefined,
   };
-  const valid = !errors.prompt && !errors.runAt && !errors.time && !errors.days && accountError === undefined;
+  const valid = !errors.prompt && !errors.scriptText && !errors.scriptPath && !errors.runAt && !errors.time && !errors.days && accountError === undefined;
   const shownError = (field: keyof typeof errors) => marks.shown(field, errors[field]);
 
   const revert = () => {
@@ -217,6 +236,9 @@ export function useTaskDraft({ task, consoleId, consoles, projects, onSave }: {
       ...(changed.prompt && { prompt }),
       ...(changed.schedule && schedule && { schedule }),
       ...((task ? changed.enabled : !fields.enabled) && { enabled: fields.enabled }),
+      ...((task ? changed.autoArchive : fields.autoArchive) && { autoArchive: fields.autoArchive }),
+      // A new task without a script sends none; a saved one whose script was removed sends `null`.
+      ...((task ? changed.script : fields.scriptKind !== "none") && script !== undefined && script !== UNKNOWN_SCRIPT && { script }),
     };
     // The marks of what is sent go with it; a field edited and left while the save is out is marked afresh.
     marks.forget();
@@ -253,6 +275,8 @@ export function useTaskDraft({ task, consoleId, consoles, projects, onSave }: {
     /** The agent, the account and the launch settings, as the pickers show and change them. */
     launchPickers: taskLaunch.pickers,
     changed,
+    /** Whether the prompt may be left blank. */
+    promptOptional: promptOptional(fields),
     dirty,
     busy,
     invalidAttempt: marks.attempts,
