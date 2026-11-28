@@ -15,6 +15,9 @@ use crate::test_support::console_with_project_and_accounts;
 use anyhow::Result;
 use std::sync::Arc;
 
+#[cfg(windows)]
+mod batch_shim_windows;
+
 /// A launch that waits for `release` and then hands over `live` as the process it started.
 fn launch_after(
     release: std::sync::mpsc::Receiver<()>,

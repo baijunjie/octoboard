@@ -3,9 +3,12 @@
 //! of it, apart from the spawn ([`plan_launch`]); and the conversation id a launch records for its
 //! session ([`recorded_conversation`]).
 
-use anyhow::Result;
+use std::ffi::{OsStr, OsString};
+
+use anyhow::{Context, Result};
 
 use crate::adapter::{self, AgentProvider, EarlyExit, LaunchPlan, LaunchSpec, LaunchTier};
+use crate::platform::shell::ResolvedBinary;
 use crate::protocol::{nested_params, notice_code, AgentId, Notice};
 
 /// What a launch is planned as ([`plan_launch`]).
@@ -27,17 +30,21 @@ pub(crate) struct PlannedLaunch {
 /// tell, which every tier tells; then the provider's plan, where the enhanced tier may be used and
 /// what the launch prepared for its helpers (`prepared`, the scratch directory,
 /// the key file, the hook script and the program that carries the enhanced arguments) is in
-/// place; and on any failure there, the provider's bare plan with the account's directory
+/// place, and where the terminal can start the agent's `program` with the plan's arguments
+/// ([`carried`]); and on any failure there, the provider's bare plan with the account's directory
 /// exported through the layout, and a standing `launch_enhancements_unavailable` nesting the
 /// failure. A plan's error never refuses.
 ///
 /// A launch held at the reduced tier after an early exit (`early_exit`) asks the provider's
-/// [`AgentProvider::reduced_plan`] instead, and is bare where it gives none; a bare launch that
-/// follows an early exit tells the user so with a standing `launch_retried_plain`.
+/// [`AgentProvider::reduced_plan`] instead, and is bare where it gives none or one the terminal
+/// cannot start. A bare launch that follows an early exit tells the user so with a standing
+/// `launch_retried_plain`, unless its reduced plan could not be started, which it tells with
+/// `launch_enhancements_unavailable` instead.
 pub(crate) fn plan_launch(
     agent: AgentId,
     provider: &dyn AgentProvider,
     spec: &LaunchSpec<'_>,
+    program: &ResolvedBinary,
     highest: LaunchTier,
     early_exit: Option<&EarlyExit>,
     prepared: Result<()>,
@@ -46,7 +53,10 @@ pub(crate) fn plan_launch(
     let checked = provider.check_launch(spec)?;
     let pinned = adapter::pinned_config_dir_export(spec, agent)?;
     let failure = match highest {
-        LaunchTier::Enhanced => match prepared.and_then(|()| provider.plan(spec)) {
+        LaunchTier::Enhanced => match prepared
+            .and_then(|()| provider.plan(spec))
+            .and_then(|plan| carried(program, plan))
+        {
             Ok(plan) => {
                 return Ok(PlannedLaunch {
                     tier: LaunchTier::Enhanced,
@@ -60,17 +70,21 @@ pub(crate) fn plan_launch(
         // What the reduced plan leaves out is the provider's to say, and the plan carries its own
         // notice of it.
         LaunchTier::Reduced => match prepared {
-            Ok(()) => {
-                if let Some(plan) = early_exit.and_then(|exit| provider.reduced_plan(spec, exit)) {
+            Ok(()) => match early_exit
+                .and_then(|exit| provider.reduced_plan(spec, exit))
+                .map(|plan| carried(program, plan))
+            {
+                Some(Ok(plan)) => {
                     return Ok(PlannedLaunch {
                         tier: LaunchTier::Reduced,
                         plan,
                         notice: None,
                         checked,
-                    });
+                    })
                 }
-                None
-            }
+                Some(Err(err)) => Some(err),
+                None => None,
+            },
             Err(err) => Some(err),
         },
         LaunchTier::Bare => None,
@@ -96,6 +110,28 @@ pub(crate) fn plan_launch(
         notice,
         checked,
     })
+}
+
+/// `plan`, where the terminal can start `program` with its arguments after the program's own
+/// leading ones (`crate::platform::term::carries`); else why not, which drops the launch to the
+/// bare plan. A script shim's interpreter cannot take every argument Octoboard's additions pass (a
+/// role text holds line breaks, and can outgrow `cmd`'s command) on Windows, where the agent's own
+/// program ahead of the shim on the `PATH` would take them.
+fn carried(program: &ResolvedBinary, plan: LaunchPlan) -> Result<LaunchPlan> {
+    let args: Vec<&OsStr> = program
+        .leading_args
+        .iter()
+        .map(OsString::as_os_str)
+        .chain(plan.args.iter().map(OsStr::new))
+        .collect();
+    crate::platform::term::carries(&program.program, &args).with_context(|| {
+        format!(
+            "the terminal cannot start `{}` with the arguments of Octoboard's additions; with the \
+             agent's own program ahead of it on the PATH, it could",
+            program.program.display()
+        )
+    })?;
+    Ok(plan)
 }
 
 /// The standing notice that `agent`'s CLI exited as it started (`exit`), so it was started again

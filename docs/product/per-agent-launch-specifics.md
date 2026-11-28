@@ -127,6 +127,13 @@ and the standing notice `hooks_not_received` says so until a hook arrives. Claud
 confirmation is up, so the 30 seconds do not run while it is: they start once it has gone, and a confirmation left
 unanswered raises nothing.
 
+On a Windows daemon host where the `claude` found on the `PATH` is a batch script, such as the `claude.cmd` an npm
+install of Claude Code puts there, every session starts plain through it, with the standing notice
+`launch_enhancements_unavailable`: the role description passed with `--append-system-prompt` holds line breaks, which
+`cmd.exe` cannot carry (see "A batch script on the PATH" in
+`docs/product/launching-without-octoboards-additions.md`). With Claude Code's own program (`claude.exe`) ahead of the
+script on the `PATH`, sessions start with Octoboard's additions.
+
 ## Codex
 
 Octoboard does not assign Codex a session id in advance. A resumed session has its conversation's id from the start;

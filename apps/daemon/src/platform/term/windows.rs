@@ -552,28 +552,72 @@ pub(crate) fn argument_length(args: &[String]) -> usize {
     line.len()
 }
 
-/// The command line and the application `command` is started with: the program and its arguments
-/// quoted as the C runtime splits them, or, for a batch file, `cmd` running it with its arguments
-/// quoted as `cmd` reads them.
-fn command_line(command: &Command) -> io::Result<(Option<Vec<u16>>, Vec<u16>)> {
-    let program = Path::new(&command.program);
-    let batch = program
+/// The longest command `cmd` runs, in UTF-16 units: a batch file is started through it, and a
+/// longer command is cut short or refused.
+const CMD_COMMAND_UNITS: usize = 8191;
+
+/// The room a batch shim's own command needs beside the arguments it passes on with `%*`: the
+/// program it starts, and a script before them (an npm shim's `"%dp0%\node.exe"
+/// "%dp0%\node_modules\...\cli.js" %*`), two full paths at most.
+const SHIM_COMMAND_ROOM: usize = 1024;
+
+/// Whether `program` is a batch file, which the host starts through `cmd`.
+fn is_batch(program: &OsStr) -> bool {
+    Path::new(program)
         .extension()
         .and_then(OsStr::to_str)
         .is_some_and(|extension| {
             extension.eq_ignore_ascii_case("cmd") || extension.eq_ignore_ascii_case("bat")
-        });
+        })
+}
+
+/// The command `cmd` runs for the batch file `program` with `args`: the program and its arguments
+/// quoted as `cmd` reads them ([`push_batch_arg`]).
+fn batch_command<'a>(
+    program: &OsStr,
+    args: impl IntoIterator<Item = &'a OsStr>,
+) -> io::Result<Vec<u16>> {
     let mut line = Vec::new();
-    let application = if batch {
+    push_program(&mut line, program)?;
+    for arg in args {
+        line.push(u16::from(b' '));
+        push_batch_arg(&mut line, arg)?;
+    }
+    Ok(line)
+}
+
+/// Whether the terminal can start `program` with `args`: a batch file takes none holding a line
+/// break, which would end its command, and a command that leaves the shim less than
+/// [`SHIM_COMMAND_ROOM`] of the [`CMD_COMMAND_UNITS`] `cmd` runs, as it passes the arguments on.
+/// Any other program takes what [`argument_length`] measures against its budget, which a launch
+/// asks of its arguments where it places them. An error says why not.
+pub(crate) fn carries(program: &Path, args: &[&OsStr]) -> io::Result<()> {
+    if !is_batch(program.as_os_str()) {
+        return Ok(());
+    }
+    let command = batch_command(program.as_os_str(), args.iter().copied())?;
+    if command.len() + SHIM_COMMAND_ROOM > CMD_COMMAND_UNITS {
+        return Err(invalid(
+            "a batch file's command would be longer than `cmd` runs",
+        ));
+    }
+    Ok(())
+}
+
+/// The command line and the application `command` is started with: the program and its arguments
+/// quoted as the C runtime splits them, or, for a batch file, `cmd` running it with its arguments
+/// quoted as `cmd` reads them.
+fn command_line(command: &Command) -> io::Result<(Option<Vec<u16>>, Vec<u16>)> {
+    let mut line = Vec::new();
+    let application = if is_batch(&command.program) {
         let cmd = std::env::var_os("ComSpec")
             .filter(|path| Path::new(path).is_absolute())
             .unwrap_or_else(|| OsString::from(r"C:\Windows\System32\cmd.exe"));
         line.extend("cmd.exe /e:ON /v:OFF /d /c \"".encode_utf16());
-        push_program(&mut line, &command.program)?;
-        for arg in &command.args {
-            line.push(u16::from(b' '));
-            push_batch_arg(&mut line, arg)?;
-        }
+        line.extend(batch_command(
+            &command.program,
+            command.args.iter().map(OsString::as_os_str),
+        )?);
         line.push(u16::from(b'"'));
         Some(wide(&cmd))
     } else {
@@ -1420,6 +1464,91 @@ mod tests {
         let mut command = Command::new(r"C:\x.bat");
         command.args(["line\nbreak"]);
         assert!(command_line(&command).is_err());
+    }
+
+    /// [`carries`] asked of `program` and plain text `args`.
+    fn carried(program: &str, args: &[&str]) -> io::Result<()> {
+        let args: Vec<&OsStr> = args.iter().map(OsStr::new).collect();
+        carries(Path::new(program), &args)
+    }
+
+    /// The most units one plain argument can have for `program`, a batch file, to be taken: the
+    /// command `cmd` would run is the quoted program, a space and the argument, and it must leave
+    /// the shim [`SHIM_COMMAND_ROOM`] of what `cmd` runs.
+    fn room_for_one_argument(program: &str) -> usize {
+        let program_units = program.encode_utf16().count() + 2;
+        CMD_COMMAND_UNITS - SHIM_COMMAND_ROOM - program_units - 1
+    }
+
+    #[test]
+    fn a_program_that_is_no_batch_file_takes_whatever_arguments() {
+        let long = "a".repeat(CMD_COMMAND_UNITS * 2);
+        for program in [
+            r"C:\bin\claude.exe",
+            r"C:\bin\claude",
+            r"C:\bin\claude.cmd.exe",
+            r"C:\bin\cmd.d\claude",
+        ] {
+            carried(program, &["line\nbreak", "carriage\rreturn", &long])
+                .unwrap_or_else(|err| panic!("{program}: {err}"));
+        }
+    }
+
+    #[test]
+    fn a_batch_file_takes_plain_arguments_whatever_the_case_of_its_extension() {
+        for extension in ["cmd", "CMD", "Cmd", "bat", "BAT", "Bat"] {
+            let program = format!(r"C:\npm\claude.{extension}");
+            carried(
+                &program,
+                &["--model", "two words", "100%", r#"say "hi""#, ""],
+            )
+            .unwrap_or_else(|err| panic!("{program}: {err}"));
+        }
+    }
+
+    #[test]
+    fn a_batch_file_refuses_an_argument_holding_a_line_break_or_a_nul() {
+        for extension in ["cmd", "CMD", "bat", "BAT"] {
+            let program = format!(r"C:\npm\claude.{extension}");
+            for argument in [
+                "two\nlines",
+                "carriage\rreturn",
+                "windows\r\nbreak",
+                "nul\0byte",
+            ] {
+                assert!(
+                    carried(&program, &["--ok", argument]).is_err(),
+                    "{program} took {argument:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_batch_command_is_taken_up_to_what_cmd_runs_less_the_room_the_shim_needs() {
+        let program = r"C:\npm\claude.cmd";
+        let room = room_for_one_argument(program);
+        carried(program, &[&"a".repeat(room)]).expect("the longest command that leaves the room");
+        assert!(
+            carried(program, &[&"a".repeat(room + 1)]).is_err(),
+            "one unit more leaves the shim less than its room"
+        );
+        // The command is the whole of the arguments, not each one.
+        let half = room / 2;
+        carried(program, &[&"a".repeat(half), &"a".repeat(room - half - 2)])
+            .expect("two arguments within the room together");
+        assert!(carried(program, &[&"a".repeat(half), &"a".repeat(room - half)]).is_err());
+    }
+
+    #[test]
+    fn a_batch_command_counts_the_units_cmd_runs_not_the_characters_given() {
+        let program = r"C:\npm\claude.cmd";
+        // Under the limit as given, over it as `cmd` reads it: a `%` is broken up so nothing
+        // expands, and a `"` is doubled.
+        assert!(room_for_one_argument(program) > 4000);
+        carried(program, &[&"a".repeat(4000)]).expect("plain characters fit");
+        assert!(carried(program, &[&"%".repeat(1000)]).is_err());
+        assert!(carried(program, &[&"\"".repeat(4000)]).is_err());
     }
 
     #[test]

@@ -1838,6 +1838,62 @@ mod tests {
         );
     }
 
+    /// Claude Code is launched with its role text, whose line breaks a batch shim's command cannot
+    /// carry on Windows, so through `claude.cmd` or `claude.bat` it starts bare as it does in a
+    /// plain terminal, without the role text and with a standing `launch_enhancements_unavailable`
+    /// naming the shim; through its own program it is launched with the role text.
+    #[test]
+    fn through_a_batch_shim_it_starts_bare_without_the_role_text_and_says_why() {
+        use crate::adapter::LaunchTier;
+        use crate::platform::shell::ResolvedBinary;
+        let mut fixture = spec_fixture();
+        fixture.agent_version = ClaudeProvider.launch_fixture_version();
+        let planned = |program: &str| {
+            crate::session::term::plan_launch(
+                AgentId::CLAUDE,
+                &ClaudeProvider,
+                &fixture.spec(),
+                &ResolvedBinary::new(program),
+                LaunchTier::Enhanced,
+                None,
+                Ok(()),
+            )
+            .expect("planned")
+        };
+
+        let native = planned(r"C:\npm\claude.exe");
+        assert_eq!(native.tier, LaunchTier::Enhanced);
+        assert!(native.notice.is_none());
+        assert!(
+            appended_prompt(&native.plan).contains('\n'),
+            "the role text has line breaks"
+        );
+
+        #[cfg(windows)]
+        for name in ["claude.cmd", "claude.CMD", "claude.bat", "claude.BAT"] {
+            let shim = planned(&format!(r"C:\npm\{name}"));
+            assert_eq!(shim.tier, LaunchTier::Bare, "{name}");
+            assert!(
+                !shim
+                    .plan
+                    .args
+                    .iter()
+                    .any(|arg| arg == "--append-system-prompt"),
+                "{name}: {:?}",
+                shim.plan.args
+            );
+            let notice = shim.notice.expect("the user is told");
+            assert_eq!(
+                notice.code,
+                crate::protocol::notice_code::LAUNCH_ENHANCEMENTS_UNAVAILABLE,
+                "{name}"
+            );
+            assert!(notice.standing, "{name}");
+            assert_eq!(notice.params["agent"], AgentId::CLAUDE.label(), "{name}");
+            assert!(notice.params["reason"].contains(name), "{name}: {notice:?}");
+        }
+    }
+
     /// The role text a launch passes with `--append-system-prompt`.
     fn appended_prompt(plan: &crate::adapter::LaunchPlan) -> String {
         value_after(&plan.args, "--append-system-prompt").expect("--append-system-prompt is passed")

@@ -195,7 +195,9 @@ impl AgentProvider for TestProvider {
         }
     }
 
-    /// No arguments but a new session's task, given as the bare plan gives it, and the account's
+    /// No arguments but a new session's task, given as the bare plan gives it (and, where this
+    /// thread has it, one with a line break:
+    /// `crate::test_support::test_provider::declaring_multiline_plan_argument`), and the account's
     /// directory through the layout: a pinned account's directory is exported as the layout's
     /// variable, as every provider whose CLI reads one does, and the default account leaves the
     /// snapshot's own value standing. A coded error instead where this
@@ -220,6 +222,9 @@ impl AgentProvider for TestProvider {
         let mut args = Vec::new();
         let task_args = task.map(str::to_string).into_iter().collect();
         let first_message = super::place_first_task(spec, &mut args, task_args, task);
+        if crate::test_support::test_provider::declares_multiline_plan_argument() {
+            args.push(crate::test_support::test_provider::MULTILINE_PLAN_ARGUMENT_TEXT.to_string());
+        }
         Ok(LaunchPlan {
             args,
             private_server,

@@ -852,6 +852,7 @@ fn an_earlier_layout_not_yet_migrated_starts_bare() {
         AgentId::ANTIGRAVITY,
         &AntigravityProvider,
         &spec,
+        &crate::platform::shell::ResolvedBinary::default(),
         crate::adapter::LaunchTier::Enhanced,
         None,
         Ok(()),

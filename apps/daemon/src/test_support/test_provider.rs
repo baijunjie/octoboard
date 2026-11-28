@@ -4,8 +4,8 @@
 //! of its own (an input box read off the screen as drawn, say), hooks of its own, what its status
 //! reports say beside its status integration, the done gap its reports declare, a private server,
 //! an extension channel, a launch without its status integration, the wait for its tool listing,
-//! its launch's further notices, a plan that fails, a refusal of every launch, a reduced plan and
-//! when its launch's first hook is due. The test-only provider is the one whose screen reader and
+//! its launch's further notices, a plan that fails, a plan with a line break in an argument, a
+//! refusal of every launch, a reduced plan and when its launch's first hook is due. The test-only provider is the one whose screen reader and
 //! interpreter claim nothing, so a test of generic code that wants a declaration puts it there
 //! rather than naming a registered provider. Each switch holds on the thread that took it, as the
 //! variants of `crate::providers::test_provider` do: work a test hands to another thread sees the
@@ -41,6 +41,7 @@ thread_local! {
     static FURTHER_NOTICES: Cell<Option<FurtherNotices>> = const { Cell::new(None) };
     static CHECKED_NOTICES: Cell<Option<FurtherNotices>> = const { Cell::new(None) };
     static FAILING_PLAN: Cell<Option<()>> = const { Cell::new(None) };
+    static MULTILINE_PLAN_ARGUMENT: Cell<Option<()>> = const { Cell::new(None) };
     static LAUNCH_REFUSAL: Cell<Option<()>> = const { Cell::new(None) };
     static REDUCED_PLAN: Cell<Option<()>> = const { Cell::new(None) };
     static FIRST_HOOK: Cell<Option<crate::adapter::FirstHook>> = const { Cell::new(None) };
@@ -230,6 +231,22 @@ pub(crate) fn declaring_failing_plan() -> Declared<()> {
 /// `path` param: one a real plan raises for a file it cannot use.
 pub(crate) const FAILING_PLAN_CODE: crate::protocol::Code =
     crate::protocol::error_code::CONFIG_DIR_UNREACHABLE;
+
+/// Whether a test has the test-only provider's plan carry an argument with a line break on this
+/// thread ([`declaring_multiline_plan_argument`]).
+pub(crate) fn declares_multiline_plan_argument() -> bool {
+    MULTILINE_PLAN_ARGUMENT.with(Cell::get).is_some()
+}
+
+/// The test-only provider's plan ends with [`MULTILINE_PLAN_ARGUMENT_TEXT`] on this thread, as a role
+/// text passed on the command line does, which a command a batch shim runs cannot carry. By
+/// default its plan has no arguments of its own.
+pub(crate) fn declaring_multiline_plan_argument() -> Declared<()> {
+    Declared::new(&MULTILINE_PLAN_ARGUMENT, ())
+}
+
+/// The argument the test-only provider's plan ends with ([`declaring_multiline_plan_argument`]).
+pub(crate) const MULTILINE_PLAN_ARGUMENT_TEXT: &str = "first line\nsecond line";
 
 /// Whether a test has the test-only provider refuse its launches on this thread
 /// ([`declaring_launch_refusal`]).

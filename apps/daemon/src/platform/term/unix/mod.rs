@@ -50,6 +50,16 @@ pub(crate) fn argument_length(args: &[String]) -> usize {
     args.iter().map(|arg| arg.len() + 1).sum()
 }
 
+/// Whether the terminal can start `program` with `args`: always, beyond what
+/// [`argument_length`] measures against the host's budget, which a launch asks of its arguments
+/// where it places them; `exec` passes each argument as it is.
+pub(crate) fn carries(
+    _program: &std::path::Path,
+    _args: &[&std::ffi::OsStr],
+) -> std::io::Result<()> {
+    Ok(())
+}
+
 /// A PTY's output is the process's own from its first byte.
 #[cfg(test)]
 pub(super) fn host_output_preamble() -> &'static [u8] {

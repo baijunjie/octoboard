@@ -468,6 +468,7 @@ pub fn launch(request: LaunchRequest) -> Result<Launch> {
         agent,
         adapter,
         &spec,
+        &program,
         highest_tier,
         early_exit.as_ref(),
         prepared,

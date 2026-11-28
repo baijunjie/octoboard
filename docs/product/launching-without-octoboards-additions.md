@@ -39,9 +39,28 @@ adds, refuses a launch, the session's other refusals (a turned-off account, a da
 Anything else that keeps Octoboard from preparing its additions — a file of the user's it cannot carry into the
 launch, a directory or file of its own it cannot write for the session's helpers, a configuration of the agent's still
 waiting on a migration the CLI would run itself, a native program or launcher that would carry the additions but
-cannot be found — starts the session plain instead, with the standing notice `launch_enhancements_unavailable`, which
+cannot be found, a batch script that cannot carry the launch's arguments (see "A batch script on the PATH" below) —
+starts the session plain instead, with the standing notice `launch_enhancements_unavailable`, which
 nests the failure as its reason (its `reason`, `reason_code` and the failure's own parameters, the file or setting it
 names among them), so the banner says why, and the failure's remedy where it has one.
+
+### A batch script on the PATH
+
+On a Windows daemon host, where the agent's program the launch starts is a batch script (`.cmd` or `.bat`, in any
+case, such as the `claude.cmd` an npm install puts on the `PATH`), it is run through `cmd.exe`, which cannot carry every
+argument Octoboard's additions pass. A launch with Octoboard's additions, or with less, is not made through such a
+script when either holds:
+
+- one of its arguments holds a line break (a carriage return or a line feed), as Claude Code's role description does;
+- the command `cmd.exe` would run for it — the script's path and every argument, quoted as `cmd.exe` reads them (a `"`
+  is doubled and a `%` is escaped so that nothing expands) and counted in UTF-16 units — leaves less than 1,024 of the
+  8,191 units `cmd.exe` runs, the room kept for the script's own command as it passes the arguments on.
+
+The session then starts plain through the script, as it would in a plain terminal, with
+`launch_enhancements_unavailable`, whose reason names the script and says that the agent's own program, ahead of it on
+the `PATH`, would carry the additions. This holds for a launch with less after an early exit too, which then tells
+the user with `launch_enhancements_unavailable` rather than `launch_retried_plain` (see "When the agent exits as it
+starts" below).
 
 ## The plain launch
 
@@ -97,7 +116,8 @@ the session for longer than a moment as the process exits, it is not started aga
 The level a session came up at is told once its process has shown a sign of an interactive program, or has outlived the
 10 seconds: a launch with less raises the provider's own standing notice of what it left out, and a plain one the
 standing notice `launch_retried_plain`, whose `detail` is what the CLI wrote as it exited (its first 2 KiB and its last
-4 KiB where it wrote more). Nothing is raised for a launch that exits as it starts in turn. A level that stayed up is
+4 KiB where it wrote more); a plain launch that stands in for a launch with less a batch script could not carry raises
+`launch_enhancements_unavailable` instead (see "A batch script on the PATH" above). Nothing is raised for a launch that exits as it starts in turn. A level that stayed up is
 remembered for that agent, program and version for **10 minutes**: a launch of the same agent program and version in
 that time starts directly at that level, and still tells the user. A daemon that starts again remembers none.
 

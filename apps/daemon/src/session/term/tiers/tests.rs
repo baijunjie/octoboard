@@ -6,7 +6,8 @@ use crate::adapter::tests::{spec_fixture, SpecFixture};
 use crate::protocol::{error_code, CodedError, ProviderOperation};
 use crate::test_support::test_provider::{
     declaring_checked_notices, declaring_failing_plan, declaring_launch_refusal,
-    declaring_reduced_plan, FAILING_PLAN_CODE,
+    declaring_multiline_plan_argument, declaring_reduced_plan, FAILING_PLAN_CODE,
+    MULTILINE_PLAN_ARGUMENT_TEXT,
 };
 
 /// What the launch prepared for its helpers failing, as a coded error with a path.
@@ -33,6 +34,7 @@ fn planned(agent: AgentId, fixture: &SpecFixture, prepared: Result<()>) -> Resul
         agent,
         adapter::provider(agent),
         &spec,
+        &crate::platform::shell::ResolvedBinary::default(),
         LaunchTier::Enhanced,
         None,
         prepared,
@@ -115,6 +117,7 @@ fn a_launch_refusal_refuses_every_tier() {
             AgentId::TEST,
             adapter::provider(AgentId::TEST),
             &spec,
+            &crate::platform::shell::ResolvedBinary::default(),
             highest,
             None,
             Ok(()),
@@ -170,6 +173,7 @@ fn a_pinned_directory_gone_on_a_resume_refuses_and_a_bare_launch_exports_it() {
         AgentId::TEST,
         adapter::provider(AgentId::TEST),
         &spec,
+        &crate::platform::shell::ResolvedBinary::default(),
         LaunchTier::Enhanced,
         None,
         Ok(()),
@@ -203,6 +207,7 @@ fn a_launch_held_to_the_bare_tier_is_bare_without_a_notice() {
         AgentId::TEST,
         adapter::provider(AgentId::TEST),
         &spec,
+        &crate::platform::shell::ResolvedBinary::default(),
         LaunchTier::Bare,
         None,
         Ok(()),
@@ -228,6 +233,7 @@ fn a_bare_launch_through_a_script_shim_gives_the_task_as_the_first_message() {
             AgentId::TEST,
             adapter::provider(AgentId::TEST),
             &spec,
+            &crate::platform::shell::ResolvedBinary::default(),
             LaunchTier::Bare,
             None,
             Ok(()),
@@ -324,6 +330,7 @@ fn planned_after(highest: LaunchTier, exit: Option<&EarlyExit>) -> PlannedLaunch
         AgentId::TEST,
         adapter::provider(AgentId::TEST),
         &spec,
+        &crate::platform::shell::ResolvedBinary::default(),
         highest,
         exit,
         Ok(()),
@@ -361,6 +368,7 @@ fn without_a_reduced_plan_the_launch_after_an_early_exit_is_bare_and_says_so() {
             agent,
             provider,
             &spec,
+            &crate::platform::shell::ResolvedBinary::default(),
             LaunchTier::Reduced,
             Some(&exit),
             Ok(()),
@@ -403,6 +411,7 @@ fn a_reduced_launch_whose_preparation_failed_starts_bare_with_the_failure_nested
         AgentId::TEST,
         adapter::provider(AgentId::TEST),
         &spec,
+        &crate::platform::shell::ResolvedBinary::default(),
         LaunchTier::Reduced,
         Some(&exit),
         unprepared(),
@@ -413,4 +422,150 @@ fn a_reduced_launch_whose_preparation_failed_starts_bare_with_the_failure_nested
         launch.notice.map(|notice| notice.code),
         Some(notice_code::LAUNCH_ENHANCEMENTS_UNAVAILABLE)
     );
+}
+
+/// Plans the test-only provider's launch at `highest` as `program` starts it, over a fresh fixture.
+fn planned_through(
+    program: &crate::platform::shell::ResolvedBinary,
+    highest: LaunchTier,
+) -> PlannedLaunch {
+    let fixture = fixture_for(AgentId::TEST);
+    let spec = fixture.spec();
+    plan_launch(
+        AgentId::TEST,
+        adapter::provider(AgentId::TEST),
+        &spec,
+        program,
+        highest,
+        None,
+        Ok(()),
+    )
+    .expect("planned")
+}
+
+/// A plan with a line break in an argument is carried by a program that is no batch file: the
+/// launch stays at the enhanced tier with nothing to tell, whatever the host.
+#[test]
+fn a_plan_with_a_line_break_through_a_program_that_is_no_batch_shim_stays_enhanced() {
+    let _multiline = declaring_multiline_plan_argument();
+    let program = crate::platform::shell::ResolvedBinary::new("agent.exe");
+    let launch = planned_through(&program, LaunchTier::Enhanced);
+    assert_eq!(launch.tier, LaunchTier::Enhanced);
+    assert!(launch.notice.is_none());
+    assert_eq!(launch.plan.args, [MULTILINE_PLAN_ARGUMENT_TEXT]);
+}
+
+#[cfg(windows)]
+mod batch_shim {
+    use super::*;
+    use crate::platform::shell::ResolvedBinary;
+
+    /// A plan whose argument holds a line break, which a command a batch shim runs cannot hold,
+    /// starts bare as it does in a plain terminal, with a standing
+    /// `launch_enhancements_unavailable` naming the agent and the script, whatever the case of
+    /// the extension.
+    #[test]
+    fn a_plan_a_batch_shim_cannot_carry_starts_bare_and_says_why() {
+        let _multiline = declaring_multiline_plan_argument();
+        for name in ["agent.cmd", "agent.CMD", "agent.bat", "agent.BAT"] {
+            let program = ResolvedBinary::new(format!(r"C:\npm\{name}"));
+            let launch = planned_through(&program, LaunchTier::Enhanced);
+            assert_eq!(launch.tier, LaunchTier::Bare, "{name}");
+            let notice = launch.notice.expect("the user is told");
+            assert_eq!(
+                notice.code,
+                notice_code::LAUNCH_ENHANCEMENTS_UNAVAILABLE,
+                "{name}"
+            );
+            assert!(notice.standing, "{name}");
+            assert_eq!(notice.params["agent"], AgentId::TEST.label(), "{name}");
+            assert!(notice.params["reason"].contains(name), "{name}: {notice:?}");
+            assert!(
+                !launch.plan.args.iter().any(|arg| arg.contains('\n')),
+                "{name}: {:?}",
+                launch.plan.args
+            );
+        }
+    }
+
+    /// A launch held at the bare tier is not refused for the shim, and has nothing to tell of it.
+    #[test]
+    fn a_bare_launch_through_a_batch_shim_has_nothing_to_tell() {
+        let _multiline = declaring_multiline_plan_argument();
+        let program = ResolvedBinary::new(r"C:\npm\agent.cmd");
+        let launch = planned_through(&program, LaunchTier::Bare);
+        assert_eq!(launch.tier, LaunchTier::Bare);
+        assert!(launch.notice.is_none());
+    }
+
+    /// The reduced plan after an early exit is carried or not by the same rule: one with a line
+    /// break in its arguments, through a shim, starts bare with the standing notice of why, not
+    /// with the retry's.
+    #[test]
+    fn a_reduced_plan_a_batch_shim_cannot_carry_starts_bare_and_says_why() {
+        let _reduced = declaring_reduced_plan();
+        let fixture = spec_fixture();
+        let spec = fixture.spec();
+        let exit = EarlyExit {
+            output: "error: unexpected argument\n  '--hooks'".to_string(),
+            status: Some(2),
+        };
+        let plan_through = |program: &str| {
+            plan_launch(
+                AgentId::TEST,
+                adapter::provider(AgentId::TEST),
+                &spec,
+                &ResolvedBinary::new(program),
+                LaunchTier::Reduced,
+                Some(&exit),
+                Ok(()),
+            )
+            .expect("planned")
+        };
+
+        let shim = plan_through(r"C:\npm\agent.cmd");
+        assert_eq!(shim.tier, LaunchTier::Bare);
+        let notice = shim.notice.expect("the user is told");
+        assert_eq!(notice.code, notice_code::LAUNCH_ENHANCEMENTS_UNAVAILABLE);
+        assert!(notice.standing);
+
+        let native = plan_through(r"C:\npm\agent.exe");
+        assert_eq!(native.tier, LaunchTier::Reduced);
+        assert!(native.notice.is_none());
+    }
+
+    /// What the program is started with ahead of the plan's arguments counts against `cmd`'s
+    /// command: leading arguments that alone outgrow it start the launch bare.
+    #[test]
+    fn a_batch_shim_with_leading_arguments_past_what_cmd_runs_starts_bare() {
+        let fixture = fixture_for(AgentId::TEST);
+        let spec = fixture.spec();
+        let plan_with = |leading: String| {
+            let program = ResolvedBinary {
+                program: r"C:\npm\agent.cmd".into(),
+                leading_args: vec![leading.into()],
+            };
+            plan_launch(
+                AgentId::TEST,
+                adapter::provider(AgentId::TEST),
+                &spec,
+                &program,
+                LaunchTier::Enhanced,
+                None,
+                Ok(()),
+            )
+            .expect("planned")
+        };
+
+        let short = plan_with("--flag".to_string());
+        assert_eq!(short.tier, LaunchTier::Enhanced);
+        assert!(short.notice.is_none());
+
+        // Twice what `cmd` runs, whatever the shim's room.
+        let long = plan_with("x".repeat(16_400));
+        assert_eq!(long.tier, LaunchTier::Bare);
+        let notice = long.notice.expect("the user is told");
+        assert_eq!(notice.code, notice_code::LAUNCH_ENHANCEMENTS_UNAVAILABLE);
+        assert!(notice.standing);
+    }
 }

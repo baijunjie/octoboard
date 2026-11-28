@@ -471,7 +471,8 @@ the `copilot.cmd` an npm install of GitHub Copilot CLI puts on the `PATH`), the 
 line, however short: the interpreter that runs the launcher cannot carry a line break on its command line, and
 `cmd.exe` limits a command to 8191 characters. It is written into the session as its first message, in the same way,
 whatever its length or number of lines, and this holds at every launch level: with Octoboard's additions, with less,
-and plain (see `docs/product/launching-without-octoboards-additions.md`).
+and plain (see `docs/product/launching-without-octoboards-additions.md`). Where a batch script (`.cmd`, `.bat`) cannot
+carry the launch's other arguments either, the session starts plain (see "A batch script on the PATH" there).
 
 ## The model and reasoning effort
 

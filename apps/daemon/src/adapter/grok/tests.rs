@@ -619,6 +619,7 @@ fn a_pinned_home_never_run_against_starts_bare_against_it() {
         AgentId::GROK,
         &GrokProvider,
         &spec,
+        &crate::platform::shell::ResolvedBinary::default(),
         crate::adapter::LaunchTier::Enhanced,
         None,
         Ok(()),
