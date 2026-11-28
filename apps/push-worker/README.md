@@ -6,10 +6,12 @@ a generic alert for it to Apple's push service (APNs), so that a phone hears of 
 **It is switched off in code.** `RELEASED` in `src/index.mjs` is `false`, and until it changes the Worker answers every
 request with 503 `disabled`, whatever its configuration says: it reads no setting, calls no storage and sends nothing.
 It has never run on Cloudflare or spoken to APNs.
-TODO(feasibility and release checks pass and the owner approves): describe setup here.
+TODO(gates 01 and 04 of `docs/plans/20261222-ios-remote-notifications` pass and the owner approves): describe setup here.
 
 It has no dependencies, no `package.json` and no deployment configuration. `contracts/push/v1-vectors.json` holds the
 signing vectors shared with the daemon and the iOS app.
+TODO(the plan `docs/plans/20261222-ios-remote-notifications` closes): name the lasting home of the wire contract, which
+is the plan's `contract.md` until then.
 
 ## Layout
 

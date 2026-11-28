@@ -276,7 +276,7 @@ Each page shows one question, top to bottom:
 - **its fields**, in order (see `docs/product/question-fields.md`). A short form's choice draws neither its label nor its
   description again: the heading names its group of options and the description above describes it, also to
   assistive technology. A field's own label and description, in a question with a title, are drawn with the field, the
-  description in the normal text colour.
+  description one step quieter than the label, in the muted text colour.
 
 The question shown moves only by Back and Next, and the card remembers it with what was entered. **Enter in a field
 neither moves to the next question nor submits**: in a `text` or `number` field it does nothing, in a date or time field
@@ -312,7 +312,7 @@ A question's images form a row of tiles that wraps onto more lines, never scroll
 one line, faded where it is cut, with the full text as a tooltip while it is cut. Pressing a tile opens the image in the
 image dialog, which steps through the question's images (see "The image dialog" in
 `docs/product/report-page-components.md`). Only images embedded in the set are drawn, so nothing is fetched to show
-them.
+them. The iOS app draws none of more than 100 million pixels: its tile stays empty above the caption.
 
 ### The written field
 
@@ -331,7 +331,8 @@ choice's note and written answer), grows with its text up to 12 lines, and past 
 shrinks below its `rows`. A field whose `rows` is above 12 stays as tall as its `rows` and does not grow.
 
 The editor is the message composer's own rich text input, the same one, not a copy: Markdown as it is typed, chips, the
-`@` picker and the skill picker (their list above the editor where there is room, else below), and **Attach files**,
+`@` picker and the skill picker (a searchable bottom sheet on iOS, a list above or below the editor on desktop),
+and **Attach files**,
 with files picked, pasted or dropped attached as the composer attaches them (see "Attaching files" in
 `docs/product/message-composer.md` and `docs/product/composer-mentions-and-skills.md`). Attach files shows its text or
 only its icon by the composer toolbar's rule (see "The editor" in `docs/product/message-composer.md`). It has no send
@@ -344,6 +345,16 @@ no send button, and cannot be resized.
   is unavailable, saying why.
 - **Attachments are saved for the session** as a composer message's are, and are lost if the session's process ends
   before the answers are sent, and Submit is then refused.
+
+**In the iOS app**, the page scrolls so that the line being written and the whole row of tools under it stay in view,
+clear of Back, Next and Submit and of a docked keyboard: as the field takes focus, as its text changes, a quote
+included, and as the keyboard, the orientation or the field's height changes. The same holds with a floating or a
+hardware keyboard, where only the buttons could cover the tools. Where the line and the tools do not both fit, the line
+comes first, and moves to the top if most of the tools show below it then. A page the user scrolled, or that Submit took
+to a field to correct, stays there until they type or move to another written field.
+
+On an iPhone on its side, Back, Next and Submit make way while a field is written over the keyboard, which leaves no
+room for them, and come back once **Hide keyboard** lowers it. An iPad keeps them.
 
 ### What is entered
 

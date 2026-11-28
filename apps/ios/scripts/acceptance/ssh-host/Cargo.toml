@@ -1,0 +1,18 @@
+# The SSH server of the iOS app's release acceptance (`../host.mjs`), apart from the root workspace so that no
+# build or check of the application compiles it. It uses the SSH library the desktop application already depends on.
+[package]
+name = "acceptance-ssh-host"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+russh = { version = "0.65", default-features = false, features = ["ring", "rsa"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["io-std", "io-util", "macros", "net", "process", "rt", "sync", "time"] }
+
+[profile.dev.package."*"]
+debug = false

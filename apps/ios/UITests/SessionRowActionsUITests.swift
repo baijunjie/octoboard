@@ -1,0 +1,326 @@
+import XCTest
+
+final class SessionRowActionsUITests: UITestCase {
+  @MainActor
+  func testLeadingDeleteConfirmsTheOnlySelectedUnusedConsoleSession() {
+    launch(["-demoDevice", "0", "-demoConsoleSession", "unused", "-demoSession", "s-coord"])
+    let title = "Coordinate the iOS app"
+    let row = button(startingWith: "\(title),").waitOrFail()
+    XCTAssertTrue(row.isSelected)
+    let delete = action("Delete session", for: title)
+    row.swipeRight()
+    delete.waitOrFail().tap()
+    cancelConsoleDeletion()
+    XCTAssertTrue(row.waitOrFail().isSelected)
+    row.swipeRight()
+    delete.waitOrFail().tap()
+    tap("Delete")
+    row.waitGone()
+    expectSessionList()
+  }
+
+  @MainActor
+  func testLeadingDeleteOnUnselectedConsoleSessionRespectsLock() {
+    launch(["-demoDevice", "0", "-demoConsoleSession", "unused", "-demoSession", "s-sidebar"])
+    let title = "Coordinate the iOS app"
+    let row = button(startingWith: "\(title),").waitOrFail()
+    XCTAssertFalse(row.isSelected)
+    let delete = action("Delete session", for: title)
+    row.swipeRight()
+    delete.waitOrFail().tap()
+    cancelConsoleDeletion()
+    menu(on: row)
+    tapMenuItem("Lock")
+    expectMarks("Locked", on: row)
+    row.swipeRight()
+    XCTAssertFalse(delete.exists)
+    row.swipeLeft()
+    XCTAssertFalse(delete.exists)
+    XCTAssertFalse(row.isSelected)
+  }
+
+  @MainActor
+  private func cancelConsoleDeletion() {
+    let message = text(containing: "will be deleted permanently").waitOrFail()
+    // A native popover dismisses on an outside tap instead of showing Cancel.
+    if button("Cancel").exists {
+      tap("Cancel")
+    } else {
+      app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85)).tap()
+    }
+    message.waitGone()
+  }
+
+  @MainActor
+  func testNestedProjectSessionKeepsMenuMarksAfterFolding() {
+    // The rows are pressed by their position, so none may move by itself.
+    launch(["-demoDevice", "0", "-demoStill", "YES"])
+    let project = button("project-fold-p-octoboard")
+    let parent = button(startingWith: "Lead the navigation milestone,")
+    let child = button(startingWith: "Implement state sync,")
+    scrollSidebar(to: project)
+    project.tap()
+    child.waitGone()
+    project.tap()
+    scrollSidebar(to: child)
+    XCTAssertGreaterThan(child.frame.minY, parent.waitOrFail().frame.minY)
+
+    child.swipeRight()
+    XCTAssertFalse(button("Pin").exists)
+    XCTAssertFalse(button("Lock").exists)
+    pressNestedRow(child, below: parent)
+    XCTAssertTrue(button("Unbind").waitOrFail().isEnabled)
+    tapMenuItem("Pin")
+    expectMarks("Pinned", on: child)
+    expectMarks("", on: parent)
+
+    scrollSidebar(to: project)
+    project.tap()
+    child.waitGone()
+    project.tap()
+    scrollSidebar(to: child)
+    expectMarks("Pinned", on: child)
+    pressNestedRow(child, below: parent)
+    XCTAssertTrue(button("Unbind").waitOrFail().isEnabled)
+    tapMenuItem("Unpin")
+    expectMarks("", on: child)
+    expectMarks("", on: parent)
+    expectSessionList()
+  }
+
+  @MainActor
+  private func pressNestedRow(_ row: XCUIElement, below parent: XCUIElement) {
+    var settledFrame: CGRect?
+    eventually("The nested row did not settle below its parent") {
+      guard row.exists, row.isHittable, parent.exists else {
+        settledFrame = nil
+        return false
+      }
+      let frame = row.frame
+      guard !frame.isEmpty, frame.minY >= parent.frame.maxY else {
+        settledFrame = nil
+        return false
+      }
+      let unchanged = frame == settledFrame
+      settledFrame = frame
+      return unchanged
+    }
+    guard let frame = settledFrame else { return }
+    // Press below the center, away from the boundary with the parent row.
+    app.coordinate(withNormalizedOffset: .zero)
+      .withOffset(CGVector(dx: frame.midX, dy: frame.minY + frame.height * 0.65))
+      .press(forDuration: 1.2)
+  }
+
+  @MainActor
+  func testSessionMarksChangeOnlyThroughTheMenu() {
+    launch(["-demoDevice", "0"])
+    let title = "Coordinate the iOS app"
+    let row = button(startingWith: "\(title),").waitOrFail()
+    row.swipeRight()
+    XCTAssertFalse(button("Pin").exists)
+    XCTAssertFalse(button("Lock").exists)
+    action("Archive session", for: title).waitOrFail()
+    // From the row's middle: the open row reaches past the iPad's sidebar, where a swipe from its end would start.
+    let middle = row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+    middle.press(forDuration: 0.05, thenDragTo: middle.withOffset(CGVector(dx: -150, dy: 0)))
+    action("Archive session", for: title).waitGone()
+    expectMarks("", on: row)
+
+    menu(on: row)
+    tapMenuItem("Pin")
+    expectMarks("Pinned", on: row)
+    menu(on: row)
+    tapMenuItem("Lock")
+    expectMarks("Locked, Pinned", on: row)
+
+    row.swipeRight()
+    XCTAssertFalse(button("Unpin").exists)
+    XCTAssertFalse(button("Unlock").exists)
+    XCTAssertFalse(action("Unpin", for: title).exists)
+    XCTAssertFalse(action("Unlock", for: title).exists)
+    let trailingEdge = row.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5))
+    trailingEdge.withOffset(CGVector(dx: 9, dy: 0)).tap()
+    trailingEdge.withOffset(CGVector(dx: 25, dy: 0)).tap()
+    expectMarks("Locked, Pinned", on: row)
+    expectSessionList()
+
+    row.tap()
+    app.otherElements["Terminal input"].waitOrFail()
+    backToSessions()
+    XCTAssertTrue(row.waitOrFail().isSelected)
+    expectMarks("Locked, Pinned", on: row)
+    menu(on: row)
+    tapMenuItem("Unpin")
+    expectMarks("Locked", on: row)
+    menu(on: row)
+    tapMenuItem("Unlock")
+    expectMarks("", on: row)
+  }
+
+  @MainActor
+  private func expectMarks(
+    _ expected: String, on row: XCUIElement, file: StaticString = #filePath, line: UInt = #line
+  ) {
+    eventually("Expected session marks: \(expected)", file: file, line: line) {
+      row.exists && (row.value as? String ?? "") == expected
+    }
+  }
+
+  @MainActor
+  func testLeadingArchiveOnTheOnlySelectedCompletedConsoleSession() {
+    launch(["-demoDevice", "0", "-demoConsoleSession", "used", "-demoSession", "s-coord"])
+    let title = "Coordinate the iOS app"
+    let row = button(startingWith: "\(title), Codex, Done").waitOrFail()
+    XCTAssertTrue(row.isSelected)
+    row.swipeRight()
+    let archive = action("Archive session", for: title).waitOrFail()
+    XCTAssertFalse(action("Delete session", for: title).exists)
+    XCTAssertTrue(row.exists)
+    archive.tap()
+    row.waitGone()
+    expectSessionList()
+  }
+
+  @MainActor
+  func testLockedRowHidesRemovalSwipeAndKeepsTheContextMenu() {
+    launch(["-demoDevice", "0"])
+    let row = button(startingWith: "Coordinate the iOS app,").waitOrFail()
+    let archive = action("Archive session", for: "Coordinate the iOS app")
+
+    menu(on: row)
+    tapMenuItem("Lock")
+    expectMarks("Locked", on: row)
+    row.swipeRight()
+    XCTAssertFalse(archive.exists)
+    row.swipeLeft()
+    XCTAssertFalse(archive.exists)
+    XCTAssertTrue(row.exists)
+
+    menu(on: row)
+    XCTAssertFalse(button("Archive, The session is locked, so it cannot be archived.").waitOrFail().isEnabled)
+    tapMenuItem("Unlock")
+    expectMarks("", on: row)
+    row.swipeLeft()
+    archive.waitOrFail()
+    XCTAssertTrue(row.exists, "A swipe should reveal Archive without running it")
+    archive.tap()
+    row.waitGone()
+    expectSessionList()
+  }
+
+  @MainActor
+  func testTrailingDeleteTargetsOnlyTheUnusedSessionAndWorkingSessionsKeepConfirmation() {
+    launch(["-demoDevice", "0"])
+    let unused = button(startingWith: "Update the features page,")
+    scrollSidebar(to: unused)
+    let delete = action("Delete session", for: "Update the features page")
+    unused.swipeRight()
+    XCTAssertFalse(delete.exists)
+    menu(on: unused)
+    tapMenuItem("Lock")
+    expectMarks("Locked", on: unused)
+    unused.swipeLeft()
+    XCTAssertFalse(delete.exists)
+    menu(on: unused)
+    XCTAssertFalse(button("Delete, The session is locked, so it cannot be deleted.").waitOrFail().isEnabled)
+    tapMenuItem("Unlock")
+    expectMarks("", on: unused)
+    unused.swipeLeft()
+    delete.waitOrFail()
+    XCTAssertTrue(unused.exists, "A swipe should reveal Delete without running it")
+    delete.tap()
+    unused.waitGone()
+
+    let working = button(startingWith: "Implement state sync,")
+    scrollSidebar(to: working)
+    working.swipeLeft()
+    let archive = action("Archive session", for: "Implement state sync").waitOrFail()
+    XCTAssertFalse(action("Delete session", for: "Implement state sync").exists)
+
+    archive.tap()
+    app.navigationBars["Archive session"].waitOrFail()
+    text(containing: "Implement state sync").waitOrFail()
+    tap("Cancel")
+    working.waitOrFail()
+    expectSessionList()
+
+    menu(on: working)
+    tapMenuItem("Archive")
+    app.navigationBars["Archive session"].waitOrFail()
+    tap("Archive")
+    working.waitGone()
+    expectSessionList()
+  }
+
+  @MainActor
+  func testTrailingArchiveIncludesBoundSessionsBeforeConfirming() {
+    // The drag starts from a position, which another row takes when a session's change reorders the list.
+    launch(["-demoDevice", "0", "-demoStill", "YES"])
+    let title = "Lead the navigation milestone"
+    let parent = button(startingWith: "\(title),")
+    scrollSidebar(to: parent)
+    // From the ring at the row's end: a title too long for the iPad's sidebar scrolls under a drag of its own.
+    let ring = button("session-context-s-lead").waitOrFail()
+      .coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+    ring.press(forDuration: 0.05, thenDragTo: ring.withOffset(CGVector(dx: -150, dy: 0)))
+    action("Archive session", for: title).waitOrFail().tap()
+    app.navigationBars["Archive session"].waitOrFail()
+    text(containing: "Implement state sync").waitOrFail()
+    tap("Cancel")
+    parent.waitOrFail()
+    button(startingWith: "Implement state sync,").waitOrFail()
+    expectSessionList()
+  }
+
+  @MainActor
+  func testWorkingConsoleArchiveConfirmsFromEitherEdge() {
+    launch(["-demoDevice", "0", "-demoConsoleSession", "working", "-demoSession", "s-coord"])
+    let title = "Coordinate the iOS app"
+    let row = button(startingWith: "\(title),").waitOrFail()
+    let archive = action("Archive session", for: title)
+    row.swipeRight()
+    archive.waitOrFail().tap()
+    app.navigationBars["Archive session"].waitOrFail()
+    tap("Cancel")
+    XCTAssertTrue(row.waitOrFail().isSelected)
+
+    // From the color dot at the row's end: a title with too little room scrolls sideways itself (`SidebarText`).
+    let start = row.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5)).withOffset(CGVector(dx: -11, dy: 0))
+    start.press(
+      forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: -72, dy: 2)), withVelocity: 420,
+      thenHoldForDuration: 0)
+    archive.waitOrFail().tap()
+    app.navigationBars["Archive session"].waitOrFail()
+    text(containing: title).waitOrFail()
+    tap("Archive")
+    row.waitGone()
+    expectSessionList()
+  }
+
+  @MainActor
+  func testArchivedLockDisablesRemovalAndKeepsReopenAvailable() {
+    launch(["-demoDevice", "0", "-demoArchive", "project"])
+    let title = "Old investigation"
+    let row = button(startingWith: title).waitOrFail()
+    XCTAssertFalse(action("Unlock", for: title).exists)
+    row.swipeLeft()
+    XCTAssertFalse(action("Delete session", for: title).exists)
+    XCTAssertFalse(button("Delete all").waitOrFail().isEnabled)
+    row.swipeRight()
+    XCTAssertTrue(action("Reopen session", for: title).waitOrFail().isEnabled)
+    row.swipeLeft()
+
+    menu(on: row)
+    XCTAssertFalse(button("Lock").exists)
+    XCTAssertFalse(button("Unlock").exists)
+    XCTAssertFalse(button("Delete, The session is locked, so it cannot be deleted.").waitOrFail().isEnabled)
+    tapMenuItem("Reopen")
+    app.otherElements["Terminal input"].waitOrFail()
+  }
+
+  @MainActor
+  private func action(_ action: String, for title: String) -> XCUIElement {
+    app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@", action, title)).firstMatch
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "description": "What a session's context size shows. See context-usage-cases.mjs.",
+  "cases": [
+    {"name":"unknown","context":null,"expected":null},
+    {"name":"zero","context":{"tokens":0},"expected":null},
+    {"name":"zero with a window","context":{"tokens":0,"window":200000,"used_percent":0},"expected":null},
+    {"name":"no window","context":{"tokens":57300},"expected":{"tokens":57300,"window":null}},
+    {"name":"a share without a window","context":{"tokens":57300,"used_percent":40},"expected":{"tokens":57300,"window":null}},
+    {"name":"a single token","context":{"tokens":1,"window":200000,"used_percent":0},"expected":{"tokens":1,"window":{"size":200000,"percent":0,"remaining":199999,"level":"normal"}}},
+    {"name":"50% reported","context":{"tokens":1000,"window":200000,"used_percent":50},"expected":{"tokens":1000,"window":{"size":200000,"percent":50,"remaining":199000,"level":"normal"}}},
+    {"name":"51% reported","context":{"tokens":1000,"window":200000,"used_percent":51},"expected":{"tokens":1000,"window":{"size":200000,"percent":51,"remaining":199000,"level":"high"}}},
+    {"name":"80% reported","context":{"tokens":1000,"window":200000,"used_percent":80},"expected":{"tokens":1000,"window":{"size":200000,"percent":80,"remaining":199000,"level":"high"}}},
+    {"name":"81% reported","context":{"tokens":1000,"window":200000,"used_percent":81},"expected":{"tokens":1000,"window":{"size":200000,"percent":81,"remaining":199000,"level":"critical"}}},
+    {"name":"100% reported","context":{"tokens":1000,"window":200000,"used_percent":100},"expected":{"tokens":1000,"window":{"size":200000,"percent":100,"remaining":199000,"level":"critical"}}},
+    {"name":"the reported share wins over the ratio","context":{"tokens":100000,"window":200000,"used_percent":47},"expected":{"tokens":100000,"window":{"size":200000,"percent":47,"remaining":100000,"level":"normal"}}},
+    {"name":"a missing share just under half a percent","context":{"tokens":100999,"window":200000},"expected":{"tokens":100999,"window":{"size":200000,"percent":50,"remaining":99001,"level":"normal"}}},
+    {"name":"a missing share at half a percent","context":{"tokens":101000,"window":200000},"expected":{"tokens":101000,"window":{"size":200000,"percent":51,"remaining":99000,"level":"high"}}},
+    {"name":"a missing share above four fifths","context":{"tokens":161000,"window":200000},"expected":{"tokens":161000,"window":{"size":200000,"percent":81,"remaining":39000,"level":"critical"}}},
+    {"name":"beyond the window, reported full","context":{"tokens":260000,"window":200000,"used_percent":100},"expected":{"tokens":260000,"window":{"size":200000,"percent":100,"remaining":0,"level":"critical"}}},
+    {"name":"beyond the window, share missing","context":{"tokens":260000,"window":200000},"expected":{"tokens":260000,"window":{"size":200000,"percent":130,"remaining":0,"level":"critical"}},"ios":{"tokens":260000,"window":{"size":200000,"percent":100,"remaining":0,"level":"critical"}},"difference":"The app keeps the share within 0 to 100, so the ring, the bar and the words agree on a full window."},
+    {"name":"beyond the window, share above 100","context":{"tokens":260000,"window":200000,"used_percent":120},"expected":{"tokens":260000,"window":{"size":200000,"percent":120,"remaining":0,"level":"critical"}},"ios":{"tokens":260000,"window":{"size":200000,"percent":100,"remaining":0,"level":"critical"}},"difference":"The app keeps the share within 0 to 100, so the ring, the bar and the words agree on a full window."},
+    {"name":"a window of no size","context":{"tokens":57300,"window":0,"used_percent":0},"expected":{"tokens":57300,"window":{"size":0,"percent":0,"remaining":0,"level":"normal"}},"ios":{"tokens":57300,"window":null},"difference":"The app takes a limit of zero as no limit, since no share of it can be worked out."}
+  ]
+}

@@ -292,8 +292,9 @@ the page" in `docs/product/scheduled-tasks-page.md`).
 
 ## The notification of a run's outcome
 
-**A run raises a system notification for its outcome when that outcome's switch is on.** Each of the three outcomes
-has a switch of its own, one for every task, in the Scheduled tasks group of Settings' Notifications section; by
+**In desktop and browser windows, a run raises a system notification when its outcome’s switch is on.** Each of the
+three outcomes has a switch of its own that applies across tasks, in the Scheduled tasks group of Settings’
+Notifications section. By
 default only a failed run raises one (see "The Scheduled tasks group" in `docs/product/notification-settings.md`).
 
 | Outcome (see "Run records" above) | The notification's title says | Its text |
@@ -322,6 +323,13 @@ where a page form holds changes not saved (see `docs/product/leaving-a-form-with
 has closed since, the main window comes forward and nothing is opened. When and where a click on a notification is seen
 is the same as for a waiting session's notification (see "Choosing one" in
 `docs/product/waiting-session-notifications.md`).
+
+**The iOS app announces failed runs** for every connected device while the app is running and iOS
+allows notifications (see "In the iOS app" in `docs/product/notification-settings.md`). The notification says what a
+failed run's says above, and includes the device's name under the title. The global Scheduled tasks tab lists the
+selected device’s tasks. Tapping a run notification selects its device and opens the task in that tab, connecting the
+device first where it is not connected (see the same section). If a sheet or another task form is open in the tab, the
+task opens when the list is visible again.
 
 ## Saving a task
 

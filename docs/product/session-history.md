@@ -106,7 +106,8 @@ The history's header shows the session's last known context size right after the
 whatever state the history is in, as the session's context-size chip (see "The context-size chip" in
 `docs/product/session-context.md`): the same compact number badge as the sidebar's session rows, led by a ring of the
 share in use when a window is known, with the same Context window card on hover and the same accessible name. With
-the context size unknown or zero, no context-size chip follows the heading.
+the context size unknown or zero, no context-size chip follows the heading. The iOS app shows a ring there instead (see
+"In the iOS app" in `docs/product/session-context.md`).
 
 As the header narrows, the heading clips and fades while the chip keeps its size; the header wraps its contents
 when needed to keep the dates readable. Pressing the chip does not move keyboard focus.

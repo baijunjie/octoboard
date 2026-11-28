@@ -7,8 +7,8 @@ const VERIFY_TESTS = { label: "verify tests", cmd: ["node", "--test", "scripts/*
 // extension, a plugin), which no Rust test runs. They take about a second each and build nothing, so the step is light
 // and a quick run keeps it.
 export const DAEMON_NODE_TESTS_GLOB = "apps/daemon/src/**/*.test.mjs";
-const PUSH_TESTS = { label: "push tests", cmd: ["node", "--test", "apps/push-worker/test/*.test.mjs"] };
 const DAEMON_NODE_TESTS = { label: "daemon node tests", cmd: ["node", "--test", DAEMON_NODE_TESTS_GLOB] };
+const PUSH_TESTS = { label: "push tests", cmd: ["node", "--test", "apps/push-worker/test/*.test.mjs"] };
 const PROVIDER_NEUTRAL_CHECK = { label: "provider-neutral core", cmd: ["node", "scripts/verify/provider-neutral.mjs"] };
 const REGISTERED_WRITES_CHECK = { label: "registered writes", cmd: ["node", "scripts/verify/registered-writes.mjs"] };
 const IDENTITY_CHECK = { label: "identity check", cmd: ["node", "scripts/sync-identity.mjs", "--check"] };
@@ -82,6 +82,13 @@ export function checkSteps(scope) {
   // rule would have to name each directory a provider keeps such a script in.
   if (packages.includes("daemon")) steps.push(DAEMON_NODE_TESTS);
   if (packages.includes("daemon") || packages.includes("native")) steps.push(...RUST_STEPS);
+  // The app's tests build it and run on a simulator; the script fails, naming what to install, without Xcode.
+  if (packages.includes("ios")) steps.push(
+    lint("ios lint", ["apps/ios"]),
+    pnpm("ios script tests", ["--filter", "@octoboard/ios", "test:scripts"]),
+    pnpm("ios swift lint", ["--filter", "@octoboard/ios", "lint:swift"]),
+    pnpm("ios tests", ["--filter", "@octoboard/ios", "test"], { heavy: true }),
+  );
   if (packages.includes("push")) steps.push(lint("push lint", ["apps/push-worker"]), PUSH_TESTS);
   if (scope.builds?.includes("ui")) steps.push(pnpm("ui build", ["--filter", "@octoboard/ui", "build"], { heavy: true }));
   return lightFirst(steps);

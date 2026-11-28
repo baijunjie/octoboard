@@ -1,0 +1,171 @@
+import SwiftUI
+import Testing
+import UIKit
+
+@testable import OctoboardFeatures
+
+/// Every tab's split shows the window's one choice, and a split laid out as its tab opens never changes it.
+@MainActor
+@Suite(.serialized, .enabled { await MainActor.run { UIDevice.current.userInterfaceIdiom == .pad } })
+struct SidebarAcrossTabsTests {
+  @Test func aTabOpenedForTheFirstTimeKeepsTheSidebarHidden() async throws {
+    let tabs = try Tabs()
+    defer { tabs.close() }
+    try await tabs.open(0)
+    try await tabs.setSidebar(shown: false)
+    for tab in [1, 2, 0] {
+      try await tabs.open(tab)
+      #expect(try tabs.split().displayMode == .secondaryOnly, "Tab \(tab)")
+      #expect(tabs.window.sidebar == .detailOnly, "Tab \(tab)")
+    }
+  }
+
+  @Test func aTabLeftBeforeTheSidebarWasHiddenAndShownKeepsItShown() async throws {
+    let tabs = try Tabs()
+    defer { tabs.close() }
+    try await tabs.open(2)
+    for tab in [0, 1, 2, 0] {
+      try await tabs.open(tab)
+      #expect(try tabs.split().displayMode != .secondaryOnly, "Tab \(tab)")
+      #expect(tabs.window.sidebar == .all, "Tab \(tab)")
+      try await tabs.setSidebar(shown: false)
+      try await tabs.setSidebar(shown: true)
+    }
+  }
+
+  @Test func aTabReturnsWithoutPlayingTheChangesItMissed() async throws {
+    let tabs = try Tabs()
+    defer { tabs.close() }
+    try await tabs.open(0)
+    for (tab, last) in [(1, true), (0, false), (1, true), (0, true)] {
+      try await tabs.open(tab)
+      // Animated, as the sidebar's buttons make them, and far enough apart for the other tab to take each one in.
+      for shown in [!last, last] {
+        withAnimation { tabs.window.sidebar = shown ? .all : .detailOnly }
+        try await Task.sleep(for: .milliseconds(600))
+      }
+      try await tabs.open(1 - tab)
+      #expect(tabs.window.sidebar == (last ? .all : .detailOnly), "Leaving tab \(tab)")
+      #expect(try tabs.split().displayMode == (last ? .oneBesideSecondary : .secondaryOnly), "Leaving tab \(tab)")
+    }
+  }
+
+  @Test func aChangeMadeAsSoonAsATabIsOnScreenIsKept() async throws {
+    let tabs = try Tabs()
+    defer { tabs.close() }
+    try await tabs.open(0)
+    // Each tab opens for the first time, then again.
+    for (tab, shown) in [(1, false), (2, true), (1, false), (2, true)] {
+      try await tabs.show(tab)
+      try await tabs.setSidebar(shown: shown)
+    }
+    try await tabs.open(0)
+    #expect(tabs.window.sidebar == .all)
+  }
+
+  @Observable @MainActor final class WindowState {
+    var tab = 0
+    var sidebar: NavigationSplitViewVisibility = .all
+    @ObservationIgnored lazy var held = HeldBinding { [unowned self] in
+      Binding(
+        get: { self.sidebar }, set: { value, transaction in withTransaction(transaction) { self.sidebar = value } })
+    }
+  }
+
+  private struct Root: View {
+    @Bindable var window: WindowState
+
+    var body: some View {
+      TabView(selection: $window.tab) {
+        ForEach(0..<3, id: \.self) { tab in
+          Tab("Tab \(tab)", systemImage: "circle", value: tab) {
+            HomeSplitView {
+              List { Text(verbatim: "Sidebar \(tab)") }
+            } detail: {
+              Text(verbatim: "Detail \(tab)").background { Mark(tab: tab) }
+            }
+          }
+        }
+      }
+      .environment(\.homeSidebar, window.held)
+    }
+  }
+
+  /// A window of three tabs, each with a split of its own.
+  @MainActor private final class Tabs {
+    let window = WindowState()
+    private let host: UIWindow
+
+    init() throws {
+      let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+      host = UIWindow(windowScene: scene)
+      host.rootViewController = UIHostingController(rootView: Root(window: window))
+      host.isHidden = false
+    }
+
+    func close() { host.isHidden = true }
+
+    /// Switches to `tab`, waits for the last one to leave and gives a late report of the opening layout the time to
+    /// arrive: UIKit announces nothing that would tell the last one from the others.
+    func open(_ tab: Int) async throws {
+      window.tab = tab
+      try await settle()
+      try await Task.sleep(for: .milliseconds(600))
+    }
+
+    /// Switches to `tab` and returns as soon as its split is on screen, with the last one still leaving.
+    func show(_ tab: Int) async throws {
+      try await settle()
+      window.tab = tab
+      for _ in 0..<2000 where shownSplit == nil { try await Task.sleep(for: .milliseconds(1)) }
+      _ = try split()
+    }
+
+    /// Waits for the current tab's split to be the only one on screen.
+    private func settle() async throws {
+      for _ in 0..<300 where shownSplit == nil || shownSplits.count > 1 {
+        try await Task.sleep(for: .milliseconds(10))
+      }
+      try #require(shownSplits.count == 1, "The last tab should have left the screen")
+    }
+
+    /// Changes the columns through UIKit, as the system's sidebar button does.
+    func setSidebar(shown: Bool) async throws {
+      let split = try self.split()
+      if shown { split.show(.primary) } else { split.hide(.primary) }
+      let expected: NavigationSplitViewVisibility = shown ? .all : .detailOnly
+      for _ in 0..<40 where window.sidebar != expected { try await Task.sleep(for: .milliseconds(50)) }
+      try #require(window.sidebar == expected, "The window should follow a change made on screen")
+    }
+
+    /// The current tab's split, once it is on screen.
+    func split() throws -> UISplitViewController { try #require(shownSplit) }
+
+    private var shownSplit: UISplitViewController? {
+      shownSplits.first { $0.view.viewWithTag(Mark.tag(window.tab)) != nil }
+    }
+
+    /// The splits on screen: two while one tab takes the place of another.
+    private var shownSplits: [UISplitViewController] {
+      func splits(in controller: UIViewController) -> [UISplitViewController] {
+        ([controller as? UISplitViewController].compactMap { $0 }) + controller.children.flatMap { splits(in: $0) }
+      }
+      return host.rootViewController.map { splits(in: $0).filter { $0.viewIfLoaded?.window != nil } } ?? []
+    }
+  }
+
+  /// Tells the splits of the tabs apart.
+  private struct Mark: UIViewRepresentable {
+    let tab: Int
+
+    static func tag(_ tab: Int) -> Int { 100 + tab }
+
+    func makeUIView(context: Context) -> UIView {
+      let view = UIView()
+      view.tag = Self.tag(tab)
+      return view
+    }
+
+    func updateUIView(_ view: UIView, context: Context) {}
+  }
+}

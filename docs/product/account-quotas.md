@@ -198,6 +198,24 @@ The session and handoff dialogs show the account picker even for an agent with o
 **Agent** field in "The session dialog" in `docs/product/opening-sessions.md`), so that account carries its usage bar,
 and its note when used up, in the picker like any other.
 
+### In the iOS app's account pickers
+
+The iOS app shows the same bars in the pickers named in "In an account picker" above, both in the open menu and in the
+collapsed row, and in its **Switch account** dialog, which stands in for the submenu. They differ from the desktop's in
+these ways:
+
+- The bar is **26 pt** wide, against 32 px on the desktop: the system menu centres it beside the checkmark, and a wider
+  bar crowds the checkmark on iPad.
+- In a scheduled task's form, the key icon of the account picker's **Automatic** is centred over the column of bars, and
+  the names of Automatic and of the accounts line up.
+- In the menu VoiceOver reads the account's name followed by what remains, or, for a used-up account, by which limit it
+  reached and, when known, when that resets. Where the note under the name says something else — that the account is not
+  logged in or is turned off, or that a change under way keeps it from being chosen — VoiceOver reads that note instead.
+  For the account the session is on, in the form approving a request to switch, it reads the name, then "Current", then
+  what remains.
+- In the menu, the bar of an account that cannot be chosen is faded along with its name.
+- The collapsed row shows no note, so a chosen account that is used up has its note under the field.
+
 ## Quota states
 
 This is what Settings and the rail's panel show; the menu bar icon's menu differs as "The icon's menu" in
@@ -258,9 +276,9 @@ used-up account (see "The agent and account of a run" in `docs/product/scheduled
 
 Where it is said in short, under an account's name in a picker or a menu, it is shown on two lines: "Limit reached", and
 beneath it the countdown to the window's reset as in "How an account's quota is shown" above ("resets in 1h 57m"), with
-"Limit reached" alone when the agent gives no reset time. The short form is only
+"Limit reached" alone when the agent gives no reset time. The iOS app shows both on one line. The short form is only
 drawn; assistive technology reads the full form, as the account's description. It names the limit reached and when it
-resets. In an open dialog the quota status updates within
+resets. The note the iOS app shows under a field is read as it stands. In an open dialog the quota status updates within
 30 seconds of the reset, using the held reading. The new-session dialog and the handoff dialog use that same clock when
 they show the account whose weekly quota resets soonest (see "Which account a session uses" in
 `docs/product/opening-sessions.md`): for up to one tick after a weekly reset, either can still show an account whose

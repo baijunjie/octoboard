@@ -512,6 +512,12 @@ after whatever a hook wrote: it opens scrolled to its end, once, so after the re
 **Error details** keeps their place. The output of a failed `git` command has its terminal escape sequences, such as
 colors, removed, so neither the block nor its copy holds them.
 
+On iOS the system alert for a failed push shows the title, recovery guidance and device name. When the push
+has output, **Error details** opens a separate log that fills the sheet below the toolbar. Long output opens
+at the last lines and short output starts at the top left. The reader can scroll in both directions and copy
+the complete output. **Close** returns to the same alert. Reopening the log preserves the reading position.
+Acknowledging the alert advances to the next failure, which starts with its own initial position.
+
 Each block has a muted **Copy** icon button floating over its upper-right corner. It stays in view while either axis
 scrolls, remains at the right in right-to-left layouts, and stays clear of a visible vertical scrollbar. Its opaque
 backing matches the diagnostic surface, so text does not show through the control. Text starts with its normal
@@ -577,6 +583,8 @@ What follows from that:
   session and where it is first, then says the notice's own sentence; a notice with a next step of its own says it
   after the sentence, and one that hands text back or carries the system's text shows them as an error alert does (see
   "Names and diagnostic details" above). It is never presented as unexpected, and offers no **Report issue**.
+- **On iOS** the same rule tells the two apart, but the system alert has neither an icon nor a tone: a warning differs
+  from a failure there by its title and wording alone.
 - **Several of one launch are each shown**: each is queued as an alert of its own, in the order the daemon sent them,
   one shown at a time, none replacing another. Only an identical copy of one still waiting (the same session, notice
   and parameters) is not queued again, as for any alert.

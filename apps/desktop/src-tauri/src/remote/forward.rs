@@ -765,67 +765,34 @@ mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
-    fn loopback(url: &str) -> Option<(String, u16)> {
-        target(url).map(|target| (target.url.to_string(), target.port))
+    /// Which addresses are the remote machine's loopback, and what each becomes on this computer:
+    /// `testdata/loopback_address_cases.json`. The iOS app follows the same rule and runs the same table
+    /// (`LoopbackAddressCasesTests`).
+    fn address_cases() -> serde_json::Value {
+        serde_json::from_str(include_str!("../../testdata/loopback_address_cases.json")).unwrap()
     }
 
     #[test]
     fn only_a_loopback_address_with_a_web_scheme_is_a_target() {
-        for (url, port) in [
-            ("http://localhost:3000/", 3000),
-            ("http://LOCALHOST:3000/", 3000),
-            ("http://localhost.:3000/", 3000),
-            ("http://app.localhost:8080/x", 8080),
-            ("http://127.0.0.1:5173/", 5173),
-            ("https://[::1]:8443/", 8443),
-            ("http://0.0.0.0:4000/", 4000),
-            ("http://[::]:4000/", 4000),
-            ("http://localhost/", 80),
-            ("https://localhost/", 443),
-            ("http://user:pw@localhost:9/", 9),
-        ] {
-            assert_eq!(loopback(url).map(|(_, port)| port), Some(port), "{url}");
+        let cases = address_cases();
+        for case in cases["accepted"].as_array().unwrap() {
+            let url = case["url"].as_str().unwrap();
+            let found = target(url).unwrap_or_else(|| panic!("{url} is no target"));
+            assert_eq!(serde_json::json!(found.port), case["port"], "{url}");
+            assert_eq!(serde_json::json!(found.hosts), case["hosts"], "{url}");
         }
-        for url in [
-            "http://127.0.0.2:3000/",
-            "http://example.com:3000/",
-            "http://localhost.example.com/",
-            "http://notlocalhost:3000/",
-            "http://localhost:0/",
-            "ftp://localhost:21/",
-            "mailto:a@localhost",
-            "file:///tmp/x",
-            "not a url",
-        ] {
-            assert_eq!(loopback(url), None, "{url}");
+        for url in cases["rejected"].as_array().unwrap() {
+            assert_eq!(target(url.as_str().unwrap()), None, "{url}");
         }
     }
 
     #[test]
     fn the_port_is_replaced_and_an_any_address_becomes_localhost_while_the_rest_is_kept() {
-        let rewrite = |url: &str, local: u16| rewritten(&target(url).unwrap(), local);
-        assert_eq!(
-            rewrite("http://localhost:3000/a/b?q=1#top", 4000),
-            "http://localhost:4000/a/b?q=1#top"
-        );
-        assert_eq!(
-            rewrite("http://user:pw@127.0.0.1:3000/", 3000),
-            "http://user:pw@127.0.0.1:3000/"
-        );
-        assert_eq!(
-            rewrite("http://0.0.0.0:3000/x", 3000),
-            "http://localhost:3000/x"
-        );
-        assert_eq!(
-            rewrite("http://[::]:3000/x", 5000),
-            "http://localhost:5000/x"
-        );
-        assert_eq!(rewrite("http://[::1]:3000/", 5000), "http://[::1]:5000/");
-        assert_eq!(
-            rewrite("https://localhost/", 7000),
-            "https://localhost:7000/"
-        );
-        assert_eq!(rewrite("http://localhost:3000/", 80), "http://localhost/");
+        for case in address_cases()["rewritten"].as_array().unwrap() {
+            let url = case["url"].as_str().unwrap();
+            let local = case["local"].as_u64().unwrap() as u16;
+            assert_eq!(rewritten(&target(url).unwrap(), local), case["to"], "{url}");
+        }
     }
 
     /// A listener that sends back what it is sent, and its port.

@@ -101,7 +101,8 @@ panel while it is not on screen, hide it while it is, each with the number of un
 **99+**, while the label gives the full count. At zero there is no badge and the label is the toggle's plain one.
 
 On reconnect, the window keeps its counts and drops withdrawn pages as it refreshes each session's page list.
-Reloading the window clears all counts.
+Reloading the window clears all counts. The iOS app keeps no such count, and its Report panel first opens on the newest
+page.
 
 ## Reading back the pages pushed
 

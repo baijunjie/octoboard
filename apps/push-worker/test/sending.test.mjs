@@ -6,7 +6,7 @@ import { fromBase64Url, utf8 } from "../src/encoding.mjs";
 import { BINDING_SENDS, DEPLOYMENT_SENDS, HALT_COOLDOWN, PROVIDER_TOKEN_LIFETIME, RETRY_SERVER_ERROR, RETRY_THROTTLED } from "../src/limits.mjs";
 import { apnsAnswer, createDeployment, OTHER_TOKEN, seconds, TOKEN, TOPIC } from "./support.mjs";
 
-// TODO(once APNs replies have been recorded): the answers scripted here are written from
+// TODO(stages E1 and E2 of docs/plans/20261222-ios-remote-notifications): the answers scripted here are written from
 // Apple's documentation. Hold them to the recorded ones.
 
 let deployment;

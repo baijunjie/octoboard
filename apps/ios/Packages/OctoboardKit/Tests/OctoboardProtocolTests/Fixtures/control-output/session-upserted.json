@@ -1,0 +1,32 @@
+{
+  "type": "session_upserted",
+  "session": {
+    "id": "s-7f3a",
+    "agent": "claude",
+    "agent_session_id": "4c1e9b2a-0d55-4f1e-9a8e-6b2f0c3d7e11",
+    "console_id": "c-1",
+    "project_id": "p-2",
+    "host_id": "local",
+    "kind": "project",
+    "role": "worker",
+    "origin": "console",
+    "title": "Fix the login flow",
+    "status": "working",
+    "has_conversation": true,
+    "bound_to": null,
+    "colour": "teal",
+    "ordinal": 3,
+    "account_id": null,
+    "config_dir": null,
+    "compatibility": {"codex": true},
+    "pinned": false,
+    "locked": false,
+    "started_at": 1763596800000,
+    "status_changed_at": 1763596900000,
+    "ended_at": null,
+    "model": null,
+    "holder_link": "pending",
+    "send_mode": "when_idle",
+    "a_field_from_a_newer_daemon": {"nested": [1, 2, 3]}
+  }
+}

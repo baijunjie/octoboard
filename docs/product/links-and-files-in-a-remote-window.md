@@ -4,7 +4,8 @@ A remote window of the desktop application shows a daemon on another machine (se
 `docs/product/remote-daemons.md`), whose loopback addresses and files are that machine's, not this computer's. This
 document covers how such a window opens an address a program on that machine gives for itself, and a file of that
 machine, on this computer. Neither applies to the main window, to a remote daemon opened in the browser, or to a
-browser.
+browser. The iOS app opens the same loopback addresses of its devices by a forward of its own, in a browser inside the
+app (see `docs/product/web-pages-on-a-device-in-the-ios-app.md`).
 
 ## Loopback addresses of the remote machine
 

@@ -25,6 +25,8 @@ height, when:
 - the daemon keeps a composer queue: a daemon that predates it (see `docs/product/composer-queue.md`) gets no composer,
   whatever the switch says.
 
+The iOS app has no switch and differs in when the composer shows (see "In the iOS app" below).
+
 **The conversation view still takes typing directly** with the composer on: answering an agent's menus, permission prompts and
 questions still happens there. While the archive view covers the conversation view, the composer is covered with it and takes
 nothing.
@@ -189,8 +191,8 @@ element:
 A mark that shows, revealed or not hidden at all, is in the secondary colour where it is a heading's `#`s or underline,
 a list item's mark, an emphasis, strikethrough, code, subscript (`~`) or superscript (`^`) mark, a hard break's
 backslash, an autolink's angle brackets, or a table's pipes and delimiter row. A mark inside a link or an image is in
-the link colour instead: a link's brackets and its target, title or label, and
-an image's marks and source. Inside a quote everything takes the quote's secondary colour, a link's, an image's
+the link colour instead, on the desktop and in the iOS app alike: a link's brackets and its target, title or label, and
+an image's marks and source. Inside a quote everything takes the quote's secondary colour, on both, a link's, an image's
 or an address's text and marks still underlined. Outside a quote, an escape's backslash and a revealed rule's `---` are
 in the text's colour, as is a lone `>`, `#` or `-` before its space is typed, which is not a mark yet. A revealed mark
 keeps its element's weight and italic.
@@ -398,3 +400,126 @@ the end of the composer's text, on a line of its own: after a line break where t
 composer holding only whitespace is replaced. A caret at the end of the composer's text, an empty one included, moves to
 the end of what is written, so the user goes on typing under it; a caret elsewhere stays where it was. It is written
 also while the composer is not on screen, and is there when it next shows.
+
+## In the iOS app
+
+The iOS app's composer puts messages on the same queue and follows this doc and `docs/product/composer-queue.md`, with
+these differences:
+
+- **When it shows**: the composer sits below the conversation view for a session with a process and for an
+  interrupted session whose daemon keeps a composer queue. The composer holds the queue controls. An archived session
+  shows read-only history.
+- **The "kept as a new message" toast** (see "Editing a queued message") waits until the app is active and no error
+  alert is showing, then a short moment (about 1.5 seconds), instead of waiting for the window to be attended.
+- **A queued message changed elsewhere to content the app cannot read** while it is edited keeps its current mode, as
+  one the app can read does: the app never puts back When idle, which could send content it could not check, so a
+  message held as Manual for the edit stays Manual until someone chooses its mode or sends it.
+- **Against a daemon that predates the queue** the composer stays, for a session with a process: each message is sent
+  at once, as `send_message` sends one, a lone slash command as `send_command` sends one where the agent takes slash
+  commands, with no queue, no When to send and no note on the session's state.
+- **Attaching** uses the **Attach** menu for the photo library (up to 10 photos at a time), the camera and Files.
+  The **Paste** button is enabled only when the clipboard holds an image. Tapping it requests the image,
+  and iOS may ask for permission to paste. Image actions appear when the agent takes images
+  or the daemon takes files. The Files option requires a daemon that takes files. The menu also offers terminal
+  shortcuts when available and disappears when it has no actions.
+  In messages and written answers, the field’s Paste command also accepts images when the clipboard has
+  neither a usable composer clip nor text. Pasted images appear in clipboard order. The caret moves past a
+  space after each image, reusing a space already there and leaving line breaks intact. An image in
+  a format other than PNG, JPEG, GIF or WebP is converted before it is attached, to JPEG from the library or the camera
+  and to PNG from the clipboard. A file starts going to the daemon as soon as it is attached, two files and two images
+  at a time on a connection, its chip placed at the caret (at the end of the text where the field is not on screen or a
+  message is on its way), showing a ring of how much has arrived while it is on its way. A file whose chip is deleted
+  stays, as on the desktop, its upload going on; once a message is sent or a queued message saved without its chip,
+  it is dropped and its upload stopped, and one refused while its chip is not in the text leaves without a word. An
+  image past the tenth of a message goes as a file named by its path, where the daemon takes files, rather than
+  holding the send back.
+- **The editor** renders Markdown as it is typed and holds chips as above. Quote rules (up to three), list
+  markers, task boxes, thematic breaks and code backgrounds follow the laid-out lines as the text wraps and scrolls.
+  Sizes follow Dynamic Type. The field clips at its edge, so a number cannot reach out of its column as on the desktop:
+  a list's column widens by as much as its longest number needs past it, from two digits in practice, for the whole list
+  and for what is nested in it, by the desktop's rule otherwise. Hidden fences and setext underlines keep their source
+  line breaks with their height collapsed. Other differences from the desktop remain: a pasted U+2028, U+2029 or U+0085
+  is drawn as a line break, though Markdown reads it as part of its line, where on the desktop it depends on the browser
+  engine: in WebKit (the macOS app, Safari) U+2028 and U+2029 break the line and U+0085 does not; in Chromium (the
+  Windows app, Chrome, Edge) none does; HTML blocks and link reference definitions are read as paragraphs, so text in
+  them is styled as Markdown, a line after an HTML block starts its own block (a list item, a quote), and a definition's
+  label is drawn as a link with its brackets hidden and its target is in the link colour only where it is a bare address
+  or an autolink (an autolink's address alone), where the desktop shows the definition as typed, its label, brackets
+  included, and its title in the text's colour, its `:` in the secondary colour and its target, `<…>` included, in the
+  link colour; Tab and Shift+Tab move list items only from a hardware keyboard, and outside a list item are the system's
+  own; on a quote line inside a list item (`- b` then `  > c`), Tab and Shift+Tab move the item's lines with the quote's
+  mark staying at the item's text, where the desktop moves the quote's text and leaves the mark where it was; a chip
+  shows a generic document glyph for a file rather than its type icon, and a ring rather than a spinner while its file
+  is on its way. A tap on an image or file chip opens it in the file viewer in a sheet, without raising the keyboard,
+  keyboard focus going back to the field as it closes; there is no shortcut for it. Undo is the system's and works as on
+  the desktop, except that a file removed for good (with VoiceOver's Remove or Cancel, or refused on its way while its
+  chip is in the text) starts the history afresh. Copying and pasting chips works as on the desktop between the app's
+  composers of sessions on the same host of the same device; anywhere else the paste takes the plain text. VoiceOver
+  reads the field's text with each chip by its name, and is told the chip beside the caret as on the desktop; in place
+  of the shortcut, its actions on the field offer **Open** for an image or file chip beside the caret whose file has
+  arrived, and **Remove**, or **Cancel** while its file is on its way.
+- **The @ picker and the skill picker** float above the composer, each list that has rows under its heading, the first
+  row marked; a tap picks a row, Return picks the first, and a close button dismisses the picker until the mention is
+  typed again.
+  They offer what the desktop's offer, in its order (see `docs/product/composer-mentions-and-skills.md`): the sessions,
+  each row naming where the session is, then the files, led inside a folder by that folder itself with its
+  **This folder** note.
+- **Queued messages** are listed with their chips in place, display only. Edit is unavailable only for a message with a
+  kind of segment or mention the app does not know; it can still be sent now, moved, given a mode and withdrawn, and
+  the app never sends it back changed. While the save of an edit is on its way, Edit is also unavailable on the other
+  messages, as Cancel is on the edit, until the save's answer ends or keeps the edit.
+- **Transfer to** lists each session by its title, without its agent's mark, over a second line naming its agent and
+  account, which also tells sessions sharing a title apart; VoiceOver reads both.
+- **Sending**: no key sends; Return starts a new line (continuing a list or a quote as on the desktop), and the field
+  grows to five lines, fewer where the view the
+  composer is in is short (a phone on its side with the keyboard up, the largest text sizes), so the composer stays on
+  screen and the conversation keeps a row above it wherever the composer at its least (one line of text, the action
+  row and any queue count, edit label or line of notices above the field) leaves that room.
+  An interrupted session's "Not running" card keeps
+  its place over the terminal. It shows its sentence and Resume on one row where space is tight. Where neither form
+  fits while the keyboard is up (a phone on its side) it steps
+  aside, the composer's note saying the session is not running, until the keyboard is lowered. With the keyboard down
+  it always shows, on one row at least. While the session is working,
+  **Stop** interrupts its turn (see "Who can interrupt a turn" in
+  `docs/product/interrupting-turns.md`).
+- **A refused send** — Send, Add to queue, or a message sent at once to a daemon without the queue — leaves everything
+  in the editor and shows the refusal in place above the field, said once by VoiceOver, until it is dismissed or the
+  text changes, instead of an error alert. A refused Save, and a failure of a queued message's actions or of When to
+  send, raise the error alert as above.
+- **Notices about the session**: the notices the daemon sends about it, other than standing ones, show in place above
+  the field, one per code, each until it is withdrawn or dismissed. A notice that hands back text the user
+  would otherwise lose, such as the draft of `draft_discarded` or `message_sent_with_draft`, raises the error alert
+  instead, as on the desktop: it names the session, shows the text under its label with **Copy**, and waits to be
+  acknowledged, several one after another. Still in place are a notice about a message back in the queue, which keeps
+  its text on its row, and `message_not_taken` and `message_not_delivered`, which the daemon withdraws when the
+  message turns out to have been sent. A failure notice, or a warning to acknowledge (see "Notices to acknowledge" in
+  `docs/product/error-alerts.md`), about a session that shows no
+  composer, such as `queued_message_discarded` for an archived session, raises the error alert. Any other notice about such a session shows as a toast titled with where the session
+  is — its project, or the console whose console session it is — with the notice under it, and dismisses itself after
+  about 5 seconds; it is not kept for the composer, and the notice being withdrawn later does not take a toast already
+  shown away.
+- **When the agent waits for an answer**, VoiceOver announces the prompt and the Send button's hint directs the
+  user to the conversation view. The composer reserves no visible row for this reminder.
+- **The queue button** shows the count above the field or, when height is tight, among the toolbar controls.
+  VoiceOver announces count changes. The sheet lists messages in queue order with up to two lines of preview,
+  collapsing whitespace only in the preview. Tap the preview or choose **View** to read the original. **Send now**
+  sits beside the preview. **Withdraw** is in the message menu and remains available during delivery until the
+  daemon refuses it. With multiple messages, drag the native handles or choose **Move earlier** or **Move later**.
+  Each move updates the session's queue for all clients. Edit returns to the composer. The sheet closes when the queue
+  empties. After Send now, Withdraw or Transfer to, VoiceOver moves to the menu of the row now in its place,
+  the preceding row's menu if it was last, or the field when the queue empties.
+  **Hide keyboard** is reachable by VoiceOver and Switch Control.
+  The notes and notices above the field scroll within their share of a short view.
+- **The editor** fills the width of a single card above a row of controls. Opening the keyboard or changing
+  the available actions leaves the field's width unchanged. The attachment menu and send mode start the row.
+  Image paste and **Hide keyboard** appear near the trailing end when available. **Send** or **Add to queue**
+  ends the row. During a queue edit, **Cancel** replaces the mode menu and **Save** replaces the send action.
+  While the session is working, **Stop** takes the last spot when the draft is empty and sits beside the
+  primary action when there is a draft or a queue edit.
+- **Text from elsewhere**: **Quote** in the conversation view's editing menu writes into the composer, keyboard focus
+  going to the field; the app has no Quote into the terminal. The Files panel offers **Add as context** in a row's
+  menu, and the file viewer **Quote** in its More menu, only while the session selected in the sidebar is the panel's
+  project's and shows a composer; they write into that session's composer. The viewer's Quote opens the file's text in
+  a sheet where the part to quote is selected, then quoted with Quote in the sheet's toolbar or in the selection's
+  menu. After the viewer's Quote and Add as context, VoiceOver says that the text was added to the message, which is
+  out of view behind the panel.

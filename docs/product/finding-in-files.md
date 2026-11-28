@@ -10,9 +10,9 @@ Simplified Chinese, so that it is never named like Find in file.
 
 ## Opening it
 
-- **The Find in files button**, an icon button in the Files panel's tab row after the file-name filter toggle,
-  in the Files mode only (see "Opening a project's files" in `docs/product/project-pane.md`), searches the whole
-  project.
+- **The Find in files button** searches the whole project. On desktop it is an icon button in the Files panel's tab
+  row after the file-name filter toggle, in Files mode only. On iOS it precedes More actions in both Files and
+  Changes (see "Opening a project's files" in `docs/product/project-pane.md`).
 - **The Find in files shortcut**, `Shift+Cmd+F` on a Mac and `Ctrl+Shift+F` elsewhere unless the user has changed it
   (see `docs/product/keyboard-shortcuts.md`), searches the whole project of the Files panel on screen, docked or
   floating in, from anywhere in the window but while a dialog or a menu is open. In the Git mode it switches the panel to the Files mode first. With no Files

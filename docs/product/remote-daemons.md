@@ -10,7 +10,8 @@ the **main window**. The remote devices the owner has saved are listed, added an
 **Remote devices page** (see `docs/product/remote-devices-page.md`). How the application signs in to a remote device
 is in `docs/product/signing-in-to-remote-daemons.md`, and the key of its own it can add there in
 `docs/product/this-computers-key-on-remote-hosts.md`. What reaching a daemon over SSH means for its security is in
-`docs/product/who-can-reach-the-daemon.md`. A browser has none of this.
+`docs/product/who-can-reach-the-daemon.md`. A browser has none of this. The iOS app keeps saved remote
+daemons of its own, its devices, described in `docs/product/remote-devices-in-the-ios-app.md`.
 
 ## One window per daemon
 

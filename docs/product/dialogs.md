@@ -28,6 +28,13 @@ warning modal too, with a consequence line in its body, though it is not destruc
 one and keyboard focus starts on it (see "Unbinding a session from the window" in
 `docs/product/changing-session-owners.md`).
 
+In the iOS app a confirmation with choices or a list is a sheet, with its cancelling and its confirming button in the
+navigation bar. The confirming button is red where it is drawn in the danger colour here: removing a project, deleting a
+session, deleting all archived sessions, stopping a process, and archiving while an option that deletes is ticked. The
+sheet opens at half the screen on an iPhone and can be pulled up to its full height, and opens at its full height on an
+iPad, except in a window too narrow for the iPad's columns, which follows the iPhone, and at the accessibility text
+sizes, which always take the full height.
+
 ## Where keyboard focus starts in a confirmation
 
 A confirmation opens with keyboard focus on its confirm button, so Enter confirms at once (the rule every dialog's

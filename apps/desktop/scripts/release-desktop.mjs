@@ -17,6 +17,12 @@ const SCHEMA_DIRECTORY = "contracts/protocol";
 const SNAPSHOT_DIRECTORY = `${SCHEMA_DIRECTORY}/released`;
 const SNAPSHOT_RECORD = "release.json";
 const SCHEMA_SUFFIX = ".schema.json";
+// The iOS app's protocol baseline (`apps/ios/scripts/protocol-bindings.mjs`): the output schemas and record of the first
+// release of the current generation, and under `later/<version>/` those of each later release of it, which its bindings
+// are held to so that every release of the generation decodes.
+const IOS_BASELINE_DIRECTORY = "apps/ios/protocol-baseline";
+const IOS_LATER_DIRECTORY = "later";
+const OUTPUT_SCHEMA_SUFFIX = `-output${SCHEMA_SUFFIX}`;
 const PROTOCOL_GUARD_TEST = "protocol::compatibility::the_schema_only_grows_since_the_last_release";
 // Before any earlier release series has a stable tag, the daemon adopts holders of any older build.
 const INITIAL_HOLDER_FLOOR = "0.0.0";
@@ -44,7 +50,11 @@ export function versionFiles(root, version) {
 }
 
 // Refreshes the snapshot of the protocol schema to what `version` carries: the current schema files, and a record of
-// the version and of the protocol generation they state.
+// the version and of the protocol generation they state. The iOS app's protocol baseline takes the output schemas and
+// the record too: when `version` is the first release of its generation (the previous snapshot's is lower, or there is
+// none), as the baseline itself, emptying `later/` of the previous generation's releases; otherwise under
+// `later/<version>/`, since a type this release brought is new to the first release and the app must keep reading what
+// this release sends. Returns whether `version` was the first of its generation.
 export function refreshProtocolSnapshot(root, version) {
   const directory = path.join(root, SCHEMA_DIRECTORY);
   const names = readdirSync(directory, { withFileTypes: true }).filter((entry) => entry.isFile() && entry.name.endsWith(SCHEMA_SUFFIX)).map((entry) => entry.name).sort();
@@ -54,10 +64,28 @@ export function refreshProtocolSnapshot(root, version) {
   const [generation] = generations;
   if (generations.size !== 1 || !Number.isInteger(generation)) throw new Error(`The schema files in ${SCHEMA_DIRECTORY} do not state one protocol generation.`);
   const snapshot = path.join(root, SNAPSHOT_DIRECTORY);
-  mkdirSync(snapshot, { recursive: true });
-  for (const entry of readdirSync(snapshot)) if (entry.endsWith(SCHEMA_SUFFIX)) rmSync(path.join(snapshot, entry));
-  names.forEach((name, index) => writeFileSync(path.join(snapshot, name), texts[index]));
-  writeFileSync(path.join(snapshot, SNAPSHOT_RECORD), `${JSON.stringify({ version, generation }, null, 2)}\n`);
+  const recordPath = path.join(snapshot, SNAPSHOT_RECORD);
+  const previous = existsSync(recordPath) ? JSON.parse(readFileSync(recordPath, "utf8")).generation : undefined;
+  const record = `${JSON.stringify({ version, generation }, null, 2)}\n`;
+  const write = (directory, only) => {
+    mkdirSync(directory, { recursive: true });
+    for (const entry of readdirSync(directory)) if (entry.endsWith(SCHEMA_SUFFIX)) rmSync(path.join(directory, entry));
+    names.forEach((name, index) => { if (only(name)) writeFileSync(path.join(directory, name), texts[index]); });
+    writeFileSync(path.join(directory, SNAPSHOT_RECORD), record);
+  };
+  write(snapshot, () => true);
+  const firstOfGeneration = !Number.isInteger(previous) || previous < generation;
+  const baseline = path.join(root, IOS_BASELINE_DIRECTORY);
+  const output = (name) => name.endsWith(OUTPUT_SCHEMA_SUFFIX);
+  if (firstOfGeneration) {
+    write(baseline, output);
+    rmSync(path.join(baseline, IOS_LATER_DIRECTORY), { recursive: true, force: true });
+  } else {
+    const later = path.join(baseline, IOS_LATER_DIRECTORY, version);
+    rmSync(later, { recursive: true, force: true });
+    write(later, output);
+  }
+  return firstOfGeneration;
 }
 
 // Only tags on origin have been released. A failed push can leave an unpublished local tag.
@@ -181,11 +209,12 @@ export function releaseDesktop({ root, version, notes, platforms = parsePlatform
     const passed = [...(guard ?? "").matchAll(/^test result: ok\. (\d+) passed/gm)].reduce((sum, match) => sum + Number(match[1]), 0);
     if (passed !== 1) throw new Error(`${PROTOCOL_GUARD_TEST} did not run exactly once (${passed} tests passed): the daemon test was renamed or moved, so the protocol compatibility guard did not check the release.`);
     refreshProtocolSnapshot(worktree, version);
-    command(worktree, "git", ["add", "--all", "--", ...VERSION_FILES, SNAPSHOT_DIRECTORY]);
-    // The version files, and nothing but the snapshot besides them: it is staged whole, so a file it did not change is
-    // not listed.
+    const snapshots = [SNAPSHOT_DIRECTORY, IOS_BASELINE_DIRECTORY];
+    command(worktree, "git", ["add", "--all", "--", ...VERSION_FILES, ...snapshots]);
+    // The version files, and nothing but the snapshots besides them: each is staged whole, so a file it did not change
+    // is not listed.
     const staged = gitChecked(worktree, "diff", "--cached", "--name-only").split("\n");
-    if (!VERSION_FILES.every((file) => staged.includes(file)) || !staged.every((file) => VERSION_FILES.includes(file) || file.startsWith(`${SNAPSHOT_DIRECTORY}/`))) {
+    if (!VERSION_FILES.every((file) => staged.includes(file)) || !staged.every((file) => VERSION_FILES.includes(file) || snapshots.some((directory) => file.startsWith(`${directory}/`)))) {
       throw new Error("The staged files differ from the three version files and the protocol snapshot. Inspect the release worktree.");
     }
     command(worktree, "git", ["commit", "-m", `chore(desktop): release ${version}`]);

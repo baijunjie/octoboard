@@ -88,10 +88,12 @@ call for are dispatched as the workflow, their skills and the rules below say, a
 
 - Do not add `--no-verify`, set skip environment variables (such as `REVERT_GATE_SKIP`), or change the hook
   configuration to get around the repository's checks or Octoboard's revert gate.
-- Run Rust and UI tests, clippy and the Windows cross-check only through the package scripts, never `cargo test`,
-  `cargo clippy` or `vitest` directly: `pnpm test:rust [cargo arguments]`, `pnpm clippy:rust`, `pnpm check:windows`,
-  `pnpm --filter @octoboard/ui test [<file>]`, `pnpm --filter @octoboard/ui test:related <files>` and
-  `pnpm --filter @octoboard/ui test:app`. They wait for the machine-wide heavy-step slot `pnpm verify` uses
+- Run Rust, UI and iOS tests and builds, clippy and the Windows cross-check only through the package scripts, never
+  `cargo test`, `cargo clippy`, `vitest` or `xcodebuild` directly: `pnpm test:rust [cargo arguments]`,
+  `pnpm clippy:rust`, `pnpm check:windows`, `pnpm --filter @octoboard/ui test [<file>]`,
+  `pnpm --filter @octoboard/ui test:related <files>`, `pnpm --filter @octoboard/ui test:app`,
+  `pnpm --filter @octoboard/ios build`, `pnpm --filter @octoboard/ios test`, `pnpm --filter @octoboard/ios test:ui`
+  and `pnpm --filter @octoboard/ios test:packages`. They wait for the machine-wide heavy-step slot `pnpm verify` uses
   (`scripts/verify/heavy.mjs`), so sessions testing at once queue instead of running the machine out of memory; a wait
   message names what holds the slot. The wait can take minutes, so run them with a long timeout or in the background.
   A UI run that names at most eight test files (`pnpm --filter @octoboard/ui test <files>`) runs at once instead, so

@@ -29,11 +29,41 @@ Outside Settings:
 - the project focus mode's switch that lists all of a project's sessions together (see "A project's focus mode" in
   `docs/product/focus-mode.md`).
 
-The language is not among them: it is the daemon's (see "The language the daemon holds" in
+On desktop and web, the language is the daemon's (see "The language the daemon holds" in
 `docs/product/language.md`). Nor are the desktop application's own choices that only its main window offers — Keep
 running in the background, Show menu bar icon, and its automatic update check and update channel — which are one for
 the whole application. A window's layout — which panes show, their widths, the composer's height, the split of a
 content search — is each window's too, by the rule in "One window per daemon" in `docs/product/remote-daemons.md`.
+
+On iOS, choose **Settings > General > Language** or **Settings > Security > App lock**. **Appearance** holds the phone's theme, accent
+color, Markdown document style and conversation font size. The phone keeps these values in its app preferences and
+applies them across all remote devices.
+
+**App lock** is off by default (see "App lock on iOS" below).
+
+## App lock on iOS
+
+With **App lock** on, opening the app or returning to it from the background asks for Face ID, Touch ID or the device
+passcode, as the switch's footer explains in either position. The app locks as it goes to the background; turning the
+switch on locks nothing until then. If authentication fails or is cancelled, tap **Unlock** to try again. When device
+authentication is unavailable, the footer asks you to set a device passcode, and the app neither locks nor is covered.
+
+**The app's content is also covered whenever the app is not active**: in the app switcher, under the notification center
+and under a system prompt, such as Face ID or a permission request. The system's thumbnail of the app shows the cover
+too. With App lock off, nothing is covered.
+
+- **Covering does not lock.** Whatever makes the app inactive for a moment covers it and does not lock it. Coming back
+  without having gone to the background asks for nothing: the cover goes at once, and focus and typed text are kept. An
+  unfinished input-method composition, such as pinyin not yet chosen, is kept as the letters typed.
+- **What it shows**: only the lock icon, where the lock screen has it. The app's name and the **Unlock** button appear
+  only once the app is locked and in front again, without moving the icon. The cover and the lock screen follow the
+  app's own theme, and **Unlock** its accent color. The lock screen scrolls when the largest text does not fit.
+- **What it covers**: everything of the app, including sheets, alerts, the in-app browser and an iPad window of any
+  size. The on-screen keyboard goes away with the cover up and comes back after it.
+- **Beside another app on iPad**, the window is not covered while the other app is in use.
+- **VoiceOver** does not announce the cover and does not reach what is under it.
+
+A terminal keeps its size while the app is inactive, so the keyboard going away under the cover does not resize it.
 
 ## One copy per window
 

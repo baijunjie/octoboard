@@ -38,6 +38,10 @@ away.
   below: one panel floats over the conversation view" in `docs/product/right-pane-panels.md`). The Questions card over
   its top does not keep the user from looking at it (see "Where the card shows" in `docs/product/questions-card.md`).
 
+On iOS, **Settings > General > Notifications** opens system settings for this app. The app continues tracking waiting
+sessions even when notifications are disabled. See "In the iOS app"
+in `docs/product/notification-settings.md`.
+
 ## Choosing one
 
 **A click on the notification brings forward the window that raised it and opens that session there**, as choosing it

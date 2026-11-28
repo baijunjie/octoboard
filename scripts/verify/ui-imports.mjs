@@ -48,6 +48,20 @@ function exportedFile(root, exported, specifier, importer) {
 // resolved to a file there throws, naming the specifier and its importer: an unknown input must never select fewer
 // checks than it should, and a module this cannot follow would silently do that.
 export function importsFromUi(root, directory) {
+  return followImports(root, sourcesUnder(path.join(root, directory)));
+}
+
+// The UI modules `entries` (repository-relative paths of files in the UI package) and every module of the package they
+// import in turn, as sorted repository-relative paths: what a script that executes those modules reads (the iOS app's
+// settings search parity test runs `settingsSearch.ts` with its whole import closure).
+export function uiImportClosure(root, entries) {
+  const files = entries.map((entry) => path.join(root, entry));
+  for (const file of files) if (!isFile(file)) throw new Error(`ui-imports: ${path.relative(root, file)} is not a file`);
+  return [...new Set([...entries, ...followImports(root, files)])].sort();
+}
+
+// The files of the UI package that `sources` import, with what those import in turn (see `importsFromUi`).
+function followImports(root, sources) {
   const manifest = path.join(root, UI_PACKAGE, "package.json");
   const exported = existsSync(manifest) ? (JSON.parse(readFileSync(manifest, "utf8")).exports ?? {}) : {};
   const uiRoot = path.join(root, UI_PACKAGE) + path.sep;
@@ -72,6 +86,6 @@ export function importsFromUi(root, directory) {
       if (SOURCE.test(resolved)) visit(resolved);
     }
   };
-  for (const source of sourcesUnder(path.join(root, directory))) visit(source);
+  for (const source of sources) visit(source);
   return [...seen].map((file) => path.relative(root, file).split(path.sep).join("/")).sort();
 }

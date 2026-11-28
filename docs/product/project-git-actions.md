@@ -100,6 +100,14 @@ confirmation whose project has been removed meanwhile is dropped. An open one wh
 word; where keyboard focus then has nowhere to return to, it goes where it goes when the last error alert is
 acknowledged with nowhere to return to (see "The error alert" in `docs/product/error-alerts.md`).
 
+### In the iOS app
+
+The confirmation is the system's alert, over the device's screen. It closes as it is answered: the merge runs in the
+background, once at a time per project, and a refusal, a conflict included, is said in the app's error alert, after
+which the pull can be chosen again. It is held while anything else is up over the window, and dropped, whether held or
+open, when the connection is lost, the project is removed or its current branch changes. **Restore file changes** asks
+in the same way, on the project's row, and closes as it is answered too.
+
 ### When a pull is refused
 
 Nothing is pulled when the pull is refused, and a refusal is an error alert titled that the branch could not be

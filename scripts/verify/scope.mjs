@@ -8,11 +8,12 @@
 // `daemon` and `native` are the two Rust crates, which the Rust steps always check together (one
 // `cargo test --workspace`, one feature set), so selecting either selects both Rust steps. `daemon` also
 // runs the `node:test` files beside the JavaScript the daemon compiles in (`apps/daemon/src/**/*.test.mjs`),
-// which its own rule selects with the rest of the crate's directory.
+// which its own rule selects with the rest of the crate's directory. `ios` is the iOS app. `push` is the push
+// service, which has no manifest: it depends on nothing.
 
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { importsFromUi } from "./ui-imports.mjs";
+import { importsFromUi, uiImportClosure } from "./ui-imports.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
@@ -88,8 +89,15 @@ export const WIRE_PROTOCOL = ["apps/daemon/src/protocol/", "packages/ui/src/prot
 
 // The protocol schema, `contracts/protocol/*.schema.json`, is written by a daemon test from the Rust types
 // (`protocol/schema.rs`), which fails when it is stale; `contracts/protocol/released/` is the snapshot of the last
-// release that the daemon's compatibility guard (`protocol/compatibility/`) compares it with. Nothing else reads it yet.
+// release that the daemon's compatibility guard (`protocol/compatibility/`) compares it with. The iOS
+// app's wire types (`apps/ios/Packages/OctoboardKit/Sources/OctoboardProtocol/*.generated.swift`) are generated from it,
+// holding them to every release of the generation, whose snapshots the app keeps in `apps/ios/protocol-baseline/`
+// (selected by the app's own rule); nothing is compared while the schema's generation is ahead of every release, and
+// a test of the app's scripts fails when they are stale.
 export const PROTOCOL_SCHEMA = ["contracts/"];
+
+// The signing vectors of the push contract, which a test of the push service holds its own signatures to.
+export const PUSH_READS_CONTRACT = ["contracts/push/v1-vectors.json"];
 
 // Markdown the daemon reads with `include_str!`, which the daemon rule's Markdown exclusion would otherwise leave
 // unchecked: the agent instructions compiled into the compatibility sources, the built-in orchestration plugin's skill,
@@ -149,8 +157,109 @@ export const UI_READS_DAEMON = ["apps/daemon/src/providers/", "apps/daemon/testd
 // A UI module (`settings/AboutSection.tsx`) inlines the app icon into the UI bundle, and so into the preview of the app
 // the website ships.
 export const UI_IMPORTS_NATIVE = ["apps/desktop/src-tauri/icons/128x128.png"];
+// The desktop's settings search index, which a test of the iOS app's scripts runs.
+export const IOS_SETTINGS_SEARCH = "packages/ui/src/settings/settingsSearch.ts";
+// The desktop's session status glyph, which the iOS app's generator renders for each status into the app's glyphs.
+export const IOS_STATUS_GLYPHS = "packages/ui/src/components/status/StatusIcon.tsx";
+// The desktop's session status order and shown statuses, which a test of the iOS app's scripts runs the app's case
+// table through (`session-order.test.mjs`).
+export const IOS_SESSION_ORDER = ["packages/ui/src/sessions/order.ts", "packages/ui/src/sessions/sessionStatus.ts"];
+// The desktop's calculation of a session's context use, which generates the case table of the iOS app's port
+// (`context-usage-cases.mjs`), held to a fresh run by a test of its scripts (`context-usage-cases.test.mjs`).
+export const IOS_CONTEXT_USAGE = "packages/ui/src/sessions/contextUsage.ts";
+// What the desktop draws and says of an account's usage in a picker, which generates the case table of the iOS app's port
+// (`apps/ios/scripts/account-usage-cases.mjs`), held to a fresh run by a test of the app's scripts
+// (`account-usage-cases.test.mjs`).
+export const IOS_ACCOUNT_USAGE = ["packages/ui/src/quota/accountUsage.tsx", "packages/ui/src/accounts/quotaFormat.ts"];
+// The desktop composer's live Markdown, which the iOS app's generator runs, with `@lezer/markdown` as it configures it,
+// into the case table of the app's Markdown ports (`markdown-cases.mjs`), and a test of its scripts holds that table to
+// (`markdown-cases.test.mjs`). A new version of the parser changes the lock file, which selects the app's scripts too.
+export const IOS_LIVE_MARKDOWN = "packages/ui/src/composer/editor/liveMarkdown.ts";
+// The order the desktop writes a session's messages in and the time it shows a wait to end at, which generate the iOS app's
+// case table of them (`apps/ios/scripts/queue-cases.mjs`), held to a fresh run by a test of the app's scripts
+// (`queue-cases.test.mjs`).
+export const IOS_MESSAGE_QUEUE = ["packages/ui/src/composer/writeOrder.ts", "packages/ui/src/store/boxWaits.ts"];
+// The desktop's web addresses in a terminal, which generate the case table of the iOS app's port
+// (`apps/ios/scripts/terminal-link-cases.mjs`), held to a fresh run by a test of the app's scripts
+// (`terminal-link-cases.test.mjs`).
+export const IOS_TERMINAL_LINKS = "packages/ui/src/terminal/links/terminalLinks.ts";
+// The desktop's Markdown in short texts and in descriptions, run the same way into the case table of the app's port
+// (`text-markdown-cases.mjs`, `text-markdown-cases.test.mjs`).
+export const IOS_TEXT_MARKDOWN = ["packages/ui/src/format/textMarkdown.ts", "packages/ui/src/viewer/markdown/documentPlugins.ts"];
+// The desktop's failure classification and issue report, which generate the iOS app's case tables
+// (`apps/ios/scripts/error-cases.mjs`), held to a fresh run by a test of the app's scripts (`error-cases.test.mjs`).
+export const IOS_ERROR_PORTS = [
+  "packages/ui/src/errors/errorRecovery.ts",
+  "packages/ui/src/errors/issueReport.ts",
+  "packages/ui/src/errors/errorText.ts",
+  "packages/ui/src/errors/codedError.ts",
+  "packages/ui/src/errors/codes.ts",
+];
+// The iOS app's generator (`apps/ios/scripts/generate.mjs`) loads the UI's catalogs, with what they import (the providers'
+// modules, the application configuration's reader and the platform words), and the providers' marks and colours, and resolves
+// HeroUI's theme, whose accent the app takes, through the UI's manifest. Its copies of the viewer's code palettes, diff
+// fills and image types (`apps/ios/scripts/code-theme.mjs`) are held to the viewer's modules, and to the Shiki themes the
+// UI's manifest pins, by a test of its scripts. Its session status glyphs (`apps/ios/scripts/status-glyphs.mjs`) are
+// rendered from the desktop's `StatusIcon`, executing every module it imports, and read the stylesheets declaring their
+// animations and colour tokens.
+export const IOS_READS_UI = [...new Set([
+  "packages/ui/package.json",
+  "packages/ui/src/appConfig.ts",
+  // The generator reads the daemon codes' records (`errors/codes.ts`: fixed words, variants, the params naming an
+  // account, nesting) into `DaemonCodes.json`, executing what that module imports.
+  "packages/ui/src/agents/conversationId.ts",
+  "packages/ui/src/agents/providers.ts",
+  "packages/ui/src/errors/causes.ts",
+  "packages/ui/src/errors/codedError.ts",
+  "packages/ui/src/errors/codes.ts",
+  "packages/ui/src/i18n/catalog.ts",
+  "packages/ui/src/i18n/isolate.ts",
+  "packages/ui/src/i18n/languages.ts",
+  "packages/ui/src/i18n/platformTerms.ts",
+  "packages/ui/src/i18n/messages/",
+  "packages/ui/src/providers/",
+  "packages/ui/src/viewer/code/codeTheme.ts",
+  "packages/ui/src/viewer/content.ts",
+  // The iOS app's settings search index is checked against the desktop's (`settings-search-index.test.mjs`), which
+  // executes `settingsSearch.ts` with every module it imports.
+  ...uiImportClosure(root, [IOS_SETTINGS_SEARCH]),
+  ...uiImportClosure(root, [IOS_STATUS_GLYPHS]),
+  ...uiImportClosure(root, IOS_SESSION_ORDER),
+  ...uiImportClosure(root, [IOS_CONTEXT_USAGE]),
+  ...uiImportClosure(root, IOS_ACCOUNT_USAGE),
+  ...uiImportClosure(root, [IOS_LIVE_MARKDOWN, "packages/ui/src/composer/editor/listEditing.ts"]),
+  "packages/ui/src/composer/editor/composerEditor.css",
+  ...uiImportClosure(root, IOS_TEXT_MARKDOWN),
+  ...uiImportClosure(root, IOS_ERROR_PORTS),
+  ...uiImportClosure(root, IOS_MESSAGE_QUEUE),
+  ...uiImportClosure(root, [IOS_TERMINAL_LINKS]),
+  "packages/ui/src/style.css",
+  "packages/ui/src/components/status/statusGlyphs.css",
+  "packages/ui/src/primitives/Spinner.css",
+  "packages/ui/src/styles/surfaces.css",
+  "packages/ui/src/styles/palette.css",
+])];
+// The same generator maps language tags to Apple's localization identifiers with the desktop scripts' function, which a
+// test of the app's scripts (`apple-localization.test.mjs`) also holds the app's own copy to.
+// The protocol generator orders the release snapshots of its baseline with the release scripts' version order.
+export const IOS_IMPORTS_DESKTOP = ["apps/desktop/scripts/native-localizations.mjs", "apps/desktop/scripts/release-manifest.mjs"];
+// The app's project takes the desktop application's icon, and a Swift test holds the app's copies of the commands that
+// change a remote user's authorized keys to the desktop application's (`AuthorizedKeysParityTests`). Another runs the case
+// table of the loopback addresses both forward (`LoopbackAddressCasesTests`).
+export const IOS_READS_NATIVE = ["apps/desktop/src-tauri/icons/AppIcon.icon/", "apps/desktop/src-tauri/src/remote/authorized_keys.rs", "apps/desktop/src-tauri/testdata/loopback_address_cases.json"];
+// The brand lockup the app's generator cuts the launch screen's logo from (`apps/ios/scripts/launch-logo.mjs`), and what a
+// test of the app's scripts holds the launch screen's taglines to: the website's slogan in each language.
+export const IOS_READS_BRANDING = ["assets/branding/logo-brand-h.png"];
+export const IOS_READS_WEB = ["apps/web/i18n/locales/"];
+// The daemon's case tables a Swift test of the iOS app runs too (`ConnectorFieldCasesTests` the connector field cases,
+// `QueueTransferTests` the transfer scope cases, `OpeningAccountCasesTests` the opening account cases,
+// `ScheduledTasksTests` the blank prompt cases), each read by `#filePath` from the test's own source.
+export const IOS_READS_DAEMON = ["apps/daemon/testdata/session_title_cases.json", "apps/daemon/testdata/connector_field_cases.json", "apps/daemon/testdata/transfer_scope_cases.json", "apps/daemon/testdata/opening_account_cases.json", "apps/daemon/testdata/blank_prompt_cases.json"];
 // A verify test (`rerun.test.mjs`) reads the reporter that shares `REPORT_ENV` with `rerun.mjs`.
 export const VERIFY_READS_UI = ["packages/ui/src/test/failedFilesReporter.ts"];
+// A verify test (`scope.test.mjs`) imports the iOS app's status glyph generator, with what it imports, to hold
+// `IOS_READS_UI` to the UI sources it names.
+export const VERIFY_READS_IOS = ["apps/ios/scripts/status-glyphs.mjs", "apps/ios/scripts/brand-assets.mjs"];
 
 // The registered writes check (`registered-writes.mjs`), a step of every plan, holds each exception of the crates'
 // registrations to the product doc section that states it, so that document counts although it is Markdown under
@@ -158,11 +267,10 @@ export const VERIFY_READS_UI = ["packages/ui/src/test/failedFilesReporter.ts"];
 // check fails on a document an exception names that is not listed here.
 export const VERIFY_READS_DOCS = ["docs/product/launching-agents.md"];
 
-// The signing vectors of the push contract, which a test of the push service holds its own signatures to.
-export const PUSH_READS_CONTRACT = ["contracts/push/v1-vectors.json"];
-
-export const ALL_PACKAGES = ["verify", "ui", "web", "docs", "desktop", "daemon", "native", "push"];
-const JS_PACKAGES = ["verify", "ui", "web", "docs", "desktop", "push"];
+export const ALL_PACKAGES = ["verify", "ui", "web", "docs", "desktop", "daemon", "native", "ios", "push"];
+// The iOS app counts as a JavaScript package too: its generator and build scripts are linted, and the generator loads the
+// UI's modules through Vite.
+const JS_PACKAGES = ["verify", "ui", "web", "docs", "desktop", "ios", "push"];
 const RUST_PACKAGES = ["daemon", "native"];
 
 // `match` entries are a prefix (ending in "/"), an exact path or a RegExp. A source rule names its own
@@ -178,18 +286,18 @@ export const RULES = [
   { match: [notMarkdown("apps/web/")], consumers: ["web"], why: "the website" },
   // The docs' pages are Markdown the docs build reads, so its content directory is matched whole.
   { match: [notMarkdown("apps/docs/"), "apps/docs/src/content/"], consumers: ["docs"], why: "the documentation site, its Markdown pages included" },
-  { match: [notMarkdown("apps/push-worker/")], consumers: ["push"], why: "the push service" },
-  { match: PUSH_READS_CONTRACT, consumers: ["verify", "push"], why: "a test of the push service checks the shared signing vectors" },
   { match: [notMarkdown("apps/daemon/")], consumers: ["daemon"], why: "the daemon crate" },
   { match: [notMarkdown("apps/desktop/src-tauri/")], consumers: ["native"], why: "the desktop shell crate" },
   { match: ["apps/desktop/scripts/"], consumers: ["desktop"], why: "the desktop build and release scripts and their tests" },
+  { match: [notMarkdown("apps/ios/")], consumers: ["ios"], why: "the iOS app: its Swift sources, project manifest, String Catalog and scripts" },
+  { match: [notMarkdown("apps/push-worker/")], consumers: ["push"], why: "the push service" },
   { match: ["apps/desktop/package.json"], consumers: ["desktop", "native", "ui"], builds: ["ui"], why: "its scripts are the desktop scripts' commands, `tauri.conf.json` runs them as the shell's build commands, and its version is the application's, which the shell's build script checks and the UI's `vite.config.ts` builds in as the page's own version" },
 
   // Cargo features unify across workspace members, so a manifest of either crate changes how both build.
   { match: ["Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "rustfmt.toml", "clippy.toml", ".cargo/", /\/Cargo\.toml$/], consumers: RUST_PACKAGES, why: "the Cargo workspace, its feature set and toolchain are shared by both crates" },
   { match: ["pnpm-lock.yaml", "pnpm-workspace.yaml", "patches/", "eslint.config.mjs", "packages/ui/eslint.layers.mjs", "scripts/eslint/"], consumers: JS_PACKAGES, why: "dependency versions and the lint rules apply to every JavaScript package; the UI's layering blocks are spread into the root lint configuration, and the local rules in `scripts/eslint/` are loaded by it as plugins" },
   { match: ["package.json"], consumers: ALL_PACKAGES, why: "holds the scripts of every package, including `test:rust`, and the shared dev dependencies" },
-  { match: ["scripts/lib/git.mjs"], consumers: ["verify", "ui", "desktop"], why: "imported by `scripts/verify.mjs`, `scripts/hooks/*.mjs`, `scripts/verify/tree.mjs` and `scripts/lib/env.mjs` (so by the UI's `vite.config.ts` too), and by the desktop release publishing script" },
+  { match: ["scripts/lib/git.mjs"], consumers: ["verify", "ui", "desktop", "ios"], why: "imported by `scripts/verify.mjs`, `scripts/hooks/*.mjs`, `scripts/verify/tree.mjs` and `scripts/lib/env.mjs` (so by the UI's `vite.config.ts` too), by the desktop release publishing script, and by the iOS app's scripts" },
   { match: ["scripts/lib/env.mjs", "scripts/lib/env.d.mts"], consumers: ["verify", "ui", "desktop"], why: "imported by `scripts/verify/lock.mjs`, `packages/ui/vite.config.ts` (its declaration types that import) and the desktop release scripts" },
   { match: ["scripts/cargo.mjs"], consumers: ["verify", ...RUST_PACKAGES], why: "the command the Rust check steps run (and the Linux CI job), linted with the scripts" },
   { match: ["scripts/lib/windows-toolchain.mjs"], consumers: ["verify", "desktop", ...RUST_PACKAGES], why: "imported by `scripts/cargo.mjs`, which every Rust check step runs, and by the desktop release script, which checks the Windows cross-check's toolchain before preparing a version" },
@@ -213,7 +321,8 @@ export const RULES = [
   { match: DOCS_READS_DAEMON, consumers: ["verify", "daemon", "docs"], why: "a docs test reads the uninstall command's quoted facts and the one-letter options the docs list, which daemon tests hold to the source" },
   { match: DOCS_READS_NATIVE, consumers: ["verify", "native", "docs"], why: "a docs test reads the desktop application's identifier, installer hooks and quoted paths" },
   { match: WIRE_PROTOCOL, consumers: ["verify", "ui", "daemon"], why: "the wire protocol is kept in step across the daemon and the UI: the UI reads the generated types, which the daemon writes from its own, and a UI test (`daemonCodes.test.ts`) reads the daemon's code registry from `protocol/codes.rs`" },
-  { match: PROTOCOL_SCHEMA, consumers: ["verify", "daemon"], why: "the protocol schema is written by a daemon test from the daemon's types, and the same test fails when it is stale; the compatibility guard reads it and its release snapshot" },
+  { match: PROTOCOL_SCHEMA, consumers: ["verify", "daemon", "ios"], why: "the protocol schema is written by a daemon test from the daemon's types, and the same test fails when it is stale; the compatibility guard reads it and its release snapshot; the iOS app's wire types are generated from it, and a test of the app's scripts fails when they are stale" },
+  { match: PUSH_READS_CONTRACT, consumers: ["verify", "push"], why: "a test of the push service checks the shared signing vectors" },
   { match: DESKTOP_CONTRACT, consumers: ["verify", "ui", "native"], why: "the UI side of the contract with the desktop shell" },
   { match: SWEEP_SHARED, consumers: ["verify", "ui"], why: "the UI's gallery sweep, which its tests run, imports it" },
   { match: DAEMON_READS_UI, consumers: ["verify", "ui", "daemon"], why: "a daemon test parses it" },
@@ -229,7 +338,14 @@ export const RULES = [
   { match: WEB_IMPORTS_DESKTOP, consumers: ["verify", "web", "desktop"], why: "a website test imports the release manifest builder" },
   { match: UI_READS_ELSEWHERE, consumers: ["verify", "ui"], why: "a UI test reads it" },
   { match: VERIFY_READS_UI, consumers: ["verify", "ui"], why: "a verify test reads it" },
+  { match: VERIFY_READS_IOS, consumers: ["verify", "ios"], why: "a verify test imports it" },
   { match: VERIFY_READS_DOCS, consumers: ["verify"], why: "the registered writes check reads the section each registered exception names in it" },
+  { match: IOS_READS_UI, consumers: ["verify", "ui", "ios"], why: "the iOS app's String Catalog of shared strings, its daemon codes' records, its agent marks and colours, its accent colour and its session status glyphs are generated from them, its copies of the viewer's code palettes are held to them, its settings search index is checked against the desktop's, which a test of its scripts runs with every module it imports, its session order's case table is run through the desktop's order, its account usage's case table through the desktop's, its Markdown ports' case table through the desktop composer's live Markdown, and its failure classification's and issue report's case tables through the desktop's" },
+  { match: IOS_IMPORTS_DESKTOP, consumers: ["verify", "desktop", "ios"], why: "the iOS app's generators import its language-tag mapping and its release version order, and a test of its scripts holds the app's copy of the mapping to it" },
+  { match: IOS_READS_DAEMON, consumers: ["verify", "daemon", "ios"], why: "the daemon's checks and a Swift test of the iOS app run the same case table" },
+  { match: IOS_READS_BRANDING, consumers: ["verify", "ios"], why: "the iOS app's launch screen logo is cut from it" },
+  { match: IOS_READS_WEB, consumers: ["ios"], why: "a test of the iOS app's scripts holds the launch screen's taglines to the website's slogans" },
+  { match: IOS_READS_NATIVE, consumers: ["verify", "native", "ios"], why: "the iOS app's project takes the desktop application's icon, and a test of the app holds its authorized-keys commands to the desktop application's, and another runs the desktop application's case table of loopback addresses" },
   { match: UI_IMPORTS_NATIVE, consumers: ["verify", "ui", "web"], builds: ["ui"], why: "the UI bundle inlines it, and the website's preview of the app is built from that bundle" },
   { match: DAEMON_READS_MARKDOWN, consumers: ["verify", "daemon"], why: "read by the daemon with `include_str!`, compiled in or as a test's input" },
 

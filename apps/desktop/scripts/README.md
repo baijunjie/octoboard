@@ -39,7 +39,10 @@ in the environment wins.
   of the platforms. The holder floor in `config/holder-floor.txt` is the first stable `desktop-v*` tag in the previous
   published major.minor series on `origin`, or `0.0.0` when no earlier series has a stable tag there. Prereleases and
   patches use the same floor as their series. The script runs the protocol compatibility test through
-  `pnpm test:rust` before the version commit refreshes the snapshot in `contracts/protocol/released/`.
+  `pnpm test:rust` before the version commit refreshes the snapshot in `contracts/protocol/released/`. The first
+  release of a protocol generation also refreshes the iOS app's protocol baseline, `apps/ios/protocol-baseline/`,
+  emptying its `later/`, and each later release of the generation adds its output schemas and `release.json` under
+  `apps/ios/protocol-baseline/later/<version>/`.
   `release-desktop.test.mjs` covers version-file preparation, argument parsing and release orchestration.
 - `tag-message.mjs` — prints the notes or the platforms of a tag message read from standard input, for
   `.github/release-notes.sh`.

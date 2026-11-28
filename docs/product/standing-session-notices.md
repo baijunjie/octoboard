@@ -84,6 +84,19 @@ that predates standing notices" below for one that does not).
   nor for a session with no process, which has no standing notices.
 - **A notice of a kind the window has no words for**, such as one a newer daemon sends, is shown by the daemon's own
   English text, in that text's own direction, and listed the same way with nothing else; alone, it has no Details.
+- **In the iOS app** the banner sits above the conversation view and moves the terminal down so its top rows stay
+  visible; at the accessibility text sizes the summary takes up to three lines, with Details on a row under it. In the
+  list, a waiting message is whole, as in a window. Several notices are shown as in a window, with **All** in the
+  place of Details. The list opens under the banner, pointing up at Details or All, so that neither the banner nor the
+  title bar is covered, and scrolls in the height left there. With no tooltip to show a clipped summary whole, a lone
+  notice that has no Details shows its summary on as many lines as it takes. A dismissal there lasts while the app
+  runs. A nested failure the app has no words for is said there by the sentence Octoboard opens such a failure with,
+  in the summary as in the whole message spoken on arrival, and its English text is a details line of the notice's
+  entry in the list (which a lone notice then offers as Details); a notice of a kind the app has no words for is its
+  English text, as above. A nonempty list of skipped items opens in the same popover as other details. VoiceOver can
+  visit each item separately, including its kind and source when known and any diagnostic text. On arrival it
+  announces each name and reason, both sources and any switch guidance for a repeated name where shown, then the
+  remaining count. Missing or empty lists add no control or spoken text.
 
 Its controls are compact and take no keyboard focus when pressed, so typing goes on reaching the conversation view.
 From the keyboard the banner is a stop of the `F6` cycle while it shows (see "Moving focus between regions with F6" in
@@ -101,8 +114,13 @@ already has when it is selected, or when the window connects, are read with the 
 apart. An arrival is held while the conversation view is out of reach (a maximized panel, or one floating over it at
 768 px and below) or while its session's process cannot be reached, and said once it is back unless it was said
 already; one dismissed or withdrawn before it is said is not said. A message that starts to wait on the input box is said
-once, without its text, and nothing as its time, reason or place changes. Of several arriving before one is said, only the
-newest is.
+once, without its text, and nothing as its time, reason or place changes. Of several arriving before one is said,
+only the newest is.
+
+In the iOS app, where nothing else reads it, the banner's summary is read where it stands as well; there the notices a
+session already has are read with its view, and an arrival is held while a panel covers the session's view in the narrow
+layout or while its process cannot be reached. A message that starts to wait and a notice that arrive together are said
+in one announcement, the message first.
 
 ## How long a notice stands
 

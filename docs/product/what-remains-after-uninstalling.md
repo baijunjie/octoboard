@@ -3,8 +3,8 @@
 What is left on the user's system once Octoboard is uninstalled, for each of its three installations: the desktop
 application on macOS, the desktop application on Windows, and the server form (see `docs/product/server-form.md`). For
 each: what uninstalling removes, what stays in Octoboard's own directories, and everything else that stays, with where
-it is, whether it has any effect, and how to remove it by hand. What every installation leaves among the agents' own
-files is in "What stays among the agents' files" at the end.
+it is, whether it has any effect, and how to remove it by hand. What the iOS app, a client, leaves is in "The iOS app".
+What every installation leaves among the agents' own files is in "What stays among the agents' files" at the end.
 
 Nothing Octoboard does relies on an uninstall hook: deleting the application on macOS runs none, an application
 deleted without its uninstaller gets none on Windows either, and the Windows uninstaller's own clean-up does not run in
@@ -334,9 +334,25 @@ nothing first. Where it goes through, it removes:
   gone. To remove them: `secret-tool clear service dev.octoboard.connector-secret`, and `rm ~/.octoboard/secrets.json`
   (or the whole data directory, as above).
 - **This server's authorized keys**: a desktop application that connected to it may have added one line, marked
-  `Octoboard on <that computer's name>`, to `~/.ssh/authorized_keys`. That application takes it back when its key is
-  turned off, the saved daemon removed or its own clean-up before uninstalling run; otherwise delete the line. It is
-  that application's, not this server's daemon's, so `octoboardd uninstall` on this server does not touch it.
+  `Octoboard on <that computer's name>`, to `~/.ssh/authorized_keys`, and an iOS app that connected to it one marked
+  `Octoboard on <that phone's name>`. Each application takes its own back when its key is turned off, the saved daemon
+  removed or its own clean-up before uninstalling run; otherwise delete the line. It is that application's, not this
+  server's daemon's, so `octoboardd uninstall` on this server does not touch it.
+
+## The iOS app
+
+The iOS app is a client: it runs no daemon, and deleting it uninstalls nothing on any device it connected to. What it
+added outside itself is its own key on its devices' hosts and the private keys in its keychain (see "This app's key" in
+`docs/product/remote-devices-in-the-ios-app.md`). Turn off **This app's key** in a saved device's settings or remove the
+device to take its key back before deleting the app.
+
+- **Deleting the app** removes its own data with it: the saved devices and the app's settings.
+- **The private keys stay in the phone's keychain**, which deleting an iOS app does not empty: a generic password whose
+  service is `dev.octoboard.ios.device-key` and whose account is the device's id, one per key the app still held,
+  kept on this phone only and never synced.
+- **This app's key on each host** whose key was not taken back: one line in that user's authorized keys, marked
+  `Octoboard on <the phone's name>`. It lets anyone holding its private key sign in to that host as that user. To
+  remove it, delete the line with that mark from the file on the host, as for the desktop application's key above.
 
 ## What stays among the agents' files
 

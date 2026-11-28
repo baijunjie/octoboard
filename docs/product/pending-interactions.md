@@ -3,9 +3,8 @@
 While a session waits on the user, its agent shows a prompt in its conversation view: a tool permission prompt, or the questions
 of its own ask-the-user tool. The daemon reads that prompt off the agent's screen, publishes it to its clients as the
 session's `interaction`, and takes the user's answer from a client (`answer_interaction`), which it presses into the
-agent's conversation view key by key. A prompt it does not publish, and any prompt a client offers no form for, is answered in
-the session's conversation view as before. Octoboard's own window offers no answer form today: it answers in the conversation view, and
-shows the failure notice below.
+agent's conversation view key by key. In Octoboard's desktop, browser and iOS clients, users answer these prompts
+directly in the agent's terminal.
 
 ## Which agents publish their prompts
 
@@ -134,6 +133,16 @@ Code prompt or question" in `docs/product/turns-hooks-do-not-report.md`).
   remembered to be beneath it, to *working* (see "Waiting for the answer" in `docs/product/session-requests.md`).
 - A prompt that was never published lowers the hand only as the agent's hook events do, as "The raised hand" in
   `docs/product/session-statuses.md` describes.
+
+## In the iOS app
+
+A session waiting for an answer shows the agent's own prompt in the conversation view. Tap the terminal to type an
+answer. For the arrows, Tab and Escape, turn on **Terminal shortcuts** in the composer's **+** menu. Without a
+composer, use the keyboard button on the terminal. The bar stays open until you collapse it or switch terminals.
+Where the keyboard leaves too little room, opening the bar lowers the keyboard. Editing again temporarily hides
+the bar until the keyboard closes. Tap Ctrl, Alt or Shift to combine them with the next key on the bar or in its key menu. Tap a selected modifier
+again to cancel it. The bar sends keys directly to the terminal and leaves the draft alone. The composer shows a
+waiting note where the daemon supports a message queue.
 
 ## Claude Code
 

@@ -42,11 +42,20 @@ is in `packages/ui/src/gallery/README.md`.
 
 - **UI tests read `packages/ui/src/fixtures/` for shared data, never gallery scenarios;** besides the fixtures, a UI
   test may read the served-info fixtures beside the presentation modules (`packages/ui/src/providers/<id>.fixture.ts`)
-  and a daemon case table (next bullet).
-- **A rule implemented in both the daemon and the UI is pinned by one case table under `apps/daemon/testdata/`, run by a
-  test on each side** (Rust `include_str!`, vitest `readFileSync`). Each side's doc comment names the other
-  and the table. Example: `apps/daemon/testdata/restart_impact_cases.json`, run by
+  and a case table (next bullet).
+- **A rule two or more ends each implement is pinned by one case table, run by a test on each side** (Rust
+  `include_str!`, vitest `readFileSync`, Swift `#filePath`). The table sits in the `testdata/` of the Rust crate that
+  implements the rule: `apps/daemon/testdata/` where the daemon does, else `apps/desktop/src-tauri/testdata/`; a rule
+  neither crate implements is in the next bullet. It is registered for every reader in the `<reader>_READS_<owner>`
+  relation of `scripts/verify/scope.mjs` (`UI_READS_DAEMON`, `IOS_READS_NATIVE`), for the UI also in `UI_READERS` and
+  `UI_DISK_TESTS_COVERED` (`scripts/verify/quick.mjs`); and each reader's doc comment names the table and the other
+  readers. Example: `apps/daemon/testdata/restart_impact_cases.json`, run by
   `apps/daemon/src/coordinator/handover_check.rs` and `packages/ui/src/lifecycle/useAppExit.test.ts`.
+- **A rule only the desktop's UI code implements and an iOS port follows is pinned by a case table in
+  `apps/ios/scripts/` that the UI code itself generates** (`<topic>-cases.mjs`, run by `generate:<topic>-cases`): its
+  Node test holds the committed table to a fresh run and names the regenerate command on failure, a Swift test runs the
+  port over it, and a field kept by hand (an app result that differs on purpose, a pinned pattern) is carried over by
+  each run and checked by the test.
 - **Platform contract tests hold every host to one behaviour:** `fs/contract_tests.rs`, `proc/contract_tests.rs` and
   `term/contract_tests.rs` run the same cases against whatever `platform` provides on the host. A new platform
   behaviour gets its case there rather than in one host's file.
@@ -87,7 +96,10 @@ is in `packages/ui/src/gallery/README.md`.
   fake clock started before the code arms its timers (before mounting): in the UI `fakeTimers()`, which also runs the
   pending timers out and requires none left at teardown, or `fakeTimersKeepingFrames()` under `framesAsTimers()`
   (`packages/ui/src/test/clock.ts`); in Rust `#[tokio::test(start_paused = true)]`, `tokio::time::pause()` or an
-  injected clock (`test_support/clock.rs`).
+  injected clock (`test_support/clock.rs`); in Swift a sleep or clock injected into the code (`TerminalStream(sleep:)`)
+  and moved by the test (`ManualTime`), or `eventually`, which yields until the asserted state holds (both in
+  `Tests/OctoboardTestSupport/Time.swift`, which every test target shares), under a `.timeLimit` trait bounding a
+  hang; in an XCUITest `waitForExistence` or an `XCTNSPredicateExpectation` on the condition, never `sleep`.
 - **Durations come from the production constant, never a literal:** the module owning a timing constant exports it and
   the test imports it. A library delay that cannot be imported is a named constant in the support code citing its
   source (`MOUNT_REFOCUS_MS`).

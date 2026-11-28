@@ -63,7 +63,9 @@ on that key:
   pasted bare, or, when it contains whitespace, in single quotes as a POSIX shell quotes it (a single quote inside it
   written `'\''`), since an agent does not read an unquoted path with a space as an image.
 - **Formats.** A PNG, JPEG, GIF or WebP image is saved as it is; an image in any other format is converted to PNG first.
-  The file's extension follows its contents (`png`, `jpg`, `gif`, `webp`).
+  The file's extension follows its contents (`png`, `jpg`, `gif`, `webp`). The iOS app takes the image in the first of
+  the pasteboard's types, in the pasteboard's own order, that is one of these four, so an image the copying app offers
+  in one of them is not re-encoded; only an image offered in none of them is converted to PNG.
 - **At most 10 MiB per image**, measured after any conversion.
 - **The destination is checked again** once the image is read and once it is saved, either of which can take a
   permission prompt or a transfer: when by then another session is selected or the session can no longer take input,

@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { createFormatter, formatStaged } from "./format-staged.mjs";
+import { createFormatter, formatStaged, swiftFormatConfiguration } from "./format-staged.mjs";
 
 import { assertRepositoryEnvironmentCleared } from "../verify/environment.mjs";
 
@@ -71,6 +71,31 @@ test("Rust formats stdin without traversing child modules", async () => {
     return { status: 0, stdout: "mod child;\n", stderr: "" };
   } });
   assert.equal(await formatter("lib.rs", "mod child;\n"), "mod child;\n");
+});
+
+test("Swift formats stdin with swift-format through xcrun and the nearest configuration", async () => {
+  const exists = (candidate) => candidate === path.join("/repo", "apps/ios", ".swift-format");
+  const formatter = createFormatter({ cwd: "/repo", exists, run: (cmd, args, options) => {
+    assert.equal(cmd, "xcrun");
+    assert.deepEqual(args, ["swift-format", "format", "--assume-filename", "apps/ios/App/A.swift", "--configuration", "/repo/apps/ios/.swift-format"]);
+    assert.equal(options.input, "let a=1\n");
+    return { status: 0, stdout: "let a = 1\n", stderr: "" };
+  } });
+  assert.equal(await formatter("apps/ios/App/A.swift", "let a=1\n"), "let a = 1\n");
+  assert.equal(swiftFormatConfiguration("/repo", "Other.swift", exists), null);
+  const failing = createFormatter({ cwd: "/repo", exists, run: () => ({ status: 1, stdout: "", stderr: "A.swift:1:1: error: expected expression" }) });
+  await assert.rejects(failing("apps/ios/App/A.swift", "let =\n"), /expected expression/);
+});
+
+test("a staged Swift file is passed to the formatter, a generated one is left as written", async () => {
+  await repository(async ({ cwd, git, write }) => {
+    write("A.swift", "let a=1\n");
+    write("B.generated.swift", "let b=1\n");
+    git("add", "A.swift", "B.generated.swift");
+    assert.deepEqual(await formatStaged({ cwd, formatter: async (_file, content) => content.replace("a=1", "a = 1") }), ["A.swift"]);
+    assert.equal(git("show", ":A.swift"), "let a = 1\n");
+    assert.equal(git("show", ":B.generated.swift"), "let b=1\n");
+  });
 });
 
 test("renames format the new path and staged deletions stay deleted", async () => {

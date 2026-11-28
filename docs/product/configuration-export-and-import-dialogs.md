@@ -19,6 +19,9 @@ made in (on macOS as a sheet, in that window's appearance), and a browser tab do
 picker. Where the window can do neither, the welcome screen's button is not shown and the Configuration section
 says that exporting and importing are not available (see "Configuration" in `docs/product/settings.md`).
 
+The iOS app offers neither: it has no Configuration section and no import on any other screen. The configuration of a
+device it connects to is exported and imported from that daemon's desktop or web window.
+
 ## The file
 
 Both dialogs offer JSON files (`.json`). The name offered for saving is `octoboard-<console name>.json` for one console

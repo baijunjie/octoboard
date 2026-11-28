@@ -6,6 +6,27 @@ which is shown in the error alert until dismissed (see "Notices to acknowledge" 
 describes what a running session lacks for as long as that holds and is shown in the banner over its conversation view instead
 (see `docs/product/standing-session-notices.md`).
 
+## Native iOS presentation
+
+The iOS app floats notices at the bottom centre of the frontmost app presentation, above the keyboard and clear
+of the top controls. New notices appear nearest the bottom. A tall group scrolls within the lower half of the view.
+On iOS 26 and later, each toast has its own regular Liquid Glass surface. Earlier versions use regular system material.
+Short confirmations appear in capsules and other notices in rounded cards. Stacked toasts stay visually separate.
+A short success confirmation, including a copy, shows a checkmark and its message for two seconds.
+It passes touches through, has no close control and restarts its timer on an identical confirmation.
+Session notices, other information and long or multiline confirmations keep their selectable text, a Close action
+and the five-second timer. Touch anywhere on such a notice or accessibility focus pauses these notices, and the
+touch does not reach what is behind. VoiceOver announces new messages
+and Reduce Motion disables the transition. Failures and notices requiring acknowledgement follow the rules above.
+
+A wait on a screen or form can show one loading toast in the centre after a quarter of a second. It stays
+until the wait ends, passes touches through and leaves navigation and keyboard focus in place. VoiceOver
+announces the message once when it appears or changes. Toolbar buttons keep their labels while submitting.
+In Files, the folder tree, name filter, content search and change viewer use this feedback while waiting for
+content. Once search results arrive, the running count and any incomplete-results warning remain visible.
+
+## Desktop and web presentation
+
 - **At the window's bottom right** (bottom left under a right-to-left language), or, at a window width of 768 px or
   less, **at the top, centred, just below the top bar**: there the footers of dialogs and the connection banner span the
   width, and a phone's on-screen keyboard, which the conversation view is typed into, covers the bottom edge. They float over

@@ -48,7 +48,8 @@ export function avoidUnavailableAccount(choice: AccountChoice, groups: ChoiceGro
  * when that one cannot be used (`avoidUnavailableAccount`), and never to another agent. With `autoSelect` and no
  * usable account of the agent, the one that becomes usable soonest (`soonestAvailable`); otherwise, or when none is
  * kept off by a used-up quota alone, the inherited one stays. The daemon settles the account of a session that names
- * none by the same rule. The cases in `apps/daemon/testdata/opening_account_cases.json` pin the two together. */
+ * none by the same rule: the cases in `apps/daemon/testdata/opening_account_cases.json` pin the two, and the iOS app's,
+ * together. */
 export function agentOpeningChoice(
   owner: Console,
   project: Project | undefined,

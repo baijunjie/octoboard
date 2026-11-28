@@ -72,7 +72,8 @@ tolerates) are in `apps/daemon/PROTOCOL.md`, "Versions and compatibility". What 
   left out, never as zero or empty. Not: `capabilities.owned_accounts === true`, which hides Add account against a
   daemon that predates it. A new setting's `DEFAULT_SETTINGS` entry is therefore the released daemons' meaning, and a
   control whose request field an older daemon would ignore is offered only where the daemon sends a field that came
-  with it.
+  with it (the iOS composer queue and scheduled task scripts).
+- **Regenerate the iOS Swift wire types after a schema change** with `pnpm --filter @octoboard/ios generate:protocol`.
 - **Raise a version, and write its migration, only between released versions, at most once per release**:
   `GENERATION`, `SCHEMA_VERSION` (with `MIGRATIONS`, `schema/v{N}.sql`, `PAST_SCHEMAS`) and `CONFIGURATION_VERSION`.
   What no release has carried is changed in place (`SCHEMA` in `src/store/schema.rs` while the schema version is

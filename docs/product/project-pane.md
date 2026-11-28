@@ -41,7 +41,7 @@ When the right pane passes to another project while the Files panel is on screen
 where they stand
 (see "Switching owners under an open panel" in `docs/product/right-pane-panels.md`).
 
-The Files panel has **two rows** at its top, at every width: its panel header, with the project's name as the panel's
+On desktop, the Files panel has **two rows** at its top, at every width: its panel header, with the project's name as the panel's
 title and, at its trailing side, **Refresh** and then **Close panel** (see "A panel's header" in
 `docs/product/right-pane-panels.md`), and below it the **tab row**, as tall as the Terminal panel's. At the tab row's
 leading side are two peer tabs — **Files** and **Changes**; at its trailing side are icon buttons alone, the controls
@@ -61,6 +61,11 @@ all folders" below); Changes offers its filter toggle, then, while its list is g
 Collapse all folders, then Group by folder (see "The Changes view" in `docs/product/project-pane-git-mode.md`). The
 buttons keep that place in loading, empty and error states too. Pressing Refresh or either tab's button that folds the
 folders with the mouse leaves keyboard focus where it was.
+
+On iOS, both **Files** and **Changes** show **Find in files** followed by **More actions** in the navigation
+bar or beside the mode picker when docked. Search opens across the project without switching modes. More actions
+offers the current mode’s file-name filter and folder controls, then **Refresh** for that mode. In Changes the
+menu also switches between a flat list and grouping by folder. Only the grouped layout offers folder controls.
 
 ## Files and Git
 

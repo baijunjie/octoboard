@@ -43,6 +43,8 @@ beforeAll(async () => void (await import("./MarkdownDocument")));
 beforeEach(() => stubWindow());
 
 describe("ordinary text", () => {
+  // Every rule of the short texts is held for descriptions by the shared case table
+  // (`apps/ios/scripts/text-markdown-cases.json`); here, that both draw it alike.
   it.each([
     "**注意：**文字 `a_b` ~~c~~ [d](https://example.com)",
     "a\nb\n\nc",

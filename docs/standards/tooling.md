@@ -31,7 +31,8 @@ Rules for the repository's scripts, CI workflows, dependencies and formatting. W
 - **A parity test (P3) lists every module it reads, transitive imports included, in a relation list of
   `scripts/verify/scope.mjs`** (`DOCS_READS_WEB` for `apps/docs/webParity.test.ts`): the cross-package scan in
   `scope.test.mjs` finds only direct reads. The website's and the documentation site's imports of the UI package are
-  derived (`scripts/verify/ui-imports.mjs`) and need no entry.
+  derived (`scripts/verify/ui-imports.mjs`) and need no entry. For iOS tests executing UI modules, derive the
+  imports with `uiImportClosure` as `IOS_SETTINGS_SEARCH` does for `IOS_READS_UI`.
 - **A test that creates a temporary Git repository calls `assertRepositoryEnvironmentCleared` at module startup, and a
   hook launcher starts its verification child with `withoutRepositoryEnvironment`** (`scripts/verify/README.md`, "Git
   environment boundary").

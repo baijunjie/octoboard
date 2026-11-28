@@ -41,6 +41,17 @@ In the macOS application, the words a screen reader speaks for a control's role 
 language, not the choice made in Settings: they are in the first of the system's preferred languages that is one of the
 17 offered, and in English when none is. Only the UI's own text follows the choice.
 
+## The iOS app's language
+
+Choose **Settings > General > Language** to change the iOS app's language. **Follow system** is the default and uses
+the preferred localization iOS selects for the app. The picker also offers all 17 languages, named in their own
+languages. A choice takes effect immediately across the app, including disconnected screens, sheets and errors.
+Dates, numbers and text direction follow the same choice. It persists on this phone, across launches and across
+remote devices, with the current connections and navigation kept in place. iOS controls the system's own prompts.
+
+The iOS app keeps this language in its local preferences. The daemon language remains a separate setting for desktop
+and web clients and for session replies.
+
 ## How the system's languages map onto the list
 
 The system's preferred languages are taken most preferred first, and **the first one that maps onto the list decides**.

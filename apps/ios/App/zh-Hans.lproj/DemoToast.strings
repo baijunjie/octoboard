@@ -1,0 +1,15 @@
+"Toast Gallery" = "Toast 样式";
+"Short Confirmation" = "短确认";
+"Notice" = "普通提示";
+"Session Notice" = "带标题的会话通知";
+"Long Message" = "长文本";
+"Stack Three Toasts" = "堆叠 3 条提示";
+"Repeat the Same Notice" = "重复发送同一条提示";
+"Open Sheet" = "打开浮层";
+"Sheet Toasts" = "浮层提示";
+"Clear All" = "清空";
+"Short confirmations last 2 seconds. Other notices last 5 seconds. Hold to pause and release to restart the timer." = "短确认显示 2 秒。其他提示显示 5 秒，长按暂停，松开后重新计时。";
+"Repeating a notice restarts its timer without adding a copy." = "重复发送时只保留一条，并重新计时。";
+"Connected to the laptop." = "已连接到笔记本电脑。";
+"The session is waiting for your reply." = "会话正在等待你回复。";
+"Your changes are saved locally. When the device reconnects, open the session to review the draft and send it when ready." = "已将这次修改保存在本地。\n设备重新连接后，打开会话即可查看草稿。你可以继续编辑，确认内容无误后再发送。";

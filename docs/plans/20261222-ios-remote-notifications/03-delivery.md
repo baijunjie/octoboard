@@ -1,0 +1,65 @@
+# Deliver notification events and reconcile on iOS
+
+> Goal: give each enrolled installation one opportunity to see each event its daemon's settings choose, and open what
+> the event was about.
+> Completion criteria: scripted event, connection and provider traces pass the cases below with no cross-device
+> routing, replay of earlier events or duplicate banners in the controlled cases. Document ambiguous outcomes.
+
+## Technical design
+
+- [ ] Cover the four events of [README.md](README.md), “What is sent”. Read the daemon setting once, as the event
+  happens; an event it leaves out is never sent later, and turning it off afterwards does not withdraw one.
+- [ ] Emit a wait once, when the status the daemon publishes to clients enters waiting for the user, whether or
+  not a client is connected. The stored status is not enough: an unanswered question set raises the hand only in
+  what clients are shown, which is also what the iOS app's local notifications follow. Use the same status to
+  recheck a wait.
+- [ ] Emit a run's event once, as the daemon records the run, by its outcome.
+- [ ] Assign a stable opaque ID to each occurrence: a later wait or another run gets a new one. Snapshot load,
+  reconnect, restart, enrollment and permission restoration must never synthesize a fresh event.
+- [ ] Use a visible APNs alert with the matching topic, environment and a short expiry. Carry only the event's
+  kind, its generic localized message and opaque identifiers for the binding and occurrence. The daemon resolves
+  the occurrence to its session or task after reconnect, and keeps that mapping for a bounded time that outlasts
+  the alert. Exclude names, paths, prompts, output, failure reasons, credentials and commands. Leave badge counts
+  to the app's connected-device state.
+- [ ] Give each binding and occurrence one presentation path. For example, reserve remote delivery for enrolled
+  bindings and use the foreground delegate to suppress the currently visible session. For an enrolled binding a
+  setting that is off means no alert by either path. Keep local delivery exactly as it is for unenrolled hosts and
+  unsupported peers. Agree on the path before sending, including during enrollment and disablement. A live socket
+  alone cannot establish that iOS is active.
+- [ ] Share the occurrence ID across local observation, remote submission, retry and tap handling. Persist a
+  bounded deduplication window covering expiry and retries. Coalesce repeat submissions for the same occurrence.
+  A collapse ID cannot retract a visible alert. Never depend on suspended app code to suppress duplicates.
+
+## Implementation plan
+
+- [ ] Decouple the bounded outbound queue from daemon state changes. Before every attempt recheck the binding
+  generation, revocation, expiry and budget, and for a wait that it still stands. Discard resolved, superseded and
+  stale work. Keep one recipient's failure isolated from the others.
+- [ ] Treat APNs success as acceptance only. On 410, retire only the affected token generation after checking
+  the invalidation time. Quarantine invalid tokens or topic mismatches. Halt on provider authentication
+  or configuration errors until corrected. Never loop on malformed requests.
+- [ ] Delay rate-limited sends with bounded backoff and jitter. Wait at least 15 minutes for APNs 5xx retries,
+  dropping events that expire first. Distinguish definite pre-send failure from a timeout after submission.
+  Treat an unknown outcome as potentially delivered and suppress blind resends and parallel local fallback.
+  Schedule retries where they outlive the request: a Worker gets at most 30 seconds after it has answered.
+- [ ] Reserve capacity for revocation. On sustained failure, quota pressure or a hard limit, stop remote
+  attempts, bound diagnostics and expose degraded status. Restore local handling for future connected events
+  through an agreed cutover. Resume on recovery without draining stale alerts. No polling from a suspended app.
+- [ ] Never read a missing alert as a missing wait. APNs keeps one undelivered notification per app, across all
+  bindings, so several events while the phone is offline may surface as one alert or none. Reconcile from the
+  snapshot after reconnecting and do not resend for the others.
+- [ ] On tap, defer through App Lock, validate the binding, select the saved device, respect SSH prompts and wait
+  for a fresh snapshot. Open by the event's kind: a wait its session, a run its scheduled task. Resolve only the
+  original target. Handle answered, archived, deleted, expired and removed targets safely. Ignore malformed routes
+  and repeated taps. Never run an action from a payload.
+- [ ] Replay both event arrival orders, foreground transitions, a disconnect during handoff, a daemon restart,
+  duplicate requests, two successive waits, two runs of one task, a setting changed around an event and each
+  failure class with a fake clock and provider.
+
+## Notes for the developer
+
+Reuse the daemon's published session status (`docs/product/session-statuses.md`,
+`docs/product/questions-card.md`) and the iOS SystemNotifications delegate, waiting and run sinks, badge
+calculation and navigation. Local notification request identifiers are generated per delivery and cannot
+identify a wait across transports. See `docs/product/notification-settings.md`, `docs/structure/ios.md` and
+[Apple's APNs response guidance](https://developer.apple.com/documentation/usernotifications/handling-notification-responses-from-apns).

@@ -2218,8 +2218,8 @@ async fn a_project_sessions_message_goes_to_no_session_of_another_console() {
     assert_eq!(texts(&state), ["stay"]);
 }
 
-/// The cases in `apps/daemon/testdata/transfer_scope_cases.json` pin the scope rule and the UI's
-/// `transferableBetween` to the same table.
+/// The cases in `apps/daemon/testdata/transfer_scope_cases.json` pin the scope rule, the UI's
+/// `transferableBetween` and the iOS app's `QueueTransfer.transferable` to the same table.
 #[test]
 fn the_transfer_scope_follows_the_shared_cases() {
     #[derive(serde::Deserialize)]

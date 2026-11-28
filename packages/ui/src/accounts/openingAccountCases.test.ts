@@ -18,7 +18,8 @@ interface Case {
   expected: string | null;
 }
 
-/** The cases the daemon's own choice (`account_choice_tests.rs`) runs too. */
+/** The cases the daemon's own choice (`account_choice_tests.rs`) and the iOS app's (`OpeningAccountCasesTests.swift`) run
+ * too. */
 const { cases } = JSON.parse(readFileSync(fileURLToPath(new URL("../../../../apps/daemon/testdata/opening_account_cases.json", import.meta.url)), "utf8")) as { cases: Case[] };
 
 it("has cases", () => expect(cases.length).toBeGreaterThan(0));

@@ -11,6 +11,18 @@ What consoles, projects and sessions are is in `docs/product/consoles.md`, `docs
 `docs/product/sidebar-session-rows.md`, and the order it lists them in, with pinning, in
 `docs/product/order-of-projects-and-sessions.md`.
 
+In the native iOS app, the Sessions navigation bar shows the console switcher on the leading side. The trailing
+controls are **New console session** (+), **Processes** and **More**, in that order. **Processes** appears only
+while processes are running, shows their count and opens the overview directly. **More** contains only console
+actions. Without a selected console, only **Processes** can appear on the trailing side. In compact windows, use Back to return to the list.
+In the persistent iPad sidebar, **Console sessions** and **Projects** stay expanded. Their headings show the
+counts without disclosure arrows. Right-hand panels remain available in the session.
+On both iPhone and iPad, dividers between projects start at the folder column. Within a project they start at the
+session status column, including before the first session or the empty row. Between consecutive children of the
+same parent, the line starts at the child’s status icon, past the turn arrow. Console sessions keep native separators.
+Each project can fold independently. Console and project menus open their respective archives directly.
+Account usage is in Devices → More actions → Accounts.
+
 **With no console at all there is no sidebar**: the content panel shows the welcome screen instead, which is where the
 first console is made (see `docs/product/welcome-screen.md`).
 

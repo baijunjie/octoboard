@@ -3,7 +3,8 @@
  * cell): bold, italic, strikethrough, inline code and links, and, in a text of several lines, line breaks and lists. Read
  * with the composer's Markdown parser (`@lezer/markdown`). Everything else (headings, tables, images, quotes, code
  * blocks, formulas, HTML) stays the text it was written as, and so does ordinary text that only looks like Markdown.
- * The rules are in `docs/product/text-markdown.md`.
+ * The rules are in `docs/product/text-markdown.md`; the iOS app's port runs the same case table
+ * (`apps/ios/scripts/text-markdown-cases.json`).
  */
 import { type Element, InlineContext, type InlineParser, parser as commonmark, Table } from "@lezer/markdown";
 

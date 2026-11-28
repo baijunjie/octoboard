@@ -615,7 +615,8 @@ fn an_opening_with_no_usable_account_of_any_agent_says_why_for_each() {
 
 /// The account an opening that names none takes, by the cases of
 /// `apps/daemon/testdata/opening_account_cases.json`, which the desktop UI
-/// (`packages/ui/src/accounts/openingAccountCases.test.ts`) runs too.
+/// (`packages/ui/src/accounts/openingAccountCases.test.ts`) and the iOS app
+/// (`OpeningAccountCasesTests.swift`) run too.
 #[test]
 fn an_opening_takes_the_account_the_shared_cases_expect() {
     use crate::protocol::{

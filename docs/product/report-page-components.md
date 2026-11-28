@@ -130,8 +130,14 @@ side by side, they start at the same height.
   - click an embedded image, or focus it and press Enter or Space, to open the same snapshot in the image dialog (see
     "The image dialog" below). When the image is a web link, the image follows the link and an adjacent expand button
     opens the snapshot.
-  - a link to an absolute web or mail address opens in the system browser when the user clicks it; a relative link or a
-    link to a heading is plain text;
+  - In the iOS app an image is tapped to open it; VoiceOver reads a piece of text holding images as one element, its
+    blocks set apart and each image named by its description in its place, and offers its images and links as its
+    actions in the text's order (a linked image's link by the image's description, then Show image for the image); an
+    image linked to a relative address opens itself; and an SVG image, or one of more than 100
+    million pixels, shows its description instead of being drawn.
+  - a link to an absolute web or mail address opens in the system browser when the user clicks it, or, in the iOS app,
+    inside the app where it is on the device's own loopback (see
+    `docs/product/web-pages-on-a-device-in-the-ios-app.md`); a relative link or a link to a heading is plain text;
   - its headings start one level below the heading the block sits under.
 - **`callout`**: a highlighted note: `text` as Markdown (as a `markdown` block's), an optional `title` drawn as a bold
   line above it, and `tone` — `info` (the default), `success`, `warning` or `danger` — which sets its colour and icon.
@@ -318,6 +324,12 @@ it.
 has a `dataZoom`, zooming — and they are the pointer's alone; the numbers a keyboard user needs belong in a table or a
 key-value block beside the chart. The chart library loads the first time a page shows a chart; meanwhile, and where an
 option cannot be drawn, the chart's box keeps its height, and a chart that cannot be drawn says so in it.
+
+In the iOS app a tap on a chart shows the tooltip of what is under the finger, and a tap on the same place puts it away;
+so does a tap where the chart shows nothing, unless its axis scrolls. A drag that starts on a chart scrolls the page, or
+the chart where its axis scrolls. The text on the axes grows with the device's text size, up to a limit. Where the
+labels of an axis no longer fit, fewer are shown and long names wrap; the tooltip gives the name and the values in full,
+at the device's text size, and a screen reader reads it as the chart's value.
 
 ## Language and direction in a page
 

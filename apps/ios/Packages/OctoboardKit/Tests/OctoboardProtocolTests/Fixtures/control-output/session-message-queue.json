@@ -1,0 +1,4 @@
+{"type": "session_message_queue", "session": "s-7f3a", "messages": [
+  {"id": "q-1", "segments": [{"kind": "image", "path": "/home/dev/.octoboard/composer/s-7f3a/p.png"}, {"kind": "text", "text": "Run the tests "}, {"kind": "mention", "mention": "file", "label": "main.rs", "content": "src/main.rs"}], "command": false, "mode": "when_idle", "state": "waiting", "created_at": 1763596800000},
+  {"id": "q-2", "segments": [{"kind": "text", "text": "/compact"}], "command": true, "mode": "manual", "state": "sending", "failure": {"kind": "not_delivered", "code": "message_not_sent", "params": {"agent": "Claude Code"}, "message": "Claude Code did not take the message."}, "created_at": 1763596900000}
+]}

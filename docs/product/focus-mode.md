@@ -1,5 +1,7 @@
 # Focus mode
 
+This view is available in the desktop and web clients. The native iOS sidebar shows the current console’s session and project list.
+
 Focus mode replaces the whole sidebar — the console header and the console sessions and project lists (see
 `docs/product/sidebar.md`) — with one project or one console session. Choosing **Focus mode** from a project's action
 menu enters that project's view. The selected session's menu enters its context as described in "The focus mode

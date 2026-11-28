@@ -36,8 +36,8 @@ const CONTROL = /[^\P{Cc}\n\t]/gu;
  * Whether nothing but whitespace is left of `text` once its control and invisible characters are stripped: what the
  * daemon refuses as a missing prompt (`is_blank_once_stripped`), and what a launch would send as none. The emoji
  * exceptions the daemon's strip makes (a joiner or selector kept next to a pictograph) are not followed: a character
- * they keep always sits beside one that is not blank. `apps/daemon/testdata/blank_prompt_cases.json` pins this rule and
- * the daemon's together.
+ * they keep always sits beside one that is not blank. `apps/daemon/testdata/blank_prompt_cases.json` pins this rule,
+ * the daemon's and the iOS app's (`BlankPrompt`) together.
  */
 export function isBlankPrompt(text: string): boolean {
   const visible = Array.from(text.replace(CONTROL, "")).filter((character) => !isInvisible(character));

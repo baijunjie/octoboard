@@ -27,7 +27,8 @@ P4 in `docs/standards/principles.md`. The places, by file:
   at `NO_USABLE_ACCOUNT` in `apps/daemon/src/protocol/codes.rs` and in `apps/daemon/PROTOCOL.md`; in the UI
   `UNUSABLE_ACCOUNT_CAUSES` (`packages/ui/src/errors/causes.ts`), its phrase in
   `packages/ui/src/errors/unusableAccounts.ts` and that `error.unusableAccount.*` message in every catalog of
-  `packages/ui/src/i18n/messages/`. Nothing fails when a client misses
+  `packages/ui/src/i18n/messages/`, which the iOS app shares; on iOS `UnusableAccount.Cause`
+  (`apps/ios/Packages/OctoboardKit/Sources/OctoboardClient/UnusableAccounts.swift`). Nothing fails when a client misses
   the cause: it only says the account cannot be used.
 - What agents are told before they pick: `list_agents`'s `can_open` and `cannot_open_reason` (`agent_accounts` in
   `apps/daemon/src/mcp/tools/agents.rs`), which word each `CannotOpen` the choice module reports, except a turned-off or
@@ -40,10 +41,12 @@ P4 in `docs/standards/principles.md`. The places, by file:
 - UI rules in `packages/ui/src/accounts/`: the choice groups, `isUsable` and `isOnlyUsedUp` (`choiceEntries.ts`),
   `avoidUnavailableAccount` and `settledInitialChoice` (`openingChoice.ts`) and the switch-menu entries
   (`switchEntries.ts`). `isUsable` is what a choice prefers, not what a new session may open on.
-  Add the reason to the cases that hold the
-  daemon's and the UI's choice of a first account together,
-  `apps/daemon/testdata/opening_account_cases.json`, as a new field on an account (like `changing_sharing`) that both
-  runners read and set up: `account_choice_tests.rs` and `openingAccountCases.test.ts`. A runner silently ignores a field it does not know.
+  The iOS app has its own copy of these rules (`AccountChoices.swift` and `AccountSwitching.swift` in
+  `apps/ios/Packages/OctoboardKit/Sources/OctoboardClient/Sessions/`). Add the reason to the cases that hold the
+  daemon's, the UI's and the iOS app's choice of a first account together,
+  `apps/daemon/testdata/opening_account_cases.json`, as a new field on an account (like `changing_sharing`) that all
+  three runners read and set up: `account_choice_tests.rs`, `openingAccountCases.test.ts` and
+  `OpeningAccountCasesTests.swift`. A runner silently ignores a field it does not know.
 - UI pickers and flows that use those rules: the new-session and handoff dialogs (both use
   `useLaunchChoice` and `accountOption`), quick create (`packages/ui/src/dialogs/openSessionRequest.ts`), the
   switch-account dialog and menu, switch and handoff approvals (`SessionRequestForms.tsx`), and the default-account

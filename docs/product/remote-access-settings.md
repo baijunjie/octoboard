@@ -12,7 +12,9 @@ opens, and to whom, is in "Remote access to the desktop application's daemon" in
 and everything below is about it unless said otherwise. **A remote window has it too, read-only**, for the access of
 the remote device it is connected to, where that device's daemon reports its access (the desktop application's daemon
 and the server form do): see "In a remote window" below. A browser never has it, since it would be changing the very
-access it came in through, and the daemon refuses such a change from a browser anyway.
+access it came in through, and the daemon refuses such a change from a browser anyway. The iOS app has no Access
+section either: its connection is opened with the owner key, and the daemon refuses every change to remote access made
+over such a connection, so the section could change nothing there.
 
 Its opening paragraph says that the section lets the owner use this computer's application in a browser on this
 computer, or from another computer through an SSH connection to this one, in a browser or in that computer's own

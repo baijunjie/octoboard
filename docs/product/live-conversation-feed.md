@@ -3,8 +3,8 @@
 A client connected to the daemon's control socket can follow one session's conversation as it happens: the daemon reads
 the agent's own record of the session (the record the session history reads, see `docs/product/session-history.md`)
 and sends the client the conversation as structured entries, first the latest of them, then what the agent adds as it
-works. The desktop window does not use the feed; it shows a live session's conversation view, and an archived session's
-history as `docs/product/session-history.md` says.
+works. The desktop and iOS apps show live sessions in the conversation view and archived sessions in read-only
+history (see `docs/product/session-history.md`).
 
 The feed is read from what the agent writes to its own files, so what it shows of a turn in progress, and how soon,
 depends on the agent (see "Per agent" below), and is no promise about what a later version of an agent will write.

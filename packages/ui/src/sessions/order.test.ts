@@ -1031,7 +1031,7 @@ describe("transferTargets", () => {
   });
 });
 
-/** A case of `apps/daemon/testdata/transfer_scope_cases.json`, which the daemon's transfer scope check runs too. */
+/** A case of `apps/daemon/testdata/transfer_scope_cases.json`, which the daemon's transfer scope check and the iOS app's `QueueTransferTests` run too. */
 interface ScopeSession {
   kind: string;
   console_id: string;

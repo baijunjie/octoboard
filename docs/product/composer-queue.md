@@ -12,8 +12,9 @@ holds, draft preservation, reshaping and notices all apply to it unchanged (see 
 `docs/product/slash-commands-and-image-messages.md`); the queue sits in front of it and adds no other way of writing
 into a terminal.
 
-A daemon that predates the queue sends none and refuses its requests with `unreadable_request`; a client connected to
-one shows neither the composer nor a queue.
+A daemon that predates the queue sends none and refuses its requests with `unreadable_request`; the desktop
+application's windows and a browser connected to one show neither the composer nor a queue, while the iOS app keeps a
+composer that sends each message at once (see "In the iOS app" in `docs/product/message-composer.md`).
 
 ## Send modes
 
@@ -233,7 +234,8 @@ scrolls (see "Names too long for their space" in `docs/product/labels-and-toolti
 
 ## The queue line
 
-The queue entry appears when the selected, unarchived session has queued messages.
+The queue entry appears when the selected, unarchived session has queued messages. On iOS the count opens a
+native sheet with the same actions (see "In the iOS app" in `docs/product/message-composer.md`). On desktop:
 
 - With the composer open, a **Queued messages** button sits in the toolbar below the editor, before **When to send**,
   with the count as a badge on its corner. It opens the queue popover above the toolbar. Where the toolbar is too narrow

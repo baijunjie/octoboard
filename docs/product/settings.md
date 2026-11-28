@@ -1,5 +1,13 @@
 # Settings
 
+On iOS, the Settings tab has three pages. **General** holds **Language** and **Notifications**, which opens the app’s
+system notification settings. **Appearance** holds display preferences, and **Security** contains **App lock**. These
+settings apply only to this iPhone or iPad, and the app has none of the sections described below. In an iPad window at
+least 680 pt wide, the sidebar stays visible with **General** selected initially. Choosing **Security** replaces the
+detail. Rotating the iPad keeps the selected section and the bottom tabs. On iPhone and in narrower windows these
+sections open with a Back button. For agent accounts, see the device menu in
+`docs/product/remote-devices-in-the-ios-app.md`.
+
 Settings is a large dialog over the whole window. A search field and, under it, a list of sections run down its left
 side, and the selected section's settings fill the right under the section's heading, one row per setting: on the left
 its name and a line of text under it saying what it does — a trusted folder's row has its path alone — and on the right

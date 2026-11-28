@@ -1,6 +1,7 @@
 import type { ShownHeldMessage, ShownQueuedMessage, ShownWait } from "../store/boxWaits";
 
-// The order a session's messages are written in, and what follows from it.
+// The order a session's messages are written in, and what follows from it. The iOS app ports these rules (`WaitingMessage`,
+// `QueueRows`, `StandingNotices.shown`), held to them by a case table they generate (`apps/ios/scripts/queue-cases.mjs`).
 
 /** A message of a session's that waits on its input box: one of its composer queue, or one on no queue (`held`). */
 export type WaitingMessage =

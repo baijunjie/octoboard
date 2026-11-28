@@ -1,9 +1,13 @@
 #!/usr/bin/env node
-import { lstatSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { gitCheckedWith, gitResult, runResult } from "../lib/git.mjs";
+
+// Generated files keep the bytes their generator writes, which a check compares with a fresh generation
+// (the iOS app's protocol bindings, `*.generated.swift`).
+const GENERATED = /\.generated\.swift$/;
 
 // Both spellings of the index path (relative or absolute, through a symlink or not) must compare equal.
 function realpath(cwd, file) {
@@ -11,9 +15,33 @@ function realpath(cwd, file) {
   try { return realpathSync(resolved); } catch { return resolved; }
 }
 
-export function createFormatter({ cwd, run = runResult, importEslint = () => import("eslint") } = {}) {
+// The nearest `.swift-format` from the file's directory up to the repository root, or null for swift-format's defaults.
+export function swiftFormatConfiguration(cwd, file, exists = existsSync) {
+  for (let dir = path.posix.dirname(file); ; dir = path.posix.dirname(dir)) {
+    const candidate = path.join(cwd, dir, ".swift-format");
+    if (exists(candidate)) return candidate;
+    if (dir === "." || dir === "/") return null;
+  }
+}
+
+export function createFormatter({ cwd, run = runResult, importEslint = () => import("eslint"), exists = existsSync } = {}) {
   let eslint;
   return async (file, content) => {
+    if (file.endsWith(".swift")) {
+      // swift-format ships with Xcode and runs through `xcrun`. The content arrives on stdin, so the configuration is
+      // named explicitly rather than found from the working-tree file.
+      const configuration = swiftFormatConfiguration(cwd, file, exists);
+      const args = ["swift-format", "format", "--assume-filename", file, ...(configuration ? ["--configuration", configuration] : [])];
+      let result;
+      try {
+        result = run("xcrun", args, { cwd, input: content });
+      } catch (error) {
+        if (error.code !== "ENOENT") throw error;
+        throw new Error(`Cannot format ${file}: swift-format runs through Xcode's xcrun, which is not installed here.`, { cause: error });
+      }
+      if (result.status !== 0) throw new Error(result.stderr || `swift-format failed: ${file}`);
+      return result.stdout;
+    }
     if (file.endsWith(".rs")) {
       // The edition and style come from the root `rustfmt.toml`, which rustfmt finds from `cwd` just as
       // `cargo fmt` does. `skip_children` keeps rustfmt from following `mod x;` declarations: the content
@@ -74,7 +102,7 @@ export async function formatStaged({ cwd = process.cwd(), formatter, env = proce
   }
   cwd = git("rev-parse", "--show-toplevel").trim();
   formatter ??= createFormatter({ cwd });
-  const files = git("diff", "--cached", "--name-only", "--diff-filter=ACMR", "-z").split("\0").filter((file) => /\.(m?[jt]sx?|cjs|cts|vue|rs)$/.test(file));
+  const files = git("diff", "--cached", "--name-only", "--diff-filter=ACMR", "-z").split("\0").filter((file) => /\.(m?[jt]sx?|cjs|cts|vue|rs|swift)$/.test(file) && !GENERATED.test(file));
   const entries = new Map(git("ls-files", "--stage", "-z").split("\0").filter(Boolean).map((entry) => {
     const tab = entry.indexOf("\t");
     return [entry.slice(tab + 1), entry.slice(0, tab).split(" ")];

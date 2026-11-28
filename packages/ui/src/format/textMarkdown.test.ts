@@ -1,3 +1,5 @@
+// The Markdown of short texts. Every case both ends read alike is in the shared table
+// (`apps/ios/scripts/text-markdown-cases.json`), held to this module by a test beside it; here is what the rules are for.
 import { describe, expect, it } from "vitest";
 
 import { type InlineNode, linesWithoutInlineMarks, parseInline, parseText, type TextBlock, withoutMarks } from "./textMarkdown";

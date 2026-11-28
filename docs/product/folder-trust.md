@@ -141,10 +141,12 @@ later will be trusted too: the trust covers projects at any depth under the fold
 permission rules, hooks and instructions take effect; the thing to do is to trust only a folder whose contents the user
 controls.
 
-Its buttons:
+Its buttons, which in the iOS app cannot be used for half a second after the sheet has come up, after another question
+takes its place, or after the app comes back from the background:
 
-- **Trust and continue** — Octoboard presses this session's confirmation. Only a press that succeeded records
-  anything, and what it records is what the checkbox says:
+- **Trust and continue** (**Trust** in the iOS app, which says in the text that the session continues) — Octoboard
+  presses this session's confirmation. Only a press that succeeded records anything, and what it records is what the
+  checkbox says:
   - *left unticked* — the project's permission is recorded; Octoboard then also presses the confirmations already
     waiting in other sessions of the same project, whichever agent shows them, and their prompts leave the queue;
   - *ticked* — that folder is added to the trusted folders instead, and the project's own permission is not recorded.

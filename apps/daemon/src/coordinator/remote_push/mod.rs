@@ -6,7 +6,7 @@
 //! **Not enabled.** Nothing in the daemon calls [`spawn`], and no [`Transport`] exists outside the
 //! tests, so no request can leave the machine. `AppState::remote_push` is therefore empty, and
 //! clients are told of no push service (`super::push`).
-//! TODO: give it a transport, a
+//! TODO(docs/plans/20261222-ios-remote-notifications/01-feasibility.md): give it a transport, a
 //! stored identity and configuration once the feasibility gates have passed.
 //!
 //! - **The events are those clients are sent.** A wait is a session whose published status enters

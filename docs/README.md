@@ -72,8 +72,8 @@ Use this index to find the engineering docs. For installation and how-to guides,
   cannot take them.
 - [Message composer](product/message-composer.md) — the optional per-client editor below the conversation view: the
   switch, writing and sending a message, Markdown rendered as it is typed, chips for mentions and attachments placed
-  where they stand, the send key and the editor's height, editing a queued message, and Quote and Add as context into
-  it.
+  where they stand, the send key and the editor's height, editing a queued message, Quote and Add as context into it,
+  and how the iOS app's composer differs.
 - [Composer mentions and skills](product/composer-mentions-and-skills.md) — the composer's `@` picker (walking into
   directories, whole-path fuzzy matching, which picks insert chips) and the agent skill picker.
 - [A session's skills](product/session-skills.md) — which agents have skills (`skill_mention`), what
@@ -93,8 +93,9 @@ Use this index to find the engineering docs. For installation and how-to guides,
   on `send_message`: the completion check, writing images in their place among the text (or first) through the terminal
   or Codex's queue, and why neither is ever carried to another process as text.
 - [Answering an agent's prompts](product/pending-interactions.md) — how a session's permission prompt or ask-the-user
-  questions are published as `Session.interaction` and a client's answer pressed into the terminal, per agent, and
-  when the hand comes down.
+  questions are published as `Session.interaction` and a client's answer pressed into the terminal, per agent, when
+  the hand comes down, and how the iOS app's user answers in the terminal (Octoboard's own questions are the Questions
+  card's).
 - [Draft preservation](product/draft-preservation.md) — how an automatic message is kept from being sent with the
   user's half-typed draft: the native stash, the grace period, clearing the draft and handing it back, and which keys
   hold a message.
@@ -250,14 +251,14 @@ Use this index to find the engineering docs. For installation and how-to guides,
   and plugin server editors, Import MCP JSON, Import, Add marketplace, Files, Rules, Versions, Support by agent, the
   confirmations).
 - [Notification settings](product/notification-settings.md) — the System notifications row per client, asking a
-  browser, opening the system's notification settings, and the Sessions and Scheduled tasks groups of switches for
-  which events notify.
+  browser, opening the system's notification settings, the Sessions and Scheduled tasks groups of switches for which
+  events notify, and the iOS app's notifications, badge and permission.
 - [About Octoboard](product/about-octoboard.md) — the About section's rows and the third-party licenses dialog.
 - [Searching Settings](product/searching-settings.md) — the Settings search field: what a query matches, how sections,
   rows and groups are filtered, the empty state, and Find and Escape on the field.
 - [Settings the client keeps](product/settings-the-client-keeps.md) — which settings the client keeps for itself rather
   than the daemon, the one copy each window keeps under its daemon, a remote window starting from the main window's,
-  and where they are stored.
+  where they are stored, and the iOS app lock: when it locks and what its cover hides while the app is not active.
 - [Appearance](product/appearance.md) — light, dark and follow-the-system, the accent colour and what follows each choice.
 - [Language](product/language.md) — the offered languages, the one language each daemon holds and every window of it
   follows, how it is chosen and stored, and the windows that show no daemon.
@@ -307,7 +308,8 @@ Use this index to find the engineering docs. For installation and how-to guides,
   file in parts to a session's scratch directory, its limits, the saved file's name and how a failure shows.
 - [Dropping files onto a terminal](product/dropping-files-onto-a-terminal.md) — how dropped files' paths are pasted,
   local paths in the desktop main window and uploads elsewhere, refusals, the upload queue and its notice.
-- [Links in terminal output](product/terminal-links.md) — how web addresses and file paths in terminals become links.
+- [Links in terminal output](product/terminal-links.md) — how web addresses and file paths in terminals become links,
+  and how the iOS app's differ.
 - [Answers to a program's queries](product/terminal-queries.md) — which terminal queries Octoboard answers itself, the
   colours and sizes a program reads, and the queries the clients answer.
 - [A terminal shown on several clients](product/terminals-on-several-clients.md) — which client counts as most
@@ -362,8 +364,8 @@ Use this index to find the engineering docs. For installation and how-to guides,
   and its confirmation: what Octoboard's features have in effect outside its own directories, the one action that
   removes all of it once its word is typed, the result per item, and which installation each window speaks for;
   and the same clean-up as the Windows uninstaller runs it by itself, with how its result is told.
-- [What remains after uninstalling](product/what-remains-after-uninstalling.md) — for the macOS and Windows apps and
-  the server form: what each switch undoes before uninstalling, what uninstalling removes, what stays in Octoboard's own
+- [What remains after uninstalling](product/what-remains-after-uninstalling.md) — for the macOS and Windows apps,
+  the server form and the iOS app: what each switch undoes before uninstalling, what uninstalling removes, what stays in Octoboard's own
   directories and elsewhere (command-line link, login entry, jump list, device keys, the system's records, the agents'
   trust entries, sharing's and account switches' leftovers), and how to remove each by hand.
 - [Application lifecycle](product/application-lifecycle.md) — the desktop form from startup to quit: starting the
@@ -409,6 +411,9 @@ Use this index to find the engineering docs. For installation and how-to guides,
   removing and connecting saved remote daemons: opening and leaving it and its place in Back/Forward, the device list
   in the sidebar, the settings form and its Fill in from connection details dialog, the switch of this computer's key on a saved device,
   questions and failures handed to it, and using it while the local daemon cannot be used.
+- [Remote devices in the iOS app](product/remote-devices-in-the-ios-app.md) — the iOS app's saved devices: password
+  and pasted-key sign-in, the Remote devices list, retries and Try again after a refusal, this app's key (asking, signing a new device in with a saved one's, the form's switch,
+  taking it back, changes a disconnect interrupts) and the app's own clean-up before uninstalling.
 - [Scheduled tasks](product/scheduled-tasks.md) — having Octoboard start a session at a set time: what a task holds,
   the schedule kinds and the daemon machine's time zone, due runs, the per-task window within which one missed run is caught up, Run now, the
   account fallback, automatic archiving of the sessions a run starts, run records, the notification of a run's outcome (each replacing the task's earlier one), what saving checks, and what deleting a console, project
@@ -425,6 +430,10 @@ Use this index to find the engineering docs. For installation and how-to guides,
 - [Links and files in a remote window](product/links-and-files-in-a-remote-window.md) — how a remote window forwards
   the remote machine's loopback addresses to this computer, the Forwarded ports button on its rail, and the copies
   Download and open keeps of remote files.
+- [Web pages on a device in the iOS app](product/web-pages-on-a-device-in-the-ios-app.md) — how the iOS app opens an
+  address on a device's own loopback through the device's SSH connection in a browser inside the app: which links, why a
+  page does not open, the port on the phone and who can reach it, what happens in the background and when the connection
+  drops, cookies and certificates.
 - [Access settings](product/remote-access-settings.md) — Settings' Access
   section: its groups (This computer's browser, Other computers, Key), the two switches and their confirmations,
   failures, the browser port, the local address, the SSH server row, the connection details with QR, the SSH steps for a
@@ -487,6 +496,10 @@ Use this index to find the engineering docs. For installation and how-to guides,
 - [Documentation site structure](structure/docs.md) — `apps/docs`'s Starlight directory map, why the docs are a
   separate app at `/docs/` in the website's Pages deployment, what it copies from or reads in the website and UI, and
   where pages, snippets and quoted commands go.
+- [iOS app structure](structure/ios.md) — `apps/ios`'s generated Xcode project, its local Swift package and layers,
+  where its shared strings, daemon failure wording, accent colour, agent marks and code colours come from, how its wire
+  types stay readable by released daemons, the composer and its queue, terminals, scheduled tasks and memory, settings
+  search, where new code goes, and its checks.
 - [Tooling structure](structure/tooling.md) — the workspaces and toolchains, `pnpm verify` scoping, git hooks, CI
   workflows and repository configuration, and where new scripts and checks go.
 
@@ -510,8 +523,9 @@ Binding rules for code, one home per rule; the structure docs keep placement and
 - [Protocol and contracts](standards/protocol-and-contracts.md) — the rules code follows to keep `PROTOCOL.md`: wire
   types, versions and migrations, normalisers, the configuration document, settings and the agents' MCP tools.
 - [UI](standards/ui.md) — entry to the UI standards: the principles every UI change follows, the companion documents,
-  and the visual and interaction bar `packages/ui` is held to (conformance and kept exceptions, colour, badges and
+  and the visual and interaction bar `packages/ui` and, in part, the iOS app are held to (conformance and kept exceptions, colour, badges and
   references, icons, buttons, fields, tooltips, empty states, where an error is shown, motion).
+- [iOS UI](standards/ios-ui.md) — native SwiftUI controls, forms, help and errors, empty states, appearance, and accessibility.
 - [UI accessibility](standards/ui-accessibility.md) — keyboard reach, focus and key handling, names and roles,
   announcements, pointer target size, not by colour alone, and text direction.
 - [UI components](standards/ui-components.md) — the wrapper layer, HeroUI and React Aria, shared components, dialogs
@@ -609,6 +623,11 @@ Binding rules for code, one home per rule; the structure docs keep placement and
   move of `tauri`, `tray-icon` or `muda`, and checking event state by changing it while a page loads.
 - [Writing documentation pages](memory/writing-documentation-pages.md) — checking `#fragment` anchors against the
   built pages under `apps/docs/dist/` after translating or retitling a heading, since no check covers them.
+- [Writing iOS views](memory/writing-ios-views.md) — SwiftUI traps: `LockableText` rather than `.disabled`, stable
+  identity for views that hold focus or attach in `onAppear` (`AnyLayout`, `.id` per stream, counted viewers), lifecycle
+  modifiers off a `Group`, hand-off state in a parent that outlives the leaving view, hiding covered content from
+  VoiceOver and a cover above sheets and alerts, controls nested in a row's label, keeping an open menu from being
+  replaced while sessions change (`SteadyMenuItems`), and capping a `@ScaledMetric` by hand.
 - [Writing screen-reader announcements and focus moves](memory/writing-screen-reader-announcements-and-focus-moves.md) —
   which VoiceOver case rules to read before claiming a match, and what to do when none matches.
 - [Writing text into a session](memory/writing-text-into-a-session.md) — the waits the per-message bound leaves

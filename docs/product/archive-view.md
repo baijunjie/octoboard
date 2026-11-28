@@ -45,7 +45,7 @@ submenu. Focus mode's preview rows are described in "What both views show" in `d
   its end is scrolled into view. A spinner marks the end while more rows are available. Each row shows the
   session's agent's icon, its title and, under the title, its **model
   line**, followed by its context-size chip when the context size is known and above zero (see "The context-size chip"
-  in `docs/product/session-context.md`). The model line reads as a focus mode session
+  in `docs/product/session-context.md`, which also has the iOS app's ring). The model line reads as a focus mode session
   card's does — the account the session runs under, then its model and reasoning effort — and the agent's name is not
   shown on the row (see "What both views show" in `docs/product/focus-mode.md`); it fades where it is cut off, with its
   full text as its tooltip while cut (see "Names too long for their space" in `docs/product/labels-and-tooltips.md`).

@@ -11,11 +11,13 @@ companion documents:
 - `docs/standards/ui-code.md`: the React Compiler, the store and daemon state, requests and performance in the app's
   WebKit.
 - `docs/standards/i18n-in-code.md`: localized text in code.
+- [iOS UI](ios-ui.md) covers native SwiftUI controls, form layout, feedback, and accessibility.
 
 UI copy is the `knowledge-i18n-copy` skill; where the two disagree this document wins: a name referenced within copy
 takes an `InlineReference`, never the skill's quotation marks.
 
 The documentation site (`apps/docs/`) is bound by only part of this document, as `docs/standards/sites.md`, "Documentation site", sets out.
+The iOS app follows the Controls, Errors and Motion rules with its own views.
 
 ## General principles
 
@@ -213,7 +215,8 @@ showing one piece of content in a modal layer (the file viewer) keeps that conte
 - **Within a Settings page, switching between views of the page is the underline tab strip** (`AgentTabList`,
   `TextTabStrip` with `underline="hairline"`), never a segmented control, with the page's actions as icon buttons in the
   strip's `trailing`; so are tabs inside a dialog's frame, which keep the strip's hairline without adding a gap of
-  their own above or below it. The filled strip is only the Settings dialog's own sections at narrow widths.
+  their own above or below it. The filled strip is only the Settings dialog's own sections at narrow widths. In the iOS
+  app the views of a page are switched by the system's segmented control.
 
 ### Menus
 
@@ -283,6 +286,9 @@ Where an error or a warning is shown follows from how it arises, not from the sc
 
 - **An error alert's body is the application's own prose**: system, Git, daemon or agent text goes behind **Error
   details**; only text handed back to keep or resend stands in the body, as a `DiagnosticBlock` under a label.
+  In iOS system alerts, diagnostic text goes on a separate final line. Use a failure sheet with Error details for
+  text that needs reading at length or copying. For failed pushes, open the full log from the system alert’s
+  **Error details** button and return to that alert on close.
 - **A recovery is a footer button, never in the body**; a failure the user can resolve names its remedy.
 - **A failure that ends a dialog's purpose turns that dialog into a failure modal** (not a second alert); a
   confirmation whose subject has gone closes without a word.

@@ -106,3 +106,17 @@ on its avatar is a **preview**:
 - When the sidebar can dock, showing it for good with its toggle while it previews a console shows the current
   console, not the one the card was previewing. The card goes away and the column eases open; see "Hiding the sidebar"
   and "A hidden pane floats in on hover" in `docs/product/pane-docking.md`.
+
+## In the iOS app
+
+The iOS app has no rail: the consoles are switched from the top of the sidebar, where the current console's avatar and
+name open a menu. A narrow iPad sidebar keeps the avatar and chevron and shows the name in the menu. Both the toolbar and the menu show each console's saved image, cropped to fill a rounded
+square. Transparent areas stay clear here and in the form preview. Only a missing or unreadable image falls back
+to the initial on the accent color. The toolbar avatar shows an
+orange hand or a white count on solid dark green at its top trailing corner. The menu lists every console in the
+order they were created, followed by **New console**. Each item shows the avatar and the console's name followed
+by the localized number of unarchived project and console sessions in parentheses, including
+zero and "99+" past 99. Only "Waiting for you" uses a second line when applicable. VoiceOver reads the status with
+the count. The system check separately marks the selected console. While a session of any other console
+waits for the user, an orange dot follows the menu's chevron, and VoiceOver reads that with the current console's name.
+The switcher has no tooltip, and its accessible name does not count statuses.

@@ -103,7 +103,8 @@ A change of rank this window sees is placed after every entry moment the window 
 the session goes to the end of its group even when the daemon's clock is ahead of the window's. Sessions that change
 rank together, as in the sessions the window receives when it reconnects, are placed in the order of their stored
 status changes. What a window saw is its own and lasts only as long as the page: after a reload it starts from the
-daemon's record alone. A daemon that does not send that record (a build from before it was kept) leaves the window
+daemon's record alone. The iOS app orders the same way and keeps what it saw of each device for as long as it runs,
+across reconnections. A daemon that does not send that record (a build from before it was kept) leaves the window
 ordering by the changes of rank it saw itself. Sessions left tied follow rules 3 and 4 of the session scheme above.
 
 ## Choosing the sort
@@ -126,6 +127,8 @@ export that includes the General section carries the sort of the window or tab i
 apply that section sets it on the window or tab that runs the import alone (see "The application settings an export
 carries" and "The settings a client holds" in `docs/product/settings-in-a-configuration.md`). If client storage is
 unavailable, a choice lasts for the current page load only.
+
+The iOS app offers no choice of sort: it lists sessions and projects by the defaults above.
 
 **What follows the sort**: in the full sidebar, the console sessions section, the project list and each project's
 sessions; in a project's focus mode, its session cards and the chips for the console sessions above its left-out

@@ -229,6 +229,10 @@ when they start. All sessions in the project share its memory.
   then **Delete all**, unavailable with no entry, and **Add entry**, unavailable until the list has loaded and, at 200
   entries, unavailable with a reason saying the memory is full.
 
+On iOS, the empty state occupies the screen below the navigation bar. **Add entry** opens the same form as the action
+in the top menu. When there are entries, the native list shows the introduction in its header and the count in its
+footer.
+
 **Viewing an entry** shows its summary with its tag, the updated line and its content as plain text, scrolling where it
 is long, with **Close** and **Edit**.
 

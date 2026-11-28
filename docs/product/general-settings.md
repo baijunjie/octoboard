@@ -2,7 +2,9 @@
 
 Settings' **General** section (see "General" in `docs/product/settings.md`): the **Language** row first, on its own
 because it governs the whole interface, then app-wide settings in seven groups, each under a heading (see "Group
-headings" in `docs/product/settings.md`). The groups are ordered by how often each is used, most frequent first:
+headings" in `docs/product/settings.md`). This is the section on desktop and web, and "every client" below means those;
+the iOS app's **General** page is another (see "In the iOS app" below). The groups are ordered by how often each is used,
+most frequent first:
 
 - **Sorting**: **Sessions**, **Active projects** and **Inactive projects**, in every client;
 - **Conversation**: **Message composer** and **Send key**, in every client;
@@ -187,3 +189,13 @@ Recently started), **Active projects**, the projects with at least one unarchive
 inactive ones (Status, Name or Recently used), and **Inactive projects**, the projects with none, which always come
 after the active ones (Name or Recently used). What each choice does, the defaults, everything that follows the sort and
 where it is kept are in "Choosing the sort" in `docs/product/order-of-projects-and-sessions.md`.
+
+## In the iOS app
+
+The **General** page of the app's Settings tab holds two rows: **Language**, the app's own rather than the daemon's (see
+"The iOS app's language" in `docs/product/language.md`), and **Notifications**, which opens the app's notification
+settings in iOS (see "In the iOS app" in `docs/product/notification-settings.md`). None of the groups above is there, so
+the settings among them that the daemon keeps are changed on desktop or web.
+
+The app has no Message composer or Send key setting: its composer always shows where a session can take one, and only
+its send button sends, Return starting a new line (see "In the iOS app" in `docs/product/message-composer.md`).

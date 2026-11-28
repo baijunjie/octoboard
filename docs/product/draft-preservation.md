@@ -159,7 +159,9 @@ breaks, in its own direction, its long lines wrapped. A long paste the agent sho
 got back from the alert. The exception is a `message_cleared_after_cancel` sent because an interrupt cleared such a
 placeholder (see "Messages held until a session can take them" in `docs/product/message-delivery.md`): its block holds
 the message's own text, as Octoboard wrote it. How the block is shown is in "Names and diagnostic details" in
-`docs/product/error-alerts.md`.
+`docs/product/error-alerts.md`. The iOS app shows `draft_discarded` and `message_sent_with_draft` in its system error
+alert, the text under the same label at the alert's end and **Copy** among its buttons (see "Notices about the
+session" in `docs/product/message-composer.md`).
 
 ## The draft grace period
 

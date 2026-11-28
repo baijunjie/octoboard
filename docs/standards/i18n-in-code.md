@@ -55,12 +55,12 @@ How code produces text the user reads. How copy is worded and translated is the
 
 ## Keys
 
-- **A change of meaning rewrites the message in every catalog in the same change**, unlike the skill's "Changing
-  existing copy" (a new key, the old one left): every catalog is in the repository and changes together, so nothing
-  outside is matched by key. The key changes with the message only where it says what the message says (such as
-  `othersActive` for a sentence now about sessions waiting), so it does not go on naming something else; a key naming
-  the message's place or role stays. Polish keeps the key. A new key is also for the uses of a shared key that change,
-  moved to it while the other uses keep the original.
+- **A change of meaning rewrites the message in every catalog in the same change**, the iOS app's own
+  (`apps/ios/App/Localizable.xcstrings`) included, unlike the skill's "Changing existing copy" (a new key, the old one
+  left): every catalog is in the repository and changes together, so nothing outside is matched by key. The key changes
+  with the message only where it says what the message says (such as `othersActive` for a sentence now about sessions
+  waiting), so it does not go on naming something else; a key naming the message's place or role stays. Polish keeps the
+  key. A new key is also for the uses of a shared key that change, moved to it while the other uses keep the original.
 
 ## Placeholders and numbers
 

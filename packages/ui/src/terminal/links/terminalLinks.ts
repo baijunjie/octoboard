@@ -220,6 +220,9 @@ function urlMatchesIn(line: LineRow[]): UrlMatch[] {
  * wrapped after a resize, or when the output was replayed into a terminal of another width, joins
  * like any other. An address wrapped inside a table cell is found once for each of its pieces, each
  * with the piece's cells as its range and the whole address as its target.
+ *
+ * The iOS app's terminal finds the same addresses, broken or not, by a port of these rules (`WebLinks`), held to them
+ * by the case table `apps/ios/scripts/terminal-link-cases.json`.
  */
 export function brokenUrlsAt(rowAt: (y: number) => TerminalRow | undefined, y: number): BrokenUrl[] {
   const found: BrokenUrl[] = [];

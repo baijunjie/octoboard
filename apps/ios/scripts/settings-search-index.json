@@ -1,0 +1,101 @@
+{
+  "sections": {
+    "general": "general",
+    "agentBehavior": "agent-permissions",
+    "accounts": "accounts",
+    "memory": "memory",
+    "extensions": "extensions",
+    "git": "git",
+    "trustedFolders": "trusted-folders",
+    "cleanup": "cleanup",
+    "configuration": "configuration",
+    "updates": "updates",
+    "about": "about"
+  },
+  "entries": {
+    "general": {
+      "language": null,
+      "resume_sessions_on_start": "settings.general.group.startup",
+      "keep_awake": "settings.general.group.power",
+      "keep_awake_when": "settings.general.group.power",
+      "auto_close_idle_shell_terminals": "settings.general.group.terminals",
+      "session-order.sessions": "settings.sort.group",
+      "session-order.activeProjects": "settings.sort.group",
+      "session-order.inactiveProjects": "settings.sort.group"
+    },
+    "agentBehavior": {
+      "auto_approve_session_requests": null,
+      "auto_approve_resume_requests": null,
+      "auto_approve_branch_claims": null,
+      "auto_approve_extension_changes": null,
+      "auto_approve_account_switches": null,
+      "auto_approve_handoffs": null,
+      "auto_approve_scheduled_task_changes": null,
+      "ask_questions_as_choices": null,
+      "keep_sessions_in_own_project": null
+    },
+    "accounts": {
+      "auto_select_account": null,
+      "auto_switch_on_usage_limit": null,
+      "auto_start_quota_windows": null,
+      "accounts.agents": null
+    },
+    "memory": {
+      "memory_enabled": null,
+      "memory.leftBehind": null
+    },
+    "extensions": {
+      "extensions.library": null
+    },
+    "git": {
+      "clone-dir": "settings.git.group.repository",
+      "auto_pull_repositories": "settings.git.group.repository",
+      "git_workflow.development": "settings.git.group.development",
+      "git_workflow.squash_before_delivery": "settings.git.group.development",
+      "git_workflow.rebase_before_delivery": "settings.git.group.development",
+      "git_workflow.delivery": "settings.git.group.development",
+      "git_workflow.revert_gate": "settings.git.group.protection"
+    },
+    "trustedFolders": {
+      "trusted-folders.list": null
+    },
+    "cleanup": {
+      "auto_delete_unresumable_archives": null
+    },
+    "configuration": {
+      "configuration.export": null,
+      "configuration.import": null
+    },
+    "updates": {
+      "updates.version": null,
+      "updates.autoCheck": null,
+      "updates.channel": null
+    },
+    "about": {
+      "about.website": null,
+      "about.repository": null,
+      "about.issues": null,
+      "about.license": null,
+      "about.copyright": null
+    }
+  },
+  "appOnly": {},
+  "omittedSections": {
+    "appearance": "appearance settings live in the app's own Settings tab",
+    "permissions": "macOS privacy permissions belong to the desktop shell",
+    "shortcuts": "keyboard shortcuts belong to the desktop shell",
+    "remote-access": "the daemon refuses a remote client's change of it, so the app, like the desktop's remote window, has no Access section",
+    "notifications": "iOS has its own local switch in Settings > General"
+  },
+  "omitted": {
+    "cleanup.uninstall": "the desktop uninstall cleanup belongs to the host",
+    "run-in-background": "a host-side setting of the desktop shell",
+    "menu-bar-icon": "a host-side setting of the desktop shell",
+    "launch-at-login": "a host-side setting of the desktop shell",
+    "command-line": "links the bundled octoboardd on the host",
+    "about.third-party": "the app shows no third-party notices page",
+    "session-composer": "the app has no Message composer switch: its composer always shows where a session can take one",
+    "terminal-scroll-speed": "the wheel and trackpad speed has no counterpart on a phone, whose touch scrolling follows the finger",
+    "composer-send-key": "the app has no send key: Return starts a new line and only the send button sends"
+  }
+}

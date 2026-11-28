@@ -28,7 +28,8 @@ Trusted folders, Permissions, Notifications and Updates sections travels — nei
 and which outcomes of a scheduled task's run raise a notification, though the daemon holds them (see "How the group
 switches are held" in `docs/product/notification-settings.md`), nor either form's update channel or automatic update check (see
 `docs/product/update-settings.md`) — nor does a choice a client keeps elsewhere, such as a project's
-focus mode (see `docs/product/focus-mode.md`). Nor does anything of the Access section, Allow remote access,
+focus mode (see `docs/product/focus-mode.md`) or iOS notification permissions (see
+`docs/product/notification-settings.md`). Nor does anything of the Access section, Allow remote access,
 Allow browser access and the browser port included, so that no import can open a machine to remote use (see
 `docs/product/remote-access-settings.md`), nor the saved remote devices of the desktop application (see "Saved remote
 devices" in `docs/product/remote-daemons.md`). The library of skills, plugins and connectors is not a setting either:
@@ -47,7 +48,8 @@ language only when the daemon holds one; every other one is in every document wh
 **General**
 
 - **Language**, under `interface_language`: the tag of the language the exporting daemon holds, which every window of
-  it shows (see "The language the daemon holds" in `docs/product/language.md`).
+  it shows on desktop and web (see "The language the daemon holds" in `docs/product/language.md`). The iOS app keeps
+  its own language and app lock in local preferences outside configuration documents.
 - **Resume sessions on start** (see that section in `docs/product/general-settings.md`), under `resume_sessions_on_start`. The
   review's line for turning it on says that Octoboard will then resume every interrupted session each time it starts,
   including ones interrupted before it last stopped. A document from a build without the setting has no such key, and
@@ -64,10 +66,10 @@ language only when the daemon holds one; every other one is in every document wh
   can be held awake: they are stored there all the same (see "Which computers can be held awake" in
   `docs/product/keeping-the-computer-awake.md`).
 - **Message composer** (see that section in `docs/product/general-settings.md`), under `session_composer`, `true` or
-  `false`, carried by every client, a browser included.
+  `false`, carried by every client that exports, a browser included.
 - **Send key** (see that section in `docs/product/general-settings.md`), under `composer_send_key`, `enter` or
-  `primary_enter` (⌘ Enter on macOS, Ctrl Enter elsewhere), carried by every client, a browser included; a client
-  ignores a value it does not know.
+  `primary_enter` (⌘ Enter on macOS, Ctrl Enter elsewhere), carried by every client that exports, a browser included; a
+  client ignores a value it does not know.
 - **Close idle terminals when closing the panel** (see that section in `docs/product/general-settings.md`), under
   `auto_close_idle_shell_terminals`. The review's line for turning it on says that closing the Terminal panel closes
   idle terminals and keeps terminals with running programs.
@@ -93,7 +95,8 @@ language only when the daemon holds one; every other one is in every document wh
 - **Scroll speed**, under `terminal_scroll_speed`: the terminals' scroll speed as a multiplier, `1` for 100% (see
   `docs/product/terminal-scroll-speed.md`). A finite number that is not negative is read as it is; a negative number or
   a value that is not a number is read as absent, so an import leaves the client's own speed as it is. The importing
-  client holds the speed to its range of 0.25 to 3, at the nearest step of 0.25.
+  client holds the speed to its range of 0.25 to 3, at the nearest step of 0.25. Carried by every client that
+  exports, a browser included.
 
 **Agent behavior**
 
@@ -196,9 +199,11 @@ holds:
 ## The settings a client holds
 
 The exporting window or tab adds its own settings to the document for the sections chosen (see "Which settings" in
-`docs/product/settings-the-client-keeps.md`). These include all of Appearance and Keyboard shortcuts, and General's
-sorting, message composer and send key. Where available, it also adds the desktop application's choices for keeping
-running in the background and showing the menu bar icon to General. The daemon neither builds nor applies these settings.
+`docs/product/settings-the-client-keeps.md`). Desktop and browser clients carry Appearance, Keyboard shortcuts and
+General's sorting, message composer and send key. The iOS app neither exports nor imports a configuration, so none of
+its settings is in a document and no import changes them. Where available, the export also adds the desktop
+application's choices for keeping running in the background and showing the menu bar icon to General. The daemon
+neither builds nor applies these settings.
 A document requested directly from the daemon therefore has none of them. A remote window of the desktop application has neither keeping running in the background nor showing
 the menu bar icon, which are the main window's (see "The remote window" in `docs/product/remote-daemons.md`). The
 language and Prevent sleep with When to prevent sleep are not among them: they are the daemon's, which builds them into

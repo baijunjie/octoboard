@@ -46,6 +46,11 @@ there:
   uninstalling on the server itself, not done from a browser, with `octoboardd uninstall` (see "The server form's
   uninstall" below). It runs nothing.
 
+The iOS app has a clean-up of its own, for what that app itself added — its key's lines on its devices' hosts and the
+private keys in its keychain — done on the phone before the app is deleted, from its Remote devices list (see "Clean
+up before uninstalling" in `docs/product/remote-devices-in-the-ios-app.md`, which also says what a daemon's Settings ›
+Cleanup shows there). It acts on no daemon's items.
+
 A browser tells the two daemons apart by the daemon's snapshot, whose `host` says whether the daemon is a desktop
 application's own (`application`), and shows no row until the daemon has said what host it is on.
 

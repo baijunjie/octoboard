@@ -12,7 +12,8 @@ and its pin button when it is pinned (see "Pinning" in `docs/product/order-of-pr
 mode, every console and project session row, nested sessions included, shows its context-size chip immediately after its
 title when the context size is known and above zero (see "The context-size chip" in `docs/product/session-context.md`).
 The title clips and fades when space is short, keeping the context-size chip visible. The row's accessible description
-carries the context size. A project session bound to a console session also carries that console session's
+carries the context size. The iOS app shows it as a ring at the row's trailing end instead (see "In the iOS app" in
+`docs/product/session-context.md`). A project session bound to a console session also carries that console session's
 **binding badge**: a small dot in the console session's colour, whose tooltip names it (see "The binding badge" below);
 one bound to a project session carries none, since its row is listed under that session instead (see "Project rows" in
 `docs/product/sidebar-project-rows.md`), with the owner named in the row's own accessible name. A console session's own

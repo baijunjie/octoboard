@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Only what no `INFOPLIST_KEY_…` build setting can say; the build merges the keys of `project.yml` into it. The app has
+     one window: its screens share one `AppModel`, in which a terminal stream draws into one view and the app lock follows
+     one scene. SwiftUI needs `UISceneConfigurations` to be there, even empty. -->
+<plist version="1.0">
+<dict>
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<false/>
+		<key>UISceneConfigurations</key>
+		<dict/>
+	</dict>
+</dict>
+</plist>

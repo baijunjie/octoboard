@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { isBlankPrompt } from "./blankPrompt";
 
-/** A case of `apps/daemon/testdata/blank_prompt_cases.json`, which the daemon's `is_blank_once_stripped` runs too (`apps/daemon/src/session/term/mod.rs`). */
+/** A case of `apps/daemon/testdata/blank_prompt_cases.json`, which the daemon's `is_blank_once_stripped` (`apps/daemon/src/session/term/mod.rs`) and the iOS app's `BlankPrompt` (`ScheduledTasksTests.swift`) run too. */
 interface BlankCase {
   name: string;
   text: string;

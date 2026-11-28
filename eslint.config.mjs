@@ -34,6 +34,8 @@ export default defineConfig(
     "**/out/**",
     "**/coverage/**",
     "**/target/**",
+    // Swift Package Manager's build and checkout directory.
+    "**/.build/**",
     "packages/ui/.bench/**",
     // Written by a daemon test from the Rust types; its bytes are the test's to decide.
     "packages/ui/src/protocol.generated.ts",

@@ -518,13 +518,21 @@ changed.
 ## This project
 
 - **Languages**: 17 languages — `ar`, `de`, `en`, `es`, `fr`, `hi`, `id`, `it`, `ja`, `ko`, `pt`, `ru`, `th`, `tr`,
-  `vi`, `zh-CN` (Simplified), `zh-TW` (Traditional); all 17 have complete catalogs.
-  (`packages/ui/src/i18n/languages.ts`; `docs/product/language.md`, "What is translated so far")
-- **Chinese tags**: the generic sections' `zh-Hans` and `zh-Hant` mean this project's `zh-CN` and `zh-TW`.
-  (`packages/ui/src/i18n/languages.ts`)
+  `vi`, `zh-CN` (Simplified), `zh-TW` (Traditional); all 17 have complete catalogs, the iOS app's included (its
+  catalogs use Apple's tags `zh-Hans` and `zh-Hant`).
+  (`packages/ui/src/i18n/languages.ts`; `docs/product/language.md`, "What is translated so far";
+  `apps/ios/App/Localizable.xcstrings`, `apps/ios/App/InfoPlist.xcstrings`)
+- **Chinese tags**: the generic sections' `zh-Hans` and `zh-Hant` mean this project's `zh-CN` and `zh-TW`; the iOS
+  app's String Catalogs use `zh-Hans` and `zh-Hant` themselves. (`docs/structure/ios.md`, "Strings")
 - **Catalogs**: English is the source and fallback. For UI, provider and native catalog locations, message boundaries
   and sentence separators, see `docs/standards/i18n-in-code.md`, "General principles", "What is translated, and where
   it lives" and "Looking messages up", and `docs/product/language.md`, "The offered languages".
+- **iOS catalogs**: the iOS app has English as the source language and follows the UI's copy rules.
+  `apps/ios/App/Localizable.xcstrings` holds the strings only the app has, written and translated there;
+  `apps/ios/App/InfoPlist.xcstrings` holds the Info.plist's purpose strings. A string the app shares with the UI is
+  not written in either: `apps/ios/Localization/shared-keys.json` names the UI catalog keys that are generated into
+  the app's `Shared.xcstrings`, so such a string is changed in the UI's catalogs and never in the app.
+  (`docs/structure/ios.md`, "Strings")
 - **Glossary**: zh-CN follows Apple's zh-Hans macOS terminology with the fixed terms 控制台 console, 会话 session,
   控制台会话 console session, 项目会话 project session, 智能体 agent, 移交 handoff, 转移 transfer (of branches, process
   trees or a parent), one half-width space between Chinese and Latin text,
@@ -579,14 +587,16 @@ changed.
   exists only in the desktop window (Access) may say "this computer"; a console memory entry's "This machine only" means
   the machine running the daemon, where the console lives (the user's decision), and project memory, whose project may
   be on a remote host, says "the machine the project is on". Every translation keeps the same scope.
-- **Capitalization**: the UI is a web UI and uses sentence case (Close sessions, Try again). The macOS menus, the
-  application menu and the menu-bar icon's menu, are Title Case throughout (Hide Others, Select All, Quit Completely,
-  Open Board), readouts and notes in them included (a quota row, "No Sessions to Show"), as "iOS and macOS menus" above
-  says, except that a relative time the platform's formatter produces ("1 minute ago" in "Updated 1 minute ago", from
-  `Intl`) keeps the formatter's case, and only the copy around it is Title Case; the Windows notification-area flyout
-  and the Linux popup take sentence case like the rest of the UI (the generic text covers Windows and says nothing of
-  Linux). In Title Case the first word after a colon counts as a first word ("⚠︎ Out of Date: The Last Read Failed",
-  pt "Desatualizado: A Última Consulta Falhou"). (the user's decision; `packages/ui/src/i18n/messages/en.ts`)
+- **Capitalization**: the UI, the web UI and the native iOS app alike, uses sentence case (Close sessions, Try again),
+  so the iOS app does not follow the Title Case rules under "iOS" above. The macOS menus, the application menu and the
+  menu-bar icon's menu, are Title Case throughout (Hide Others, Select All, Quit Completely, Open Board), readouts and
+  notes in them included (a quota row, "No Sessions to Show"), as "iOS and macOS menus" above says, except that a
+  relative time the platform's formatter produces ("1 minute ago" in "Updated 1 minute ago", from `Intl`) keeps the
+  formatter's case, and only the copy around it is Title Case; the Windows notification-area flyout and the Linux popup
+  take sentence case like the rest of the UI (the generic text covers Windows and says nothing of Linux). In Title Case
+  the first word after a colon counts as a first word ("⚠︎ Out of Date: The Last Read Failed", pt "Desatualizado: A
+  Última Consulta Falhou"). (the user's decision; `packages/ui/src/i18n/messages/en.ts`;
+  `apps/ios/App/Localizable.xcstrings`)
 - **Ellipsis**: this replaces the command guidance under "Ellipsis" above — its criterion, its platform defaults and its
   table, examples included; the U+2026 character and the same-in-every-language bullet still apply. A command in the
   window — a button or menu item — takes a trailing ellipsis only when it opens a place holding several further

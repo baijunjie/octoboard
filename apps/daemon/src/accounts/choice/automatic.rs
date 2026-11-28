@@ -73,8 +73,9 @@ pub(crate) fn first_openable_agent(state: &Arc<AppState>, preferred: AgentId) ->
 /// `None` when there is none of those either.
 ///
 /// The clients settle a dialog's first account by the same rule (`agentOpeningChoice` in
-/// `packages/ui/src/accounts/openingChoice.ts`). The cases in
-/// `apps/daemon/testdata/opening_account_cases.json` pin the two together.
+/// `packages/ui/src/accounts/openingChoice.ts`, `AccountRules.agentOpening` in the iOS app's
+/// `AccountChoices.swift`). The cases in `apps/daemon/testdata/opening_account_cases.json` pin the
+/// three together.
 pub(crate) fn automatic_open_choice(
     state: &Arc<AppState>,
     preferred: AgentId,
@@ -201,7 +202,8 @@ fn used_up_alone(
 /// finds candidates alike, the earlier one wins. Accounts the saved order does not name follow, the
 /// default account first and then the stored accounts as they are kept. The window's dialogs rank
 /// in the same order to preselect what this would pick
-/// (`packages/ui/src/accounts/accountRanking.ts` and `openingChoice.ts`).
+/// (`packages/ui/src/accounts/accountRanking.ts` and `openingChoice.ts`, and the iOS app's
+/// `AccountChoices.swift`), so a change to the ranking or its order is made on every side.
 fn account_candidates(state: &Arc<AppState>, agent: AgentId) -> Result<Vec<Option<String>>> {
     let mut candidates = vec![None];
     for account in state.store.list_accounts()? {

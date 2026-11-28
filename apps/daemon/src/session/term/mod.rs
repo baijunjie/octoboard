@@ -1533,8 +1533,8 @@ pub(crate) fn launch_prompt(text: &str) -> Option<String> {
 /// Whether nothing but whitespace is left of a message once its control and invisible characters
 /// are stripped. Such a message would be written as an empty prompt, which no agent sends. The
 /// window's check before it saves a scheduled task (`isBlankPrompt` in
-/// `packages/ui/src/scheduledTasks/blankPrompt.ts`) is the same rule, and the cases in
-/// `apps/daemon/testdata/blank_prompt_cases.json` pin the two together.
+/// `packages/ui/src/scheduledTasks/blankPrompt.ts`) and the iOS app's (`BlankPrompt` in `TaskForm.swift`) are the same
+/// rule, and the cases in `apps/daemon/testdata/blank_prompt_cases.json` pin the three together.
 pub(crate) fn is_blank_once_stripped(text: &str) -> bool {
     stripped(text).trim().is_empty()
 }

@@ -9,10 +9,12 @@ finger swiping sideways opens and closes them. Above 768 px swipes do nothing.
 
 - **Only a finger.** A mouse, a trackpad and a pen never swipe.
 - **Anywhere in the window**, over the conversation view, the sidebar overlay, a floating panel or the top bar alike, except:
-  - a touch that starts on a resize handle or a slider, which takes the drag itself;
+  - a touch that starts on a resize handle or a slider, which takes the drag itself (in the iOS app also the strip
+    along the iPad sidebar's edge from which the system resizes it);
   - a touch that starts in something that can still scroll sideways in the direction the finger moves — a code view,
     a diff, a wide table, a report chart whose axis scrolls — which scrolls instead; one that has nothing more to show
-    that way lets the swipe through;
+    that way lets the swipe through (the iOS app's scrolling chart keeps every sideways touch that starts in it, at its
+    ends too);
   - any touch while a dialog, a menu or a popover is open.
 - **It goes sideways.** It counts once the finger has moved **56 px** sideways while having moved at least twice as far
   sideways as up or down, at that moment rather than when the finger lifts; nothing follows the finger meanwhile. A move
@@ -45,11 +47,10 @@ one moving left towards the start; under a right-to-left language the other way 
     to the first; with no other panel a swipe can open, it does nothing;
 - with no owner, or with no panel a swipe can open, does nothing.
 
-**A swipe opens only a panel with something to show**: of the panels the top bar offers a toggle for, it skips the
-Processes panel once its list is known to be empty (see "Loading, refreshing and failures" in
-`docs/product/processes-panel.md`) — it still opens it while the list is not yet known or could not be read — and the
-Terminal panel while its project or console has no shell terminal, so a swipe never starts a shell. Their toggles still
-open them.
+A swipe skips Terminal while its project or console has no shell terminal, so a swipe never starts a shell.
+The desktop window also skips Processes once its list is known to be empty (see "Loading, refreshing and failures"
+in `docs/product/processes-panel.md`). Their toggles still open them. On iPhone, Processes stays in the cycle
+even when empty, so loading the list cannot leave a console session stuck on Report.
 
 A swipe opens and closes these as their toggles do, so the sidebar overlay and a floating panel are still never on
 screen together. The Questions card is not a panel: a swipe neither shows, collapses nor expands it (see "Where the card shows" in

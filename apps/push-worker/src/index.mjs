@@ -8,7 +8,7 @@ import { PushState } from "./state.mjs";
 /**
  * Whether a deployment may do anything at all, whatever its configuration says.
  *
- * TODO(feasibility and release checks pass and the owner approves): set to `true`.
+ * TODO(gates 01 and 04 of docs/plans/20261222-ios-remote-notifications pass and the owner approves): set to `true`.
  */
 const RELEASED = false;
 

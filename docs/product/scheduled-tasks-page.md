@@ -337,3 +337,42 @@ know leaves out the line saying how it ended (see `docs/product/values-a-newer-d
   row's ⋮ "Actions for scheduled task Nightly backup check".
 - **Focus mode's shortcuts do nothing** while the page shows (see "The focus mode shortcuts" in
   `docs/product/focus-mode.md`).
+
+## In the iOS app
+
+The **Scheduled tasks** tab lists the connected device's tasks. Opening a task shows its header, Settings and
+Run history. A new task has a form of its own. The app shows and saves everything above, with these differences:
+
+- In an iPad window at least 680 pt wide, the task list stays beside the form or run history in either orientation.
+  A run notification selects its task. Otherwise the first task opens when there is no selection. Choosing another
+  task or starting a new one asks before discarding edits. Keeping the edits also keeps the original selection.
+  While creating a task, cancel or save before choosing another row. Rotation preserves the draft, the selected
+  view and the bottom tabs. On iPhone and in narrower windows, opening a task pushes its detail and hides the tabs.
+- **The Running mark** is a small spinner after the task's name in the list, read as part of the row's description,
+  and a **Running** badge beside the name in the header.
+- **The form's cards are the form's groups**: the Session card's fields in groups, ending with the prompt; **Archive
+  sessions automatically** as a group of its own after them; the **Advanced** section, its switches included, as a
+  group of its own after that; then **Script**, then Schedule. The script's text, file path and arguments are plain
+  multi-line fields in a monospaced face, read left to right once they hold text; the Timeout is a number with a
+  stepper and its unit chosen below it. Save and Revert are the screen's toolbar buttons rather than a
+  pinned bar, and a problem is said under its field from a pressed Save on, focus moving to the prompt where it is the
+  first, and VoiceOver announcing any other.
+- **The schedule's group** has an Every year schedule's **Month** chosen from a menu and its **Day** a number with a
+  stepper going up to the most days the month ever has; **Catch up missed runs**, a menu, is a group of its own after
+  it, with its description under it, and is not shown for Manual only.
+- **A save sends only the parts changed**, as above: a task's script step, automatic archiving and catch-up window,
+  which the form shows whether or not they are edited, are sent only where they were, so saving another part never
+  clears or rewrites them.
+- **Run history** keeps each stream's original lines in a separate block up to 240 pt tall. Swipe horizontally to
+  read long lines and vertically to see more lines. The explanation under **Why it could not start** wraps.
+  **Copy** stays at the top right of each block as it scrolls. At the far right, space after the last character
+  keeps it clear of the button. Copy includes all the text the daemon kept, including the final line break that
+  the display omits.
+- **A failed run's reason** is shown in place, behind a disclosure: where no account could be used, the sentence and
+  then a line for each account passed over, or added agent that is not installed, with why. Under it is the one
+  thing to do about it, for every failure the desktop's **Details** gives one for. Where that is done in the agent
+  accounts, as for an account that is turned off, a line saying to go to Agent accounts in Octoboard's Settings on the
+  connected computer stands in place of the **Manage accounts** or **Add agent** button.
+- **A session's request to create or change a task** shows a file script's path as the form does and each argument on
+  a line of its own, outlined, so an argument holding spaces or a line break, or an empty one, shows where it begins
+  and ends.

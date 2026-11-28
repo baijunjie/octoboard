@@ -5,6 +5,18 @@ The rail's **Account usage** button, a gauge directly above Settings (see "The r
 accounts' quotas without opening Settings. The panel is drawn on the same surface as a tooltip (see "How a tooltip
 behaves" in `docs/product/labels-and-tooltips.md`), at its own width, with its content laid out to its edges.
 
+The native iOS app shows usage in Devices → More actions → Accounts, alongside the controls for temporarily disabling
+and restoring existing accounts. A native picker switches between agents, including those without
+quota readings. With one agent, the accounts appear directly. See `docs/product/settings.md`. Accounts lists every
+account, turned off or not, so each can be restored.
+
+The app also opens read-only usage from the **Account usage** button in a session's composer, starting on the session's
+agent. It leaves out the accounts the user turned off, the default account included, as this panel does, and an agent
+left with none has no tab. The account that session is itself still running on stays listed, marked **Disabled**, until
+the session stops or leaves it; another session running on a turned-off account does not keep it there. A used-up
+account that is not turned off stays listed. With every account of the added agents left out, it says "No enabled
+account" and that disabled accounts are not shown there. The list follows changes while it is open.
+
 ## What the panel shows
 
 - **One tab per agent that is added and installed and has an account to list** (below), in the order of the added

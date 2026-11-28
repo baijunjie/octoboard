@@ -1,5 +1,5 @@
 {
-  "description": "Which prompts count as blank: nothing but whitespace is left of them once their control and invisible characters are stripped. The daemon's refusal of such a scheduled task's prompt (session/term/mod.rs, is_blank_once_stripped) and the window's check before it saves one (packages/ui/src/scheduledTasks/blankPrompt.ts, isBlankPrompt) both read every case, so that the two copies of the rule stay in step. `text` is JSON, so its characters are written as escapes.",
+  "description": "Which prompts count as blank: nothing but whitespace is left of them once their control and invisible characters are stripped. The daemon's refusal of such a scheduled task's prompt (session/term/mod.rs, is_blank_once_stripped), the window's check before it saves one (packages/ui/src/scheduledTasks/blankPrompt.ts, isBlankPrompt) and the iOS app's (TaskForm.swift, BlankPrompt, read by ScheduledTasksTests.swift) are held to every case, so that the three copies of the rule stay in step. `text` is JSON, so its characters are written as escapes.",
   "cases": [
     { "name": "an empty prompt is blank", "text": "", "blank": true },
     { "name": "spaces, tabs and line breaks are blank", "text": " \t\r\n ", "blank": true },

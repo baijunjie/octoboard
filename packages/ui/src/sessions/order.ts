@@ -303,7 +303,7 @@ export function bindableOwners(sessions: Iterable<Session>, session: Session): B
 
 /** Whether a queued message of `from` may be transferred to `to` by level, by the rule the daemon keeps
  * (`in_transfer_scope` in `apps/daemon/src/coordinator/composer.rs`; `apps/daemon/testdata/transfer_scope_cases.json`
- * is run by both): a known kind, the same kind and console, and for a project session the same non-null project. The
+ * is run by both and by the iOS app's `QueueTransfer`): a known kind, the same kind and console, and for a project session the same non-null project. The
  * session being its own target and a target's status are outside it. */
 export function transferableBetween(from: Pick<Session, "kind" | "console_id" | "project_id">, to: Pick<Session, "kind" | "console_id" | "project_id">): boolean {
   return isSessionKind(from.kind) && from.kind === to.kind && from.console_id === to.console_id

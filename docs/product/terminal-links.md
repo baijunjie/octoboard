@@ -2,7 +2,8 @@
 
 Web addresses and file paths in a session's conversation view are links; how a shell terminal of the Terminal panel follows the
 same rules is in "The shell terminal" in `docs/product/terminal-panel.md`. What makes each one a link, and where it
-opens, is described under "Web addresses" and "File paths" below; the rest holds for both:
+opens, is described under "Web addresses" and "File paths" below. The iOS app, where links are tapped, differs as "In the
+iOS app" below says. The rest holds for both kinds of link:
 
 - **A link is underlined while the pointer is on it.**
 - **A link is drawn in the link colour** (see "The link colour" in `docs/product/appearance.md`), the one every link in
@@ -43,7 +44,8 @@ opens, is described under "Web addresses" and "File paths" below; the rest holds
 
 - **What is a link**: an `http` or `https` address written out as plain text, and an OSC 8 hyperlink the program emits,
   whose visible text may differ from the address it leads to. An OSC 8 hyperlink to any other scheme is not a link at
-  all.
+  all, and neither is a plain-text address whose host is an IP address not in its usual form (`http://127.1/`, which
+  stands for `127.0.0.1`).
 - **The link colour** covers plain-text addresses and the visible labels of OSC 8 hyperlinks, an address the terminal
   wraps onto the next row and an address the program itself breaks onto the next line (see below) alike.
 - **Where a plain-text address ends**: at the first non-ASCII character, or at an ASCII delimiter such as whitespace, a
@@ -58,7 +60,9 @@ opens, is described under "Web addresses" and "File paths" below; the rest holds
   Markdown document does (see `docs/product/markdown-documents.md`). It opens as written, with one exception: in a
   remote window of the desktop application, an address on the remote machine's own loopback (`http://localhost:3000/`
   and the like), plain text and OSC 8 hyperlink alike, opens through a port of this computer forwarded to it (see
-  "Loopback addresses of the remote machine" in `docs/product/links-and-files-in-a-remote-window.md`).
+  "Loopback addresses of the remote machine" in `docs/product/links-and-files-in-a-remote-window.md`), and in the iOS
+  app such an address of the device opens in a browser inside the app (see
+  `docs/product/web-pages-on-a-device-in-the-ios-app.md`).
 - **An OSC 8 hyperlink shows its real target as a tooltip** once the pointer has rested on it for the window's usual
   tooltip delay, in the terminal's own monospace font and reading left to right in every language (see "How a tooltip
   behaves" in
@@ -132,8 +136,9 @@ opens, is described under "Web addresses" and "File paths" below; the rest holds
 
 A file path in the output is a link only once the machine the daemon runs on has confirmed it names a file or folder the
 session may open. That machine does the checking for every client — the desktop application's main window, a browser,
-and a remote window of the desktop application, whose daemon is another machine's — so a path is always one of the
-daemon's machine; what a browser and a remote window leave out is under "In a browser and in a remote window" below.
+the iOS app, and a remote window of the desktop application, whose daemon is another machine's — so a path is always one
+of the daemon's machine; what a browser and a remote window leave out is under "In a browser and in a remote window"
+below, and the iOS app leaves out the same.
 Until then — for a moment after it appears — and whenever it does not, it is plain text. A path the pointer already rests on when it is confirmed
 becomes a link under the pointer — underlined, and opened by a click — without the pointer having to move; when the
 pointer is outside the terminal or a mouse button is held at that moment, it does so at the pointer's next move over the
@@ -333,3 +338,29 @@ terminal or the button's release there. In a terminal one row high, the pointer 
   refusal is the did-not-respond-in-time one under "A click" above. Reading a file's content, once it is found, has no
   time limit of its own. A file inside the project is read from the directory the check found it in, without looking
   the path up again.
+
+## In the iOS app
+
+The terminals of the iOS app, a session's and a shell's alike, turn the same text into links by the rules of "Web
+addresses" and "File paths" above, web addresses broken over rows included. They differ in the following:
+
+- **A link is underlined all the time**, in the app's accent colour. Its text keeps the colour the program gave it.
+- **A tap opens a link**, at once:
+  - a web address on the device's own loopback opens through the device's connection, in a browser inside the app (see
+    `docs/product/web-pages-on-a-device-in-the-ios-app.md`), and any other in the system browser;
+  - a file path opens as in a browser (see "In a browser and in a remote window" under "File paths" above): a file, or
+    a project folder's README or index file, in the file viewer, over the terminal. Any other folder is no link.
+- **A tap on a link does nothing else**: it does not raise the keyboard, and a program that takes mouse clicks gets
+  none. A tap anywhere else raises the keyboard and goes to such a program as usual.
+- **Selecting text does not open a link**: a long press on one shows the editing menu, which has no Open in, and while
+  text is selected a tap on a link clears the selection. The first tap of a double tap already opens the link, so a word
+  inside a link is selected with a long press and then **Select**.
+- **An OSC 8 hyperlink's real target is not shown** before it opens, there being no tooltip.
+- **Links that share cells**: an OSC 8 hyperlink comes before a plain-text address, and either before a file path. The
+  one that gives way is no link at all, not even on the cells it has to itself.
+- **An address whose host is an IP address not in its usual form** (`http://127.1/`) is a link too, and opens as the
+  address it stands for does.
+- **VoiceOver** reaches each link on screen as an element of its own, after the terminal's text, named by the text the
+  link shows. Activating it opens the link, as a tap does.
+- **Known limit**: on a row holding right-to-left text, the underline and the place to tap may stand beside the link's
+  text rather than on it.

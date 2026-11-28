@@ -30,6 +30,55 @@ browser. Once the browser has answered, whichever the answer, the bell is gone, 
 updates the other. The desktop application never shows the bell, since it asks nothing. A browser's state is read
 again whenever the window regains focus, since it can be changed in the browser's own settings meanwhile.
 
+## In the iOS app
+
+**Settings > General > Notifications** opens the app’s notification settings in iOS, even without a connected device.
+On first use iOS asks for permission before opening Settings. The app rechecks permission on returning to the
+foreground. Only iOS controls delivery. The app ignores any preference saved by its former switch.
+
+While the app runs with notifications enabled, it announces sessions that start waiting and failed scheduled task runs
+from connected devices. Runs that start a session or do not meet a script condition stay silent. Notifications include the connected device's name. A waiting session
+already on screen shows its status without a banner. The app icon's badge counts waiting sessions across connected
+devices.
+
+Tapping a notification opens the session or scheduled task it names, whether the app was closed, in the background or
+in front:
+
+- **A device that is not connected**, as when the tap launched the app, is connected first. The tap waits for the app
+  lock, then opens **Devices** and connects that device, with its usual sign-in and host checks, ahead of the last one
+  used. The session or task opens once the device's workspace has loaded.
+- **A device that is already connecting**, or reconnecting by itself, shows **Sessions** or **Scheduled tasks** at once,
+  and the session or task opens there when the device is ready.
+- **A connection that fails** shows the usual failure on **Devices** and keeps what was tapped. When the device connects
+  later, by **Try again** or by itself, the session or task still opens. Choosing another tab, opening or selecting
+  another device, or cancelling the connection or its sign-in gives it up, and a newer tap takes its place.
+- **A device whose connection ended while the app ran**, so that it offers **Try again** or its daemon turned out to be
+  of an incompatible version, is connected first only for a scheduled task. A session's notification opens
+  **Sessions**, which says why the connection ended and has a **Try again** of its own, or shows the incompatible
+  versions.
+- **A session or task that no longer exists** leaves its list open. Nothing is said.
+- **A device that is no longer saved** leads nowhere. Nothing is said, and the app goes on as it would have without the
+  tap, connecting to the last device used where the tap launched it.
+
+Revoking permission clears the badge. Restoring permission restores the current count without replaying old
+events. Session status and console counts remain visible. Desktop and browser preferences are independent.
+
+### Remote notifications
+
+The app contains the client half of remote notifications, which reach the phone while it is not connected. They are
+off: the shipped app names no push service, is not signed for push, and neither shows the switch nor sends anything.
+
+- The switch is in a saved device's form, and shows only when the app itself approves the push service the daemon
+  names: its origin, topic and environment all have to match exactly. A daemon cannot introduce an address of its own.
+- Turning it on asks first, naming the push service and Apple as recipients. Closing the connection does not turn it
+  off. Turning it off, removing the device, changing its address, losing the notification permission, or a daemon or app
+  that moves to another push service does, and turning it on again takes a new consent.
+- A subscribed device is announced by remote alerts alone, in front and in the background, under the daemon's own
+  notification settings. The app raises no local notification for it. In front, an alert is left out only when it is
+  about the session on screen. Other devices keep the local notifications above.
+- An alert says what kind of event happened and names nothing. A tap waits for the app lock, connects to the device the
+  alert belongs to, and opens the session or scheduled task that device names, or says that it is no longer available.
+
 ## Opening the system's notification settings
 
 In the macOS application, **Open System Settings** opens Octoboard's own entry in the system's Notifications settings:
@@ -80,7 +129,7 @@ and changes them through the settings tools (see "Application settings: `get_set
 `docs/product/settings-in-a-configuration.md`). Each is found by a settings search as any row is (see
 `docs/product/searching-settings.md`).
 
-Both groups are shown on every client connected to a daemon that has the switches (see "A version mismatch" in
+Both groups are shown in desktop and browser windows connected to a daemon that has the switches (see "A version mismatch" in
 `docs/product/remote-daemons.md`), one with no notifications at all included, whatever the System notifications row
 says: a switch only chooses what is announced, and a notification the system or the browser does not allow is
 still not shown.

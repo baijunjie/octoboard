@@ -9,6 +9,10 @@ statuses in `docs/product/session-statuses.md`, and archiving, interruption and 
 `docs/product/session-history.md`, and how the program's queries to its terminal are answered in
 `docs/product/terminal-queries.md`.
 
+In the iOS Sessions workspace, selecting a non-archived session opens this terminal. The composer sits below it where
+the session can accept messages or keep a queue. Answer the agent's approvals and questions in the terminal.
+An archived session opens its read-only history with Reopen.
+
 The rest of the conversation view is described in its own docs:
 
 - what the conversation view's area shows with no session selected, and what it offers in a console with nothing in it:

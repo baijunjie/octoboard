@@ -21,7 +21,8 @@ function contextLevel(percent: number): ContextLevel {
   return "normal";
 }
 
-/** The use of a context's window, undefined where the agent gives no limit. */
+/** The use of a context's window, undefined where the agent gives no limit. The iOS app's port
+ * (`SessionContextUsage`) is held to it by the case table `apps/ios/scripts/context-usage-cases.json`. */
 export function contextWindowUsage(context: SessionContext): ContextWindowUsage | undefined {
   if (context.window == null) return undefined;
   // The daemon sends the agent's own share, a whole percent, with every limit; working it out is

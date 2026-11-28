@@ -103,6 +103,26 @@ size beside the heading" in `docs/product/session-history.md`. Archive previews 
 "The archive view" in `docs/product/archive-view.md`. The history's dates are described in "Archive and creation times"
 in `docs/product/session-history.md`.
 
+### In the iOS app
+
+On iPhone and iPad each session row shows the size as a ring alone, with no number, at the row's trailing end after
+the color dot, the lock and the pin. The arc, its colors and the share are the chip's. A size known without a window
+shows a dashed neutral ring with no arc. An unknown or zero size shows no ring.
+At the accessibility text sizes the row's color dot, lock, pin and ring go on a line of their own below the title, which
+would otherwise have no room. The rest of that line still opens the session.
+
+A tap on the ring opens the chip's **Context window** card in a small popover beside it, on iPhone too, and leaves the
+session and the selection alone. The card follows the session while it is open and closes when the session or its known
+size goes away. A tap on the lock or the pin does nothing, and one elsewhere on the row opens the session. The row's
+long-press menu and swipes work from the ring as well.
+VoiceOver reads the ring as a button of its own, named with the chip's sentence of exact counts. The row's own
+description does not repeat it.
+
+An archived row shows the same ring at its trailing end, after the lock and before the arrow, with the same card on a
+tap. At the accessibility text sizes the lock and the ring go below the row's text, and the arrow stays beside it. The
+rest of the row, its lock included, still opens the session. An archived session's Session history shows the ring right
+after its heading. A long heading wraps beside the ring rather than pushing it out.
+
 ## When the context size refreshes
 
 The context size refreshes approximately once a second while the agent process is running, subject to when the agent

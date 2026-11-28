@@ -1,8 +1,8 @@
 # UI accessibility conventions
 
-How `packages/ui` is reached and understood by keyboard, screen reader, touch and in either reading direction: keyboard
-reach, focus, key handling, names and roles, announcements, target size, colour and text direction. The visual and
-interaction conventions are `docs/standards/ui.md`; what each view does is in `docs/product/`.
+How `packages/ui` and the iOS app are reached and understood by keyboard, screen reader, touch and in either reading
+direction: keyboard reach, focus, key handling, names and roles, announcements, target size, colour and text direction.
+The visual and interaction conventions are `docs/standards/ui.md`; what each view does is in `docs/product/`.
 
 ## General principles
 
@@ -14,9 +14,10 @@ interaction conventions are `docs/standards/ui.md`; what each view does is in `d
 - **A focus move the user did not ask for follows the last input's ring** (`ringForAutomaticFocus`): a ring after a
   key, none after a press of a mouse, a finger or a pen, none before any input.
 - **Nothing is told by colour alone**: a state that differs in colour also differs in glyph, shape or text.
-- **Every announcement or automatic focus move is built to a passing case in `docs/voiceover-cases.md`**, matched on
-  every item of "What \"matches a case\" means" and named in the plan before building; a status case plus a focus case
-  do not cover the pair's timing. If none can be matched, tell the user before building.
+- **Every announcement or automatic focus move in `packages/ui` is built to a passing case in
+  `docs/voiceover-cases.md`**, matched on every item of "What \"matches a case\" means" and named in the plan before
+  building; a status case plus a focus case do not cover the pair's timing. If none can be matched, tell the user before
+  building. The iOS app's announcements and focus moves have no case requirement yet, since no iOS cases are recorded.
 
 ## Keyboard
 
@@ -141,9 +142,15 @@ interaction conventions are `docs/standards/ui.md`; what each view does is in `d
 
 - **A slot taking a caller's icon types it `LucideIcon`; an icon that alone carries a meaning is a named
   `role="img"`.**
+- **In the iOS app every text field names itself with its label**: each `TextField`, `SecureField` and UIKit text view in a
+  representable takes `fieldName(_:)` with the label it shows or its section names, since it is given only its
+  placeholder, which goes once it holds text; a label drawn beside the field (not a section header) is then hidden from VoiceOver, so the name
+  is not read twice (`LabelledField`). An `alert` drops the modifier: `typeToConfirmDeletion` names its field through
+  UIKit.
 - **A control with visible text and a name of its own has the visible text in the name verbatim, ignoring letter
-  case, numbers included** (WCAG 2.5.3), checked against every state the text has; the one accepted exception is a
-  shortcut's key caps as its edit button.
+  case, numbers included** (WCAG 2.5.3), checked against every state the text has; where the visible text is only part
+  of a longer word in the name, the control's input labels (`accessibilityInputLabels` on iOS) lead with the visible
+  text; the one accepted exception is a shortcut's key caps as its edit button.
 - **A name made of two messages is assembled with `aria-labelledby` over the elements that carry them**, never joined
   into one `aria-label`; a control in a table of fields is named by its column and row headers that way, with no
   `aria-label` of its own; a name drawn as several flex boxes is one `sr-only` string with the boxes hidden (WebKit puts
@@ -210,8 +217,11 @@ interaction conventions are `docs/standards/ui.md`; what each view does is in `d
 
 ## Pointer target size
 
-- **A control's pointer target is at least 24 by 24 CSS pixels** (WCAG 2.5.8). Compact actions use the wrapper
-  `Button`'s `size="xs"` (24px, icon-only a 24px square), never per-call sizing.
+- **A control's pointer target is at least 24 by 24 CSS pixels** (WCAG 2.5.8), and in the iOS app at least 44 by 44 pt,
+  with the hit area extended rather than the drawing (`touchTarget()`). A hit area never reaches past its container (a
+  scroll view, a list row or an enclosing view clips hit testing), so the container itself is 44 pt where its controls
+  must be. Compact actions use the wrapper `Button`'s `size="xs"` (24px, icon-only a 24px square), never per-call
+  sizing.
 - **Row icon buttons share `--row-control-size` and `--row-control-gap`** (`styles/layout.css`) through `RowIconGroup`
   and `RowIconSlot`, never a local offset or the text row's gap.
 - **Where the drawing must stay under 24, extend the target, not the drawing**: an absolutely positioned `::after` with
@@ -219,6 +229,9 @@ interaction conventions are `docs/standards/ui.md`; what each view does is in `d
 - **A mark that only opens a tooltip with a mouse, and a mark or an inline control in running text, are not held to the
   floor** (WCAG 2.5.8's inline exception: a target bounded by the line height of the text around it); a control sized
   in units of something else (the diff's separators, in code lines) is checked whenever that unit changes.
+- **Give image paste in the iOS composer a 44 by 44 pt target** with a tinted Lucide ClipboardPaste icon and
+  localized VoiceOver action and image description. Check only image availability until the user taps the button.
+- **The compact iOS accent-color palette has its own target size.** See [iOS UI](ios-ui.md#appearance-accessibility-and-localization).
 
 ## Not by colour alone
 
@@ -240,8 +253,9 @@ interaction conventions are `docs/standards/ui.md`; what each view does is in `d
   tag or account name) takes `dir="auto"`.
 - **A value substituted into a sentence is isolated when it can carry left-to-right content**, such as any value the
   bullet above lists, a file name, a version, a number with a Latin unit, or a message from git or the system:
-  `<bdi dir="auto">` as React children, `isolate()` from `i18n/isolate.ts` in a plain string, at the point every value
-  of a kind passes through (`daemonMessage`). A number, date or time an `Intl` formatter wrote in the interface's
+  `<bdi dir="auto">` as React children, `isolate()` from `i18n/isolate.ts` in a plain string (in the iOS app
+  `Localizer.isolated`), at the point every value of a kind passes through (`daemonMessage`; in the iOS app
+  `Localizer.message`). A number, date or time an `Intl` formatter wrote in the interface's
   language needs none, since the formatter already orders it for that language; a string that is matched, sorted,
   keyed or a collection's `textValue` is never isolated, and a value in an element that carries a `dir` needs none.
   Why: in a right-to-left line the bidi algorithm alone misplaces the spaces, parentheses and digits beside such a

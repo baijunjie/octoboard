@@ -1,0 +1,82 @@
+const detail = { Session: "s-sidebar", Detail: "YES" };
+const coordinator = { ...detail, Session: "s-coord" };
+const report = { ...coordinator, Overlay: "report", Panels: "report" };
+const files = { ...detail, Overlay: "files", Panels: "files" };
+const git = { ...files, FilesMode: "git" };
+const processes = { ...detail, Overlay: "processes", Panels: "processes" };
+const questions = { ...detail, Questions: "YES" };
+const task = { TaskNotification: "t-deps" };
+
+export function scenarios(notice) {
+  const presets = new Map();
+  function add(id, flags = {}, extra = []) {
+    const args = ["-demo", "YES", "-demoLanguage", "zh-CN", "-AppleLanguages", "(zh-Hans)"];
+    for (const [key, value] of Object.entries({ Device: "0", Accent: "blue", ...flags })) args.push("-demo" + key, value);
+    if (presets.has(id)) throw new Error("Duplicate scene: " + id);
+    presets.set(id, [...args, ...extra]);
+  }
+
+  add("gallery", { ToastStyle: "gallery" });
+  add("success", { Toast: "YES" });
+  add("notice", { ...git, Notice: notice });
+  add("home");
+  add("rows", { ProjectRows: "YES" });
+  add("purple", { Accent: "purple", Sheet: "newConsole" });
+  add("archive", { Archive: "project" });
+  add("consoleArchive", { Archive: "console" });
+  add("server", { Device: "1" });
+  add("empty", { Device: "1", EmptyServer: "YES" });
+  for (const Connection of ["connecting", "reconnecting", "disconnected", "incompatible"]) add(Connection, { Connection });
+  add("slow", { SnapshotDelay: "6" });
+  for (const Sheet of ["newSession", "newProjectSession", "newProjectWorker", "handoff", "switchAccount", "changeModel", "newConsole", "editConsole", "addProject", "editProject", "removeProject", "consoleMemory", "projectMemory", "processes"]) add(Sheet, { Sheet });
+  add("stored", { Sheet: "editConsole", StoredConsoleAgent: "YES" });
+  add("later", { Sheet: "changeModel", ChangeSessionStatus: "interrupted" });
+  add("palette", { Refuse: "request_failed" });
+  add("accountFailure", { Sheet: "switchAccount", Refuse: "account_disabled" });
+  add("avatar", { Sheet: "editConsole", ConsoleAvatar: "YES" });
+  add("refused", { Sheet: "newConsole", Refuse: "account_disabled" });
+  add("error", { Error: "account_disabled" });
+  for (const Prompt of ["trust", "request", "handoff", "taskRequest"]) add("prompt-" + Prompt, { Prompt });
+  add("questions", questions, ["-collapsedQuestions.laptop", "()"]);
+  add("banner", questions, ["-collapsedQuestions.laptop", '("questions-s-sidebar")']);
+  add("consoleQuestions", { ...coordinator, Questions: "YES" }, ["-collapsedQuestions.laptop", "()"]);
+  add("waiting", { WaitAfter: "5" });
+  add("queue", coordinator);
+  add("interrupted", { ...detail, Session: "s-docs" });
+  add("working", { ...detail, Session: "s-sync" });
+  add("unused", { ConsoleSession: "unused", Session: "s-coord" });
+  add("terminal", detail);
+  for (const Terminal of ["permission", "question", "watching"]) add(Terminal, { ...detail, Terminal });
+  for (const key of ["Super", "Mouse", "Scrollback"]) add(key, { ...detail, [key]: "YES" });
+  add("shell", { ...detail, Overlay: "terminal", Panels: "terminal" });
+  add("report", report);
+  for (const ReportPage of ["0", "1", "2", "3"]) add("page" + ReportPage, { ...report, ReportPage });
+  add("chart", { ...report, ReportPage: "1", ChartSelect: "0" });
+  add("emptyReport", { ...report, EmptyReport: "YES" });
+  add("files", files);
+  for (const OpenFile of ["Sources/App/main.swift", "docs/guide.md", "docs/history.md", "docs/logo.png", "docs/mark.svg", "logs/huge.log"]) add(OpenFile.split("/").at(-1), { ...files, OpenFile });
+  add("git", git);
+  add("unborn", { ...git, Unborn: "YES" });
+  add("folders", { ...git, GroupByFolder: "YES" });
+  add("longBranch", { ...git, SidebarBranch: "feature/mobile/session-sidebar-navigation-and-keyboard-accessibility" });
+  // The client sorts by change section and path before indexing the viewer.
+  add("conflict", { ...git, OpenChange: "0" });
+  add("imageDiff", { ...git, OpenChange: "1" });
+  add("renamed", { ...git, OpenChange: "2" });
+  add("staged", { ...git, OpenChange: "3" });
+  add("deleted", { ...git, OpenChange: "4" });
+  add("expanded", { ...git, OpenChange: "5", Expand: "1" });
+  add("processPanel", processes);
+  add("consoleProcesses", { ...processes, Session: "s-coord" });
+  add("emptyProcesses", { ...processes, EmptyProcesses: "YES" });
+  add("longSession", { ...processes, ChangeSessionTitle: "Review mobile navigation and keyboard accessibility for the project sidebar" });
+  add("task", task);
+  add("notifications", { ...task, NotificationRun: "YES" });
+  add("unknownSchedule", { ...task, UnknownTaskSchedule: "YES" });
+  add("emptyConsoleMemory", { Sheet: "consoleMemory", EmptyMemory: "YES" });
+  add("emptyProjectMemory", { Sheet: "projectMemory", EmptyMemory: "YES" });
+  add("noAgents", { NoAgents: "YES" });
+  add("disabled", { AllAccountsDisabled: "YES" });
+  add("quota", { NoQuotaAgent: "YES" });
+  return presets;
+}

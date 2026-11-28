@@ -5,6 +5,21 @@ picker, which puts a file, a directory or another session into the message as a 
 skills. How a chip shows and what it sends is in "Chips" in `docs/product/message-composer.md`. Both work the same in
 a written answer in the Questions card (see "The written field" in `docs/product/questions-card.md`).
 
+## On iOS
+
+In a message or a written answer, the same triggers open a bottom sheet with a title, Cancel and a search field.
+The sheet opens at medium height where available and expands to full height. Search filters the grouped list.
+Opening a folder puts its path in search, even for a name containing spaces. Edit or clear that path to go back.
+Pick **This folder** to mention the open folder. Tapping a result or submitting search with a first result acts on
+that row.
+
+Searching and browsing leave the draft alone. Picking a file, the current folder, a session or a skill replaces the
+original word and returns the caret after the insertion. Cancel or swipe down to leave the draft unchanged. Returning
+to the same word does not immediately reopen the sheet. If the draft changed while the sheet was open, the choice
+is discarded.
+
+The sections below describe the desktop interaction and the matching and insertion rules shared by both clients.
+
 ## Mentioning a file or a session with @
 
 Typing `@` at the start of the text or after whitespace opens a picker above the editor, filtered by what

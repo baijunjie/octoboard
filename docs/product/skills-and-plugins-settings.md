@@ -497,3 +497,16 @@ not started).
     open with the option ticked and the library is read again; it never removes the marketplace alone instead.
 
 A failure of any of them is an error alert over the confirmation.
+
+## In the iOS app
+
+The iOS app has no Extensions section: its Settings tab holds only what the app keeps itself (see "The device list" in
+`docs/product/remote-devices-in-the-ios-app.md`), and no other screen of it manages the library or copies an account's
+MCP server into the connectors. The library is managed in Settings on desktop or web, or by a console session through
+its tools (see `docs/product/skill-and-plugin-tools.md`), and the sign-in of a connector or of a plugin's MCP server is
+done from its row in Settings on the daemon's computer. Sessions started from the app are given what the rules match all
+the same.
+
+An agent's request to change the library is still shown and answered in the app: it opens as a sheet with what the
+request carries, a package's current rules beside the new ones included, and the user approves or refuses it (see "The
+user's approval of a change" in `docs/product/skill-and-plugin-tools.md`).

@@ -1,5 +1,6 @@
 // What a Markdown document is read with: the plugins of `remark` and `rehype`, in order, for each kind of document. Loaded
-// with the renderer (`MarkdownDocument.tsx`).
+// with the renderer (`MarkdownDocument.tsx`), and by the generator of the iOS app's case table of descriptions
+// (`apps/ios/scripts/text-markdown-cases.mjs`).
 import type { Options } from "react-markdown";
 import rehypeRaw from "rehype-raw";
 import rehypeSanitize from "rehype-sanitize";
