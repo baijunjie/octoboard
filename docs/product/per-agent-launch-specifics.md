@@ -60,9 +60,10 @@ model, no effort, **Follow account configuration** for Claude Code and Grok Buil
 A new session's initial task is passed as the agent's prompt argument, exactly as it was given, last on the command
 line, after the flags and a bare `--`, so a task that begins with `-` is taken as the prompt and never as an option.
 Each agent in the table above that takes it on its command line is given it there only where the launch's arguments
-still keep within the host's argument budget with it; a task that does not fit, with or without Octoboard's additions,
-is the session's first message instead (see "The first task" in `docs/product/launching-agents.md`), a Claude Code
-resume's instruction included.
+still keep within the host's argument budget with it, and never where the program started is a script launcher on a
+Windows daemon host; a task that does not go there, with or without Octoboard's additions, is the session's first
+message instead (see "The first task" in `docs/product/launching-agents.md`), a Claude Code resume's instruction
+included.
 Octoboard removes no invisible characters from it: Claude Code removes the ones it treats as invisible itself and sends
 the prompt at once. A task that is nothing but whitespace once its control and invisible characters are ignored is no
 task: nothing is passed, and the session comes up at its prompt rather than working. On a resume only Claude Code is

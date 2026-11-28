@@ -474,7 +474,7 @@ fn instructions_dirs(spec: &LaunchSpec<'_>, own: &Path) -> String {
 }
 
 /// A new conversation's task, the plan and the bare plan alike, put last on `args`, or the
-/// session's first message where the command line has no room for it beside them
+/// session's first message where the command line cannot take it beside them
 /// ([`super::place_first_task`]): `--interactive`, which starts interactive mode on the prompt,
 /// joined to the flag, since a task that starts with `-` given as an argument of its own is refused
 /// as an unknown option. A resume is given no task.
@@ -483,7 +483,7 @@ fn place_task(args: &mut Vec<String>, spec: &LaunchSpec<'_>) -> Option<String> {
     let task_args = task
         .map(|task| vec![format!("--interactive={task}")])
         .unwrap_or_default();
-    super::place_first_task(args, task_args, task)
+    super::place_first_task(spec, args, task_args, task)
 }
 
 #[cfg(test)]
@@ -617,6 +617,27 @@ mod tests {
         );
         assert_eq!(env_of(&plan, "COPILOT_DISABLE_RESUME_AUTO_CD"), None);
         assert_eq!(env_of(&plan, "COPILOT_HOME"), None);
+    }
+
+    /// Installed from npm on Windows, Copilot starts through `copilot.cmd`: its launch for a
+    /// multi-line first task, such as a scheduled task's prompt with its script's result, is a
+    /// command line `cmd` can run, the task given as the session's first message.
+    #[cfg(windows)]
+    #[test]
+    fn a_launch_through_the_batch_shim_takes_a_multi_line_task() {
+        let task = "first line\nsecond line";
+        let fixture = spec_fixture();
+        let mut spec = fixture.spec();
+        spec.task = Some(task);
+        spec.script_launcher = true;
+        let plan = CopilotProvider.plan(&spec).expect("plan");
+        assert_eq!(plan.first_message.as_deref(), Some(task));
+        let mut command = crate::platform::term::Command::new(std::path::Path::new(
+            r"C:\Users\octoboard-test\AppData\Roaming\npm\copilot.cmd",
+        ));
+        command.args(&plan.args);
+        crate::platform::term::process_parameters(&command)
+            .expect("the shim's command line holds the launch");
     }
 
     /// The first task is one argument joined to the flag, so that a task Copilot would take for an

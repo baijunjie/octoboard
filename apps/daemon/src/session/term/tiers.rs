@@ -5,7 +5,6 @@
 
 use anyhow::Result;
 
-use super::is_blank_once_stripped;
 use crate::adapter::{self, AgentProvider, EarlyExit, LaunchPlan, LaunchSpec, LaunchTier};
 use crate::protocol::{nested_params, notice_code, AgentId, Notice};
 
@@ -35,18 +34,13 @@ pub(crate) struct PlannedLaunch {
 /// A launch held at the reduced tier after an early exit (`early_exit`) asks the provider's
 /// [`AgentProvider::reduced_plan`] instead, and is bare where it gives none; a bare launch that
 /// follows an early exit tells the user so with a standing `launch_retried_plain`.
-///
-/// `script_launcher` says the program the bare launch starts is a script shim
-/// (`platform::shell::is_script_launcher`), where free text cannot go on the command line: the
-/// task is then left out of the bare plan and given as the session's first message.
 pub(crate) fn plan_launch(
     agent: AgentId,
     provider: &dyn AgentProvider,
-    spec: &mut LaunchSpec<'_>,
+    spec: &LaunchSpec<'_>,
     highest: LaunchTier,
     early_exit: Option<&EarlyExit>,
     prepared: Result<()>,
-    script_launcher: bool,
 ) -> Result<PlannedLaunch> {
     adapter::pinned_config_dir(spec, agent)?;
     let checked = provider.check_launch(spec)?;
@@ -88,18 +82,7 @@ pub(crate) fn plan_launch(
             "the enhanced launch could not be prepared; starting the agent bare"
         );
     }
-    let task = spec.task.filter(|_| script_launcher);
-    if task.is_some() {
-        spec.task = None;
-    }
-    let mut bare = provider.bare_plan(spec);
-    if let Some(task) = task {
-        spec.task = Some(task);
-        bare.shaped_prompt = None;
-        if bare.first_message.is_none() && !is_blank_once_stripped(task) {
-            bare.first_message = Some(task.to_string());
-        }
-    }
+    let bare = provider.bare_plan(spec);
     let mut plan = bare.into_launch_plan();
     plan.env.extend(pinned);
     let notice = match (failure, early_exit) {

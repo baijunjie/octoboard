@@ -376,7 +376,7 @@ fn hooks_switched_off(plan: &LaunchPlan) -> bool {
 }
 
 /// A new conversation's task, the plan and the bare plan alike, put last on `args`, or the
-/// session's first message where the command line has no room for it beside them
+/// session's first message where the command line cannot take it beside them
 /// ([`super::place_first_task`]: the role text the plan passes is some 20 KB, and a Windows
 /// command line holds 32767 characters). A positional prompt is one-shot; `--prompt-interactive`
 /// (`-i`) runs it and stays interactive. The task goes in the same argument as the flag: given as
@@ -387,7 +387,7 @@ fn place_task(args: &mut Vec<String>, spec: &LaunchSpec<'_>) -> Option<String> {
     let task_args = task
         .map(|task| vec![format!("{PROMPT_FLAG}={task}")])
         .unwrap_or_default();
-    super::place_first_task(args, task_args, task)
+    super::place_first_task(spec, args, task_args, task)
 }
 
 #[cfg(test)]

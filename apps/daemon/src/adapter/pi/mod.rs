@@ -261,14 +261,17 @@ impl AgentProvider for PiProvider {
 /// and stay interactive; after `--`, so a task that starts with `-` is not read as an option.
 /// One that starts with `@` is read as a file to include even there, and Pi exits where there is
 /// no such file (1.5.2), so it is queued as the session's first message instead: pasted into the
-/// input box it is taken as text. So is one the command line has no room for beside `args`
+/// input box it is taken as text. So is one the command line cannot take beside `args`
 /// ([`super::place_first_task`]). A resume is given no task.
 fn place_task(args: &mut Vec<String>, spec: &LaunchSpec<'_>) -> Option<String> {
     match spec.task.filter(|_| spec.resume_agent_session_id.is_none()) {
         Some(task) if task.starts_with('@') => Some(task.to_string()),
-        Some(task) => {
-            super::place_first_task(args, vec!["--".to_string(), task.to_string()], Some(task))
-        }
+        Some(task) => super::place_first_task(
+            spec,
+            args,
+            vec!["--".to_string(), task.to_string()],
+            Some(task),
+        ),
         None => None,
     }
 }

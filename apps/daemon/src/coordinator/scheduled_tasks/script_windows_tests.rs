@@ -8,7 +8,7 @@ use super::script_test_support::{inline, run_once, script_of, task_with};
 use super::*;
 use crate::coordinator::test_support::{project_of, state_for_opening};
 use crate::protocol::{
-    ScheduledRunOutcome, ScheduledRunTrigger, ScriptCondition, ScriptEnd, ScriptSource,
+    AgentId, ScheduledRunOutcome, ScheduledRunTrigger, ScriptCondition, ScriptEnd, ScriptSource,
     DEFAULT_SCRIPT_TIMEOUT_SECONDS,
 };
 use crate::test_support::{assert_stops_running, KillOnDrop, PATIENCE};
@@ -267,4 +267,71 @@ async fn a_powershell_file_cannot_start() {
         matches!(script.end, ScriptEnd::CouldNotStart { .. }),
         "{script:?}"
     );
+}
+
+/// An agent whose `PATH` entry is a batch shim, as GitHub Copilot CLI's npm install is
+/// (`copilot.cmd`), is started through it for a run whose script hands its session the result
+/// block, a prompt longer than `cmd` takes on one command line included; and that first task,
+/// lines and all, reaches the agent whole, as the session's first message.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_run_through_a_batch_shim_hands_its_session_the_whole_result_block() {
+    use crate::test_support::fixture::Steps;
+    let (state, dir) = state_for_opening("script-windows-batch-shim");
+    let bin = dir.join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    let heard = dir.join("heard");
+    let binary = AgentId::TEST.descriptor().binary;
+    let program = format!("{binary}-program");
+    let env = crate::test_support::fake_native_agent(
+        &bin,
+        &program,
+        Steps::new().raw_input().record_input(&heard),
+    );
+    std::fs::write(
+        bin.join(format!("{binary}.cmd")),
+        format!("@\"%~dp0{program}.exe\" %*\r\n"),
+    )
+    .unwrap();
+    let launcher: Launcher = Arc::new(move |mut request: crate::session::term::LaunchRequest| {
+        request.preresolved_shell_env = Some(crate::env_shell::LaunchEnv::captured(env.clone()));
+        crate::session::term::launch(request)
+    });
+    let prompt = format!("Check the build {}", "x".repeat(9_000));
+    let mut task = ScheduledTask {
+        prompt: prompt.clone(),
+        ..task_with(inline("Write-Output hello", ScriptCondition::Always))
+    };
+    task.launch.agent = Some(AgentId::TEST);
+
+    let run = run_once(&state, &task, ScheduledRunTrigger::RunNow, &launcher).await;
+
+    let ScheduledRunOutcome::Started {
+        session,
+        script: Some(script),
+        ..
+    } = &run.outcome
+    else {
+        panic!("{:?}", run.outcome);
+    };
+    let expected = crate::messaging::script_result::prompt_with_result(&prompt, script);
+    let lines: Vec<String> = expected
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .map(str::to_string)
+        .collect();
+    assert!(lines.len() > 1, "{expected}");
+    // The stand-in runs no hook, so its messages are held until the hook fallback lets them
+    // through.
+    let record = heard.clone();
+    let whole =
+        crate::test_support::within(crate::session::trust::HOOK_FALLBACK + PATIENCE, move || {
+            let text =
+                String::from_utf8_lossy(&std::fs::read(&record).unwrap_or_default()).into_owned();
+            lines.iter().all(|line| text.contains(line.as_str()))
+        })
+        .await;
+    let text = String::from_utf8_lossy(&std::fs::read(&heard).unwrap_or_default()).into_owned();
+    crate::coordinator::lifecycle::archive_session(&state, session).ok();
+    assert!(whole, "expected:\n{expected}\nheard:\n{text}");
 }

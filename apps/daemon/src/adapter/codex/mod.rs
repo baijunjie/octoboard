@@ -702,7 +702,7 @@ fn planned(spec: &LaunchSpec<'_>, left_out: Option<&LeftOut>) -> anyhow::Result<
     // The private server runs the hooks, and a resume through it trusts them by their
     // fingerprints, so a launch without them goes without it too; an exit that names no setting
     // may as well be a refusal of `--remote` as of the hook-trust bypass. Its terminal is given
-    // the task as the ordinary one is, on its command line unless that has no room for it.
+    // the task as the ordinary one is, on its command line unless that cannot take it.
     let private_server = hooks.then(|| {
         Box::new(PrivateServerPlan::new(
             &options,
@@ -727,7 +727,7 @@ fn planned(spec: &LaunchSpec<'_>, left_out: Option<&LeftOut>) -> anyhow::Result<
 }
 
 /// A new conversation's task, the plan and the bare plan alike, put last on `args`, or the
-/// session's first message where the command line has no room for it beside them
+/// session's first message where the command line cannot take it beside them
 /// ([`super::place_first_task`]), which the role text the plan passes there too, in its developer
 /// instructions, takes much of on Windows: after a bare `--`, which Codex takes only
 /// after every option, since a task that starts with `-` is otherwise refused as an unexpected
@@ -737,7 +737,7 @@ fn place_task(args: &mut Vec<String>, spec: &LaunchSpec<'_>) -> Option<String> {
     let task_args = task
         .map(|task| vec!["--".to_string(), task.to_string()])
         .unwrap_or_default();
-    super::place_first_task(args, task_args, task)
+    super::place_first_task(spec, args, task_args, task)
 }
 
 /// Whether Codex handles permission-request hooks without asking the user.

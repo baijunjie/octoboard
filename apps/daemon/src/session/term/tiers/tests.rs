@@ -28,15 +28,14 @@ fn fixture_for(agent: AgentId) -> SpecFixture {
 
 /// Plans `agent`'s launch over `fixture` at the enhanced tier, with what the launch prepared.
 fn planned(agent: AgentId, fixture: &SpecFixture, prepared: Result<()>) -> Result<PlannedLaunch> {
-    let mut spec = fixture.spec();
+    let spec = fixture.spec();
     plan_launch(
         agent,
         adapter::provider(agent),
-        &mut spec,
+        &spec,
         LaunchTier::Enhanced,
         None,
         prepared,
-        false,
     )
 }
 
@@ -111,15 +110,14 @@ fn a_launch_refusal_refuses_every_tier() {
     let _failing = declaring_failing_plan();
     let fixture = fixture_for(AgentId::TEST);
     for highest in [LaunchTier::Enhanced, LaunchTier::Bare] {
-        let mut spec = fixture.spec();
+        let spec = fixture.spec();
         let Err(err) = plan_launch(
             AgentId::TEST,
             adapter::provider(AgentId::TEST),
-            &mut spec,
+            &spec,
             highest,
             None,
             Ok(()),
-            false,
         ) else {
             panic!("{highest:?}: not refused");
         };
@@ -171,11 +169,10 @@ fn a_pinned_directory_gone_on_a_resume_refuses_and_a_bare_launch_exports_it() {
     let err = plan_launch(
         AgentId::TEST,
         adapter::provider(AgentId::TEST),
-        &mut spec,
+        &spec,
         LaunchTier::Enhanced,
         None,
         Ok(()),
-        false,
     )
     .err()
     .expect("refused");
@@ -201,15 +198,14 @@ fn a_pinned_directory_gone_on_a_resume_refuses_and_a_bare_launch_exports_it() {
 #[test]
 fn a_launch_held_to_the_bare_tier_is_bare_without_a_notice() {
     let fixture = fixture_for(AgentId::TEST);
-    let mut spec = fixture.spec();
+    let spec = fixture.spec();
     let launch = plan_launch(
         AgentId::TEST,
         adapter::provider(AgentId::TEST),
-        &mut spec,
+        &spec,
         LaunchTier::Bare,
         None,
         Ok(()),
-        false,
     )
     .expect("planned");
     assert_eq!(launch.tier, LaunchTier::Bare);
@@ -217,8 +213,7 @@ fn a_launch_held_to_the_bare_tier_is_bare_without_a_notice() {
 }
 
 /// Where the bare launch starts a script shim, free text goes in as the session's first message,
-/// never on the shim's command line, and nothing is recorded as submitted at launch; the spec's
-/// task is the caller's again afterwards.
+/// never on the shim's command line, and nothing is recorded as submitted at launch.
 #[test]
 fn a_bare_launch_through_a_script_shim_gives_the_task_as_the_first_message() {
     let fixture = fixture_for(AgentId::TEST);
@@ -228,14 +223,14 @@ fn a_bare_launch_through_a_script_shim_gives_the_task_as_the_first_message() {
     ] {
         let mut spec = fixture.spec();
         spec.task = Some("fix\nit");
+        spec.script_launcher = script_launcher;
         let launch = plan_launch(
             AgentId::TEST,
             adapter::provider(AgentId::TEST),
-            &mut spec,
+            &spec,
             LaunchTier::Bare,
             None,
             Ok(()),
-            script_launcher,
         )
         .expect("planned");
         assert_eq!(launch.plan.args, args, "{script_launcher}");
@@ -245,7 +240,6 @@ fn a_bare_launch_through_a_script_shim_gives_the_task_as_the_first_message() {
             "{script_launcher}"
         );
         assert_eq!(launch.plan.shaped_prompt, None);
-        assert_eq!(spec.task, Some("fix\nit"));
     }
 }
 
@@ -325,15 +319,14 @@ fn refused_option() -> EarlyExit {
 /// Plans the test-only provider's launch at `highest` after `exit`.
 fn planned_after(highest: LaunchTier, exit: Option<&EarlyExit>) -> PlannedLaunch {
     let fixture = spec_fixture();
-    let mut spec = fixture.spec();
+    let spec = fixture.spec();
     plan_launch(
         AgentId::TEST,
         adapter::provider(AgentId::TEST),
-        &mut spec,
+        &spec,
         highest,
         exit,
         Ok(()),
-        false,
     )
     .expect("planned")
 }
@@ -359,7 +352,7 @@ fn without_a_reduced_plan_the_launch_after_an_early_exit_is_bare_and_says_so() {
     let exit = refused_option();
     for agent in AgentId::ALL {
         let fixture = fixture_for(agent);
-        let mut spec = fixture.spec();
+        let spec = fixture.spec();
         let provider = adapter::provider(agent);
         if provider.reduced_plan(&spec, &exit).is_some() {
             continue;
@@ -367,11 +360,10 @@ fn without_a_reduced_plan_the_launch_after_an_early_exit_is_bare_and_says_so() {
         let launch = plan_launch(
             agent,
             provider,
-            &mut spec,
+            &spec,
             LaunchTier::Reduced,
             Some(&exit),
             Ok(()),
-            false,
         )
         .unwrap_or_else(|err| panic!("{agent:?}: {err:#}"));
         assert_eq!(launch.tier, LaunchTier::Bare, "{agent:?}");
@@ -406,15 +398,14 @@ fn a_reduced_launch_whose_preparation_failed_starts_bare_with_the_failure_nested
     let _reduced = declaring_reduced_plan();
     let exit = refused_option();
     let fixture = spec_fixture();
-    let mut spec = fixture.spec();
+    let spec = fixture.spec();
     let launch = plan_launch(
         AgentId::TEST,
         adapter::provider(AgentId::TEST),
-        &mut spec,
+        &spec,
         LaunchTier::Reduced,
         Some(&exit),
         unprepared(),
-        false,
     )
     .expect("planned");
     assert_eq!(launch.tier, LaunchTier::Bare);

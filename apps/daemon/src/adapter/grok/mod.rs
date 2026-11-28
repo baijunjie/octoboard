@@ -670,7 +670,7 @@ pub(super) fn require_initialized_grok_home(dir: &Path) -> Result<()> {
 }
 
 /// A new conversation's task, the plan and the bare plan alike, put last on `args`, or the
-/// session's first message where the command line has no room for it beside them
+/// session's first message where the command line cannot take it beside them
 /// ([`super::place_first_task`]): after a bare `--`, which ends Grok's options, since a task that
 /// starts with `-` is otherwise refused as an unexpected argument, or read as an option (`-p x`
 /// runs a headless turn). A resume is given no task.
@@ -679,5 +679,5 @@ fn place_task(args: &mut Vec<String>, spec: &LaunchSpec<'_>) -> Option<String> {
     let task_args = task
         .map(|task| vec!["--".to_string(), task.to_string()])
         .unwrap_or_default();
-    super::place_first_task(args, task_args, task)
+    super::place_first_task(spec, args, task_args, task)
 }

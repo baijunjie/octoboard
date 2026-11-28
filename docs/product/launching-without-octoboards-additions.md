@@ -47,9 +47,10 @@ names among them), so the banner says why, and the failure's remedy where it has
 
 A plain launch starts the agent's CLI with only what a person would give it for this session: the conversation to
 resume, the model and the task, each in the CLI's own spelling, and with the session's account through the agent's own
-variable (see "The launch environment" in `docs/product/launching-agents.md`). On a Windows daemon host where the program the launch starts is a script
-launcher (`.cmd`, `.bat` or `.ps1`), whose command line cannot carry free text, a new session's task is given as its
-first message instead. What Octoboard sets in the environment stays, since a variable cannot make a CLI refuse to start:
+variable (see "The launch environment" in `docs/product/launching-agents.md`). The task goes where it would with
+Octoboard's additions: on the command line where it fits, and otherwise, and always through a script launcher on a
+Windows daemon host, as the session's first message (see "The first task" in `docs/product/launching-agents.md`).
+What Octoboard sets in the environment stays, since a variable cannot make a CLI refuse to start:
 the git hook dispatchers, the process tag and the session's variables.
 
 Everything else of the launch is left out, and the session runs without what depends on it:

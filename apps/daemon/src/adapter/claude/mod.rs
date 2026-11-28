@@ -666,11 +666,11 @@ const AUTO_MEMORY_OFF: (&str, &str) = ("CLAUDE_CODE_DISABLE_AUTO_MEMORY", "1");
 
 /// Gives Claude Code the task of `spec`, a new session's task or a resume's instruction, last on
 /// `args`: a bare `--`, then the prompt ([`prompt_argument`]); and answers that prompt where it is
-/// not the task as written ([`LaunchPlan::shaped_prompt`]). Where the command line has no room for
-/// it beside `args`, of which the role text takes much on Windows, it answers the task as the
-/// session's first message instead
-/// ([`super::place_first_task`]), which a resume's dialog holds until it is answered
-/// (`claude_resume_at_launch`). The plan and the bare plan alike: `(first_message, shaped_prompt)`.
+/// not the task as written ([`LaunchPlan::shaped_prompt`]). Where the command line cannot take
+/// it beside `args` (the role text takes much of it on Windows; a script shim takes none), it
+/// answers the task as the session's first message instead ([`super::place_first_task`]), which
+/// a resume's dialog holds until it is answered (`claude_resume_at_launch`). The plan and the
+/// bare plan alike: `(first_message, shaped_prompt)`.
 ///
 /// The text is passed as it was written, invisible characters included: Claude Code removes those
 /// it takes for invisible itself and keeps the ones a script's spelling needs (2.1.330, measured),
@@ -686,7 +686,7 @@ fn place_task(args: &mut Vec<String>, spec: &LaunchSpec<'_>) -> (Option<String>,
         return (None, None);
     };
     let shaped = (Some(prompt.as_str()) != spec.task).then(|| prompt.clone());
-    match super::place_first_task(args, vec!["--".to_string(), prompt], spec.task) {
+    match super::place_first_task(spec, args, vec!["--".to_string(), prompt], spec.task) {
         Some(first_message) => (Some(first_message), None),
         None => (None, shaped),
     }
@@ -1567,6 +1567,69 @@ mod tests {
                 "{instruction:?}"
             );
             assert_eq!(plan.shaped_prompt, None, "{instruction:?}");
+        }
+    }
+
+    /// Through a script shim, whose interpreter cannot carry free text on its command line, a new
+    /// session's task and a resume's instruction both reach Claude Code whole as the session's
+    /// first message, in the plan and the bare plan alike: no bare `--` and no part of the text
+    /// among the arguments, and, with nothing passed on the command line, no shaped prompt, so a
+    /// word that names a subcommand is the message as written, without its guarding space.
+    #[test]
+    fn a_task_through_a_script_shim_is_the_first_message_as_written() {
+        let long = format!("first line\n{}", "x".repeat(8_191));
+        for text in [
+            "do the thing",
+            "first line\nsecond line",
+            "- a list",
+            "update",
+            long.as_str(),
+        ] {
+            for resume in [None, Some("agent-side-id")] {
+                let fixture = spec_fixture();
+                let mut spec = fixture.spec();
+                spec.resume_agent_session_id = resume;
+                spec.task = Some(text);
+                spec.script_launcher = true;
+                let plans = [
+                    ClaudeProvider.plan(&spec).expect("plan"),
+                    ClaudeProvider.bare_plan(&spec).into_launch_plan(),
+                ];
+                for plan in plans {
+                    assert_eq!(plan.first_message.as_deref(), Some(text), "{resume:?}");
+                    assert_eq!(plan.shaped_prompt, None, "{text:?} {resume:?}");
+                    assert!(!plan.args.iter().any(|arg| arg == "--"), "{resume:?}");
+                    assert!(
+                        !plan.args.iter().any(|arg| arg.trim() == text
+                            || arg.contains("first line")
+                            || arg.contains("do the thing")),
+                        "{text:?} {resume:?}: {:?}",
+                        plan.args
+                    );
+                    if let Some(id) = resume {
+                        assert_eq!(plan.args[..2], ["--resume", id]);
+                    }
+                }
+            }
+        }
+    }
+
+    /// A task that is blank without its invisible characters is no prompt through a script shim
+    /// either: nothing is passed as the first message.
+    #[test]
+    fn a_blank_task_through_a_script_shim_gives_no_first_message() {
+        let fixture = spec_fixture();
+        let mut spec = fixture.spec();
+        spec.task = Some(" \u{2068}\u{2069}\u{200B} ");
+        spec.script_launcher = true;
+        let plans = [
+            ClaudeProvider.plan(&spec).expect("plan"),
+            ClaudeProvider.bare_plan(&spec).into_launch_plan(),
+        ];
+        for plan in plans {
+            assert_eq!(plan.first_message, None);
+            assert_eq!(plan.shaped_prompt, None);
+            assert!(!plan.args.iter().any(|arg| arg == "--"));
         }
     }
 

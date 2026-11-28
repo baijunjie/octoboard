@@ -847,15 +847,14 @@ fn an_earlier_layout_not_yet_migrated_starts_bare() {
     let fixture = isolated();
     let data = user_gemini(&fixture).join("antigravity-cli");
     std::fs::create_dir_all(data.join("skills")).expect("an earlier layout's directory");
-    let mut spec = fixture.spec();
+    let spec = fixture.spec();
     let launch = crate::session::term::plan_launch(
         AgentId::ANTIGRAVITY,
         &AntigravityProvider,
-        &mut spec,
+        &spec,
         crate::adapter::LaunchTier::Enhanced,
         None,
         Ok(()),
-        false,
     )
     .expect("not refused");
     assert_eq!(launch.tier, crate::adapter::LaunchTier::Bare);

@@ -123,6 +123,12 @@ pub struct LaunchSpec<'a> {
     pub cwd: &'a Path,
     /// Initial task, rendered as the agent's positional prompt argument. Only on a fresh launch.
     pub task: Option<&'a str>,
+    /// Whether the program this launch starts is a script shim
+    /// (`crate::platform::shell::is_script_launcher`), which the host starts through `cmd` or
+    /// PowerShell: that interpreter reads its command line, ending it at a line break and
+    /// limiting its length, so a first task, which is free text of any length, is never put
+    /// there ([`place_first_task`]).
+    pub script_launcher: bool,
     /// Per-session scratch directory, already created. Adapters may write into it whatever their
     /// injection needs; it is removed when the session's process is gone.
     pub scratch: &'a Path,
@@ -357,14 +363,17 @@ pub fn fits_command_line(args: &[String]) -> bool {
     crate::platform::term::argument_length(args) <= crate::platform::proc::ARGUMENT_BYTES
 }
 
-/// Where a plan gives a launch's first task `task`, for a provider that takes it on its command
-/// line as `task_args`, its last arguments: after `args` where the whole still fits the command
-/// line ([`fits_command_line`]), and `None`; else `task` itself, which the plan gives as its
-/// [`LaunchPlan::first_message`], leaving `args` as they were. A first task can be of any length
-/// (a scheduled task's script result, a pasted document), and beside a role text the provider
-/// passes on the command line too it can outgrow a host's (Windows'), where the launch would fail.
-/// No `task_args` is no task.
+/// Where a plan for `spec` gives a launch's first task `task`, for a provider that takes it on its
+/// command line as `task_args`, its last arguments: after `args` where the whole still fits the
+/// command line ([`fits_command_line`]), and `None`; else `task` itself, which the plan gives as
+/// its [`LaunchPlan::first_message`], leaving `args` as they were. A first task can be of any
+/// length (a scheduled task's script result, a pasted document), and beside a role text the
+/// provider passes on the command line too it can outgrow a host's (Windows'), where the launch
+/// would fail. A launch that starts a script shim ([`LaunchSpec::script_launcher`]) never takes it
+/// on the command line, whose interpreter would end it at its first line break. No `task_args` is
+/// no task.
 pub fn place_first_task(
+    spec: &LaunchSpec<'_>,
     args: &mut Vec<String>,
     task_args: Vec<String>,
     task: Option<&str>,
@@ -374,7 +383,7 @@ pub fn place_first_task(
     }
     let whole = args.len();
     args.extend(task_args);
-    if fits_command_line(args) {
+    if !spec.script_launcher && fits_command_line(args) {
         return None;
     }
     args.truncate(whole);
@@ -1373,6 +1382,7 @@ pub mod tests {
                 resume_agent_session_id: None,
                 cwd: &self.cwd,
                 task: None,
+                script_launcher: false,
                 scratch: &self.scratch,
                 hook_script: &self.hook_script,
                 key_file: &self.key_file,
@@ -2064,23 +2074,113 @@ pub mod tests {
     fn a_first_task_goes_on_the_command_line_only_where_it_fits() {
         let budget = crate::platform::proc::ARGUMENT_BYTES;
         let base = vec!["--role".to_string(), "r".repeat(budget / 2)];
+        let fixture = spec_fixture();
+        let spec = fixture.spec();
 
         let mut args = base.clone();
-        let fits =
-            super::place_first_task(&mut args, vec!["--".into(), "do it".into()], Some("do it"));
+        let fits = super::place_first_task(
+            &spec,
+            &mut args,
+            vec!["--".into(), "do it".into()],
+            Some("do it"),
+        );
         assert_eq!(fits, None);
         assert_eq!(args[2..], ["--", "do it"]);
 
         let long = "t".repeat(budget / 2);
         let mut args = base.clone();
-        let moved =
-            super::place_first_task(&mut args, vec!["--".into(), long.clone()], Some(&long));
+        let moved = super::place_first_task(
+            &spec,
+            &mut args,
+            vec!["--".into(), long.clone()],
+            Some(&long),
+        );
         assert_eq!(moved.as_deref(), Some(long.as_str()));
         assert_eq!(args, base);
 
         let mut args = base.clone();
-        assert_eq!(super::place_first_task(&mut args, Vec::new(), None), None);
+        assert_eq!(
+            super::place_first_task(&spec, &mut args, Vec::new(), None),
+            None
+        );
         assert_eq!(args, base);
+    }
+
+    /// Placing a first task for a launch that starts a script shim leaves the arguments as they
+    /// were and answers the task whole, however short or long; no task arguments, or no task, is
+    /// still no task.
+    #[test]
+    fn placing_a_first_task_for_a_script_shim_leaves_the_arguments_alone() {
+        let fixture = spec_fixture();
+        let mut spec = fixture.spec();
+        spec.script_launcher = true;
+        let base = vec!["--role".to_string(), "r".to_string()];
+        let long = "t".repeat(crate::platform::proc::ARGUMENT_BYTES * 2);
+        for task in ["do it", "first line\nsecond line", long.as_str()] {
+            let mut args = base.clone();
+            let placed = super::place_first_task(
+                &spec,
+                &mut args,
+                vec!["--".into(), task.to_string()],
+                Some(task),
+            );
+            assert_eq!(placed.as_deref(), Some(task));
+            assert_eq!(args, base);
+        }
+
+        let mut args = base.clone();
+        assert_eq!(
+            super::place_first_task(&spec, &mut args, Vec::new(), Some("do it")),
+            None
+        );
+        assert_eq!(args, base);
+        assert_eq!(
+            super::place_first_task(&spec, &mut args, vec!["--".into(), "x".into()], None),
+            None
+        );
+        assert_eq!(args, base);
+    }
+
+    /// A launch that starts a script shim never takes a first task on its command line, however
+    /// short: every provider's plan that gives a task, and every bare plan, gives it whole as the
+    /// session's first message, a multi-line one and one past `cmd`'s 8191 characters alike, and
+    /// leaves no part of it in the arguments. Every bare plan gives a new session's task, which a
+    /// bare launch through a script shim relies on.
+    #[test]
+    fn a_first_task_through_a_script_shim_is_the_first_message() {
+        let long = format!("first line\n{}", "x".repeat(8_191));
+        for agent in crate::protocol::AgentId::ALL {
+            let short = "write the tests";
+            let [plan_gives, bare_gives] = plans_given(agent, short)
+                .map(|plan| gives_task_within_the_command_line(agent, &plan, short));
+            assert!(bare_gives, "{agent:?}: the bare plan gives no task");
+            for task in ["do it", "first line\nsecond line", long.as_str()] {
+                let fixture = fixture_with_home(agent);
+                let mut spec = fixture.spec();
+                spec.task = Some(task);
+                spec.script_launcher = true;
+                let provider = super::provider(agent);
+                let plans = [
+                    provider
+                        .plan(&spec)
+                        .unwrap_or_else(|err| panic!("{agent:?}: {err:#}")),
+                    provider.bare_plan(&spec).into_launch_plan(),
+                ];
+                for (plan, gives) in plans.iter().zip([plan_gives, bare_gives]) {
+                    assert!(
+                        !plan
+                            .args
+                            .iter()
+                            .any(|arg| arg.contains("do it") || arg.contains("first line")),
+                        "{agent:?}: {:?}",
+                        plan.args
+                    );
+                    if gives {
+                        assert_eq!(plan.first_message.as_deref(), Some(task), "{agent:?}");
+                    }
+                }
+            }
+        }
     }
 
     /// Every provider's plan and bare plan keep within the host's command line however long a new

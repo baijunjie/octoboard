@@ -175,8 +175,8 @@ impl AgentProvider for TestProvider {
     }
 
     /// `bare`, then `--resume <id>` for a resume, `--model <model>` and the task as the last
-    /// argument, so a test reads back what the bare launch was given; a task the command line has
-    /// no room for is the first message instead, as for every provider that takes the task there
+    /// argument, so a test reads back what the bare launch was given; a task the command line cannot
+    /// take is the first message instead, as for every provider that takes the task there
     /// (`super::place_first_task`).
     fn bare_plan(&self, spec: &LaunchSpec<'_>) -> super::BarePlan {
         let mut args = vec!["bare".to_string()];
@@ -187,7 +187,7 @@ impl AgentProvider for TestProvider {
             args.extend(["--model".to_string(), model.to_string()]);
         }
         let task_args = spec.task.map(str::to_string).into_iter().collect();
-        let first_message = super::place_first_task(&mut args, task_args, spec.task);
+        let first_message = super::place_first_task(spec, &mut args, task_args, spec.task);
         super::BarePlan {
             args,
             first_message,
@@ -195,9 +195,10 @@ impl AgentProvider for TestProvider {
         }
     }
 
-    /// No arguments, and the account's directory through the layout: a pinned account's directory
-    /// is exported as the layout's variable, as every provider whose CLI reads one does, and the
-    /// default account leaves the snapshot's own value standing. A coded error instead where this
+    /// No arguments but a new session's task, given as the bare plan gives it, and the account's
+    /// directory through the layout: a pinned account's directory is exported as the layout's
+    /// variable, as every provider whose CLI reads one does, and the default account leaves the
+    /// snapshot's own value standing. A coded error instead where this
     /// thread has the plan fail (`crate::test_support::test_provider::declaring_failing_plan`).
     fn plan(&self, spec: &LaunchSpec<'_>) -> Result<LaunchPlan> {
         if crate::test_support::test_provider::declares_failing_plan() {
@@ -215,13 +216,17 @@ impl AgentProvider for TestProvider {
             .collect();
         let private_server = crate::test_support::test_provider::declares_private_server()
             .then(|| Box::new(server::TestServer) as Box<dyn crate::session::term::PrivateServer>);
+        let task = spec.task.filter(|_| spec.resume_agent_session_id.is_none());
+        let mut args = Vec::new();
+        let task_args = task.map(str::to_string).into_iter().collect();
+        let first_message = super::place_first_task(spec, &mut args, task_args, task);
         Ok(LaunchPlan {
-            args: Vec::new(),
+            args,
             private_server,
             env,
             resolves_approvals_itself: false,
             notice: None,
-            first_message: None,
+            first_message,
             shaped_prompt: None,
             carried_trust: None,
             after_exit: None,

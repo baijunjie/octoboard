@@ -399,7 +399,7 @@ pub fn launch(request: LaunchRequest) -> Result<Launch> {
     // installed, decides how some adapters inject.
     let agent_version =
         adapter::version_of_program(agent, &version_program, config_dir.as_deref(), &shell_env);
-    let mut spec = LaunchSpec {
+    let spec = LaunchSpec {
         session_id,
         kind,
         owner,
@@ -411,6 +411,7 @@ pub fn launch(request: LaunchRequest) -> Result<Launch> {
         launch_id: process_tag.launch_id(),
         cwd,
         task: task.as_deref(),
+        script_launcher: crate::platform::shell::is_script_launcher(&program),
         scratch: &scratch,
         hook_script: &hook_script,
         key_file: &key_file,
@@ -440,7 +441,6 @@ pub fn launch(request: LaunchRequest) -> Result<Launch> {
         memory_enabled,
         record_roots: &record_roots,
     };
-    let script_launcher = crate::platform::shell::is_script_launcher(&program);
     // A lower tier that stayed up for this program and version a moment ago is where the launch
     // starts, with the early exit it followed.
     let remembered_as = session::relaunch::LowerTierKey {
@@ -467,11 +467,10 @@ pub fn launch(request: LaunchRequest) -> Result<Launch> {
     } = plan_launch(
         agent,
         adapter,
-        &mut spec,
+        &spec,
         highest_tier,
         early_exit.as_ref(),
         prepared,
-        script_launcher,
     )?;
     // Asked once, of the launch as planned, and kept with the terminal for a daemon that adopts
     // it; a bare launch takes those of a provider with no integration without asking.

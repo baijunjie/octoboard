@@ -614,15 +614,14 @@ fn a_pinned_home_never_run_against_starts_bare_against_it() {
     let home = fixture.scratch.join("never-run");
     std::fs::create_dir_all(&home).expect("empty directory");
     fixture.config_dir = Some(home.clone());
-    let mut spec = fixture.spec();
+    let spec = fixture.spec();
     let launch = crate::session::term::plan_launch(
         AgentId::GROK,
         &GrokProvider,
-        &mut spec,
+        &spec,
         crate::adapter::LaunchTier::Enhanced,
         None,
         Ok(()),
-        false,
     )
     .expect("not refused");
     assert_eq!(launch.tier, crate::adapter::LaunchTier::Bare);

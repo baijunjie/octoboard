@@ -458,13 +458,20 @@ task on the command line, the daemon counts it together with the other arguments
 agents take there. The budget for adding the task is 96 KiB on macOS and Linux, counted in bytes, and 24 KiB on Windows,
 counted in UTF-16 units after quoting (a `"` takes two). Windows allows 32,767 UTF-16 units for the whole command line,
 including the program path and the terminating NUL. A task that would take the launch past the budget is written
-into the session as its first message instead, as Antigravity CLI and OpenCode are always given it: ahead of anything
-else queued for the session, once the agent is past its startup screens, and kept until it is written (see
+into the session as its first message instead, as Antigravity CLI and OpenCode are always given it: whole, ahead of
+anything else queued for the session, once the agent is past its startup screens, and kept until it is written (see
 "Messages held until a session can take them" in `docs/product/message-delivery.md`). The session then comes up at
 its prompt rather than working, and works once the message is in. On Windows the role description alone takes much of
 the budget, so a long task, such as a scheduled task's script result, usually goes this way there. A Claude Code resume
 whose instruction goes this way may first ask "Resume this conversation?", which holds the message until the user
 answers it.
+
+On a Windows daemon host where the program the launch starts is a script launcher (`.cmd`, `.bat` or `.ps1`, such as
+the `copilot.cmd` an npm install of GitHub Copilot CLI puts on the `PATH`), the first task is never put on the command
+line, however short: the interpreter that runs the launcher cannot carry a line break on its command line, and
+`cmd.exe` limits a command to 8191 characters. It is written into the session as its first message, in the same way,
+whatever its length or number of lines, and this holds at every launch level: with Octoboard's additions, with less,
+and plain (see `docs/product/launching-without-octoboards-additions.md`).
 
 ## The model and reasoning effort
 

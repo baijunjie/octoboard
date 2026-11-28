@@ -1101,8 +1101,10 @@ another process, `/proc/<pid>/exe`, on Linux alone; `image_source`, for the
   versioned launch, record reader and private server. The shared `mod.rs` holds the launch/resume flow,
   where `LaunchPlan::first_message` is a first task the launch writes as the session's first message instead of passing it
   on the command line, and `place_first_task`, which every provider that passes the task there goes through, puts it
-  there only where the launch's arguments still fit the host's argument budget (`fits_command_line`, measured by
-  `platform::term::argument_length`). The shared `hooks.rs` holds the
+  there only where the launch starts no script shim (`LaunchSpec::script_launcher`, set by `session::term::launch` from
+  `platform::shell::is_script_launcher` for every tier, since the shim's interpreter ends a command line at a line break)
+  and its arguments still fit the host's argument budget (`fits_command_line`, measured by
+  `platform::term::argument_length`); `session::term::tiers::plan_launch` sends a bare plan through it too. The shared `hooks.rs` holds the
   hook URL, command and script (the command and script name the session's key file, not the key) and the cross-project
   guard's command, script and JSON group (`guard_command`, `write_guard_script`, `add_guard_group`, whose event name is
   passed by the provider; Claude Code registers the command in its JSON hooks, Grok Build the script in its JSON hooks,
