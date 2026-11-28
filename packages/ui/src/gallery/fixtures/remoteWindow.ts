@@ -83,7 +83,7 @@ export const remoteWindowScenarios: Scenario[] = [
     category: "normal",
     title: "General settings in a remote daemon's window",
     description:
-      "Settings of the window opened on Staging, a Linux server. The section opens on the Language row, which is the remote daemon's own setting: a remote window shows the language its daemon holds and changes that daemon's. Under it come Sorting, Conversation (the Message composer switch, this device's own choice), Terminals and Startup (only Resume sessions on start), the daemon's own settings apart from that switch. The application's own groups (Launch at login, Window, Command line, and Power, which a Linux server cannot offer) are absent, and so are the Permissions, Access and Updates sections in the list on the left.",
+      "Settings of the window opened on Staging, a Linux server. The section opens on the Language row, which is the remote daemon's own setting: a remote window shows the language its daemon holds and changes that daemon's. Under it come Sorting, Conversation (the Message composer switch and the Send key select, this device's own choices), Terminals and Startup (only Resume sessions on start), the daemon's own settings apart from that switch. The application's own groups (Launch at login, Window, Command line, and Power, which a Linux server cannot offer) are absent, and so are the Permissions, Access and Updates sections in the list on the left.",
     state: remoteState,
     host: REMOTE_WINDOW_HOST,
     desktopApp: true,

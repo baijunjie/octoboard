@@ -3580,6 +3580,10 @@
           "type": "boolean",
           "description": "Whether the session composer is on (the message editor below a session's terminal), carried\nlike `run_in_background`: the client holds it, the daemon builds none and passes it through\nan import's reply as it came, and only a client that has the composer applies it."
         },
+        "composer_send_key": {
+          "type": "string",
+          "description": "The key that sends a message from the session composer (`enter` or `primary_enter`, the\nlatter ⌘ Enter on a Mac and Ctrl Enter elsewhere), carried like `session_composer`: the client\nholds it, the daemon passes it through as it came, and a value the importing client does not\nknow is ignored."
+        },
         "keep_awake": {
           "type": "boolean",
           "description": "Whether the daemon holds its host awake (Prevent sleep, see `Settings.keep_awake`). The\ndaemon builds it when the General section is exported and applies it from an import,\nwhether or not this host can hold: the value is stored either way."

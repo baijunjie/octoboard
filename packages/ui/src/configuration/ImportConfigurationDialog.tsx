@@ -390,7 +390,7 @@ export function ImportConfigurationDialog({ onClose }: { onClose: () => void }):
         };
   // The result's lines of the settings only the client holds, and the language the daemon applied.
   const resultLines = stage.kind === "result"
-    ? [...clientSettingValues(t, stage.clientSettings), ...languageSettingValues(stage.result.settings_applied?.interface_language)]
+    ? [...clientSettingValues(t, stage.clientSettings, undefined, host), ...languageSettingValues(stage.result.settings_applied?.interface_language)]
     : [];
 
   return (

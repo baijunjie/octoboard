@@ -26,35 +26,53 @@ height, when:
 questions still happens there. While the archive view covers the conversation view, the composer is covered with it and takes
 nothing.
 
-While the switch is off, a session with queued messages shows a compact line over its conversation view instead (see "The queue
-line with the composer off" in `docs/product/composer-queue.md`). Turning the switch off ends every edit of a queued
-message under way in that window (see "Editing a queued message" below).
+The composer lists no queued messages itself: whether it is on or off, a session with queued messages shows a compact
+line over its conversation view, whose popover lists and manages them (see "The queue line" in
+`docs/product/composer-queue.md`). Turning the switch off ends every edit of a queued message under way in that window
+(see "Editing a queued message" below).
 
 ## The editor
 
-From top to bottom the composer holds the session's queued messages, while it has any (see "The queue in the
-composer" in `docs/product/composer-queue.md`); a note on the session's state, while one applies; the files attached
-to the message; the text area; and a row of controls.
+From top to bottom the composer holds the text area and a toolbar. The toolbar is one row: **Attach files** alone at
+its start, the files attached to the message beside it, and **When to send** and the send button at its end, which never
+shrink. Where the row of attached files would be left narrower than about 64 px beside the other controls (a narrow
+window, or long labels in some languages), it moves onto a line of its own above the toolbar, still one row.
 
-- **The text area**, named **Message**, three lines high, takes the message's text; its direction follows what is
-  typed. It is where `F6` lands in the composer (see "Moving focus between regions with F6" in
-  `docs/product/moving-focus-between-regions.md`).
-- **The note**: while the session waits on the user, that the agent is waiting for an answer in the conversation view, which is
-  also said once by screen readers as the session starts waiting under the open composer; while the session has no
-  process (interrupted), that queued messages wait until it is resumed and that sending now resumes it.
+- **The text area**, named **Message**, takes the message's text; its direction follows what is typed. Its height is
+  the user's (see "The editor's height" below). It is where `F6` lands in the composer (see "Moving focus between
+  regions with F6" in `docs/product/moving-focus-between-regions.md`).
 - **Attach files**, an icon button that opens the system's file picker, several files at once (see "Attaching files"
   below).
-- **When to send**, a selector of the session's default send mode: **Send now**, **When idle** or **Manual** (see
-  "Send modes" in `docs/product/composer-queue.md`). It shows the mode the daemon holds for the session, and choosing
-  another changes that default for every client; a failure raises an error alert saying when messages are sent could
-  not be changed. A mode this build does not know shows as none chosen, and a message sent meanwhile takes the daemon's
-  default. The selector is hidden while a queued message is being edited.
-- **The send button**, labelled for what it does with the chosen mode: **Send** for Send now, **Add to queue** for When
-  idle and Manual, and **Save** while a queued message is being edited, with **Cancel** beside it. Its tooltip shows
-  the key that sends.
+- **When to send**, a selector of the session's default send mode, drawn as a ghost button (no fill at rest) right
+  before the send button: **Send now**, **When idle** or **Manual** (see "Send modes" in
+  `docs/product/composer-queue.md`). It shows the mode the daemon holds for the session, and choosing another changes
+  that default for every client; a failure raises an error alert saying when messages are sent could not be changed. A
+  mode this build does not know shows as none chosen, and a message sent meanwhile takes the daemon's default. While a
+  queued message is being edited it shows and sets that message's mode instead (see "Editing a queued message" below).
+- **The send button**, labelled for what it does: **Send** for Send now, **Add to queue** for When idle and Manual, and
+  for Send now while the session waits for the user (see "Sending a message" below), and **Save** while a queued
+  message is being edited, with **Cancel** before it. Its tooltip names the button and the key that sends, and, while
+  no queued message is being edited, explains a state that changes what sending does:
+  - while the session waits for the user, that the agent is waiting for an answer in the conversation view, and, where
+    the message would be queued When idle (Send now or When idle chosen), that it goes out after the user answers;
+  - while the session has no process (interrupted), that queued messages wait until it is resumed and that sending now
+    resumes it.
 
-**Keys**: ⌘ Enter on macOS, Ctrl+Enter elsewhere, sends, as the send button does; Enter starts a new line. A key
-pressed with Shift or Alt as well, or one an input method is composing with, never sends.
+The session starting to wait for the user under the open composer is also said once by screen readers.
+
+**Keys**: the **Send key** setting, in the Conversation group beside the composer's switch, chooses what sends, as the
+send button does: **Enter** to begin with, with Shift+Enter starting a new line, or **⌘ Enter** on macOS and **Ctrl
+Enter** elsewhere, with Enter starting a new line. ⌘ Enter (Ctrl+Enter) sends under either choice. Where Enter sends,
+an Enter that cannot (nothing written, or a send under way) does nothing, and starts no new line. While the `@` picker
+offers choices, Enter picks, whichever the choice; with none offered, Enter does what it does with the picker closed. A
+key pressed with Shift or Alt as well, or one an input method is composing with (the Enter that confirms a composition
+included), never sends.
+
+**The editor's height** is set by dragging the handle on the composer's top edge (a thin accent line shows on hover and
+while dragging), as the sidebar's width is: dragging up grows the editor. The smallest height is one line and the
+largest half of the window's height, held as the window is resized; three lines to begin with, and a double-click on the
+handle returns to them. The handle takes the arrow keys as the sidebar's does (Up grows, Down shrinks, Shift for larger
+steps, Home and End for the bounds). The height is kept by each client for itself and is not in a configuration export.
 
 **The text being written is the window's own.** It is kept per session while the user moves between sessions, and
 while the composer is turned off and on again; it is not on the queue, no other window or client sees it, and reloading
@@ -76,7 +94,9 @@ as text otherwise.
 Sending hands the message to the session's queue with the chosen mode: with Send now it goes to the session's message
 delivery at once; with When idle or Manual it joins the end of the queue (see "Sending a queued message now" and "Send
 modes" in `docs/product/composer-queue.md`). This works for a session with no process too: a queued message waits for
-it to be resumed, and Send now resumes it. While the message is on its way the text area is read-only. Once the daemon
+it to be resumed, and Send now resumes it. While the session waits for the user, whose delivery would refuse a message
+sent now, Send now queues the message When idle instead, so it goes out once the user has answered and the session is
+idle; the session's default mode stays Send now. While the message is on its way the text area is read-only. Once the daemon
 has taken it, what was sent leaves the editor; text that Quote or Add as context added meanwhile (see "Text from
 elsewhere: Quote and Add as context" below) stays. A refusal leaves everything in the editor, so nothing typed is lost,
 and raises an error alert saying the message could not be sent, with the reason (see "The error alert" in
@@ -112,11 +132,13 @@ word, and a clipboard that could not be read takes it away and raises the same e
 terminal. A browser never reads the clipboard this way, and a session whose agent takes no images leaves such a paste
 to the text area.
 
-Each file shows at once in the composer's list of **attached files**, in the order the files were picked, pasted or
-dropped, with a wait indicator until it has arrived; one refused or cancelled leaves the list, its failure told as a
-dropped file's is — several refused from one pick or drop in one error alert — and removing one still on its way stops
-the files after it. Each file is a tag with its name, an **Image** badge for an image the message carries as one, and a
-remove button whose tooltip says **Remove**. The list is one tab stop: the arrow keys move between the tags, Delete or Backspace removes the one
+Each file shows at once in the composer's list of **attached files**, in the toolbar (see "The editor" above), in the
+order the files were picked, pasted or dropped, with a wait indicator until it has arrived; one refused or cancelled
+leaves the list, its failure told as a dropped file's is — several refused from one pick or drop in one error alert —
+and removing one still on its way stops the files after it. The list is one row that scrolls sideways, faded at an edge
+with more beyond it. Each file is a tag at most about 192 px wide, with its name, cut short where it is too long and
+shown in full on hover, an **Image** badge for an image the message carries as one, and a remove button whose tooltip
+says **Remove**. The list is one tab stop: the arrow keys move between the tags, Delete or Backspace removes the one
 focused, and Enter or a press opens it in the file viewer (see `docs/product/file-viewer.md`), read from the daemon's
 host by its path as a path link in a terminal is, keyboard focus going back to the tag as the viewer closes (or to the
 text area where the tag has gone meanwhile). A tag still on its way opens nothing.
@@ -126,14 +148,17 @@ How the images and files reach the agent when the message is sent is in "Sending
 
 ## Editing a queued message
 
-**Edit**, in a queued message's menu (see "The queue in the composer" in `docs/product/composer-queue.md`), puts the
-message's text and attached files in the editor, which is then named **Queued message**, and marks the message's row as
-being edited; the new message that was being written is set aside until the edit ends. Editing another message ends
-this edit first as Cancel does, the set-aside message staying aside.
+**Edit**, in a queued message's menu in the queue line's popover (see "The queue line" in
+`docs/product/composer-queue.md`), offered while the composer is on in the window, puts the message's text and attached
+files in the editor, which is then named **Queued message**, closes the popover, moves keyboard focus to the text area
+and marks the message's row as being edited; the new message that was being written is set aside until the edit ends.
+Editing another message ends this edit first as Cancel does, the set-aside message staying aside.
 
 - **A message waiting to go When idle is held as Manual while it is edited**, so the daemon does not send it
-  half-changed; its mode comes back when the edit ends. Choosing a mode in its menu during the edit is recorded and
-  applied when the edit ends. Send now is unavailable on the message being edited.
+  half-changed; its mode comes back when the edit ends. During the edit, When to send offers only **When idle** and
+  **Manual** and shows the mode the message is to wait in once the edit ends, as the message's menu does; choosing one
+  in either is recorded, shown in both, and applied when the edit ends, by Save or Cancel. Send now is unavailable on
+  the message being edited.
 - **Save** stores the text and the attached files to the queued message, ends the edit and brings the set-aside message
   back, followed by anything added to the editor while the save was on its way. A refusal keeps the edit and raises an
   error alert saying the queued message could not be changed.

@@ -25,9 +25,8 @@ order:
    a stop (see `docs/product/standing-session-notices.md`);
 8. the upload notice over the top of the conversation view, only while it shows and the conversation view is a stop (see "The upload
    notice" in `docs/product/dropping-files-onto-a-terminal.md`);
-9. the line of the session's queued messages over the top of the conversation view, only while it shows (the message composer
-   is off in this window) and the conversation view is a stop (see "The queue line with the composer off" in
-   `docs/product/composer-queue.md`);
+9. the line of the session's queued messages over the top of the conversation view, only while it shows and the conversation
+   view is a stop (see "The queue line" in `docs/product/composer-queue.md`);
 10. the conversation view;
 11. the message composer below the conversation view, only while it shows and the conversation view is a stop (see
    `docs/product/message-composer.md`);

@@ -147,9 +147,11 @@ export function Input({
 /** HeroUI's text area, the multi-line input of a `TextField`; Enter adds a line rather than submitting. `ref` holds the
  * element, for a caller that handles its keys or pastes on the element itself; `resizable` false keeps the user from
  * dragging its size. */
-export function TextArea({ ref, rows, placeholder, dir, required, resizable = true, code, landing, suggestions }: {
+export function TextArea({ ref, rows, height, placeholder, dir, required, resizable = true, code, landing, suggestions }: {
   ref?: React.Ref<HTMLTextAreaElement>;
   rows?: number;
+  /** The area's height in px, in place of `rows`, for an area whose size the caller sets. */
+  height?: number;
   placeholder?: string;
   dir?: "auto" | "ltr";
   required?: boolean;
@@ -173,6 +175,7 @@ export function TextArea({ ref, rows, placeholder, dir, required, resizable = tr
       {...openingFocus(useFieldAutoFocus())}
       {...definedProps({
         rows,
+        style: height === undefined ? undefined : { height },
         placeholder,
         dir,
         "aria-required": required || undefined,

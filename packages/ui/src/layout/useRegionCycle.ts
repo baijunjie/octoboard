@@ -10,7 +10,7 @@ import { setKeyboardModality } from "../primitives";
  * Remote devices and Scheduled tasks pages, which take the terminal's place while one shows, come after the sidebar. The
  * bars over the top of the terminal come just before it, in the order they are drawn, each a stop only while it shows:
  * the banner of the session's standing notices (`notices`), then the notice that carries the cancelling of dropped
- * files' uploads (`uploads`), then the compact line of the session's queued messages while the composer is off (`queue`).
+ * files' uploads (`uploads`), then the compact line of the session's queued messages (`queue`).
  * The message composer below the terminal (`composer`), while it is on, comes right after the terminal. The
  * panels of the right pane, each a stop of its own, come after the terminal: the caller names
  * them in `panels`, in order. The toast stack comes last and is a

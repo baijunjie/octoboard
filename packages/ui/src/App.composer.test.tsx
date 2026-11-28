@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // How the window hosts the message composer: below the agent terminal while this client has it on and the daemon keeps a
-// queue, the compact queue line over the terminal while it is off, the F6 cycle through both, and the end of an edit
-// when the switch goes off.
+// queue, the queue line over the terminal whenever the session has queued messages (composer on or off), whose popover is
+// the only list of them, the F6 cycle through both, and the end of an edit when the switch goes off.
 import { act } from "react";
 import { expect, it, vi } from "vitest";
 
@@ -47,22 +47,34 @@ async function mount({ composerOn = false, queues = { [live.id]: QUEUE } as Reco
   return { daemon, requests };
 }
 
-it("shows no composer while it is off, and the compact line of the queued messages over the terminal instead", async () => {
+const queueButton = () => queueLine()!.querySelector<HTMLElement>('button[aria-label="View 2 queued messages"]');
+
+it("shows no composer while it is off, and the queue line of the queued messages over the terminal instead", async () => {
   await mount();
   expect(composer()).toBeNull();
   expect(queueLine()?.textContent).toContain("2 messages queued");
   expect(terminal()?.contains(queueLine())).toBe(true);
 });
 
-it("shows the composer below the terminal while it is on, with the queue in it and no compact line", async () => {
+it("shows the composer below the terminal while it is on, and the queue line over the terminal, with no list of the messages in the composer", async () => {
   await mount({ composerOn: true });
-  expect(queueLine()).toBeNull();
+  expect(queueLine()?.textContent).toContain("2 messages queued");
+  expect(terminal()!.contains(queueLine())).toBe(true);
   const shown = composer()!;
   expect(shown).not.toBeNull();
-  expect(shown.querySelectorAll("[data-queued]")).toHaveLength(2);
+  expect(shown.querySelector("[data-queued]")).toBeNull();
+  expect(shown.contains(queueLine())).toBe(false);
   expect(terminal()!.contains(shown)).toBe(false);
   // The composer follows the terminal in the page.
   expect(terminal()!.compareDocumentPosition(shown) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+it("lists the queued messages only in the queue line's popover, whether the composer is on or off", async () => {
+  await mount({ composerOn: true });
+  expect(document.querySelectorAll("[data-queued]")).toHaveLength(0);
+  await pressElement(queueButton());
+  expect([...document.querySelectorAll("[data-queued]")].map((element) => element.getAttribute("data-queued"))).toEqual(["m1", "m2"]);
+  expect(composer()!.querySelector("[data-queued]")).toBeNull();
 });
 
 it("shows neither where the daemon keeps no composer queue, the switch being on", async () => {
@@ -74,9 +86,10 @@ it("shows neither where the daemon keeps no composer queue, the switch being on"
 it("follows the switch while the window is open", async () => {
   await mount();
   expect(composer()).toBeNull();
+  expect(queueLine()?.textContent).toContain("2 messages queued");
   act(() => sessionComposerEnabled.set(true));
   expect(composer()).not.toBeNull();
-  expect(queueLine()).toBeNull();
+  expect(queueLine()?.textContent).toContain("2 messages queued");
   act(() => sessionComposerEnabled.set(false));
   expect(composer()).toBeNull();
   expect(queueLine()?.textContent).toContain("2 messages queued");
@@ -96,7 +109,7 @@ it("keeps a draft per session, so the text written is still there once the compo
   expect(field().value).toBe("half a message");
 });
 
-it("takes F6 from the terminal to the composer, and the compact line before the terminal while the composer is off", async () => {
+it("takes F6 from the terminal to the composer, and shift F6 from it to the queue line, with the composer on or off", async () => {
   await mount({ composerOn: true });
   const f6 = (shiftKey = false) => act(() => void window.dispatchEvent(new KeyboardEvent("keydown", { key: "F6", shiftKey, bubbles: true })));
   const input = terminal()!.querySelector<HTMLElement>("textarea")!;
@@ -104,6 +117,10 @@ it("takes F6 from the terminal to the composer, and the compact line before the 
   f6();
   expect(document.activeElement).toBe(composer()!.querySelector("textarea"));
   f6(true);
+  expect(terminal()!.contains(document.activeElement)).toBe(true);
+  f6(true);
+  expect(queueLine()!.contains(document.activeElement)).toBe(true);
+  f6();
   expect(terminal()!.contains(document.activeElement)).toBe(true);
   act(() => sessionComposerEnabled.set(false));
   act(() => terminal()!.querySelector<HTMLElement>("textarea")!.focus());
@@ -121,13 +138,36 @@ it("keeps the composer out of reach while the archive view covers the agent area
   expect(composer()!.closest("[inert]")).not.toBeNull();
 });
 
-it("ends an edit of a queued message in this window when the switch goes off, giving the message its mode back", async () => {
-  const { daemon, requests } = await mount({ composerOn: true });
-  const menu = composer()!.querySelector<HTMLElement>('[data-queued="m1"] button[aria-label="Message actions"]');
-  await pressElement(menu);
+async function editFirst() {
+  const mounted = await mount({ composerOn: true });
+  await pressElement(queueButton());
+  await pressElement(document.querySelector<HTMLElement>('[data-queued="m1"] button[aria-label="Message actions"]'));
   await pressMenuItem("Edit");
+  return mounted;
+}
+
+it("loads a queued message into the composer from the queue line's popover, closing it and focusing the editor", async () => {
+  const { daemon } = await editFirst();
+  const draft = composerDraft(daemon.store, live.id);
+  expect(draft.editing?.message).toBe("m1");
+  expect(draft.text).toBe("first");
+  expect(document.querySelector("[data-queued]")).toBeNull();
+  await vi.waitFor(() => expect(document.activeElement).toBe(composer()!.querySelector("textarea")));
+  await pressElement(queueButton());
+  expect(document.querySelector('[data-queued="m1"]')!.textContent).toContain("Editing");
+});
+
+it("ends an edit of a queued message in this window when the switch goes off, giving the message its mode back", async () => {
+  const { daemon, requests } = await editFirst();
   expect(composerDraft(daemon.store, live.id).editing?.message).toBe("m1");
   act(() => sessionComposerEnabled.set(false));
   expect(composerDraft(daemon.store, live.id).editing).toBeUndefined();
   expect(requests.filter((body) => body.type === "set_queued_message_mode").map((body) => (body as { mode: string }).mode)).toEqual(["manual", "when_idle"]);
+});
+
+it("offers no Edit in the queue line's popover while the composer is off", async () => {
+  await mount();
+  await pressElement(queueButton());
+  await pressElement(document.querySelector<HTMLElement>('[data-queued="m1"] button[aria-label="Message actions"]'));
+  expect([...document.querySelectorAll('[role="menuitem"], [role="menuitemradio"]')].some((item) => item.textContent?.includes("Edit"))).toBe(false);
 });

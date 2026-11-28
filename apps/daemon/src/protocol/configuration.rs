@@ -245,6 +245,13 @@ pub struct DocumentSettings {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(optional))]
     pub session_composer: Option<bool>,
+    /// The key that sends a message from the session composer (`enter` or `primary_enter`, the
+    /// latter ⌘ Enter on a Mac and Ctrl Enter elsewhere), carried like `session_composer`: the client
+    /// holds it, the daemon passes it through as it came, and a value the importing client does not
+    /// know is ignored.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub composer_send_key: Option<String>,
     /// Whether the daemon holds its host awake (Prevent sleep, see `Settings.keep_awake`). The
     /// daemon builds it when the General section is exported and applies it from an import,
     /// whether or not this host can hold: the value is stored either way.
@@ -354,6 +361,7 @@ impl DocumentSettings {
             run_in_background,
             show_menu_bar_icon,
             session_composer,
+            composer_send_key,
             keep_awake,
             keep_awake_when,
             auto_close_idle_shell_terminals,
@@ -377,6 +385,7 @@ impl DocumentSettings {
                     || run_in_background.is_some()
                     || show_menu_bar_icon.is_some()
                     || session_composer.is_some()
+                    || composer_send_key.is_some()
                     || keep_awake.is_some()
                     || keep_awake_when.is_some()
                     || auto_close_idle_shell_terminals.is_some()
@@ -432,6 +441,7 @@ impl DocumentSettings {
             run_in_background,
             show_menu_bar_icon,
             session_composer,
+            composer_send_key,
             keep_awake,
             keep_awake_when,
             auto_close_idle_shell_terminals,
@@ -458,6 +468,7 @@ impl DocumentSettings {
             run_in_background: run_in_background.filter(|_| general),
             show_menu_bar_icon: show_menu_bar_icon.filter(|_| general),
             session_composer: session_composer.filter(|_| general),
+            composer_send_key: composer_send_key.filter(|_| general),
             keep_awake: keep_awake.filter(|_| general),
             keep_awake_when: keep_awake_when.filter(|_| general),
             auto_close_idle_shell_terminals: auto_close_idle_shell_terminals.filter(|_| general),
@@ -1068,6 +1079,7 @@ mod tests {
             run_in_background: Some(true),
             show_menu_bar_icon: Some(true),
             session_composer: Some(true),
+            composer_send_key: Some("primary_enter".to_string()),
             keep_awake: Some(true),
             keep_awake_when: Some("always".to_string()),
             default_clone_dir: Some("~/code".to_string()),
@@ -1129,6 +1141,7 @@ mod tests {
             keys_of(&full().only(&[SettingsSection::General])),
             [
                 "auto_close_idle_shell_terminals",
+                "composer_send_key",
                 "interface_language",
                 "keep_awake",
                 "keep_awake_when",
@@ -1143,6 +1156,46 @@ mod tests {
             keys_of(&full().only(&[SettingsSection::Appearance])),
             ["appearance", "markdown_style", "terminal_font_size"]
         );
+    }
+
+    #[test]
+    fn the_send_key_travels_with_the_general_section_and_is_left_out_of_the_others() {
+        let settings = DocumentSettings {
+            composer_send_key: Some("primary_enter".to_string()),
+            ..Default::default()
+        };
+        let general = settings.clone().only(&[SettingsSection::General]);
+        assert_eq!(general.composer_send_key.as_deref(), Some("primary_enter"));
+        for section in [
+            SettingsSection::Appearance,
+            SettingsSection::Git,
+            SettingsSection::AgentBehavior,
+            SettingsSection::KeyboardShortcuts,
+            SettingsSection::Cleanup,
+        ] {
+            assert!(
+                settings
+                    .clone()
+                    .only(&[section])
+                    .composer_send_key
+                    .is_none(),
+                "{section:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_send_key_is_written_under_its_own_key_and_left_out_when_the_client_holds_none() {
+        let held = DocumentSettings {
+            composer_send_key: Some("primary_enter".to_string()),
+            ..Default::default()
+        };
+        let written = serde_json::to_value(&held).unwrap();
+        assert_eq!(written["composer_send_key"], "primary_enter");
+        let read: DocumentSettings = serde_json::from_value(written).unwrap();
+        assert_eq!(read.composer_send_key.as_deref(), Some("primary_enter"));
+        let none = serde_json::to_value(DocumentSettings::default()).unwrap();
+        assert!(none.get("composer_send_key").is_none());
     }
 
     #[test]
@@ -1191,6 +1244,13 @@ mod tests {
                 "session_composer",
                 DocumentSettings {
                     session_composer: Some(false),
+                    ..Default::default()
+                },
+            ),
+            (
+                "composer_send_key",
+                DocumentSettings {
+                    composer_send_key: Some("enter".to_string()),
                     ..Default::default()
                 },
             ),

@@ -6,7 +6,7 @@ import { expect, it, onTestFinished, vi } from "vitest";
 import { AFTER_FOCUS_MOVE_DELAY_MS } from "../components/announce/StatusAnnouncer";
 import { errorDetails, errorDetailsTrigger, withoutErrorDetails } from "../components/alerts/detailsTestSupport";
 import { consoleOf } from "../fixtures/builders";
-import { sessionComposerEnabled } from "../composer/composerSetting";
+import { composerSendKey, sessionComposerEnabled } from "../composer/composerSetting";
 import { isolate } from "../i18n/isolate";
 import { setLanguage } from "../i18n/language";
 import { runInBackground } from "../lifecycle/runInBackground";
@@ -169,14 +169,14 @@ it("notes under each section what it includes", () => {
 it("notes under General the settings every platform holds", () => {
   const note = () => document.getElementById(box("General").getAttribute("aria-describedby")!)!.textContent;
   mount();
-  expect(note()).toBe("Includes language, resuming sessions on start, preventing sleep, the message composer, closing idle terminals and sorting.");
+  expect(note()).toBe("Includes language, resuming sessions on start, preventing sleep, the message composer and its send key, closing idle terminals and sorting.");
 });
 
 it("notes under General the background run and the host's name for its icon where its platform has them", () => {
   const statusItem = { setMenu: async () => {}, setVisible: async () => {}, onSessionChosen: () => () => {}, onOpened: () => () => {} };
   mount(undefined, main, { backgroundRun: { set: vi.fn(async () => {}) }, statusItem });
   expect(document.getElementById(box("General").getAttribute("aria-describedby")!)!.textContent).toBe(
-    "Includes language, resuming sessions on start, running in the background, the notification area icon, preventing sleep, the message composer, closing idle terminals and sorting.",
+    "Includes language, resuming sessions on start, running in the background, the notification area icon, preventing sleep, the message composer and its send key, closing idle terminals and sorting.",
   );
 });
 
@@ -351,6 +351,18 @@ it("adds no message composer choice without General", async () => {
   sessionComposerEnabled.set(true);
   onTestFinished(() => sessionComposerEnabled.set(false));
   expect((await savedSettings(undefined, undefined, ["Appearance"])).saved).not.toHaveProperty("session_composer");
+});
+
+it("adds the composer's send key with General", async () => {
+  composerSendKey.set("primary_enter");
+  onTestFinished(() => composerSendKey.set("enter"));
+  expect((await savedSettings(undefined, undefined, ["General"])).saved.composer_send_key).toBe("primary_enter");
+});
+
+it("adds no composer send key without General", async () => {
+  composerSendKey.set("primary_enter");
+  onTestFinished(() => composerSendKey.set("enter"));
+  expect((await savedSettings(undefined, undefined, ["Appearance"])).saved).not.toHaveProperty("composer_send_key");
 });
 
 it("adds no menu bar icon choice where its platform has no icon", async () => {

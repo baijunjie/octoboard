@@ -646,7 +646,7 @@ export function TerminalPane({
             />
           </div>
         )}
-        {/* The session's queued messages while the composer is off in this window: a stop of the F6 cycle (`queue`)
+        {/* The session's queued messages: a stop of the F6 cycle (`queue`)
             while it shows, focus handed back to the terminal when it goes (`held`). */}
         {session && !isArchived && <SessionQueueLine session={session.id} held={held} deferred={livePending || !exposed} />}
       </TerminalNoticeSlot>

@@ -328,6 +328,7 @@ const CONVERSATION_VIEW_KEYS: MessageKey[] = [
   "accountChoice.signedOut.warningRemedy",
   "settings.composer.description",
   "composer.waitingUser",
+  "composer.waitingUser.send",
 ];
 
 it("calls the session's agent terminal the conversation view in every language, never by the word for a terminal", () => {

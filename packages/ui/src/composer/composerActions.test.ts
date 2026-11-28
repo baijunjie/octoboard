@@ -11,6 +11,7 @@ import {
   attachLocalPaths,
   canSendDraft,
   chooseEditedMode,
+  editedModeOf,
   editQueuedMessage,
   endEdit,
   keepEditAsNew,
@@ -23,6 +24,7 @@ import {
   sendDraft,
   sendQueuedNow,
   setQueuedMode,
+  sendModeForStatus,
   setSendMode,
   withdrawQueued,
 } from "./composerActions";
@@ -364,5 +366,34 @@ describe("the requests on the queue", () => {
     const failing = setUp(refusing);
     await run(failing.context);
     expect(errorAlerts.getSnapshot()[0]?.title).toBe(t(title));
+  });
+});
+
+describe("the mode a message is sent in for a session's status", () => {
+  it("queues a message sent now for when idle while the session waits for the user", () => {
+    expect(sendModeForStatus("now", "waiting_user")).toBe("when_idle");
+  });
+
+  it.each(["when_idle", "manual", undefined] as const)("leaves %s as chosen while the session waits for the user", (mode) => {
+    expect(sendModeForStatus(mode, "waiting_user")).toBe(mode);
+  });
+
+  it.each(["idle", "running", "interrupted", "starting"])("leaves a message sent now as it is while the session is %s", (status) => {
+    expect(sendModeForStatus("now", status)).toBe("now");
+  });
+});
+
+describe("the mode an edited message waits in", () => {
+  it("is Manual for a message that stays held back, and When idle for one held back from it or given it", () => {
+    const fresh = setUp();
+    editQueuedMessage(fresh.context, "s", queuedMessage({ id: "m1", text: "x", mode: "manual" }), "unix");
+    expect(editedModeOf(composerDraft(fresh.store, "s").editing!)).toBe("manual");
+    chooseEditedMode(fresh.store, "s", "when_idle");
+    expect(editedModeOf(composerDraft(fresh.store, "s").editing!)).toBe("when_idle");
+    chooseEditedMode(fresh.store, "s", "manual");
+    expect(editedModeOf(composerDraft(fresh.store, "s").editing!)).toBe("manual");
+    const idle = setUp();
+    editQueuedMessage(idle.context, "s", queuedMessage({ id: "m2", text: "y", mode: "when_idle" }), "unix");
+    expect(editedModeOf(composerDraft(idle.store, "s").editing!)).toBe("when_idle");
   });
 });

@@ -102,6 +102,9 @@ function FadeLabel({ label, badge, lang, dir = "auto", clip, className, as }: {
  * its neighbour at are squared and the two triggers meet with nothing between them: each half's own
  * chevron and hover fill are what say there are two controls.
  *
+ * With `ghost` the trigger is drawn as a ghost button: no fill at rest, the subtle fill of the other ghost buttons while
+ * hovered or open, and only as wide as its value (it implies `inline`); for a select among a row of buttons.
+ *
  * With `hideLabel` the field is full width like any other but `label` is its accessible name alone,
  * for a select repeated down a list whose rows already show what each one is about. With
  * `labelledBy` as well, those elements name it instead, in the order given.
@@ -131,7 +134,8 @@ export function OptionSelect<T extends string>({
   onChange,
   placeholder,
   placeholderBadge,
-  inline,
+  inline: inlineProp,
+  ghost = false,
   joined,
   hideLabel,
   isDisabled,
@@ -154,6 +158,8 @@ export function OptionSelect<T extends string>({
   label: string;
   options: Option<T>[];
   inline?: boolean;
+  /** Draws the trigger as a ghost button (see above); it implies `inline`. */
+  ghost?: boolean;
   /** Which end of an input group this one sits at. */
   joined?: "start" | "end";
   hideLabel?: boolean;
@@ -201,6 +207,7 @@ export function OptionSelect<T extends string>({
   | { value: T | null; onChange: (value: T | null) => void; placeholder: string }
 )): React.ReactElement {
   const t = useT();
+  const inline = inlineProp || ghost;
   const shownPlaceholder = isLoading ? t("common.loading") : placeholder;
   const descriptionId = useId();
   const markId = useId();
@@ -212,6 +219,7 @@ export function OptionSelect<T extends string>({
   const invalid = isInvalid === true || hasErrorMessage(errorMessage);
   const textProps = textDir === undefined ? {} : { dir: textDir, className: "align-match-parent" };
   const hasReason = options.some((option) => option.reason);
+  const widePopover = hasReason || ghost;
   const virtual = virtualized && !hasReason;
   const listFade = useScrollFade({ className: "relative max-h-80 overflow-y-auto p-0" });
   // Decided once the commit has set the trigger's `disabled`, and before the effects of a caller's own handoff.
@@ -225,7 +233,7 @@ export function OptionSelect<T extends string>({
       // trigger and the later half would otherwise paint over it along the shared edge. The raise
       // is on the flex item, the root, which a trigger's own `z-index` would not be.
       // Both halves may carry a badge. Share the width so either name gives way within its own half.
-      className={besideLabel ? "col-span-2 grid grid-cols-subgrid items-center gap-x-2" : inline ? "w-48" : joined ? "min-w-0 basis-0 flex-1 has-ui-keyboard-focus:z-10" : undefined}
+      className={besideLabel ? "col-span-2 grid grid-cols-subgrid items-center gap-x-2" : ghost ? "w-auto" : inline ? "w-48" : joined ? "min-w-0 basis-0 flex-1 has-ui-keyboard-focus:z-10" : undefined}
       label={(inline || joined || hideLabel) && !labelledBy ? label : undefined}
       labelledBy={labelledBy}
       // react-aria drops the slot's id when no note exists on mount and does not restore it when
@@ -269,7 +277,11 @@ export function OptionSelect<T extends string>({
               ? "w-full flex-1 rounded-e-none"
               : joined === "end"
                 ? "w-full flex-1 rounded-s-none"
-                : "w-full"
+                : ghost
+                // The ghost look the user approved for a select in a row of buttons, drawn with the row icon buttons' fills
+                // (`ICON_TRIGGER_CLASS`), so each hovers alike on the pane's surface.
+                  ? "sidebar-fills w-auto bg-transparent shadow-none ui-hovered:bg-default aria-expanded:bg-default"
+                  : "w-full"
           }
           valueClassName="flex min-w-0 flex-1 items-center gap-2 text-clip"
           value={valueContent ?? <>
@@ -299,9 +311,10 @@ export function OptionSelect<T extends string>({
         )}
       </div>
       <SelectPopover
-        // Options with a reason widen the popover to fit it; the others keep the trigger's width.
-        placement={hasReason ? "bottom start" : undefined}
-        className={hasReason ? "w-max max-w-[min(20rem,calc(100vw-2rem))]" : "w-(--trigger-width) max-w-[calc(100vw-2rem)]"}
+        // Options with a reason, and the narrow trigger of a ghost select, widen the popover to fit its content (never
+        // narrower than the trigger); the others keep the trigger's width.
+        placement={widePopover ? "bottom start" : undefined}
+        className={widePopover ? "w-max min-w-(--trigger-width) max-w-[min(20rem,calc(100vw-2rem))]" : "w-(--trigger-width) max-w-[calc(100vw-2rem)]"}
       >
         <MotionListBox
           items={options}

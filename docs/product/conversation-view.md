@@ -25,7 +25,7 @@ The rest of the conversation view is described in its own docs:
   `docs/product/standing-session-notices.md`;
 - the optional message composer below the conversation view, for writing a whole message and sending or queuing it:
   `docs/product/message-composer.md`, and the session's queue of unsent messages, with the line over the conversation view
-  that shows it while the composer is off: `docs/product/composer-queue.md`.
+  that shows and manages it: `docs/product/composer-queue.md`.
 
 ## Typing and the mouse
 

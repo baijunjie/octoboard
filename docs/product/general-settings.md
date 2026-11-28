@@ -5,7 +5,7 @@ because it governs the whole interface, then app-wide settings in seven groups, 
 headings" in `docs/product/settings.md`). The groups are ordered by how often each is used, most frequent first:
 
 - **Sorting**: **Sessions**, **Active projects** and **Inactive projects**, in every client;
-- **Conversation**: **Message composer**, in every client;
+- **Conversation**: **Message composer** and **Send key**, in every client;
 - **Terminals**: **Close idle terminals when closing the panel**, in every client;
 - **Power**, in every client, where the daemon's host can be held awake: **Prevent sleep**, and under it, while it is
   on, **When to prevent sleep**;
@@ -156,6 +156,14 @@ description says so, and that the choice applies to this device or browser only:
 the daemon, and takes effect as it is turned (see "Turning the composer on" in `docs/product/message-composer.md`). A
 configuration export that includes the General section carries it, from any platform (see "The settings a client
 holds" in `docs/product/settings-in-a-configuration.md`).
+
+## Send key
+
+Under **Message composer**, a choice of the key that sends a message from the composer: **Enter**, the default, or
+**⌘ Enter** on macOS and **Ctrl Enter** elsewhere (see "Keys" in `docs/product/message-composer.md`). The description
+says which key sends and which starts a new line, and that the choice applies to this device or browser only. The row
+shows while the composer is off too, the choice being kept for when it is on. A configuration export that includes the
+General section carries it, from any platform, as it does the composer's switch.
 
 ## Close idle terminals when closing the panel
 

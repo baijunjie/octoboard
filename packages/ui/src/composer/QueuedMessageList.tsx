@@ -30,26 +30,23 @@ function FailureMark({ failure }: { failure: QueuedMessageFailure }): React.Reac
 
 /**
  * A session's composer queue, in queue order, each message with its text, attachments, mode and state, and what can be
- * done with it. In the composer (`full`) a message can also be dragged by its handle to another place (the menu's Move
- * earlier and Move later for every input), edited (`onEdit`, which `editing` marks) and have its mode changed; in the
- * compact list of a window with the composer off, it can be sent now or withdrawn. The order shown is the daemon's: a
- * drop shows the new order only until the daemon's queue changes, or its move is refused. Focus on a message that leaves
+ * done with it: sent now, withdrawn, dragged by its handle to another place (the menu's Move earlier and Move later for
+ * every input), given another mode, and edited where `onEdit` is given (a window with the composer on), which `editing`
+ * marks. The order shown is the daemon's: a drop shows the new order only until the daemon's queue changes, or its move
+ * is refused. Focus on a message that leaves
  * goes to the message now in its place, else the one before it, landing on its Withdraw (never on Send now, where a
- * repeated Enter would send it), else to `fallback`.
+ * repeated Enter would send it).
  */
-export function QueuedMessageList({ session, messages, context, full = false, editing, editedMode, onEditedMode, onEdit, fallback, label }: {
+export function QueuedMessageList({ session, messages, context, editing, editedMode, onEditedMode, onEdit, label }: {
   session: string;
   messages: readonly QueuedMessage[];
   context: ComposerContext;
-  full?: boolean;
   editing?: string;
   /** The mode the message being edited is to wait in once its edit ends, which its menu shows and changes through
    * `onEditedMode` in place of the daemon's: while it is edited the message is held back as manual. */
   editedMode?: QueuedMode;
   onEditedMode?: (mode: QueuedMode) => void;
   onEdit?: (message: QueuedMessage) => void;
-  /** Where focus goes when the last message holding it leaves. */
-  fallback: () => HTMLElement | null | undefined;
   /** The list's accessible name. */
   label: string;
 }): React.ReactElement {
@@ -66,7 +63,7 @@ export function QueuedMessageList({ session, messages, context, full = false, ed
   const handoff = useHandoffAfterRemoval(() => {
     const rows = [...(listRef.current?.querySelectorAll<HTMLElement>("[data-queued]") ?? [])].filter((row) => row.isConnected && !row.hasAttribute("inert"));
     const row = rows[Math.min(focusedAt.current, rows.length - 1)];
-    return row?.querySelector<HTMLElement>("[data-row-landing]") ?? fallback();
+    return row?.querySelector<HTMLElement>("[data-row-landing]") ?? null;
   });
   const dragStart = useStableHandler((id: string, event: PointerEvent) => {
     beginRowDrag({
@@ -95,7 +92,8 @@ export function QueuedMessageList({ session, messages, context, full = false, ed
             if (element) elements.set(message.id, element);
             else elements.delete(message.id);
           }}
-          className={`hairline-b [&:not(:has(~[data-list-motion]))]:border-b-0 ${full ? "bg-panel" : ""}`}
+          // The row being dragged is lifted: opaque on the surface it sits on, shadowed, without its separator.
+          className="hairline-b [&:not(:has(~[data-list-motion]))]:border-b-0 data-row-dragging:rounded-lg data-row-dragging:border-b-0 data-row-dragging:bg-overlay data-row-dragging:shadow-overlay"
           onFocus={() => { focusedAt.current = index; }}
         >
           {handoff(`[data-queued="${CSS.escape(message.id)}"]`)}
@@ -103,14 +101,13 @@ export function QueuedMessageList({ session, messages, context, full = false, ed
             session={session}
             message={message}
             context={context}
-            full={full}
             editing={editing === message.id}
             editedMode={editedMode}
             onEditedMode={onEditedMode}
             onEdit={onEdit}
             index={index}
             count={shown.length}
-            onDragStart={full && shown.length > 1 ? dragStart : undefined}
+            onDragStart={shown.length > 1 ? dragStart : undefined}
           />
         </li>
       ))}
@@ -118,11 +115,10 @@ export function QueuedMessageList({ session, messages, context, full = false, ed
   );
 }
 
-function QueuedMessageRow({ session, message, context, full, editing, editedMode, onEditedMode, onEdit, index, count, onDragStart }: {
+function QueuedMessageRow({ session, message, context, editing, editedMode, onEditedMode, onEdit, index, count, onDragStart }: {
   session: string;
   message: QueuedMessage;
   context: ComposerContext;
-  full: boolean;
   editing: boolean;
   editedMode?: QueuedMode;
   onEditedMode?: (mode: QueuedMode) => void;
@@ -140,8 +136,7 @@ function QueuedMessageRow({ session, message, context, full, editing, editedMode
   const excerpt = messageExcerpt(message);
   const attachments = message.images.length + message.files.length;
   const items = (): ActionMenuEntry[] => [
-    { label: t("queue.edit"), icon: Pencil, disabled: sending || editing, onClick: () => onEdit?.(message) },
-    "separator",
+    ...(onEdit ? [{ label: t("queue.edit"), icon: Pencil, disabled: sending || editing, onClick: () => onEdit(message) }, "separator" as const] : []),
     { label: t("composer.mode.when_idle"), icon: Clock, selected: mode === "when_idle", disabled: sending, onClick: () => pickMode("when_idle") },
     { label: t("composer.mode.manual"), icon: Hand, selected: mode === "manual", disabled: sending, onClick: () => pickMode("manual") },
     "separator",
@@ -149,12 +144,12 @@ function QueuedMessageRow({ session, message, context, full, editing, editedMode
     { label: t("queue.moveLater"), icon: ArrowDown, disabled: index >= count - 1, onClick: () => void moveQueued(context, session, message.id, index + 1) },
   ];
   return (
-    <div className={`flex items-start gap-2 py-2 ps-1 pe-2 ${editing ? "bg-[var(--tint-accent-bg)]" : ""}`}>
+    <div className={`flex items-start gap-2 py-2 ps-1 pe-2 ${editing ? "rounded-lg bg-[var(--tint-accent-bg)]" : ""}`}>
       {onDragStart ? (
         // A handle for a mouse or pen; the menu's Move earlier and Move later are the way for every input.
         <span
           aria-hidden
-          className="mt-0.5 flex size-6 shrink-0 cursor-grab items-center justify-center text-app-muted"
+          className="flex h-(--row-control-size) w-6 shrink-0 cursor-grab items-center justify-center text-app-muted"
           onPointerDown={(event) => onDragStart(message.id, event.nativeEvent)}
         >
           <GripVertical className="size-4" />
@@ -163,10 +158,13 @@ function QueuedMessageRow({ session, message, context, full, editing, editedMode
         <span aria-hidden className="w-1 shrink-0" />
       )}
       <div className="min-w-0 flex-1">
+        {/* The first line is as tall as the row's icon buttons, so it, the handle and the buttons share one centre line. */}
         {excerpt !== "" && (
-          <FadeOverflow dir="auto" titleWhenClipped={excerpt} className={`text-sm ${message.command ? "font-mono" : ""}`}>{excerpt}</FadeOverflow>
+          <div className="flex min-h-(--row-control-size) items-center">
+            <FadeOverflow dir="auto" titleWhenClipped={excerpt} className={`min-w-0 flex-1 text-sm ${message.command ? "font-mono" : ""}`}>{excerpt}</FadeOverflow>
+          </div>
         )}
-        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-app-muted">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-app-muted">
           {sending ? (
             <StatusBadge variant="soft" color="accent" className="inline-flex items-center gap-1">
               <Spinner size="xs" color="current" />
@@ -200,7 +198,7 @@ function QueuedMessageRow({ session, message, context, full, editing, editedMode
         <Button data-row-landing="" variant="ghost" className={ICON_TRIGGER_CLASS} label={t("queue.withdraw")} tooltip={t("queue.withdraw")} onPress={() => void withdrawQueued(context, session, message.id)}>
           <X className="size-4" />
         </Button>
-        {full && <ActionMenu label={t("queue.actions")} items={items} />}
+        <ActionMenu label={t("queue.actions")} items={items} />
       </div>
     </div>
   );

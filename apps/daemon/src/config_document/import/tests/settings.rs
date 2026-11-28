@@ -1330,6 +1330,7 @@ async fn the_clients_own_values_pass_through_an_import_untouched() {
         "run_in_background",
         "show_menu_bar_icon",
         "session_composer",
+        "composer_send_key",
     ] {
         assert!(full["settings"].get(client_held).is_none());
     }
@@ -1341,6 +1342,7 @@ async fn the_clients_own_values_pass_through_an_import_untouched() {
     carried["settings"]["run_in_background"] = json!(true);
     carried["settings"]["show_menu_bar_icon"] = json!(false);
     carried["settings"]["session_composer"] = json!(true);
+    carried["settings"]["composer_send_key"] = json!("primary_enter");
     let (target, _target_dir) = app_state("import-client-values-target");
     let imported = apply(
         &target,
@@ -1363,6 +1365,7 @@ async fn the_clients_own_values_pass_through_an_import_untouched() {
     assert_eq!(echoed.run_in_background, Some(true));
     assert_eq!(echoed.show_menu_bar_icon, Some(false));
     assert_eq!(echoed.session_composer, Some(true));
+    assert_eq!(echoed.composer_send_key.as_deref(), Some("primary_enter"));
 
     // Absent in the document: absent in the reply, so a client leaves its own alone.
     let imported = apply(
@@ -1387,9 +1390,10 @@ async fn the_clients_own_values_pass_through_an_import_untouched() {
             echoed.terminal_font_size,
             echoed.run_in_background,
             echoed.show_menu_bar_icon,
-            echoed.session_composer
+            echoed.session_composer,
+            echoed.composer_send_key
         ),
-        (None, None, None, None, None, None)
+        (None, None, None, None, None, None, None)
     );
 }
 

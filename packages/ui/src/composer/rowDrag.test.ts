@@ -128,4 +128,48 @@ describe("beginRowDrag", () => {
     release();
     expect(onDrop).not.toHaveBeenCalled();
   });
+
+  it("marks the dragged row data-row-dragging only once the drag has begun, and only that row", () => {
+    const { press, move, release, elements } = setUp();
+    const { row, middle } = press("a");
+    expect(row.hasAttribute("data-row-dragging")).toBe(false);
+    move(middle + ROW_DRAG_THRESHOLD - 1);
+    expect(row.hasAttribute("data-row-dragging")).toBe(false);
+    move(middle + 50);
+    expect(row.hasAttribute("data-row-dragging")).toBe(true);
+    expect(elements.get("b")!.hasAttribute("data-row-dragging")).toBe(false);
+    expect(elements.get("c")!.hasAttribute("data-row-dragging")).toBe(false);
+    release();
+  });
+
+  it("clears data-row-dragging when the drag is dropped, while onDrop still sees the row marked", () => {
+    let markedAtDrop: boolean | undefined;
+    const { press, move, release, elements } = setUp(() => { markedAtDrop = elements.get("a")!.hasAttribute("data-row-dragging"); });
+    const { row, middle } = press("a");
+    move(middle + 50);
+    release();
+    expect(markedAtDrop).toBe(true);
+    expect(row.hasAttribute("data-row-dragging")).toBe(false);
+  });
+
+  it.each([
+    ["Escape", () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))],
+    ["a cancelled pointer", () => document.dispatchEvent(new PointerEvent("pointercancel", { bubbles: true }))],
+    ["the window losing focus", () => window.dispatchEvent(new Event("blur"))],
+    ["a release that moved the row nowhere new", () => document.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }))],
+  ])("clears data-row-dragging when the drag is ended by %s", (_name, end) => {
+    const { press, move } = setUp();
+    const { row, middle } = press("a");
+    move(middle + 10 + ROW_DRAG_THRESHOLD);
+    expect(row.hasAttribute("data-row-dragging")).toBe(true);
+    end();
+    expect(row.hasAttribute("data-row-dragging")).toBe(false);
+  });
+
+  it("never marks a row that was only pressed", () => {
+    const { press, release } = setUp();
+    const { row } = press("a");
+    release();
+    expect(row.hasAttribute("data-row-dragging")).toBe(false);
+  });
 });

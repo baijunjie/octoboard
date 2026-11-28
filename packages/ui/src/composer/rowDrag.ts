@@ -15,7 +15,7 @@ export function movedRow(ids: readonly string[], id: string, to: number): string
  * rows it passes make room for it, and releasing it over a new place calls `onDrop` with the whole new order, the row's
  * new index and the row moved. The rows are only moved by transform while it lasts, so the order itself is left to the
  * caller; `onDrop` is called while those transforms still stand, and they are cleared as it returns. A row makes room as
- * soon as the dragged row's edge passes its middle, and the dragged row is drawn over the others. Escape, a cancelled or
+ * soon as the dragged row's edge passes its middle, and the dragged row is drawn over the others, marked `data-row-dragging` for the list to draw it lifted. Escape, a cancelled or
  * lost pointer and the window losing focus end the drag with nothing dropped. A mouse or pen only: a touch scrolls the
  * list, and the rows' menus carry Move earlier and Move later for every input. The vertical counterpart of the agent
  * tabs' drag (`components/tabs/tabDrag.ts`). */
@@ -39,6 +39,7 @@ export function beginRowDrag({ id, ids, elements, event, onDrop }: {
   let target = from;
 
   const reset = () => {
+    source.removeAttribute("data-row-dragging");
     for (const row of rows) {
       row!.style.transform = "";
       row!.style.transition = "";
@@ -54,6 +55,7 @@ export function beginRowDrag({ id, ids, elements, event, onDrop }: {
       for (const row of rows) if (row !== source && !prefersReducedMotion()) row!.style.transition = "transform 150ms";
       source.style.position = "relative";
       source.style.zIndex = "2";
+      source.setAttribute("data-row-dragging", "");
     }
     source.style.transform = `translateY(${dy}px)`;
     const top = rects[from]!.top + dy;

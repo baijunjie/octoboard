@@ -1,6 +1,9 @@
-import { sessionComposerEnabled } from "../composer/composerSetting";
+import { composerSendKey, isComposerSendKey, sessionComposerEnabled, type ComposerSendKey } from "../composer/composerSetting";
+import { sendKeyName } from "../composer/sendKeyNames";
 import type { PlainMessageKey, Translate } from "../i18n/catalog";
+import { isolate } from "../i18n/isolate";
 import type { ThemeChoice } from "../preferences/theme";
+import type { HostFacts } from "../platform";
 import { runInBackground } from "../lifecycle/runInBackground";
 import { showMenuBarIcon } from "../lifecycle/showMenuBarIcon";
 import type { DocumentSessionOrder, SettingsSection } from "../protocol";
@@ -20,6 +23,7 @@ export interface ClientSettings {
   run_in_background?: boolean;
   show_menu_bar_icon?: boolean;
   session_composer?: boolean;
+  composer_send_key?: ComposerSendKey;
   /** The parts of the session order the document carries that this client knows. */
   session_order?: Partial<SessionOrder>;
 }
@@ -54,7 +58,7 @@ const THEME_LABEL: Record<ThemeChoice, PlainMessageKey> = {
 };
 
 /** The values this client adds to a document it saves, for the Settings `sections` the document carries: for General
- * the session order (all three parts), whether the message composer shows, whether it runs in the background and whether it
+ * the session order (all three parts), whether the message composer shows, the key that sends from it, whether it runs in the background and whether it
  * shows its menu bar icon (each of the last two only where the platform has that); for Appearance the theme, the Markdown style and the terminal font size. */
 export function heldClientSettings(
   current: { appearance: ThemeChoice },
@@ -66,6 +70,7 @@ export function heldClientSettings(
     ...(sections.includes("general") && {
       session_order: { sessions: order.sessions, active_projects: order.activeProjects, inactive_projects: order.inactiveProjects },
       session_composer: sessionComposerEnabled.get(),
+      composer_send_key: composerSendKey.get(),
       ...(platform.backgroundRun && { run_in_background: runInBackground.get() }),
       ...(platform.menuBarIcon && { show_menu_bar_icon: showMenuBarIcon.get() }),
     }),
@@ -85,7 +90,7 @@ export function documentClientSettings(document: unknown, platform: ClientSettin
 /** The client settings `settings` (a document's, or an import's reply) carries that this client can stand behind. */
 export function clientSettingsOf(settings: unknown, platform: ClientSettingsPlatform): ClientSettings {
   if (typeof settings !== "object" || settings === null) return {};
-  const { appearance, markdown_style, terminal_font_size, run_in_background, show_menu_bar_icon, session_composer, session_order } = settings as Record<string, unknown>;
+  const { appearance, markdown_style, terminal_font_size, run_in_background, show_menu_bar_icon, session_composer, composer_send_key, session_order } = settings as Record<string, unknown>;
   const order = sessionOrderOf(session_order);
   const pixelSize = pixelSizeOf(terminal_font_size);
   return {
@@ -95,6 +100,7 @@ export function clientSettingsOf(settings: unknown, platform: ClientSettingsPlat
     ...(platform.backgroundRun && typeof run_in_background === "boolean" && { run_in_background }),
     ...(platform.menuBarIcon && typeof show_menu_bar_icon === "boolean" && { show_menu_bar_icon }),
     ...(typeof session_composer === "boolean" && { session_composer }),
+    ...(isComposerSendKey(composer_send_key) && { composer_send_key }),
     ...(Object.keys(order).length > 0 && { session_order: order }),
   };
 }
@@ -132,6 +138,7 @@ export function applyClientSettings(values: ClientSettings, setAppearance: (choi
   if (values.run_in_background !== undefined) runInBackground.set(values.run_in_background);
   if (values.show_menu_bar_icon !== undefined) showMenuBarIcon.set(values.show_menu_bar_icon);
   if (values.session_composer !== undefined) sessionComposerEnabled.set(values.session_composer);
+  if (values.composer_send_key !== undefined) composerSendKey.set(values.composer_send_key);
   if (values.session_order !== undefined) sessionOrderPreference.set({ ...sessionOrderPreference.get(), ...values.session_order });
 }
 
@@ -149,11 +156,13 @@ export interface ClientSettingValue {
 }
 
 /** The client settings `wanted` carries, in the order of the settings pages, worded as their settings pages word them.
- * With `current` (this client's own values), each carries the value this client has now. */
+ * With `current` (this client's own values), each carries the value this client has now. `host` says how the send key is
+ * named (⌘ Enter or Ctrl Enter), isolated as it stands in a sentence. */
 export function clientSettingValues(
   t: Translate,
   wanted: ClientSettings,
-  current?: ClientSettings,
+  current: ClientSettings | undefined,
+  host: Pick<HostFacts, "modifier">,
 ): ClientSettingValue[] {
   // The language a value is named in, where it is one of its own: the Markdown style names are in English, as the
   // settings pages mark them.
@@ -165,6 +174,7 @@ export function clientSettingValues(
     run_in_background: ["settings.background.label", onOff],
     show_menu_bar_icon: ["settings.menuBarIcon.label", onOff],
     session_composer: ["settings.composer.label", onOff],
+    composer_send_key: ["settings.composerSendKey.label", (value) => isolate(sendKeyName(value, t, host))],
   };
   return (Object.keys(words) as ScalarClientField[]).flatMap((field) => {
     const [label, word, language] = words[field] as [PlainMessageKey, (value: unknown) => string, ((value: unknown) => string)?];

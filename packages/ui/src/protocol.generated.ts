@@ -1911,6 +1911,13 @@ export type DocumentSettings = {
    */
   session_composer?: boolean,
   /**
+   * The key that sends a message from the session composer (`enter` or `primary_enter`, the
+   * latter ⌘ Enter on a Mac and Ctrl Enter elsewhere), carried like `session_composer`: the client
+   * holds it, the daemon passes it through as it came, and a value the importing client does not
+   * know is ignored.
+   */
+  composer_send_key?: string,
+  /**
    * Whether the daemon holds its host awake (Prevent sleep, see `Settings.keep_awake`). The
    * daemon builds it when the General section is exported and applies it from an import,
    * whether or not this host can hold: the value is stored either way.

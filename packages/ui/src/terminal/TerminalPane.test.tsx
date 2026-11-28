@@ -590,14 +590,14 @@ describe("the compact line of queued messages over the terminal", () => {
     return mountEmpty({ session: shown });
   }
 
-  it("says how many messages are queued while the composer is off", () => {
+  it("says how many messages are queued", () => {
     const { container } = mountQueued();
     expect(container.querySelector('[data-region="queue"]')?.textContent).toContain("2 messages queued");
   });
 
-  it("is left out while the composer is on, which lists the queue itself", () => {
+  it("shows while the composer is on too, which does not list the queue itself", () => {
     const { container } = mountQueued({ composer: true });
-    expect(container.querySelector('[data-region="queue"]')).toBeNull();
+    expect(container.querySelector('[data-region="queue"]')?.textContent).toContain("2 messages queued");
   });
 
   it("is left out for an archived session", () => {

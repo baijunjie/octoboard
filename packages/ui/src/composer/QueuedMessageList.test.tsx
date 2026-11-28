@@ -20,7 +20,7 @@ const first = queuedMessage({ id: "m1", text: "first" });
 const second = queuedMessage({ id: "m2", text: "second" });
 const third = queuedMessage({ id: "m3", text: "third" });
 
-function setUp(messages: QueuedMessage[], { full = true, editing, refuseMove = false }: { full?: boolean; editing?: string; refuseMove?: boolean } = {}) {
+function setUp(messages: QueuedMessage[], { editing, refuseMove = false, editable = true }: { editing?: string; refuseMove?: boolean; editable?: boolean } = {}) {
   const sent: ClientRequestBody[] = [];
   const daemon = testDaemon({
     request: async (body) => {
@@ -30,9 +30,8 @@ function setUp(messages: QueuedMessage[], { full = true, editing, refuseMove = f
     },
   });
   const context = { store: daemon.store, request: daemon.request, t };
-  const fallback = document.createElement("button");
   const render = (shown: QueuedMessage[]) => (
-    <QueuedMessageList session="s" messages={shown} context={context} full={full} editing={editing} onEdit={() => {}} fallback={() => fallback} label="Queued" />
+    <QueuedMessageList session="s" messages={shown} context={context} editing={editing} onEdit={editable ? () => {} : undefined} label="Queued" />
   );
   const container = mountHost(render(messages), { daemon });
   const row = (id: string) => container.querySelector<HTMLElement>(`[data-queued="${id}"]`)!;
@@ -89,7 +88,7 @@ describe("a queued message's row", () => {
     const daemon = testDaemon({ request: async (body) => { sent.push(body); return { type: "ack", id: null }; } });
     const picked: string[] = [];
     const container = mountHost(
-      <QueuedMessageList session="s" messages={[queuedMessage({ id: "m1", text: "x", mode: "manual" })]} context={{ store: daemon.store, request: daemon.request, t }} full editing="m1" editedMode="when_idle" onEditedMode={(mode) => picked.push(mode)} onEdit={() => {}} fallback={() => null} label="Queued" />,
+      <QueuedMessageList session="s" messages={[queuedMessage({ id: "m1", text: "x", mode: "manual" })]} context={{ store: daemon.store, request: daemon.request, t }} editing="m1" editedMode="when_idle" onEditedMode={(mode) => picked.push(mode)} onEdit={() => {}} label="Queued" />,
       { daemon },
     );
     await click(container.querySelector('button[aria-label="Message actions"]'));
@@ -106,10 +105,14 @@ describe("a queued message's row", () => {
     expect(isDisabled(row("m2").querySelector('button[aria-label="Send now"]'))).toBe(false);
   });
 
-  it("offers nothing to edit, change or drag in the compact list, only Send now and Withdraw", () => {
-    const { row } = setUp([first, second], { full: false });
-    expect([...row("m1").querySelectorAll("button")].map((button) => button.getAttribute("aria-label"))).toEqual(["Send now", "Withdraw"]);
-    expect(row("m1").querySelector(".cursor-grab")).toBeNull();
+  it("offers Edit where an edit can start", async () => {
+    const { openMenu } = setUp([first, second]);
+    expect(itemNamed(await openMenu("m1"), "Edit")).toBeDefined();
+  });
+
+  it("offers no Edit where none can start", async () => {
+    const { openMenu } = setUp([first, second], { editable: false });
+    expect(itemNamed(await openMenu("m1"), "Edit")).toBeUndefined();
   });
 
   it("offers no drag handle for a single message", () => {
@@ -171,6 +174,23 @@ describe("dragging a message", () => {
     expect(order()).toEqual(["m2", "m3", "m1"]);
     rerender([second, first, third]);
     expect(order()).toEqual(["m2", "m1", "m3"]);
+  });
+
+  it("marks the row being dragged, which its classes draw lifted, and unmarks it when it is dropped", async () => {
+    const { container, row } = setUp([first, second, third]);
+    place(container);
+    const handle = row("m1").querySelector<HTMLElement>(".cursor-grab")!;
+    await act(async () => {
+      handle.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, clientY: 20, pointerType: "mouse" }));
+      document.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, clientY: 60, pointerType: "mouse" }));
+    });
+    expect(row("m1").hasAttribute("data-row-dragging")).toBe(true);
+    expect(row("m2").hasAttribute("data-row-dragging")).toBe(false);
+    // The lifted look: an opaque overlay surface with the overlay shadow, rounded, and with no hairline.
+    const classes = row("m1").className.split(" ");
+    for (const lifted of ["data-row-dragging:bg-overlay", "data-row-dragging:shadow-overlay", "data-row-dragging:rounded-lg", "data-row-dragging:border-b-0"]) expect(classes).toContain(lifted);
+    await act(async () => document.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, clientY: 60, pointerType: "mouse" })));
+    expect(row("m1").hasAttribute("data-row-dragging")).toBe(false);
   });
 
   it("goes back to the daemon's order when the move is refused, and says so (the shown order is always the daemon's)", async () => {

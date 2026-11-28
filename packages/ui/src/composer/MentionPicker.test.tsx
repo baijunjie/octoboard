@@ -12,7 +12,7 @@ import { MAC_HOST } from "../test/hosts";
 import { mountHost } from "../test/mountHost";
 import { testDaemon } from "../test/testDaemon";
 import { composerDraft } from "./composerDrafts";
-import { sessionComposerEnabled } from "./composerSetting";
+import { composerSendKey, sessionComposerEnabled } from "./composerSetting";
 import { SessionComposer } from "./SessionComposer";
 import { MENTION_DEBOUNCE_MS } from "./useMentionPaths";
 import { AFTER_FOCUS_MOVE_DELAY_MS, FIRST_WRITE_DELAY_MS } from "../components/announce/StatusAnnouncer";
@@ -90,7 +90,10 @@ beforeEach(() => {
   fakeTimers();
   sessionComposerEnabled.set(true);
 });
-afterEach(() => sessionComposerEnabled.set(false));
+afterEach(() => {
+  sessionComposerEnabled.set(false);
+  composerSendKey.set("enter");
+});
 
 describe("the composer's @ picker", () => {
   it("opens on @ with the project's top entries, directories first, then the other unarchived sessions in order", async () => {
@@ -350,11 +353,20 @@ describe("the composer's @ picker, further", () => {
     expect(composerDraft(daemon.store, "me").text).toBe("@");
   });
 
-  it("leaves Enter alone, as a new line, where nothing matches", async () => {
+  it("leaves Enter alone, as a new line, where nothing matches and the send key is Command-Enter", async () => {
+    composerSendKey.set("primary_enter");
     const { field } = setUp();
     await typeText(field, "@zzz-nothing");
     expect(options()).toEqual([]);
     expect(press(field, { key: "Enter" }).defaultPrevented).toBe(false);
+  });
+
+  it("picks on Enter and sends nothing while the picker is open, though Enter is the send key", async () => {
+    const { field, sent, daemon } = setUp();
+    await typeText(field, "read @src/");
+    expect(press(field, { key: "Enter" }).defaultPrevented).toBe(true);
+    expect(composerDraft(daemon.store, "me").text).toBe("read src/app.ts ");
+    expect(sent.some((body) => body.type === "create_queued_message")).toBe(false);
   });
 
   it("does not take Shift-Tab or a modified Enter as a pick", async () => {

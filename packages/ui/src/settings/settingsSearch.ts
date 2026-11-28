@@ -3,6 +3,7 @@ import { KEEP_AWAKE_WHEN, KEEP_AWAKE_WHEN_DESCRIPTION } from "../configuration/k
 import { appConfig } from "../appConfig";
 import { DEVELOPMENT_CHOICES, GIT_WORKFLOW_ITEMS } from "../git/gitWorkflow";
 import type { PlainMessageKey, Translate } from "../i18n/catalog";
+import { sendKeyDescription } from "../composer/sendKeyNames";
 import { daemonOs } from "../i18n/platformTerms";
 import type { Language } from "../i18n/languages";
 import { windowKind, type PlatformAdapter } from "../platform";
@@ -94,6 +95,10 @@ function uninstallCleanup(description: PlainMessageKey, shown: (context: Setting
   return { id: "cleanup.uninstall", label: "settings.uninstall.row.label", description: [description], shown };
 }
 
+/** The wordings of the send key's description: Enter sends, or the primary modifier and Enter does, which a Mac names
+ * ⌘ and another keyboard Ctrl. */
+const SEND_KEY_WORDINGS = [["enter", "control"], ["primary_enter", "meta"], ["primary_enter", "control"]] as const;
+
 /**
  * What a search can find in each section, in the order the section shows it. The rows a section renders carry the
  * same ids (`searchId`), so a section that is not rendered is still counted from here; `settingsSearch.test.tsx`
@@ -111,6 +116,13 @@ const INDEX = {
       group: SORTING,
     })),
     { id: "session-composer", label: "settings.composer.label", description: ["settings.composer.description"], group: CONVERSATION },
+    {
+      id: "composer-send-key",
+      label: "settings.composerSendKey.label",
+      // Worded by each key and modifier the row can name, since the entry does not know which keyboard it is read on.
+      description: SEND_KEY_WORDINGS.map(([sendKey, modifier]) => (t: Translate) => sendKeyDescription(sendKey, t, { modifier }, false)),
+      group: CONVERSATION,
+    },
     daemonSwitch("auto_close_idle_shell_terminals", TERMINALS),
     daemonSwitch("keep_awake", POWER, ({ keepAwake }) => keepAwake),
     {

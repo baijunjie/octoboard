@@ -79,7 +79,7 @@ it("shows the language row on its own, then Sorting, Conversation, Terminals, Po
   ]);
   expect(groups.map(({ ids }) => ids)).toEqual([
     ["session-order.sessions", "session-order.activeProjects", "session-order.inactiveProjects"],
-    ["session-composer"],
+    ["session-composer", "composer-send-key"],
     ["auto_close_idle_shell_terminals"],
     ["keep_awake"],
     ["run-in-background", "menu-bar-icon"],
@@ -92,7 +92,7 @@ it("leaves out the Window and Power groups and the launch-at-login row in a brow
   expect(ungrouped).toEqual(["language"]);
   expect(groups.map(({ key, ids }) => [key, ids])).toEqual([
     ["settings.sort.group", ["session-order.sessions", "session-order.activeProjects", "session-order.inactiveProjects"]],
-    ["settings.general.group.conversation", ["session-composer"]],
+    ["settings.general.group.conversation", ["session-composer", "composer-send-key"]],
     ["settings.general.group.terminals", ["auto_close_idle_shell_terminals"]],
     ["settings.general.group.startup", ["resume_sessions_on_start"]],
   ]);

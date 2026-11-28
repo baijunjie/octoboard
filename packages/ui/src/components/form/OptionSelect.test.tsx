@@ -475,3 +475,55 @@ it("does not start a clipped option's marquee when hovering its metadata or surr
   const metadata = row.querySelector<HTMLElement>('[data-testid="commit"]')!;
   expectIndependentMarquees([label], [metadata, row]);
 });
+
+it("draws a ghost select as a trigger with no fill at rest, only as wide as its value", () => {
+  const container = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(container);
+  act(() => root.render(<OptionSelect ghost label="Mode" value="a" onChange={() => {}} options={[{ value: "a", label: "Alpha" }, { value: "b", label: "Beta" }]} />));
+  onTestFinished(() => { act(() => root.unmount()); container.remove(); });
+  const trigger = container.querySelector<HTMLElement>('[data-slot="select-trigger"]')!;
+  expect(trigger.className).toContain("bg-transparent");
+  expect(trigger.className).toContain("w-auto");
+  expect(trigger.className).not.toContain("w-full");
+  expect(trigger.textContent).toBe("Alpha");
+});
+
+it("sizes a ghost select's popover to its options, never narrower than the trigger and capped at the viewport", async () => {
+  const container = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(container);
+  onTestFinished(() => { act(() => root.unmount()); container.remove(); });
+  act(() => root.render(<OptionSelect ghost label="Mode" value="a" onChange={() => {}} options={[{ value: "a", label: "Alpha" }, { value: "b", label: "Beta" }]} />));
+  await act(async () => container.querySelector<HTMLElement>('[data-slot="select-trigger"]')!.click());
+  const popover = document.querySelector('[role="listbox"]')!.closest<HTMLElement>('[data-slot="select-popover"]')!;
+  const classes = popover.className.split(" ");
+  expect(classes).toContain("w-max");
+  expect(classes).toContain("min-w-(--trigger-width)");
+  expect(classes).toContain("max-w-[min(20rem,calc(100vw-2rem))]");
+  expect(classes).not.toContain("w-(--trigger-width)");
+});
+
+it("keeps a plain select's popover as wide as its trigger", async () => {
+  const container = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(container);
+  onTestFinished(() => { act(() => root.unmount()); container.remove(); });
+  act(() => root.render(<OptionSelect label="Mode" value="a" onChange={() => {}} options={[{ value: "a", label: "Alpha" }, { value: "b", label: "Beta" }]} />));
+  await act(async () => container.querySelector<HTMLElement>('[data-slot="select-trigger"]')!.click());
+  const popover = document.querySelector('[role="listbox"]')!.closest<HTMLElement>('[data-slot="select-popover"]')!;
+  const classes = popover.className.split(" ");
+  expect(classes).toContain("w-(--trigger-width)");
+  expect(classes).not.toContain("w-max");
+});
+
+it("draws a ghost select without the fixed width of an inline one, and an inline select keeps it", () => {
+  const container = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(container);
+  onTestFinished(() => { act(() => root.unmount()); container.remove(); });
+  const options = [{ value: "a", label: "Alpha" }];
+  act(() => root.render(<><OptionSelect ghost label="Ghost" value="a" onChange={() => {}} options={options} /><OptionSelect inline label="Inline" value="a" onChange={() => {}} options={options} /></>));
+  const [ghost, inline] = [...container.querySelectorAll<HTMLElement>('[data-slot="select"]')];
+  expect(ghost!.className).toContain("w-auto");
+  expect(ghost!.className).not.toContain("w-48");
+  expect(inline!.className).toContain("w-48");
+  // A ghost select is inline, so its label is the accessible name, not a visible one.
+  expect(container.textContent).not.toContain("Ghost");
+});

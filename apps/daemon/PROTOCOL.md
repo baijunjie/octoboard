@@ -2740,6 +2740,7 @@ DocumentSettings { // every key is optional (absent or null: not carried); a sec
                    run_in_background?,                  // bool, added by a client that has the setting
                    show_menu_bar_icon?,                 // bool, added by a client that has the icon
                    session_composer?,                   // bool, added by a client that has the session composer
+                   composer_send_key?,                  // "enter" | "primary_enter", added by a client that has the session composer
                    keep_awake?,                         // bool, Prevent sleep, built by the daemon when the General section is exported
                    keep_awake_when?,                    // "always" | "working", built with `keep_awake`
                    auto_close_idle_shell_terminals?,
@@ -2825,7 +2826,7 @@ DocumentAccount   { name, directory, disabled: bool }
   `accounts` exactly when the accounts were: nothing may be inferred from the presence of one about the others. A
   section is carried by a document when any of its keys is present. The sections and their keys: General
   (`interface_language`, `resume_sessions_on_start`, `run_in_background`, `show_menu_bar_icon`, `session_composer`,
-  `keep_awake`, `keep_awake_when`, `auto_close_idle_shell_terminals`, `session_order`), Appearance (`appearance`, `markdown_style`,
+  `composer_send_key`, `keep_awake`, `keep_awake_when`, `auto_close_idle_shell_terminals`, `session_order`), Appearance (`appearance`, `markdown_style`,
   `terminal_font_size`), Git (`default_clone_dir`, `auto_pull_repositories`, `git_workflow`), Agent behavior
   (`auto_approve_session_requests`, `auto_approve_resume_requests`, `auto_approve_account_switches`,
   `auto_approve_handoffs`, `auto_approve_scheduled_task_changes`, `ask_questions_as_choices`,
@@ -2836,7 +2837,7 @@ DocumentAccount   { name, directory, disabled: bool }
   counts toward the section it belongs to now. A key the document does not carry (absent or `null`) is left as this
   machine has it; `resume_sessions_on_start` is also absent in a document of a build without the setting. The client's
   own keys are `appearance`, `markdown_style`, `terminal_font_size`, `session_order`, `run_in_background`,
-  `show_menu_bar_icon`, `session_composer` (whether the session composer is on) and `keyboard_shortcuts`, which the daemon never builds, stores or reads: the client adds them to
+  `show_menu_bar_icon`, `session_composer` (whether the session composer is on), `composer_send_key` (the key that sends from it) and `keyboard_shortcuts`, which the daemon never builds, stores or reads: the client adds them to
   the document it saves, for the sections chosen only, applies them itself on import, and the daemon passes them through
   (`settings_applied` carries them back as they came), except `terminal_font_size`, which it normalises: a number that
   is not negative rounds to the nearest whole pixel, and anything else (a negative number, text) reads as absent, so
@@ -3033,7 +3034,7 @@ configuration_imported { settings_applied?: { auto_close_idle_shell_terminals?, 
                                            default_clone_dir?,          // only when it was applied
                                            interface_language?,         // only when this build offers it
                                            appearance?, markdown_style?, terminal_font_size?, session_order?,
-                                           run_in_background?, show_menu_bar_icon?, session_composer?,
+                                           run_in_background?, show_menu_bar_icon?, session_composer?, composer_send_key?,
                                            keyboard_shortcuts?,
                                            keep_awake?, keep_awake_when? /* only a name this build knows */ },
                                                                     // only keys of the sections listed in `apply_settings`;

@@ -336,13 +336,14 @@ describe("which section each row is indexed under", () => {
     expect(SETTINGS_SEARCH_INDEX.appearance.every((entry) => entry.group === undefined)).toBe(true);
   });
 
-  it("lists the language row and the sorting, message composer, terminal, power, window, startup and command-line rows under General, in the order the page shows them, and not the theme or the Markdown style", () => {
+  it("lists the language row and the sorting, message composer, send key, terminal, power, window, startup and command-line rows under General, in the order the page shows them, and not the theme or the Markdown style", () => {
     expect(ids("general")).toEqual([
       "language",
       "session-order.sessions",
       "session-order.activeProjects",
       "session-order.inactiveProjects",
       "session-composer",
+      "composer-send-key",
       "auto_close_idle_shell_terminals",
       "keep_awake",
       "keep_awake_when",
@@ -354,12 +355,13 @@ describe("which section each row is indexed under", () => {
     ]);
   });
 
-  it("finds the message composer row by the Conversation group's heading and not by the Terminals one, and the font size row by the conversation view", () => {
+  it("finds the message composer and send key rows by the Conversation group's heading and not by the Terminals one, and the font size row by the conversation view", () => {
     const given = context({ platform: DESKTOP, keepAwake: true });
     const conversation = find("general", "conversation", given);
-    expect([...conversation.ids]).toEqual(["session-composer"]);
+    expect([...conversation.ids]).toEqual(["session-composer", "composer-send-key"]);
     expect([...conversation.groups]).toEqual(["settings.general.group.conversation"]);
     expect(find("general", "terminals", given).ids.has("session-composer")).toBe(false);
+    expect(find("general", "terminals", given).ids.has("composer-send-key")).toBe(false);
     expect([...find("appearance", "conversation view", given).ids]).toEqual(["terminal-font-size"]);
   });
 

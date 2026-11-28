@@ -1,23 +1,23 @@
-import { Info, Paperclip } from "lucide-react";
+import { Paperclip } from "lucide-react";
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { takesMessageImages, takesSlashCommands } from "../agents/providers";
 import { useFocusLeavingWhenDisabled } from "../components/dialog/dialogHooks";
 import { handFocusOff } from "../components/focus/handFocusOff";
 import { OptionSelect, type Option } from "../components/form/OptionSelect";
+import { ResizeSeparator } from "../components/panel/ResizeSeparator";
+import { HeadedTooltip } from "../components/hint/HeadedTooltip";
+import { FadedScroller } from "../components/scroll/scrollFade";
 import { useHostPaths } from "../components/hooks/useHostPaths";
 import { useLatest } from "../components/hooks/useLatest";
 import { StatusAnnouncer } from "../components/announce/StatusAnnouncer";
-import { FadedScroller } from "../components/scroll/scrollFade";
 import { FadeOverflow } from "../components/text/FadeOverflow";
 import { StatusBadge } from "../components/status/StatusBadge";
 import { useT } from "../i18n/react";
-import { isImeKey } from "../input/imeKey";
-import { isPrimaryModifier } from "../input/keys";
 import { usePlatform } from "../platform/react";
 import { useAnnouncedOnRise } from "../terminal/useAnnouncedOnRise";
 import { Button, liveAnnouncerProps, Spinner, Tag, TagGroup, TagList, TagRemoveButton, TextArea, TextField, Tooltip } from "../primitives";
-import type { SendMode, Session } from "../protocol";
+import type { QueuedMode, SendMode, Session } from "../protocol";
 import { hasNoProcess } from "../sessions/sessionStatus";
 import { BindingKbd } from "../shortcuts/ShortcutKbd";
 import { useDaemon, useProviders } from "../store";
@@ -31,40 +31,44 @@ import {
   attachLocalPaths,
   canSendDraft,
   chooseEditedMode,
+  editedModeOf,
   draftImageCount,
-  editQueuedMessage,
   MAX_MESSAGE_IMAGES,
   endEdit,
   keepEditAsNew,
   removeAttachment,
   saveEdit,
   sendDraft,
+  sendModeForStatus,
   setSendMode,
   type ComposerContext,
 } from "./composerActions";
 import { registerComposerEditor, updateComposerDraft, useComposerDraft } from "./composerDrafts";
-import { composerOffered } from "./composerInput";
+import { useComposerHeight } from "./composerHeight";
+import { composerOffered, sendsMessage } from "./composerInput";
 import { MentionList, mentionOptionId } from "./MentionPicker";
-import { QueuedMessageList } from "./QueuedMessageList";
-import { sessionComposerEnabled } from "./composerSetting";
+import { composerSendKey, SEND_KEY_BINDINGS, sessionComposerEnabled } from "./composerSetting";
 import { SEND_MODES, sendModeOf, useMessageQueue, useQueueOffered } from "./messageQueue";
 import { useComposerMention } from "./useComposerMention";
+import { useStackedAttachments } from "./useStackedAttachments";
 
-/** The key that sends: ⌘ Enter on a Mac, Ctrl Enter elsewhere. */
-const SEND_BINDING = { code: "Enter", primary: true } as const;
+// A queued message waits idle or manual; it is never sent at once, so the edit-time select leaves out Now.
+const EDITED_MODE_OPTIONS: readonly QueuedMode[] = ["when_idle", "manual"];
 
 /**
  * The message composer below the selected session's terminal (while `sessionComposerEnabled` is on): the session's
- * queue of unsent messages above a multi-line editor, the files attached to the message, and its controls. ⌘ Enter
- * (Ctrl Enter elsewhere) sends, Enter starts a new line, and a key an input method is composing with never sends. The
- * mode selector shows and sets the session's default send mode (`Session.send_mode`); the send button sends the message
- * by it, at once or onto the queue. A lone slash command goes as a command. Files are attached by the button, by
+ * multi-line editor, whose top edge is a handle that resizes it, the files attached to the message in the toolbar under
+ * it, and its controls. The send key the user chose (`composerSendKey`) sends: Enter (Shift Enter starting a new line),
+ * or ⌘ Enter (Ctrl Enter elsewhere) with Enter starting a new line; ⌘ Enter sends either way, and a key an input method
+ * is composing with never sends. The mode selector shows and sets the session's default send mode (`Session.send_mode`);
+ * the send button sends the message by it, at once or onto the queue, a Send now being queued When idle while the
+ * session waits for the user's answer. A lone slash command goes as a command. Files are attached by the button, by
  * pasting and by dropping them on the composer: in the desktop application's own window a dropped file is given by its
  * own path (an image where the agent takes images is read and sent as one), elsewhere it is sent to the daemon, an image
  * as one where the agent takes images. The text being written
- * is this window's alone, kept per session as the user moves between sessions (`composerDrafts`); the queue shown is
- * always the daemon's. A queued message is edited in the editor itself, the new message being written set aside until
- * the edit ends. The terminal still takes typing: the composer only adds a place to write.
+ * is this window's alone, kept per session as the user moves between sessions (`composerDrafts`). The queued messages are
+ * listed by `SessionQueueLine`, not here; one is edited in the editor itself, the new message being written set aside
+ * until the edit ends. The terminal still takes typing: the composer only adds a place to write.
  */
 export function SessionComposer({ session, onViewFile, exposed = true }: {
   session: Session;
@@ -87,6 +91,10 @@ export function SessionComposer({ session, onViewFile, exposed = true }: {
   const draft = useComposerDraft(store, sessionId);
   const messages = useMessageQueue(sessionId);
   const mode = sendModeOf(session.send_mode);
+  // Sent by this mode: the chosen one, but queued rather than sent now while the session waits for the user's answer.
+  const sendMode = sendModeForStatus(mode, session.status);
+  const sendKey = composerSendKey.useValue();
+  const editorHeight = useComposerHeight();
   const takesImages = takesMessageImages(providers, session.agent);
   const slashCommands = takesSlashCommands(providers, session.agent);
   const editing = draft.editing;
@@ -109,8 +117,10 @@ export function SessionComposer({ session, onViewFile, exposed = true }: {
       updateComposerDraft(store, sessionId, (current) => ({ ...current, text }));
     },
   });
-  const latest = useLatest({ context, slashCommands, draft, mode, sending, uploads, style, sessionId, clipboard: platform.clipboard, desktop: platform.kind === "tauri" });
+  const latest = useLatest({ sendKey, context, slashCommands, draft, mode: sendMode, sending, uploads, style, sessionId, clipboard: platform.clipboard, desktop: platform.kind === "tauri" });
   const tagsRef = useRef<HTMLDivElement>(null);
+  const toolbarRef = useRef<HTMLDivElement>(null);
+  const stacked = useStackedAttachments(toolbarRef, draft.attachments.length > 0);
 
   // A message being edited that left the queue (sent, withdrawn, dropped) leaves the editor as a new message.
   const editedGone = editing !== undefined && !messages.some((message) => message.id === editing.message);
@@ -138,7 +148,9 @@ export function SessionComposer({ session, onViewFile, exposed = true }: {
         event.preventDefault();
         return;
       }
-      if (event.key !== "Enter" || isImeKey(event) || event.shiftKey || event.altKey || !isPrimaryModifier(event, host)) return;
+      if (!sendsMessage(event, latest.current.sendKey, host)) return;
+      // Where Enter sends, one that cannot (nothing written, or a send under way) does nothing, as in a chat, rather
+      // than starting a new line.
       event.preventDefault();
       void submit();
     };
@@ -194,7 +206,7 @@ export function SessionComposer({ session, onViewFile, exposed = true }: {
 
   const modeOptions: Option<SendMode>[] = SEND_MODES.map((value) => ({ value, label: t(`composer.mode.${value}`) }));
   // A mode this client does not know is the daemon's to apply: the message goes with none, and its button says Send.
-  const queues = mode === "when_idle" || mode === "manual";
+  const queues = sendMode === "when_idle" || sendMode === "manual";
   const sendLabel = editing ? t("composer.save") : t(queues ? "composer.queue" : "composer.send");
   const tooManyImages = draftImageCount(draft) > MAX_MESSAGE_IMAGES;
   const sendDisabled = !canSendDraft(draft) && !tooManyImages;
@@ -218,13 +230,21 @@ export function SessionComposer({ session, onViewFile, exposed = true }: {
     };
     onViewFile?.({ link: path, ...(session.project_id !== null && { project: session.project_id }) }, returnFocus);
   };
-  const note = session.status === "waiting_user" ? t("composer.waitingUser") : hasNoProcess(session.status) ? t("composer.noProcess") : undefined;
-  const waitingSaid = useAnnouncedOnRise(sessionId, session.status === "waiting_user", t("composer.waitingUser"), !exposed);
+  const waiting = session.status === "waiting_user";
+  // What the Send button explains: a wait for the user's answer (that the message goes out after it only where it is
+  // queued When idle, which a Manual one is not), or a session that is not running.
+  const sendNote = waiting ? t(sendMode === "when_idle" ? "composer.waitingUser.send" : "composer.waitingUser") : hasNoProcess(session.status) ? t("composer.noProcess") : undefined;
+  const waitingSaid = useAnnouncedOnRise(sessionId, waiting, t("composer.waitingUser"), !exposed);
   const pick = (files: FileList | null) => {
     const picked = Array.from(files ?? []).map((file): DroppedFile => ({ file, folder: false }));
     attachFiles(store, sessionId, picked, uploads);
     if (pickerRef.current) pickerRef.current.value = "";
   };
+
+  const sendLabelWithKey = <span className="inline-flex items-center gap-2">{sendLabel}<BindingKbd binding={SEND_KEY_BINDINGS[sendKey].send} /></span>;
+  const sendTooltip = !editing && sendNote !== undefined
+    ? <div className="max-w-64"><HeadedTooltip heading={sendLabelWithKey} emphasized={false}><span>{sendNote}</span></HeadedTooltip></div>
+    : sendLabelWithKey;
 
   return (
     <section
@@ -233,77 +253,32 @@ export function SessionComposer({ session, onViewFile, exposed = true }: {
       aria-label={t("composer.region")}
       className={`groove-t relative flex min-h-0 flex-1 flex-col bg-panel ${FILE_DROP_TARGET_CLASS}`}
     >
-      {messages.length > 0 && (
-        // The groove on an element around the scroller: the scroller's own edge fades with its content once it overflows.
-        <div className="flex max-h-48 min-h-0 shrink flex-col groove-b">
-          <FadedScroller className="min-h-0">
-            <QueuedMessageList
-              session={sessionId}
-              messages={messages}
-              context={context}
-              full
-              editing={editing?.message}
-              editedMode={editing ? (editing.restoreMode ?? "manual") : undefined}
-              onEditedMode={(picked) => chooseEditedMode(store, sessionId, picked)}
-              onEdit={(message) => {
-                editQueuedMessage(context, sessionId, message, style);
-                fieldRef.current?.focus();
-              }}
-              fallback={() => fieldRef.current}
-              label={t("queue.label")}
-            />
-          </FadedScroller>
-        </div>
-      )}
+      {/* The handle on the composer's top edge: dragging it up grows the editor, as the keys do (Up grows, Down shrinks). Its box is centred on the
+          border's lower edge and, as a flex column, centres the line in it, so the line covers the border. */}
+      <ResizeSeparator
+        orientation="horizontal"
+        value={editorHeight.height}
+        min={editorHeight.min}
+        max={editorHeight.max}
+        label={t("composer.resize")}
+        grow={-1}
+        onChange={(next, options) => editorHeight.setHeight(next, { persist: options?.commit !== false })}
+        onCommit={editorHeight.persist}
+        onReset={editorHeight.reset}
+        className="absolute inset-x-0 -top-1 z-10 flex h-2 flex-col"
+      />
       <div className="flex flex-col gap-2 px-(--pane-inset) py-2">
         {/* The agent turning to wait on the user is said once as it happens under the open composer, after an attended
             wait and held while the composer is out of reach; a session opened already waiting is not announced apart
             from it, and nothing is said once the session changes (the terminal's own bar says one that is not
             running). A live announcer, as the terminal's attended regions are: the write may come with an unrelated modal
-            open. It takes no layout box, so it adds no gap to the column. The visible note is there for whoever looks. */}
+            open. It takes no layout box, so it adds no gap to the column. */}
         <div {...liveAnnouncerProps()} className="contents">
           <StatusAnnouncer text={waitingSaid} clearAfterRead />
         </div>
-        {note && (
-          <p className="flex items-center gap-1.5 text-xs text-app-muted">
-            <Info className="size-3.5 shrink-0" />
-            {note}
-          </p>
-        )}
-        {draft.attachments.length > 0 && (
-          // One tab stop: the arrow keys move between the files, Enter (or a press) opens one in the file viewer, Delete or
-          // Backspace (or its remove button) takes it off.
-          <TagGroup label={t("composer.attachments")} onRemove={removeAttachments}>
-            <TagList ref={tagsRef} className="flex flex-wrap gap-1.5">
-              {draft.attachments.map((attachment) => {
-                const path = attachment.path;
-                const opens = path !== undefined && onViewFile !== undefined;
-                return (
-                  <Tag
-                    key={attachment.id}
-                    id={attachment.id}
-                    textValue={attachment.name}
-                    data-attachment={attachment.id}
-                    // A tag still being sent has no action yet, so it takes neither the pointer nor the hover tint.
-                    className={opens ? "max-w-full" : "max-w-full cursor-default hover:bg-default ui-hovered:bg-default"}
-                    onAction={opens ? () => viewAttachment(path, attachment.id) : undefined}
-                    description={opens ? t("composer.attachmentOpens") : undefined}
-                  >
-                    {path === undefined ? <Spinner size="xs" label={t("composer.attaching", { name: attachment.name })} /> : <Paperclip className="size-3 shrink-0" />}
-                    <FadeOverflow as="span" dir="auto" titleWhenClipped={attachment.name} className="min-w-0">{attachment.name}</FadeOverflow>
-                    {attachment.image && <StatusBadge variant="soft" size="sm">{t("composer.image")}</StatusBadge>}
-                    <Tooltip content={t("composer.removeAttachmentTooltip")}>
-                      <TagRemoveButton label={t("composer.removeAttachmentTooltip")} describedBy="" />
-                    </Tooltip>
-                  </Tag>
-                );
-              })}
-            </TagList>
-          </TagGroup>
-        )}
         <div className="relative">
           {mention.pickerOpen && <MentionList id={mention.listId} options={mention.options} files={mention.files} active={mention.activeIndex} onActive={mention.setActive} onPick={mention.pick} />}
-          {/* The sunken (secondary) variant of the text area and the selects below is the user's choice, an exception to the
+          {/* The sunken (secondary) variant of the text area is the user's choice, an exception to the
               UI standard's default variant for a field on a pane background ("Fields and choices"): the default reads as
               a raised white field against the pane. */}
           <TextField
@@ -320,7 +295,7 @@ export function SessionComposer({ session, onViewFile, exposed = true }: {
             <TextArea
               ref={fieldRef}
               landing
-              rows={3}
+              height={editorHeight.height}
               resizable={false}
               dir="auto"
               placeholder={t("composer.placeholder")}
@@ -332,18 +307,66 @@ export function SessionComposer({ session, onViewFile, exposed = true }: {
             />
           </TextField>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div ref={toolbarRef} className="flex flex-wrap items-center gap-2">
           <Button size="sm" variant="tertiary" iconOnly label={t("composer.attach")} tooltip={t("composer.attach")} onPress={() => pickerRef.current?.click()}>
             <Paperclip className="size-4" />
           </Button>
           <input ref={pickerRef} type="file" multiple hidden tabIndex={-1} aria-hidden onChange={(event) => pick(event.target.files)} />
-          {!editing && (mode === undefined ? (
-            // A mode this client does not know shows as none chosen.
-            <OptionSelect<SendMode> inline variant="secondary" label={t("composer.mode.label")} placeholder={t("composer.mode.label")} options={modeOptions} value={null} onChange={changeMode} />
-          ) : (
-            <OptionSelect<SendMode> inline variant="secondary" label={t("composer.mode.label")} options={modeOptions} value={mode} onChange={changeMode} />
-          ))}
-          <div className="ms-auto flex items-center gap-2">
+          {draft.attachments.length > 0 && (
+            // One tab stop: the arrow keys move between the files, Enter (or a press) opens one in the file viewer, Delete or
+            // Backspace (or its remove button) takes it off. One scrolling row between Attach and the send controls, which
+            // never shrink, or on a line of its own above them where it would get too narrow (`useStackedAttachments`); the
+            // focused tag scrolls into view clear of the fade. The padding, taken back by the negative margin, leaves
+            // room for the tag's focus ring, which the scroller would otherwise clip.
+            <FadedScroller orientation="horizontal" data-attachments="" className={`-m-1 p-1 ${stacked ? "order-first w-[calc(100%+0.5rem)]" : "min-w-0 flex-1"}`}>
+              <TagGroup label={t("composer.attachments")} onRemove={removeAttachments}>
+                <TagList ref={tagsRef} className="flex w-max gap-1.5">
+                  {draft.attachments.map((attachment) => {
+                    const path = attachment.path;
+                    const opens = path !== undefined && onViewFile !== undefined;
+                    return (
+                      <Tag
+                        key={attachment.id}
+                        id={attachment.id}
+                        textValue={attachment.name}
+                        data-attachment={attachment.id}
+                        // A tag still being sent has no action yet, so it takes neither the pointer nor the hover tint.
+                        className={opens ? "max-w-48" : "max-w-48 cursor-default hover:bg-default ui-hovered:bg-default"}
+                        onAction={opens ? () => viewAttachment(path, attachment.id) : undefined}
+                        description={opens ? t("composer.attachmentOpens") : undefined}
+                      >
+                        {path === undefined ? <Spinner size="xs" label={t("composer.attaching", { name: attachment.name })} /> : <Paperclip className="size-3 shrink-0" />}
+                        <FadeOverflow as="span" dir="auto" titleWhenClipped={attachment.name} className="min-w-0">{attachment.name}</FadeOverflow>
+                        {attachment.image && <StatusBadge variant="soft" size="sm">{t("composer.image")}</StatusBadge>}
+                        <Tooltip content={t("composer.removeAttachmentTooltip")}>
+                          <TagRemoveButton label={t("composer.removeAttachmentTooltip")} describedBy="" />
+                        </Tooltip>
+                      </Tag>
+                    );
+                  })}
+                </TagList>
+              </TagGroup>
+            </FadedScroller>
+          )}
+          {/* The send mode sits with the send button it applies to, ending the row; the Attach button stays alone at its start. */}
+          <div className="ms-auto flex shrink-0 items-center gap-2">
+            {editing ? (
+              // Like the queue row's menu, it records the mode the edited message waits in once the edit ends.
+              <OptionSelect<QueuedMode>
+                ghost
+                label={t("composer.mode.label")}
+                options={EDITED_MODE_OPTIONS.map((value) => ({ value, label: t(`composer.mode.${value}`) }))}
+                value={editedModeOf(editing)}
+                onChange={(value) => {
+                  if (value !== null) chooseEditedMode(store, sessionId, value);
+                }}
+              />
+            ) : mode === undefined ? (
+              // A mode this client does not know shows as none chosen.
+              <OptionSelect<SendMode> ghost label={t("composer.mode.label")} placeholder={t("composer.mode.label")} options={modeOptions} value={null} onChange={changeMode} />
+            ) : (
+              <OptionSelect<SendMode> ghost label={t("composer.mode.label")} options={modeOptions} value={mode} onChange={changeMode} />
+            )}
             {editing && (
               <Button
                 ref={cancelRef}
@@ -364,7 +387,7 @@ export function SessionComposer({ session, onViewFile, exposed = true }: {
               pending={sending}
               disabled={sendDisabled}
               unavailable={tooManyImages ? t("composer.tooManyImages", { count: MAX_MESSAGE_IMAGES }) : undefined}
-              tooltip={<span className="inline-flex items-center gap-2">{sendLabel}<BindingKbd binding={SEND_BINDING} /></span>}
+              tooltip={sendTooltip}
               onPress={() => void submit()}
             >
               {sendLabel}

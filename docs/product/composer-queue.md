@@ -107,36 +107,34 @@ the composer directory, so a message can be put together and queued for an inter
 - **A session's queue holds at most 100 messages**; one more is refused with `limit_exceeded` (`limit`
   `queued_messages`, `max` 100).
 
-## The queue in the composer
+## The queue line
 
-While the composer is on and the session has queued messages, they are listed above its editor, in queue order, as a
-list named **Queued messages**. Each message's row shows:
+While the selected session — not archived — has queued messages, a compact line over the top of its conversation view
+says how many are queued, whether the composer is on or off in the window, so messages queued from another client never
+go out unseen. It comes after the banner of standing notices and the upload notice among the bars over the conversation
+view (see `docs/product/standing-session-notices.md` and "The upload notice" in
+`docs/product/dropping-files-onto-a-terminal.md`). Screen readers are told once, as the line appears under the open
+session, how many messages are queued.
+
+Its **View** button opens a popover, the one place a window lists and manages the queue: the messages in queue order, as
+a list named **Queued messages**. Each message's row shows:
 
 - the start of its text on one line, in a monospaced face for a slash command;
 - its mode, **When idle** or **Manual**, or **Sending** with a wait indicator while it is being handed over;
 - **Command** for a slash command, and how many files it carries;
 - **Not delivered** or **Refused**, with the reason, for a message that came back (see "Messages that come back"
   above);
-- **Editing** while it is being edited in the composer, the row tinted.
+- **Editing** while it is being edited in this window's composer, the row tinted.
 
 Each row ends with **Send now** (unavailable while the message is being sent or edited), **Withdraw**, and a **Message
-actions** menu holding **Edit** (see "Editing a queued message" in `docs/product/message-composer.md`), the two modes
-**When idle** and **Manual** with the current one marked, and **Move earlier** and **Move later**. With more than one
-message, a row can also be dragged by its handle, with a mouse or a pen, to another place; the menu's moves are the way
-for every input. The order shown is the daemon's: a drop shows the new order until the daemon's queue changes, and
-falls back where the move is refused. When a row leaves with keyboard focus in it, focus goes to the Withdraw of the
-row now in its place, else of the row before it (never to Send now, where a repeated Enter would send it), else to the
-composer's text area. A failure raises an error alert saying the message could not be sent, could not be withdrawn, or
-the queued message could not be changed.
-
-## The queue line with the composer off
-
-In a window with the composer off, while the selected session — not archived — has queued messages, a compact line over
-the top of its conversation view says how many are queued, so messages queued from another client never go out unseen. It
-comes after the banner of standing notices and the upload notice among the bars over the conversation view (see `docs/product/standing-session-notices.md` and
-"The upload notice" in `docs/product/dropping-files-onto-a-terminal.md`). Its **View** button opens a popover listing
-the messages as the composer does, each with only **Send now** and **Withdraw**. Screen readers are told once, as the
-line appears under the open session, how many messages are queued.
+actions** menu holding **Edit**, only while the composer is on in the window (see "Editing a queued message" in
+`docs/product/message-composer.md`), the two modes **When idle** and **Manual** with the current one marked, and **Move
+earlier** and **Move later**. With more than one message, a row can also be dragged by its handle, with a mouse or a
+pen, to another place, the row being dragged drawn lifted above the others; the menu's moves are the way for every
+input. The order shown is the daemon's: a drop shows the new order until the daemon's queue changes, and falls back
+where the move is refused. When a row leaves with keyboard focus in it, focus goes to the Withdraw of the row now in its
+place, else of the row before it (never to Send now, where a repeated Enter would send it). A failure raises an error
+alert saying the message could not be sent, could not be withdrawn, or the queued message could not be changed.
 
 **Keyboard**: the line is a stop of its own in the `F6` cycle, just before the conversation view, while it shows (see "Moving
 focus between regions with F6" in `docs/product/moving-focus-between-regions.md`); `F6` lands on View. When the line

@@ -84,6 +84,13 @@ function leftAfterSending(current: { text: string; attachments: readonly Compose
   };
 }
 
+/** The mode a message is sent in while the session has `status`, given the `mode` chosen: a session waiting for the user
+ * refuses a message sent now (the daemon puts it back with a failure), so one sent now queues for when the agent is
+ * idle, which it is once the user has answered. The mode the user chose is left as it is. */
+export function sendModeForStatus(mode: SendMode | undefined, status: string): SendMode | undefined {
+  return status === "waiting_user" && mode === "now" ? "when_idle" : mode;
+}
+
 /** Puts the message `session`'s draft holds on its queue in `mode` (sent at once for `now`; with none, the daemon's
  * default for the session), and takes what was sent out of the draft once the daemon has taken it; resolves to whether
  * it did. A refusal keeps the draft, so nothing typed is lost, and raises its alert. */
@@ -137,6 +144,12 @@ export function editQueuedMessage(context: ComposerContext, session: string, mes
  * edit held it back, or the one chosen for it during the edit (`chooseEditedMode`); nothing for one that stays manual. */
 function restoreMode(context: ComposerContext, session: string, draft: ComposerDraft): void {
   if (draft.editing?.restoreMode) void setQueuedMode(context, session, draft.editing.message, draft.editing.restoreMode, { ignoreGone: true });
+}
+
+/** The mode the message being edited waits in once its edit ends, as `chooseEditedMode` records it: manual unless chosen
+ * (or held back from) When idle. */
+export function editedModeOf(editing: { restoreMode?: "when_idle" }): QueuedMode {
+  return editing.restoreMode ?? "manual";
 }
 
 /** Records `mode` as the one the message being edited in `session`'s composer waits in once the edit ends, sending

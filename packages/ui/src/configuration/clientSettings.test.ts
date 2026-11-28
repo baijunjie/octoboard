@@ -2,7 +2,7 @@
 import { expect, it, onTestFinished, vi } from "vitest";
 
 import { format, type Translate } from "../i18n/catalog";
-import { sessionComposerEnabled } from "../composer/composerSetting";
+import { composerSendKey, sessionComposerEnabled } from "../composer/composerSetting";
 import { runInBackground } from "../lifecycle/runInBackground";
 import { showMenuBarIcon } from "../lifecycle/showMenuBarIcon";
 import type { SettingsSection } from "../protocol";
@@ -11,28 +11,31 @@ import { terminalFontSize } from "../terminal/terminalFontSize";
 import { markdownStyle } from "../viewer/markdown/markdownStyle";
 import { applyClientSettings, clientSettingsOf, clientSettingValues, documentClientSettings, heldClientSettings } from "./clientSettings";
 
+const HOST = { modifier: "meta" } as const;
 const DESKTOP = { backgroundRun: true, menuBarIcon: true };
 const BROWSER = { backgroundRun: false, menuBarIcon: false };
 const ALL: SettingsSection[] = ["general", "appearance", "agent_behavior", "git", "keyboard_shortcuts", "cleanup"];
 const FILE = { appearance: "dark", markdown_style: "github", terminal_font_size: 18, run_in_background: true, show_menu_bar_icon: false, session_composer: true };
 
-it("holds the session order and composer switch of the General section and, only where its platform has them, the background running and menu bar icon, and the appearance, Markdown style and terminal font size of the Appearance section", () => {
+it("holds the session order, composer switch and send key of the General section and, only where its platform has them, the background running and menu bar icon, and the appearance, Markdown style and terminal font size of the Appearance section", () => {
   onTestFinished(() => {
     markdownStyle.set("tailwind");
     terminalFontSize.set(15);
     runInBackground.set(false);
     showMenuBarIcon.set(true);
     sessionComposerEnabled.set(false);
+    composerSendKey.set("enter");
     sessionOrderPreference.set({ sessions: "status", activeProjects: "status", inactiveProjects: "name" });
   });
   sessionComposerEnabled.set(true);
+  composerSendKey.set("primary_enter");
   markdownStyle.set("latex");
   terminalFontSize.set(20);
   runInBackground.set(true);
   showMenuBarIcon.set(false);
   sessionOrderPreference.set({ sessions: "started", activeProjects: "used", inactiveProjects: "used" });
   const appearance = { appearance: "light", markdown_style: "latex", terminal_font_size: 20 };
-  const order = { session_order: { sessions: "started", active_projects: "used", inactive_projects: "used" }, session_composer: true };
+  const order = { session_order: { sessions: "started", active_projects: "used", inactive_projects: "used" }, session_composer: true, composer_send_key: "primary_enter" };
   const window = { run_in_background: true, show_menu_bar_icon: false };
   expect(heldClientSettings({ appearance: "light" }, DESKTOP, ALL)).toEqual({ ...appearance, ...order, ...window });
   expect(heldClientSettings({ appearance: "light" }, BROWSER, ALL)).toEqual({ ...appearance, ...order });
@@ -50,6 +53,28 @@ it("takes from a document the values this client can stand behind and nothing el
   expect(documentClientSettings({ settings: FILE }, BROWSER)).toEqual({ appearance: "dark", markdown_style: "github", terminal_font_size: 18, session_composer: true });
   expect(documentClientSettings({ settings: null }, BROWSER)).toEqual({});
   expect(documentClientSettings(undefined, BROWSER)).toEqual({});
+});
+
+it("takes the composer's send key from a document only when it is one this client knows", () => {
+  expect(clientSettingsOf({ composer_send_key: "primary_enter" }, BROWSER)).toEqual({ composer_send_key: "primary_enter" });
+  expect(clientSettingsOf({ composer_send_key: "enter" }, DESKTOP)).toEqual({ composer_send_key: "enter" });
+  for (const composer_send_key of ["tab", "Enter", true, null, 1]) expect(clientSettingsOf({ composer_send_key }, BROWSER), String(composer_send_key)).toEqual({});
+});
+
+it("applies the composer's send key it is given and leaves it as it is otherwise", () => {
+  onTestFinished(() => composerSendKey.set("enter"));
+  applyClientSettings({}, vi.fn());
+  expect(composerSendKey.get()).toBe("enter");
+  applyClientSettings({ composer_send_key: "primary_enter" }, vi.fn());
+  expect(composerSendKey.get()).toBe("primary_enter");
+});
+
+it("words the composer's send key as the keyboard names it, isolated: Enter, or the primary modifier with Enter", () => {
+  const t = ((key: string) => ({ "settings.shortcuts.key.enter": "Enter", "settings.shortcuts.key.ctrl": "Ctrl" })[key] ?? key) as Translate;
+  const line = (value: "enter" | "primary_enter", current: "enter" | "primary_enter", modifier: "meta" | "control") =>
+    clientSettingValues(t, { composer_send_key: value }, { composer_send_key: current }, { modifier });
+  expect(line("primary_enter", "enter", "meta")).toEqual([{ field: "composer_send_key", label: "settings.composerSendKey.label", value: "\u2068⌘ Enter\u2069", current: "\u2068Enter\u2069" }]);
+  expect(line("enter", "primary_enter", "control")).toEqual([{ field: "composer_send_key", label: "settings.composerSendKey.label", value: "\u2068Enter\u2069", current: "\u2068Ctrl Enter\u2069" }]);
 });
 
 it("holds a document's terminal font size within the range this client offers", () => {
@@ -100,14 +125,14 @@ it("applies the parts of a session order it is given and leaves the others as th
 });
 
 it("words the terminal font size by the catalog message, with the number in the language's own digits", () => {
-  const worded = (language: "en" | "ar") => clientSettingValues(((key, params) => format(language, key, params)) as Translate, { terminal_font_size: 18 })[0].value;
+  const worded = (language: "en" | "ar") => clientSettingValues(((key, params) => format(language, key, params)) as Translate, { terminal_font_size: 18 }, undefined, HOST)[0].value;
   expect(worded("en")).toBe("18 px");
   expect(worded("ar")).toBe(`${new Intl.NumberFormat("ar").format(18)} px`);
 });
 
 it("words each value as its settings page does, with the one this client has where given", () => {
   const t = ((key: string, params?: { size: number }) => (params ? `${key}:${params.size}` : key)) as Translate;
-  expect(clientSettingValues(t, { appearance: "dark", markdown_style: "github", terminal_font_size: 18, run_in_background: false, show_menu_bar_icon: true, session_composer: true })).toEqual([
+  expect(clientSettingValues(t, { appearance: "dark", markdown_style: "github", terminal_font_size: 18, run_in_background: false, show_menu_bar_icon: true, session_composer: true }, undefined, HOST)).toEqual([
     { field: "appearance", label: "settings.theme.label", value: "settings.theme.dark" },
     { field: "markdown_style", label: "settings.markdownStyle.label", value: "GitHub", lang: "en" },
     { field: "terminal_font_size", label: "settings.terminalFontSize.label", value: "configuration.import.value.pixels:18" },
@@ -115,10 +140,10 @@ it("words each value as its settings page does, with the one this client has whe
     { field: "show_menu_bar_icon", label: "settings.menuBarIcon.label", value: "configuration.import.value.on" },
     { field: "session_composer", label: "settings.composer.label", value: "configuration.import.value.on" },
   ]);
-  expect(clientSettingValues(t, { markdown_style: "github" }, { markdown_style: "tailwind", appearance: "light" })).toEqual([
+  expect(clientSettingValues(t, { markdown_style: "github" }, { markdown_style: "tailwind", appearance: "light" }, HOST)).toEqual([
     { field: "markdown_style", label: "settings.markdownStyle.label", value: "GitHub", lang: "en", current: "Tailwind", currentLang: "en" },
   ]);
-  expect(clientSettingValues(t, {})).toEqual([]);
+  expect(clientSettingValues(t, {}, undefined, HOST)).toEqual([]);
 });
 
 it("leaves the language to the daemon: a document's is no client setting, and nothing here applies one", () => {

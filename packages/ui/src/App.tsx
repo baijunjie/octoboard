@@ -347,7 +347,7 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
   const uploadsShown = useDropUploadsShown(selectedSession?.id) && !archiveOpen && !agentAreaInert && !pageShown;
   // So is the banner of the session's standing notices, for its Details and dismiss controls.
   const noticesShown = useShownStandingNotices(selectedSession).length > 0 && !archiveOpen && !agentAreaInert && !pageShown;
-  // And the compact line of the session's queued messages while the composer is off, which lists them.
+  // And the compact line of the session's queued messages, which lists them.
   const queueShown = useQueueLineShown(selectedSession?.id) && selectedSession?.status !== "archived" && !archiveOpen && !agentAreaInert && !pageShown;
   // The message composer below the terminal, while it is on.
   const composerOn = useComposerShown(selectedSession);

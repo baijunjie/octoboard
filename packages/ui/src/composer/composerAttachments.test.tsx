@@ -446,6 +446,74 @@ describe("SessionComposer attachments", () => {
     expect(document.activeElement).toBe(field());
   });
 
+  describe("in the bottom toolbar", () => {
+    const three = [1, 2, 3].map((n) => ({ id: `a${n}`, name: `file${n}.txt`, image: false, path: `/Users/u/file${n}.txt` }));
+    const tags = (container: HTMLElement) => [...container.querySelectorAll<HTMLElement>("[data-attachment]")];
+    const attachButton = (container: HTMLElement) => container.querySelector<HTMLButtonElement>(`button[aria-label="${t("composer.attach")}"]`)!;
+    const key = (element: HTMLElement, name: string) => act(() => {
+      element.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true }));
+      element.dispatchEvent(new KeyboardEvent("keyup", { key: name, bubbles: true, cancelable: true }));
+    });
+
+    it("sits in the one row of Attach, after it and before the mode selector and the send button, which keep their size", () => {
+      const { daemon, container } = setUp();
+      act(() => setComposerDraft(daemon.store, "s", { text: "x", attachments: three }));
+      const row = attachButton(container).parentElement!;
+      const select = container.querySelector<HTMLElement>('[data-slot="select-trigger"]')!;
+      const send = [...container.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === "Send")!;
+      for (const tag of tags(container)) expect(row.contains(tag)).toBe(true);
+      expect(row.contains(select)).toBe(true);
+      expect(row.contains(send)).toBe(true);
+      const follows = (a: Node, b: Node) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+      expect(follows(attachButton(container), tags(container)[0]!)).toBe(true);
+      expect(follows(tags(container).at(-1)!, select)).toBe(true);
+      // The trailing group holds the selector and the send button and never shrinks.
+      const group = send.parentElement!;
+      expect(group.contains(select)).toBe(true);
+      expect(group.className.split(" ")).toContain("shrink-0");
+    });
+
+    it("limits a tag's width so a long name is cut, and names the whole file where it is cut", () => {
+      const { daemon, container } = setUp();
+      const name = "a-very-long-attachment-file-name-that-will-not-fit.txt";
+      act(() => setComposerDraft(daemon.store, "s", { text: "", attachments: [{ id: "a1", name, image: false, path: `/Users/u/${name}` }] }));
+      expect(tags(container)[0]!.className.split(" ")).toContain("max-w-48");
+      expect(tags(container)[0]!.textContent).toContain(name);
+    });
+
+    it("keeps one tab stop for the files, which the arrow keys move along", () => {
+      const { daemon, container } = setUp();
+      act(() => setComposerDraft(daemon.store, "s", { text: "", attachments: three }));
+      const stops = () => tags(container).filter((tag) => (tag.closest<HTMLElement>('[role="row"]') ?? tag).tabIndex === 0);
+      act(() => tags(container)[0]!.focus());
+      key(tags(container)[0]!, "ArrowRight");
+      expect(document.activeElement?.closest("[data-attachment]")?.getAttribute("data-attachment")).toBe("a2");
+      key(document.activeElement as HTMLElement, "ArrowRight");
+      expect(document.activeElement?.closest("[data-attachment]")?.getAttribute("data-attachment")).toBe("a3");
+      key(document.activeElement as HTMLElement, "ArrowLeft");
+      expect(document.activeElement?.closest("[data-attachment]")?.getAttribute("data-attachment")).toBe("a2");
+      expect(stops()).toHaveLength(1);
+    });
+
+    it("opens the focused file in the viewer with Enter", () => {
+      const viewed: unknown[] = [];
+      const { daemon, container } = setUp({ onViewFile: (file) => viewed.push(file) });
+      act(() => setComposerDraft(daemon.store, "s", { text: "", attachments: three }));
+      act(() => tags(container)[1]!.focus());
+      key(tags(container)[1]!, "Enter");
+      expect(viewed).toHaveLength(1);
+      expect(JSON.stringify(viewed[0])).toContain("file2.txt");
+    });
+
+    it("removes the focused file with Backspace as well as Delete", () => {
+      const { daemon, container } = setUp();
+      act(() => setComposerDraft(daemon.store, "s", { text: "", attachments: three }));
+      act(() => tags(container)[1]!.focus());
+      key(tags(container)[1]!, "Backspace");
+      expect(composerDraft(daemon.store, "s").attachments.map(({ id }) => id)).toEqual(["a1", "a3"]);
+    });
+  });
+
   it("describes a tag that has its path from its first render, and keeps that once the keyboard is in use", () => {
     const { daemon, container } = setUp({ onViewFile: () => {} });
     // As a file dropped in the desktop window, or a message being edited, brings it: the path is there at once.
