@@ -1,0 +1,20 @@
+{
+  "name": "@octoboard/ios",
+  "private": true,
+  "description": "Octoboard for iOS: a native SwiftUI client of a remote octoboardd, built with Xcode from an XcodeGen manifest.",
+  "type": "module",
+  "scripts": {
+    "generate": "node scripts/generate.mjs",
+    "generate:protocol": "node scripts/protocol-bindings.mjs",
+    "generate:code-theme": "node scripts/code-theme.mjs",
+    "build": "node ../../scripts/verify/heavy.mjs node scripts/xcode.mjs build",
+    "test": "node ../../scripts/verify/heavy.mjs node scripts/xcode.mjs test",
+    "test:ui": "node ../../scripts/verify/heavy.mjs node scripts/xcode.mjs test:ui",
+    "test:packages": "node ../../scripts/verify/heavy.mjs swift test --package-path Packages/OctoboardKit",
+    "lint:swift": "node scripts/swift-format.mjs lint",
+    "test:scripts": "node --test scripts/*.test.mjs"
+  },
+  "devDependencies": {
+    "vite": "^8.3.7"
+  }
+}

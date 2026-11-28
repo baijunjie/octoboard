@@ -38,7 +38,10 @@ in the environment wins.
   pushes it with its annotated tag to start release CI (see "Releasing by tag"); `--platforms` makes a version for some
   of the platforms. The holder floor in `config/holder-floor.txt` must equal the greatest stable `desktop-v*` tag
   below the new version (`0.0.0` while none is tagged). The script runs the protocol compatibility test through
-  `pnpm test:rust` before the version commit refreshes the snapshot in `contracts/protocol/released/`.
+  `pnpm test:rust` before the version commit refreshes the snapshot in `contracts/protocol/released/`; the first
+  release of a protocol generation also refreshes the iOS app's protocol baseline, `apps/ios/protocol-baseline/`,
+  emptying its `later/`, and each later release of the generation adds its output schemas and `release.json` under
+  `apps/ios/protocol-baseline/later/<version>/`.
   `release-desktop.test.mjs` covers version-file preparation, argument parsing and release orchestration.
 - `tag-message.mjs` — prints the notes or the platforms of a tag message read from standard input, for
   `.github/release-notes.sh`.

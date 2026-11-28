@@ -1,0 +1,93 @@
+{
+  "description": "The session status order and shown statuses the iOS app ports from the desktop window (packages/ui/src/sessions/order.ts and sessionStatus.ts). Each case lists sessions (fields over a plain idle session that started at 0), the sessions an account-switch batch of this window holds (queued), the order the status sort gives (order) and what each session shows (shown). session-order.test.mjs runs every case through the desktop's own functions, SessionOrderCaseTests through the app's.",
+  "cases": [
+    {
+      "name": "every rank, from the most urgent to no process",
+      "queued": [],
+      "sessions": [
+        { "id": "archived", "status": "archived", "started_at": 12 },
+        { "id": "interrupted", "status": "interrupted", "started_at": 11 },
+        { "id": "unknown", "status": "pondering", "started_at": 10 },
+        { "id": "starting", "status": "starting", "started_at": 9 },
+        { "id": "working", "status": "working", "started_at": 8 },
+        { "id": "background", "status": "idle", "started_at": 7, "background_tasks": [{ "id": "b", "type": "shell", "description": "x" }] },
+        { "id": "delegated", "status": "idle", "started_at": 6, "has_conversation": true },
+        { "id": "child", "status": "working", "started_at": 0, "bound_to": "delegated" },
+        { "id": "idle", "status": "idle", "started_at": 5 },
+        { "id": "done", "status": "idle", "started_at": 4, "has_conversation": true },
+        { "id": "paused", "status": "idle", "started_at": 3, "paused": true },
+        { "id": "dormant", "status": "dormant", "started_at": 2 },
+        { "id": "waiting", "status": "waiting_user", "started_at": 1 }
+      ],
+      "order": ["waiting", "dormant", "paused", "done", "idle", "delegated", "background", "working", "child", "starting", "unknown", "interrupted", "archived"],
+      "shown": {
+        "archived": "archived", "interrupted": "interrupted", "unknown": "unknown", "starting": "starting", "working": "working",
+        "background": "background", "delegated": "delegated", "child": "working", "idle": "idle", "done": "done", "paused": "paused",
+        "dormant": "dormant", "waiting": "waiting_user"
+      }
+    },
+    {
+      "name": "a standing background task is no work: the session shows as done and does not keep its owner delegating",
+      "queued": [],
+      "sessions": [
+        { "id": "serving", "status": "idle", "started_at": 3, "has_conversation": true, "background_tasks": [{ "id": "s", "type": "shell", "description": "x", "standing": true }] },
+        { "id": "mixed", "status": "idle", "started_at": 2, "has_conversation": true, "background_tasks": [{ "id": "s", "type": "shell", "description": "x", "standing": true }, { "id": "b", "type": "shell", "description": "y" }] },
+        { "id": "owner", "status": "idle", "started_at": 1, "has_conversation": true },
+        { "id": "held", "status": "idle", "started_at": 0, "bound_to": "owner", "background_tasks": [{ "id": "s", "type": "shell", "description": "x", "standing": true }] },
+        { "id": "awaited", "status": "idle", "started_at": 4, "has_conversation": true, "background_tasks": [{ "id": "a", "type": "shell", "description": "y", "standing": false }] }
+      ],
+      "order": ["serving", "owner", "held", "awaited", "mixed"],
+      "shown": { "serving": "done", "mixed": "background", "owner": "done", "held": "idle", "awaited": "background" }
+    },
+    {
+      "name": "starting and switching account share the loading rank, newest first",
+      "queued": [],
+      "sessions": [
+        { "id": "starting", "status": "starting", "started_at": 1, "prompt_on_launch": true },
+        { "id": "switching", "status": "idle", "started_at": 2, "has_conversation": true, "switching_account": true },
+        { "id": "working", "status": "working", "started_at": 0 },
+        { "id": "unknown", "status": "pondering", "started_at": 3 }
+      ],
+      "order": ["working", "switching", "starting", "unknown"],
+      "shown": { "starting": "starting", "switching": "switching", "working": "working", "unknown": "unknown" }
+    },
+    {
+      "name": "a session queued in this window's batch shows and ranks as switching",
+      "queued": ["queued", "archivedQueued"],
+      "sessions": [
+        { "id": "queued", "status": "waiting_user", "started_at": 1 },
+        { "id": "done", "status": "idle", "started_at": 2, "has_conversation": true },
+        { "id": "archivedQueued", "status": "archived", "started_at": 3 }
+      ],
+      "order": ["done", "queued", "archivedQueued"],
+      "shown": { "queued": "switching", "done": "done", "archivedQueued": "archived" }
+    },
+    {
+      "name": "a reconnecting session ranks by its stored status, a switch included",
+      "queued": ["pendingQueued"],
+      "sessions": [
+        { "id": "pendingWaiting", "status": "waiting_user", "started_at": 1, "holder_link": "pending" },
+        { "id": "pendingSwitching", "status": "working", "started_at": 2, "holder_link": "pending", "switching_account": true },
+        { "id": "pendingQueued", "status": "idle", "started_at": 3, "holder_link": "pending", "has_conversation": true },
+        { "id": "interruptedPending", "status": "interrupted", "started_at": 4, "holder_link": "pending" },
+        { "id": "idle", "status": "idle", "started_at": 5 }
+      ],
+      "order": ["pendingWaiting", "pendingQueued", "idle", "pendingSwitching", "interruptedPending"],
+      "shown": {
+        "pendingWaiting": "reconnecting", "pendingSwitching": "reconnecting", "pendingQueued": "reconnecting",
+        "interruptedPending": "interrupted", "idle": "idle"
+      }
+    },
+    {
+      "name": "pinned sessions come first, then status, then newest",
+      "queued": [],
+      "sessions": [
+        { "id": "pinnedWorking", "status": "working", "started_at": 1, "pinned": true },
+        { "id": "waitingOld", "status": "waiting_user", "started_at": 2 },
+        { "id": "waitingNew", "status": "waiting_user", "started_at": 3 }
+      ],
+      "order": ["pinnedWorking", "waitingNew", "waitingOld"],
+      "shown": { "pinnedWorking": "working", "waitingOld": "waiting_user", "waitingNew": "waiting_user" }
+    }
+  ]
+}

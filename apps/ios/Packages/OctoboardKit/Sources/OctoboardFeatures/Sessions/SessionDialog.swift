@@ -1,0 +1,523 @@
+import OctoboardClient
+import OctoboardProtocol
+import SwiftUI
+
+/// The dialogs that open a session.
+enum SessionDialogs {
+  /// The session dialog for a new session in `console`: a console session when `project` is nil, a project session
+  /// otherwise, bound to `owner` when given. A project session with no `owner` offers the choice of a console session
+  /// to report to unless `choosesOwner` is false (a project's focus mode, where the session is always independent).
+  @MainActor
+  static func newSession(
+    client: DeviceClient, navigation: Binding<NavigationState>, console: String, project: String?, owner: String?,
+    choosesOwner: Bool = true
+  ) -> SheetRoute {
+    SheetRoute(id: "new-session") {
+      SessionDialogView(
+        client: client, navigation: navigation, consoleID: console, projectID: project, ownerID: owner,
+        choosesOwner: choosesOwner)
+    }
+  }
+}
+
+/// Opens a console session, or a session under a project (see `docs/product/opening-sessions.md`). A project session
+/// not fixed to its owner has two tabs: a new conversation, and resuming one started outside Octoboard by its session
+/// ID (`docs/product/resuming-a-conversation-by-its-session-id.md`), whose fields follow once the daemon has said where
+/// the conversation is held. The agent, account, model, effort and switches are settled by `LaunchChoices`.
+struct SessionDialogView: View {
+  let client: DeviceClient
+  @Binding var navigation: NavigationState
+  let consoleID: String
+  let projectID: String?
+  let ownerID: String?
+  let choosesOwner: Bool
+
+  @Environment(\.localizer) private var l
+  @Environment(\.sheets) private var sheets
+  @Environment(\.colorScheme) private var colorScheme
+
+  private enum Conversation { case new, resume }
+
+  @State private var title = ""
+  @State private var picks = LaunchPicks()
+  @State private var pickedOwner: String?
+  @State private var conversation = Conversation.new
+  @State private var resumeID = ""
+  @State private var heldName: (session: String, value: String)?
+  @State private var advanced = false
+  @State private var lookup = ResumeLookup()
+  @State private var attempted = false
+  @State private var busy = false
+  @State private var failure: DialogFailure?
+  @State private var incomplete: (name: String, launch: () -> Void)?
+  @State private var clock = nowMilliseconds()
+
+  private var store: DeviceStore { client.store }
+
+  var body: some View {
+    NavigationStack {
+      Group {
+        if let console = store.consoles[consoleID] {
+          form(console: console, project: projectID.flatMap { store.projects[$0] })
+        } else {
+          ProgressView()
+        }
+      }
+      .navigationTitle(
+        Text(verbatim: l.shared(projectID == nil ? "dialog.consoleSession.title" : "dialog.session.title"))
+      )
+      .navigationBarTitleDisplayModeInline()
+    }
+    .dialogFailure($failure)
+    .interactiveDismissDisabled(busy)
+  }
+
+  // MARK: - The form
+
+  @ViewBuilder
+  private func form(console: ControlOutput.Console, project: ControlOutput.Project?) -> some View {
+    let context = store.launchContext(now: clock)
+    // The user's own open, which the daemon lets onto an account last read as logged out, telling the session.
+    let input = LaunchChoiceInput(
+      console: console, project: project, allowSignedOut: true, context: context,
+      defaultName: l.shared("settings.accounts.defaultName"))
+    let resolved = LaunchChoices.resolve(picks, input)
+    let owners = OwnerChoices.offered(store.sessions, console: consoleID)
+    let fixedOwner = ownerID.flatMap { store.sessions[$0] }
+    let ownerGone = ownerID != nil && project != nil && !owners.contains { $0.id == ownerID }
+    let resumable = project != nil && ownerID == nil && choosesOwner
+    let resuming = resumable && conversation == .resume
+    let resolution = resuming ? resolution(project: project, context: context) : nil
+    let record = recordTarget(resolution)
+    let launchInput = record.map { held -> LaunchChoiceInput in
+      var forced = input
+      forced.forced = AccountChoice(agent: held.agent, account: held.account)
+      return forced
+    }
+    let settled = launchInput.map { LaunchChoices.resolve(picks, $0) } ?? resolved
+    if settled.blocked || ownerGone {
+      blocked(ownerGone: ownerGone, fixedOwner: fixedOwner)
+    } else {
+      Form {
+        Section {
+          Text(
+            verbatim: project.map { l.shared("dialog.session.subject", l.isolated($0.name)) }
+              ?? l.shared("dialog.consoleSession.subject", l.isolated(console.name)))
+        }
+        if resumable {
+          Section {
+            Picker(selection: $conversation) {
+              Text(verbatim: l.shared("dialog.session.conversationNew")).tag(Conversation.new)
+              Text(verbatim: l.shared("dialog.session.conversationResume")).tag(Conversation.resume)
+            } label: {
+              Text(verbatim: l.shared("dialog.session.conversation"))
+            }
+            .pickerStyle(.segmented)
+            .onChange(of: conversation) { advanced = false }
+          }
+        }
+        if resuming {
+          resumeFields(
+            console: console, project: project, resolution: resolution, record: record, settled: settled,
+            context: context)
+        } else {
+          newFields(
+            console: console, project: project, settled: settled, context: context, owners: owners,
+            fixedOwner: fixedOwner)
+        }
+      }
+      .toolbar {
+        ToolbarItem(placement: .cancellationAction) {
+          Button(l.shared("common.cancel")) { sheets?.dismiss() }
+        }
+        ToolbarItem(placement: .confirmationAction) {
+          Button {
+            submit(console: console, project: project, settled: settled, resolution: resolution, owners: owners)
+          } label: {
+            Text(verbatim: submitLabel(resolution)).pendingLabel(busy)
+          }
+          .disabled(
+            settled.problem != nil && (!resuming || record != nil || resolution?.notFound == true)
+              || waitingForTarget(resuming, resolution))
+        }
+      }
+      .task(id: lookupKey(resuming: resuming, project: project)) {
+        await locate(resuming: resuming, project: project)
+      }
+      .onReceive(Timer.publish(every: 30, on: .main, in: .common).autoconnect()) { _ in clock = nowMilliseconds() }
+      .confirmationDialog(
+        l.shared("dialog.incompleteLaunch.title"),
+        isPresented: Binding(get: { incomplete != nil }, set: { if !$0 { incomplete = nil } }),
+        titleVisibility: .visible, presenting: incomplete
+      ) { pending in
+        Button(l.shared("dialog.incompleteLaunch.confirm")) {
+          incomplete = nil
+          pending.launch()
+        }
+        Button(l.shared("common.cancel"), role: .cancel) { incomplete = nil }
+      } message: { pending in
+        Text(verbatim: l.shared("dialog.incompleteLaunch.message", l.isolated(pending.name)))
+      }
+    }
+  }
+
+  @ViewBuilder
+  private func newFields(
+    console: ControlOutput.Console, project: ControlOutput.Project?, settled: LaunchChoice, context: LaunchContext,
+    owners: [ControlOutput.Session], fixedOwner: ControlOutput.Session?
+  ) -> some View {
+    Section {
+      nameField(console: console, project: project)
+    } footer: {
+      Text(verbatim: l.shared("dialog.session.defaultNameHint"))
+    }
+    launchSections(
+      console: console, project: project, settled: settled, context: context, owners: owners, fixedOwner: fixedOwner)
+  }
+
+  private func nameField(console: ControlOutput.Console, project: ControlOutput.Project?) -> some View {
+    // Read-only while the request is out, keeping its focus.
+    LockableText(text: $title, locked: busy) { field in
+      TextField(
+        text: field,
+        prompt: Text(verbatim: defaultTitle(console: console, project: project))
+      ) {
+        Text(verbatim: l.shared("common.name"))
+      }
+      .fieldName(l.shared("common.name"))
+    }
+  }
+
+  @ViewBuilder
+  private func launchSections(
+    console: ControlOutput.Console, project: ControlOutput.Project?, settled: LaunchChoice, context: LaunchContext,
+    owners: [ControlOutput.Session], fixedOwner: ControlOutput.Session?, fixed: Bool = false
+  ) -> some View {
+    AgentAccountSection(
+      store: store, context: context, choice: settled, agentLabel: l.shared("dialog.session.agent"),
+      refuseUsedUp: false, allowSignedOut: true, fixed: fixed,
+      onPickAgent: { picks.pickAgent($0) }, onPickAccount: { picks.pick($0) })
+    if let fixedOwner {
+      Section {
+        Text(verbatim: l.shared("dialog.session.ownerFixed", l.isolated(sessionDisplayTitle(fixedOwner))))
+      }
+    } else if project != nil, choosesOwner, !owners.isEmpty, conversation == .new {
+      Section {
+        Picker(
+          selection: Binding(
+            get: { owners.contains { $0.id == pickedOwner } ? pickedOwner : nil }, set: { pickedOwner = $0 })
+        ) {
+          Text(verbatim: l.shared("dialog.session.reportDirectlyToUser")).tag(String?.none)
+          ForEach(owners, id: \.id) { owner in
+            HStack {
+              Text(verbatim: sessionDisplayTitle(owner))
+              if let colour = owner.colour { SessionColourSwatch.Dot(colour) }
+            }
+            .tag(Optional(owner.id))
+          }
+        } label: {
+          Text(verbatim: l.shared("dialog.session.owner"))
+        }
+      }
+    }
+    AdvancedLaunchSection(
+      client: client, store: store, agent: settled.choice.agent, account: settled.choice.account,
+      display: settled.display, inherited: settled.inherited, model: settled.effective.model,
+      effort: settled.effective.effort,
+      heldSwitches: settled.overrides.compatibility.compactMapValues { $0 },
+      followKey: project != nil ? "dialog.agentSettings.sameAsProject" : "dialog.agentSettings.sameAsConsole",
+      note: l.shared(
+        project != nil ? "dialog.session.launchInheritanceNote" : "dialog.consoleSession.launchInheritanceNote"),
+      expanded: $advanced,
+      onModel: { picks.setModel($0, agent: settled.choice.agent) },
+      onEffort: { picks.setEffort($0, agent: settled.choice.agent) },
+      onSwitch: { picks.setSwitch($0, $1, agent: settled.choice.agent) })
+  }
+
+  /// The failure modal of a dialog that cannot open anything now.
+  private func blocked(ownerGone: Bool, fixedOwner: ControlOutput.Session?) -> some View {
+    ContentUnavailableView {
+      Label(l.shared("dialog.session.blockedTitle"), systemImage: "exclamationmark.triangle")
+    } description: {
+      Text(
+        verbatim: ownerGone
+          ? l.shared("dialog.session.ownerGone", l.isolated(fixedOwner.map(sessionDisplayTitle) ?? ""))
+          : l.shared("dialog.session.noAgent"))
+    } actions: {
+      Button(l.shared("error.acknowledge")) { sheets?.dismiss() }
+        .buttonStyle(.borderedProminent)
+    }
+  }
+
+  // MARK: - The Resume tab
+
+  private func resolution(project: ControlOutput.Project?, context: LaunchContext) -> ResumeConversation.Resolution? {
+    guard ResumeConversation.idProblem(resumeID) == nil else { return nil }
+    switch lookup.state {
+    case .found(let location):
+      return ResumeConversation.resolve(
+        location, store: store, groups: context.groups(defaultName: l.shared("settings.accounts.defaultName")))
+    case .failed(let error):
+      var resolution = ResumeConversation.Resolution()
+      resolution.problem = .lookupFailed(error)
+      return resolution
+    default: return nil
+    }
+  }
+
+  private func recordTarget(_ resolution: ResumeConversation.Resolution?) -> (
+    agent: String, account: String?, name: String
+  )? {
+    if case .record(let agent, let account, let name)? = resolution?.target { return (agent, account, name) }
+    return nil
+  }
+
+  private func waitingForTarget(_ resuming: Bool, _ resolution: ResumeConversation.Resolution?) -> Bool {
+    resuming && ResumeConversation.idProblem(resumeID) == nil && resolution?.target == nil
+      && resolution?.notFound != true
+  }
+
+  private func submitLabel(_ resolution: ResumeConversation.Resolution?) -> String {
+    switch resolution?.target {
+    case .archived?: l.shared("dialog.session.reopen")
+    case .interrupted?: l.shared("dialog.session.resume")
+    case .running?: l.shared("dialog.session.goTo")
+    default: l.shared("dialog.session.open")
+    }
+  }
+
+  private func lookupKey(resuming: Bool, project: ControlOutput.Project?) -> String {
+    lookup.key(asking: resuming && ResumeConversation.idProblem(resumeID) == nil, project: project?.id, id: resumeID)
+  }
+
+  /// Asks the daemon where the conversation is held once the ID has rested; only the latest ID's answer counts.
+  private func locate(resuming: Bool, project: ControlOutput.Project?) async {
+    let client = client
+    await lookup.locate(
+      asking: resuming, project: project?.id, id: resumeID, sessions: { client.store.sessions }
+    ) { body throws(RequestError) in try await client.request(body) }
+  }
+
+  @ViewBuilder
+  private func resumeFields(
+    console: ControlOutput.Console, project: ControlOutput.Project?, resolution: ResumeConversation.Resolution?,
+    record: (agent: String, account: String?, name: String)?, settled: LaunchChoice, context: LaunchContext
+  ) -> some View {
+    let idProblem = ResumeConversation.idProblem(resumeID)
+    let looking =
+      idProblem == nil
+      && (resolution == nil || resolution?.missingSession != nil)
+      && { if case .failed = lookup.state { return false } else { return true } }()
+    Section {
+      LockableText(text: $resumeID, locked: busy) { field in
+        TextField(
+          text: field, prompt: Text(verbatim: l.shared("common.example", l.isolated(ResumeConversation.exampleID)))
+        ) {
+          Text(verbatim: l.shared("dialog.session.resumeId"))
+        }
+        .fieldName(l.shared("dialog.session.resumeId"))
+        .plainTextInput()
+        .font(.body.monospaced())
+        .environment(\.layoutDirection, .leftToRight)
+      }
+    } footer: {
+      resumeStatus(idProblem: idProblem, resolution: resolution, looking: looking)
+    }
+    switch resolution?.target {
+    case .archived(let session)?, .interrupted(let session)?, .running(let session, _)?:
+      Section {
+        LockableText(
+          text: Binding(
+            get: { heldName?.session == session.id ? heldName!.value : session.title },
+            set: { heldName = (session.id, $0) }),
+          locked: busy
+        ) { field in
+          TextField(text: field, prompt: Text(verbatim: session.title)) {
+            Text(verbatim: l.shared("common.name"))
+          }
+          .fieldName(l.shared("common.name"))
+          .disabled(session.status != .archived)
+        }
+        LabeledContent {
+          Text(verbatim: l.providerLabel(session.agent, store.providers))
+        } label: {
+          Text(verbatim: l.shared("dialog.session.agent"))
+        }
+      }
+    case .record?:
+      Section {
+        nameField(console: console, project: project)
+      } footer: {
+        Text(verbatim: l.shared("dialog.session.defaultNameHint"))
+      }
+      launchSections(
+        console: console, project: project, settled: settled, context: context, owners: [], fixedOwner: nil, fixed: true
+      )
+    case nil where resolution?.notFound == true:
+      // An ID no account holds still opens a session, on the agent and account the user picks.
+      Section {
+        nameField(console: console, project: project)
+      } footer: {
+        Text(verbatim: l.shared("dialog.session.defaultNameHint"))
+      }
+      launchSections(
+        console: console, project: project, settled: settled, context: context, owners: [], fixedOwner: nil)
+    default: EmptyView()
+    }
+  }
+
+  @ViewBuilder
+  private func resumeStatus(
+    idProblem: ResumeConversation.IDProblem?, resolution: ResumeConversation.Resolution?, looking: Bool
+  )
+    -> some View
+  {
+    if attempted, let idProblem {
+      Text(
+        verbatim: idProblem == .required
+          ? l.shared("dialog.session.resumeRequired")
+          : l.shared("dialog.session.resumeInvalid", l.isolated(ResumeConversation.exampleID))
+      )
+      .foregroundStyle(.red)
+    } else if looking {
+      HStack {
+        ProgressView()
+        Text(verbatim: l.shared("dialog.session.resumeLooking"))
+      }
+    } else if resolution?.notFound == true {
+      // No account holding the conversation is the consequence of the ID typed, not a refusal: the session opens on
+      // the agent picked below, whose own resume says whether it has the conversation.
+      VStack(alignment: .leading) {
+        Label {
+          Text(verbatim: l.shared("dialog.session.resumeNotFoundTitle")).bold()
+        } icon: {
+          Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+        }
+        Text(verbatim: l.shared("dialog.session.resumeNotFoundReason"))
+        Text(verbatim: l.shared("dialog.session.resumeNotFoundRemedy"))
+      }
+    } else if let problem = resolution?.problem {
+      VStack(alignment: .leading) {
+        Text(verbatim: l.shared("dialog.session.resumeProblemTitle")).bold()
+        Text(verbatim: problemText(problem))
+      }
+      .foregroundStyle(.red)
+    } else if let target = resolution?.target {
+      Text(verbatim: foundText(target))
+    }
+  }
+
+  private func problemText(_ problem: ResumeConversation.Problem) -> String {
+    switch problem {
+    case .heldInProject(let session, let project):
+      l.shared("dialog.session.resumeHeldInProject", l.isolated(session), l.isolated(project))
+    case .heldInConsole(let session, let console):
+      l.shared("dialog.session.resumeHeldInConsole", l.isolated(session), l.isolated(console))
+    case .outsideProject: l.shared("daemon.conversation_outside_project")
+    case .unavailable: l.shared("dialog.session.resumeUnavailable")
+    case .lookupFailed(let error): l.failure(error, title: "").message
+    }
+  }
+
+  private func foundText(_ target: ResumeConversation.Target) -> String {
+    switch target {
+    case .record(let agent, _, let name):
+      l.shared("dialog.session.resumeFound", l.isolated(l.providerLabel(agent, store.providers)), l.isolated(name))
+    case .archived(let session):
+      l.shared("dialog.session.resumeFoundArchived", l.isolated(sessionDisplayTitle(session)))
+    case .interrupted(let session):
+      l.shared("dialog.session.resumeFoundInterrupted", l.isolated(sessionDisplayTitle(session)))
+    case .running(let session, let unknown):
+      unknown ? "" : l.shared("dialog.session.resumeFoundRunning", l.isolated(sessionDisplayTitle(session)))
+    }
+  }
+
+  // MARK: - Submitting
+
+  /// Sent as the session's title when the field is left empty, so it is data and carries no isolates.
+  private func defaultTitle(console: ControlOutput.Console, project: ControlOutput.Project?) -> String {
+    l.shared("session.defaultName", project?.name ?? console.name)
+  }
+
+  private func submit(
+    console: ControlOutput.Console, project: ControlOutput.Project?, settled: LaunchChoice,
+    resolution: ResumeConversation.Resolution?, owners: [ControlOutput.Session]
+  ) {
+    // Pending while its request is out: a second press does nothing.
+    guard !busy else { return }
+    let resuming = project != nil && ownerID == nil && choosesOwner && conversation == .resume
+    if resuming, let problem = ResumeConversation.idProblem(resumeID) {
+      _ = problem
+      attempted = true
+      return
+    }
+    let appearance = colorScheme.terminalAppearance
+    let owner = ownerID ?? (conversation == .new ? owners.first { $0.id == pickedOwner }?.id : nil)
+    let title = defaultTitle(console: console, project: project)
+    // A running session is only gone to; any other launch starts on the session's own account or the chosen one.
+    var account: String? = settled.choice.account
+    var launch: () async -> Void
+    switch resolution?.target {
+    case .running(let session, _)?:
+      account = nil
+      launch = {
+        select(session)
+        sheets?.dismiss()
+      }
+    case .archived(let session)?, .interrupted(let session)?:
+      account = session.accountId
+      let archived = resolution?.target.map { if case .archived = $0 { true } else { false } } ?? false
+      launch = {
+        if await request(SessionRequests.resume(session: session.id, appearance: appearance)) == nil { return }
+        let name = (heldName?.session == session.id ? heldName!.value : session.title)
+          .trimmingCharacters(in: .whitespacesAndNewlines)
+        if archived, !name.isEmpty, name != session.title {
+          _ = await request(
+            SessionRequests.rename(session: session.id, title: name),
+            failureTitle: l.shared("dialog.rename.failedTitle"))
+        }
+        select(session)
+        sheets?.dismiss()
+      }
+    default:
+      let body = SessionRequests.openSession(
+        console: console.id, project: project?.id, owner: owner,
+        resumeAgentSessionID: resuming ? resumeID : nil, choice: settled.choice, title: self.title,
+        defaultTitle: title, overrides: settled.overrides, appearance: appearance)
+      launch = {
+        guard let reply = await request(body, resumeRefusal: resuming) else { return }
+        if case .sessionOpened(let opened) = reply { select(opened.session) }
+        sheets?.dismiss()
+      }
+    }
+    let run = launch
+    let start = { Task { await run() } }
+    if let held = AccountRules.incomplete(
+      account, accounts: store.settings?.accounts ?? [], sharing: store.accountSharing)
+    {
+      incomplete = (held.name, { start() })
+    } else {
+      start()
+    }
+  }
+
+  /// Sends `body`; a refusal is shown over the dialog, which stays open, and returns nil.
+  private func request(
+    _ body: ControlInput.RequestBody, failureTitle: String? = nil, resumeRefusal: Bool = false
+  ) async -> ControlOutput.Event? {
+    busy = true
+    defer { busy = false }
+    do {
+      return try await client.request(body)
+    } catch {
+      failure = l.failure(error, title: failureTitle ?? l.shared("dialog.session.failedTitle"))
+      if resumeRefusal, case .daemon(let refusal) = error { lookup.refused(refusal.code) }
+      return nil
+    }
+  }
+
+  /// Selects the session, unless the sidebar has switched to another console meanwhile.
+  private func select(_ session: ControlOutput.Session) {
+    if navigation.consoleID == nil || navigation.consoleID == session.consoleId { navigation.select(session) }
+  }
+}

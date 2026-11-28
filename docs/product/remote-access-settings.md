@@ -10,7 +10,9 @@ opens, and to whom, is in "Remote access to the desktop application's daemon" in
 
 **Only the main window of the macOS and Windows applications has the section**, for the daemon the application runs
 itself. A browser never has it, since it would be changing the very access it came in through, and the daemon refuses
-such a change from a browser anyway; nor does a remote window, whose daemon is another machine's.
+such a change from a browser anyway; nor does a remote window, whose daemon is another machine's. The iOS app has no
+Access section either: its connection is opened with the owner key, and the daemon refuses every change to remote access
+made over such a connection, so the section could change nothing there.
 
 Its opening paragraph says that the section lets the owner use this computer's application in a browser on this
 computer, or from another computer through an SSH connection to this one, in a browser or in that computer's own

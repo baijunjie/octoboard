@@ -159,7 +159,7 @@ and project session metadata, and Grok Build's session files and tip cursor.
 Creating a Codex account's directory that does not exist yet, empty, before its first launch or sign-in is not one of
 these: Codex refuses to start without it, and nothing of the user's is in it.
 
-Outside the agents' configuration, the desktop application and the server form put these in place:
+Outside the agents' configuration, the desktop application, the server form and the iOS app put these in place:
 
 - at the user's word: the command-line link, made by **Install** and removed by **Remove** (see "Command-line tool" in
   `docs/product/general-settings.md`); the login entry, macOS's login item or the Windows `Run` value, added and
@@ -171,7 +171,11 @@ Outside the agents' configuration, the desktop application and the server form p
   once the owner answers **Add key** to the window's question, and taken back from the host, with its private half from
   the credential store, when it is turned off on the device's page, the saved daemon is removed, or its host, port or
   user changes (see "Device keys" in
-  `docs/product/remote-daemons.md`);
+  `docs/product/remote-daemons.md`); and, in the same way, the iOS app's own key on a saved device's host, one line in
+  the remote user's authorized keys, added after a password sign-in only once the user answers **Add key** to the
+  app's question, and taken back from the host, with its private key from the app's keychain, when it is turned off in
+  the device's settings, the device is removed, its host, port or user changes, or the app's clean-up before
+  uninstalling is run (see "This app's key" in `docs/product/remote-devices-in-the-ios-app.md`);
 - with the server form's updates: `octoboardd.previous` beside its executable (see
   `docs/product/files-octoboard-owns.md`);
 - by itself: the Windows taskbar's jump list of the remote daemons (see "Where remote daemons are reached from" in

@@ -1,0 +1,100 @@
+import Foundation
+import OctoboardClient
+import OctoboardProtocol
+import Testing
+
+@testable import OctoboardFeatures
+
+/// The error alert stands above every device's screen, so it words each failure in the language and with the host of
+/// the device the failure came from.
+@MainActor
+@Suite struct ErrorAlertTests {
+  @Test func aFailureIsWordedWithTheLanguageAndHostOfItsDevice() throws {
+    let devices = ConnectedDevices()
+    let client = devices.add(id: "d", name: "Mac", link: ScriptedLink(deviceID: "d"))
+    let snapshot = ProtocolFixtures.snapshot(settings: ["interface_language": "ja"])
+    client.store.apply(try JSONDecoder().decode(ControlOutput.Event.self, from: Data(snapshot.utf8)))
+    let error = DaemonError(code: "file_not_found", message: "Not found")
+
+    let localizer = devices.localizer(for: PresentedError(device: "Mac", title: nil, error: error, deviceID: "d"))
+    #expect(localizer.language == "ja")
+    #expect(localizer.host == client.store.host)
+  }
+
+  @Test func aFailureOfNoDeviceOrOfOneGoneIsWordedInTheSystemsLanguage() {
+    let devices = ConnectedDevices()
+    let error = DaemonError(code: "file_not_found", message: "Not found")
+    let gone = PresentedError(device: "Mac", title: nil, error: error, deviceID: "gone")
+    let none = PresentedError(device: "", title: nil, error: error)
+    #expect(devices.localizer(for: gone).language == Localizer.system.language)
+    #expect(devices.localizer(for: none).host == nil)
+    #expect(devices.localizer(for: nil).language == Localizer.system.language)
+  }
+
+  @Test func theAlertIsTitledByItsCodeUnlessTheCallerKeepsItsOwnElseByTheCallerElseGenerically() {
+    let l = Localizer(daemonLanguage: "en")
+    let dropped = DaemonError(code: "queued_message_discarded", message: "Dropped.")
+    // A failure the daemon broadcast on its own takes the alert title of its code.
+    #expect(l.hasShared("daemon.queued_message_discarded.alertTitle"))
+    #expect(
+      l.alertTitle(of: PresentedError(device: "Mac", title: nil, error: dropped))
+        == l.shared("daemon.queued_message_discarded.alertTitle"))
+    #expect(
+      l.alertTitle(of: PresentedError(device: "Mac", title: nil, error: dropped))
+        != l.shared("error.title"))
+    // The code's title stands over the caller's, unless the caller keeps its own (a dialog's submit or confirmation).
+    #expect(
+      l.alertTitle(of: PresentedError(device: "Mac", title: "Could not send", error: dropped))
+        == l.shared("daemon.queued_message_discarded.alertTitle"))
+    #expect(
+      l.alertTitle(of: PresentedError(device: "Mac", title: "Could not send", error: dropped, keepTitle: true))
+        == "Could not send")
+    // The variant the failure is worded under has its own title where the catalog gives one.
+    let part = DaemonError(code: "draft_discarded", params: ["cleared": "part"], message: "Cleared.")
+    #expect(l.hasShared("daemon.draft_discarded.part.alertTitle"))
+    #expect(
+      l.alertTitle(of: PresentedError(device: "Mac", title: nil, error: part))
+        == l.shared("daemon.draft_discarded.part.alertTitle"))
+    // A code with no title of its own takes the caller's.
+    let other = DaemonError(code: "file_not_found", message: "x")
+    #expect(l.alertTitle(of: PresentedError(device: "Mac", title: "Could not open", error: other)) == "Could not open")
+    // A code with no alert title of its own is the generic one.
+    let plain = DaemonError(code: "no_such_code_in_the_catalog", message: "x")
+    #expect(!l.hasShared("daemon.no_such_code_in_the_catalog.alertTitle"))
+    #expect(l.alertTitle(of: PresentedError(device: "Mac", title: nil, error: plain)) == l.shared("error.title"))
+  }
+
+  @Test func aFailureHandsBackItsContentToCopy() {
+    let error = DaemonError(code: "queued_message_discarded", message: "Dropped.")
+    #expect(PresentedError(device: "Mac", title: nil, error: error).content == nil)
+    #expect(
+      PresentedError(device: "Mac", title: nil, error: error, content: "Check the logs").content == "Check the logs")
+  }
+
+  @Test func theAlertNamesTheSessionFirstAndHandsTheContentBackLastUnderItsLabel() throws {
+    let l = Localizer(daemonLanguage: "en")
+    let store = DeviceStore()
+    let snapshot = ProtocolFixtures.snapshot(
+      consoles: [ProtocolFixtures.console(id: "c1", name: "Work")],
+      projects: [ProtocolFixtures.project(id: "p1", console: "c1", name: "api")],
+      sessions: [ProtocolFixtures.session(id: "s1", console: "c1", project: "p1", title: "Fix login")])
+    store.apply(try JSONDecoder().decode(ControlOutput.Event.self, from: Data(snapshot.utf8)))
+    let error = DaemonError(code: "queued_message_discarded", message: "Dropped.")
+    let failure = PresentedError(device: "Mac", title: nil, error: error, content: "Check the logs", session: "s1")
+    let lines = ErrorAlert.message(failure, hint: nil, store: store, l: l).components(separatedBy: "\n\n")
+    #expect(
+      lines == [
+        l.shared("error.alertSession", l.isolated("Fix login")) + "\n"
+          + l.shared("error.alertProject", l.isolated("api")),
+        l.message(error), "Mac",
+        l.shared("daemon.queued_message_discarded.detailLabel") + "\nCheck the logs",
+      ])
+    // A session the device no longer holds, or one with no title to show, is not named: no raw id.
+    let gone = PresentedError(device: "Mac", title: nil, error: error, session: "s9")
+    #expect(ErrorAlert.message(gone, hint: nil, store: store, l: l).hasPrefix(l.message(error)))
+    let untitled = ProtocolFixtures.sessionUpserted(ProtocolFixtures.session(id: "s2", console: "c1", title: ""))
+    store.apply(try JSONDecoder().decode(ControlOutput.Event.self, from: Data(untitled.utf8)))
+    let nameless = PresentedError(device: "Mac", title: nil, error: error, session: "s2")
+    #expect(ErrorAlert.message(nameless, hint: nil, store: store, l: l).hasPrefix(l.message(error)))
+  }
+}

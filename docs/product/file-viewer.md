@@ -125,7 +125,8 @@ one's do not, or when one subject has the subtitle row and the next has none.
   the terminal, or from a result of Find in files, read live from the project, a worktree or anywhere else on the
   machine the daemon runs on. It is told by its name alone, which ends in `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`,
   `.bmp`, `.ico` or `.avif`, in any case. Until all of it has arrived the viewer says it is loading, as for any file,
-  with no measure of progress. Such a file that cannot be decoded as an image is an error in its place, as any image
+  with no measure of progress; the iOS app instead shows a bar saying it is opening the file, with how much of its size
+  has arrived. Such a file that cannot be decoded as an image is an error in its place, as any image
   that cannot be decoded is, not the too-large stand-in. Everything else keeps the 4 MiB limit: an SVG, which is text,
   an image past 32 MiB, a change — a committed version, a side of a comparison, a path in conflict (see
   `docs/product/project-pane-git-change-viewer.md`) — a folder's entry file, read before the viewer opens (see
@@ -256,6 +257,7 @@ below) are offered on it, and not on the image.
 - **An SVG whose image cannot be decoded** is shown as its text, with the failure notice saying so (see "What it
   shows" above), and offers no choice, its text being all there is to show. Opened at a line, the text is shown at that
   line, marked as any file opened at a line is.
+- **In the iOS app** the image is zoomed with a pinch and panned, with no zoom bar or shortcuts.
 
 ## Wrapping long lines
 

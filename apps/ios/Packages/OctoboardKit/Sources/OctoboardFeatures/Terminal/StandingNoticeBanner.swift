@@ -1,0 +1,210 @@
+import OctoboardClient
+import OctoboardProtocol
+import SwiftUI
+
+/// The banner a session's standing notices are shown as (`docs/product/standing-session-notices.md`), at the top of its
+/// view, the content below it moved down so that nothing of it is covered: a warning mark, the newest notice's sentence
+/// (on one line, or at the accessibility text sizes on up to three lines of a row that holds the warning mark, the
+/// sentence and × alone, Details on the row under it), Details (All notices where there are several), which opens the
+/// list of them, newest first, each with its sentence, its remedy line, the failure it nests and that failure's
+/// details, and its own details, and the button that dismisses the notice the banner shows, in this app only. The
+/// banner goes with the last notice.
+///
+/// Assistive technology reads the sentence where it stands, and hears each notice once as it arrives for the session on
+/// screen (`StandingNoticeArrivals`): the notices the session already has when its view appears are read with it, and
+/// an arrival while the view is out of reach (`reachable` false) is held until it is back.
+struct StandingNoticeBanner: View {
+  let client: DeviceClient
+  let session: ControlOutput.Session
+  /// Whether the session's view is in reach: no panel over it at narrow width, its process reachable.
+  var reachable: Bool
+  @Environment(\.localizer) private var l
+  @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+  @State private var listShown = false
+
+  var body: some View {
+    let terminals = DeviceTerminals.of(client)
+    let standing = terminals.standingNotices
+    let notices = standing.shown(session)
+    // Always there, so the observers see the first arrival as a change, not as their own appearance.
+    VStack(spacing: 0) {
+      if let newest = notices.last {
+        banner(newest: newest, notices: notices, standing: standing)
+      }
+    }
+    .onAppear { terminals.standingNoticeArrivals.appeared(session: session.id, shown: notices) }
+    .onChange(of: ArrivalState(keys: keys(notices), reachable: reachable)) {
+      announce(terminals.standingNoticeArrivals.arrival(session: session.id, shown: notices, reachable: reachable))
+    }
+  }
+
+  private struct ArrivalState: Equatable {
+    var keys: [StandingNoticeKey]
+    var reachable: Bool
+  }
+
+  private func banner(
+    newest: ControlOutput.StandingNotice, notices: [ControlOutput.StandingNotice], standing: StandingNotices
+  ) -> some View {
+    let words = StandingNoticeWords.of(l)
+    let sentence = StandingNoticeText.sentence(newest, words)
+    let mark = Image(systemName: "exclamationmark.triangle.fill")
+      // A font of its own, so that the mark grows with the text but no further.
+      .font(.footnote)
+      .foregroundStyle(.orange)
+      .accessibilityHidden(true)
+    let accessibilitySize = dynamicTypeSize.isAccessibilitySize
+    let details = Button {
+      listShown = true
+    } label: {
+      Text(verbatim: l.shared(notices.count > 1 ? "terminal.standingNotice.all" : "error.details"))
+        .font(.footnote.weight(.medium))
+        // On one line beside the sentence; on a row of its own at the accessibility sizes, where it may wrap.
+        .lineLimit(accessibilitySize ? 2 : 1)
+        .fixedSize(horizontal: !accessibilitySize, vertical: true)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 4)
+        // A capsule beside the sentence; a fixed radius at the accessibility sizes, where it may wrap, which a capsule
+        // would make a blob.
+        .background(
+          Color.secondary.opacity(0.16),
+          in: accessibilitySize ? AnyShape(RoundedRectangle(cornerRadius: 10)) : AnyShape(Capsule())
+        )
+        .frame(minWidth: 44, minHeight: 44)
+        .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .popover(isPresented: $listShown) { list(notices, words: words) }
+    let dismiss = Button {
+      standing.dismiss(newest, of: session.id)
+    } label: {
+      Image(systemName: "xmark")
+        .font(.footnote.weight(.semibold))
+        .frame(minWidth: 44, minHeight: 44)
+        .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .foregroundStyle(.secondary)
+    .accessibilityLabel(Text(verbatim: l.shared("terminal.standingNotice.dismiss")))
+    return Group {
+      if accessibilitySize {
+        // At the accessibility text sizes the controls would leave the sentence no width on a narrow phone: the
+        // sentence takes a row of its own, over a few lines, with × at its end, and Details has the row under it.
+        VStack(alignment: .leading, spacing: 0) {
+          HStack(alignment: .firstTextBaseline, spacing: 6) {
+            mark
+            text(sentence, lines: 3, notice: newest, words: words)
+            dismiss
+          }
+          .padding(.top, 6)
+          HStack(spacing: 0) {
+            Spacer(minLength: 0)
+            details
+          }
+          .padding(.trailing, 10)
+          .padding(.bottom, 6)
+        }
+      } else {
+        HStack(spacing: 4) {
+          mark
+          text(sentence, lines: 1, notice: newest, words: words)
+          details
+          dismiss
+        }
+      }
+    }
+    .padding(.leading, 10)
+    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
+    .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.orange.opacity(0.45)))
+    .padding(.horizontal, 10)
+    .padding(.vertical, 6)
+    .accessibilityElement(children: .contain)
+  }
+
+  /// The banner's sentence, on at most `lines` lines; it keeps what the controls leave, the controls their own size.
+  private func text(
+    _ sentence: String, lines: Int, notice: ControlOutput.StandingNotice, words: StandingNoticeText.Words
+  ) -> some View {
+    Text(verbatim: sentence)
+      .font(.footnote)
+      .lineLimit(lines)
+      .truncationMode(.tail)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .layoutPriority(1)
+      .environment(\.layoutDirection, direction(notice, words))
+  }
+
+  /// Every notice of the session, newest first: its sentence, its remedy line, the failure it nests and that failure's
+  /// details, then its own details.
+  private func list(_ notices: [ControlOutput.StandingNotice], words: StandingNoticeText.Words) -> some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: 14) {
+        ForEach(Array(notices.reversed().enumerated()), id: \.offset) { _, notice in
+          entry(notice, words: words)
+        }
+      }
+      .padding()
+    }
+    .frame(minWidth: 260, idealWidth: 360, maxHeight: 420)
+    .presentationCompactAdaptation(.popover)
+    .accessibilityLabel(Text(verbatim: l.shared("terminal.standingNotice.list")))
+  }
+
+  @ViewBuilder
+  private func entry(_ notice: ControlOutput.StandingNotice, words: StandingNoticeText.Words) -> some View {
+    let worded = StandingNoticeText.isWorded(notice, words)
+    VStack(alignment: .leading, spacing: 6) {
+      // The sentence leaves to the lines under it what they say (`richMessageCode`).
+      let sentence = worded ? l.summary(StandingNoticeText.failure(notice)) : StandingNoticeText.sentence(notice, words)
+      Text(verbatim: sentence)
+        .font(.subheadline)
+        .environment(\.layoutDirection, direction(notice, words))
+      if worded {
+        let parts = StandingNoticeParts(
+          notice, record: { Localizer.daemonCodes[$0] }, os: l.hostOS, has: l.hasShared,
+          sentenceArguments: l.sharedArgumentNames("daemon.\(notice.code)"))
+        Group {
+          if let remedy = parts.remedy { Text(verbatim: line(remedy)) }
+          if let nested = parts.nested { Text(verbatim: l.summary(nested)) }
+          if let details = parts.nestedDetails { Text(verbatim: line(details)) }
+        }
+        .font(.footnote)
+        .foregroundStyle(.secondary)
+        if let details = StandingNoticeText.details(notice) {
+          Text(verbatim: details)
+            .font(.caption.monospaced())
+            .foregroundStyle(.secondary)
+            .textSelection(.enabled)
+        }
+      }
+    }
+    .fixedSize(horizontal: false, vertical: true)
+    .accessibilityElement(children: .combine)
+  }
+
+  /// A line in the shared table's words, its values shaped as the failure's sentence shapes them.
+  private func line(_ line: StandingNoticeParts.Line) -> String {
+    l.daemonLine(key: line.key, failure: line.failure)
+  }
+
+  /// A code with no words here is the daemon's English text, in that text's own direction.
+  private func direction(_ notice: ControlOutput.StandingNotice, _ words: StandingNoticeText.Words) -> LayoutDirection {
+    StandingNoticeText.isWorded(notice, words) ? l.layoutDirection : .leftToRight
+  }
+
+  private func keys(_ notices: [ControlOutput.StandingNotice]) -> [StandingNoticeKey] {
+    notices.map { StandingNoticeKey(session: session.id, notice: $0) }
+  }
+
+  private func announce(_ notice: ControlOutput.StandingNotice?) {
+    guard let notice else { return }
+    AccessibilityNotification.Announcement(StandingNoticeText.sentence(notice, StandingNoticeWords.of(l))).post()
+  }
+}
+
+/// The words `StandingNoticeText` looks things up with, in the interface's language.
+enum StandingNoticeWords {
+  static func of(_ l: Localizer) -> StandingNoticeText.Words {
+    StandingNoticeText.Words(failure: { error in l.message(error) }, words: { error in l.words(error) })
+  }
+}

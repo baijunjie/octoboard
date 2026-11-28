@@ -1,8 +1,8 @@
 # UI accessibility conventions
 
-How `packages/ui` is reached and understood by keyboard, screen reader, touch and in either reading direction: keyboard
-reach, focus, key handling, names and roles, announcements, target size, colour and text direction. The visual and
-interaction conventions are `docs/conventions/ui-standard.md`; what each view does is in `docs/product/`.
+How `packages/ui` and the iOS app are reached and understood by keyboard, screen reader, touch and in either reading
+direction: keyboard reach, focus, key handling, names and roles, announcements, target size, colour and text direction.
+The visual and interaction conventions are `docs/conventions/ui-standard.md`; what each view does is in `docs/product/`.
 
 ## General principles
 
@@ -17,9 +17,10 @@ interaction conventions are `docs/conventions/ui-standard.md`; what each view do
   The browser's `mousedown` default takes focus back, react-aria never hears of a cleanup's move, and passive effects of
   a synchronous commit run before a microtask.
 - **Nothing is told by colour alone**: a state that differs in colour also differs in glyph, shape or text.
-- **Every announcement or automatic focus move is built to a passing case in `docs/voiceover-cases.md`**, matched on
-  every item of "What \"matches a case\" means" and named in the plan before building; a status case plus a focus case
-  do not cover the pair's timing. If none can be matched, tell the user before building.
+- **Every announcement or automatic focus move in `packages/ui` is built to a passing case in
+  `docs/voiceover-cases.md`**, matched on every item of "What \"matches a case\" means" and named in the plan before
+  building; a status case plus a focus case do not cover the pair's timing. If none can be matched, tell the user before
+  building. The iOS app's announcements and focus moves have no case requirement yet, since no iOS cases are recorded.
 
 ## Keyboard
 
@@ -168,6 +169,10 @@ interaction conventions are `docs/conventions/ui-standard.md`; what each view do
 - **Every control has an accessible name**: its visible text, or an `aria-label` when it has none. An icon beside a
   name is `aria-hidden` (lucide adds it; a slot taking a caller's icon types it `LucideIcon`); an icon that alone
   carries a meaning is a named `role="img"`.
+- **In the iOS app every text field names itself with its label**: each `TextField`, `SecureField` and UIKit text view in a
+  representable takes `fieldName(_:)` with the label it shows or its section names, since it is given only its
+  placeholder, which goes once it holds text; a label drawn beside the field (not a section header) is then hidden from VoiceOver, so the name
+  is not read twice (`LabelledField`).
 - **A control with visible text and a name of its own has the visible text in the name verbatim, numbers included**
   (WCAG 2.5.3), checked against every state the text has; the one accepted exception is a shortcut's key caps as its
   edit button.
@@ -234,14 +239,20 @@ interaction conventions are `docs/conventions/ui-standard.md`; what each view do
 
 ## Pointer target size
 
-- **A control's pointer target is at least 24 by 24 CSS pixels** (WCAG 2.5.8). Compact actions use the wrapper
-  `Button`'s `size="xs"` (24px, icon-only a 24px square), never per-call sizing.
+- **A control's pointer target is at least 24 by 24 CSS pixels** (WCAG 2.5.8), and in the iOS app at least 44 by 44 pt,
+  with the hit area extended rather than the drawing (`touchTarget()`). A hit area never reaches past its container (a
+  scroll view, a list row or an enclosing view clips hit testing), so the container itself is 44 pt where its controls
+  must be. Compact actions use the wrapper `Button`'s `size="xs"` (24px, icon-only a 24px square), never per-call
+  sizing.
 - **Row icon buttons share `--row-control-size` and `--row-control-gap`** (`styles/layout.css`) through `RowIconGroup`
   and `RowIconSlot`, never a local offset or the text row's gap.
 - **Where the drawing must stay under 24, extend the target, not the drawing**: an absolutely positioned `::after` with
   a negative inset. A mark whose tap opens a touch popover is held to 24 on a coarse pointer through `.touch-target`.
-- **A mark that only opens a tooltip with a mouse, and a mark in running text, are not held to the floor**; a control
-  sized in units of something else (the diff's separators, in code lines) is checked whenever that unit changes.
+- **A mark that only opens a tooltip with a mouse, and a mark or an inline control in running text, are not held to the
+  floor** (WCAG 2.5.8's inline exception: a target bounded by the line height of the text around it); a control sized
+  in units of something else (the diff's separators, in code lines) is checked whenever that unit changes.
+- **The system's `PasteButton` in the iOS composer is an accepted exception** (41 by 34 pt): it draws outside the app
+  and does not grow with a frame, and a button of the app's own would ask for paste permission on every tap.
 
 ## Not by colour alone
 
@@ -267,8 +278,9 @@ interaction conventions are `docs/conventions/ui-standard.md`; what each view do
   tag or account name) takes `dir="auto"`.
 - **A value substituted into a sentence is isolated when it can carry left-to-right content**, such as any value the
   bullet above lists, a file name, a version, a number with a Latin unit, or a message from git or the system:
-  `<bdi dir="auto">` as React children, `isolate()` from `i18n/isolate.ts` in a plain string, at the point every value
-  of a kind passes through (`daemonMessage`). A number, date or time an `Intl` formatter wrote in the interface's
+  `<bdi dir="auto">` as React children, `isolate()` from `i18n/isolate.ts` in a plain string (in the iOS app
+  `Localizer.isolated`), at the point every value of a kind passes through (`daemonMessage`; in the iOS app
+  `Localizer.message`). A number, date or time an `Intl` formatter wrote in the interface's
   language needs none, since the formatter already orders it for that language; a string that is matched, sorted,
   keyed or a collection's `textValue` is never isolated, and a value in an element that carries a `dir` needs none.
   Native text the desktop shell or the Windows installer shows outside the interface (a Win32 message box, the

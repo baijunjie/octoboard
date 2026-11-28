@@ -4,8 +4,9 @@ While a session waits on the user, its agent shows a prompt in its conversation 
 of its own ask-the-user tool. The daemon reads that prompt off the agent's screen, publishes it to its clients as the
 session's `interaction`, and takes the user's answer from a client (`answer_interaction`), which it presses into the
 agent's conversation view key by key. A prompt it does not publish, and any prompt a client offers no form for, is answered in
-the session's conversation view as before. Octoboard's own window offers no answer form today: it answers in the conversation view, and
-shows the failure notice below.
+the session's conversation view as before. The desktop application's window and a browser offer no answer form today: they
+answer in the conversation view, and show the failure notice below. The iOS app answers from a card in its message view
+(see "In the iOS app" below).
 
 ## Which agents publish their prompts
 
@@ -134,6 +135,27 @@ Code prompt or question" in `docs/product/turns-hooks-do-not-report.md`).
   remembered to be beneath it, to *working* (see "Waiting for the answer" in `docs/product/session-requests.md`).
 - A prompt that was never published lowers the hand only as the agent's hook events do, as "The raised hand" in
   `docs/product/session-statuses.md` describes.
+
+## In the iOS app
+
+While a session's message view (see `docs/product/message-view.md`) shows and its agent waits on a published prompt,
+the prompt is a card in the message view, under the tool call its `call_id` names where the conversation holds that
+call, else at the end. The agent's own prompt stays in the conversation view meanwhile.
+
+- **A permission prompt's card** shows the call's title (the tool's name where it has none), cut at six lines until it
+  is opened, and the agent's description where it has one, then a field for the text a choice takes where one does,
+  and each published choice as a button.
+- **A questions card** offers each question's options, one or several as the question allows, and a field for a
+  written answer where the question takes one; its submit is available once every question has an answer, and
+  questions that can be dismissed have a button that declines them.
+- **While an answer is being pressed** the card's controls are unavailable, the button pressed showing that it is under
+  way. The card goes when the daemon withdraws the prompt, and at once on `interaction_not_waiting`.
+- **An answer that did not go through** — `interaction_answer_failed`, another refusal, or a dropped connection — is
+  told on the card, worded as the window's error alert words it, with the reason under its details, and said once by
+  VoiceOver; the prompt is then left to the conversation view, and the card offers to show it. The
+  `interaction_answer_failed` notice is not shown again in the composer.
+- **A prompt the app has no form for** — of a kind it does not know, or with nothing to choose — is a card saying to
+  answer it in the conversation view, with the button that shows the conversation view.
 
 ## Claude Code
 

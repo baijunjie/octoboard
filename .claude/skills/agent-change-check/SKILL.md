@@ -51,6 +51,7 @@ why.
   - `packages/ui/`
   - `apps/web/`
   - `apps/docs/`
+  - `apps/ios/` (SwiftUI)
 
 When "UI code" says "unspecified", judge from the content of this change. When this change adds UI code outside the
 listed paths, do not interrupt the review: dispatch as usual, and where `ui-checker` is not installed, do not dispatch it

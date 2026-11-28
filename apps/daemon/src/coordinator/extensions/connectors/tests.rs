@@ -12,8 +12,9 @@ use crate::protocol::{
 use crate::test_support::{app_state, code_of};
 
 /// The rules a connector's name, an environment variable's name, a header's name and a URL are
-/// held to are the table `testdata/connector_field_cases.json`, which the connector editor
-/// (`packages/ui/src/settings/extensions/connectorDraft.ts`) runs too.
+/// held to are the table `testdata/connector_field_cases.json`, which the desktop window's connector
+/// editor (`packages/ui/src/settings/extensions/connectorDraft.ts`) and the iOS app's
+/// (`apps/ios/Packages/OctoboardKit/Tests/OctoboardClientTests/ConnectorFieldCasesTests.swift`) run too.
 #[test]
 fn the_field_rules_are_the_shared_case_table() {
     let table: serde_json::Value = serde_json::from_str(include_str!(

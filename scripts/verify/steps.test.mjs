@@ -46,6 +46,16 @@ test("the daemon's node tests step matches every node test file the daemon track
   for (const file of tracked) assert.match(file, /^apps\/daemon\/src\/(?:.+\/)?[^/]+\.test\.mjs$/, `${file} is not matched by ${DAEMON_NODE_TESTS_GLOB}`);
 });
 
+test("an iOS change checks only the app, and a change to the UI's catalogs selects the app's checks", () => {
+  const ios = steps(["apps/ios/App/OctoboardApp.swift"]);
+  assert.deepEqual(ios.map((step) => step.label), ["identity check", "provider-neutral core", "registered writes", "ios lint", "ios script tests", "ios swift lint", "ios tests"]);
+  assert.deepEqual(ios.at(-1).cmd, ["pnpm", "--filter", "@octoboard/ios", "test"]);
+  assert.ok(ios.at(-1).heavy && !ios.slice(0, -1).some((step) => step.heavy));
+  assert.deepEqual(labels(["apps/ios/README.md"]), []);
+  for (const file of ["packages/ui/src/i18n/messages/de.ts", "packages/ui/src/providers/codex.ts"]) assert.ok(labels([file]).includes("ios tests"), file);
+  assert.ok(!labels(["packages/ui/src/App.tsx"]).includes("ios tests"));
+});
+
 test("web builds precede output tests", () => {
   const web = labels(["apps/web/app/app.vue"]);
   assert.ok(web.indexOf("web build") < web.indexOf("web tests"));
@@ -85,8 +95,8 @@ test("--full lists every consumer's steps, light steps before heavy ones", () =>
   const full = checkSteps({ mode: "full" });
   assert.deepEqual(full.map((step) => step.label), [
     "identity check", "provider-neutral core", "registered writes", "verify lint", "verify tests", "ui lint", "ui type check", "web lint", "web type check", "web locales", "docs lint",
-    "docs type check", "desktop lint", "desktop script tests", "daemon node tests", "rustfmt check", "ui tests", "web build", "web tests", "docs build", "docs tests", "rust clippy",
-    "rust tests",
+    "docs type check", "desktop lint", "desktop script tests", "daemon node tests", "rustfmt check", "ios lint", "ios script tests", "ios swift lint", "ui tests", "web build",
+    "web tests", "docs build", "docs tests", "rust clippy", "rust tests", "ios tests",
   ]);
   const firstHeavy = full.findIndex((step) => step.heavy);
   assert.ok(full.slice(firstHeavy).every((step) => step.heavy));

@@ -1,0 +1,467 @@
+import OctoboardClient
+import OctoboardProtocol
+import SwiftUI
+
+/// The dialogs of an existing session's actions that ask something: rename, archive, delete and unbind. Each is a
+/// route for `@Environment(\.sheets)`. The dialogs that change a running session (hand off, switch account, change
+/// model) are `SessionChangeDialogs`.
+enum SessionActionDialogs {
+  @MainActor
+  static func rename(client: DeviceClient, session: ControlOutput.Session) -> SheetRoute {
+    SheetRoute(id: "rename-session-\(session.id)") { RenameSessionSheet(client: client, requested: session) }
+  }
+
+  /// `inspection` is the answer of an inspection already made for this archive, so the sheet opens with it.
+  @MainActor
+  static func archive(
+    client: DeviceClient, session: ControlOutput.Session,
+    inspection: ControlOutput.Event.SessionBranchesInspected? = nil
+  ) -> SheetRoute {
+    SheetRoute(id: "archive-session-\(session.id)") {
+      ArchiveSessionSheet(client: client, requested: session, inspection: inspection)
+    }
+  }
+
+  @MainActor
+  static func delete(client: DeviceClient, session: ControlOutput.Session) -> SheetRoute {
+    SheetRoute(id: "delete-session-\(session.id)") { DeleteSessionSheet(client: client, requested: session) }
+  }
+
+  @MainActor
+  static func unbind(client: DeviceClient, session: ControlOutput.Session) -> SheetRoute {
+    SheetRoute(id: "unbind-session-\(session.id)") { UnbindSessionSheet(client: client, sessionID: session.id) }
+  }
+
+  @MainActor
+  static func deleteArchived(client: DeviceClient, scope: ArchiveScope) -> SheetRoute {
+    SheetRoute(id: "delete-archived") { DeleteArchivedSheet(client: client, scope: scope) }
+  }
+}
+
+/// Archiving a session from a control: at once when nothing would be lost, otherwise through the confirmation. Finding
+/// that out takes a round trip to the daemon (the bound branches and the processes), during which a repeated press is
+/// ignored.
+@MainActor
+enum SessionArchiveFlow {
+  private static var inspecting = Set<String>()
+
+  static func archive(
+    _ session: ControlOutput.Session, client: DeviceClient, sheets: SheetPresenter?, localizer l: Localizer
+  ) {
+    let live = client.store.sessions[session.id] ?? session
+    let holds = SessionHolds.of(client)
+    if SessionArchiving.asksFirst(sessions: client.store.sessions.values, session: live, holds: holds) {
+      sheets?.present(SessionActionDialogs.archive(client: client, session: session))
+      return
+    }
+    guard inspecting.insert(live.id).inserted else { return }
+    Task {
+      defer { inspecting.remove(live.id) }
+      let reply = try? await client.request(SessionActionRequests.inspectBranches([live.id], withProcesses: true))
+      let inspected: ControlOutput.Event.SessionBranchesInspected
+      if case .sessionBranchesInspected(let found)? = reply { inspected = found } else { inspected = .init(items: []) }
+      guard let now = client.store.sessions[live.id], now.status != .archived else { return }
+      if SessionArchiving.asksFirst(sessions: client.store.sessions.values, session: now, holds: holds)
+        || SessionArchiving.needsConfirmation(inspected)
+      {
+        sheets?.present(SessionActionDialogs.archive(client: client, session: now, inspection: inspected))
+      } else {
+        SessionSelection.send(SessionActionRequests.archive(now), client: client, localizer: l)
+      }
+    }
+  }
+}
+
+/// The sessions a confirmation lists, each under its agent's mark with its status.
+private struct SessionListRows: View {
+  let client: DeviceClient
+  let sessions: [ControlOutput.Session]
+  @Environment(\.localizer) private var l
+
+  var body: some View {
+    let statuses = client.store.statuses
+    ForEach(sessions, id: \.id) { session in
+      HStack(spacing: 8) {
+        StatusGlyph(statuses.shown(session))
+        AgentMark(agent: session.agent, provider: client.store.provider(session.agent))
+        Text(verbatim: SessionFormat.title(session)).lineLimit(1)
+        Spacer(minLength: 4)
+        Text(verbatim: l.shared(statuses.shown(session).labelKey)).font(.caption).foregroundStyle(.secondary)
+      }
+    }
+  }
+}
+
+/// What the answer of an inspection says over a set of sessions, asked afresh whenever the set changes, so that what
+/// joins the scope while a sheet is open is listed before it is taken.
+private struct InspectionKey: Equatable {
+  var ids: [String]
+}
+
+// MARK: - Rename
+
+private struct RenameSessionSheet: View {
+  let client: DeviceClient
+  let requested: ControlOutput.Session
+  @State private var title: String
+  @State private var attempted = false
+  @State private var waiting = false
+  @Environment(\.sheets) private var sheets
+  @Environment(\.localizer) private var l
+
+  init(client: DeviceClient, requested: ControlOutput.Session) {
+    self.client = client
+    self.requested = requested
+    _title = State(initialValue: requested.title)
+  }
+
+  var body: some View {
+    let session = client.store.sessions[requested.id]
+    NavigationStack {
+      Form {
+        Section {
+          LockableText(text: $title, locked: waiting) { field in
+            TextField(l.shared("dialog.rename.nameExample"), text: field)
+              .fieldName(l.shared("dialog.rename.field"))
+              .submitLabel(.done)
+              .onSubmit(save)
+          }
+        } header: {
+          Text(verbatim: l.shared("dialog.rename.field"))
+        } footer: {
+          if attempted && !RenameForm.accepts(title) {
+            Text(verbatim: l.shared("dialog.rename.titleRequired")).foregroundStyle(.red)
+          }
+        }
+      }
+      .navigationTitle(Text(verbatim: l.shared("dialog.rename.title")))
+      #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+      #endif
+      .toolbar {
+        ToolbarItem(placement: .cancellationAction) {
+          Button(l.shared("common.cancel")) { sheets?.dismiss() }
+        }
+        ToolbarItem(placement: .confirmationAction) {
+          Button(action: save) {
+            Text(verbatim: l.shared("common.save")).pendingLabel(waiting)
+          }
+        }
+      }
+    }
+    // A session deleted from elsewhere leaves nothing to rename.
+    .onChange(of: session == nil) { _, gone in if gone { sheets?.dismiss() } }
+  }
+
+  private func save() {
+    guard !waiting else { return }
+    attempted = true
+    guard let request = SessionActionRequests.rename(requested, title: title) else { return }
+    waiting = true
+    Task {
+      await client.performAndWait(request.body, failureTitle: l.shared(request.failureTitleKey), keepTitle: true)
+      sheets?.dismiss()
+    }
+  }
+}
+
+// MARK: - Archive
+
+private struct ArchiveSessionSheet: View {
+  let client: DeviceClient
+  let requested: ControlOutput.Session
+  @State private var cleanup: BranchCleanup
+  @State private var stopping: ProcessStopping
+  @State private var answeredFor: [String]?
+  @Environment(\.localizer) private var l
+
+  init(
+    client: DeviceClient, requested: ControlOutput.Session, inspection: ControlOutput.Event.SessionBranchesInspected?
+  ) {
+    self.client = client
+    self.requested = requested
+    let store = client.store
+    _cleanup = State(initialValue: BranchCleanup(items: inspection?.items ?? []))
+    _stopping = State(
+      initialValue: ProcessStopping(
+        trees: inspection?.processes ?? [], isConsoleSession: { store.sessions[$0]?.kind == .console }))
+    _answeredFor = State(initialValue: inspection == nil ? nil : [requested.id])
+  }
+
+  var body: some View {
+    let store = client.store
+    let session = store.sessions[requested.id] ?? requested
+    let withIt = SessionRules.archivedWith(Array(store.sessions.values), owner: requested.id, statuses: store.statuses)
+    let ids = [session.id] + withIt.map(\.id)
+    ConfirmSheet(
+      title: l.shared("dialog.archiveSession.title"),
+      subject: l.shared("dialog.archiveSession.subject", l.isolated(SessionFormat.title(session))),
+      message: l.shared(
+        SessionStatuses.hasBackgroundTasks(session)
+          ? "dialog.archiveSession.messageBackground" : "dialog.archiveSession.message"),
+      confirmLabel: l.shared(cleanup.forcing ? "dialog.archiveSession.confirmDelete" : "dialog.archiveSession.confirm"),
+      destructive: cleanup.forcing, holding: answeredFor?.sorted() != ids.sorted()
+    ) {
+      if !withIt.isEmpty {
+        Section(l.shared("dialog.archiveSession.boundHeading", l.number(withIt.count))) {
+          SessionListRows(client: client, sessions: withIt)
+        }
+      }
+      if cleanup.offered {
+        Section(l.shared("dialog.archiveSession.branchesHeading")) {
+          BranchChoices(cleanup: $cleanup)
+        }
+      }
+      if !stopping.trees.isEmpty {
+        Section(l.shared("dialog.archiveSession.processesHeading")) {
+          ProcessChoices(stopping: $stopping)
+        }
+      }
+    } onConfirm: {
+      let request = SessionActionRequests.archive(session, cleanup: cleanup, processes: stopping)
+      await client.performAndWait(request.body, failureTitle: l.shared(request.failureTitleKey), keepTitle: true)
+      // A refusal shows through the error center: the sheet closes either way.
+      return true
+    }
+    .task(id: InspectionKey(ids: ids.sorted())) { await inspect(ids.sorted()) }
+  }
+
+  /// Asks what archiving `ids` would find, unless the answer in hand is for exactly these sessions.
+  private func inspect(_ ids: [String]) async {
+    guard answeredFor?.sorted() != ids else { return }
+    let store = client.store
+    // A failed inspection grants no extra permission, and leaves the processes listed before it.
+    guard
+      case .sessionBranchesInspected(let found)? = try? await client.request(
+        SessionActionRequests.inspectBranches(ids, withProcesses: true))
+    else {
+      answeredFor = ids
+      cleanup.update(items: [])
+      return
+    }
+    cleanup.update(items: found.items)
+    stopping.update(trees: found.processes ?? [], isConsoleSession: { store.sessions[$0]?.kind == .console })
+    answeredFor = ids
+  }
+}
+
+/// The two choices over the branches and worktrees an archive or a deletion leaves, each as a switch with its note and
+/// the items it covers.
+struct BranchChoices: View {
+  @Binding var cleanup: BranchCleanup
+  @Environment(\.localizer) private var l
+
+  var body: some View {
+    if !cleanup.forcible.isEmpty {
+      Toggle(isOn: $cleanup.forceRemove) { Text(verbatim: l.app("sessionMenu.forceBranches")) }
+      Text(verbatim: l.app("sessionMenu.forceBranchesNote")).font(.footnote).foregroundStyle(.secondary)
+      BranchItems(items: cleanup.forcible)
+    }
+    if !cleanup.locked.isEmpty {
+      Toggle(isOn: $cleanup.removeLocked) { Text(verbatim: l.app("sessionMenu.removeLocked")) }
+      Text(verbatim: l.app("sessionMenu.removeLockedNote")).font(.footnote).foregroundStyle(.secondary)
+      BranchItems(items: cleanup.locked)
+    }
+  }
+}
+
+private struct BranchItems: View {
+  let items: [ControlOutput.SessionBranchItem]
+
+  var body: some View {
+    ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+      let path = item.path.map { WirePath.displayed($0) }
+      let branch = item.branch.map { WirePath.displayed($0) }
+      Label {
+        Text(verbatim: [path, branch].compactMap { $0 }.joined(separator: " "))
+          .font(.footnote.monospaced())
+          .lineLimit(2)
+          .truncationMode(.middle)
+      } icon: {
+        Image(systemName: item.kind == .worktree ? "folder" : "arrow.triangle.branch").foregroundStyle(.secondary)
+      }
+    }
+  }
+}
+
+/// The processes an archive stops, each a switch that is on while it is stopped; one the daemon says cannot be kept,
+/// and a console session's, stay on and say why.
+private struct ProcessChoices: View {
+  @Binding var stopping: ProcessStopping
+  @Environment(\.localizer) private var l
+
+  var body: some View {
+    if !stopping.keepable.isEmpty {
+      Text(verbatim: l.shared("dialog.archiveSession.processesStopLead")).font(.footnote).foregroundStyle(.secondary)
+      ForEach(stopping.keepable, id: \.id) { tree in
+        Toggle(
+          isOn: Binding(get: { !stopping.isKept(tree) }, set: { stopping.setKept(tree, !$0) })
+        ) {
+          ProcessLabel(tree: tree)
+        }
+      }
+    }
+    ForEach(stopping.unkeepable, id: \.id) { tree in
+      VStack(alignment: .leading, spacing: 2) {
+        Toggle(isOn: .constant(true)) { ProcessLabel(tree: tree) }.disabled(true)
+        Text(verbatim: l.shared(ProcessStopping.unkeepableMessageKey(tree))).font(.footnote).foregroundStyle(.secondary)
+      }
+    }
+    if !stopping.always.isEmpty {
+      Text(verbatim: l.shared("dialog.archiveSession.processesConsoleLead")).font(.footnote).foregroundStyle(.secondary)
+      ForEach(stopping.always, id: \.id) { tree in ProcessLabel(tree: tree) }
+    }
+  }
+}
+
+private struct ProcessLabel: View {
+  let tree: ControlOutput.ProcessTree
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 2) {
+      Text(verbatim: tree.command.isEmpty ? tree.id : tree.command).font(.footnote.monospaced()).lineLimit(2)
+      if let cwd = tree.cwd {
+        Text(verbatim: WirePath.displayed(cwd)).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+          .truncationMode(.head)
+      }
+    }
+  }
+}
+
+// MARK: - Delete
+
+/// What a deletion of a set of sessions offers once the daemon has inspected it: the bound branches and worktrees to
+/// force, and, while the agent has records of them, the choice of also moving those to the Trash. Asked afresh
+/// whenever the set changes; a failed inspection offers nothing extra, and leaves the Trash choice available.
+@MainActor
+@Observable
+final class SessionDeletionOptions {
+  var cleanup = BranchCleanup(items: [])
+  var records: ControlOutput.SessionRecordPresence = .unknown
+  var trash = false
+  private(set) var inspectedFor: [String]?
+
+  /// Whether the Trash choice is shown.
+  var canTrash: Bool { records != .absent }
+  /// Whether the records go to the Trash too: the choice is made and the agent has records.
+  var movesRecords: Bool { canTrash && trash }
+
+  func isHolding(_ ids: [String]) -> Bool { inspectedFor?.sorted() != ids.sorted() }
+
+  func inspect(client: DeviceClient, ids: [String]) async {
+    async let branches = try? client.request(SessionActionRequests.inspectBranches(ids, withProcesses: false))
+    async let presence = try? client.request(SessionActionRequests.inspectRecords(ids))
+    if case .sessionBranchesInspected(let found)? = await branches {
+      cleanup.update(items: found.items)
+    } else {
+      cleanup.update(items: [])
+    }
+    if case .sessionRecordsInspected(let found)? = await presence {
+      records = found.presence
+    } else {
+      records = .unknown
+    }
+    inspectedFor = ids
+  }
+}
+
+/// A string of the Trash choice, worded for the daemon's machine (its Trash or its Recycle Bin): the choice's label or
+/// its `note`, for a deletion of one session or of `many`.
+@MainActor
+func sessionTrashString(note: Bool, many: Bool, store: DeviceStore, _ l: Localizer) -> String {
+  let host = store.host?.trash == .recycleBin ? "recycleBin" : "trash"
+  return l.app("sessionMenu.trashRecords\(many ? "Many" : "")\(note ? "Note" : "").\(host)")
+}
+
+/// The choices of a deletion: the branches and worktrees to force, and moving the agent's records to the Trash.
+struct DeletionChoices: View {
+  let client: DeviceClient
+  @Bindable var options: SessionDeletionOptions
+  /// Whether the deletion covers several sessions, which words the Trash choice in the plural.
+  var many = false
+  @Environment(\.localizer) private var l
+
+  var body: some View {
+    if options.cleanup.offered {
+      Section(l.shared("dialog.archiveSession.branchesHeading")) { BranchChoices(cleanup: $options.cleanup) }
+    }
+    if options.canTrash {
+      ConfirmationOption(
+        label: sessionTrashString(note: false, many: many, store: client.store, l),
+        note: sessionTrashString(note: true, many: many, store: client.store, l), isOn: $options.trash)
+    }
+  }
+}
+
+private struct DeleteSessionSheet: View {
+  let client: DeviceClient
+  let requested: ControlOutput.Session
+  @State private var options = SessionDeletionOptions()
+  @Environment(\.localizer) private var l
+
+  var body: some View {
+    let store = client.store
+    let session = store.sessions[requested.id] ?? requested
+    let withIt = SessionRules.boundArchived(Array(store.sessions.values), owner: requested.id)
+    let ids = [session.id] + withIt.map(\.id)
+    ConfirmSheet(
+      title: l.shared("dialog.deleteSession.title"),
+      subject: l.shared("dialog.deleteSession.subject", l.isolated(SessionFormat.title(session))),
+      message: l.shared("dialog.deleteSession.message"),
+      confirmLabel: l.shared(
+        options.movesRecords || options.cleanup.forcing ? "dialog.deleteSession.confirmAll" : "common.delete"),
+      destructive: true, holding: options.isHolding(ids)
+    ) {
+      if !withIt.isEmpty {
+        Section(l.shared("dialog.deleteSession.bound", withIt.count)) {
+          SessionListRows(client: client, sessions: withIt)
+        }
+      }
+      DeletionChoices(client: client, options: options, many: !withIt.isEmpty)
+    } onConfirm: {
+      let request = SessionActionRequests.delete(session, trashRecords: options.movesRecords, cleanup: options.cleanup)
+      await client.performAndWait(request.body, failureTitle: l.shared(request.failureTitleKey), keepTitle: true)
+      // A refusal shows through the error center: the sheet closes either way.
+      return true
+    }
+    .task(id: InspectionKey(ids: ids.sorted())) { await options.inspect(client: client, ids: ids.sorted()) }
+  }
+}
+
+// MARK: - Unbind
+
+private struct UnbindSessionSheet: View {
+  let client: DeviceClient
+  let sessionID: String
+  @State private var releasing = false
+  @Environment(\.sheets) private var sheets
+  @Environment(\.localizer) private var l
+
+  var body: some View {
+    let session = client.store.sessions[sessionID]
+    let owner = session?.boundTo.flatMap { client.store.sessions[$0] }
+    // The release itself clears the binding, which must not read as the session having gone.
+    let gone = !releasing && (session == nil || owner == nil || session?.status == .archived)
+    Group {
+      if let session, let owner {
+        ConfirmSheet(
+          title: l.shared("dialog.unbindSession.title"),
+          subject: l.shared(
+            "dialog.unbindSession.subject", l.isolated(SessionFormat.title(session)),
+            l.isolated(SessionFormat.title(owner))),
+          message: l.shared("dialog.unbindSession.answersToYouUntilBound"),
+          confirmLabel: l.shared("dialog.unbindSession.confirm")
+        ) {
+          Section { Text(verbatim: l.shared("dialog.unbindSession.consequence")).font(.footnote) }
+        } onConfirm: {
+          releasing = true
+          let request = SessionActionRequests.unbind(session)
+          await client.performAndWait(request.body, failureTitle: l.shared(request.failureTitleKey), keepTitle: true)
+          // A refusal shows through the error center: the sheet closes either way.
+          return true
+        }
+      }
+    }
+    .onChange(of: gone, initial: true) { _, gone in if gone { sheets?.dismiss() } }
+  }
+}

@@ -54,7 +54,13 @@ directory, `hooks/`, `lib/`) runs as the `verify` package's tests.
    files beside the JavaScript it compiles in and an agent's CLI loads in its own process (an extension, a plugin),
    `node --test apps/daemon/src/**/*.test.mjs`: a light step, since each takes about a second and builds nothing, so a
    quick run keeps it; `steps.test.mjs` fails when the daemon tracks a node test the pattern does not match. The docs package's steps are lint, type check,
-   build and tests, in that order. Light steps run first and heavy ones (UI tests, Rust builds and tests, the website
+   build and tests, in that order. The iOS app's (`apps/ios`) are the lint of its scripts, their tests, the
+   Swift lint and the app's tests, which build it and run on a simulator; its scripts fail, naming what to install, on a
+   machine without Xcode or XcodeGen. The iOS app is selected by its own files and by the UI modules it generates its
+   strings, daemon failure wording, brand assets and code theme from (the catalogs, the provider modules, the daemon
+   codes' module, the viewer's palette and image types, the UI's manifest) and by the modules its settings search
+   parity test executes, the desktop scripts' language mapping, the desktop application's icon, and the protocol schema (`contracts/`), which its wire types are
+   generated from. Light steps run first and heavy ones (UI tests, Rust builds and tests, the website
    and docs builds) last, and a failure stops the run. The website build runs before its SEO tests, and the docs build
    before the docs tests, which read the generated output. `--release` runs the application checks: application lint,
    production UI type check, application UI tests, desktop script tests, the daemon's node tests, rustfmt, clippy, Rust tests and the Windows
@@ -97,8 +103,9 @@ directory, `hooks/`, `lib/`) runs as the `verify` package's tests.
    `OCTOBOARD_HEAVY_STALL_SECONDS` (environment, else `.env.local`) sets another window. The shared compiler
    cache's server (`sccache`), which a build may start inside its group, and the compilers it runs are never
    counted or ended.
-6. **Quick mode** (`quick.mjs`, `--quick`). The normal plan without builds and without the two full test suites (nor the
-   website and docs tests, which need their builds); UI and Rust tests narrow to what the changes reach (`vitest
+6. **Quick mode** (`quick.mjs`, `--quick`). The normal plan without builds and without the full test suites (nor the
+   website and docs tests, which need their builds, nor the iOS app's tests, which build the app and run on a
+   simulator); UI and Rust tests narrow to what the changes reach (`vitest
    related`, and cargo module filters), falling back to a full suite where the reach cannot be traced. A file outside
    the UI package runs the UI tests that read it (`UI_READERS`), and Markdown a crate reads runs the reading modules'
    tests (`RUST_MARKDOWN_READERS`). A run that needs one crate keeps `--workspace` and selects that crate's test targets
@@ -328,7 +335,9 @@ retention and timing measurements are documented in the [Rust cache module](../.
   `--release-group frontend|native|windows`, `--quick`, `--fresh`.
 - `scope.mjs`: `RULES`, `planScope`, `matchingRules`. `steps.mjs`: `checkSteps`. `quick.mjs`: `quickSteps`.
 - `ui-imports.mjs`: `importsFromUi` gives the UI package's files that the sources under a directory import, directly or
-  through the package's own relative imports; `scope.mjs` builds the website's and the docs' lists from it. An import
+  through the package's own relative imports; `scope.mjs` builds the website's and the docs' lists from it.
+  `uiImportClosure` gives the same for given UI entry modules and the entries themselves, for a script that executes
+  them (the iOS app's settings search parity test, `IOS_SETTINGS_SEARCH` in `scope.mjs`). An import
   that lands in the UI package and cannot be resolved to a file there, or an `exports` entry it does not interpret,
   throws, naming the specifier and its importer, rather than leaving the modules behind it out of scope.
 - `changes.mjs`: `chooseBase`, `resolveBase`, `resolveLocalTargetBase`, `remoteTargetBase` (the one

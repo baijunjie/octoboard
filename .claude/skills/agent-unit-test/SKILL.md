@@ -35,10 +35,14 @@ write each out separately.
 | `apps/web` | node:test (run with `--experimental-strip-types`) | `apps/web/test/` | `<path>/<name>.ts` → `test/<name>.test.ts` | None | `pnpm --filter @octoboard/web test` | `node --experimental-strip-types --test <file>` | None |
 | `apps/docs` | node:test (run with `--experimental-strip-types`) | None | `<path>/<name>.ts` → `<path>/<name>.test.ts` (beside the source; `buildOutput.test.ts` and `webParity.test.ts` sit at the package root and test the built site and the copies of website logic) | `*TestSupport.ts` beside the tests that use it (`moduleTestSupport.ts`) | `pnpm --filter @octoboard/docs test` | `node --experimental-strip-types --test <file>` in `apps/docs` | None |
 | `scripts/` (repository root) | node:test | None | `scripts/<path>/<name>.mjs` → `scripts/<path>/<name>.test.mjs` | None | `node --test 'scripts/**/*.test.mjs'` | `node --test <file>` | None |
+| `apps/ios` Swift (the `OctoboardKit` package and the app target) | Swift Testing | `apps/ios/Packages/OctoboardKit/Tests/` (one folder per target) and `apps/ios/AppTests/` | `Tests/<Target>Tests/<Topic>Tests.swift` (a topic per file, not a mirror of one source file); app target: `AppTests/<Topic>Tests.swift` | `*TestSupport.swift` beside the tests that use it (`ConfigurationTestSupport.swift`, `FilesTestSupport.swift`, `SessionTestSupport.swift`); the doubles `ScriptedLink` and `ProtocolFixtures` in `apps/ios/Packages/OctoboardKit/Sources/OctoboardClient/`; fixtures in `Tests/OctoboardProtocolTests/Fixtures/` | `pnpm --filter @octoboard/ios test` (simulator: app and package targets); `pnpm --filter @octoboard/ios test:packages` (the packages, on the host) | `pnpm --filter @octoboard/ios test -only-testing:<test target>/<suite>` (`OctoboardTests` for `AppTests/`, else the package target's name, e.g. `OctoboardTransportTests`); `pnpm --filter @octoboard/ios test:packages --filter <suite>` | None |
+| `apps/ios` scripts | node:test | None | `scripts/<name>.mjs` → `scripts/<name>.test.mjs` | None | `pnpm --filter @octoboard/ios test:scripts` | `node --test <file>` in `apps/ios` | None |
+
+The XCUITests (`apps/ios/UITests`, `pnpm --filter @octoboard/ios test:ui`) are left out of this table.
 
 - What to do with existing tests that sit in the same directory as the source (those placed by a language convention
-  excepted): option ③, new and old tests both go next to the source (every scope but `apps/web`, which has no such
-  tests: None).
+  excepted): option ③, new and old tests both go next to the source (every scope but `apps/web` and `apps/ios` Swift,
+  which have no such tests: None).
 - Languages whose tests are placed by language convention: Rust (the `#[cfg(test)] mod tests` module in the source
   file, and the `tests.rs` / `tests/` submodule files beside a module, as `apps/daemon` already does).
 - Tests that depend on time (every scope; mandatory for every test): a test's outcome must not depend on how fast the

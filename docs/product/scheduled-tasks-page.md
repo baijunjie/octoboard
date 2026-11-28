@@ -290,3 +290,37 @@ know leaves out the line saying how it ended (see `docs/product/values-a-newer-d
   row's ⋮ "Actions for scheduled task Nightly backup check".
 - **Focus mode's shortcuts do nothing** while the page shows (see "The focus mode shortcuts" in
   `docs/product/focus-mode.md`).
+
+## In the iOS app
+
+The iOS app has the page as a sheet over a device, opened from the sidebar's foot, with the tasks as a list, a task's
+header, Settings and Run history on a pushed screen, and a new task's form on a screen of its own. Against a daemon
+that sends them it shows and saves everything above, with these differences:
+
+- **The Running mark** is a small spinner after the task's name in the list, read as part of the row's description,
+  and a **Running** badge beside the name in the header.
+- **The form's cards are the form's groups**: Session (with the switches of the Advanced section), **Archive sessions
+  automatically** as a group of its own after it, then **Script**, then Schedule. The script's text, file path and
+  arguments are plain multi-line fields in a monospaced face, read left to right once they hold text; the Timeout is a
+  number with a stepper and its unit chosen below it. Save and Revert are the screen's toolbar buttons rather than a
+  pinned bar, and a problem is said under its field from a pressed Save on, focus moving to the prompt where it is the
+  first, and VoiceOver announcing any other.
+- **The schedule's group** has an Every year schedule's **Month** chosen from a menu and its **Day** a number with a
+  stepper going up to the most days the month ever has; **Catch up missed runs**, a menu, is a group of its own after
+  it, with its description under it, and is not shown for Manual only.
+- **A save sends only the parts changed**, as above: a task's script step, automatic archiving and catch-up window,
+  which the form shows whether or not they are edited, are sent only where they were, so saving another part never
+  clears or rewrites them.
+- **Run history** shows a run's script outcome as above, the **Script output** (or **Why it could not start**)
+  disclosure holding each stream in a block of its own that scrolls within itself past a fixed height, with a **Copy**
+  button under it.
+- **Against a daemon released before the script step** (0.1.0-beta.9 and earlier), which would take a task's script and
+  archiving switch and drop them without a word, the form has neither the Archive sessions automatically switch nor
+  the Script group, so a task cannot be saved there as gated on a script; a task reads as having no script and not
+  archiving its sessions, and is never Running from a script.
+- **Against a daemon released before the catch-up window** (0.1.0-beta.9 and earlier, the same daemons that lack the
+  script step), which makes up a missed run up to 24 hours old whatever the task says and would drop a window sent to
+  it without a word, the form has no Catch up missed runs, and no window is ever sent.
+- **A session's request to create or change a task** shows a file script's path as the form does and each argument on
+  a line of its own, outlined, so an argument holding spaces or a line break, or an empty one, shows where it begins
+  and ends.

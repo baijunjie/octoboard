@@ -3,8 +3,10 @@
 The visual and interaction bar `packages/ui` is held to, as the user confirmed it. Accessibility is
 `docs/conventions/ui-accessibility.md`; UI copy is the `knowledge-i18n-copy` skill, and where the two disagree this
 standard wins: a name referenced within copy takes an `InlineReference`, never the skill's quotation marks. The
-documentation site (`apps/docs/`) is bound by only part of it, as `docs/conventions/docs-site.md` sets out. What each
-view shows and does is in `docs/product/`; a component's own design is in its doc comment.
+documentation site (`apps/docs/`) is bound by only part of it, as `docs/conventions/docs-site.md` sets out. The iOS
+app (`apps/ios/`) is bound by what its "Controls", "Errors" and "Motion" rules ask, carried out with its own views; the
+components, classes, tokens and attributes they name are `packages/ui`'s. What each view shows and does is in
+`docs/product/`; a component's own design is in its doc comment.
 
 ## General principles
 
@@ -219,7 +221,8 @@ showing one piece of content in a modal layer (the file viewer) keeps that conte
 - **Within a Settings page, switching between views of the page is the underline tab strip** (`AgentTabList`,
   `TextTabStrip` with `underline="hairline"`), never a segmented control, with the page's actions as icon buttons in the
   strip's `trailing`; so are tabs inside a dialog's frame, which keep the strip's hairline without adding a gap of
-  their own above or below it. The filled strip is only the Settings dialog's own sections at narrow widths.
+  their own above or below it. The filled strip is only the Settings dialog's own sections at narrow widths. In the iOS
+  app the views of a page are switched by the system's segmented control.
 
 ### Menus
 
@@ -280,8 +283,9 @@ Where an error or a warning is shown follows from how it arises, not from the sc
 
 - **A notice that says a protection is not in force, or names a step the user must take, is acknowledged**
   (`acknowledgedNotice`), never a timed toast; a notice that only informs may be a toast.
-- **A condition of a running session that lasts (a standing notice) is shown in that session's terminal banner, never
-  as a toast or an alert to acknowledge**: the record keeps it, so a window that connects later shows it too; the
+- **A condition of a running session that lasts (a standing notice) is shown in that session's banner, over its
+  conversation view (and over its message view in a client that offers one), never as a toast or an alert to
+  acknowledge**: the record keeps it, so a window that connects later shows it too; the
   banner's × hides it in this window only, and it goes when the daemon withdraws it.
 - **A refusal the window could have foreseen is prevented, not alerted**: the confirm or submit is disabled while the
   state holds, the reason standing where the action is (an Alert under the choice, a `FieldError`, or a consequence

@@ -68,6 +68,42 @@ test("refreshes the protocol snapshot to the current schema files and their gene
   assert.deepEqual(JSON.parse(readFileSync(path.join(snapshot, "release.json"), "utf8")), { version: "0.1.0-beta.2", generation: 3 });
 });
 
+test("the first release of a generation refreshes the iOS app's protocol baseline to its output schemas, a later one adds its own under later/", (t) => {
+  const { root } = fixture(t);
+  const baseline = path.join(root, "apps/ios/protocol-baseline");
+  mkdirSync(baseline, { recursive: true });
+  writeFileSync(path.join(baseline, "stale-output.schema.json"), "{}\n");
+  // The previous release carried generation 2, the schema states 3.
+  assert.equal(refreshProtocolSnapshot(root, "0.1.0-beta.2"), true);
+  assert.deepEqual(readdirSync(baseline).sort(), ["release.json", "terminal-output.schema.json"]);
+  assert.equal(readFileSync(path.join(baseline, "terminal-output.schema.json"), "utf8"), readFileSync(path.join(root, "contracts/protocol/terminal-output.schema.json"), "utf8"));
+  assert.deepEqual(JSON.parse(readFileSync(path.join(baseline, "release.json"), "utf8")), { version: "0.1.0-beta.2", generation: 3 });
+  // The next release of generation 3 leaves the baseline at the first and adds its own snapshot beside it.
+  assert.equal(refreshProtocolSnapshot(root, "0.1.0-beta.3"), false);
+  assert.deepEqual(JSON.parse(readFileSync(path.join(baseline, "release.json"), "utf8")), { version: "0.1.0-beta.2", generation: 3 });
+  assert.deepEqual(JSON.parse(readFileSync(path.join(root, "contracts/protocol/released/release.json"), "utf8")), { version: "0.1.0-beta.3", generation: 3 });
+  const later = path.join(baseline, "later/0.1.0-beta.3");
+  assert.deepEqual(readdirSync(later).sort(), ["release.json", "terminal-output.schema.json"]);
+  assert.deepEqual(JSON.parse(readFileSync(path.join(later, "release.json"), "utf8")), { version: "0.1.0-beta.3", generation: 3 });
+  // The first release of the next generation becomes the baseline and drops the later snapshots of the one before.
+  for (const name of ["control-input.schema.json", "terminal-output.schema.json"]) {
+    const file = path.join(root, "contracts/protocol", name);
+    const schema = JSON.parse(readFileSync(file, "utf8"));
+    schema["x-octoboard-protocol"].generation = 4;
+    writeFileSync(file, `${JSON.stringify(schema)}\n`);
+  }
+  assert.equal(refreshProtocolSnapshot(root, "0.2.0-beta.1"), true);
+  assert.deepEqual(JSON.parse(readFileSync(path.join(baseline, "release.json"), "utf8")), { version: "0.2.0-beta.1", generation: 4 });
+  assert.equal(existsSync(path.join(baseline, "later")), false);
+});
+
+test("a release with no earlier snapshot is the first of its generation", (t) => {
+  const { root } = fixture(t);
+  rmSync(path.join(root, "contracts/protocol/released"), { recursive: true });
+  assert.equal(refreshProtocolSnapshot(root, "0.1.0-beta.2"), true);
+  assert.deepEqual(JSON.parse(readFileSync(path.join(root, "apps/ios/protocol-baseline/release.json"), "utf8")), { version: "0.1.0-beta.2", generation: 3 });
+});
+
 test("refuses to snapshot schema files that state no single generation, or none", (t) => {
   const { root } = fixture(t);
   writeFileSync(path.join(root, "contracts/protocol/terminal-output.schema.json"), '{"x-octoboard-protocol":{"generation":4}}\n');
@@ -141,6 +177,18 @@ test("requires one explicit version and one nonempty source of release notes", (
   }
 });
 
+test("a later release of the generation commits its iOS baseline snapshot under later/", (t) => {
+  const { root, git, options } = fixture(t);
+  // The last release already carried generation 3.
+  writeFileSync(path.join(root, "contracts/protocol/released/release.json"), '{\n  "version": "0.1.0-beta.1",\n  "generation": 3\n}\n');
+  git("commit", "-qam", "chore: release generation 3");
+  releaseDesktop(options);
+  const changed = git("show", "--name-only", "--format=", "HEAD").split("\n");
+  assert.ok(changed.includes("apps/ios/protocol-baseline/later/0.1.0-beta.2/release.json"));
+  assert.ok(changed.includes("apps/ios/protocol-baseline/later/0.1.0-beta.2/terminal-output.schema.json"));
+  assert.ok(!changed.includes("apps/ios/protocol-baseline/release.json"));
+});
+
 test("dry-run leaves the files, refs and remote unchanged", (t) => {
   const { git, calls, options } = fixture(t);
   const before = git("show-ref");
@@ -157,7 +205,8 @@ test("publishes one version commit and an annotated tag atomically, keeping hook
   assert.equal(git("rev-list", "--count", "HEAD"), "2");
   // The one version commit carries the refreshed protocol snapshot with the version files.
   assert.deepEqual(git("show", "--name-only", "--format=", "HEAD").split("\n").sort(), [
-    "Cargo.lock", "Cargo.toml", "apps/desktop/package.json", "contracts/protocol/released/control-input.schema.json", "contracts/protocol/released/release.json", "contracts/protocol/released/terminal-output.schema.json",
+    "Cargo.lock", "Cargo.toml", "apps/desktop/package.json", "apps/ios/protocol-baseline/release.json", "apps/ios/protocol-baseline/terminal-output.schema.json",
+    "contracts/protocol/released/control-input.schema.json", "contracts/protocol/released/release.json", "contracts/protocol/released/terminal-output.schema.json",
   ]);
   assert.deepEqual(JSON.parse(git("show", "HEAD:contracts/protocol/released/release.json")), { version: options.version, generation: 3 });
   assert.equal(git("cat-file", "-t", releaseTag), "tag");

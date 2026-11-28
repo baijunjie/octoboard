@@ -12,8 +12,9 @@ holds, draft preservation, reshaping and notices all apply to it unchanged (see 
 `docs/product/slash-commands-and-image-messages.md`); the queue sits in front of it and adds no other way of writing
 into a terminal.
 
-A daemon that predates the queue sends none and refuses its requests with `unreadable_request`; a client connected to
-one shows neither the composer nor a queue.
+A daemon that predates the queue sends none and refuses its requests with `unreadable_request`; the desktop
+application's windows and a browser connected to one show neither the composer nor a queue, while the iOS app keeps a
+composer that sends each message at once (see "In the iOS app" in `docs/product/message-composer.md`).
 
 ## Send modes
 
@@ -146,7 +147,9 @@ target session; any other names the message's own session. The refusals are list
 
 ## The queue line
 
-The queue entry appears when the selected, unarchived session has queued messages.
+The queue entry appears when the selected, unarchived session has queued messages. The iOS app shows neither entry
+below: its composer, shown for every such session, lists the messages and offers the popover's actions itself (see "In
+the iOS app" in `docs/product/message-composer.md`).
 
 - With the composer open, a button showing the queued message count sits in the toolbar below the editor, before
   **When to send**. It opens the queue popover above the toolbar.
@@ -172,14 +175,14 @@ client cannot read (see "Editing a queued message" in
 `docs/product/message-composer.md`), the two modes **When idle** and **Manual** with the current one marked, **Transfer
 to** (see "Transferring a queued message to another session" above), and **Move earlier** and **Move later**. With more than one message, a row can also be dragged by its handle, with a mouse or a
 pen, to another place, the row being dragged drawn lifted above the others; the menu's moves are the way for every
-input. While a message is being handed over, its row's Send now is busy, a wait indicator over its icon: pressing it
-does nothing, and it keeps keyboard focus. Its Message actions menu is unavailable and does not open, and its handle is
-dimmed and starts no drag, while the other rows can still be moved around it. Its Withdraw stays, refused once the
-daemon can no longer take the message back (see "Sending a queued message now" above). The order shown is the daemon's:
-a drop shows the new order until the daemon's queue changes, and falls back where the move is refused. When a row leaves
-with keyboard focus in it, focus goes to the Withdraw of the row now in its place, else of the row before it (never to
-Send now, where a repeated Enter would send it). A failure raises an error alert saying the message could not be sent,
-could not be withdrawn, or the queued message could not be changed.
+input, and the only one in the iOS app. While a message is being handed over, its row's Send now is busy, a wait
+indicator over its icon: pressing it does nothing, and it keeps keyboard focus. Its Message actions menu is unavailable
+and does not open, and its handle is dimmed and starts no drag, while the other rows can still be moved around it. Its
+Withdraw stays, refused once the daemon can no longer take the message back (see "Sending a queued message now" above).
+The order shown is the daemon's: a drop shows the new order until the daemon's queue changes, and falls back where the
+move is refused. When a row leaves with keyboard focus in it, focus goes to the Withdraw of the row now in its place,
+else of the row before it (never to Send now, where a repeated Enter would send it). A failure raises an error alert
+saying the message could not be sent, could not be withdrawn, or the queued message could not be changed.
 
 With the composer open, `F6` lands in the editor and `Tab` reaches the queue button in the toolbar. While the top
 line is visible, it is a stop of its own in the `F6` cycle just before the conversation view, and focus lands on

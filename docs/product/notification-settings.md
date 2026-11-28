@@ -18,6 +18,9 @@ The section's first row, **System notifications**, under no group heading, says 
 | A browser, not yet decided | That notifications are not enabled yet, with an **Enable** button that asks the browser. |
 | A browser, allowed | That they are allowed. |
 | A browser, blocked | That they are blocked, and that they are allowed again from the browser's own settings for the site. |
+| The iOS app, not yet asked | That notifications are not enabled yet, with an **Enable** button that asks the system (see "In the iOS app" below). |
+| The iOS app, allowed | That they are allowed, with an **Open Settings** button that opens the app's page of the system's Settings. |
+| The iOS app, turned off | That they are turned off and are turned on in the system's Settings, with the same **Open Settings** button. |
 | A client with no notifications at all | That notifications are not available there. |
 
 ## Asking a browser
@@ -29,6 +32,27 @@ undecided (see "The rail" in `docs/product/window-layout.md`). It cannot be dism
 browser. Once the browser has answered, whichever the answer, the bell is gone, and answering from either place
 updates the other. The desktop application never shows the bell, since it asks nothing. A browser's state is read
 again whenever the window regains focus, since it can be changed in the browser's own settings meanwhile.
+
+## In the iOS app
+
+The iOS app notifies when a session on any connected device starts waiting for the user, naming the device, while that
+device's daemon has **Notify when a session is waiting for you** on, and keeps the app icon's badge at the number of
+such sessions across the connected devices whatever the switch says. It also notifies of a scheduled task's run on any
+connected device by that daemon's Scheduled tasks switches (see "The notification of a run's outcome" in
+`docs/product/scheduled-tasks.md`). It does so only while it runs: a suspended app learns nothing until it is brought
+forward. While the app is in front, no notification shows for the session already on screen; a run's notification
+always shows. Tapping a notification shows that device and session, or that device's Scheduled tasks page on the task.
+The row's note says that notifications come from every connected device, and only while the app runs.
+
+Settings is opened over one device, so its Notifications section shows the Sessions and Scheduled tasks groups of that
+device's daemon, below the System notifications row, which is the app's own. Until the daemon's settings have
+arrived, the app follows the switches' defaults.
+
+- **The system is asked only when the user presses Enable** on the Notifications row, never on its own, at launch or
+  when a session first waits. Until notifications are allowed, none is shown and the badge is not set; the number it
+  should show is kept, and set as soon as the app finds them allowed.
+- **The state is read again** each time the row is shown, and before a notification or a badge would be shown while
+  the system has not been asked, since it can be changed in the system's Settings meanwhile.
 
 ## Opening the system's notification settings
 

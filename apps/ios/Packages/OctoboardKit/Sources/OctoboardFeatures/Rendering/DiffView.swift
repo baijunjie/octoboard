@@ -1,0 +1,528 @@
+import OctoboardClient
+import SwiftUI
+
+/// A `git diff` patch as rows: a header per file (its path, the added and removed counts, git's own header lines such
+/// as a mode change or `Binary files … differ`), a row per hunk header, and a row per line with its old and new line
+/// numbers, a tint for an added or a removed line, and the code coloured for the file's language (`CodeLanguage`). It
+/// is drawn after GitHub's diff, as the desktop window's is (`DiffTints`): a changed line's number cell and its changed
+/// words (`WordDiff`) take a deeper fill of the line's hue, no rule parts the numbers from the code, and the runs of
+/// unchanged lines left out are blue bars.
+///
+/// A hunk is coloured when it comes into view, as two texts, the old side (context and removed lines) and the new side
+/// (context and added lines), so a construct that spans lines is read in its own file's order. A patch past
+/// `CodeHighlighter.sizeLimit` (1 MiB) is shown uncoloured, and so is a single hunk past 256 KiB.
+///
+/// The runs of unchanged lines the patch leaves out stand as separator rows saying how many lines they hold. Given
+/// `DiffSeparators` with a `reveal` action, the rows offer to show 20 more lines at either end of the run or the whole
+/// run; without it (a patch that cannot be expanded, such as a report's) they only count.
+public struct DiffView: View {
+  private enum Source {
+    case parsed(UnifiedPatch)
+    case text(String)
+  }
+
+  private let source: Source
+  public var wrap: Bool
+  private let separators: DiffSeparators?
+
+  /// The patch of a text source once read.
+  @State private var parsed: UnifiedPatch?
+
+  private var patch: UnifiedPatch? {
+    if case .parsed(let patch) = source { patch } else { parsed }
+  }
+
+  /// A patch already read, with the controls of its separators where it can be expanded.
+  public init(_ patch: UnifiedPatch, wrap: Bool = false, separators: DiffSeparators? = nil) {
+    source = .parsed(patch)
+    self.wrap = wrap
+    self.separators = separators
+  }
+
+  /// The text of a patch, read off the main actor.
+  public init(patch text: String, wrap: Bool = false) {
+    source = .text(text)
+    self.wrap = wrap
+    separators = nil
+    _parsed = State(initialValue: text.utf8.count < 100_000 ? UnifiedPatch(parsing: text) : nil)
+  }
+
+  public var body: some View {
+    Group {
+      if let patch {
+        content(patch)
+      } else {
+        ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+      }
+    }
+    .task(id: textKey) {
+      guard case .text(let text) = source else { return }
+      parsed = await Task.detached { UnifiedPatch(parsing: text) }.value
+    }
+  }
+
+  private var textKey: String {
+    if case .text(let text) = source { text } else { "" }
+  }
+
+  private var patchSize: Int {
+    switch source {
+    case .parsed(let patch): patch.sections.reduce(0) { $0 + $1.hunks.reduce(0) { $0 + $1.lines.count * 60 } }
+    case .text(let text): text.utf8.count
+    }
+  }
+
+  private func content(_ patch: UnifiedPatch) -> some View {
+    let colour = patchSize <= CodeHighlighter.sizeLimit
+    return ScrollView(wrap ? .vertical : [.vertical, .horizontal]) {
+      LazyVStack(alignment: .leading, spacing: 0) {
+        ForEach(Array(patch.sections.enumerated()), id: \.offset) { _, section in
+          DiffSectionHeader(section: section)
+          ForEach(rows(of: section, in: patch)) { row in
+            switch row.kind {
+            case .separator(let separator):
+              DiffSeparatorRow(separator: separator, controls: separators)
+            case .hunk(let hunk):
+              DiffHunkView(hunk: hunk, language: colour ? CodeLanguage.forFileName(section.path) : nil, wrap: wrap)
+            }
+          }
+        }
+      }
+      .textSelection(.enabled)
+    }
+    // A patch shorter or narrower than the view starts at its top leading corner, not in the middle.
+    .defaultScrollAnchor(.topLeading)
+    // Code keeps its own order under a right-to-left interface: lines start at the left, numbers before code.
+    .environment(\.layoutDirection, .leftToRight)
+  }
+}
+
+/// The separators of a diff that can be expanded: the runs before each hunk and after the last one, as
+/// `DiffExpansion` counts them, and what a press on one does.
+public struct DiffSeparators {
+  /// The run before each hunk of the patch.
+  public var before: [DiffExpansion.Separator]
+  /// The run after the last hunk, nil where the file ends with it or the diff offers no expansion.
+  public var trailing: DiffExpansion.Separator?
+  /// Reveals part of a run by the control used; nil for a diff that offers no expansion, whose separators only count.
+  public var reveal: ((Int, DiffExpansion.Control) -> Void)?
+  /// The run whose expansion is reading the lines, and the run whose read failed.
+  public var loadingRun: Int?
+  public var failedRun: Int?
+  /// Whether a read is out, which every control waits for.
+  public var isBusy: Bool
+
+  public init(
+    before: [DiffExpansion.Separator], trailing: DiffExpansion.Separator? = nil,
+    reveal: ((Int, DiffExpansion.Control) -> Void)? = nil, loadingRun: Int? = nil, failedRun: Int? = nil,
+    isBusy: Bool = false
+  ) {
+    self.before = before
+    self.trailing = trailing
+    self.reveal = reveal
+    self.loadingRun = loadingRun
+    self.failedRun = failedRun
+    self.isBusy = isBusy
+  }
+}
+
+/// A row of a diff under a file's header: a separator or a hunk.
+private struct DiffBlock: Identifiable {
+  enum Kind {
+    case separator(DiffExpansion.Separator)
+    case hunk(UnifiedPatch.Hunk)
+  }
+
+  var id: Int
+  var kind: Kind
+}
+
+extension DiffView {
+  /// The separators and hunks of `section` in order: the runs before each hunk (the given ones for the one section of
+  /// an expandable patch, else what the patch alone says) and the run after the last.
+  fileprivate func rows(of section: UnifiedPatch.Section, in patch: UnifiedPatch) -> [DiffBlock] {
+    let before: [DiffExpansion.Separator]
+    if let separators, patch.sections.count == 1 {
+      before = separators.before
+    } else {
+      before = DiffExpansion.hiddenBefore(section).enumerated().map { DiffExpansion.Separator(run: $0, hidden: $1) }
+    }
+    var blocks: [DiffBlock] = []
+    for (index, hunk) in section.hunks.enumerated() {
+      if index < before.count, before[index].hidden != 0 {
+        blocks.append(DiffBlock(id: blocks.count, kind: .separator(before[index])))
+      }
+      blocks.append(DiffBlock(id: blocks.count, kind: .hunk(hunk)))
+    }
+    if let trailing = separators?.trailing, patch.sections.count == 1 {
+      blocks.append(DiffBlock(id: blocks.count, kind: .separator(trailing)))
+    }
+    return blocks
+  }
+}
+
+/// A run of unchanged lines the diff leaves out: how many lines it holds, and where it can be expanded the controls
+/// that show 20 more lines above or below the separator, and its text, which shows the whole run.
+private struct DiffSeparatorRow: View {
+  var separator: DiffExpansion.Separator
+  var controls: DiffSeparators?
+  @Environment(\.localizer) private var l
+  @Environment(\.colorScheme) private var scheme
+
+  var body: some View {
+    let tints = DiffTints.of(scheme).separator
+    if separator.hidden != 0 {
+      HStack(spacing: 0) {
+        if let reveal = controls?.reveal {
+          // The controls stand side by side with no gap, told from the bar by a deeper blue.
+          ForEach(separator.controls, id: \.self) { control in
+            Button {
+              reveal(separator.run, control)
+            } label: {
+              Image(systemName: symbol(control)).frame(width: 36, height: 32).touchTarget()
+            }
+            .buttonStyle(DiffSeparatorControlStyle(tints: tints))
+            .accessibilityLabel(Text(verbatim: name(control)))
+          }
+          Button {
+            reveal(separator.run, .run)
+          } label: {
+            text.padding(.horizontal, 10).frame(minHeight: 32).touchTarget()
+          }
+          .buttonStyle(.plain)
+          .accessibilityLabel(Text(verbatim: wholeRunName))
+        } else {
+          text.padding(.horizontal, 10).frame(minHeight: 32)
+        }
+        Spacer(minLength: 0)
+      }
+      .disabled(controls?.isBusy ?? false)
+      .font(.footnote)
+      .foregroundStyle(tints.text)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .background(tints.bar)
+    }
+  }
+
+  @ViewBuilder
+  private var text: some View {
+    if controls?.failedRun == separator.run {
+      Text(verbatim: l.shared("viewer.expand.failedHere"))
+    } else if let hidden = separator.hidden {
+      // While its lines are read the count stays in place under a spinner, as a pending button's label does.
+      Text(verbatim: l.shared("viewer.expand.unmodified", hidden)).pendingLabel(controls?.loadingRun == separator.run)
+    } else {
+      Text(verbatim: l.shared("viewer.expand.unknown")).pendingLabel(controls?.loadingRun == separator.run)
+    }
+  }
+
+  private func symbol(_ control: DiffExpansion.Control) -> String {
+    switch control {
+    case .top:
+      separator.controls.count == 1 && separator.run != 0 && !separator.isLast ? "arrow.up.and.down" : "arrow.up"
+    case .bottom: "arrow.down"
+    case .run: "arrow.up.and.down"
+    }
+  }
+
+  private func name(_ control: DiffExpansion.Control) -> String {
+    switch control {
+    case .top:
+      l.shared(separator.isLast || separator.controls.count > 1 ? "viewer.expand.above" : "viewer.expand.between")
+    case .bottom:
+      l.shared(separator.run == 0 || separator.controls.count > 1 ? "viewer.expand.below" : "viewer.expand.between")
+    case .run: wholeRunName
+    }
+  }
+
+  /// The name of the text as a control: what it offers, with the count it shows.
+  private var wholeRunName: String {
+    if let hidden = separator.hidden {
+      l.shared("viewer.expand.hiddenAll", hidden)
+    } else {
+      l.shared("viewer.expand.between")
+    }
+  }
+}
+
+private struct DiffSectionHeader: View {
+  var section: UnifiedPatch.Section
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 2) {
+      HStack(alignment: .firstTextBaseline) {
+        Text(verbatim: section.path).font(.subheadline.weight(.semibold))
+        Spacer(minLength: 8)
+        if !section.hunks.isEmpty {
+          Text(verbatim: "+\(section.additions)").foregroundStyle(.green)
+          Text(verbatim: "\u{2212}\(section.deletions)").foregroundStyle(.red)
+        }
+      }
+      .font(.footnote.monospacedDigit())
+      ForEach(Array(section.header.enumerated()), id: \.offset) { _, line in
+        Text(verbatim: line).font(.system(.caption2, design: .monospaced)).foregroundStyle(.secondary)
+      }
+    }
+    .padding(.horizontal, 10)
+    .padding(.vertical, 8)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background(.bar)
+  }
+}
+
+private struct DiffHunkView: View {
+  var hunk: UnifiedPatch.Hunk
+  var language: CodeLanguage?
+  var wrap: Bool
+
+  /// The coloured text of each line of the hunk, in the order of `hunk.lines`, once the highlighter has run.
+  @State private var colored: [Int: AttributedString] = [:]
+  /// The changed words of each changed line (`WordDiff`), by the line's index.
+  @State private var changedWords: [Int: [Range<Int>]] = [:]
+  @Environment(\.colorScheme) private var scheme
+
+  private var digits: Int {
+    let last = max(hunk.oldStart + hunk.oldCount, hunk.newStart + hunk.newCount, 1)
+    return String(last).count
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      Text(verbatim: hunk.header)
+        .font(.system(.caption, design: .monospaced))
+        .lineLimit(wrap ? nil : 1)
+        .fixedSize(horizontal: !wrap, vertical: false)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 4)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .foregroundStyle(DiffTints.of(scheme).separator.text)
+        .background(DiffTints.of(scheme).separator.bar)
+      LazyVStack(alignment: .leading, spacing: 0) {
+        ForEach(Array(hunk.lines.enumerated()), id: \.offset) { index, line in
+          DiffRow(
+            line: line, digits: digits, text: colored[index] ?? AttributedString(line.text),
+            changedWords: changedWords[index] ?? [], wrap: wrap)
+        }
+      }
+    }
+    .task(id: ColorKey(language: language, dark: scheme == .dark, header: hunk.header, count: hunk.lines.count)) {
+      let lines = hunk.lines
+      let small = lines.reduce(0, { $0 + $1.text.utf8.count }) <= 256 << 10
+      changedWords = small ? await Task.detached(priority: .userInitiated) { WordDiff.changes(in: lines) }.value : [:]
+      guard let language, small else {
+        colored = [:]
+        return
+      }
+      let dark = scheme == .dark
+      colored = await Task.detached(priority: .userInitiated) {
+        Self.colour(lines, language: language, dark: dark)
+      }.value
+    }
+  }
+
+  private struct ColorKey: Hashable {
+    var language: CodeLanguage?
+    var dark: Bool
+    var header: String
+    var count: Int
+  }
+
+  /// Each code line coloured by its side: removed lines from the old text, the others from the new text.
+  private nonisolated static func colour(_ lines: [UnifiedPatch.Line], language: CodeLanguage, dark: Bool) -> [Int:
+    AttributedString]
+  {
+    var oldIndices: [Int] = []
+    var newIndices: [Int] = []
+    var oldText = ""
+    var newText = ""
+    for (index, line) in lines.enumerated() {
+      switch line.kind {
+      case .removed:
+        oldIndices.append(index)
+        oldText += line.text + "\n"
+      case .added:
+        newIndices.append(index)
+        newText += line.text + "\n"
+      case .context:
+        oldIndices.append(index)
+        newIndices.append(index)
+        oldText += line.text + "\n"
+        newText += line.text + "\n"
+      case .noNewlineMarker:
+        break
+      }
+    }
+    var result: [Int: AttributedString] = [:]
+    let newLines = CodeHighlighter.lines(
+      of: CodeHighlighter.shared.highlight(newText, language: language, dark: dark))
+    for (offset, index) in newIndices.enumerated() where offset < newLines.count {
+      result[index] = newLines[offset]
+    }
+    let oldLines = CodeHighlighter.lines(
+      of: CodeHighlighter.shared.highlight(oldText, language: language, dark: dark))
+    for (offset, index) in oldIndices.enumerated()
+    where offset < oldLines.count && lines[index].kind == .removed {
+      result[index] = oldLines[offset]
+    }
+    return result
+  }
+}
+
+/// A line of a hunk: the old and the new number, the `+`, `-` or blank marker, and the text.
+private struct DiffRow: View {
+  var line: UnifiedPatch.Line
+  var digits: Int
+  var text: AttributedString
+  /// The changed words of the line, as character offsets into its text.
+  var changedWords: [Range<Int>]
+  var wrap: Bool
+  @Environment(\.localizer) private var l
+  @Environment(\.colorScheme) private var scheme
+
+  private var tints: DiffTints.Change? {
+    switch line.kind {
+    case .added: DiffTints.of(scheme).addition
+    case .removed: DiffTints.of(scheme).deletion
+    default: nil
+    }
+  }
+
+  var body: some View {
+    HStack(alignment: .firstTextBaseline, spacing: 0) {
+      if line.kind == .noNewlineMarker {
+        Text(verbatim: line.text).font(.system(.caption, design: .monospaced).italic()).foregroundStyle(.secondary)
+          .padding(.leading, 10)
+      } else {
+        // The numbers sit in cells of their own, a changed line's in a deeper fill, with no rule before the code.
+        HStack(alignment: .firstTextBaseline, spacing: 0) {
+          number(line.oldNumber)
+          number(line.newNumber)
+        }
+        .background(tints?.number ?? .clear)
+        // The marker stands a character clear of the numbers.
+        Text(verbatim: marker).foregroundStyle(.secondary).frame(width: 14).padding(.leading, 8)
+        code
+      }
+    }
+    .font(.system(.footnote, design: .monospaced))
+    .padding(.trailing, 10)
+    .frame(maxWidth: wrap ? .infinity : nil, alignment: .leading)
+    .background(tints?.line ?? .clear)
+    .accessibilityElement(children: .combine)
+    .accessibilityValue(accessibilityKind)
+  }
+
+  @ViewBuilder
+  private var code: some View {
+    let marked = DiffTints.marking(text, words: changedWords, fill: tints?.word, dark: scheme == .dark)
+    let shown = marked.characters.isEmpty ? AttributedString(" ") : marked
+    if wrap {
+      Text(shown).frame(maxWidth: .infinity, alignment: .leading)
+    } else {
+      Text(shown).lineLimit(1).fixedSize(horizontal: true, vertical: false)
+    }
+  }
+
+  private func number(_ value: Int?) -> some View {
+    ZStack(alignment: .trailing) {
+      Text(verbatim: String(repeating: "8", count: digits)).hidden()
+      // A changed line's number is in the code's own colour on its deeper fill.
+      Text(verbatim: value.map(String.init) ?? "").foregroundStyle(
+        tints == nil ? HierarchicalShapeStyle.tertiary : .primary)
+    }
+    .padding(.horizontal, 5)
+    .fixedSize(horizontal: true, vertical: false)
+    .accessibilityHidden(true)
+  }
+
+  private var marker: String {
+    switch line.kind {
+    case .added: "+"
+    case .removed: "\u{2212}"
+    default: " "
+    }
+  }
+
+  private var accessibilityKind: String {
+    switch line.kind {
+    case .added: l.app("diff.line.added")
+    case .removed: l.app("diff.line.removed")
+    default: ""
+    }
+  }
+}
+
+/// A diff's fills, the desktop window's (`DIFF_TINTS` in `packages/ui/src/viewer/code/codeTheme.ts`), which are
+/// GitHub's in each appearance: a pale line, a clearly deeper fill for its line number's cell and for a changed word,
+/// and blue bars for the runs of unchanged lines left out, their controls a deeper blue and a deep blue with a white
+/// glyph while pressed. They stand in place of the app's own tints by the user's choice, who asked for GitHub's look,
+/// as on the desktop.
+struct DiffTints {
+  struct Change {
+    var line: Color
+    var number: Color
+    var word: Color
+  }
+
+  struct Separator {
+    var bar: Color
+    var control: Color
+    var controlActive: Color
+    var onControlActive: Color
+    var text: Color
+  }
+
+  var addition: Change
+  var deletion: Change
+  var separator: Separator
+
+  // `light`, `dark` and the changed word's ink are generated from the desktop's `codeTheme.ts`
+  // (`CodeTheme.generated.swift`).
+
+  static func of(_ scheme: ColorScheme) -> DiffTints { scheme == .dark ? dark : light }
+
+  /// How much of a token's own colour its text keeps on a changed word's fill, the rest being black in the light
+  /// appearance and white in the dark one (`CHANGED_WORD_INK`): the fill is deep enough to take the palette's greyest
+  /// tokens under 4.5:1 as they are.
+  static func changedWordInk(dark: Bool) -> Double { dark ? changedWordInkDark : changedWordInkLight }
+
+  static func hex(_ value: UInt32) -> Color {
+    Color(
+      .sRGB, red: Double((value >> 16) & 0xff) / 255, green: Double((value >> 8) & 0xff) / 255,
+      blue: Double(value & 0xff) / 255)
+  }
+
+  /// `text` with its changed words (character offsets) on `fill`, each coloured token drawn nearer the foreground.
+  static func marking(_ text: AttributedString, words: [Range<Int>], fill: Color?, dark: Bool) -> AttributedString {
+    guard let fill, !words.isEmpty else { return text }
+    var marked = text
+    let count = marked.characters.count
+    let ink = dark ? Color.white : Color.black
+    for word in words where word.lowerBound < count {
+      let start = marked.characters.index(marked.startIndex, offsetBy: word.lowerBound)
+      let end = marked.characters.index(marked.startIndex, offsetBy: min(word.upperBound, count))
+      marked[start..<end].backgroundColor = fill
+      for run in marked[start..<end].runs {
+        guard let colour = run.foregroundColor else { continue }
+        marked[run.range].foregroundColor = colour.mix(with: ink, by: 1 - changedWordInk(dark: dark), in: .device)
+      }
+    }
+    return marked
+  }
+}
+
+/// An expanding control on a bar of collapsed lines: a deeper blue than the bar at rest, a deep blue with a white glyph
+/// while pressed. One that waits on a read keeps the resting fill.
+private struct DiffSeparatorControlStyle: ButtonStyle {
+  var tints: DiffTints.Separator
+  @Environment(\.isEnabled) private var enabled
+
+  func makeBody(configuration: Configuration) -> some View {
+    let active = configuration.isPressed && enabled
+    configuration.label
+      .foregroundStyle(active ? tints.onControlActive : tints.text)
+      // A control that waits on a read dims its glyph, so it does not look pressable.
+      .opacity(enabled ? 1 : 0.4)
+      .background(active ? tints.controlActive : tints.control)
+  }
+}

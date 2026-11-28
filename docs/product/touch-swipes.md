@@ -11,8 +11,9 @@ finger swiping sideways opens and closes them. Above 768 px swipes do nothing.
 - **Anywhere in the window**, over the conversation view, the sidebar overlay, a floating panel or the top bar alike, except:
   - a touch that starts on a resize handle or a slider, which takes the drag itself;
   - a touch that starts in something that can still scroll sideways in the direction the finger moves — a code view,
-    a diff, a wide table — which scrolls instead; one that has nothing more to show that way lets the
-    swipe through;
+    a diff, a wide table, a report chart whose axis scrolls — which scrolls instead; one that has nothing more to show
+    that way lets the swipe through (the iOS app's scrolling chart keeps every sideways touch that starts in it, at its
+    ends too);
   - any touch while a dialog, a menu or a popover is open.
 - **It goes sideways.** It counts once the finger has moved **56 px** sideways while having moved at least twice as far
   sideways as up or down, at that moment rather than when the finger lifts; nothing follows the finger meanwhile. A move

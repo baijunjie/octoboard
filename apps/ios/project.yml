@@ -1,0 +1,109 @@
+# The Xcode project's manifest. `pnpm --filter @octoboard/ios generate` writes `Octoboard.xcodeproj` from it with
+# XcodeGen (the project itself is not committed), after writing the files under `Generated/` it names.
+name: Octoboard
+include:
+  # The application name, from config/app.json.
+  - Generated/identity.yml
+  # The developer's own settings (the signing team), created from `project.local.example.yml`.
+  - project.local.yml
+options:
+  bundleIdPrefix: dev.octoboard
+  deploymentTarget:
+    iOS: "18.0"
+  developmentLanguage: en
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    # Set when the app is first distributed; the desktop application's version is not an App Store version.
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    LOCALIZATION_PREFERS_STRING_CATALOGS: true
+    SWIFT_EMIT_LOC_STRINGS: true
+    ENABLE_USER_SCRIPT_SANDBOXING: true
+    CODE_SIGN_STYLE: Automatic
+packages:
+  OctoboardKit:
+    path: Packages/OctoboardKit
+targets:
+  Octoboard:
+    type: application
+    platform: iOS
+    sources:
+      - App
+      - Generated/Resources
+      - Generated/Sources
+      # The application icon, the one the desktop application ships (an Icon Composer document).
+      - path: ../desktop/src-tauri/icons/AppIcon.icon
+        buildPhase: resources
+    dependencies:
+      - package: OctoboardKit
+        products: [OctoboardFeatures]
+    settings:
+      base:
+        PRODUCT_NAME: $(OCTOBOARD_APP_NAME)
+        PRODUCT_BUNDLE_IDENTIFIER: dev.octoboard.ios
+        TARGETED_DEVICE_FAMILY: "1,2"
+        GENERATE_INFOPLIST_FILE: true
+        INFOPLIST_KEY_CFBundleDisplayName: $(OCTOBOARD_APP_NAME)
+        INFOPLIST_KEY_UILaunchScreen_Generation: true
+        # Shown by the system before Face ID is first used for the app lock; translated in App/InfoPlist.xcstrings.
+        INFOPLIST_KEY_NSFaceIDUsageDescription: "Face ID unlocks the app when the app lock is on."
+        INFOPLIST_KEY_NSCameraUsageDescription: The camera scans the QR code that holds the connection details of a remote daemon, and takes photos you attach to a message to a session.
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: true
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+  OctoboardTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - AppTests
+    dependencies:
+      - target: Octoboard
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.octoboard.ios.tests
+        GENERATE_INFOPLIST_FILE: true
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/$(OCTOBOARD_APP_NAME).app/$(OCTOBOARD_APP_NAME)
+        BUNDLE_LOADER: $(TEST_HOST)
+  # The UI tests (XCUITest), which drive the app's debug build in demo mode; their own scheme keeps them out of `test`.
+  OctoboardUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - UITests
+    dependencies:
+      - target: Octoboard
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.octoboard.ios.uitests
+        GENERATE_INFOPLIST_FILE: true
+        TEST_TARGET_NAME: Octoboard
+schemes:
+  Octoboard:
+    build:
+      targets:
+        Octoboard: all
+    test:
+      targets:
+        - OctoboardTests
+        # The local package's tests, which also run on the host with `swift test`.
+        - package: OctoboardKit/OctoboardProtocolTests
+        - package: OctoboardKit/OctoboardTransportTests
+        - package: OctoboardKit/OctoboardSSHTests
+        - package: OctoboardKit/OctoboardClientTests
+      gatherCoverageData: false
+    run:
+      config: Debug
+  OctoboardUITests:
+    build:
+      targets:
+        Octoboard: [test]
+        OctoboardUITests: [test]
+    test:
+      config: Debug
+      targets:
+        - OctoboardUITests
+      gatherCoverageData: false

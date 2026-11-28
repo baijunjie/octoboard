@@ -1,0 +1,222 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "NSCameraUsageDescription": {
+      "comment": "Asks to use the camera, which scans the QR code of a remote daemon's connection details and takes photos to attach to a message to a session.",
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تستخدم الكاميرا لمسح رمز QR الذي يحتوي على بيانات الاتصال بخدمة عن بُعد، ولالتقاط صور ترفقها برسالة إلى جلسة."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Kamera scannt den QR-Code mit den Verbindungsdaten eines Hintergrunddiensts und nimmt Fotos auf, die du an eine Nachricht an eine Sitzung anhängst."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The camera scans the QR code that holds the connection details of a remote daemon, and takes photos you attach to a message to a session."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La cámara escanea el código QR con los datos de conexión de un servicio remoto y hace fotos que adjuntas a un mensaje para una sesión."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’appareil photo scanne le code QR contenant les informations de connexion d’un service distant et prend les photos que vous joignez à un message pour une session."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "कैमरा रिमोट डेमन के कनेक्शन विवरण वाला QR कोड स्कैन करता है, और वे फ़ोटो लेता है जिन्हें आप किसी सत्र को भेजे जाने वाले संदेश में संलग्न करते हैं।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kamera memindai kode QR yang berisi detail koneksi daemon jarak jauh, dan mengambil foto yang Anda lampirkan ke pesan untuk sesi."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La fotocamera scansiona il codice QR con i dati di connessione di un servizio remoto e scatta le foto che alleghi a un messaggio per una sessione."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カメラは、リモートデーモンの接続情報が入った QR コードのスキャンと、セッションへのメッセージに添付する写真の撮影に使用されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "카메라는 원격 데몬의 연결 정보가 담긴 QR 코드를 스캔하고, 세션에 보낼 메시지에 첨부할 사진을 찍는 데 사용됩니다."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A câmera escaneia o código QR com os dados de conexão de um daemon remoto e tira as fotos que você anexa a uma mensagem para uma sessão."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Камера сканирует QR-код с данными для подключения к удалённой службе и делает фото, которые вы прикрепляете к сообщению для сеанса."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "กล้องใช้สแกนรหัส QR ที่มีรายละเอียดการเชื่อมต่อของดีมอนระยะไกล และถ่ายรูปที่จะแนบไปกับข้อความถึงเซสชัน"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kamera, bir uzak hizmetin bağlantı bilgilerini içeren QR kodunu tarar ve bir oturuma gönderdiğiniz mesaja eklediğiniz fotoğrafları çeker."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Camera quét mã QR chứa thông tin kết nối của daemon từ xa và chụp ảnh để bạn đính kèm vào tin nhắn gửi phiên."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "相机用于扫描包含远程守护进程连接信息的二维码，以及拍摄附加到发给会话的消息中的照片。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "相機用於掃描包含遠端背景服務連線資訊的 QR 碼，以及拍攝附加到傳給工作階段之訊息中的照片。"
+          }
+        }
+      }
+    },
+    "NSFaceIDUsageDescription": {
+      "comment": "Why the app uses Face ID, shown by the system before the app lock first uses it.",
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يفتح Face ID قفل التطبيق عند تشغيل قفل التطبيق."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID entsperrt die App, wenn die App-Sperre aktiviert ist."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID unlocks the app when the app lock is on."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID desbloquea la app cuando el bloqueo de la app está activado."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID déverrouille l’app lorsque le verrouillage de l’app est activé."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ऐप लॉक चालू होने पर Face ID ऐप को अनलॉक करता है।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID membuka kunci aplikasi saat Kunci Aplikasi aktif."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID sblocca l’app quando il blocco app è attivo."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アプリのロックがオンのとき、Face ID でアプリのロックを解除します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "앱 잠금이 켜져 있으면 Face ID로 앱 잠금을 해제합니다."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Face ID desbloqueia o app quando o bloqueio do app está ativado."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID разблокирует приложение, когда включена блокировка приложения."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID ใช้ปลดล็อกแอปเมื่อเปิดล็อกแอปไว้"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uygulama Kilidi açıkken Face ID uygulamanın kilidini açar."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID mở khóa ứng dụng khi Khóa ứng dụng đang bật."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开启应用锁时，使用面容 ID 解锁应用。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開啟 App 鎖定時，使用 Face ID 解鎖 App。"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

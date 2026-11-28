@@ -125,6 +125,10 @@ page appears or disappears as the user picks, and a follow-up question is asked 
   - click an embedded image, or focus it and press Enter or Space, to open the same snapshot in an image dialog.
     The image starts fitted to the view. Zoom and pan follow `docs/product/zooming-images-in-the-file-viewer.md`.
     When the image is a web link, the image follows the link and an adjacent expand button opens the snapshot.
+  - In the iOS app an image is tapped to open it; VoiceOver reads a piece of text holding images as one element, its
+    blocks set apart and each image named by its description in its place, and offers its images and links as its
+    actions in the text's order (a linked image's link by the image's description, then Show image for the image); an
+    image linked to a relative address opens itself; and an SVG image shows its description instead of being drawn.
   - a link to an absolute web or mail address opens in the system browser when the user clicks it; a relative link or a
     link to a heading is plain text;
   - its headings start one level below the heading the block sits under.

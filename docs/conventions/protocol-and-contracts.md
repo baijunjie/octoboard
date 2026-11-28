@@ -26,6 +26,8 @@ code goes".
 - **The body of an HTTP route that only the daemon's own subcommands read (`POST /restart-check`,
   `POST /revert-gate/:session`, `POST /git-ref/:session`) is defined in the module that handles it, without the `TS` and `JsonSchema` derives, and is
   documented in `apps/daemon/PROTOCOL.md`.** The rule above covers what clients read.
+- **The iOS app's Swift wire types are regenerated from the committed JSON Schema after a schema change**
+  (`pnpm --filter @octoboard/ios generate:protocol`); a test of the app's scripts fails until they are.
 - **A wire type derives `JsonSchema` beside `TS` (both under `cfg(test)`)**, and a doc comment on the type or its field
   is the description native clients read. A field whose Rust type says less than the protocol is narrowed in both
   renderings; `protocol::crosscheck` fails when only one is.
@@ -122,7 +124,7 @@ tolerates) are in `apps/daemon/PROTOCOL.md`, "Versions and compatibility". What 
   and showing a value, from the store, which fills a field the daemon did not send from `DEFAULT_SETTINGS`, so a new
   setting's entry there must be the released daemons' meaning. The other way round, a client never offers a control
   whose request field an older daemon of the same generation would silently ignore: it offers it only where the daemon
-  sends a field that came with it.
+  sends a field that came with it (the iOS app's composer queue and a scheduled task's script).
 - **Never read a request with `deny_unknown_fields`, and never add a required input within a generation.** A change that
   breaks a released generation raises `GENERATION`; `protocol::compatibility` fails against the last release's snapshot
   in `contracts/protocol/released/` (refreshed by `release:version`) until it does.

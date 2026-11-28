@@ -5,7 +5,7 @@ because it governs the whole interface, then app-wide settings in seven groups, 
 headings" in `docs/product/settings.md`). The groups are ordered by how often each is used, most frequent first:
 
 - **Sorting**: **Sessions**, **Active projects** and **Inactive projects**, in every client;
-- **Conversation**: **Message composer** and **Send key**, in every client;
+- **Conversation**: **Message composer** and **Send key**, in every client but the iOS app (see "Send key" below);
 - **Terminals**: **Close idle terminals when closing the panel**, in every client;
 - **Power**, in every client, where the daemon's host can be held awake: **Prevent sleep**, and under it, while it is
   on, **When to prevent sleep**;
@@ -166,6 +166,10 @@ says which key sends and which starts a new line, and that the choice applies to
 kept as the composer's switch is. The row shows while the composer is off too, the choice being kept for when it is on.
 A configuration export that includes the General section carries it, from any platform, as it does the composer's
 switch.
+
+The iOS app has neither the Message composer nor the Send key row: its composer always shows where a session can take
+one, and only its send button sends, Return starting a new line (see "In the iOS app" in
+`docs/product/message-composer.md`). A configuration it exports carries neither, and one it imports applies neither.
 
 ## Close idle terminals when closing the panel
 

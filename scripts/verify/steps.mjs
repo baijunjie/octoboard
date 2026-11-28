@@ -81,6 +81,13 @@ export function checkSteps(scope) {
   // rule would have to name each directory a provider keeps such a script in.
   if (packages.includes("daemon")) steps.push(DAEMON_NODE_TESTS);
   if (packages.includes("daemon") || packages.includes("native")) steps.push(...RUST_STEPS);
+  // The app's tests build it and run on a simulator; the script fails, naming what to install, without Xcode.
+  if (packages.includes("ios")) steps.push(
+    lint("ios lint", ["apps/ios"]),
+    pnpm("ios script tests", ["--filter", "@octoboard/ios", "test:scripts"]),
+    pnpm("ios swift lint", ["--filter", "@octoboard/ios", "lint:swift"]),
+    pnpm("ios tests", ["--filter", "@octoboard/ios", "test"], { heavy: true }),
+  );
   if (scope.builds?.includes("ui")) steps.push(pnpm("ui build", ["--filter", "@octoboard/ui", "build"], { heavy: true }));
   return lightFirst(steps);
 }

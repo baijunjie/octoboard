@@ -1,0 +1,294 @@
+import Foundation
+import OctoboardClient
+import OctoboardProtocol
+import Testing
+
+@testable import Octoboard
+@testable import OctoboardFeatures
+
+/// The isolates `Localizer.isolated` wraps a value in.
+private let isolates: Set<Character> = ["\u{2068}", "\u{2069}"]
+
+/// `text` without the isolates around its values, to compare with a sentence as read.
+private func plain(_ text: String) -> String { String(text.filter { !isolates.contains($0) }) }
+
+/// The names of each shared message's arguments, as the bundle holds them.
+private let argumentNames: [String: [String]] = {
+  guard let url = Bundle.main.url(forResource: "SharedArguments", withExtension: "json"),
+    let data = try? Data(contentsOf: url),
+    let names = try? JSONDecoder().decode([String: [String]].self, from: data)
+  else { return [:] }
+  return names
+}()
+
+/// A provider's own code the bundle words with values of its own, taken from the bundle's tables rather than named, and
+/// the provider it belongs to.
+private let providerCode: (key: String, provider: String, names: [String])? = {
+  argumentNames.keys.sorted().lazy.compactMap { key -> (String, String, [String])? in
+    let parts = key.split(separator: ".").map(String.init)
+    guard parts.count == 3, parts[0] == "provider", parts[2] != "label", let names = argumentNames[key],
+      !names.isEmpty, !names.contains("count")
+    else { return nil }
+    return (key, parts[1], names)
+  }.first
+}()
+
+/// The words of a daemon failure and the shared messages whose values are held by name, as the screens show them: the
+/// variant its cause selects, else the app's wording of its code, else the code's summary, else the daemon's own
+/// English message, with each value shown as the desktop shows it.
+@Suite struct DaemonErrorWordingTests {
+  private let english = Localizer(daemonLanguage: "en")
+
+  /// A provider the bundle has a label for, and that label.
+  private var provider: (id: String, label: String) {
+    get throws {
+      let code = try #require(providerCode)
+      return (code.provider, english.shared("provider.\(code.provider).label"))
+    }
+  }
+
+  @Test func aCodeTheAppWordsIsShownInTheAppsWords() {
+    let error = DaemonError(code: "agent_order_invalid", message: "the daemon's own text")
+    #expect(english.message(error) == "The added agents changed meanwhile, so this order could not be saved.")
+  }
+
+  @Test func aCodeWithOnlyASummaryIsShownByItsSummary() {
+    let error = DaemonError(code: "pull_merge_conflict", params: ["unrelated": "x"], message: "the daemon's own text")
+    #expect(
+      english.message(error)
+        == "Merging the upstream into this branch causes conflicts, so the merge was cancelled and nothing changed.")
+  }
+
+  @Test func aMessageMissingAValueGivesWayToTheSummaryBeforeTheDaemonsText() throws {
+    let (id, label) = try provider
+    // `login_failed` names the agent and what it reported; its summary names only the agent.
+    let error = DaemonError(code: "login_failed", params: ["agent": id], message: "the daemon's own text")
+    #expect(plain(english.message(error)) == "\(label) could not log in.")
+    let full = DaemonError(code: "login_failed", params: ["agent": id, "detail": "EOF"], message: "x")
+    #expect(plain(english.message(full)) == "\(label) reported: EOF")
+  }
+
+  @Test func anAgentValueIsShownByItsLabelAndTheOthersAreFilledByName() throws {
+    let (id, label) = try provider
+    let sign = DaemonError(code: "account_sign_in_unconfirmed", params: ["agent": id, "account": "Work"], message: "x")
+    // The message names the account first and the agent second, whatever order the params arrive in.
+    #expect(plain(english.message(sign)).hasPrefix("Work (\(label)) was last read as logged out"))
+    // An agent the app has no label for is shown by the name the daemon sent.
+    let other = DaemonError(code: "agent_cli_update_failed", params: ["agent": "mystery"], message: "x")
+    #expect(plain(english.message(other)).hasPrefix("Updating mystery failed."))
+  }
+
+  @Test func theDefaultAccountIsShownByItsLocalizedName() {
+    let japanese = Localizer(daemonLanguage: "ja")
+    let sign = DaemonError(
+      code: "account_sign_in_unconfirmed", params: ["agent": "a", "account": "Default"], message: "x")
+    let name = japanese.shared("settings.accounts.defaultName")
+    #expect(name != "Default")
+    #expect(japanese.message(sign).contains(name))
+    #expect(!japanese.message(sign).contains("Default"))
+    // Another account keeps its own name, even one that only looks like it.
+    let other = DaemonError(
+      code: "account_sign_in_unconfirmed", params: ["agent": "a", "account": "Defaults"], message: "x")
+    #expect(japanese.message(other).contains("Defaults"))
+  }
+
+  @Test func theDesktopsFixedWordsAreFilledInTheMessage() {
+    let error = DaemonError(code: "path_not_absolute", params: ["path": "a/b"], message: "x")
+    #expect(plain(english.message(error)) == "a/b is not an absolute path. Give the full path, or start it with ~/.")
+    let resume = DaemonError(code: "resume_id_invalid", message: "x")
+    #expect(!english.message(resume).contains("{"))
+  }
+
+  @Test func sizesAndLimitsAreWrittenInTheLanguagesDigits() {
+    let error = DaemonError(
+      code: "memory_content_too_long", params: ["bytes": "123456", "limit": "100000"], message: "x")
+    #expect(english.message(error) == "The content is 123,456 bytes. It can be at most 100,000.")
+    let german = Localizer(daemonLanguage: "de")
+    #expect(german.message(error).contains("123.456"))
+  }
+
+  @Test func aNestedReasonIsWordedThroughItsOwnCode() {
+    let worded = DaemonError(
+      code: "launch_enhancements_unavailable",
+      params: ["agent": "a", "reason": "English reason", "reason_code": "agent_order_invalid"], message: "x")
+    let text = english.message(worded)
+    #expect(text.hasSuffix("The added agents changed meanwhile, so this order could not be saved."))
+    #expect(!text.contains("English reason"))
+    // A reason whose code the app does not word stays the daemon's English account of it.
+    let unworded = DaemonError(
+      code: "launch_enhancements_unavailable",
+      params: ["agent": "a", "reason": "English reason", "reason_code": "a_newer_code"], message: "x")
+    #expect(english.message(unworded).hasSuffix("English reason"))
+  }
+
+  @Test func aCauseSelectsItsVariantAndAnUnknownOneTheOtherVariant() {
+    func refusal(_ params: [String: String]) -> DaemonError {
+      DaemonError(code: "path_link_refused", params: params, message: "the daemon's own text")
+    }
+    #expect(
+      english.message(refusal(["path": "/p", "cause": "unanswered"]))
+        == english.shared("daemon.path_link_refused.unanswered", english.isolated("/p")))
+    let other = english.shared("daemon.path_link_refused.other", english.isolated("/p"))
+    #expect(english.message(refusal(["path": "/p", "cause": "newer"])) == other)
+    #expect(english.message(refusal(["path": "/p"])) == other)
+    let notice = DaemonError(code: "shell_environment_unavailable", params: ["cause": "daemon"], message: "x")
+    #expect(english.message(notice) == english.shared("daemon.shell_environment_unavailable.daemon"))
+  }
+
+  @Test func valuesAreIsolatedInTheirOwnDirection() {
+    let error = DaemonError(code: "path_not_absolute", params: ["path": "a/b"], message: "x")
+    #expect(english.message(error).contains("\u{2068}a/b\u{2069}"))
+    let named = english.shared("accountChoice.signedOut.descriptionHint", named: ["name": "Work", "hint": "Run it."])
+    #expect(named.contains("\u{2068}Work\u{2069}"))
+  }
+
+  @Test func aProvidersOwnCodeUsesItsOwnKey() throws {
+    let code = try #require(providerCode)
+    let params = Dictionary(uniqueKeysWithValues: code.names.map { ($0, "v-\($0)") })
+    let text = english.message(DaemonError(code: code.key, params: params, message: "the daemon's own text"))
+    #expect(text != "the daemon's own text")
+    for name in code.names where name != "agent" { #expect(text.contains(english.isolated("v-\(name)"))) }
+    // The daemon's wording of another provider's code is not borrowed.
+    let none = DaemonError(code: "provider.nobody.\(code.key.split(separator: ".")[2])", message: "own")
+    #expect(english.message(none) == "own")
+  }
+
+  @Test func aCodeTheAppDoesNotWordIsTheDaemonsMessage() {
+    let error = DaemonError(code: "a_code_from_a_newer_daemon", params: ["x": "y"], message: "Something new.")
+    #expect(english.message(error) == "Something new.")
+    #expect(!english.words(error))
+    #expect(english.words(DaemonError(code: "agent_order_invalid", message: "x")))
+  }
+
+  @Test func valuesHeldByNameTakeTheirPlacesInTheMessagesOrder() {
+    let named = english.shared(
+      "accountChoice.signedOut.descriptionHint", named: ["hint": "Run the CLI.", "name": "Work", "extra": "x"])
+    #expect(plain(named) == "Account Work is not logged in, so a session cannot use it. Run the CLI.")
+    // A value that is missing stays as the placeholder the desktop window leaves, where `message` would fall back.
+    let missing = english.shared("accountChoice.signedOut.descriptionHint", named: ["name": "Work"])
+    #expect(plain(missing) == "Account Work is not logged in, so a session cannot use it. {hint}")
+    #expect(
+      english.shared("daemon.agent_order_invalid", named: ["name": "x"])
+        == "The added agents changed meanwhile, so this order could not be saved.")
+    #expect(english.sharedArgumentNames("accountChoice.signedOut.descriptionHint") == ["name", "hint"])
+  }
+
+  @Test func aCountHeldByNamePicksThePluralForm() {
+    let one = plain(english.shared("contentSearch.count", named: ["count": "1", "files": "3 files"]))
+    let many = plain(english.shared("contentSearch.count", named: ["count": "2", "files": "3 files"]))
+    #expect(one.hasPrefix("1 match"))
+    #expect(many.hasPrefix("2 matches"))
+  }
+
+  @Test func theSignInHintNamesTheDirectoryIsolated() throws {
+    let (id, _) = try provider
+    let hint = english.signInHint(agent: id, displayedDir: "~/.tool")
+    #expect(!hint.isEmpty && !hint.hasPrefix("provider."))
+    // A provider with no hint of its own takes the generic sentence, which names the directory.
+    let generic = english.signInHint(agent: "nobody", displayedDir: "~/.tool")
+    #expect(generic.contains("\u{2068}~/.tool\u{2069}"))
+  }
+
+  /// A daemon host as the snapshot announces it.
+  private func host(_ os: ControlOutput.HostOsName, trash: ControlOutput.HostTrashName) -> ControlOutput.HostInfo {
+    ControlOutput.HostInfo(
+      os: os, pathStyle: .unix, fileLinks: true, trash: trash, settings: .settings, keepAwake: true,
+      application: false, exportProjects: true)
+  }
+
+  @Test func aVariantChosenByAParamOtherThanACauseIsWorded() {
+    let error = DaemonError(code: "field_too_long", params: ["field": "name", "limit": "10000"], message: "x")
+    #expect(english.message(error) == "Name must be 10,000 characters or fewer.")
+  }
+
+  @Test func aVariantChosenByTheDaemonsHostFollowsWhatTheDaemonAnnounced() {
+    let error = DaemonError(code: "directory_unreachable", params: ["path": "/srv"], message: "x")
+    let mac = english.message(error)
+    let linux = Localizer(daemonLanguage: "en", host: host(.linux, trash: .trash)).message(error)
+    #expect(plain(linux) == "/srv is not a directory the daemon can reach.")
+    #expect(mac != linux)
+  }
+
+  @Test func theDaemonHostsWordsAreTheOnesItAnnounced() {
+    let error = DaemonError(code: "account_directory_protected", message: "the daemon's own text")
+    let mac = english.message(error)
+    let windows = Localizer(daemonLanguage: "en", host: host(.windows, trash: .recycleBin))
+    #expect(mac.hasSuffix(english.hostWord("trash").map { "\($0)." } ?? "-"))
+    #expect(windows.message(error).hasSuffix("\(windows.hostWord("trash") ?? "-")."))
+    #expect(windows.hostWord("trash") != english.hostWord("trash"))
+    // A form a translation asks for where English has none is filled from the same host.
+    let russian = Localizer(daemonLanguage: "ru", host: host(.windows, trash: .recycleBin))
+    #expect(russian.message(error).contains(russian.hostWord("trashTo") ?? "-"))
+    #expect(!russian.message(error).contains("{"))
+    #expect(windows.hostWord("osName") == "Windows")
+    #expect(english.hostWord("osName") == "macOS")
+    #expect(english.hostWord("path") == nil)
+  }
+
+  @Test func aRecordsIdIsLeftToTheDaemonsOwnWords() {
+    let error = DaemonError(code: "session_did_not_stop", params: ["session": "s-123"], message: "Work did not stop.")
+    #expect(english.message(error) == "Work did not stop.")
+  }
+
+  @Test func aCountInAMessageWithNoPluralFormsIsTextInTheLanguagesDigits() {
+    #expect(english.isPlural("contentSearch.count"))
+    #expect(!english.isPlural("configuration.import.all.skip"))
+    // A `{count}` taken as a string: passing the number there would not be a string for its specifier.
+    #expect(plain(english.shared("configuration.import.all.skip", named: ["count": "1200"])) == "Leave out (1,200)")
+  }
+
+  @Test func aScreenShowingTheSystemsTextApartWordsTheFailureByItsSummary() {
+    let error = DaemonError(
+      code: "permission_denied", params: ["path": "/srv/a", "detail": "EACCES"], message: "Permission denied")
+    #expect(plain(english.message(error)) == "The app is not allowed to read /srv/a: EACCES")
+    #expect(plain(english.message(error, summaryFirst: true)) == "The app is not allowed to read /srv/a.")
+    #expect(plain(english.summary(error)) == "The app is not allowed to read /srv/a.")
+    // With no system text there is nothing apart, so the message stays whole.
+    let bare = DaemonError(code: "permission_denied", params: ["path": "/srv/a"], message: "Permission denied")
+    #expect(english.summary(bare) == english.message(bare))
+  }
+
+  @Test func aCodeWithARemedyLineIsSummarizedAndItsRemedyIsTheLine() throws {
+    let error = DaemonError(code: "command_not_found", params: ["agent": "Codex", "command": "/x"], message: "x")
+    #expect(plain(english.summary(error)).hasSuffix("so the command was not sent."))
+    let notice = StandingNoticeParts(
+      try JSONDecoder().decode(
+        ControlOutput.StandingNotice.self,
+        from: Data(#"{"code": "command_not_found", "params": {"command": "/x"}, "message": "x", "at": 1}"#.utf8)),
+      record: { Localizer.daemonCodes[$0] }, has: english.hasShared, sentenceArguments: [])
+    #expect(notice.remedy?.key == "daemon.command_not_found.recovery")
+  }
+
+  @Test func theGeneratorsRecordsCarryTheRemedyAndSummaryFacts() {
+    #expect(Localizer.daemonCodes["launch_enhancements_unavailable"]?.failureAndRemedy == true)
+    #expect(Localizer.daemonCodes["handoff_move_failed"]?.failureAndRemedy == false)
+    #expect(Localizer.daemonCodes["command_not_found"]?.recoveryLine == true)
+    #expect(Localizer.daemonCodes["permission_denied"]?.summaryForDetail == true)
+    #expect(Localizer.daemonCodes["account_sharing_failed"]?.summaryForDetail != true)
+  }
+
+  @Test func aNestedReasonIsSummarizedWhereTheRemedyIsShownApart() {
+    let error = DaemonError(
+      code: "launch_enhancements_unavailable",
+      params: ["agent": "codex", "reason_code": "config_dir_unreachable", "reason": "gone", "path": "/a"],
+      message: "x")
+    let remedy = english.shared("daemon.config_dir_unreachable.recovery")
+    // The error alert and the banner's one line show no remedy apart: the nested failure is worded whole.
+    #expect(english.message(error).contains(remedy))
+    // The notice list shows the remedy on its own line, so the sentence leaves it out.
+    #expect(!english.summary(error).contains(remedy))
+    #expect(plain(english.summary(error)).hasSuffix("is not a directory the daemon can reach."))
+  }
+
+  @Test func aLineBesideTheSentenceShapesItsValuesAsTheSentenceDoes() throws {
+    let agent = try provider
+    let held = DaemonError(code: "typing_held", params: ["agent": agent.id], message: "x")
+    let details = english.daemonLine(key: "daemon.typing_held.details", failure: held)
+    #expect(details.contains(english.isolated(agent.label)))
+    let command = english.daemonLine(
+      key: "daemon.shell_environment_timeout.command",
+      failure: DaemonError(
+        code: "shell_environment_timeout", params: ["command": "zsh -l -i -c 'env'", "timeout": "10s"], message: "x"))
+    #expect(command.contains(english.isolated("zsh -l -i -c 'env'")))
+  }
+}

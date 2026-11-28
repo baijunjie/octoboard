@@ -34,8 +34,11 @@ Where to start, by question:
 - [Session context size](product/session-context.md) — how the context size is measured, refreshed and shown as a chip.
 - [Session history](product/session-history.md) — the read-only history shown for an archived session.
 - [Live conversation feed](product/live-conversation-feed.md) — what a client following one session's conversation
-  receives: entry kinds, tool calls, pages, live changes and pending entries, replacement and end, limits, and what each
+  receives: entry kinds, tool calls and the per-file change each proposes, pages, live changes and pending entries, replacement and end, limits, and what each
   agent supplies.
+- [Message view](product/message-view.md) — the iOS app's own list of a session's messages: switching between it and
+  the conversation view, following the feed, the message list, tool call cards and their diffs, live updates, the
+  working state, and the fallback to the conversation view.
 - [Archiving and resuming sessions](product/archiving-and-resuming-sessions.md) — how archiving or an interruption ends
   a session's process and how an interrupted or archived session comes back.
 - [Background processes](product/background-processes.md) — processes started by agents, automatic cleanup, keeping
@@ -66,8 +69,8 @@ Where to start, by question:
   cannot take them.
 - [Message composer](product/message-composer.md) — the optional per-client editor below the conversation view: the
   switch, writing and sending a message, Markdown rendered as it is typed, chips for mentions and attachments placed
-  where they stand, the send key and the editor's height, editing a queued message, and Quote and Add as context into
-  it.
+  where they stand, the send key and the editor's height, editing a queued message, Quote and Add as context into it,
+  and how the iOS app's composer differs.
 - [Composer mentions and skills](product/composer-mentions-and-skills.md) — the composer's `@` picker (walking into
   directories, whole-path fuzzy matching, which picks insert chips) and the agent skill picker.
 - [A session's skills](product/session-skills.md) — which agents have skills (`skill_mention`), what
@@ -87,8 +90,8 @@ Where to start, by question:
   on `send_message`: the completion check, writing images in their place among the text (or first) through the terminal
   or Codex's queue, and why neither is ever carried to another process as text.
 - [Answering an agent's prompts](product/pending-interactions.md) — how a session's permission prompt or ask-the-user
-  questions are published as `Session.interaction` and a client's answer pressed into the terminal, per agent, and
-  when the hand comes down.
+  questions are published as `Session.interaction` and a client's answer pressed into the terminal, per agent, when
+  the hand comes down, and the iOS app's answer cards.
 - [Draft preservation](product/draft-preservation.md) — how an automatic message is kept from being sent with the
   user's half-typed draft: the native stash, the grace period, clearing the draft and handing it back, and which keys
   hold a message.
@@ -241,8 +244,8 @@ Where to start, by question:
   and plugin server editors, Import MCP JSON, Import, Add marketplace, Files, Rules, Versions, Support by agent, the
   confirmations).
 - [Notification settings](product/notification-settings.md) — the System notifications row per client, asking a
-  browser, opening the system's notification settings, and the Sessions and Scheduled tasks groups of switches for
-  which events notify.
+  browser, opening the system's notification settings, the Sessions and Scheduled tasks groups of switches for which
+  events notify, and the iOS app's notifications, badge and permission.
 - [About Octoboard](product/about-octoboard.md) — the About section's rows and the third-party licenses dialog.
 - [Searching Settings](product/searching-settings.md) — the Settings search field: what a query matches, how sections,
   rows and groups are filtered, the empty state, and Find and Escape on the field.
@@ -341,8 +344,8 @@ Where to start, by question:
   and its confirmation: what Octoboard's features have in effect outside its own directories, the one action that
   removes all of it once its word is typed, the result per item, and which installation each window speaks for;
   and the same clean-up as the Windows uninstaller runs it by itself, with how its result is told.
-- [What remains after uninstalling](product/what-remains-after-uninstalling.md) — for the macOS and Windows apps and
-  the server form: what each switch undoes before uninstalling, what uninstalling removes, what stays in Octoboard's own
+- [What remains after uninstalling](product/what-remains-after-uninstalling.md) — for the macOS and Windows apps,
+  the server form and the iOS app: what each switch undoes before uninstalling, what uninstalling removes, what stays in Octoboard's own
   directories and elsewhere (command-line link, login entry, jump list, device keys, the system's records, the agents'
   trust entries, sharing's and account switches' leftovers), and how to remove each by hand.
 - [Application lifecycle](product/application-lifecycle.md) — the desktop form from startup to quit: starting the
@@ -378,6 +381,9 @@ Where to start, by question:
   removing and connecting saved remote daemons: opening and leaving it and its place in Back/Forward, the device list
   in the sidebar, the settings form and its Paste button, the switch of this computer's key on a saved device,
   questions and failures handed to it, and using it while the local daemon cannot be used.
+- [Remote devices in the iOS app](product/remote-devices-in-the-ios-app.md) — the iOS app's saved devices: password
+  sign-in, the Remote devices list, retries and Try again after a refusal, this app's key (asking, the form's switch,
+  taking it back, changes a disconnect interrupts) and the app's own clean-up before uninstalling.
 - [Scheduled tasks](product/scheduled-tasks.md) — having Octoboard start a session at a set time: what a task holds,
   the schedule kinds and the daemon machine's time zone, due runs, the per-task window within which one missed run is caught up, Run now, the
   account fallback, automatic archiving of the sessions a run starts, run records, the failed-run notification, what saving checks, and what deleting a console, project
@@ -452,6 +458,10 @@ Where to start, by question:
 - [Documentation site structure](structure/docs.md) — `apps/docs`'s Starlight directory map, why the docs are a
   separate app at `/docs/` in the website's Pages deployment, what it copies from or reads in the website and UI, and
   where pages, snippets and quoted commands go.
+- [iOS app structure](structure/ios.md) — `apps/ios`'s generated Xcode project, its local Swift package and layers,
+  where its shared strings, daemon failure wording, accent colour, agent marks and code colours come from, how its wire
+  types stay readable by released daemons, the composer and its queue, terminals, scheduled tasks and memory, settings
+  search, where new code goes, and its checks.
 - [Tooling structure](structure/tooling.md) — the workspaces and toolchains, `pnpm verify` scoping, git hooks, CI
   workflows and repository configuration, and where new scripts and checks go.
 
@@ -476,9 +486,10 @@ Binding rules for code, one home per rule; the structure docs keep placement and
   Compiler, reading daemon state, requests and browse budgets, performance in WebKit.
 - [UI components](conventions/ui-components.md) — the wrapper layer, HeroUI and React Aria, shared components, dialogs
   and fields, scrollers and their fade, styling mechanisms.
-- [UI standard](conventions/ui-standard.md) — the visual and interaction bar `packages/ui` is held to: conformance and
-  kept exceptions, semantic colours, badges and references, icons, buttons, fields, tooltips, clipped text, cards, tab
-  strips, Settings pages, menus, links, empty states, where an error is shown, and motion.
+- [UI standard](conventions/ui-standard.md) — the visual and interaction bar `packages/ui` is held to (binding the iOS
+  app in part): conformance and kept exceptions, semantic colours, badges and references, icons, buttons, fields,
+  tooltips, clipped text, cards, tab strips, Settings pages, menus, links, empty states, where an error is shown, and
+  motion.
 - [UI accessibility](conventions/ui-accessibility.md) — keyboard reach, focus and key handling in code, accessible
   names and roles, announcements, pointer target size, not by colour alone, and text direction.
 - [Internationalization in code](conventions/i18n-in-code.md) — catalogs, keys, `useT`, `Translate` and `<Message>`,
@@ -566,6 +577,11 @@ Binding rules for code, one home per rule; the structure docs keep placement and
   move of `tauri`, `tray-icon` or `muda`, and checking event state by changing it while a page loads.
 - [Writing documentation pages](memory/writing-documentation-pages.md) — checking `#fragment` anchors against the
   built pages under `apps/docs/dist/` after translating or retitling a heading, since no check covers them.
+- [Writing iOS views](memory/writing-ios-views.md) — SwiftUI traps: `LockableText` rather than `.disabled`, stable
+  identity for views that hold focus or attach in `onAppear` (`AnyLayout`, `.id` per stream, counted viewers), lifecycle
+  modifiers off a `Group`, hand-off state in a parent that outlives the leaving view, hiding covered content from
+  VoiceOver and a cover above sheets and alerts, controls nested in a row's label, and capping a `@ScaledMetric` by
+  hand.
 - [Writing screen-reader announcements and focus moves](memory/writing-screen-reader-announcements-and-focus-moves.md) —
   which VoiceOver case rules to read before claiming a match, and what to do when none matches.
 - [Writing text into a session](memory/writing-text-into-a-session.md) — the waits the per-message bound leaves

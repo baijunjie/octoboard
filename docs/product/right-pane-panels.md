@@ -161,6 +161,12 @@ toggles while a console session does, and none while nothing owns it (see "The t
   same fill the rail's Scheduled tasks or Remote devices button has while its page shows, which it keeps under the
   pointer and while pressed.
 - It tells assistive technology whether its panel is expanded: expanded while the panel is on screen.
+- **In the iOS app's narrow layout the toggles are one More menu.** On an iPhone, or an iPad window 768 points wide or
+  narrower, they fold into a single button at the bar's end, named More, so the session's title keeps room between the two ends of the bar. Its menu lists the same
+  toggles in the same order, each with its icon, drawn filled while its panel is on screen, and its label, which says
+  what choosing it will do. Choosing an item does what pressing that toggle does. With no panel offered the button
+  is not shown. When a floating panel closes, VoiceOver focus goes back to the More button. The iOS app's wide layout,
+  an iPad window wider than 768 points, keeps a button per toggle.
 
 A panel counts as **on screen** while docked, maximized, in a revealed floating group, or floating alone at 768 px and
 below. Cards in a hidden floating group are not on screen.
@@ -411,6 +417,9 @@ pushes pages. With no project session of that project selected, the stack has no
   view, as when a panel holding focus closes (see "Panels and keyboard focus" below).
 - **At 768 px and below**, a Report panel floating over the conversation view that went because its pages were deleted does not
   float back by itself when a page is pushed later: only its toggle comes back, and pressing it floats the panel again.
+- **The iOS app** offers a project session's Report panel by the same rules. On a narrow screen, where one panel floats
+  over the session's view, a page pushed never floats the panel by itself: only its toggle comes, and pressing it
+  floats the panel.
 
 ## Switching projects under an open panel
 

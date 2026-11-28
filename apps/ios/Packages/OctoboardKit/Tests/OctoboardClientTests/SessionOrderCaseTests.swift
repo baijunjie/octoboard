@@ -1,0 +1,82 @@
+import Foundation
+import OctoboardProtocol
+import Testing
+
+@testable import OctoboardClient
+
+/// The case table of the session status order (`apps/ios/scripts/session-order-cases.json`), which a test of the app's
+/// scripts (`session-order.test.mjs`) runs through the desktop window's own functions: the app's port orders and shows
+/// every case as the desktop does.
+@Suite struct SessionOrderCaseTests {
+  private struct Table: Decodable {
+    struct Case: Decodable {
+      var name: String
+      var queued: [String]
+      var sessions: [[String: JSONValue]]
+      var order: [String]
+      var shown: [String: String]
+    }
+
+    var cases: [Case]
+  }
+
+  /// A JSON value of a case's session fields, handed on to the protocol fixture as it was written.
+  private enum JSONValue: Decodable {
+    case value(any Sendable)
+
+    init(from decoder: any Decoder) throws {
+      let container = try decoder.singleValueContainer()
+      if let bool = try? container.decode(Bool.self) {
+        self = .value(bool)
+      } else if let int = try? container.decode(Int.self) {
+        self = .value(int)
+      } else if let text = try? container.decode(String.self) {
+        self = .value(text)
+      } else if let list = try? container.decode([[String: JSONValue]].self) {
+        self = .value(list.map { $0.mapValues(\.raw) as ProtocolFixtures.Fields })
+      } else {
+        self = .value(NSNull())
+      }
+    }
+
+    var raw: any Sendable {
+      switch self {
+      case .value(let value): value
+      }
+    }
+  }
+
+  private func table() throws -> Table {
+    let file = URL(fileURLWithPath: #filePath)
+      .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+      .deletingLastPathComponent().deletingLastPathComponent()
+      .appendingPathComponent("scripts/session-order-cases.json")
+    return try JSONDecoder().decode(Table.self, from: Data(contentsOf: file))
+  }
+
+  /// The desktop's name of a shown status (`waiting_user`) as the app's case.
+  private func shownStatus(_ name: String) -> ShownStatus? {
+    let parts = name.split(separator: "_")
+    let camel = parts.enumerated().map { $0.offset == 0 ? String($0.element) : $0.element.capitalized }.joined()
+    return ShownStatus(rawValue: camel)
+  }
+
+  @Test func theAppOrdersAndShowsEveryCaseAsTheDesktopDoes() throws {
+    let table = try table()
+    #expect(!table.cases.isEmpty)
+    for entry in table.cases {
+      let sessions = try entry.sessions.map { fields -> ControlOutput.Session in
+        var extra = fields.mapValues(\.raw) as ProtocolFixtures.Fields
+        let id = extra.removeValue(forKey: "id") as? String ?? ""
+        let status = extra.removeValue(forKey: "status") as? String ?? "idle"
+        return try decoded(ProtocolFixtures.session(id: id, console: "c", title: id, status: status, extra))
+      }
+      let statuses = SessionStatuses(sessions: sessions, queuedSwitches: Set(entry.queued))
+      let order = sessions.sorted { statuses.precedes($0, $1, sort: .status) }.map(\.id)
+      #expect(order == entry.order, "\(entry.name)")
+      for session in sessions {
+        #expect(statuses.shown(session) == entry.shown[session.id].flatMap(shownStatus), "\(entry.name): \(session.id)")
+      }
+    }
+  }
+}

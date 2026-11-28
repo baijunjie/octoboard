@@ -123,6 +123,10 @@ test("the quick plan drops builds and the full suites, keeping every other step 
   ]);
 });
 
+test("the quick plan checks the iOS app without building it or running its tests on a simulator", () => {
+  assert.deepEqual(labels(["apps/ios/App/OctoboardApp.swift"]), ["identity check", "provider-neutral core", "registered writes", "ios lint", "ios script tests", "ios swift lint"]);
+});
+
 test("the quick plan checks the docs without building them or running their tests, which need the build", () => {
   assert.deepEqual(labels(["apps/docs/astro.config.ts"]), ["identity check", "provider-neutral core", "registered writes", "docs lint", "docs type check"]);
   assert.ok(!labels(["apps/docs/src/content/docs/index.md"]).includes("docs tests"));
@@ -149,7 +153,8 @@ test("without known changed files both suites stay in full, minus the builds", (
   const { steps, notes } = quickSteps({ mode: "full", packages: [] }, null);
   assert.deepEqual(steps.map((step) => step.label), [
     "identity check", "provider-neutral core", "registered writes", "verify lint", "verify tests", "ui lint", "ui type check", "web lint", "web type check", "web locales", "docs lint",
-    "docs type check", "desktop lint", "desktop script tests", "daemon node tests", "rustfmt check", "rust clippy", "ui tests", "rust tests",
+    "docs type check", "desktop lint", "desktop script tests", "daemon node tests", "rustfmt check", "ios lint", "ios script tests", "ios swift lint", "rust clippy", "ui tests",
+    "rust tests",
   ]);
   assert.equal(notes.length, 2);
   assert.match(quickSteps({ mode: "full", reason: "base origin/x is not readable", packages: [] }, null).notes[0], /: base origin\/x is not readable$/);

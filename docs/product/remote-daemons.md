@@ -6,7 +6,8 @@ the desktop application's daemon" in `docs/product/who-can-reach-the-daemon.md`)
 in a window of its own, a **remote window**, used as the local daemon's window is; the local daemon's window is the
 **main window**. The remote daemons the owner has saved are listed, added and connected to on the main window's
 **Remote devices page** (see `docs/product/remote-devices-page.md`). What reaching a daemon over SSH means for its
-security is in `docs/product/who-can-reach-the-daemon.md`. A browser has none of this.
+security is in `docs/product/who-can-reach-the-daemon.md`. A browser has none of this. The iOS app keeps saved remote
+daemons of its own, its devices, described in `docs/product/remote-devices-in-the-ios-app.md`.
 
 ## One window per daemon
 

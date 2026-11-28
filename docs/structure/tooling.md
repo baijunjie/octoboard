@@ -1,13 +1,13 @@
 # Tooling and repository configuration
 
 How the repository is built, checked and released, outside the code of any one end. The product ends are described in
-[`daemon.md`](daemon.md), [`ui.md`](ui.md), [`desktop.md`](desktop.md), [`web.md`](web.md) and [`docs.md`](docs.md). The rules for the
+[`daemon.md`](daemon.md), [`ui.md`](ui.md), [`desktop.md`](desktop.md), [`web.md`](web.md), [`docs.md`](docs.md) and [`ios.md`](ios.md). The rules for the
 scripts, the checks, the dependencies and the single sources of configuration are in `docs/conventions/tooling.md`.
 
 ## Workspaces and toolchains
 
 - **pnpm workspace** (`package.json`, `pnpm-workspace.yaml`, `pnpm-lock.yaml`): the packages are the `apps/*` and
-  `packages/*` directories that have a `package.json` (`apps/daemon/`, `apps/web/`, `apps/docs/`, `apps/desktop/`, `packages/ui/`);
+  `packages/*` directories that have a `package.json` (`apps/daemon/`, `apps/web/`, `apps/docs/`, `apps/desktop/`, `apps/ios/`, `packages/ui/`);
   `apps/daemon/`'s only wraps the cargo build that embeds the UI (see [`daemon.md`](daemon.md)). The root `package.json` holds repository-wide verification, formatting, Rust workspace checks, identity
   maintenance and hook installation, with shared lint dev dependencies. Commands that build, type-check, install or
   release one package live in that package's `package.json`, invoked with `pnpm --filter <package> <command>` from the
@@ -51,7 +51,7 @@ scripts, the checks, the dependencies and the single sources of configuration ar
 |---|---|
 | `scripts/lib/git.mjs`, `scripts/lib/env.mjs` | The one way repository scripts run `git` (and other commands), and the shared env-file reader |
 | `scripts/verify.mjs`, [`scripts/verify/`](../../scripts/verify/README.md) | `pnpm verify`: selects and runs the checks a change calls for, including the provider-neutral core search (`provider-neutral.mjs`, which guards descriptor ids and their spellings) and the registered writes check (`registered-writes.mjs`: every write of the application's own Rust code stands in a file that the crate's `registered_writes.json` names, `apps/daemon/src/registered_writes.json` and `apps/desktop/src-tauri/src/registered_writes.json`) |
-| `scripts/hooks/` | The staged formatter (`format-staged.mjs`), AI attribution check (`commit-msg.mjs`) and push verifier (`pre-push.mjs`), with their tests beside them (see the hooks' README; the pre-push stage takes its baseline from `remoteTargetBase` in `scripts/verify/changes.mjs`); `scripts/pre-push.mjs` and `scripts/format-staged.mjs` are forwarding stubs for hook copies installed before the move |
+| `scripts/hooks/` | The staged formatter (`format-staged.mjs`; Swift through `xcrun swift-format` with the nearest `.swift-format`, leaving `*.generated.swift` as generated), AI attribution check (`commit-msg.mjs`) and push verifier (`pre-push.mjs`), with their tests beside them (see the hooks' README; the pre-push stage takes its baseline from `remoteTargetBase` in `scripts/verify/changes.mjs`); `scripts/pre-push.mjs` and `scripts/format-staged.mjs` are forwarding stubs for hook copies installed before the move |
 | `scripts/eslint/` | Local ESLint rules the root `eslint.config.mjs` loads as plugins, each with its `node:test` file beside it: `lucide-aria-hidden.mjs` (plugin `lucide`, rule `lucide/lucide-aria-hidden`) flags, and autofixes away, a redundant `aria-hidden` on an icon imported from `lucide-react` (one lucide adds itself); `ui-class-names.mjs` (plugin `ui-class-names`: no `focus-visible`, ellipsis or line-clamp, physical-direction or `border-separator` / `divide-*` divider class names), `native-title.mjs` and `primary-modifier.mjs` (a `title` attribute on a DOM element or a primitive; a test accepting both `metaKey` and `ctrlKey`), all report only |
 | `scripts/cargo.mjs` | `pnpm test:rust`, `pnpm clippy:rust` (both reached through `scripts/verify/heavy.mjs`, which waits for the heavy-step slot first), the Linux CI `cargo check` and `pnpm check:windows` (a `cargo xwin` cross-check for Windows, for `x86_64-pc-windows-msvc` and `aarch64-pc-windows-msvc`, `pnpm check:windows [desktop|daemon] [x64|arm64]` narrowing it: both crates gate, all targets, tests included, and once the daemon checks clean its executable is also linked with `cargo xwin build`, which a compile check never reaches; the desktop crate is only checked; `pnpm verify --release` runs it before every release tag; the `windows-check` CI job on a Windows runner runs this script with `-p` to check, lint and test the desktop crate natively, and lints and tests the daemon with `cargo` directly): both crates in one cargo invocation, without needing the daemon sidecar (the one place that empties `bundle.externalBin` and `bundle.resources`) |
 | `scripts/lib/windows-toolchain.mjs` | The toolchain `pnpm check:windows` needs, checked before it runs and before `release:version` prepares a version: cargo-xwin, the `x86_64-pc-windows-msvc` and `aarch64-pc-windows-msvc` targets (each check narrowed to one asks only for its own), LLVM's clang first on the PATH (Homebrew's is moved there) and the downloaded MSVC CRT and Windows SDK; it names how to install each missing piece and never accepts the SDK license itself. It holds the one table of Windows architectures and their Rust targets (`WINDOWS_TARGETS`, which the desktop release scripts import), and writes the `clang` shim the arm64 check puts first on the PATH (`arm64-clang-shim/` in cargo-xwin's cache, so the machine-wide `clang-cl` link cargo-xwin points at it never dangles), without which `ring` cannot build for `aarch64-pc-windows-msvc` under cargo-xwin |
@@ -90,7 +90,13 @@ The rules behind these edges are in `docs/conventions/tooling.md`, "Scripts".
   `scope.test.mjs` scans the packages' sources (`.rs`, `.ts`, `.tsx`, `.mjs`, `.astro`, `.mdx`) for ones not declared, and the
   documentation site's reads of the website (its screenshot script's use of the gallery sweep's helpers included), and the website's read of the docs' pages, are declared there.
   What the website and the documentation site import from the UI package is the exception: `scripts/verify/ui-imports.mjs`
-  derives it from their sources, so a UI module they start to reach needs no edit in `scope.mjs`.
+  derives it from their sources, so a UI module they start to reach needs no edit in `scope.mjs`. The iOS app's
+  generators read UI modules too: `IOS_READS_UI` lists the ones they name (`errors/codes.ts` and its imports for the
+  daemon codes' records, `viewer/code/codeTheme.ts`, `viewer/content.ts`, the stylesheets that declare the status glyphs'
+  animations and colour tokens) and, from `uiImportClosure` in the same file, the import closures of
+  `settings/settingsSearch.ts` (executed by the iOS settings search parity test), of `StatusIcon.tsx` (rendered by the
+  status glyph generator) and of `sessions/order.ts` and `sessionStatus.ts` (run by the session order test). The other
+  way, `VERIFY_READS_IOS` names the iOS generators a verify test imports.
 
 ## Where new code goes
 

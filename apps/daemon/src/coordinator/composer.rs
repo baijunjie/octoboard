@@ -309,8 +309,9 @@ impl<'a> Place<'a> {
 
 /// Whether a message may go from a session at `from` to one at `to`: the same level and console,
 /// and for project sessions the same project. The UI's `transferableBetween`
-/// (`packages/ui/src/sessions/order.ts`) is the same rule, and the cases in
-/// `apps/daemon/testdata/transfer_scope_cases.json` hold the two to it, run by a test on each side.
+/// (`packages/ui/src/sessions/order.ts`) and the iOS app's `QueueTransfer.transferable` are the
+/// same rule, and the cases in `apps/daemon/testdata/transfer_scope_cases.json` hold all three to
+/// it, run by a test of each.
 fn in_transfer_scope(from: &Place, to: &Place) -> bool {
     from.kind == to.kind
         && from.console == to.console

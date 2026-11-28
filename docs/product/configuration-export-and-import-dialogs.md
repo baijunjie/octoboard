@@ -128,6 +128,10 @@ hides it; choosing the console again shows it as it was left.
   compact empty panel says that no projects match, which is also announced to assistive technology.
 - Arrow keys pressed inside the card act on the card's own controls and do not move the Consoles and projects choice.
 
+In the iOS app the card is a section of the export form under the choice of console: its header holds only the count, the
+filter is a plain keyword field (no tag filter) with **Select all** or **Deselect all** at the end of its row (under the
+field at accessibility text sizes), and a project's name is shown on one line.
+
 The export then holds only the checked projects of the console; with none checked it still holds the console, with no
 projects (see "Scope" in `docs/product/configuration-export-and-import.md`). The choice is offered only by a daemon that
 says it reads it. Connected to a daemon of the same generation that predates it, such as a remote device not yet

@@ -270,6 +270,12 @@ where a page form holds changes not saved (see `docs/product/leaving-a-form-with
 has closed since, the main window comes forward and nothing is opened. When and where a click on a notification is seen
 is the same as for the raised hand (see "The raised hand" in `docs/product/session-statuses.md`).
 
+**The iOS app raises the same notifications** for every connected device, by that device's daemon's switches, worded
+as above with the device's name under the title, and only while it runs, as its waiting notifications are (see "In the
+iOS app" in `docs/product/notification-settings.md`). Tapping one shows that device and opens its Scheduled tasks page on
+the task; where the device already shows a sheet (a dialog, Settings, or the page itself), the page opens once that
+sheet is closed, so nothing held in it is lost.
+
 ## Saving a task
 
 Creating or changing a task checks it as a whole, and a task that fails a check is not saved:

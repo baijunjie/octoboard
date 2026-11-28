@@ -1,0 +1,5 @@
+# The developer's own settings, copied to `project.local.yml` (not committed) by the first `generate`. A simulator
+# build needs nothing here; a build for a device needs the team that signs it.
+settings:
+  base:
+    DEVELOPMENT_TEAM: ""

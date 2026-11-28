@@ -64,10 +64,10 @@ language only when the daemon holds one; every other one is in every document wh
   can be held awake: they are stored there all the same (see "Which computers can be held awake" in
   `docs/product/keeping-the-computer-awake.md`).
 - **Message composer** (see that section in `docs/product/general-settings.md`), under `session_composer`, `true` or
-  `false`, carried by every client, a browser included.
+  `false`, carried by every client, a browser included, but the iOS app, which has no such setting.
 - **Send key** (see that section in `docs/product/general-settings.md`), under `composer_send_key`, `enter` or
-  `primary_enter` (⌘ Enter on macOS, Ctrl Enter elsewhere), carried by every client, a browser included; a client
-  ignores a value it does not know.
+  `primary_enter` (⌘ Enter on macOS, Ctrl Enter elsewhere), carried by every client, a browser included, but the iOS
+  app, which has no send key; a client ignores a value it does not know.
 - **Close idle terminals when closing the panel** (see that section in `docs/product/general-settings.md`), under
   `auto_close_idle_shell_terminals`. The review's line for turning it on says that closing the Terminal panel closes
   idle terminals and keeps terminals with running programs.
@@ -90,7 +90,8 @@ language only when the daemon holds one; every other one is in every document wh
 - **Scroll speed**, under `terminal_scroll_speed`: the terminals' scroll speed as a multiplier, `1` for 100% (see
   `docs/product/terminal-scroll-speed.md`). A finite number that is not negative is read as it is; a negative number or
   a value that is not a number is read as absent, so an import leaves the client's own speed as it is. The importing
-  client holds the speed to its range of 0.25 to 3, at the nearest step of 0.25.
+  client holds the speed to its range of 0.25 to 3, at the nearest step of 0.25. Carried by every client, a browser
+  included, but the iOS app, which has no scroll speed: it neither writes it nor applies it.
 
 **Agent behavior**
 
@@ -198,7 +199,8 @@ are each window's own (see `docs/product/settings-the-client-keeps.md`). So the 
 is made from — adds them to the document it saves, for the sections chosen alone — for General the
 sorting, whether the message composer shows, its send key and, where it has those settings, keeping running in the background and
 showing the menu bar icon; for Appearance the theme, the Markdown
-style, the conversation view font size and the scroll speed; for Keyboard shortcuts its changed shortcuts — and the daemon builds none of
+style, the conversation view font size and the scroll speed (the iOS app has no scroll speed and writes none); for Keyboard
+shortcuts its changed shortcuts — and the daemon builds none of
 them and applies none of them. A document with application settings asked of the daemon by any other program therefore
 has none of them. A remote window of the desktop application has neither keeping running in the background nor showing
 the menu bar icon, which are the main window's (see "The remote window" in `docs/product/remote-daemons.md`). The

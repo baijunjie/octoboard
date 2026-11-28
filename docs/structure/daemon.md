@@ -236,7 +236,7 @@ the pnpm package `@octoboard/daemon`, only to run that cargo build after the UI'
 holds the captured agent screens and records tests replay, `testdata/restart_impact_cases.json`, the cases of what a
 restart would interrupt that the restart check's test and the UI's `useAppExit.test.ts` both run, `testdata/quit_holders_cases.json`, the quit-holder
 rule that the stop check (`coordinator/stop_check.rs`) and the UI's quit confirmation both run the same way, `testdata/transfer_scope_cases.json`, the level rule for transferring a queued message that `in_transfer_scope` (`coordinator/composer.rs`, run by `coordinator/composer/tests.rs`) and the UI's `transferableBetween` (`src/sessions/order.test.ts`) both run,
-`testdata/connector_field_cases.json`, which texts a connector's name, an environment variable's or header's name and a remote server's URL are accepted as, which `coordinator/extensions/connectors/tests.rs` and the connector editor's `connectorFieldCases.test.ts` both run (and `scripts/verify` registers as an input of that UI test),
+`testdata/connector_field_cases.json`, which texts a connector's name, an environment variable's or header's name and a remote server's URL are accepted as, which `coordinator/extensions/connectors/tests.rs`, the desktop window's connector editor's `connectorFieldCases.test.ts` and the iOS app's `ConnectorFieldCasesTests.swift` all run (and `scripts/verify` registers as an input of those UI and iOS tests),
 `testdata/system_changes_wire.json`, the bodies of the clean-up's two local routes that the daemon's `coordinator/system_changes/wire.rs` serializes into and the desktop shell's `system_changes/daemon.rs` reads, `testdata/shell_contract.json`, the clean-up run's option and the instance lock's exit status that the desktop shell's `sidecar/mod.rs` holds to the daemon's, `testdata/docs_uninstall_command.json`, the `octoboardd uninstall` options and confirmation word that `apps/docs/src/commands.test.ts` holds the documentation site to, and
 `testdata/self_update/`, a signed test archive and its test key for the self-update's tests. `apps/daemon/dist/` holds hand-written distribution files, not build output
 (`dist/systemd/octoboardd.service`, an example systemd user unit for running the daemon in the background on Linux,
@@ -1408,7 +1408,7 @@ them is `docs/README.md`, "Coding conventions".
   servers a plugin declares follow the same rules for what the user gave them: `src/store/plugin_servers.rs`,
   `src/extensions/plugin_servers.rs`, `src/coordinator/extensions/plugin_servers.rs` and the tool
   `src/mcp/tools/extensions/plugin_servers.rs`; the connection test of either kind is `src/coordinator/extensions/connection_test.rs`. A rule
-  on a connector's field is held in both the daemon and the UI by `testdata/connector_field_cases.json`. A secret's value
+  on a connector's field is held in the daemon, the UI and the iOS app by `testdata/connector_field_cases.json`. A secret's value
   is never in a database column, a wire type, a tool's result or a configuration document: only a reference to the credential
   store's item, and whether it is set.
 - A new MCP tool: the catalogue in `src/session_tools/catalogue/`, its dispatch in `src/mcp/dispatch.rs` and the tool in

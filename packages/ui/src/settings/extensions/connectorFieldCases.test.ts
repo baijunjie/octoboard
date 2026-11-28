@@ -6,7 +6,8 @@ import { describe, expect, it } from "vitest";
 import { blankEntry, HEADER_NAME, entryProblem, isConnectorUrl, nameProblem, VARIABLE_NAME } from "./connectorDraft";
 
 /** A case of `apps/daemon/testdata/connector_field_cases.json`, which the daemon's connector rules run too
- * (`apps/daemon/src/coordinator/extensions/connectors.rs`). */
+ * (`apps/daemon/src/coordinator/extensions/connectors.rs`), as does the iOS app's connector editor
+ * (`apps/ios/Packages/OctoboardKit/Tests/OctoboardClientTests/ConnectorFieldCasesTests.swift`). */
 interface FieldCase {
   text: string;
   accepted: boolean;

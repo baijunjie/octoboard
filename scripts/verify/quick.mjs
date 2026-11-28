@@ -1,5 +1,5 @@
 // The quick plan: the normal plan's lint, type, locale, formatting and script-test steps, with the
-// builds and the two full test suites left out and the UI and Rust tests narrowed to the changed
+// builds and the full test suites (the iOS app's included) left out and the UI and Rust tests narrowed to the changed
 // files (`--quick`). A narrowing that cannot be trusted for a change falls back to the full suite, which
 // then keeps the normal step (and so its stamp). The narrowed steps carry `stamp: false`: their pass
 // says nothing about the content as a whole, so it is never recorded as the suite's pass.
@@ -212,7 +212,8 @@ export function rustTests(files) {
   return { mode: "related", args: [...targets, "--", ...[...new Set([...crates.flatMap((name) => need[name]), ...wide])].sort()] };
 }
 
-const BUILDS_AND_SUITES = new Set(["web build", "docs build", "ui build", "web tests", "docs tests", "ui tests", "rust tests"]);
+// The iOS tests build the app and run its whole suite on a simulator, so they are a build and a suite at once.
+const BUILDS_AND_SUITES = new Set(["web build", "docs build", "ui build", "web tests", "docs tests", "ui tests", "rust tests", "ios tests"]);
 
 // The quick steps and the notes explaining each fallback, for `scope` and its changed `files`
 // (null when they are not known, which keeps both suites in full).

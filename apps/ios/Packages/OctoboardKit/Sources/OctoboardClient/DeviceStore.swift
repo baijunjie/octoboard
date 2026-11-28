@@ -1,0 +1,178 @@
+import Foundation
+import Observation
+import OctoboardProtocol
+
+/// What one device's daemon publishes, kept in step: filled from each `snapshot`, which replaces everything, and kept
+/// current by the broadcast deltas, each of which carries a whole record. Views observe the slices they show; each
+/// kind of record is a property of its own so that a change to one does not redraw views of another.
+@MainActor
+@Observable
+public final class DeviceStore {
+  public private(set) var hasSnapshot = false
+  /// How many snapshots have arrived, which what the daemon keeps out of a snapshot (scheduled tasks, report pages) is
+  /// listed again after.
+  public private(set) var snapshots = 0
+  public private(set) var consoles: [String: ControlOutput.Console] = [:]
+  public private(set) var projects: [String: ControlOutput.Project] = [:]
+  public private(set) var sessions: [String: ControlOutput.Session] = [:]
+  public private(set) var shellTerminals: [String: ControlOutput.ShellTerminal] = [:]
+  public private(set) var gitStatuses: [String: ControlOutput.GitStatus] = [:]
+  public private(set) var providers: [ControlOutput.ProviderInfo] = []
+  public private(set) var settings: ControlOutput.Settings?
+  public private(set) var homeDir: String?
+  public private(set) var hosts: [ControlOutput.Host] = []
+  public private(set) var host: ControlOutput.HostInfo?
+  public private(set) var trustedDirectories: [String] = []
+  public private(set) var agentAvailability: [ControlOutput.AgentAvailability] = []
+  public private(set) var accountQuotas: [ControlOutput.AccountQuota] = []
+  /// Account logins by agent and account (`AccountLogin.key`): the ones not ended, and the last state of each that
+  /// ended while connected.
+  public private(set) var accountLogins: [String: ControlOutput.AccountLogin] = [:]
+  public private(set) var accountSharing: [String: ControlOutput.AccountSharing] = [:]
+  public private(set) var agentCliStatuses: [String: ControlOutput.AgentCliStatus] = [:]
+  public private(set) var daemonUpdate: ControlOutput.DaemonUpdateStatus?
+  public private(set) var keepAwakeHeld = false
+  public private(set) var remoteAccess: ControlOutput.RemoteAccess?
+  /// The limits of an attachment upload; nil for a daemon that takes no attachments.
+  public private(set) var attachmentLimits: ControlOutput.AttachmentLimits?
+  /// Each session's composer queue in queue order, kept only for a session with queued messages; nil for a daemon that
+  /// predates the queue, which then offers none.
+  public private(set) var messageQueues: [String: [ControlOutput.QueuedMessage]]?
+  /// The sessions an account-switch batch of this app has not finished with, queued or running: they show and rank as
+  /// switching account although the daemon knows nothing of them (`AccountSwitching.runBatch`). Kept across snapshots,
+  /// as the batch outlives a reconnection.
+  public var queuedAccountSwitches: Set<String> = []
+
+  public init() {}
+
+  /// Whether the daemon keeps a composer queue: one that predates it sends no `message_queues` and refuses its
+  /// requests, and the app then offers neither the queue nor its send modes.
+  public var queueOffered: Bool { messageQueues != nil }
+
+  /// The queued messages of `session` in queue order; none with nothing queued.
+  public func queue(_ session: String) -> [ControlOutput.QueuedMessage] {
+    messageQueues?[session] ?? []
+  }
+
+  /// Applies one event the daemon sent. Returns whether the event changed what the store holds a record of; events of
+  /// other kinds (replies, notices, events of later milestones) are left to their own handlers.
+  @discardableResult
+  public func apply(_ event: ControlOutput.Event) -> Bool {
+    switch event {
+    case .snapshot(let snapshot):
+      replace(with: snapshot)
+      snapshots += 1
+    case .consoleUpserted(let event):
+      consoles[event.console.id] = event.console
+    case .consoleDeleted(let event):
+      consoles[event.console] = nil
+    case .projectUpserted(let event):
+      projects[event.project.id] = event.project
+    case .projectDeleted(let event):
+      projects[event.project] = nil
+      gitStatuses[event.project] = nil
+    case .sessionUpserted(let event):
+      sessions[event.session.id] = event.session
+    case .sessionOpened(let event):
+      sessions[event.session.id] = event.session
+    case .sessionDeleted(let event):
+      sessions[event.session] = nil
+      messageQueues?[event.session] = nil
+    case .sessionMessageQueue(let event):
+      var queues = messageQueues ?? [:]
+      queues[event.session] = event.messages.isEmpty ? nil : event.messages
+      messageQueues = queues
+    case .shellTerminalUpserted(let event):
+      shellTerminals[event.shellTerminal.id] = event.shellTerminal
+    case .shellTerminalCreated(let event):
+      // The reply to a create seeds the record; one the daemon's broadcast already brought stands, as it may be newer.
+      if shellTerminals[event.shellTerminal.id] == nil { shellTerminals[event.shellTerminal.id] = event.shellTerminal }
+    case .shellTerminalDeleted(let event):
+      shellTerminals[event.shellTerminal] = nil
+    case .projectGitStatus(let event):
+      gitStatuses[event.status.project] = event.status
+    case .settingsUpdated(let event):
+      settings = event.settings
+    case .trustedDirectoriesUpdated(let event):
+      trustedDirectories = event.trustedDirectories
+    case .agentAvailabilityUpdated(let event):
+      agentAvailability = event.agentAvailability
+    case .accountQuotasUpdated(let event):
+      accountQuotas = event.accountQuotas
+    case .accountLoginUpdated(let event):
+      accountLogins[Self.key(event.login)] = event.login
+    case .accountSharing(let event):
+      if let record = Self.convert(event, to: ControlOutput.AccountSharing.self) {
+        accountSharing[record.account] = record
+      }
+    case .agentCliStatusUpdated(let event):
+      agentCliStatuses[event.status.agent] = event.status
+    case .daemonUpdateStatusUpdated(let event):
+      daemonUpdate = event.status
+    case .keepAwakeHeldUpdated(let event):
+      keepAwakeHeld = event.keepAwakeHeld
+    case .remoteAccessUpdated(let event):
+      remoteAccess = event.remoteAccess
+    default:
+      return false
+    }
+    return true
+  }
+
+  /// Replaces the whole state with `snapshot`: the first one on a connection, or a later one sent to a client that fell
+  /// too far behind the broadcasts.
+  public func replace(with snapshot: ControlOutput.Event.Snapshot) {
+    consoles = Dictionary(snapshot.consoles.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
+    projects = Dictionary(snapshot.projects.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
+    sessions = Dictionary(snapshot.sessions.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
+    shellTerminals = Dictionary(snapshot.shellTerminals.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
+    gitStatuses = Dictionary(snapshot.gitStatuses.map { ($0.project, $0) }, uniquingKeysWith: { _, last in last })
+    providers = snapshot.providers
+    settings = snapshot.settings
+    homeDir = snapshot.homeDir
+    hosts = snapshot.hosts
+    host = snapshot.host
+    trustedDirectories = snapshot.trustedDirectories
+    agentAvailability = snapshot.agentAvailability
+    accountQuotas = snapshot.accountQuotas
+    accountLogins = Dictionary(snapshot.accountLogins.map { (Self.key($0), $0) }, uniquingKeysWith: { _, last in last })
+    accountSharing = Dictionary(snapshot.accountSharing.map { ($0.account, $0) }, uniquingKeysWith: { _, last in last })
+    agentCliStatuses = Dictionary(
+      snapshot.agentCliStatuses.map { ($0.agent, $0) }, uniquingKeysWith: { _, last in last })
+    daemonUpdate = snapshot.daemonUpdate
+    keepAwakeHeld = snapshot.keepAwakeHeld
+    remoteAccess = snapshot.remoteAccess
+    attachmentLimits = snapshot.attachments
+    messageQueues = snapshot.messageQueues.map { queues in
+      Dictionary(
+        queues.filter { !$0.messages.isEmpty }.map { ($0.session, $0.messages) }, uniquingKeysWith: { _, last in last })
+    }
+    hasSnapshot = true
+  }
+
+  /// The key of an account login: its agent and account (the default account when none).
+  public static func key(_ login: ControlOutput.AccountLogin) -> String {
+    "\(login.agent)/\(login.account ?? "")"
+  }
+
+  /// `value` read as `type`, for an event that carries a record's fields under another name.
+  static func convert<T: Encodable, U: Decodable>(_ value: T, to type: U.Type) -> U? {
+    guard let data = try? JSONEncoder().encode(value) else { return nil }
+    return try? JSONDecoder().decode(type, from: data)
+  }
+
+  /// The provider the daemon serves for `agent`, which names an agent the app has no presentation of its own for.
+  public func provider(_ agent: String) -> ControlOutput.ProviderInfo? {
+    providers.first { $0.id == agent }
+  }
+
+  /// The consoles in the order they were created, as the console switcher lists them.
+  public var orderedConsoles: [ControlOutput.Console] {
+    consoles.values.sorted { ($0.createdAt, $0.id) < ($1.createdAt, $1.id) }
+  }
+
+  /// Whether `project` has a shell terminal, which a swipe needs before it opens the Terminal panel.
+  public func hasShellTerminal(project: String) -> Bool {
+    shellTerminals.values.contains { $0.projectId == project }
+  }
+}

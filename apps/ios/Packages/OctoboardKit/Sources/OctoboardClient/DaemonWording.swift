@@ -1,0 +1,214 @@
+import Foundation
+
+/// What wording a daemon code needs beyond its message, as the generator reads it from the desktop UI's
+/// `errors/codes.ts` into `DaemonCodes.json`.
+public struct DaemonCodeRecord: Decodable, Equatable, Sendable {
+  /// The rule choosing the code's message variant (`daemon.<code>.<variant>`), nil for a code with none.
+  public var variant: DaemonVariantRule?
+  /// The params that name an account, which show the default account by its localized name.
+  public var defaultAccountParams: [String]
+  /// Whether the code's `reason_code` names a failure whose own words are its `reason`.
+  public var nested: Bool
+  /// Whether the nested failure's remedy line stands for the code's own (`nested: "failureAndRemedy"` in `codes.ts`).
+  public var failureAndRemedy: Bool
+  /// Whether the code has a remedy line of its own (`<message key>.recovery`).
+  public var recoveryLine: Bool
+  /// Whether a failure of the code that carries the system's text (`detail`), shown apart, is worded by its summary
+  /// (`detailBlock` in `codes.ts`, unless `summaryForDetail` is false).
+  public var summaryForDetail: Bool
+  /// The params that hold a record's id, which the desktop shows by the record's name.
+  public var recordIds: [String]
+  /// Whether a session notice of the code is a failure, which the desktop shows as an error alert (`failureNotice`).
+  public var failureNotice: Bool
+  /// Whether the code has an alert title of its own (`daemon.<code>.alertTitle`), which wins over the caller's unless
+  /// the caller keeps its own (`PresentedError.keepTitle`, a dialog's submit or confirmation).
+  public var alertTitle: Bool
+  /// Whether the failure's `detail` is text the user wrote, handed back under the label `daemon.<code>.detailLabel`.
+  public var detailLabel: Bool
+
+  public init(
+    variant: DaemonVariantRule? = nil, defaultAccountParams: [String] = [], nested: Bool = false,
+    failureAndRemedy: Bool = false, recoveryLine: Bool = false, summaryForDetail: Bool = false,
+    recordIds: [String] = [], failureNotice: Bool = false, alertTitle: Bool = false, detailLabel: Bool = false
+  ) {
+    self.variant = variant
+    self.defaultAccountParams = defaultAccountParams
+    self.nested = nested
+    self.failureAndRemedy = failureAndRemedy
+    self.recoveryLine = recoveryLine
+    self.summaryForDetail = summaryForDetail
+    self.recordIds = recordIds
+    self.failureNotice = failureNotice
+    self.alertTitle = alertTitle
+    self.detailLabel = detailLabel
+  }
+
+  enum CodingKeys: String, CodingKey {
+    case variant, defaultAccountParams, nested, failureAndRemedy, recoveryLine, summaryForDetail, recordIds
+    case failureNotice, alertTitle, detailLabel
+  }
+
+  /// What the generator read of each daemon code from the desktop's `codes.ts`, as the app's bundle holds it
+  /// (`DaemonCodes.json`); none where the bundle has no such file (the package's tests).
+  public static let bundled: [String: DaemonCodeRecord] = {
+    guard let url = Bundle.main.url(forResource: "DaemonCodes", withExtension: "json"),
+      let data = try? Data(contentsOf: url),
+      let records = try? JSONDecoder().decode([String: DaemonCodeRecord].self, from: data)
+    else { return [:] }
+    return records
+  }()
+
+  public init(from decoder: any Decoder) throws {
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    variant = try container.decodeIfPresent(DaemonVariantRule.self, forKey: .variant)
+    defaultAccountParams = try container.decodeIfPresent([String].self, forKey: .defaultAccountParams) ?? []
+    nested = try container.decodeIfPresent(Bool.self, forKey: .nested) ?? false
+    failureAndRemedy = try container.decodeIfPresent(Bool.self, forKey: .failureAndRemedy) ?? false
+    recoveryLine = try container.decodeIfPresent(Bool.self, forKey: .recoveryLine) ?? false
+    summaryForDetail = try container.decodeIfPresent(Bool.self, forKey: .summaryForDetail) ?? false
+    recordIds = try container.decodeIfPresent([String].self, forKey: .recordIds) ?? []
+    failureNotice = try container.decodeIfPresent(Bool.self, forKey: .failureNotice) ?? false
+    alertTitle = try container.decodeIfPresent(Bool.self, forKey: .alertTitle) ?? false
+    detailLabel = try container.decodeIfPresent(Bool.self, forKey: .detailLabel) ?? false
+  }
+}
+
+/// The desktop's choice of a code's message variant (`variantOf` in `codes.ts`) as data: a decision tree over the
+/// classes of the failure's params and the daemon host's operating system, which the generator derives by running the
+/// function (`apps/ios/scripts/variant-rules.mjs`).
+public struct DaemonVariantRule: Decodable, Equatable, Sendable {
+  /// One step of the tree: a variant (nil for the code's own message), or a choice by one param's class.
+  public indirect enum Node: Decodable, Equatable, Sendable {
+    case leaf(String?)
+    case choice(param: String, branches: [String: Node], otherwise: Node)
+
+    enum CodingKeys: String, CodingKey { case variant, param, branches, `else` }
+
+    public init(from decoder: any Decoder) throws {
+      let container = try decoder.container(keyedBy: CodingKeys.self)
+      if let param = try container.decodeIfPresent(String.self, forKey: .param) {
+        self = .choice(
+          param: param, branches: try container.decode([String: Node].self, forKey: .branches),
+          otherwise: try container.decode(Node.self, forKey: .else))
+      } else {
+        self = .leaf(try container.decodeIfPresent(String.self, forKey: .variant))
+      }
+    }
+  }
+
+  /// The name the host's operating system stands under among the tree's params.
+  public static let osParam = "$os"
+
+  /// The strings the code's rule compares a param with.
+  public var literals: [String]
+  public var tree: Node
+
+  public init(literals: [String], tree: Node) {
+    self.literals = literals
+    self.tree = tree
+  }
+
+  /// The class of a param's `value`, as the generator classed the values it ran the rule with: absent, empty, one of
+  /// the rule's literals, a run of zeros, a whole number with leading zeros, a positive whole number, or other text.
+  public func classify(_ value: String?) -> String {
+    guard let value else { return "absent" }
+    if value.isEmpty { return "empty" }
+    if literals.contains(value) { return "=\(value)" }
+    if value.allSatisfy({ $0 == "0" }) { return "zero" }
+    if value.first == "0", value.allSatisfy(\.isASCIIDigitCharacter) { return "padded" }
+    if let first = value.first, first != "0", value.allSatisfy(\.isASCIIDigitCharacter) { return "number" }
+    return "other"
+  }
+
+  /// The variant the rule chooses for `params` on a host running `os` (`macos`, `linux`, `windows`), nil for the
+  /// code's own message.
+  public func variant(for params: [String: String], os: String) -> String? {
+    var node = tree
+    while case .choice(let param, let branches, let otherwise) = node {
+      let cls = param == Self.osParam ? os : classify(params[param])
+      node = branches[cls] ?? otherwise
+    }
+    guard case .leaf(let variant) = node else { return nil }
+    return variant
+  }
+}
+
+extension Character {
+  fileprivate var isASCIIDigitCharacter: Bool { ("0"..."9").contains(self) }
+}
+
+/// How a daemon failure is looked up in the shared table, ported from the desktop UI's `daemonMessage`, `messageCode`
+/// and `daemonParams` (`packages/ui/src/errors/`): the pure part, which the screens' `Localizer.message` fills in.
+public enum DaemonWording {
+  /// The fixed English name the daemon gives the default account, which the app shows by its localized name.
+  public static let defaultAccountName = "Default"
+
+  /// The params that are numbers the interface writes in its language's digits.
+  public static let numberParams: Set<String> = ["limit", "limit_mib", "bytes"]
+
+  /// The host operating system a variant is chosen for while the daemon has announced none: macOS, whose words the
+  /// catalogs were written in, as the desktop's.
+  public static let defaultOS = "macos"
+
+  /// The keys to try for `error`, in order: the variant `record`'s rule chooses for its params on a host running `os`
+  /// (`daemon.<code>.<variant>`), then the code's own message, then its summary. A provider's own code
+  /// (`provider.<id>.<code>`) is its own key. With `summaryFirst`, for a screen that shows what the full message would
+  /// add apart (the system's text, a remedy line), a message's summary comes before the message itself, as the
+  /// desktop's `richMessageCode` words such a failure; a variant, more precise, still comes before the code's own.
+  public static func keys(
+    _ error: DaemonError, record: DaemonCodeRecord?, os: String = defaultOS, summaryFirst: Bool = false
+  ) -> [String] {
+    let base = error.code.hasPrefix("provider.") ? error.code : "daemon.\(error.code)"
+    let variant = record?.variant?.variant(for: error.params, os: os).map { "\(base).\($0)" }
+    guard summaryFirst else { return [variant, base, "\(base).summary"].compactMap { $0 } }
+    guard let variant else { return ["\(base).summary", base] }
+    return ["\(variant).summary", variant, "\(base).summary", base]
+  }
+
+  /// The failure a nesting code's `reason_code` names, with its own params (`nestedFailureParams`): the params that
+  /// arrive beside it, except that where the failure nests one in turn (`inner_reason_code`), its own `reason` and
+  /// `reason_code` are the inner one's, for it to word in turn. Nil where the code nests nothing or names no other
+  /// failure.
+  public static func nestedFailure(of error: DaemonError, record: DaemonCodeRecord?) -> DaemonError? {
+    guard record?.nested == true, let code = error.params["reason_code"], !code.isEmpty, code != error.code else {
+      return nil
+    }
+    var params = error.params
+    if let inner = params["inner_reason_code"] {
+      params["reason"] = params["inner_reason"] ?? ""
+      params["reason_code"] = inner
+    }
+    return DaemonError(code: code, params: params, message: error.params["reason"] ?? error.params["detail"] ?? "")
+  }
+
+  /// Whether `error` is worded by its summary where what its full message adds is shown apart (`richMessageCode`): a
+  /// code with a remedy line of its own, or one carrying the system's text (`detail`) it sets apart.
+  public static func summarizes(_ error: DaemonError, record: DaemonCodeRecord?) -> Bool {
+    record?.recoveryLine == true || (record?.summaryForDetail == true && error.params["detail"]?.isEmpty == false)
+  }
+
+  /// The code whose failure, with its shell, command and timeout, the desktop lays out on its own: its remedy line
+  /// and the command that did not finish (`hasShellTimeoutDetails`).
+  public static let shellTimeoutCode = "shell_environment_timeout"
+
+  /// Whether `error` is the shell-environment timeout with its command (`hasShellTimeoutDetails`).
+  public static func hasShellTimeoutDetails(_ error: DaemonError) -> Bool {
+    error.code == shellTimeoutCode && ["shell", "command", "timeout"].allSatisfy { error.params[$0]?.isEmpty == false }
+  }
+
+  /// The remedy line of `error`, as the desktop's failure body adds it (`DaemonErrorMessage`): the code's own
+  /// (`recoveryLine`, under the key of the message its rule chooses, or the shell-environment timeout's), else, for a
+  /// code whose nested failure's remedy is its own (`failureAndRemedy`), that failure's; a shared key with the failure
+  /// whose params fill it. `record` gives a code's record and `has` says whether the shared table holds a key.
+  public static func remedy(
+    of error: DaemonError, record: (String) -> DaemonCodeRecord?, os: String = defaultOS, has: (String) -> Bool
+  ) -> (key: String, failure: DaemonError)? {
+    let own = record(error.code)
+    if hasShellTimeoutDetails(error) { return ("daemon.\(shellTimeoutCode).recovery", error) }
+    if own?.recoveryLine == true, let key = keys(error, record: own, os: os).first.map({ "\($0).recovery" }), has(key) {
+      return (key, error)
+    }
+    guard own?.failureAndRemedy == true, let nested = nestedFailure(of: error, record: own) else { return nil }
+    return remedy(of: nested, record: record, os: os, has: has)
+  }
+}

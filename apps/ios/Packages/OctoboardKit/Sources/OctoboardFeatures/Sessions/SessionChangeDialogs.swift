@@ -1,0 +1,694 @@
+import OctoboardClient
+import OctoboardProtocol
+import SwiftUI
+
+/// The dialogs that change a running session: hand it off to another agent, switch its account, change its model or
+/// reasoning effort.
+enum SessionChangeDialogs {
+  @MainActor
+  static func handoff(client: DeviceClient, session: ControlOutput.Session, navigation: Binding<NavigationState>? = nil)
+    -> SheetRoute
+  {
+    SheetRoute(id: "handoff-\(session.id)") {
+      HandoffDialogView(client: client, session: session, navigation: navigation)
+    }
+  }
+
+  @MainActor
+  static func switchAccount(client: DeviceClient, session: ControlOutput.Session) -> SheetRoute {
+    SheetRoute(id: "switch-account-\(session.id)") { SwitchAccountDialogView(client: client, session: session) }
+  }
+
+  @MainActor
+  static func changeModel(client: DeviceClient, session: ControlOutput.Session) -> SheetRoute {
+    SheetRoute(id: "change-model-\(session.id)") { SessionModelDialogView(client: client, session: session) }
+  }
+}
+
+/// The failure modal of a dialog whose purpose is gone, with only its acknowledgement.
+private struct BlockedView: View {
+  let title: String
+  let message: String
+  @Environment(\.localizer) private var l
+  @Environment(\.sheets) private var sheets
+
+  var body: some View {
+    ContentUnavailableView {
+      Label(title, systemImage: "exclamationmark.triangle")
+    } description: {
+      Text(verbatim: message)
+    } actions: {
+      Button(l.shared("error.acknowledge")) { sheets?.dismiss() }
+        .buttonStyle(.borderedProminent)
+    }
+  }
+}
+
+// MARK: - Hand off
+
+/// Hands a session off to a new session of another agent (`handoff_session`, see
+/// `docs/product/handing-off-sessions.md`). The receiving agent is never the session's own; its account never a used-up
+/// one.
+struct HandoffDialogView: View {
+  let client: DeviceClient
+  let session: ControlOutput.Session
+  var navigation: Binding<NavigationState>?
+
+  @Environment(\.localizer) private var l
+  @Environment(\.sheets) private var sheets
+  @Environment(\.colorScheme) private var colorScheme
+
+  private enum Inspection {
+    case pending
+    case found(Int)
+    case failed
+  }
+
+  @State private var picks = LaunchPicks()
+  @State private var advanced = false
+  @State private var inspection = Inspection.pending
+  @State private var retries = 0
+  @State private var busy = false
+  @State private var failure: DialogFailure?
+  @State private var closeOnAcknowledge = false
+  @State private var incomplete: String?
+  @State private var frozen: HandoffRules.Moves?
+  /// The original's background tasks as they were when the handoff began, kept while it runs, since the daemon's
+  /// archive would otherwise empty the count under the dialog.
+  @State private var frozenBackground: Int?
+  @State private var clock = nowMilliseconds()
+
+  private var store: DeviceStore { client.store }
+
+  var body: some View {
+    NavigationStack {
+      Group {
+        if let console = store.consoles[session.consoleId] {
+          form(console: console, project: session.projectId.flatMap { store.projects[$0] })
+        } else {
+          ProgressView()
+        }
+      }
+      .navigationTitle(Text(verbatim: l.shared("dialog.handoff.title")))
+      .navigationBarTitleDisplayModeInline()
+    }
+    .dialogFailure($failure)
+    .onChange(of: failure == nil) { _, cleared in
+      if cleared && closeOnAcknowledge { sheets?.dismiss() }
+    }
+    .interactiveDismissDisabled(busy)
+  }
+
+  @ViewBuilder
+  private func form(console: ControlOutput.Console, project: ControlOutput.Project?) -> some View {
+    let context = store.launchContext(now: clock)
+    let input = LaunchChoiceInput(
+      console: console, project: project, projectSession: session.kind == .project, exclude: session.agent,
+      refuseUsedUp: true, context: context, defaultName: l.shared("settings.accounts.defaultName"))
+    let resolved = LaunchChoices.resolve(picks, input)
+    if resolved.blocked {
+      BlockedView(title: l.shared("dialog.handoff.blockedTitle"), message: l.shared("dialog.handoff.noOtherAgent"))
+    } else {
+      Form {
+        Section {
+          Text(
+            verbatim: l.shared("dialog.handoff.subject", l.isolated(sessionDisplayTitle(session)))
+              + l.shared("common.sentenceSeparator") + l.shared("dialog.handoff.message"))
+        }
+        HandoffBackgroundWarning(count: backgroundCount)
+        movesSection
+        AgentAccountSection(
+          store: store, context: context, choice: resolved, agentLabel: l.shared("dialog.handoff.agent"),
+          refuseUsedUp: true, onPickAgent: { picks.pickAgent($0) }, onPickAccount: { picks.pick($0) })
+        AdvancedLaunchSection(
+          client: client, store: store, agent: resolved.choice.agent, account: resolved.choice.account,
+          display: resolved.display, inherited: resolved.inherited, model: resolved.effective.model,
+          effort: resolved.effective.effort, heldSwitches: resolved.overrides.compatibility.compactMapValues { $0 },
+          followKey: project != nil ? "dialog.agentSettings.sameAsProject" : "dialog.agentSettings.sameAsConsole",
+          note: l.shared(
+            project != nil ? "dialog.handoff.launchInheritanceNote" : "dialog.handoff.consoleLaunchInheritanceNote"),
+          expanded: $advanced,
+          onModel: { picks.setModel($0, agent: resolved.choice.agent) },
+          onEffort: { picks.setEffort($0, agent: resolved.choice.agent) },
+          onSwitch: { picks.setSwitch($0, $1, agent: resolved.choice.agent) })
+      }
+      .toolbar {
+        ToolbarItem(placement: .cancellationAction) {
+          Button(l.shared("common.cancel")) { sheets?.dismiss() }
+        }
+        ToolbarItem(placement: .confirmationAction) {
+          Button {
+            submit(resolved)
+          } label: {
+            Text(verbatim: l.shared("dialog.handoff.confirm")).pendingLabel(busy)
+          }
+          .disabled(resolved.problem != nil)
+        }
+      }
+      .announcingHandoffBackground(backgroundCount, l)
+      .task(id: retries) { await inspect() }
+      .confirmationDialog(
+        l.shared("dialog.incompleteLaunch.title"),
+        isPresented: Binding(get: { incomplete != nil }, set: { if !$0 { incomplete = nil } }),
+        titleVisibility: .visible
+      ) {
+        Button(l.shared("dialog.incompleteLaunch.confirm")) {
+          incomplete = nil
+          send(resolved)
+        }
+        Button(l.shared("common.cancel"), role: .cancel) { incomplete = nil }
+      } message: {
+        Text(verbatim: l.shared("dialog.incompleteLaunch.message", l.isolated(incomplete ?? "")))
+      }
+    }
+  }
+
+  /// How many background tasks the original has running, as the store has it now.
+  private var liveBackgroundCount: Int { store.sessions[session.id]?.backgroundTasks?.count ?? 0 }
+
+  /// The count the warning shows: kept as it was while the handoff runs.
+  private var backgroundCount: Int { frozenBackground ?? liveBackgroundCount }
+
+  /// What moves with the session, from what the store knows and the daemon's inspection of its branches. The list is
+  /// kept as it was while the handoff runs, since the daemon's rebinding would empty it.
+  private var movesSection: some View {
+    let moves = frozen ?? HandoffRules.moves(of: session, store: store)
+    return Section {
+      if case .pending = inspection, session.kind != .console {
+        Text(verbatim: l.shared("dialog.handoff.movesChecking")).foregroundStyle(.secondary)
+      }
+      if case .found(let branches) = inspection, branches > 0 {
+        Text(verbatim: l.shared("dialog.handoff.movesBranches", branches))
+      }
+      if moves.owned > 0 { Text(verbatim: l.shared("dialog.handoff.movesSessions", moves.owned)) }
+      if let owner = moves.ownerTitle { Text(verbatim: l.shared("dialog.handoff.movesOwner", l.isolated(owner))) }
+      if case .failed = inspection {
+        Button {
+          retries += 1
+        } label: {
+          Label(l.shared("dialog.handoff.movesBranchesFailed"), systemImage: "exclamationmark.triangle.fill")
+        }
+      } else if nothingMoves(moves) {
+        Text(verbatim: l.shared("dialog.handoff.movesNothing"))
+      }
+    } header: {
+      Text(verbatim: l.shared("dialog.handoff.moves"))
+    }
+  }
+
+  private func nothingMoves(_ moves: HandoffRules.Moves) -> Bool {
+    if case .pending = inspection, session.kind != .console { return false }
+    if case .found(let branches) = inspection, branches > 0 { return false }
+    return moves.owned == 0 && moves.ownerTitle == nil
+  }
+
+  private func inspect() async {
+    guard session.kind != .console else {
+      inspection = .found(0)
+      return
+    }
+    inspection = .pending
+    do {
+      let reply = try await client.request(SessionRequests.inspectBranches(session: session.id))
+      guard !Task.isCancelled else { return }
+      if case .sessionBranchesInspected(let found) = reply {
+        inspection = .found(HandoffRules.branchCount(found.items))
+      } else {
+        inspection = .failed
+      }
+    } catch {
+      guard !Task.isCancelled else { return }
+      inspection = .failed
+    }
+  }
+
+  private func submit(_ resolved: LaunchChoice) {
+    // Pending while its request is out: a second press does nothing.
+    guard !busy else { return }
+    if let held = AccountRules.incomplete(
+      resolved.choice.account, accounts: store.settings?.accounts ?? [], sharing: store.accountSharing)
+    {
+      incomplete = held.name
+    } else {
+      send(resolved)
+    }
+  }
+
+  private func send(_ resolved: LaunchChoice) {
+    frozen = HandoffRules.moves(of: session, store: store)
+    frozenBackground = liveBackgroundCount
+    busy = true
+    let body = SessionRequests.handoff(
+      session: session.id, choice: resolved.choice, overrides: resolved.overrides,
+      appearance: colorScheme.terminalAppearance)
+    Task {
+      defer {
+        busy = false
+        frozen = nil
+        frozenBackground = nil
+      }
+      do {
+        let reply = try await client.request(body)
+        if case .sessionOpened(let opened) = reply { select(opened.session.id) }
+        sheets?.dismiss()
+      } catch {
+        let error = error as? RequestError ?? .connectionLost
+        // The receiving session is running and the work has moved, so the handoff is done whatever the rest of it could
+        // not do: the dialog has nothing left to try again, and the alert says what remains.
+        let failed = l.failure(error, title: l.shared("dialog.handoff.failedTitle"))
+        if let receiving = HandoffRules.afterMoveReceiving(error) {
+          select(receiving)
+          closeOnAcknowledge = true
+        }
+        failure = failed
+      }
+    }
+  }
+
+  private func select(_ id: String) {
+    guard let navigation, let opened = store.sessions[id] else { return }
+    navigation.wrappedValue.select(opened)
+  }
+}
+
+// MARK: - Switch account
+
+/// Switches the session, or everything bound under it or every session of its agent in its console, to another account
+/// of the same agent (see `docs/product/switching-session-accounts.md`).
+struct SwitchAccountDialogView: View {
+  let client: DeviceClient
+  let session: ControlOutput.Session
+
+  @Environment(\.localizer) private var l
+  @Environment(\.sheets) private var sheets
+  @Environment(\.colorScheme) private var colorScheme
+
+  @State private var selection: String?
+  @State private var scope = AccountSwitching.Scope.session
+  @State private var busy = false
+  @State private var failure: DialogFailure?
+  @State private var closeOnAcknowledge = false
+  @State private var incomplete: String?
+  @State private var clock = nowMilliseconds()
+
+  private var store: DeviceStore { client.store }
+  private var live: ControlOutput.Session { store.sessions[session.id] ?? session }
+
+  private func entries() -> [AccountSwitching.Entry] {
+    AccountSwitching.entries(
+      session: live, context: store.launchContext(now: clock), defaultName: l.shared("settings.accounts.defaultName"))
+  }
+
+  private func block(_ entry: AccountSwitching.Entry) -> AccountSwitching.Block? {
+    let own = live.accountId.flatMap { store.accountSharing[$0] }?.progress != nil
+    return AccountSwitching.block(entry, switching: live.switchingAccount == true, ownChanging: own)
+  }
+
+  var body: some View {
+    NavigationStack {
+      let entries = entries()
+      let candidates = entries.filter { !$0.current }
+      let target = candidates.first { $0.id == selection } ?? candidates.first { block($0) == nil } ?? candidates.first
+      let session = store.sessions[session.id]
+      if session == nil {
+        BlockedView(
+          title: l.shared("dialog.switchAccount.failedTitle"), message: l.shared("daemon.session_not_running"))
+      } else {
+        form(entries: candidates, target: target)
+      }
+    }
+    .dialogFailure($failure)
+    .onChange(of: failure == nil) { _, cleared in
+      if cleared && closeOnAcknowledge { sheets?.dismiss() }
+    }
+    .interactiveDismissDisabled(busy)
+  }
+
+  private func countsFor(account: String?) -> (session: Int, console: Int) {
+    (
+      AccountSwitching.targets(session: live, account: account, scope: .session, sessions: store.sessions).count,
+      AccountSwitching.targets(session: live, account: account, scope: .console, sessions: store.sessions).count
+    )
+  }
+
+  private func form(entries: [AccountSwitching.Entry], target: AccountSwitching.Entry?) -> some View {
+    let counts = target.map { countsFor(account: $0.account) } ?? (session: 0, console: 0)
+    let hasScopeChoice = counts.console > counts.session
+    let effective = hasScopeChoice ? scope : .session
+    let several = effective == .console || counts.session > 1
+    let agent = l.providerLabel(live.agent, store.providers)
+    return Form {
+      Section {
+        if let target {
+          Text(
+            verbatim: l.shared(
+              "dialog.switchAccount.subject", l.isolated(sessionDisplayTitle(live)), l.isolated(target.name)))
+        }
+      }
+      Section {
+        Picker(
+          selection: Binding(get: { target?.id ?? "" }, set: { selection = $0 })
+        ) {
+          ForEach(entries) { entry in
+            AccountSwitchRow(entry: entry, block: block(entry), now: clock).tag(entry.id).disabled(block(entry) != nil)
+          }
+        } label: {
+          Text(verbatim: l.shared("dialog.agentSettings.account", l.isolated(agent)))
+        }
+      }
+      Section {
+        Text(
+          verbatim: l.shared(
+            several
+              ? "dialog.switchAccount.messageAllLaunch"
+              : live.hasConversation ? "dialog.switchAccount.messageLaunch" : "dialog.switchAccount.messageFreshLaunch")
+        )
+      }
+      Section {
+        if hasScopeChoice {
+          Picker(selection: $scope) {
+            LabeledContent(l.shared("dialog.switchAccount.scopeSession")) { Text(verbatim: l.number(counts.session)) }
+              .tag(AccountSwitching.Scope.session)
+            LabeledContent(l.shared("dialog.switchAccount.scopeConsole")) { Text(verbatim: l.number(counts.console)) }
+              .tag(AccountSwitching.Scope.console)
+          } label: {
+            Text(verbatim: l.shared("dialog.switchAccount.scopeLabel"))
+          }
+          .pickerStyle(.inline)
+        } else if counts.session != 1 {
+          LabeledContent(l.shared("dialog.switchAccount.scopeSession")) { Text(verbatim: l.number(counts.session)) }
+        }
+      } footer: {
+        Text(verbatim: l.shared("dialog.switchAccount.eligibility", l.isolated(agent)))
+      }
+      if busy {
+        Section { ProgressView() }
+      }
+    }
+    .navigationTitle(Text(verbatim: l.shared("dialog.switchAccount.title")))
+    .navigationBarTitleDisplayModeInline()
+    .toolbar {
+      ToolbarItem(placement: .cancellationAction) {
+        Button(l.shared("common.cancel")) { sheets?.dismiss() }
+      }
+      ToolbarItem(placement: .confirmationAction) {
+        Button {
+          confirm(target, scope: effective)
+        } label: {
+          Text(verbatim: l.shared("dialog.switchAccount.confirm")).pendingLabel(busy)
+        }
+        .disabled(target == nil || (effective == .console ? counts.console : counts.session) == 0)
+      }
+    }
+    .confirmationDialog(
+      l.shared("dialog.incompleteLaunch.title"),
+      isPresented: Binding(get: { incomplete != nil }, set: { if !$0 { incomplete = nil } }),
+      titleVisibility: .visible
+    ) {
+      Button(l.shared("dialog.incompleteLaunch.confirm")) {
+        incomplete = nil
+        if let target { run(target, scope: effective) }
+      }
+      Button(l.shared("common.cancel"), role: .cancel) { incomplete = nil }
+    } message: {
+      Text(verbatim: l.shared("dialog.incompleteLaunch.message", l.isolated(incomplete ?? "")))
+    }
+  }
+
+  /// A refusal the daemon would make comes first, said in an alert with the dialog left open.
+  private func confirm(_ target: AccountSwitching.Entry?, scope: AccountSwitching.Scope) {
+    guard !busy, let target else { return }
+    let title = l.shared("dialog.switchAccount.failedTitle")
+    switch AccountSwitching.refusal(target) {
+    case .disabled?:
+      failure = DialogFailure(
+        title: title, message: l.shared("accountChoice.disabled.refusal", l.isolated(target.name)))
+    case .signedOut?:
+      // Where the provider has no login flow and the directory is known, the way to log in is its own.
+      let message = l.signedOut(
+        name: target.name, store: store, agent: live.agent, account: target.account,
+        otherwise: "accountChoice.signedOut.refusal")
+      failure = DialogFailure(title: title, message: message)
+    case .usedUp(let window)?:
+      failure = DialogFailure(
+        title: title,
+        message: l.usedUpSentence(account: target.name, window: window, agent: live.agent, store: store, now: clock))
+    case nil:
+      if let held = AccountRules.incomplete(
+        target.account, accounts: store.settings?.accounts ?? [], sharing: store.accountSharing)
+      {
+        incomplete = held.name
+      } else {
+        run(target, scope: scope)
+      }
+    }
+  }
+
+  /// The set is read once Confirm is pressed and fixed from then on. The dialog stays open while the batch runs, and
+  /// the failures are listed once it is done.
+  private func run(_ target: AccountSwitching.Entry, scope: AccountSwitching.Scope) {
+    let ids = AccountSwitching.targets(session: live, account: target.account, scope: scope, sessions: store.sessions)
+      .map(
+        \.id)
+    let account = target.account
+    let appearance = colorScheme.terminalAppearance
+    let client = client
+    busy = true
+    Task {
+      let outcome = await AccountSwitching.runBatch(
+        ids: ids,
+        title: { id in await client.store.sessions[id].map(sessionDisplayTitle) },
+        skip: { id in
+          guard let current = await client.store.sessions[id] else { return true }
+          return !AccountSwitching.canSwitch(current, to: account)
+        },
+        // Each session is held as switching until the batch is done with it, so what waits on a switch waits on it
+        // too (`SessionHolds.holdsAccountSwitch`) and its status shows it.
+        held: { id, held in
+          await MainActor.run {
+            if held {
+              client.store.queuedAccountSwitches.insert(id)
+            } else {
+              client.store.queuedAccountSwitches.remove(id)
+            }
+          }
+        },
+        switchOne: { id throws(RequestError) in
+          _ = try await client.request(
+            SessionRequests.switchAccount(session: id, account: account, appearance: appearance))
+        })
+      busy = false
+      if outcome.failures.isEmpty {
+        sheets?.dismiss()
+      } else {
+        failure = DialogFailure(
+          title: l.shared("dialog.switchAccount.failedTitle"),
+          message: failureText(outcome.failures, account: target.name))
+        closeOnAcknowledge = true
+      }
+    }
+  }
+
+  private func failureText(_ failures: [AccountSwitching.Failure], account: String) -> String {
+    let lines = failures.map { failure -> String in
+      let reason: String
+      if let key = AccountSwitching.failureReasonKey(failure.error) {
+        reason = l.shared(key)
+      } else if case .daemon(let error) = failure.error {
+        reason = l.message(error)
+      } else {
+        reason = l.failure(failure.error, title: "").message
+      }
+      return l.app("accountSwitch.failedLine", l.isolated(failure.title), reason)
+    }
+    return ([l.shared("dialog.switchAccount.failed", lines.count, l.isolated(account))] + lines).joined(separator: "\n")
+  }
+}
+
+/// An account a session can be switched to, with why it cannot be chosen.
+private struct AccountSwitchRow: View {
+  let entry: AccountSwitching.Entry
+  let block: AccountSwitching.Block?
+  let now: Int
+  @Environment(\.localizer) private var l
+
+  var body: some View {
+    VStack(alignment: .leading) {
+      Text(verbatim: entry.name)
+      if let note { Text(verbatim: note).font(.caption).foregroundStyle(.secondary) }
+    }
+  }
+
+  private var note: String? {
+    switch block {
+    case .signedOut?: return l.shared("accountChoice.signedOut.reason")
+    case .switching?: return l.shared("accountChoice.switching.detail")
+    case .sharingChange?: return l.shared("accountChoice.sharingChange.detail")
+    case .ownSharingChange?: return l.shared("accountChoice.ownSharingChange.detail")
+    case nil:
+      guard let window = entry.exhaustedBy else { return nil }
+      return [l.shared("quota.usedUp"), l.resets(window, now: now)].compactMap { $0 }.joined(separator: " · ")
+    }
+  }
+}
+
+// MARK: - Change model
+
+/// Changes the model, reasoning effort and compatibility switches a session runs with (`set_session_model`), on its own
+/// agent and account. The pickers start on what the session is launched with or, where the agent's records show it
+/// running with another model or effort, on that (`RunningLaunch.shown`), so the launch value can be chosen as a
+/// change; the values the user changes become the session's own, as does an untouched value shown from the records.
+/// Confirm waits for a change.
+struct SessionModelDialogView: View {
+  let client: DeviceClient
+  let session: ControlOutput.Session
+
+  @Environment(\.localizer) private var l
+  @Environment(\.sheets) private var sheets
+  @Environment(\.colorScheme) private var colorScheme
+
+  @State private var picked = LaunchRules.Overrides()
+  @State private var advanced = true
+  @State private var models = AgentModelsLoader()
+  @State private var busy = false
+  @State private var failure: DialogFailure?
+  /// The session as the dialog last saw it, kept to word its title once the session is gone.
+  @State private var lastSeen: ControlOutput.Session?
+
+  private var store: DeviceStore { client.store }
+
+  var body: some View {
+    NavigationStack {
+      let stored = store.sessions[session.id]
+      let current = stored ?? lastSeen ?? session
+      let title = sessionDisplayTitle(current)
+      Group {
+        if stored == nil {
+          BlockedView(
+            title: l.shared("dialog.sessionModel.blockedTitle"),
+            message: l.shared("daemon.session_model_session_gone", l.isolated(title)))
+        } else if current.status == .archived {
+          BlockedView(
+            title: l.shared("dialog.sessionModel.blockedTitle"),
+            message: l.shared("daemon.session_model_session_archived", l.isolated(title)))
+        } else if let console = store.consoles[current.consoleId] {
+          form(current, console: console)
+        } else {
+          ProgressView()
+        }
+      }
+      .onChange(of: stored) { _, new in if let new { lastSeen = new } }
+    }
+    .dialogFailure($failure)
+    .interactiveDismissDisabled(busy)
+  }
+
+  /// What the session is launched with: its own choice, else what its project or console gives it.
+  private func start(_ current: ControlOutput.Session, console: ControlOutput.Console) -> (
+    launch: ControlOutput.Launch, inherited: ControlOutput.Launch, display: ControlOutput.ModelDisplay?
+  ) {
+    let display = store.provider(current.agent)?.modelDisplay
+    let inherited = LaunchRules.inherited(
+      console: console, project: current.projectId.flatMap { store.projects[$0] }, agent: current.agent,
+      display: display, projectSession: current.kind == .project)
+    var own = LaunchRules.Overrides()
+    own.model = current.model
+    own.effort = current.effort
+    let launched = LaunchRules.applying(inherited, own)
+    return (
+      ControlOutput.Launch(
+        model: LaunchRules.shownModel(display, launched.model), effort: launched.effort,
+        compatibility: current.compatibility), inherited, display
+    )
+  }
+
+  private func form(_ current: ControlOutput.Session, console: ControlOutput.Console) -> some View {
+    let start = start(current, console: console)
+    let answer = models.answer
+    let runningLaunch = RunningLaunch.shown(
+      current, launch: start.launch, models: answer?.models ?? [], defaultModel: answer?.defaultModel,
+      display: start.display)
+    let shown = LaunchRules.applying(runningLaunch, picked)
+    let edits = LaunchRules.changed(from: runningLaunch, picked: picked)
+    var held = runningLaunch.compatibility
+    for (setting, value) in picked.compatibility {
+      if let value { held[setting] = value } else { held.removeValue(forKey: setting) }
+    }
+    let switching = current.switchingAccount == true
+    let heldNow = current.status == .starting || switching
+    let running = SessionStatuses.isLive(current.status)
+    let restart = current.hasConversation ? "dialog.sessionModel.restart" : "dialog.sessionModel.restartFresh"
+    var sentence = l.shared("dialog.sessionModel.subjectLaunch", l.isolated(sessionDisplayTitle(current)))
+    sentence += l.shared("common.sentenceSeparator") + l.shared(running ? restart : "dialog.sessionModel.nextResume")
+    if running && current.status == .waitingUser {
+      sentence += l.shared("common.sentenceSeparator") + l.shared("dialog.sessionModel.restartPrompt")
+    }
+    if running && current.status == .dormant {
+      sentence += l.shared("common.sentenceSeparator") + l.shared("dialog.sessionModel.restartDormant")
+    }
+    return Form {
+      Section { Text(verbatim: sentence) }
+      if heldNow {
+        Section {
+          Label(
+            l.shared(switching ? "dialog.sessionModel.heldSwitching" : "dialog.sessionModel.heldStarting"),
+            systemImage: "exclamationmark.triangle.fill")
+          Text(verbatim: l.shared("dialog.sessionModel.heldRemedy")).foregroundStyle(.secondary)
+        }
+      }
+      AdvancedLaunchSection(
+        client: client, store: store, agent: current.agent, account: current.accountId, display: start.display,
+        inherited: start.inherited, model: shown.model, effort: shown.effort, heldSwitches: held,
+        followKey: current.kind == .project
+          ? "dialog.agentSettings.sameAsProject" : "dialog.agentSettings.sameAsConsole",
+        note: l.shared("dialog.sessionModel.noteShown"), expanded: $advanced, models: models,
+        onModel: { pick(\.model, $0, start: runningLaunch.model) },
+        onEffort: { pick(\.effort, $0, start: runningLaunch.effort) },
+        onSwitch: { picked.compatibility[$0] = .some($1) })
+    }
+    .navigationTitle(Text(verbatim: l.shared("dialog.sessionModel.title")))
+    .navigationBarTitleDisplayModeInline()
+    .toolbar {
+      ToolbarItem(placement: .cancellationAction) {
+        Button(l.shared("common.cancel")) { sheets?.dismiss() }
+      }
+      ToolbarItem(placement: .confirmationAction) {
+        Button {
+          submit(current, RunningLaunch.sent(launched: start.launch, shown: runningLaunch, edits: edits))
+        } label: {
+          Text(verbatim: l.shared("dialog.sessionModel.confirm")).pendingLabel(busy)
+        }
+        .disabled(edits.isEmpty || heldNow)
+      }
+    }
+    // The models are asked for at once: the pickers start on what the session runs, which the list names.
+    .loadingModels(models, client: client, agent: current.agent, account: current.accountId, enabled: true)
+  }
+
+  /// A value picked back to the one shown is no edit: the field follows the session again.
+  private func pick(_ field: WritableKeyPath<LaunchRules.Overrides, Tristate<String>>, _ value: String?, start: String?)
+  {
+    if value == start {
+      picked[keyPath: field] = .absent
+    } else {
+      picked[keyPath: field] = value.map { .value($0) } ?? .null
+    }
+  }
+
+  private func submit(_ current: ControlOutput.Session, _ sent: (edits: LaunchRules.Overrides, reapply: Bool)) {
+    guard !busy else { return }
+    busy = true
+    let body = SessionRequests.setModel(
+      session: current.id, edits: sent.edits, reapply: sent.reapply, appearance: colorScheme.terminalAppearance)
+    Task {
+      defer { busy = false }
+      do {
+        _ = try await client.request(body)
+        sheets?.dismiss()
+      } catch {
+        failure = l.failure(
+          error as? RequestError ?? .connectionLost, title: l.shared("dialog.sessionModel.failedTitle"))
+      }
+    }
+  }
+}

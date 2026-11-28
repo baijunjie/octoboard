@@ -1,5 +1,5 @@
 {
-  "description": "Which texts a connector's name, an environment variable's name, a request header's name and a remote server's URL are accepted as. A rule implemented in the daemon (coordinator/extensions/connectors.rs) and in the connector editor (packages/ui/src/settings/extensions/connectorDraft.ts and ConnectorEditorDialog.tsx); each side runs this table. Texts are given already trimmed. A name is also refused where it is `reserved` (compared without regard to case).",
+  "description": "Which texts a connector's name, an environment variable's name, a request header's name and a remote server's URL are accepted as. A rule implemented in the daemon (coordinator/extensions/connectors.rs), in the desktop window's connector editor (packages/ui/src/settings/extensions/connectorDraft.ts and ConnectorEditorDialog.tsx) and in the iOS app's (apps/ios/Packages/OctoboardKit/Sources/OctoboardClient/Extensions/ConnectorDraft.swift); each runs this table. Texts are given already trimmed. A name is also refused where it is `reserved` (compared without regard to case).",
   "reserved": "octoboard",
   "names": [
     {
