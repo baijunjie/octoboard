@@ -54,6 +54,7 @@ mod login;
 mod mcp_inventory;
 pub(crate) mod models;
 mod native_app;
+mod native_binary;
 pub(crate) mod quota;
 pub(crate) mod records;
 pub(crate) mod screen;
@@ -351,6 +352,13 @@ impl AgentProvider for ClaudeProvider {
 
     fn native_app(&self) -> Option<&'static dyn super::NativeApp> {
         Some(&native_app::ClaudeApp)
+    }
+
+    /// The program a package manager's shim of `@anthropic-ai/claude-code` starts, in the shim's
+    /// place: a batch shim's `cmd` cannot carry the line breaks of the role description. `None`
+    /// starts the shim itself, as a plain terminal would ([`native_binary::of`]).
+    fn native_binary(&self, binary: &ResolvedBinary) -> anyhow::Result<Option<ResolvedBinary>> {
+        Ok(native_binary::of(binary))
     }
 
     /// A native install keeps each release under `versions` (also `claude.exe` itself in

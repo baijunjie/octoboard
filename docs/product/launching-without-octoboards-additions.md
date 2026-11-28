@@ -47,9 +47,12 @@ names among them), so the banner says why, and the failure's remedy where it has
 ### A batch script on the PATH
 
 On a Windows daemon host, where the agent's program the launch starts is a batch script (`.cmd` or `.bat`, in any
-case, such as the `claude.cmd` an npm install puts on the `PATH`), it is run through `cmd.exe`, which cannot carry every
-argument Octoboard's additions pass. A launch with Octoboard's additions, or with less, is not made through such a
-script when either holds:
+case, such as the `copilot.cmd` an npm install of GitHub Copilot CLI puts on the `PATH`), it is run through `cmd.exe`,
+which cannot carry every argument Octoboard's additions pass. A package manager's shim of an agent whose package ships a
+program of its own (Claude Code, Codex and OpenCode) is not started at all where that program can be started in its
+place (see "Package managers' shims on a Windows host" in `docs/product/per-agent-launch-specifics.md`, and each
+agent's section there for where it cannot). A launch with Octoboard's additions, or with less, is not made through a
+batch script when either holds:
 
 - one of its arguments holds a line break (a carriage return or a line feed), as Claude Code's role description does;
 - the command `cmd.exe` would run for it — the script's path and every argument, quoted as `cmd.exe` reads them (a `"`

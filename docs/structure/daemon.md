@@ -1067,7 +1067,7 @@ another process, `/proc/<pid>/exe`, on Linux alone; `image_source`, for the
   per-session copy of `config.toml`; `grok/compatibility_tests.rs` is the latter's tests); `compatibility_offer.rs` is
   what those consumers share (translating a source's MCP servers, keeping literal secrets in environment variables,
   linking offered skill and prompt files); `claude/transcript_watch.rs` is the Claude Code rejection and interrupt
-  watch, `claude/status_line.rs` its `StatusLine`, `codex/reduced.rs` what a reduced Codex launch leaves out, read from what Codex wrote as it exited, `codex/native_binary.rs` the native program of a
+  watch, `claude/status_line.rs` its `StatusLine`, `claude/native_binary.rs` the program of a package-manager-installed Claude Code that a shim launches (the `.exe` its package names as its `claude` command, started in place of a package manager's shim on Windows), `codex/reduced.rs` what a reduced Codex launch leaves out, read from what Codex wrote as it exited, `codex/native_binary.rs` the native program of a
   package-manager-installed Codex that a shim launches (the one built for the machine's native architecture when it
   ships several, as on ARM64 Windows), `codex/rollout_watch.rs` the Codex failed-turn watch and `codex/rollout_files.rs`
   Codex's rollout file-name and segment-chain rules; `models.rs` is a provider's `ModelCatalogue`, and `accounts.rs` its

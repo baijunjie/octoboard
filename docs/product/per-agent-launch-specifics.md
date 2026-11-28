@@ -76,6 +76,22 @@ with a single leading space, which the model sees: Claude Code runs an argument 
 after the `--`, so such a word, a new session's task or a resume's instruction alike, would otherwise run that command
 rather than start a turn.
 
+## Package managers' shims on a Windows host
+
+On a Windows daemon host, an agent's CLI installed through a Node package manager is found on the `PATH` as a shim that
+package manager wrote for it: a script (`.cmd`, `.bat` or `.ps1`), or, for Bun and Volta, a small program (`.exe`).
+Where an agent's package ships a native program of its own and the agent's command on the `PATH` is such a shim,
+Octoboard starts that program in the shim's place, as the shim would, for the session as for its account's background
+reads and sign-in, and reads the CLI's version from it. This is done for Claude Code, Codex and OpenCode; which shims and
+which program each takes, and what happens where there is none, is in that agent's section below. A shim is recognised,
+and its package found, through each package manager's install layout:
+
+- npm: beside its shims in the global prefix, or in a project's `node_modules` for a shim in its `node_modules\.bin`;
+- pnpm: under `global\<n>\node_modules` below its shims, the newest `<n>` first;
+- Yarn classic: shims in `Yarn\bin`, packages in `Yarn\Data\global\node_modules`;
+- Bun: program shims in `.bun\bin` (such as `.bun\bin\codex.exe`), packages in `.bun\install\global\node_modules`;
+- Volta: shims in `Volta\bin`, the package under `Volta\tools\image\packages`.
+
 ## Claude Code
 
 Octoboard assigns the session's id up front, so a session has an agent-side id from the moment it starts; a session
@@ -127,12 +143,21 @@ and the standing notice `hooks_not_received` says so until a hook arrives. Claud
 confirmation is up, so the 30 seconds do not run while it is: they start once it has gone, and a confirmation left
 unanswered raises nothing.
 
-On a Windows daemon host where the `claude` found on the `PATH` is a batch script, such as the `claude.cmd` an npm
-install of Claude Code puts there, every session starts plain through it, with the standing notice
-`launch_enhancements_unavailable`: the role description passed with `--append-system-prompt` holds line breaks, which
-`cmd.exe` cannot carry (see "A batch script on the PATH" in
-`docs/product/launching-without-octoboards-additions.md`). With Claude Code's own program (`claude.exe`) ahead of the
-script on the `PATH`, sessions start with Octoboard's additions.
+On a Windows daemon host, where the `claude` found on the `PATH` is a package manager's shim of
+`@anthropic-ai/claude-code`, such as the `claude.cmd` an npm install puts there (see "Package managers' shims on a
+Windows host" above), Octoboard starts the program the installed package names as its `claude` command in its
+`package.json` instead of that shim — in current releases `bin\claude.exe`, the native program the package's install
+step puts there — so its sessions start with Octoboard's additions. That file is taken only where it is an `.exe` within
+the package that holds a Windows program. The shim itself is started, as a plain terminal would start it, where its
+package is in none of the layouts known, where the release's `claude` command is no `.exe` (earlier releases' was a
+Node script, `cli.js`), and where the file it names is missing, lies outside the package or is no program, as after an
+install whose install step did not run (one made with install scripts disabled, as some pnpm configurations have it),
+which leaves a placeholder in the program's place. Started through a batch script, such a session starts plain, with
+the standing notice `launch_enhancements_unavailable`: the role description passed with `--append-system-prompt` holds
+line breaks, which `cmd.exe` cannot carry (see "A batch script on the PATH" in
+`docs/product/launching-without-octoboards-additions.md`). A `claude.exe` that is no package manager's shim, such as
+the one Claude Code's native installer puts on the `PATH`, is started as it is, with Octoboard's additions, also where
+a script for Claude Code lies behind it on the `PATH`.
 
 ## Codex
 
@@ -145,25 +170,19 @@ runs as one terminal process, `codex` (`codex resume <id>` on a resume), whose o
 Octoboard passes, all of them again on a resume. A launch that Codex ends as it starts is started again with less (see
 "When Codex exits as it starts" below).
 
-On a Windows daemon host, where the `codex` found on the `PATH` is a package manager's shim, Octoboard runs the native
-Codex program (`codex.exe`) the installed package ships instead of that shim, for the session as for its account's
-reads and sign-in. It finds the package through each package manager's install layout:
-
-- npm: beside its shims in the global prefix, or in a project's `node_modules` for a shim in its `node_modules\.bin`;
-- pnpm: under `global\<n>\node_modules` below its shims, the newest `<n>` first, with Codex's platform package also
-  looked for beside the store directory the package's link leads to;
-- Yarn classic: shims in `Yarn\bin`, packages in `Yarn\Data\global\node_modules`;
-- Bun: the program shim `.bun\bin\codex.exe`, packages in `.bun\install\global\node_modules`;
-- Volta: shims in `Volta\bin`, the package under `Volta\tools\image\packages`.
+On a Windows daemon host, where the `codex` found on the `PATH` is a package manager's shim (see "Package managers'
+shims on a Windows host" above), Octoboard runs the native Codex program (`codex.exe`) the installed package ships
+instead of that shim. For a pnpm install, Codex's platform package is also looked for beside the store directory the
+package's link leads to.
 
 Only a `codex.exe` built for an architecture the machine runs is taken, whichever architecture Octoboard's daemon
 itself is built for: on an x64 machine only an x64 build; on an ARM64 machine the ARM64 build, or, where the install
 has only the x64 build, that one, run emulated. A shim whose package ships no such program, and a script shim (`.cmd`,
-`.bat`, `.ps1`) whose package is in none of these layouts, start Codex as a plain terminal would, through the shim
+`.bat`, `.ps1`) whose package is in none of the layouts known, start Codex as a plain terminal would, through the shim
 itself and without Octoboard's additions, which the shim's command line cannot carry; a new session's task is then
 given as its first message. The banner `launch_enhancements_unavailable` names the reason,
 `provider.codex.native_program_missing`: Codex's install is missing its native program, and reinstalling Codex starts
-it with Octoboard's additions again. A `codex.exe` found in none of these layouts is run as it is.
+it with Octoboard's additions again. A `codex.exe` found in none of the layouts known is run as it is.
 
 The launch conditions that are visible:
 
@@ -716,6 +735,10 @@ launched: a version from 2.0.0 on, or one that cannot be read, is launched as Op
   first prompt has gone in without one, the banner says that none arrive (`hooks_not_received`).
 - **Its private server.** When the server Octoboard starts for a session does not come up, the terminal is launched on
   its own and messages go through it.
+- **Its npm install on Windows.** On a Windows daemon host, where the `opencode` found on the `PATH` is a `.cmd` shim of
+  the `opencode-ai` or `@opencode/cli` package (see "Package managers' shims on a Windows host" above), Octoboard starts
+  that package's `bin\opencode.exe` in its place. Any other shim (a `.bat` or `.ps1`, or Bun's or Volta's program
+  shim), and a `.cmd` shim whose package has no `bin\opencode.exe`, is started itself.
 
 ## Pi
 
