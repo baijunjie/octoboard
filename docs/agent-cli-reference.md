@@ -3347,8 +3347,13 @@ are in "OpenCode 2" below.
 **Windows 11 ARM64 (23H2, build 22631.6199).** npm 11.20.0 installed `opencode-ai` **1.19.6**
 into a scratch prefix. Its `opencode.cmd` uses `%~dp0` and runs
 `node_modules\opencode-ai\bin\opencode.exe %*`. The launcher reported 1.19.6 on that host.
-Octoboard resolves the shim to this executable when the package is beside it, which gives
-version and install detection the same executable as the terminal launch. The first desktop
+The executable is put there by the package's postinstall script: installed with
+`npm install -g --ignore-scripts opencode-ai` (1.19.6), `bin\opencode.exe` is a 479-byte placeholder
+script that begins `echo "Error: opencode-ai's postinstall script was not run." >&2`, and Windows
+refuses to start it, through the shim or directly. Octoboard resolves the shim to this executable
+when the package is beside it and the file begins with `MZ`, a Windows program's header, which gives
+version and install detection the same executable as the terminal launch; otherwise it starts the
+shim, whose terminal then shows Windows' refusal, as a plain terminal would. The first desktop
 bootstrap timed out while OpenCode was downloading ripgrep. The provider keeps the same
 workspace request open for up to four minutes on Windows, with the ordinary request timeout
 unchanged. A run with a fresh cache delivered the first console and project messages and the

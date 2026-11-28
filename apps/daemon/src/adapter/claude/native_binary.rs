@@ -7,10 +7,9 @@
 //! breaks of the role description Octoboard passes. Which package managers' shims are recognised,
 //! and where each installs the package, is the platform's (`platform::shell::shim_package`).
 
-use std::io::Read;
 use std::path::{Component, Path, PathBuf};
 
-use crate::adapter::files::{read_regular_text, SMALL_FILE_LIMIT};
+use crate::adapter::files::{holds_a_program, read_regular_text, SMALL_FILE_LIMIT};
 use crate::platform::shell::{self, ResolvedBinary, Shim};
 
 const NPM_PACKAGE: &str = "@anthropic-ai/claude-code";
@@ -49,21 +48,11 @@ fn command_program(package: &Path) -> Option<PathBuf> {
     (within && is_exe && holds_a_program(&program)).then_some(program)
 }
 
-/// Whether `path` is a regular file that opens with the `MZ` of a Windows program's header.
-fn holds_a_program(path: &Path) -> bool {
-    let mut header = [0u8; 2];
-    crate::hostfs::open_regular(path)
-        .and_then(|mut file| file.read_exact(&mut header))
-        .is_ok_and(|()| header == *b"MZ")
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::adapter::files::PROGRAM_BYTES;
     use crate::test_support::ScratchDir;
-
-    /// What starts a Windows program: the `MZ` of its header, and some body.
-    const PROGRAM: &[u8] = b"MZ\x90\x00\x03\x00\x00\x00";
 
     /// A stand-in for the script an install whose step that puts the native program there did not
     /// run leaves in its place: the message lines of the one `--ignore-scripts` leaves (2.1.332).
@@ -89,7 +78,7 @@ mod tests {
 
     fn write_program(path: &Path) {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        std::fs::write(path, PROGRAM).unwrap();
+        std::fs::write(path, PROGRAM_BYTES).unwrap();
     }
 
     /// The `package.json` of a release (2.1.x) whose `claude` command is the native program.
@@ -144,7 +133,7 @@ mod tests {
     }
 
     #[test]
-    fn a_package_without_a_readable_manifest_or_whose_exe_is_a_directory_has_no_program() {
+    fn a_package_without_a_readable_manifest_has_no_program() {
         let dir = ScratchDir::new("claude-command-unreadable");
         let package = dir.join("node_modules/@anthropic-ai/claude-code");
         std::fs::create_dir_all(package.join("bin")).unwrap();
@@ -156,15 +145,10 @@ mod tests {
             None,
             "package.json is a directory"
         );
-        std::fs::remove_dir(package.join("package.json")).unwrap();
-
-        std::fs::write(package.join("package.json"), NATIVE_MANIFEST).unwrap();
-        std::fs::create_dir_all(package.join("bin/claude.exe")).unwrap();
-        assert_eq!(command_program(&package), None, "claude.exe is a directory");
     }
 
     /// `npm install --ignore-scripts` leaves a script where the program goes, which no host
-    /// starts as one.
+    /// starts as one. What makes a file a program is `holds_a_program`'s own rule, tested there.
     #[test]
     fn an_exe_that_is_no_program_is_not_started() {
         let dir = ScratchDir::new("claude-command-placeholder");
@@ -172,10 +156,8 @@ mod tests {
         let exe = package.join("bin/claude.exe");
         assert_eq!(command_program(&package), Some(exe.clone()));
 
-        for content in [PLACEHOLDER.as_bytes(), b"M", b""] {
-            std::fs::write(&exe, content).unwrap();
-            assert_eq!(command_program(&package), None, "{content:?}");
-        }
+        std::fs::write(&exe, PLACEHOLDER).unwrap();
+        assert_eq!(command_program(&package), None);
     }
 
     /// A manifest's command is the package's own: a path out of it is not taken, though a

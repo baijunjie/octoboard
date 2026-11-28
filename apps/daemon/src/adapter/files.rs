@@ -1,7 +1,9 @@
 //! Bounded reads of the files an adapter reads: configuration in the project's tree, through
 //! `browse::live`, and the agent's own configuration, caches and manifests
-//! (`crate::hostfs::read_regular_text`, re-exported here).
+//! (`crate::hostfs::read_regular_text`, re-exported here); and whether a file a package names as its
+//! program holds one (`holds_a_program`).
 
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 
@@ -15,6 +17,21 @@ pub(crate) const SMALL_FILE_LIMIT: usize = 1024 * 1024;
 /// The most bytes read from a configuration file that grows with use, such as Claude Code's global
 /// config, which holds an entry for every project.
 pub(crate) const LARGE_FILE_LIMIT: usize = 64 * 1024 * 1024;
+
+/// Whether `path` is a regular file that opens with the `MZ` of a Windows program's header: what a
+/// package names as its program is taken to start only then, since a package whose install step
+/// did not run leaves a placeholder script under the program's name, which no host starts.
+pub(super) fn holds_a_program(path: &Path) -> bool {
+    let mut header = [0u8; 2];
+    crate::hostfs::open_regular(path)
+        .and_then(|mut file| file.read_exact(&mut header))
+        .is_ok_and(|()| header == *b"MZ")
+}
+
+/// What starts a Windows program, as far as `holds_a_program` looks: the `MZ` of its header, and
+/// some body. For the tests of every provider that takes a program from a package.
+#[cfg(test)]
+pub(super) const PROGRAM_BYTES: &[u8] = b"MZ\x90\x00\x03\x00\x00\x00";
 
 /// `cwd` canonical, else as given: the `project` that `read_bounded_text` takes, so that a file
 /// inside it is recognised as such.
@@ -103,5 +120,38 @@ mod tests {
             &home.join(".claude"),
             &scratch.join(".codex")
         ));
+    }
+
+    /// What a package names as its program is a program only where it opens with the `MZ` of a
+    /// Windows executable's header: the placeholder script a skipped install step leaves is none,
+    /// and neither is anything that is not a file, or too short to hold a header.
+    #[test]
+    fn only_a_regular_file_that_opens_with_a_program_header_holds_a_program() {
+        let scratch = crate::test_support::ScratchDir::new("holds-a-program");
+        let file = |name: &str, content: &[u8]| {
+            let path = scratch.join(name);
+            std::fs::write(&path, content).unwrap();
+            path
+        };
+        assert!(holds_a_program(&file("program.exe", PROGRAM_BYTES)));
+        // The header alone is enough, whatever the extension.
+        assert!(holds_a_program(&file("bare", b"MZ")));
+
+        let others: [(&str, &[u8]); 4] = [
+            ("script.exe", b"echo not a program >&2\n"),
+            ("lower.exe", b"mz\x90\x00"),
+            ("one-byte.exe", b"M"),
+            ("empty.exe", b""),
+        ];
+        for (name, content) in others {
+            assert!(!holds_a_program(&file(name, content)), "{name}");
+        }
+
+        std::fs::create_dir(scratch.join("directory.exe")).unwrap();
+        assert!(
+            !holds_a_program(&scratch.join("directory.exe")),
+            "directory"
+        );
+        assert!(!holds_a_program(&scratch.join("missing.exe")), "missing");
     }
 }

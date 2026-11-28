@@ -8,6 +8,8 @@ use serde_json::{json, Value};
 
 use super::*;
 use crate::adapter::tests::SpecFixture;
+#[cfg(windows)]
+use crate::platform::shell::ResolvedBinary;
 use crate::protocol::notice_code;
 use crate::providers::{ProviderSettings, SettingValue};
 
@@ -1399,28 +1401,36 @@ fn the_plugin_is_handed_the_guard_and_the_tools_that_write_a_file() {
     assert_eq!(plugin_data(&fixture)["guard"], Value::Null);
 }
 
+/// The layout `npm install --global --prefix <prefix> opencode-ai` leaves, with `program` as the
+/// content of `bin/opencode.exe`: the launcher, and the package's manifest and program.
 #[cfg(windows)]
-#[test]
-fn the_npm_launcher_resolves_to_the_executable_beside_its_package_manifest() {
-    use crate::agents::cli::install::Install;
-    use crate::platform::shell::ResolvedBinary;
-    use crate::protocol::CliInstallMethod;
-
-    let prefix = crate::test_support::ScratchDir::new("opencode-npm");
+fn npm_install(prefix: &std::path::Path, program: &[u8]) -> (ResolvedBinary, PathBuf) {
     let launcher = prefix.join("opencode.cmd");
     let package = prefix.join("node_modules/opencode-ai");
-    let program = package.join("bin/opencode.exe");
-    std::fs::create_dir_all(program.parent().unwrap()).unwrap();
+    let program_path = package.join("bin/opencode.exe");
+    std::fs::create_dir_all(program_path.parent().unwrap()).unwrap();
     std::fs::write(&launcher, "").unwrap();
-    std::fs::write(&program, "").unwrap();
+    std::fs::write(&program_path, program).unwrap();
     std::fs::write(
         package.join("package.json"),
         r#"{"name":"opencode-ai","version":"1.19.6"}"#,
     )
     .unwrap();
+    (ResolvedBinary::new(launcher), program_path)
+}
+
+#[cfg(windows)]
+#[test]
+fn the_npm_launcher_resolves_to_the_executable_beside_its_package_manifest() {
+    use crate::adapter::files::PROGRAM_BYTES;
+    use crate::agents::cli::install::Install;
+    use crate::protocol::CliInstallMethod;
+
+    let prefix = crate::test_support::ScratchDir::new("opencode-npm");
+    let (launcher, program) = npm_install(&prefix, PROGRAM_BYTES);
 
     let resolved = OpenCodeProvider
-        .native_binary(&ResolvedBinary::new(launcher))
+        .native_binary(&launcher)
         .unwrap()
         .expect("the npm launcher names the native program");
     assert_eq!(resolved.program, program);
@@ -1431,6 +1441,37 @@ fn the_npm_launcher_resolves_to_the_executable_beside_its_package_manifest() {
     let install = Install::of_binary(OpenCodeProvider.cli_packaging(), &resolved);
     assert_eq!(install.method, CliInstallMethod::Npm);
     assert_eq!(install.npm_package(), Some("opencode-ai"));
+}
+
+/// `npm install --global --ignore-scripts opencode-ai` leaves a script at `bin/opencode.exe` in
+/// the program's place (1.19.6), which Windows refuses to start: the launcher is started itself.
+#[cfg(windows)]
+#[test]
+fn the_npm_launcher_is_started_itself_where_its_package_holds_a_placeholder_program() {
+    use crate::adapter::files::PROGRAM_BYTES;
+
+    // A stand-in for the script an install whose postinstall did not run leaves in the program's
+    // place: the message lines of the one `--ignore-scripts` leaves (1.19.6).
+    const PLACEHOLDER: &str = concat!(
+        "echo \"Error: opencode-ai's postinstall script was not run.\" >&2\n",
+        "echo \"\" >&2\n",
+        "echo \"This occurs when using --ignore-scripts during installation, or when using a\" >&2\n",
+        "echo \"package manager like pnpm that does not run postinstall scripts by default.\" >&2\n",
+    );
+
+    let prefix = crate::test_support::ScratchDir::new("opencode-npm-placeholder");
+    let (launcher, program) = npm_install(&prefix, PLACEHOLDER.as_bytes());
+    assert!(OpenCodeProvider.native_binary(&launcher).unwrap().is_none());
+
+    // The same install once its step has run is replaced, so the refusal above is of the file.
+    std::fs::write(&program, PROGRAM_BYTES).unwrap();
+    assert_eq!(
+        OpenCodeProvider
+            .native_binary(&launcher)
+            .unwrap()
+            .map(|resolved| resolved.program),
+        Some(program)
+    );
 }
 
 /// The version is read from the npm package the program is in (its own, or the platform package

@@ -247,7 +247,9 @@ impl AgentProvider for OpenCodeProvider {
         for package in NPM_PACKAGES {
             if let Shim::Package(directory) = shell::shim_package(binary, package) {
                 let program = directory.join("bin").join("opencode.exe");
-                if program.is_file() {
+                // An install whose postinstall did not run leaves a placeholder script there,
+                // which the shim itself is left to start, as a plain terminal would.
+                if super::files::holds_a_program(&program) {
                     return Ok(Some(ResolvedBinary::new(program)));
                 }
             }

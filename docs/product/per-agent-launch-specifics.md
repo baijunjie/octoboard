@@ -737,8 +737,12 @@ launched: a version from 2.0.0 on, or one that cannot be read, is launched as Op
   its own and messages go through it.
 - **Its npm install on Windows.** On a Windows daemon host, where the `opencode` found on the `PATH` is a `.cmd` shim of
   the `opencode-ai` or `@opencode/cli` package (see "Package managers' shims on a Windows host" above), Octoboard starts
-  that package's `bin\opencode.exe` in its place. Any other shim (a `.bat` or `.ps1`, or Bun's or Volta's program
-  shim), and a `.cmd` shim whose package has no `bin\opencode.exe`, is started itself.
+  that package's `bin\opencode.exe` in its place. That file is taken only where it holds a Windows program. Any other
+  shim (a `.bat` or `.ps1`, or Bun's or Volta's program shim) is started itself, as a plain terminal would start it,
+  and so is a `.cmd` shim whose package has no `bin\opencode.exe` or one that is no program, as after an install whose
+  postinstall script did not run (one made with install scripts disabled, as some pnpm configurations have it), which
+  leaves a placeholder script in the program's place. Windows refuses to start that placeholder, through the shim or
+  directly, so the shim is started as a plain terminal would start it, where Windows' refusal shows.
 
 ## Pi
 

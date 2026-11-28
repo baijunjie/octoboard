@@ -1113,7 +1113,10 @@ another process, `/proc/<pid>/exe`, on Linux alone; `image_source`, for the
   name is the refusal `Unstartable::DirNotExportable`; `RunHome` holds an isolated run's directory, environment,
   cleanup and any lock; `RunHome::make_private_run_dir` creates one removed at drop. Short account queries and quota probes use the same
   account command builder with the provider’s selected home), `files.rs` the bounded reads
-  of the files an adapter reads, with `project_dirs` (the directories whose project configuration is layered),
+  of the files an adapter reads, with `project_dirs` (the directories whose project configuration is layered) and
+  `holds_a_program` (whether a file a package names as its program starts as a Windows program, not as the placeholder
+  script an install step that did not run leaves; the Claude Code and OpenCode providers check it before starting that
+  program in place of the package's shim),
   `user_json.rs` the reading of JSON a user wrote for an agent as that agent's CLI reads it (`parse`, `strict_text`, and
   `Takes`, the four things an agent may take beyond JSON; tests in `user_json/tests.rs`), `patch.rs` the files a
   `*** Begin Patch` patch names (`patch_targets`, for the cross-project guard of the providers whose edits come as one)
