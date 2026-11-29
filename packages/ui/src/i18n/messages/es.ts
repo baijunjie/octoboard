@@ -3339,7 +3339,7 @@ export const es: Translation<"one" | "many" | "other"> = {
   "scheduledTasks.form.enabled.descriptionOn": "La tarea se ejecuta según su programación.",
   "scheduledTasks.form.autoArchive": "Archivar sesiones automáticamente",
   "scheduledTasks.form.autoArchive.descriptionOff": "Una vez activado, cada sesión que inicia una ejecución se archiva cuando termina su primer turno.",
-  "scheduledTasks.form.autoArchive.descriptionOn": "Cada sesión que inicia una ejecución se archiva cuando termina su primer turno, incluido un turno que se detuvo a esperarte y continuó cuando respondiste. La sesión no se archiva si ese primer turno se cancela, falla, se rechaza o se detiene por el límite de uso. Una sesión que informa a otra sesión se archiva sola cuando informa de que ha terminado.",
+  "scheduledTasks.form.autoArchive.descriptionOn": "Cada sesión que inicia una ejecución se archiva cuando termina su primer turno. Si se detiene a esperar tu aprobación o tu respuesta, el turno no ha terminado: la sesión se archiva cuando respondes y el turno termina. La sesión no se archiva si ese primer turno se cancela, falla, se rechaza o se detiene por el límite de uso. Una sesión que informa a otra sesión se archiva sola cuando informa de que ha terminado.",
   "scheduledTasks.form.revert": "Revertir",
   "scheduledTasks.form.saveFailedTitle": "No se pudo guardar la tarea programada",
   "scheduledTasks.form.zoneDescription": "En {zone}, la zona horaria del equipo que ejecuta las tareas.",

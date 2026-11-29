@@ -3339,7 +3339,7 @@ export const it: Translation<"one" | "many" | "other"> = {
   "scheduledTasks.form.enabled.descriptionOn": "L’attività viene eseguita secondo la pianificazione.",
   "scheduledTasks.form.autoArchive": "Archivia le sessioni automaticamente",
   "scheduledTasks.form.autoArchive.descriptionOff": "Una volta attivata, ogni sessione avviata da un’esecuzione viene archiviata al termine del suo primo turno.",
-  "scheduledTasks.form.autoArchive.descriptionOn": "Ogni sessione avviata da un’esecuzione viene archiviata al termine del suo primo turno, compreso un turno che si è fermato in attesa di te ed è proseguito dopo la tua risposta. La sessione non viene archiviata se il primo turno viene annullato, fallisce, viene rifiutato o si ferma al limite di utilizzo. Una sessione che riferisce a un’altra sessione si archivia da sola quando segnala di aver finito.",
+  "scheduledTasks.form.autoArchive.descriptionOn": "Ogni sessione avviata da un’esecuzione viene archiviata al termine del suo primo turno. Se il turno si ferma in attesa della tua approvazione o risposta, non è ancora finito: la sessione viene archiviata dopo che hai risposto e il turno è terminato. La sessione non viene archiviata se il primo turno viene annullato, fallisce, viene rifiutato o si ferma al limite di utilizzo. Una sessione che riferisce a un’altra sessione si archivia da sola quando segnala di aver finito.",
   "scheduledTasks.form.revert": "Ripristina",
   "scheduledTasks.form.saveFailedTitle": "Impossibile salvare l’attività pianificata",
   "scheduledTasks.form.zoneDescription": "In {zone}, il fuso orario del computer che esegue le attività.",

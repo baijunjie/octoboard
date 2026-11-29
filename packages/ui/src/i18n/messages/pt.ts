@@ -3338,7 +3338,7 @@ export const pt: Translation<"one" | "many" | "other"> = {
   "scheduledTasks.form.enabled.descriptionOn": "A tarefa é executada no agendamento.",
   "scheduledTasks.form.autoArchive": "Arquivar sessões automaticamente",
   "scheduledTasks.form.autoArchive.descriptionOff": "Quando ativado, cada sessão que uma execução inicia é arquivada quando seu primeiro turno termina.",
-  "scheduledTasks.form.autoArchive.descriptionOn": "Cada sessão que uma execução inicia é arquivada quando seu primeiro turno termina, inclusive um turno que parou para esperar por você e continuou depois da sua resposta. A sessão não é arquivada se esse primeiro turno for cancelado, falhar, for recusado ou parar no limite de uso. Uma sessão que reporta a outra sessão se arquiva sozinha quando reporta que terminou.",
+  "scheduledTasks.form.autoArchive.descriptionOn": "Cada sessão que uma execução inicia é arquivada quando seu primeiro turno termina. Se o turno parar para esperar sua aprovação ou resposta, ele ainda não terminou: a sessão é arquivada depois que você responde e o turno termina. A sessão não é arquivada se esse primeiro turno for cancelado, falhar, for recusado ou parar no limite de uso. Uma sessão que reporta a outra sessão se arquiva sozinha quando reporta que terminou.",
   "scheduledTasks.form.revert": "Reverter",
   "scheduledTasks.form.saveFailedTitle": "Não foi possível salvar a tarefa agendada",
   "scheduledTasks.form.zoneDescription": "Em {zone}, o fuso horário do computador que executa as tarefas.",

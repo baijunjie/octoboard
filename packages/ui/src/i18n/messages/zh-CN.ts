@@ -3592,7 +3592,7 @@ export const zhCN: Translation<"other"> = {
   "scheduledTasks.form.enabled.descriptionOn": "任务会按计划运行。",
   "scheduledTasks.form.autoArchive": "自动归档会话",
   "scheduledTasks.form.autoArchive.descriptionOff": "开启后，运行启动的每个会话会在首轮结束后自动归档。",
-  "scheduledTasks.form.autoArchive.descriptionOn": "运行启动的每个会话会在首轮结束后自动归档，包括中途停下来等你、待你回应后继续的那一轮。首轮被取消、失败、被拒绝或因达到使用上限而停止时，该会话不会归档。向某个会话汇报的会话，会在汇报完成时自行归档。",
+  "scheduledTasks.form.autoArchive.descriptionOn": "运行启动的每个会话会在首轮结束后自动归档。首轮中途停下来等你回应询问，不算首轮结束：你回应后它会继续，等这一轮做完才归档。首轮被取消、失败、被拒绝或因达到使用上限而停止时，该会话不会归档。向某个会话汇报的会话，会在汇报完成时自行归档。",
   "scheduledTasks.form.revert": "还原",
   "scheduledTasks.form.saveFailedTitle": "无法保存定时任务",
   "scheduledTasks.form.zoneDescription": "按 {zone} 计，即运行任务的电脑的时区。",

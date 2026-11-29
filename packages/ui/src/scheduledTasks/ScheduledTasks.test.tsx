@@ -1918,7 +1918,7 @@ it("describes the automatic-archiving switch by its state", async () => {
   const { container } = await mount();
   expect(page(container)!.textContent).toContain("Once this is on, each session a run starts is archived once its first turn ends.");
   await press(named(page(container)!, "Archive sessions automatically"));
-  expect(page(container)!.textContent).toContain("including a turn that stopped to wait for you and went on once you answered");
+  expect(page(container)!.textContent).toContain("Stopping to wait for your approval or answer does not end the first turn");
   expect(page(container)!.textContent).not.toContain("Once this is on");
 });
 

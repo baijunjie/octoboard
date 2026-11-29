@@ -3507,7 +3507,7 @@ export const ko: Translation<"other"> = {
   "scheduledTasks.form.enabled.descriptionOn": "작업이 일정에 따라 실행됩니다.",
   "scheduledTasks.form.autoArchive": "세션 자동 아카이브",
   "scheduledTasks.form.autoArchive.descriptionOff": "켜면 실행이 시작한 각 세션이 첫 번째 턴이 끝날 때 아카이브됩니다.",
-  "scheduledTasks.form.autoArchive.descriptionOn": "실행이 시작한 각 세션은 첫 번째 턴이 끝나면 아카이브됩니다. 사용자의 응답을 기다리느라 멈췄다가 응답 후 이어진 턴도 포함됩니다. 첫 번째 턴이 취소되었거나 실패했거나 거부되었거나 사용 한도에서 멈춘 경우에는 해당 세션이 아카이브되지 않습니다. 다른 세션에 보고하는 세션은 완료를 보고할 때 스스로 아카이브됩니다.",
+  "scheduledTasks.form.autoArchive.descriptionOn": "실행이 시작한 각 세션은 첫 번째 턴이 끝나면 아카이브됩니다. 중간에 요청에 대한 응답을 기다리며 멈춰도 첫 번째 턴이 끝난 것은 아닙니다. 응답하면 이어서 진행되고, 그 턴이 끝나면 아카이브됩니다. 첫 번째 턴이 취소되었거나 실패했거나 거부되었거나 사용 한도에서 멈춘 경우에는 해당 세션이 아카이브되지 않습니다. 다른 세션에 보고하는 세션은 완료를 보고할 때 스스로 아카이브됩니다.",
   "scheduledTasks.form.revert": "되돌리기",
   "scheduledTasks.form.saveFailedTitle": "예약 작업을 저장할 수 없습니다",
   "scheduledTasks.form.zoneDescription": "작업을 실행하는 컴퓨터의 시간대인 {zone} 기준입니다.",

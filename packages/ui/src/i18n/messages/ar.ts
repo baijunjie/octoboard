@@ -3339,7 +3339,7 @@ export const ar: Translation<"zero" | "one" | "two" | "few" | "many" | "other"> 
   "scheduledTasks.form.enabled.descriptionOn": "تعمل المهمة وفق جدولها.",
   "scheduledTasks.form.autoArchive": "أرشفة الجلسات تلقائيًا",
   "scheduledTasks.form.autoArchive.descriptionOff": "عند تفعيل هذا الخيار، تُؤرشف كل جلسة يبدأها التشغيل عند انتهاء دورها الأول.",
-  "scheduledTasks.form.autoArchive.descriptionOn": "تُؤرشف كل جلسة يبدأها التشغيل عند انتهاء دورها الأول، بما في ذلك دور توقف لينتظرك ثم تابع بعد ردّك. ولا تُؤرشف الجلسة إذا أُلغي دورها الأول أو فشل أو رُفض أو توقف عند حد الاستخدام. أما الجلسة التي تبلّغ جلسة أخرى فتؤرشف نفسها عندما تبلّغ بانتهاء عملها.",
+  "scheduledTasks.form.autoArchive.descriptionOn": "تُؤرشف كل جلسة يبدأها التشغيل عند انتهاء دورها الأول. وإذا توقف الدور لينتظر موافقتك أو إجابتك، فهو لم ينتهِ بعد: تُؤرشف الجلسة بعد ردّك وانتهاء الدور. ولا تُؤرشف الجلسة إذا أُلغي دورها الأول أو فشل أو رُفض أو توقف عند حد الاستخدام. أما الجلسة التي تبلّغ جلسة أخرى فتؤرشف نفسها عندما تبلّغ بانتهاء عملها.",
   "scheduledTasks.form.revert": "تراجع",
   "scheduledTasks.form.saveFailedTitle": "تعذّر حفظ المهمة المجدولة",
   "scheduledTasks.form.zoneDescription": "بالتوقيت {zone}، المنطقة الزمنية للكمبيوتر الذي يشغّل المهام.",

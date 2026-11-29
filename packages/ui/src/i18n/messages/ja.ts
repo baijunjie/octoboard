@@ -3506,7 +3506,7 @@ export const ja: Translation<"other"> = {
   "scheduledTasks.form.enabled.descriptionOn": "タスクはスケジュールどおりに実行されます。",
   "scheduledTasks.form.autoArchive": "セッションを自動でアーカイブ",
   "scheduledTasks.form.autoArchive.descriptionOff": "オンにすると、実行が開始した各セッションは、最初のターンが終わるとアーカイブされます。",
-  "scheduledTasks.form.autoArchive.descriptionOn": "実行が開始した各セッションは、最初のターンが終わるとアーカイブされます。ユーザーの応答待ちで止まり、応答後に再開したターンも含みます。最初のターンがキャンセルされた、失敗した、拒否された、または使用上限で止まった場合、そのセッションはアーカイブされません。別のセッションに報告するセッションは、完了を報告した時点で自動的にアーカイブされます。",
+  "scheduledTasks.form.autoArchive.descriptionOn": "実行が開始した各セッションは、最初のターンが終わるとアーカイブされます。途中で問いかけへの回答を待って止まっても、最初のターンは終わっていません。回答すると再開し、そのターンが終わった時点でアーカイブされます。最初のターンがキャンセルされた、失敗した、拒否された、または使用上限で止まった場合、そのセッションはアーカイブされません。別のセッションに報告するセッションは、完了を報告した時点で自動的にアーカイブされます。",
   "scheduledTasks.form.revert": "元に戻す",
   "scheduledTasks.form.saveFailedTitle": "スケジュールタスクを保存できませんでした",
   "scheduledTasks.form.zoneDescription": "実行するコンピュータのタイムゾーン（{zone}）です。",

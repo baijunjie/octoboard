@@ -3817,7 +3817,7 @@ export const en = {
   "scheduledTasks.form.enabled.descriptionOn": "The task runs on its schedule.",
   "scheduledTasks.form.autoArchive": "Archive sessions automatically",
   "scheduledTasks.form.autoArchive.descriptionOff": "Once this is on, each session a run starts is archived once its first turn ends.",
-  "scheduledTasks.form.autoArchive.descriptionOn": "Each session a run starts is archived once its first turn ends, including a turn that stopped to wait for you and went on once you answered. A session whose first turn is cancelled, fails, is declined or stops at the usage limit is not archived. A session that reports to a session archives itself when it reports done.",
+  "scheduledTasks.form.autoArchive.descriptionOn": "Each session a run starts is archived once its first turn ends. Stopping to wait for your approval or answer does not end the first turn: the session is archived once you respond and the turn finishes. A session whose first turn is cancelled, fails, is declined or stops at the usage limit is not archived. A session that reports to a session archives itself when it reports done.",
   "scheduledTasks.form.revert": "Revert",
   "scheduledTasks.form.saveFailedTitle": "Could not save the scheduled task",
   "scheduledTasks.form.zoneDescription": "In {zone}, the time zone of the computer that runs the tasks.",

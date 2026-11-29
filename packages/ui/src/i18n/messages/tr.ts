@@ -3588,7 +3588,7 @@ export const tr: Translation<"one" | "other"> = {
   "scheduledTasks.form.enabled.descriptionOn": "Görev zamanlamasına göre çalışır.",
   "scheduledTasks.form.autoArchive": "Oturumları otomatik arşivle",
   "scheduledTasks.form.autoArchive.descriptionOff": "Açıldığında, bir çalıştırmanın başlattığı her oturum ilk turu bittiğinde arşivlenir.",
-  "scheduledTasks.form.autoArchive.descriptionOn": "Bir çalıştırmanın başlattığı her oturum, ilk turu bittiğinde arşivlenir; buna sizi beklemek için duran ve yanıtınızdan sonra devam eden tur da dahildir. İlk tur iptal edilirse, başarısız olursa, reddedilirse veya kullanım sınırında durursa oturum arşivlenmez. Başka bir oturuma rapor veren oturum, bittiğini bildirdiğinde kendini arşivler.",
+  "scheduledTasks.form.autoArchive.descriptionOn": "Bir çalıştırmanın başlattığı her oturum, ilk turu bittiğinde arşivlenir. Tur onayınızı veya yanıtınızı beklemek için durursa bitmiş sayılmaz: oturum, siz yanıt verip tur tamamlandığında arşivlenir. İlk tur iptal edilirse, başarısız olursa, reddedilirse veya kullanım sınırında durursa oturum arşivlenmez. Başka bir oturuma rapor veren oturum, bittiğini bildirdiğinde kendini arşivler.",
   "scheduledTasks.form.revert": "Geri al",
   "scheduledTasks.form.saveFailedTitle": "Zamanlanmış görev kaydedilemedi",
   "scheduledTasks.form.zoneDescription": "{zone}, görevleri çalıştıran bilgisayarın saat dilimi.",

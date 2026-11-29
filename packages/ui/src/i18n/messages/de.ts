@@ -3375,7 +3375,7 @@ export const de: Translation<"one" | "other"> = {
   "scheduledTasks.form.enabled.descriptionOn": "Die Aufgabe läuft nach ihrem Zeitplan.",
   "scheduledTasks.form.autoArchive": "Sitzungen automatisch archivieren",
   "scheduledTasks.form.autoArchive.descriptionOff": "Sobald dies eingeschaltet ist, wird jede Sitzung, die eine Ausführung startet, archiviert, wenn ihr erster Durchgang endet.",
-  "scheduledTasks.form.autoArchive.descriptionOn": "Jede Sitzung, die eine Ausführung startet, wird archiviert, sobald ihr erster Durchgang endet, auch ein Durchgang, der zum Warten auf dich angehalten hat und nach deiner Antwort weiterlief. Wird der erste Durchgang abgebrochen, schlägt er fehl, wird er abgelehnt oder stoppt er am Nutzungslimit, wird die Sitzung nicht archiviert. Eine Sitzung, die an eine Sitzung berichtet, archiviert sich selbst, wenn sie Erledigt meldet.",
+  "scheduledTasks.form.autoArchive.descriptionOn": "Jede Sitzung, die eine Ausführung startet, wird archiviert, sobald ihr erster Durchgang endet. Hält er an, um auf deine Freigabe oder Antwort zu warten, ist er damit nicht beendet: Die Sitzung wird archiviert, sobald du geantwortet hast und der Durchgang fertig ist. Wird der erste Durchgang abgebrochen, schlägt er fehl, wird er abgelehnt oder stoppt er am Nutzungslimit, wird die Sitzung nicht archiviert. Eine Sitzung, die an eine Sitzung berichtet, archiviert sich selbst, wenn sie Erledigt meldet.",
   "scheduledTasks.form.revert": "Zurücksetzen",
   "scheduledTasks.form.saveFailedTitle": "Geplante Aufgabe konnte nicht gesichert werden",
   "scheduledTasks.form.zoneDescription": "In {zone}, der Zeitzone des Computers, auf dem die Aufgaben laufen.",

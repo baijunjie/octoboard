@@ -3339,7 +3339,7 @@ export const id: Translation<"other"> = {
   "scheduledTasks.form.enabled.descriptionOn": "Tugas berjalan sesuai jadwalnya.",
   "scheduledTasks.form.autoArchive": "Arsipkan sesi secara otomatis",
   "scheduledTasks.form.autoArchive.descriptionOff": "Setelah diaktifkan, setiap sesi yang dimulai oleh satu eksekusi diarsipkan setelah giliran pertamanya selesai.",
-  "scheduledTasks.form.autoArchive.descriptionOn": "Setiap sesi yang dimulai oleh satu eksekusi diarsipkan setelah giliran pertamanya selesai, termasuk giliran yang berhenti untuk menunggu Anda lalu berlanjut setelah Anda menjawab. Sesi tidak diarsipkan jika giliran pertamanya dibatalkan, gagal, ditolak, atau berhenti karena batas penggunaan. Sesi yang melapor kepada sesi lain mengarsipkan dirinya sendiri saat melaporkan selesai.",
+  "scheduledTasks.form.autoArchive.descriptionOn": "Setiap sesi yang dimulai oleh satu eksekusi diarsipkan setelah giliran pertamanya selesai. Giliran yang berhenti untuk menunggu persetujuan atau jawaban Anda belum selesai: sesi diarsipkan setelah Anda menanggapi dan giliran itu selesai. Sesi tidak diarsipkan jika giliran pertamanya dibatalkan, gagal, ditolak, atau berhenti karena batas penggunaan. Sesi yang melapor kepada sesi lain mengarsipkan dirinya sendiri saat melaporkan selesai.",
   "scheduledTasks.form.revert": "Kembalikan",
   "scheduledTasks.form.saveFailedTitle": "Tugas terjadwal tidak dapat disimpan",
   "scheduledTasks.form.zoneDescription": "Dalam {zone}, zona waktu komputer yang menjalankan tugas.",

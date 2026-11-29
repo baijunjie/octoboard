@@ -3338,7 +3338,7 @@ export const vi: Translation<"other"> = {
   "scheduledTasks.form.enabled.descriptionOn": "Tác vụ chạy theo lịch.",
   "scheduledTasks.form.autoArchive": "Tự động lưu trữ phiên",
   "scheduledTasks.form.autoArchive.descriptionOff": "Khi bật, mỗi phiên do một lần chạy bắt đầu sẽ được lưu trữ khi lượt đầu tiên kết thúc.",
-  "scheduledTasks.form.autoArchive.descriptionOn": "Mỗi phiên do một lần chạy bắt đầu sẽ được lưu trữ khi lượt đầu tiên kết thúc, kể cả lượt đã dừng để chờ bạn rồi tiếp tục sau khi bạn trả lời. Phiên không được lưu trữ nếu lượt đầu tiên bị hủy, bị lỗi, bị từ chối hoặc dừng vì chạm giới hạn sử dụng. Phiên báo cáo cho một phiên khác sẽ tự lưu trữ khi báo cáo đã xong.",
+  "scheduledTasks.form.autoArchive.descriptionOn": "Mỗi phiên do một lần chạy bắt đầu sẽ được lưu trữ khi lượt đầu tiên kết thúc. Nếu lượt dừng lại để chờ bạn phê duyệt hoặc trả lời thì lượt đó chưa kết thúc: phiên được lưu trữ sau khi bạn phản hồi và lượt đó hoàn tất. Phiên không được lưu trữ nếu lượt đầu tiên bị hủy, bị lỗi, bị từ chối hoặc dừng vì chạm giới hạn sử dụng. Phiên báo cáo cho một phiên khác sẽ tự lưu trữ khi báo cáo đã xong.",
   "scheduledTasks.form.revert": "Hoàn tác",
   "scheduledTasks.form.saveFailedTitle": "Không lưu được tác vụ đã lên lịch",
   "scheduledTasks.form.zoneDescription": "Theo {zone}, múi giờ của máy tính chạy các tác vụ.",

@@ -3507,7 +3507,7 @@ export const zhTW: Translation<"other"> = {
   "scheduledTasks.form.enabled.descriptionOn": "工作會依排程執行。",
   "scheduledTasks.form.autoArchive": "自動封存工作階段",
   "scheduledTasks.form.autoArchive.descriptionOff": "開啟後，執行所啟動的每個工作階段會在第一輪結束後自動封存。",
-  "scheduledTasks.form.autoArchive.descriptionOn": "執行所啟動的每個工作階段會在第一輪結束後自動封存，包括中途停下來等你、待你回應後繼續的那一輪。第一輪被取消、失敗、被拒絕或因達到使用上限而停止時，該工作階段不會封存。向某個工作階段彙報的工作階段，會在彙報完成時自行封存。",
+  "scheduledTasks.form.autoArchive.descriptionOn": "執行所啟動的每個工作階段會在第一輪結束後自動封存。第一輪中途停下來等你回應詢問，不算第一輪結束：你回應後它會繼續，等這一輪做完才封存。第一輪被取消、失敗、被拒絕或因達到使用上限而停止時，該工作階段不會封存。向某個工作階段彙報的工作階段，會在彙報完成時自行封存。",
   "scheduledTasks.form.revert": "還原",
   "scheduledTasks.form.saveFailedTitle": "無法儲存排程工作",
   "scheduledTasks.form.zoneDescription": "依 {zone} 計，即執行工作的電腦的時區。",

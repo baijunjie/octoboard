@@ -3339,7 +3339,7 @@ export const fr: Translation<"one" | "many" | "other"> = {
   "scheduledTasks.form.enabled.descriptionOn": "La tâche s’exécute selon sa planification.",
   "scheduledTasks.form.autoArchive": "Archiver automatiquement les sessions",
   "scheduledTasks.form.autoArchive.descriptionOff": "Une fois activé, chaque session qu’une exécution démarre est archivée à la fin de son premier tour.",
-  "scheduledTasks.form.autoArchive.descriptionOn": "Chaque session qu’une exécution démarre est archivée à la fin de son premier tour, y compris un tour qui s’est arrêté pour attendre votre réponse et a repris après. La session n’est pas archivée si ce premier tour est annulé, échoue, est refusé ou s’arrête à la limite d’utilisation. Une session qui rend compte à une session s’archive d’elle-même quand elle signale qu’elle a terminé.",
+  "scheduledTasks.form.autoArchive.descriptionOn": "Chaque session qu’une exécution démarre est archivée à la fin de son premier tour. S’il s’arrête pour attendre votre accord ou votre réponse, ce tour n’est pas terminé pour autant : la session est archivée une fois que vous avez répondu et que le tour s’achève. La session n’est pas archivée si ce premier tour est annulé, échoue, est refusé ou s’arrête à la limite d’utilisation. Une session qui rend compte à une session s’archive d’elle-même quand elle signale qu’elle a terminé.",
   "scheduledTasks.form.revert": "Rétablir",
   "scheduledTasks.form.saveFailedTitle": "Impossible d’enregistrer la tâche planifiée",
   "scheduledTasks.form.zoneDescription": "En {zone}, le fuseau horaire de l’ordinateur qui exécute les tâches.",
