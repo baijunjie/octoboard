@@ -64,6 +64,7 @@ async fn started(
         schedule: Schedule::Manual,
         enabled: true,
         auto_archive,
+        catch_up_hours: 0,
         script: None,
         script_running: false,
         created_at: 0,

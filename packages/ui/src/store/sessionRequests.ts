@@ -83,6 +83,8 @@ export type SessionRequest = SessionRequestBase & (
     enabled: boolean;
     /** Whether the task would archive the sessions its runs start; absent from a daemon that does not say. */
     autoArchive?: boolean;
+    /** The catch-up window in hours the task would be saved with; absent from a daemon that does not say. */
+    catchUpHours?: number;
     /** The script step the task would be saved with, absent for a task without one. */
     script?: AskedScript;
   }
@@ -97,6 +99,8 @@ export type SessionRequest = SessionRequestBase & (
     schedule?: Schedule;
     /** The new automatic-archiving switch, present only where the call changes it. */
     autoArchive?: boolean;
+    /** The new catch-up window in hours, present only where the call changes it. */
+    catchUpHours?: number;
     /** The script step as the task would hold it, present only where the call changes it; `null` where it removes it. */
     script?: AskedScript | null;
   }
@@ -164,11 +168,11 @@ export function sessionRequestOf(event: Extract<Event, { type: "session_request"
       if (!asked?.launch || !asked.schedule || asked.enabled === undefined || !isKnownScheduleKind(asked.schedule.kind) || !scriptKnown(asked.script)) return undefined;
       // A prompt is blank only where the script's condition is Never.
       if (!(asked.prompt ?? base.prompt) && asked.script?.condition !== "never") return undefined;
-      return { ...base, action, prompt: asked.prompt ?? base.prompt ?? "", launch: asked.launch, schedule: asked.schedule, enabled: asked.enabled, autoArchive: asked.auto_archive, script: asked.script ?? undefined };
+      return { ...base, action, prompt: asked.prompt ?? base.prompt ?? "", launch: asked.launch, schedule: asked.schedule, enabled: asked.enabled, autoArchive: asked.auto_archive, catchUpHours: asked.catch_up_hours, script: asked.script ?? undefined };
     case "update_scheduled_task":
       if (!asked?.task || (asked.schedule && !isKnownScheduleKind(asked.schedule.kind)) || !scriptKnown(asked.script)) return undefined;
       // An older daemon sends an update's new prompt only as the event's own text.
-      return { ...base, action, task: asked.task, prompt: asked.prompt ?? base.prompt, launch: asked.launch, schedule: asked.schedule, autoArchive: asked.auto_archive, script: asked.script };
+      return { ...base, action, task: asked.task, prompt: asked.prompt ?? base.prompt, launch: asked.launch, schedule: asked.schedule, autoArchive: asked.auto_archive, catchUpHours: asked.catch_up_hours, script: asked.script };
     case "set_scheduled_task_enabled":
       if (!asked?.task || asked.enabled === undefined) return undefined;
       return { ...base, action, task: asked.task, enabled: asked.enabled };

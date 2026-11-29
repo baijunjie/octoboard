@@ -41,3 +41,31 @@ it.each<[string, Schedule, string, string | null]>([
 ])("runs %s", (_, schedule, now, expected) => {
   expect(nextRun(schedule, Date.parse(now), "UTC")).toBe(expected === null ? null : Date.parse(expected));
 });
+
+const yearly = (month: number, day: number, hour = 9): Schedule => ({ kind: "yearly", month, day, time: { hour, minute: 0 } });
+
+// The fixture daemon reads a yearly schedule as the real one does: this year's date while ahead, else next year's, and
+// 29 February in a common year on 28 February.
+it.each<[string, Schedule, string, string]>([
+  ["later this year", yearly(12, 25), "2026-11-18T10:20:00Z", "2026-12-25T09:00:00Z"],
+  ["later today", yearly(11, 18, 18), "2026-11-18T10:20:00Z", "2026-11-18T18:00:00Z"],
+  ["earlier today", yearly(11, 18), "2026-11-18T10:20:00Z", "2027-11-18T09:00:00Z"],
+  ["earlier this year", yearly(3, 15), "2026-11-18T10:20:00Z", "2027-03-15T09:00:00Z"],
+  ["exactly now", yearly(11, 18), "2026-11-18T09:00:00Z", "2027-11-18T09:00:00Z"],
+  ["a millisecond before", yearly(11, 18), "2026-11-18T08:59:59.999Z", "2026-11-18T09:00:00Z"],
+  ["1 January across the new year", yearly(1, 1, 0), "2026-12-31T23:59:00Z", "2027-01-01T00:00:00Z"],
+  ["29 February before a common year's", yearly(2, 29), "2026-11-18T10:20:00Z", "2027-02-28T09:00:00Z"],
+  ["29 February after a common year's 28th", yearly(2, 29), "2027-02-28T10:00:00Z", "2028-02-29T09:00:00Z"],
+  ["29 February in a leap year before it", yearly(2, 29), "2028-02-10T00:00:00Z", "2028-02-29T09:00:00Z"],
+  ["29 February after a leap year's", yearly(2, 29), "2028-02-29T10:00:00Z", "2029-02-28T09:00:00Z"],
+])("runs a yearly schedule %s", (_, schedule, now, expected) => {
+  expect(nextRun(schedule, Date.parse(now), "UTC")).toBe(Date.parse(expected));
+});
+
+it("reads a yearly schedule's date in the daemon's zone", () => {
+  // 2026-12-31 20:00 UTC is already 1 January 05:00 in Tokyo, so the year the zone reads decides.
+  const now = Date.parse("2026-12-31T20:00:00Z");
+  expect(nextRun(yearly(1, 1, 7), now, "Asia/Tokyo")).toBe(Date.parse("2026-12-31T22:00:00Z"));
+  expect(nextRun(yearly(1, 1, 7), now, "UTC")).toBe(Date.parse("2027-01-01T07:00:00Z"));
+  expect(nextRun(yearly(12, 31, 7), now, "Asia/Tokyo")).toBe(Date.parse("2027-12-30T22:00:00Z"));
+});

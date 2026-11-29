@@ -21,6 +21,7 @@ const SAVED: ScheduledTask = {
   next_run_at: null,
   last_run_at: null,
   auto_archive: false,
+  catch_up_hours: 0,
   script: null,
   script_running: false,
   run_sessions: [],
@@ -297,4 +298,20 @@ it("takes the script among the parts of a save: stored over the task, null remov
   expect(Object.keys(fieldsSaved(fields, { script }))).toEqual(["scriptKind", "scriptText", "scriptPath", "scriptArgs", "scriptCondition", "scriptTimeout", "scriptTimeoutUnit"]);
   expect(fieldsSaved(fields, { script: null })).toMatchObject({ scriptKind: "inline" });
   expect(fieldsSaved(fields, { prompt: "x" })).toEqual({ prompt: fields.prompt });
+});
+
+it("takes the catch-up window among the parts of a save: stored over the task, 0 included, and its field moved into what was sent", () => {
+  expect(withSave({ ...SAVED, catch_up_hours: 24 }, { catchUpHours: 168 }).catch_up_hours).toBe(168);
+  expect(withSave({ ...SAVED, catch_up_hours: 24 }, { catchUpHours: 0 }).catch_up_hours).toBe(0);
+  expect(withSave({ ...SAVED, catch_up_hours: 24 }, { prompt: "x" }).catch_up_hours).toBe(24);
+  const fields = { ...fieldsOf(SAVED, "c-1", NOW, "UTC"), catchUpHours: 6 };
+  expect(fieldsSaved(fields, { catchUpHours: 6 })).toEqual({ catchUpHours: 6 });
+  expect(fieldsSaved(fields, { prompt: "x" })).toEqual({ prompt: fields.prompt });
+});
+
+it("takes the month among the parts of a yearly schedule's save", () => {
+  const schedule = { kind: "yearly" as const, month: 3, day: 15, time: { hour: 9, minute: 0 } };
+  const fields = { ...fieldsOf(SAVED, "c-1", NOW, "UTC"), kind: "yearly" as const, month: 3, day: 15 };
+  expect(Object.keys(fieldsSaved(fields, { schedule }))).toEqual(expect.arrayContaining(["kind", "month", "day", "time"]));
+  expect(fieldsSaved(fields, { schedule })).toMatchObject({ month: 3, day: 15 });
 });

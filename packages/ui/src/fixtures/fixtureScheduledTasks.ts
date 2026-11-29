@@ -3,6 +3,8 @@
 import { CodedError } from "../errors/codedError";
 import { type Schedule, type ScheduledRunOutcome, type ScheduledTask, type ScheduledTaskLaunch, type ScheduledTaskRun, type ScheduledTaskScript, type ScriptOutcome } from "../protocol";
 import { isBlankPrompt } from "../scheduledTasks/blankPrompt";
+import { maxDayOfMonth } from "../scheduledTasks/scheduleText";
+import { CATCH_UP_HOURS } from "../scheduledTasks/taskFields";
 import { MAX_TIMEOUT_SECONDS, MIN_TIMEOUT_SECONDS } from "../scheduledTasks/scriptText";
 import { applyDaemonEvent } from "../store";
 import { refuseUnfillable } from "./banner";
@@ -97,11 +99,14 @@ export function createScheduledTaskReplies({ scenario, store, fail }: FixtureCon
     return { type: "scheduled_task_saved" as const, id: null, task: stored };
   };
 
-  /** The definition as the daemon stores it, or the refusal, in its order: a blank prompt, a schedule that is not well
-   * formed, a project of another console, a console session to report to that is none. The launch settings are not
+  /** The definition as the daemon stores it, or the refusal, in its order: a catch-up window that is none of the
+   * daemon's, a script that is not well formed, a blank prompt, a schedule that is not well formed, a project of another console, a console session to report to that is none. The launch settings are not
    * checked as `open_session` checks them; the fixture takes them as given. */
-  const checked = (definition: { console_id: string; project_id: string | null; launch: ScheduledTaskLaunch; prompt: string; schedule: Schedule; script: ScheduledTaskScript | null }, checkOnce: boolean) => {
+  const checked = (definition: { console_id: string; project_id: string | null; launch: ScheduledTaskLaunch; prompt: string; schedule: Schedule; script: ScheduledTaskScript | null }, checkOnce: boolean, catchUpHours?: number) => {
     const { script } = definition;
+    if (catchUpHours !== undefined && !CATCH_UP_HOURS.includes(catchUpHours)) {
+      return fail({ code: "unreadable_request", params: {}, message: "the catch-up window is not one the daemon takes" });
+    }
     if (script) {
       const { source } = script;
       if (source.kind === "inline" && source.text.trim() === "") return fail({ code: "field_required", params: { field: "script.text" }, message: "script.text is required" });
@@ -120,6 +125,12 @@ export function createScheduledTaskReplies({ scenario, store, fail }: FixtureCon
     if (schedule.kind === "weekly" && schedule.days.length === 0) return fail({ code: "field_required", params: { field: "days" }, message: "days is required" });
     if (schedule.kind === "monthly" && !(Number.isInteger(schedule.day) && schedule.day >= 1 && schedule.day <= 31)) {
       return fail({ code: "unreadable_request", params: {}, message: "the schedule's day is out of range" });
+    }
+    if (schedule.kind === "yearly") {
+      const longest = Number.isInteger(schedule.month) ? maxDayOfMonth(schedule.month) : 0;
+      if (!(schedule.month >= 1 && schedule.month <= 12 && Number.isInteger(schedule.day) && schedule.day >= 1 && schedule.day <= longest)) {
+        return fail({ code: "unreadable_request", params: {}, message: "the schedule's month or day is out of range" });
+      }
     }
     const state = store.getState();
     if (!state.consoles.has(definition.console_id)) return fail({ code: "unknown_console", params: { console: definition.console_id }, message: `unknown console ${definition.console_id}` });
@@ -218,7 +229,7 @@ export function createScheduledTaskReplies({ scenario, store, fail }: FixtureCon
     },
     create_scheduled_task: (body) => {
       const now = Date.now();
-      const definition = checked({ console_id: body.console_id, project_id: body.project_id ?? null, launch: body.launch ?? { compatibility: {} }, prompt: body.prompt, schedule: body.schedule, script: body.script ?? null }, true);
+      const definition = checked({ console_id: body.console_id, project_id: body.project_id ?? null, launch: body.launch ?? { compatibility: {} }, prompt: body.prompt, schedule: body.schedule, script: body.script ?? null }, true, body.catch_up_hours);
       // A task created off has no next run until it is turned on.
       const enabled = body.enabled ?? true;
       return saved({
@@ -226,6 +237,7 @@ export function createScheduledTaskReplies({ scenario, store, fail }: FixtureCon
         ...definition,
         enabled,
         auto_archive: body.auto_archive ?? false,
+        catch_up_hours: body.catch_up_hours ?? 0,
         script_running: false,
         created_at: now,
         updated_at: now,
@@ -249,11 +261,12 @@ export function createScheduledTaskReplies({ scenario, store, fail }: FixtureCon
           script: body.script === undefined ? task.script : body.script,
         },
         body.schedule !== undefined,
+        body.catch_up_hours,
       );
       // An edit never turns the task on or off; a schedule left as it was keeps the next run it had, a changed one
       // computes it anew, and an off task has none.
       const nextRunAt = !task.enabled ? null : sameSchedule(definition.schedule, task.schedule) ? task.next_run_at : nextRun(definition.schedule, now, zone);
-      return saved({ ...task, ...definition, auto_archive: body.auto_archive ?? task.auto_archive, updated_at: stampAfter(task, now), next_run_at: nextRunAt });
+      return saved({ ...task, ...definition, auto_archive: body.auto_archive ?? task.auto_archive, catch_up_hours: body.catch_up_hours ?? task.catch_up_hours, updated_at: stampAfter(task, now), next_run_at: nextRunAt });
     },
     set_scheduled_task_enabled: (body) => {
       const task = require(body.task);

@@ -19,6 +19,7 @@ export function scheduledTaskOf(id: string, consoleId: string, extra: Partial<Sc
     schedule: { kind: "daily", time: { hour: 9, minute: 0 } },
     enabled: true,
     auto_archive: false,
+    catch_up_hours: 0,
     script: null,
     script_running: false,
     created_at: minutesAgo(60 * 24 * 7),

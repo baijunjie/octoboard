@@ -21,11 +21,11 @@ import { sessionChoiceTitle, sessionDisplayTitle } from "../sessions/sessionLabe
 import { SettingRow } from "../settings/SettingRow";
 import { useConsoleSessions, useDaemonStore } from "../store";
 import { SCHEDULE_KINDS, type ScheduleKind } from "../values/scheduleKind";
-import { SCHEDULE_KIND_LABELS, weekdayName, WEEKDAYS } from "./scheduleText";
-import type { TimeoutUnit } from "../format/duration";
+import { formatMonthDay, maxDayOfMonth, monthName, SCHEDULE_KIND_LABELS, weekdayName, WEEKDAYS } from "./scheduleText";
+import { catchUpWindowWords, type TimeoutUnit } from "../format/duration";
 import { isKnownScriptCondition, SCRIPT_CONDITIONS } from "../values/scriptCondition";
 import { maxTimeout, MIN_TIMEOUT_SECONDS, SCRIPT_CONDITION_LABELS } from "./scriptText";
-import { NO_OWNER, NO_PROJECT, type ScriptKind } from "./taskFields";
+import { CATCH_UP_HOURS, NO_OWNER, NO_PROJECT, type ScriptKind } from "./taskFields";
 import type { useTaskDraft } from "./useTaskDraft";
 
 type TaskDraft = ReturnType<typeof useTaskDraft>;
@@ -82,6 +82,15 @@ export function ScheduledTaskForm({ draft, consoles, projects, actionBar, onCanc
     ...projects.filter((project) => project.console_id === target.console.id).map((project) => ({ value: project.id, label: project.name })),
   ];
   const kindOptions: Option<ScheduleKind | "">[] = SCHEDULE_KINDS.map((kind) => ({ value: kind, label: t(SCHEDULE_KIND_LABELS[kind]) }));
+  const months = Array.from({ length: 12 }, (_, index) => index + 1);
+  const monthOptions: Option<string>[] = months.map((month) => ({ value: String(month), label: monthName(language, month) }));
+  // A window a newer daemon allows that this client does not list is kept listed while it is the value.
+  const catchUpOptions: Option<string>[] = (CATCH_UP_HOURS.includes(fields.catchUpHours) ? CATCH_UP_HOURS : [...CATCH_UP_HOURS, fields.catchUpHours]).map((hours) => ({
+    value: String(hours),
+    label: hours === 0 ? t("scheduledTasks.form.catchUp.off") : catchUpWindowWords(language, hours),
+  }));
+  const lastDay = maxDayOfMonth(fields.month);
+  const shownDay = Math.min(fields.day, lastDay);
   const scriptKindOptions: Option<ScriptKind | "">[] = [
     { value: "none", label: t("scheduledTasks.form.script.kind.none") },
     { value: "inline", label: t("scheduledTasks.form.script.kind.inline") },
@@ -243,7 +252,7 @@ export function ScheduledTaskForm({ draft, consoles, projects, actionBar, onCanc
       </FormCard>
       <FormCard title={t("scheduledTasks.form.section.schedule")}>
         {/* The kind and its time in one row where the card is wide enough, and stacked where it is not, as the remote
-            device form's address is. Every kind keeps the same two tracks: what a weekly or monthly schedule adds goes
+            device form's address is. Every kind keeps the same two tracks: what a weekly, monthly or yearly schedule adds goes
             in a row of its own below. A kind this client does not know shows no value and no further field. */}
         <div className={ROW}>
           <div className="min-w-0">
@@ -282,7 +291,7 @@ export function ScheduledTaskForm({ draft, consoles, projects, actionBar, onCanc
               />
             </div>
           )}
-          {(fields.kind === "daily" || fields.kind === "weekdays" || fields.kind === "weekly" || fields.kind === "monthly") && (
+          {(fields.kind === "daily" || fields.kind === "weekdays" || fields.kind === "weekly" || fields.kind === "monthly" || fields.kind === "yearly") && (
             <div className="min-w-0">
               <TimeOfDayInput
                 label={t("scheduledTasks.form.time")}
@@ -314,6 +323,33 @@ export function ScheduledTaskForm({ draft, consoles, projects, actionBar, onCanc
             </div>
           </div>
         )}
+        {fields.kind === "yearly" && (
+          <div className={ROW}>
+            <div className="min-w-0">
+              <OptionSelect<string>
+                label={t("scheduledTasks.form.month")}
+                options={monthOptions}
+                value={String(fields.month)}
+                onChange={(month) => change({ month: Number(month), day: Math.min(fields.day, maxDayOfMonth(Number(month))) })}
+              />
+            </div>
+            <div className="min-w-0">
+              <NumberField
+                label={t("scheduledTasks.form.dayYearly")}
+                visibleLabel
+                description={fields.month === 2 && shownDay === 29 ? t("scheduledTasks.form.day.descriptionLeap", { date: formatMonthDay(language, 2, 29, "long"), fallback: formatMonthDay(language, 2, 28, "long") }) : undefined}
+                value={shownDay}
+                onChange={(day) => change({ day })}
+                min={1}
+                max={lastDay}
+                incrementLabel={t("scheduledTasks.form.day.increment")}
+                decrementLabel={t("scheduledTasks.form.day.decrement")}
+                variant="secondary"
+                className="w-full"
+              />
+            </div>
+          </div>
+        )}
         {fields.kind === "weekly" && (
           <LabelledGroup label={t("scheduledTasks.form.days")} errorMessage={shownError("days")}>
             <div className="flex flex-wrap gap-x-4 gap-y-2">
@@ -332,6 +368,16 @@ export function ScheduledTaskForm({ draft, consoles, projects, actionBar, onCanc
               ))}
             </div>
           </LabelledGroup>
+        )}
+        {/* A manual-only task has no occurrence to miss, and a kind this client does not know has no field. */}
+        {fields.kind !== undefined && fields.kind !== "manual" && (
+          <OptionSelect<string>
+            label={t("scheduledTasks.form.catchUp")}
+            options={catchUpOptions}
+            value={String(fields.catchUpHours)}
+            onChange={(hours) => change({ catchUpHours: Number(hours) })}
+            description={t("scheduledTasks.form.catchUp.description")}
+          />
         )}
         {/* The row's own padding is the card's. */}
         <div className="-my-4">

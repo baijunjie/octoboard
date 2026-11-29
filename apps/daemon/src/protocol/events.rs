@@ -616,7 +616,7 @@ pub enum Event {
         tasks: Vec<ScheduledTask>,
         /// The IANA name of the time zone schedules are read in, the daemon machine's own local
         /// zone (`Europe/Berlin`), as it is when the list is sent; null when that zone has no IANA
-        /// name (one given as a POSIX rule). A daily, weekdays, weekly or monthly schedule's time of
+        /// name (one given as a POSIX rule). A daily, weekdays, weekly, monthly or yearly schedule's time of
         /// day is a wall-clock time in this zone.
         time_zone: Option<String>,
     },
@@ -1277,6 +1277,7 @@ mod tests {
                 }),
                 enabled: Some(true),
                 auto_archive: Some(true),
+                catch_up_hours: None,
                 script: None,
             }),
             Some("Check the build"),

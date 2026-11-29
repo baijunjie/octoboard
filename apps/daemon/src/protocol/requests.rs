@@ -1841,6 +1841,10 @@ pub enum RequestBody {
         #[serde(default)]
         #[cfg_attr(test, ts(optional = nullable))]
         auto_archive: bool,
+        /// Absent is 0: a missed run is not made up. Otherwise one of `CATCH_UP_HOURS`.
+        #[serde(default)]
+        #[cfg_attr(test, ts(optional = nullable))]
+        catch_up_hours: u32,
         /// Absent makes a task whose runs start the session at once.
         #[serde(default)]
         #[cfg_attr(test, ts(optional))]
@@ -1872,6 +1876,9 @@ pub enum RequestBody {
         #[serde(default)]
         #[cfg_attr(test, ts(optional))]
         auto_archive: Option<bool>,
+        #[serde(default)]
+        #[cfg_attr(test, ts(optional))]
+        catch_up_hours: Option<u32>,
         /// Absent leaves the script step alone; a value replaces it whole; an explicit `null`
         /// clears it.
         #[serde(default, deserialize_with = "present_option")]

@@ -29,6 +29,10 @@ pub struct ScheduledTask {
     /// waiting on the user. Read at each run; a session that reports to a console session is left
     /// to that session's own archiving on its `done` report, so this does nothing for it.
     pub auto_archive: bool,
+    /// How old a missed occurrence may be, in hours, and still be made up by one catch-up run;
+    /// one of [`CATCH_UP_HOURS`], 0 for a task that makes none up. Read at each pass of the
+    /// scheduler.
+    pub catch_up_hours: u32,
     /// What each run executes first, and by what of its result the run starts the session; null
     /// for a task whose runs start the session at once.
     pub script: Option<ScheduledTaskScript>,
@@ -66,6 +70,10 @@ pub struct ScheduledTaskScript {
     /// agents' tools fill in [`DEFAULT_SCRIPT_TIMEOUT_SECONDS`] when a call leaves it out.
     pub timeout_seconds: u32,
 }
+
+/// The catch-up windows a task may be given, in hours: 0 (none), an hour, 6, 12 and 24 hours, 3
+/// days and 7 days.
+pub const CATCH_UP_HOURS: [u32; 7] = [0, 1, 6, 12, 24, 72, 168];
 
 /// The shortest timeout a script may be given.
 pub const SCRIPT_TIMEOUT_MIN_SECONDS: u32 = 1;
@@ -193,6 +201,9 @@ pub enum Schedule {
     /// On day `day` of every month (1 to 31), at `time`. A month without that day runs on its last
     /// day, so 31 is the last day of every month.
     Monthly { day: u8, time: TimeOfDay },
+    /// On day `day` (1 to 31) of month `month` (1 to 12) every year, at `time`. A day the month
+    /// never has is refused; 29 February runs on 28 February in a year that has no 29th.
+    Yearly { month: u8, day: u8, time: TimeOfDay },
     /// Only when run by hand.
     Manual,
 }
@@ -259,6 +270,11 @@ pub struct ScheduledTaskAsked {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(optional))]
     pub auto_archive: Option<bool>,
+    /// For a create, the catch-up window in hours the task would be saved with; for an update,
+    /// present only when the call changes it; left out otherwise.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub catch_up_hours: Option<u32>,
     /// For a create of a task with a script, the script it would be saved with; for an update,
     /// present only when the call changes the script, and then the script it would be saved with,
     /// or null where the call clears it; left out otherwise. In full, with the text an agent
@@ -424,6 +440,14 @@ mod tests {
                 },
                 json!({"kind": "monthly", "day": 31, "time": {"hour": 9, "minute": 0}}),
             ),
+            (
+                Schedule::Yearly {
+                    month: 3,
+                    day: 15,
+                    time: TimeOfDay { hour: 9, minute: 0 },
+                },
+                json!({"kind": "yearly", "month": 3, "day": 15, "time": {"hour": 9, "minute": 0}}),
+            ),
             (Schedule::Manual, json!({"kind": "manual"})),
         ];
         for (schedule, wire) in cases {
@@ -509,7 +533,7 @@ mod tests {
         .unwrap();
         assert!(matches!(
             create,
-            RequestBody::CreateScheduledTask { console_id, project_id: None, launch: None, prompt, schedule: Schedule::Manual, enabled: true, auto_archive: false, script: None }
+            RequestBody::CreateScheduledTask { console_id, project_id: None, launch: None, prompt, schedule: Schedule::Manual, enabled: true, auto_archive: false, catch_up_hours: 0, script: None }
                 if console_id == "c-1" && prompt == "Check the build"
         ));
 
@@ -521,7 +545,7 @@ mod tests {
         .unwrap();
         assert!(matches!(
             update,
-            RequestBody::UpdateScheduledTask { task, console_id: None, project_id: None, launch: None, prompt: Some(prompt), schedule: None, auto_archive: None, script: None }
+            RequestBody::UpdateScheduledTask { task, console_id: None, project_id: None, launch: None, prompt: Some(prompt), schedule: None, auto_archive: None, catch_up_hours: None, script: None }
                 if task == "t-1" && prompt == "Another"
         ));
 
@@ -541,6 +565,75 @@ mod tests {
             serde_json::from_value::<RequestBody>(json!({"type": kind, "task": "t-1"})).unwrap();
         }
         serde_json::from_value::<RequestBody>(json!({"type": "list_scheduled_tasks"})).unwrap();
+    }
+
+    /// The requests carry the catch-up window as sent: a create without one reads 0, an update
+    /// without one reads none, and a window sent is read as it is (whether it is allowed is the
+    /// daemon's to refuse, not the wire's); a task's wire form and an approval's carry it.
+    #[test]
+    fn the_catch_up_window_is_read_from_the_requests_and_written_to_the_wire() {
+        let created = |extra: serde_json::Value| {
+            let mut request = json!({
+                "type": "create_scheduled_task",
+                "console_id": "c-1",
+                "prompt": "Check the build",
+                "schedule": {"kind": "manual"},
+            });
+            request
+                .as_object_mut()
+                .unwrap()
+                .extend(extra.as_object().unwrap().clone());
+            match serde_json::from_value::<RequestBody>(request).unwrap() {
+                RequestBody::CreateScheduledTask { catch_up_hours, .. } => catch_up_hours,
+                other => panic!("not a create: {other:?}"),
+            }
+        };
+        assert_eq!(created(json!({})), 0);
+        assert_eq!(created(json!({"catch_up_hours": 72})), 72);
+        assert_eq!(created(json!({"catch_up_hours": 5})), 5);
+
+        let updated = |extra: serde_json::Value| {
+            let mut request = json!({"type": "update_scheduled_task", "task": "t-1"});
+            request
+                .as_object_mut()
+                .unwrap()
+                .extend(extra.as_object().unwrap().clone());
+            match serde_json::from_value::<RequestBody>(request).unwrap() {
+                RequestBody::UpdateScheduledTask { catch_up_hours, .. } => catch_up_hours,
+                other => panic!("not an update: {other:?}"),
+            }
+        };
+        assert_eq!(updated(json!({})), None);
+        assert_eq!(updated(json!({"catch_up_hours": 0})), Some(0));
+        assert_eq!(updated(json!({"catch_up_hours": 168})), Some(168));
+
+        for wrong in [json!(-1), json!("6"), json!(1.5)] {
+            assert!(serde_json::from_value::<RequestBody>(json!({
+                "type": "create_scheduled_task",
+                "console_id": "c-1",
+                "prompt": "x",
+                "schedule": {"kind": "manual"},
+                "catch_up_hours": wrong,
+            }))
+            .is_err());
+        }
+
+        let asked = |catch_up_hours| {
+            serde_json::to_value(ScheduledTaskAsked {
+                catch_up_hours,
+                ..Default::default()
+            })
+            .unwrap()
+        };
+        assert_eq!(asked(Some(24)), json!({"catch_up_hours": 24}));
+        assert_eq!(asked(Some(0)), json!({"catch_up_hours": 0}));
+        assert_eq!(asked(None), json!({}));
+    }
+
+    /// The catch-up windows a task may be given.
+    #[test]
+    fn the_catch_up_windows_are_off_and_an_hour_to_a_week() {
+        assert_eq!(CATCH_UP_HOURS, [0, 1, 6, 12, 24, 72, 168]);
     }
 
     /// An update's `project_id` tells a missing key (leave the project) from `null` (make a console

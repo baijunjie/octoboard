@@ -3,6 +3,8 @@
 
 use serde_json::{json, Value};
 
+use crate::protocol::CATCH_UP_HOURS;
+
 use super::schemas::{agent_enum_or_null, object_schema, NAMING_LANGUAGE};
 use super::ToolDef;
 
@@ -38,7 +40,7 @@ macro_rules! task_fields {
          `effort`, `compatibility` and `bound_to`; one left out follows the project's, else the \
          console's, setting at each run, and `null` for `account`, `model` or `effort` is the \
          default account, the default model and the agent's own effort), `prompt`, `schedule`, \
-         `enabled`, `auto_archive`, `script` (the script step as `create_scheduled_task` takes it; \
+         `enabled`, `auto_archive`, `catch_up_hours`, `script` (the script step as `create_scheduled_task` takes it; \
          null for a task without one), `script_running` (whether a run's script is executing \
          now), `next_run_at` (epoch milliseconds; null for a manual-only task, a one-off whose \
          time has passed or a task that is off), `last_run_at` (null until it first runs), \
@@ -131,13 +133,18 @@ fn schedule_schema() -> Value {
                         `hourly` (every hour, at `minute` past it), `daily` (every day at \
                         `time`), `weekdays` (Monday to Friday at `time`), `weekly` (on each of \
                         `days` at `time`; `days` is not empty), `monthly` (on day `day` of every \
-                        month, 1 to 31, at `time`; a month without that day runs on its last day) \
-                        or `manual` (only when run by hand). `time` is `{hour, minute}`, an \
+                        month, 1 to 31, at `time`; a month without that day runs on its last day), \
+                        `yearly` (on day `day` of month `month`, 1 to 12, every year at `time`; a \
+                        day the month never has is refused, and 29 February runs on 28 February \
+                        in a year without a 29th) or `manual` (only when run by hand). `time` is `{hour, minute}`, an \
                         hour 0 to 23 and a minute 0 to 59.",
         "properties": {
             "kind": {
                 "type": "string",
-                "enum": ["once", "hourly", "daily", "weekdays", "weekly", "monthly", "manual"],
+                "enum": [
+                    "once", "hourly", "daily", "weekdays", "weekly", "monthly", "yearly",
+                    "manual",
+                ],
             },
             "run_at": { "type": "integer" },
             "minute": { "type": "integer", "minimum": 0, "maximum": 59 },
@@ -152,6 +159,7 @@ fn schedule_schema() -> Value {
                     ],
                 },
             },
+            "month": { "type": "integer", "minimum": 1, "maximum": 12 },
             "day": { "type": "integer", "minimum": 1, "maximum": 31 },
         },
         "required": ["kind"],
@@ -172,6 +180,20 @@ fn auto_archive_schema() -> Value {
                         itself on its `done` report. Left out, false on a create, and unchanged \
                         on an update. Set it only when the user asked for the sessions to be \
                         cleaned up after they ran.",
+    })
+}
+
+/// The schema of a task's `catch_up_hours` argument.
+fn catch_up_hours_schema() -> Value {
+    json!({
+        "type": "integer",
+        "enum": CATCH_UP_HOURS,
+        "description": "How old, in hours, an occurrence the task missed (the daemon was not \
+                        running, the machine was asleep or the daemon's stop refused its run) may \
+                        be and still be made up, by one run, when the daemon is next running; \
+                        an older one is skipped. 0 makes up nothing. Left out, 0 on a create, \
+                        and unchanged on an update. Set it only when the user asked for missed \
+                        runs to be made up.",
     })
 }
 
@@ -338,6 +360,7 @@ fn create_schema(with_project: bool) -> Value {
                             created off has no next run until it is turned on.",
         },
         "auto_archive": auto_archive_schema(),
+        "catch_up_hours": catch_up_hours_schema(),
     });
     if with_project {
         properties["project"] = console_project(
@@ -354,8 +377,9 @@ pub(super) const CONSOLE_UPDATE_SCHEDULED_TASK: ToolDef = ToolDef {
     description: concat!(
         "Change a scheduled task of this console. Name only what changes: `project` moves the \
          task to another project of this console, or to the console with null; `launch` replaces \
-         its launch settings whole; `prompt`, `schedule`, `script` (null removes it) and \
-         `auto_archive` replace theirs. Every field of the result is checked, not only the changed \
+         its launch settings whole; `prompt`, `schedule`, `script` (null removes it), \
+         `auto_archive` and `catch_up_hours` replace theirs. Every field of the result is checked, \
+         not only the changed \
          ones. Turning the task on or off is `set_scheduled_task_enabled`. ",
         about_tasks!(),
         " ",
@@ -373,8 +397,9 @@ pub(super) const PROJECT_UPDATE_SCHEDULED_TASK: ToolDef = ToolDef {
     name: "update_scheduled_task",
     description: concat!(
         "Change a scheduled task of this project. Name only what changes: `launch` replaces its \
-         launch settings whole; `prompt`, `schedule`, `script` (null removes it) and \
-         `auto_archive` replace theirs. The task stays a task of this project: you cannot move it \
+         launch settings whole; `prompt`, `schedule`, `script` (null removes it), \
+         `auto_archive` and `catch_up_hours` replace theirs. The task stays a task of this project: \
+         you cannot move it \
          to another project or to the console. Every field of the result is checked, not only the \
          changed ones. Turning the task on or off is `set_scheduled_task_enabled`. ",
         about_tasks!(),
@@ -399,6 +424,7 @@ fn update_schema(with_project: bool) -> Value {
         "launch": launch_schema(),
         "script": script_schema(),
         "auto_archive": auto_archive_schema(),
+        "catch_up_hours": catch_up_hours_schema(),
     });
     if with_project {
         properties["project"] = console_project(

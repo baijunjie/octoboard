@@ -5,7 +5,7 @@ import { translatorFor } from "../i18n/catalog";
 import { t } from "../i18n/language";
 import { LANGUAGES } from "../i18n/languages";
 import type { Schedule } from "../protocol";
-import { countdownWords, dayOfMonthAt, DAY_MS, formatDayOfMonth, formatTimeOfDay, HOUR_MS, MINUTE_MS, formatInstant, scheduleShort, instantInputValue, parseInstantInput, parseTimeInput, scheduleWords, taskZone, timeInputValue, WINDOW_ZONE } from "./scheduleText";
+import { countdownWords, dayOfMonthAt, maxDayOfMonth, monthAt, monthName, DAY_MS, formatDayOfMonth, formatMonthDay, formatTimeOfDay, HOUR_MS, MINUTE_MS, formatInstant, scheduleShort, instantInputValue, parseInstantInput, parseTimeInput, scheduleWords, taskZone, timeInputValue, WINDOW_ZONE } from "./scheduleText";
 
 const MINUTE = MINUTE_MS;
 const HOUR = HOUR_MS;
@@ -18,6 +18,8 @@ it.each<[Schedule, string]>([
   [{ kind: "weekly", time: { hour: 7, minute: 30 }, days: ["sunday", "monday", "wednesday"] }, "Mon, Wed, and Sun at 7:30 AM"],
   [{ kind: "monthly", day: 15, time: { hour: 9, minute: 0 } }, "On day 15 of every month at 9:00 AM"],
   [{ kind: "monthly", day: 31, time: { hour: 18, minute: 30 } }, "On day 31 of every month at 6:30 PM"],
+  [{ kind: "yearly", month: 3, day: 15, time: { hour: 9, minute: 0 } }, "Every year on March 15 at 9:00 AM"],
+  [{ kind: "yearly", month: 2, day: 29, time: { hour: 18, minute: 30 } }, "Every year on February 29 at 6:30 PM"],
   [{ kind: "manual" }, "Manual only"],
   [{ kind: "once", run_at: new Date(2026, 11, 24, 20, 0).getTime() }, "Once, Thu, Dec 24, 2026, 8:00 PM"],
 ])("words %j as %s", (schedule, words) => {
@@ -162,4 +164,48 @@ describe("countdown", () => {
     expect(left(0)).toBe("in < 1 min");
     expect(left(-5 * MINUTE)).toBe("in < 1 min");
   });
+});
+
+it("writes a yearly schedule in a few words for a narrow row", () => {
+  expect(scheduleShort(t, "en", { kind: "yearly", month: 3, day: 15, time: { hour: 9, minute: 0 } })).toBe("Yearly, Mar 15 9:00 AM");
+  expect(scheduleShort(t, "en", { kind: "yearly", month: 12, day: 31, time: { hour: 23, minute: 5 } })).toBe("Yearly, Dec 31 11:05 PM");
+  expect(scheduleShort(t, "en", { kind: "yearly", month: 2, day: 29, time: { hour: 9, minute: 0 } })).toBe("Yearly, Feb 29 9:00 AM");
+});
+
+it("writes a yearly schedule's date through the catalog in the language's own forms", () => {
+  const nine = { hour: 9, minute: 0 };
+  const schedule: Schedule = { kind: "yearly", month: 3, day: 15, time: nine };
+  for (const language of LANGUAGES) {
+    const translate = translatorFor(language);
+    const words = scheduleWords(translate, language, schedule);
+    const short = scheduleShort(translate, language, schedule);
+    expect(words, language).not.toContain("{");
+    expect(short, language).not.toContain("{");
+    expect(words, language).toContain(formatTimeOfDay(language, nine));
+    expect(short, language).toContain(formatTimeOfDay(language, nine));
+    expect(words, language).not.toBe(scheduleWords(translate, language, { kind: "yearly", month: 4, day: 15, time: nine }));
+    expect(words, language).not.toBe(scheduleWords(translate, language, { kind: "yearly", month: 3, day: 16, time: nine }));
+  }
+  const zh = translatorFor("zh-CN");
+  expect(scheduleWords(zh, "zh-CN", schedule)).toContain("3月15日");
+  expect(scheduleShort(zh, "zh-CN", schedule)).toContain("3月15日");
+});
+
+it("names the months in the language, and the most days each has in any year", () => {
+  expect(monthName("en", 1)).toBe("January");
+  expect(monthName("en", 12)).toBe("December");
+  expect(monthName("zh-CN", 3)).toBe("三月");
+  expect([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(maxDayOfMonth)).toEqual([31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]);
+  expect(monthAt(Date.UTC(2026, 10, 19, 23, 0), "Asia/Tokyo")).toBe(11);
+  expect(monthAt(Date.UTC(2026, 11, 31, 20, 0), "Asia/Tokyo")).toBe(1);
+  expect(monthAt(Date.UTC(2026, 11, 31, 20, 0), "UTC")).toBe(12);
+});
+
+it("writes a month and day as the language does, without a year, 29 February included", () => {
+  expect(formatMonthDay("en", 2, 29, "long")).toBe("February 29");
+  expect(formatMonthDay("en", 2, 28, "long")).toBe("February 28");
+  expect(formatMonthDay("en", 3, 15, "short")).toBe("Mar 15");
+  expect(formatMonthDay("ja", 2, 29, "long")).toBe("2月29日");
+  expect(formatMonthDay("de", 2, 29, "long")).toContain("29");
+  expect(formatMonthDay("de", 2, 29, "long")).not.toBe(formatMonthDay("en", 2, 29, "long"));
 });

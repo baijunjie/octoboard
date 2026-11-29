@@ -4,7 +4,7 @@ import { SCHEDULE_KIND_LABELS } from "../scheduledTasks/scheduleText";
 import { isKnownScheduleKind, SCHEDULE_KINDS } from "./scheduleKind";
 
 it("lists the kinds of schedule in the order the form offers them", () => {
-  expect([...SCHEDULE_KINDS]).toEqual(["once", "hourly", "daily", "weekdays", "weekly", "monthly", "manual"]);
+  expect([...SCHEDULE_KINDS]).toEqual(["once", "hourly", "daily", "weekdays", "weekly", "monthly", "yearly", "manual"]);
 });
 
 it.each([...SCHEDULE_KINDS])("knows %s, a listed kind", (kind) => {

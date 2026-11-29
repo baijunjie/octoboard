@@ -53,6 +53,7 @@ interface Differences {
   schedule: boolean;
   enabled: boolean;
   autoArchive: boolean;
+  catchUpHours: boolean;
   script: boolean;
 }
 
@@ -78,6 +79,7 @@ function differences(
     schedule: fields.kind !== undefined && (!shown.schedule || !sameValue(shown.schedule, taskSchedule)),
     enabled: fields.enabled !== task.enabled,
     autoArchive: fields.autoArchive !== taskFields.autoArchive,
+    catchUpHours: fields.catchUpHours !== taskFields.catchUpHours,
     script: shown.script === undefined || !sameValue(shown.script, scriptOf(taskFields, paths)),
   };
 }
@@ -93,6 +95,7 @@ function eitherDiffers(left: Differences, right: Differences | undefined): Diffe
     schedule: left.schedule || right.schedule,
     enabled: left.enabled || right.enabled,
     autoArchive: left.autoArchive || right.autoArchive,
+    catchUpHours: left.catchUpHours || right.catchUpHours,
     script: left.script || right.script,
   };
 }
@@ -108,7 +111,7 @@ function eitherDiffers(left: Differences, right: Differences | undefined): Diffe
  * settings are one part of it, held by the pickers (`useTaskLaunch`). The draft is brought up to the saved task during
  * render, so that no render shows a task beside a draft that has not taken it in.
  *
- * Whether each part (the target, the launch, the prompt, the schedule, being on, automatic archiving, the script) differs from the saved task is
+ * Whether each part (the target, the launch, the prompt, the schedule, being on, automatic archiving, the catch-up window, the script) differs from the saved task is
  * `changed`, and the form is `dirty` while any does (always, for a new task); a part left as it is is not sent. While a
  * save of the form has not landed, a part also counts as changed where it differs from what that save sent, so a second
  * save pressed before the first landed sends it. The schedule and the launch are compared with the saved task run
@@ -191,9 +194,10 @@ export function useTaskDraft({ task, consoleId, consoles, projects, onSave }: {
     schedule: !moved || moved.schedule,
     enabled: moved !== undefined && moved.enabled,
     autoArchive: moved !== undefined && moved.autoArchive,
+    catchUpHours: moved !== undefined && moved.catchUpHours,
     script: moved !== undefined && moved.script,
   };
-  const dirty = changed.target || changed.launch || changed.prompt || changed.schedule || changed.enabled || changed.autoArchive || changed.script;
+  const dirty = changed.target || changed.launch || changed.prompt || changed.schedule || changed.enabled || changed.autoArchive || changed.catchUpHours || changed.script;
   const problems = scheduleProblems(fields, now, changed.schedule, zone.zone);
 
   // What the daemon refuses at save: an account that is turned off, where the save names one (a launch that leaves it to
@@ -237,6 +241,7 @@ export function useTaskDraft({ task, consoleId, consoles, projects, onSave }: {
       ...(changed.schedule && schedule && { schedule }),
       ...((task ? changed.enabled : !fields.enabled) && { enabled: fields.enabled }),
       ...((task ? changed.autoArchive : fields.autoArchive) && { autoArchive: fields.autoArchive }),
+      ...((task ? changed.catchUpHours : fields.catchUpHours !== 0) && { catchUpHours: fields.catchUpHours }),
       // A new task without a script sends none; a saved one whose script was removed sends `null`.
       ...((task ? changed.script : fields.scriptKind !== "none") && script !== undefined && script !== UNKNOWN_SCRIPT && { script }),
     };

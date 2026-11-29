@@ -22,13 +22,15 @@ use super::{local_zone, next_run};
 /// The longest the scheduler waits between two looks at the wall clock.
 const CHECK_EVERY: Duration = Duration::from_secs(60);
 
-/// How old a missed occurrence may be and still be made up: one older is skipped.
-pub(crate) const CATCH_UP_WINDOW_MILLIS: i64 = 24 * 60 * 60 * 1000;
-
 /// How late past its occurrence a run still counts as on schedule rather than as a catch-up: a pass
 /// that wakes somewhat late (a busy machine, the wait's own granularity) is still the schedule;
 /// one that wakes later than this was held up by the machine sleeping.
 pub(crate) const ON_TIME_MILLIS: i64 = 2 * CHECK_EVERY.as_millis() as i64;
+
+/// The catch-up window of `task`, in milliseconds.
+fn catch_up_millis(task: &ScheduledTask) -> i64 {
+    i64::from(task.catch_up_hours) * 60 * 60 * 1000
+}
 
 /// What wakes the scheduler early; held by [`AppState`] so the request handlers can reach it.
 #[derive(Default)]
@@ -92,9 +94,10 @@ pub(super) fn spawn_with(
 /// its next run past `now`, telling every client) and runs it in the background, or skips it when
 /// it is too old to make up. Returns the earliest next run among the enabled tasks.
 ///
-/// Several missed occurrences of a task make one run, of the most recent no older than
-/// [`CATCH_UP_WINDOW_MILLIS`]. It counts as on schedule only on a later pass, for the occurrence
-/// the task was waiting for, at most [`ON_TIME_MILLIS`] late; otherwise it is a catch-up.
+/// Several missed occurrences of a task make one run, of the most recent no older than the task's
+/// catch-up window (`catch_up_hours`; with 0 none is made up). It counts as on schedule only on a
+/// later pass, for the occurrence the task was waiting for, at most [`ON_TIME_MILLIS`] late, which
+/// the window does not hold; otherwise it is a catch-up.
 pub(super) fn run_due(
     state: &Arc<AppState>,
     now: i64,
@@ -127,8 +130,12 @@ pub(super) fn run_due(
             break;
         }
         let next = next_run(&task.schedule, now, zone);
-        let run = latest_occurrence(&task.schedule, stored, now, zone).map(|due| {
-            let on_time = pass == Pass::Running && due == stored && now - due <= ON_TIME_MILLIS;
+        let on_time_wait = pass == Pass::Running && now - stored <= ON_TIME_MILLIS;
+        // The occurrence the task was waiting for, on time, is never held to the catch-up window.
+        let latest = latest_occurrence(&task.schedule, stored, now, catch_up_millis(&task), zone)
+            .or(on_time_wait.then_some(stored));
+        let run = latest.map(|due| {
+            let on_time = on_time_wait && due == stored;
             let trigger = if on_time {
                 ScheduledRunTrigger::Scheduled
             } else {
@@ -164,7 +171,7 @@ pub(super) fn run_due(
 
 /// Runs `task` for the occurrence `due` in the background. When the daemon's stop refuses the
 /// launch, the occurrence the task was waiting for (`stored`) is given back, so the daemon that
-/// starts next makes it up.
+/// starts next makes it up, within the task's catch-up window.
 fn spawn_run(
     state: &Arc<AppState>,
     task: ScheduledTask,
@@ -193,15 +200,17 @@ fn spawn_run(
 }
 
 /// The most recent occurrence of `schedule` from `first` (the occurrence the task was waiting for)
-/// to `now`, both included, no older than [`CATCH_UP_WINDOW_MILLIS`]; `None` when there is none.
+/// to `now`, both included, no older than `window_millis` (the task's catch-up window); `None` when
+/// there is none, which a window of 0 always gives.
 pub(super) fn latest_occurrence(
     schedule: &Schedule,
     first: i64,
     now: i64,
+    window_millis: i64,
     zone: &TimeZone,
 ) -> Option<i64> {
-    let oldest = now - CATCH_UP_WINDOW_MILLIS;
-    if first > now {
+    let oldest = now - window_millis;
+    if window_millis == 0 || first > now {
         return None;
     }
     let mut latest = (first >= oldest).then_some(first);

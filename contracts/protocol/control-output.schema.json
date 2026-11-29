@@ -5476,7 +5476,7 @@
                 "string",
                 "null"
               ],
-              "description": "The IANA name of the time zone schedules are read in, the daemon machine's own local\nzone (`Europe/Berlin`), as it is when the list is sent; null when that zone has no IANA\nname (one given as a POSIX rule). A daily, weekdays, weekly or monthly schedule's time of\nday is a wall-clock time in this zone."
+              "description": "The IANA name of the time zone schedules are read in, the daemon machine's own local\nzone (`Europe/Berlin`), as it is when the list is sent; null when that zone has no IANA\nname (one given as a POSIX rule). A daily, weekdays, weekly, monthly or yearly schedule's time of\nday is a wall-clock time in this zone."
             },
             "type": {
               "type": "string",
@@ -10674,6 +10674,37 @@
         {
           "type": "object",
           "properties": {
+            "month": {
+              "type": "integer",
+              "format": "uint8",
+              "minimum": 0,
+              "maximum": 255
+            },
+            "day": {
+              "type": "integer",
+              "format": "uint8",
+              "minimum": 0,
+              "maximum": 255
+            },
+            "time": {
+              "$ref": "#/$defs/TimeOfDay"
+            },
+            "kind": {
+              "type": "string",
+              "const": "yearly"
+            }
+          },
+          "required": [
+            "kind",
+            "month",
+            "day",
+            "time"
+          ],
+          "description": "On day `day` (1 to 31) of month `month` (1 to 12) every year, at `time`. A day the month\nnever has is refused; 29 February runs on 28 February in a year that has no 29th."
+        },
+        {
+          "type": "object",
+          "properties": {
             "kind": {
               "type": "string",
               "const": "manual"
@@ -10820,6 +10851,12 @@
           "type": "boolean",
           "description": "Whether the session a run starts is archived once its first turn ends while it is not\nwaiting on the user. Read at each run; a session that reports to a console session is left\nto that session's own archiving on its `done` report, so this does nothing for it."
         },
+        "catch_up_hours": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "description": "How old a missed occurrence may be, in hours, and still be made up by one catch-up run;\none of [`CATCH_UP_HOURS`], 0 for a task that makes none up. Read at each pass of the\nscheduler."
+        },
         "script": {
           "anyOf": [
             {
@@ -10876,6 +10913,7 @@
         "schedule",
         "enabled",
         "auto_archive",
+        "catch_up_hours",
         "script",
         "script_running",
         "created_at",
@@ -10912,6 +10950,12 @@
         "auto_archive": {
           "type": "boolean",
           "description": "For a create, whether the task would archive the sessions its runs start; for an update,\npresent only when the call changes it; left out otherwise."
+        },
+        "catch_up_hours": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "description": "For a create, the catch-up window in hours the task would be saved with; for an update,\npresent only when the call changes it; left out otherwise."
         },
         "script": {
           "anyOf": [

@@ -17,6 +17,7 @@ function taskOf(prompt: string, title?: string): ScheduledTask {
     next_run_at: null,
     last_run_at: null,
     auto_archive: false,
+    catch_up_hours: 0,
     script: null,
     script_running: false,
     run_sessions: [],

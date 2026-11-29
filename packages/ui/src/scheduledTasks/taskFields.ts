@@ -7,7 +7,7 @@ import { display, expandHome, type HostPaths, isHomeRelative } from "../format/h
 import { sameValue } from "../values/sameValue";
 import { isKnownScheduleKind, type ScheduleKind } from "../values/scheduleKind";
 import { isKnownScriptSourceKind } from "../values/scriptCondition";
-import { dayOfMonthAt, instantInputValue, parseInstantInput, parseTimeInput, timeInputValue, WEEKDAYS } from "./scheduleText";
+import { dayOfMonthAt, instantInputValue, maxDayOfMonth, monthAt, parseInstantInput, parseTimeInput, timeInputValue, WEEKDAYS } from "./scheduleText";
 import { TIMEOUT_UNITS, timeoutParts, type TimeoutUnit } from "../format/duration";
 import { argsOf, DEFAULT_TIMEOUT_SECONDS } from "./scriptText";
 
@@ -35,15 +35,19 @@ export interface TaskFields {
   runAt: string;
   /** An hourly schedule's minute past the hour. */
   minute: number;
-  /** A monthly schedule's day of the month, 1 to 31. */
+  /** A yearly schedule's month, 1 to 12. */
+  month: number;
+  /** A monthly or yearly schedule's day of the month, 1 to 31 (to the month's last day, for a yearly one). */
   day: number;
-  /** The time of day of a daily, weekdays, weekly or monthly schedule, as a time input holds it. */
+  /** The time of day of a daily, weekdays, weekly, monthly or yearly schedule, as a time input holds it. */
   time: string;
   /** A weekly schedule's days, in week order. */
   days: Weekday[];
   enabled: boolean;
   /** Whether the sessions a run starts are archived once their first turn ends. */
   autoArchive: boolean;
+  /** How many hours old a missed run may be and still be made up; 0 for none. */
+  catchUpHours: number;
   /** The script step: none, an inline script's text, or a file with arguments. The text, the path and the arguments are
    * each kept while another form is picked, so switching back finds what was typed. */
   scriptKind: ScriptKind;
@@ -64,12 +68,15 @@ export interface TaskFields {
  * changed or sent until a known kind is picked. */
 export type ScriptKind = "none" | "inline" | "file" | "unknown";
 
+/** The catch-up windows the daemon takes, in hours (`CATCH_UP_HOURS` of the daemon's protocol), 0 for none. */
+export const CATCH_UP_HOURS: readonly number[] = [0, 1, 6, 12, 24, 72, 168];
+
 /** The time a new schedule starts at, until one is picked. */
 const DEFAULT_TIME = { hour: 9, minute: 0 };
 
 /** The fields as `task` holds them, or as a new task's start: a daily schedule at 9:00, a one-off at the next full hour
- * after `now`, a monthly schedule on the day of the month `now` falls on, and a console session of `consoleId`. A schedule's other kinds start at their defaults, so switching to
- * one shows sensible values. A one-off's date and time and a new monthly schedule's day are read in `zone`, the daemon's (the window's own where
+ * after `now`, a monthly or yearly schedule on the day (and month) `now` falls on, and a console session of `consoleId`. A schedule's other kinds start at their defaults, so switching to
+ * one shows sensible values. A one-off's date and time and a new monthly or yearly schedule's day are read in `zone`, the daemon's (the window's own where
  * `undefined`). A saved task whose schedule is of a kind this client does not know has no kind, and the defaults. */
 export function fieldsOf(task: ScheduledTask | undefined, consoleId: string | undefined, now: number, zone?: string, paths?: HostPaths): TaskFields {
   const nextHour = Math.ceil((now + 1) / 3_600_000) * 3_600_000;
@@ -86,11 +93,13 @@ export function fieldsOf(task: ScheduledTask | undefined, consoleId: string | un
     kind: task ? schedule?.kind : "daily",
     runAt: instantInputValue(schedule?.kind === "once" ? schedule.run_at : nextHour, zone),
     minute: schedule?.kind === "hourly" ? schedule.minute : 0,
-    day: schedule?.kind === "monthly" ? schedule.day : dayOfMonthAt(now, zone),
+    month: schedule?.kind === "yearly" ? schedule.month : monthAt(now, zone),
+    day: schedule?.kind === "monthly" || schedule?.kind === "yearly" ? schedule.day : dayOfMonthAt(now, zone),
     time: timeInputValue(time),
     days: schedule?.kind === "weekly" ? WEEKDAYS.filter((day) => schedule.days.includes(day)) : ["monday"],
     enabled: task?.enabled ?? true,
     autoArchive: task?.auto_archive ?? false,
+    catchUpHours: task?.catch_up_hours ?? 0,
     scriptKind: !script ? "none" : isKnownScriptSourceKind(script.source.kind) ? script.source.kind : "unknown",
     scriptText: script?.source.kind === "inline" ? script.source.text : "",
     scriptPath: script?.source.kind === "file" ? shownPath(script.source.path, paths) : "",
@@ -159,6 +168,7 @@ export function scheduleProblems(fields: TaskFields, now: number, checkPast: boo
     case "daily":
     case "weekdays":
     case "monthly":
+    case "yearly":
       return parseTimeInput(fields.time) ? {} : { time: "missing" };
     case "weekly":
       return { ...(parseTimeInput(fields.time) ? {} : { time: "missing" as const }), ...(fields.days.length === 0 ? { days: "missing" as const } : {}) };
@@ -183,6 +193,8 @@ export function scheduleOf(fields: TaskFields, zone?: string): Schedule | undefi
       return time && { kind: fields.kind, time };
     case "monthly":
       return time && { kind: "monthly", day: fields.day, time };
+    case "yearly":
+      return time && { kind: "yearly", month: fields.month, day: Math.min(fields.day, maxDayOfMonth(fields.month)), time };
     case "weekly":
       return time && fields.days.length > 0 ? { kind: "weekly", time, days: fields.days } : undefined;
     case "manual":

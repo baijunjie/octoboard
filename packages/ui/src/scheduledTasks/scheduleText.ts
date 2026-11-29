@@ -16,6 +16,7 @@ export const SCHEDULE_KIND_LABELS: Record<ScheduleKind, PlainMessageKey> = {
   weekdays: "scheduledTasks.schedule.weekdays",
   weekly: "scheduledTasks.schedule.weekly",
   monthly: "scheduledTasks.schedule.monthly",
+  yearly: "scheduledTasks.schedule.yearly",
   manual: "scheduledTasks.schedule.manual",
 };
 
@@ -47,6 +48,22 @@ export function weekdayName(language: Language, day: Weekday, width: "short" | "
  * name. */
 export function formatDayOfMonth(language: Language, day: number): string {
   return dateFormat(language, { day: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(1990, 0, day, 12)));
+}
+
+/** The name of `month` (1 to 12) in `language`, on its own ("March"). */
+export function monthName(language: Language, month: number): string {
+  return dateFormat(language, { month: "long", timeZone: "UTC" }).format(new Date(Date.UTC(1990, month - 1, 1, 12)));
+}
+
+/** The most days `month` (1 to 12) has in any year: 29 for February. */
+export function maxDayOfMonth(month: number): number {
+  return new Date(Date.UTC(2024, month, 0)).getUTCDate();
+}
+
+/** A day of a month as `language` writes the date, without a year ("March 15", "3月15日"), `short` for a narrow row ("Mar 15").
+ * Formatted in 2024, a leap year, so that 29 February has a name. */
+export function formatMonthDay(language: Language, month: number, day: number, width: "long" | "short"): string {
+  return dateFormat(language, { month: width, day: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(2024, month - 1, day, 12)));
 }
 
 /** A time of day as `language` writes one ("9:30 AM", "09:30"). */
@@ -98,6 +115,11 @@ export function formatInstant(language: Language, at: number, zone: TaskZone = W
 /** The day of the month `at` falls on in `zone` (the window's own where `undefined`). */
 export function dayOfMonthAt(at: number, zone: string | undefined): number {
   return wallClock(at, zone).day;
+}
+
+/** The month (1 to 12) `at` falls in, in `zone` (the window's own where `undefined`). */
+export function monthAt(at: number, zone: string | undefined): number {
+  return wallClock(at, zone).month;
 }
 
 /** The wall-clock reading of `at` in `zone` (the window's own where `undefined`), to the minute. */
@@ -160,6 +182,8 @@ export function scheduleWords(t: Translate, language: Language, schedule: Schedu
       return t("scheduledTasks.scheduleWords.weekly", { days: daysList(language, schedule.days), time: formatTimeOfDay(language, schedule.time) });
     case "monthly":
       return t("scheduledTasks.scheduleWords.monthly", { day: formatDayOfMonth(language, schedule.day), time: formatTimeOfDay(language, schedule.time) });
+    case "yearly":
+      return t("scheduledTasks.scheduleWords.yearly", { date: formatMonthDay(language, schedule.month, schedule.day, "long"), time: formatTimeOfDay(language, schedule.time) });
     case "manual":
       return t("scheduledTasks.scheduleWords.manual");
     default:
@@ -191,7 +215,7 @@ function twoDigitMinute(language: Language, minute: number): string {
 }
 
 /** A schedule in a few words for a narrow row ("Mon, Wed, Fri 9:30 AM", "Daily 8:00 AM", "Monthly, day 15 9:00 AM",
- * "Hourly :15", "Hourly, on the hour"). A one-off's time is written in `zone` without its name; `scheduleWords` has the
+ * "Yearly, Mar 15 9:00 AM", "Hourly :15", "Hourly, on the hour"). A one-off's time is written in `zone` without its name; `scheduleWords` has the
  * full sentence. `undefined` for a kind a newer daemon sends. */
 export function scheduleShort(t: Translate, language: Language, schedule: Schedule, zone: TaskZone = WINDOW_ZONE): string | undefined {
   switch (schedule.kind) {
@@ -211,6 +235,8 @@ export function scheduleShort(t: Translate, language: Language, schedule: Schedu
       return t("scheduledTasks.scheduleShort.weekly", { days: daysRun(language, schedule.days), time: formatTimeOfDay(language, schedule.time) });
     case "monthly":
       return t("scheduledTasks.scheduleShort.monthly", { day: formatDayOfMonth(language, schedule.day), time: formatTimeOfDay(language, schedule.time) });
+    case "yearly":
+      return t("scheduledTasks.scheduleShort.yearly", { date: formatMonthDay(language, schedule.month, schedule.day, "short"), time: formatTimeOfDay(language, schedule.time) });
     case "manual":
       return t("scheduledTasks.scheduleShort.manual");
     default:

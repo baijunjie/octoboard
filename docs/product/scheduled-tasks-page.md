@@ -65,7 +65,7 @@ technology it is named Scheduled tasks; the dimmed area behind the drawer is nam
   its reason saying to add a console first, since a task starts its session in one (see
   `docs/product/controls-unavailable-for-a-reason.md`).
 - **One row for each task**: its name, then under it one quiet line with its schedule in a few words ("Daily 9:00 AM",
-  "Mon, Wed, Fri 9:30 AM", "Monthly, day 15 9:00 AM", "Hourly :15", "Manual", or a one-off's short date and time;
+  "Mon, Wed, Fri 9:30 AM", "Monthly, day 15 9:00 AM", "Yearly, Mar 15 9:00 AM", "Hourly :15", "Manual", or a one-off's short date and time;
   an hourly schedule at minute 0 reads "Hourly, on the hour", and at any other minute gives the minute in two digits in
   the language's own digits and notation, such as "Hourly :15", 每小时 15 分 or 毎時 15 分),
   then the name of the console or project it starts a session in, and at the line's end how long until it next runs, in
@@ -98,7 +98,7 @@ The content area shows the selected task under a header, then two tabs, **Settin
   the daemon's answer;
 - under the name, one quiet line: a glyph and the name of the console (a console task) or the project (a project task),
   then the schedule in words ("Every day at 9:00 AM", "Mon, Wed, and Fri at 9:30 AM", "On day 15 of every month at 9:00
-  AM", "Every hour at minute 15", "Once, …", "Manual only");
+  AM", "Every year on March 15 at 9:00 AM", "Every hour at minute 15", "Once, …", "Manual only");
 - a card with two figures, side by side or stacked where the area is narrow: **Next run**, a countdown in up to two
   units ("in 2 hr 15 min") with the exact time under it, or **Off** for a disabled task, or **None** where there is no
   next run; and **Last run**, how long ago with a mark of what came of it (a check for a run that started a session, a
@@ -157,8 +157,9 @@ failure takes the card's place, with **Try again** where trying again can help.
 
 **New scheduled task** — the sidebar header's **+**, the empty row or the empty state's button — shows a blank form in
 the content area, headed **New scheduled task**, with focus in its Name field, and no tabs. It starts on the current
-console (else the first) as a console task, with an Every day schedule at 9:00, enabled; switching to Once starts the
-date and time at the next full hour, to Every month starts on today's day, and to Every week on Monday. Its **Save**
+console (else the first) as a console task, with an Every day schedule at 9:00, Catch up missed runs Off, enabled;
+switching to Once starts the date and time at the next full hour, to Every month starts on today's day, to Every year on
+today's month and day, and to Every week on Monday. Its **Save**
 creates the task and then shows it; **Cancel** returns to the task shown before, or to the empty state.
 
 ### With no task, and with no console
@@ -217,13 +218,19 @@ they stay in view while the form scrolls.
   opens in the largest unit that holds it in whole numbers. The number is kept between 1 and the most its unit allows
   within a day (86,400 seconds, 1,440 minutes or 24 hours), and changing the unit keeps the number, lowered to that
   most where it is over it.
-- **Schedule**: **Runs**, the kind of schedule, then the fields that kind needs, in two columns where the card is wide
-  enough: **Date and time** for Once; **Minute past the hour** (0 to 59) for Every hour; **Time** for Every day,
-  Weekdays, Every week and Every month; **Day of month** (1 to 31) for Every month, which for days 29 to 31 notes that a
-  month without that day runs on its last day; and **Days**, the days of the week as checkboxes, Monday first, for Every
-  week. The date and time fields are the application's own (see "Date and time fields" in
-  `docs/product/report-page-components.md`). Then **Enabled**, a switch, saying the task runs on its schedule, or will
-  once turned on.
+- **Schedule**: **Runs**, the kind of schedule — Once, Every hour, Every day, Weekdays, Every week, Every month, Every
+  year, Manual only — then the fields that kind needs, in two columns where the card is wide enough: **Date and time**
+  for Once; **Minute past the hour** (0 to 59) for Every hour; **Time** for Every day, Weekdays, Every week, Every month
+  and Every year; **Day of month** (1 to 31) for Every month, which for days 29 to 31 notes that a month without that
+  day runs on its last day; **Month**, the months by name, and **Day**, in a row of their own below, for Every year, Day
+  going up to the most days the month ever has (29 for February), lowered to fit when a shorter month is chosen, and
+  noting for 29 February that in a year without it the task runs on 28 February; and **Days**, the days of the week as
+  checkboxes, Monday first, for Every week. The date and time fields are the application's own (see "Date and time
+  fields" in `docs/product/report-page-components.md`). Then **Catch up missed runs**, a select of Off, 1 hour, 6
+  hours, 12 hours, 24 hours, 3 days and 7 days, saying that a run missed while the application was not running or the
+  computer was asleep is made up once if it was due within that time (see "Running a task" in
+  `docs/product/scheduled-tasks.md`); it is not shown for Manual only, nor for a schedule of a kind the window does not
+  know. Then **Enabled**, a switch, saying the task runs on its schedule, or will once turned on.
 
 **Report to** defaults to direct reporting to the user and lists the console's console sessions that are neither archived
 nor still starting, each with its colour. A saved console session outside that list remains visible while selected, and
@@ -257,7 +264,9 @@ of the saved console session.
 
 A schedule of a kind this window does not know is shown as no schedule: the row and the header show the target alone,
 and the form's Runs select is empty, with no field after it; the schedule is left as it is unless another kind is
-picked. A script source of a kind the window does not know, and a script condition it does not know, are shown empty
+picked. A catch-up window this window does not list is added to the Catch up missed runs select, in hours up to 24
+and in whole days above where it is a whole number of days, while it is the task's value. A script source of a kind the
+window does not know, and a script condition it does not know, are shown empty
 and left as they are until a known one is picked (see "The form" above). A run's trigger of a kind the window does not
 know is left blank, an outcome it does not know shows no mark and no outcome, and a way a script ended that it does not
 know leaves out the line saying how it ended (see `docs/product/values-a-newer-daemon-sends.md`).

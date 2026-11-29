@@ -27,9 +27,10 @@ pub(crate) fn zone_name(zone: &TimeZone) -> Option<String> {
 ///
 /// A wall-clock time that a change to daylight saving time skips is run at the same distance past
 /// the change (02:30 on a night that jumps from 02:00 to 03:00 runs at 03:30); one that it repeats
-/// is run at its first occurrence. A monthly schedule in a month without its day runs on that month's last
-/// day. An hourly schedule follows the clock's minute through the
-/// change, so it runs in every real hour, the repeated one included.
+/// is run at its first occurrence. A monthly schedule in a month without its day runs on that
+/// month's last day, and a yearly one on 29 February in a year without it runs on 28 February. An
+/// hourly schedule follows the clock's minute through the change, so it runs in every real hour,
+/// the repeated one included.
 pub(crate) fn next_run(schedule: &Schedule, after: i64, zone: &TimeZone) -> Option<i64> {
     match schedule {
         Schedule::Once { run_at } => (*run_at > after).then_some(*run_at),
@@ -43,6 +44,7 @@ pub(crate) fn next_run(schedule: &Schedule, after: i64, zone: &TimeZone) -> Opti
             days.iter().any(|wanted| civil_weekday(*wanted) == day)
         }),
         Schedule::Monthly { day, time } => next_monthly(*day, *time, after, zone),
+        Schedule::Yearly { month, day, time } => next_yearly(*month, *day, *time, after, zone),
     }
 }
 
@@ -97,6 +99,31 @@ fn next_monthly(day: u8, time: TimeOfDay, after: i64, zone: &TimeZone) -> Option
         let date = month
             .with()
             .day(day.min(month.days_in_month() as u8) as i8)
+            .build()
+            .ok()?;
+        let at = date.at(time.hour as i8, time.minute as i8, 0, 0);
+        let instant = zone
+            .to_ambiguous_zoned(at)
+            .compatible()
+            .ok()?
+            .timestamp()
+            .as_millisecond();
+        (instant > after).then_some(instant)
+    })
+}
+
+/// The first instant after `after` that is `time` on day `day` of month `month` in `zone`, or on 28
+/// February for 29 February in a year without it. This year and the next cover it: the first may be
+/// past, the second always is ahead.
+fn next_yearly(month: u8, day: u8, time: TimeOfDay, after: i64, zone: &TimeZone) -> Option<i64> {
+    let start: Date = zone
+        .to_datetime(Timestamp::from_millisecond(after).ok()?)
+        .date();
+    (0..=1).find_map(|offset| {
+        let first_of_month = Date::new(start.year() + offset, month as i8, 1).ok()?;
+        let date = first_of_month
+            .with()
+            .day(day.min(first_of_month.days_in_month() as u8) as i8)
             .build()
             .ok()?;
         let at = date.at(time.hour as i8, time.minute as i8, 0, 0);
@@ -519,6 +546,182 @@ mod tests {
         assert_eq!(
             next_run(&last, at(&zone, "2027-01-31T23:30"), &zone),
             Some(at(&zone, "2027-02-28T23:30"))
+        );
+    }
+
+    /// An every-year schedule is next due on its day of the year, strictly after the reference: this
+    /// year while it is still ahead, next year once it has passed or is now.
+    #[test]
+    fn a_yearly_schedule_runs_this_year_while_ahead_and_next_year_after() {
+        let zone = TimeZone::fixed(jiff::tz::offset(9));
+        let yearly = |month, day, hour| Schedule::Yearly {
+            month,
+            day,
+            time: time(hour, 0),
+        };
+        let cases = [
+            (
+                "later this year",
+                yearly(12, 25, 9),
+                "2026-11-18T10:20",
+                "2026-12-25T09:00",
+            ),
+            (
+                "later today",
+                yearly(11, 18, 18),
+                "2026-11-18T10:20",
+                "2026-11-18T18:00",
+            ),
+            (
+                "earlier today",
+                yearly(11, 18, 9),
+                "2026-11-18T10:20",
+                "2027-11-18T09:00",
+            ),
+            (
+                "earlier this year",
+                yearly(3, 15, 9),
+                "2026-11-18T10:20",
+                "2027-03-15T09:00",
+            ),
+            (
+                "at the reference",
+                yearly(11, 18, 9),
+                "2026-11-18T09:00",
+                "2027-11-18T09:00",
+            ),
+            (
+                "a millisecond before",
+                yearly(11, 18, 9),
+                "2026-11-18T08:59:59.999",
+                "2026-11-18T09:00",
+            ),
+            (
+                "1 January from the year's end",
+                yearly(1, 1, 0),
+                "2026-12-31T23:59",
+                "2027-01-01T00:00",
+            ),
+            (
+                "31 December from its own time",
+                yearly(12, 31, 23),
+                "2026-12-31T23:00",
+                "2027-12-31T23:00",
+            ),
+        ];
+        for (name, schedule, now, expected) in cases {
+            assert_eq!(
+                next_run(&schedule, at(&zone, now), &zone),
+                Some(at(&zone, expected)),
+                "{name}"
+            );
+        }
+    }
+
+    /// 29 February runs on 29 February in a leap year and on 28 February in a common one.
+    #[test]
+    fn a_yearly_29_february_runs_on_the_28th_in_a_common_year() {
+        let zone = TimeZone::UTC;
+        let leap_day = Schedule::Yearly {
+            month: 2,
+            day: 29,
+            time: time(9, 0),
+        };
+        let cases = [
+            (
+                "from before a common year's February",
+                "2026-11-18T10:00",
+                "2027-02-28T09:00",
+            ),
+            (
+                "from a common year's 28th before its time",
+                "2027-02-28T08:00",
+                "2027-02-28T09:00",
+            ),
+            (
+                "from a common year's 28th after its time",
+                "2027-02-28T10:00",
+                "2028-02-29T09:00",
+            ),
+            (
+                "from the March after a common year",
+                "2027-03-01T00:00",
+                "2028-02-29T09:00",
+            ),
+            (
+                "from before a leap year's 28th",
+                "2028-02-10T00:00",
+                "2028-02-29T09:00",
+            ),
+            (
+                "from a leap year's 28th",
+                "2028-02-28T10:00",
+                "2028-02-29T09:00",
+            ),
+            (
+                "from a leap year's 29th after its time",
+                "2028-02-29T10:00",
+                "2029-02-28T09:00",
+            ),
+        ];
+        for (name, now, expected) in cases {
+            assert_eq!(
+                next_run(&leap_day, at(&zone, now), &zone),
+                Some(at(&zone, expected)),
+                "{name}"
+            );
+        }
+        // 28 February itself is not affected by the rule.
+        let common_day = Schedule::Yearly {
+            month: 2,
+            day: 28,
+            time: time(9, 0),
+        };
+        assert_eq!(
+            next_run(&common_day, at(&zone, "2027-11-18T10:00"), &zone),
+            Some(at(&zone, "2028-02-28T09:00"))
+        );
+    }
+
+    /// An every-year time follows the daylight saving changes as the other kinds do: a skipped wall
+    /// time runs as far past the change as it was past the hour before, a repeated one runs at its
+    /// first occurrence, and the day is read in the zone, not in UTC.
+    #[test]
+    fn a_yearly_time_follows_the_zone() {
+        let zone = new_york();
+        // 2026-03-08: 02:00 EST (07:00 UTC) jumps to 03:00 EDT, so 02:30 runs at 03:30 EDT.
+        let skipped = Schedule::Yearly {
+            month: 3,
+            day: 8,
+            time: time(2, 30),
+        };
+        assert_eq!(
+            next_run(&skipped, at(&zone, "2026-01-01T00:00"), &zone),
+            Some(at(&TimeZone::UTC, "2026-03-08T07:30"))
+        );
+        // 2026-11-01 01:30 happens twice; the first is 05:30 UTC.
+        let repeated = Schedule::Yearly {
+            month: 11,
+            day: 1,
+            time: time(1, 30),
+        };
+        assert_eq!(
+            next_run(&repeated, at(&zone, "2026-10-15T00:00"), &zone),
+            Some(at(&TimeZone::UTC, "2026-11-01T05:30"))
+        );
+        // 2026-12-31 23:30 in New York is already 2027 in UTC; the zone's own date decides.
+        let new_years_eve = Schedule::Yearly {
+            month: 12,
+            day: 31,
+            time: time(23, 30),
+        };
+        assert_eq!(
+            next_run(&new_years_eve, at(&zone, "2026-12-31T23:00"), &zone),
+            Some(at(&zone, "2026-12-31T23:30"))
+        );
+        assert_eq!(
+            next_run(&new_years_eve, at(&zone, "2026-12-31T23:30"), &zone),
+            Some(at(&zone, "2027-12-31T23:30"))
         );
     }
 

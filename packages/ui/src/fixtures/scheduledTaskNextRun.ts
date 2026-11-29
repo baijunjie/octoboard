@@ -55,6 +55,18 @@ export function nextRun(schedule: Schedule, now: number, zone: string | undefine
       }
       return null;
     }
+    case "yearly": {
+      const { month, day, time } = schedule;
+      // The calendar day `now` falls on in `zone`, as a UTC midnight; 29 February in a year without it runs on 28 February.
+      const today = new Date(Math.floor((now + zoneOffset(now, zone)) / DAY_MS) * DAY_MS);
+      for (let ahead = 0; ahead <= 1; ahead++) {
+        const year = today.getUTCFullYear() + ahead;
+        const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+        const at = instantOf(Date.UTC(year, month - 1, Math.min(day, lastDay)), time.hour, time.minute, zone);
+        if (at > now) return at;
+      }
+      return null;
+    }
     default: {
       const { time } = schedule;
       // The calendar day `now` falls on in `zone`, as a UTC midnight.

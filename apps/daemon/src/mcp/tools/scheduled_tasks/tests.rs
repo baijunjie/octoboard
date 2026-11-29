@@ -35,6 +35,7 @@ fn stored(state: &Arc<AppState>, id: &str, console: &str, project: Option<&str>,
             next_run_at: None,
             last_run_at: None,
             auto_archive: false,
+            catch_up_hours: 0,
             script: None,
             script_running: false,
             run_sessions: Vec::new(),
@@ -980,6 +981,34 @@ async fn a_schedule_out_of_range_is_refused_before_the_user_is_asked() {
             json!({ "kind": "monthly", "day": 15, "time": time(9, 60) }),
             "minute",
         ),
+        (
+            json!({ "kind": "yearly", "month": 0, "day": 15, "time": time(9, 0) }),
+            "month",
+        ),
+        (
+            json!({ "kind": "yearly", "month": 13, "day": 15, "time": time(9, 0) }),
+            "month",
+        ),
+        (
+            json!({ "kind": "yearly", "month": 3, "day": 0, "time": time(9, 0) }),
+            "day",
+        ),
+        (
+            json!({ "kind": "yearly", "month": 3, "day": 32, "time": time(9, 0) }),
+            "day",
+        ),
+        (
+            json!({ "kind": "yearly", "month": 4, "day": 31, "time": time(9, 0) }),
+            "day",
+        ),
+        (
+            json!({ "kind": "yearly", "month": 2, "day": 30, "time": time(9, 0) }),
+            "day",
+        ),
+        (
+            json!({ "kind": "yearly", "month": 3, "day": 15, "time": time(9, 60) }),
+            "minute",
+        ),
     ];
     for (schedule, reason) in schedules {
         for (tool, input) in [
@@ -1564,6 +1593,7 @@ async fn the_descriptions_name_every_field_the_tools_return() {
         "schedule",
         "enabled",
         "auto_archive",
+        "catch_up_hours",
         "script",
         "script_running",
         "next_run_at",
@@ -2168,4 +2198,159 @@ async fn an_update_shows_the_archiving_switch_only_when_it_changes() {
         approve(&state, "loose").await;
         update.await.unwrap().unwrap();
     }
+}
+
+/// The catch-up window is taken by a create (0 when left out) and an update (unchanged when left
+/// out), stored and shown with the task; the dialog is told the window of a create, and of an
+/// update only when the call changes it.
+#[tokio::test]
+async fn the_catch_up_window_is_created_updated_and_shown_to_the_user() {
+    let (state, _dir) = shared_console_state("scheduled-catch-up");
+    three_tasks(&state);
+    running(&state, "loose");
+
+    let create = spawn_call(
+        &state,
+        "loose",
+        "create_scheduled_task",
+        json!({ "prompt": "own", "schedule": { "kind": "manual" }, "catch_up_hours": 72 }),
+    );
+    let Event::SessionRequest { scheduled_task, .. } = wait_for_request(&state, "loose").await
+    else {
+        panic!("a session request");
+    };
+    assert_eq!(scheduled_task.unwrap().catch_up_hours, Some(72));
+    approve(&state, "loose").await;
+    let created = create.await.unwrap().unwrap();
+    assert_eq!(created["task"]["catch_up_hours"], 72);
+    let id = created["task"]["id"].as_str().unwrap().to_string();
+    assert_eq!(
+        state
+            .store
+            .require_scheduled_task(&id)
+            .unwrap()
+            .catch_up_hours,
+        72
+    );
+
+    // Left out, a create is 0, and the dialog is told so.
+    let plain = spawn_call(
+        &state,
+        "loose",
+        "create_scheduled_task",
+        json!({ "prompt": "plain", "schedule": { "kind": "manual" } }),
+    );
+    let Event::SessionRequest { scheduled_task, .. } = wait_for_request(&state, "loose").await
+    else {
+        panic!("a session request");
+    };
+    assert_eq!(scheduled_task.unwrap().catch_up_hours, Some(0));
+    approve(&state, "loose").await;
+    let plain = plain.await.unwrap().unwrap();
+    assert_eq!(plain["task"]["catch_up_hours"], 0);
+
+    // An update shows the window only when it changes it, and leaves it alone when it is left out.
+    for (input, shown, stored) in [
+        (
+            json!({ "task": id, "catch_up_hours": 72, "prompt": "p1" }),
+            None,
+            72,
+        ),
+        (json!({ "task": id, "prompt": "p2" }), None, 72),
+        (json!({ "task": id, "catch_up_hours": 0 }), Some(0), 0),
+        (json!({ "task": id, "catch_up_hours": 168 }), Some(168), 168),
+        (json!({ "task": id, "prompt": "p3" }), None, 168),
+    ] {
+        let update = spawn_call(&state, "loose", "update_scheduled_task", input);
+        let Event::SessionRequest { scheduled_task, .. } = wait_for_request(&state, "loose").await
+        else {
+            panic!("a session request");
+        };
+        assert_eq!(scheduled_task.unwrap().catch_up_hours, shown);
+        approve(&state, "loose").await;
+        let updated = update.await.unwrap().unwrap();
+        assert_eq!(updated["task"]["catch_up_hours"], stored);
+        assert_eq!(
+            state
+                .store
+                .require_scheduled_task(&id)
+                .unwrap()
+                .catch_up_hours,
+            stored
+        );
+    }
+}
+
+/// A catch-up window that is not one of the allowed hours is refused before the user is asked, in
+/// a create and in an update, and nothing is stored or changed.
+#[tokio::test]
+async fn a_catch_up_window_that_is_not_allowed_is_refused_before_the_user_is_asked() {
+    let (state, _dir) = shared_console_state("scheduled-catch-up-refused");
+    three_tasks(&state);
+    running(&state, "a");
+    for hours in [
+        json!(2),
+        json!(25),
+        json!(48),
+        json!(169),
+        json!(-1),
+        json!("6"),
+    ] {
+        for (tool, input) in [
+            (
+                "create_scheduled_task",
+                json!({ "prompt": "x", "schedule": { "kind": "manual" }, "catch_up_hours": hours }),
+            ),
+            (
+                "update_scheduled_task",
+                json!({ "task": "t-console", "catch_up_hours": hours }),
+            ),
+        ] {
+            call(&state, "a", tool, &arguments(input))
+                .await
+                .expect_err("refused");
+            nobody_waits(&state, "a").await;
+        }
+    }
+    assert_eq!(state.store.list_scheduled_tasks().unwrap().len(), 3);
+    assert_eq!(
+        state
+            .store
+            .require_scheduled_task("t-console")
+            .unwrap()
+            .catch_up_hours,
+        0
+    );
+}
+
+/// An every-year schedule is taken by the tools: a create stores it with its next run, and the
+/// dialog is told the schedule.
+#[tokio::test]
+async fn an_every_year_schedule_is_created_and_shown_to_the_user() {
+    let (state, _dir) = shared_console_state("scheduled-yearly");
+    three_tasks(&state);
+    running(&state, "loose");
+    let yearly =
+        json!({ "kind": "yearly", "month": 2, "day": 29, "time": { "hour": 9, "minute": 0 } });
+
+    let create = spawn_call(
+        &state,
+        "loose",
+        "create_scheduled_task",
+        json!({ "prompt": "own", "schedule": yearly }),
+    );
+    let Event::SessionRequest { scheduled_task, .. } = wait_for_request(&state, "loose").await
+    else {
+        panic!("a session request");
+    };
+    assert_eq!(
+        scheduled_task
+            .and_then(|asked| asked.schedule)
+            .map(|schedule| serde_json::to_value(schedule).unwrap()),
+        Some(yearly.clone())
+    );
+    approve(&state, "loose").await;
+    let created = create.await.unwrap().unwrap();
+    assert_eq!(created["task"]["schedule"], yearly);
+    assert!(created["task"]["next_run_at"].as_i64().unwrap() > now_millis());
 }

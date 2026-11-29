@@ -23,6 +23,7 @@ function taskOf(id: string, consoleId = main.id, projectId: string | null = null
     next_run_at: null,
     last_run_at: null,
     auto_archive: false,
+    catch_up_hours: 0,
     script: null,
     script_running: false,
     run_sessions: [],

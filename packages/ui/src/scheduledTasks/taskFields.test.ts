@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 
 import type { ScheduledTask } from "../protocol";
-import { fieldsOf, launchOf, launchPresetOf, NO_OWNER, NO_PROJECT, promptOptional, sameLaunch, scheduleOf, scheduleProblems, scriptOf, scriptProblems, type TaskFields, UNKNOWN_SCRIPT } from "./taskFields";
+import { CATCH_UP_HOURS, fieldsOf, launchOf, launchPresetOf, NO_OWNER, NO_PROJECT, promptOptional, sameLaunch, scheduleOf, scheduleProblems, scriptOf, scriptProblems, type TaskFields, UNKNOWN_SCRIPT } from "./taskFields";
 
 function taskOf(extra: Partial<ScheduledTask> = {}): ScheduledTask {
   return {
@@ -17,6 +17,7 @@ function taskOf(extra: Partial<ScheduledTask> = {}): ScheduledTask {
     next_run_at: null,
     last_run_at: null,
     auto_archive: false,
+    catch_up_hours: 0,
     script: null,
     script_running: false,
     run_sessions: [],
@@ -37,11 +38,13 @@ it("starts a new task as a daily one at 9:00 in the console it opened on, with a
     kind: "daily",
     runAt: "2026-11-19T11:00",
     minute: 0,
+    month: 11,
     day: 19,
     time: "09:00",
     days: ["monday"],
     enabled: true,
     autoArchive: false,
+    catchUpHours: 0,
     scriptKind: "none",
     scriptText: "",
     scriptPath: "",
@@ -62,6 +65,9 @@ it.each<[string, Partial<ScheduledTask>, Partial<TaskFields>]>([
   ["a weekdays schedule", { schedule: { kind: "weekdays", time: { hour: 18, minute: 30 } } }, { kind: "weekdays", time: "18:30" }],
   ["a weekly schedule, its days in week order", { schedule: { kind: "weekly", time: { hour: 8, minute: 0 }, days: ["sunday", "wednesday", "monday"] } }, { kind: "weekly", time: "08:00", days: ["monday", "wednesday", "sunday"] }],
   ["a monthly schedule", { schedule: { kind: "monthly", day: 31, time: { hour: 6, minute: 45 } } }, { kind: "monthly", day: 31, time: "06:45" }],
+  ["a yearly schedule", { schedule: { kind: "yearly", month: 2, day: 29, time: { hour: 6, minute: 45 } } }, { kind: "yearly", month: 2, day: 29, time: "06:45" }],
+  ["a task that makes up its missed runs for a week", { catch_up_hours: 168 }, { catchUpHours: 168 }],
+  ["a task whose daemon sends no catch-up window, as off", { catch_up_hours: undefined as never }, { catchUpHours: 0 }],
   ["a manual-only schedule", { schedule: { kind: "manual" } }, { kind: "manual" }],
   ["a one-off, read in the zone", { schedule: { kind: "once", run_at: Date.UTC(2026, 11, 24, 12, 0) } }, { kind: "once", runAt: "2026-12-24T21:00" }],
   ["a task that is off", { enabled: false }, { enabled: false }],
@@ -78,6 +84,18 @@ it("keeps the other kinds' fields at their defaults while a saved task has anoth
   expect(fieldsOf(taskOf(), "c-1", NOW, "UTC")).toMatchObject({ time: "07:05", minute: 0, day: 19 });
   // A new monthly schedule starts on today's day in the daemon's zone.
   expect(fieldsOf(undefined, "c-1", Date.UTC(2026, 10, 19, 23, 0), "Asia/Tokyo").day).toBe(20);
+});
+
+it("starts a new yearly schedule on today's month and day in the daemon's zone, and a saved monthly one's day is kept for it", () => {
+  expect(fieldsOf(undefined, "c-1", Date.UTC(2026, 10, 19, 23, 0), "UTC")).toMatchObject({ month: 11, day: 19 });
+  // 2026-12-31 20:00 UTC is already 1 January in Tokyo.
+  expect(fieldsOf(undefined, "c-1", Date.UTC(2026, 11, 31, 20, 0), "Asia/Tokyo")).toMatchObject({ month: 1, day: 1 });
+  expect(fieldsOf(taskOf({ schedule: { kind: "yearly", month: 3, day: 15, time: { hour: 9, minute: 0 } } }), "c-1", NOW, "UTC")).toMatchObject({ month: 3, day: 15 });
+  expect(fieldsOf(taskOf(), "c-1", NOW, "UTC")).toMatchObject({ month: 11, day: 19 });
+});
+
+it("lists the catch-up windows the daemon takes, off first", () => {
+  expect([...CATCH_UP_HOURS]).toEqual([0, 1, 6, 12, 24, 72, 168]);
 });
 
 function fieldsWith(patch: Partial<TaskFields>): TaskFields {
@@ -98,7 +116,7 @@ it("finds a one-off's time missing when it is not a date and time, and past only
 });
 
 it("finds a time of day missing for daily, weekdays, monthly and weekly schedules, and no day for a weekly one", () => {
-  for (const kind of ["daily", "weekdays", "monthly"] as const) {
+  for (const kind of ["daily", "weekdays", "monthly", "yearly"] as const) {
     expect(scheduleProblems(fieldsWith({ kind, time: "" }), NOW, true)).toEqual({ time: "missing" });
     expect(scheduleProblems(fieldsWith({ kind, time: "06:30" }), NOW, true)).toEqual({});
   }
@@ -118,6 +136,12 @@ it("builds the schedule the fields describe, and none while a field it needs hol
   expect(scheduleOf(fieldsWith({ kind: "weekdays", time: "18:00" }))).toEqual({ kind: "weekdays", time: { hour: 18, minute: 0 } });
   expect(scheduleOf(fieldsWith({ kind: "monthly", day: 31, time: "09:00" }))).toEqual({ kind: "monthly", day: 31, time: { hour: 9, minute: 0 } });
   expect(scheduleOf(fieldsWith({ kind: "monthly", day: 5, time: "" }))).toBeUndefined();
+  expect(scheduleOf(fieldsWith({ kind: "yearly", month: 3, day: 15, time: "09:30" }))).toEqual({ kind: "yearly", month: 3, day: 15, time: { hour: 9, minute: 30 } });
+  expect(scheduleOf(fieldsWith({ kind: "yearly", month: 2, day: 29, time: "09:00" }))).toEqual({ kind: "yearly", month: 2, day: 29, time: { hour: 9, minute: 0 } });
+  // A day past the month's longest length is never sent.
+  expect(scheduleOf(fieldsWith({ kind: "yearly", month: 2, day: 31, time: "09:00" }))).toEqual({ kind: "yearly", month: 2, day: 29, time: { hour: 9, minute: 0 } });
+  expect(scheduleOf(fieldsWith({ kind: "yearly", month: 4, day: 31, time: "09:00" }))).toEqual({ kind: "yearly", month: 4, day: 30, time: { hour: 9, minute: 0 } });
+  expect(scheduleOf(fieldsWith({ kind: "yearly", month: 3, day: 15, time: "" }))).toBeUndefined();
   expect(scheduleOf(fieldsWith({ kind: "daily", time: "" }))).toBeUndefined();
   expect(scheduleOf(fieldsWith({ kind: "weekly", time: "07:00", days: ["monday", "friday"] }))).toEqual({ kind: "weekly", time: { hour: 7, minute: 0 }, days: ["monday", "friday"] });
   expect(scheduleOf(fieldsWith({ kind: "weekly", time: "07:00", days: [] }))).toBeUndefined();

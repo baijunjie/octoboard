@@ -17,7 +17,8 @@ use crate::protocol::{
 
 const SCHEDULED_TASK_COLUMNS: &str = "id, console_id, project_id, title, agent, account_id, \
      account_set, model, model_set, effort, effort_set, compatibility, bound_to, prompt, schedule, \
-     enabled, created_at, updated_at, next_run_at, last_run_at, auto_archive, script";
+     enabled, created_at, updated_at, next_run_at, last_run_at, auto_archive, \
+     catch_up_hours, script";
 
 impl Store {
     /// Stores a new task. Refused with `unknown_account` when its launch settings name an account
@@ -30,7 +31,7 @@ impl Store {
             &format!(
                 "INSERT INTO scheduled_tasks ({SCHEDULED_TASK_COLUMNS})
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16,
-                         ?17, ?18, ?19, ?20, ?21, ?22)"
+                         ?17, ?18, ?19, ?20, ?21, ?22, ?23)"
             ),
             params![
                 task.id,
@@ -54,6 +55,7 @@ impl Store {
                 task.next_run_at,
                 task.last_run_at,
                 task.auto_archive,
+                task.catch_up_hours,
                 script_to_text(task)?,
             ],
         )?;
@@ -133,7 +135,7 @@ impl Store {
                  account_id = ?6, account_set = ?7, model = ?8, model_set = ?9, effort = ?10,
                  effort_set = ?11, compatibility = ?12, bound_to = ?13, prompt = ?14,
                  schedule = ?15, updated_at = MAX(?16, updated_at + 1), next_run_at = ?17,
-                 auto_archive = ?18, script = ?19
+                 auto_archive = ?18, catch_up_hours = ?19, script = ?20
              WHERE id = ?1",
             params![
                 task.id,
@@ -154,6 +156,7 @@ impl Store {
                 task.updated_at,
                 next_run_at,
                 task.auto_archive,
+                task.catch_up_hours,
                 script_to_text(task)?,
             ],
         )?;
@@ -359,6 +362,7 @@ fn same_definition(a: &ScheduledTask, b: &ScheduledTask) -> bool {
         && a.prompt == b.prompt
         && a.schedule == b.schedule
         && a.auto_archive == b.auto_archive
+        && a.catch_up_hours == b.catch_up_hours
         && a.script == b.script
 }
 
@@ -563,7 +567,7 @@ fn read_scheduled_task(row: &Row<'_>) -> rusqlite::Result<Option<ScheduledTask>>
     let Ok(schedule) = serde_json::from_str::<Schedule>(&row.get::<_, String>(14)?) else {
         return Ok(None);
     };
-    let script = match row.get::<_, Option<String>>(21)? {
+    let script = match row.get::<_, Option<String>>(22)? {
         None => None,
         Some(text) => match serde_json::from_str::<ScheduledTaskScript>(&text) {
             Ok(script) => Some(script),
@@ -592,6 +596,7 @@ fn read_scheduled_task(row: &Row<'_>) -> rusqlite::Result<Option<ScheduledTask>>
         next_run_at: row.get(18)?,
         last_run_at: row.get(19)?,
         auto_archive: row.get(20)?,
+        catch_up_hours: row.get(21)?,
         script,
         script_running: false,
         run_sessions: Vec::new(),
@@ -619,6 +624,7 @@ mod tests {
             next_run_at: None,
             last_run_at: None,
             auto_archive: false,
+            catch_up_hours: 0,
             script: None,
             script_running: false,
             run_sessions: vec![],
@@ -700,6 +706,69 @@ mod tests {
                         ..on.clone()
                     },
                     &on,
+                    |_| None
+                )
+                .unwrap(),
+            ScheduledTaskEdit::Changed
+        );
+    }
+
+    /// The catch-up window and an every-year schedule read back as written, an edit changes the
+    /// window, and an edit made from a read that predates a change of it is not written.
+    #[test]
+    fn the_catch_up_window_and_a_yearly_schedule_read_back_and_an_edit_changes_the_window() {
+        let (_path, store) = store_with_project("scheduled-catch-up");
+        let yearly = Schedule::Yearly {
+            month: 2,
+            day: 29,
+            time: TimeOfDay { hour: 9, minute: 0 },
+        };
+        for hours in [0, 1, 6, 12, 24, 72, 168] {
+            let stored = ScheduledTask {
+                catch_up_hours: hours,
+                schedule: yearly.clone(),
+                ..task(&format!("window-{hours}"), 1)
+            };
+            store.insert_scheduled_task(&stored).unwrap();
+            assert_eq!(
+                store.get_scheduled_task(&stored.id).unwrap(),
+                Some(stored.clone())
+            );
+        }
+
+        let before = ScheduledTask {
+            catch_up_hours: 24,
+            ..task("edited", 1)
+        };
+        store.insert_scheduled_task(&before).unwrap();
+        let after = ScheduledTask {
+            catch_up_hours: 168,
+            updated_at: 5,
+            ..before.clone()
+        };
+        let edited = match store
+            .edit_scheduled_task(&after, &before, |_| None)
+            .unwrap()
+        {
+            ScheduledTaskEdit::Edited(task) => *task,
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(edited.catch_up_hours, 168);
+        assert_eq!(
+            store
+                .require_scheduled_task("edited")
+                .unwrap()
+                .catch_up_hours,
+            168
+        );
+        assert_eq!(
+            store
+                .edit_scheduled_task(
+                    &ScheduledTask {
+                        updated_at: 6,
+                        ..before.clone()
+                    },
+                    &before,
                     |_| None
                 )
                 .unwrap(),

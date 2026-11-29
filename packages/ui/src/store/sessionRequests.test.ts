@@ -121,3 +121,21 @@ it.each([
   expect(sessionRequestOf(taskEvent({ action: "create_scheduled_task", prompt: "Do it", scheduled_task: { launch, schedule, enabled: true, script } }))).toBeUndefined();
   expect(sessionRequestOf(taskEvent({ scheduled_task: { task: "t", script } }))).toBeUndefined();
 });
+
+it("carries the catch-up window of a create and of an update, 0 included, and leaves it out where the call does not say it", () => {
+  const launch = { compatibility: {} };
+  const schedule = { kind: "manual" } as const;
+  const create = (scheduled_task: Parameters<typeof taskEvent>[0]["scheduled_task"]) => sessionRequestOf(taskEvent({ action: "create_scheduled_task", prompt: "Do it", scheduled_task }));
+  expect(create({ launch, schedule, enabled: true, catch_up_hours: 72 })).toMatchObject({ action: "create_scheduled_task", catchUpHours: 72 });
+  expect(create({ launch, schedule, enabled: true, catch_up_hours: 0 })).toMatchObject({ catchUpHours: 0 });
+  expect((create({ launch, schedule, enabled: true }) as { catchUpHours?: number }).catchUpHours).toBeUndefined();
+  expect(sessionRequestOf(taskEvent({ scheduled_task: { task: "t", catch_up_hours: 168 } }))).toMatchObject({ action: "update_scheduled_task", task: "t", catchUpHours: 168 });
+  expect(sessionRequestOf(taskEvent({ scheduled_task: { task: "t", catch_up_hours: 0 } }))).toMatchObject({ catchUpHours: 0 });
+  expect((sessionRequestOf(taskEvent({ scheduled_task: { task: "t", schedule } })) as { catchUpHours?: number }).catchUpHours).toBeUndefined();
+});
+
+it("offers a create or an update of a yearly schedule", () => {
+  const schedule = { kind: "yearly", month: 3, day: 15, time: { hour: 9, minute: 0 } } as const;
+  expect(sessionRequestOf(taskEvent({ action: "create_scheduled_task", prompt: "Do it", scheduled_task: { launch: { compatibility: {} }, schedule, enabled: true } }))).toMatchObject({ action: "create_scheduled_task", schedule });
+  expect(sessionRequestOf(taskEvent({ scheduled_task: { task: "t", schedule } }))).toMatchObject({ action: "update_scheduled_task", schedule });
+});

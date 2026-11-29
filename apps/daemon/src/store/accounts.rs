@@ -446,6 +446,7 @@ mod tests {
             next_run_at: None,
             last_run_at: None,
             auto_archive: false,
+            catch_up_hours: 0,
             script: None,
             script_running: false,
             run_sessions: vec![],

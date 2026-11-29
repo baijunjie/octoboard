@@ -4592,6 +4592,12 @@
               "type": "boolean",
               "description": "Absent is false: the sessions the task's runs start are left in the sidebar."
             },
+            "catch_up_hours": {
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0,
+              "description": "Absent is 0: a missed run is not made up. Otherwise one of `CATCH_UP_HOURS`."
+            },
             "script": {
               "$ref": "#/$defs/ScheduledTaskScript",
               "description": "Absent makes a task whose runs start the session at once."
@@ -4637,6 +4643,11 @@
             },
             "auto_archive": {
               "type": "boolean"
+            },
+            "catch_up_hours": {
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0
             },
             "script": {
               "anyOf": [
@@ -4936,6 +4947,37 @@
             "time"
           ],
           "description": "On day `day` of every month (1 to 31), at `time`. A month without that day runs on its last\nday, so 31 is the last day of every month."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "month": {
+              "type": "integer",
+              "format": "uint8",
+              "minimum": 0,
+              "maximum": 255
+            },
+            "day": {
+              "type": "integer",
+              "format": "uint8",
+              "minimum": 0,
+              "maximum": 255
+            },
+            "time": {
+              "$ref": "#/$defs/TimeOfDay"
+            },
+            "kind": {
+              "type": "string",
+              "const": "yearly"
+            }
+          },
+          "required": [
+            "kind",
+            "month",
+            "day",
+            "time"
+          ],
+          "description": "On day `day` (1 to 31) of month `month` (1 to 12) every year, at `time`. A day the month\nnever has is refused; 29 February runs on 28 February in a year that has no 29th."
         },
         {
           "type": "object",

@@ -3,6 +3,7 @@ use serde_json::json;
 use super::requests::request_session_schema;
 use super::schemas::{open_session_schema, NAMING_LANGUAGE};
 use super::*;
+use crate::protocol::CATCH_UP_HOURS;
 
 /// Only the calls withdrawn when cancelled, and the one that sees to its own end, run on the
 /// call's own task.
@@ -787,6 +788,43 @@ fn no_session_is_offered_a_tool_for_the_clean_up_before_uninstalling() {
             "system_changes",
         ] {
             assert!(tool_by_name(kind, worker, name).is_none(), "{name}");
+        }
+    }
+}
+
+/// The create and update tools of both kinds of session take the catch-up window as one of the
+/// allowed hours, and a schedule of the every-year kind with its month; the read tools name the
+/// window among what they return.
+#[test]
+fn the_scheduled_task_tools_take_the_catch_up_window_and_the_yearly_schedule() {
+    for kind in [SessionKind::Console, SessionKind::Project] {
+        for name in ["create_scheduled_task", "update_scheduled_task"] {
+            let schema = (tool_by_name(kind, false, name).unwrap().schema)();
+            let window = &schema["properties"]["catch_up_hours"];
+            assert_eq!(window["enum"], json!(CATCH_UP_HOURS), "{name}");
+            let schedule = &schema["properties"]["schedule"];
+            assert!(
+                schedule["properties"]["kind"]["enum"]
+                    .as_array()
+                    .unwrap()
+                    .contains(&json!("yearly")),
+                "{name}"
+            );
+            assert_eq!(schedule["properties"]["month"]["minimum"], 1, "{name}");
+            assert_eq!(schedule["properties"]["month"]["maximum"], 12, "{name}");
+            assert!(
+                !schema["required"]
+                    .as_array()
+                    .map(|required| required.contains(&json!("catch_up_hours")))
+                    .unwrap_or(false),
+                "{name}: the window is optional"
+            );
+        }
+        let update = tool_by_name(kind, false, "update_scheduled_task").unwrap();
+        assert!(update.description.contains("catch_up_hours"));
+        for name in ["list_scheduled_tasks", "create_scheduled_task"] {
+            let tool = tool_by_name(kind, false, name).unwrap();
+            assert!(tool.description.contains("catch_up_hours"), "{name}");
         }
     }
 }

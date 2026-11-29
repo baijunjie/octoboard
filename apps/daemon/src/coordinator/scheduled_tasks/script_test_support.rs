@@ -34,6 +34,7 @@ pub(super) fn task_with(script: ScheduledTaskScript) -> ScheduledTask {
         next_run_at: None,
         last_run_at: None,
         auto_archive: false,
+        catch_up_hours: 0,
         script: Some(script),
         script_running: false,
         run_sessions: vec![],

@@ -133,10 +133,10 @@ export function ScheduledTasksProvider({ tasks, listing, selectedId, adding, onS
     cancelAdd: onCancelAdd,
     save: async (id, save) => {
       if (id !== undefined) {
-        const { target, launch, prompt, schedule, enabled, autoArchive, script } = save;
+        const { target, launch, prompt, schedule, enabled, autoArchive, catchUpHours, script } = save;
         let last: ScheduledTask | undefined;
-        if (target || launch || prompt !== undefined || schedule || autoArchive !== undefined || script !== undefined) {
-          last = (await request({ type: "update_scheduled_task", task: id, ...target, ...(launch && { launch }), ...(prompt !== undefined && { prompt }), ...(schedule && { schedule }), ...(autoArchive !== undefined && { auto_archive: autoArchive }), ...(script !== undefined && { script }) })).task;
+        if (target || launch || prompt !== undefined || schedule || autoArchive !== undefined || catchUpHours !== undefined || script !== undefined) {
+          last = (await request({ type: "update_scheduled_task", task: id, ...target, ...(launch && { launch }), ...(prompt !== undefined && { prompt }), ...(schedule && { schedule }), ...(autoArchive !== undefined && { auto_archive: autoArchive }), ...(catchUpHours !== undefined && { catch_up_hours: catchUpHours }), ...(script !== undefined && { script }) })).task;
         }
         if (enabled !== undefined) last = (await request({ type: "set_scheduled_task_enabled", task: id, enabled })).task;
         return last;
@@ -151,6 +151,7 @@ export function ScheduledTasksProvider({ tasks, listing, selectedId, adding, onS
         schedule: save.schedule!,
         ...(save.enabled === false && { enabled: false }),
         ...(save.autoArchive && { auto_archive: true }),
+        ...(save.catchUpHours && { catch_up_hours: save.catchUpHours }),
         ...(save.script && { script: save.script }),
       });
       if (epoch === addEpoch.current) onSelect(task.id);

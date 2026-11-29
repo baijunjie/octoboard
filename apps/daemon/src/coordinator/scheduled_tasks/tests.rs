@@ -12,6 +12,7 @@ fn new_task(prompt: &str, schedule: Schedule) -> NewScheduledTask {
         schedule,
         enabled: true,
         auto_archive: false,
+        catch_up_hours: 0,
         script: None,
     }
 }
@@ -30,6 +31,7 @@ fn no_changes() -> ScheduledTaskChanges {
         prompt: None,
         schedule: None,
         auto_archive: None,
+        catch_up_hours: None,
         script: None,
     }
 }
@@ -486,6 +488,7 @@ async fn an_update_is_refused_for_a_changed_passed_time_and_unknown_tasks() {
             next_run_at: None,
             last_run_at: Some(past),
             auto_archive: false,
+            catch_up_hours: 0,
             script: None,
             script_running: false,
             run_sessions: vec![],
@@ -1266,6 +1269,7 @@ async fn the_update_check_refuses_what_an_update_refuses_and_changes_nothing() {
             next_run_at: None,
             last_run_at: Some(past),
             auto_archive: false,
+            catch_up_hours: 0,
             script: None,
             script_running: false,
             run_sessions: vec![],
@@ -1764,4 +1768,221 @@ async fn an_update_blanking_the_prompt_is_refused_unless_the_script_never_starts
         .unwrap(),
     );
     assert_eq!(rescheduled.prompt, "");
+}
+
+/// A task is stored with the catch-up window it was created with, one of the allowed hours, and 0
+/// (no catch-up) when the create leaves it at the default.
+#[tokio::test]
+async fn a_task_is_stored_with_its_catch_up_window() {
+    let (state, _dir) = console_with_project_and_accounts("scheduled-catch-up-stored");
+    let default = create(&state, new_task("Run", daily())).await.unwrap();
+    assert_eq!(default.catch_up_hours, 0);
+    for hours in [1, 6, 12, 24, 72, 168] {
+        let task = create(
+            &state,
+            NewScheduledTask {
+                catch_up_hours: hours,
+                ..new_task("Run", daily())
+            },
+        )
+        .await
+        .unwrap();
+        assert_eq!(task.catch_up_hours, hours);
+        assert_eq!(
+            state
+                .store
+                .get_scheduled_task(&task.id)
+                .unwrap()
+                .map(|stored| stored.catch_up_hours),
+            Some(hours)
+        );
+    }
+}
+
+/// A catch-up window that is not one of the allowed hours is refused as an unreadable request, by
+/// a create and by an update alike, and nothing is stored or changed.
+#[tokio::test]
+async fn a_catch_up_window_that_is_not_allowed_is_refused() {
+    let (state, _dir) = console_with_project_and_accounts("scheduled-catch-up-refused");
+    let task = create(
+        &state,
+        NewScheduledTask {
+            catch_up_hours: 6,
+            ..new_task("Run", daily())
+        },
+    )
+    .await
+    .unwrap();
+    for hours in [2, 5, 13, 25, 48, 169, 720, u32::MAX] {
+        let err = create(
+            &state,
+            NewScheduledTask {
+                catch_up_hours: hours,
+                ..new_task("Run", daily())
+            },
+        )
+        .await
+        .expect_err("a create with a window that is not allowed");
+        assert_refused(&err, error_code::UNREADABLE_REQUEST, "catch-up");
+        let err = update_scheduled_task(
+            &state,
+            None,
+            &task.id,
+            ScheduledTaskChanges {
+                catch_up_hours: Some(hours),
+                ..no_changes()
+            },
+        )
+        .await
+        .expect_err("an update with a window that is not allowed");
+        assert_refused(&err, error_code::UNREADABLE_REQUEST, "catch-up");
+    }
+    assert_eq!(state.store.list_scheduled_tasks().unwrap(), vec![task]);
+}
+
+/// An update changes the catch-up window only when it names one; any other change leaves it.
+#[tokio::test]
+async fn an_update_leaves_the_catch_up_window_unless_it_names_one() {
+    let (state, _dir) = console_with_project_and_accounts("scheduled-catch-up-update");
+    let task = create(
+        &state,
+        NewScheduledTask {
+            catch_up_hours: 72,
+            ..new_task("Run", daily())
+        },
+    )
+    .await
+    .unwrap();
+    let renamed = saved_task(
+        update_scheduled_task(
+            &state,
+            None,
+            &task.id,
+            ScheduledTaskChanges {
+                prompt: Some("Another".to_string()),
+                ..no_changes()
+            },
+        )
+        .await
+        .expect("updated"),
+    );
+    assert_eq!(renamed.catch_up_hours, 72);
+    assert_eq!(
+        state
+            .store
+            .require_scheduled_task(&task.id)
+            .unwrap()
+            .catch_up_hours,
+        72
+    );
+
+    for hours in [0, 168] {
+        let changed = saved_task(
+            update_scheduled_task(
+                &state,
+                None,
+                &task.id,
+                ScheduledTaskChanges {
+                    catch_up_hours: Some(hours),
+                    ..no_changes()
+                },
+            )
+            .await
+            .expect("updated"),
+        );
+        assert_eq!(changed.catch_up_hours, hours);
+        assert_eq!(changed.prompt, "Another");
+        assert_eq!(
+            state
+                .store
+                .require_scheduled_task(&task.id)
+                .unwrap()
+                .catch_up_hours,
+            hours
+        );
+    }
+}
+
+/// An every-year schedule is stored as given with its next run on that day of the year (the
+/// stored 29 February included), and a day the month never has, or a month or day out of range, is
+/// refused as an unreadable request by a create and an update alike.
+#[tokio::test]
+async fn a_yearly_schedule_is_stored_when_well_formed_and_refused_otherwise() {
+    let (state, _dir) = console_with_project_and_accounts("scheduled-yearly");
+    let yearly = |month, day| Schedule::Yearly {
+        month,
+        day,
+        time: TimeOfDay { hour: 9, minute: 0 },
+    };
+    for (month, day) in [(3, 15), (1, 1), (12, 31), (4, 30), (2, 29), (1, 31)] {
+        let task = create(&state, new_task("Run", yearly(month, day)))
+            .await
+            .unwrap_or_else(|err| panic!("{month}/{day} refused: {err:#}"));
+        assert_eq!(task.schedule, yearly(month, day));
+        let next = task.next_run_at.expect("a next run");
+        assert!(next > now_millis());
+        assert_eq!(
+            state.store.get_scheduled_task(&task.id).unwrap(),
+            Some(task)
+        );
+    }
+
+    let task = create(&state, new_task("Run", daily())).await.unwrap();
+    let stored = state.store.list_scheduled_tasks().unwrap().len();
+    for (month, day, message) in [
+        (0, 15, "month is out of range"),
+        (13, 15, "month is out of range"),
+        (3, 0, "day is out of range"),
+        (3, 32, "day is out of range"),
+        (4, 31, "day is out of range"),
+        (6, 31, "day is out of range"),
+        (2, 30, "day is out of range"),
+        (2, 31, "day is out of range"),
+    ] {
+        let err = create(&state, new_task("Run", yearly(month, day)))
+            .await
+            .expect_err(message);
+        assert_refused(&err, error_code::UNREADABLE_REQUEST, message);
+        let err = update_scheduled_task(
+            &state,
+            None,
+            &task.id,
+            ScheduledTaskChanges {
+                schedule: Some(yearly(month, day)),
+                ..no_changes()
+            },
+        )
+        .await
+        .expect_err(message);
+        assert_refused(&err, error_code::UNREADABLE_REQUEST, message);
+    }
+    assert_eq!(state.store.list_scheduled_tasks().unwrap().len(), stored);
+    assert_eq!(
+        state
+            .store
+            .require_scheduled_task(&task.id)
+            .unwrap()
+            .schedule,
+        daily()
+    );
+
+    // A task may be changed to a well-formed yearly schedule.
+    let changed = saved_task(
+        update_scheduled_task(
+            &state,
+            None,
+            &task.id,
+            ScheduledTaskChanges {
+                schedule: Some(yearly(2, 29)),
+                ..no_changes()
+            },
+        )
+        .await
+        .expect("updated"),
+    );
+    assert_eq!(changed.schedule, yearly(2, 29));
+    assert_eq!(
+        changed.next_run_at,
+        next_run(&yearly(2, 29), changed.updated_at, &local_zone())
+    );
 }

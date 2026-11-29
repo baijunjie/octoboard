@@ -25,6 +25,10 @@ user's approval, change them through Octoboard's tools (see "The scheduled task 
 - **The script step**, optional: a script each run executes before deciding whether to start the session (see "The
   script step" below). A task without one starts its session at once.
 - **The schedule** (below).
+- **Catch up missed runs**, the task's catch-up window: how old an occurrence the task missed may be and still be made
+  up by one run — **Off**, 1 hour, 6 hours, 12 hours, 24 hours, 3 days or 7 days (see "Running a task" below). It is
+  Off unless the task is created or changed with a window, and tasks saved by a version without the setting have it
+  Off.
 - **Whether it is enabled**. A new task is enabled unless it is created turned off.
 - **Whether it archives the sessions it starts automatically**, off unless it is created or changed to do so (see
   "Archiving the sessions a run starts" below).
@@ -44,6 +48,7 @@ run's outcome and the confirmation of a task change all name it so.
 | Weekdays | Monday to Friday at a chosen time |
 | Every week | on each of the chosen days of the week (at least one) at a chosen time |
 | Every month | on one day of the month (1 to 31) at a chosen time; a month without that day runs on its last day, so day 31 is the last day of every month |
+| Every year | on one day of one month at a chosen time; a day the month never has (30 February, 31 April) is refused, and 29 February runs on 28 February in a year without it |
 | Manual only | never on its own, only by Run now |
 
 There are no cron expressions.
@@ -67,12 +72,16 @@ every kind of run, and starts the session only when the script's condition holds
 
 - **Due runs.** The daemon starts each enabled task's session when it comes due, and works out the task's next run at
   once; a one-off has none after it has run.
-- **Missed runs.** At the daemon's start, each enabled task that came due while the daemon was not running is caught up
-  once: its most recent missed occurrence runs, as a catch-up, if it is no more than **24 hours** old, and nothing runs
-  for it otherwise. Several missed occurrences never make more than one catch-up run. An occurrence the running daemon
-  reaches more than two minutes late, as after the machine slept, is caught up the same way. A scheduled or catch-up run
-  that the daemon's own stop refuses, or ends while its script is executing, is not recorded, and the next daemon
-  catches it up.
+- **Missed runs.** The occurrence a task is waiting for runs on schedule when the running daemon reaches it at most
+  two minutes late, whatever the task's catch-up window. Every other occurrence that passed without running is
+  missed: one that came due while the daemon was not running (looked at when the daemon starts), one the running daemon
+  reaches more than two minutes late, as after the machine slept, and one whose run the daemon's own stop refused. Of a
+  task's missed occurrences, the most recent runs once, as a catch-up, if it is no older than the task's **Catch up
+  missed runs** window, and nothing runs for them otherwise; with the window Off, nothing is ever made up. Several
+  missed occurrences never make more than one catch-up run, and either way the task's next run moves on past them. The
+  window is read each time the daemon looks at the task, so a change applies to the next missed occurrence it finds. A
+  scheduled or catch-up run that the daemon's own stop refuses, or ends while its script is executing, is not recorded,
+  and the next daemon makes it up only within the window.
 - **Run now** runs a task once at once, whatever its schedule and whether it is enabled, and leaves its schedule as it
   is. A session's `run_scheduled_task` is a Run now too (see "Changing tasks from a session" below).
 - **A disabled task** does not run on its schedule and is not caught up; it has no next run. Turning it on works out
@@ -272,7 +281,9 @@ Creating or changing a task checks it as a whole, and a task that fails a check 
   name. A task whose script step has the condition `never` starts no session and may have a blank prompt;
 - a script step's text or file path is not blank (each refused as a missing field); a file path is saved without the
   blanks around it, script text as written; its timeout is 1 to 86,400 seconds;
-- an Every week schedule has at least one day; hours, minutes and days of the month are in range;
+- an Every week schedule has at least one day; hours, minutes, months and days of the month are in range, and an Every
+  year schedule's day is one its month has (29 February included);
+- the catch-up window is one of those listed in "What a task holds" above;
 - a one-off's time is in the future — when the task is created, and when an edit changes its schedule, so a one-off
   that has run can still be edited otherwise;
 - Report to, where given, names a console session of the task's console that the daemon holds, whatever its status:
@@ -319,7 +330,8 @@ console by its id, or by its name where that is unambiguous in the console.
 **Tasks belong to the user.** Each tool's description, a coordinator's role description and the console session's
 instruction file tell the agent so: it creates, changes, turns on or off, deletes or runs a task only when the user
 asked it to (the `script` argument's description adds that it gives a task a script step only when the user asked for
-one). They also tell it that the sessions a task starts are the user's own — they report to the user, and the
+one, and the `catch_up_hours` argument's that it sets a catch-up window only when the user asked for missed runs to be
+made up). They also tell it that the sessions a task starts are the user's own — they report to the user, and the
 caller can only share information with them (see `docs/product/information-between-sessions.md`) — unless the task's
 `launch.bound_to` names a console session, which then owns them; and that the writes ask the user first, unless the
 user has chosen to have scheduled task changes approved without asking. A worker's role description names none of the
@@ -341,6 +353,7 @@ and `time_zone`, the IANA name of the zone schedules are read in (the daemon mac
 | `schedule` | Its schedule, in the shape `create_scheduled_task` takes (below). |
 | `enabled` | Whether it is on. |
 | `auto_archive` | Whether it archives the sessions it starts automatically (see "Archiving the sessions a run starts" above). |
+| `catch_up_hours` | Its catch-up window in hours, in the shape `create_scheduled_task` takes (below); 0 for Off. |
 | `script` | Its script step, in the shape `create_scheduled_task` takes (below), with `timeout_seconds` always given; `null` for a task without one. |
 | `script_running` | Whether one of its runs is executing its script now. |
 | `next_run_at` | When it next runs on its schedule, in epoch milliseconds; `null` for a manual-only task, a one-off whose time has passed, or a task that is off. |
@@ -374,8 +387,8 @@ Neither read asks the user.
 
 | Tool | Arguments | What it does |
 |---|---|---|
-| `create_scheduled_task` | `schedule`, `prompt?`, `launch?`, `script?`, `enabled?`, `auto_archive?`, `project?` | Creates a task. `prompt` is not blank, except for a task whose `script` has the condition `never`, where it may be left out; `script` left out or `null` gives the task no script step; `enabled` is true when left out, and a task created off has no next run until it is turned on; `auto_archive` is false when left out. For a console session, `project` names one of its console's projects for a project task; left out or `null`, the task is a console task. A coordinator's tool has no `project`: the task is always of its own project, and a `project` naming another, or `null`, is refused. |
-| `update_scheduled_task` | `task`, `project?`, `launch?`, `prompt?`, `schedule?`, `script?`, `auto_archive?` | Changes a task. At least one of the six is required, and one left out leaves that part as it is; a call naming only `auto_archive` is a valid change. `launch` replaces the task's launch settings whole, so a setting it leaves out goes back to following the project or console; `script` replaces the task's script step whole, and `null` removes it; `prompt`, `schedule` and `auto_archive` replace theirs. `project`, for a console session only: left out, the task stays where it is; `null` makes it a console task; a project moves it to that project of the console. A coordinator's tool has no `project`: its task stays of its own project, and a `project` naming another, or `null`, is refused. The task as changed is checked whole, not only its changed parts. It never turns the task on or off. |
+| `create_scheduled_task` | `schedule`, `prompt?`, `launch?`, `script?`, `enabled?`, `auto_archive?`, `catch_up_hours?`, `project?` | Creates a task. `prompt` is not blank, except for a task whose `script` has the condition `never`, where it may be left out; `script` left out or `null` gives the task no script step; `enabled` is true when left out, and a task created off has no next run until it is turned on; `auto_archive` is false when left out; `catch_up_hours` is 0 (Off) when left out. For a console session, `project` names one of its console's projects for a project task; left out or `null`, the task is a console task. A coordinator's tool has no `project`: the task is always of its own project, and a `project` naming another, or `null`, is refused. |
+| `update_scheduled_task` | `task`, `project?`, `launch?`, `prompt?`, `schedule?`, `script?`, `auto_archive?`, `catch_up_hours?` | Changes a task. At least one of the seven is required, and one left out leaves that part as it is; a call naming only `auto_archive` or only `catch_up_hours` is a valid change. `launch` replaces the task's launch settings whole, so a setting it leaves out goes back to following the project or console; `script` replaces the task's script step whole, and `null` removes it; `prompt`, `schedule`, `auto_archive` and `catch_up_hours` replace theirs. `project`, for a console session only: left out, the task stays where it is; `null` makes it a console task; a project moves it to that project of the console. A coordinator's tool has no `project`: its task stays of its own project, and a `project` naming another, or `null`, is refused. The task as changed is checked whole, not only its changed parts. It never turns the task on or off. |
 | `set_scheduled_task_enabled` | `task`, `enabled` | Turns a task on or off (see "Running a task" above). Turning on a task that is already on leaves its next run as it is. |
 | `delete_scheduled_task` | `task` | Deletes a task and its runs; the sessions it already started stay as they are. |
 | `run_scheduled_task` | `task` | Runs a task once now, as Run now does, whatever its schedule and whether it is on, leaving its schedule as it is. The call returns once the run has been started; what came of it is the run's record, in `list_scheduled_task_runs`, once the launch has settled. |
@@ -395,8 +408,8 @@ session's tools" in `docs/product/hub-orchestration.md`), each checked as saving
 `schedule` is an object whose `kind` says which schedule it is (see "Schedules" above), with the fields that kind
 needs: `once` with `run_at`, an instant in epoch milliseconds; `hourly` with `minute`, 0 to 59; `daily` and `weekdays`
 with `time`; `weekly` with `days`, a non-empty list of `monday` … `sunday`, and `time`; `monthly` with `day`, 1 to 31,
-and `time`; `manual` with nothing else. `time` is `{hour, minute}`, an hour of 0 to 23 and a minute of 0 to 59. For
-example:
+and `time`; `yearly` with `month`, 1 to 12, `day`, 1 to 31 and one that month has (29 for February), and `time`;
+`manual` with nothing else. `time` is `{hour, minute}`, an hour of 0 to 23 and a minute of 0 to 59. For example:
 
 ```json
 {
@@ -405,6 +418,12 @@ example:
   "launch": { "title": "Morning build check", "agent": "codex" }
 }
 ```
+
+An Every year schedule on 15 March at 9:00 is `{ "kind": "yearly", "month": 3, "day": 15, "time": { "hour": 9,
+"minute": 0 } }`.
+
+`catch_up_hours` is the task's catch-up window (see "Running a task" above), one of `0` (Off), `1`,
+`6`, `12`, `24`, `72` and `168`; any other number is refused as `unreadable_request`.
 
 `script` is the task's script step (see "The script step" above), an object of:
 
@@ -447,7 +466,8 @@ answer", "How a request ends" and "The outcome message" in `docs/product/session
 **What could never be carried out is refused before the user is asked**, with the reason in prose and no dialog shown:
 a task or project that is unknown or outside the caller's reach, a blank prompt (where the task's script step does not
 have the condition `never`), a script step that is not one or whose text or path is blank or timeout out of range, a
-schedule that is not one or is out of range, a one-off time that is not in the future, launch settings that saving the
+schedule that is not one or is out of range, a one-off time that is not in the future, a catch-up window that is not
+one of those allowed, launch settings that saving the
 task would refuse, a Report to that is not a console session of the task's console, an update that names nothing to
 change, and a run asked for while the daemon is stopping.
 
@@ -492,13 +512,16 @@ A plain confirmation, with **Refuse** and a confirm button for what an approval 
   or console the window does not know is named by its id.
 - **A delete** adds that the task will not run again and that the sessions it already started stay as they are.
 - **An update** adds which parts of the task it changes: the prompt (clearing it included), the schedule, the launch
-  settings, the automatic archiving, the script, and where it starts sessions — the last only where the window holds the
-  task to compare with. An update that sets the prompt (once trimmed), automatic archiving or the script step to what
-  the task already has does not count as changing it.
+  settings, the automatic archiving, the catch-up of missed runs, the script, and where it starts sessions — the last
+  only where the window holds the task to compare with. An update that sets the prompt (once trimmed), automatic
+  archiving, the catch-up window or the script step to what the task already has does not count as changing it.
+- **The catch-up window is left out of the sentence and the list** where the task's schedule — the one the request
+  sets, else the existing task's as the window holds it — is Manual only, which has no runs to miss.
 - **A list of the new values** follows for a create, and for an update for what it changes: **Name**, for an update
   whose launch settings give the task a name; **Runs**, the schedule as the Scheduled tasks page words it, in the zone
   schedules are read in; **Enabled**, On or Off, for a create only; **Archive sessions automatically**, On or Off, for a
-  create, and for an update that changes it; **Prompt**, Removed, for an update that clears the prompt; the script step,
+  create, and for an update that changes it; **Catch up missed runs**, Off or the window — in hours up to 24 hours, in
+  whole days above ("6 hours", "3 days") — for a create, and for an update that changes it; **Prompt**, Removed, for an update that clears the prompt; the script step,
   for a create of a task with one and for an update that changes it — **Script**, Removed, for an update that removes
   it, else, for a file script, **File path**, written as the window writes the daemon host's paths, with the home
   directory as `~` where those are written so (see "How paths are shown" in `docs/product/settings.md`), and, where it has any, **Arguments**, one to a line,

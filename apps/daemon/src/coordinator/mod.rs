@@ -1199,6 +1199,7 @@ async fn handle_inner(
             schedule,
             enabled,
             auto_archive,
+            catch_up_hours,
             script,
         } => {
             create_scheduled_task(
@@ -1212,6 +1213,7 @@ async fn handle_inner(
                     schedule,
                     enabled,
                     auto_archive,
+                    catch_up_hours,
                     script,
                 },
             )
@@ -1226,6 +1228,7 @@ async fn handle_inner(
             prompt,
             schedule,
             auto_archive,
+            catch_up_hours,
             script,
         } => {
             update_scheduled_task(
@@ -1239,6 +1242,7 @@ async fn handle_inner(
                     prompt,
                     schedule,
                     auto_archive,
+                    catch_up_hours,
                     script,
                 },
             )

@@ -197,11 +197,12 @@ pub(super) const MIGRATIONS: &[&str] = &[
          owned      TEXT NOT NULL DEFAULT '[]'
      );
      CREATE INDEX queued_messages_session_id ON queued_messages (session_id, position);",
-    // 7 to 8: a scheduled task's switch for archiving the sessions its runs start, its script step,
-    // and the record of what a run's script came to; and the switches for which notifications the
-    // user gets, those of a scheduled task's run outcomes and of a session that starts waiting
-    // (see `SCHEMA`).
+    // 7 to 8: a scheduled task's switch for archiving the sessions its runs start, its catch-up
+    // window (off for the tasks that exist), its script step, and the record of what a run's
+    // script came to; and the switches for which notifications the user gets, those of a
+    // scheduled task's run outcomes and of a session that starts waiting (see `SCHEMA`).
     "ALTER TABLE scheduled_tasks ADD COLUMN auto_archive INTEGER NOT NULL DEFAULT 0;
+     ALTER TABLE scheduled_tasks ADD COLUMN catch_up_hours INTEGER NOT NULL DEFAULT 0;
      ALTER TABLE scheduled_tasks ADD COLUMN script TEXT;
      ALTER TABLE scheduled_task_runs ADD COLUMN script_outcome TEXT;
      ALTER TABLE settings ADD COLUMN notify_scheduled_task_failed INTEGER NOT NULL DEFAULT 1;
@@ -623,7 +624,8 @@ END;
 -- account's removal, and an insert or edit refuses an account that is no longer there. `schedule`
 -- is the `Schedule` as its wire JSON. `next_run_at` and `last_run_at` are instants in
 -- milliseconds, NULL for none. `auto_archive` says the session a run starts is archived once its
--- first turn ends. `script` is the task's `ScheduledTaskScript` as its wire JSON, NULL for a task
+-- first turn ends. `catch_up_hours` is how old a missed run may be and still be made up, 0 for
+-- none. `script` is the task's `ScheduledTaskScript` as its wire JSON, NULL for a task
 -- without a script step.
 CREATE TABLE scheduled_tasks (
     id            TEXT PRIMARY KEY,
@@ -646,7 +648,7 @@ CREATE TABLE scheduled_tasks (
     updated_at    INTEGER NOT NULL,
     next_run_at   INTEGER,
     last_run_at   INTEGER
-, auto_archive INTEGER NOT NULL DEFAULT 0, script TEXT);
+, auto_archive INTEGER NOT NULL DEFAULT 0, catch_up_hours INTEGER NOT NULL DEFAULT 0, script TEXT);
 CREATE INDEX scheduled_tasks_console_id ON scheduled_tasks (console_id);
 CREATE INDEX scheduled_tasks_project_id ON scheduled_tasks (project_id);
 -- A run of a scheduled task (see `Store::record_scheduled_task_run`), the last
@@ -1430,6 +1432,7 @@ mod tests {
             next_run_at: None,
             last_run_at: None,
             auto_archive: false,
+            catch_up_hours: 0,
             script: None,
             script_running: false,
             run_sessions: vec![],
@@ -1777,8 +1780,8 @@ mod tests {
     }
 
     /// Migrating a version 7 database (as beta 9 released it) adds the scheduled task script step,
-    /// archiving switch and run record, and the notification switches, each at its default, and keeps
-    /// the values the settings row holds.
+    /// archiving switch, catch-up window and run record, and the notification switches, each at its
+    /// default (the tasks it holds get no catch-up), and keeps the values the settings row holds.
     #[test]
     fn migrating_version_7_adds_the_scheduled_task_columns_and_the_notification_switches() {
         let path = temp_db("migrate-v7");
@@ -1792,12 +1795,18 @@ mod tests {
                 .expect("application id");
             conn.execute_batch(
                 "INSERT INTO settings (id, auto_pull_repositories, last_terminal_colors)
-                 VALUES ('singleton', 1, 'colors');",
+                 VALUES ('singleton', 1, 'colors');
+                 INSERT INTO consoles (id, name, workdir, default_agent, created_at)
+                 VALUES ('console-1', 'Main', '/tmp/main', 'claude', 1);
+                 INSERT INTO scheduled_tasks (id, console_id, prompt, schedule, created_at, updated_at)
+                 VALUES ('old', 'console-1', 'Run', '{\"kind\":\"manual\"}', 1, 1);",
             )
-            .expect("settings");
+            .expect("settings and an existing task");
         }
         let store = Store::open(&path).expect("migrated");
         assert_eq!(user_version(&store.lock()).unwrap(), SCHEMA_VERSION);
+        let old = store.get_scheduled_task("old").unwrap().expect("kept");
+        assert_eq!(old.catch_up_hours, 0);
         let conn = store.lock();
         let columns = |table: &str| -> Vec<String> {
             conn.prepare(&format!("SELECT name FROM pragma_table_info('{table}')"))
@@ -1809,6 +1818,7 @@ mod tests {
         };
         let tasks = columns("scheduled_tasks");
         assert!(tasks.contains(&"auto_archive".to_string()));
+        assert!(tasks.contains(&"catch_up_hours".to_string()));
         assert!(tasks.contains(&"script".to_string()));
         assert!(columns("scheduled_task_runs").contains(&"script_outcome".to_string()));
         let (failed, not_met, started, waiting, pull, colors): (

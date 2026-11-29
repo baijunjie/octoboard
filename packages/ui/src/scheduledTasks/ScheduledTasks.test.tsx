@@ -25,6 +25,7 @@ import { partSelector } from "../primitives";
 import { mountHost } from "../test/mountHost";
 import { defaultDaemonReply, testDaemon } from "../test/testDaemon";
 import { ScheduledTaskPage } from "./ScheduledTaskPage";
+import { formatMonthDay } from "./scheduleText";
 import { scheduledTaskPreference } from "./scheduledTaskPreference";
 import { ScheduledTasksProvider } from "./ScheduledTasks";
 import { ScheduledTasksSidebar } from "./ScheduledTasksSidebar";
@@ -50,6 +51,7 @@ function taskOf(id: string, extra: Partial<ScheduledTask> = {}): ScheduledTask {
     next_run_at: null,
     last_run_at: null,
     auto_archive: false,
+    catch_up_hours: 0,
     script: null,
     script_running: false,
     run_sessions: [],
@@ -143,7 +145,7 @@ function daemonOver(): Daemon {
         case "create_scheduled_task": {
           await createAnswer();
           if (saveRefused) throw daemonError("internal_error", { detail: "database is locked" });
-          const task = taskOf(`t-${held.length + 1}`, { console_id: body.console_id, project_id: body.project_id ?? null, launch: body.launch ?? { compatibility: {} }, prompt: body.prompt, schedule: body.schedule, enabled: body.enabled ?? true, auto_archive: body.auto_archive ?? false, script: body.script ?? null });
+          const task = taskOf(`t-${held.length + 1}`, { console_id: body.console_id, project_id: body.project_id ?? null, launch: body.launch ?? { compatibility: {} }, prompt: body.prompt, schedule: body.schedule, enabled: body.enabled ?? true, auto_archive: body.auto_archive ?? false, catch_up_hours: body.catch_up_hours ?? 0, script: body.script ?? null });
           held = [...held, task];
           reply = { type: "scheduled_task_saved", id: null, task };
           break;
@@ -1187,8 +1189,8 @@ it("shows a console session to report to that no longer exists as none, leaves t
   expect(update.launch).not.toHaveProperty("bound_to");
 });
 
-const FUTURE = taskOf("t-future", { launch: { title: "From the future", compatibility: {} }, schedule: { kind: "yearly", month: 3 } as unknown as ScheduledTask["schedule"] });
-const KIND_LABELS = ["Once", "Every hour", "Every day", "Weekdays", "Every week", "Every month", "Manual only"];
+const FUTURE = taskOf("t-future", { launch: { title: "From the future", compatibility: {} }, schedule: { kind: "fortnightly", every: 2 } as unknown as ScheduledTask["schedule"] });
+const KIND_LABELS = ["Once", "Every hour", "Every day", "Weekdays", "Every week", "Every month", "Every year", "Manual only"];
 
 it("shows a task of a schedule kind this client does not know by its target alone, with an empty Runs select and no further field", async () => {
   held = [FUTURE];
@@ -1920,6 +1922,166 @@ it("describes the automatic-archiving switch by its state", async () => {
   await press(named(page(container)!, "Archive sessions automatically"));
   expect(page(container)!.textContent).toContain("Stopping to wait for your approval or answer does not end the first turn");
   expect(page(container)!.textContent).not.toContain("Once this is on");
+});
+
+/** The names of the labels the page's form shows. */
+const labelsOf = (container: ParentNode) => [...page(container)!.querySelectorAll("[data-slot=label]")].map((label) => label.textContent);
+const dayInput = (container: ParentNode) => page(container)!.querySelector<HTMLInputElement>("[data-slot=number-field-group] input")!;
+
+it("offers Every year between Every month and Manual only", async () => {
+  const { container } = await mount();
+  await press(pickerNamed("Runs"));
+  const labels = optionElements().map((one) => withoutIsolates(one.textContent));
+  expect(labels).toEqual(KIND_LABELS);
+  expect(labels.indexOf("Every year")).toBe(labels.indexOf("Every month") + 1);
+  expect(labels.indexOf("Manual only")).toBe(labels.indexOf("Every year") + 1);
+  await press(optionElements().find((one) => withoutIsolates(one.textContent) === "Every year"));
+  expect(page(container)).not.toBeNull();
+});
+
+it("creates an every-year task on today's month and day, with the day capped at the month's longest length and clamped as the month changes", async () => {
+  fakeTimers({ now: EVENING });
+  const { container } = await mount();
+  await press(named(sidebar(container), "New scheduled task"));
+  type(prompt(container), "Renew the licences");
+  await choose("Runs", "Every year");
+  // The test's evening is Thursday, Nov 19.
+  expect(withoutIsolates(pickerNamed("Month").textContent)).toContain("November");
+  expect(dayInput(container).value).toBe("19");
+  expect(labelsOf(container)).toEqual(expect.arrayContaining(["Month", "Day", "Time"]));
+  expect(labelsOf(container)).not.toContain("Day of month");
+
+  // January holds 31 days, and a day past February's 29 is clamped to it when February is picked.
+  await choose("Month", "January");
+  for (let step = 0; step < 12; step++) await press(named(page(container)!, "Increase day"));
+  expect(dayInput(container).value).toBe("31");
+  expect((named(page(container)!, "Increase day") as HTMLButtonElement).disabled).toBe(true);
+  await choose("Month", "February");
+  expect(dayInput(container).value).toBe("29");
+  expect((named(page(container)!, "Increase day") as HTMLButtonElement).disabled).toBe(true);
+  expect(page(container)!.textContent).toContain("In a year without February 29, this runs on February 28.");
+  // April ends on the 30th; a day below its end is kept.
+  await choose("Month", "April");
+  expect(dayInput(container).value).toBe("29");
+  await press(named(page(container)!, "Increase day"));
+  expect(dayInput(container).value).toBe("30");
+  expect((named(page(container)!, "Increase day") as HTMLButtonElement).disabled).toBe(true);
+  expect(page(container)!.textContent).not.toContain("In a year without February 29");
+  await choose("Month", "March");
+  await press(buttonNamed(page(container)!, "Save"));
+  expect(lastSent("create_scheduled_task")).toMatchObject({ prompt: "Renew the licences", schedule: { kind: "yearly", month: 3, day: 30, time: { hour: 9, minute: 0 } } });
+});
+
+it("shows the leap-day note under the day a monthly task on day 31 is shown as when switched to Every year in February, and saves that day", async () => {
+  fakeTimers({ now: new Date(2026, 1, 10, 23, 0) });
+  held = [{ ...REPORT, schedule: { kind: "monthly", day: 31, time: { hour: 9, minute: 0 } } }];
+  const { container } = await mount();
+  await choose("Runs", "Every year");
+  expect(withoutIsolates(pickerNamed("Month").textContent)).toContain("February");
+  expect(dayInput(container).value).toBe("29");
+  expect(page(container)!.textContent).toContain("In a year without February 29, this runs on February 28.");
+  await press(saveButton(container));
+  expect(lastSent("update_scheduled_task")).toEqual({ type: "update_scheduled_task", task: REPORT.id, schedule: { kind: "yearly", month: 2, day: 29, time: { hour: 9, minute: 0 } } });
+});
+
+it("shows no leap-day note under February 28 of an every-year task", async () => {
+  fakeTimers({ now: new Date(2026, 1, 10, 23, 0) });
+  held = [{ ...REPORT, schedule: { kind: "yearly", month: 2, day: 28, time: { hour: 9, minute: 0 } } }];
+  const { container } = await mount();
+  expect(dayInput(container).value).toBe("28");
+  expect(page(container)!.textContent).not.toContain("In a year without");
+});
+
+it.each(["en", "de", "ja", "ar"] as const)("builds the leap-day note from the dates as %s writes them", async (language) => {
+  setLanguage(language);
+  held = [{ ...REPORT, schedule: { kind: "yearly", month: 2, day: 29, time: { hour: 9, minute: 0 } } }];
+  const { container } = await mount();
+  const text = withoutIsolates(page(container)!.textContent)!;
+  expect(text).toContain(formatMonthDay(language, 2, 29, "long"));
+  expect(text).toContain(formatMonthDay(language, 2, 28, "long"));
+  expect(text).not.toMatch(/\{(date|fallback)\}/);
+  if (language === "en") expect(text).toContain("In a year without February 29, this runs on February 28.");
+});
+
+it("shows a saved every-year task's month, day and time, and saves a changed month alone", async () => {
+  fakeTimers({ now: EVENING });
+  held = [{ ...REPORT, schedule: { kind: "yearly", month: 3, day: 15, time: { hour: 7, minute: 30 } } }];
+  const { container } = await mount();
+  expect(meta(rows(container)[0])).toBe("Yearly, Mar 15 7:30 AM · Main");
+  expect(withoutIsolates(pickerNamed("Month").textContent)).toContain("March");
+  expect(dayInput(container).value).toBe("15");
+  expect(isDisabled(saveButton(container))).toBe(true);
+  await choose("Month", "June");
+  await press(saveButton(container));
+  expect(lastSent("update_scheduled_task")).toEqual({ type: "update_scheduled_task", task: REPORT.id, schedule: { kind: "yearly", month: 6, day: 15, time: { hour: 7, minute: 30 } } });
+});
+
+it("offers the catch-up windows with Off the start of a new task, sending nothing of it while it is off and the window chosen otherwise", async () => {
+  const { container } = await mount();
+  await press(named(sidebar(container), "New scheduled task"));
+  type(prompt(container), "Tidy the backlog");
+  expect(labelsOf(container)).toContain("Catch up missed runs");
+  expect(withoutIsolates(pickerNamed("Catch up missed runs").textContent)).toContain("Off");
+  await press(pickerNamed("Catch up missed runs"));
+  expect(optionElements().map((one) => withoutIsolates(one.textContent))).toEqual(["Off", "1 hour", "6 hours", "12 hours", "24 hours", "3 days", "7 days"]);
+  await press(optionElements().find((one) => withoutIsolates(one.textContent) === "Off"));
+  await press(buttonNamed(page(container)!, "Save"));
+  expect(lastSent("create_scheduled_task")).not.toHaveProperty("catch_up_hours");
+
+  await press(named(sidebar(container), "New scheduled task"));
+  type(prompt(container), "Tidy the backlog again");
+  await choose("Catch up missed runs", "7 days");
+  await press(buttonNamed(page(container)!, "Save"));
+  expect(lastSent("create_scheduled_task")).toMatchObject({ catch_up_hours: 168 });
+});
+
+it("saves the catch-up window of a saved task alone, and makes the form dirty and revertable like any field", async () => {
+  held = [{ ...REPORT, catch_up_hours: 6 }];
+  const { container } = await mount();
+  const shown = () => withoutIsolates(pickerNamed("Catch up missed runs").textContent);
+  const save = () => buttonNamed(page(container)!, "Save");
+  expect(shown()).toContain("6 hours");
+  expect(isDisabled(save())).toBe(true);
+  await choose("Catch up missed runs", "3 days");
+  expect(isDisabled(save())).toBe(false);
+  await press(buttonNamed(page(container)!, "Revert"));
+  expect(shown()).toContain("6 hours");
+  expect(isDisabled(save())).toBe(true);
+
+  await choose("Catch up missed runs", "Off");
+  await press(save());
+  expect(lastSent("update_scheduled_task")).toEqual({ type: "update_scheduled_task", task: REPORT.id, catch_up_hours: 0 });
+  expect(lastSent("set_scheduled_task_enabled")).toBeUndefined();
+  expect(shown()).toContain("Off");
+  expect(isDisabled(save())).toBe(true);
+
+  // Another part edited leaves the window out of the save.
+  type(prompt(container), "Summarise last week");
+  await press(save());
+  expect(lastSent("update_scheduled_task")).toEqual({ type: "update_scheduled_task", task: REPORT.id, prompt: "Summarise last week" });
+});
+
+it("hides the catch-up window for a manual-only task, and for a schedule of a kind this client does not know, showing it for every other kind", async () => {
+  held = [{ ...REPORT, schedule: { kind: "manual" }, catch_up_hours: 24 }];
+  const { container } = await mount();
+  expect(labelsOf(container)).not.toContain("Catch up missed runs");
+  for (const kind of ["Once", "Every hour", "Every day", "Weekdays", "Every week", "Every month", "Every year"]) {
+    await choose("Runs", kind);
+    expect(labelsOf(container), kind).toContain("Catch up missed runs");
+  }
+  await choose("Runs", "Manual only");
+  expect(labelsOf(container)).not.toContain("Catch up missed runs");
+
+  held = [FUTURE];
+  const other = await mount();
+  expect(labelsOf(other.container)).not.toContain("Catch up missed runs");
+});
+
+it("opens a task from a daemon that sends no catch-up window clean, with it off", async () => {
+  held = [{ ...REPORT, catch_up_hours: undefined as never }];
+  const { container } = await mount();
+  expect(withoutIsolates(pickerNamed("Catch up missed runs").textContent)).toContain("Off");
+  expect(isDisabled(saveButton(container))).toBe(true);
 });
 
 it("shows no value for a script condition or source kind this client does not know, keeps the condition in a save until one is picked, and never sends an unknown source", async () => {

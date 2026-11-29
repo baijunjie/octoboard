@@ -3,8 +3,8 @@ import { useShallow } from "zustand/react/shallow";
 
 import { joinValues } from "../i18n/joinPhrases";
 import { Message, useCurrentLanguage, useT } from "../i18n/react";
+import { catchUpWindowWords, timeoutWords } from "../format/duration";
 import { scheduleWords } from "../scheduledTasks/scheduleText";
-import { timeoutWords } from "../format/duration";
 import { SCRIPT_CONDITION_LABELS } from "../scheduledTasks/scriptText";
 import { display, hostPathsOf } from "../format/hostPath";
 import { taskName } from "../scheduledTasks/taskName";
@@ -26,7 +26,8 @@ const QUESTIONS = {
  * action, the task, and the project and console, or the console alone, it starts its sessions in), under it, for a
  * delete, what is not affected, for an update, which parts change, and, for a create and for an update for what it
  * changes, the new values as a list: the schedule in the page's own words (in the daemon's time zone), the automatic-archiving
- * switch where the request carries it, the script step where it carries one (its condition and timeout, the file and its
+ * switch where the request carries it, the catch-up window where the request carries it and the task's schedule (requested,
+ * else the existing task's) is not manual-only, the script step where it carries one (its condition and timeout, the file and its
  * arguments of a file script, in full, or that it is removed; an inline script's text is the dialog's disclosure,
  * `RequestScript`), and the launch
  * settings the task names, each as the page and the session dialogs show it, a setting left open left out, and each
@@ -63,6 +64,9 @@ export function ScheduledTaskRequestMessage({ request }: { request: ScheduledTas
     question = <Message id={QUESTIONS[request.action]} params={params} />;
   }
 
+  const schedule = request.action === "create_scheduled_task" || request.action === "update_scheduled_task" ? request.schedule : undefined;
+  // A manual-only task has nothing to catch up, as the form shows no window for it.
+  const catchUpApplies = (schedule ?? existing?.schedule)?.kind !== "manual";
   // The parts of an existing task an update changes. Its target is told only where the window knows the task it is
   // now, to compare with.
   let changes: string | undefined;
@@ -72,13 +76,13 @@ export function ScheduledTaskRequestMessage({ request }: { request: ScheduledTas
       request.schedule !== undefined && t("dialog.sessionRequest.task.change.schedule"),
       request.launch !== undefined && t("dialog.sessionRequest.task.change.launch"),
       request.autoArchive !== undefined && t("dialog.sessionRequest.task.change.autoArchive"),
+      request.catchUpHours !== undefined && catchUpApplies && t("dialog.sessionRequest.task.change.catchUp"),
       request.script !== undefined && t("dialog.sessionRequest.task.change.script"),
       existing !== undefined && (existing.console_id !== request.console || existing.project_id !== request.project) && t("dialog.sessionRequest.task.change.target"),
     ].filter((part) => part !== false);
     if (parts.length > 0) changes = t("dialog.sessionRequest.task.changes", { changes: joinValues(language, parts) });
   }
 
-  const schedule = request.action === "create_scheduled_task" || request.action === "update_scheduled_task" ? request.schedule : undefined;
   const rows: { label: string; value: React.ReactNode }[] = [];
   if (request.action === "update_scheduled_task" && launch?.title?.trim()) rows.push({ label: t("common.name"), value: <span dir="auto">{launch.title.trim()}</span> });
   const when = schedule && scheduleWords(t, language, schedule, zone);
@@ -86,6 +90,8 @@ export function ScheduledTaskRequestMessage({ request }: { request: ScheduledTas
   if (request.action === "create_scheduled_task") rows.push({ label: t("scheduledTasks.form.enabled"), value: t(request.enabled ? "dialog.sessionRequest.task.enabled.on" : "dialog.sessionRequest.task.enabled.off") });
   const autoArchive = request.action === "create_scheduled_task" || request.action === "update_scheduled_task" ? request.autoArchive : undefined;
   if (autoArchive !== undefined) rows.push({ label: t("scheduledTasks.form.autoArchive"), value: t(autoArchive ? "dialog.sessionRequest.task.enabled.on" : "dialog.sessionRequest.task.enabled.off") });
+  const catchUpHours = request.action === "create_scheduled_task" || request.action === "update_scheduled_task" ? request.catchUpHours : undefined;
+  if (catchUpHours !== undefined && catchUpApplies) rows.push({ label: t("scheduledTasks.form.catchUp"), value: catchUpHours === 0 ? t("scheduledTasks.form.catchUp.off") : catchUpWindowWords(language, catchUpHours) });
   // A prompt an update clears is told here, since there is no text for the dialog's disclosure.
   if (request.action === "update_scheduled_task" && request.prompt === "") rows.push({ label: t("scheduledTasks.form.prompt"), value: t("dialog.sessionRequest.task.removed") });
   const script = request.action === "create_scheduled_task" || request.action === "update_scheduled_task" ? request.script : undefined;

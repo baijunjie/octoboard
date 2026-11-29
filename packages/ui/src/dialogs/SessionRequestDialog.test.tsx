@@ -900,6 +900,67 @@ it("an update that leaves the automatic-archiving switch alone does not mention 
   expect(dialogText()).not.toContain("Archive sessions automatically");
 });
 
+it.each([
+  [0, "Off"],
+  [1, "1 hour"],
+  [24, "24 hours"],
+  [72, "3 days"],
+  [168, "7 days"],
+])("a create lists a catch-up window of %i hours as %s", (hours, shown) => {
+  mountTask(taskRequest({ ...create, catchUpHours: hours }));
+  expect(dialogText()).toContain(`Catch up missed runs${shown}`);
+});
+
+it("a create that does not carry the catch-up window lists none", () => {
+  mountTask(taskRequest(create));
+  expect(dialogText()).not.toContain("Catch up missed runs");
+});
+
+it("an update that changes the catch-up window says so and lists its new value", () => {
+  mountTask(taskRequest({ action: "update_scheduled_task", task: "t-1", catchUpHours: 12 }));
+  expect(dialogText()).toContain("It would change the catch-up of missed runs.");
+  expect(dialogText()).toContain("Catch up missed runs12 hours");
+});
+
+it("an update that leaves the catch-up window alone does not mention it", () => {
+  mountTask(taskRequest({ action: "update_scheduled_task", task: "t-1", prompt: "New prompt" }));
+  expect(dialogText()).not.toContain("catch-up");
+  expect(dialogText()).not.toContain("Catch up missed runs");
+});
+
+it("a create of a manual-only task lists no catch-up window, as a manual task has nothing to catch up", () => {
+  mountTask(taskRequest({ ...create, schedule: { kind: "manual" }, catchUpHours: 24 }));
+  expect(dialogText()).toContain("RunsManual only");
+  expect(dialogText()).not.toContain("Catch up missed runs");
+});
+
+it("an update to a manual-only schedule lists no catch-up window, though it names one", () => {
+  mountTask(taskRequest({ action: "update_scheduled_task", task: "t-1", schedule: { kind: "manual" }, catchUpHours: 12 }));
+  expect(dialogText()).toContain("RunsManual only");
+  expect(dialogText()).not.toContain("Catch up missed runs");
+  expect(dialogText()).not.toContain("catch-up of missed runs");
+});
+
+it.each([
+  [{ kind: "manual" }, false],
+  [{ kind: "daily", time: { hour: 9, minute: 0 } }, true],
+] as const)("an update that keeps the schedule of a task on %j lists the catch-up window: %s", (schedule, listed) => {
+  const existing = scheduledTaskOf("t-1", "c-1", { project_id: "p-1", launch: { title: "Morning report", compatibility: {} }, schedule });
+  mountTask(taskRequest({ action: "update_scheduled_task", task: "t-1", catchUpHours: 12 }), { scheduledTasks: new Map([[existing.id, existing]]) });
+  expect(dialogText().includes("Catch up missed runs12 hours")).toBe(listed);
+});
+
+it("an update that moves a manual task to a schedule lists the catch-up window it names", () => {
+  const manual = scheduledTaskOf("t-manual", "c-1", { project_id: "p-1", launch: { title: "Morning report", compatibility: {} }, schedule: { kind: "manual" } });
+  mountTask(taskRequest({ action: "update_scheduled_task", task: "t-manual", schedule: { kind: "daily", time: { hour: 9, minute: 0 } }, catchUpHours: 6 }), { scheduledTasks: new Map([[manual.id, manual]]) });
+  expect(dialogText()).toContain("Catch up missed runs6 hours");
+});
+
+it("a create lists a yearly schedule in words", () => {
+  mountTask(taskRequest({ ...create, schedule: { kind: "yearly", month: 3, day: 15, time: { hour: 9, minute: 30 } } }));
+  expect(dialogText()).toContain("RunsEvery year on March 15 at 9:30 AM");
+});
+
 it("an update that carries no launch lists no compatibility switch", () => {
   mountTask(taskRequest({ action: "update_scheduled_task", task: "t-1", prompt: "New prompt" }));
   expect(dialogText()).not.toContain("compatibility");

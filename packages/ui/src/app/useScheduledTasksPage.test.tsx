@@ -17,7 +17,7 @@ import { useScheduledTasksPage } from "./useScheduledTasksPage";
 afterEach(() => scheduledTaskPreference.set(undefined));
 
 function taskOf(id: string): ScheduledTask {
-  return { id, console_id: "c-1", project_id: null, launch: { compatibility: {} }, prompt: "Do it", schedule: { kind: "manual" }, enabled: true, auto_archive: false, script: null, script_running: false, created_at: 1, updated_at: 1, next_run_at: null, last_run_at: null, run_sessions: [] };
+  return { id, console_id: "c-1", project_id: null, launch: { compatibility: {} }, prompt: "Do it", schedule: { kind: "manual" }, enabled: true, auto_archive: false, catch_up_hours: 0, script: null, script_running: false, created_at: 1, updated_at: 1, next_run_at: null, last_run_at: null, run_sessions: [] };
 }
 
 type Page = ReturnType<typeof useScheduledTasksPage>;

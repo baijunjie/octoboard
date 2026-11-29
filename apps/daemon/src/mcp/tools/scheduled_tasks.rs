@@ -22,8 +22,8 @@ use crate::coordinator::scheduled_tasks::{
     ScheduledTaskChanges,
 };
 use crate::mcp::lookup::{
-    optional_bool, optional_text, own_project, parse_agent, present_text, raw_text, required_str,
-    resolve_account, resolve_project,
+    optional_bool, optional_count, optional_text, own_project, parse_agent, present_text, raw_text,
+    required_str, resolve_account, resolve_project,
 };
 use crate::protocol::{
     AgentId, CodedError, Event, Schedule, ScheduledTask, ScheduledTaskAsked, ScheduledTaskLaunch,
@@ -165,6 +165,7 @@ fn describe_task(task: &ScheduledTask) -> Value {
         "schedule": task.schedule,
         "enabled": task.enabled,
         "auto_archive": task.auto_archive,
+        "catch_up_hours": task.catch_up_hours,
         "script": task.script,
         "script_running": task.script_running,
         "next_run_at": task.next_run_at,
@@ -230,10 +231,19 @@ fn schedule_from(wanted: &Value) -> Result<Schedule> {
     serde_json::from_value(wanted.clone()).map_err(|err| {
         anyhow!(
             "`schedule` is not a schedule ({err}): it is an object whose `kind` is one of `once`, \
-             `hourly`, `daily`, `weekdays`, `weekly`, `monthly` or `manual`, with the fields that \
+             `hourly`, `daily`, `weekdays`, `weekly`, `monthly`, `yearly` or `manual`, with the fields that \
              kind needs"
         )
     })
+}
+
+/// The `catch_up_hours` argument; whether it is one of the allowed windows is the coordinator's to
+/// refuse.
+fn catch_up_hours_argument(arguments: &Map<String, Value>) -> Result<Option<u32>> {
+    Ok(
+        optional_count(arguments, "catch_up_hours", 0, u32::MAX as usize)?
+            .map(|hours| hours as u32),
+    )
 }
 
 /// The `script` argument as the control requests carry it.
@@ -402,6 +412,7 @@ async fn create_scheduled_task_to_the_end(
     let schedule = schedule_argument(arguments)?;
     let enabled = optional_bool(arguments, "enabled")?.unwrap_or(true);
     let auto_archive = optional_bool(arguments, "auto_archive")?.unwrap_or(false);
+    let catch_up_hours = catch_up_hours_argument(arguments)?.unwrap_or(0);
     let new = NewScheduledTask {
         console_id: caller.console_id.clone(),
         project_id: project_id.clone(),
@@ -410,6 +421,7 @@ async fn create_scheduled_task_to_the_end(
         schedule: schedule.clone(),
         enabled,
         auto_archive,
+        catch_up_hours,
         script: script.clone(),
     };
     // Read once: the call acts on it.
@@ -431,6 +443,7 @@ async fn create_scheduled_task_to_the_end(
             schedule: Some(schedule),
             enabled: Some(enabled),
             auto_archive: Some(auto_archive),
+            catch_up_hours: Some(catch_up_hours),
             script: script.map(Some),
         },
         prompt: Some(prompt).filter(|prompt| !prompt.trim().is_empty()),
@@ -475,6 +488,7 @@ async fn update_scheduled_task_to_the_end(
         prompt: raw_text(arguments, "prompt")?,
         schedule: arguments.get("schedule").map(schedule_from).transpose()?,
         auto_archive: optional_bool(arguments, "auto_archive")?,
+        catch_up_hours: catch_up_hours_argument(arguments)?,
         script: match arguments.get("script") {
             None => None,
             Some(Value::Null) => Some(None),
@@ -486,11 +500,12 @@ async fn update_scheduled_task_to_the_end(
         && changes.prompt.is_none()
         && changes.schedule.is_none()
         && changes.auto_archive.is_none()
+        && changes.catch_up_hours.is_none()
         && changes.script.is_none()
     {
         bail!(
             "name what to change: at least one of `project`, `launch`, `prompt`, `schedule`, \
-             `auto_archive` or `script`"
+             `auto_archive`, `catch_up_hours` or `script`"
         );
     }
     let automatic = state.store.auto_approve_scheduled_task_changes()?;
@@ -531,6 +546,9 @@ async fn update_scheduled_task_to_the_end(
             auto_archive: changes
                 .auto_archive
                 .filter(|asked| *asked != task.auto_archive),
+            catch_up_hours: changes
+                .catch_up_hours
+                .filter(|asked| *asked != task.catch_up_hours),
             script: changes.script.clone().filter(|asked| *asked != task.script),
         },
         prompt: asked_prompt.filter(|prompt| !prompt.is_empty()),

@@ -346,7 +346,7 @@ Where to start, by question:
   in the sidebar, the settings form and its Paste button, the switch of this computer's key on a saved device,
   questions and failures handed to it, and using it while the local daemon cannot be used.
 - [Scheduled tasks](product/scheduled-tasks.md) — having Octoboard start a session at a set time: what a task holds,
-  the schedule kinds and the daemon machine's time zone, due runs, the single catch-up after a missed run, Run now, the
+  the schedule kinds and the daemon machine's time zone, due runs, the per-task window within which one missed run is caught up, Run now, the
   account fallback, automatic archiving of the sessions a run starts, run records, the failed-run notification, what saving checks, and what deleting a console, project
   or account does to tasks.
 - [The Scheduled tasks page](product/scheduled-tasks-page.md) — the page for listing, adding, editing, running and

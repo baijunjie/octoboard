@@ -2,7 +2,7 @@
 //! is given the time it runs at, and the schedules are read in UTC.
 
 use super::runs::{run_scheduled_task_now, Launcher};
-use super::scheduler::{run_due, Pass, CATCH_UP_WINDOW_MILLIS, ON_TIME_MILLIS};
+use super::scheduler::{run_due, Pass, ON_TIME_MILLIS};
 use super::*;
 use crate::coordinator::test_support::{project_of, state_for_opening};
 use crate::protocol::{
@@ -22,6 +22,14 @@ fn at(text: &str) -> i64 {
 
 const HOUR: i64 = 60 * 60 * 1000;
 
+/// The catch-up window the tasks of these tests have, a day.
+const CATCH_UP_WINDOW_MILLIS: i64 = 24 * HOUR;
+
+/// [`scheduler::latest_occurrence`] with the window of these tests' tasks.
+fn latest_occurrence(schedule: &Schedule, first: i64, now: i64, zone: &TimeZone) -> Option<i64> {
+    scheduler::latest_occurrence(schedule, first, now, CATCH_UP_WINDOW_MILLIS, zone)
+}
+
 fn task(id: &str, schedule: Schedule, next_run_at: Option<i64>, enabled: bool) -> ScheduledTask {
     ScheduledTask {
         id: id.to_string(),
@@ -36,6 +44,7 @@ fn task(id: &str, schedule: Schedule, next_run_at: Option<i64>, enabled: bool) -
         next_run_at,
         last_run_at: None,
         auto_archive: false,
+        catch_up_hours: 24,
         script: None,
         script_running: false,
         run_sessions: vec![],
@@ -914,7 +923,6 @@ async fn nothing_is_run_once_the_daemon_is_asked_to_stop() {
 /// waiting, which is why this is checked on the decision itself).
 #[test]
 fn the_occurrence_to_make_up_is_the_most_recent_within_a_day() {
-    use super::scheduler::latest_occurrence;
     let zone = TimeZone::UTC;
     let now = at("2026-11-19T10:00:00Z");
     let hourly = Schedule::Hourly { minute: 0 };
@@ -985,7 +993,6 @@ fn the_occurrence_to_make_up_is_the_most_recent_within_a_day() {
 /// the one made up: day 31 in November is 30 November, and day 30 in February is 28 February.
 #[test]
 fn the_occurrence_to_make_up_for_a_monthly_task_follows_the_last_day_rule() {
-    use super::scheduler::latest_occurrence;
     let zone = TimeZone::UTC;
     let monthly = |day| Schedule::Monthly {
         day,
@@ -1107,6 +1114,7 @@ async fn an_edit_does_not_drop_a_run_that_is_due() {
                     project_id: None,
                     launch: None,
                     auto_archive: None,
+                    catch_up_hours: None,
                     script: None,
                 },
             )
@@ -1212,5 +1220,300 @@ async fn a_task_whose_account_was_deleted_runs_on_its_targets_account() {
     assert!(
         matches!(run.outcome, ScheduledRunOutcome::Started { .. }),
         "{run:?}"
+    );
+}
+
+/// A one-off task of the given catch-up window whose occurrence is `age` milliseconds old at `now`.
+fn missed_once(id: &str, created_at: i64, window_hours: u32, now: i64, age: i64) -> ScheduledTask {
+    ScheduledTask {
+        created_at,
+        catch_up_hours: window_hours,
+        ..task(
+            id,
+            Schedule::Once { run_at: now - age },
+            Some(now - age),
+            true,
+        )
+    }
+}
+
+/// A launcher whose launch fails at once: the run is recorded with no process to wait for, which is
+/// all these tests need of it, since they look at which runs are made and by what trigger.
+fn refusing_launcher() -> Launcher {
+    failing_launcher(|| anyhow::anyhow!("no session is started"))
+}
+
+/// Runs one pass at `now` over `task` alone and returns the trigger of the run it made, if any.
+async fn run_of_a_pass(
+    name: &str,
+    task: ScheduledTask,
+    now: i64,
+    pass_kind: Pass,
+) -> Option<ScheduledRunTrigger> {
+    let (state, _dir) = state_for_opening(name);
+    state.store.insert_scheduled_task(&task).unwrap();
+
+    pass(&state, now, pass_kind, &refusing_launcher());
+    crate::test_support::runtime_settled().await;
+
+    let runs = state.store.list_scheduled_task_runs(&task.id).unwrap();
+    assert!(runs.len() <= 1, "{runs:?}");
+    runs.first().map(|run| run.trigger)
+}
+
+/// Each `(window hours, age of the occurrence in milliseconds, whether it is made up)`, run in a
+/// pass of `pass_kind` at the same time.
+async fn assert_made_up_only_within_the_window(
+    name: &str,
+    pass_kind: Pass,
+    cases: &[(u32, i64, Option<ScheduledRunTrigger>)],
+) {
+    let now = at("2026-11-19T09:30:00Z");
+    for (hours, age, expected) in cases {
+        let task = missed_once("case", 1, *hours, now, *age);
+        assert_eq!(
+            run_of_a_pass(name, task, now, pass_kind).await,
+            *expected,
+            "a window of {hours} hours, an occurrence {age} ms old"
+        );
+    }
+}
+
+/// The windows with a missed occurrence exactly as old as the window and one a millisecond older.
+fn window_edges(made_up: ScheduledRunTrigger) -> Vec<(u32, i64, Option<ScheduledRunTrigger>)> {
+    CATCH_UP_HOURS
+        .into_iter()
+        .filter(|hours| *hours != 0)
+        .flat_map(|hours| {
+            let window = i64::from(hours) * HOUR;
+            [(hours, window, Some(made_up)), (hours, window + 1, None)]
+        })
+        .collect()
+}
+
+/// At the daemon's start a missed occurrence is made up, as a catch-up, only when it is no older
+/// than the task's own window, to the millisecond; with the window off, never.
+#[tokio::test]
+async fn a_missed_occurrence_is_made_up_at_start_only_within_the_tasks_window() {
+    let mut cases = window_edges(ScheduledRunTrigger::CatchUp);
+    cases.extend([(0, 60_000, None), (0, HOUR, None), (0, 7 * 24 * HOUR, None)]);
+    assert_made_up_only_within_the_window("scheduled-window-start", Pass::Start, &cases).await;
+}
+
+/// An occurrence a running daemon reaches more than the on-time allowance late (the machine slept
+/// through it) is a catch-up held to the task's window too.
+#[tokio::test]
+async fn a_late_occurrence_on_a_running_pass_is_made_up_only_within_the_tasks_window() {
+    let mut cases = window_edges(ScheduledRunTrigger::CatchUp);
+    cases.extend([(0, ON_TIME_MILLIS + 1, None), (0, HOUR, None)]);
+    assert_made_up_only_within_the_window("scheduled-window-late", Pass::Running, &cases).await;
+}
+
+/// The occurrence a task was waiting for, reached no later than the on-time allowance, is a
+/// scheduled run whatever the window, the off one included.
+#[tokio::test]
+async fn an_on_time_run_ignores_the_catch_up_window() {
+    let mut cases = Vec::new();
+    for hours in [0u32, 1, 24, 168] {
+        for age in [0, 30_000, ON_TIME_MILLIS] {
+            cases.push((hours, age, Some(ScheduledRunTrigger::Scheduled)));
+        }
+    }
+    assert_made_up_only_within_the_window("scheduled-window-on-time", Pass::Running, &cases).await;
+}
+
+/// With the window off a task's missed occurrences are never run, however many or recent, but its
+/// next run still moves past now; with a window, several missed occurrences make one catch-up, of
+/// the most recent, and the next run moves past now as well.
+#[tokio::test]
+async fn a_missed_task_moves_its_next_run_past_now_whatever_its_window() {
+    let (state, _dir) = state_for_opening("scheduled-window-next-run");
+    let now = at("2026-11-19T09:30:00Z");
+    let missed_hourly = |id: &str, created_at, hours| ScheduledTask {
+        created_at,
+        catch_up_hours: hours,
+        ..task(
+            id,
+            Schedule::Hourly { minute: 0 },
+            Some(at("2026-11-18T23:00:00Z")),
+            true,
+        )
+    };
+    state
+        .store
+        .insert_scheduled_task(&missed_hourly("off", 1, 0))
+        .unwrap();
+    state
+        .store
+        .insert_scheduled_task(&missed_hourly("six", 2, 6))
+        .unwrap();
+
+    let earliest = pass(&state, now, Pass::Start, &refusing_launcher());
+    crate::test_support::runtime_settled().await;
+
+    let next = Some(at("2026-11-19T10:00:00Z"));
+    assert_eq!(stored(&state, "off").next_run_at, next);
+    assert_eq!(stored(&state, "six").next_run_at, next);
+    assert_eq!(earliest, next);
+    assert!(state
+        .store
+        .list_scheduled_task_runs("off")
+        .unwrap()
+        .is_empty());
+    let runs = state.store.list_scheduled_task_runs("six").unwrap();
+    assert_eq!(runs.len(), 1);
+    assert_eq!(runs[0].trigger, ScheduledRunTrigger::CatchUp);
+    assert_eq!(runs[0].due_at, Some(at("2026-11-19T09:00:00Z")));
+}
+
+/// A run the daemon's stop refuses is given back, and the next daemon's start makes it up only
+/// within the task's window: a task with the window off gets nothing, one with a day's window is
+/// caught up.
+#[tokio::test]
+async fn a_run_the_stop_refuses_is_made_up_by_the_next_start_within_the_window() {
+    let (state, _dir) = state_for_opening("scheduled-run-stopping-window");
+    let due = at("2026-11-19T09:00:00Z");
+    for (id, created_at, hours) in [("off", 1, 0), ("day", 2, 24)] {
+        state
+            .store
+            .insert_scheduled_task(&ScheduledTask {
+                created_at,
+                catch_up_hours: hours,
+                ..task(id, daily_at_nine(), Some(due), true)
+            })
+            .unwrap();
+    }
+    let mut events = state.subscribe();
+
+    pass(
+        &state,
+        due + 1000,
+        Pass::Running,
+        &failing_launcher(crate::state::shutting_down_refusal),
+    );
+
+    let mut given_back = std::collections::BTreeSet::new();
+    tokio::time::timeout(PATIENCE, async {
+        while given_back.len() < 2 {
+            match events.recv().await.unwrap() {
+                Event::ScheduledTaskUpserted { task } if task.next_run_at == Some(due) => {
+                    given_back.insert(task.id);
+                }
+                Event::ScheduledTaskRunAdded { run } => panic!("recorded {run:?}"),
+                _ => {}
+            }
+        }
+    })
+    .await
+    .expect("both occurrences were given back");
+    assert_eq!(stored(&state, "off").next_run_at, Some(due));
+    assert_eq!(stored(&state, "day").next_run_at, Some(due));
+
+    pass(&state, due + HOUR, Pass::Start, &refusing_launcher());
+    crate::test_support::runtime_settled().await;
+
+    let runs = state.store.list_scheduled_task_runs("day").unwrap();
+    assert_eq!(runs.len(), 1);
+    assert_eq!(runs[0].trigger, ScheduledRunTrigger::CatchUp);
+    assert_eq!(runs[0].due_at, Some(due));
+    assert!(state
+        .store
+        .list_scheduled_task_runs("off")
+        .unwrap()
+        .is_empty());
+}
+
+/// A window of 0 makes up nothing, whatever the occurrence: an old one, one a moment ago, several
+/// passed, and one at the very instant of the pass.
+#[test]
+fn a_window_of_nothing_finds_no_occurrence_to_make_up() {
+    let zone = TimeZone::UTC;
+    let now = at("2026-11-19T10:00:00Z");
+    let once = |run_at| Schedule::Once { run_at };
+    let cases = [
+        // An occurrence a millisecond old, and one at the instant of the pass.
+        (once(now - 1), now - 1, now),
+        (once(now), now, now),
+        // Several occurrences passed, the latest a half minute ago.
+        (Schedule::Hourly { minute: 0 }, now - 5 * HOUR, now + 30_000),
+    ];
+    for (schedule, first, at_time) in cases {
+        assert_eq!(
+            scheduler::latest_occurrence(&schedule, first, at_time, 0, &zone),
+            None,
+            "{schedule:?} from {first} at {at_time}"
+        );
+    }
+}
+
+/// The occurrence to make up for an every-year task is the most recent one at or before now and
+/// within the window, whatever the stored one was.
+#[test]
+fn the_occurrence_to_make_up_for_a_yearly_task_is_the_most_recent_within_the_window() {
+    let zone = TimeZone::UTC;
+    let yearly = Schedule::Yearly {
+        month: 3,
+        day: 15,
+        time: TimeOfDay { hour: 9, minute: 0 },
+    };
+    let latest = |first: &str, now: &str, hours: i64| {
+        scheduler::latest_occurrence(&yearly, at(first), at(now), hours * HOUR, &zone)
+    };
+    // Several years missed: the latest is the one to make up.
+    assert_eq!(
+        latest("2024-03-15T09:00:00Z", "2027-03-15T10:00:00Z", 24),
+        Some(at("2027-03-15T09:00:00Z"))
+    );
+    assert_eq!(
+        latest("2024-03-15T09:00:00Z", "2027-03-17T09:00:00Z", 72),
+        Some(at("2027-03-15T09:00:00Z"))
+    );
+    // Within the window only.
+    assert_eq!(
+        latest("2026-03-15T09:00:00Z", "2026-03-16T09:00:00Z", 24),
+        Some(at("2026-03-15T09:00:00Z"))
+    );
+    assert_eq!(
+        latest("2026-03-15T09:00:00Z", "2026-03-16T09:00:01Z", 24),
+        None
+    );
+    assert_eq!(
+        latest("2026-03-15T09:00:00Z", "2026-03-22T09:00:00Z", 168),
+        Some(at("2026-03-15T09:00:00Z"))
+    );
+    assert_eq!(
+        latest("2026-03-15T09:00:00Z", "2026-03-22T09:00:01Z", 168),
+        None
+    );
+    // Missed years back but the latest is older than the window.
+    assert_eq!(
+        latest("2024-03-15T09:00:00Z", "2027-03-20T09:00:00Z", 72),
+        None
+    );
+    // 29 February falls on the 28th in a common year, and that is the one made up.
+    let leap_day = Schedule::Yearly {
+        month: 2,
+        day: 29,
+        time: TimeOfDay { hour: 9, minute: 0 },
+    };
+    assert_eq!(
+        scheduler::latest_occurrence(
+            &leap_day,
+            at("2026-02-28T09:00:00Z"),
+            at("2027-02-28T10:00:00Z"),
+            24 * HOUR,
+            &zone
+        ),
+        Some(at("2027-02-28T09:00:00Z"))
+    );
+    assert_eq!(
+        scheduler::latest_occurrence(
+            &leap_day,
+            at("2027-02-28T09:00:00Z"),
+            at("2028-02-29T10:00:00Z"),
+            24 * HOUR,
+            &zone
+        ),
+        Some(at("2028-02-29T09:00:00Z"))
     );
 }

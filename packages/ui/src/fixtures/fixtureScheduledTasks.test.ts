@@ -46,6 +46,47 @@ describe("the fixture daemon's creating scheduled tasks", () => {
   });
 });
 
+describe("the fixture daemon's catch-up window and yearly schedules", () => {
+  const base = { type: "create_scheduled_task" as const, console_id: main.id, prompt: "Report" };
+  const yearly = (month: number, day: number) => ({ kind: "yearly" as const, month, day, time: { hour: 9, minute: 0 } });
+
+  it("creates a task with the catch-up window it is given, off when it is left out, and changes it only when an update names it", async () => {
+    const daemon = make([]);
+    const plain = await daemon.request({ ...base, schedule: { kind: "manual" } });
+    const weekly = await daemon.request({ ...base, schedule: { kind: "manual" }, catch_up_hours: 168 });
+    expect(plain).toMatchObject({ task: { catch_up_hours: 0 } });
+    expect(weekly).toMatchObject({ task: { catch_up_hours: 168 } });
+    await daemon.request({ type: "list_scheduled_tasks" });
+    const id = weekly.task.id;
+    await daemon.request({ type: "update_scheduled_task", task: id, prompt: "Another" });
+    expect(daemon.store.getState().scheduledTasks?.get(id)).toMatchObject({ prompt: "Another", catch_up_hours: 168 });
+    await daemon.request({ type: "update_scheduled_task", task: id, catch_up_hours: 0 });
+    expect(daemon.store.getState().scheduledTasks?.get(id)).toMatchObject({ catch_up_hours: 0 });
+  });
+
+  it.each([2, -1, 25, 169, 1.5])("refuses a catch-up window of %s hours as unreadable, in a create and in an update", async (hours) => {
+    const daemon = make();
+    await daemon.request({ type: "list_scheduled_tasks" });
+    await expect(daemon.request({ ...base, schedule: { kind: "daily", time: { hour: 9, minute: 0 } }, catch_up_hours: hours })).rejects.toMatchObject({ code: "unreadable_request" });
+    await expect(daemon.request({ type: "update_scheduled_task", task: "t", catch_up_hours: hours })).rejects.toMatchObject({ code: "unreadable_request" });
+    expect(saved(daemon)).toMatchObject({ catch_up_hours: 0 });
+  });
+
+  it.each([[3, 15], [1, 31], [12, 31], [4, 30], [2, 29]])("creates a yearly task for month %i, day %i with a next run, as the daemon does", async (month, day) => {
+    const daemon = make([]);
+    const reply = await daemon.request({ ...base, schedule: yearly(month, day) });
+    expect(reply).toMatchObject({ task: { schedule: yearly(month, day), next_run_at: expect.any(Number) } });
+  });
+
+  it.each([[0, 15], [13, 15], [3, 0], [3, 32], [4, 31], [6, 31], [2, 30], [2, 31]])("refuses a yearly task for month %i, day %i as unreadable, in a create and in an update", async (month, day) => {
+    const daemon = make();
+    await daemon.request({ type: "list_scheduled_tasks" });
+    await expect(daemon.request({ ...base, schedule: yearly(month, day) })).rejects.toMatchObject({ code: "unreadable_request" });
+    await expect(daemon.request({ type: "update_scheduled_task", task: "t", schedule: yearly(month, day) })).rejects.toMatchObject({ code: "unreadable_request" });
+    expect(saved(daemon)).toMatchObject({ schedule: { kind: "daily" }, next_run_at: KEPT_NEXT_RUN });
+  });
+});
+
 describe("the fixture daemon's editing scheduled tasks", () => {
   it("keeps the project when only the console is named, and refuses one the new console does not hold", async () => {
     const daemon = make();

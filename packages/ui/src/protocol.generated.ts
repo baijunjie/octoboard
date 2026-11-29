@@ -2543,7 +2543,7 @@ export type Event = {
   /**
    * The IANA name of the time zone schedules are read in, the daemon machine's own local
    * zone (`Europe/Berlin`), as it is when the list is sent; null when that zone has no IANA
-   * name (one given as a POSIX rule). A daily, weekdays, weekly or monthly schedule's time of
+   * name (one given as a POSIX rule). A daily, weekdays, weekly, monthly or yearly schedule's time of
    * day is a wall-clock time in this zone.
    */
   time_zone: string | null,
@@ -5812,6 +5812,10 @@ export type Request = {
    */
   auto_archive?: boolean,
   /**
+   * Absent is 0: a missed run is not made up. Otherwise one of `CATCH_UP_HOURS`.
+   */
+  catch_up_hours?: number,
+  /**
    * Absent makes a task whose runs start the session at once.
    */
   script?: ScheduledTaskScript,
@@ -5833,6 +5837,7 @@ export type Request = {
   prompt?: string,
   schedule?: Schedule,
   auto_archive?: boolean,
+  catch_up_hours?: number,
   /**
    * Absent leaves the script step alone; a value replaces it whole; an explicit `null`
    * clears it.
@@ -7050,6 +7055,10 @@ export type RequestBody = {
    */
   auto_archive?: boolean,
   /**
+   * Absent is 0: a missed run is not made up. Otherwise one of `CATCH_UP_HOURS`.
+   */
+  catch_up_hours?: number,
+  /**
    * Absent makes a task whose runs start the session at once.
    */
   script?: ScheduledTaskScript,
@@ -7071,6 +7080,7 @@ export type RequestBody = {
   prompt?: string,
   schedule?: Schedule,
   auto_archive?: boolean,
+  catch_up_hours?: number,
   /**
    * Absent leaves the script step alone; a value replaces it whole; an explicit `null`
    * clears it.
@@ -7191,6 +7201,12 @@ export type Schedule = {
   time: TimeOfDay,
 }
 | {
+  "kind": "yearly",
+  month: number,
+  day: number,
+  time: TimeOfDay,
+}
+| {
   "kind": "manual"
 };
 
@@ -7257,6 +7273,12 @@ export type ScheduledTask = {
    * to that session's own archiving on its `done` report, so this does nothing for it.
    */
   auto_archive: boolean,
+  /**
+   * How old a missed occurrence may be, in hours, and still be made up by one catch-up run;
+   * one of [`CATCH_UP_HOURS`], 0 for a task that makes none up. Read at each pass of the
+   * scheduler.
+   */
+  catch_up_hours: number,
   /**
    * What each run executes first, and by what of its result the run starts the session; null
    * for a task whose runs start the session at once.
@@ -7332,6 +7354,11 @@ export type ScheduledTaskAsked = {
    * present only when the call changes it; left out otherwise.
    */
   auto_archive?: boolean,
+  /**
+   * For a create, the catch-up window in hours the task would be saved with; for an update,
+   * present only when the call changes it; left out otherwise.
+   */
+  catch_up_hours?: number,
   /**
    * For a create of a task with a script, the script it would be saved with; for an update,
    * present only when the call changes the script, and then the script it would be saved with,

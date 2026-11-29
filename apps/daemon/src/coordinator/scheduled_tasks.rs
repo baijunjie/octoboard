@@ -34,8 +34,8 @@ use uuid::Uuid;
 
 use crate::protocol::{
     error_code, CodedError, Event, Origin, Schedule, ScheduledTask, ScheduledTaskLaunch,
-    ScheduledTaskScript, ScriptCondition, ScriptSource, SessionKind, SCRIPT_TIMEOUT_MAX_SECONDS,
-    SCRIPT_TIMEOUT_MIN_SECONDS,
+    ScheduledTaskScript, ScriptCondition, ScriptSource, SessionKind, CATCH_UP_HOURS,
+    SCRIPT_TIMEOUT_MAX_SECONDS, SCRIPT_TIMEOUT_MIN_SECONDS,
 };
 use crate::state::AppState;
 use crate::store::ScheduledTaskEdit;
@@ -75,6 +75,7 @@ pub(crate) struct NewScheduledTask {
     pub schedule: Schedule,
     pub enabled: bool,
     pub auto_archive: bool,
+    pub catch_up_hours: u32,
     pub script: Option<ScheduledTaskScript>,
 }
 
@@ -87,6 +88,7 @@ pub(crate) struct ScheduledTaskChanges {
     pub prompt: Option<String>,
     pub schedule: Option<Schedule>,
     pub auto_archive: Option<bool>,
+    pub catch_up_hours: Option<u32>,
     /// `Some(None)` clears the script step; `Some(Some(_))` replaces it whole.
     pub script: Option<Option<ScheduledTaskScript>>,
 }
@@ -117,6 +119,7 @@ async fn checked_new(state: &Arc<AppState>, new: &NewScheduledTask) -> Result<De
             launch: new.launch.clone().unwrap_or_default(),
             prompt: new.prompt.clone(),
             schedule: new.schedule.clone(),
+            catch_up_hours: new.catch_up_hours,
             script: new.script.clone(),
         },
         true,
@@ -155,6 +158,7 @@ pub(crate) async fn create_scheduled_task(
         schedule: definition.schedule,
         enabled,
         auto_archive: new.auto_archive,
+        catch_up_hours: definition.catch_up_hours,
         script: definition.script,
         script_running: false,
         created_at: now,
@@ -228,6 +232,7 @@ pub(crate) async fn update_scheduled_task(
             prompt: definition.prompt,
             schedule: definition.schedule,
             auto_archive: changes.auto_archive.unwrap_or(task.auto_archive),
+            catch_up_hours: definition.catch_up_hours,
             script: definition.script,
             updated_at: now,
             ..task.clone()
@@ -272,6 +277,7 @@ fn changed_definition(task: &ScheduledTask, changes: &ScheduledTaskChanges) -> D
             .schedule
             .clone()
             .unwrap_or_else(|| task.schedule.clone()),
+        catch_up_hours: changes.catch_up_hours.unwrap_or(task.catch_up_hours),
         script: changes
             .script
             .clone()
@@ -364,11 +370,13 @@ struct Definition {
     launch: ScheduledTaskLaunch,
     prompt: String,
     schedule: Schedule,
+    catch_up_hours: u32,
     script: Option<ScheduledTaskScript>,
 }
 
 /// `definition` as it is stored, or the refusal: a blank prompt, a schedule that is not well
-/// formed (a one-off time not after `now` only when `check_once`), a script step that is not well
+/// formed (a one-off time not after `now` only when `check_once`), a catch-up window that is not
+/// one of [`CATCH_UP_HOURS`] (`unreadable_request`, a shape no client sends), a script step that is not well
 /// formed ([`checked_script`]), a project of another console, and whatever `open_session` would
 /// refuse the launch settings for. The prompt is required unless the script's condition is
 /// `never`, which starts no session. The prompt and title are trimmed, a weekly schedule's days
@@ -388,8 +396,18 @@ async fn checked_definition(
         mut launch,
         prompt,
         schedule,
+        catch_up_hours,
         script,
     } = definition;
+    if !CATCH_UP_HOURS.contains(&catch_up_hours) {
+        return Err(CodedError::raised(
+            error_code::UNREADABLE_REQUEST,
+            format!(
+                "the catch-up window of {catch_up_hours} hours is not one of {CATCH_UP_HOURS:?}"
+            ),
+            &[],
+        ));
+    }
     let script = script.map(checked_script).transpose()?;
     let prompt = if script
         .as_ref()
@@ -454,6 +472,7 @@ async fn checked_definition(
         launch,
         prompt,
         schedule,
+        catch_up_hours,
         script,
     })
 }
@@ -490,7 +509,8 @@ fn checked_script(mut script: ScheduledTaskScript) -> Result<ScheduledTaskScript
     Ok(script)
 }
 
-/// `schedule` as stored, or the refusal: an hour, minute or day of the month out of range
+/// `schedule` as stored, or the refusal: an hour, minute, month or day out of range (a yearly
+/// schedule's day past the end of its month included)
 /// (`unreadable_request`, a shape no client sends), a weekly schedule with no day
 /// (`field_required`, `days`), and, when `check_once`, a one-off time not after `now`
 /// (`scheduled_time_passed`).
@@ -524,6 +544,18 @@ fn checked_schedule(schedule: Schedule, check_once: bool, now: i64) -> Result<Sc
         }
         Schedule::Monthly { day, time } => {
             if !(1..=31).contains(&day) {
+                return Err(out_of_range("day"));
+            }
+            check_time(&time)?;
+            Ok(schedule)
+        }
+        Schedule::Yearly { month, day, time } => {
+            if !(1..=12).contains(&month) {
+                return Err(out_of_range("month"));
+            }
+            // 2024 is a leap year, so it holds 29 February; no other year's month is longer.
+            let longest = jiff::civil::date(2024, month as i8, 1).days_in_month() as u8;
+            if !(1..=longest).contains(&day) {
                 return Err(out_of_range("day"));
             }
             check_time(&time)?;

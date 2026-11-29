@@ -12,6 +12,7 @@ export interface TaskSave {
   schedule?: Schedule;
   enabled?: boolean;
   autoArchive?: boolean;
+  catchUpHours?: number;
   /** The script step, `null` where it is removed. */
   script?: ScheduledTaskScript | null;
 }
@@ -22,9 +23,10 @@ const PART_FIELDS: { [Part in keyof TaskSave]-?: (keyof TaskFields)[] } = {
   target: ["consoleId", "projectId"],
   launch: ["name", "boundTo"],
   prompt: ["prompt"],
-  schedule: ["kind", "runAt", "minute", "day", "time", "days"],
+  schedule: ["kind", "runAt", "minute", "month", "day", "time", "days"],
   enabled: ["enabled"],
   autoArchive: ["autoArchive"],
+  catchUpHours: ["catchUpHours"],
   script: ["scriptKind", "scriptText", "scriptPath", "scriptArgs", "scriptCondition", "scriptTimeout", "scriptTimeoutUnit"],
 };
 
@@ -37,7 +39,7 @@ export function fieldsSaved(fields: TaskFields, save: TaskSave): Partial<TaskFie
 /** `task` as it is once the parts `save` holds are stored over it. */
 export function withSave(task: ScheduledTask, save: TaskSave | undefined): ScheduledTask {
   if (!save) return task;
-  const { target, launch, prompt, schedule, enabled, autoArchive, script } = save;
+  const { target, launch, prompt, schedule, enabled, autoArchive, catchUpHours, script } = save;
   return {
     ...task,
     ...(target?.console_id !== undefined && { console_id: target.console_id }),
@@ -47,6 +49,7 @@ export function withSave(task: ScheduledTask, save: TaskSave | undefined): Sched
     ...(schedule && { schedule }),
     ...(enabled !== undefined && { enabled }),
     ...(autoArchive !== undefined && { auto_archive: autoArchive }),
+    ...(catchUpHours !== undefined && { catch_up_hours: catchUpHours }),
     ...(script !== undefined && { script }),
   };
 }
