@@ -37,8 +37,8 @@ it("keeps the advice to log in for a provider with a login flow", () => {
 
 it("words a provider without a sign-in hint of its own by a sentence that names no agent and no command", () => {
   const container = mount(accountRefusalMessage("accountChoice.signedOut.description", "Work", { providers: [UNPRESENTED_PROVIDER, ...TEST_PROVIDERS].map((provider) => provider.id === "unpresented_agent" ? { ...provider, capabilities: { ...provider.capabilities, login_flow: false } } : provider), agent: "unpresented_agent", dir: "/home/dev/.unpresented" }));
-  expect(container.textContent).toBe("Account Work is not logged in, so a session cannot use it. Octoboard cannot log in this agent's accounts. In the environment where sessions run, log in with the agent's own CLI, using /home/dev/.unpresented as its configuration directory.");
-  expect(chipsOf(container).map((chip) => chip.textContent)).toEqual(["Work", "Octoboard", "/home/dev/.unpresented"]);
+  expect(container.textContent).toBe("Account Work is not logged in, so a session cannot use it. The app cannot log in this agent's accounts. In the environment where sessions run, log in with the agent's own CLI, using /home/dev/.unpresented as its configuration directory.");
+  expect(chipsOf(container).map((chip) => chip.textContent)).toEqual(["Work", "/home/dev/.unpresented"]);
 });
 
 it("keeps the advice to log in where the provider has no login flow but the account's directory is not known, since the hint names it", () => {

@@ -96,7 +96,7 @@ What follows the current language:
   as written (see "Language and direction in a page" in `docs/product/report-page-components.md`);
 - the UI components' own built-in text and formatting;
 - in the macOS application, the application menu: every item Octoboard defines in it — the Octoboard menu's About,
-  Settings…, Services, Hide, Hide Others, Show All and Quit, and the Edit, View, Remote and Window menus with their
+  Settings…, Services, Hide, Hide Others, Show All, Restart App and Quit, and the Edit, View, Remote and Window menus with their
   items — and the Remote items of the Dock icon's menu; in the Windows application, the Remote items of every window's
   system menu and of the taskbar's jump list (see "Where remote daemons are reached from" in
   `docs/product/remote-daemons.md`). These are the application's, so they are worded in the main window's language,
@@ -106,7 +106,7 @@ What follows the current language:
   are not Octoboard's and do not follow the language; they are currently shown in English;
 - in the desktop application, the menu bar icon's menu (the notification-area icon's flyout on Windows): its group
   headings, its session lines' wording, its quota submenus' titles and lines, the local daemon's tab, the update entry,
-  Open, Disconnect and Quit (see "The icon's menu" in `docs/product/menu-bar-icon.md`). Like the application menu, the
+  Open, Disconnect, Restart and Quit (see "The icon's menu" in `docs/product/menu-bar-icon.md`). Like the application menu, the
   whole of it is worded in the main window's language, a remote daemon's tab included, is relabelled at once on a change
   of that language and is English until the main window's UI has loaded. The icon's accessible name — on Windows its
   tooltip — follows the language too (see "The icon's look" and "The notification-area icon on Windows" in

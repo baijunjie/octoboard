@@ -203,7 +203,7 @@ export const remoteAccessScenarios: Scenario[] = [
     category: "normal",
     title: "Access on macOS, both serving",
     description:
-      "The Access section of the Mac application with both switches on, under its lead, in three groups. This computer's browser: the Allow browser access switch, on; the Browser port row (Port 3369, Change port); the Local address field, its address with Open in browser and Copy icon buttons at the field's end. Other computers: Remote Login, with its On badge, since the Mac's SSH server is running and the way in logs in through it, above a strip of two tabs, the Octoboard app tab (selected) and Browser (the next scenario); the app tab holds the Allow remote access switch, on, and the connection details, whose short description names the Add remote daemon button and the Connection details field as chips, as one line of text with Copy connection details and, beneath it, their QR code on a white square (it stays black on white in the dark theme). Key: Rotate key, whose description says the key is shared by browser and remote access. The page is long: Other computers and Key are below the fold of a short window.",
+      "The Access section of the Mac application with both switches on, under its lead, in three groups. This computer's browser: the Allow browser access switch, on; the Browser port row (Port 3369, Change port); the Local address field, its address with Open in browser and Copy icon buttons at the field's end. Other computers: Remote Login, with its On badge, since the Mac's SSH server is running and the way in logs in through it, above a strip of two tabs, the App tab (selected) and Browser (the next scenario); the App tab holds the Allow remote access switch, on, and the connection details, whose short description names the Add remote daemon button and the Connection details field as chips, as one line of text with Copy connection details and, beneath it, their QR code on a white square (it stays black on white in the dark theme). Key: Rotate key, whose description says the key is shared by browser and remote access. The page is long: Other computers and Key are below the fold of a short window.",
     state: macServing,
     host: MAC_HOST,
     desktopApp: true,
@@ -244,7 +244,7 @@ export const remoteAccessScenarios: Scenario[] = [
     category: "normal",
     title: "Access on macOS, both off, Remote Login off",
     description:
-      "Both switches off: This computer's browser has the Allow browser access switch, off, and the Browser port row. In Other computers, Remote Login has no On badge but says it is off and where to switch it on, with an Open System Settings button; below it the tab strip, the Octoboard app tab selected and holding only the Allow remote access switch, off, which says that once it is on another computer's app can use the app through an SSH connection to this one. No connection details, and there is no Key group, as nothing serves.",
+      "Both switches off: This computer's browser has the Allow browser access switch, off, and the Browser port row. In Other computers, Remote Login has no On badge but says it is off and where to switch it on, with an Open System Settings button; below it the tab strip, the App tab selected and holding only the Allow remote access switch, off, which says that once it is on another computer's app can use the app through an SSH connection to this one. No connection details, and there is no Key group, as nothing serves.",
     state: macOff,
     host: MAC_HOST,
     desktopApp: true,
@@ -257,7 +257,7 @@ export const remoteAccessScenarios: Scenario[] = [
     category: "normal",
     title: "Access on Windows, both serving",
     description:
-      "The section of the Windows application with both switches on, laid out as on macOS but in Windows' words: in Other computers OpenSSH Server comes first, which is not running, so its row says where to add and start it, with an Open Settings button in place of the On badge, above the tab strip with the Octoboard app tab selected.",
+      "The section of the Windows application with both switches on, laid out as on macOS but in Windows' words: in Other computers OpenSSH Server comes first, which is not running, so its row says where to add and start it, with an Open Settings button in place of the On badge, above the tab strip with the App tab selected.",
     state: windowsServing,
     host: WINDOWS_HOST,
     desktopApp: true,
@@ -285,7 +285,7 @@ export const remoteAccessScenarios: Scenario[] = [
     category: "normal",
     title: "Allow remote access, asking first",
     description:
-      "Turning Allow remote access on, in the Octoboard app tab, opens a destructive confirmation, titled Allow remote access?, with three paragraphs: what whoever has the address can do, that the key lasts until it is rotated, and that another computer logs in over SSH. It says nothing of the browser port, which Allow browser access is for. The switch stays off behind it until Allow is chosen.",
+      "Turning Allow remote access on, in the App tab, opens a destructive confirmation, titled Allow remote access?, with three paragraphs: what whoever has the address can do, that the key lasts until it is rotated, and that another computer logs in over SSH. It says nothing of the browser port, which Allow browser access is for. The switch stays off behind it until Allow is chosen.",
     state: windowsOff,
     host: WINDOWS_HOST,
     desktopApp: true,
@@ -323,7 +323,7 @@ export const remoteAccessScenarios: Scenario[] = [
     category: "exceptional",
     title: "Remote access on, the named pipe could not be opened",
     description:
-      "Allow remote access is on but the daemon could not serve another computer's app: in the Octoboard app tab of Other computers an error alert under the switch, titled Remote access is on, but this computer cannot be reached, says the named pipe could not be opened, with the system's own words (os error 5) behind its Details button. There are no connection details and no Key group; This computer's browser, above, is unaffected (switch off, Browser port). Every other failure reason (the socket, the key) is the same alert with its own sentence.",
+      "Allow remote access is on but the daemon could not serve another computer's app: in the App tab of Other computers an error alert under the switch, titled Remote access is on, but this computer cannot be reached, says the named pipe could not be opened, with the system's own words (os error 5) behind its Details button. There are no connection details and no Key group; This computer's browser, above, is unaffected (switch off, Browser port). Every other failure reason (the socket, the key) is the same alert with its own sentence.",
     state: windowsPipeFailed,
     host: WINDOWS_HOST,
     desktopApp: true,

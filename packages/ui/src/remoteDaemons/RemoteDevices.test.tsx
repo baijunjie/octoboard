@@ -482,7 +482,7 @@ it("says the application has to be running where the daemon is the desktop appli
   await type(firstInput(modal()!), "pw");
   await press(modal()!, "Connect");
   expect(modal()!.textContent).toContain("is not running on");
-  expect(modal()!.textContent).toContain("Open Octoboard on that computer");
+  expect(modal()!.textContent).toContain("Open the app on that computer");
   expect(buttonNamed(modal()!, "Start daemon")).toBeUndefined();
   connect.mockResolvedValueOnce({ outcome: "opened" });
   await press(modal()!, "Try again");

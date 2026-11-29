@@ -28,9 +28,9 @@ describe("the Codex notices of a launch that left something out", () => {
 
   it("words each in every language with the placeholders its code supplies", () => {
     for (const [language, messages] of Object.entries(codex.messages)) {
-      expect(placeholders(messages[hooks]), `${language} hooks`).toEqual(["appName", "codex"]);
-      expect(placeholders(messages[setting]), `${language} setting`).toEqual(["appName", "codex", "key"]);
-      expect(placeholders(messages[permissions]), `${language} permissions`).toEqual(["appName", "codex", "key"]);
+      expect(placeholders(messages[hooks]), `${language} hooks`).toEqual(["codex"]);
+      expect(placeholders(messages[setting]), `${language} setting`).toEqual(["codex", "key"]);
+      expect(placeholders(messages[permissions]), `${language} permissions`).toEqual(["codex", "key"]);
     }
   });
 

@@ -178,7 +178,7 @@ A row's switch whose value the daemon holds saves when it is turned, on its own:
 start**, **Prevent sleep** and **Close idle terminals when closing the panel**; in Git, **Automatically pull
 repositories**, **Squash commits before delivery**, **Rebase before delivery** and **Revert gate**; in Agent accounts,
 **Automatically select an account**, **Automatically switch accounts at the usage limit** and **Start usage windows
-automatically**; the seven of Agent behavior; in Memory, **Let sessions share Octoboard's memory**; the four of Notifications' Sessions and Scheduled tasks groups; in Cleanup, **Automatically delete archived sessions whose conversation
+automatically**; the seven of Agent behavior; in Memory, **Let sessions share the app's memory**; the four of Notifications' Sessions and Scheduled tasks groups; in Cleanup, **Automatically delete archived sessions whose conversation
 is gone**; and, in a browser open on a daemon that updates itself, Updates' **Check for updates automatically**. The
 switch always shows the value the daemon has stored, which every window shares: it moves when that value changes, not
 on the press itself. Once a press has sent a save, further presses are ignored until the stored value shows
@@ -268,7 +268,7 @@ settings tools, though a console session reads some of them (see "Who reads and 
 
 ## Memory
 
-Two rows, without group headings: **Let sessions share Octoboard's memory**, the switch that turns Octoboard's memory on
+Two rows, without group headings: **Let sessions share the app's memory**, the switch that turns Octoboard's memory on
 for sessions launched afterwards, and **Memory of removed projects**, with the number of folders whose memory is left
 behind and a **Manage** button that lists them for deletion. The rows and the Manage dialog are in "The Memory section
 of Settings" in `docs/product/memory.md`. A console session can read and change the switch; nothing of the section
@@ -299,7 +299,7 @@ section shows and what each row offers are in `docs/product/macos-privacy-permis
 In the main window of the macOS and Windows applications, in three groups by where it is used. This computer's
 browser, where the application's daemon serves the browser at a port of its own: whether a browser may open it at that
 port (Allow browser access, with the port), and, while it is open, the address for a browser on this computer. Other
-computers: whether the computer's SSH server is on, then, in two tabs where there is a browser port, the Octoboard app tab (whether the
+computers: whether the computer's SSH server is on, then, in two tabs where there is a browser port, the App tab (whether the
 application's own daemon may be reached from another computer's application over SSH, Allow remote access, and, while it is,
 the connection details with their QR code) and the Browser tab (the SSH steps for a browser on another computer). Key: the rotation of the one key
 both ways in share. What the section shows, and what each row does, are in `docs/product/remote-access-settings.md`.

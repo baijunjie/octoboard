@@ -79,13 +79,13 @@ description says to open the address in a browser on this computer and that the 
 
 The SSH server comes first, above the tabs, since both ways in from another computer log in over it. Under it, where
 the daemon has a browser port, two tabs, one per way in, in the underline strip every Settings page's tabs take (see
-"Settings pages" in `docs/conventions/ui-standard.md`): **Octoboard app**, selected to begin with, and
+"Settings pages" in `docs/conventions/ui-standard.md`): **App**, selected to begin with, and
 **Browser**. The tab chosen is not remembered when Settings is opened again. Where the daemon has no browser port there
 are no tabs, just the application's rows. A search in Settings that finds rows in one tab only shows that tab, whichever
 was selected, and the other tab cannot be chosen until the search is over or finds something in both; while it finds
 only the SSH server or rows of other groups, there are no tabs.
 
-The **Octoboard app** tab holds the Allow remote access switch, why remote access could not be served (while it could
+The **App** tab holds the Allow remote access switch, why remote access could not be served (while it could
 not), and, while remote access serves, the connection details. The **Browser** tab holds the steps for a browser on
 another computer, or the line to turn browser access on (see "The Browser tab").
 

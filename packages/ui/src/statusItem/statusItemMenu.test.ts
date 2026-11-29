@@ -23,8 +23,9 @@ const MINUTE = 60_000;
 
 const NO_QUOTA: StatusItemQuotaSource = { language: "en", now: NOW, accounts: [], addedAgents: null, agentAvailability: new Map(), accountQuotas: [], providers: TEST_PROVIDERS };
 
-const menuOf = (sessions: Session[], quota: StatusItemQuotaSource = NO_QUOTA, queuedSwitches: ReadonlySet<string> = new Set()) =>
+const menuOf = (sessions: Session[], quota: StatusItemQuotaSource = NO_QUOTA, queuedSwitches: ReadonlySet<string> = new Set(), os?: "macos" | "windows" | "linux") =>
   buildStatusItemMenu(t, {
+    os,
     quota,
     consoles,
     projects,
@@ -41,7 +42,7 @@ const inProject = (id: string, status: SessionStatus, title = id, terminal_title
 
 describe("statusItemAppLabels", () => {
   it("names this computer in the words of the system the window runs on", () => {
-    expect(statusItemAppLabels(t, "macos")).toEqual({ this_computer: "This Mac", open_in_browser: "Open in browser" });
+    expect(statusItemAppLabels(t, "macos")).toEqual({ this_computer: "This Mac", open_in_browser: "Open in Browser" });
     expect(statusItemAppLabels(t, "windows").this_computer).toBe("This PC");
     expect(statusItemAppLabels(t).this_computer).toBe("This Mac");
   });
@@ -82,10 +83,10 @@ describe("buildStatusItemMenu", () => {
     ];
     const menu = menuOf([...hidden, inProject("i", "idle"), done, inProject("h", "waiting_user"), sessionOf("p", "c", "p", "p", "idle", { paused: true })]);
     expect(menu.sections.map((section) => [section.heading, section.icon, section.items.map((item) => [item.session, item.icon])])).toEqual([
-      ["Waiting for you (1)", "status:waiting_user", [["h", "agent:claude"]]],
+      ["Waiting for You (1)", "status:waiting_user", [["h", "agent:claude"]]],
       ["Paused (1)", "status:paused", [["p", "agent:claude"]]],
       ["Done (1)", "status:done", [["d", "agent:codex"]]],
-      ["Awaiting instructions (1)", "status:idle", [["i", "agent:claude"]]],
+      ["Awaiting Instructions (1)", "status:idle", [["i", "agent:claude"]]],
     ]);
     expect(menuOf(hidden).sections).toEqual([{ heading: "No sessions to show", items: [] }]);
     expect([...iconKeysOf(menu)]).not.toContain("status:working");
@@ -140,9 +141,30 @@ describe("buildStatusItemMenu", () => {
   it("names the first ten of a longer section and sums up the rest in a line that cannot be chosen", () => {
     const many = Array.from({ length: MAX_PER_SECTION + 3 }, (_, i) => inProject(`s${i}`, "waiting_user"));
     const [section] = menuOf(many).sections;
-    expect(section.heading).toBe(`Waiting for you (${many.length})`);
+    expect(section.heading).toBe(`Waiting for You (${many.length})`);
     expect(section.items).toHaveLength(MAX_PER_SECTION + 1);
     expect(section.items.at(-1)).toEqual({ label: "3 more…" });
+  });
+});
+
+describe("buildStatusItemMenu footer labels", () => {
+  it("words the macOS menu in Title Case, with Restart App beside Quit", () => {
+    const menu = menuOf([]);
+    expect(menu.restart).toBe("Restart App");
+    expect([menu.open, menu.quit]).toEqual(["Open Board", "Quit Completely"]);
+    expect(menu.app.open_in_browser).toBe("Open in Browser");
+    expect(menu.restart).not.toBe(menu.quit);
+  });
+
+  it("words the Windows flyout and the Linux popup in sentence case", () => {
+    for (const os of ["windows", "linux"] as const) {
+      const menu = menuOf([], NO_QUOTA, new Set(), os);
+      expect([menu.open, menu.restart, menu.quit]).toEqual(["Open board", "Restart app", "Quit completely"]);
+      expect(menu.app.open_in_browser).toBe("Open in browser");
+    }
+    const waiting = [inProject("h", "waiting_user")];
+    expect(menuOf(waiting, NO_QUOTA, new Set(), "windows").sections[0].heading).toBe("Waiting for you (1)");
+    expect(menuOf(waiting, NO_QUOTA, new Set(), "macos").sections[0].heading).toBe("Waiting for You (1)");
   });
 });
 
@@ -246,12 +268,12 @@ describe("buildStatusItemMenu quota submenus", () => {
 
   it("has one submenu per available agent, in the agents' usual order", () => {
     const menu = menuOf([], source({ agentAvailability: available("grok", "claude") }));
-    expect(menu.submenus.map((submenu) => submenu.title)).toEqual(["\u2068Claude\u2069 usage", "\u2068Grok\u2069 usage"]);
+    expect(menu.submenus.map((submenu) => submenu.title)).toEqual(["\u2068Claude\u2069 Usage", "\u2068Grok\u2069 Usage"]);
   });
 
   it("has a submenu only for added agents, in the order they were added", () => {
     const menu = menuOf([], source({ addedAgents: ["grok", "claude"], agentAvailability: available("claude", "codex", "grok") }));
-    expect(menu.submenus.map((submenu) => submenu.title)).toEqual(["\u2068Grok\u2069 usage", "\u2068Claude\u2069 usage"]);
+    expect(menu.submenus.map((submenu) => submenu.title)).toEqual(["\u2068Grok\u2069 Usage", "\u2068Claude\u2069 Usage"]);
     expect(menuOf([], source({ addedAgents: [], agentAvailability: available("claude") })).submenus).toEqual([]);
   });
 
@@ -260,7 +282,7 @@ describe("buildStatusItemMenu quota submenus", () => {
       agentAvailability: available("claude", "test_agent"),
       accountQuotas: [quotaOf("claude", null), quotaOf("test_agent", null, { plan: null, windows: [], email: "dev@example.com" })],
     }));
-    expect(menu.submenus.map((submenu) => submenu.title)).toEqual(["\u2068Claude\u2069 usage"]);
+    expect(menu.submenus.map((submenu) => submenu.title)).toEqual(["\u2068Claude\u2069 Usage"]);
     expect(menuOf([], source({ addedAgents: ["test_agent"], agentAvailability: available("test_agent") })).submenus).toEqual([]);
   });
 
@@ -293,7 +315,7 @@ describe("buildStatusItemMenu quota submenus", () => {
 
   it("still leaves out an added agent that is not available", () => {
     const menu = menuOf([], source({ addedAgents: ["codex", "claude"], agentAvailability: available("claude") }));
-    expect(menu.submenus.map((submenu) => submenu.title)).toEqual(["\u2068Claude\u2069 usage"]);
+    expect(menu.submenus.map((submenu) => submenu.title)).toEqual(["\u2068Claude\u2069 Usage"]);
   });
 
   it("names each submenu's mark by the key a session line of that agent uses", () => {

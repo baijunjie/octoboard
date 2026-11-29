@@ -104,7 +104,7 @@ describe("the Antigravity CLI presentation module", () => {
       }
       // The message names the version that takes the option; the remedy names the agent alone.
       expect(placeholders(messages[flagRemedy]), `${language} flag remedy`).toEqual(["agent"]);
-      expect(placeholders(messages[flag]), `${language} flag message`).toEqual(["agent", "appName", "version"]);
+      expect(placeholders(messages[flag]), `${language} flag message`).toEqual(["agent", "version"]);
       expect(placeholders(messages[unusable]), `${language} unusable message`).toEqual(["agent", "path"]);
       expect(placeholders(messages[unusableRemedy]), `${language} unusable remedy`).toEqual([]);
       // The message names the agent alone; the remedy names the command to run and nothing else.
@@ -118,7 +118,7 @@ describe("the Antigravity CLI presentation module", () => {
     }
     // Each states the cause only: it is the reason inside the notice that the session started as in a plain terminal,
     // so none says that the session was not launched.
-    expect(antigravity.messages.en[flag]).toBe("This version of {agent} does not take the option {appName} launches it with. Version {version} takes it.");
+    expect(antigravity.messages.en[flag]).toBe("This version of {agent} does not take the option the app launches it with. Version {version} takes it.");
     expect(antigravity.messages.en[unusable]).toBe("The {agent} file {path} cannot be used.");
   });
 
@@ -128,7 +128,7 @@ describe("the Antigravity CLI presentation module", () => {
     const settingNotTaken = "provider.antigravity.launch_setting_not_taken";
     expect(antigravity.codes[settingNotTaken]).toEqual({ origin: "daemon", codeParams: ["setting"], uiParams: { agent: "Antigravity CLI" } });
     for (const [language, messages] of Object.entries(antigravity.messages)) {
-      expect(placeholders(messages[settingNotTaken]), language).toEqual(["agent", "appName", "appName", "appName", "setting"]);
+      expect(placeholders(messages[settingNotTaken]), language).toEqual(["agent", "setting"]);
       expect(Object.keys(messages), language).not.toContain(`${settingNotTaken}.remedy`);
     }
   });
@@ -213,12 +213,12 @@ describe("the Antigravity CLI presentation module", () => {
     expect("settingReferences" in antigravity).toBe(false);
     for (const [language, messages] of Object.entries(antigravity.messages)) {
       const note = messages["provider.antigravity.sessionNote"];
-      expect(placeholders(note), language).toEqual(["agent", "appName", "command", "ruleFile"]);
+      expect(placeholders(note), language).toEqual(["agent", "command", "ruleFile"]);
       expect(note, language).toContain("MCP");
       expect(placeholders(messages["provider.antigravity.setting.approval_mode.helpCustom"]), language).toEqual(["agent"]);
     }
     expect(antigravity.messages.en["provider.antigravity.sessionNote"]).toBe(
-      "Changes made inside a session of {agent} to its hooks, MCP servers, plugin choices or {ruleFile} are lost when the session ends. To keep such a change, run {command} directly, outside {appName}, and make it there.",
+      "Changes made inside a session of {agent} to its hooks, MCP servers, plugin choices or {ruleFile} are lost when the session ends. To keep such a change, run {command} directly, outside the app, and make it there.",
     );
   });
 

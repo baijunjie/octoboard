@@ -376,8 +376,8 @@ A quit from the window — a confirmed one, or one that asks nothing — takes b
 down, so a daemon that ends in between still leaves the quit behind. A daemon that finds the application gone after the
 note makes its ordinary stop: every session's process ended and every one of those sessions left *interrupted*, its
 preview frozen, as a confirmed quit leaves them. A daemon that finds the application gone with no note makes a planned
-stop instead (see "Crashes and forced termination" below). The restart into an update writes neither the record nor the
-note (see "Restarting" below). A note the daemon reads while a planned stop is asked for or under way does not wait for
+stop instead (see "Crashes and forced termination" below). A restart writes neither the record nor the note (see
+"Restarting" below). A note the daemon reads while a planned stop is asked for or under way does not wait for
 the application to be gone: it asks for the ordinary stop at once, which takes the place of the planned stop or cuts it
 short (see "An ordinary stop during a planned stop" in `docs/product/planned-restart-and-planned-stop.md`), and a
 planned stop asked for after the note is made ordinary too. It is the one word that reaches a daemon in a planned stop
@@ -410,7 +410,7 @@ on (see "Resuming the interrupted sessions at start" in `docs/product/archiving-
   and forced termination" below); the application passes the system's end of the session on to it, with the same stop
   within about **4 seconds**, as far as the time the system allows. It installs no downloaded update, which is offered
   again after the next start (see "Downloading and installing" in `docs/product/in-app-updates.md`).
-- **During a restart into an update** the end of the session wins, and the stop is still ordinary. The application
+- **During a restart** the end of the session wins, and the stop is still ordinary. The application
   leaves the quit record and writes the quit note, which a restart otherwise never does, so the daemon's stop is made
   ordinary whether its planned stop is asked for, under way or still to be asked for (see "An ordinary stop during a
   planned stop" in `docs/product/planned-restart-and-planned-stop.md`). It does not wait for the planned stop: within
@@ -422,17 +422,20 @@ on (see "Resuming the interrupted sessions at start" in `docs/product/archiving-
 ### Restarting
 
 Octoboard restarts itself to apply an installed update after an installation the user started succeeds, or when the
-user presses **Restart now** (see "Restarting to apply an update" in `docs/product/in-app-updates.md`), and when the user presses **Restart** where its daemon failed
-(see "Restarting from a daemon failure" below, which says what such a restart does differently). **A restart is no quit: it hands every session and shell terminal
+user presses **Restart now** (see "Restarting to apply an update" in `docs/product/in-app-updates.md`), when the user presses **Restart** where its daemon failed
+(see "Restarting from a daemon failure" below, which says what such a restart does differently), and when the user
+chooses **Restart App**, with or without an update (see "Restart App" below).
+**A restart is no quit: it hands every session and shell terminal
 over to the new version**, which takes them over running, with their screens exactly as they were wherever the saved
 screen can reproduce them (see "The screen of a terminal handed over" in `docs/product/process-holders.md`). No session
 is interrupted, no preview is frozen, and nothing a session started is stopped.
 
 - **Changes not saved come first.** While a page form holds changes not saved, a restart first asks whether to discard
-  them, as a quit does (see "Quitting" above); Keep editing ends the restart there, the update staying installed.
+  them, as a quit does (see "Quitting" above); Keep editing ends the restart there, an installed update staying installed.
 - **What it would not carry over.** Before every restart, the window asks the daemon which running sessions and shell
   terminals the new version would not take over, giving it the update's holder floor and the update's version (see
-  "Where updates come from" in `docs/product/in-app-updates.md`): the new version takes over the process holders whose
+  "Where updates come from" in `docs/product/in-app-updates.md`; for Restart App, those of the version it relaunches
+  into): the new version takes over the process holders whose
   version lies from the floor up to its own, both included. Not carried over are those whose holder's version lies
   outside that range or is not known, and those whose terminal runs in no holder (see "Holders of other builds" and
   "When holders cannot be set up" in `docs/product/process-holders.md`). The shell terminals of a holder the daemon
@@ -446,7 +449,7 @@ is interrupted, no preview is frozen, and nothing a session started is stopped.
   terminal that cannot be reached. A listed shell terminal at its prompt does not ask by itself, but ends all the same.
   An answer that lists nothing restarts at once, asking nothing.
 - **The confirmation** is titled as a restart and its confirming button reads Restart; **Later** leaves everything
-  running and the update installed, with no automatic retry. It names the sessions it would interrupt by title, up to
+  running and an installed update installed, with no automatic retry. It names the sessions it would interrupt by title, up to
   five, or four followed by "and N more" past five;
   listed sessions the window cannot name are counted in "and N more", and when it can name none its message states how
   many sessions restarting interrupts. Its message says that restarting interrupts those sessions, each resumable after
@@ -492,6 +495,35 @@ is interrupted, no preview is frozen, and nothing a session started is stopped.
 - If the application cannot restart, an error alert titled "Could not restart" says Octoboard kept running instead of
   relaunching and asks the user to quit it and open it again. It is treated as an unexpected failure, as a failed quit
   is.
+
+### Restart App
+
+**Restart App** restarts the desktop application on request, whether or not an update is waiting. The macOS application
+offers it in the application menu's Octoboard menu, directly above Quit, and in the menu bar icon's menu above its quit
+entry; the Windows application, which has no application menu, offers it only in the notification-area icon's flyout,
+above its quit entry (see "Restarting the app" in `docs/product/menu-bar-icon.md`). It is the restart above, not a quit:
+the daemon makes its planned stop, every session and shell terminal the relaunched version takes over keeps running,
+and no quit record or quit note is left (see "The quit note" above). Like a quit, it is the main window's and the local
+daemon's, whichever window or tab it is chosen from, and remote windows are disconnected and brought back by the new
+launch.
+
+- **The version it relaunches into** is this build's, unless an update is installed and waiting for a restart (see
+  "Installed, waiting for a restart" in `docs/product/in-app-updates.md`); then it is that update's, and the update is
+  applied, as with any restart. The window asks the daemon what would not be carried over into that version's range: this
+  build's own holder floor and version, or the installed update's. An installed update whose floor or version this
+  window does not know leaves the daemon unable to tell, and the restart asks as with no answer, about everything
+  running.
+- **While the window answers**, it takes the steps in "Restarting" above, bringing the window forward to ask: changes
+  not saved first, then the check of what would not be carried over, a confirmation only when something would be
+  interrupted, and otherwise the restart at once, asking nothing.
+- **When the window knows its daemon is gone** — it exited and is not started again (see "Starting up" above) — it asks
+  only about changes not saved and then restarts, as "Restarting from a daemon failure" below does.
+- **When the window cannot answer**, the application restarts by itself, asking nothing: at once while no window's UI
+  has loaded far enough to answer, and otherwise when Restart App is chosen again within **2 seconds** of one nothing
+  answered, as the quit's escape hatch does (see "Quitting when the window has stopped responding" below). Those 2
+  seconds are shared with the quit gestures: a quit and a Restart App right behind one another count as one gesture
+  repeated. The window then asks the daemon for no planned stop, and the application sends a daemon still running the
+  planned-stop request itself after 2 seconds, as in "Restarting from a daemon failure" below.
 
 ### Restarting from a daemon failure
 

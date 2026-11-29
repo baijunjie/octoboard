@@ -23,31 +23,26 @@ const permissionKeys = (catalog) => Object.keys(catalog).filter((key) => /^NS\w+
 
 /** Generates macOS bundle resources before Tauri builds or launches. Permission prompts use the bundle's language,
  * independently of the language selected inside the application. */
-export function generateNativeLocalizations({ appName, catalogs, outputDir, basePlist, infoPlistPath = path.join(outputDir, "Info.plist") }) {
+export function generateNativeLocalizations({ catalogs, outputDir, basePlist, infoPlistPath = path.join(outputDir, "Info.plist") }) {
   const keys = permissionKeys(catalogs.en);
   if (keys.length === 0) throw new Error("Invalid native permission keys");
-  const render = (text) => {
-    if (typeof text !== "string" || !text.includes("{appName}") || /\{(?!appName\})/.test(text)) throw new Error("Invalid native permission template");
-    return text.replaceAll("{appName}", () => appName);
-  };
   for (const [language, catalog] of Object.entries(catalogs)) {
     if (JSON.stringify(permissionKeys(catalog)) !== JSON.stringify(keys)) throw new Error(`Native permission keys differ for ${language}`);
-    for (const key of keys) render(catalog[key]);
+    for (const key of keys) if (typeof catalog[key] !== "string" || catalog[key].includes("{")) throw new Error("Invalid native permission template");
   }
   for (const [language, catalog] of Object.entries(catalogs)) {
     const directory = path.join(outputDir, `${appleLocalization(language)}.lproj`);
     mkdirSync(directory, { recursive: true });
-    const strings = keys.map((key) => `${JSON.stringify(key)} = ${JSON.stringify(render(catalog[key]))};`).join("\n");
+    const strings = keys.map((key) => `${JSON.stringify(key)} = ${JSON.stringify(catalog[key])};`).join("\n");
     writeFileSync(path.join(directory, "InfoPlist.strings"), `${strings}\n`);
   }
   // The base values also cover system languages without a native catalog.
-  const values = keys.map((key) => `  <key>${key}</key>\n  <string>${xml(render(catalogs.en[key]))}</string>`).join("\n");
+  const values = keys.map((key) => `  <key>${key}</key>\n  <string>${xml(catalogs.en[key])}</string>`).join("\n");
   writeFileSync(infoPlistPath, basePlist.replace("</dict>", `${values}\n</dict>`));
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
-  const { name } = json(path.join(desktopDir, "../../config/app.json"));
   const catalogDir = path.join(desktopDir, "src-tauri/localizations");
   const catalogs = Object.fromEntries(readdirSync(catalogDir).filter((file) => file.endsWith(".json")).sort().map((file) => [file.slice(0, -5), json(path.join(catalogDir, file))]));
-  generateNativeLocalizations({ appName: name, catalogs, outputDir: path.join(desktopDir, "src-tauri/generated-localizations"), basePlist: readFileSync(path.join(desktopDir, "src-tauri/Info.template.plist"), "utf8"), infoPlistPath: path.join(desktopDir, "src-tauri/Info.plist") });
+  generateNativeLocalizations({ catalogs, outputDir: path.join(desktopDir, "src-tauri/generated-localizations"), basePlist: readFileSync(path.join(desktopDir, "src-tauri/Info.template.plist"), "utf8"), infoPlistPath: path.join(desktopDir, "src-tauri/Info.plist") });
 }

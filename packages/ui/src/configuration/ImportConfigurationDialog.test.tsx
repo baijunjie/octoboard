@@ -235,11 +235,7 @@ it("keeps the dialog on the file step, with the daemon's reason, for a document 
       : reply(body);
   await reviewing({ reply: refuse });
   const acknowledgement = document.body.querySelector('[role="alertdialog"]')!;
-  expect(acknowledgement.textContent).toContain("This is not an Octoboard configuration file.");
-  const product = acknowledgement.querySelector("bdi")!;
-  expect(product.textContent).toBe("Octoboard");
-  expect(product.getAttribute("dir")).toBe("auto");
-  expect(product.textContent).not.toMatch(/[\u2066-\u2069]/);
+  expect(acknowledgement.textContent).toContain("This is not a configuration file from this app.");
   expect(text()).toContain("Choose an exported configuration file");
 });
 
@@ -1651,7 +1647,7 @@ it.each([
 
 it.each([
   { error: new ConfigurationFileError("io", "Permission denied (os error 13)"), remedy: "Make sure the file still exists and that Octoboard may read it" },
-  { error: new ConfigurationFileError("too_large"), remedy: "Choose a configuration file exported by a compatible Octoboard version" },
+  { error: new ConfigurationFileError("too_large"), remedy: "Choose a configuration file exported by a compatible version of the app" },
 ])("gives a file that could not be read a reading remedy, never one about writing: $remedy", async ({ error, remedy }) => {
   mountDialog((onClose) => <ImportConfigurationDialog onClose={onClose} />, reply, {
     save: vi.fn(),

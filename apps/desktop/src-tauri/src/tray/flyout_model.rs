@@ -26,7 +26,7 @@ pub struct FlyoutModel {
     /// What can be done with each tab's daemon (Open board, Disconnect), in the order of `tabs`,
     /// below the shared lines.
     pub(super) actions: Vec<Vec<FlyoutLine>>,
-    /// The lines every tab shows last: Quit completely.
+    /// The lines every tab shows last: Restart App and Quit completely.
     pub(super) footer: Vec<FlyoutLine>,
 }
 
@@ -113,10 +113,10 @@ impl FlyoutSubmenu {
 
 /// The flyout's content, from the lines `compose` laid out in `Layout::Tabs` for `tabs`. The
 /// application's own lines divide the menu: a tab's lines before the first of them (Check for
-/// updates) are its panel and after it its actions, that line is the shared one, and the next
-/// (Quit completely) is the footer. The application's separators are left out, the page drawing
-/// its own between the runs. Each line's pictures are taken from the menu its tab's window sent
-/// (`menus`, by window label), and the tabs' labels from `labels`.
+/// updates) are its panel and after it its actions, that line is the shared one, and the lines
+/// after it (Restart App, Quit completely) are the footer. The application's separators are left
+/// out, the page drawing its own between the runs. Each line's pictures are taken from the menu its
+/// tab's window sent (`menus`, by window label), and the tabs' labels from `labels`.
 pub(super) fn flyout_model(
     nodes: &[Node],
     tabs: &[Tab],
@@ -326,7 +326,7 @@ mod tests {
         );
         assert_eq!(
             format!("{:?}", model.footer),
-            "[Quit completely=tray:main:quit]"
+            "[Restart app=tray:main:restart, Quit completely=tray:main:quit]"
         );
     }
 
@@ -472,7 +472,7 @@ mod tests {
         );
         assert_eq!(
             format!("{:?}", model.footer),
-            "[Quit completely=tray:main:quit]"
+            "[Restart app=tray:main:restart, Quit completely=tray:main:quit]"
         );
     }
 }

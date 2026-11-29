@@ -278,10 +278,22 @@ it("ignores progress the shell sends after the install has settled", async () =>
 async function registerExit(answer: Promise<string | null>) {
   invoke.mockImplementation((command: string) => (command === "daemon_exit_detail" ? answer : Promise.resolve()));
   const onDaemonExited = vi.fn();
-  const undo = tauriPlatform().exit!.register({ onQuitRequested: () => {}, onDaemonExited });
+  const undo = tauriPlatform().exit!.register({ onQuitRequested: () => {}, onRestartRequested: () => {}, onDaemonExited });
   await vi.waitFor(() => expect(invoke).toHaveBeenCalledWith("daemon_exit_detail"));
   return { onDaemonExited, undo, emitExited: (detail: string) => listeners.get("daemon-exited")?.({ payload: detail }) };
 }
+
+it("tells the page apart a quit from a Restart App by the event the shell raises", async () => {
+  invoke.mockImplementation((command: string) => (command === "daemon_exit_detail" ? Promise.resolve(null) : Promise.resolve()));
+  const handlers = { onQuitRequested: vi.fn(), onRestartRequested: vi.fn(), onDaemonExited: vi.fn() };
+  tauriPlatform().exit!.register(handlers);
+  await vi.waitFor(() => expect(listeners.has("restart-requested")).toBe(true));
+  listeners.get("restart-requested")?.({ payload: null });
+  expect(handlers.onRestartRequested).toHaveBeenCalledOnce();
+  expect(handlers.onQuitRequested).not.toHaveBeenCalled();
+  listeners.get("exit-requested")?.({ payload: null });
+  expect(handlers.onQuitRequested).toHaveBeenCalledOnce();
+});
 
 it("reports a daemon end the shell gave up on before the page was listening", async () => {
   const { onDaemonExited } = await registerExit(Promise.resolve("restarted 3 times"));

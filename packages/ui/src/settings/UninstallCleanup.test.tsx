@@ -247,7 +247,7 @@ it("asks first, in one sentence saying what the cleanup does and one line saying
   expect(shell.clearAll).not.toHaveBeenCalled();
   const asked = dialog()!.textContent ?? "";
   expect(asked).toContain("Remove all before uninstalling");
-  expect(asked).toContain("this removes what the app’s features added outside its own folders and turns those features off.");
+  expect(asked).toContain("this removes what its features added outside the app’s own folders and turns those features off.");
   expect(asked).toContain("3 items will be removed");
   expect(asked).toContain("The app’s own data and the conversation history that sharing moved are kept.");
   // What the row already says is not said again.

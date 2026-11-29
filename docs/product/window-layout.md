@@ -99,7 +99,7 @@ in Settings, and a heading over those rows, take a single plain line instead of 
 pixel density or more and 1 px below that, in the faint colour of a panel card's hairline edge. This covers the lines
 between Settings' rows and around a section's leading rows, under a Settings group's heading while it is pinned, the
 Agent accounts table's lines (under its column headers, between its rows, under its strip of agent tabs and at the
-start of its pinned actions column), under the Access section's failure alert and its Octoboard app and Browser tabs, between the sections of a confirmation
+start of its pinned actions column), under the Access section's failure alert and its App and Browser tabs, between the sections of a confirmation
 that shows more than one, between the rows of the third-party licenses list and of the Add agent list, and in the
 configuration import's cards. Such a card is outlined by the same hairline, with rounded corners and no shadow; the
 lines between its rows and parts stop short of its sides by the card's padding, and its header and heading bands are

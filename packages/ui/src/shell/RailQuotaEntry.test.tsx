@@ -385,9 +385,7 @@ it("says no agent reports usage, not that none is added, when the agents added a
   openPanel(button);
   expect(tabs()).toEqual([]);
   expect(panel()!.textContent).toContain("No agent reports usage");
-  expect(panel()!.textContent).toContain("Octoboard does not read the usage of the agents that are added.");
-  // The application's name is a reference, not plain text.
-  expect([...panel()!.querySelectorAll("[data-inline-reference]")].map((chip) => chip.textContent)).toEqual(["Octoboard"]);
+  expect(panel()!.textContent).toContain("The app does not read the usage of the agents that are added.");
   expect(panel()!.textContent).not.toContain("No agent added");
   // No button of its own in the state; the footer still leads to the accounts.
   expect(panel()!.textContent).not.toContain("Add agent");

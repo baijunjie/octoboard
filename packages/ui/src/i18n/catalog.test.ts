@@ -69,6 +69,15 @@ it("never writes the product name into a catalog's key or message, which only `{
   expect(offending).toEqual([]);
 });
 
+it("words Restart App without the product name in every language, while the native menu's Hide and Quit still carry it", () => {
+  for (const [language, catalog] of Object.entries(CATALOGS) as [Language, Record<string, Message>][]) {
+    for (const key of ["menu.restart", "statusItem.restart", "statusItem.macos.open", "statusItem.macos.quit", "statusItem.macos.updatesCheck", "statusItem.macos.openInBrowser", "statusItem.macos.disconnect", "statusItem.macos.updateAvailable", "statusItem.macos.status.waitingUser", "statusItem.macos.status.paused", "statusItem.macos.status.done", "statusItem.macos.status.idle", "statusItem.macos.quota", "statusItem.macos.downloading"] as const) for (const form of formsOf(catalog[key]!)) expect(form, `${language} ${key}`).not.toContain("{appName}");
+    for (const key of ["menu.about", "menu.hide", "menu.quit"]) {
+      expect(formsOf(catalog[key]!).some((form) => form.includes("{appName}")), `${language} ${key}`).toBe(true);
+    }
+  }
+});
+
 it("omits ellipses beside the MCP refresh icon and keeps them in loading placeholders in every language", () => {
   for (const language of LANGUAGES) {
     expect(messageText(language, "settings.accounts.mcp.refreshing"), language).not.toMatch(/(?:…|\.{3})\s*$/);

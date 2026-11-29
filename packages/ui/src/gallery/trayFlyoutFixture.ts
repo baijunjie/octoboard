@@ -76,7 +76,7 @@ function actionsOf(t: Translate, tab: TrayFlyoutTabFixture, menu: StatusItemMenu
 
 /** The model the flyout is handed for `fixture`, laid out as the shell does (`flyout_model` and `compose`, in
  * `apps/desktop/src-tauri/src/tray/`): a panel of lines for each tab, and the lines every tab shows: Check for updates,
- * the tab's own Open board and Disconnect, and, after a separator, Quit completely. */
+ * the tab's own Open board and Disconnect, and, after a separator, Restart app and Quit completely. */
 export async function trayFlyoutModel(fixture: TrayFlyoutFixture, language: Language, appearance: Appearance): Promise<TrayFlyoutModel> {
   const t = translatorFor(language);
   const labels = statusItemAppLabels(t, "windows");
@@ -94,6 +94,9 @@ export async function trayFlyoutModel(fixture: TrayFlyoutFixture, language: Lang
     panels: fixture.tabs.map((_, at) => panelOf(menus[at])),
     shared: [{ kind: "item", id: "updates", label: updatesLabel }],
     actions: fixture.tabs.map((tab, at) => actionsOf(t, tab, menus[at])),
-    footer: [{ kind: "item", id: "quit", label: menus[0]?.quit ?? t("statusItem.quit") }],
+    footer: [
+      { kind: "item", id: "restart", label: menus[0]?.restart ?? t("statusItem.restart") },
+      { kind: "item", id: "quit", label: menus[0]?.quit ?? t("statusItem.quit") },
+    ],
   };
 }

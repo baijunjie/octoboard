@@ -451,6 +451,10 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
       }
       await reloadAfterRestart.restart(targetVersion, () => request({ type: "restart_daemon" }));
     },
+    getInstalledUpdate: () => {
+      const state = updateStore?.getState();
+      return state?.phase === "installed" ? { holderFloor: state.installedHolderFloor ?? null, version: state.installedVersion ?? null } : undefined;
+    },
     // A quit, or a restart for an update, asks about changes not saved first, as every other way of leaving does.
     unsaved: unsaved.guard,
     getSessions: () => (reachable() ? allSessions() : []),

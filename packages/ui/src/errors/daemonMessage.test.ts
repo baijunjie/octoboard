@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import { appConfig } from "../appConfig";
 import { EXAMPLE_CONVERSATION_ID } from "../agents/conversationId";
 import { daemonMessage, daemonParams, messageCode, richMessageCode } from "./daemonMessage";
 import { CATALOGS } from "../i18n/catalog";
@@ -83,10 +82,10 @@ it("words a trust answer's failure from its reason code, keeping the English rea
   const agent = "Codex";
   const params = { agent, reason, reason_code: "screen_not_dismissed" };
   expect(daemonMessage("en", "trust_answer_failed", params, "x", records)).toBe(
-    `${appConfig.name} could not press ${isolate("Codex")}'s trust confirmation (${reason}). Answer it in the conversation view.`,
+    `The app could not press ${isolate("Codex")}'s trust confirmation (${reason}). Answer it in the conversation view.`,
   );
   expect(daemonMessage("en", "trust_answer_failed", { agent, reason: "why", reason_code: "newer" }, "x", records)).toBe(
-    `${appConfig.name} could not press ${isolate("Codex")}'s trust confirmation (${isolate("why")}). Answer it in the conversation view.`,
+    `The app could not press ${isolate("Codex")}'s trust confirmation (${isolate("why")}). Answer it in the conversation view.`,
   );
 });
 
@@ -164,7 +163,7 @@ it("says what a request refused for a timed-out snapshot cannot do, no longer th
 // in the window's language, the cause picking the sentence where the sentence differs by it.
 it.each([
   ["shell_environment_unavailable", { cause: "earlier_capture" }, "captured earlier, which may be out of date"],
-  ["shell_environment_unavailable", { cause: "daemon" }, `started on ${appConfig.name}'s own environment`],
+  ["shell_environment_unavailable", { cause: "daemon" }, "started on the app's own environment"],
   ["shell_environment_unavailable", {}, "started on a fallback one"],
   ["shell_environment_unavailable", { cause: "from_a_newer_daemon" }, "started on a fallback one"],
   ["session_git_hooks_unavailable", { cause: "git_too_old" }, "git is too old"],
@@ -177,7 +176,7 @@ it.each([
 });
 
 it("words the standing notices that name an agent or an account, showing the account by its name", () => {
-  expect(daemonMessage("en", "hooks_not_received", { agent: "Claude Code" }, "x", records)).toContain(`${isolate("Claude Code")} has not reported to ${appConfig.name}`);
+  expect(daemonMessage("en", "hooks_not_received", { agent: "Claude Code" }, "x", records)).toContain(`${isolate("Claude Code")} has not reported to the app`);
   expect(daemonMessage("en", "launch_retried_plain", { agent: "Codex" }, "x", records)).toContain(`${isolate("Codex")} exited right as it started`);
   expect(daemonMessage("en", "conversation_record_not_found", { agent: "Codex" }, "x", records)).toContain("could not find this conversation's record");
   expect(daemonMessage("en", "conversation_id_unknown", {}, "x", records)).toContain("does not know this session's conversation ID");
@@ -343,7 +342,7 @@ it("words a refusal of an account that is not logged in in the UI's language, th
 it("words an automatic account switch with the default account named in the UI's language", () => {
   const params = { agent: "Claude Code", from: DEFAULT_ACCOUNT_NAME, account: "Work", session: "s1" };
   expect(daemonMessage("en", "account_switched_automatically", params, "x", records)).toBe(
-    `${isolate(DEFAULT_ACCOUNT_NAME)} (${isolate("Claude Code")}) reached its usage limit, so ${appConfig.name} switched ${isolate("Hub")} to ${isolate("Work")}.`,
+    `${isolate(DEFAULT_ACCOUNT_NAME)} (${isolate("Claude Code")}) reached its usage limit, so the app switched ${isolate("Hub")} to ${isolate("Work")}.`,
   );
   const chinese = daemonMessage("zh-CN", "account_switched_automatically", params, "x", records);
   expect(chinese).toContain("已达使用限制");
@@ -353,7 +352,7 @@ it("words an automatic account switch with the default account named in the UI's
 it("words an automatic account switch onto the default account in the UI's language", () => {
   const params = { agent: "Claude Code", from: "Work", account: DEFAULT_ACCOUNT_NAME, session: "s1" };
   expect(daemonMessage("en", "account_switched_automatically", params, "x", records)).toBe(
-    `${isolate("Work")} (${isolate("Claude Code")}) reached its usage limit, so ${appConfig.name} switched ${isolate("Hub")} to ${isolate("Default")}.`,
+    `${isolate("Work")} (${isolate("Claude Code")}) reached its usage limit, so the app switched ${isolate("Hub")} to ${isolate("Default")}.`,
   );
   const chinese = daemonMessage("zh-CN", "account_switched_automatically", params, "x", records);
   expect(chinese).toContain("已达使用限制");
@@ -373,7 +372,7 @@ describe("an automatic account switch that failed after the session's process en
 
   it("words the sentence in both languages, the default account under its localized name", () => {
     expect(daemonMessage("en", "account_switch_automatically_failed", params, "x", records)).toBe(
-      `${isolate("Default")} (${isolate("Claude Code")}) reached its usage limit, and ${appConfig.name} could neither switch this session to ${isolate("Work")} nor bring it back up on the account it had, so it is interrupted.`,
+      `${isolate("Default")} (${isolate("Claude Code")}) reached its usage limit, and the app could neither switch this session to ${isolate("Work")} nor bring it back up on the account it had, so it is interrupted.`,
     );
     const chinese = daemonMessage("zh-CN", "account_switch_automatically_failed", params, "x", records);
     expect(chinese).toContain("已达使用限制，");

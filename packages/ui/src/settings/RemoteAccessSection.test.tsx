@@ -441,8 +441,8 @@ it("leads with a sentence that names the browser, then the browser's group, the 
   expect(lead.textContent).toContain("that computer's own app");
   expect(groupsOf(container).map(([key]) => key)).toEqual(["settings.remoteAccess.group.browser", "settings.remoteAccess.group.others", "settings.remoteAccess.group.key"]);
   expect([...container.querySelectorAll("[data-settings-search-group] h3[id]")].map((heading) => heading.textContent)).toEqual(["This computer's browser", "Other computers", "Key"]);
-  expect(tabLabels(container)).toEqual(["Octoboard app", "Browser"]);
-  expect(tabNamed(container, "Octoboard app").getAttribute("aria-selected")).toBe("true");
+  expect(tabLabels(container)).toEqual(["App", "Browser"]);
+  expect(tabNamed(container, "App").getAttribute("aria-selected")).toBe("true");
 });
 
 it("puts the switch, the port and the local address in the browser's group, the SSH server above the tabs in the other computers', then Rotate key in the key's", async () => {
@@ -468,7 +468,7 @@ it("puts the switch, the port and the local address in the browser's group, the 
 
 it("keeps the remote switch above the tabs of neither way: it is the application tab's, with the failure and the connection details", async () => {
   const { container } = await mount({ ...BROWSER_OFF, allowed: true, state: "serving", connection: { text: DETAILS, qr: ["1"] } });
-  expect(tabNamed(container, "Octoboard app").getAttribute("aria-selected")).toBe("true");
+  expect(tabNamed(container, "App").getAttribute("aria-selected")).toBe("true");
   expect(groupsOf(container)[1]).toEqual(["settings.remoteAccess.group.others", ["remote-access.remote-login", "remote-access.allow", "remote-access.connection"]]);
   expect(switchOf(container)).not.toBeNull();
 });
@@ -487,12 +487,12 @@ it("shows the tab that holds what a search found, whichever was selected", async
   const step = { ids: new Set(["remote-access.browser-forward" as const]), groups: new Set<never>() };
   const found = await mount(BROWSER_SERVING, WINDOWS, step);
   expect(tabNamed(found.container, "Browser").getAttribute("aria-selected")).toBe("true");
-  expect(tabNamed(found.container, "Octoboard app").getAttribute("aria-disabled")).toBe("true");
+  expect(tabNamed(found.container, "App").getAttribute("aria-disabled")).toBe("true");
   expect(rowsOf(found.container)).toContain("remote-access.browser-forward");
   found.container.remove();
   const allow = { ids: new Set(["remote-access.allow" as const]), groups: new Set<never>() };
   const other = await mountBrowserTab(BROWSER_SERVING, WINDOWS, allow);
-  expect(tabNamed(other.container, "Octoboard app").getAttribute("aria-selected")).toBe("true");
+  expect(tabNamed(other.container, "App").getAttribute("aria-selected")).toBe("true");
   expect(tabNamed(other.container, "Browser").getAttribute("aria-disabled")).toBe("true");
 });
 

@@ -1,4 +1,4 @@
-import type { Translate } from "../i18n/catalog";
+import type { MessageKey, Translate } from "../i18n/catalog";
 import type { HostFacts, StatusItemAppLabels, StatusItemEntry, StatusItemMenu, StatusItemSection, StatusItemSubmenuDraft } from "../platform";
 import type { Console, Project, Session } from "../protocol";
 import { joinPhrases } from "../i18n/joinPhrases";
@@ -43,11 +43,19 @@ export interface StatusItemMenuSource {
   os?: HostFacts["os"];
 }
 
+/** The summary statuses' headings in the macOS menu, which takes Title Case (the shared status words are sentence case). */
+const MACOS_STATUS_KEY = {
+  waiting_user: "statusItem.macos.status.waitingUser",
+  paused: "statusItem.macos.status.paused",
+  done: "statusItem.macos.status.done",
+  idle: "statusItem.macos.status.idle",
+} as const satisfies Record<(typeof SUMMARY_STATUSES)[number], MessageKey>;
+
 /** The labels the menu takes from the application, in the words of the system the window runs on. */
 export function statusItemAppLabels(t: Translate, os: StatusItemMenuSource["os"] = "macos"): StatusItemAppLabels {
   return {
     this_computer: t(os === "macos" ? "statusItem.thisMac" : "statusItem.thisPc"),
-    open_in_browser: t("remoteDaemons.browser.open"),
+    open_in_browser: t(os === "macos" ? "statusItem.macos.openInBrowser" : "remoteDaemons.browser.open"),
   };
 }
 
@@ -57,6 +65,7 @@ export function statusItemAppLabels(t: Translate, os: StatusItemMenuSource["os"]
  * accessible name for while the daemon holds the computer awake (`keep_awake_label`). */
 export function buildStatusItemMenu(t: Translate, source: StatusItemMenuSource): StatusItemMenuDraft {
   const { consoles, projects, sessions, consoleMap, projectMap, quota } = source;
+  const macos = (source.os ?? "macos") === "macos";
   const statuses = new Map(sessions.map((session) => [session, sessionShownStatusKind(session, source.delegating, source.queuedSwitches)]));
   const inOrder = (listed: (status: ShownStatusKind) => boolean) =>
     sessionsInTreeOrder(consoles, projects, sessions, (session) => listed(statuses.get(session)!), source.delegating, source.queuedSwitches, source.order);
@@ -72,7 +81,7 @@ export function buildStatusItemMenu(t: Translate, source: StatusItemMenuSource):
         session: session.id,
       }));
     if (listed.length > MAX_PER_SECTION) items.push({ label: t("statusItem.more", { count: listed.length - MAX_PER_SECTION }) });
-    return [{ heading: t("statusItem.section", { status: statusLabel(t, status), count: listed.length }), icon: statusIconKey(status), items }];
+    return [{ heading: t("statusItem.section", { status: macos ? t(MACOS_STATUS_KEY[status]) : statusLabel(t, status), count: listed.length }), icon: statusIconKey(status), items }];
   });
   const selected = sessions.find((session) => session.id === source.selectedSessionId);
   const bar = sessionQuotaBarOf(selected, quota);
@@ -87,10 +96,12 @@ export function buildStatusItemMenu(t: Translate, source: StatusItemMenuSource):
     } : {}),
     keep_awake_label: quotaLabel === undefined ? keepAwake : joinPhrases(quota.language, [quotaLabel, keepAwake]),
     sections: sections.length > 0 ? sections : [{ heading: t("statusItem.noListedSessions"), items: [] }],
-    submenus: buildQuotaSubmenus(t, quota, consoleMap.get(source.currentConsoleId ?? ""), accountInUse(selected)),
-    open: t("statusItem.open"),
-    quit: t("statusItem.quit"),
-    disconnect: t("statusItem.disconnect"),
+    submenus: buildQuotaSubmenus(t, { ...quota, os: source.os }, consoleMap.get(source.currentConsoleId ?? ""), accountInUse(selected)),
+    // The macOS menu takes Apple's Title Case, the Windows flyout and the Linux popup the UI's sentence case.
+    open: t(macos ? "statusItem.macos.open" : "statusItem.open"),
+    restart: t(macos ? "menu.restart" : "statusItem.restart"),
+    quit: t(macos ? "statusItem.macos.quit" : "statusItem.quit"),
+    disconnect: t(macos ? "statusItem.macos.disconnect" : "statusItem.disconnect"),
     app: statusItemAppLabels(t, source.os),
     attention: inOrder((status) => status === "waiting_user" || status === "dormant").length > 0,
   };

@@ -35,7 +35,7 @@ describe("the banner", () => {
   it("is a warning bar of the newest notice's sentence, hidden from assistive technology, with the warning mark", () => {
     const { container } = mountBanner([plain, hooks]);
     const sentence = [...container.querySelectorAll("span[aria-hidden=true]")].find((candidate) => candidate.textContent?.includes("has not reported"))!;
-    expect(sentence.textContent).toContain(`${isolate("Claude Code")} has not reported to Octoboard`);
+    expect(sentence.textContent).toContain(`${isolate("Claude Code")} has not reported to the app`);
     expect(sentence.textContent).not.toContain("Reason:");
     expect(container.querySelector("svg[class*=triangle-alert][aria-hidden=true]")).not.toBeNull();
   });

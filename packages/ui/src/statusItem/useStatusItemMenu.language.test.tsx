@@ -58,6 +58,7 @@ it("words the menu in the local windows' language, not the language of the remot
 it("rewords the menu when a local window changes its language", async () => {
   const { menu, setMenu, translatorFor } = await menuOf("de", "ja");
   expect(menu.quit).toBe(translatorFor("ja")("statusItem.quit"));
+  expect(menu.restart).toBe(translatorFor("ja")("menu.restart"));
   await act(async () => {
     window.dispatchEvent(new StorageEvent("storage", { key: "octoboard.language", newValue: "fr", storageArea: localStorage }));
   });

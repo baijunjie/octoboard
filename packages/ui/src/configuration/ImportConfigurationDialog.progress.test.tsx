@@ -219,7 +219,7 @@ describe("the progress view", () => {
 
     expect(mounted.sent().at(-1)).toMatchObject({ type: "import_configuration" });
     expect(errorAlerts.getSnapshot()).toHaveLength(1);
-    expect(document.body.querySelector('[role="alertdialog"]')!.textContent).toContain("This is not an Octoboard configuration file.");
+    expect(document.body.querySelector('[role="alertdialog"]')!.textContent).toContain("This is not a configuration file from this app.");
     expect(text()).toContain("Work laptop");
     expect(buttonLabelled("Import")).toBeDefined();
     expect(placed()).toContain("/Users/dev/Projects/website");

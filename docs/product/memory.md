@@ -16,7 +16,7 @@ local window does.
 
 ## Turning the memory on and off
 
-The memory is turned on and off by one application setting, **Let sessions share Octoboard's memory** in Settings'
+The memory is turned on and off by one application setting, **Let sessions share the app's memory** in Settings'
 Memory section (`memory_enabled` to the daemon and to the settings tools), **off by default**.
 
 - **While it is off**, sessions behave as if the memory did not exist: no session is offered the memory tools, a memory
@@ -262,7 +262,7 @@ deleted and that this cannot be undone.
 The **Memory** section of Settings (see `docs/product/settings.md`) holds two rows, with no group headings, there
 whatever the memory setting says:
 
-- **Let sessions share Octoboard's memory**, the switch of "Turning the memory on and off" above. Off, its description
+- **Let sessions share the app's memory**, the switch of "Turning the memory on and off" above. Off, its description
   says what turning it on will do; on, what is happening now: sessions launched from then on read and save Octoboard's
   memory, which every agent shares. Each on a line of its own under that sentence, one names the agents whose own memory
   those sessions turn off, the other the agents whose own memory they leave as it is set (see "The agents' own memory"

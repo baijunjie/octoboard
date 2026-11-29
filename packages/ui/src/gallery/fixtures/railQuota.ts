@@ -493,7 +493,7 @@ export const railQuotaScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Rail usage panel with only a provider that reports no plan quota added",
-    description: "Terminal Agent, a provider that reports no plan quota, is the only agent added; the three others are installed but not added. The panel shows the empty state for agents that report no usage (a gauge glyph, \"No agent reports usage\" and the line \"Octoboard does not read the usage of the agents that are added.\"), with no tab for Terminal Agent although it has accounts, and the footer's Manage accounts link under it.",
+    description: "Terminal Agent, a provider that reports no plan quota, is the only agent added; the three others are installed but not added. The panel shows the empty state for agents that report no usage (a gauge glyph, \"No agent reports usage\" and the line \"The app does not read the usage of the agents that are added.\"), with no tab for Terminal Agent although it has accounts, and the footer's Manage accounts link under it.",
     state: withNoQuotaProvider(railQuotaState([], [], { installed: FIXTURE_AGENTS, added: [] })),
     steps: [(ui) => ui.hoverPanel(ui.t("rail.quota"), ui.t("rail.quota"))],
   },

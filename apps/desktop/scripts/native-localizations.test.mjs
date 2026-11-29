@@ -20,11 +20,10 @@ test("provides a native permission catalog for every offered bundle language", (
   assert.deepEqual(Object.keys(catalogs).map(appleLocalization).sort(), languages.sort());
 });
 
-test("generates all native purposes with the configured identity and valid bundle resources", () => {
+test("generates all native purposes as valid bundle resources", () => {
   const outputDir = mkdtempSync(path.join(tmpdir(), "native-localizations-"));
   try {
-    const appName = 'Test & <App> "Name"';
-    generateNativeLocalizations({ appName, catalogs, outputDir, basePlist });
+    generateNativeLocalizations({ catalogs, outputDir, basePlist });
     assert.equal(Object.keys(permissions(catalogs.en)).length, 15);
     const config = JSON.parse(read("../src-tauri/tauri.macos.conf.json"));
     assert.equal(config.bundle.macOS.infoPlist, "Info.plist");
@@ -39,17 +38,16 @@ test("generates all native purposes with the configured identity and valid bundl
       if (process.platform === "darwin") {
         execFileSync("plutil", ["-lint", file]);
         const values = JSON.parse(execFileSync("plutil", ["-convert", "json", "-o", "-", file], { encoding: "utf8" }));
-        for (const [key, template] of Object.entries(permissions(catalogs[language]))) assert.equal(values[key], template.replaceAll("{appName}", appName));
+        for (const [key, template] of Object.entries(permissions(catalogs[language]))) assert.equal(values[key], template);
       }
     }
     const plist = path.join(outputDir, "Info.plist");
-    assert.ok(readFileSync(plist, "utf8").includes("Test &amp; &lt;App&gt; &quot;Name&quot;"));
     if (process.platform === "darwin") {
       execFileSync("plutil", ["-lint", plist]);
       const values = JSON.parse(execFileSync("plutil", ["-convert", "json", "-o", "-", plist], { encoding: "utf8" }));
       assert.equal(values.CFBundleDevelopmentRegion, "en");
       assert.ok(values.CFBundleLocalizations.includes("zh-Hans"));
-      for (const [key, template] of Object.entries(permissions(catalogs.en))) assert.equal(values[key], template.replaceAll("{appName}", appName));
+      for (const [key, template] of Object.entries(permissions(catalogs.en))) assert.equal(values[key], template);
     }
   } finally {
     rmSync(outputDir, { recursive: true, force: true });
@@ -63,9 +61,7 @@ test("the CLI writes the same permission plist for Tauri dev embedding and bundl
     const script = path.join(desktop, "scripts/native-localizations.mjs");
     mkdirSync(path.dirname(script), { recursive: true });
     mkdirSync(path.join(desktop, "src-tauri/localizations"), { recursive: true });
-    mkdirSync(path.join(root, "config"));
     cpSync(new URL("./native-localizations.mjs", import.meta.url), script);
-    writeFileSync(path.join(root, "config/app.json"), JSON.stringify({ name: "Test application" }));
     writeFileSync(path.join(desktop, "src-tauri/Info.template.plist"), basePlist);
     for (const [language, catalog] of Object.entries(catalogs)) {
       writeFileSync(path.join(desktop, `src-tauri/localizations/${language}.json`), JSON.stringify(catalog));
@@ -82,9 +78,8 @@ test("the CLI writes the same permission plist for Tauri dev embedding and bundl
     const content = readFileSync(developmentPlist, "utf8");
     for (const [key, template] of Object.entries(permissions(catalogs.en))) {
       assert.ok(content.includes(`<key>${key}</key>`));
-      assert.ok(content.includes(template.replaceAll("{appName}", "Test application")));
+      assert.ok(content.includes(template));
     }
-    assert.ok(!content.includes("{appName}"));
     if (process.platform === "darwin") execFileSync("plutil", ["-lint", developmentPlist]);
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -102,15 +97,15 @@ test("the bundle's localization directories are named by Apple's identifiers, ne
   assert.ok(Object.keys(catalogs).includes("zh-CN") && Object.keys(catalogs).includes("zh-TW"));
   const outputDir = mkdtempSync(path.join(tmpdir(), "native-localizations-names-"));
   try {
-    generateNativeLocalizations({ appName: "Test", catalogs, outputDir, basePlist });
+    generateNativeLocalizations({ catalogs, outputDir, basePlist });
     const directories = readdirSync(outputDir).filter((name) => name.endsWith(".lproj"));
     assert.ok(directories.includes("zh-Hans.lproj") && directories.includes("zh-Hant.lproj"));
     assert.ok(!directories.includes("zh-CN.lproj") && !directories.includes("zh-TW.lproj"));
     assert.equal(directories.length, Object.keys(catalogs).length);
     // The Simplified catalog's own text is in the Simplified directory and the Traditional one's in the Traditional.
     const strings = (directory) => readFileSync(path.join(outputDir, directory, "InfoPlist.strings"), "utf8");
-    assert.ok(strings("zh-Hans.lproj").includes(JSON.stringify(catalogs["zh-CN"].NSCameraUsageDescription.replaceAll("{appName}", "Test"))));
-    assert.ok(strings("zh-Hant.lproj").includes(JSON.stringify(catalogs["zh-TW"].NSCameraUsageDescription.replaceAll("{appName}", "Test"))));
+    assert.ok(strings("zh-Hans.lproj").includes(JSON.stringify(catalogs["zh-CN"].NSCameraUsageDescription)));
+    assert.ok(strings("zh-Hant.lproj").includes(JSON.stringify(catalogs["zh-TW"].NSCameraUsageDescription)));
   } finally {
     rmSync(outputDir, { recursive: true, force: true });
   }
@@ -122,9 +117,21 @@ test("every catalog the shell's build script watches exists", () => {
   for (const file of watched) assert.ok(existsSync(new URL(`../src-tauri/${file}`, import.meta.url)), file);
 });
 
-test("refuses missing translations and unresolved template parameters", () => {
-  assert.throws(() => generateNativeLocalizations({ appName: "Test", catalogs: { ...catalogs, "zh-CN": {} }, outputDir: "unused", basePlist }), /keys differ/);
-  assert.throws(() => generateNativeLocalizations({ appName: "Test", catalogs: { en: { NSCameraUsageDescription: "{appName} {unknown}" } }, outputDir: "unused", basePlist }), /template/);
+test("refuses missing translations", () => {
+  assert.throws(() => generateNativeLocalizations({ catalogs: { ...catalogs, "zh-CN": {} }, outputDir: "unused", basePlist }), /keys differ/);
+});
+
+test("refuses a permission prompt that carries any placeholder, the app's name included, or is not text", () => {
+  const prompt = Object.keys(permissions(catalogs.en))[0];
+  const refused = (value) => assert.throws(
+    () => generateNativeLocalizations({ catalogs: { en: { ...permissions(catalogs.en), [prompt]: value } }, outputDir: "unused", basePlist }),
+    /template/,
+  );
+  refused("{unknown}");
+  refused("{appName} wants the camera");
+  refused("The app wants {the camera");
+  refused(undefined);
+  refused(42);
 });
 
 test("the shell reads every catalog, and only the permission prompts become bundle resources", () => {
@@ -133,7 +140,7 @@ test("the shell reads every catalog, and only the permission prompts become bund
   assert.deepEqual(sources.map((match) => match[1]).sort(), Object.keys(catalogs).sort());
   const outputDir = mkdtempSync(path.join(tmpdir(), "native-localizations-other-"));
   try {
-    generateNativeLocalizations({ appName: "Test", catalogs, outputDir, basePlist });
+    generateNativeLocalizations({ catalogs, outputDir, basePlist });
     assert.doesNotMatch(readFileSync(path.join(outputDir, "en.lproj", "InfoPlist.strings"), "utf8"), /uninstallCleanUp/);
   } finally {
     rmSync(outputDir, { recursive: true, force: true });

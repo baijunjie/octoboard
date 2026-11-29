@@ -238,6 +238,7 @@ pub(super) fn compose(contents: &Contents<'_>, layout: Layout) -> Vec<Node> {
         }
     }
     nodes.push(Node::Separator { owner: None });
+    nodes.push(line(None, id(Item::Restart), &local.restart));
     nodes.push(line(None, id(Item::Quit), &local.quit));
     nodes
 }
@@ -412,6 +413,7 @@ mod tests {
                 "Check for updates=tray:main:updates",
                 "Open=tray:main:open",
                 "-",
+                "Restart app=tray:main:restart",
                 "Quit=tray:main:quit",
             ]
         );
@@ -456,6 +458,7 @@ mod tests {
                 "Open in browser=remote-window-open:e-old",
                 "Disconnect=tray:browser-e-old:disconnect",
                 "-",
+                "Restart app=tray:main:restart",
                 "Quit=tray:main:quit",
             ]
         );
@@ -496,6 +499,7 @@ mod tests {
                 "Check for updates=tray:main:updates",
                 "Open=tray:main:open",
                 "-",
+                "Restart app=tray:main:restart",
                 "Quit=tray:main:quit",
             ]
         );
@@ -521,6 +525,7 @@ mod tests {
                 "Open board=tray:daemon-3:open".into(),
                 "Disconnect=tray:daemon-3:disconnect".into(),
                 "-".into(),
+                "Restart app=tray:main:restart".into(),
                 "Quit completely=tray:main:quit".into(),
             ]
         );
@@ -571,7 +576,7 @@ mod tests {
         // The shared lines and the remote tabs' Disconnect read in the language the local window's
         // UI sent; every window words its own lines in that same local language.
         let local = parsed(
-            r#"{"sections": [], "open": "打开", "quit": "完全退出", "updates": "检查更新",
+            r#"{"sections": [], "open": "打开", "quit": "完全退出", "restart": "重启应用", "updates": "检查更新",
                 "disconnect": "断开连接",
                 "app": {"this_computer": "这台 Mac"}}"#,
         );
@@ -592,6 +597,7 @@ mod tests {
             "打开=tray:daemon-3:open",
             "断开连接=tray:daemon-3:disconnect",
             "检查更新=tray:main:updates",
+            "重启应用=tray:main:restart",
             "完全退出=tray:main:quit",
         ] {
             assert!(
@@ -638,7 +644,7 @@ mod tests {
                 _ => None,
             })
             .collect();
-        for shared in ["tray:main:updates", "tray:main:quit"] {
+        for shared in ["tray:main:updates", "tray:main:restart", "tray:main:quit"] {
             assert_eq!(ids.iter().filter(|id| *id == shared).count(), 1, "{shared}");
         }
     }
@@ -683,6 +689,7 @@ mod tests {
                 "Check for updates=tray:main:updates",
                 "Open board=tray:main:open",
                 "-",
+                "Restart app=tray:main:restart",
                 "Quit completely=tray:main:quit",
             ]
         );

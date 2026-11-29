@@ -132,15 +132,17 @@ describe("restarting", () => {
 
   function mount(
     sessions: Parameters<typeof quitHolders>[0],
-    options: { confirmQuit?: ExitCapability["confirmQuit"]; handover?: HandoverCheck | Error | "never"; terminals?: ShellTerminal[]; withoutCheck?: boolean } = {},
+    options: { confirmQuit?: ExitCapability["confirmQuit"]; handover?: HandoverCheck | Error | "never"; terminals?: ShellTerminal[]; withoutCheck?: boolean; installed?: { holderFloor: string | null; version: string | null } } = {},
   ) {
-    const { confirmQuit = async () => {}, handover = known(), terminals = [], withoutCheck = false } = options;
+    const { confirmQuit = async () => {}, handover = known(), terminals = [], withoutCheck = false, installed } = options;
     let quitGesture = () => {};
+    let restartGesture = () => {};
     let daemonExited: (detail: string) => void = () => {};
     const order: string[] = [];
     const exit: ExitCapability = {
-      register: ({ onQuitRequested, onDaemonExited }) => {
+      register: ({ onQuitRequested, onRestartRequested, onDaemonExited }) => {
         quitGesture = onQuitRequested;
+        restartGesture = onRestartRequested;
         daemonExited = onDaemonExited;
         return () => {};
       },
@@ -160,7 +162,7 @@ describe("restarting", () => {
     });
     let current!: ReturnType<typeof useAppExit>;
     const Host = () => {
-      current = useAppExit({ getSessions: () => [...sessions], getShellTerminals: () => [...terminals], requestShutdown, requestPlannedStop, checkHandover: withoutCheck ? undefined : checkHandover });
+      current = useAppExit({ getSessions: () => [...sessions], getShellTerminals: () => [...terminals], getInstalledUpdate: () => installed, requestShutdown, requestPlannedStop, checkHandover: withoutCheck ? undefined : checkHandover });
       return null;
     };
     const container = document.body.appendChild(document.createElement("div"));
@@ -170,7 +172,7 @@ describe("restarting", () => {
       container.remove();
     });
     act(() => root.render(createElement(PlatformProvider, { value: { kind: "tauri", host: BROWSER_HOST, exit } }, createElement(Host))));
-    return { exit, order, requestShutdown, requestPlannedStop, checkHandover, hook: () => current, quit: () => quitGesture(), daemonExited: (detail: string) => daemonExited(detail) };
+    return { exit, order, requestShutdown, requestPlannedStop, checkHandover, hook: () => current, quit: () => quitGesture(), restart: () => restartGesture(), daemonExited: (detail: string) => daemonExited(detail) };
   }
 
   it("asks the daemon even when nothing is running, and relaunches at once on an answer that lists nothing", async () => {
@@ -179,6 +181,71 @@ describe("restarting", () => {
     expect(checkHandover).toHaveBeenCalledOnce();
     expect(requestPlannedStop).toHaveBeenCalledOnce();
     expect(requestShutdown).not.toHaveBeenCalled();
+    expect(exit.confirmQuit).toHaveBeenCalledExactlyOnceWith({ restart: true });
+  });
+
+  it("restarts for the shell's Restart App against this build's own range of holders, which asks nothing where nothing is lost", async () => {
+    const { exit, order, requestShutdown, requestPlannedStop, checkHandover, hook, restart } = mount([sessionOf("s", "c", "p", "S", "working")]);
+    await act(async () => restart());
+    expect(checkHandover).toHaveBeenCalledExactlyOnceWith(__OCTOBOARD_HOLDER_FLOOR__, __OCTOBOARD_VERSION__);
+    expect(hook().exitConfirmOpen).toBe(false);
+    expect(requestPlannedStop).toHaveBeenCalledOnce();
+    expect(requestShutdown).not.toHaveBeenCalled();
+    expect(order).toEqual(["confirmQuit"]);
+    expect(exit.confirmQuit).toHaveBeenCalledExactlyOnceWith({ restart: true });
+  });
+
+  it("restarts for Restart App against the installed update's range, which is where the relaunch goes", async () => {
+    const { checkHandover, restart } = mount([sessionOf("s", "c", "p", "S", "working")], { installed: { holderFloor: "0.2.0", version: "0.3.0" } });
+    await act(async () => restart());
+    expect(checkHandover).toHaveBeenCalledExactlyOnceWith("0.2.0", "0.3.0");
+  });
+
+  it("asks about everything running for Restart App into an installed update whose range is not known", async () => {
+    const { exit, checkHandover, hook, restart } = mount([sessionOf("s", "c", "p", "S", "working")], { installed: { holderFloor: null, version: null }, handover: unknown });
+    await act(async () => restart());
+    expect(checkHandover).toHaveBeenCalledExactlyOnceWith(null, null);
+    expect(hook()).toMatchObject({ exitConfirmOpen: true, exitRestarts: true });
+    expect(exit.confirmQuit).not.toHaveBeenCalled();
+  });
+
+  it("restarts for Restart App once the daemon is gone without asking it anything, as the exit notice's Restart does", async () => {
+    const { exit, requestPlannedStop, checkHandover, daemonExited, restart } = mount([sessionOf("s", "c", "p", "S", "working")]);
+    act(() => daemonExited("exit code 1"));
+    await act(async () => restart());
+    expect(checkHandover).not.toHaveBeenCalled();
+    expect(requestPlannedStop).not.toHaveBeenCalled();
+    expect(exit.confirmQuit).toHaveBeenCalledExactlyOnceWith({ restart: true });
+  });
+
+  it("pings the shell's heartbeat before a Restart App once the daemon is gone", async () => {
+    const { exit, daemonExited, restart } = mount([]);
+    const heartbeat = vi.spyOn(exit, "heartbeat");
+    act(() => daemonExited("exit code 1"));
+    await act(async () => restart());
+    expect(heartbeat).toHaveBeenCalledOnce();
+    expect(exit.confirmQuit).toHaveBeenCalledOnce();
+  });
+
+  it("asks before a Restart App that would interrupt a session, and a quit while it is open turns it into a quit", async () => {
+    const { exit, requestShutdown, requestPlannedStop, hook, restart, quit } = mount([sessionOf("w", "c", "p", "W", "working")], { handover: known({ sessions: ["w"] }) });
+    await act(async () => restart());
+    expect(hook()).toMatchObject({ exitConfirmOpen: true, exitRestarts: true });
+    expect(exit.confirmQuit).not.toHaveBeenCalled();
+    await act(async () => quit());
+    expect(hook()).toMatchObject({ exitConfirmOpen: true, exitRestarts: false });
+    await act(async () => hook().confirmExit());
+    expect(requestShutdown).toHaveBeenCalledOnce();
+    expect(requestPlannedStop).not.toHaveBeenCalled();
+    expect(exit.confirmQuit).toHaveBeenCalledExactlyOnceWith({ restart: false });
+  });
+
+  it("answers a Restart App that no work stands in the way of with no confirmation and no quit", async () => {
+    const { exit, requestShutdown, hook, restart } = mount([], { handover: known() });
+    await act(async () => restart());
+    expect(hook().exitConfirmOpen).toBe(false);
+    expect(requestShutdown).not.toHaveBeenCalled();
+    expect(exit.beginQuit).not.toHaveBeenCalled();
     expect(exit.confirmQuit).toHaveBeenCalledExactlyOnceWith({ restart: true });
   });
 

@@ -274,7 +274,7 @@ function tauriTrayFlyout(): TrayFlyoutCapability {
 
 function tauriExit(): ExitCapability {
   return {
-    register({ onQuitRequested, onDaemonExited }) {
+    register({ onQuitRequested, onRestartRequested, onDaemonExited }) {
       const { track, undo } = unlistenTracker();
 
       (async () => {
@@ -290,6 +290,7 @@ function tauriExit(): ExitCapability {
         // window or taking it as a quit gesture (see `backgroundRun`), which a listener here would
         // stop it from doing.
         track(await listenHere("exit-requested", () => onQuitRequested()));
+        track(await listenHere("restart-requested", () => onRestartRequested()));
         // The shell gives up on the daemon once, for good, so this page reports that once: from the
         // event, or from asking the shell below. The event reaches only a page already listening,
         // and a page that loads while the daemon dies again — the window pointed at a restarted

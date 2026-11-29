@@ -26,7 +26,7 @@ const en = {
   "provider.antigravity.setting.approval_mode.heading": "Permission approval",
   "provider.antigravity.setting.approval_mode.helpLabel": "About permission approval",
   "provider.antigravity.setting.approval_mode.helpCustom": "When no mode is specified, {agent} uses the mode of its own settings. A logged-in account starts in its auto mode, which approves file edits and safe commands; accepting only edits still asks before commands.",
-  "provider.antigravity.sessionNote": "Changes made inside a session of {agent} to its hooks, MCP servers, plugin choices or {ruleFile} are lost when the session ends. To keep such a change, run {command} directly, outside {appName}, and make it there.",
+  "provider.antigravity.sessionNote": "Changes made inside a session of {agent} to its hooks, MCP servers, plugin choices or {ruleFile} are lost when the session ends. To keep such a change, run {command} directly, outside the app, and make it there.",
   "provider.antigravity.setting.approval_mode.label": "Permission approval for {agent}",
   "provider.antigravity.setting.approval_mode.saveFailedTitle": "Could not save the permission approval",
   "provider.antigravity.setting.approval_mode.helpTiming": "Changes take effect the next time a session starts or resumes. Permissions apply on the computer running the session.",
@@ -39,7 +39,7 @@ const en = {
   "provider.antigravity.setting.approval_mode.choice.skip_permissions.summary": "Auto-approve tool calls",
   "provider.antigravity.setting.approval_mode.confirm.skip_permissions.title": "Always approve tool calls?",
   "provider.antigravity.setting.approval_mode.confirm.skip_permissions.consequence": "Tools can change or delete files without a routine permission prompt in {agent} sessions. Deny rules still apply.",
-  "provider.antigravity.launch_directory_flag_not_taken": "This version of {agent} does not take the option {appName} launches it with. Version {version} takes it.",
+  "provider.antigravity.launch_directory_flag_not_taken": "This version of {agent} does not take the option the app launches it with. Version {version} takes it.",
   "provider.antigravity.launch_directory_flag_not_taken.remedy": "Install a version of {agent} that takes that option, then launch the session again.",
   "provider.antigravity.user_config_unusable": "The {agent} file {path} cannot be used.",
   "provider.antigravity.user_config_unusable.remedy": "Repair the file or remove it, then launch the session again.",
@@ -54,7 +54,7 @@ const en = {
   "provider.antigravity.settings_not_read.alertTitle": "Settings file not read",
   "provider.antigravity.earlier_layout_leftovers_not_read.alertTitle": "Earlier folders not read",
   "provider.antigravity.earlier_layout_leftovers_not_read.one.alertTitle": "Earlier folder not read",
-  "provider.antigravity.launch_setting_not_taken": "{agent} exited as it started because it does not take the setting {setting} that {appName} launches it with, so {appName} started it again without that setting. The rest of {appName}'s additions work as usual.",
+  "provider.antigravity.launch_setting_not_taken": "{agent} exited as it started because it does not take the setting {setting} that the app launches it with, so the app started it again without that setting. The rest of the app's additions work as usual.",
 } as const;
 
 const arMessages = {
@@ -65,7 +65,7 @@ const arMessages = {
   "provider.antigravity.setting.approval_mode.heading": "الموافقة على الأذونات",
   "provider.antigravity.setting.approval_mode.helpLabel": "حول الموافقة على الأذونات",
   "provider.antigravity.setting.approval_mode.helpCustom": "عند عدم تحديد وضع، يستخدم {agent} الوضع المحدد في إعداداته. يبدأ الحساب الذي سُجّل الدخول إليه في الوضع التلقائي، الذي يوافق على تعديلات الملفات والأوامر الآمنة؛ وعند قبول التعديلات فقط، يُطلب الإذن قبل تنفيذ الأوامر.",
-  "provider.antigravity.sessionNote": "ما يُغيَّر داخل جلسة {agent} من الخطافات وخوادم MCP واختيارات الإضافات أو في {ruleFile} يُفقد عند انتهاء الجلسة. للاحتفاظ بتغيير كهذا، شغّل {command} مباشرةً خارج {appName} وأجرِه هناك.",
+  "provider.antigravity.sessionNote": "ما يُغيَّر داخل جلسة {agent} من الخطافات وخوادم MCP واختيارات الإضافات أو في {ruleFile} يُفقد عند انتهاء الجلسة. للاحتفاظ بتغيير كهذا، شغّل {command} مباشرةً خارج التطبيق وأجرِه هناك.",
   "provider.antigravity.setting.approval_mode.label": "الموافقة على الأذونات لـ {agent}",
   "provider.antigravity.setting.approval_mode.saveFailedTitle": "تعذر حفظ الموافقة على الأذونات",
   "provider.antigravity.setting.approval_mode.helpTiming": "تسري التغييرات عند بدء جلسة أو استئنافها في المرة القادمة. تسري الأذونات على جهاز الكمبيوتر الذي يشغّل الجلسة.",
@@ -78,7 +78,7 @@ const arMessages = {
   "provider.antigravity.setting.approval_mode.choice.skip_permissions.summary": "الموافقة التلقائية على استدعاءات الأدوات",
   "provider.antigravity.setting.approval_mode.confirm.skip_permissions.title": "الموافقة دائماً على استدعاءات الأدوات؟",
   "provider.antigravity.setting.approval_mode.confirm.skip_permissions.consequence": "يمكن للأدوات تغيير الملفات أو حذفها دون طلب إذن اعتيادي في جلسات {agent}. تظل قواعد الرفض سارية.",
-  "provider.antigravity.launch_directory_flag_not_taken": "هذا الإصدار من {agent} لا يقبل الخيار الذي يشغّله به {appName}. الإصدار {version} يقبله.",
+  "provider.antigravity.launch_directory_flag_not_taken": "هذا الإصدار من {agent} لا يقبل الخيار الذي يشغّله به التطبيق. الإصدار {version} يقبله.",
   "provider.antigravity.launch_directory_flag_not_taken.remedy": "ثبّت إصداراً من {agent} يقبل هذا الخيار، ثم ابدأ الجلسة مجدداً.",
   "provider.antigravity.user_config_unusable": "تعذّر استخدام ملف {agent} في {path}.",
   "provider.antigravity.user_config_unusable.remedy": "أصلح الملف أو احذفه، ثم ابدأ الجلسة مجدداً.",
@@ -93,7 +93,7 @@ const arMessages = {
   "provider.antigravity.settings_not_read.alertTitle": "لم يُقرأ ملف الإعدادات",
   "provider.antigravity.earlier_layout_leftovers_not_read.alertTitle": "لم تُقرأ المجلدات السابقة",
   "provider.antigravity.earlier_layout_leftovers_not_read.one.alertTitle": "لم يُقرأ المجلد السابق",
-  "provider.antigravity.launch_setting_not_taken": "خرج {agent} فور بدئه لأنه لا يقبل الإعداد {setting} الذي يشغّله به {appName}، لذا أعاد {appName} تشغيله دون هذا الإعداد. تعمل بقية إضافات {appName} كالمعتاد.",
+  "provider.antigravity.launch_setting_not_taken": "خرج {agent} فور بدئه لأنه لا يقبل الإعداد {setting} الذي يشغّله به التطبيق، لذا أعاد التطبيق تشغيله دون هذا الإعداد. تعمل بقية إضافات التطبيق كالمعتاد.",
 } as const;
 
 const deMessages = {
@@ -104,7 +104,7 @@ const deMessages = {
   "provider.antigravity.setting.approval_mode.heading": "Berechtigungsgenehmigung",
   "provider.antigravity.setting.approval_mode.helpLabel": "Informationen zur Berechtigungsgenehmigung",
   "provider.antigravity.setting.approval_mode.helpCustom": "Wenn kein Modus angegeben ist, verwendet {agent} den Modus aus seinen eigenen Einstellungen. Ein angemeldetes Konto startet im automatischen Modus, der Dateiänderungen und sichere Befehle genehmigt; werden nur Bearbeitungen akzeptiert, wird bei Befehlen weiterhin nachgefragt.",
-  "provider.antigravity.sessionNote": "Änderungen an Hooks, MCP-Servern, der Plugin-Auswahl oder {ruleFile}, die innerhalb einer Sitzung von {agent} vorgenommen werden, gehen verloren, wenn die Sitzung endet. Um eine solche Änderung zu behalten, führe {command} direkt außerhalb von {appName} aus und nimm sie dort vor.",
+  "provider.antigravity.sessionNote": "Änderungen an Hooks, MCP-Servern, der Plugin-Auswahl oder {ruleFile}, die innerhalb einer Sitzung von {agent} vorgenommen werden, gehen verloren, wenn die Sitzung endet. Um eine solche Änderung zu behalten, führe {command} direkt außerhalb der App aus und nimm sie dort vor.",
   "provider.antigravity.setting.approval_mode.label": "Berechtigungsgenehmigung für {agent}",
   "provider.antigravity.setting.approval_mode.saveFailedTitle": "Berechtigungsgenehmigung konnte nicht gesichert werden",
   "provider.antigravity.setting.approval_mode.helpTiming": "Änderungen gelten beim nächsten Starten oder Fortsetzen einer Sitzung. Die Berechtigungen gelten auf dem Computer, auf dem die Sitzung läuft.",
@@ -117,7 +117,7 @@ const deMessages = {
   "provider.antigravity.setting.approval_mode.choice.skip_permissions.summary": "Werkzeugaufrufe automatisch genehmigen",
   "provider.antigravity.setting.approval_mode.confirm.skip_permissions.title": "Werkzeugaufrufe immer genehmigen?",
   "provider.antigravity.setting.approval_mode.confirm.skip_permissions.consequence": "Werkzeuge können in {agent}-Sitzungen Dateien ohne die übliche Berechtigungsabfrage ändern oder löschen. Ablehnungsregeln gelten weiterhin.",
-  "provider.antigravity.launch_directory_flag_not_taken": "Diese Version von {agent} akzeptiert die Option nicht, mit der {appName} sie startet. Version {version} akzeptiert sie.",
+  "provider.antigravity.launch_directory_flag_not_taken": "Diese Version von {agent} akzeptiert die Option nicht, mit der die App sie startet. Version {version} akzeptiert sie.",
   "provider.antigravity.launch_directory_flag_not_taken.remedy": "Installiere eine Version von {agent}, die diese Option akzeptiert, und starte die Sitzung dann erneut.",
   "provider.antigravity.user_config_unusable": "Die Datei von {agent}, {path}, kann nicht verwendet werden.",
   "provider.antigravity.user_config_unusable.remedy": "Repariere oder entferne die Datei und starte die Sitzung dann erneut.",
@@ -132,7 +132,7 @@ const deMessages = {
   "provider.antigravity.settings_not_read.alertTitle": "Einstellungsdatei nicht gelesen",
   "provider.antigravity.earlier_layout_leftovers_not_read.alertTitle": "Frühere Ordner nicht gelesen",
   "provider.antigravity.earlier_layout_leftovers_not_read.one.alertTitle": "Früherer Ordner nicht gelesen",
-  "provider.antigravity.launch_setting_not_taken": "{agent} wurde direkt beim Start beendet, weil es die Einstellung {setting} nicht akzeptiert, mit der {appName} es startet. {appName} hat es daher ohne diese Einstellung neu gestartet. Die übrigen Erweiterungen von {appName} funktionieren wie gewohnt.",
+  "provider.antigravity.launch_setting_not_taken": "{agent} wurde direkt beim Start beendet, weil es die Einstellung {setting} nicht akzeptiert, mit der die App es startet. Die App hat es daher ohne diese Einstellung neu gestartet. Die übrigen Erweiterungen der App funktionieren wie gewohnt.",
 } as const;
 
 const esMessages = {
@@ -143,7 +143,7 @@ const esMessages = {
   "provider.antigravity.setting.approval_mode.heading": "Aprobación de permisos",
   "provider.antigravity.setting.approval_mode.helpLabel": "Acerca de la aprobación de permisos",
   "provider.antigravity.setting.approval_mode.helpCustom": "Cuando no se especifica ningún modo, {agent} usa el modo de sus propios ajustes. Una cuenta con sesión iniciada empieza en su modo automático, que aprueba las ediciones de archivos y los comandos seguros; cuando solo se aceptan las ediciones, se sigue preguntando por los comandos.",
-  "provider.antigravity.sessionNote": "Los cambios hechos dentro de una sesión de {agent} en los hooks, los servidores MCP, la selección de plugins o {ruleFile} se pierden cuando la sesión termina. Para conservar un cambio así, ejecuta {command} directamente, fuera de {appName}, y hazlo allí.",
+  "provider.antigravity.sessionNote": "Los cambios hechos dentro de una sesión de {agent} en los hooks, los servidores MCP, la selección de plugins o {ruleFile} se pierden cuando la sesión termina. Para conservar un cambio así, ejecuta {command} directamente, fuera de la app, y hazlo allí.",
   "provider.antigravity.setting.approval_mode.label": "Aprobación de permisos para {agent}",
   "provider.antigravity.setting.approval_mode.saveFailedTitle": "No se pudo guardar la aprobación de permisos",
   "provider.antigravity.setting.approval_mode.helpTiming": "Los cambios se aplican la próxima vez que se inicie o reanude una sesión. Los permisos se aplican en el ordenador que ejecuta la sesión.",
@@ -156,7 +156,7 @@ const esMessages = {
   "provider.antigravity.setting.approval_mode.choice.skip_permissions.summary": "Aprobar automáticamente las llamadas a herramientas",
   "provider.antigravity.setting.approval_mode.confirm.skip_permissions.title": "¿Aprobar siempre las llamadas a herramientas?",
   "provider.antigravity.setting.approval_mode.confirm.skip_permissions.consequence": "Las herramientas pueden modificar o eliminar archivos sin una solicitud rutinaria de permiso en las sesiones de {agent}. Las reglas de denegación siguen aplicándose.",
-  "provider.antigravity.launch_directory_flag_not_taken": "Esta versión de {agent} no acepta la opción con la que {appName} la inicia. La versión {version} la acepta.",
+  "provider.antigravity.launch_directory_flag_not_taken": "Esta versión de {agent} no acepta la opción con la que la app la inicia. La versión {version} la acepta.",
   "provider.antigravity.launch_directory_flag_not_taken.remedy": "Instala una versión de {agent} que acepte esa opción y vuelve a iniciar la sesión.",
   "provider.antigravity.user_config_unusable": "El archivo de {agent}, {path}, no se puede usar.",
   "provider.antigravity.user_config_unusable.remedy": "Repara o elimina el archivo y vuelve a iniciar la sesión.",
@@ -171,7 +171,7 @@ const esMessages = {
   "provider.antigravity.settings_not_read.alertTitle": "Archivo de ajustes no leído",
   "provider.antigravity.earlier_layout_leftovers_not_read.alertTitle": "Carpetas anteriores no leídas",
   "provider.antigravity.earlier_layout_leftovers_not_read.one.alertTitle": "Carpeta anterior no leída",
-  "provider.antigravity.launch_setting_not_taken": "{agent} se cerró nada más iniciarse porque no acepta el ajuste {setting} con el que {appName} lo inicia, así que {appName} lo volvió a iniciar sin ese ajuste. El resto de las funciones que añade {appName} funcionan con normalidad.",
+  "provider.antigravity.launch_setting_not_taken": "{agent} se cerró nada más iniciarse porque no acepta el ajuste {setting} con el que la app lo inicia, así que la app lo volvió a iniciar sin ese ajuste. El resto de las funciones que añade la app funcionan con normalidad.",
 } as const;
 
 const frMessages = {
@@ -182,7 +182,7 @@ const frMessages = {
   "provider.antigravity.setting.approval_mode.heading": "Approbation des autorisations",
   "provider.antigravity.setting.approval_mode.helpLabel": "À propos de l’approbation des autorisations",
   "provider.antigravity.setting.approval_mode.helpCustom": "Si aucun mode n’est indiqué, {agent} utilise le mode de ses propres réglages. Un compte connecté démarre en mode automatique, qui approuve les modifications de fichiers et les commandes sûres ; lorsque seules les modifications sont acceptées, une confirmation reste demandée pour les commandes.",
-  "provider.antigravity.sessionNote": "Les modifications apportées dans une session de {agent} aux hooks, aux serveurs MCP, au choix des plugins ou à {ruleFile} sont perdues à la fin de la session. Pour conserver une telle modification, exécutez {command} directement, en dehors de {appName}, et effectuez-la à cet endroit.",
+  "provider.antigravity.sessionNote": "Les modifications apportées dans une session de {agent} aux hooks, aux serveurs MCP, au choix des plugins ou à {ruleFile} sont perdues à la fin de la session. Pour conserver une telle modification, exécutez {command} directement, en dehors de l’app, et effectuez-la à cet endroit.",
   "provider.antigravity.setting.approval_mode.label": "Approbation des autorisations pour {agent}",
   "provider.antigravity.setting.approval_mode.saveFailedTitle": "Impossible d’enregistrer l’approbation des autorisations",
   "provider.antigravity.setting.approval_mode.helpTiming": "Les modifications s’appliquent au prochain démarrage ou à la prochaine reprise d’une session. Les autorisations s’appliquent sur l’ordinateur qui exécute la session.",
@@ -195,7 +195,7 @@ const frMessages = {
   "provider.antigravity.setting.approval_mode.choice.skip_permissions.summary": "Approuver automatiquement les appels d’outils",
   "provider.antigravity.setting.approval_mode.confirm.skip_permissions.title": "Toujours approuver les appels d’outils ?",
   "provider.antigravity.setting.approval_mode.confirm.skip_permissions.consequence": "Les outils peuvent modifier ou supprimer des fichiers sans demande d’autorisation habituelle dans les sessions {agent}. Les règles de refus restent applicables.",
-  "provider.antigravity.launch_directory_flag_not_taken": "Cette version de {agent} n’accepte pas l’option avec laquelle {appName} la lance. La version {version} l’accepte.",
+  "provider.antigravity.launch_directory_flag_not_taken": "Cette version de {agent} n’accepte pas l’option avec laquelle l’app la lance. La version {version} l’accepte.",
   "provider.antigravity.launch_directory_flag_not_taken.remedy": "Installez une version de {agent} qui accepte cette option, puis relancez la session.",
   "provider.antigravity.user_config_unusable": "Le fichier de {agent}, {path}, ne peut pas être utilisé.",
   "provider.antigravity.user_config_unusable.remedy": "Réparez ou supprimez le fichier, puis relancez la session.",
@@ -210,7 +210,7 @@ const frMessages = {
   "provider.antigravity.settings_not_read.alertTitle": "Fichier de réglages non lu",
   "provider.antigravity.earlier_layout_leftovers_not_read.alertTitle": "Anciens dossiers non lus",
   "provider.antigravity.earlier_layout_leftovers_not_read.one.alertTitle": "Ancien dossier non lu",
-  "provider.antigravity.launch_setting_not_taken": "{agent} s’est fermé dès son démarrage, car il n’accepte pas le paramètre {setting} avec lequel {appName} le lance. {appName} l’a donc relancé sans ce paramètre. Les autres ajouts de {appName} fonctionnent normalement.",
+  "provider.antigravity.launch_setting_not_taken": "{agent} s’est fermé dès son démarrage, car il n’accepte pas le paramètre {setting} avec lequel l’app le lance. L’app l’a donc relancé sans ce paramètre. Les autres ajouts de l’app fonctionnent normalement.",
 } as const;
 
 const hiMessages = {
@@ -221,7 +221,7 @@ const hiMessages = {
   "provider.antigravity.setting.approval_mode.heading": "अनुमति की मंज़ूरी",
   "provider.antigravity.setting.approval_mode.helpLabel": "अनुमति की मंज़ूरी के बारे में",
   "provider.antigravity.setting.approval_mode.helpCustom": "कोई मोड न चुनने पर {agent} अपनी सेटिंग का मोड इस्तेमाल करता है। लॉगिन किया हुआ अकाउंट अपने ऑटो मोड में शुरू होता है, जो फ़ाइल संपादन और सुरक्षित कमांड स्वीकृत करता है; केवल संपादन स्वीकार करने पर कमांड के लिए पूछना जारी रहता है।",
-  "provider.antigravity.sessionNote": "{agent} के सेशन के अंदर हुक, MCP सर्वर, प्लगइन के चुनाव या {ruleFile} में किए गए बदलाव सेशन खत्म होने पर मिट जाते हैं। ऐसा बदलाव बनाए रखने के लिए, {appName} के बाहर सीधे {command} चलाएँ और उसे वहाँ करें।",
+  "provider.antigravity.sessionNote": "{agent} के सेशन के अंदर हुक, MCP सर्वर, प्लगइन के चुनाव या {ruleFile} में किए गए बदलाव सेशन खत्म होने पर मिट जाते हैं। ऐसा बदलाव बनाए रखने के लिए, ऐप के बाहर सीधे {command} चलाएँ और उसे वहाँ करें।",
   "provider.antigravity.setting.approval_mode.label": "{agent} के लिए अनुमति की मंज़ूरी",
   "provider.antigravity.setting.approval_mode.saveFailedTitle": "अनुमति की मंज़ूरी सेव नहीं हो सकी",
   "provider.antigravity.setting.approval_mode.helpTiming": "बदलाव अगली बार सेशन शुरू या फिर से शुरू होने पर लागू होते हैं। अनुमतियाँ उस कंप्यूटर पर लागू होती हैं जिस पर सेशन चल रहा है।",
@@ -234,7 +234,7 @@ const hiMessages = {
   "provider.antigravity.setting.approval_mode.choice.skip_permissions.summary": "टूल कॉल अपने आप मंज़ूर करें",
   "provider.antigravity.setting.approval_mode.confirm.skip_permissions.title": "टूल कॉल हमेशा मंज़ूर करें?",
   "provider.antigravity.setting.approval_mode.confirm.skip_permissions.consequence": "{agent} के सेशन में टूल सामान्य अनुमति माँगे बिना फ़ाइलें बदल या मिटा सकते हैं। अस्वीकार करने के नियम अब भी लागू होते हैं।",
-  "provider.antigravity.launch_directory_flag_not_taken": "{agent} का यह संस्करण वह विकल्प स्वीकार नहीं करता जिसके साथ {appName} इसे शुरू करता है। संस्करण {version} इसे स्वीकार करता है।",
+  "provider.antigravity.launch_directory_flag_not_taken": "{agent} का यह संस्करण वह विकल्प स्वीकार नहीं करता जिसके साथ ऐप इसे शुरू करता है। संस्करण {version} इसे स्वीकार करता है।",
   "provider.antigravity.launch_directory_flag_not_taken.remedy": "{agent} का ऐसा संस्करण इंस्टॉल करें जो यह विकल्प स्वीकार करता हो, फिर सेशन दोबारा शुरू करें।",
   "provider.antigravity.user_config_unusable": "{agent} की फ़ाइल {path} का उपयोग नहीं किया जा सका।",
   "provider.antigravity.user_config_unusable.remedy": "फ़ाइल ठीक करें या हटाएँ, फिर सेशन दोबारा शुरू करें।",
@@ -249,7 +249,7 @@ const hiMessages = {
   "provider.antigravity.settings_not_read.alertTitle": "सेटिंग फ़ाइल नहीं पढ़ी गई",
   "provider.antigravity.earlier_layout_leftovers_not_read.alertTitle": "पुराने फ़ोल्डर नहीं पढ़े गए",
   "provider.antigravity.earlier_layout_leftovers_not_read.one.alertTitle": "पुराना फ़ोल्डर नहीं पढ़ा गया",
-  "provider.antigravity.launch_setting_not_taken": "{agent} शुरू होते ही बंद हो गया, क्योंकि वह सेटिंग {setting} स्वीकार नहीं करता जिसके साथ {appName} उसे शुरू करता है, इसलिए {appName} ने उसे इस सेटिंग के बिना फिर से शुरू किया। {appName} की बाकी सुविधाएँ हमेशा की तरह काम करती हैं।",
+  "provider.antigravity.launch_setting_not_taken": "{agent} शुरू होते ही बंद हो गया, क्योंकि वह सेटिंग {setting} स्वीकार नहीं करता जिसके साथ ऐप उसे शुरू करता है, इसलिए ऐप ने उसे इस सेटिंग के बिना फिर से शुरू किया। ऐप की बाकी सुविधाएँ हमेशा की तरह काम करती हैं।",
 } as const;
 
 const idMessages = {
@@ -260,7 +260,7 @@ const idMessages = {
   "provider.antigravity.setting.approval_mode.heading": "Persetujuan izin",
   "provider.antigravity.setting.approval_mode.helpLabel": "Tentang persetujuan izin",
   "provider.antigravity.setting.approval_mode.helpCustom": "Jika tidak ada mode yang ditentukan, {agent} menggunakan mode dari pengaturannya sendiri. Akun yang sudah login dimulai dalam mode otomatis, yang menyetujui pengeditan file dan perintah yang aman; jika hanya pengeditan yang diterima, persetujuan tetap diminta untuk perintah.",
-  "provider.antigravity.sessionNote": "Perubahan pada hook, server MCP, pilihan plugin, atau {ruleFile} yang dibuat di dalam sesi {agent} akan hilang saat sesi berakhir. Untuk mempertahankan perubahan seperti itu, jalankan {command} secara langsung di luar {appName}, lalu lakukan perubahan di sana.",
+  "provider.antigravity.sessionNote": "Perubahan pada hook, server MCP, pilihan plugin, atau {ruleFile} yang dibuat di dalam sesi {agent} akan hilang saat sesi berakhir. Untuk mempertahankan perubahan seperti itu, jalankan {command} secara langsung di luar aplikasi, lalu lakukan perubahan di sana.",
   "provider.antigravity.setting.approval_mode.label": "Persetujuan izin untuk {agent}",
   "provider.antigravity.setting.approval_mode.saveFailedTitle": "Tidak dapat menyimpan persetujuan izin",
   "provider.antigravity.setting.approval_mode.helpTiming": "Perubahan berlaku saat sesi dimulai atau dilanjutkan berikutnya. Izin berlaku pada komputer yang menjalankan sesi.",
@@ -273,7 +273,7 @@ const idMessages = {
   "provider.antigravity.setting.approval_mode.choice.skip_permissions.summary": "Setujui panggilan alat secara otomatis",
   "provider.antigravity.setting.approval_mode.confirm.skip_permissions.title": "Selalu setujui panggilan alat?",
   "provider.antigravity.setting.approval_mode.confirm.skip_permissions.consequence": "Alat dapat mengubah atau menghapus file tanpa permintaan izin rutin dalam sesi {agent}. Aturan penolakan tetap berlaku.",
-  "provider.antigravity.launch_directory_flag_not_taken": "Versi {agent} ini tidak menerima opsi yang digunakan {appName} untuk meluncurkannya. Versi {version} menerimanya.",
+  "provider.antigravity.launch_directory_flag_not_taken": "Versi {agent} ini tidak menerima opsi yang digunakan aplikasi untuk meluncurkannya. Versi {version} menerimanya.",
   "provider.antigravity.launch_directory_flag_not_taken.remedy": "Instal versi {agent} yang menerima opsi tersebut, lalu luncurkan sesi lagi.",
   "provider.antigravity.user_config_unusable": "File {agent}, {path}, tidak dapat digunakan.",
   "provider.antigravity.user_config_unusable.remedy": "Perbaiki atau hapus file tersebut, lalu luncurkan sesi lagi.",
@@ -288,7 +288,7 @@ const idMessages = {
   "provider.antigravity.settings_not_read.alertTitle": "File pengaturan tidak dibaca",
   "provider.antigravity.earlier_layout_leftovers_not_read.alertTitle": "Folder lama tidak dibaca",
   "provider.antigravity.earlier_layout_leftovers_not_read.one.alertTitle": "Folder lama tidak dibaca",
-  "provider.antigravity.launch_setting_not_taken": "{agent} langsung keluar saat dimulai karena tidak menerima pengaturan {setting} yang digunakan {appName} untuk meluncurkannya, sehingga {appName} memulainya lagi tanpa pengaturan itu. Tambahan {appName} lainnya berfungsi seperti biasa.",
+  "provider.antigravity.launch_setting_not_taken": "{agent} langsung keluar saat dimulai karena tidak menerima pengaturan {setting} yang digunakan aplikasi untuk meluncurkannya, sehingga aplikasi memulainya lagi tanpa pengaturan itu. Tambahan aplikasi lainnya berfungsi seperti biasa.",
 } as const;
 
 const itMessages = {
@@ -299,7 +299,7 @@ const itMessages = {
   "provider.antigravity.setting.approval_mode.heading": "Approvazione dei permessi",
   "provider.antigravity.setting.approval_mode.helpLabel": "Informazioni sull’approvazione dei permessi",
   "provider.antigravity.setting.approval_mode.helpCustom": "Se non è specificata alcuna modalità, {agent} usa la modalità delle proprie impostazioni. Un account che ha effettuato l’accesso parte in modalità automatica, che approva le modifiche ai file e i comandi sicuri; se si accettano solo le modifiche, per i comandi si continua a chiedere.",
-  "provider.antigravity.sessionNote": "Le modifiche apportate all’interno di una sessione di {agent} agli hook, ai server MCP, alla scelta dei plugin o a {ruleFile} vanno perse quando la sessione termina. Per conservare una modifica di questo tipo, esegui {command} direttamente, al di fuori di {appName}, ed effettuala lì.",
+  "provider.antigravity.sessionNote": "Le modifiche apportate all’interno di una sessione di {agent} agli hook, ai server MCP, alla scelta dei plugin o a {ruleFile} vanno perse quando la sessione termina. Per conservare una modifica di questo tipo, esegui {command} direttamente, al di fuori dell’app, ed effettuala lì.",
   "provider.antigravity.setting.approval_mode.label": "Approvazione dei permessi per {agent}",
   "provider.antigravity.setting.approval_mode.saveFailedTitle": "Impossibile salvare l’approvazione dei permessi",
   "provider.antigravity.setting.approval_mode.helpTiming": "Le modifiche si applicano al prossimo avvio o alla prossima ripresa di una sessione. I permessi si applicano sul computer che esegue la sessione.",
@@ -312,7 +312,7 @@ const itMessages = {
   "provider.antigravity.setting.approval_mode.choice.skip_permissions.summary": "Approva automaticamente le chiamate agli strumenti",
   "provider.antigravity.setting.approval_mode.confirm.skip_permissions.title": "Approvare sempre le chiamate agli strumenti?",
   "provider.antigravity.setting.approval_mode.confirm.skip_permissions.consequence": "Gli strumenti possono modificare o eliminare file senza la consueta richiesta di permesso nelle sessioni di {agent}. Le regole di rifiuto restano valide.",
-  "provider.antigravity.launch_directory_flag_not_taken": "Questa versione di {agent} non accetta l’opzione con cui {appName} la avvia. La versione {version} la accetta.",
+  "provider.antigravity.launch_directory_flag_not_taken": "Questa versione di {agent} non accetta l’opzione con cui l’app la avvia. La versione {version} la accetta.",
   "provider.antigravity.launch_directory_flag_not_taken.remedy": "Installa una versione di {agent} che accetti questa opzione, quindi avvia di nuovo la sessione.",
   "provider.antigravity.user_config_unusable": "Il file di {agent}, {path}, non può essere usato.",
   "provider.antigravity.user_config_unusable.remedy": "Ripara o rimuovi il file, quindi avvia di nuovo la sessione.",
@@ -327,7 +327,7 @@ const itMessages = {
   "provider.antigravity.settings_not_read.alertTitle": "File delle impostazioni non letto",
   "provider.antigravity.earlier_layout_leftovers_not_read.alertTitle": "Cartelle precedenti non lette",
   "provider.antigravity.earlier_layout_leftovers_not_read.one.alertTitle": "Cartella precedente non letta",
-  "provider.antigravity.launch_setting_not_taken": "{agent} si è chiuso appena avviato perché non accetta l’impostazione {setting} con cui {appName} lo avvia, quindi {appName} lo ha riavviato senza quell’impostazione. Le altre aggiunte di {appName} funzionano come al solito.",
+  "provider.antigravity.launch_setting_not_taken": "{agent} si è chiuso appena avviato perché non accetta l’impostazione {setting} con cui l’app lo avvia, quindi l’app lo ha riavviato senza quell’impostazione. Le altre aggiunte dell’app funzionano come al solito.",
 } as const;
 
 const jaMessages = {
@@ -338,7 +338,7 @@ const jaMessages = {
   "provider.antigravity.setting.approval_mode.heading": "権限の承認",
   "provider.antigravity.setting.approval_mode.helpLabel": "権限の承認について",
   "provider.antigravity.setting.approval_mode.helpCustom": "モードを指定しない場合、{agent} は自身の設定のモードを使用します。ログイン済みのアカウントは、ファイルの編集と安全なコマンドを承認する自動モードで開始します。編集のみを承認する場合、コマンドは引き続き確認されます。",
-  "provider.antigravity.sessionNote": "{agent} のセッション内でフック、MCP サーバー、プラグインの選択、または {ruleFile} に加えた変更は、セッションの終了時に失われます。こうした変更を残すには、{appName} の外で {command} を直接実行し、そこで変更してください。",
+  "provider.antigravity.sessionNote": "{agent} のセッション内でフック、MCP サーバー、プラグインの選択、または {ruleFile} に加えた変更は、セッションの終了時に失われます。こうした変更を残すには、アプリの外で {command} を直接実行し、そこで変更してください。",
   "provider.antigravity.setting.approval_mode.label": "{agent} の権限の承認",
   "provider.antigravity.setting.approval_mode.saveFailedTitle": "権限の承認設定を保存できませんでした",
   "provider.antigravity.setting.approval_mode.helpTiming": "変更は次にセッションを起動または再開したときに反映されます。権限はセッションを実行するコンピューターに適用されます。",
@@ -351,7 +351,7 @@ const jaMessages = {
   "provider.antigravity.setting.approval_mode.choice.skip_permissions.summary": "ツール呼び出しを自動承認",
   "provider.antigravity.setting.approval_mode.confirm.skip_permissions.title": "ツール呼び出しを常に承認しますか？",
   "provider.antigravity.setting.approval_mode.confirm.skip_permissions.consequence": "{agent} のセッションで、ツールが通常の権限確認なしにファイルを変更または削除できます。拒否ルールは引き続き適用されます。",
-  "provider.antigravity.launch_directory_flag_not_taken": "このバージョンの {agent} は、{appName} が起動時に指定するオプションを受け付けません。バージョン {version} はこのオプションを受け付けます。",
+  "provider.antigravity.launch_directory_flag_not_taken": "このバージョンの {agent} は、アプリが起動時に指定するオプションを受け付けません。バージョン {version} はこのオプションを受け付けます。",
   "provider.antigravity.launch_directory_flag_not_taken.remedy": "このオプションを受け付けるバージョンの {agent} をインストールしてから、セッションをもう一度起動してください。",
   "provider.antigravity.user_config_unusable": "{agent} のファイル {path} を使用できません。",
   "provider.antigravity.user_config_unusable.remedy": "ファイルを修正または削除してから、セッションをもう一度起動してください。",
@@ -366,7 +366,7 @@ const jaMessages = {
   "provider.antigravity.settings_not_read.alertTitle": "設定ファイルが読み込まれていません",
   "provider.antigravity.earlier_layout_leftovers_not_read.alertTitle": "以前のフォルダが読み込まれていません",
   "provider.antigravity.earlier_layout_leftovers_not_read.one.alertTitle": "以前のフォルダが読み込まれていません",
-  "provider.antigravity.launch_setting_not_taken": "{agent} は、{appName} が起動時に指定する設定 {setting} を受け付けないため起動直後に終了しました。そのため {appName} はこの設定を外して再起動しました。{appName} のその他の機能は通常どおり動作します。",
+  "provider.antigravity.launch_setting_not_taken": "{agent} は、アプリが起動時に指定する設定 {setting} を受け付けないため起動直後に終了しました。そのためアプリはこの設定を外して再起動しました。アプリのその他の機能は通常どおり動作します。",
 } as const;
 
 const koMessages = {
@@ -377,7 +377,7 @@ const koMessages = {
   "provider.antigravity.setting.approval_mode.heading": "권한 승인",
   "provider.antigravity.setting.approval_mode.helpLabel": "권한 승인에 관하여",
   "provider.antigravity.setting.approval_mode.helpCustom": "모드를 지정하지 않으면 {agent}은(는) 자체 설정의 모드를 사용합니다. 로그인한 계정은 파일 편집과 안전한 명령을 승인하는 자동 모드로 시작합니다. 편집만 수락하는 경우에는 명령을 계속 확인합니다.",
-  "provider.antigravity.sessionNote": "{agent} 세션 안에서 훅, MCP 서버, 플러그인 선택 또는 {ruleFile}에 적용한 변경 사항은 세션이 끝나면 사라집니다. 이러한 변경 사항을 유지하려면 {appName} 밖에서 {command}을(를) 직접 실행한 다음 그곳에서 변경해 주세요.",
+  "provider.antigravity.sessionNote": "{agent} 세션 안에서 훅, MCP 서버, 플러그인 선택 또는 {ruleFile}에 적용한 변경 사항은 세션이 끝나면 사라집니다. 이러한 변경 사항을 유지하려면 앱 밖에서 {command}을(를) 직접 실행한 다음 그곳에서 변경해 주세요.",
   "provider.antigravity.setting.approval_mode.label": "{agent}의 권한 승인",
   "provider.antigravity.setting.approval_mode.saveFailedTitle": "권한 승인 설정을 저장하지 못했습니다",
   "provider.antigravity.setting.approval_mode.helpTiming": "변경 사항은 다음에 세션을 시작하거나 재개할 때 적용됩니다. 권한은 세션을 실행하는 컴퓨터에 적용됩니다.",
@@ -390,7 +390,7 @@ const koMessages = {
   "provider.antigravity.setting.approval_mode.choice.skip_permissions.summary": "도구 호출 자동 승인",
   "provider.antigravity.setting.approval_mode.confirm.skip_permissions.title": "도구 호출을 항상 승인할까요?",
   "provider.antigravity.setting.approval_mode.confirm.skip_permissions.consequence": "{agent} 세션에서 도구가 일반적인 권한 확인 없이 파일을 변경하거나 삭제할 수 있습니다. 거부 규칙은 계속 적용됩니다.",
-  "provider.antigravity.launch_directory_flag_not_taken": "이 버전의 {agent}은(는) {appName}이(가) 시작할 때 사용하는 옵션을 받지 않습니다. 버전 {version}은(는) 이 옵션을 받습니다.",
+  "provider.antigravity.launch_directory_flag_not_taken": "이 버전의 {agent}은(는) 앱이 시작할 때 사용하는 옵션을 받지 않습니다. 버전 {version}은(는) 이 옵션을 받습니다.",
   "provider.antigravity.launch_directory_flag_not_taken.remedy": "이 옵션을 받는 버전의 {agent}을(를) 설치한 다음 세션을 다시 시작해 주세요.",
   "provider.antigravity.user_config_unusable": "{agent}의 파일 {path}을(를) 사용할 수 없습니다.",
   "provider.antigravity.user_config_unusable.remedy": "파일을 수정하거나 삭제한 다음 세션을 다시 시작해 주세요.",
@@ -405,7 +405,7 @@ const koMessages = {
   "provider.antigravity.settings_not_read.alertTitle": "설정 파일을 읽지 않았습니다",
   "provider.antigravity.earlier_layout_leftovers_not_read.alertTitle": "이전 폴더를 읽지 않았습니다",
   "provider.antigravity.earlier_layout_leftovers_not_read.one.alertTitle": "이전 폴더를 읽지 않았습니다",
-  "provider.antigravity.launch_setting_not_taken": "{agent}이(가) {appName}이(가) 시작할 때 사용하는 설정 {setting}을(를) 받지 않아 시작하자마자 종료되었으므로, {appName}이(가) 이 설정 없이 다시 시작했습니다. {appName}의 나머지 기능은 평소처럼 작동합니다.",
+  "provider.antigravity.launch_setting_not_taken": "{agent}이(가) 앱이 시작할 때 사용하는 설정 {setting}을(를) 받지 않아 시작하자마자 종료되었으므로, 앱이 이 설정 없이 다시 시작했습니다. 앱의 나머지 기능은 평소처럼 작동합니다.",
 } as const;
 
 const ptMessages = {
@@ -416,7 +416,7 @@ const ptMessages = {
   "provider.antigravity.setting.approval_mode.heading": "Aprovação de permissões",
   "provider.antigravity.setting.approval_mode.helpLabel": "Sobre a aprovação de permissões",
   "provider.antigravity.setting.approval_mode.helpCustom": "Quando nenhum modo é especificado, {agent} usa o modo das próprias configurações. Uma conta conectada começa no modo automático, que aprova edições de arquivos e comandos seguros; quando apenas as edições são aceitas, a confirmação continua sendo pedida para os comandos.",
-  "provider.antigravity.sessionNote": "As alterações feitas dentro de uma sessão de {agent} nos hooks, nos servidores MCP, na seleção de plugins ou em {ruleFile} são perdidas quando a sessão termina. Para manter uma alteração assim, execute {command} diretamente, fora do {appName}, e faça-a lá.",
+  "provider.antigravity.sessionNote": "As alterações feitas dentro de uma sessão de {agent} nos hooks, nos servidores MCP, na seleção de plugins ou em {ruleFile} são perdidas quando a sessão termina. Para manter uma alteração assim, execute {command} diretamente, fora do app, e faça-a lá.",
   "provider.antigravity.setting.approval_mode.label": "Aprovação de permissões para {agent}",
   "provider.antigravity.setting.approval_mode.saveFailedTitle": "Não foi possível salvar a aprovação de permissões",
   "provider.antigravity.setting.approval_mode.helpTiming": "As alterações entram em vigor na próxima vez que uma sessão for iniciada ou retomada. As permissões se aplicam no computador que executa a sessão.",
@@ -429,7 +429,7 @@ const ptMessages = {
   "provider.antigravity.setting.approval_mode.choice.skip_permissions.summary": "Aprovar automaticamente chamadas de ferramentas",
   "provider.antigravity.setting.approval_mode.confirm.skip_permissions.title": "Sempre aprovar chamadas de ferramentas?",
   "provider.antigravity.setting.approval_mode.confirm.skip_permissions.consequence": "As ferramentas podem alterar ou excluir arquivos sem um pedido rotineiro de permissão nas sessões de {agent}. As regras de negação continuam válidas.",
-  "provider.antigravity.launch_directory_flag_not_taken": "Esta versão de {agent} não aceita a opção com que o {appName} a inicia. A versão {version} aceita essa opção.",
+  "provider.antigravity.launch_directory_flag_not_taken": "Esta versão de {agent} não aceita a opção com que o app a inicia. A versão {version} aceita essa opção.",
   "provider.antigravity.launch_directory_flag_not_taken.remedy": "Instale uma versão de {agent} que aceite essa opção e inicie a sessão novamente.",
   "provider.antigravity.user_config_unusable": "O arquivo de {agent}, {path}, não pode ser usado.",
   "provider.antigravity.user_config_unusable.remedy": "Corrija ou remova o arquivo e inicie a sessão novamente.",
@@ -444,7 +444,7 @@ const ptMessages = {
   "provider.antigravity.settings_not_read.alertTitle": "Arquivo de configurações não lido",
   "provider.antigravity.earlier_layout_leftovers_not_read.alertTitle": "Pastas anteriores não lidas",
   "provider.antigravity.earlier_layout_leftovers_not_read.one.alertTitle": "Pasta anterior não lida",
-  "provider.antigravity.launch_setting_not_taken": "{agent} foi encerrado assim que iniciou porque não aceita a configuração {setting} com que o {appName} o inicia, então o {appName} o iniciou de novo sem essa configuração. Os demais recursos que o {appName} adiciona funcionam normalmente.",
+  "provider.antigravity.launch_setting_not_taken": "{agent} foi encerrado assim que iniciou porque não aceita a configuração {setting} com que o app o inicia, então o app o iniciou de novo sem essa configuração. Os demais recursos que o app adiciona funcionam normalmente.",
 } as const;
 
 const ruMessages = {
@@ -455,7 +455,7 @@ const ruMessages = {
   "provider.antigravity.setting.approval_mode.heading": "Одобрение разрешений",
   "provider.antigravity.setting.approval_mode.helpLabel": "Об одобрении разрешений",
   "provider.antigravity.setting.approval_mode.helpCustom": "Если режим не указан, {agent} использует режим из собственных настроек. Учётная запись, в которую выполнен вход, запускается в автоматическом режиме, который одобряет изменения файлов и безопасные команды; если принимаются только правки, о командах по-прежнему спрашивают.",
-  "provider.antigravity.sessionNote": "Изменения хуков, серверов MCP, выбора плагинов или файла {ruleFile}, внесённые внутри сеанса {agent}, теряются по завершении сеанса. Чтобы сохранить такое изменение, запустите {command} напрямую, вне {appName}, и внесите его там.",
+  "provider.antigravity.sessionNote": "Изменения хуков, серверов MCP, выбора плагинов или файла {ruleFile}, внесённые внутри сеанса {agent}, теряются по завершении сеанса. Чтобы сохранить такое изменение, запустите {command} напрямую, вне приложения, и внесите его там.",
   "provider.antigravity.setting.approval_mode.label": "Одобрение разрешений для {agent}",
   "provider.antigravity.setting.approval_mode.saveFailedTitle": "Не удалось сохранить одобрение разрешений",
   "provider.antigravity.setting.approval_mode.helpTiming": "Изменения вступят в силу при следующем запуске или возобновлении сеанса. Разрешения действуют на компьютере, на котором выполняется сеанс.",
@@ -468,7 +468,7 @@ const ruMessages = {
   "provider.antigravity.setting.approval_mode.choice.skip_permissions.summary": "Автоматически одобрять вызовы инструментов",
   "provider.antigravity.setting.approval_mode.confirm.skip_permissions.title": "Всегда одобрять вызовы инструментов?",
   "provider.antigravity.setting.approval_mode.confirm.skip_permissions.consequence": "Инструменты могут изменять или удалять файлы без обычного запроса разрешения в сеансах {agent}. Правила запрета продолжают действовать.",
-  "provider.antigravity.launch_directory_flag_not_taken": "Эта версия {agent} не принимает параметр, с которым её запускает {appName}. Версия {version} его принимает.",
+  "provider.antigravity.launch_directory_flag_not_taken": "Эта версия {agent} не принимает параметр, с которым её запускает приложение. Версия {version} его принимает.",
   "provider.antigravity.launch_directory_flag_not_taken.remedy": "Установите версию {agent}, которая принимает этот параметр, затем запустите сеанс снова.",
   "provider.antigravity.user_config_unusable": "Файл {agent}, {path}, не удаётся использовать.",
   "provider.antigravity.user_config_unusable.remedy": "Исправьте или удалите файл, затем запустите сеанс снова.",
@@ -483,7 +483,7 @@ const ruMessages = {
   "provider.antigravity.settings_not_read.alertTitle": "Файл настроек не прочитан",
   "provider.antigravity.earlier_layout_leftovers_not_read.alertTitle": "Прежние папки не прочитаны",
   "provider.antigravity.earlier_layout_leftovers_not_read.one.alertTitle": "Прежняя папка не прочитана",
-  "provider.antigravity.launch_setting_not_taken": "{agent} завершился сразу после запуска, потому что не принимает настройку {setting}, с которой его запускает {appName}, поэтому {appName} запустил его снова без этой настройки. Остальные дополнения {appName} работают как обычно.",
+  "provider.antigravity.launch_setting_not_taken": "{agent} завершился сразу после запуска, потому что не принимает настройку {setting}, с которой его запускает приложение, поэтому приложение запустило его снова без этой настройки. Остальные дополнения приложения работают как обычно.",
 } as const;
 
 const thMessages = {
@@ -494,7 +494,7 @@ const thMessages = {
   "provider.antigravity.setting.approval_mode.heading": "การอนุมัติสิทธิ์",
   "provider.antigravity.setting.approval_mode.helpLabel": "เกี่ยวกับการอนุมัติสิทธิ์",
   "provider.antigravity.setting.approval_mode.helpCustom": "เมื่อไม่ได้ระบุโหมด {agent} จะใช้โหมดจากการตั้งค่าของตัวเอง บัญชีที่ลงชื่อเข้าใช้แล้วจะเริ่มในโหมดอัตโนมัติ ซึ่งอนุมัติการแก้ไขไฟล์และคำสั่งที่ปลอดภัย ส่วนเมื่อยอมรับเฉพาะการแก้ไข จะยังคงถามก่อนคำสั่ง",
-  "provider.antigravity.sessionNote": "การเปลี่ยนแปลงฮุก เซิร์ฟเวอร์ MCP การเลือกปลั๊กอิน หรือ {ruleFile} ที่ทำภายในเซสชันของ {agent} จะหายไปเมื่อเซสชันสิ้นสุด หากต้องการเก็บการเปลี่ยนแปลงดังกล่าวไว้ ให้เรียกใช้ {command} โดยตรงนอก {appName} แล้วเปลี่ยนที่นั่น",
+  "provider.antigravity.sessionNote": "การเปลี่ยนแปลงฮุก เซิร์ฟเวอร์ MCP การเลือกปลั๊กอิน หรือ {ruleFile} ที่ทำภายในเซสชันของ {agent} จะหายไปเมื่อเซสชันสิ้นสุด หากต้องการเก็บการเปลี่ยนแปลงดังกล่าวไว้ ให้เรียกใช้ {command} โดยตรงนอกแอป แล้วเปลี่ยนที่นั่น",
   "provider.antigravity.setting.approval_mode.label": "การอนุมัติสิทธิ์สำหรับ {agent}",
   "provider.antigravity.setting.approval_mode.saveFailedTitle": "บันทึกการอนุมัติสิทธิ์ไม่ได้",
   "provider.antigravity.setting.approval_mode.helpTiming": "การเปลี่ยนแปลงมีผลเมื่อเริ่มเซสชันหรือกลับมาทำงานต่อในครั้งถัดไป สิทธิ์มีผลกับคอมพิวเตอร์ที่เรียกใช้เซสชัน",
@@ -507,7 +507,7 @@ const thMessages = {
   "provider.antigravity.setting.approval_mode.choice.skip_permissions.summary": "อนุมัติการเรียกใช้เครื่องมือโดยอัตโนมัติ",
   "provider.antigravity.setting.approval_mode.confirm.skip_permissions.title": "อนุมัติการเรียกใช้เครื่องมือเสมอหรือไม่",
   "provider.antigravity.setting.approval_mode.confirm.skip_permissions.consequence": "เครื่องมือสามารถเปลี่ยนแปลงหรือลบไฟล์โดยไม่ถามสิทธิ์ตามปกติในเซสชันของ {agent} กฎการปฏิเสธยังคงมีผล",
-  "provider.antigravity.launch_directory_flag_not_taken": "{agent} เวอร์ชันนี้ไม่รับตัวเลือกที่ {appName} ใช้เปิด เวอร์ชัน {version} รับตัวเลือกนี้",
+  "provider.antigravity.launch_directory_flag_not_taken": "{agent} เวอร์ชันนี้ไม่รับตัวเลือกที่แอปใช้เปิด เวอร์ชัน {version} รับตัวเลือกนี้",
   "provider.antigravity.launch_directory_flag_not_taken.remedy": "ติดตั้ง {agent} เวอร์ชันที่รับตัวเลือกนี้ แล้วเปิดเซสชันอีกครั้ง",
   "provider.antigravity.user_config_unusable": "ใช้ไฟล์ของ {agent} ที่ {path} ไม่ได้",
   "provider.antigravity.user_config_unusable.remedy": "ให้แก้ไขหรือลบไฟล์นั้น แล้วเปิดเซสชันอีกครั้ง",
@@ -522,7 +522,7 @@ const thMessages = {
   "provider.antigravity.settings_not_read.alertTitle": "ไม่ได้อ่านไฟล์การตั้งค่า",
   "provider.antigravity.earlier_layout_leftovers_not_read.alertTitle": "ไม่ได้อ่านโฟลเดอร์เดิม",
   "provider.antigravity.earlier_layout_leftovers_not_read.one.alertTitle": "ไม่ได้อ่านโฟลเดอร์เดิม",
-  "provider.antigravity.launch_setting_not_taken": "{agent} ปิดตัวทันทีที่เริ่ม เพราะไม่รับการตั้งค่า {setting} ที่ {appName} ใช้เปิด {appName} จึงเปิดใหม่โดยไม่มีการตั้งค่านั้น ส่วนเสริมอื่นของ {appName} ทำงานตามปกติ",
+  "provider.antigravity.launch_setting_not_taken": "{agent} ปิดตัวทันทีที่เริ่ม เพราะไม่รับการตั้งค่า {setting} ที่แอปใช้เปิด แอปจึงเปิดใหม่โดยไม่มีการตั้งค่านั้น ส่วนเสริมอื่นของแอป ทำงานตามปกติ",
 } as const;
 
 const trMessages = {
@@ -533,7 +533,7 @@ const trMessages = {
   "provider.antigravity.setting.approval_mode.heading": "İzin onayı",
   "provider.antigravity.setting.approval_mode.helpLabel": "İzin onayı hakkında",
   "provider.antigravity.setting.approval_mode.helpCustom": "Bir mod belirtilmediğinde {agent} kendi ayarlarındaki modu kullanır. Giriş yapılmış bir hesap, dosya düzenlemelerini ve güvenli komutları onaylayan otomatik modda başlar; yalnızca düzenlemeler kabul edildiğinde komutlar için onay istenmeye devam eder.",
-  "provider.antigravity.sessionNote": "Bir {agent} oturumunun içinde kancalarda, MCP sunucularında, eklenti seçimlerinde veya {ruleFile} dosyasında yapılan değişiklikler oturum sona erdiğinde kaybolur. Böyle bir değişikliği korumak için {command} komutunu {appName} dışında doğrudan çalıştırın ve değişikliği orada yapın.",
+  "provider.antigravity.sessionNote": "Bir {agent} oturumunun içinde kancalarda, MCP sunucularında, eklenti seçimlerinde veya {ruleFile} dosyasında yapılan değişiklikler oturum sona erdiğinde kaybolur. Böyle bir değişikliği korumak için {command} komutunu uygulama dışında doğrudan çalıştırın ve değişikliği orada yapın.",
   "provider.antigravity.setting.approval_mode.label": "{agent} için izin onayı",
   "provider.antigravity.setting.approval_mode.saveFailedTitle": "İzin onayı kaydedilemedi",
   "provider.antigravity.setting.approval_mode.helpTiming": "Değişiklikler, bir oturum bir sonraki kez başlatıldığında veya sürdürüldüğünde geçerli olur. İzinler, oturumu çalıştıran bilgisayarda geçerlidir.",
@@ -546,7 +546,7 @@ const trMessages = {
   "provider.antigravity.setting.approval_mode.choice.skip_permissions.summary": "Araç çağrılarını otomatik onayla",
   "provider.antigravity.setting.approval_mode.confirm.skip_permissions.title": "Araç çağrıları her zaman onaylansın mı?",
   "provider.antigravity.setting.approval_mode.confirm.skip_permissions.consequence": "Araçlar, {agent} oturumlarında rutin izin istemi olmadan dosyaları değiştirebilir veya silebilir. Ret kuralları geçerli olmaya devam eder.",
-  "provider.antigravity.launch_directory_flag_not_taken": "{agent} uygulamasının bu sürümü, {appName} uygulamasının onu başlatırken kullandığı seçeneği kabul etmiyor. {version} sürümü bu seçeneği kabul eder.",
+  "provider.antigravity.launch_directory_flag_not_taken": "{agent} uygulamasının bu sürümü, uygulamanın onu başlatırken kullandığı seçeneği kabul etmiyor. {version} sürümü bu seçeneği kabul eder.",
   "provider.antigravity.launch_directory_flag_not_taken.remedy": "{agent} uygulamasının bu seçeneği kabul eden bir sürümünü yükleyin, ardından oturumu yeniden başlatın.",
   "provider.antigravity.user_config_unusable": "{agent} dosyası {path} kullanılamıyor.",
   "provider.antigravity.user_config_unusable.remedy": "Dosyayı onarın veya kaldırın, ardından oturumu yeniden başlatın.",
@@ -561,7 +561,7 @@ const trMessages = {
   "provider.antigravity.settings_not_read.alertTitle": "Ayar dosyası okunmadı",
   "provider.antigravity.earlier_layout_leftovers_not_read.alertTitle": "Önceki klasörler okunmadı",
   "provider.antigravity.earlier_layout_leftovers_not_read.one.alertTitle": "Önceki klasör okunmadı",
-  "provider.antigravity.launch_setting_not_taken": "{agent}, {appName} uygulamasının onu başlatırken kullandığı {setting} ayarını kabul etmediği için başlar başlamaz kapandı; bu yüzden {appName} onu bu ayar olmadan yeniden başlattı. {appName} uygulamasının diğer eklemeleri her zamanki gibi çalışır.",
+  "provider.antigravity.launch_setting_not_taken": "{agent}, uygulamanın onu başlatırken kullandığı {setting} ayarını kabul etmediği için başlar başlamaz kapandı; bu yüzden uygulama onu bu ayar olmadan yeniden başlattı. Uygulamanın diğer eklemeleri her zamanki gibi çalışır.",
 } as const;
 
 const viMessages = {
@@ -572,7 +572,7 @@ const viMessages = {
   "provider.antigravity.setting.approval_mode.heading": "Chấp thuận quyền",
   "provider.antigravity.setting.approval_mode.helpLabel": "Về việc chấp thuận quyền",
   "provider.antigravity.setting.approval_mode.helpCustom": "Khi không chỉ định chế độ, {agent} dùng chế độ trong cài đặt của chính nó. Tài khoản đã đăng nhập bắt đầu ở chế độ tự động, vốn phê duyệt các chỉnh sửa tệp và các lệnh an toàn; khi chỉ chấp nhận chỉnh sửa, vẫn hỏi trước các lệnh.",
-  "provider.antigravity.sessionNote": "Các thay đổi đối với hook, máy chủ MCP, lựa chọn plugin hoặc {ruleFile} được thực hiện bên trong một phiên {agent} sẽ mất khi phiên kết thúc. Để giữ một thay đổi như vậy, hãy chạy trực tiếp {command} bên ngoài {appName} rồi thực hiện thay đổi ở đó.",
+  "provider.antigravity.sessionNote": "Các thay đổi đối với hook, máy chủ MCP, lựa chọn plugin hoặc {ruleFile} được thực hiện bên trong một phiên {agent} sẽ mất khi phiên kết thúc. Để giữ một thay đổi như vậy, hãy chạy trực tiếp {command} bên ngoài ứng dụng rồi thực hiện thay đổi ở đó.",
   "provider.antigravity.setting.approval_mode.label": "Chấp thuận quyền cho {agent}",
   "provider.antigravity.setting.approval_mode.saveFailedTitle": "Không lưu được cài đặt chấp thuận quyền",
   "provider.antigravity.setting.approval_mode.helpTiming": "Thay đổi có hiệu lực vào lần tiếp theo khi bắt đầu hoặc tiếp tục phiên. Các quyền áp dụng trên máy tính chạy phiên.",
@@ -585,7 +585,7 @@ const viMessages = {
   "provider.antigravity.setting.approval_mode.choice.skip_permissions.summary": "Tự động phê duyệt lệnh gọi công cụ",
   "provider.antigravity.setting.approval_mode.confirm.skip_permissions.title": "Luôn phê duyệt lệnh gọi công cụ?",
   "provider.antigravity.setting.approval_mode.confirm.skip_permissions.consequence": "Công cụ có thể thay đổi hoặc xóa tệp mà không hỏi quyền thông thường trong phiên {agent}. Quy tắc từ chối vẫn áp dụng.",
-  "provider.antigravity.launch_directory_flag_not_taken": "Phiên bản {agent} này không nhận tùy chọn mà {appName} dùng để khởi chạy. Phiên bản {version} nhận tùy chọn này.",
+  "provider.antigravity.launch_directory_flag_not_taken": "Phiên bản {agent} này không nhận tùy chọn mà ứng dụng dùng để khởi chạy. Phiên bản {version} nhận tùy chọn này.",
   "provider.antigravity.launch_directory_flag_not_taken.remedy": "Cài đặt một phiên bản {agent} nhận tùy chọn này, rồi khởi chạy lại phiên.",
   "provider.antigravity.user_config_unusable": "Không thể dùng tệp của {agent} tại {path}.",
   "provider.antigravity.user_config_unusable.remedy": "Sửa hoặc xóa tệp đó, rồi khởi chạy lại phiên.",
@@ -600,7 +600,7 @@ const viMessages = {
   "provider.antigravity.settings_not_read.alertTitle": "Chưa đọc tệp cài đặt",
   "provider.antigravity.earlier_layout_leftovers_not_read.alertTitle": "Chưa đọc các thư mục cũ",
   "provider.antigravity.earlier_layout_leftovers_not_read.one.alertTitle": "Chưa đọc thư mục cũ",
-  "provider.antigravity.launch_setting_not_taken": "{agent} đã thoát ngay khi khởi động vì không nhận thiết lập {setting} mà {appName} dùng để khởi chạy, nên {appName} đã khởi chạy lại mà không có thiết lập đó. Các phần bổ sung khác của {appName} vẫn hoạt động như bình thường.",
+  "provider.antigravity.launch_setting_not_taken": "{agent} đã thoát ngay khi khởi động vì không nhận thiết lập {setting} mà ứng dụng dùng để khởi chạy, nên ứng dụng đã khởi chạy lại mà không có thiết lập đó. Các phần bổ sung khác của ứng dụng vẫn hoạt động như bình thường.",
 } as const;
 
 const zhCN = {
@@ -611,7 +611,7 @@ const zhCN = {
   "provider.antigravity.setting.approval_mode.heading": "权限审批",
   "provider.antigravity.setting.approval_mode.helpLabel": "关于权限审批",
   "provider.antigravity.setting.approval_mode.helpCustom": "未指定模式时，{agent} 使用其自身设置中的模式。已登录的账户会以自动模式启动，该模式会批准文件编辑和安全的命令；仅接受编辑时，执行命令前仍会询问。",
-  "provider.antigravity.sessionNote": "在 {agent} 会话内对钩子、MCP 服务器、插件选择或 {ruleFile} 所做的更改，会在会话结束时丢失。要保留这类更改，请在 {appName} 之外直接运行 {command}，并在其中进行更改。",
+  "provider.antigravity.sessionNote": "在 {agent} 会话内对钩子、MCP 服务器、插件选择或 {ruleFile} 所做的更改，会在会话结束时丢失。要保留这类更改，请在应用之外直接运行 {command}，并在其中进行更改。",
   "provider.antigravity.setting.approval_mode.label": "{agent} 的权限审批方式",
   "provider.antigravity.setting.approval_mode.saveFailedTitle": "无法保存权限审批设置",
   "provider.antigravity.setting.approval_mode.helpTiming": "更改在会话下次启动或恢复时生效，权限作用于运行会话的电脑。",
@@ -624,7 +624,7 @@ const zhCN = {
   "provider.antigravity.setting.approval_mode.choice.skip_permissions.summary": "自动批准工具调用",
   "provider.antigravity.setting.approval_mode.confirm.skip_permissions.title": "始终批准工具调用？",
   "provider.antigravity.setting.approval_mode.confirm.skip_permissions.consequence": "在 {agent} 的会话中，工具可能无需常规权限审批就修改或删除文件。拒绝规则仍然适用。",
-  "provider.antigravity.launch_directory_flag_not_taken": "此版本的 {agent} 不接受 {appName} 启动它时使用的选项。版本 {version} 接受此选项。",
+  "provider.antigravity.launch_directory_flag_not_taken": "此版本的 {agent} 不接受应用启动它时使用的选项。版本 {version} 接受此选项。",
   "provider.antigravity.launch_directory_flag_not_taken.remedy": "请安装接受此选项的 {agent} 版本，然后重新启动此会话。",
   "provider.antigravity.user_config_unusable": "{agent} 的文件 {path} 无法使用。",
   "provider.antigravity.user_config_unusable.remedy": "请修复或删除此文件，然后重新启动此会话。",
@@ -639,7 +639,7 @@ const zhCN = {
   "provider.antigravity.settings_not_read.alertTitle": "未读取设置文件",
   "provider.antigravity.earlier_layout_leftovers_not_read.alertTitle": "未读取旧文件夹",
   "provider.antigravity.earlier_layout_leftovers_not_read.one.alertTitle": "未读取旧文件夹",
-  "provider.antigravity.launch_setting_not_taken": "{agent} 不接受 {appName} 启动它时使用的设置 {setting}，一启动就退出了，因此 {appName} 去掉这项设置后重新启动了它。{appName} 的其他附加功能照常工作。",
+  "provider.antigravity.launch_setting_not_taken": "{agent} 不接受应用启动它时使用的设置 {setting}，一启动就退出了，因此应用去掉这项设置后重新启动了它。应用的其他附加功能照常工作。",
 } as const;
 
 const zhTWMessages = {
@@ -650,7 +650,7 @@ const zhTWMessages = {
   "provider.antigravity.setting.approval_mode.heading": "權限核准",
   "provider.antigravity.setting.approval_mode.helpLabel": "關於權限核准",
   "provider.antigravity.setting.approval_mode.helpCustom": "未指定模式時，{agent} 會使用其自身設定中的模式。已登入的帳號會以自動模式啟動，此模式會核准檔案編輯和安全的指令；僅接受編輯時，執行指令前仍會詢問。",
-  "provider.antigravity.sessionNote": "在 {agent} 工作階段內對掛鉤、MCP 伺服器、外掛程式選擇或 {ruleFile} 所做的變更，會在工作階段結束時遺失。若要保留這類變更，請在 {appName} 之外直接執行 {command}，並在其中進行變更。",
+  "provider.antigravity.sessionNote": "在 {agent} 工作階段內對掛鉤、MCP 伺服器、外掛程式選擇或 {ruleFile} 所做的變更，會在工作階段結束時遺失。若要保留這類變更，請在應用程式之外直接執行 {command}，並在其中進行變更。",
   "provider.antigravity.setting.approval_mode.label": "{agent} 的權限核准方式",
   "provider.antigravity.setting.approval_mode.saveFailedTitle": "無法儲存權限核准設定",
   "provider.antigravity.setting.approval_mode.helpTiming": "變更在工作階段下次啟動或恢復時生效，權限作用於執行工作階段的電腦。",
@@ -663,7 +663,7 @@ const zhTWMessages = {
   "provider.antigravity.setting.approval_mode.choice.skip_permissions.summary": "自動核准工具呼叫",
   "provider.antigravity.setting.approval_mode.confirm.skip_permissions.title": "一律核准工具呼叫？",
   "provider.antigravity.setting.approval_mode.confirm.skip_permissions.consequence": "在 {agent} 的工作階段中，工具可能無須一般權限核准就變更或刪除檔案。拒絕規則仍然適用。",
-  "provider.antigravity.launch_directory_flag_not_taken": "此版本的 {agent} 不接受 {appName} 啟動它時使用的選項。版本 {version} 接受此選項。",
+  "provider.antigravity.launch_directory_flag_not_taken": "此版本的 {agent} 不接受應用程式啟動它時使用的選項。版本 {version} 接受此選項。",
   "provider.antigravity.launch_directory_flag_not_taken.remedy": "請安裝接受此選項的 {agent} 版本，然後重新啟動此工作階段。",
   "provider.antigravity.user_config_unusable": "{agent} 的檔案 {path} 無法使用。",
   "provider.antigravity.user_config_unusable.remedy": "請修復或刪除此檔案，然後重新啟動此工作階段。",
@@ -678,7 +678,7 @@ const zhTWMessages = {
   "provider.antigravity.settings_not_read.alertTitle": "未讀取設定檔",
   "provider.antigravity.earlier_layout_leftovers_not_read.alertTitle": "未讀取舊資料夾",
   "provider.antigravity.earlier_layout_leftovers_not_read.one.alertTitle": "未讀取舊資料夾",
-  "provider.antigravity.launch_setting_not_taken": "{agent} 不接受 {appName} 啟動它時使用的設定 {setting}，一啟動就結束了，因此 {appName} 拿掉這項設定後重新啟動了它。{appName} 的其他附加功能照常運作。",
+  "provider.antigravity.launch_setting_not_taken": "{agent} 不接受應用程式啟動它時使用的設定 {setting}，一啟動就結束了，因此應用程式拿掉這項設定後重新啟動了它。應用程式的其他附加功能照常運作。",
 } as const;
 
 /** How the notice about an earlier version's folders is worded, by which of them the daemon says is left (`left`): one

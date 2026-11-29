@@ -32,6 +32,7 @@ async function menuIcons(appearance: Appearance): Promise<Record<string, StatusI
     sections: PROVIDERS.map(({ id }) => ({ heading: id, icon: agentIconKey(id), items: [] })),
     submenus: [],
     open: "",
+    restart: "",
     quit: "",
     disconnect: "",
     app: { this_computer: "", open_in_browser: "" },

@@ -40,6 +40,9 @@ pub const SETTINGS_ITEM_ID: &str = "settings";
 /// The About item's id, which `on_menu_event` in `lib.rs` matches.
 pub const ABOUT_ITEM_ID: &str = "about";
 
+/// The Restart App item's id, which `on_menu_event` in `lib.rs` matches.
+pub const RESTART_ITEM_ID: &str = "restart";
+
 /// What `on_menu_event` emits to the webview when the Settings item is chosen; the platform
 /// adapter's `tauri.ts` listens for it.
 pub const SETTINGS_REQUESTED_EVENT: &str = "settings-requested";
@@ -85,5 +88,6 @@ mod tests {
         assert_eq!(ui_event_for(ABOUT_ITEM_ID), Some(ABOUT_REQUESTED_EVENT));
         assert_ne!(SETTINGS_REQUESTED_EVENT, ABOUT_REQUESTED_EVENT);
         assert_eq!(ui_event_for("quit"), None);
+        assert_eq!(ui_event_for(RESTART_ITEM_ID), None);
     }
 }

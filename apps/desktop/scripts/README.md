@@ -10,8 +10,7 @@ in the environment wins.
 ## External interfaces
 
 - `native-localizations.mjs` (`pnpm native:generate`) — generates the native permission resources from
-  every `src-tauri/localizations/*.json` catalog and `src-tauri/Info.template.plist`, substituting the app name from
-  `config/app.json`. Tauri runs it before development and builds; `src-tauri/build.rs` runs the same generator for
+  every `src-tauri/localizations/*.json` catalog and `src-tauri/Info.template.plist`. Tauri runs it before development and builds; `src-tauri/build.rs` runs the same generator for
   Cargo-only builds on macOS (other targets list no such resources). The ignored `src-tauri/Info.plist` supplies both Tauri development embedding and
   `bundle.macOS.infoPlist` in `tauri.macos.conf.json`; the ignored `src-tauri/generated-localizations/` holds the `.lproj/InfoPlist.strings` files
   mapped into bundle resources by `src-tauri/tauri.macos.conf.json`. Its exported `generateNativeLocalizations` is tested by

@@ -25,6 +25,9 @@ pub struct TrayMenu {
     #[serde(default = "default_updates_label")]
     pub(super) updates: String,
     pub(super) quit: String,
+    /// The label of Restart App, above Quit.
+    #[serde(default = "default_restart_label")]
+    pub(super) restart: String,
     /// The label of Disconnect, which a remote daemon's tab (a submenu on Windows) has.
     #[serde(default = "default_disconnect_label")]
     pub(super) disconnect: String,
@@ -216,6 +219,10 @@ fn default_updates_label() -> String {
     "Check for updates".to_string()
 }
 
+fn default_restart_label() -> String {
+    "Restart app".to_string()
+}
+
 fn default_disconnect_label() -> String {
     "Disconnect".to_string()
 }
@@ -235,6 +242,7 @@ impl Default for TrayMenu {
             open: "Open board".to_string(),
             updates: default_updates_label(),
             quit: "Quit completely".to_string(),
+            restart: default_restart_label(),
             disconnect: default_disconnect_label(),
             app: AppLabels::default(),
             attention: false,
@@ -302,6 +310,16 @@ mod tests {
             parsed(r#"{"sections": [], "open": "Open", "quit": "Quit", "attention": true}"#);
         assert!(raised.attention);
         assert!(!TrayMenu::default().attention);
+    }
+
+    #[test]
+    fn restart_app_is_labelled_by_the_ui_and_reads_in_english_until_it_says() {
+        let bare = parsed(r#"{"sections": [], "open": "Open", "quit": "Quit"}"#);
+        assert_eq!(bare.restart, "Restart app");
+        assert_eq!(TrayMenu::default().restart, "Restart app");
+        let worded =
+            parsed(r#"{"sections": [], "open": "Open", "quit": "Quit", "restart": "重启应用"}"#);
+        assert_eq!(worded.restart, "重启应用");
     }
 
     #[test]

@@ -15,7 +15,17 @@
 //!   `confirm_quit`'s own self-raised `app.exit(0)` or restart, or a window torn down before the
 //!   frontend got as far as registering with `frontend_exit_heartbeat`.
 //!
-//! The window's close button is a fourth way out, except that it hides the window instead when the
+//! Restart App (the app menu's item, the menu bar icon's and the Windows tray's) is a fourth, and no
+//! quit: it relaunches the application with the daemon's planned stop, as an update's restart does,
+//! so that the sessions are adopted by the next launch. It reaches the same decision
+//! (`request_restart`) with the `restart-requested` event in place of `exit-requested`, and the
+//! page answers it with its restart path (unsaved changes, `handover_check`, a confirmation only
+//! where work would not be carried over, `planned_stop`, `confirm_quit`). Where no page can answer
+//! (none registered, or a second gesture lands within `FORCE_QUIT_WINDOW`) the shell restarts at
+//! once, through `confirm_quit`'s restart. A stopped daemon does not count as one: a registered
+//! page still asks about changes not saved.
+//!
+//! The window's close button is a fifth way out, except that it hides the window instead when the
 //! user chose to run in the background (`background.rs`); with no daemon left to keep running it
 //! quits whatever the choice. Cmd+W and the Window menu's Close Window item are the same gesture to
 //! the shell. When the close route quits, it reaches the same confirmation flow through
@@ -73,10 +83,29 @@ use crate::updater;
 /// event. Two seconds is long enough that reading and answering the confirmation dialog never comes
 /// close to it, and short enough that it means "the same quit gesture, repeated" rather than a
 /// second, unrelated quit attempt minutes later. It is only ever armed by the three quit gestures
-/// the module comment lists, where a repeat is deliberate (a double Cmd+Q): the window's close
+/// the module comment lists and Restart App, where a repeat is deliberate (a double Cmd+Q): the window's close
 /// route leaves it alone (`request_quit_from_window`), since a double click there is ordinary and
 /// must not quit a live session unasked.
 const FORCE_QUIT_WINDOW: Duration = Duration::from_secs(2);
+
+/// What a gesture asks the page for through `decide`, which names the event that reaches it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Gesture {
+    /// A quit, answered by the page's `onQuitRequested`.
+    Quit,
+    /// Restart App, answered by the page's `onRestartRequested`.
+    Restart,
+}
+
+impl Gesture {
+    /// The event the page listens for (`tauriExit` in `packages/ui/src/platform/tauri.ts`).
+    fn event(self) -> &'static str {
+        match self {
+            Self::Quit => "exit-requested",
+            Self::Restart => "restart-requested",
+        }
+    }
+}
 
 /// How long the daemon is given to stop when the system ends the user's session before it is
 /// killed. macOS waits for the application's answer to the logout, so a few seconds of it are
@@ -211,10 +240,11 @@ pub fn begin_quit(app: AppHandle) {
 /// and lets this one through.
 ///
 /// With `restart` the process is relaunched instead of just ending, which is how an installed
-/// update takes effect (`updater/`). The UI asks for confirmation when the restart would interrupt
-/// sessions: those the daemon's `handover_check` lists (whose holders the next daemon cannot
-/// adopt), every live session and busy shell when compatibility could not be checked, and the
-/// terminals of holders it cannot reach; it restarts without asking otherwise. The new instance's
+/// update takes effect (`updater/`), and what Restart App does with no update. The UI asks for
+/// confirmation when the restart would interrupt sessions: those the daemon's `handover_check`
+/// lists (whose holders the next daemon cannot adopt), every live session and busy shell when
+/// compatibility could not be checked, and the terminals of holders it cannot reach; it restarts
+/// without asking otherwise. The new instance's
 /// daemon would find this one's instance lock held and fail to start, so the daemon is stopped
 /// first, off the main thread because that waits, under the `installing` guard every exit shares,
 /// with the planned stop (`StopKind::Planned`): the UI has asked for it already (its `planned_stop`
@@ -481,6 +511,19 @@ pub fn request_quit(app: &AppHandle) {
     }
 }
 
+/// What Restart App does, from the app menu or either icon's menu: relaunches the application with
+/// the planned stop (`confirm_quit`'s restart, no quit note) unless a confirmation flow has taken
+/// the attempt over. `decide` has emitted `restart-requested` itself on the deferred path, and the
+/// page then runs its restart (`useAppExit`), ending in `confirm_quit` too. It lets the restart
+/// through where a quit would be let through: no page registered, or a repeat within
+/// `FORCE_QUIT_WINDOW` of a wedged page. A daemon already stopped lets a quit through, but not a
+/// restart while a page is registered, which still has changes not saved to ask about.
+pub fn request_restart(app: &AppHandle) {
+    if decide(app, true, Gesture::Restart) {
+        confirm_quit(app.clone(), app.state::<ExitState>(), Some(true));
+    }
+}
+
 /// What the window's close route does when it quits (run-in-background off, or no daemon left to
 /// keep running): the same as `request_quit`, except that it neither arms nor consumes the
 /// `FORCE_QUIT_WINDOW` debounce. A second press of the close button right behind the first, a
@@ -488,7 +531,7 @@ pub fn request_quit(app: &AppHandle) {
 /// session unasked. The cost is that a wedged webview cannot be quit through the close button
 /// alone; two Cmd+Q still do it.
 pub fn request_quit_from_window(app: &AppHandle) {
-    if decide(app, false) {
+    if decide(app, false, Gesture::Quit) {
         app.exit(0);
     }
 }
@@ -502,17 +545,23 @@ pub fn request_quit_from_window(app: &AppHandle) {
 /// Also records the deferral: the next call's `FORCE_QUIT_WINDOW` check depends on
 /// `last_prevented_at` having been set here.
 pub fn should_let_quit_through(app: &AppHandle) -> bool {
-    decide(app, true)
+    decide(app, true, Gesture::Quit)
 }
 
 /// `should_let_quit_through`, with `debounce` saying whether `FORCE_QUIT_WINDOW` applies: when it
-/// does not, the check is skipped and the deferral is not recorded.
-fn decide(app: &AppHandle, debounce: bool) -> bool {
-    if daemon_stopped(app) {
+/// does not, the check is skipped and the deferral is not recorded. `gesture` names the event the
+/// page is asked through; the debounce is shared, so a quit and a restart right behind one another
+/// count as one gesture repeated.
+fn decide(app: &AppHandle, debounce: bool, gesture: Gesture) -> bool {
+    let state = app.state::<ExitState>();
+    // A restart still goes to a live page when the daemon is gone: the page asks about changes not
+    // saved, which the stopped daemon does not change (`restartNow`).
+    let asks_page_anyway =
+        gesture == Gesture::Restart && state.frontend_registered.load(Ordering::SeqCst);
+    if daemon_stopped(app) && !asks_page_anyway {
         // No session can be live, so there is nothing to ask about.
         return true;
     }
-    let state = app.state::<ExitState>();
     if state.confirmed.swap(false, Ordering::SeqCst) {
         // Already confirmed by `confirm_quit` above — this is that call's own self-raised attempt,
         // not a fresh gesture.
@@ -526,7 +575,7 @@ fn decide(app: &AppHandle, debounce: bool) -> bool {
     }
 
     if !debounce {
-        let _ = app.emit_to(crate::MAIN_WINDOW_LABEL, "exit-requested", ());
+        let _ = app.emit_to(crate::MAIN_WINDOW_LABEL, gesture.event(), ());
         return false;
     }
 
@@ -542,7 +591,7 @@ fn decide(app: &AppHandle, debounce: bool) -> bool {
         return true;
     }
     *last_prevented_at = Some(now);
-    let _ = app.emit_to(crate::MAIN_WINDOW_LABEL, "exit-requested", ());
+    let _ = app.emit_to(crate::MAIN_WINDOW_LABEL, gesture.event(), ());
     false
 }
 
@@ -552,6 +601,12 @@ mod tests {
 
     fn never() -> bool {
         panic!("not to be asked")
+    }
+
+    #[test]
+    fn a_restart_asks_the_page_through_an_event_of_its_own() {
+        assert_eq!(Gesture::Quit.event(), "exit-requested");
+        assert_eq!(Gesture::Restart.event(), "restart-requested");
     }
 
     #[test]

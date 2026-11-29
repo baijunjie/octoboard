@@ -522,13 +522,18 @@ are now wrong or it leaves out one thing, the meaning has changed.
   `zh-CN.ts`, `zh-TW.ts`, `ja.ts`, `ko.ts`: `daemon.queued_messages_lost.*`, `daemon.interaction_*`,
   `settings.autoApproveSession.label`)
 - **App name**: copy writes the product name as `{appName}`, never a literal, and never translates it.
-- **Naming the application**: copy does not name the application where a generic reference says the same thing: "the
-  app", "this app", or a reference that leaves the subject implicit ("Restart to finish updating"), in every catalog
-  alike. The name stays only where a generic reference would mislead or be ambiguous: where the application is set
-  beside other software (an agent, a browser, the system's own settings, another computer's copy of it), where the user
-  must recognise the name elsewhere (a system settings list, a notification's sender, a command such as `octoboardd`),
-  and in the product's own titles (the About dialog, the window title). The daemon is "the daemon", and a command names
-  its executable. (the user's decision)
+- **Naming the application**: copy refers to the application generically — "the app", "this app" (zh-CN 应用 / 本应用, zh-TW
+  應用程式 / 本應用程式, and each language's established equivalent), or a reference that leaves the subject implicit ("Restart
+  to finish updating") — in every catalog alike, and names it only where a generic reference would be ambiguous. Being
+  set beside other software (an agent, a browser, the system's own settings, a server) or another computer's copy of the
+  application is not by itself ambiguous: "the agent refused a message the app wrote" and "the app is not running on
+  that computer" read unambiguously, so they take the generic reference. The name stays only where the reader must match
+  it against a name shown elsewhere (an entry in a system settings list such as privacy permissions or login items, a
+  notification's sender, a command such as `octoboardd`; an icon in the system's shared menu bar or notification area,
+  by its tooltip and accessible name), in the product's own titles (the About dialog and About item, the window title,
+  the license statement), and in the platform's standard application-menu items whose form the platform fixes (macOS
+  Hide and Quit). A new action that names the application, such as a menu item, takes the generic form ("Restart App",
+  重启应用). The daemon is "the daemon", and a command names its executable. (the user's decision)
 - **Machine and platform perspective**: wording holds both in the desktop app and in a browser connected to a server.
   Describe the operation, scope or consequence without saying where a service runs when that does not help the user
   act. When location matters, tell the environment where sessions run (installation and project-directory
@@ -537,8 +542,11 @@ are now wrong or it leaves out one thing, the meaning has changed.
   exists only in the desktop window (Access) may say "this computer"; a console memory entry's "This machine only" means
   the machine running the daemon, where the console lives (the user's decision), and project memory, whose project may
   be on a remote host, says "the machine the project is on". Every translation keeps the same scope.
-- **Capitalization**: the UI is a web UI and uses sentence case (Close sessions, Try again); the macOS application
-  menu's items follow Apple's Title Case (Hide Others, Select All). (`packages/ui/src/i18n/messages/en.ts`)
+- **Capitalization**: the UI is a web UI and uses sentence case (Close sessions, Try again); the macOS menus (the
+  application menu and the menu-bar icon's menu) take Apple's Title Case (Hide Others, Select All, Quit Completely) for
+  their item titles, submenu titles and section headings, while readouts and notes in them (a quota row, "No sessions to
+  show") stay sentence case; the Windows notification-area flyout and the Linux popup take sentence case like the rest
+  of the UI. (`packages/ui/src/i18n/messages/en.ts`)
 - **Ellipsis**: this replaces the command guidance under "Ellipsis" above — its criterion, its platform defaults and its
   table, examples included; the U+2026 character and the same-in-every-language bullet still apply. A command in the
   window — a button or menu item — takes a trailing ellipsis only when it opens a place holding several further

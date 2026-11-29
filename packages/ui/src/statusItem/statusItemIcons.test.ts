@@ -19,7 +19,7 @@ const draft: StatusItemMenuDraft = {
     { kind: "window", name: "5h", detail: "", label: "", fraction: 0.5, agent: "codex" },
     { kind: "window", name: "5h", detail: "", label: "", fraction: 0.5, agent: "grok" },
   ] }],
-  open: "Open", quit: "Quit", disconnect: "Disconnect", attention: false, keep_awake_label: "Awake",
+  open: "Open", restart: "Restart App", quit: "Quit", disconnect: "Disconnect", attention: false, keep_awake_label: "Awake",
   app: { this_computer: "This Mac", open_in_browser: "Browser" },
 };
 

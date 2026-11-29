@@ -122,6 +122,9 @@ export interface ExitHandlers {
    * close button is one only while the user has not chosen to run in the background (see
    * `BackgroundRunCapability`): the shell then takes it as a quit gesture. */
   onQuitRequested: () => void;
+  /** The user chose Restart App (the app menu, the menu bar icon's menu or the Windows tray's): relaunch the application
+   * keeping the sessions, as a restart into an update does. The shell restarts without the page where none answers. */
+  onRestartRequested: () => void;
   /** The shell's daemon sidecar exited on its own and is not started again; `detail` says how. Called at most once
    * per registration, also when the daemon was given up on before this registration. */
   onDaemonExited: (detail: string) => void;
@@ -239,6 +242,8 @@ export interface StatusItemMenu {
   open: string;
   /** Opens the update controls in Settings; names a known update even when its notice is hidden. */
   updates?: string;
+  /** Restarts the application keeping the sessions, above Quit. */
+  restart: string;
   /** Quits the application, below every tab. */
   quit: string;
   /** Ends the connection to a remote daemon (closing its window), in its tab; the application and the local daemon's

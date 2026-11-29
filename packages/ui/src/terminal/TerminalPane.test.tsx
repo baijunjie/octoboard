@@ -2658,7 +2658,7 @@ describe("the compact notice bar", () => {
 });
 
 describe("the standing notices' banner", () => {
-  const HOOKS = `${isolate("Claude Code")} has not reported to Octoboard, so this session's status and messages from the app may not work as usual. The conversation view itself works as usual.`;
+  const HOOKS = `${isolate("Claude Code")} has not reported to the app, so this session's status and messages from the app may not work as usual. The conversation view itself works as usual.`;
   const hooks = standingNoticeOf("hooks_not_received", { agent: "Claude Code" }, "No hooks came.", 1);
   const unknown = standingNoticeOf("provider.claude.from_the_future", {}, "A notice this window has no words for.", 2);
   const banner = (container: HTMLElement) => container.querySelector<HTMLElement>("[data-region=notices]");
@@ -2685,7 +2685,7 @@ describe("the standing notices' banner", () => {
     const entries = [...list.querySelectorAll("section")].map((entry) => entry.textContent);
     expect(entries).toHaveLength(2);
     expect(entries[0]).toBe("A notice this window has no words for.");
-    expect(entries[1]).toContain("Claude Code has not reported to Octoboard");
+    expect(entries[1]).toContain("Claude Code has not reported to the app");
   });
 
   it("is dismissed in this window notice by notice, and shows a notice raised again", () => {

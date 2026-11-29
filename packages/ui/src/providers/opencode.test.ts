@@ -34,7 +34,7 @@ describe("the OpenCode presentation module", () => {
     expect(en["provider.opencode.migration_required"]).toBe("{agent} has yet to migrate its own configuration to its new version.");
     expect(en["provider.opencode.migration_required"]).not.toMatch(/session/);
     for (const [language, messages] of Object.entries(opencode.messages)) {
-      expect(messages["provider.opencode.migration_required.remedy"], language).toContain("{appName}");
+      expect(messages["provider.opencode.migration_required.remedy"].trim(), language).not.toBe("");
     }
   });
 
@@ -46,7 +46,7 @@ describe("the OpenCode presentation module", () => {
     expect(Object.keys(opencode.messages.en)).not.toContain("provider.opencode.unsupported_version");
     for (const [language, messages] of Object.entries(opencode.messages)) {
       const text = messages["provider.opencode.version_unmeasured"];
-      for (const name of ["agent", "version", "appName"]) expect(text, `${language} {${name}}`).toContain(`{${name}}`);
+      for (const name of ["agent", "version"]) expect(text, `${language} {${name}}`).toContain(`{${name}}`);
     }
   });
 

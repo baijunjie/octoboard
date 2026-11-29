@@ -7,7 +7,7 @@ use muda::accelerator::Accelerator;
 use tauri::menu::{MenuBuilder, MenuItemBuilder, SubmenuBuilder};
 use tauri::AppHandle;
 
-use super::{ABOUT_ITEM_ID, APP_NAME, SETTINGS_ITEM_ID};
+use super::{ABOUT_ITEM_ID, APP_NAME, RESTART_ITEM_ID, SETTINGS_ITEM_ID};
 
 /// The Settings item's accelerator until the UI sends the one the user has chosen.
 const DEFAULT_SETTINGS_ACCELERATOR: &str = "CmdOrCtrl+,";
@@ -114,6 +114,12 @@ fn build_menu(
             .accelerator("CmdOrCtrl+Q")
             .build(app)?;
 
+    // A plain item as well: the restart goes through the exit flow, which asks the UI about what
+    // it would interrupt, and relaunches natively where the UI cannot answer (`exit::request_restart`).
+    let restart =
+        MenuItemBuilder::with_id(RESTART_ITEM_ID, labels.get("menu.restart", "Restart App"))
+            .build(app)?;
+
     // A plain item for the same reason as Quit: the UI owns what opening settings means.
     let settings =
         MenuItemBuilder::with_id(SETTINGS_ITEM_ID, labels.get("menu.settings", "Settings…"))
@@ -139,6 +145,7 @@ fn build_menu(
         .hide_others_with_text(labels.get("menu.hideOthers", "Hide Others"))
         .show_all_with_text(labels.get("menu.showAll", "Show All"))
         .separator()
+        .item(&restart)
         .item(&quit)
         .build()?;
 

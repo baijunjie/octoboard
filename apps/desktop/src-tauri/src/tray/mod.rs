@@ -9,8 +9,9 @@
 //! (`background::disconnect_window`); a daemon held for the browser has no window to list its
 //! sessions, and offers opening it there instead. Below the tabs come the application's lines, the
 //! same whichever tab is chosen: Check for updates, which brings the main window back at Settings'
-//! Updates section, and, after a separator, Quit completely, which goes through the same exit flow
-//! as Cmd+Q. Connecting to a remote daemon is not offered here: that is the Remote app menu's, the
+//! Updates section, and, after a separator, Restart App, which relaunches the application keeping the
+//! sessions (`exit::request_restart`), and Quit completely, which goes through the same exit flow as
+//! Cmd+Q. Connecting to a remote daemon is not offered here: that is the Remote app menu's, the
 //! Dock menu's, the Windows system menu's and the jump list's.
 //!
 //! On macOS the tabs are a row at the top of the menu (`macos/tabs.rs`), every tab's lines are in
@@ -80,7 +81,7 @@ use crate::app_settings;
 use crate::background::{disconnect_window, show_main_window, show_window};
 use crate::daemon_window;
 use crate::diagnostics::diagnostic;
-use crate::exit::request_quit;
+use crate::exit::{request_quit, request_restart};
 use crate::menu::APP_NAME;
 use crate::MAIN_WINDOW_LABEL;
 
@@ -127,6 +128,8 @@ const OPEN_ITEM: &str = "open";
 const UPDATES_ITEM: &str = "updates";
 /// The Quit item, which goes down the same exit flow as the app menu's.
 const QUIT_ITEM: &str = "quit";
+/// The Restart App item, which goes down the exit flow with a restart in place of a quit.
+const RESTART_ITEM: &str = "restart";
 /// The Disconnect item, which ends the connection to a remote daemon.
 const DISCONNECT_ITEM: &str = "disconnect";
 /// A session item is this followed by the session's id, which is what the UI gets back in
@@ -360,6 +363,7 @@ struct ItemId<'a> {
 enum Item<'a> {
     Open,
     Updates,
+    Restart,
     Quit,
     Disconnect,
     Session(&'a str),
@@ -370,6 +374,7 @@ impl<'a> ItemId<'a> {
         let item = match item {
             Item::Open => OPEN_ITEM.to_owned(),
             Item::Updates => UPDATES_ITEM.to_owned(),
+            Item::Restart => RESTART_ITEM.to_owned(),
             Item::Quit => QUIT_ITEM.to_owned(),
             Item::Disconnect => DISCONNECT_ITEM.to_owned(),
             Item::Session(session) => format!("{SESSION_ITEM}{session}"),
@@ -384,6 +389,7 @@ impl<'a> ItemId<'a> {
         let item = match item {
             OPEN_ITEM => Item::Open,
             UPDATES_ITEM => Item::Updates,
+            RESTART_ITEM => Item::Restart,
             QUIT_ITEM => Item::Quit,
             DISCONNECT_ITEM => Item::Disconnect,
             other => Item::Session(other.strip_prefix(SESSION_ITEM)?),
@@ -396,8 +402,9 @@ impl<'a> ItemId<'a> {
 /// opens a daemon held for the browser has the Remote menu's id, which `remote::handle_menu_item`
 /// answers before this). Open and
 /// a session bring that daemon's window forward, a session telling it which one; Updates is the
-/// application's and goes to the main window; Quit quits the application; Disconnect closes a
-/// remote daemon's window, which ends its connection, or ends the connection held for the browser.
+/// application's and goes to the main window; Restart App restarts it, keeping the sessions; Quit
+/// quits the application; Disconnect closes a remote daemon's window, which ends its connection,
+/// or ends the connection held for the browser.
 pub fn handle_menu_event(app: &AppHandle, id: &str) {
     let Some(ItemId { window, item }) = ItemId::parse(id) else {
         return;
@@ -407,6 +414,7 @@ pub fn handle_menu_event(app: &AppHandle, id: &str) {
             show_main_window(app);
             let _ = app.emit_to(MAIN_WINDOW_LABEL, "tray-updates-requested", ());
         }
+        Item::Restart => request_restart(app),
         Item::Quit => request_quit(app),
         Item::Disconnect => disconnect(app, window),
         Item::Open => {
@@ -463,6 +471,7 @@ mod tests {
         for (window, item) in [
             ("main", Item::Open),
             ("daemon-2", Item::Updates),
+            ("daemon-2", Item::Restart),
             ("daemon-2", Item::Quit),
             ("daemon-2", Item::Disconnect),
             ("daemon-12", Item::Session("a:b")),
@@ -472,6 +481,7 @@ mod tests {
             assert_eq!(parsed.window, window);
         }
         assert_eq!(ItemId::format("main", Item::Open), "tray:main:open");
+        assert_eq!(ItemId::format("main", Item::Restart), "tray:main:restart");
         assert_eq!(
             ItemId::parse("tray:daemon-1:session:s1:x"),
             Some(ItemId {

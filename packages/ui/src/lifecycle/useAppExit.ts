@@ -162,6 +162,10 @@ interface UseAppExitOptions {
    * answer that is everything running, and not known) would interrupt. Without it, or when it fails or takes too long,
    * a restart asks about everything that may be interrupted. */
   checkHandover?: (holderFloor: string | null, targetVersion: string | null) => Promise<HandoverCheck>;
+  /** The update already installed and waiting for a restart, read fresh when the shell's Restart App is chosen: the
+   * relaunch then runs that version, so the daemon is asked what it would not carry over into the update's range
+   * (`null` for either end this window never saw). Without one the relaunch is into this build. */
+  getInstalledUpdate?: () => { holderFloor: string | null; version: string | null } | undefined;
   /** Sends `restart_daemon`, which restarts the daemon this page is served by into the update it installed (`targetVersion`
    * is its version, `null` where unknown). Where there is no shell to relaunch (a browser tab) it is what a confirmed
    * restart does in place of the shell's, after the same confirmation; with a shell, the shell's way is always taken. It
@@ -238,6 +242,10 @@ export function useAppExit(options: UseAppExitOptions = {}): UseAppExitResult {
   const quittingRef = useRef(false);
   // Counts the requests, so one waiting on the daemon's answer gives way to a gesture that arrived meanwhile.
   const requestCount = useRef(0);
+
+  // Set once the shell has reported its daemon gone for good: there is nothing left to ask about or to stop, so Restart
+  // App is `restartNow`, as the notice's own Restart is.
+  const daemonGoneRef = useRef(false);
 
   // The version of the update a restart that is being confirmed goes to, for the restart that follows the confirmation.
   const restartTarget = useRef<string | null>(null);
@@ -376,10 +384,20 @@ export function useAppExit(options: UseAppExitOptions = {}): UseAppExitResult {
     () =>
       exit?.register({
         onQuitRequested: () => void request(false),
+        // The relaunch runs the installed update where there is one, else this build, whose daemon is the one bundled
+        // with it and adopts the holders of this build's range.
+        onRestartRequested: () => {
+          // The heartbeat first, as `request` does: it clears the shell's force-quit debounce, so a second Restart App
+          // does not take the escape hatch while the question about changes not saved is open.
+          if (daemonGoneRef.current) return void exit.heartbeat().catch(() => {}).then(() => restartNow());
+          const installed = optionsRef.current.getInstalledUpdate?.();
+          void (installed ? request(true, installed.holderFloor, installed.version) : request(true, __OCTOBOARD_HOLDER_FLOOR__, __OCTOBOARD_VERSION__));
+        },
         onDaemonExited: (detail) => {
           // The daemon going away is the quit's own doing, which needs neither a notice nor the
           // window.
           if (quittingRef.current) return;
+          daemonGoneRef.current = true;
           reportDaemonExit(detail, () => void restartNow());
           // A window hidden in the background would leave the notice unseen; a visible one is left
           // where it is, so a crash does not take the focus from whatever the user is doing.

@@ -36,6 +36,21 @@ it.each([
   expect(failureSummaryText(t, "en", error, records)).toBe(expected);
 });
 
+it.each(["configuration_not_recognised", "conversation_id_unknown", "shell_environment_unavailable", "session_git_hooks_unavailable"])(
+  "shows the catalogue's sentence for %s, a code flagged as worded that names nothing, in the window's language rather than the daemon's English",
+  (code) => {
+    const daemonEnglish = "the daemon's English text";
+    const error = new CodedError(daemonEnglish, code, {});
+    expect(failureSummaryText(t, "en", error, records)).not.toBe(daemonEnglish);
+    expect(failureSummaryText(translatorFor("zh-CN"), "zh-CN", error, records)).not.toBe(daemonEnglish);
+    expect(failureSummaryText(translatorFor("zh-CN"), "zh-CN", error, records)).not.toBe(failureSummaryText(t, "en", error, records));
+  },
+);
+
+it("keeps the daemon's text for a code whose message names nothing and that is not flagged as worded", () => {
+  expect(failureSummaryText(t, "en", new CodedError("Worded already", "push_in_progress", {}), records)).toBe("Worded already");
+});
+
 it("keeps a failure the daemon coded as its own text for a diagnostic block, never this window's stack", () => {
   const coded = new CodedError("database is locked", "internal_error", {});
   expect(coded.stack).toBeTruthy();

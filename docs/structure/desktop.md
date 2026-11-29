@@ -75,7 +75,7 @@ Commands permitted through `capabilities/default.json` and `permissions/*.toml`:
 Try again's `remote_connection_retry`, the forwarding (`remote_link_address`, `remote_forwards_list`, `remote_forward_stop`) and the file copies (`remote_file_begin`,
 `remote_file_write`, `remote_file_open`, `remote_file_discard`) in `capabilities/remote-window.json`; and the flyout's own (`tray_flyout_*`, `capabilities/flyout.json`).
 Events to the webview: `settings-requested`, `remote-daemons-changed`, `remote-connect-pending`, `remote-page-requested`,
-`about-requested`, `tray-session-chosen`, `tray-updates-requested`, `tray-menu-opened`, `exit-requested` and
+`about-requested`, `tray-session-chosen`, `tray-updates-requested`, `tray-menu-opened`, `exit-requested`, `restart-requested` and
 `daemon-exited`; to a remote window alone, `remote-forwards-changed` and `remote-connection-up` (its SSH connection
 is up again).
 `packages/ui/src/platform/tauri.ts` maps commands and events onto the platform adapter's capabilities; it is the UI's

@@ -186,7 +186,7 @@ export const RULES = [
   { match: [".gitignore"], consumers: ["verify"], why: "decides which files the working-tree snapshot (`tree.mjs`) counts; no other check reads it" },
   { match: [/^config\/(?!holder-floor\.txt$)/], consumers: ALL_PACKAGES, builds: ["ui"], why: "`config/app.json` is the product identity every package reads, and `vite.config.ts` bakes it into the UI build" },
 
-  { match: ["config/holder-floor.txt"], consumers: ["verify", "desktop", "daemon"], why: "the daemon compiles in the holder floor and the desktop release scripts read it for validation and publishing" },
+  { match: ["config/holder-floor.txt"], consumers: ["verify", "ui", "desktop", "daemon"], builds: ["ui"], why: "the daemon compiles in the holder floor, the desktop release scripts read it for validation and publishing, and `vite.config.ts` builds it into the UI as `__OCTOBOARD_HOLDER_FLOOR__`" },
 
   // Nothing local reads these. Listed so that they do not fall through to "unknown".
   { match: ["docs/", ".claude/", ".agents/", ".codex/", "assets/branding/", ".github/", "CLAUDE.md", "AGENTS.md", ".env.local.example", ".env.secret.example"], consumers: [], why: "documentation, agent files, brand assets, CI definitions and the templates of the machine-local and release-credential files (`scripts/lib/env.mjs` reads the files, not their templates) are read by no local check" },

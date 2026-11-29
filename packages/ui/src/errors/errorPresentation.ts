@@ -72,7 +72,7 @@ export function hasCodeParams(error: { code: string; params: MessageParams }): b
   const record = codeRecord(error.code);
   const names = [...(facets?.codeParams ?? []), ...(facets?.nameParams ?? []), ...references.filter((name) => globalParam(name) === undefined)];
   if (!names.every((name) => !!params[name])) return false;
-  return names.length > 0 || references.length > 0 || !!record?.recoveryLine || (!!record?.detailBlock && !!params.detail);
+  return names.length > 0 || references.length > 0 || !!record?.wordedWithoutReferences || !!record?.recoveryLine || (!!record?.detailBlock && !!params.detail);
 }
 
 /** How a session notice is shown: a failure (`failureNotice` in `codes.ts`) as an error alert, a notice its record

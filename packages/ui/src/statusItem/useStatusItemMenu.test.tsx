@@ -9,6 +9,7 @@ import type { PlatformAdapter, StatusItemCapability } from "../platform";
 import type { HostFacts } from "../platform/host";
 import { DEFAULT_SESSION_ORDER } from "../sessions/order";
 import { sessionOrderPreference, type State } from "../store";
+import { isolate } from "../i18n/isolate";
 import { BROWSER_HOST, MAC_HOST, WINDOWS_HOST } from "../test/hosts";
 import { TestHost } from "../test/TestHost";
 import { testDaemon } from "../test/testDaemon";
@@ -299,6 +300,37 @@ it("keeps the tray update entry in sync even after the update notice is dismisse
   expect(setMenu.mock.lastCall![0].updates).toBe("Updates");
 });
 
+it.each([
+  ["macOS", MAC_HOST, "Check for Updates", `Version ${isolate("99.0.0")} Available`],
+  ["Windows", WINDOWS_HOST, "Check for updates", `Version ${isolate("99.0.0")} available`],
+])("words the tray's update entry in the case of the %s menu", async (_system, host, check, available) => {
+  const setMenu = vi.fn<StatusItemCapability["setMenu"]>(() => Promise.resolve());
+  const statusItem: StatusItemCapability = { setMenu, setVisible: async () => {}, onSessionChosen: () => () => {}, onOpened: () => () => {} };
+  let updates: UpdateStore | undefined;
+  function UpdatedHost() {
+    const store = useUpdateStore();
+    useEffect(() => { updates = store; }, [store]);
+    return <Host updatesLabel={useUpdateMenuLabel()} />;
+  }
+  const container = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(container);
+  onTestFinished(() => {
+    act(() => root.unmount());
+    container.remove();
+  });
+  await act(async () => root.render(
+    <TestHost daemon={testDaemon()} platform={{
+      kind: "tauri", host, statusItem,
+      updater: { currentVersion: async () => "1.0.0", check: async () => ({ version: "99.0.0" }), install: async () => {} },
+    }}>
+      <UpdatesProvider firstCheckDelayMs={null}><UpdatedHost /></UpdatesProvider>
+    </TestHost>,
+  ));
+  expect(setMenu.mock.lastCall![0].updates).toBe(check);
+  await act(async () => updates!.check("manual"));
+  expect(setMenu.mock.lastCall![0].updates).toBe(available);
+});
+
 it("pushes the menu again when the session order changes, listing the projects' sessions in the new order", async () => {
   onTestFinished(() => sessionOrderPreference.set(DEFAULT_SESSION_ORDER));
   const setMenu = vi.fn<StatusItemCapability["setMenu"]>(() => Promise.resolve());
@@ -329,7 +361,7 @@ it("names this computer in the words of the system the window runs on", async ()
     await act(async () => {});
     return setMenu.mock.lastCall![0].app;
   };
-  expect(await pushed(MAC_HOST)).toEqual({ this_computer: "This Mac", open_in_browser: "Open in browser" });
+  expect(await pushed(MAC_HOST)).toEqual({ this_computer: "This Mac", open_in_browser: "Open in Browser" });
   expect(await pushed(WINDOWS_HOST)).toMatchObject({ this_computer: "This PC" });
 });
 
@@ -338,7 +370,7 @@ it("pushes its daemon's menu from the window of another daemon too, whose icon h
   mount({ setMenu, onSessionChosen: () => () => {}, onOpened: () => () => {} }, vi.fn());
   await act(async () => {});
   expect(setMenu).toHaveBeenCalled();
-  expect(setMenu.mock.lastCall![0]).toMatchObject({ disconnect: "Disconnect", quit: "Quit completely" });
+  expect(setMenu.mock.lastCall![0]).toMatchObject({ disconnect: "Disconnect", restart: "Restart App", quit: "Quit Completely" });
 });
 
 it("leaves the icon's bars and the submenus empty for a session of an agent whose provider declares no plan quota", async () => {
@@ -365,7 +397,7 @@ it("leaves the icon's bars and the submenus empty for a session of an agent whos
   expect(last().quota_remaining).toBeUndefined();
   expect(last().quota_weekly_remaining).toBeUndefined();
   expect(last().quota_label).toBeUndefined();
-  expect(last().submenus.map((submenu) => submenu.title)).toEqual(["\u2068Claude\u2069 usage"]);
+  expect(last().submenus.map((submenu) => submenu.title)).toEqual(["\u2068Claude\u2069 Usage"]);
   select(claude.id, "console");
   await settle();
   expect(last().quota_remaining).toBe(80);

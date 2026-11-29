@@ -5,7 +5,7 @@ import type { Translate } from "../i18n/catalog";
 import { ellipsize } from "../i18n/displayColumns";
 import { isolate } from "../i18n/isolate";
 import type { Language } from "../i18n/languages";
-import type { StatusItemSubmenuDraft, StatusItemSubmenuDraftItem } from "../platform";
+import type { HostFacts, StatusItemSubmenuDraft, StatusItemSubmenuDraftItem } from "../platform";
 import { joinPhrases } from "../i18n/joinPhrases";
 import type { Account, AccountQuota, Agent, AgentAvailability, Console, ProviderInfo, QuotaWindow, Settings } from "../protocol";
 import { exhaustedQuotaWindow, isNotLoggedIn, knownQuotaWindows, orderedQuotaWindows, planLabel, quotaNaming, quotaResetsIn, quotaWindowLabel, remainingPercentAt, twoLayerWindows, usageBarWindows, type QuotaNaming } from "../accounts/quotaFormat";
@@ -41,6 +41,8 @@ export interface StatusItemQuotaSource {
   accountOrder?: Settings["account_order"];
   /** The agents the user added, `null` while the daemon has not decided them. */
   addedAgents: Agent[] | null;
+  /** The operating system the menu is for; macOS when not given, whose menu takes Title Case for its submenu titles. */
+  os?: HostFacts["os"];
   /** The names the user gave the default accounts, by agent. */
   defaultAccountNames?: Settings["default_account_names"];
   /** The agents whose default account is turned off, which the submenus leave out like an owned account that is off
@@ -150,7 +152,7 @@ export function buildQuotaSubmenus(t: Translate, source: StatusItemQuotaSource, 
     const bar = reading && !reading.unavailable ? usageBarWindows(quotaNaming(reading, source.providers)) : undefined;
     const accountName = source.accounts.find((account) => account.id === accountId)?.name;
     return [{
-      title: t("statusItem.quota", { agent: isolate(providerShortName(t, source.providers, agent)) }),
+      title: t((source.os ?? "macos") === "macos" ? "statusItem.macos.quota" : "statusItem.quota", { agent: isolate(providerShortName(t, source.providers, agent)) }),
       icon: agentIconKey(agent),
       ...(bar ? {
         quota_remaining: remainingPercentAt(bar.main, source.now),

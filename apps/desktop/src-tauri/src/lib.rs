@@ -59,8 +59,10 @@ use tauri::{Emitter, Manager, RunEvent, WebviewWindowBuilder, WindowEvent};
 
 use background::BackgroundState;
 use diagnostics::diagnostic;
-use exit::{begin_quit, confirm_quit, frontend_exit_heartbeat, request_quit, ExitState};
-use menu::{set_menu_labels, ui_event_for};
+use exit::{
+    begin_quit, confirm_quit, frontend_exit_heartbeat, request_quit, request_restart, ExitState,
+};
+use menu::{set_menu_labels, ui_event_for, RESTART_ITEM_ID};
 use sidecar::{mark_daemon_stopping, start_daemon, DaemonState, StartFor};
 
 /// The label of the main window, the local daemon's; the windows of other daemons are
@@ -211,6 +213,8 @@ pub fn run() {
                 }
             } else if id == "quit" {
                 request_quit(app);
+            } else if id == RESTART_ITEM_ID {
+                request_restart(app);
             } else if !remote::handle_menu_item(app, id) {
                 tray::handle_menu_event(app, id);
             }

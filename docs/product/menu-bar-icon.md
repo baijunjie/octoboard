@@ -86,7 +86,7 @@ daemon failed to start it is the octopus alone throughout.
 ## Clicking the icon
 
 A click on the icon, left or right, opens the icon's menu, described below. A click does nothing else: a window comes
-back through the menu's **Open board**, its update entry or one of its sessions.
+back through the menu's **Open Board**, its update entry or one of its sessions.
 
 On macOS, for about the first 0.6 seconds after the window is closed from native fullscreen, a click on the icon, left
 or right, is lost and opens nothing; macOS swallows it while it leaves fullscreen.
@@ -139,8 +139,8 @@ the application's. From top to bottom:
    - With no session in one of the four listed statuses, this part is a single heading saying there are no
      sessions to show, styled like the other headings but with no glyph. Sessions in other statuses may still be
      running.
-3. **The chosen tab's quota submenus**, one per added agent that is available — **Claude usage**, **Codex usage**, **Grok
-   usage**, in the order of the added agents (see "Added agents" in `docs/product/agent-accounts.md`), the agents'
+3. **The chosen tab's quota submenus**, one per added agent that is available — **Claude Usage**, **Codex Usage**, **Grok
+   Usage**, in the order of the added agents (see "Added agents" in `docs/product/agent-accounts.md`), the agents'
    names never translated — each opening to that agent's accounts and showing what Settings and the rail's panel
    show, including window order (see "Quota windows" and "How an account's quota is shown" in
    `docs/product/account-quotas.md`). An account that is turned off (see "Turning an account off" in
@@ -150,7 +150,7 @@ the application's. From top to bottom:
    no tag. An agent that is not added, not available, whose availability is not yet determined, or whose
    accounts are all turned off, bar that one, has none, and neither has an agent whose quota Octoboard does not read
    (see "Agents whose quota Octoboard does not read" in `docs/product/account-quotas.md`). The submenus are set off from the sessions and from
-   Check for updates by separators. Inside a submenu, nothing can be chosen:
+   Check for Updates by separators. Inside a submenu, nothing can be chosen:
    - each account is a header line, at the small size of a section header and regular weight, with its name and plan
      in the secondary text colour. The agent's default account uses the name the user gave it, else **Default** (see
      "The default account" in `docs/product/agent-accounts.md`), and a plan the agent names follows after a dot
@@ -230,22 +230,28 @@ the application's. From top to bottom:
    Opening the menu asks the daemon for a fresh reading, as opening the rail's panel or Settings' section does (see
    "When quotas are read" in `docs/product/account-quota-readings.md`); since the menu never changes while open, what that
    brings shows from the next time it is opened. The menu does not wait for the reply.
-4. **Check for updates**, the application's, whichever tab is chosen, which opens Settings on its Updates section in
+4. **Check for Updates**, the application's, whichever tab is chosen, which opens Settings on its Updates section in
    the main window and checks when no newer version is known. Its label identifies a known newer version, or a download
    in progress, as described in "The menu bar update entry" in `docs/product/in-app-updates.md`.
-5. **Open board**, which brings the chosen tab's daemon's window back from the background, as described under "Closing
+5. **Open Board**, which brings the chosen tab's daemon's window back from the background, as described under "Closing
    the window" in `docs/product/application-lifecycle.md`. A window that is shown, or minimized, is brought to the front,
    restored first if it was minimized. For a remote daemon whose connection is held for the browser it is **Open in
-   browser** instead, which opens the browser at it again (see "Opening a remote daemon in the browser" in
+   Browser** instead, which opens the browser at it again (see "Opening a remote daemon in the browser" in
    `docs/product/remote-daemons.md`).
 6. **Disconnect**, for a remote daemon's tab alone, described below.
-7. **Quit completely**, after a separator, described below.
+7. **Restart App**, after a separator, described below.
+8. **Quit Completely**, described below.
 
-A separator sets the sessions off from the quota submenus, and those from Check for updates; a tab that lists no
+A separator sets the sessions off from the quota submenus, and those from Check for Updates; a tab that lists no
 sessions or no quota submenus has no separator for them, so the menu never starts with a separator, under the row of
 tabs or without it, and never shows two in a row. The open entry names the board rather than repeating the application
 name; the quit entry makes clear that it ends the whole application, including background operation. The menu offers
 no way to connect to a remote daemon.
+
+In English the menu is capitalized as macOS menus are: its items, the quota submenus' titles and the status groups'
+headings are in title case (**Open Board**, **Claude Usage**, "Waiting for You (1)", "Version 1.4.0 Available"), and the
+readouts and notes inside the quota submenus in sentence case ("Updated 3 minutes ago", **Usage unavailable**). The
+Windows flyout is in sentence case throughout (see "The notification-area icon on Windows" below).
 
 The menu follows the sessions and update entry as they change, including while every window is closed into the
 background. It is never replaced while open, though: while any of Octoboard's menus is open — this one or the
@@ -274,7 +280,7 @@ one change the menu shows while open.
 
 ### Choosing a session
 
-Choosing a session in the menu brings its daemon's window back as Open board does, then selects that session as if it
+Choosing a session in the menu brings its daemon's window back as Open Board does, then selects that session as if it
 had been selected in the sidebar — the sidebar follows it to its console, and an interrupted session is resumed (see
 "Selecting a session" in `docs/product/sidebar.md`) — and puts keyboard focus in its conversation view. A session that has gone
 away since the menu was opened only brings the window back.
@@ -284,6 +290,12 @@ away since the menu was opened only brings the window back.
 **Disconnect**, on a remote daemon's tab, ends that daemon's connection: it closes its window, or lets go of the
 connection held for the browser, and its tab goes. The application runs on, and nothing changes on the remote daemon
 (see "Disconnecting and closing" in `docs/product/remote-daemons.md`).
+
+### Restarting the app
+
+**Restart App** relaunches the application, whichever tab is chosen, and hands the local daemon's running sessions and
+shell terminals over to the new launch instead of ending them, as described in "Restart App" in
+`docs/product/application-lifecycle.md`, which says when it asks first.
 
 ### Quitting completely
 
@@ -315,8 +327,9 @@ In the Windows application a click on the icon, left or right, opens a flyout th
 the system's plain menu, which can hold neither tabs nor bars. The flyout holds what the sections above describe for the
 macOS menu, drawn with the application's own components, in the same order and with the same separators: the tabs of the
 daemons, the chosen daemon's session lines with their pictures, its quota rows with their bars, headers, ages and notes,
-then Check for updates, Open board (or Open in browser), for a remote daemon Disconnect, and after a divider Quit
-completely. The tabs stand on a rule that runs across the flyout, the chosen tab's underline lying on that rule, and a
+then Check for updates, Open board (or Open in browser), for a remote daemon Disconnect, and after a divider Restart app
+and Quit completely, all worded in sentence case. Restart app there is the only place the Windows application offers
+it, having no application menu. The tabs stand on a rule that runs across the flyout, the chosen tab's underline lying on that rule, and a
 tab's waiting dot follows its name. It opens beside the notification area, against the edge the taskbar sits on and
 inside the screen's work area, with the tab of the window focused last chosen, else This PC's; opening it asks for a
 fresh quota reading, and a change waits while it is open, as on macOS. It closes on a choice, on Esc, on a click outside

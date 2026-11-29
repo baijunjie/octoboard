@@ -188,8 +188,8 @@ describe("the sign-in hints the providers declare", () => {
     for (const [language, catalog] of Object.entries(CATALOGS)) {
       const text = (catalog as Record<string, string>)["settings.accounts.signInHint"];
       expect(typeof text === "string" && text.trim().length > 0, language).toBe(true);
-      // It names the app and the account's directory, which the window fills, and nothing else: no agent, no command.
-      expect([...text.matchAll(/\{([A-Za-z][A-Za-z0-9_]*)\}/g)].map((match) => match[1]).sort(), language).toEqual(["appName", "dir"]);
+      // It names the account's directory, which the window fills, and nothing else: no agent, no command.
+      expect([...text.matchAll(/\{([A-Za-z][A-Za-z0-9_]*)\}/g)].map((match) => match[1]).sort(), language).toEqual(["dir"]);
     }
   });
 });

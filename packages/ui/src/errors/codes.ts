@@ -62,6 +62,9 @@ export interface CodeRecord extends MessageFacets {
   detailLabel?: true;
   /** `false` where `detailBlock` is set but the catalog has no `.summary`, so the plain sentence stays. */
   summaryForDetail?: false;
+  /** The catalog words the code although its message names no param or reference, which `hasCodeParams` otherwise reads as
+   * "nothing the UI adds", so the daemon's English text would show; this keeps the localized sentence. */
+  wordedWithoutReferences?: true;
   /** Has a step of its own: `daemon.<code>.summary` says what happened and `.recovery` that step. */
   recoveryLine?: true;
   /** No `daemon.<code>.summary`: raised only by an action whose alert is titled for what failed, whose summary could
@@ -156,7 +159,7 @@ const CORE_CODES = {
   config_dir_not_absolute: { origin: "daemon", recovery: "path", codeParams: ["tilde"], uiParams: { tilde: "~/" } },
   config_dir_taken: { origin: "daemon", recovery: "accountDirectory", defaultAccountParams: ["name"], nameParams: ["name"] },
   config_dir_unreachable: { origin: "daemon", recovery: "path", recoveryLine: true, codeParams: ["path"] },
-  configuration_not_recognised: { origin: "daemon", recovery: "configuration" },
+  configuration_not_recognised: { origin: "daemon", recovery: "configuration", wordedWithoutReferences: true },
   configuration_unreadable: { origin: "daemon", recovery: "configuration", detailBlock: true },
   configuration_version_unsupported: { origin: "daemon", recovery: "configuration", codeParams: ["version", "oldest", "supported"] },
   conflicting_fields: { origin: "daemon", unexpected: "the window never sends two fields that exclude each other", codeParams: ["first", "second"] },
@@ -269,11 +272,11 @@ const CORE_CODES = {
   launch_enhancements_unavailable: { origin: "daemon", nested: "failureAndRemedy" },
   launch_retried_plain: { origin: "daemon" },
   hooks_not_received: { origin: "daemon" },
-  conversation_id_unknown: { origin: "daemon" },
+  conversation_id_unknown: { origin: "daemon", wordedWithoutReferences: true },
   conversation_record_not_found: { origin: "daemon" },
   account_sign_in_unconfirmed: { origin: "daemon", defaultAccountParams: ["account"], nameParams: ["account"] },
-  shell_environment_unavailable: { origin: "daemon", variants: { earlier_capture: {}, daemon: {} }, variantOf: (params) => shellEnvironmentUnavailableCause(params.cause) },
-  session_git_hooks_unavailable: { origin: "daemon", variants: { git_too_old: {}, user_configuration: {} }, variantOf: (params) => { const cause = sessionGitHooksUnavailableCause(params.cause); return cause === "other" ? undefined : cause; } },
+  shell_environment_unavailable: { origin: "daemon", wordedWithoutReferences: true, variants: { earlier_capture: {}, daemon: {} }, variantOf: (params) => shellEnvironmentUnavailableCause(params.cause) },
+  session_git_hooks_unavailable: { origin: "daemon", wordedWithoutReferences: true, variants: { git_too_old: {}, user_configuration: {} }, variantOf: (params) => { const cause = sessionGitHooksUnavailableCause(params.cause); return cause === "other" ? undefined : cause; } },
   launch_failed: { origin: "daemon", unexpected: "shown as the failure its `reason_code` names", nested: "failureAndRemedy", failureNotice: true, alertTitle: true, nameParams: ["title"], variants: { title: { nameParams: ["title"] } } },
   limit_exceeded: { origin: "daemon", recovery: "limit" },
   login_already_running: { origin: "daemon", recovery: "none" },

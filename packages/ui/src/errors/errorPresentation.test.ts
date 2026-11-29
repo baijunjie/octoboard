@@ -58,3 +58,16 @@ it("shows a failed automatic switch as an error alert, with its uncatalogued rea
   expect(unwordedReason("account_switch_automatically_failed", { reason_code: "future_code", reason: "raw" })).toBe("raw");
   expect(unwordedReason("account_switch_automatically_failed", { reason_code: "binary_not_found", binary: "x" })).toBeUndefined();
 });
+
+it("counts a code flagged as worded as worded though its message shows no param or reference", () => {
+  for (const code of ["configuration_not_recognised", "conversation_id_unknown", "shell_environment_unavailable", "session_git_hooks_unavailable"]) expect(hasCodeParams({ code, params: {} }), code).toBe(true);
+});
+
+it("keeps the old reading for a code whose message names nothing and that is not flagged as worded", () => {
+  // `push_in_progress`'s message holds no placeholder and its record no flag, so the daemon's own text stands.
+  expect(hasCodeParams({ code: "push_in_progress", params: {} })).toBe(false);
+});
+
+it("keeps the old reading for a code the catalogue does not know", () => {
+  expect(hasCodeParams({ code: "a_newer_code", params: {} })).toBe(false);
+});
