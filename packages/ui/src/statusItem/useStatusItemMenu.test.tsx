@@ -18,6 +18,7 @@ import { useStatusItemMenu } from "./useStatusItemMenu";
 import { DEFAULT_GIT_WORKFLOW } from "../git/gitWorkflow";
 import { DEFAULT_SETTINGS } from "../store/defaultSettings";
 import { UpdatesProvider, useUpdateStore } from "../updates/UpdatesProvider";
+import { menuKeyOf } from "./macosMenuKeys";
 import { useUpdateMenuLabel } from "../updates/useUpdateMenuLabel";
 import type { UpdateStore } from "../updates/updateStore";
 import { fakeTimers } from "../test/clock";
@@ -310,7 +311,7 @@ it.each([
   function UpdatedHost() {
     const store = useUpdateStore();
     useEffect(() => { updates = store; }, [store]);
-    return <Host updatesLabel={useUpdateMenuLabel()} />;
+    return <Host updatesLabel={useUpdateMenuLabel(menuKeyOf(host.os === "macos"))} />;
   }
   const container = document.body.appendChild(document.createElement("div"));
   const root = createRoot(container);

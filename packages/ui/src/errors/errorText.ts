@@ -1,7 +1,7 @@
 import { CodedError } from "./codedError";
 import { CODE, codeRecord } from "./codes";
 import { daemonMessage, type RecordNames } from "./daemonMessage";
-import { hasCodeParams, hasShellTimeoutDetails, uncataloguedSummaryKey, type ErrorPresentation } from "./errorPresentation";
+import { isWordedFailure, hasShellTimeoutDetails, uncataloguedSummaryKey, type ErrorPresentation } from "./errorPresentation";
 import { isUncataloguedFailure } from "./uncataloguedFailure";
 import type { Translate } from "../i18n/catalog";
 import type { Language } from "../i18n/languages";
@@ -22,7 +22,7 @@ export function failureSummaryText(t: Translate, language: Language, error: Erro
   if (typeof error !== "string" && isUncataloguedFailure(error)) return t(uncataloguedSummaryKey(error));
   if (typeof error === "string") return error;
   if (hasShellTimeoutDetails(error)) return t("daemon.shell_environment_timeout.cause");
-  return hasCodeParams(error) ? daemonMessage(language, error.code, error.params, error.message, records, true, (entry) => isUncataloguedFailure(entry) ? t(uncataloguedSummaryKey(entry)) : undefined) : error.message;
+  return isWordedFailure(error) ? daemonMessage(language, error.code, error.params, error.message, records, true, (entry) => isUncataloguedFailure(entry) ? t(uncataloguedSummaryKey(entry)) : undefined) : error.message;
 }
 
 /** A stack led by `heading` (the error's name and message, or its message): as it is where it already starts or

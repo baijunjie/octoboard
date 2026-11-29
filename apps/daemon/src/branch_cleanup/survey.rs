@@ -197,7 +197,7 @@ pub(super) const PROJECT_FOLDER_UNTOLD: &str =
 
 /// Why a worktree whose loss would be drastic is kept, as a `failed` item's `detail`.
 pub(super) const PROTECTED: &str =
-    "it is the home folder, the root of a disk or a folder holding Octoboard's data";
+    "it is the home folder, the root of a disk or a folder holding the app's data";
 
 /// Whether a worktree may be removed without taking what belongs to something else.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -288,7 +288,7 @@ impl WorktreeRemovability {
                 failure.described().0
             )),
             Err(Blocked::Unlooked(Unresolved::Data, failure)) => Removability::Untold(format!(
-                "Octoboard's data folder {}, so whether it is in this worktree could not be told",
+                "the app's data folder {}, so whether it is in this worktree could not be told",
                 failure.described().0
             )),
         }

@@ -1,6 +1,6 @@
 import type { Reason } from "../format/reason";
 import { isolate } from "../i18n/isolate";
-import type { Translate } from "../i18n/catalog";
+import { sameKey, type KeyOf, type Translate } from "../i18n/catalog";
 import type { AccountQuota, ProviderInfo, QuotaUnavailable, QuotaWindow, QuotaWindowKind, QuotaWindowNaming, ResetCredit, ResetCredits } from "../protocol";
 import { providerPlanName, servedProvider } from "../agents/providers";
 import { knownValues } from "../values/knownValue";
@@ -93,15 +93,18 @@ function isSessionNamed(naming: QuotaNaming): boolean {
 
 /** The window's name: "Session" or "5h" (as the agent's own interface calls its short window), "Weekly",
  * "Weekly · all models" (an account-wide one beside a model's own), "<Model> weekly". A credit pool uses the
- * provider's native name if declared, then the length of its current period. */
-export function quotaWindowLabel(t: Translate, naming: QuotaNaming, window: QuotaWindow): string {
+ * provider's native name if declared, then the length of its current period. `keyOf` lets a surface that
+ * words the two phrases of several words differently choose their messages. */
+export function quotaWindowLabel(t: Translate, naming: QuotaNaming, window: QuotaWindow, keyOf: KeyOf = sameKey): string {
+  const weeklyAll = keyOf("quota.window.weeklyAll");
+  const weeklyModel = keyOf("quota.window.weeklyModel");
   switch (window.kind) {
     case "session":
       return t(isSessionNamed(naming) ? "quota.window.session" : "quota.window.fiveHour");
     case "weekly":
-      return t(isWeeklyAllModels(naming, window) ? "quota.window.weeklyAll" : "quota.window.weekly");
+      return t(isWeeklyAllModels(naming, window) ? weeklyAll : "quota.window.weekly");
     case "weekly_model":
-      return window.label ? t("quota.window.weeklyModel", { model: isolate(window.label) }) : t("quota.window.weekly");
+      return window.label ? t(weeklyModel, { model: isolate(window.label) }) : t("quota.window.weekly");
     case "credit_period": {
       if (naming.windowNaming?.credit_period === "plan") return t("quota.window.plan");
       const length = creditPeriodLength(window);
@@ -131,11 +134,12 @@ export function countdown(t: Translate, resetsAt: number, now: number): string {
 
 /** "resets in 1h 57m" for a window with a reset time; "resets now" once that time has passed
  * (the next reading has not landed yet); null when the agent gives none. `now` comes from the
- * caller, as `formatRelativeTime`'s does, so that a component passes the value it renders on. */
-export function quotaResetsIn(t: Translate, window: QuotaWindow, now: number): string | null {
+ * caller, as `formatRelativeTime`'s does, so that a component passes the value it renders on. `keyOf`
+ * lets a surface that words them differently choose their messages. */
+export function quotaResetsIn(t: Translate, window: QuotaWindow, now: number, keyOf: KeyOf = sameKey): string | null {
   if (window.resets_at === null) return null;
-  if (window.resets_at <= now) return t("quota.resetsNow");
-  return t("quota.resetsIn", { time: countdown(t, window.resets_at, now) });
+  if (window.resets_at <= now) return t(keyOf("quota.resetsNow"));
+  return t(keyOf("quota.resetsIn"), { time: countdown(t, window.resets_at, now) });
 }
 
 /** "expires in 6d 3h" for a time the credit expires at, "expires now" once it has passed (the next reading has not

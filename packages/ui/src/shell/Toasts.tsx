@@ -4,7 +4,7 @@ import { CodeToneContext } from "../i18n/codeTone";
 import { DaemonErrorMessage, DaemonErrorTitle } from "../components/alerts/DaemonErrorMessage";
 import { errorAlertOf } from "../components/alerts/raiseError";
 import { errorAlerts } from "../components/alerts/errorAlerts";
-import { hasCodeParams, hasShellTimeoutDetails } from "../errors/errorPresentation";
+import { isWordedFailure, hasShellTimeoutDetails } from "../errors/errorPresentation";
 import { t } from "../i18n/language";
 import { useT } from "../i18n/react";
 import { sessionLocationContent } from "../sessions/sessionCopy";
@@ -143,8 +143,8 @@ function showToast({ kind, message, session, daemonError, daemonTitle, content }
   const signature = JSON.stringify([kind, message, session]);
   const body = content ?? message;
   const shell = daemonError && hasShellTimeoutDetails(daemonError) ? daemonError : undefined;
-  // A message with chips is worded from the catalog here, preserving each marked parameter.
-  const coded = daemonError && hasCodeParams(daemonError) ? daemonError : undefined;
+  // A message the catalog words is worded from it here, preserving each marked parameter.
+  const coded = daemonError && isWordedFailure(daemonError) ? daemonError : undefined;
   const structured = shell ?? coded;
   // A notice about a session that no longer exists (a launch that failed) has no location, and its
   // worded message is the only place that names the session, so it stays the title above the

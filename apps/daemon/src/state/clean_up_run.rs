@@ -120,7 +120,7 @@ impl AppState {
         }
         Err(CodedError::raised(
             error_code::DAEMON_SHUTTING_DOWN,
-            "this daemon runs only to clear what Octoboard changed outside its own directories \
+            "this daemon runs only to clear what the app changed outside its own directories \
              before it is uninstalled, and stops once that is done, so it starts no agent",
             &[],
         ))

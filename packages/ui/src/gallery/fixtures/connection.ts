@@ -38,7 +38,7 @@ const holderLinkChanges = (session: string) => [
 
 const starting = sessionOf("s-starting", console_.id, project.id, "Just created, still launching", "starting");
 
-// The standing notices of a launch that runs without some of Octoboard's additions (`Session.standing_notices`), one of each
+// The standing notices of a launch that runs without some of the app's additions (`Session.standing_notices`), one of each
 // layout an entry of the banner's list takes; the newest is the one the terminal's banner shows. The enhanced launch could
 // not be prepared for the reason the agent's own failure gives (a nested reason with its path and remedy), the resume went
 // ahead on a record not found (a sentence alone), the account was last read as logged out (the account's own remedy under
@@ -50,7 +50,7 @@ const degradedNotices = [
     reason: `The Antigravity CLI file ${ANTIGRAVITY_SETTINGS} cannot be used.`,
     reason_code: "provider.antigravity.user_config_unusable",
     path: ANTIGRAVITY_SETTINGS,
-  }, "Octoboard's additions to Antigravity CLI could not be prepared, so it started as it does in a plain terminal.", 1_767_225_600_000),
+  }, "The app's additions to Antigravity CLI could not be prepared, so it started as it does in a plain terminal.", 1_767_225_600_000),
   standingNoticeOf("conversation_record_not_found", { agent: "Antigravity CLI" }, "The conversation's record was not found; it was resumed anyway.", 1_767_225_601_000),
   standingNoticeOf("account_sign_in_unconfirmed", {
     agent: "Antigravity CLI",
@@ -58,7 +58,7 @@ const degradedNotices = [
     account: "Work",
     config_dir: "/Users/dev/.antigravity-work",
   }, "Work (Antigravity CLI) was last read as logged out, so this session may not be logged in. If Antigravity CLI asks for a login, log in in the conversation view.", 1_767_225_602_000),
-  standingNoticeOf("provider.antigravity.extensions_skipped", { agent: "Antigravity CLI" }, "Antigravity CLI skipped the extensions Octoboard adds, so this session runs without them.", 1_767_225_603_000),
+  standingNoticeOf("provider.antigravity.extensions_skipped", { agent: "Antigravity CLI" }, "Antigravity CLI skipped the extensions the app adds, so this session runs without them.", 1_767_225_603_000),
 ];
 const degraded = sessionOf("s-degraded", console_.id, project.id, "Resume the parser rewrite", "idle", {
   agent: "antigravity",
@@ -332,8 +332,8 @@ export const connectionScenarios: Scenario[] = [
     group: TERMINAL,
     category: "normal",
     title: "A standing notice over the terminal",
-    description: "The daemon has told the window that Claude Code has not reported to Octoboard (a standing notice), so a warning bar floats at the top of the terminal instead of a toast: the warning triangle, the notice's sentence on one line, Details and an × that dismisses it in this window only. The sentence fades where it does not fit, with the whole of it in a tooltip on hover; narrow the window, or choose Arabic, to see it fade and mirror. Details opens the notice with what to do about it. F6 reaches the bar's controls just before the terminal.",
-    notifications: [standingNoticeNotification("s-working", "hooks_not_received", { agent: "Claude Code" }, "Claude Code has not reported to Octoboard.")],
+    description: "The daemon has told the window that Claude Code has not reported through its hooks (a standing notice), so a warning bar floats at the top of the terminal instead of a toast: the warning triangle, the notice's sentence on one line, Details and an × that dismisses it in this window only. The sentence fades where it does not fit, with the whole of it in a tooltip on hover; narrow the window, or choose Arabic, to see it fade and mirror. Details opens the notice with what to do about it. F6 reaches the bar's controls just before the terminal.",
+    notifications: [standingNoticeNotification("s-working", "hooks_not_received", { agent: "Claude Code" }, "Claude Code has not reported through its hooks, so the session runs as it would in a plain terminal: its status comes from what the program itself shows.")],
     state: connected("open"),
     steps: [pickSession],
   },
@@ -353,7 +353,7 @@ export const connectionScenarios: Scenario[] = [
     title: "A standing notice above dropped files uploading",
     description: "The session has a standing notice and files dropped on its terminal are uploading, so the two bars share the top of the terminal: the notice's warning bar first, the upload's progress line under it, each as wide as it needs and centred. F6 visits the notice's controls, then Cancel, before the terminal.",
     attachmentUpload: { answeredParts: 2 },
-    notifications: [standingNoticeNotification("s-working", "hooks_not_received", { agent: "Claude Code" }, "Claude Code has not reported to Octoboard.")],
+    notifications: [standingNoticeNotification("s-working", "hooks_not_received", { agent: "Claude Code" }, "Claude Code has not reported through its hooks, so the session runs as it would in a plain terminal: its status comes from what the program itself shows.")],
     state: connected("open"),
     steps: [
       pickSession,

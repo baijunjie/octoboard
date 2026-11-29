@@ -152,7 +152,7 @@ fn launch_for(
             wait: false,
         });
     }
-    Err("this operating system has no system terminal Octoboard can open".to_string())
+    Err("this operating system has no system terminal the app can open".to_string())
 }
 
 /// The launch for `os`, looking programs up on the shell snapshot `snapshot` gives only where `os`

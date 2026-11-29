@@ -292,7 +292,7 @@ async fn judged(
                 format!("the home folder {failed}, so whether this is it could not be told")
             }
             Unresolved::Data => format!(
-                "Octoboard's data folder {failed}, so whether it is in this folder could not be told"
+                "the app's data folder {failed}, so whether it is in this folder could not be told"
             ),
         };
         let mut pairs = vec![("path", deleted.path.as_str()), ("detail", detail.as_str())];

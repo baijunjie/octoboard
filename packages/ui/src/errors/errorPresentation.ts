@@ -1,5 +1,5 @@
 import { CodedError, type MessageParams } from "./codedError";
-import { lacksSummary, hasTrustDiagnostic, referenceNameParams, runningSessionIds, messageCode, withUiParams } from "./daemonMessage";
+import { lacksSummary, hasTrustDiagnostic, referenceNameParams, runningSessionIds, hasWordedParams, messageCode, withUiParams } from "./daemonMessage";
 import { leftBranchItems } from "./branchCleanupItems";
 import { droppedFileEntries } from "./droppedFileEntries";
 import { classifyError, namedSystemCause, type ErrorRecovery } from "./errorRecovery";
@@ -39,10 +39,10 @@ export function systemCauseKey(error: unknown): PlainMessageKey | undefined {
   return recovery && systemFailureKey(recovery);
 }
 
-/** Whether the application words `error` in a structured way, with chips, the shell timeout's layout or the generic sentence
- * of an uncatalogued failure, rather than as the plain text of its message. */
+/** Whether the application words `error` itself (from the catalog, the shell timeout's layout or the generic sentence
+ * of an uncatalogued failure), rather than showing the plain text of its message. */
 export function isStructuredFailure(error: { code: string; params: MessageParams }): boolean {
-  return hasCodeParams(error) || hasShellTimeoutDetails(error) || isUncataloguedFailure(error);
+  return isWordedFailure(error) || hasShellTimeoutDetails(error) || isUncataloguedFailure(error);
 }
 
 /** The raw text of a cause the application has no words for, which the failure's sentence says only as a generic
@@ -58,9 +58,13 @@ export function unwordedReason(code: string, params: MessageParams): string | un
   return params.reason && !isMessageKey(`daemon.trust_reason.${params.reason_code}`) ? params.reason : undefined;
 }
 
-/** Whether `error` has every param its message shows as a chip, the UI's own included. A code with no opening sentence
- * (`noSummary`) always has them, having no message to show, so it stays structured with no `detail` too. */
-export function hasCodeParams(error: { code: string; params: MessageParams }): boolean {
+/** Whether the application words `error` from the catalog, in the user's language, in place of the daemon's English
+ * text: the catalog has its sentence and every placeholder of it is filled (see `hasWordedParams`), whether the
+ * sentence names any param or none. Never a failure the application has no words for (`isUncataloguedFailure`), nor one
+ * missing a param its sentence shows. A code with no opening sentence (`noSummary`) always is, having no message to
+ * show, so it stays structured with no `detail` too. */
+export function isWordedFailure(error: { code: string; params: MessageParams }): boolean {
+  if (isUncataloguedFailure(error)) return false;
   if (lacksSummary(error.code)) return true;
   if (error.code === CODE.shell_environment_timeout) return !hasShellTimeoutDetails(error) && !!error.params.detail;
   if (error.code === CODE.session_has_running_sessions) return !!runningSessionIds(error.params);
@@ -69,10 +73,9 @@ export function hasCodeParams(error: { code: string; params: MessageParams }): b
   const code = messageCode(error.code, params);
   const references = referenceNameParams(error.code, params);
   const facets = messageFacets(code);
-  const record = codeRecord(error.code);
   const names = [...(facets?.codeParams ?? []), ...(facets?.nameParams ?? []), ...references.filter((name) => globalParam(name) === undefined)];
   if (!names.every((name) => !!params[name])) return false;
-  return names.length > 0 || references.length > 0 || !!record?.wordedWithoutReferences || !!record?.recoveryLine || (!!record?.detailBlock && !!params.detail);
+  return hasWordedParams(error.code, params);
 }
 
 /** How a session notice is shown: a failure (`failureNotice` in `codes.ts`) as an error alert, a notice its record

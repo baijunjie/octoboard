@@ -84,7 +84,7 @@ fn classify(err: rusqlite::Error) -> anyhow::Error {
     let detail = format!("{:#}", anyhow::Error::from(err));
     CodedError::raised(
         error_code::STORE_WRITE_FAILED,
-        format!("Octoboard could not read or write its own data: {detail}"),
+        format!("The app could not read or write its own data: {detail}"),
         &[("cause", cause), ("detail", &detail)],
     )
 }
@@ -119,7 +119,7 @@ mod tests {
             let (wire, params, message) = error_parts(&failure(code));
             assert_eq!(wire.as_str(), "store_write_failed", "{code}");
             assert_eq!(params["cause"], cause, "{code}");
-            assert!(message.starts_with("Octoboard could not read or write its own data: "));
+            assert!(message.starts_with("The app could not read or write its own data: "));
             assert!(!params["detail"].is_empty());
         }
     }

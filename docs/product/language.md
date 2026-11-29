@@ -88,9 +88,14 @@ What follows the current language:
 - the text of the system notifications the UI composes, such as the one for a session waiting for the user (see "The
   raised hand" in `docs/product/session-statuses.md`);
 - the errors and notices the daemon reports. The daemon reports each as a stable code with its details, and the UI words
-  it in the current language; a console, project, session or shell terminal it mentions is shown by that record's
-  current name, a shell terminal's being its title (by its id when the UI does not know the record). A report the UI has
-  no wording for — one from a daemon newer than the UI — is shown in the daemon's own English;
+  it in the current language whenever it has a sentence for the code and the report carries every detail that sentence
+  shows (a detail sent empty counts as missing); a sentence that shows no detail is always worded so. A console,
+  project, session or shell terminal it mentions is shown by that record's current name, a shell terminal's being its
+  title (by its id when the UI does not know the record). A report the UI has a sentence for but that lacks a detail
+  the sentence shows is shown in the daemon's own English text instead. A report the UI has no wording for — one from a
+  daemon newer than the UI, or a failure whose only words are the system's, such as an internal or unexpected error —
+  opens with a generic sentence of the UI's, in the current language, and keeps the daemon's own English as its raw
+  text (see "Failures shown on the screen" in `docs/product/error-alerts.md`);
 - numbers and dates the UI formats, such as a report page's creation time in the report panel;
 - in a report page, every word Octoboard supplies and every number it formats; the page's own words stay the session's,
   as written (see "Language and direction in a page" in `docs/product/report-page-components.md`);
@@ -220,5 +225,5 @@ The language changes:
 the UI's own text, the notifications it composes, the daemon's errors and notices, the macOS application menu and the
 menu bar icon's menu — is in that language. Arabic combines translated text with the mirrored window.
 
-English remains the fallback for a missing translation; a daemon report the UI has no wording for is shown in the
-daemon's own English, as described above.
+English remains the fallback for a missing translation; a daemon report the UI cannot word keeps the daemon's own
+English, as described above.

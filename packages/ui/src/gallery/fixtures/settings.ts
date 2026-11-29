@@ -1371,7 +1371,7 @@ export const settingsScenarios: Scenario[] = [
     title: "Memory of removed projects that could not be listed",
     description: "The listing of the memory left behind was refused, so the second row shows no folder count: a danger mark sits before Manage, which is faded, its tooltip saying the memory left behind could not be listed. Press the mark for the reason in the application's own words, with the raw database error and Try again, which asks again and fails again here.",
     state: memoryOnState,
-    memory: { entries: leftBehind, orphanListing: { code: "store_write_failed", params: { cause: "other", detail: "disk I/O error: Error code 10: SQLITE_IOERR" }, message: "Octoboard could not read or write its own data: disk I/O error: Error code 10: SQLITE_IOERR" } },
+    memory: { entries: leftBehind, orphanListing: { code: "store_write_failed", params: { cause: "other", detail: "disk I/O error: Error code 10: SQLITE_IOERR" }, message: "The app could not read or write its own data: disk I/O error: Error code 10: SQLITE_IOERR" } },
     steps: [
       (ui) => ui.press(ui.t("rail.settings")),
       (ui) => ui.press(ui.t("settings.section.memory")),
@@ -2511,9 +2511,9 @@ export const settingsScenarios: Scenario[] = [
     group: GROUP,
     category: "exceptional",
     title: "Permission approval could not be saved",
-    description: "The error alert is titled \"Could not save the permission approval\" and opens with the sentence \"Octoboard could not read or write its own data.\", then the remedy for the application's data folder (check that it is writable and its disk available, grant access in system privacy settings if needed, then retry; no suggestion to choose another folder); SQLite's text, \"attempt to write a readonly database: Error code 1544: SQLITE_READONLY_DIRECTORY\", is only in the Error details disclosure, closed here. Codex's Permission approval row, in its Agent settings, keeps Custom (config.toml) behind the alert; acknowledging the error leaves that saved selection intact. Bypass permissions refused for the same reason gets the same alert over its confirmation dialog, which stays open; Claude compatibility refused the same way has its own title, \"Could not save Claude compatibility\", and leaves its switch available again.",
+    description: "The error alert is titled \"Could not save the permission approval\" and opens with the sentence \"The app could not read or write its own data.\", then the remedy for the application's data folder (check that it is writable and its disk available, grant access in system privacy settings if needed, then retry; no suggestion to choose another folder); SQLite's text, \"attempt to write a readonly database: Error code 1544: SQLITE_READONLY_DIRECTORY\", is only in the Error details disclosure, closed here. Codex's Permission approval row, in its Agent settings, keeps Custom (config.toml) behind the alert; acknowledging the error leaves that saved selection intact. Bypass permissions refused for the same reason gets the same alert over its confirmation dialog, which stays open; Claude compatibility refused the same way has its own title, \"Could not save Claude compatibility\", and leaves its switch available again.",
     state: approvalState,
-    accountApprovalError: { code: "store_write_failed", params: { cause: "access", detail: "attempt to write a readonly database: Error code 1544: SQLITE_READONLY_DIRECTORY" }, message: "Octoboard could not read or write its own data: attempt to write a readonly database: Error code 1544: SQLITE_READONLY_DIRECTORY" },
+    accountApprovalError: { code: "store_write_failed", params: { cause: "access", detail: "attempt to write a readonly database: Error code 1544: SQLITE_READONLY_DIRECTORY" }, message: "The app could not read or write its own data: attempt to write a readonly database: Error code 1544: SQLITE_READONLY_DIRECTORY" },
     steps: [
       ...agentSettings("codex"),
       (ui) => ui.press(ui.t("provider.codex.setting.approval_reviewer.label", { agent: providerLabel(ui.t, FIXTURE_PROVIDERS, "codex") })),
@@ -2527,7 +2527,7 @@ export const settingsScenarios: Scenario[] = [
     title: "Agent tags could not be saved",
     description: "A tag was picked from the suggestions in Codex's Agent settings and the save was refused: an error alert titled \"Could not save the tags\" opens with the same sentence and remedy for the application's data folder, and SQLite's text is in the Error details disclosure, closed here. Behind it the Tags row shows the stored tags again, review and tests, without the tag that was picked.",
     state: taggedState,
-    agentTagsError: { code: "store_write_failed", params: { cause: "access", detail: "attempt to write a readonly database: Error code 1544: SQLITE_READONLY_DIRECTORY" }, message: "Octoboard could not read or write its own data: attempt to write a readonly database: Error code 1544: SQLITE_READONLY_DIRECTORY" },
+    agentTagsError: { code: "store_write_failed", params: { cause: "access", detail: "attempt to write a readonly database: Error code 1544: SQLITE_READONLY_DIRECTORY" }, message: "The app could not read or write its own data: attempt to write a readonly database: Error code 1544: SQLITE_READONLY_DIRECTORY" },
     steps: [
       ...agentSettings("codex"),
       (ui) => ui.press(ui.t("dialog.project.tagsSuggestions")),

@@ -23,7 +23,7 @@ const FOLDER_UNKNOWN_DETAIL = "whether it is or holds another project's folder c
 
 // The same for a worktree kept because it is the home folder, the root of a disk or holds the app's own data; the UI
 // words that from `cause` as well and shows none of this.
-const PROTECTED_FOLDER_DETAIL = "it is the home folder, the root of a disk or a folder holding Octoboard's data";
+const PROTECTED_FOLDER_DETAIL = "it is the home folder, the root of a disk or a folder holding the app's data";
 
 const { console: console_, web, api } = SAMPLE;
 // A session of each of the other two agents, for the prompts and notices that name the agent.
@@ -904,7 +904,7 @@ export const noticeScenarios: Scenario[] = [
     group: TRUST,
     category: "exceptional",
     title: "Automatic account switch failed on a full disk reported as an internal error",
-    description: "The same error alert, \"Could not switch account\", for a session that could not be brought back up, by a failure the daemon classed as internal but whose text says the disk is full: the line beneath the sentence is \"The disk is full.\", followed by the remedy for a full disk, which does not say to retry. There is no Report issue guidance or button, and the daemon's raw text is only in the Error details disclosure, open here. A text that says access to a folder was denied reads alike, with \"Access was denied.\" and the remedy for denied access in their place, and so does a failure to read or write the application's own data, with \"Octoboard could not read or write its own data.\" and the remedy for its data folder, which does not say to retry.",
+    description: "The same error alert, \"Could not switch account\", for a session that could not be brought back up, by a failure the daemon classed as internal but whose text says the disk is full: the line beneath the sentence is \"The disk is full.\", followed by the remedy for a full disk, which does not say to retry. There is no Report issue guidance or button, and the daemon's raw text is only in the Error details disclosure, open here. A text that says access to a folder was denied reads alike, with \"Access was denied.\" and the remedy for denied access in their place, and so does a failure to read or write the application's own data, with \"The app could not read or write its own data.\" and the remedy for its data folder, which does not say to retry.",
     state: snapshotState({ consoles: [console_], projects: [web, api, grokProject], sessions }),
     notifications: [sessionNoticeNotification("s-web-1", "account_switch_automatically_failed", {
       agent: "Claude Code",

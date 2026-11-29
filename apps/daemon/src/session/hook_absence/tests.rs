@@ -314,3 +314,21 @@ fn an_integrated_launch_with_no_hook_and_no_id_is_told_the_id_is_unknown() {
     assert_eq!(of(LaunchTier::Enhanced, FirstHook::AtStart, false), None);
     assert_eq!(of(LaunchTier::Bare, FirstHook::Never, false), None);
 }
+
+/// The two notices of a launch without hooks name the agent and say what the user can expect, and
+/// never name the product.
+#[test]
+fn the_notices_of_a_launch_without_hooks_name_the_agent_and_not_the_product() {
+    for notice in [
+        hooks_not_received(AgentId::TEST),
+        conversation_id_unknown(AgentId::TEST),
+    ] {
+        assert!(
+            notice.message.contains(AgentId::TEST.label()),
+            "{}",
+            notice.message
+        );
+        assert!(!notice.message.contains("Octoboard"), "{}", notice.message);
+        assert!(notice.standing);
+    }
+}

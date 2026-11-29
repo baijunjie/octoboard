@@ -1,4 +1,4 @@
-import { format, isMessageKey, messageText, globalParam, PROVIDER_PARAM_NAMES, translatorFor, type MessageKey } from "../i18n/catalog";
+import { format, isMessageKey, messageText, globalParam, placeholderNames, PROVIDER_PARAM_NAMES, translatorFor, type MessageKey } from "../i18n/catalog";
 import { joinPhrases } from "../i18n/joinPhrases";
 import { isolate } from "../i18n/isolate";
 import { daemonOs, daemonOsName } from "../i18n/platformTerms";
@@ -95,6 +95,22 @@ export function referenceNameParams(code: string, params: MessageParams): string
   const richKey = messageKey(richMessageCode(code, params));
   const text = messageText("en", key, params) + (isMessageKey(richKey) ? messageText("en", richKey, params) : "");
   return ["agent", "appName", ...PROVIDER_PARAM_NAMES, "git", "osName"].filter((name) => text.includes(`{${name}}`));
+}
+
+/** Whether every placeholder of the catalog message `key` is filled for the failure: by a param the daemon sent or the
+ * UI's own (non-empty), by one `daemonParams` shapes from others, or by a global word. */
+function placeholdersFilled(key: MessageKey, code: string, params: MessageParams): boolean {
+  const shown = daemonParams("en", code, params, NO_RECORDS);
+  const given = withUiParams(code, params);
+  return placeholderNames(key).every((name) => (name in given ? !!given[name] : shown[name] !== undefined) || globalParam(name) !== undefined);
+}
+
+/** Whether the catalog has the failure's rich sentence and every placeholder of it is filled (see `placeholdersFilled`).
+ * Then the sentence can be shown in the user's language in place of the daemon's English text; a sentence with no
+ * placeholder always qualifies. */
+export function hasWordedParams(code: string, params: MessageParams): boolean {
+  const key = messageKey(richMessageCode(code, params));
+  return isMessageKey(key) && placeholdersFilled(key, code, params);
 }
 
 /** The catalog suffix for a daemon code and its variant, selected by its params and by the operating system of the
@@ -289,7 +305,7 @@ function timedOutSnapshotReason(language: Language, params: MessageParams): stri
 /** What the daemon's `error` or `session_notice` says, in `language`: the catalog's text
  * for its `code` with its params filled in, a record id shown as that record's name (the raw id only
  * when the record is unknown). A code the catalog does not have — a daemon newer than this client —
- * shows the daemon's own English `fallback`. The params are shaped by `daemonParams`. With `summary`
+ * shows the daemon's own English `fallback`, as does a code missing a param its sentence shows (see `hasWordedParams`). The params are shaped by `daemonParams`. With `summary`
  * a code whose rich sentence leaves out a raw diagnostic (`richMessageCode`) is worded as that sentence
  * alone, for a plain-text line that has no Details behind it for the raw text; a code with no summary
  * (`noSummary`) then says nothing, its plain message being the title again with the raw text. */
@@ -307,6 +323,8 @@ export function daemonMessage(
   const key = summary && isMessageKey(summaryKey) ? summaryKey : messageKey(messageCode(code, params));
   if (!isMessageKey(key)) return fallback;
   if (code === CODE.shell_environment_timeout && !["shell", "command", "timeout"].every((name) => !!params[name])) return fallback;
+  // A sentence with a placeholder the failure lacks would show it as it stands, `{name}`; the daemon's text stands.
+  if (!placeholdersFilled(key, code, params)) return fallback;
   const shown = daemonParams(language, code, params, records);
   // A single group of leftovers is said by its own lead, without the line over the groups.
   const left = leftBranchItems(code, params);

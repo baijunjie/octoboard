@@ -1,11 +1,12 @@
 import { afterEach, expect, it } from "vitest";
 
-import { CATALOGS, format, messageText, splitPlaceholders, type Message, type MessageKey } from "./catalog";
+import { CATALOGS, format, messageText, placeholderNames, splitPlaceholders, type Message, type MessageKey } from "./catalog";
 import { appConfig } from "../appConfig";
 import { browserHost } from "../platform/host";
 import { MAC_HOST, WINDOWS_HOST } from "../test/hosts";
 import { LANGUAGES, type Language } from "./languages";
 import { en } from "./messages/en";
+import { MACOS_MENU_KEYS } from "../statusItem/macosMenuKeys";
 import { announceHost, PLATFORM_TERMS, platformParam, platformParamBase, type PlatformHost, VOCABULARY_PARAM_NAMES } from "./platformTerms";
 
 it("fills placeholders and selects the plural form", () => {
@@ -16,6 +17,13 @@ it("fills placeholders and selects the plural form", () => {
 it("isolates global brand names in plain RTL messages without putting controls in the catalog", () => {
   expect(messageText("ar", "menu.quit")).not.toMatch(/[\u2068\u2069]/);
   expect(format("ar", "menu.quit")).toContain(`\u2068${appConfig.name}\u2069`);
+});
+
+it("lists the placeholders of a message, over every plural form of it", () => {
+  expect(placeholderNames("menu.about")).toEqual(["appName"]);
+  expect(placeholderNames("daemon.push_in_progress")).toEqual([]);
+  expect([...new Set(placeholderNames("daemon.account_has_running_sessions"))].sort()).toEqual(["count", "name", "trash"]);
+  expect([...new Set(placeholderNames("daemon.account_in_use.both"))].sort()).toEqual(["count", "name"]);
 });
 
 it("uses English plural rules when a catalog or message is unavailable", () => {
@@ -116,6 +124,18 @@ it("gives each plural message exactly the categories its language needs", () => 
     for (const [key, message] of Object.entries(catalog)) {
       if (typeof message === "string") continue;
       expect(Object.keys(message).sort(), `${language} ${key}`).toEqual(categories);
+    }
+  }
+});
+
+it("gives each macOS menu variant the placeholders and plural categories of the sentence-case line it replaces, in every language", () => {
+  for (const [language, catalog] of Object.entries(CATALOGS) as [Language, Record<string, Message>][]) {
+    for (const [source, variant] of Object.entries(MACOS_MENU_KEYS)) {
+      const sourceForms = formsOf(catalog[source]!);
+      const variantForms = formsOf(catalog[variant]!);
+      expect(typeof catalog[variant], `${language} ${variant}`).toBe(typeof catalog[source]);
+      if (typeof catalog[source] !== "string") expect(Object.keys(catalog[variant] as object).sort(), `${language} ${variant}`).toEqual(Object.keys(catalog[source] as object).sort());
+      expect(variantForms.map((form) => [...placeholdersOf(form)].sort()), `${language} ${variant}`).toEqual(sourceForms.map((form) => [...placeholdersOf(form)].sort()));
     }
   }
 });

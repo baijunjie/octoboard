@@ -56,7 +56,7 @@ impl LeftOut {
         match self {
             Self::Hooks => Notice::new(
                 Code::of_provider(codex::HOOKS_LEFT_OUT),
-                "Codex exited as it started, so it was started again without Octoboard's hooks \
+                "Codex exited as it started, so it was started again without the app's hooks \
                  and its message queue. This session's status follows what its conversation \
                  view reports, edits to another project's files are not blocked, and its \
                  prompts can be answered only in its conversation view.",
@@ -65,7 +65,7 @@ impl LeftOut {
             Self::Setting(key) => Notice::new(
                 Code::of_provider(codex::SETTING_LEFT_OUT),
                 format!(
-                    "Codex exited as it started, refusing the value Octoboard sets for `{key}`, \
+                    "Codex exited as it started, refusing the value the app sets for `{key}`, \
                      so it was started again without it."
                 ),
                 &[("key", key)],
@@ -73,9 +73,9 @@ impl LeftOut {
             Self::Permissions(key) => Notice::new(
                 Code::of_provider(codex::PERMISSIONS_LEFT_OUT),
                 format!(
-                    "Codex exited as it started, refusing the value Octoboard sets for `{key}`, \
+                    "Codex exited as it started, refusing the value the app sets for `{key}`, \
                      so it was started again without the permission approval chosen in \
-                     Octoboard. Codex's own configuration decides what it may do."
+                     the app. Codex's own configuration decides what it may do."
                 ),
                 &[("key", key)],
             ),

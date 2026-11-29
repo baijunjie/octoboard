@@ -80,7 +80,7 @@ export interface ChangeBodies {
  * - `failed`: the read failed; `wording` says why in the application's own words, where it has words for
  *   it (absent for a failure classified unexpected, which the viewer then says as its generic sentence),
  *   `detail` is the raw text the failure carried (what the system said), `failure` is the coded failure
- *   behind `wording`, passed only where the wording sets names as chips (`hasCodeParams`), `wordingKey` the
+ *   behind `wording`, passed only where the catalog words the failure (`isWordedFailure`), which sets its names as chips, `wordingKey` the
  *   catalog key of the viewer's own sentence `wording` is, where it is one, and asking again is fine.
  *   `changeBodiesFailure` builds it from a read's failure.
  * - `superseded`: the read was given up for a newer one, and nothing is said.

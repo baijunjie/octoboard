@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { isolate } from "../i18n/isolate";
-import { translatorFor, type Translate } from "../i18n/catalog";
+import { translatorFor, type KeyOf, type Translate } from "../i18n/catalog";
 import type { QuotaWindow } from "../protocol";
 import type { AccountQuota } from "../protocol";
 import { TEST_PROVIDERS } from "../test/testProviders";
@@ -101,6 +101,51 @@ it.each([
 
 it("has no countdown for a window that gives no reset time", () => {
   expect(quotaResetsIn(t, window(), NOW)).toBeNull();
+});
+
+/** A surface's own wording of a few messages, as the macOS menu has: Title Case. */
+const TITLE_CASE: Record<string, string> = {
+  "quota.resetsIn": "statusItem.macos.quota.resetsIn",
+  "quota.resetsNow": "statusItem.macos.quota.resetsNow",
+  "quota.window.weeklyAll": "statusItem.macos.quota.window.weeklyAll",
+  "quota.window.weeklyModel": "statusItem.macos.quota.window.weeklyModel",
+};
+const macosKeys: KeyOf = (key) => (TITLE_CASE[key] ?? key) as typeof key;
+
+it.each([
+  [117 * MINUTE, "Resets in 1h 57m"],
+  [(2 * 24 * 60 + 3 * 60 + 5) * MINUTE, "Resets in 2d 3h"],
+  [0, "Resets Now"],
+  [-MINUTE, "Resets Now"],
+])("counts down a reset %i ms ahead as %s with a surface's own wording", (ahead, text) => {
+  expect(quotaResetsIn(t, window({ resets_at: NOW + ahead }), NOW, macosKeys)).toBe(text);
+});
+
+it("keeps the countdown's shared wording unless another is chosen, and gives no countdown without a reset in either", () => {
+  expect(quotaResetsIn(t, window({ resets_at: NOW + 117 * MINUTE }), NOW)).toBe("resets in 1h 57m");
+  expect(quotaResetsIn(t, window(), NOW, macosKeys)).toBeNull();
+});
+
+describe("naming a window with a surface's own wording", () => {
+  const weekly = window({ kind: "weekly" });
+  const model = window({ kind: "weekly_model", label: "Fable" });
+  const both = named("claude", [weekly, model]);
+
+  it("capitalizes the phrases of several words and leaves a one-word name alone", () => {
+    expect(quotaWindowLabel(t, both, weekly, macosKeys)).toBe("Weekly · All Models");
+    expect(quotaWindowLabel(t, both, model, macosKeys)).toBe(`${isolate("Fable")} Weekly`);
+    expect(quotaWindowLabel(t, claude, window(), macosKeys)).toBe("Session");
+    expect(quotaWindowLabel(t, codex, window(), macosKeys)).toBe("5h");
+    expect(quotaWindowLabel(t, codex, weekly, macosKeys)).toBe("Weekly");
+    expect(quotaWindowLabel(t, codex, window({ kind: "weekly_model", label: null }), macosKeys)).toBe("Weekly");
+    expect(quotaWindowLabel(t, codex, window({ kind: "credit_period", window_minutes: 30 * 24 * 60 }), macosKeys)).toBe("Monthly");
+    expect(quotaWindowLabel(t, codex, window({ kind: "credit_period", window_minutes: null }), macosKeys)).toBe("Credits");
+  });
+
+  it("words them in the shared wording unless another is chosen", () => {
+    expect(quotaWindowLabel(t, both, weekly)).toBe("Weekly · all models");
+    expect(quotaWindowLabel(t, both, model)).toBe(`${isolate("Fable")} weekly`);
+  });
 });
 
 it.each([

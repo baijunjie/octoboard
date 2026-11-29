@@ -699,7 +699,7 @@ fn application_id(conn: &Connection) -> Result<i64> {
 ///   user who needs what was in it still has it on disk; see "The database's schema version" in
 ///   `docs/product/files-octoboard-owns.md`;
 /// - with an `application_id` that is not [`APPLICATION_ID`]: refused and left in place, since it
-///   is not an Octoboard database and must not be moved, migrated or written to. This is judged
+///   is not this app's database and must not be moved, migrated or written to. This is judged
 ///   before the version, so a foreign file is never taken for a newer Octoboard one;
 /// - at a version below 1 or newer than [`SCHEMA_VERSION`]: refused and left in place. This build
 ///   cannot read it, and the user may still have a build that does, so the file is not moved aside
@@ -742,7 +742,7 @@ pub(super) fn settle_existing_file(path: &Path) -> Result<()> {
     }
     if id != APPLICATION_ID {
         anyhow::bail!(
-            "the file at {} is not an Octoboard database (its application id is {id}); it is \
+            "the file at {} is not this app's database (its application id is {id}); it is \
              left as it is, so choose another data folder or move that file away",
             path.display()
         );
@@ -782,7 +782,7 @@ impl super::Store {
 
     /// The database at `path` opened to be read, as it is: nothing is created, moved aside or
     /// migrated, and no row is added, whether or not a daemon holds it. An error for a file that
-    /// is not an Octoboard database at the schema version this build reads, which `open` would
+    /// is not this app's database at the schema version this build reads, which `open` would
     /// change first.
     pub fn open_unchanged(path: &Path) -> Result<Self> {
         let conn = Connection::open_with_flags(
@@ -2162,7 +2162,7 @@ mod tests {
 
             let error = Store::open(&path).err().expect("refused");
             assert!(
-                format!("{error:#}").contains("is not an Octoboard database"),
+                format!("{error:#}").contains("is not this app's database"),
                 "{name}: {error:#}"
             );
             assert_eq!(std::fs::read(&path).unwrap(), original, "{name}");

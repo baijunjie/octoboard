@@ -123,7 +123,7 @@ fn parse(value: &serde_json::Value) -> Result<ConfigurationDocument> {
     if object.get("format").and_then(|format| format.as_str()) != Some(CONFIGURATION_FORMAT) {
         return Err(CodedError::raised(
             error_code::CONFIGURATION_NOT_RECOGNISED,
-            "this is not an Octoboard configuration document",
+            "this is not a configuration document of this app",
             &[],
         ));
     }

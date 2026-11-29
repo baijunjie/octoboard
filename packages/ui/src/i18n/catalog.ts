@@ -113,6 +113,13 @@ export type MessageArgs<K extends MessageKey, V = string | number> =
 /** The message lookup: the key, then the parameters its message takes, if any. */
 export type Translate = <K extends MessageKey>(key: K, ...args: MessageArgs<K>) => string;
 
+/** Chooses the message a line is worded with, for a surface with its own wording of some lines; the message it returns
+ * takes the same placeholders as the one it is given. */
+export type KeyOf = <K extends MessageKey>(key: K) => K;
+
+/** The `KeyOf` of a surface with no wording of its own. */
+export const sameKey: KeyOf = (key) => key;
+
 /** A complete translation: every message, and each plural message with exactly the categories `C`
  * the language needs (`other` always included). */
 export type Translation<C extends PluralCategory> = {
@@ -167,6 +174,12 @@ export function messageText(language: Language, key: MessageKey, params?: Record
  * ending with a literal run (possibly empty). */
 export function splitPlaceholders(text: string): string[] {
   return text.split(/\{(\w+)\}/);
+}
+
+/** The names of the placeholders a message has in any of its plural forms. */
+export function placeholderNames(key: MessageKey): string[] {
+  const message: Message = en[key];
+  return (typeof message === "string" ? [message] : Object.values(message)).flatMap((text) => splitPlaceholders(text).filter((_, index) => index % 2 === 1));
 }
 
 /** The message in `language`, its placeholders (global ones included, the daemon's words from `daemon` when given)

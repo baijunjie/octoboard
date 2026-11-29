@@ -598,7 +598,7 @@ fn a_worktree_is_kept_while_home_or_octoboards_data_cannot_be_looked_at() {
         ),
         (
             "data",
-            "Octoboard's data folder did not respond in time, so whether it is in this worktree \
+            "the app's data folder did not respond in time, so whether it is in this worktree \
              could not be told",
         ),
     ] {

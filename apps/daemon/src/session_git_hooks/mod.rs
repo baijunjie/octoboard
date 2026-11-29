@@ -209,7 +209,7 @@ impl Unavailable {
         Notice::new(
             notice_code::SESSION_GIT_HOOKS_UNAVAILABLE,
             format!(
-                "This session runs without Octoboard's git hooks, since {why}: the branches it \
+                "This session runs without the app's git hooks, since {why}: the branches it \
                  creates are not attributed to it and the revert gate does not check its git. \
                  The terminal and git work as usual."
             ),

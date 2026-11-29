@@ -380,7 +380,7 @@ export function createSessionReplies({ scenario, store, fail, refuseLocked }: Fi
       const notFound: StandingNotice | undefined = resumeId && typeof located === "object" && "kind" in located && located.kind === "not_found" ? {
         code: "conversation_record_not_found",
         params: { agent: servedLabel(agent) },
-        message: `Octoboard could not find this conversation's record, so it asked ${servedLabel(agent)} to resume the conversation anyway. What ${servedLabel(agent)} finds is shown in the conversation view.`,
+        message: `The app could not find this conversation's record, so it asked ${servedLabel(agent)} to resume the conversation anyway. What ${servedLabel(agent)} finds is shown in the conversation view.`,
         at: Date.now(),
       } : undefined;
       const standing = [unconfirmed, notFound].filter((notice): notice is StandingNotice => notice !== undefined);

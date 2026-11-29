@@ -1358,6 +1358,8 @@ test("--help prints the usage and exits 0 without reading anything", { skip }, (
     assert.match(result.stdout, /hands over\s+to the installed octoboardd's own command, `octoboardd uninstall`/);
     for (const option of ["--yes", "--force", "--keep-changes"]) assert.match(result.stdout, new RegExp(`${option}\\s+With --uninstall`));
     assert.match(result.stdout, /--uninstall\s+Remove octoboardd/);
+    // The help names the binary, never the product: its sentences say "the daemon" and "the app".
+    assert.doesNotMatch(result.stdout, /Octoboard/);
     assert.equal(existsSync(world.binDir), false);
   }
 });

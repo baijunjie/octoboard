@@ -118,7 +118,7 @@ the application's. From top to bottom:
      The marks the sidebar draws in the text colour (Codex, Grok) are template images here, which macOS tints to suit a
      light or dark menu. A status glyph is in the colour the sidebar gives that status in the window's current
      appearance, drawn again in the new colours for the first menu that shows it after the appearance changes; the
-     other agent marks keep their own colours, chosen to read on both. The "N more…" line has none. Each quota
+     other agent marks keep their own colours, chosen to read on both. The "N More…" line has none. Each quota
      submenu's opening line (below) carries the mark of its agent in the same way; the title is what is read, the
      mark adds nothing to it.
    - Within a group, sessions come in the order the sidebar lists them: console by console in the order the consoles
@@ -135,7 +135,7 @@ the application's. From top to bottom:
      whatever room is left; a cut text ends in "…" and is never cut inside a character made of several code points
      (an emoji sequence, a letter with its accents).
    - A group names at most **10** sessions. Beyond that, a last line that cannot be chosen says how many more there are
-     ("N more…"); the heading's number still counts them all.
+     ("N More…"); the heading's number still counts them all.
    - With no session in one of the four listed statuses, this part is a single heading saying there are no
      sessions to show, styled like the other headings but with no glyph. Sessions in other statuses may still be
      running.
@@ -157,7 +157,7 @@ the application's. From top to bottom:
      ("Default · Max"). Accounts follow the saved display order (see "Reordering accounts" in
      `docs/product/agent-accounts.md`), each set off by a separator.
      For an account with windows to show, how long ago they were read is right-aligned on the header line in the same
-     small secondary text ("Updated 3 minutes ago", "Updated just now" under a minute), also when they are kept after a
+     small secondary text ("Updated 3 minutes ago", "Updated Just Now" under a minute), also when they are kept after a
      newer reading failed, and assistive technology reads the line as one phrase ("Default · Max · updated
      3 minutes ago"); it is left out for an account still being read or with no windows to show;
    - only an account whose quota is used up has a status pill after its name and plan: a rounded, soft-filled
@@ -168,9 +168,9 @@ the application's. From top to bottom:
      status label, visually or in the header's accessible name. Accounts still being read or with no windows keep
      their reading, unavailable or login note below the header; an out-of-date reading keeps its note there too;
    - under the header, each window is one row, except as the next point says: its name on the left, as in "Quota
-     windows" in `docs/product/account-quotas.md` ("5h", "Session"), "N% remaining · resets in <countdown>" ("82%
-     remaining · resets in 1h 57m", "resets now" once the time has passed, no countdown for a window with no reset time)
-     right-aligned in the secondary text colour, and a bar of what remains directly below, on a translucent grey track.
+     windows" in `docs/product/account-quotas.md` ("5h", "Session", "Weekly · All Models"), "N% Remaining · Resets in
+     <countdown>" ("82% Remaining · Resets in 1h 57m", "Resets Now" once the time has passed, no countdown for a window
+     with no reset time) right-aligned in the secondary text colour, and a bar of what remains directly below, on a translucent grey track.
      The bar, in this row and in the meter row below, is in its agent's colour, the one the rail's quota panel draws
      that agent's bars in (see "How an account's quota is shown" in `docs/product/account-quotas.md`), for the menu's
      current appearance, light or dark (the menu's text colour when that colour cannot be read). The bars of an
@@ -189,11 +189,11 @@ the application's. From top to bottom:
      full strength, and none ever highlights under the pointer. Their text and the bar's track take the system's
      colours for the menu they are drawn in, light or dark. A header and a note are each read by assistive
      technology once, as their menu item, their words;
-   - an account never read shows **Reading usage…** in place of windows, and an account with no windows to show
-     shows **Usage unavailable**, a note in the secondary text colour at the menu font's size, and without the
+   - an account never read shows **Reading Usage…** in place of windows, and an account with no windows to show
+     shows **Usage Unavailable**, a note in the secondary text colour at the menu font's size, and without the
      reason. That includes an entry that has no windows and no failure to explain, which Settings and the rail show
      nothing for. An account that is not logged in (see "Quota states" in `docs/product/account-quotas.md`) shows the
-     note **Not logged in** instead. One whose latest reading failed after a good one keeps its last windows under a
+     note **Not Logged In** instead. One whose latest reading failed after a good one keeps its last windows under a
      note, led by a warning sign, saying they are out of date because the last read failed — without the reason
      either, and without an age, which its header carries.
 
@@ -248,10 +248,14 @@ tabs or without it, and never shows two in a row. The open entry names the board
 name; the quit entry makes clear that it ends the whole application, including background operation. The menu offers
 no way to connect to a remote daemon.
 
-In English the menu is capitalized as macOS menus are: its items, the quota submenus' titles and the status groups'
-headings are in title case (**Open Board**, **Claude Usage**, "Waiting for You (1)", "Version 1.4.0 Available"), and the
-readouts and notes inside the quota submenus in sentence case ("Updated 3 minutes ago", **Usage unavailable**). The
-Windows flyout is in sentence case throughout (see "The notification-area icon on Windows" below).
+In English the menu is capitalized as macOS menus are: every line it shows is in title case — its items, the quota
+submenus' titles, the status groups' headings, the line saying there are no sessions to show, the "N More…" line, and
+the readouts and notes inside the quota submenus (**Open Board**, **Claude Usage**, "Waiting for You (1)", "Version
+1.4.0 Available", "Weekly · All Models", "Resets in 1h 57m", **Usage Unavailable**, "⚠︎ Out of Date: The Last Read
+Failed"). The one exception is a reading's age, whose relative time is worded by the system and keeps its case
+("Updated 3 minutes ago"). What assistive technology reads for a quota line is in sentence case ("Default · Max ·
+updated 3 minutes ago", "5h 82% remaining · resets in 1h 57m"). The Windows flyout is in sentence case throughout (see
+"The notification-area icon on Windows" below).
 
 The menu follows the sessions and update entry as they change, including while every window is closed into the
 background. It is never replaced while open, though: while any of Octoboard's menus is open — this one or the

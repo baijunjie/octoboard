@@ -19,7 +19,7 @@
 #
 # Uninstalling is octoboardd's own command, `octoboardd uninstall`, which needs no download: --uninstall here only
 # finds the installed octoboardd and hands over to it, with --yes, --force and --keep-changes passed on. That command
-# first clears what Octoboard's features have in effect on this system outside ~/.octoboard, which only octoboardd
+# first clears what the app's features have in effect on this system outside ~/.octoboard, which only octoboardd
 # can clear. Only for an octoboardd from before that command does this script remove the installation itself, as it
 # always has (the part marked as the fallback for older builds below), and such a build clears nothing first.
 #
@@ -39,7 +39,7 @@
 #                         `octoboardd uninstall` (with --bin-dir where the install had it; no option of an install).
 #   --yes                 With --uninstall: uninstall without asking (passed on to `octoboardd uninstall`).
 #   --force               With --uninstall: stop the daemon whatever work that interrupts (passed on).
-#   --keep-changes        With --uninstall: do not clear what Octoboard's features have in effect outside
+#   --keep-changes        With --uninstall: do not clear what the app's features have in effect outside
 #                         ~/.octoboard first (passed on).
 #   -h, --help            Print this help.
 #
@@ -68,7 +68,7 @@ fail() {
 
 usage() {
   cat << USAGE
-Installs octoboardd, the Octoboard daemon for a Linux server, into ~/.local/bin.
+Installs octoboardd, the daemon for a Linux server, into ~/.local/bin.
 
 Usage: install.sh [--service [--port N]] [--beta | --stable] [--allow-downgrade] [--require-signature]
                   [--bin-dir DIR]
@@ -87,11 +87,11 @@ Usage: install.sh [--service [--port N]] [--beta | --stable] [--allow-downgrade]
                         yours is enabled, instead of installing. It leaves ~/.octoboard, the daemon's data.
                         Takes --bin-dir where the install had it, and no option of an install. It hands over
                         to the installed octoboardd's own command, \`octoboardd uninstall\`, which you can run
-                        directly instead: that first clears what Octoboard's features have in effect on this
+                        directly instead: that first clears what the app's features have in effect on this
                         system outside ~/.octoboard, then stops the daemon and removes the installation.
   --yes                 With --uninstall: uninstall without asking first.
   --force               With --uninstall: stop the daemon whatever work that interrupts.
-  --keep-changes        With --uninstall: do not clear first what Octoboard's features have in effect outside
+  --keep-changes        With --uninstall: do not clear first what the app's features have in effect outside
                         ~/.octoboard; it stays in place.
   -h, --help            Print this help.
 

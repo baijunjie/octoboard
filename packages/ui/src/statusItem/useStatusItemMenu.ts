@@ -7,6 +7,7 @@ import { usePlatform } from "../platform/react";
 import type { Session } from "../protocol";
 import { indexSessions } from "../sessions/sessionIndex";
 import { sessionOrderPreference, useDaemon } from "../store";
+import { menuKey } from "./macosMenuKeys";
 import { withIcons } from "./statusItemIcons";
 import { buildStatusItemMenu } from "./statusItemMenu";
 import { nextQuotaTick } from "./statusItemQuota";
@@ -88,7 +89,7 @@ export function useStatusItemMenu({ ready, selectedSessionId, currentConsoleId, 
         // Countdowns and ages are as of this push, which the clock alone also causes (`nextQuotaTick`).
         quota: { language, now, accounts: settings.accounts, accountOrder: settings.account_order, addedAgents: settings.added_agents, defaultAccountNames: settings.default_account_names, disabledDefaultAccounts: settings.disabled_default_accounts, agentAvailability, accountQuotas, providers },
       });
-      draft.updates = updatesLabel ?? t(host.os === "macos" ? "statusItem.macos.updatesCheck" : "settings.updates.check");
+      draft.updates = updatesLabel ?? t(menuKey(host.os === "macos", "settings.updates.check"));
       // Re-armed on every push, so it follows the quotas held now; the one pending is replaced.
       clearTimeout(tickTimer);
       const tick = nextQuotaTick(accountQuotas, now);

@@ -85,11 +85,13 @@ messages". What code must do to meet it:
   act on); every other notice stays unmarked, a toast, which draws no remedy: its record gives none (`recovery` unset,
   except on a code the daemon also raises as an error, which keeps the `recovery` that route needs), and its own
   sentence says what to do.
+- **Never add a per-code flag to force a code's catalog sentence**: a code is worded once every placeholder of its
+  sentence is present (`isWordedFailure`).
 - **A code with a step of its own sets `recoveryLine: true`** and has `.summary`, `.recovery` and the combined
   `daemon.<code>` keys.
 - **A word the sentence names that the daemon does not send is a fixed `uiParams` entry**; if it varies with where the
   code is shown (the agent), it is put into the params at every place that words the code (`daemonMessage` and the
-  raised `CodedError`). Why: with it missing, `hasCodeParams` takes the error as unworded and no test fails.
+  raised `CodedError`). Why: with it missing, `isWordedFailure` takes the error as unworded and no test fails.
 - **A code covering situations the user fixes differently sends a `cause`, and `classifyError` picks the remedy from
   `SOURCE_CAUSE_RECOVERY`**, never an explicit `recovery` at the call sites, so every route that raises the code gets
   it. The vocabulary is a closed type with a normaliser in `packages/ui/src/errors/causes.ts`; the table is keyed by

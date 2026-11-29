@@ -4,7 +4,7 @@ import { droppedFileEntries, type DroppedFileEntry } from "../../errors/droppedF
 import { CodedError, nestedFailureParams, type MessageParams } from "../../errors/codedError";
 import { codeRecord, messageKey } from "../../errors/codes";
 import { furtherKey, hasRichMessage, hasTrustDiagnostic, messageCode } from "../../errors/daemonMessage";
-import { hasCodeParams, hasShellTimeoutDetails, uncataloguedSummaryKey, unwordedReason } from "../../errors/errorPresentation";
+import { isWordedFailure, hasShellTimeoutDetails, uncataloguedSummaryKey, unwordedReason } from "../../errors/errorPresentation";
 import { sharingFailureCause, sharingFailureItems, sharingRawReason, sharingReasonKey, type SharingFailureItem } from "../../errors/sharingFailure";
 import type { SharingCause } from "../../protocol";
 import { isUncataloguedFailure } from "../../errors/uncataloguedFailure";
@@ -21,9 +21,9 @@ export type DaemonErrorParts = {
   uncatalogued: boolean;
   /** The failure is the shell-environment timeout with its command, which has a layout of its own. */
   shellTimeout: boolean;
-  /** The failure needs the rich render: the catalog words it with params (chips), a recovery line or a detail block.
-   * False for a catalogued code with none of those, which is shown from its `message`, already localized by the store's
-   * request wrapper; whether the application has words of its own for a failure is `!isUncataloguedFailure`. */
+  /** The catalog words the failure (see `isWordedFailure`): its sentence, with its params as chips, a recovery line or
+   * a detail block. False for a failure shown from its `message` (a code missing a param its sentence shows, or one the
+   * application has no words for, see `isUncataloguedFailure`). */
   worded: boolean;
   /** An `ActionableError`'s `detail`, raw text of its own whatever the catalog says of its code. */
   actionableDetail?: string;
@@ -56,14 +56,14 @@ function nestedFailure(error: { code: string; params: MessageParams }): Failure 
   const { reason_code: reason } = error.params;
   if (!codeRecord(error.code)?.nested || !reason || reason === error.code) return undefined;
   const nested = { code: reason, params: nestedFailureParams(reason, error.params), message: error.params.reason ?? "" };
-  return hasCodeParams(nested) || hasShellTimeoutDetails(nested) ? nested : undefined;
+  return isWordedFailure(nested) || hasShellTimeoutDetails(nested) ? nested : undefined;
 }
 
 /** Works out the descriptors of `error` (see `DaemonErrorParts`) from the catalog and the failure's params alone. */
 export function daemonErrorParts(error: Failure): DaemonErrorParts {
   const uncatalogued = isUncataloguedFailure(error);
   const shellTimeout = hasShellTimeoutDetails(error);
-  const worded = !uncatalogued && !shellTimeout && hasCodeParams(error) && hasRichMessage(error.code, error.params);
+  const worded = !shellTimeout && isWordedFailure(error) && hasRichMessage(error.code, error.params);
   const actionableDetail = error instanceof ActionableError && error.detail ? error.detail : undefined;
   if (!worded) return { uncatalogued, shellTimeout, worded, actionableDetail, nestedRemedy: false };
   const record = codeRecord(error.code);

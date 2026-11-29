@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { expect, it } from "vitest";
 
-import { errorPresentation, hasCodeParams, isStructuredFailure, noticeErrorPresentation, noticeKind, unwordedReason } from "./errorPresentation";
+import { errorPresentation, isWordedFailure, isStructuredFailure, noticeErrorPresentation, noticeKind, unwordedReason } from "./errorPresentation";
 
 const timeout = { shell: "/bin/zsh", command: "env -0", timeout: "10s" };
 
@@ -27,9 +27,9 @@ it("preserves rejected strings, primitives and foreign Error diagnostics", () =>
 });
 
 it("retains a usable fallback when a recognized rich error lacks a required parameter", () => {
-  expect(hasCodeParams({ code: "account_name_taken", params: { name: "Work" } })).toBe(false);
-  expect(hasCodeParams({ code: "path_not_absolute", params: {} })).toBe(false);
-  expect(hasCodeParams({ code: "models_command_failed", params: { detail: "denied" } })).toBe(false);
+  expect(isWordedFailure({ code: "account_name_taken", params: { name: "Work" } })).toBe(false);
+  expect(isWordedFailure({ code: "path_not_absolute", params: {} })).toBe(false);
+  expect(isWordedFailure({ code: "models_command_failed", params: { detail: "denied" } })).toBe(false);
 });
 
 it.each([
@@ -59,15 +59,58 @@ it("shows a failed automatic switch as an error alert, with its uncatalogued rea
   expect(unwordedReason("account_switch_automatically_failed", { reason_code: "binary_not_found", binary: "x" })).toBeUndefined();
 });
 
-it("counts a code flagged as worded as worded though its message shows no param or reference", () => {
-  for (const code of ["configuration_not_recognised", "conversation_id_unknown", "shell_environment_unavailable", "session_git_hooks_unavailable"]) expect(hasCodeParams({ code, params: {} }), code).toBe(true);
+it.each(["push_in_progress", "daemon_shutting_down", "configuration_not_recognised", "conversation_id_unknown", "shell_environment_unavailable", "session_git_hooks_unavailable"])(
+  "counts %s as worded though its message names no param or reference",
+  (code) => {
+    expect(isWordedFailure({ code, params: {} }), code).toBe(true);
+  },
+);
+
+it("counts a code whose message shows only plain params as worded once it has them, and as unworded before", () => {
+  expect(isWordedFailure({ code: "memory_full", params: {} })).toBe(false);
+  expect(isWordedFailure({ code: "memory_full", params: { limit: "50" } })).toBe(true);
+  expect(isWordedFailure({ code: "memory_content_too_long", params: { bytes: "9" } })).toBe(false);
+  expect(isWordedFailure({ code: "memory_content_too_long", params: { bytes: "9", limit: "8" } })).toBe(true);
 });
 
-it("keeps the old reading for a code whose message names nothing and that is not flagged as worded", () => {
-  // `push_in_progress`'s message holds no placeholder and its record no flag, so the daemon's own text stands.
-  expect(hasCodeParams({ code: "push_in_progress", params: {} })).toBe(false);
+it("counts a message that shows only a global word as worded with no params, and a param the UI shapes as present", () => {
+  expect(isWordedFailure({ code: "account_directory_protected", params: {} })).toBe(true);
+  expect(isWordedFailure({ code: "git_failed", params: { detail: "denied" } })).toBe(true);
 });
 
-it("keeps the old reading for a code the catalogue does not know", () => {
-  expect(hasCodeParams({ code: "a_newer_code", params: {} })).toBe(false);
+it.each(["git_failed", "git_unavailable"])("does not count %s as worded without the detail its sentence shows, though it names a product", (code) => {
+  expect(isWordedFailure({ code, params: {} })).toBe(false);
+  expect(isWordedFailure({ code, params: { detail: "denied" } })).toBe(true);
+});
+
+it("reads the sentence of a message with plural forms, the count the UI derives included", () => {
+  expect(isWordedFailure({ code: "account_has_running_sessions", params: { count: "2" } })).toBe(false);
+  expect(isWordedFailure({ code: "account_in_use", params: { name: "Work", signing_in: "true", sessions: "2" } })).toBe(true);
+});
+
+it("counts a structured failure as structured once its sentence is worded, and not before", () => {
+  expect(isStructuredFailure({ code: "memory_full", params: {} })).toBe(false);
+  expect(isStructuredFailure({ code: "memory_full", params: { limit: "50" } })).toBe(true);
+  expect(isStructuredFailure({ code: "push_in_progress", params: {} })).toBe(true);
+});
+
+it.each(["internal_error", "unexpected_error"])("never counts %s as worded, whose only words are the system's", (code) => {
+  expect(isWordedFailure({ code, params: { detail: "database is locked" } })).toBe(false);
+});
+
+it.each([
+  ["field_too_long", { field: "name" }, { field: "name", limit: "10" }],
+  ["dropped_file_too_large", { name: "a.png" }, { name: "a.png", limit_mib: "5" }],
+  ["launch_failed", { title: "Fix" }, { title: "Fix", reason: "gone" }],
+])("counts %s as unworded while a plain param its sentence shows is missing", (code, without, withAll) => {
+  expect(isWordedFailure({ code, params: without })).toBe(false);
+  expect(isWordedFailure({ code, params: withAll })).toBe(true);
+});
+
+it("counts an empty param as missing", () => {
+  expect(isWordedFailure({ code: "memory_full", params: { limit: "" } })).toBe(false);
+});
+
+it("counts a code the catalogue does not know as unworded", () => {
+  expect(isWordedFailure({ code: "a_newer_code", params: {} })).toBe(false);
 });

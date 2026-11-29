@@ -3,7 +3,7 @@ import React from "react";
 import { DaemonErrorMessage } from "../components/alerts/DaemonErrorMessage";
 import { codedMessageNode } from "../components/alerts/errorParts";
 import { InlineReference } from "../i18n/InlineReference";
-import { hasCodeParams, type ErrorPresentation } from "../errors/errorPresentation";
+import { isWordedFailure, type ErrorPresentation } from "../errors/errorPresentation";
 import { globalParam, type PlainMessageKey } from "../i18n/catalog";
 import { isolate } from "../i18n/isolate";
 import { Message, useT } from "../i18n/react";
@@ -25,7 +25,7 @@ export function ViewerErrorMessage({ error, path }: { error: ErrorPresentation; 
  * viewer's own sentence it is), as a node for a sentence that sets names as chips: the coded failure behind it where
  * there is one, the viewer's own sentence in the live language, any other wording as the text it is. */
 export function BodiesFailureReason({ message, messageKey, failure }: { message: string; messageKey?: PlainMessageKey; failure?: { code: string; params: MessageParams } }): React.ReactElement {
-  if (failure && hasCodeParams(failure)) return <>{codedMessageNode(failure, message, "summary")}</>;
+  if (failure && isWordedFailure(failure)) return <>{codedMessageNode(failure, message, "summary")}</>;
   if (messageKey) return <Message id={messageKey} />;
   return <>{isolate(message)}</>;
 }

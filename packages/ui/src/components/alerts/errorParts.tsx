@@ -1,7 +1,7 @@
 import React from "react";
 
 import { CodedError, type MessageParams } from "../../errors/codedError";
-import { hasCodeParams, hasShellTimeoutDetails, isStructuredFailure, type ErrorPresentation } from "../../errors/errorPresentation";
+import { isWordedFailure, hasShellTimeoutDetails, isStructuredFailure, type ErrorPresentation } from "../../errors/errorPresentation";
 import { classifyError, isProviderRemedy } from "../../errors/errorRecovery";
 import { isUncataloguedFailure } from "../../errors/uncataloguedFailure";
 import { errorText } from "../../errors/errorText";
@@ -70,7 +70,7 @@ export function codedMessageNode(failure: { code: string; params: MessageParams 
   if (part === "details") return errorDetails(error) ?? null;
   if (part === "remedy") return errorRemedy(error) ?? null;
   if (isUncataloguedFailure(failure)) return <DaemonErrorMessage error={error} part={part} />;
-  return hasCodeParams(failure) || (part && hasShellTimeoutDetails(failure)) ? <DaemonErrorMessage error={error} part={part} /> : text;
+  return isWordedFailure(failure) || (part && hasShellTimeoutDetails(failure)) ? <DaemonErrorMessage error={error} part={part} /> : text;
 }
 
 /** A failure as a param of a sentence: the structured message where it has one, otherwise its text

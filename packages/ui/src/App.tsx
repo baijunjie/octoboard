@@ -1,5 +1,5 @@
 import { AttendedStatusAnnouncer } from "./components/announce/AttendedStatusAnnouncer";
-import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { ArchiveLayer } from "./archive/ArchiveLayer";
 import { forgetProjectsOtherThan } from "./project-browser/browserState";
@@ -57,6 +57,7 @@ import { useNativeAppsSync } from "./lifecycle/useNativeAppsSync";
 import { useStrayFileDrops } from "./lifecycle/useStrayFileDrops";
 import { useDropUploadsShown } from "./terminal/dropUploads";
 import { useShownStandingNotices } from "./terminal/StandingNoticeBanner";
+import { menuKeyOf } from "./statusItem/macosMenuKeys";
 import { useStatusItemMenu } from "./statusItem/useStatusItemMenu";
 import { useWaitingNotifications } from "./lifecycle/useWaitingNotifications";
 import { sessionDisplayTitle } from "./sessions/sessionLabel";
@@ -547,7 +548,8 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
       chooseTask(taskId);
     });
   });
-  const updatesLabel = useUpdateMenuLabel();
+  const menuKeys = useMemo(() => menuKeyOf(platform.host.os === "macos"), [platform.host.os]);
+  const updatesLabel = useUpdateMenuLabel(menuKeys);
   useStatusItemMenu({
     updatesLabel,
     selectedSessionId,

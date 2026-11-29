@@ -1,4 +1,4 @@
-import type { MessageKey, Translate } from "../i18n/catalog";
+import type { Translate } from "../i18n/catalog";
 import type { HostFacts, StatusItemAppLabels, StatusItemEntry, StatusItemMenu, StatusItemSection, StatusItemSubmenuDraft } from "../platform";
 import type { Console, Project, Session } from "../protocol";
 import { joinPhrases } from "../i18n/joinPhrases";
@@ -7,6 +7,7 @@ import { accountInUse, accountQuotaLabel, sessionQuotaBarOf } from "../quota/ses
 import { sessionWithLocation, statusLabel } from "../sessions/sessionLabel";
 import { sessionShownStatusKind, SUMMARY_STATUSES, type ShownStatusKind } from "../sessions/sessionStatus";
 import { type SessionOrder, sessionsInTreeOrder } from "../sessions/order";
+import { menuKey, menuKeyOf } from "./macosMenuKeys";
 import { agentIconKey, statusIconKey } from "./statusItemIconKeys";
 import { buildQuotaSubmenus, type StatusItemQuotaSource } from "./statusItemQuota";
 
@@ -43,19 +44,11 @@ export interface StatusItemMenuSource {
   os?: HostFacts["os"];
 }
 
-/** The summary statuses' headings in the macOS menu, which takes Title Case (the shared status words are sentence case). */
-const MACOS_STATUS_KEY = {
-  waiting_user: "statusItem.macos.status.waitingUser",
-  paused: "statusItem.macos.status.paused",
-  done: "statusItem.macos.status.done",
-  idle: "statusItem.macos.status.idle",
-} as const satisfies Record<(typeof SUMMARY_STATUSES)[number], MessageKey>;
-
 /** The labels the menu takes from the application, in the words of the system the window runs on. */
 export function statusItemAppLabels(t: Translate, os: StatusItemMenuSource["os"] = "macos"): StatusItemAppLabels {
   return {
-    this_computer: t(os === "macos" ? "statusItem.thisMac" : "statusItem.thisPc"),
-    open_in_browser: t(os === "macos" ? "statusItem.macos.openInBrowser" : "remoteDaemons.browser.open"),
+    this_computer: t(menuKey(os === "macos", "statusItem.thisPc")),
+    open_in_browser: t(menuKey(os === "macos", "remoteDaemons.browser.open")),
   };
 }
 
@@ -80,8 +73,8 @@ export function buildStatusItemMenu(t: Translate, source: StatusItemMenuSource):
         icon: agentIconKey(session.agent),
         session: session.id,
       }));
-    if (listed.length > MAX_PER_SECTION) items.push({ label: t("statusItem.more", { count: listed.length - MAX_PER_SECTION }) });
-    return [{ heading: t("statusItem.section", { status: macos ? t(MACOS_STATUS_KEY[status]) : statusLabel(t, status), count: listed.length }), icon: statusIconKey(status), items }];
+    if (listed.length > MAX_PER_SECTION) items.push({ label: t(menuKey(macos, "statusItem.more"), { count: listed.length - MAX_PER_SECTION }) });
+    return [{ heading: t("statusItem.section", { status: statusLabel(t, status, menuKeyOf(macos)), count: listed.length }), icon: statusIconKey(status), items }];
   });
   const selected = sessions.find((session) => session.id === source.selectedSessionId);
   const bar = sessionQuotaBarOf(selected, quota);
@@ -95,13 +88,13 @@ export function buildStatusItemMenu(t: Translate, source: StatusItemMenuSource):
       quota_label: quotaLabel,
     } : {}),
     keep_awake_label: quotaLabel === undefined ? keepAwake : joinPhrases(quota.language, [quotaLabel, keepAwake]),
-    sections: sections.length > 0 ? sections : [{ heading: t("statusItem.noListedSessions"), items: [] }],
+    sections: sections.length > 0 ? sections : [{ heading: t(menuKey(macos, "statusItem.noListedSessions")), items: [] }],
     submenus: buildQuotaSubmenus(t, { ...quota, os: source.os }, consoleMap.get(source.currentConsoleId ?? ""), accountInUse(selected)),
     // The macOS menu takes Apple's Title Case, the Windows flyout and the Linux popup the UI's sentence case.
-    open: t(macos ? "statusItem.macos.open" : "statusItem.open"),
-    restart: t(macos ? "menu.restart" : "statusItem.restart"),
-    quit: t(macos ? "statusItem.macos.quit" : "statusItem.quit"),
-    disconnect: t(macos ? "statusItem.macos.disconnect" : "statusItem.disconnect"),
+    open: t(menuKey(macos, "statusItem.open")),
+    restart: t(menuKey(macos, "statusItem.restart")),
+    quit: t(menuKey(macos, "statusItem.quit")),
+    disconnect: t(menuKey(macos, "statusItem.disconnect")),
     app: statusItemAppLabels(t, source.os),
     attention: inOrder((status) => status === "waiting_user" || status === "dormant").length > 0,
   };

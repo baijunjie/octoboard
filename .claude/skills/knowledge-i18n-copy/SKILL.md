@@ -8,13 +8,12 @@ description: UI copy conventions for a multilingual app. Use when writing, trans
 In every language, write so it reads smoothly, is understood in one pass, and is not wordy: cut what can be cut, but do
 not give up the language's register or a sentence's completeness to save words. Descriptions, body text and hints finish
 their sentences, with no slang and no unfinished fragments; title slots, buttons, labels, status values and input
-placeholders can be fragments by nature, and follow their own subsections; buttons use short words. How long a language
-runs is judged by its own row in "Register per language".
+placeholders can be fragments by nature, and follow their own subsections; buttons use short words.
 
-Match the source language in the facts stated: the same amount of information, with the length following the language's
-register, and the sentence structure following the target language's own UI idioms. **Do not carry the source language's
-sentence frame across word by word** (the 「确认」 in the Chinese 「确认删除该文件？」 is a Chinese construction; de simply
-writes Diese Datei löschen?).
+Match the source language in the facts stated: the same amount of information (for what gives way when a control cannot
+fit it, see "Register per language"), with the length following the language's register, and the sentence structure
+following the target language's own UI idioms. **Do not carry the source language's sentence frame across word by word**
+(the 「确认」 in the Chinese 「确认删除该文件？」 is a Chinese construction; de simply writes Diese Datei löschen?).
 When reviewing, read every string through as a whole sentence and judge it against that language's row; do not just scan
 for keywords.
 
@@ -26,13 +25,11 @@ When unsure, report back: stop, spell out what needs deciding (with the options)
 
 ## Register per language
 
-Simplified Chinese's short written-style sentences cure the convoluted, long-winded phrasing of spoken Chinese; that is
-not the register for every other language. Write each language only at the level the table below gives it, as long as it
-needs to be: don't squeeze it down to Simplified's character count, and don't push it a notch toward officialese or
-honorifics for politeness. When a project has a different positioning, change the level for the whole language: changing
-the level means using that language's polite or formal address throughout, and the items in the "Avoid" column that
-belong to the level (honorifics, administrative tone, officialese, stacked honorifics) are lifted with it; the bans on
-mixing, slang and nominalized openings do not move with positioning. Within one language, never mix.
+Write each language at the level the table below gives it; don't squeeze it down to the character count of Simplified's
+short written-style sentences, and don't push it a notch toward officialese or honorifics for politeness. When a project
+sets a more formal positioning, change only the address and the verb forms to that language's formal set (du → Sie,
+tu → vous, tú → usted); the honorifics in the "Avoid" column then become usable, and the rest of "Avoid" stays. Within one
+language, address and verb forms are never mixed.
 When a control squeezes the length: first switch to a shorter idiomatic phrasing in that language, then fall back to an
 abbreviation or a different word, and only last reduce how much information is given; never truncate, and never damage
 the source language for this.
@@ -43,7 +40,7 @@ the source language for this.
 | zh-Hant | Short sentences, Taiwan usage by default, 「你」 for the user; the same concepts as Simplified, worded with Traditional UI vocabulary | Simplified officialese, Simplified vocabulary carried over as is |
 | en | Complete sentences with common contractions | — |
 | ja | Sentences in です/ます | Stacked honorifics (させていただきます), plain form (〜かも) |
-| ko | Statements in -(스)ㅂ니다 (없습니다), requests in 해 주세요 | Mixing -세요 / -(으)십시오 in one product, 반말 |
+| ko | Statements in -(스)ㅂ니다 (없습니다), requests in 해 주세요 | 반말 |
 | fr | vous, keep the ne of negation | Administrative tone (il convient de) |
 | ru | вы (lowercase mid-sentence), simple verbs | Officialese (при осуществлении) |
 | ar | Short Modern Standard Arabic sentences | Dialect, long classical sentences |
@@ -51,8 +48,8 @@ the source language for this.
 | hi | Everyday आप; keep the loanwords UIs commonly use (ऐप, कैमरा) | Purely literary Sanskritized Hindi |
 | tr | Plain polite form (Silinemez) | Officialese suffixes (gerçekleştirilememektedir) |
 | de | du, verbal sentences | Nominalized openings (Bei Aktivierung → Wenn du das einschaltest) |
-| es | tú | Mixing tú / usted in one product |
-| it | tu | Mixing tu / Lei in one product |
+| es | tú | — |
+| it | tu | — |
 | pt | Default Brazilian usage, address as você | Over-formal address such as o senhor |
 | th | Omit the pronoun | ท่าน, ครับ / ค่ะ on every sentence |
 | vi | Pronoun-less imperatives; keep bạn có thể where it means "you can" | bạn có thể or quý khách added only for politeness |
@@ -67,7 +64,8 @@ Buttons use the verb form the language's UIs conventionally use, not an honorifi
 | ko | Noun | 삭제, 취소 |
 
 When the user's gender is unknown, do not default adjectives and participles to the masculine (connecté, connesso,
-conectado); use a gender-free construction instead (a noun, an infinitive, a different subject). Words that agree with a
+conectado); prefer a gender-free construction (a noun, an infinitive, a different subject); where the language has no
+such construction (ar, hi and the like), follow the idiom of its UI. Words that agree with a
 noun agree with it in gender and number (invariati / invariate).
 
 ### Simplified Chinese
@@ -105,6 +103,7 @@ Do not convert Simplified vocabulary straight into Traditional characters:
 | 信息 (information) | 資訊 |
 | 信息, 消息 (a message) | 訊息 |
 | 质量 | 品質 |
+| 应用 (the app in general) | 應用程式 |
 
 ### English
 
@@ -112,7 +111,7 @@ Do not convert Simplified vocabulary straight into Traditional characters:
 |---|---|
 | Common contractions | Use them, e.g. can't, don't, isn't, aren't, doesn't, didn't, it's, that's, there's, you're, won't, you'll, couldn't |
 | Uncommon contractions | Don't use them: could've, it'll |
-| Emphatic warnings, meaning only the sentence in a destructive confirmation that states the consequence | Don't contract: cannot, do not, it is; failure copy contracts as the "Errors" section says |
+| Emphatic warnings, meaning only the sentence in a destructive confirmation that states the consequence | Don't contract: cannot, do not, it is |
 | you have | Contract to you've only where the result is still English; You've more doesn't hold |
 | Noun + verb | Don't contract onto the noun: the computer's not → the computer isn't; the possessive 's is unaffected |
 | Object it + is | Don't contract to it's: The best way to find it is to ask them. |
@@ -188,8 +187,16 @@ language; when the app renames something, go back and sync it.
   write it per "Destructive actions".
 - When one sentence covers several cases, use that one sentence ("this project" rather than separate "your project /
   the team's project"); split it only when "this affects other people" and nothing else on the screen says so.
-- When a UI name or permission name needs quoting, use the language's quotation marks; when one sentence lists several
-  items, either quote all of them or none, and a single one mentioned on its own gets no quotes:
+- Copy does not name this app: refer to it generically as 「本应用」 or 「应用」 (重启应用 / Restart App; other languages use
+  their own established wording), or drop the subject (Restart to finish updating), the same in every language: none of
+  them names it. Name it only in two kinds of place: where the reader has to match it against a name the system or
+  somewhere else shows (an entry in system settings, a notification's sender, the tooltip and accessible name of a
+  menu-bar or notification-area icon, a command name), or where the name is itself the content of the copy (the About
+  item, the window title, the license statement, a menu item whose wording the platform fixes, such as macOS Hide /
+  Quit). When it is named, the name comes from a placeholder fed by a single source of truth, never a literal.
+- When a sentence mentions a UI name or permission name, quotes are consistent within the sentence: a single one gets
+  none; several listed together all get quotes or none do. Names of user content such as file names are not governed by
+  this. When quotes are used, use the language's quotation marks:
 
   | Language | Quotes |
   |---|---|
@@ -203,13 +210,13 @@ language; when the app renames something, go back and sync it.
 
 ### Destructive actions
 
-Clear, delete, remove and discard each mean something different: clear = the contents are emptied, the container and its
-settings stay; delete = the object is gone; remove = taken out of here, still there at its origin; discard = giving up
-changes not yet saved. An action that is in fact irreversible does not use a word that sounds reversible (remove, clear).
+Clear, delete, remove and discard are chosen by what the action actually does, not swapped by how light or heavy they
+sound: clear = the contents are emptied, the container and its settings stay (contents that cannot come back are still
+called clear; list in the consequence which contents were cleared); delete = the object is gone; remove = taken out of
+here, still there at its origin; discard = giving up changes not yet saved.
 
-- A description of an action states only the scope and consequence directly tied to this action: a button whose name says
-  it all gets no description, and a description of an object's nature that is unrelated to this action and does not
-  change with state ("visible to all members" and the like) is not hung on either; don't drag in other mechanisms.
+- A description of an action states only the scope and consequence directly tied to this action; a button whose name says
+  it all gets no description.
 - Choose the sentence pattern by what is to be stated. A consequence does not repeat the action itself (「清除后，将删除…」
   is ill-formed). The patterns in the table are for Chinese; for other languages the same content takes that language's
   UI idiom.
@@ -228,7 +235,8 @@ changes not yet saved. An action that is in fact irreversible does not use a wor
   | de | bleiben unverändert | sind nicht betroffen |
   | it | restano invariati | non sono interessati |
 
-- Don't write "cannot be undone" unless the app really has a recoverable deletion it needs to be distinguished from.
+- Don't write "cannot be undone" (the same in every language, en's can't be undone and the like) unless the app really
+  has a recoverable deletion it needs to be distinguished from.
 
 A confirmation dialog's title and its confirm button both use the action word on the button that triggered it, not a
 synonym:
@@ -236,8 +244,8 @@ synonym:
 | Part | How to write it |
 |---|---|
 | Title | In Chinese 「确认<动作><对象>？」; in other languages, that language's action question; include the count or the name when there is one |
-| Body, when the triggering button already has a description | Omit it; don't restate that description |
-| Body, when the trigger has no description (swipe, toggle, menu item) | State the scope or consequence; omit it when there is nothing to state |
+| Body, when the trigger already has a description stating this action's consequence | Omit it; don't restate that description |
+| Body, when the trigger has no such description (swipe, menu item, toggle) | State the scope or consequence; omit it when there is nothing to state |
 | Confirm button | When triggered by a toggle, name the knock-on consequence: 「关闭并清除」. Never "Yes / No" |
 
 ### Descriptions under toggles
@@ -275,7 +283,7 @@ states and status banners are not governed by this rule; every platform writes t
 
 ## In-progress states
 
-This governs "the action the user just triggered is still running".
+This governs actions in progress: the one the user just triggered, and background tasks shown in a status banner or a status value.
 
 - Chinese writes 「…中」 or 「正在…」; other languages use their own progressive form or a status noun, not a literal
   rendering of 「中」. Every language ends with an ellipsis (see "Ellipsis" for how to write it; exceptions below):
@@ -295,17 +303,17 @@ This governs "the action the user just triggered is still running".
   | 转为共享 | 转换中… |
 
 - Each button in a group gets its own; they don't share a vague "Processing…".
-- A status banner title takes an ellipsis; a title paired with a determinate progress count says "what this is" and
-  takes none.
+- One with a determinate progress count takes no ellipsis (Uploading photos 3/5): the count already shows it is in
+  progress.
 - A button in progress keeps its visible text.
 
 ## Errors
 
 - Always show a localized sentence the user can understand. The exception's own text (`message`,
   `localizedDescription` and the like) may never stand in for it.
-- Each failure whose cause can be recognized gets its own copy; unrecognized ones get a generic sentence. The generic
-  sentence says "please try again", so a full-screen failure with no retry on screen gets a separate sentence that
-  does not suggest retrying.
+- Each failure whose cause can be recognized gets its own copy; unrecognized ones get a generic sentence, which says
+  "please try again". One with no retry on screen, or that truly cannot be retried (a one-time token, an expired link),
+  gets a separate sentence that does not suggest retrying, with the title unchanged.
 - A dialog title says clearly "what did not get done", one sentence per action, never a vague "Operation failed".
 - en failure titles: Couldn't for an attempt that did not succeed; Can't for something the rules do not allow.
   Capitalization follows the title slot under "Capitalization".
@@ -318,8 +326,7 @@ This governs "the action the user just triggered is still running".
   | A cause with a way out the user can take in one tap | "Way out + Cancel" |
 
 - A load failure may never be expressed through an empty state ("No records yet" or a reading of 0): write "Couldn't
-  load" + the cause + "Try Again". One that truly cannot be retried (a one-time token, an expired link) gets a separate
-  sentence that does not suggest retrying, as in the item above, with the title unchanged.
+  load" + the cause + "Try Again".
 
 ## Parentheses and spaces
 
@@ -338,8 +345,10 @@ This governs "the action the user just triggered is still running".
   inside.
 - Add no space where the outside is at the very start or end of the string, next to the language's own sentence
   punctuation (。，、 and , . ; : ? !), or where a space is already there.
-- Korean particles attach directly to the parenthesis: AI 스위치 (%1$s)을(를); “%1$s”을(를).
-- The same applies to half-width parentheses concatenated in code: the space goes into the literal (`" ("`).
+- Korean particles attach directly to the parenthesis or quote: AI 스위치 (%1$s)을(를); “%1$s”을(를).
+- The parenthesis goes into the placeholder-bearing key together with the copy it belongs to (联系人（%ld）), not
+  concatenated in code: a concatenated literal is shared by all languages, and full-width versus half-width and spacing
+  cannot be written right per language.
 - Language-specific punctuation:
 
   | Language | Rule |
@@ -353,17 +362,20 @@ This governs "the action the user just triggered is still running".
 
 ## Capitalization
 
-In languages with case, capitalization is decided by the text's **role** in the UI, not by the translation's grammar.
+In languages with case, capitalization is decided by the text's **role** in the UI, not by the translation's grammar;
+the prefix and example word of an input placeholder are the exception: write them as the "Input placeholders" examples
+do, the same on every platform.
 
-### Android and web
+### Android, web and Windows
 
-Sentence case throughout, whether an element name or a complete sentence: Android follows Material, and the web does so
-by default.
+Sentence case throughout, whether an element name or a complete sentence: Android follows Material, Windows follows
+Microsoft's Windows design guidance, and the web does so by default.
 
-### iOS
+### iOS and macOS menus
 
 Follows the title-style capitalization of the Apple Style Guide, with word choice taken from Apple's own iOS
-localization for that language.
+localization for that language. macOS menus (the application menu, the menu-bar icon's menu, context menus, Dock menus)
+are judged by the table below too.
 
 | Role | Capitalization |
 |---|---|
@@ -373,14 +385,13 @@ localization for that language.
 | Complete-sentence titles with closing punctuation (including several sentences), and complete questions (Are you sure you want to…?) | Sentence case; prefer a fragment question for a confirmation title |
 | Button in-progress states, badges, tags, status capsules, readout values and status values | Title Case (Loading Plans…, Not Connected) |
 | Complete sentences: descriptions, body text, footers, screen-reader labels, and list rows and toggle labels that are themselves complete sentences | Sentence case |
-| Input placeholders | The prefix and the whole string in sentence case; the example word keeps the way that value is normally written in that language's UI, and does not change case for having moved into a placeholder (en `Ex. Outside`, es `p. ej. exterior`) |
 | Plural and substitution branches within one key | Follow the sentence they are in |
 
 Title Case words per language:
 
 | Language | Lowercase | Easily misjudged, actually capitalized | First and last word |
 |---|---|---|---|
-| en | Articles, coordinating conjunctions (and, but, or, nor), prepositions of four letters or fewer (to, at, by, for, in, of, off, on, out, up, via, from, into, onto, over, with, per) and as | Prepositions of five letters or more (About, Between, Through), subordinating conjunctions (If, When, Because), particles of phrasal verbs (Turn Off, Sign In) | Capitalized |
+| en | Articles, coordinating conjunctions (and, but, or, nor), prepositions of four letters or fewer (such as to, at, by, for, in, of, off, on, out, up, via, from, into, onto, over, with, per) and as | Prepositions of five letters or more (About, Between, Through), subordinating conjunctions (If, When, Because), particles of phrasal verbs (Turn Off, Sign In) | Capitalized |
 | id | dan, atau, di, ke, dari, untuk, yang, dengan, dalam, pada, secara, hingga, sampai, tentang, per, oleh | tanpa, antara | Capitalized |
 | pt | a, o, os, as, de, da, do, das, dos, e, em, no, na, nos, nas, ou, para, com, ao, à, um, uma, por, pelo, pela, pelos, pelas, até, sem, sobre, que, and contractions like desta / nesta / deste / neste | entre, contra, após | Capitalized |
 | tr | Only ve, ile, veya, yahut, and the separately written clitics and question particles de, da, ki, ya (including ya da), mı, mi, mu, mü; an attached -de, -da, -ki is part of the word and is not split off | Other postpositions: için, kadar, gibi | Separately written clitics and question particles stay lowercase even first or last |
@@ -414,39 +425,48 @@ Title Case words per language:
 
 ## Terminology
 
-- One thing has one word across the whole app — the same in buttons, titles, errors and history. When renaming, find
-  every key by "same page + same concept"; Chinese often drops the noun after a measure word (「N 条」), so search again
-  in en and the other languages.
+- One thing has one word across the whole app. When renaming, find every key that refers to the concept across the whole
+  app, not just the current page, and not only by searching the source language (Chinese often drops the noun and keeps
+  only the measure word, as in 「N 条」).
 - When a page shows several things that one short name could refer to, use the full name; only a page about a single
   kind of object uses the short name.
 - Two easily confused concepts (such as a storage limit and a monthly quota) get two distinct words in every language;
   neither side borrows the other's word.
 - The UI never shows implementation terms (token, database names and the like); use units and names the user
   understands.
-- The app's own name comes from a placeholder fed by a single source of truth, never a literal in the copy.
 
 ## Changing existing copy
 
-Judge by the old translation: if it still holds as is under the new source text, it is polish; if the facts it states
-are now wrong or it leaves out one thing, the meaning has changed.
+When changing source text, judge by the old translations: if every language's old translation still holds under the new
+source text, it is polish; if any language's does not (the facts are wrong or one thing is missing), the meaning has
+changed.
 
-| Old translation under the new source text | What to do |
+| Case | What to do |
 |---|---|
-| Still holds (polish) | Keep the original key and every language's old translation, so the UI keeps showing the old translation; mark the key for re-review; prefer changing only the language that has the problem |
-| Facts wrong or one thing missing (the meaning changed) | Use a new key and don't overwrite the old one; every language is retranslated, and the old sentence does not stay in the UI |
+| The source text stays, only one language's translation needs changing | Change that language directly and leave the others alone |
+| Source text polish | Keep the original key; the source language shows the new source text, the other languages keep their old translations and keep showing them, and the key is marked for re-review |
+| The meaning changed | Use a new key and don't overwrite the old one; every language is retranslated, and the old sentence does not stay in the UI |
 
-- When only some uses of a shared key need changing, whether polish or a change of meaning, move those uses to a new
-  key and leave the rest on the original: changing the original key directly affects every use.
+- A new key is given in every language the project supports, none left empty.
+- Before deleting a key, confirm there is no reference that code search cannot find, such as a key name built at runtime
+  or sent down by the server; if you cannot confirm, keep it and report: a wrongly deleted key shows the key name in the
+  UI and the build does not report it.
 
-- Translations already delivered are matched by key; don't rename keys for tidiness, since changing one makes every
-  language's translation fail to match.
+- When only some uses of a shared key need changing, move those uses to a new key and leave the rest on the original:
+  changing the original key directly affects every use.
+
+- Don't rename keys for tidiness: translations are matched by key, and changing one makes every language fail to match.
+  Where the key is the source text's wording (iOS `String(localized: "Delete File")` and the like), changing the source
+  text is changing the key: for polish keep the original key and put the new source text in the default value
+  (`defaultValue:`).
 
 ## Across platforms
 
-- One feature uses the same wording and the same level of detail on every platform (iOS, Android, web), with section
-  headers and descriptions present or absent alike; only a feature some platform lacks gets wording of its own.
-  Capitalization, ellipsis, system dialog names and platform-specific names (the system's "Settings" and the like)
-  follow each platform's rules; word-for-word identity is not required.
+- One feature uses the same wording and the same level of detail on every platform (iOS, Android, web; for what gives
+  way when a control cannot fit it, see "Register per language"), with section headers and descriptions present or
+  absent alike; only a feature some platform lacks gets wording of its own. Capitalization, ellipsis, system dialog
+  names and platform-specific names (the system's "Settings" and the like) follow each platform's rules; word-for-word
+  identity is not required.
 - When syncing from one platform to another, first check that the facts in the sentence hold on the target platform
   (permission items, whether the feature exists), and fix grammar errors in the source on the source first.
 - A sentence that points at a control on this platform uses that control's existing translated name on this platform.
@@ -456,7 +476,8 @@ are now wrong or it leaves out one thing, the meaning has changed.
 - Placeholder syntax follows each platform. A string with two or more placeholders must number them (iOS `%1$@`,
   Android `%1$s`; the web uses ICU named arguments) so translations can reorder them.
 - The count, names and types of placeholders (`%@`, `%d`, `%s`, ICU named-argument names) are identical in every
-  language and the source language; only the order may change, and named arguments' names are not translated: getting
+  language and the source language, counted over the whole key (a plural branch that corresponds to a single number may
+  omit the count placeholder); only the order may change, and named arguments' names are not translated: getting
   this wrong crashes or shows a wrong value in that one language only.
 - A sentence is one key with placeholders; don't concatenate sentence fragments in code: a concatenated sentence breaks
   on ko particles, de cases, tr vowel harmony and ja word order. Only independent phrases (labels, buttons) get their
@@ -464,14 +485,17 @@ are now wrong or it leaves out one thing, the meaning has changed.
 - An independent phrase that has only one meaning in the same context across the whole app becomes a shared key; a
   word interpreted differently in different business scenarios gets a separate key per scenario. Different contexts
   (such as an action and a state) are different keys anyway.
-- Give plurals all their CLDR categories (ar has zero, one, two, few, many, other; ru has one, few, many, other), not
-  just one / other; never hand-append an English plural s after a placeholder.
+- Give plurals all of the language's CLDR categories, not just one / other. A branch that covers more than one number
+  writes the count with a placeholder, not a hard-coded 1 or this: ru's one also covers 21, 31, and fr's one also covers
+  0. When exactly one value (0, 1) needs its own handling, use a separate key or ICU `=0`, `=1`, not the zero category:
+  Android ignores a zero branch in languages that have no zero category (en and the like).
 - In Android strings, write an apostrophe as `\'` and a double quote as `\"` (aapt resource escaping); don't add another
   layer of backslashes, or they show up in the UI.
 - An Android string that must keep leading or trailing spaces is wrapped whole in double quotes, or the spaces are
   written as `\u0020`: a bare space is eaten by aapt.
-- In a formatted string, a `%` to be displayed is written `%%`; in ICU copy, a `{` or `}` to be displayed is wrapped in
-  single quotes (`'{'`).
+- In formatted strings and ICU copy, syntax characters to be displayed literally are escaped per that format (`%%`,
+  `'{'`); in ICU an apostrophe right next to `{` is read as the start of an escape, so write l'{name} as l''{name} or use
+  the typographic apostrophe ’.
 - Markup inside a string (HTML, ICU, `<xliff:g>`, Markdown), attribute names and character entities are not translated,
   added or removed, and move only as a whole with the word order; the visible text inside the markup is localized as
   usual.
@@ -522,17 +546,14 @@ are now wrong or it leaves out one thing, the meaning has changed.
   `zh-CN.ts`, `zh-TW.ts`, `ja.ts`, `ko.ts`: `daemon.queued_messages_lost.*`, `daemon.interaction_*`,
   `settings.autoApproveSession.label`)
 - **App name**: copy writes the product name as `{appName}`, never a literal, and never translates it.
-- **Naming the application**: copy refers to the application generically — "the app", "this app" (zh-CN 应用 / 本应用, zh-TW
-  應用程式 / 本應用程式, and each language's established equivalent), or a reference that leaves the subject implicit ("Restart
-  to finish updating") — in every catalog alike, and names it only where a generic reference would be ambiguous. Being
-  set beside other software (an agent, a browser, the system's own settings, a server) or another computer's copy of the
-  application is not by itself ambiguous: "the agent refused a message the app wrote" and "the app is not running on
-  that computer" read unambiguously, so they take the generic reference. The name stays only where the reader must match
-  it against a name shown elsewhere (an entry in a system settings list such as privacy permissions or login items, a
-  notification's sender, a command such as `octoboardd`; an icon in the system's shared menu bar or notification area,
-  by its tooltip and accessible name), in the product's own titles (the About dialog and About item, the window title,
-  the license statement), and in the platform's standard application-menu items whose form the platform fixes (macOS
-  Hide and Quit). A new action that names the application, such as a menu item, takes the generic form ("Restart App",
+- **Naming the application**: the naming rule under "Reference and scope" applies in every catalog alike; what is
+  specific here is where this app's name stays: an entry in a system settings list (privacy permissions, login items), a
+  notification's sender, the command `octoboardd`, the tooltip and accessible name of the icon in the system's shared
+  menu bar or notification area, the About dialog and About item, the window title, the license statement, and the
+  platform's fixed application-menu items (macOS Hide and Quit). Being set beside other software (an agent, a browser,
+  the system's own settings, a server) or another computer's copy of the application is not by itself a reason to name
+  it: "the agent refused a message the app wrote" and "the app is not running on that computer" take the generic
+  reference. A new action that names the application, such as a menu item, takes the generic form ("Restart App",
   重启应用). The daemon is "the daemon", and a command names its executable. (the user's decision)
 - **Machine and platform perspective**: wording holds both in the desktop app and in a browser connected to a server.
   Describe the operation, scope or consequence without saying where a service runs when that does not help the user
@@ -542,11 +563,14 @@ are now wrong or it leaves out one thing, the meaning has changed.
   exists only in the desktop window (Access) may say "this computer"; a console memory entry's "This machine only" means
   the machine running the daemon, where the console lives (the user's decision), and project memory, whose project may
   be on a remote host, says "the machine the project is on". Every translation keeps the same scope.
-- **Capitalization**: the UI is a web UI and uses sentence case (Close sessions, Try again); the macOS menus (the
-  application menu and the menu-bar icon's menu) take Apple's Title Case (Hide Others, Select All, Quit Completely) for
-  their item titles, submenu titles and section headings, while readouts and notes in them (a quota row, "No sessions to
-  show") stay sentence case; the Windows notification-area flyout and the Linux popup take sentence case like the rest
-  of the UI. (`packages/ui/src/i18n/messages/en.ts`)
+- **Capitalization**: the UI is a web UI and uses sentence case (Close sessions, Try again). The macOS menus, the
+  application menu and the menu-bar icon's menu, are Title Case throughout (Hide Others, Select All, Quit Completely,
+  Open Board), readouts and notes in them included (a quota row, "No Sessions to Show"), as "iOS and macOS menus" above
+  says, except that a relative time the platform's formatter produces ("1 minute ago" in "Updated 1 minute ago", from
+  `Intl`) keeps the formatter's case, and only the copy around it is Title Case; the Windows notification-area flyout
+  and the Linux popup take sentence case like the rest of the UI (the generic text covers Windows and says nothing of
+  Linux). In Title Case the first word after a colon counts as a first word ("⚠︎ Out of Date: The Last Read Failed",
+  pt "Desatualizado: A Última Consulta Falhou"). (the user's decision; `packages/ui/src/i18n/messages/en.ts`)
 - **Ellipsis**: this replaces the command guidance under "Ellipsis" above — its criterion, its platform defaults and its
   table, examples included; the U+2026 character and the same-in-every-language bullet still apply. A command in the
   window — a button or menu item — takes a trailing ellipsis only when it opens a place holding several further
@@ -568,8 +592,9 @@ are now wrong or it leaves out one thing, the meaning has changed.
   pronoun or role would be ambiguous — two things of the same kind on the screen that the sentence must tell apart — and
   never just to restate what an earlier sentence already named. This narrows "Reference and scope" above for this
   project. (the user's decision)
-- **Input placeholders**: these replace "Input placeholders" above. Every editable text input has a non-empty
-  placeholder, including one whose current value hides it, except a report page's fields, whose content is the
+- **Input placeholders**: these replace the rules of "Input placeholders" above, but its prefix table and the
+  capitalization of the prefix and example word (see "Capitalization") still hold. Every editable text input has a
+  non-empty placeholder, including one whose current value hides it, except a report page's fields, whose content is the
   agent's. The placeholder is a hint, never an initial value or a stand-in for the label, accessible name, description
   or validation. (the user's decision)
   - A required input shows a valid example with the example prefix (`例如：XXX`, `Ex. XXX`), format examples (paths,

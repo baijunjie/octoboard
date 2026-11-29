@@ -2,6 +2,7 @@
 import { expect, it } from "vitest";
 
 import { CodedError } from "./codedError";
+import { daemonMessage } from "./daemonMessage";
 import { droppedFilesParams } from "./droppedFileEntries";
 import { diagnosticText, failureSummaryText } from "./errorText";
 import { translatorFor } from "../i18n/catalog";
@@ -36,19 +37,22 @@ it.each([
   expect(failureSummaryText(t, "en", error, records)).toBe(expected);
 });
 
-it.each(["configuration_not_recognised", "conversation_id_unknown", "shell_environment_unavailable", "session_git_hooks_unavailable"])(
-  "shows the catalogue's sentence for %s, a code flagged as worded that names nothing, in the window's language rather than the daemon's English",
+it.each(["push_in_progress", "daemon_shutting_down", "configuration_not_recognised", "conversation_id_unknown", "shell_environment_unavailable", "session_git_hooks_unavailable"])(
+  "shows the catalogue's sentence for %s, whose message has no placeholder, in the window's language rather than the daemon's English",
   (code) => {
-    const daemonEnglish = "the daemon's English text";
-    const error = new CodedError(daemonEnglish, code, {});
-    expect(failureSummaryText(t, "en", error, records)).not.toBe(daemonEnglish);
-    expect(failureSummaryText(translatorFor("zh-CN"), "zh-CN", error, records)).not.toBe(daemonEnglish);
+    const error = new CodedError("the daemon's English text", code, {});
+    for (const language of ["en", "zh-CN"] as const) {
+      const text = failureSummaryText(translatorFor(language), language, error, records);
+      expect(text).toBe(daemonMessage(language, code, {}, "", records, true));
+      expect(text).not.toBe(error.message);
+    }
     expect(failureSummaryText(translatorFor("zh-CN"), "zh-CN", error, records)).not.toBe(failureSummaryText(t, "en", error, records));
   },
 );
 
-it("keeps the daemon's text for a code whose message names nothing and that is not flagged as worded", () => {
-  expect(failureSummaryText(t, "en", new CodedError("Worded already", "push_in_progress", {}), records)).toBe("Worded already");
+it("keeps the daemon's text for a code whose message shows a param the failure lacks", () => {
+  expect(failureSummaryText(t, "en", new CodedError("Worded already", "memory_full", {}), records)).toBe("Worded already");
+  expect(failureSummaryText(t, "en", new CodedError("Worded already", "memory_full", { limit: "50" }), records)).toBe(`The memory already holds ${isolate("50")} entries. Delete one to add another.`);
 });
 
 it("keeps a failure the daemon coded as its own text for a diagnostic block, never this window's stack", () => {

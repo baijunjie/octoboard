@@ -1,4 +1,4 @@
-import { hasCodeParams, uncataloguedSummaryKey, type ErrorPresentation } from "../errors/errorPresentation";
+import { isWordedFailure, uncataloguedSummaryKey, type ErrorPresentation } from "../errors/errorPresentation";
 import { isUncataloguedFailure } from "../errors/uncataloguedFailure";
 import { rawFailureText } from "../errors/errorText";
 import { daemonMessage, messageCode } from "../errors/daemonMessage";
@@ -41,6 +41,6 @@ export function changeBodiesFailure(t: Translate, language: Language, error: Err
   const raw = rawFailureText(error);
   if (typeof error !== "string" && isUncataloguedFailure(error) && uncataloguedSummaryKey(error) === "error.unexpected.summary") return new ChangeBodiesError("failed", undefined, raw);
   const key = viewerErrorKey(error, path);
-  const coded = typeof error !== "string" && !key && hasCodeParams(error) ? error : undefined;
+  const coded = typeof error !== "string" && !key && isWordedFailure(error) ? error : undefined;
   return new ChangeBodiesError("failed", viewerErrorText(t, language, error, path, records), raw, coded, key);
 }

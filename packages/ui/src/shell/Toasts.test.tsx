@@ -137,8 +137,8 @@ it("renders a coded shell timeout with a separate title and command while plain 
     act(() => errorAlerts.acknowledge());
     expect(document.querySelector('[role="alertdialog"]')?.textContent).toContain("a plain failure");
     act(() => errorAlerts.acknowledge());
-    act(() => deliver({ kind: "error", message: "This request is no longer waiting.", daemonError: new CodedError("", "session_request_not_waiting", {}) }));
-    expect(document.querySelector('[role="alertdialog"]')?.textContent).toContain("This request is no longer waiting.");
+    act(() => deliver({ kind: "error", message: "The memory is full.", daemonError: new CodedError("", "memory_full", {}) }));
+    expect(document.querySelector('[role="alertdialog"]')?.textContent).toContain("The memory is full.");
   } finally {
     act(() => { toast.clear(); vi.runOnlyPendingTimers(); });
     act(() => root.unmount());
@@ -594,6 +594,36 @@ it("preserves a failed launch's name and nested path, and renders rich notices f
     expect(message).toContain("does not exist.");
     act(() => deliver({ kind: "notice", message: "Saved export.json", content: <span>Saved <em>export.json</em></span> }));
     expect(document.querySelector('[data-slot="toast-title"] em')?.textContent).toBe("export.json");
+  } finally {
+    act(() => { toast.clear(); vi.runOnlyPendingTimers(); });
+    act(() => root.unmount());
+    container.remove();
+  }
+});
+
+it("words a notice's failure from the catalog once it has every param its sentence shows, and keeps the daemon's text before", () => {
+  fakeTimers();
+  stubWidth(1280);
+  let deliver!: (request: import("../store").WindowNotification) => void;
+  const source: Daemon = { ...daemon, onNotification: (listener) => { deliver = listener; return () => {}; } };
+  const container = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(container);
+  try {
+    act(() => root.render(<DaemonProvider value={source}><Toasts focusTerminal={() => {}} /><ErrorAlerts daemon={source} /></DaemonProvider>));
+    const worded = (code: string, params: Record<string, string>) => daemonMessage("en", code, params, "", source.store.getState());
+    act(() => deliver({ kind: "notice", message: "the daemon's English text", daemonError: new CodedError("the daemon's English text", "push_in_progress", {}) }));
+    expect(document.querySelector('[data-slot="toast-title"]')?.textContent).toBe(worded("push_in_progress", {}));
+    act(() => toast.clear());
+    // A failure the application has no words for keeps its own text as the toast, never the catalog's raw `{detail}`.
+    act(() => deliver({ kind: "notice", message: "database is locked", daemonError: new CodedError("database is locked", "internal_error", { detail: "database is locked" }) }));
+    expect(document.querySelector('[data-slot="toast-title"]')?.textContent).toBe("database is locked");
+    act(() => toast.clear());
+    act(() => deliver({ kind: "notice", message: "Memory is full (daemon)", daemonError: new CodedError("Memory is full (daemon)", "memory_full", {}) }));
+    expect(document.querySelector('[data-slot="toast-title"]')?.textContent).toBe("Memory is full (daemon)");
+    act(() => toast.clear());
+    act(() => deliver({ kind: "notice", message: "Memory is full (daemon)", daemonError: new CodedError("Memory is full (daemon)", "memory_full", { limit: "50" }) }));
+    expect(document.querySelector('[data-slot="toast-title"]')?.textContent).toBe(worded("memory_full", { limit: "50" }));
+    expect(document.querySelector('[data-slot="toast-title"]')?.textContent).not.toBe("Memory is full (daemon)");
   } finally {
     act(() => { toast.clear(); vi.runOnlyPendingTimers(); });
     act(() => root.unmount());

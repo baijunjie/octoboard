@@ -206,7 +206,7 @@ const EVERY_TOOL: &str = "*";
 const GUARD_EVENT: &str = PRE_TOOL_USE;
 
 /// What a failed plan's message says was not done: the session itself starts bare.
-const LAUNCH_NOT_PREPARED: &str = "Octoboard's additions to the session were not prepared";
+const LAUNCH_NOT_PREPARED: &str = "the app's additions to the session were not prepared";
 
 /// How long the probe of the directory flag may take.
 const FLAG_PROBE_TIMEOUT: Duration = Duration::from_secs(10);
@@ -626,7 +626,7 @@ fn require_directory_flag(spec: &LaunchSpec<'_>, dir: &Path) -> Result<()> {
         FlagProbe::Undefined => Err(CodedError::raised(
             Code::of_provider(LAUNCH_DIRECTORY_FLAG_NOT_TAKEN),
             format!(
-                "this Antigravity CLI does not take `{DIRECTORY_FLAG}`, the option Octoboard \
+                "this Antigravity CLI does not take `{DIRECTORY_FLAG}`, the option the app \
                  starts a session with ({MEASURED_VERSION} does), so {LAUNCH_NOT_PREPARED}"
             ),
             &[("version", MEASURED_VERSION)],

@@ -13,7 +13,7 @@ import { CodedError } from "../../errors/codedError";
 import { droppedFilesParams, type DroppedFileEntry } from "../../errors/droppedFileEntries";
 import { format, isMessageKey, translatorFor } from "../../i18n/catalog";
 import { RecoveryGuidance, recoveryParams } from "./ErrorGuidance";
-import { errorPresentation, hasCodeParams } from "../../errors/errorPresentation";
+import { errorPresentation, isWordedFailure } from "../../errors/errorPresentation";
 import { ActionableError } from "../../errors/actionableError";
 import { useDialogAction } from "../dialog/dialogHooks";
 import { LANGUAGES } from "../../i18n/languages";
@@ -406,24 +406,36 @@ it.each([
 
 it.each(Object.entries(CODES).filter(([, record]) => "noSummary" in record).map(([code]) => code))("gives %s no first line, its title saying what failed, and keeps the system's text only in the raw part", (code) => {
   const detail = "Operation not permitted (os error 1)";
-  const error = new CodedError("fallback", code, { detail });
+  const error = new CodedError("fallback", code, { detail, agent: "Codex" });
   const { body, raw } = mountApart(error);
   expect(isMessageKey(`daemon.${code}.summary`)).toBe(false);
   expect(mount(<DaemonErrorMessage error={error} part="summary" />).textContent).toBe("");
   expect(body.textContent).toBe("");
   expect(raw.querySelector("pre")?.textContent).toBe(detail);
-  expect(daemonMessage("en", code, { detail }, "fallback", createStateStore({}).getState())).toContain(detail);
-  expect(daemonMessage("en", code, { detail }, "fallback", createStateStore({}).getState(), true)).toBe("");
+  expect(daemonMessage("en", code, { detail, agent: "Codex" }, "fallback", createStateStore({}).getState())).toContain(detail);
+  expect(daemonMessage("en", code, { detail, agent: "Codex" }, "fallback", createStateStore({}).getState(), true)).toBe("");
 });
 
 it.each(["git_restore_failed", "terminal_unavailable"])("shows %s with no detail as nothing of its own: no first line, no dangling colon, no Error details", (code) => {
   const error = new CodedError(`plain message for ${code}: `, code, { detail: "" });
   const { body, raw } = mountApart(error);
-  expect(hasCodeParams(error)).toBe(true);
+  expect(isWordedFailure(error)).toBe(true);
   expect(body.textContent).toBe("");
   expect(raw.textContent).toBe("");
   expect(hasErrorDetails(error)).toBe(false);
   expect(hasErrorRemedy(error)).toBe(false);
+});
+
+it.each(["push_in_progress", "daemon_shutting_down"])("shows %s, whose message has no placeholder, in the language rather than the daemon's English", (code) => {
+  const error = new CodedError("the daemon's English text", code, {});
+  expect(isWordedFailure(error)).toBe(true);
+  const { body } = mountApart(error);
+  const state = createStateStore({}).getState();
+  expect(body.textContent).toBe(daemonMessage("en", code, {}, "", state));
+  expect(body.textContent).not.toBe(error.message);
+  act(() => setLanguage("zh-CN"));
+  expect(body.textContent).toBe(daemonMessage("zh-CN", code, {}, "", state));
+  expect(body.textContent).not.toBe(daemonMessage("en", code, {}, "", state));
 });
 
 it("raises git_switch_failed as an alert titled for what failed, its body starting with the remedy and the text only under Error details", () => {
@@ -480,12 +492,20 @@ it.each([
   expect(body.querySelector("span")?.textContent?.replace(/[\u2066-\u2069]/g, "")).toBe(sentence);
   expect(body.textContent).not.toContain(rawText);
   expect(raw.querySelector("pre")?.textContent).toBe(rawText);
+  // The raw text is said once, not again for the nested failure, which the application has no words for.
+  expect(raw.querySelectorAll("pre")).toHaveLength(1);
   expect(hasErrorDetails(error)).toBe(true);
+});
+
+it.each(["launch_failed", "handoff_move_failed"])("never words the internal failure nested in %s as a failure of its own", (code) => {
+  const error = new CodedError("fallback", code, { title: "Draft", receiving_session: "s2", reason_code: "internal_error", reason: "spawn failed", detail: "spawn failed" });
+  expect(isWordedFailure(error)).toBe(true);
+  expect(isWordedFailure({ code: "internal_error", params: { detail: "spawn failed" } })).toBe(false);
 });
 
 describe("a failure to write the application's own data nested in another failure", () => {
   const detail = "database or disk is full: Error code 13: Insertion failed because database is full";
-  const nested = { reason_code: "store_write_failed", reason: `Octoboard could not read or write its own data: ${detail}`, cause: "disk_full", detail };
+  const nested = { reason_code: "store_write_failed", reason: `The app could not read or write its own data: ${detail}`, cause: "disk_full", detail };
 
   it("says a failed launch with the summary of its cause, SQLite's text only in the raw part", () => {
     const error = new CodedError("fallback", "launch_failed", { title: "Draft", ...nested });
@@ -584,7 +604,7 @@ describe("a failed automatic account switch", () => {
 
   it("says a failed write to the application's own data as its summary, SQLite's text only in the raw part", () => {
     const detail = "database or disk is full: Error code 13: Insertion failed because database is full";
-    const error = new CodedError("fallback", "account_switch_automatically_failed", { ...params, reason_code: "store_write_failed", reason: `Octoboard could not read or write its own data: ${detail}`, cause: "disk_full", detail });
+    const error = new CodedError("fallback", "account_switch_automatically_failed", { ...params, reason_code: "store_write_failed", reason: `The app could not read or write its own data: ${detail}`, cause: "disk_full", detail });
     const { body, raw } = mountApart(error);
     expect(body.textContent?.replace(/[\u2066-\u2069]/g, "")).toContain("The app could not read or write its own data.");
     expect(body.textContent).not.toContain("Error code 13");

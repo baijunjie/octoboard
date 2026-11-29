@@ -436,6 +436,10 @@ test("every hook string is set once in every configured language, with the Engli
   }
 });
 
+test("no hook message names the product, in any language: they say the app, in the language's own word for it", () => {
+  for (const { name, language, text } of langStrings) assert.doesNotMatch(text, /Octoboard/, `${name} in ${language}`);
+});
+
 // Tauri's own language files, which the CLI's native binding holds as text: the languages it translates, and the keys
 // and texts of its English file.
 function tauriLanguages(template) {

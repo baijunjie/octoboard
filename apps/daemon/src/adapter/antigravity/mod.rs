@@ -195,7 +195,7 @@ impl AntigravityProvider {
             Code::of_provider(LAUNCH_SETTING_NOT_TAKEN),
             format!(
                 "Antigravity CLI exited as it started, refusing the setting `{key}` that \
-                     Octoboard gives a session, so it was started again without that setting \
+                     the app gives a session, so it was started again without that setting \
                      and runs without what it gives"
             ),
             &[("setting", key)],

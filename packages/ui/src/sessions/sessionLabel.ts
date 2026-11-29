@@ -1,6 +1,6 @@
 import { defaultAccountName } from "../agents/agents";
 import { providerLabel } from "../agents/providers";
-import type { MessageKey, Translate } from "../i18n/catalog";
+import { sameKey, type KeyOf, type MessageKey, type Translate } from "../i18n/catalog";
 import { displayColumns, ellipsize } from "../i18n/displayColumns";
 import { isolate } from "../i18n/isolate";
 import { joinPhrases } from "../i18n/joinPhrases";
@@ -117,8 +117,8 @@ const STATUS_KEY = {
   unknown: "session.status.unknown",
 } as const satisfies Record<ShownStatusKind, MessageKey>;
 
-export function statusLabel(t: Translate, status: ShownStatusKind): string {
-  return t(STATUS_KEY[status]);
+export function statusLabel(t: Translate, status: ShownStatusKind, keyOf: KeyOf = sameKey): string {
+  return t(keyOf(STATUS_KEY[status]));
 }
 
 /** The account a session is shown under: the default account's own name for a session on it, the

@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it } from "vitest";
 
-import { hasCodeParams } from "../../errors/errorPresentation";
+import { isWordedFailure } from "../../errors/errorPresentation";
 import { ActionableError } from "../../errors/actionableError";
 import type { ErrorAlertView } from "../alerts/errorAlerts";
 import { useFailureWhenBlocked } from "./useFailureWhenBlocked";
@@ -38,5 +38,5 @@ it("keeps a structured error's code and params, so names in the explanation stay
   const error = new ActionableError("Hub is gone.", "none", { code: "quick_create_owner_gone", params: { name: "Hub" } });
   const failure = run(true, error);
   expect(failure?.error).toBe(error);
-  expect(hasCodeParams(failure?.error as ActionableError)).toBe(true);
+  expect(isWordedFailure(failure?.error as ActionableError)).toBe(true);
 });

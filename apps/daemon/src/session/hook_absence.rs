@@ -182,7 +182,7 @@ pub(crate) fn hooks_not_received(agent: AgentId) -> Notice {
     Notice::new(
         notice_code::HOOKS_NOT_RECEIVED,
         format!(
-            "{} has not reported to Octoboard through its hooks, so the session runs as it would \
+            "{} has not reported through its hooks, so the session runs as it would \
              in a plain terminal: its status comes from what the program itself shows.",
             agent.label()
         ),
@@ -196,7 +196,7 @@ pub(crate) fn conversation_id_unknown(agent: AgentId) -> Notice {
     Notice::new(
         notice_code::CONVERSATION_ID_UNKNOWN,
         format!(
-            "Octoboard does not know the id of this {} conversation, so it cannot be resumed by \
+            "The app does not know the id of this {} conversation, so it cannot be resumed by \
              it: the session's next start opens a new conversation.",
             agent.label()
         ),

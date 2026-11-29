@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { EXAMPLE_CONVERSATION_ID } from "../agents/conversationId";
-import { daemonMessage, daemonParams, messageCode, richMessageCode } from "./daemonMessage";
+import { daemonMessage, daemonParams, hasWordedParams, messageCode, richMessageCode } from "./daemonMessage";
 import { CATALOGS } from "../i18n/catalog";
 import { isolate } from "../i18n/isolate";
 import { droppedFilesParams } from "./droppedFileEntries";
@@ -200,6 +200,62 @@ it("names the console whose avatar an import refuses, and words the same refusal
   expect(daemonMessage("en", "icon_too_large", { limit_kib: "256", console_name: "Hub" }, "x", records)).toBe(`The avatar of the console ${isolate("Hub")} is larger than ${isolate("256")} KiB.`);
   expect(daemonMessage("en", "icon_not_an_image", { console_name: "Hub" }, "x", records)).toBe(`The avatar of the console ${isolate("Hub")} is not an image.`);
   expect(daemonMessage("en", "icon_too_large", { limit_kib: "256" }, "x", records)).toBe(`The console avatar is larger than ${isolate("256")} KiB.`);
+});
+
+it("returns the daemon's text, never a literal placeholder, for a sentence whose placeholder the failure lacks", () => {
+  for (const language of ["en", "zh-CN"] as const) {
+    expect(daemonMessage(language, "memory_full", {}, "The daemon's text", records)).toBe("The daemon's text");
+    expect(daemonMessage(language, "memory_full", { limit: "" }, "The daemon's text", records)).toBe("The daemon's text");
+    expect(daemonMessage(language, "memory_full", { limit: "50" }, "The daemon's text", records)).not.toContain("{");
+    expect(daemonMessage(language, "memory_full", { limit: "50" }, "The daemon's text", records)).not.toBe("The daemon's text");
+  }
+});
+
+describe("whether every param the catalog's sentence shows is there", () => {
+  it("is false for a code the catalog has no sentence for", () => {
+    expect(hasWordedParams("a_newer_code", {})).toBe(false);
+    expect(hasWordedParams("a_newer_code", { path: "/a" })).toBe(false);
+  });
+
+  it("is true for a sentence with no placeholder, whatever params come", () => {
+    expect(hasWordedParams("push_in_progress", {})).toBe(true);
+    expect(hasWordedParams("push_in_progress", { unrelated: "x" })).toBe(true);
+  });
+
+  it("needs a param the sentence shows, from the daemon", () => {
+    expect(hasWordedParams("memory_full", {})).toBe(false);
+    expect(hasWordedParams("memory_full", { other: "1" })).toBe(false);
+    expect(hasWordedParams("memory_full", { limit: "50" })).toBe(true);
+    expect(hasWordedParams("field_required", {})).toBe(false);
+    expect(hasWordedParams("field_required", { field: "Name" })).toBe(true);
+  });
+
+  it("needs every one of several params the sentence shows", () => {
+    expect(hasWordedParams("memory_content_too_long", { bytes: "9" })).toBe(false);
+    expect(hasWordedParams("memory_content_too_long", { limit: "8" })).toBe(false);
+    expect(hasWordedParams("memory_content_too_long", { bytes: "9", limit: "8" })).toBe(true);
+  });
+
+  it("counts a param the UI shapes for the code, which the daemon does not send", () => {
+    expect(hasWordedParams("resume_id_invalid", {})).toBe(true);
+    expect(hasWordedParams("git_failed", { detail: "denied" })).toBe(true);
+  });
+
+  it("counts a global word, which no failure carries", () => {
+    expect(hasWordedParams("account_directory_protected", {})).toBe(true);
+  });
+
+  it("reads the sentence of the variant the params select", () => {
+    expect(hasWordedParams("field_too_long", { field: "name" })).toBe(false);
+    expect(hasWordedParams("field_too_long", { field: "name", limit: "10" })).toBe(true);
+  });
+
+  it("reads the placeholders of every plural form of the sentence, the count the UI derives included", () => {
+    expect(hasWordedParams("account_in_use", { signing_in: "true", sessions: "2" })).toBe(false);
+    expect(hasWordedParams("account_in_use", { name: "Work", signing_in: "true", sessions: "2" })).toBe(true);
+    expect(hasWordedParams("account_in_use", { name: "Work", signing_in: "true", sessions: "1" })).toBe(true);
+    expect(hasWordedParams("account_in_use", { name: "Work", signing_in: "true" })).toBe(true);
+  });
 });
 
 it("shows the daemon's own text for a code the catalog does not have", () => {

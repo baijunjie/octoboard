@@ -54,8 +54,8 @@ describe("statusItemAppLabels", () => {
 
 describe("buildStatusItemMenu", () => {
   it("says so when every session is archived, or there are none", () => {
-    expect(menuOf([inProject("a", "archived")]).sections).toEqual([{ heading: "No sessions to show", items: [] }]);
-    expect(menuOf([]).sections).toEqual([{ heading: "No sessions to show", items: [] }]);
+    expect(menuOf([inProject("a", "archived")]).sections).toEqual([{ heading: "No Sessions to Show", items: [] }]);
+    expect(menuOf([]).sections).toEqual([{ heading: "No Sessions to Show", items: [] }]);
   });
 
   it("lights the icon's dot only while a live session waits for the user or is dormant", () => {
@@ -88,7 +88,7 @@ describe("buildStatusItemMenu", () => {
       ["Done (1)", "status:done", [["d", "agent:codex"]]],
       ["Awaiting Instructions (1)", "status:idle", [["i", "agent:claude"]]],
     ]);
-    expect(menuOf(hidden).sections).toEqual([{ heading: "No sessions to show", items: [] }]);
+    expect(menuOf(hidden).sections).toEqual([{ heading: "No Sessions to Show", items: [] }]);
     expect([...iconKeysOf(menu)]).not.toContain("status:working");
   });
 
@@ -103,7 +103,7 @@ describe("buildStatusItemMenu", () => {
   it("keeps a reconnecting session out of the list and the attention dot even when its stored status is eligible", () => {
     for (const status of ["waiting_user", "idle", "dormant"] as const) {
       const pending = sessionOf("s", "c", "p", "s", status, { holder_link: "pending" });
-      expect(menuOf([pending]).sections).toEqual([{ heading: "No sessions to show", items: [] }]);
+      expect(menuOf([pending]).sections).toEqual([{ heading: "No Sessions to Show", items: [] }]);
       expect(menuOf([pending]).attention).toBe(false);
     }
   });
@@ -111,10 +111,10 @@ describe("buildStatusItemMenu", () => {
   it("keeps a switching session out of the list even when its underlying status is eligible", () => {
     for (const status of ["waiting_user", "idle"] as const) {
       const switching = sessionOf("s", "c", "p", "s", status, { switching_account: true });
-      expect(menuOf([switching]).sections).toEqual([{ heading: "No sessions to show", items: [] }]);
+      expect(menuOf([switching]).sections).toEqual([{ heading: "No Sessions to Show", items: [] }]);
       expect(menuOf([switching]).attention).toBe(false);
       const queued = sessionOf("q", "c", "p", "q", status);
-      expect(menuOf([queued], NO_QUOTA, new Set(["q"])).sections).toEqual([{ heading: "No sessions to show", items: [] }]);
+      expect(menuOf([queued], NO_QUOTA, new Set(["q"])).sections).toEqual([{ heading: "No Sessions to Show", items: [] }]);
     }
   });
 
@@ -143,7 +143,13 @@ describe("buildStatusItemMenu", () => {
     const [section] = menuOf(many).sections;
     expect(section.heading).toBe(`Waiting for You (${many.length})`);
     expect(section.items).toHaveLength(MAX_PER_SECTION + 1);
-    expect(section.items.at(-1)).toEqual({ label: "3 more…" });
+    expect(section.items.at(-1)).toEqual({ label: "3 More…" });
+  });
+
+  it.each(["windows", "linux"] as const)("words the overflow line and the empty list of the %s menu in sentence case", (os) => {
+    const many = Array.from({ length: MAX_PER_SECTION + 3 }, (_, i) => inProject(`s${i}`, "waiting_user"));
+    expect(menuOf(many, NO_QUOTA, new Set(), os).sections[0].items.at(-1)).toEqual({ label: "3 more…" });
+    expect(menuOf([], NO_QUOTA, new Set(), os).sections).toEqual([{ heading: "No sessions to show", items: [] }]);
   });
 });
 
@@ -336,20 +342,59 @@ describe("buildStatusItemMenu quota submenus", () => {
       {
         kind: "window",
         name: "Session",
-        detail: "82% remaining · resets in 1h 57m",
+        detail: "82% Remaining · Resets in 1h 57m",
         label: "Session 82% remaining · resets in 1h 57m",
         fraction: 0.82,
         agent: "claude",
       },
       {
         kind: "window",
-        name: `${isolate("Fable")} weekly`,
-        detail: "95% remaining",
+        name: `${isolate("Fable")} Weekly`,
+        detail: "95% Remaining",
         label: `${isolate("Fable")} weekly 95% remaining`,
         fraction: 0.95,
         agent: "claude",
       },
     ]);
+  });
+
+  it("words the Windows flyout's and the Linux popup's quota rows in sentence case, and the macOS menu's in Title Case", () => {
+    const fresh = quotaOf("claude", null, { windows: [window({}), window({ kind: "weekly_model", label: "Fable", used_percent: 5, resets_at: null })] });
+    const usedUp = quotaOf("claude", "a1", { windows: [window({ used_percent: 100, resets_at: null })], unavailable: { code: "quota_timed_out", params: {}, message: "" } });
+    const unavailable = quotaOf("codex", null, { plan: null, windows: [], unavailable: { code: "quota_timed_out", params: {}, message: "" } });
+    const quota = source({ accounts: [accountOf("a1", "claude", "Work", "/w")], agentAvailability: available("claude", "codex"), accountQuotas: [fresh, usedUp, unavailable] });
+    const linesOf = (os: "macos" | "windows" | "linux") => {
+      const menu = menuOf([], quota, new Set(), os);
+      return menu.submenus.map((_, index) => labels(menu, index));
+    };
+    expect(linesOf("macos")).toEqual([
+      [
+        "Default · Max | Updated 1 minute ago",
+        "Session | 82% Remaining · Resets in 1h 57m",
+        `${isolate("Fable")} Weekly | 95% Remaining`,
+        "---",
+        `${isolate("Work")} · Max · Limit Reached | Updated 1 minute ago`,
+        "⚠︎ Out of Date: The Last Read Failed",
+        "Session | 0% Remaining",
+      ],
+      ["Default", "Usage Unavailable"],
+    ]);
+    for (const os of ["windows", "linux"] as const) {
+      expect(linesOf(os)).toEqual([
+        [
+          "Default · Max | Updated 1 minute ago",
+          "Session | 82% remaining · resets in 1h 57m",
+          `${isolate("Fable")} weekly | 95% remaining`,
+          "---",
+          `${isolate("Work")} · Max · Limit reached | Updated 1 minute ago`,
+          "⚠︎ Out of date: the last read failed",
+          "Session | 0% remaining",
+        ],
+        ["Default", "Usage unavailable"],
+      ]);
+    }
+    const loading = menuOf([], source({ agentAvailability: available("claude") }), new Set(), "windows");
+    expect(labels(loading)).toEqual(["Default", "Reading usage…"]);
   });
 
   it("joins the session and the account-wide weekly window into one two-layer item read once", () => {
@@ -358,8 +403,8 @@ describe("buildStatusItemMenu quota submenus", () => {
       { kind: "header", title: "Default · Max", detail: "Updated 1 minute ago", label: "Default · Max · updated 1 minute ago" },
       {
         kind: "meter",
-        session: { name: "Session", detail: "82% remaining · resets in 1h 57m", fraction: 0.82 },
-        weekly: { name: "Weekly", detail: "95% remaining", fraction: 0.95 },
+        session: { name: "Session", detail: "82% Remaining · Resets in 1h 57m", fraction: 0.82 },
+        weekly: { name: "Weekly", detail: "95% Remaining", fraction: 0.95 },
         label: "Session 82% remaining · resets in 1h 57m, Weekly 95% remaining",
         agent: "claude",
       },
@@ -369,7 +414,7 @@ describe("buildStatusItemMenu quota submenus", () => {
   it("says a reading under a minute old was taken just now", () => {
     const reading = quotaOf("claude", null, { fetched_at: NOW - 10_000 });
     const menu = menuOf([], source({ agentAvailability: available("claude"), accountQuotas: [reading] }));
-    expect(menu.submenus[0].items[0]).toEqual({ kind: "header", title: "Default · Max", detail: "Updated just now", label: "Default · Max · updated just now" });
+    expect(menu.submenus[0].items[0]).toEqual({ kind: "header", title: "Default · Max", detail: "Updated Just Now", label: "Default · Max · updated just now" });
   });
 
   it("keeps a lone weekly window, or a model's, as a row of its own", () => {
@@ -389,7 +434,7 @@ describe("buildStatusItemMenu quota submenus", () => {
     const original = structuredClone(reading.windows);
     const menu = menuOf([], source({ agentAvailability: available("claude"), accountQuotas: [reading] }));
     expect(menu.submenus[0].items.flatMap((item) => item.kind === "window" ? [item.name] : item.kind === "meter" ? [item.session.name, item.weekly.name] : [])).toEqual([
-      "Session", "Weekly · all models", "Credits", `${isolate("Fable")} weekly`, `${isolate("Sonnet")} weekly`,
+      "Session", "Weekly · All Models", "Credits", `${isolate("Fable")} Weekly`, `${isolate("Sonnet")} Weekly`,
     ]);
     expect(reading.windows).toEqual(original);
   });
@@ -403,10 +448,10 @@ describe("buildStatusItemMenu quota submenus", () => {
     }));
     expect(labels(menu)).toEqual([
       "Default | Updated 1 minute ago",
-      "5h | 82% remaining · resets in 1h 57m",
+      "5h | 82% Remaining · Resets in 1h 57m",
       "---",
-      `${isolate("Work")} · Pro Lite · Limit reached | Updated 1 minute ago`,
-      "5h | 0% remaining · resets in 1h 57m",
+      `${isolate("Work")} · Pro Lite · Limit Reached | Updated 1 minute ago`,
+      "5h | 0% Remaining · Resets in 1h 57m",
     ]);
   });
 
@@ -414,7 +459,7 @@ describe("buildStatusItemMenu quota submenus", () => {
     const reading = quotaOf("claude", null, { windows: [window({ kind, used_percent: 100 }), window({ kind: "weekly_model", used_percent: 0 })] });
     const sourceState = source({ agentAvailability: available("claude"), accountQuotas: [reading] });
     const [header, ...rows] = buildQuotaSubmenus(t, sourceState)[0].items;
-    expect(header).toMatchObject({ title: "Default · Max", status: { label: "Limit reached" }, label: "Default · Max · Limit reached · updated 1 minute ago" });
+    expect(header).toMatchObject({ title: "Default · Max", status: { label: "Limit Reached" }, label: "Default · Max · Limit reached · updated 1 minute ago" });
     expect(rows.map((row) => row.kind)).toEqual(["window", "window"]);
     expect(rows.every((row) => "used_up" in row && row.used_up === true)).toBe(true);
     const later = buildQuotaSubmenus(t, { ...sourceState, now: NOW + 118 * MINUTE })[0].items;
@@ -438,7 +483,7 @@ describe("buildStatusItemMenu quota submenus", () => {
 
   it("keeps a stale exhausted reading used up, matching session gating", () => {
     const reading = quotaOf("claude", null, { windows: [window({ used_percent: 100, resets_at: null })], unavailable: { code: "quota_timed_out", params: {}, message: "" } });
-    expect(menuOf([], source({ agentAvailability: available("claude"), accountQuotas: [reading] })).submenus[0].items[0]).toMatchObject({ title: "Default · Max", status: { label: "Limit reached" } });
+    expect(menuOf([], source({ agentAvailability: available("claude"), accountQuotas: [reading] })).submenus[0].items[0]).toMatchObject({ title: "Default · Max", status: { label: "Limit Reached" } });
   });
 
   it("localizes the exhausted account tag in Chinese", () => {
@@ -449,17 +494,17 @@ describe("buildStatusItemMenu quota submenus", () => {
 
   it("says so in one line when an account's quota is unavailable or not read yet", () => {
     const unavailable = quotaOf("claude", null, { plan: null, windows: [], unavailable: { code: "quota_timed_out", params: {}, message: "" } });
-    expect(labels(menuOf([], source({ agentAvailability: available("claude"), accountQuotas: [unavailable] })))).toEqual(["Default", "Usage unavailable"]);
-    expect(labels(menuOf([], source({ agentAvailability: available("claude") })))).toEqual(["Default", "Reading usage…"]);
+    expect(labels(menuOf([], source({ agentAvailability: available("claude"), accountQuotas: [unavailable] })))).toEqual(["Default", "Usage Unavailable"]);
+    expect(labels(menuOf([], source({ agentAvailability: available("claude") })))).toEqual(["Default", "Reading Usage…"]);
     // An entry with no windows and no failure to explain still gets the line, rather than a bare header.
     const empty = quotaOf("claude", null, { plan: null, windows: [] });
-    expect(labels(menuOf([], source({ agentAvailability: available("claude"), accountQuotas: [empty] })))).toEqual(["Default", "Usage unavailable"]);
+    expect(labels(menuOf([], source({ agentAvailability: available("claude"), accountQuotas: [empty] })))).toEqual(["Default", "Usage Unavailable"]);
   });
 
   it("says only that an account is not logged in, which is a state and not a failed reading", () => {
     for (const code of ["quota_not_signed_in", "quota_config_dir_missing"]) {
       const unauthenticated = quotaOf("claude", null, { plan: null, windows: [], unavailable: { code, params: {}, message: "" } });
-      expect(labels(menuOf([], source({ agentAvailability: available("claude"), accountQuotas: [unauthenticated] })))).toEqual(["Default", "Not logged in"]);
+      expect(labels(menuOf([], source({ agentAvailability: available("claude"), accountQuotas: [unauthenticated] })))).toEqual(["Default", "Not Logged In"]);
     }
   });
 
@@ -468,13 +513,13 @@ describe("buildStatusItemMenu quota submenus", () => {
     const staleMenu = menuOf([], source({ agentAvailability: available("claude"), accountQuotas: [stale] }));
     expect(staleMenu.submenus[0].items[0]).not.toHaveProperty("status");
     const lines = labels(staleMenu);
-    expect(lines.slice(0, 3)).toEqual(["Default · Max | Updated 12 minutes ago", "⚠︎ Out of date: the last read failed", "Session | 82% remaining · resets in 1h 57m"]);
+    expect(lines.slice(0, 3)).toEqual(["Default · Max | Updated 12 minutes ago", "⚠︎ Out of Date: The Last Read Failed", "Session | 82% Remaining · Resets in 1h 57m"]);
   });
 
   it("counts the countdown from the moment given and says so once the reset has passed, the window drawn full", () => {
     const quota = quotaOf("claude", null, { windows: [window({ resets_at: NOW - MINUTE })] });
     const menu = menuOf([], source({ agentAvailability: available("claude"), accountQuotas: [quota] }));
-    expect(labels(menu)[1]).toBe("Session | 100% remaining · resets now");
+    expect(labels(menu)[1]).toBe("Session | 100% Remaining · Resets Now");
     expect(menu.submenus[0].items[1]).toMatchObject({ fraction: 1, label: "Session 100% remaining · resets now" });
     const [opener] = buildQuotaSubmenus(t, source({ agentAvailability: available("claude"), accountQuotas: [quota] }), consoles[0]);
     expect(opener!.quota_remaining).toBe(100);

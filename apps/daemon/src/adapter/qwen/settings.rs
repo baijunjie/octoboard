@@ -218,7 +218,7 @@ fn carried_settings(path: &Path) -> Result<Map<String, Value>> {
         SettingsFile::Unusable(why) => Err(CodedError::raised(
             Code::of_provider(qwen::SYSTEM_SETTINGS_UNUSABLE),
             format!(
-                "Qwen Code's system settings file `{}` cannot be used ({why}), so Octoboard's \
+                "Qwen Code's system settings file `{}` cannot be used ({why}), so the app's \
                  settings file was not written",
                 path.display()
             ),

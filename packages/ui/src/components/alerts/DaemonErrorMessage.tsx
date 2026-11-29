@@ -4,7 +4,7 @@ import { CodedError, type MessageParams } from "../../errors/codedError";
 import { messageKey } from "../../errors/codes";
 import { daemonParams, NO_RECORDS, hasTrustDiagnostic, richMessageCode, lacksSummary, runningSessionIds, hasRefusedQuotaWindow, servedAgentLabels } from "../../errors/daemonMessage";
 import { leftBranchDetail, leftBranchGroups, leftBranchName, type LeftBranchItem } from "../../errors/branchCleanupItems";
-import { hasCodeParams, hasShellTimeoutDetails, systemCauseKey, uncataloguedSummaryKey, type ErrorPresentation } from "../../errors/errorPresentation";
+import { isWordedFailure, hasShellTimeoutDetails, systemCauseKey, uncataloguedSummaryKey, type ErrorPresentation } from "../../errors/errorPresentation";
 import { isUncataloguedFailure } from "../../errors/uncataloguedFailure";
 import { ActionableError } from "../../errors/actionableError";
 import { isOwnSentence, type DroppedFileEntry } from "../../errors/droppedFileEntries";
@@ -272,7 +272,7 @@ export function DaemonErrorMessage({ error, showTitle = true, part, ownTextApart
     const diagnostic = unexpectedFailureDiagnostic(error);
     return part === "raw" && diagnostic !== "" ? <DiagnosticBlock>{diagnostic}</DiagnosticBlock> : null;
   }
-  if (typeof error !== "string" && !hasShellTimeoutDetails(error) && hasCodeParams(error)) return <CodedDaemonMessage error={error} part={part} ownTextApart={ownTextApart} />;
+  if (typeof error !== "string" && !hasShellTimeoutDetails(error) && isWordedFailure(error)) return <CodedDaemonMessage error={error} part={part} ownTextApart={ownTextApart} />;
   if (typeof error === "string" || !hasShellTimeoutDetails(error)) {
     if (part === "summary" || !part) return <>{errorText(error)}</>;
     const detail = error instanceof ActionableError ? error.detail : undefined;

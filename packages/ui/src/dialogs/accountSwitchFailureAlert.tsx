@@ -8,7 +8,7 @@ import { codeRecord, messageKey } from "../errors/codes";
 import { messageCode } from "../errors/daemonMessage";
 import { errorAlerts } from "../components/alerts/errorAlerts";
 import { CodedError } from "../errors/codedError";
-import { hasCodeParams, hasShellTimeoutDetails } from "../errors/errorPresentation";
+import { isWordedFailure, hasShellTimeoutDetails } from "../errors/errorPresentation";
 import { isUncataloguedFailure } from "../errors/uncataloguedFailure";
 import { additionalRecovery, classifyError, type ErrorRecovery } from "../errors/errorRecovery";
 import { errorText, rawFailureText } from "../errors/errorText";
@@ -42,7 +42,7 @@ function rawDetails(error: SwitchFailure["error"]): ((labelledBy: string) => Rea
 /** Whether the failure has a remedy sentence of its own (`daemon.<code>.recovery`), which says more than its kind's; a
  * shell-environment failure has one too. */
 function hasSpecificRecovery(error: SwitchFailure["error"]): boolean {
-  return hasShellTimeoutDetails(error) || (!!codeRecord(error.code)?.recoveryLine && isMessageKey(`${messageKey(messageCode(error.code, error.params))}.recovery`) && hasCodeParams(error));
+  return hasShellTimeoutDetails(error) || (!!codeRecord(error.code)?.recoveryLine && isMessageKey(`${messageKey(messageCode(error.code, error.params))}.recovery`) && isWordedFailure(error));
 }
 
 function SessionTitle({ session }: { session: Session }): React.ReactElement {

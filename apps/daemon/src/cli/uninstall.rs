@@ -730,7 +730,7 @@ fn start_again(host: &dyn Host, io: &mut Io<'_>, ran: Ran) {
 fn clean_up(host: &dyn Host, io: &mut Io<'_>, ran: Option<Ran>) -> Result<(), i32> {
     say(
         io.out,
-        "Clearing what Octoboard's features have in effect outside its own directories:",
+        "Clearing what the app's features have in effect outside its own directories:",
     );
     // Where the uninstall does not go on, the daemon stopped for it is started again.
     let give_back = |io: &mut Io<'_>, why: &str| {
@@ -978,7 +978,7 @@ pub(super) fn run_on(
             return refuse(
                 io,
                 &format!(
-                    "what Octoboard's features have in effect outside its own directories could \
+                    "what the app's features have in effect outside its own directories could \
                      not be read: {err:#}; nothing was removed. Run `octoboardd uninstall` \
                      again, or with `--keep-changes` to uninstall without clearing it."
                 ),
@@ -1002,7 +1002,7 @@ pub(super) fn run_on(
             "  leave in effect, as --keep-changes was given:"
         } else {
             "  start the daemon for a clean-up run, which runs no sessions, and clear what \
-             Octoboard's features have in effect outside its own directories:"
+             the app's features have in effect outside its own directories:"
         };
         say(io.out, lead);
         for line in cleanup::list_lines(&changes) {
@@ -2497,7 +2497,7 @@ mod tests {
         // The plan, with what will be cleared and removed, comes before the question.
         let asked = out.find("Type REMOVE to uninstall: ").expect(&out);
         for said in [
-            "clear what Octoboard's features have in effect",
+            "clear what the app's features have in effect",
             "account \"work\" shares",
             "stop the daemon",
             "remove the service",

@@ -1508,7 +1508,7 @@ async fn a_failed_archive_carries_the_failure_it_failed_with() {
 fn a_failed_archive_keeps_the_cause_of_a_store_write_failure() {
     let inner = CodedError::raised(
         error_code::STORE_WRITE_FAILED,
-        "Octoboard could not read or write its own data: disk full",
+        "The app could not read or write its own data: disk full",
         &[("cause", "disk_full"), ("detail", "disk full")],
     );
     let (code, params, _) = crate::protocol::error_parts(&archive_failed("receiving-1", &inner));
@@ -1537,7 +1537,7 @@ fn a_failed_archive_of_an_uncoded_failure_nests_an_internal_error() {
 fn a_failed_move_keeps_the_cause_of_a_store_write_failure() {
     let inner = CodedError::raised(
         error_code::STORE_WRITE_FAILED,
-        "Octoboard could not read or write its own data: disk full",
+        "The app could not read or write its own data: disk full",
         &[("cause", "disk_full"), ("detail", "disk full")],
     );
     let (code, params, message) = crate::protocol::error_parts(&move_failed("receiving-1", &inner));

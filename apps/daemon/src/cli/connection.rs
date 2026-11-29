@@ -166,13 +166,13 @@ fn notes(details: &Details, source: HostSource, key_dir: &Path) -> Vec<String> {
     if details.octoboardd.is_none() {
         notes.push(
             "the path of this octoboardd could not be told: the application looks in the places \
-             Octoboard installs to"
+             it installs to"
                 .to_owned(),
         );
     }
     notes.push(
         "paste the text into the Connection details field when adding a remote daemon in \
-         Octoboard; the QR code holds the same text"
+         the app; the QR code holds the same text"
             .to_owned(),
     );
     notes
@@ -272,7 +272,7 @@ mod tests {
         let named = notes(&missing, HostSource::MachineName, dir);
         assert!(named[0].contains("server.example") && named[0].contains("--host"));
         assert!(named[1].contains("/etc/ssh"));
-        assert!(named[2].contains("places Octoboard installs to"));
+        assert!(named[2].contains("places it installs to"));
         let session = notes(&details(), HostSource::SshSession, dir);
         assert!(session[0].contains("this SSH session"));
     }

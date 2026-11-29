@@ -92,7 +92,7 @@ const fullEntries: MemoryEntry[] = Array.from({ length: 200 }, (_, index) =>
 const LISTING_FAILED: FixtureError = {
   code: "store_write_failed",
   params: { cause: "other", detail: "disk I/O error: Error code 10: SQLITE_IOERR" },
-  message: "Octoboard could not read or write its own data: disk I/O error: Error code 10: SQLITE_IOERR",
+  message: "The app could not read or write its own data: disk I/O error: Error code 10: SQLITE_IOERR",
 };
 
 const openMemory = [

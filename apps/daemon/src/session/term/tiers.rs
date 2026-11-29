@@ -126,7 +126,7 @@ fn carried(program: &ResolvedBinary, plan: LaunchPlan) -> Result<LaunchPlan> {
         .collect();
     crate::platform::term::carries(&program.program, &args).with_context(|| {
         format!(
-            "the terminal cannot start `{}` with the arguments of Octoboard's additions; with the \
+            "the terminal cannot start `{}` with the arguments of the app's additions; with the \
              agent's own program ahead of it on the PATH, it could",
             program.program.display()
         )
@@ -140,7 +140,7 @@ pub(crate) fn retried_plain(agent: AgentId, exit: &EarlyExit) -> Notice {
     Notice::new(
         notice_code::LAUNCH_RETRIED_PLAIN,
         format!(
-            "{} exited right as it started, so it was started again without Octoboard's \
+            "{} exited right as it started, so it was started again without the app's \
              additions, as it runs in a plain terminal. It wrote:\n{}",
             agent.label(),
             exit.output
@@ -174,7 +174,7 @@ fn enhancements_unavailable(agent: AgentId, err: &anyhow::Error) -> Notice {
     Notice {
         code: notice_code::LAUNCH_ENHANCEMENTS_UNAVAILABLE,
         message: format!(
-            "Octoboard's additions to {} could not be prepared, so it started as it does in a \
+            "The app's additions to {} could not be prepared, so it started as it does in a \
              plain terminal: {reason}",
             agent.label()
         ),

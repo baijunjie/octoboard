@@ -13,6 +13,7 @@ import { formatRelativeTime, isJustNow } from "../format/relativeTime";
 import { listedQuotaAccounts, type QuotaRow } from "../quota/quotaListing";
 import { accountQuotaLabel } from "../quota/sessionQuota";
 import { accountQuotaOf } from "../accounts/accountQuotaOf";
+import { menuKey, menuKeyOf } from "./macosMenuKeys";
 import { agentIconKey } from "./statusItemIconKeys";
 
 const MINUTE = 60_000;
@@ -54,16 +55,25 @@ export interface StatusItemQuotaSource {
   providers: readonly ProviderInfo[];
 }
 
+/** Whether the menu is the macOS one, which takes Title Case (the Windows flyout and the Linux popup take sentence case). */
+function isMacos(source: StatusItemQuotaSource): boolean {
+  return (source.os ?? "macos") === "macos";
+}
+
 /** A window as the shell shows it: its name, its detail ("82% remaining · resets in 1h 57m"), how full its
  * bar is, and the whole as one phrase. */
 function windowParts(t: Translate, source: StatusItemQuotaSource, naming: QuotaNaming, window: QuotaWindow) {
-  const resets = quotaResetsIn(t, window, source.now);
+  const macos = isMacos(source);
   const percent = remainingPercentAt(window, source.now);
-  const name = quotaWindowLabel(t, naming, window);
+  const resets = quotaResetsIn(t, window, source.now, menuKeyOf(macos));
+  const name = quotaWindowLabel(t, naming, window, menuKeyOf(macos));
+  // The row's name and detail are shown on the menu and take its capitalization; the label is the accessible name, in
+  // sentence case.
+  const plain = macos ? { resets: quotaResetsIn(t, window, source.now), name: quotaWindowLabel(t, naming, window) } : { resets, name };
   return {
     name,
-    detail: resets ? t("statusItem.quota.detail", { percent, resets }) : t("statusItem.quota.detailNoReset", { percent }),
-    label: resets ? t("statusItem.quota.window", { window: name, percent, resets }) : t("statusItem.quota.windowNoReset", { window: name, percent }),
+    detail: resets ? t(menuKey(macos, "statusItem.quota.detail"), { percent, resets }) : t(menuKey(macos, "statusItem.quota.detailNoReset"), { percent }),
+    label: plain.resets ? t("statusItem.quota.window", { window: plain.name, percent, resets: plain.resets }) : t("statusItem.quota.windowNoReset", { window: plain.name, percent }),
     fraction: percent / 100,
   };
 }
@@ -72,6 +82,7 @@ function windowParts(t: Translate, source: StatusItemQuotaSource, naming: QuotaN
  * then per window a row (the shell draws its bar), or a single note when there is nothing current to show.
  * The 5-hour window and the account-wide weekly one are one two-layer item, as in Settings. */
 function accountLines(t: Translate, source: StatusItemQuotaSource, agent: Agent, { account, disabled }: QuotaRow): StatusItemSubmenuDraftItem[] {
+  const macos = isMacos(source);
   const name = account?.name ?? defaultAccountName(t, source.defaultAccountNames, agent);
   const quota = accountQuotaOf(source.accountQuotas, agent, account?.id ?? null);
   const withPlan = (name: string) => {
@@ -82,14 +93,14 @@ function accountLines(t: Translate, source: StatusItemQuotaSource, agent: Agent,
   const title = ellipsize(withPlan(ellipsize(name, MAX_ACCOUNT_NAME_COLUMNS)), MAX_ACCOUNT_TITLE_COLUMNS);
   // A turned-off account is listed only while the selected session runs on it, and says so last, after its quota
   // state, as the rail's row puts its badge after the rest.
-  const marked = (header: string) => disabled ? t("statusItem.quota.accountDisabled", { account: header, disabled: t("accountChoice.disabled.reason") }) : header;
+  const marked = (header: string) => disabled ? t("statusItem.quota.accountDisabled", { account: header, disabled: t(menuKey(macos, "accountChoice.disabled.reason")) }) : header;
   const visibleTitle = ellipsize(marked(title), MAX_ACCOUNT_TITLE_COLUMNS);
   const fullLabel = marked(planned);
   const header = { kind: "header" as const, title: visibleTitle, ...(visibleTitle === fullLabel ? {} : { label: fullLabel }) };
-  if (!quota) return [header, { kind: "note", text: t("quota.loading") }];
+  if (!quota) return [header, { kind: "note", text: t(menuKey(macos, "quota.loading")) }];
   // An entry with no windows is unavailable whether or not it says why, which the menu does not, except for an
   // account that is not logged in: a state to be told in a word, not a failure.
-  if (knownQuotaWindows(quota.windows).length === 0) return [header, { kind: "note", text: t(isNotLoggedIn(quota.unavailable) ? "statusItem.quota.notLoggedIn" : "quota.unavailable") }];
+  if (knownQuotaWindows(quota.windows).length === 0) return [header, { kind: "note", text: t(isNotLoggedIn(quota.unavailable) ? menuKey(macos, "statusItem.quota.notLoggedIn") : menuKey(macos, "quota.unavailable")) }];
   const naming = quotaNaming(quota, source.providers);
   const exhausted = exhaustedQuotaWindow(quota, source.now) !== undefined;
   const statusTitle = marked(exhausted ? t("statusItem.quota.accountUsedUp", { account: planned }) : planned);
@@ -100,12 +111,12 @@ function accountLines(t: Translate, source: StatusItemQuotaSource, agent: Agent,
   const lines: StatusItemSubmenuDraftItem[] = [{
     kind: "header",
     title,
-    ...(disabled ? { suffix: t("accountChoice.disabled.reason") } : {}),
-    ...(exhausted ? { status: { label: t("quota.usedUp") } } : {}),
-    detail: justNow ? t("quota.updatedNow") : t("quota.updated", { age }),
+    ...(disabled ? { suffix: t(menuKey(macos, "accountChoice.disabled.reason")) } : {}),
+    ...(exhausted ? { status: { label: t(menuKey(macos, "quota.usedUp")) } } : {}),
+    detail: justNow ? t(menuKey(macos, "quota.updatedNow")) : t("quota.updated", { age }),
     label: justNow ? t("statusItem.quota.updatedNow", { header: statusTitle }) : t("statusItem.quota.updated", { header: statusTitle, age }),
   }];
-  if (quota.unavailable) lines.push({ kind: "note", text: t("statusItem.quota.stale") });
+  if (quota.unavailable) lines.push({ kind: "note", text: t(menuKey(macos, "statusItem.quota.stale")) });
   // The shell draws a used-up account's bars in grey, so that it recedes beside the accounts that can still be used.
   const usedUp = exhausted ? { used_up: true } : {};
   const layers = twoLayerWindows(quota.windows);
@@ -152,7 +163,7 @@ export function buildQuotaSubmenus(t: Translate, source: StatusItemQuotaSource, 
     const bar = reading && !reading.unavailable ? usageBarWindows(quotaNaming(reading, source.providers)) : undefined;
     const accountName = source.accounts.find((account) => account.id === accountId)?.name;
     return [{
-      title: t((source.os ?? "macos") === "macos" ? "statusItem.macos.quota" : "statusItem.quota", { agent: isolate(providerShortName(t, source.providers, agent)) }),
+      title: t(menuKey(isMacos(source), "statusItem.quota"), { agent: isolate(providerShortName(t, source.providers, agent)) }),
       icon: agentIconKey(agent),
       ...(bar ? {
         quota_remaining: remainingPercentAt(bar.main, source.now),

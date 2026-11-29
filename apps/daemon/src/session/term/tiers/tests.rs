@@ -569,3 +569,22 @@ mod batch_shim {
         assert!(notice.standing);
     }
 }
+
+/// The notices a launch that fell back raises are shown to the user in English when the daemon's
+/// text is all the window has: they name the agent, never the product.
+#[test]
+fn the_fallback_notices_name_the_agent_and_not_the_product() {
+    let agent = AgentId::TEST;
+    let exit = EarlyExit {
+        output: "unknown option".to_string(),
+        status: Some(2),
+    };
+    let retried = retried_plain(agent, &exit);
+    assert!(retried.message.contains(agent.label()));
+    assert!(retried.message.contains("unknown option"));
+    let unavailable = enhancements_unavailable(agent, &anyhow::anyhow!("no scratch directory"));
+    assert!(unavailable.message.contains(agent.label()));
+    for notice in [retried, unavailable] {
+        assert!(!notice.message.contains("Octoboard"), "{}", notice.message);
+    }
+}

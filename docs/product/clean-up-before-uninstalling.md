@@ -326,7 +326,7 @@ start. A process of the executable that has just ended, the clean-up's own, can 
 after it ends; without the wait that check would ask to end an application that is not running and, unable to, stop
 the uninstall with the clean-up already done. Where nothing holds the executable there is no wait, and where Octoboard
 has been started again meanwhile the wait runs out and the prompt asks to end it; while it waits, its progress details
-say "Waiting for Windows to release Octoboard's executable...". Every uninstall waits so, the one a
+say that it is waiting for Windows to release the application's executable. Every uninstall waits so, the one a
 setup runs in place included, which runs no clean-up but has the executable remove the jump list.
 
 ### How its result is told

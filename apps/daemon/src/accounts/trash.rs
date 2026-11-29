@@ -304,7 +304,7 @@ async fn judged(
                     format!("the home folder {failed}, so whether this is it could not be told")
                 }
                 Unresolved::Data => format!(
-                    "Octoboard's data folder {failed}, so whether it is in this directory could \
+                    "the app's data folder {failed}, so whether it is in this directory could \
                      not be told"
                 ),
             };

@@ -31,7 +31,7 @@ pub(super) fn require_unsandboxed(
     Err(CodedError::raised(
         Code::of_provider(grok::SANDBOX_UNSUPPORTED),
         format!(
-            "Grok's sandbox (profile `{}`, set by {}) is incompatible with the home Octoboard \
+            "Grok's sandbox (profile `{}`, set by {}) is incompatible with the home the app \
              gives each session",
             setting.profile, setting.source
         ),
