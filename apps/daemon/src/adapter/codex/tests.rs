@@ -1573,3 +1573,55 @@ fn a_refused_setting_leaves_out_that_override_alone() {
     assert!(notice.standing);
     assert_eq!(notice.params["key"], key);
 }
+
+/// Codex shows itself busy for about a second as it starts, booting its MCP servers, with nothing
+/// typed into it and no hook run: its status reports go `idle`, `working`, `idle` and its title
+/// goes from the project to a spinner and back (`testdata/codex_fresh_draft.bin`, recorded in
+/// `testdata/codex-composer.md`; 0.167.1 does the same). A launch
+/// that expects its first hook with the first turn is not at that turn then, so a launch that sits
+/// idle is never read as without hooks.
+#[tokio::test(start_paused = true)]
+async fn a_codex_that_is_busy_as_it_starts_is_not_read_as_without_hooks() {
+    use crate::session::hook_absence::watch;
+    use crate::session::integration::Hooks;
+    use crate::session::trust::HOOK_FALLBACK;
+
+    let fixture = spec_fixture();
+    let spec = fixture.spec();
+    let plan = CodexProvider.plan(&spec).expect("plan");
+    let first = CodexProvider.first_hook_due(&spec, &plan);
+    assert_eq!(first, crate::adapter::FirstHook::WithFirstTurn);
+    let _first = crate::test_support::test_provider::declaring_first_hook(first);
+
+    let (state, dir) = crate::test_support::app_state("codex-busy-start");
+    crate::state::test_support::insert_record(
+        &state,
+        &dir,
+        "s",
+        crate::protocol::SessionStatus::Idle,
+    );
+    let mut record = state.session_record("s").expect("record");
+    record.agent = AgentId::CODEX;
+    state.store.delete_session("s").expect("delete");
+    state.store.insert_session(&record).expect("record");
+    let live =
+        crate::test_support::watched_live_session("s", AgentId::CODEX, 120, 40, "sleep 30", None);
+    assert_eq!(live.hooks.state(), Hooks::Expected);
+    state.register_live(live.clone());
+    watch(&state, &live, false);
+
+    for byte in include_bytes!("../../../testdata/codex_fresh_draft.bin") {
+        live.on_output(std::slice::from_ref(byte));
+    }
+    assert!(live.startup.has_shown(), "the capture shows the program");
+    crate::test_support::tasks_idle().await;
+    tokio::time::advance(HOOK_FALLBACK * 3).await;
+    crate::test_support::tasks_idle().await;
+
+    assert_eq!(live.hooks.state(), Hooks::Expected);
+    assert!(!live.hooks.is_due());
+    assert!(
+        state.standing_notices_of("s").is_empty(),
+        "no notice that hooks were not received"
+    );
+}

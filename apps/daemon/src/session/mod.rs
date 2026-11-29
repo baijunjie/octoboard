@@ -786,9 +786,9 @@ impl LiveSession {
             let shown = title_activity::shown(self.agent, glyph, empty);
             let now = Instant::now();
             observer.activity.note(shown, now);
-            // A turn shown running: a hook that comes with the first turn is due.
+            // A turn shown running: a hook that comes with the first turn may be due.
             if observer.activity.shows_running(now) {
-                self.hooks.note_due();
+                self.hooks.note_turn_shown();
             }
         }
         if let Some(title) = &completed {
@@ -825,6 +825,14 @@ impl LiveSession {
         // A person who quits a program has to type; the terminal's own reports are not typing.
         if !is_terminal_protocol(data) {
             self.startup.note_typed();
+            // A line ended once the program is up is what starts a turn; one before the program
+            // has shown itself, or at its trust screen, answers a screen and starts none.
+            if data.iter().any(|&b| b == b'\r' || b == b'\n')
+                && self.startup.has_shown()
+                && !trust::screen_up(self)
+            {
+                self.hooks.note_submitted();
+            }
         }
         if self.buffer_terminal_input(data)? {
             return Ok(());

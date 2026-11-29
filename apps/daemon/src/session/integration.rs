@@ -182,10 +182,15 @@ pub struct HookPresence(Arc<Presence>);
 
 struct Presence {
     state: AtomicU8,
-    /// The first hook comes with the first turn, so it is due only once a prompt has gone in or
-    /// a turn has been seen running ([`HookPresence::note_due`]).
+    /// The first hook comes with the first turn, so it is due only once a prompt has gone in
+    /// ([`HookPresence::note_due`]) or a turn has been seen running after something was submitted
+    /// ([`HookPresence::note_turn_shown`]).
     with_first_turn: AtomicBool,
     due: AtomicBool,
+    /// A person has submitted something into the program since it showed itself
+    /// ([`HookPresence::note_submitted`]): a turn seen running counts as the first turn only from
+    /// then on ([`HookPresence::note_turn_shown`]).
+    submitted: AtomicBool,
     /// The session holding this is gone.
     closed: AtomicBool,
     changed: tokio::sync::Notify,
@@ -224,6 +229,7 @@ impl HookPresence {
             state: AtomicU8::new(state),
             with_first_turn: AtomicBool::new(with_first_turn),
             due: AtomicBool::new(state == EXPECTED && !with_first_turn),
+            submitted: AtomicBool::new(false),
             closed: AtomicBool::new(false),
             changed: tokio::sync::Notify::new(),
         }))
@@ -247,16 +253,35 @@ impl HookPresence {
 
     /// The launch was adopted from a holder the previous daemon left running: whatever start hook
     /// its agent ran came before this daemon, and does not come again, so an expected first hook
-    /// is due only with the next turn.
+    /// is due only with the next turn. What was typed into it before this daemon is not known, so a
+    /// turn seen running counts as that turn ([`Self::note_turn_shown`]).
     pub fn note_adopted(&self) {
         if self.0.state.load(Ordering::Acquire) == EXPECTED {
             self.0.with_first_turn.store(true, Ordering::Release);
             self.0.due.store(false, Ordering::Release);
         }
+        self.0.submitted.store(true, Ordering::Release);
     }
 
-    /// A prompt has gone into the session, or its terminal has shown a turn running: a first hook
-    /// that comes with the first turn is due from now on.
+    /// A person submitted something into the program (a key that ends a line) after it showed
+    /// itself: a turn its terminal shows running from now on can be the one they started.
+    pub fn note_submitted(&self) {
+        self.0.submitted.store(true, Ordering::Release);
+    }
+
+    /// The terminal has shown a turn running, by its title or by the program's status reports: the
+    /// first turn, and so the first hook due ([`Self::note_due`]), only once something has been
+    /// submitted ([`Self::note_submitted`]). A program can show itself busy before anything is
+    /// typed into it, as Codex does while it starts its MCP servers, and no hook runs for that.
+    /// A prompt Octoboard writes makes the hook due by itself.
+    pub fn note_turn_shown(&self) {
+        if self.0.submitted.load(Ordering::Acquire) {
+            self.note_due();
+        }
+    }
+
+    /// A prompt has gone into the session, or its terminal has shown a turn running after
+    /// something was submitted: a first hook that comes with the first turn is due from now on.
     pub fn note_due(&self) {
         if self.0.with_first_turn.load(Ordering::Acquire)
             && self.0.state.load(Ordering::Acquire) == EXPECTED

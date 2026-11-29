@@ -397,9 +397,9 @@ impl LiveSession {
         let now = std::time::Instant::now();
         for root in moves {
             observer.activity.note_report(root.state, now);
-            // A turn reported running: a hook that comes with the first turn is due.
+            // A turn reported running: a hook that comes with the first turn may be due.
             if root.state == Some(ReportedState::Working) {
-                self.hooks.note_due();
+                self.hooks.note_turn_shown();
             }
         }
     }

@@ -369,8 +369,12 @@ starts as usual without it. When the second launch exits as it starts too, Codex
 terminal would, and when that exits too the session ends with Codex's own message on screen.
 
 A launch with Octoboard's hooks expects its first hook with its first turn: Codex runs none before the first prompt is
-submitted, on a new conversation and on a resume alike. A launch whose first turn brings no hook within half a minute
-is from then on read as a launch without them, its status following what Codex reports through its conversation view.
+submitted, on a new conversation and on a resume alike. As it starts, while it starts its MCP servers, Codex shows itself
+busy for about a second with nothing typed into it — a `working` status report and, with the `activity` title item, a
+running title — and runs no hook for it: that is not counted as its first turn, so an idle Codex session waits for no
+hook. A launch whose first turn brings no hook within half a minute is from then on read as a launch without them, its
+status following what Codex reports through its conversation view. What counts as the first turn is in "When the hooks
+never arrive" in `docs/product/launching-without-octoboards-additions.md`.
 
 ## Grok Build
 

@@ -4,7 +4,8 @@
 //!
 //! A hook is due at the launch where the provider says its first one comes as the agent starts,
 //! and, where it comes with the first turn, once a prompt has gone in or the terminal has shown a
-//! turn running ([`crate::adapter::FirstHook`], [`HookPresence::note_due`]). The bound neither
+//! turn running after a person submitted something into it ([`crate::adapter::FirstHook`],
+//! [`HookPresence::note_due`], [`HookPresence::note_turn_shown`]). The bound neither
 //! starts nor runs out while the agent's trust screen is up, since no hook runs while it waits for
 //! a person ([`bound_passed`]). A bare launch is without hooks from its start. While a launch is
 //! without them ([`LiveSession::hooks_absent`]):

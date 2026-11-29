@@ -127,7 +127,15 @@ that time starts directly at that level, and still tells the user. A daemon that
 ## When the hooks never arrive
 
 A launch with Octoboard's hooks expects its first hook either as the agent starts or with its first turn, as its
-provider measured it (see `docs/product/per-agent-launch-specifics.md`). When one is due and none arrives within **30
+provider measured it (see `docs/product/per-agent-launch-specifics.md`). One that comes as the agent starts is due from
+the launch. One that comes with the first turn is due once a prompt Octoboard writes has gone in or the launch carried a
+prompt of its own, or once the terminal shows a turn running — a running title or a `working` status report — after a
+person has submitted a line into the program (pressed Enter) at a time when it had already shown a sign of an
+interactive program (see "When the agent exits as it starts" above) and its folder-trust confirmation was not up. A
+turn shown running before such a line is not counted, since a program can show itself busy as it starts with no turn
+and no hook; the line by itself does not make the hook due either. For a session a daemon start adopted (see "What a
+daemon start takes over" in `docs/product/process-holders.md`), a first hook not yet in is due with its next turn, and a
+turn shown running counts as that turn whatever was typed before. When one is due and none arrives within **30
 seconds**, the launch is from then on read as one without hooks, as a plain launch is: its status follows what the
 program reports (see "A session whose hooks are absent and whose program reports nothing" in
 `docs/product/turns-hooks-do-not-report.md`), what Octoboard held for its

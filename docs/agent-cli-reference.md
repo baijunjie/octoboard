@@ -1137,7 +1137,11 @@ it starts" in `docs/product/per-agent-launch-specifics.md`.
 **Codex reports its status through OSC 7501 by itself** (0.167.1, as on 0.166.0 under Windows): with no support query
 answered it wrote `ESC]7501;state=idle:app=codex ESC\` once its composer was up and `state=working` when a turn started
 in a plain launch, and the `idle` report through a private server too (`done` was seen on 0.166.0). A launch without
-Octoboard's hooks takes its status from these reports.
+Octoboard's hooks takes its status from these reports. It also shows itself busy for about a second as it starts, with
+nothing typed and no hook run, while it starts its MCP servers: `idle`, `working`, `idle` within the first seconds,
+and with the `activity` title item a braille spinner before the project name over the same span (0.163.0 in
+`testdata/codex_fresh_draft.bin`; 0.167.1 measured the same, the spinner from about 5.5 to 6.7 seconds after the
+launch). That `working` is no turn: no hook comes until a prompt is submitted.
 
 ## Grok Build
 

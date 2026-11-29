@@ -548,7 +548,8 @@ Generic:
 - [x] The integration record of milestone 03 gains the hooks' state: not expected (`Never`, and nothing below
       applies), expected, absent, present. A bare launch is absent from its start.
 - [x] A hook is due at the launch for `AtStart`; for `WithFirstTurn`, once a prompt is known to have gone in or the
-      terminal has shown a turn running.
+      terminal has shown a turn running after a person submitted a line into the program, past its trust screen
+      (Codex shows itself busy as it starts, with no turn).
 - [x] The watch, in a module of its own under `apps/daemon/src/session`: a hook due and none within `HOOK_FALLBACK`
       (30 seconds) moves the launch to absent; the first hook moves it to present.
 - [x] While absent, the launch takes the no-hooks answer for: the status source and what reports say beside hooks,

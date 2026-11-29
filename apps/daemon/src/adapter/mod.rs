@@ -427,8 +427,9 @@ pub enum FirstHook {
     Never,
     /// A hook comes as the agent starts, before anything is written into it.
     AtStart,
-    /// The first hook comes with the agent's first turn: once a prompt has gone in or the
-    /// terminal has shown a turn running.
+    /// The first hook comes with the agent's first turn: once a prompt has gone in, or the
+    /// terminal has shown a turn running after a person submitted something into it (a program
+    /// can show itself busy as it starts, with no turn and no hook).
     WithFirstTurn,
 }
 
