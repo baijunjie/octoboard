@@ -151,12 +151,13 @@ pub async fn list(state: &Arc<AppState>, target: ProcessTarget) -> Result<Vec<Pr
     }
 }
 
-/// How many trees each project and each console session has: one entry per project the store
-/// lists that has any, in the store's order, then one per console session that has any. Only
-/// counted, never described, but counting still reads the whole table and looks at the working
-/// directory of every process that may have been left in a project; clients poll it on a timer
-/// of their own, so counts computed less than [`LIST_FLOOR`] ago answer again, and requests that
-/// overlap wait for one computation and share it, for up to [`COUNT_WAIT`].
+/// How many trees each project and each console session has, and the resident memory of their
+/// processes: one entry per project the store lists that has any, in the store's order, then one
+/// per console session that has any. Only counted, never described, but counting still reads the
+/// whole table, the memory of every counted process and the working directory of every process
+/// that may have been left in a project; clients poll it on a timer of their own, so counts
+/// computed less than [`LIST_FLOOR`] ago answer again, and requests that overlap wait for one
+/// computation and share it, for up to [`COUNT_WAIT`].
 pub async fn list_all(state: &Arc<AppState>) -> Result<Vec<ProcessCount>> {
     let floor = list_floor();
     if let Some(counts) = state.process_ledger.counted_lately(floor) {

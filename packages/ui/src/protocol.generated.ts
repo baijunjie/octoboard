@@ -4020,9 +4020,9 @@ export type PlatformConnector = {
 };
 
 /**
- * How many trees there are under one project, or for one console session, in the count of
- * every project's and console session's trees. It names a project or a console session, never
- * both.
+ * How many trees there are under one project, or for one console session, and the memory their
+ * processes use, in the count of every project's and console session's trees. It names a project
+ * or a console session, never both.
  */
 export type ProcessCount = {
   /**
@@ -4037,6 +4037,10 @@ export type ProcessCount = {
    * How many trees, at least one.
    */
   trees: number,
+  /**
+   * The resident memory of every process in those trees, summed.
+   */
+  memory_bytes: number,
 };
 
 /**

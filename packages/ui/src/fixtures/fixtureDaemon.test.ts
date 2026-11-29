@@ -3076,14 +3076,18 @@ describe("the fixture daemon's process ledger", () => {
     await expect(daemon.request({ type: "list_processes", project_id: "missing" })).rejects.toMatchObject({ code: "unknown_project" });
   });
 
-  it("counts every project's trees in the store's order, then each console session's, and leaves out a project that is gone", async () => {
+  it("counts every project's trees and their memory in the store's order, then each console session's, and leaves out a project that is gone", async () => {
     const hub = sessionOf("hub", "c", undefined, "Hub", "idle");
     const quiet = sessionOf("quiet", "c", undefined, "Quiet", "idle");
-    const hubTree = processTreeOf("7:1", hub, "caddy run", 30);
+    const hubTree = processTreeOf("7:1", hub, "caddy run", 30, { memory_bytes: 5_000_000 });
     const kept = keptOf("8:1", "node serve.mjs", 300);
+    // Memory that differs from tree to tree, so a total taken from the wrong trees shows.
+    const heavy = { ...old, memory_bytes: 100_000_000 };
+    const light = { ...away, memory_bytes: 30_000_000 };
+    const projectMemory = heavy.memory_bytes + young.memory_bytes + mine.memory_bytes + left.memory_bytes;
     const daemon = createFixtureDaemon({
       state: snapshotState({ consoles: [consoleOf("c", "Main")], projects: [project, other], sessions: [running, working, idleElsewhere, interrupted, hub, quiet] }),
-      processes: { trees: [young, old, mine, away, stale, hubTree], projectProcesses: { [project.id]: [left], gone: [kept] } },
+      processes: { trees: [young, heavy, mine, light, stale, hubTree], projectProcesses: { [project.id]: [left], gone: [kept] } },
     });
     const counts = async () => {
       const reply = await daemon.request({ type: "list_all_processes" });
@@ -3091,12 +3095,12 @@ describe("the fixture daemon's process ledger", () => {
       return reply.counts;
     };
     expect(await counts()).toEqual([
-      { project_id: project.id, trees: 4 },
-      { project_id: other.id, trees: 1 },
-      { session_id: hub.id, trees: 1 },
+      { project_id: project.id, trees: 4, memory_bytes: projectMemory },
+      { project_id: other.id, trees: 1, memory_bytes: light.memory_bytes },
+      { session_id: hub.id, trees: 1, memory_bytes: hubTree.memory_bytes },
     ]);
     await daemon.request({ type: "stop_processes", ids: ["7:1", "4:1"] });
-    expect(await counts()).toEqual([{ project_id: project.id, trees: 4 }]);
+    expect(await counts()).toEqual([{ project_id: project.id, trees: 4, memory_bytes: projectMemory }]);
   });
 
   it("lists in an archive's inspection only the trees that have run for 30 seconds, and none unless asked", async () => {

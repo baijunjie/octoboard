@@ -126,14 +126,14 @@ impl ProcessLedger {
         trees
     }
 
-    /// How many trees each project and each console session has, from one read of the table and
-    /// without describing any tree: one entry per project of `projects` (by id, in this order,
-    /// with its directory when it is local) that has any, then one per console session of
-    /// `sessions` (by id, with its project, `None` for a console session) that has any. A
-    /// project's trees are those of its sessions' launches, the ones left behind in its directory
-    /// and the ones kept under it. **Blocks**, where a directory does not answer, for the deadline
-    /// of each pass of looks it makes: at the projects' directories ([`Self::roots`]), then at the
-    /// working directories ([`Self::cwds`]).
+    /// How many trees each project and each console session has, and the resident memory of their
+    /// processes, from one read of the table and without describing any tree: one entry per
+    /// project of `projects` (by id, in this order, with its directory when it is local) that has
+    /// any, then one per console session of `sessions` (by id, with its project, `None` for a
+    /// console session) that has any. A project's trees are those of its sessions' launches, the
+    /// ones left behind in its directory and the ones kept under it. **Blocks**, where a directory
+    /// does not answer, for the deadline of each pass of looks it makes: at the projects'
+    /// directories ([`Self::roots`]), then at the working directories ([`Self::cwds`]).
     pub fn trees_counted(
         &self,
         sessions: &[(String, Option<String>)],
@@ -146,12 +146,14 @@ impl ProcessLedger {
             return Vec::new();
         };
         let ids: Vec<String> = sessions.iter().map(|(id, _)| id.clone()).collect();
-        let mut by_project: HashMap<String, usize> = HashMap::new();
-        let mut by_console: HashMap<String, usize> = HashMap::new();
-        for (session, _, _) in self.session_tops(&table, &ids) {
+        let mut by_project: HashMap<String, Tally> = HashMap::new();
+        let mut by_console: HashMap<String, Tally> = HashMap::new();
+        for (session, _, members) in self.session_tops(&table, &ids) {
             match sessions.iter().find(|(id, _)| *id == session) {
-                Some((_, Some(project))) => *by_project.entry(project.clone()).or_default() += 1,
-                Some((id, None)) => *by_console.entry(id.clone()).or_default() += 1,
+                Some((_, Some(project))) => {
+                    by_project.entry(project.clone()).or_default().add(&members)
+                }
+                Some((id, None)) => by_console.entry(id.clone()).or_default().add(&members),
                 None => {}
             }
         }
@@ -164,40 +166,53 @@ impl ProcessLedger {
             let roots = self.roots(&dirs);
             let members = self.leftover_members(&table, &roots);
             let ids: HashSet<Identity> = members.keys().copied().collect();
-            for (top, _) in group(&ids, &table) {
+            for (top, tree) in group(&ids, &table) {
                 let project = members
                     .get(&top)
                     .and_then(|cwd| roots.first_holding(&cwd.path));
                 if let Some(index) = project {
-                    *by_project.entry(local[index].0.clone()).or_default() += 1;
+                    by_project
+                        .entry(local[index].0.clone())
+                        .or_default()
+                        .add(&tree);
                 }
             }
         }
         let kept = self.kept_members(&table, None);
-        {
+        // The trees' projects are read under the book's lock, their memory once it is let go: one
+        // system call per process is not to hold up what waits on the book.
+        let kept_trees: Vec<(String, Vec<Identity>)> = {
             let book = self.book();
-            for (_, members) in group(&kept, &table) {
-                let Some(project) = members
-                    .iter()
-                    .find_map(|member| book.kept_projects.get(member))
-                else {
-                    continue;
-                };
-                *by_project.entry(project.clone()).or_default() += 1;
-            }
+            group(&kept, &table)
+                .into_values()
+                .filter_map(|members| {
+                    let project = members
+                        .iter()
+                        .find_map(|member| book.kept_projects.get(member))?
+                        .clone();
+                    Some((project, members))
+                })
+                .collect()
+        };
+        for (project, members) in kept_trees {
+            by_project.entry(project).or_default().add(&members);
         }
         let of_projects = projects.iter().filter_map(|(id, _)| {
+            let tally = by_project.get(id)?;
             Some(ProcessCount {
                 project_id: Some(id.clone()),
                 session_id: None,
-                trees: by_project.get(id).copied()?,
+                trees: tally.trees,
+                memory_bytes: tally.memory_bytes,
             })
         });
         let of_consoles = sessions.iter().filter_map(|(id, _)| {
+            let tally = by_console.get(id)?;
             Some(ProcessCount {
                 project_id: None,
                 session_id: Some(id.clone()),
-                trees: by_console.get(id).copied()?,
+                trees: tally.trees,
+                memory_bytes: tally.memory_bytes,
             })
         });
         of_projects.chain(of_consoles).collect()
@@ -902,6 +917,26 @@ impl ProcessLedger {
     }
 }
 
+/// The trees counted under one project or console session, and their resident memory summed.
+#[derive(Default)]
+struct Tally {
+    trees: usize,
+    memory_bytes: u64,
+}
+
+impl Tally {
+    /// Counts one more tree, of `members`.
+    fn add(&mut self, members: &[Identity]) {
+        self.trees += 1;
+        self.memory_bytes += tree_memory(members);
+    }
+}
+
+/// The resident memory of `members`, summed; a process whose memory cannot be read adds nothing.
+fn tree_memory(members: &[Identity]) -> u64 {
+    members.iter().filter_map(|id| table::memory(*id)).sum()
+}
+
 /// The containments of every launch the book follows, those of ended launches included.
 fn all_containments(book: &Book) -> Vec<Arc<Containment>> {
     book.launches
@@ -948,7 +983,7 @@ fn describe(
         cwd: cwd.map(|cwd| cwd.path.to_string_lossy().into_owned()),
         started_at: top.started_at_ms(),
         process_count: members.len(),
-        memory_bytes: members.iter().filter_map(|id| table::memory(*id)).sum(),
+        memory_bytes: tree_memory(members),
         ports: table::listening_ports(&pids),
         http_ports: None,
         keepable: unkeepable.is_none(),
@@ -983,6 +1018,7 @@ mod tests {
             project_id: Some("project".to_string()),
             session_id: None,
             trees: 1,
+            memory_bytes: 0,
         }];
         let before = ledger.lists_generation();
         ledger.forget_lists();

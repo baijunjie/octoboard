@@ -1,6 +1,7 @@
 import type { FixtureError } from "../../fixtures/sampleFiles";
 import type { Preferences } from "../../fixtures/preferences";
 import type { Ui, Step } from "../../fixtures/interact";
+import { formatFileSize } from "../../format/fileSize";
 import type { ProcessTree } from "../../protocol";
 import type { Scenario } from "../scenario";
 import { SAMPLE, consoleOf, keptOf, leftoverOf, processTreeOf, projectOf, sessionOf, snapshotState } from "../../fixtures/builders";
@@ -120,7 +121,7 @@ const railTrees = [
   processTreeOf("501:1", summary, "node scripts/build-summary.mjs --watch", 40, { process_count: 2, memory_bytes: 96_000_000 }),
   processTreeOf("502:1", mobileSession, "pnpm exec expo start --tunnel", 25, { cwd: "/Users/dev/code/mobile-app", process_count: 4, memory_bytes: 210_000_000, ports: [8081], http_ports: [8081] }),
   processTreeOf("504:1", mobileTests, "pnpm exec detox test --watch", 12, { cwd: "/Users/dev/code/mobile-app", process_count: 3, memory_bytes: 150_000_000 }),
-  processTreeOf("503:1", longHub, "caddy run --config /Users/dev/Caddyfile --watch", 180, { cwd: "/Users/dev", ports: [2019, 8443], http_ports: [2019] }),
+  processTreeOf("503:1", longHub, "caddy run --config /Users/dev/Caddyfile --watch", 180, { cwd: "/Users/dev", memory_bytes: 1_240_000_000, ports: [2019, 8443], http_ports: [2019] }),
   processTreeOf("505:1", longHub, "tail -f /Users/dev/digest/logs/send.log", 90, { cwd: "/Users/dev/digest", memory_bytes: 1_000_000 }),
 ];
 const railProcesses = {
@@ -134,6 +135,9 @@ const railProcesses = {
 const manyKept = Array.from({ length: 104 }, (_, index) => keptOf(`${600 + index}:1`, `node scripts/watch-${index}.mjs`, 10 + index));
 // Website 4, Search API 1, Mobile app 2 and the console session 2.
 const RAIL_COUNT = 9;
+// A row's memory as the list words it: the memory of the rail's trees that belong to the sessions counted under it, summed.
+const memoryOf = (ui: Ui, ...sessions: { id: string }[]) =>
+  formatFileSize(ui.language, railTrees.filter((tree) => sessions.some((session) => session.id === tree.session_id)).reduce((sum, tree) => sum + tree.memory_bytes, 0));
 const railButton = (ui: Ui, count: number) => ui.press(ui.t("rail.processes", { count }));
 
 export const processScenarios: Scenario[] = [
@@ -381,7 +385,7 @@ export const processScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Running processes by console session and project, from the rail (opened by a touch)",
-    description: "The list is opened by a touch on the rail's Processes button, so no keyboard focus ring is drawn on it or on the first row. The rail's Processes button carries a small green count at its outer top-right corner (top-left in right-to-left layouts) and has opened its list, a popover with a visible Processes heading above the rows. The heading and the muted description below it align with the row names. The description explains that running background processes are grouped by console session and project and that selecting an item opens its details; it wraps within the popover at narrow widths. The Console sessions group comes first, one row each with the session's title over its console and the count, a long title clipping with a fade. The Projects group follows, with one row for each project with running processes, its name over the console it belongs to, its count and a chevron at the end, including Mobile app of the other console. Both group headings use small muted text and align with the row names. Like the sidebar group headings, each appends its number of rows: 1 console session and 3 projects, rather than their process counts. Each row uses the small bordered green status badge for its count, and the rail badge is their sum. The rows list no process.",
+    description: "The list is opened by a touch on the rail's Processes button, so no keyboard focus ring is drawn on it or on the first row. The rail's Processes button carries a small green count at its outer top-right corner (top-left in right-to-left layouts) and has opened its list, a popover with a visible Processes heading above the rows, and the total memory of all rows (2.3 GB) at the heading's far end. The heading and the muted description below it align with the row names. The description explains that running background processes are grouped by console session and project and that selecting an item opens its details; it wraps within the popover at narrow widths. The Console sessions group comes first, one row each with the session's title over its console, its memory (1.2 GB) in muted text and then the count, a long title clipping with a fade while the memory stays whole. The Projects group follows, with one row for each project with running processes, its name over the console it belongs to, its memory (596 MB, 88 MB, 360 MB), its count and a chevron at the end, including Mobile app of the other console. The heading's total is the memory of all the rows together. Both group headings use small muted text and align with the row names. Like the sidebar group headings, each appends its number of rows: 1 console session and 3 projects, rather than their process counts. Each row uses the small bordered green status badge for its count, and the rail badge is their sum. The rows list no process.",
     state: railState,
     preferences: panelPreferences,
     processes: { trees: railTrees, projectProcesses: railProcesses },
@@ -392,7 +396,7 @@ export const processScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Rail list with only console sessions",
-    description: "Only a console session has running background processes. Below the Processes heading and its description, Console sessions is the sole group; no Projects heading or empty group leaves a gap before it. The session's long title fades above its console name, beside its green count and chevron. The group heading counts 1 console session, while the row badge counts its 2 processes. The first row has focus.",
+    description: "Only a console session has running background processes. Below the Processes heading and its description, Console sessions is the sole group; no Projects heading or empty group leaves a gap before it. The session's long title fades above its console name, beside its memory (1.2 GB, also the heading's total), its green count and chevron. The group heading counts 1 console session, while the row badge counts its 2 processes. The first row has focus.",
     state: railState,
     preferences: panelPreferences,
     processes: { trees: railTrees.slice(-2) },
@@ -419,7 +423,7 @@ export const processScenarios: Scenario[] = [
     processes: { trees: railTrees, projectProcesses: railProcesses },
     steps: [
       (ui) => railButton(ui, RAIL_COUNT),
-      (ui) => ui.press(ui.t("processes.global.showIn", { name: mobile.name, console: staging.name, count: 2 })),
+      (ui) => ui.press(ui.t("processes.global.showInWithMemory", { name: mobile.name, console: staging.name, count: 2, size: memoryOf(ui, mobileSession, mobileTests) })),
       (ui) => ui.wait(600),
     ],
   },
@@ -434,7 +438,7 @@ export const processScenarios: Scenario[] = [
     processes: { trees: railTrees, projectProcesses: railProcesses },
     steps: [
       (ui) => railButton(ui, RAIL_COUNT),
-      (ui) => ui.press(ui.t("processes.global.showIn", { name: longHub.title, console: console_.name, count: 2 })),
+      (ui) => ui.press(ui.t("processes.global.showInWithMemory", { name: longHub.title, console: console_.name, count: 2, size: memoryOf(ui, longHub) })),
       (ui) => ui.wait(600),
     ],
   },

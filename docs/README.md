@@ -144,7 +144,8 @@ Where to start, by question:
   the agents a session could be opened on, their tags and accounts, its fields and refresh rules.
 - [The account quota panel](product/account-quota-panel.md) — the rail's Account usage panel.
 - [Processes on the rail](product/processes-on-the-rail.md) — the rail's Processes button and its popover: the
-  running processes counted per project and console session, and the jump to each one's Processes panel.
+  running processes counted per project and console session with their memory, and the jump to each one's Processes
+  panel.
 - [Starting a usage window](product/starting-usage-windows.md) — kicking a usage window that has not begun counting.
 - [Codex usage limit resets](product/usage-limit-resets.md) — how a Codex account's usage limit resets are read and
   shown, redeeming one from the rail's panel or the account details dialog, and why Claude's limit resets are not shown.

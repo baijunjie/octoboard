@@ -67,6 +67,35 @@ async fn trees_when(
     }
 }
 
+/// [`trees_when`] once every tree runs the `sleep` image its stand-in command ends in. On Unix a
+/// stand-in command is a `perl` that writes its pid and then becomes `sleep`, whose resident
+/// memory is a fraction of `perl`'s, so a tree is measured only once it has settled in the image
+/// it keeps; a count read after it then measures the same processes as the listing.
+async fn sleeping_trees_when(
+    state: &Arc<AppState>,
+    target: fn() -> ProcessTarget,
+    count: usize,
+) -> Vec<ProcessTree> {
+    let deadline = Instant::now() + PATIENCE;
+    loop {
+        let trees = trees_when(state, target, count).await;
+        #[cfg(unix)]
+        let settled = trees
+            .iter()
+            .all(|tree| tree.command.starts_with("/bin/sleep"));
+        #[cfg(windows)]
+        let settled = trees.iter().all(|tree| tree.command.contains("sleep"));
+        if settled {
+            return trees;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "the trees never settled in sleep: {trees:?}"
+        );
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+}
+
 fn session_s1() -> ProcessTarget {
     ProcessTarget::Session {
         session_id: "s1".to_string(),
@@ -883,6 +912,80 @@ async fn the_global_count_has_an_entry_per_project_and_console_session() {
         );
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
+}
+
+/// The memory of an entry of the global count is that of the trees the listings describe for the
+/// same project or console session, every member process summed: a project's trees (a session's,
+/// a kept one, and on Unix one left behind) together, and a console session's alone.
+/// A process's resident memory moves a little between two reads, so the sums agree within a
+/// quarter, which still tells one tree's memory from two trees' or none.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_global_count_carries_the_memory_of_the_trees_it_counts() {
+    let (state, dir) = console_with_project_and_accounts("process-requests-all-memory");
+    let (_live, pids) = agent_with(&state, "s1", &[&dir.join("one"), &dir.join("two")]);
+    let (_hub, hub_pid) = console_agent(&state, &dir.join("hub-child"));
+    let mut pids_to_end = vec![pids[0], pids[1], hub_pid];
+    // Unix only: a leftover is a process working in a removed directory.
+    #[cfg(unix)]
+    let leftovers = {
+        let gone = dir.join("no-such-project").join(".worktrees").join("gone");
+        std::fs::create_dir_all(&gone).unwrap();
+        let left = sleeper_in(&gone);
+        pids_to_end.push(left);
+        std::fs::remove_dir(&gone).unwrap();
+        1
+    };
+    #[cfg(windows)]
+    let leftovers = 0;
+    let _guard = KillOnDrop(pids_to_end);
+    let trees = trees_when(&state, session_s1, 2).await;
+    let kept = trees
+        .iter()
+        .find(|tree| tree.id.starts_with(&format!("{}:", pids[0])))
+        .unwrap()
+        .id
+        .clone();
+    trees_when(&state, session_hub, 1).await;
+    assert_eq!(super::keep(&state, vec![kept]).await.unwrap().len(), 1);
+
+    // A project's listing holds its running sessions' trees as well as the ones no session owns.
+    let project_trees = sleeping_trees_when(&state, project_1, 2 + leftovers).await;
+    let hub_trees = sleeping_trees_when(&state, session_hub, 1).await;
+    let described =
+        |trees: &[ProcessTree]| -> u64 { trees.iter().map(|tree| tree.memory_bytes).sum() };
+    let project_memory = described(&project_trees);
+    let hub_memory = described(&hub_trees);
+    assert!(hub_memory > 0, "{hub_trees:?}");
+
+    let deadline = Instant::now() + PATIENCE;
+    let counts = loop {
+        LIST_FLOOR_OVERRIDE.set(Some(Duration::ZERO));
+        let counts = super::list_all(&state).await;
+        LIST_FLOOR_OVERRIDE.set(None);
+        let counts = counts.unwrap();
+        if counts.iter().map(|count| count.trees).sum::<usize>() == 2 + leftovers + 1 {
+            break counts;
+        }
+        assert!(Instant::now() < deadline, "never all the trees: {counts:?}");
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    };
+    assert_eq!(counts.len(), 2, "{counts:?}");
+    let within_a_quarter = |counted: u64, listed: u64| {
+        assert!(
+            counted.abs_diff(listed) * 4 <= listed,
+            "counted {counted} bytes against {listed} listed: {counts:?}"
+        );
+    };
+    assert_eq!(counts[0].project_id.as_deref(), Some("project-1"));
+    within_a_quarter(counts[0].memory_bytes, project_memory);
+    assert_eq!(counts[1].session_id.as_deref(), Some("hub"));
+    within_a_quarter(counts[1].memory_bytes, hub_memory);
+    // The project holds several trees of the same image the console session holds one of, so it
+    // holds more memory.
+    assert!(
+        counts[0].memory_bytes > counts[1].memory_bytes,
+        "{counts:?}"
+    );
 }
 
 /// The confirmation of a project's removal is told of the project's processes, kept and left

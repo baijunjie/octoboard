@@ -3778,14 +3778,21 @@ export const th: Translation<"other"> = {
   "processes.global.show": {
     "other": "{name} มีกระบวนการทำงานอยู่ {count} รายการ แสดงแผงกระบวนการ",
   },
+  "processes.global.showWithMemory": {
+    "other": "{name} มีกระบวนการทำงานอยู่ {count} รายการ ใช้หน่วยความจำ {size} แสดงแผงกระบวนการ",
+  },
   "processes.global.showIn": {
     "other": "{name} ใน {console} มีกระบวนการทำงานอยู่ {count} รายการ แสดงแผงกระบวนการ",
+  },
+  "processes.global.showInWithMemory": {
+    "other": "{name} ใน {console} มีกระบวนการทำงานอยู่ {count} รายการ ใช้หน่วยความจำ {size} แสดงแผงกระบวนการ",
   },
   "processes.global.projectsWithCount": "โปรเจ็กต์ ({count})",
   "processes.global.consoleSessionsWithCount": "เซสชันคอนโซล ({count})",
   "processes.global.description": "แสดงกระบวนการเบื้องหลังที่กำลังทำงานโดยจัดกลุ่มตามเซสชันคอนโซลและโปรเจ็กต์ เลือกรายการเพื่อดูรายละเอียด",
   "processes.global.openPanelDescription": "แสดงกระบวนการเบื้องหลังที่กำลังทำงานโดยจัดกลุ่มตามเซสชันคอนโซลและโปรเจ็กต์ เลือกเซสชันหรือโปรเจ็กต์เพื่อเปิดแผงกระบวนการและดูรายละเอียด",
   "processes.global.refreshFailed": "จำนวนที่แสดงอาจไม่เป็นปัจจุบัน",
+  "processes.global.totalMemory": "หน่วยความจำรวม {size}",
   "processes.commandUnknown": "ไม่ทราบคำสั่ง",
   "processes.cwdUnknown": "ไม่ทราบไดเรกทอรีทำงาน",
   "processes.cwdDeleted": "ไดเรกทอรี ลบแล้ว",

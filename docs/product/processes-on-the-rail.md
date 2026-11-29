@@ -2,9 +2,9 @@
 
 The rail's **Processes** button, directly below the waiting count (see "The rail" in `docs/product/window-layout.md`),
 shows how many background process trees are running across every project and console session, of every console, and
-opens a popover saying where they run. Each of its rows leads to the Processes panel that lists those trees (see
-`docs/product/processes-panel.md`). The popover lists no process itself and offers no Stop or Keep: those are the
-panel's.
+opens a popover saying where they run and how much memory they use. Each of its rows leads to the Processes panel that
+lists those trees (see `docs/product/processes-panel.md`). The popover lists no process itself and offers no Stop or
+Keep: those are the panel's.
 
 ## What is counted
 
@@ -20,6 +20,10 @@ Kept processes that belong to no project, which no Processes panel lists either 
 boundaries" in `docs/product/background-processes.md`), are not counted, and neither are the trees of a project the
 window no longer knows, so the button's count is always the sum of the popover's rows. The count makes no distinction
 between session processes and project processes, or between kept trees and trees left behind.
+
+Each row's **memory** is the resident memory of every process in the trees counted for it, summed; a process whose
+memory cannot be read adds nothing, as in a tree card's memory fact (see "A tree's card" in
+`docs/product/processes-panel.md`).
 
 ## The button
 
@@ -55,7 +59,8 @@ it is a dialog named "Processes". What differs:
 ## The rows
 
 The popover starts with a **Processes** heading and a description explaining that the running background processes
-are grouped by console session and project, and that selecting an item opens its details.
+are grouped by console session and project, and that selecting an item opens its details. At the far end of the
+heading's row, in small muted text, is the **total memory** used by the processes of all the rows.
 
 The rows are grouped under **Console sessions**, then **Projects**. Each heading includes the number of console
 sessions or projects in its group, in parentheses as in the sidebar. A group with no counted trees is not shown.
@@ -65,13 +70,21 @@ There is one row per console session or project that has trees counted, each sho
   `docs/product/session-titles.md`) — on one line, and beneath it, smaller and muted, **the name of its console**; each
   fades out where it is cut, with the whole name as its tooltip (see "Names too long for their space" in
   `docs/product/labels-and-tooltips.md`);
+- **its memory**, a bare size in small muted text, which is never cut: the name fades out instead;
 - **its process-tree count**, in a small bordered green status badge;
 - a **chevron** pointing to the reading direction's end, mirrored under a right-to-left language.
 
-Its name for assistive technology says the name, its console, how many processes are running there, and that pressing
-it shows the Processes panel. The list is at most 70% of the window's height, and scrolls and fades at its edges beyond
-that (see "The surfaces that fade" in `docs/product/scrolling-surfaces.md`). Rows that come, go or move between counts
-do so with the collection motion (see "Items moving within a collection" in `docs/product/collection-motion.md`).
+Sizes, the total's and the rows', are in decimal units (1 kB = 1,000 bytes), as the memory fact of a tree's card. A
+row's name for assistive technology says the name, its console, how many processes are running there, how much memory
+they use, and that pressing it shows the Processes panel.
+
+A background service of an earlier release of the same protocol generation sends no memory. A row then shows no size
+and its name for assistive technology says nothing of memory, and the heading's total is shown only while every row
+has a memory: a memory not known is never shown as zero.
+
+The list is at most 70% of the window's height, and scrolls and fades at its edges beyond that (see "The surfaces that
+fade" in `docs/product/scrolling-surfaces.md`). Rows that come, go or move between counts do so with the collection
+motion (see "Items moving within a collection" in `docs/product/collection-motion.md`).
 
 **Pressing a row** closes the popover and then:
 
@@ -97,10 +110,11 @@ has ended, since. Readings that arrive while counts are being worked out wait fo
 working out their own. A reading waits for it at most about **10 seconds**; past that it is answered with the last
 counts worked out, however old, or fails with the code `process_count_timed_out` when there are none yet.
 
-A reading that fails keeps the last counts, on the button and in the rows. While the failure lasts, the popover shows
-an amber warning alert below its heading and description, above the groups (see "Failures shown on the screen" in
-`docs/product/error-alerts.md`), titled that the list could not be refreshed, saying that the counts shown may be out
-of date, with **Details**. Where Octoboard has words of its own for the failure, the alert says why first, then that
-the counts may be out of date: for `process_count_timed_out`, that counting the processes took too long. A failure it
-has no words for says only that the counts may be out of date, its own text left to **Details**. It is announced to
-assistive technology only when it arrives while the popover is open, and goes with the next reading that succeeds.
+Each reading brings the memory along with the counts. A reading that fails keeps the last counts and memory, on the
+button and in the popover. While the failure lasts, the popover shows an amber warning alert below its heading and
+description, above the groups (see "Failures shown on the screen" in `docs/product/error-alerts.md`), titled that the
+list could not be refreshed, saying that the counts shown may be out of date, with **Details**. Where Octoboard has
+words of its own for the failure, the alert says why first, then that the counts may be out of date: for
+`process_count_timed_out`, that counting the processes took too long. A failure it has no words for says only that the
+counts may be out of date, its own text left to **Details**. It is announced to assistive technology only when it
+arrives while the popover is open, and goes with the next reading that succeeds.

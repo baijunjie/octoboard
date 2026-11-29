@@ -54,9 +54,9 @@ pub enum UnkeepableReason {
     AgentCommandGroup,
 }
 
-/// How many trees there are under one project, or for one console session, in the count of
-/// every project's and console session's trees. It names a project or a console session, never
-/// both.
+/// How many trees there are under one project, or for one console session, and the memory their
+/// processes use, in the count of every project's and console session's trees. It names a project
+/// or a console session, never both.
 #[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ProcessCount {
@@ -70,6 +70,8 @@ pub struct ProcessCount {
     pub session_id: Option<String>,
     /// How many trees, at least one.
     pub trees: usize,
+    /// The resident memory of every process in those trees, summed.
+    pub memory_bytes: u64,
 }
 
 /// A process a `stop_processes` left running: still running once the stop was through with it.

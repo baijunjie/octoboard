@@ -30,10 +30,13 @@ const main = consoleOf("c", "Main");
 const project = projectOf("p", main.id, "App");
 const hub = sessionOf("hub", main.id, undefined, "Hub", "idle", { kind: "console" });
 
+/** A count as a daemon of the release before memory was counted sends it: without `memory_bytes`. */
+const withoutMemory = ({ memory_bytes: _memory, ...rest }: ProcessCount) => rest as ProcessCount;
+
 const COUNTS: ProcessCount[] = [
-  { project_id: project.id, trees: 2 },
-  { session_id: hub.id, trees: 2 },
-  { project_id: "gone", trees: 1 },
+  { project_id: project.id, trees: 2, memory_bytes: 120_000_000 },
+  { session_id: hub.id, trees: 2, memory_bytes: 45_500_000 },
+  { project_id: "gone", trees: 1, memory_bytes: 900_000_000 },
 ];
 
 beforeEach(() => {
@@ -79,15 +82,63 @@ it("names the popover by what it lists, and its rows by everything they show", a
   expect(Array.from(panel()!.querySelectorAll("h3"), (heading) => heading.textContent)).toEqual(["Console sessions (1)", "Projects (1)"]);
   const rows = Array.from(panel()!.querySelectorAll("li button"), (row) => row.getAttribute("aria-label")?.replace(/[⁨⁩]/g, ""));
   expect(rows).toEqual([
-    "Hub in Main has 2 processes running. Show the processes panel.",
-    "App in Main has 2 processes running. Show the processes panel.",
+    "Hub in Main has 2 processes running. They use 45.5 MB of memory. Show the processes panel.",
+    "App in Main has 2 processes running. They use 120 MB of memory. Show the processes panel.",
   ]);
   for (const row of panel()!.querySelectorAll("li button")) expect(row.textContent).toContain("Main");
 });
 
+it("shows each row's memory, and the total of the rows it lists in the header, leaving out a project it does not know", async () => {
+  const { container } = await mount(COUNTS);
+  press(button(container), "touch");
+  const rows = Array.from(panel()!.querySelectorAll("li button"));
+  expect(rows).toHaveLength(2);
+  expect(rows[0]!.textContent).toContain("45.5 MB");
+  expect(rows[1]!.textContent).toContain("120 MB");
+  // The unknown project's 900 MB counts in neither the rows nor the total (which would read 1.1 GB).
+  expect(panel()!.querySelector("h2")!.parentElement!.textContent).toContain("Total memory: 165.5 MB");
+  expect(panel()!.textContent).not.toContain("GB");
+  expect(panel()!.textContent).not.toContain("900 MB");
+});
+
+it("words a row that has no memory to read as zero, and updates the total when a refresh changes the memory", async () => {
+  const { container, answer, advance } = await mount([{ project_id: project.id, trees: 1, memory_bytes: 0 }]);
+  press(button(container), "touch");
+  await advance(0);
+  expect(panel()!.textContent).toContain("Total memory: 0 bytes");
+  expect(panel()!.querySelector("li button")!.getAttribute("aria-label")).toContain("It uses 0 bytes of memory.");
+  answer.counts = [{ project_id: project.id, trees: 1, memory_bytes: 2_500_000_000 }];
+  await advance(POLL_MS.live);
+  expect(panel()!.textContent).toContain("Total memory: 2.5 GB");
+  expect(panel()!.querySelector("li button")!.textContent).toContain("2.5 GB");
+});
+
+it("shows no memory, and words its rows without it, for a daemon that sends none", async () => {
+  const { container } = await mount(COUNTS.map(withoutMemory));
+  press(button(container), "touch");
+  const rows = Array.from(panel()!.querySelectorAll("li button"));
+  expect(rows.map((row) => row.getAttribute("aria-label")?.replace(/[⁨⁩]/g, ""))).toEqual([
+    "Hub in Main has 2 processes running. Show the processes panel.",
+    "App in Main has 2 processes running. Show the processes panel.",
+  ]);
+  expect(panel()!.textContent).not.toContain("Total memory");
+  expect(panel()!.textContent).not.toMatch(/\bMB\b|\bbytes\b|\bGB\b/);
+});
+
+it("leaves the total out when any row's memory is unknown, and keeps the memory of the rows that have it", async () => {
+  const { container } = await mount([COUNTS[0]!, withoutMemory(COUNTS[1]!)]);
+  press(button(container), "touch");
+  expect(panel()!.textContent).not.toContain("Total memory");
+  const byName = (name: string) => panel()!.querySelector<HTMLButtonElement>(`li button[aria-label*="${name}"]`)!;
+  expect(byName("App").textContent).toContain("120 MB");
+  expect(byName("App").getAttribute("aria-label")).toContain("They use 120 MB of memory.");
+  expect(byName("Hub").textContent).not.toMatch(/\bMB\b|\bbytes\b/);
+  expect(byName("Hub").getAttribute("aria-label")).not.toContain("memory");
+});
+
 it.each([
-  { counts: [{ project_id: project.id, trees: 2 }], heading: "Projects (1)" },
-  { counts: [{ session_id: hub.id, trees: 2 }], heading: "Console sessions (1)" },
+  { counts: [{ project_id: project.id, trees: 2, memory_bytes: 1 }], heading: "Projects (1)" },
+  { counts: [{ session_id: hub.id, trees: 2, memory_bytes: 1 }], heading: "Console sessions (1)" },
 ])("omits empty groups when only $heading have running processes", async ({ counts, heading }) => {
   const { container } = await mount(counts);
   press(button(container), "touch");

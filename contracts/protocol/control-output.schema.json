@@ -9442,12 +9442,19 @@
           "format": "uint",
           "minimum": 0,
           "description": "How many trees, at least one."
+        },
+        "memory_bytes": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "description": "The resident memory of every process in those trees, summed."
         }
       },
       "required": [
-        "trees"
+        "trees",
+        "memory_bytes"
       ],
-      "description": "How many trees there are under one project, or for one console session, in the count of\nevery project's and console session's trees. It names a project or a console session, never\nboth."
+      "description": "How many trees there are under one project, or for one console session, and the memory their\nprocesses use, in the count of every project's and console session's trees. It names a project\nor a console session, never both."
     },
     "ProcessTree": {
       "type": "object",

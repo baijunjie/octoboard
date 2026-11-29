@@ -3780,14 +3780,21 @@ export const zhTW: Translation<"other"> = {
   "processes.global.show": {
     "other": "{name} 有 {count} 個行程在執行。顯示行程面板。",
   },
+  "processes.global.showWithMemory": {
+    "other": "{name} 有 {count} 個行程在執行。佔用記憶體 {size}。顯示行程面板。",
+  },
   "processes.global.showIn": {
     "other": "{name}（{console}）有 {count} 個行程在執行。顯示行程面板。",
+  },
+  "processes.global.showInWithMemory": {
+    "other": "{name}（{console}）有 {count} 個行程在執行。佔用記憶體 {size}。顯示行程面板。",
   },
   "processes.global.projectsWithCount": "專案（{count}）",
   "processes.global.consoleSessionsWithCount": "主控台工作階段（{count}）",
   "processes.global.description": "依主控台工作階段和專案彙整執行中的背景行程。選取項目以查看詳細資訊。",
   "processes.global.openPanelDescription": "依主控台工作階段和專案彙整執行中的背景行程。選取工作階段或專案，開啟行程面板以查看詳細資訊。",
   "processes.global.refreshFailed": "顯示的數量可能已過時。",
+  "processes.global.totalMemory": "共佔用記憶體 {size}",
   "processes.commandUnknown": "未知指令",
   "processes.cwdUnknown": "工作目錄未知",
   "processes.cwdDeleted": "目錄已刪除",

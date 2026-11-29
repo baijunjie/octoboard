@@ -36,6 +36,10 @@ function whenRemoved(id: string, then: () => void): void {
   requestAnimationFrame(check);
 }
 
+/** The memory of a count's processes. `memory_bytes` came after a release of this protocol generation, so a daemon of
+ * that release sends none, whatever the generated type says. */
+const memoryOf = (entry: ProcessCount): number | undefined => (entry as Partial<ProcessCount>).memory_bytes;
+
 /** The rail's button for the processes running across every project, with the count of their trees, and the popover
  * it anchors: one row per project and per console session with running trees, each the way to the Processes panel
  * that lists them. The popover lists no process itself. A project the UI does not know is left out, count included,
@@ -65,11 +69,11 @@ function RunningProcesses({ counts, error, onOpenChange, onOpen }: {
   const rows = useDaemonStoreEqual((s) => counts.flatMap((entry): ProcessRow[] => {
     if (entry.project_id !== undefined) {
       const project = s.projects.get(entry.project_id);
-      return project ? [{ key: `project:${project.id}`, title: project.name, context: s.consoles.get(project.console_id)?.name, count: entry.trees, target: { project: project.id } }] : [];
+      return project ? [{ key: `project:${project.id}`, title: project.name, context: s.consoles.get(project.console_id)?.name, count: entry.trees, memoryBytes: memoryOf(entry), target: { project: project.id } }] : [];
     }
     if (entry.session_id !== undefined) {
       const session = s.sessions.get(entry.session_id);
-      return session ? [{ key: `session:${session.id}`, title: sessionDisplayTitle(t, session), context: s.consoles.get(session.console_id)?.name, count: entry.trees, target: { consoleSession: session.id } }] : [];
+      return session ? [{ key: `session:${session.id}`, title: sessionDisplayTitle(t, session), context: s.consoles.get(session.console_id)?.name, count: entry.trees, memoryBytes: memoryOf(entry), target: { consoleSession: session.id } }] : [];
     }
     return [];
   }));

@@ -113,9 +113,11 @@ its name exactly.
 The compatibility rules (a generation only grows, what raises `GENERATION`, the frozen `hello`, what each side
 tolerates) are in `apps/daemon/PROTOCOL.md`, "Versions and compatibility". What code must do to meet them:
 
-- **A capability or switch added to a served type within a generation is read with the meaning released daemons had
-  when the field is absent** (for a capability every released provider has, present), so a client connected to an
-  older daemon of the same generation never takes an action away. Not: reading `capabilities.owned_accounts === true`,
+- **A field added to a served output type within a generation is read as possibly absent, whatever the generated type
+  says** (an added required property is still missing from an older daemon of the generation): a capability or switch
+  with the meaning released daemons had (for a capability every released provider has, present), so a client
+  connected to an older daemon of the same generation never takes an action away, and a value with no such meaning is
+  shown as unknown or left out, never as zero or empty. Not: reading `capabilities.owned_accounts === true`,
   which would hide Add account for every agent against a daemon that predates the field. Settings get this from the
   store, which fills a field the daemon did not send from `DEFAULT_SETTINGS`, so a new setting's entry there must be
   the released daemons' meaning.

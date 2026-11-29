@@ -62,14 +62,15 @@ export function createProcessLedger({ scenario, store, fail }: FixtureContext) {
     if (tree.unkeepable_reason === "agent_command_group") fail({ code: "process_in_agent_command_group", params: { pid, name }, message: `process ${pid} runs in a command group its agent ends on exit` });
     fail({ code: "process_shares_agent_console", params: { pid, name }, message: `process ${pid} shares its agent's console` });
   };
-  // The count of trees as the daemon's `list_all_processes` answers it: one entry for each project the store has that
-  // has trees, in the store's order (its running sessions' trees and the ones no session owns), then one for each
-  // console session with trees. What is kept under a project the store no longer has is not reported.
+  // The count of trees, and their memory, as the daemon's `list_all_processes` answers it: one entry for each project
+  // the store has that has trees, in the store's order (its running sessions' trees and the ones no session owns), then
+  // one for each console session with trees. What is kept under a project the store no longer has is not reported.
   const allProcessCounts = (): ProcessCount[] => {
     const { projects, sessions } = store.getState();
     const owned = (project: string) => [...sessions.values()].filter((session) => session.project_id === project).flatMap((session) => treesOfSession(session.id));
-    const counts: ProcessCount[] = [...projects.keys()].map((project_id) => ({ project_id, trees: owned(project_id).length + (projectProcesses.get(project_id)?.length ?? 0) }));
-    for (const session of sessions.values()) if (session.project_id === null) counts.push({ session_id: session.id, trees: treesOfSession(session.id).length });
+    const tally = (trees: ProcessTree[]) => ({ trees: trees.length, memory_bytes: trees.reduce((sum, tree) => sum + tree.memory_bytes, 0) });
+    const counts: ProcessCount[] = [...projects.keys()].map((project_id) => ({ project_id, ...tally([...owned(project_id), ...(projectProcesses.get(project_id) ?? [])]) }));
+    for (const session of sessions.values()) if (session.project_id === null) counts.push({ session_id: session.id, ...tally(treesOfSession(session.id)) });
     return counts.filter((count) => count.trees > 0);
   };
   /** The trees of a project that no session owns (kept ones, and ones left behind in a session's ending), oldest first. */
