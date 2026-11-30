@@ -806,6 +806,7 @@ mod tests {
             status: ToolStatus::Running,
             output: None,
             exit_code: None,
+            changes: Vec::new(),
         };
         let feeds = feeds();
         let (channel, _) = feeds.join("s");
@@ -824,6 +825,7 @@ mod tests {
                         status: ToolStatus::Completed,
                         output: Some("ok".to_owned()),
                         exit_code: Some(0),
+                        changes: None,
                     },
                 );
             }

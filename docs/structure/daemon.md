@@ -284,7 +284,7 @@ which the Linux release archive ships and the website's `install.sh` installs wi
   snapshot of the last release in `contracts/protocol/released/` (`release.json` and that release's schema files),
   unless `GENERATION` is raised. `mod.rs` holds the record, the check and the test on the real files, `norm.rs` reads a
   schema node as the values it accepts, `compare.rs` compares two of them by direction, and `release:version` refreshes
-  the snapshot ([`apps/desktop/scripts/`](../../apps/desktop/scripts/README.md)). `attachments.rs` `AttachmentLimits`, the snapshot's `attachments` field whose presence says the daemon takes attached files. `conversation.rs` the wire types of the live conversation feed (its entries, tool calls and
+  the snapshot ([`apps/desktop/scripts/`](../../apps/desktop/scripts/README.md)). `attachments.rs` `AttachmentLimits`, the snapshot's `attachments` field whose presence says the daemon takes attached files. `conversation.rs` the wire types of the live conversation feed (its entries, tool calls with the changes they make to files, and
   page limits, and `CONVERSATION_REQUEST_TYPES`, the requests a connection serves itself), `interaction.rs` (the wire types of a session's pending prompt, `PendingInteraction` in `Session.interaction`: a permission prompt's choices or an ask-the-user tool's questions, and the `QuestionAnswer` an `answer_interaction` carries). `page_content/` is a report page's
   content: the `Component` tree a session pushes with `show_page` and the `Submission` a form on it comes back with.
   `kinds.rs` holds every kind with the JSON Schema `show_page` enforces and `page_guide` hands out, `check.rs` is the
@@ -1028,7 +1028,11 @@ another process, `/proc/<pid>/exe`, on Linux alone; `image_source`, for the
   The records module also holds conversation and history reading, `feed/` (the live conversation feed read from the records: `mod.rs` the `FeedReader`
   trait each provider implements to read its lines as `protocol::ConversationEntry`s (`RecordStore::feed_reader`, `reader_for`),
   `FeedOut`, the entries as they stand with what every provider shares (user or Octoboard's message, turn count, todo
-  list, tool results matched to their calls, cutting what is too long), and paging; `follow.rs` the `Follower` that reads a
+  list, tool results matched to their calls, cutting what is too long), and paging; `changes.rs` a tool call's change to a
+  file as the hunks of a unified diff (`FileChange` and `Hunk`, built from the shapes agents give a change in: a replaced
+  text, a whole file written or deleted, a unified diff; `published` cuts them to the feed's 64 KiB budget as
+  `protocol::ToolFileChange`; which tools change which file is each provider's to say; the feed fixtures' provenance is
+  in `testdata/record-captures.md`); `follow.rs` the `Follower` that reads a
   conversation's earlier stretches whole once and its head and companion file (`RecordStore::feed_companion`) again as
   they grow; holds no knowledge of an agent's formats), and `watch/` (the poll mechanism every record watch runs on, `back_at_prompt`,
   putting a session back at its prompt after a watch finding, and for a failure a watch found in the record
@@ -1119,7 +1123,8 @@ another process, `/proc/<pid>/exe`, on Linux alone; `image_source`, for the
   program in place of the package's shim),
   `user_json.rs` the reading of JSON a user wrote for an agent as that agent's CLI reads it (`parse`, `strict_text`, and
   `Takes`, the four things an agent may take beyond JSON; tests in `user_json/tests.rs`), `patch.rs` the files a
-  `*** Begin Patch` patch names (`patch_targets`, for the cross-project guard of the providers whose edits come as one)
+  `*** Begin Patch` patch names (`patch_targets`, for the cross-project guard of the providers whose edits come as one) and
+  the change it makes to each (`patch_changes`, for the feed)
   (`codex/claude_mcp.rs` only translates a compatibility source's MCP servers into Codex's launch overrides). The
   instruction file, tool-name prefix, ask-question tool and detection markers are read from the descriptors by
   `session_tools/`, `coordinator/console_workdir.rs` and `agents/detect.rs`.
@@ -1298,7 +1303,8 @@ them is `docs/README.md`, "Coding conventions".
 - A new provider's live conversation feed: a `FeedReader` in `src/adapter/<id>/feed.rs`, returned by its `RecordStore::feed_reader` (and
   `feed_companion` when the agent writes what it is still producing to a file beside the record); the generic code in
   `src/records/feed/`, `src/state/conversation_feeds.rs` and `src/coordinator/conversation_feed.rs` never branches on the
-  agent. A new kind of entry is a type in `src/protocol/conversation.rs`.
+  agent. A new kind of entry is a type in `src/protocol/conversation.rs`. Which of an agent's tools changes which file, and
+  in which of the shapes `src/records/feed/changes.rs` builds a `FileChange` from, is the provider's feed reader to say.
 - A provider's reading of its prompts to the user (permission prompts, ask-the-user questions), and the keys that answer them: an `InteractionReader` in `src/adapter/<id>/interaction.rs`, returned by `AgentProvider::interactions` and enabled by the descriptor's `Capabilities::interactions`; the publishing, the answer's checks and the key pressing in `src/session/interaction/` never branch on the agent. Likewise images in a message and slash commands: the descriptor's `message_images` and `slash_commands`, with the box and completion readings in the provider's `ScreenReader`; the writing is `src/session/composer.rs`.
 - A change to what Octoboard's memory holds or how an entry is checked: `src/coordinator/memory.rs` (the rules and the
   operations every caller shares), its rows in `src/store/memory.rs` and its wire types in `src/protocol/memory.rs`; the

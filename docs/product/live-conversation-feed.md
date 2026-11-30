@@ -74,12 +74,35 @@ A tool call entry carries:
 - the agent's **input** to the call, with each string longer than 16 KiB cut, and a mark when one was;
 - the **files the call changed**, each spelled as the agent spelled it — not checked, and possibly relative to the
   session's working directory — and none for a call that changed no file;
+- where the call proposes a change to a file and the agent's provider can read it, the **change to each file** (see
+  "The change a call proposes" below);
 - a **status**: running, completed, failed, or declined for a call that was not allowed to run (the user or a permission
   rule declined it);
 - once the call has ended, its **output**, cut to its first and last 8 KiB when longer, with a mark when it was, and a
   command's **exit code** where the record gives one.
 
 When the result comes, the client is sent the whole entry again, its status and output filled in.
+
+#### The change a call proposes
+
+The change is the same in shape whichever agent made the call: for each file, in the order the call names the files,
+the file as the agent spells it (as in the files the call changed) and its change as the hunks of a unified diff with
+no file headers — `@@ -a,b +c,d @@` lines, each followed by its lines marked ` `, `-` or `+`, and
+`\ No newline at end of file` markers.
+
+- **It is read from the call and, once the call has one, from its result**, which may replace what the call alone gave
+  (a file's whole new content, say, by the patch the result records).
+- **Line numbers** are the file's where the agent's record gives them. Where it does not, each text the call changes
+  (a replaced text, a patch's chunk) is numbered as starting at line 1.
+- **A declined or failed call keeps the change it proposed**, which may not have been made: a file can be in the change
+  and not among the files the call changed.
+- **The changes of one call take at most 64 KiB together.** A hunk past that is cut at a line, its counts made to match
+  what it keeps, or to its header alone where not even one line fits; that file and every file after it are marked
+  cut, the later ones listed with no hunks.
+- **Which calls carry one**: Claude Code's Edit, MultiEdit and Write; Codex's file change items and `apply_patch`; Grok
+  Build's `search_replace` and `write`; GitHub Copilot CLI's `create`, `edit` and `apply_patch`; Qwen Code's `edit` and
+  `write_file`; Pi's `write` and `edit`; Antigravity CLI's `write_file` (not one that appends) and `edit_file`.
+  OpenCode's calls carry none, nor does any other tool's call.
 
 ## Pages
 

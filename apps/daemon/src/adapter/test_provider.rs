@@ -710,6 +710,7 @@ impl FeedReader for TestReader {
                     status: ToolStatus::Running,
                     output: None,
                     exit_code: None,
+                    changes: Vec::new(),
                 },
                 None,
             );
@@ -720,6 +721,7 @@ impl FeedReader for TestReader {
                     status: ToolStatus::Completed,
                     output: line["output"].as_str().map(str::to_owned),
                     exit_code: None,
+                    changes: None,
                 },
             );
         } else if let Some(len) = line["truncate"].as_u64() {

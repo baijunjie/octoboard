@@ -21,7 +21,9 @@ use super::conversation::{call_entry, entries};
 use super::records::GrokRecords;
 use crate::protocol::{ToolCategory, ToolStatus};
 use crate::records::conversation::{joined_text, text_of, Entry};
-use crate::records::feed::{at_of, FeedOut, FeedReader, Pending, ToolCall, ToolOutcome};
+use crate::records::feed::{
+    at_of, FeedOut, FeedReader, FileChange, Pending, ToolCall, ToolOutcome,
+};
 use crate::records::RecordStore;
 
 /// The model call an `agent_message_chunk` belongs to: `_meta.promptId` and `_meta.streamStartMs`.
@@ -206,6 +208,7 @@ impl GrokFeedReader {
                 status,
                 output,
                 exit_code,
+                changes: None,
             },
         );
     }
@@ -253,6 +256,7 @@ impl GrokFeedReader {
                         status: ToolStatus::Failed,
                         output: None,
                         exit_code: None,
+                        changes: None,
                     },
                 );
                 self.end(&id);
@@ -292,6 +296,7 @@ impl GrokFeedReader {
                 status: ToolStatus::Running,
                 output: None,
                 exit_code: None,
+                changes: Vec::new(),
             },
             ended: false,
         });
@@ -315,6 +320,7 @@ impl GrokFeedReader {
             .filter(|title| !title.is_empty());
         entry.call.title = derived.or(title);
         entry.call.paths = paths;
+        entry.call.changes = changes_of(&entry.call.name, &entry.call.input);
     }
 
     /// Nothing is pending: the turn ended, or was cancelled.
@@ -346,7 +352,7 @@ impl GrokFeedReader {
             let entry = &self.calls[id];
             if !entry.ended && !self.recorded_calls.contains(id) && entry.call.name != "todo_write"
             {
-                pending.push(Pending::ToolCall(entry.call.clone()));
+                pending.push(Pending::ToolCall(Box::new(entry.call.clone())));
             }
         }
         out.set_pending(pending);
@@ -356,6 +362,7 @@ impl GrokFeedReader {
 /// A call of the record: its tool by name, with the arguments the model gave it.
 fn tool_call(call_id: String, name: &str, input: Value) -> ToolCall {
     let (category, derived, paths) = describe(name, &input);
+    let changes = changes_of(name, &input);
     ToolCall {
         call_id,
         name: name.to_owned(),
@@ -366,6 +373,7 @@ fn tool_call(call_id: String, name: &str, input: Value) -> ToolCall {
         status: ToolStatus::Running,
         output: None,
         exit_code: None,
+        changes,
     }
 }
 
@@ -402,6 +410,25 @@ fn describe(name: &str, input: &Value) -> (ToolCategory, Option<String>, Vec<Str
         }
         _ => (ToolCategory::Other, None, Vec::new()),
     }
+}
+
+/// The change a call of tool `name` with `input` asks for: `search_replace`'s replaced text, or
+/// the whole file `write` writes.
+fn changes_of(name: &str, input: &Value) -> Vec<FileChange> {
+    // The texts as written: a replacement may be empty, and its spaces count.
+    let field = |key: &str| input.get(key).and_then(Value::as_str);
+    let Some(path) = text_of(input, "file_path") else {
+        return Vec::new();
+    };
+    let change = match name {
+        "search_replace" => match (field("old_string"), field("new_string")) {
+            (Some(old), Some(new)) => FileChange::replaced(&path, old, new),
+            _ => None,
+        },
+        "write" => field("content").and_then(|content| FileChange::written(&path, content)),
+        _ => None,
+    };
+    change.into_iter().collect()
 }
 
 /// What the feed makes of a call a hook reports, which names an MCP tool by itself
@@ -444,6 +471,7 @@ fn exit_code(output: &str) -> Option<i64> {
 mod tests {
     use super::*;
     use crate::protocol::ConversationBody;
+    use crate::records::feed::changes::published_patches;
 
     const RECORD: &str = include_str!("../../../testdata/feed_grok_1.0.89_chat_history.jsonl");
     const UPDATES: &str = include_str!("../../../testdata/feed_grok_1.0.89_updates.jsonl");
@@ -1039,5 +1067,38 @@ mod tests {
         assert_eq!(shown, ["a:pending", "b:completed"]);
         assert!(bodies.iter().all(|entry| !matches!(&entry.body,
             ConversationBody::ToolCall(call) if call.name == "todo_write")));
+    }
+
+    /// `search_replace` carries its replaced text and `write` the whole file, from the call's
+    /// arguments; other tools carry none.
+    #[test]
+    fn file_tools_carry_the_change_their_arguments_ask_for() {
+        let edit = tool_call(
+            "e".to_owned(),
+            "search_replace",
+            serde_json::json!({"file_path": "src/a.rs", "old_string": "a\nb", "new_string": "a\nc"}),
+        );
+        assert_eq!(
+            published_patches(edit.changes),
+            [(
+                "src/a.rs".to_owned(),
+                "@@ -1,2 +1,2 @@\n a\n-b\n+c\n".to_owned()
+            )]
+        );
+        let write = tool_call(
+            "w".to_owned(),
+            "write",
+            serde_json::json!({"file_path": "src/n.rs", "content": "x"}),
+        );
+        assert_eq!(
+            published_patches(write.changes),
+            [("src/n.rs".to_owned(), "@@ -0,0 +1,1 @@\n+x\n".to_owned())]
+        );
+        let read = tool_call(
+            "r".to_owned(),
+            "read_file",
+            serde_json::json!({"target_file": "src/a.rs"}),
+        );
+        assert!(read.changes.is_empty());
     }
 }

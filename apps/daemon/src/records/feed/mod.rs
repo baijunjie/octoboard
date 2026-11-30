@@ -7,6 +7,7 @@
 //! The entries are held only while someone follows the session; nothing is stored, and the
 //! record collector (`records::collector`) keeps no conversation content of its own.
 
+pub mod changes;
 pub mod follow;
 
 use std::collections::{BTreeSet, HashMap};
@@ -23,6 +24,7 @@ use crate::protocol::{
 };
 pub(crate) use crate::records::conversation::at_of;
 use crate::records::conversation::{Entry, Todo};
+pub use changes::{FileChange, Hunk};
 
 /// The longest string of a tool call's input published whole, in bytes.
 pub const INPUT_STRING_LIMIT: usize = 16 * 1024;
@@ -38,6 +40,8 @@ pub struct ToolCall {
     pub title: Option<String>,
     pub input: Value,
     pub paths: Vec<String>,
+    /// The change the call makes to each file, as far as the provider can read it from the call.
+    pub changes: Vec<FileChange>,
     /// [`ToolStatus::Running`] unless the line that holds the call also says how it ended.
     pub status: ToolStatus,
     pub output: Option<String>,
@@ -50,13 +54,17 @@ pub struct ToolOutcome {
     pub status: ToolStatus,
     pub output: Option<String>,
     pub exit_code: Option<i64>,
+    /// The change the call made to each file as its result gives it, which replaces the one read
+    /// from the call; none to keep that one.
+    pub changes: Option<Vec<FileChange>>,
 }
 
 /// Something the agent is still producing, which the record does not hold yet.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Pending {
     Assistant(String),
-    ToolCall(ToolCall),
+    /// Boxed since it is far larger than the text.
+    ToolCall(Box<ToolCall>),
 }
 
 /// How one provider's record reads as feed entries: a reader is made for one pass over a
@@ -233,7 +241,7 @@ impl FeedOut {
     /// A tool call. A second call with the same id replaces the first in place.
     pub fn tool_call(&mut self, call: ToolCall, at: Option<i64>) {
         let id = call.call_id.clone();
-        let body = ConversationBody::ToolCall(published(call));
+        let body = ConversationBody::ToolCall(Box::new(published(call)));
         if let Some(&index) = self.calls.get(&id) {
             self.entries[index].body = body;
             self.mark_updated(index);
@@ -257,6 +265,9 @@ impl FeedOut {
         }
         if outcome.exit_code.is_some() {
             call.exit_code = outcome.exit_code;
+        }
+        if let Some(changes) = outcome.changes {
+            call.changes = changes::published(changes);
         }
         self.mark_updated(index);
     }
@@ -316,7 +327,9 @@ impl FeedOut {
                             text: text.to_owned(),
                         }
                     }
-                    Pending::ToolCall(call) => ConversationBody::ToolCall(published(call)),
+                    Pending::ToolCall(call) => {
+                        ConversationBody::ToolCall(Box::new(published(*call)))
+                    }
                 };
                 Some(PendingEntry {
                     turn: self.turn,
@@ -409,6 +422,7 @@ fn published(call: ToolCall) -> ToolCallEntry {
         input,
         input_truncated,
         paths: call.paths,
+        changes: changes::published(call.changes),
         status: call.status,
         output,
         output_truncated,

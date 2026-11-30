@@ -12690,6 +12690,13 @@
           },
           "description": "The files the call changed, each as the agent spells it: not checked, and possibly relative\nto the session's working directory. Empty for a call that changed none."
         },
+        "changes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ToolFileChange"
+          },
+          "description": "The change the call proposes to each file, as the agent's provider reads it from the call\nand its result, in the order the call names the files. A declined or failed call keeps the\nchange it proposed, which may not have been made. Left out for a call that proposes no\nchange to a file, and for one whose change the provider cannot read."
+        },
         "status": {
           "$ref": "#/$defs/ToolStatus"
         },
@@ -12762,6 +12769,28 @@
         }
       ],
       "description": "What kind of thing a tool call does, whichever agent made it. A value a client does not know\nreads as `other`."
+    },
+    "ToolFileChange": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "The file, as the agent spells it: not checked, and possibly relative to the session's\nworking directory."
+        },
+        "patch": {
+          "type": "string",
+          "description": "The change as the hunks of a unified diff (`@@ -a,b +c,d @@` lines, each followed by its\nlines marked ` `, `-` or `+`), with no file headers. Line numbers are the file's where the\nagent's record gives them; where it does not, each text the call changes (a replaced text,\na patch's chunk) is numbered as starting at line 1. A hunk cut to the budget keeps at least\nits header; empty when the budget ran out before this file."
+        },
+        "truncated": {
+          "type": "boolean",
+          "description": "Whether hunks or lines of `patch` were cut."
+        }
+      },
+      "required": [
+        "path",
+        "patch"
+      ],
+      "description": "The change a tool call makes to one file."
     },
     "ToolStatus": {
       "oneOf": [

@@ -16,7 +16,7 @@ use serde_json::Value;
 
 use crate::protocol::{ToolCategory, ToolStatus};
 use crate::records::conversation::text_of;
-use crate::records::feed::{at_of, FeedOut, FeedReader, ToolCall, ToolOutcome};
+use crate::records::feed::{at_of, FeedOut, FeedReader, FileChange, Hunk, ToolCall, ToolOutcome};
 
 use super::conversation::{assistant_blocks, flagged, todo_items, user_message, user_text};
 
@@ -122,6 +122,17 @@ fn read_user(line: &Value, prompt: Option<String>, at: Option<i64>, out: &mut Fe
         .get("toolDenialKind")
         .and_then(Value::as_str)
         .is_some_and(|kind| DECLINED.contains(&kind));
+    let results = content
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|block| block.get("type").and_then(Value::as_str) == Some("tool_result"))
+        .count();
+    // The line's `toolUseResult` belongs to its one result; a line of several says nothing of
+    // which is whose.
+    let changed = (results == 1)
+        .then(|| line.get("toolUseResult").and_then(result_changes))
+        .flatten();
     for block in content.as_array().into_iter().flatten() {
         if block.get("type").and_then(Value::as_str) != Some("tool_result") {
             continue;
@@ -143,9 +154,91 @@ fn read_user(line: &Value, prompt: Option<String>, at: Option<i64>, out: &mut Fe
                 status,
                 output,
                 exit_code: None,
+                changes: changed.clone(),
             },
         );
     }
+}
+
+/// The change a file tool's result (`toolUseResult`) says it made: its `structuredPatch` hunks,
+/// or for a file it created, the content written. None for a result that says neither.
+fn result_changes(result: &Value) -> Option<Vec<FileChange>> {
+    let path = text_of(result, "filePath")?;
+    let hunks: Vec<Hunk> = result
+        .get("structuredPatch")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(structured_hunk)
+        .collect();
+    if !hunks.is_empty() {
+        return Some(vec![FileChange { path, hunks }]);
+    }
+    if result.get("type").and_then(Value::as_str) == Some("create") {
+        let content = result.get("content").and_then(Value::as_str)?;
+        return Some(FileChange::written(&path, content).into_iter().collect());
+    }
+    None
+}
+
+/// One hunk of a `structuredPatch`: where it starts in each file and its marked lines.
+fn structured_hunk(hunk: &Value) -> Option<Hunk> {
+    let number = |key| {
+        hunk.get(key)
+            .and_then(Value::as_u64)
+            .and_then(|n| usize::try_from(n).ok())
+    };
+    let lines: Vec<String> = hunk
+        .get("lines")?
+        .as_array()?
+        .iter()
+        .filter_map(Value::as_str)
+        .map(str::to_owned)
+        .collect();
+    if lines.is_empty() {
+        return None;
+    }
+    Some(Hunk::of_lines(
+        number("oldStart")?,
+        number("newStart")?,
+        "",
+        lines,
+    ))
+}
+
+/// The change a file tool's input asks for: an `Edit`'s replaced text, each of a `MultiEdit`'s,
+/// or the whole file a `Write` writes. Line numbers are counted within the text until the result
+/// gives the file's own.
+fn call_changes(name: &str, input: &Value) -> Vec<FileChange> {
+    let Some(path) = text_of(input, "file_path") else {
+        return Vec::new();
+    };
+    let str_of =
+        |value: &Value, key: &str| value.get(key).and_then(Value::as_str).map(str::to_owned);
+    let change = match name {
+        "Edit" => match (str_of(input, "old_string"), str_of(input, "new_string")) {
+            (Some(old), Some(new)) => FileChange::replaced(&path, &old, &new),
+            _ => None,
+        },
+        "MultiEdit" => {
+            let pairs: Vec<(String, String)> = input
+                .get("edits")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(|edit| Some((str_of(edit, "old_string")?, str_of(edit, "new_string")?)))
+                .collect();
+            FileChange::replaced_each(
+                &path,
+                pairs.iter().map(|(old, new)| (old.as_str(), new.as_str())),
+            )
+        }
+        "Write" => {
+            str_of(input, "content").and_then(|content| FileChange::written(&path, &content))
+        }
+        _ => None,
+    };
+    change.into_iter().collect()
 }
 
 /// A tool result's content as text: the string it is, or its blocks joined, one a line: text as
@@ -200,6 +293,7 @@ fn read_tool_use(block: &Value, at: Option<i64>, out: &mut FeedOut) {
         return;
     }
     let (category, title, paths) = describe(name, &input);
+    let changes = call_changes(name, &input);
     out.tool_call(
         ToolCall {
             call_id: id.to_owned(),
@@ -211,6 +305,7 @@ fn read_tool_use(block: &Value, at: Option<i64>, out: &mut FeedOut) {
             status: ToolStatus::Running,
             output: None,
             exit_code: None,
+            changes,
         },
         at,
     );
@@ -308,7 +403,7 @@ mod tests {
         out.entries()
             .iter()
             .find_map(|entry| match &entry.body {
-                ConversationBody::ToolCall(call) if call.call_id == id => Some(call.clone()),
+                ConversationBody::ToolCall(call) if call.call_id == id => Some((**call).clone()),
                 _ => None,
             })
             .unwrap()
@@ -900,5 +995,131 @@ mod tests {
         assert!(!changes.replaced);
         assert_eq!(changes.appended.len(), 1);
         assert_eq!(out.len(), 4);
+    }
+
+    fn tool_use(id: &str, name: &str, input: Value) -> Value {
+        json!({"type": "tool_use", "id": id, "name": name, "input": input})
+    }
+
+    fn result_line(uuid: &str, parent: &str, id: &str, tool_use_result: Value) -> Value {
+        json!({"type": "user", "uuid": uuid, "parentUuid": parent,
+               "message": {"content": [{"type": "tool_result", "tool_use_id": id,
+                                         "content": "ok"}]},
+               "toolUseResult": tool_use_result})
+    }
+
+    fn patches(out: &FeedOut, id: &str) -> Vec<(String, String)> {
+        call(out, id)
+            .changes
+            .into_iter()
+            .map(|change| (change.path, change.patch))
+            .collect()
+    }
+
+    /// `Edit`, `MultiEdit` and `Write` carry the change their input asks for, numbered within the
+    /// text; a tool that changes no file carries none.
+    #[test]
+    fn file_tools_carry_the_change_their_input_asks_for() {
+        let out = read(&[
+            user_line("u1", None, json!("go")),
+            assistant_line(
+                "a1",
+                "u1",
+                tool_use(
+                    "edit",
+                    "Edit",
+                    json!({"file_path": "/w/a.rs", "old_string": "x", "new_string": ""}),
+                ),
+            ),
+            assistant_line(
+                "a2",
+                "a1",
+                tool_use(
+                    "multi",
+                    "MultiEdit",
+                    json!({"file_path": "/w/b.rs", "edits": [
+                        {"old_string": "a", "new_string": "b"},
+                        {"old_string": "c", "new_string": "d"}]}),
+                ),
+            ),
+            assistant_line(
+                "a3",
+                "a2",
+                tool_use(
+                    "write",
+                    "Write",
+                    json!({"file_path": "/w/new.txt", "content": "  one\ntwo\n"}),
+                ),
+            ),
+            assistant_line(
+                "a4",
+                "a3",
+                tool_use("bash", "Bash", json!({"command": "ls"})),
+            ),
+        ]);
+        assert_eq!(
+            patches(&out, "edit"),
+            [("/w/a.rs".to_owned(), "@@ -1,1 +0,0 @@\n-x\n".to_owned())]
+        );
+        assert_eq!(
+            patches(&out, "multi"),
+            [(
+                "/w/b.rs".to_owned(),
+                "@@ -1,1 +1,1 @@\n-a\n+b\n@@ -1,1 +1,1 @@\n-c\n+d\n".to_owned()
+            )]
+        );
+        assert_eq!(
+            patches(&out, "write"),
+            [(
+                "/w/new.txt".to_owned(),
+                "@@ -0,0 +1,2 @@\n+  one\n+two\n".to_owned()
+            )]
+        );
+        assert!(call(&out, "bash").changes.is_empty());
+    }
+
+    /// A real `Write` of a new file and `Edit` (Claude Code 2.1.332,
+    /// `testdata/feed_claude_2.1.332_file_tools.jsonl`): the `Write`'s `create` result gives the
+    /// content it wrote, the `Edit`'s `structuredPatch` the file's own hunk, and the `Read` before
+    /// them no change.
+    #[test]
+    fn a_captured_write_and_edit_carry_the_change_their_results_give() {
+        const FILE_TOOLS: &str =
+            include_str!("../../../testdata/feed_claude_2.1.332_file_tools.jsonl");
+        let lines: Vec<Value> = FILE_TOOLS
+            .lines()
+            .map(|line| serde_json::from_str(line).unwrap())
+            .collect();
+        let out = read(&lines);
+        assert_eq!(
+            patches(&out, "toolu_probe0002"),
+            [(
+                "/work/project/new.txt".to_owned(),
+                "@@ -0,0 +1,2 @@\n+alpha\n+beta\n".to_owned()
+            )]
+        );
+        assert_eq!(
+            patches(&out, "toolu_probe0003"),
+            [(
+                "/work/project/seed.txt".to_owned(),
+                "@@ -1,4 +1,4 @@\n zero\n-one\n+uno\n two\n three\n".to_owned()
+            )]
+        );
+        assert!(call(&out, "toolu_probe0001").changes.is_empty());
+    }
+
+    /// A result that gives no change (an error) keeps the change the input asked for.
+    #[test]
+    fn a_result_without_a_change_keeps_the_inputs() {
+        let edit = json!({"file_path": "/w/a.rs", "old_string": "x", "new_string": "y"});
+        let out = read(&[
+            user_line("u1", None, json!("go")),
+            assistant_line("a1", "u1", tool_use("again", "Edit", edit)),
+            result_line("r1", "a1", "again", json!("Error: file changed")),
+        ]);
+        assert_eq!(
+            patches(&out, "again"),
+            [("/w/a.rs".to_owned(), "@@ -1,1 +1,1 @@\n-x\n+y\n".to_owned())]
+        );
     }
 }

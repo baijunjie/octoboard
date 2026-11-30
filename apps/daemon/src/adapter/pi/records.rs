@@ -12,7 +12,7 @@ use crate::providers::pi::LAYOUT;
 use crate::records::branch::{Branching, Link};
 use crate::records::context::Context;
 use crate::records::conversation::{at_of, text_of, Entry};
-use crate::records::feed::{EntriesReader, FeedOut, FeedReader, ToolCall, ToolOutcome};
+use crate::records::feed::{EntriesReader, FeedOut, FeedReader, FileChange, ToolCall, ToolOutcome};
 use crate::records::observed::Observed;
 use crate::records::RecordStore;
 
@@ -301,6 +301,7 @@ impl FeedReader for PiFeed {
                             status,
                             output: (!output.is_empty()).then_some(output),
                             exit_code: message["details"]["exitCode"].as_i64(),
+                            changes: None,
                         },
                     );
                 }
@@ -330,7 +331,34 @@ fn tool_call(block: &Value) -> Option<ToolCall> {
         status: ToolStatus::Running,
         output: None,
         exit_code: None,
+        changes: tool_changes(name, &block["arguments"]),
     })
+}
+
+/// The change a file tool's arguments ask for: the whole file `write` writes, or each text
+/// `edit` replaces (`edits`, or a single `oldText` and `newText` pair).
+fn tool_changes(name: &str, input: &Value) -> Vec<FileChange> {
+    // The texts as written: a replacement may be empty, and its spaces count.
+    let raw = |value: &Value, key: &str| value.get(key).and_then(Value::as_str).map(str::to_owned);
+    let Some(path) = text_of(input, "path") else {
+        return Vec::new();
+    };
+    let change = match name {
+        "write" => raw(input, "content").and_then(|content| FileChange::written(&path, &content)),
+        "edit" => {
+            let pair = |edit: &Value| Some((raw(edit, "oldText")?, raw(edit, "newText")?));
+            let pairs: Vec<(String, String)> = match input.get("edits").and_then(Value::as_array) {
+                Some(edits) => edits.iter().filter_map(pair).collect(),
+                None => pair(input).into_iter().collect(),
+            };
+            FileChange::replaced_each(
+                &path,
+                pairs.iter().map(|(old, new)| (old.as_str(), new.as_str())),
+            )
+        }
+        _ => None,
+    };
+    change.into_iter().collect()
 }
 
 #[cfg(test)]
@@ -338,6 +366,7 @@ mod tests {
     use super::*;
     use crate::protocol::ConversationBody;
     use crate::records::conversation::{read_stretches, Speaker};
+    use crate::records::feed::changes::published_patches;
     use crate::records::feed::follow::Follower;
     use crate::records::Stretch;
     use crate::test_support::ScratchDir;
@@ -678,5 +707,52 @@ mod tests {
         .unwrap();
         assert_eq!(context.context(&PiRecords).flatten().unwrap().tokens, 179);
         assert_eq!(observed.model.as_deref(), Some("probe/sample"));
+    }
+
+    /// `write` carries the file it writes and `edit` each text it replaces, from `edits` or a
+    /// single pair.
+    #[test]
+    fn file_tools_carry_the_change_their_arguments_ask_for() {
+        let call = |name: &str, arguments: Value| {
+            tool_call(
+                &serde_json::json!({"type": "toolCall", "id": "c", "name": name,
+                                          "arguments": arguments}),
+            )
+            .unwrap()
+        };
+        let write = call(
+            "write",
+            serde_json::json!({"path": "note.txt", "content": "a\nb"}),
+        );
+        assert_eq!(
+            published_patches(write.changes),
+            [(
+                "note.txt".to_owned(),
+                "@@ -0,0 +1,2 @@\n+a\n+b\n".to_owned()
+            )]
+        );
+        let edits = call(
+            "edit",
+            serde_json::json!({"path": "x.txt", "edits": [
+                {"oldText": "a", "newText": "b"}, {"oldText": "c", "newText": "d"}]}),
+        );
+        assert_eq!(
+            published_patches(edits.changes),
+            [(
+                "x.txt".to_owned(),
+                "@@ -1,1 +1,1 @@\n-a\n+b\n@@ -1,1 +1,1 @@\n-c\n+d\n".to_owned()
+            )]
+        );
+        let single = call(
+            "edit",
+            serde_json::json!({"path": "x.txt", "oldText": "a", "newText": "b"}),
+        );
+        assert_eq!(
+            published_patches(single.changes),
+            [("x.txt".to_owned(), "@@ -1,1 +1,1 @@\n-a\n+b\n".to_owned())]
+        );
+        assert!(call("read", serde_json::json!({"path": "x.txt"}))
+            .changes
+            .is_empty());
     }
 }

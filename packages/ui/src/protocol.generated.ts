@@ -8485,6 +8485,13 @@ export type ToolCallEntry = {
    * to the session's working directory. Empty for a call that changed none.
    */
   paths: Array<string>,
+  /**
+   * The change the call proposes to each file, as the agent's provider reads it from the call
+   * and its result, in the order the call names the files. A declined or failed call keeps the
+   * change it proposed, which may not have been made. Left out for a call that proposes no
+   * change to a file, and for one whose change the provider cannot read.
+   */
+  changes?: Array<ToolFileChange>,
   status: Received<ToolStatus>,
   /**
    * What the call gave back, its first and last 8 KiB when it is longer.
@@ -8505,6 +8512,29 @@ export type ToolCallEntry = {
  * reads as `other`.
  */
 export type ToolCategory = "command" | "file_edit" | "file_read" | "search" | "web" | "mcp" | "subagent" | "other";
+
+/**
+ * The change a tool call makes to one file.
+ */
+export type ToolFileChange = {
+  /**
+   * The file, as the agent spells it: not checked, and possibly relative to the session's
+   * working directory.
+   */
+  path: string,
+  /**
+   * The change as the hunks of a unified diff (`@@ -a,b +c,d @@` lines, each followed by its
+   * lines marked ` `, `-` or `+`), with no file headers. Line numbers are the file's where the
+   * agent's record gives them; where it does not, each text the call changes (a replaced text,
+   * a patch's chunk) is numbered as starting at line 1. A hunk cut to the budget keeps at least
+   * its header; empty when the budget ran out before this file.
+   */
+  patch: string,
+  /**
+   * Whether hunks or lines of `patch` were cut.
+   */
+  truncated?: boolean,
+};
 
 /**
  * Where a tool call stands. A value a client does not know reads as `running`: a later daemon of

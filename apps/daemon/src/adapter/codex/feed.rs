@@ -31,9 +31,10 @@ use std::collections::HashSet;
 
 use serde_json::{json, Value};
 
+use crate::adapter::patch::patch_changes;
 use crate::protocol::{ToolCategory, ToolStatus};
 use crate::records::conversation::{joined_text, text_of, Entry};
-use crate::records::feed::{at_of, FeedOut, FeedReader, ToolCall, ToolOutcome};
+use crate::records::feed::{at_of, FeedOut, FeedReader, FileChange, ToolCall, ToolOutcome};
 use crate::records::RecordStore;
 
 use super::conversation::{change_paths, entries, patch_paths};
@@ -141,6 +142,7 @@ impl CodexFeedReader {
                     status,
                     output: None,
                     exit_code: None,
+                    changes: None,
                 },
             );
         }
@@ -182,6 +184,10 @@ impl CodexFeedReader {
             }
             _ => (None, Vec::new()),
         };
+        let changes = match name.as_str() {
+            "apply_patch" => input.as_str().map(patch_changes).unwrap_or_default(),
+            _ => Vec::new(),
+        };
         self.calls.insert(call_id.clone());
         self.awaiting.push(call_id.clone());
         out.tool_call(
@@ -195,6 +201,7 @@ impl CodexFeedReader {
                 status: ToolStatus::Running,
                 output: None,
                 exit_code: None,
+                changes,
             },
             at,
         );
@@ -215,6 +222,7 @@ impl CodexFeedReader {
                 status: ToolStatus::Completed,
                 output: payload.get("output").and_then(output_text),
                 exit_code: None,
+                changes: None,
             },
         );
     }
@@ -239,6 +247,7 @@ impl CodexFeedReader {
                     status: status_of(status, item.get("aggregated_output").is_some()),
                     output: text_of(item, "aggregated_output"),
                     exit_code: item.get("exit_code").and_then(Value::as_i64),
+                    changes: Vec::new(),
                 }
             }
             Some("FileChange") => {
@@ -269,6 +278,7 @@ impl CodexFeedReader {
                     status,
                     output: (!output.is_empty()).then_some(output),
                     exit_code: None,
+                    changes: item_changes(item),
                 }
             }
             Some("McpToolCall") => {
@@ -299,6 +309,7 @@ impl CodexFeedReader {
                             .and_then(|error| text_of(error, "message"))
                     }),
                     exit_code: None,
+                    changes: Vec::new(),
                 }
             }
             Some("CollabAgentToolCall") => {
@@ -313,6 +324,7 @@ impl CodexFeedReader {
                     status: status_of(status, true),
                     output: None,
                     exit_code: None,
+                    changes: Vec::new(),
                 }
             }
             Some("ImageView") => ToolCall {
@@ -325,6 +337,7 @@ impl CodexFeedReader {
                 status: ToolStatus::Completed,
                 output: None,
                 exit_code: None,
+                changes: Vec::new(),
             },
             Some("Extension") if item.get("kind").and_then(Value::as_str) == Some("web.search") => {
                 ToolCall {
@@ -337,6 +350,7 @@ impl CodexFeedReader {
                     status: ToolStatus::Completed,
                     output: None,
                     exit_code: None,
+                    changes: Vec::new(),
                 }
             }
             // Reasoning, a subagent's activity and the other extensions (`clock.sleep` is the
@@ -348,6 +362,29 @@ impl CodexFeedReader {
         self.awaiting.retain(|id| *id != call.call_id);
         out.tool_call(call, at);
     }
+}
+
+/// The change a `FileChange` item made to each file of its `changes`, keyed by path: an update's
+/// `unified_diff`, under the path it moved to where it moved, and an added or deleted file's
+/// `content`.
+fn item_changes(item: &Value) -> Vec<FileChange> {
+    let Some(changes) = item.get("changes").and_then(Value::as_object) else {
+        return Vec::new();
+    };
+    changes
+        .iter()
+        .filter_map(|(path, change)| {
+            let raw = |key: &str| change.get(key).and_then(Value::as_str);
+            match change.get("type").and_then(Value::as_str) {
+                Some("add") => FileChange::written(path, raw("content")?),
+                Some("delete") => FileChange::deleted(path, raw("content")?),
+                _ => {
+                    let path = text_of(change, "move_path").unwrap_or_else(|| path.clone());
+                    FileChange::unified(&path, raw("unified_diff")?)
+                }
+            }
+        })
+        .collect()
 }
 
 /// What kind of tool `name` is, as a rollout's `function_call` and `custom_tool_call` items name
@@ -914,6 +951,73 @@ mod tests {
         assert_eq!((b.status, b.paths.is_empty()), (ToolStatus::Failed, true));
         assert_eq!(b.title.as_deref(), Some("2 files"));
         assert_eq!(b.output.as_deref(), Some("no"));
+    }
+
+    fn patches(call: &ToolCallEntry) -> Vec<(&str, &str)> {
+        call.changes
+            .iter()
+            .map(|change| (change.path.as_str(), change.patch.as_str()))
+            .collect()
+    }
+
+    /// A `FileChange` item's update is its unified diff under the path it moves to; a diff with no
+    /// hunk gives no change.
+    #[test]
+    fn a_file_change_items_update_carries_its_diff() {
+        let out = feed(&[
+            r#"{"type":"event_msg","payload":{"type":"item_completed","item":{"type":"FileChange","id":"f","changes":{"/w/a.rs":{"type":"update","unified_diff":"@@ -3,2 +3,2 @@\n ctx\n-old\n+new\n","move_path":"/w/b.rs"},"/w/e.rs":{"type":"update","unified_diff":"Invented text.","move_path":null}},"status":"completed"}}}"#,
+        ]);
+        assert_eq!(
+            patches(call(&out.entries()[0])),
+            [("/w/b.rs", "@@ -3,2 +3,2 @@\n ctx\n-old\n+new\n")]
+        );
+    }
+
+    /// A real `apply_patch` that adds one file and deletes another, run from a code-mode `exec`
+    /// (Codex 0.167.1, `testdata/feed_codex_0.167.1_file_change_add_delete.jsonl`): its
+    /// `FileChange` item gives the added file's content added and the deleted one's removed, and
+    /// the `exec` call around it carries none.
+    #[test]
+    fn a_captured_add_and_delete_carry_their_content() {
+        let out = read("feed_codex_0.167.1_file_change_add_delete.jsonl");
+        let calls: Vec<&ToolCallEntry> = out
+            .entries()
+            .iter()
+            .filter(|entry| matches!(entry.body, ConversationBody::ToolCall(_)))
+            .map(call)
+            .collect();
+        let (exec, change) = (calls[0], calls[1]);
+        assert_eq!(
+            (exec.name.as_str(), change.name.as_str()),
+            ("exec", "apply_patch")
+        );
+        assert!(exec.changes.is_empty());
+        let mut patches = patches(change);
+        patches.sort();
+        assert_eq!(
+            patches,
+            [
+                ("/work/project/doomed.txt", "@@ -1,1 +0,0 @@\n-keep me\n"),
+                ("/work/project/fresh.txt", "@@ -0,0 +1,2 @@\n+red\n+green\n"),
+            ]
+        );
+    }
+
+    /// An `apply_patch` call carries the change its patch makes to each file it adds or updates.
+    #[test]
+    fn an_apply_patch_call_carries_the_change_of_its_patch() {
+        let out = feed(&[
+            r#"{"type":"response_item","payload":{"type":"custom_tool_call","name":"apply_patch","call_id":"p","input":"*** Begin Patch\n*** Add File: n.txt\n+hi\n*** Update File: m.rs\n@@\n-a\n+b\n*** End Patch\n"}}"#,
+        ]);
+        let entry = call(&out.entries()[0]);
+        assert_eq!(entry.paths, ["n.txt", "m.rs"]);
+        assert_eq!(
+            patches(entry),
+            [
+                ("n.txt", "@@ -0,0 +1,1 @@\n+hi\n"),
+                ("m.rs", "@@ -1,1 +1,1 @@\n-a\n+b\n"),
+            ]
+        );
     }
 
     /// A shell wrapper is titled by its script, any other argument vector by its words.

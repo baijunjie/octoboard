@@ -3,10 +3,13 @@
 use serde_json::Value;
 
 use super::records::{edit_paths, is_edit, main_event};
+use crate::adapter::patch::patch_changes;
 use crate::protocol::{ToolCategory, ToolStatus};
 use crate::providers::AgentId;
 use crate::records::conversation::text_of;
-use crate::records::feed::{at_of, EntriesReader, FeedOut, FeedReader, ToolCall, ToolOutcome};
+use crate::records::feed::{
+    at_of, EntriesReader, FeedOut, FeedReader, FileChange, ToolCall, ToolOutcome,
+};
 
 pub(super) struct CopilotFeed;
 
@@ -44,10 +47,10 @@ fn tool_call(data: &Value) -> Option<ToolCall> {
         _ if data.get("mcpServerName").is_some() => ToolCategory::Mcp,
         _ => ToolCategory::Other,
     };
-    let paths = if category == ToolCategory::FileEdit {
-        edit_paths(input)
+    let (paths, changes) = if category == ToolCategory::FileEdit {
+        (edit_paths(input), edit_changes(name, input))
     } else {
-        Vec::new()
+        (Vec::new(), Vec::new())
     };
     Some(ToolCall {
         call_id: text_of(data, "toolCallId")?,
@@ -59,7 +62,30 @@ fn tool_call(data: &Value) -> Option<ToolCall> {
         status: ToolStatus::Running,
         output: None,
         exit_code: None,
+        changes,
     })
+}
+
+/// The change an edit tool's arguments ask for: the whole file `create` writes, the text `edit`
+/// replaces, or the files of `apply_patch`'s patch.
+fn edit_changes(name: &str, input: &Value) -> Vec<FileChange> {
+    if let Value::String(patch) = input {
+        return patch_changes(patch);
+    }
+    // The texts as written: a replacement may be empty, and its spaces count.
+    let field = |key: &str| input.get(key).and_then(Value::as_str);
+    let Some(path) = text_of(input, "path") else {
+        return Vec::new();
+    };
+    let change = match name {
+        "create" => field("file_text").and_then(|text| FileChange::written(&path, text)),
+        "edit" => match (field("old_str"), field("new_str")) {
+            (Some(old), Some(new)) => FileChange::replaced(&path, old, new),
+            _ => None,
+        },
+        _ => None,
+    };
+    change.into_iter().collect()
 }
 
 fn tool_result(data: &Value) -> Option<(&str, ToolOutcome)> {
@@ -78,6 +104,56 @@ fn tool_result(data: &Value) -> Option<(&str, ToolOutcome)> {
             status,
             output,
             exit_code: None,
+            changes: None,
         },
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::records::feed::changes::published_patches;
+
+    fn started(name: &str, arguments: Value) -> ToolCall {
+        tool_call(&serde_json::json!({"toolName": name, "toolCallId": "c", "arguments": arguments}))
+            .unwrap()
+    }
+
+    /// `create` carries the file it writes, `edit` the text it replaces and `apply_patch` the
+    /// files of its patch; other tools carry none.
+    #[test]
+    fn edit_tools_carry_the_change_their_arguments_ask_for() {
+        let create = started(
+            "create",
+            serde_json::json!({"path": "/w/n.txt", "file_text": "x\n"}),
+        );
+        assert_eq!(
+            published_patches(create.changes),
+            [("/w/n.txt".to_owned(), "@@ -0,0 +1,1 @@\n+x\n".to_owned())]
+        );
+        let edit = started(
+            "edit",
+            serde_json::json!({"path": "/w/n.txt", "old_str": "x", "new_str": "y"}),
+        );
+        assert_eq!(
+            published_patches(edit.changes),
+            [(
+                "/w/n.txt".to_owned(),
+                "@@ -1,1 +1,1 @@\n-x\n+y\n".to_owned()
+            )]
+        );
+        let patch = started(
+            "apply_patch",
+            Value::String(
+                "*** Begin Patch\n*** Update File: a.rs\n@@\n-a\n+b\n*** End Patch".into(),
+            ),
+        );
+        assert_eq!(
+            published_patches(patch.changes),
+            [("a.rs".to_owned(), "@@ -1,1 +1,1 @@\n-a\n+b\n".to_owned())]
+        );
+        assert!(started("view", serde_json::json!({"path": "/w/n.txt"}))
+            .changes
+            .is_empty());
+    }
 }

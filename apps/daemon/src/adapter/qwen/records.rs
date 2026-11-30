@@ -21,7 +21,7 @@ use crate::providers::qwen::LAYOUT;
 use crate::records::branch::{Branching, Link};
 use crate::records::context::Context;
 use crate::records::conversation::Entry;
-use crate::records::feed::{at_of, FeedOut, FeedReader, ToolCall, ToolOutcome};
+use crate::records::feed::{at_of, FeedOut, FeedReader, FileChange, ToolCall, ToolOutcome};
 use crate::records::observed::Observed;
 use crate::records::store::{newest_existing, transcript_path_hint};
 
@@ -277,7 +277,37 @@ fn describe_call(call: &Value) -> Option<ToolCall> {
         status: ToolStatus::Running,
         output: None,
         exit_code: None,
+        changes: call_changes(name, input),
     })
+}
+
+/// The change a file tool's arguments ask for: the text `edit` replaces, or the whole file
+/// `write_file` writes, numbered within the text until the result gives the file's diff.
+fn call_changes(name: &str, input: &Value) -> Vec<FileChange> {
+    // The texts as written: a replacement may be empty, and its spaces count.
+    let field = |key: &str| input.get(key).and_then(Value::as_str);
+    let Some(path) = field("file_path").filter(|path| !path.trim().is_empty()) else {
+        return Vec::new();
+    };
+    let change = match name {
+        "edit" => match (field("old_string"), field("new_string")) {
+            (Some(old), Some(new)) => FileChange::replaced(path, old, new),
+            _ => None,
+        },
+        "write_file" => field("content").and_then(|content| FileChange::written(path, content)),
+        _ => None,
+    };
+    change.into_iter().collect()
+}
+
+/// The change a file tool's result shows (`resultDisplay.fileDiff`, a unified diff with the
+/// file's own line numbers), under the file it names.
+fn result_changes(display: &Value) -> Option<Vec<FileChange>> {
+    let diff = display["fileDiff"].as_str()?;
+    let path = display["filePath"]
+        .as_str()
+        .or_else(|| display["fileName"].as_str())?;
+    FileChange::unified(path, diff).map(|change| vec![change])
 }
 
 fn tool_result(line: &Value) -> Option<(&str, ToolOutcome)> {
@@ -298,6 +328,7 @@ fn tool_result(line: &Value) -> Option<(&str, ToolOutcome)> {
                 .or_else(|| result["resultDisplay"]["fileDiff"].as_str())
                 .map(str::to_owned),
             exit_code: None,
+            changes: result_changes(&result["resultDisplay"]),
         },
     ))
 }
@@ -341,6 +372,7 @@ mod tests {
     use super::*;
     use crate::adapter::provider;
     use crate::protocol::{AgentId, Session, SessionStatus};
+    use crate::records::feed::changes::published_patches;
     use crate::session::title_interrupt::{polls_settled, with_settle_held, without_settle};
     use crate::state::TurnClose;
     use crate::test_support::{
@@ -983,5 +1015,47 @@ mod tests {
                 "{name}"
             );
         }
+    }
+
+    /// `edit` and `write_file` carry the change their arguments ask for, and the result's
+    /// `fileDiff` replaces it with the file's own diff.
+    #[test]
+    fn file_tools_carry_their_change_and_the_result_gives_the_files_own() {
+        let edit = describe_call(&serde_json::json!({"id": "e", "name": "edit",
+            "args": {"file_path": "/p/a.txt", "old_string": "x", "new_string": "y"}}))
+        .unwrap();
+        assert_eq!(
+            published_patches(edit.changes),
+            [(
+                "/p/a.txt".to_owned(),
+                "@@ -1,1 +1,1 @@\n-x\n+y\n".to_owned()
+            )]
+        );
+        let write = describe_call(&serde_json::json!({"id": "w", "name": "write_file",
+            "args": {"file_path": "/p/n.txt", "content": "hi"}}))
+        .unwrap();
+        assert_eq!(
+            published_patches(write.changes),
+            [("/p/n.txt".to_owned(), "@@ -0,0 +1,1 @@\n+hi\n".to_owned())]
+        );
+        // The real record's `write_file` result (`testdata/qwen_record_tool.jsonl`) replaces it
+        // with the file's own diff.
+        let line = EDIT
+            .lines()
+            .map(|line| serde_json::from_str::<Value>(line).unwrap())
+            .find(|line| line["toolCallResult"]["resultDisplay"]["fileDiff"].is_string())
+            .unwrap();
+        let (id, outcome) = tool_result(&line).unwrap();
+        assert_eq!(id, "call_fixture");
+        assert_eq!(
+            published_patches(outcome.changes.unwrap()),
+            [(
+                "/scratch/project/sample.txt".to_owned(),
+                "@@ -0,0 +1,1 @@\n+sample content\n\\ No newline at end of file\n".to_owned()
+            )]
+        );
+        let plain = serde_json::json!({"toolCallResult": {"callId": "c", "status": "success",
+            "resultDisplay": "done"}});
+        assert_eq!(tool_result(&plain).unwrap().1.changes, None);
     }
 }

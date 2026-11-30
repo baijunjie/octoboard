@@ -69,8 +69,9 @@ pub enum ConversationBody {
     Octoboard { text: String },
     /// Text the agent wrote: a progress note on the way or its answer.
     Assistant { text: String },
+    // Boxed since it is far larger than the other kinds.
     /// A tool the agent called.
-    ToolCall(ToolCallEntry),
+    ToolCall(Box<ToolCallEntry>),
     /// The agent's todo list as it stands after this entry, whole.
     Todos { items: Vec<TodoItem> },
     /// The agent compacted its context here, with the summary it wrote when the record keeps one.
@@ -105,6 +106,13 @@ pub struct ToolCallEntry {
     /// The files the call changed, each as the agent spells it: not checked, and possibly relative
     /// to the session's working directory. Empty for a call that changed none.
     pub paths: Vec<String>,
+    /// The change the call proposes to each file, as the agent's provider reads it from the call
+    /// and its result, in the order the call names the files. A declined or failed call keeps the
+    /// change it proposed, which may not have been made. Left out for a call that proposes no
+    /// change to a file, and for one whose change the provider cannot read.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(test, ts(optional = nullable))]
+    pub changes: Vec<ToolFileChange>,
     pub status: ToolStatus,
     /// What the call gave back, its first and last 8 KiB when it is longer.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -118,6 +126,25 @@ pub struct ToolCallEntry {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(optional))]
     pub exit_code: Option<i64>,
+}
+
+/// The change a tool call makes to one file.
+#[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ToolFileChange {
+    /// The file, as the agent spells it: not checked, and possibly relative to the session's
+    /// working directory.
+    pub path: String,
+    /// The change as the hunks of a unified diff (`@@ -a,b +c,d @@` lines, each followed by its
+    /// lines marked ` `, `-` or `+`), with no file headers. Line numbers are the file's where the
+    /// agent's record gives them; where it does not, each text the call changes (a replaced text,
+    /// a patch's chunk) is numbered as starting at line 1. A hunk cut to the budget keeps at least
+    /// its header; empty when the budget ran out before this file.
+    pub patch: String,
+    /// Whether hunks or lines of `patch` were cut.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[cfg_attr(test, ts(optional = nullable))]
+    pub truncated: bool,
 }
 
 /// What kind of thing a tool call does, whichever agent made it. A value a client does not know
@@ -187,6 +214,7 @@ mod tests {
             output: None,
             output_truncated: false,
             exit_code: None,
+            changes: Vec::new(),
         }
     }
 
@@ -237,9 +265,10 @@ mod tests {
 
     #[test]
     fn a_tool_call_names_every_field_the_protocol_lists_and_marks_cuts_only_when_made() {
-        let running =
-            serde_json::to_value(entry(ConversationBody::ToolCall(call(ToolStatus::Running))))
-                .unwrap();
+        let running = serde_json::to_value(entry(ConversationBody::ToolCall(Box::new(call(
+            ToolStatus::Running,
+        )))))
+        .unwrap();
         assert_eq!(
             running,
             json!({"seq": 3, "turn": 2, "kind": "tool_call", "call_id": "c1", "name": "Bash",
@@ -253,7 +282,8 @@ mod tests {
         full.output_truncated = true;
         full.exit_code = Some(2);
         full.paths = vec!["/a".to_owned()];
-        let value = serde_json::to_value(entry(ConversationBody::ToolCall(full))).unwrap();
+        let value =
+            serde_json::to_value(entry(ConversationBody::ToolCall(Box::new(full)))).unwrap();
         assert_eq!(value["status"], "declined");
         assert_eq!(value["title"], "ls");
         assert_eq!(value["input_truncated"], true);
@@ -335,9 +365,9 @@ mod tests {
             appended: vec![entry(ConversationBody::Assistant {
                 text: "a".to_owned(),
             })],
-            updated: vec![entry(ConversationBody::ToolCall(call(
+            updated: vec![entry(ConversationBody::ToolCall(Box::new(call(
                 ToolStatus::Completed,
-            )))],
+            ))))],
             pending: None,
         })
         .unwrap();

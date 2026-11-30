@@ -14,7 +14,7 @@ use crate::providers::antigravity::{APP_DATA_DIR, CONVERSATIONS_DIR, LAYOUT};
 use crate::records::branch::{StepIndex, Steps};
 use crate::records::context::Context;
 use crate::records::conversation::{text_of, Entry};
-use crate::records::feed::{FeedOut, FeedReader, ToolCall, ToolOutcome};
+use crate::records::feed::{FeedOut, FeedReader, FileChange, ToolCall, ToolOutcome};
 use crate::records::observed::Observed;
 use crate::records::{plausible_id, Branch, RecordStore};
 
@@ -221,6 +221,27 @@ fn edit_path(name: &str, args: &Value) -> Option<String> {
     }
 }
 
+/// The change a file tool's arguments ask for: the whole file `write_file` writes (`Content`), or
+/// the text `edit_file` replaces (`Target` by `Replacement`). A `write_file` that appends
+/// (`Append`) adds to a file whose lines before it are not known, so it gives none.
+fn edit_changes(name: &str, args: &Value) -> Vec<FileChange> {
+    // The texts as written: a replacement may be empty, and its spaces count.
+    let raw = |key: &str| args.get(key).and_then(Value::as_str);
+    let Some(path) = edit_path(name, args) else {
+        return Vec::new();
+    };
+    let change = match name {
+        "write_file" if args.get("Append").and_then(Value::as_bool) == Some(true) => None,
+        "write_file" => raw("Content").and_then(|content| FileChange::written(&path, content)),
+        "edit_file" => match (raw("Target"), raw("Replacement")) {
+            (Some(old), Some(new)) => FileChange::replaced(&path, old, new),
+            _ => None,
+        },
+        _ => None,
+    };
+    change.into_iter().collect()
+}
+
 fn step_index(line: &Value) -> Option<u64> {
     line["step_index"].as_u64()
 }
@@ -285,6 +306,7 @@ impl FeedReader for AntigravityFeed {
                             status: ToolStatus::Running,
                             output: None,
                             exit_code: None,
+                            changes: edit_changes(name, args),
                         },
                         at,
                     );
@@ -298,6 +320,7 @@ impl FeedReader for AntigravityFeed {
                             status: ToolStatus::Completed,
                             output: line["content"].as_str().map(str::to_owned),
                             exit_code: None,
+                            changes: None,
                         },
                     );
                 }
@@ -309,6 +332,7 @@ impl FeedReader for AntigravityFeed {
 
 #[cfg(test)]
 mod tests {
+    use crate::records::feed::changes::published_patches;
     use std::collections::HashMap;
 
     use super::*;
@@ -489,5 +513,30 @@ mod tests {
             ),
             Resumability::Unresumable
         );
+    }
+
+    /// `write_file` carries the file it writes and `edit_file` the text it replaces; other tools
+    /// carry none, and an append gives none.
+    #[test]
+    fn file_tools_carry_the_change_their_arguments_ask_for() {
+        let write = serde_json::json!({"Path": "/p/note.txt", "Content": "hi"});
+        assert_eq!(
+            published_patches(edit_changes("write_file", &write)),
+            [(
+                "/p/note.txt".to_owned(),
+                "@@ -0,0 +1,1 @@\n+hi\n".to_owned()
+            )]
+        );
+        let edit = serde_json::json!({"Path": "/p/note.txt", "Target": "hi", "Replacement": "ho"});
+        assert_eq!(
+            published_patches(edit_changes("edit_file", &edit)),
+            [(
+                "/p/note.txt".to_owned(),
+                "@@ -1,1 +1,1 @@\n-hi\n+ho\n".to_owned()
+            )]
+        );
+        assert!(edit_changes("view_file", &write).is_empty());
+        let append = serde_json::json!({"Path": "/p/note.txt", "Content": "more", "Append": true});
+        assert!(edit_changes("write_file", &append).is_empty());
     }
 }

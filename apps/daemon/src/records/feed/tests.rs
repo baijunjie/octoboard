@@ -20,6 +20,7 @@ fn call(id: &str) -> ToolCall {
         status: ToolStatus::Running,
         output: None,
         exit_code: None,
+        changes: Vec::new(),
     }
 }
 
@@ -28,6 +29,7 @@ fn done(output: &str) -> ToolOutcome {
         status: ToolStatus::Completed,
         output: Some(output.to_owned()),
         exit_code: Some(0),
+        changes: None,
     }
 }
 
@@ -537,6 +539,7 @@ fn a_result_adds_to_the_call_without_wiping_what_it_has() {
             status: ToolStatus::Failed,
             output: None,
             exit_code: None,
+            changes: None,
         },
     );
     out.tool_result(
@@ -545,6 +548,7 @@ fn a_result_adds_to_the_call_without_wiping_what_it_has() {
             status: ToolStatus::Failed,
             output: Some("boom".to_owned()),
             exit_code: Some(3),
+            changes: None,
         },
     );
     out.tool_result(
@@ -553,6 +557,7 @@ fn a_result_adds_to_the_call_without_wiping_what_it_has() {
             status: ToolStatus::Failed,
             output: None,
             exit_code: None,
+            changes: None,
         },
     );
     let ConversationBody::ToolCall(published) = &out.entries()[0].body else {
@@ -566,6 +571,65 @@ fn a_result_adds_to_the_call_without_wiping_what_it_has() {
         ),
         (ToolStatus::Failed, Some("boom"), Some(3))
     );
+}
+
+/// A call's changes are published with it, kept to the budget; a result that gives the change
+/// replaces them and is sent as an update, and one that gives none keeps them.
+#[test]
+fn a_calls_changes_are_published_and_a_result_that_gives_them_replaces_them() {
+    let mut out = FeedOut::default();
+    let mut edit = call("e");
+    let huge = "x\n".repeat(changes::CHANGES_LIMIT);
+    edit.changes = vec![
+        FileChange::replaced("a.rs", "one", "two").unwrap(),
+        FileChange::written("big.txt", &huge).unwrap(),
+    ];
+    out.tool_call(edit, None);
+    let published = |out: &FeedOut| match &out.entries()[0].body {
+        ConversationBody::ToolCall(call) => call.changes.clone(),
+        _ => panic!("a call"),
+    };
+    let first = published(&out);
+    assert_eq!(first[0].path, "a.rs");
+    assert_eq!(first[0].patch, "@@ -1,1 +1,1 @@\n-one\n+two\n");
+    assert!(!first[0].truncated);
+    assert!(first[1].truncated);
+    assert!(first.iter().map(|change| change.patch.len()).sum::<usize>() <= changes::CHANGES_LIMIT);
+    out.take_changes();
+
+    out.tool_result("e", done("ok"));
+    assert_eq!(published(&out), first);
+    let real = FileChange::unified("a.rs", "@@ -40,1 +40,1 @@\n-one\n+two\n").unwrap();
+    out.tool_result(
+        "e",
+        ToolOutcome {
+            changes: Some(vec![real]),
+            ..done("ok")
+        },
+    );
+    let replaced = published(&out);
+    assert_eq!(replaced.len(), 1);
+    assert_eq!(replaced[0].patch, "@@ -40,1 +40,1 @@\n-one\n+two\n");
+    let ConversationBody::ToolCall(updated) = &out.take_changes().updated[0].body else {
+        panic!("a call");
+    };
+    assert_eq!(updated.changes, replaced);
+}
+
+/// A call's changes go out on the wire as `changes`, and a call with none leaves the field out.
+#[test]
+fn changes_go_out_on_the_wire_only_when_there_are_some() {
+    let mut out = FeedOut::default();
+    let mut edit = call("e");
+    edit.changes = vec![FileChange::written("n.txt", "hi").unwrap()];
+    out.tool_call(edit, None);
+    out.tool_call(call("plain"), None);
+    let wire = serde_json::to_value(out.entries()).unwrap();
+    assert_eq!(
+        wire[0]["changes"],
+        json!([{"path": "n.txt", "patch": "@@ -0,0 +1,1 @@\n+hi\n"}])
+    );
+    assert!(wire[1].get("changes").is_none());
 }
 
 /// After the agent went back, the turns count on from the last entry that is left, and the
