@@ -144,7 +144,11 @@ Measured on 2.1.328.
 - **`AskUserQuestion`**: one question or several, single-select or multi-select. A single-select question takes a
   written answer `instead` of an option, a multi-select one `with` its options. Several questions are answered in
   turn and submitted from the review page the agent shows last. Its `Chat about this` option is not published.
-  Dismissing the questions presses Esc, which the agent records as a decline.
+  Dismissing the questions presses Esc, which the agent records as a decline. On a terminal shorter than the
+  question's dialog, the agent leaves out its top rows as it does a permission prompt's (2.1.332): the question is
+  still published, and answered as usual, while only the dialog's top rule is left out and every row of the question
+  is drawn, its header row then the screen's top row. Once its options are cut down too, or its header row is left
+  out, it has no card and is answered in the terminal.
 
 ## Codex
 

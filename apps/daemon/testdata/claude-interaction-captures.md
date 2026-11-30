@@ -68,3 +68,20 @@ directory is `/private/tmp/pr-2332x`, left as it was. Each file ends with the pr
 | `…_120x40.bin` | 6109 | the whole prompt: solid rule, `Bash command`, the description, `ls` between dashed rules, then `Rule Bash(ls:*) from project local settings overrides auto mode.` and `/permissions to let auto mode decide` above `Do you want to proceed?`, `1. Yes` / `2. No` |
 | `…_36x14.bin` | 3926 | the same cut at the top: the solid rule and the title left out, `↑ 2 more lines` above the footer, both dashed rules drawn |
 | `…_36x12.bin` | 4451 | cut further: `↑ 4 more lines`, the first dashed rule left out too, `ls` the screen's top row |
+
+## `claude_interaction_question_2.1.332_<cols>x<rows>.bin`
+
+Captured on 2026-11-30 (`…_36x13.bin` on 2026-12-01) from Claude Code 2.1.332 in auto mode (`permissions.defaultMode:
+"auto"`), from a throwaway home with a fake API key, the stand-in answering the prompt `askcolour` with one
+`AskUserQuestion` call: the single-select question `Which colour do you prefer?`, header `Colour`, options `Red` (`The
+red one`) and `Blue` (`The blue one`). Each file was captured in a PTY of the size its name gives and is replayed into a
+`TerminalSnapshot` of that size. The probe directory is `/private/tmp/probe-q`, left as it was. Each file ends with the
+question up.
+
+| file | bytes | state |
+|---|---|---|
+| `…_120x40.bin` | 4544 | the whole dialog under the transcript: solid rule, `☐ Colour`, the question, `1. Red` / `2. Blue` with their descriptions, `3. Type something.`, a rule, `4. Chat about this`, the footer `Enter to select · ↑/↓ to navigate · Esc to cancel` |
+| `…_36x15.bin` | 3011 | the whole dialog filling the screen, its solid rule the top row and the footer wrapped onto two rows |
+| `…_36x14.bin` | 2826 | the same with the solid rule left out and no mark drawn: `☐ Colour` is the top row |
+| `…_36x13.bin` | 2752 | the same, with the options cut down too: `❯ 1. Red` and `↓ 2. Blue`, with no `Type something` row, and still no mark |
+| `…_36x12.bin` | 3484 | cut further: the chip row left out too, `↑ 1 more line` under `4. Chat about this`, and the options cut down as at 36x13 |

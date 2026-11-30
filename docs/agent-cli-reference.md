@@ -726,9 +726,15 @@ On a terminal shorter than a permission dialog, its top rows are left out, the s
 description and the dashed rules, and `↑ <n> more lines` (`↑ 1 more line`) is drawn as the last row above the footer,
 `<n>` being how many rows are left out; the options and the footer stay. The `ls` prompt with its rule rows takes 16
 rows at 36 columns: 15 rows leave out one, 14 two (rule and title), 13 three, and 12 four, the first dashed rule among
-them, so `ls` is the screen's top row. An `AskUserQuestion` dialog on such a terminal loses its rows the same way: at 36
-by 14 its solid rule is gone with no mark, the chip row at the top of the screen, and at 36 by 12 the chip row goes too
-and `↑ 1 more line` is drawn under `Chat about this`.
+them, so `ls` is the screen's top row. An `AskUserQuestion` dialog on such a terminal is cut differently. A
+single-select question of two options with a description each (`Which colour do you prefer?`, chip `☐ Colour`) takes 15
+rows at 36 columns, its footer `Enter to select · ↑/↓ to navigate · Esc to cancel` wrapped onto two rows, and is drawn
+whole there, its solid rule the top row. At 14 rows the solid rule is left out with no mark drawn, the chip row the top
+row. At 13 the chip row is still the top row and no mark is drawn, but the options are cut down: only `❯ 1. Red` and
+`↓ 2. Blue` are drawn, with their descriptions, a `↓` before the second, and no `3. Type something.` row comes between
+them and the rule above `4. Chat about this`. At 12 the chip row is left out too, a blank row and the question's text at
+the top of the screen, the options cut down as at 13, and `↑ 1 more line` is drawn as the row under
+`4. Chat about this`, above the footer.
 
 ### How the global config file is saved, and what a kill leaves behind
 

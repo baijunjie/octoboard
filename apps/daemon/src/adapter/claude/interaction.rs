@@ -23,7 +23,11 @@
 //!   unnumbered `Next`/`Submit` row; a single-select answers by its digit, a multi-select by
 //!   toggling digits and pressing Enter on that row; the answers are reviewed on a last page.
 //!   What the prompt asks is the call's own input, so it reads the same on every page; only the
-//!   first page of an unanswered prompt is published, and the later pages are `Up`.
+//!   first page of an unanswered prompt is published, and the later pages are `Up`. On a terminal
+//!   shorter than the dialog (2.1.332), its top rows are left out as a permission prompt's are:
+//!   with only the solid rule gone and every row of the question drawn, the chip row is the
+//!   screen's top row and the question is published; with its options cut down too
+//!   (`↓ 2. Blue`), or the chip row gone, the dialog is `Up`.
 //! - **Gone** is the `❯` input box back with no dialog: the dialog replaces the box and the mode
 //!   line while it is up.
 //!
@@ -122,7 +126,7 @@ enum Kind {
 }
 
 /// The dialog at the bottom of the screen: the rows under its top rule, or every row of the
-/// screen for a permission prompt cut at the top, which fills it.
+/// screen for a dialog cut at the top, which fills it.
 struct Dialog {
     kind: Kind,
     rows: Vec<String>,
@@ -135,8 +139,8 @@ struct Dialog {
 impl Dialog {
     /// The last solid rule that opens a dialog, a question's chip row or a permission prompt's
     /// `Do you want …` line below it. A question's own inner rule, above `Chat about this`, and
-    /// the rules of the input box open none. With no such rule, a permission prompt cut at the
-    /// top: a `Do you want …` row with the cut mark as the last row above its footer.
+    /// the rules of the input box open none. With no such rule, a dialog cut at the top
+    /// ([`Dialog::cut_permission`], [`Dialog::cut_question`]).
     fn on(screen: &str) -> Option<Dialog> {
         // A dialog replaces the input box: with the box drawn, a rule and a row that looks like a
         // dialog's (a transcript quoting one, a draft) is text, and must not hide the box's return.
@@ -164,11 +168,34 @@ impl Dialog {
                 cut: false,
             });
         }
-        // A permission prompt cut at the top fills the screen, its rule left out, and Claude Code
-        // draws the mark as the last row above the footer, or as the last row with none.
-        let ask = rows
+        let kind = if Self::cut_permission(&rows) {
+            Kind::Permission
+        } else if Self::cut_question(&rows) {
+            Kind::Question
+        } else {
+            return None;
+        };
+        Some(Dialog {
+            kind,
+            rows: rows.iter().map(|row| row.to_string()).collect(),
+            width: screen
+                .lines()
+                .map(|row| row.chars().count())
+                .max()
+                .unwrap_or(0),
+            cut: true,
+        })
+    }
+
+    /// A permission prompt cut at the top fills the screen, its rule left out, and Claude Code
+    /// draws the mark as the last row above the footer, or as the last row with none.
+    fn cut_permission(rows: &[&str]) -> bool {
+        let Some(ask) = rows
             .iter()
-            .rposition(|row| row.trim_start().starts_with("Do you want"))?;
+            .rposition(|row| row.trim_start().starts_with("Do you want"))
+        else {
+            return false;
+        };
         let below = &rows[ask + 1..];
         let above_footer = below
             .iter()
@@ -179,16 +206,27 @@ impl Dialog {
             .rev()
             .find(|row| !row.trim().is_empty())
             .is_some_and(|row| cut_mark(row))
-            .then(|| Dialog {
-                kind: Kind::Permission,
-                rows: rows.iter().map(|row| row.to_string()).collect(),
-                width: screen
-                    .lines()
-                    .map(|row| row.chars().count())
-                    .max()
-                    .unwrap_or(0),
-                cut: true,
-            })
+    }
+
+    /// A question cut at the top fills the screen too (2.1.332). With only its solid rule left
+    /// out, Claude Code draws no mark, and the chip row is the screen's top row; one row shorter,
+    /// the options are cut down too (`↓ 2. Blue`, its `Type something` row not drawn). Cut
+    /// further, the chip row is left out as well and the mark is drawn as the next row under
+    /// `Chat about this`. A dialog with rows cut down, or without its chip row, is read only as
+    /// up ([`Screen::on`]). Either way the dialog's `Chat about this` row is drawn, which another
+    /// view's row that looks like a chip (a task list's `☐ task`) does not come with.
+    fn cut_question(rows: &[&str]) -> bool {
+        let Some(chat) = rows
+            .iter()
+            .rposition(|row| numbered(row).is_some_and(|row| row.label == "Chat about this"))
+        else {
+            return false;
+        };
+        rows.first().is_some_and(|row| chips(row))
+            || rows[chat + 1..]
+                .iter()
+                .find(|row| !row.trim().is_empty())
+                .is_some_and(|row| cut_mark(row))
     }
 }
 
@@ -684,6 +722,11 @@ struct Screen {
 impl Screen {
     fn on(dialog: &Dialog, questions: &[Asked]) -> Option<Screen> {
         let chip_row = dialog.rows.iter().position(|row| !row.trim().is_empty())?;
+        // Without its chip row, a dialog cut at the top cannot say whether a question was
+        // answered, and its rows may be cut down: it is not read.
+        if !chips(&dialog.rows[chip_row]) {
+            return None;
+        }
         let answered = dialog.rows[chip_row].contains('\u{2612}');
         let below = &dialog.rows[chip_row + 1..];
         if below.iter().any(|row| row.trim() == "Review your answers") {
@@ -1411,6 +1454,119 @@ mod tests {
     fn a_question_matches_only_its_own_call() {
         assert_eq!(read(&at(207990), &[ask_multi()]), Reading::Up);
         assert_eq!(read(&at(207990), &[bash()]), Reading::Up);
+    }
+
+    const QUESTION_120X40: &[u8] =
+        include_bytes!("../../../testdata/claude_interaction_question_2.1.332_120x40.bin");
+    const QUESTION_36X15: &[u8] =
+        include_bytes!("../../../testdata/claude_interaction_question_2.1.332_36x15.bin");
+    const QUESTION_36X14: &[u8] =
+        include_bytes!("../../../testdata/claude_interaction_question_2.1.332_36x14.bin");
+    const QUESTION_36X13: &[u8] =
+        include_bytes!("../../../testdata/claude_interaction_question_2.1.332_36x13.bin");
+    const QUESTION_36X12: &[u8] =
+        include_bytes!("../../../testdata/claude_interaction_question_2.1.332_36x12.bin");
+
+    /// 2.1.332: a terminal tall enough for the whole dialog shows its solid rule, at 36 by 15 as
+    /// the screen's top row; at 36 by 14 the rule is left out with no mark, the chip row the
+    /// screen's top row, and the question is published all the same and answered from it.
+    #[test]
+    fn a_question_cut_at_the_top_by_a_short_terminal_is_published() {
+        let whole = questions(read(&captured(QUESTION_120X40, 120, 40), &[ask1()]));
+        assert_eq!(
+            questions(read(&captured(QUESTION_36X15, 36, 15), &[ask1()])),
+            whole
+        );
+        let screen = captured(QUESTION_36X14, 36, 14);
+        let calls = [bash(), ask1()];
+        let Reading::Shown { call, prompt } = read(&screen, &calls) else {
+            panic!("not shown: {:?}", read(&screen, &calls));
+        };
+        assert_eq!(call, 1);
+        assert_eq!(prompt, InteractionPrompt::Question(whole));
+        let pick = Answer::Questions(vec![QuestionAnswer {
+            selected: vec![1],
+            text: None,
+        }]);
+        assert_eq!(
+            key(&screen, &calls[1], &pick),
+            press(Input::Text("2".into()))
+        );
+        let text = Answer::Questions(vec![QuestionAnswer {
+            selected: vec![],
+            text: Some("Green".into()),
+        }]);
+        assert_eq!(key(&screen, &calls[1], &text), press(Input::Down));
+        assert_eq!(
+            key(&screen, &calls[1], &Answer::Dismiss),
+            press(Input::Escape)
+        );
+        // Another call's question cut the same way is not this one's.
+        assert_eq!(read(&screen, &[ask_multi()]), Reading::Up);
+        // The chip row counts only as the screen's top row, where a dialog filling it has it.
+        assert_eq!(read(&format!("text\n{screen}"), &calls), Reading::Unknown);
+        // Nor without the dialog's `Chat about this` row: a task list's `☐ task` at the top of
+        // another view is no question.
+        let no_chat = screen.replace("4. Chat about this", "");
+        assert_eq!(read(&no_chat, &calls), Reading::Unknown);
+    }
+
+    /// At 36 by 12 the chip row is left out too, with `↑ 1 more line` under `Chat about this`,
+    /// and the options are cut down (`↓ 2. Blue`, no `Type something` row): a question that is
+    /// up, whichever calls the turn made, and no answer is pressed from it: the rows are cut
+    /// down, so a digit cannot be trusted to be the option's.
+    #[test]
+    fn a_question_cut_below_its_chip_row_is_up_and_presses_no_answer_key() {
+        let screen = captured(QUESTION_36X12, 36, 12);
+        assert_eq!(read(&screen, &[bash(), ask1()]), Reading::Up);
+        // No call of the turn changes it: it is up, never unknown or gone.
+        assert_eq!(read(&screen, &[bash()]), Reading::Up);
+        assert_eq!(read(&screen, &[ask_multi()]), Reading::Up);
+        for selected in [vec![0], vec![1]] {
+            let pick = Answer::Questions(vec![QuestionAnswer {
+                selected,
+                text: None,
+            }]);
+            assert!(matches!(key(&screen, &ask1(), &pick), NextKey::Stuck(_)));
+        }
+        let text = Answer::Questions(vec![QuestionAnswer {
+            selected: vec![],
+            text: Some("Green".into()),
+        }]);
+        assert!(matches!(key(&screen, &ask1(), &text), NextKey::Stuck(_)));
+    }
+
+    /// The cut mark counts only right under `Chat about this`: without it, or with it at the top
+    /// of the screen, the same rows are no question.
+    #[test]
+    fn a_cut_mark_counts_only_under_chat_about_this() {
+        let screen = captured(QUESTION_36X12, 36, 12);
+        let unmarked = screen.replace("\u{2191} 1 more line", "");
+        assert_eq!(read(&unmarked, &[ask1()]), Reading::Unknown);
+        let moved = format!("\u{2191} 1 more line\n{unmarked}");
+        assert_eq!(read(&moved, &[ask1()]), Reading::Unknown);
+    }
+
+    /// At 36 by 13 the chip row is still the top row, with no mark, but the options are cut
+    /// down (`↓ 2. Blue`, no `Type something` row): a question that is up, which cannot be
+    /// published or answered from the screen.
+    #[test]
+    fn a_question_with_its_options_cut_down_is_up() {
+        let screen = captured(QUESTION_36X13, 36, 13);
+        assert_eq!(read(&screen, &[bash(), ask1()]), Reading::Up);
+        let pick = Answer::Questions(vec![QuestionAnswer {
+            selected: vec![1],
+            text: None,
+        }]);
+        assert!(matches!(key(&screen, &ask1(), &pick), NextKey::Stuck(_)));
+    }
+
+    /// A cut question's chip row says whether it was answered: a checked box is a question being
+    /// answered, which is up and not published.
+    #[test]
+    fn a_cut_question_with_a_checked_box_is_up() {
+        let screen = captured(QUESTION_36X14, 36, 14).replace('\u{2610}', "\u{2612}");
+        assert_eq!(read(&screen, &[bash(), ask1()]), Reading::Up);
     }
 
     #[test]
