@@ -1,4 +1,4 @@
-//! The tier decision of a launch (`docs/plans/terminal-first-degradation.md`, D1 and D6): which
+//! The tier decision of a launch (`docs/architecture.md`, "Terminal-first design decisions"): which
 //! of the enhanced, reduced and bare launches a request is planned as, and what the user is told
 //! of it, apart from the spawn ([`plan_launch`]); and the conversation id a launch records for its
 //! session ([`recorded_conversation`]).

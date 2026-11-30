@@ -488,6 +488,68 @@ Claude Code alike, and the agent still took input and gave output through the ho
   VT emulator in the daemon and differs between an agent's own renderers. The one exception is each agent's own
   folder-trust confirmation, which no hook precedes and so can only be recognized in the output.
 
+## Terminal-first design decisions
+
+P10 "Terminal first" (`docs/conventions/principles.md`) says a session always starts and runs as its agent's CLI would
+in a plain terminal, and each of Octoboard's additions degrades on its own. What the user sees of it is in
+`docs/product/launching-without-octoboards-additions.md` and `docs/product/turns-hooks-do-not-report.md`; these are the
+decisions behind it.
+
+- **Three launch tiers, walked downwards only.** *Enhanced* is the provider's `plan`; *reduced* is an optional plan a
+  provider gives after an early exit, leaving out what a release may not take; *bare* is the CLI as a person would start
+  it for this session (binary, account, conversation to resume, model, task, working directory). One launch request
+  starts at most one process per tier, so nothing loops, and bare is the floor: when it exits too, the session ends with
+  the CLI's own message on screen, as in a plain terminal.
+- **`plan` cannot refuse; refusals are asked first and separately.** Any error from `plan` means only that the enhanced
+  launch is unavailable. What stops every launch of the session is asked before planning, by generic code (the
+  directory is gone, the CLI is not on `PATH`, a pinned account directory is gone on a resume or cannot be named to
+  the CLI) and by the provider's
+  `launch_refusal`, and each refusal there has to pass "a plain terminal would fail the same way". Two alternatives were
+  set aside: a typed plan error (`Refused` or `Unavailable`), because a refusal raised deep in planning is passed over
+  when planning fails earlier for another reason, so refusals have to be asked first anyway and every `?` would have to
+  pick a side; and generic code telling refusals from degradations by error code, which would keep a list of provider
+  codes in generic code.
+- **The bare plan is the provider's, required and infallible.** How a CLI spells a resume, a model and a task is a fact
+  of that CLI, so `bare_plan` has no default: a default could only start the CLI without the conversation a resume
+  names, silently opening a new one. It returns a value, not a `Result`, because it reads and writes nothing and names
+  only arguments every measured version takes. It carries no approval mode: an option-free floor is worth more than
+  carrying the mode, and the CLI's own configuration decides what the session may do.
+- **A bare launch is read as a launch of a provider with no integration.** Generic code answers the per-launch
+  questions itself (status from the program's reports, no cancel that drops messages, no native stash, no tool-listing
+  wait, no extension channel, no private server, no start hook to wait for) instead of asking the provider. What generic
+  code sets through the environment stays, since a variable cannot make a CLI exit. A bare session has no Octoboard
+  tools, so an owner is not told; only the user is, through the terminal banner.
+- **A launcher that cannot be replaced is a degradation, not a refusal.** When `native_binary` or `terminal_binary`
+  fails, the ordinary launcher is used and the launch is bare, since the enhanced arguments are what that launcher
+  cannot carry. Free text is not put on a script shim's command line; there the task goes in as the first message.
+- **An early exit is told by what did not happen.** A process counts as having exited at start only when it ended by
+  itself within 10 seconds, before the terminal or the daemon saw any sign of an interactive program, and with no key
+  typed into it by a client: a person who quits has to type, and a CLI that got as far as drawing took its options. The
+  window only bounds the watch; the evidence carries the decision. Reading each CLI's "unknown option" wording in
+  generic code was set aside: it is per-agent text that changes with releases. The reduced tier is optional and the
+  provider's: generic code hands over what the CLI wrote, as bounded plain text, and takes a plan or nothing.
+- **"Hooks absent" is a state of the launch that can be entered and left.** A bare launch starts in it; an enhanced
+  launch enters it when a hook was due and did not come within the hook fallback bound, and leaves it when a hook
+  arrives. While in it, every generic reader of a fact that only holds with hooks takes the no-hooks answer.
+- **Without hooks and without status reports, the title gives working and idle, and nothing more.** A turn closed from
+  the title synthesises no report to an owner and does not mark the session paused, so a title can never produce a
+  report by mistake. The accepted residual risks are listed in `docs/product/turns-hooks-do-not-report.md`.
+- **Absence of a conversation record is proof only with a witness.** A record not found proves the conversation gone
+  only where the provider's reader has, in this daemon's life, recognised a record written by the CLI version now
+  installed. A release that renames its records leaves no witness, so nothing is refused or deleted on its account.
+  "The records directory still holds some recognised record" was set aside as the test: records in an old format stay
+  behind after a release starts writing a new one.
+- **A degradation notice is a standing `session_notice`, not a second event family.** The daemon keeps a launch's
+  standing notices on the `Session` record, so a client that connects later still has them, and withdraws each when its
+  condition ends; an older client still gets the event and shows its toast. One generic code nests the provider's own
+  coded error as its reason, so adapters keep raising the errors they always raised.
+- **No version gate without proof of when the capability came.** An option is passed regardless of version, and a CLI
+  that refuses it is caught by the early exit, so a floor is kept only on the proof P10 asks for.
+- **A reading of Octoboard's own never refuses the user's own request.** The login-shell snapshot falls back to the last
+  capture however old, then to the daemon's own environment. An account read as signed out does not refuse a session
+  the user opens from a window; a switch, a handoff's receiving session, a session an agent or a scheduled task opens,
+  and every automatic choice still refuse or skip it, since nobody is at that terminal to sign in.
+
 ## Known pitfalls of the Tauri / Rust approach
 
 Each has an established solution unless noted; any outstanding manual verification is stated in its entry.

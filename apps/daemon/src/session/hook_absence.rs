@@ -1,4 +1,4 @@
-//! The watch on a launch's hooks (`docs/plans/terminal-first-degradation.md`, D8): a launch whose
+//! The watch on a launch's hooks (`docs/architecture.md`, "Terminal-first design decisions"): a launch whose
 //! hook was due and did not come within [`HOOK_FALLBACK`] is read from then on as a launch of a
 //! provider without hooks, and one that gets a hook is read as having them again.
 //!

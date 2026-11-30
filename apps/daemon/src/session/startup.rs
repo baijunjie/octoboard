@@ -1,5 +1,5 @@
 //! What one launch of a session has shown of an interactive program since it started, which tells
-//! an exit at start from any other (`docs/plans/terminal-first-degradation.md`, D6): a hook or a
+//! an exit at start from any other (`docs/architecture.md`, "Terminal-first design decisions"): a hook or a
 //! helper call of the launch reached the daemon, the program made a status report, or completed a
 //! terminal title. The alternate screen and bracketed paste are no such sign: a CLI can turn both
 //! on and exit at start (Codex refusing a permissions profile), or switch the alternate screen on

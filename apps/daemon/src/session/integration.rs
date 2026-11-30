@@ -4,7 +4,7 @@
 //! native stash, the tool-listing wait, the extension channel, the further notices); every generic
 //! reader of such an answer goes through here rather than asking the provider, so that a launch
 //! at the bare tier (`LaunchTier::Bare`), which carries none of the integration, is read as a
-//! launch of a provider with none (`docs/plans/terminal-first-degradation.md`, D4) without the
+//! launch of a provider with none (`docs/architecture.md`, "Terminal-first design decisions") without the
 //! provider being asked.
 
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
@@ -154,7 +154,7 @@ impl LaunchAnswers {
     }
 }
 
-/// Where a launch stands with its hooks (`docs/plans/terminal-first-degradation.md`, D8).
+/// Where a launch stands with its hooks (`docs/architecture.md`, "Terminal-first design decisions").
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Hooks {
     /// None is expected ([`FirstHook::Never`]): nothing of the hooks' absence applies.

@@ -1,5 +1,5 @@
 //! What a reduced Codex launch leaves out after the enhanced one exited as it started
-//! (`docs/plans/terminal-first-degradation.md`, D7), read from what Codex wrote as it exited.
+//! (`docs/architecture.md`, "Terminal-first design decisions"), read from what Codex wrote as it exited.
 //!
 //! Measured on 0.167.1 (`testdata/codex-exit-captures.md`; `docs/agent-cli-reference.md`, "What
 //! Codex does with an option or a setting it does not take"): an option it does not take is refused

@@ -1,5 +1,5 @@
 //! A session's status taken from its terminal title where nothing else reports it
-//! (`docs/plans/terminal-first-degradation.md`, D9): the launch's hooks are absent
+//! (`docs/architecture.md`, "Terminal-first design decisions"): the launch's hooks are absent
 //! (`crate::session::hook_absence`), the program has made no report of its root status record in
 //! this launch (`crate::session::program_status`), and the provider's reader reads activity off its
 //! titles (`ScreenReader::title_activity`, read through `crate::session::title_activity`). The

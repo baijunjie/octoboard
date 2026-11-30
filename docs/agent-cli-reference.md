@@ -455,7 +455,7 @@ prompt, so nothing reached the network (captures in `apps/daemon/testdata/claude
   named only `--octoboard-unknown-option`). The release that introduced it was not measured: that needs older
   releases run, which was not done. By decision `--effort` has no floor: it is passed whenever an effort is chosen,
   and a release without it exits as above, which Octoboard reads as an exit at start and relaunches bare
-  (`docs/plans/terminal-first-degradation.md`, D6). Claude Code gets no reduced launch.
+  (`docs/architecture.md`, "Terminal-first design decisions"). Claude Code gets no reduced launch.
 - **The first hook comes as it starts**: an enhanced launch registers `SessionStart` as a command hook, which fires
   0.3–1.9 s after a launch or a `--resume` with no prompt, and not while the trust screen is up (see "`SessionStart`
   and `Setup` run no HTTP handler"). Octoboard therefore expects a hook at the start of every enhanced launch
@@ -2532,8 +2532,7 @@ notes.
 
 ### Degradations (terminal first)
 
-What a launch does when Octoboard's additions cannot be given (`docs/plans/terminal-first-degradation.md`, milestone
-10), with the runs that establish it (1.5.14, macOS, 2026-11-26; captures in `apps/daemon/testdata/`, described in
+What a launch does when Octoboard's additions cannot be given (`docs/product/launching-without-octoboards-additions.md`), with the runs that establish it (1.5.14, macOS, 2026-11-26; captures in `apps/daemon/testdata/`, described in
 `antigravity-captures.md`, "A launch that exits as it starts").
 
 - **The plan fails, the session starts bare.** The directory flag not taken (the probe stays a probe, kept per binary
@@ -3385,7 +3384,7 @@ start").
   switched on and straight off in one write, mouse reporting, bracketed paste and focus reporting off, the cursor shown.
   It set no title, made no status report and ran no hook, and exited with status 1 within 0.6 s. The message names the
   option but says nothing of when it was added, so Octoboard gives Copilot no reduced launch: an enhanced launch that
-  exits this way is started again bare (`docs/plans/terminal-first-degradation.md`, D6, D7).
+  exits this way is started again bare (`docs/architecture.md`, "Terminal-first design decisions").
 - **The near miss**, a fast exit that refuses no option: `--resume=<a uuid of no session>` drew a `Resuming session`
   spinner for about 7 s (the cursor hidden, each frame redrawn in place, no alternate screen), then wrote `Error: No
   session, task, or name matched '<id>'.` with the ways to resume or start a session, the same leaving sequences, and

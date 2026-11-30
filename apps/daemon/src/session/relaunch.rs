@@ -1,5 +1,5 @@
 //! What a launch one tier down after an early exit repeats and remembers
-//! (`docs/plans/terminal-first-degradation.md`, D6): what the exited launch was asked, the
+//! (`docs/architecture.md`, "Terminal-first design decisions"): what the exited launch was asked, the
 //! relaunch the exit watcher hands to the operation following the launch, and the lower tiers that
 //! stayed up, remembered per agent, program and version. What tells an exit at start from any
 //! other is `super::startup`.

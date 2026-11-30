@@ -1,4 +1,4 @@
-//! The early-exit relaunch (`docs/plans/terminal-first-degradation.md`, D6 and milestone 04): a
+//! The early-exit relaunch (`docs/architecture.md`, "Terminal-first design decisions"): a
 //! CLI that exits by itself within [`EARLY_EXIT_WINDOW`] of its start, before it showed any sign
 //! of an interactive program and with no key typed into it by a client, is started again one tier
 //! down, once per tier. The exit watcher asks [`relaunch_if_early`] before it records an exit; an

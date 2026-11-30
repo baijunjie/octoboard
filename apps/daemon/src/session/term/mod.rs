@@ -138,7 +138,7 @@ pub struct LaunchRequest {
     /// launch of the same request showed a higher one does not stay up.
     pub highest_tier: LaunchTier,
     /// How the launch of the tier above exited as it started, when this launch follows one
-    /// (`docs/plans/terminal-first-degradation.md`, D6): a reduced plan is given it.
+    /// (`docs/architecture.md`, "Terminal-first design decisions"): a reduced plan is given it.
     pub early_exit: Option<EarlyExit>,
     /// The lower tiers that stayed up after an early exit (`session::relaunch::LowerTiers`): a
     /// launch of a program and version found there starts at that tier.

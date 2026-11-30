@@ -392,7 +392,7 @@ pub fn place_first_task(
 
 /// How much of Octoboard a launch adds to its agent's CLI, ordered from the floor up: a launch is
 /// planned at the highest tier it may use that can be prepared, and walks only downwards
-/// (`docs/plans/terminal-first-degradation.md`, D1).
+/// (`docs/architecture.md`, "Terminal-first design decisions").
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum LaunchTier {
@@ -417,7 +417,7 @@ impl LaunchTier {
 
 /// When the first hook of a launch is due ([`AgentProvider::first_hook_due`]): what tells a launch
 /// whose hooks are not coming from one whose hooks have yet to have a reason to run
-/// (`docs/plans/terminal-first-degradation.md`, D8). A fact of its own beside the trust screen's
+/// (`docs/architecture.md`, "Terminal-first design decisions"). A fact of its own beside the trust screen's
 /// start signal, which says what ends the startup, not when hooks begin.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -460,7 +460,7 @@ impl BarePlan {
 }
 
 /// How a launch's CLI exited as it started, before it showed any sign of an interactive program
-/// (`docs/plans/terminal-first-degradation.md`, D6): what it wrote, as plain text within a bound,
+/// (`docs/architecture.md`, "Terminal-first design decisions"): what it wrote, as plain text within a bound,
 /// and its exit status where the terminal backend tells it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct EarlyExit {

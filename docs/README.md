@@ -400,7 +400,7 @@ Where to start, by question:
 
 ## Reference
 
-- [Architecture](architecture.md) — what Octoboard is, its layers and technology choices, orchestration design
+- [Architecture](architecture.md) — what Octoboard is, its layers and technology choices, orchestration and terminal-first design
   decisions, known pitfalls and the data model.
 - [Agent CLI reference](agent-cli-reference.md) — measurements for all eight agents covering hooks, payloads, launch injection,
   config directories, platform behaviour and plan quota.

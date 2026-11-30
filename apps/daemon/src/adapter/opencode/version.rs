@@ -51,7 +51,7 @@ pub(super) fn installed(env: &HashMap<String, String>) -> Result<Option<AgentVer
 /// The first version of OpenCode's second generation: its launch (`--standalone`, `--server`), its
 /// server's `/api/…` routes, its configuration keys (`plugins`, `permissions`) and its records
 /// (`docs/agent-cli-reference.md`, "OpenCode 2"). The one floor OpenCode's launch keeps
-/// (`docs/plans/terminal-first-degradation.md`, D12), known from the releases themselves: 1.19.6,
+/// (`docs/architecture.md`, "Terminal-first design decisions"), known from the releases themselves: 1.19.6,
 /// the last of the `opencode-ai` package, offers `/update to upgrade to OpenCode 2.0` on its
 /// start screen, the second generation is published from 2.0.0 on as `@opencode/cli`, and every
 /// 2.x release run (2.3.2, 2.4.0, 2.4.1) has the second generation's formats. A version below it
