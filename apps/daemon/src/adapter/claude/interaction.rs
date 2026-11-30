@@ -11,7 +11,12 @@
 //!   numbered options, and a footer `Esc to cancel`, with `· Tab to amend` while the highlight is
 //!   on the first or last option and no text field is open (WebFetch has no footer and no amend).
 //!   Each prompt is matched to a call by the command, the file name or the address it shows. The
-//!   options that change the permission mode (`Yes, and switch to …`) are not published.
+//!   options that change the permission mode (`Yes, and switch to …`) are not published. On a
+//!   terminal shorter than the dialog (2.1.332), its top rows are left out, the solid rule first,
+//!   and `↑ <n> more lines` above the footer says how many: the dialog then fills the screen. With
+//!   its first dashed rule left out too, only the end of the command may be drawn, and the prompt
+//!   is published only where what is drawn is the newest call's whole command and the end of no
+//!   other call's.
 //! - **Questions** (`AskUserQuestion`): a chip row (`☐ Colour`, or `←  ☐ A  ☐ B  ✔ Submit  →` with
 //!   several questions or a multi-select), the question, numbered options, a `Type something` row,
 //!   a rule and `Chat about this`, which is not published. A multi-select has `[ ]` boxes and an
@@ -116,18 +121,22 @@ enum Kind {
     Question,
 }
 
-/// The dialog at the bottom of the screen: the rows under its top rule.
+/// The dialog at the bottom of the screen: the rows under its top rule, or every row of the
+/// screen for a permission prompt cut at the top, which fills it.
 struct Dialog {
     kind: Kind,
     rows: Vec<String>,
-    /// The width of the top rule, which is the terminal's.
+    /// The terminal's width: the top rule's, or the widest row's of a cut dialog.
     width: usize,
+    /// Whether the dialog's top rows are left out, the terminal being shorter than it.
+    cut: bool,
 }
 
 impl Dialog {
     /// The last solid rule that opens a dialog, a question's chip row or a permission prompt's
     /// `Do you want …` line below it. A question's own inner rule, above `Chat about this`, and
-    /// the rules of the input box open none.
+    /// the rules of the input box open none. With no such rule, a permission prompt cut at the
+    /// top: a `Do you want …` row with the cut mark as the last row above its footer.
     fn on(screen: &str) -> Option<Dialog> {
         // A dialog replaces the input box: with the box drawn, a rule and a row that looks like a
         // dialog's (a transcript quoting one, a draft) is text, and must not hide the box's return.
@@ -152,10 +161,48 @@ impl Dialog {
                 kind,
                 rows: below.iter().map(|row| row.to_string()).collect(),
                 width: rows[at].trim().chars().count(),
+                cut: false,
             });
         }
-        None
+        // A permission prompt cut at the top fills the screen, its rule left out, and Claude Code
+        // draws the mark as the last row above the footer, or as the last row with none.
+        let ask = rows
+            .iter()
+            .rposition(|row| row.trim_start().starts_with("Do you want"))?;
+        let below = &rows[ask + 1..];
+        let above_footer = below
+            .iter()
+            .position(|row| row.trim_start().starts_with("Esc to cancel"))
+            .map_or(below, |footer| &below[..footer]);
+        above_footer
+            .iter()
+            .rev()
+            .find(|row| !row.trim().is_empty())
+            .is_some_and(|row| cut_mark(row))
+            .then(|| Dialog {
+                kind: Kind::Permission,
+                rows: rows.iter().map(|row| row.to_string()).collect(),
+                width: screen
+                    .lines()
+                    .map(|row| row.chars().count())
+                    .max()
+                    .unwrap_or(0),
+                cut: true,
+            })
     }
+}
+
+/// Whether `row` is the count of a cut dialog's rows left out: `↑ 4 more lines`.
+fn cut_mark(row: &str) -> bool {
+    row.trim()
+        .strip_prefix('\u{2191}')
+        .and_then(|rest| rest.strip_prefix(' '))
+        .and_then(|rest| rest.split_once(' '))
+        .is_some_and(|(count, rest)| {
+            !count.is_empty()
+                && count.bytes().all(|b| b.is_ascii_digit())
+                && rest.starts_with("more line")
+        })
 }
 
 /// Whether `row` is a question's chip row: `☐ Colour`, `←  ☒ A  ☐ B  ✔ Submit  →`.
@@ -213,8 +260,13 @@ struct Permission {
     /// The rows above the options, each with its whitespace squashed: the title, what the call
     /// does, and the question.
     head: Vec<String>,
-    /// The rows between the first two dashed rules, compacted: the command, the diff, the url.
+    /// The rows between the first two dashed rules, compacted: the command, the diff, the url. In
+    /// a dialog cut above its first dashed rule, the rows from the top of the screen to the one
+    /// left, whose start may be cut off.
     block: String,
+    /// Whether the block's start may be left out: the dialog is cut and its first dashed rule
+    /// with it.
+    block_cut: bool,
     rows: Vec<Row>,
     /// The footer, `Esc to cancel …`, where there is one.
     footer: Option<String>,
@@ -258,7 +310,11 @@ impl Permission {
             .collect();
         let dashed =
             |row: &String| row.chars().count() >= 20 && row.chars().all(|c| c == '\u{254C}');
+        let dashes = head.iter().filter(|&row| dashed(row)).count();
+        let block_cut = dialog.cut && dashes == 1;
         let block = match head.iter().position(dashed) {
+            // The one dashed rule of a dialog cut at the top closes the block.
+            Some(close) if block_cut => compact(&head[..close].join("\n")),
             Some(open) => {
                 let inner = &head[open + 1..];
                 let close = inner.iter().position(dashed).unwrap_or(inner.len() - 1);
@@ -269,6 +325,7 @@ impl Permission {
         Some(Permission {
             head,
             block,
+            block_cut,
             rows,
             footer,
         })
@@ -337,7 +394,9 @@ fn effect(label: &str) -> Option<ChoiceEffect> {
 /// the call's file as a row of the head (as given, or relative to the working directory) or as
 /// the file the question names, its address as the `url:` row, else a string of its input as a
 /// whole row or the value of a `name: value` row. Compared by whole rows or whole blocks, never by
-/// a piece of the screen, so `ls` is not found in `tools`.
+/// a piece of the screen, so `ls` is not found in `tools`. A block whose start may be cut off
+/// shows the call only as its whole command; whether that leaves no doubt is the reading's to
+/// judge ([`read_permission`]).
 fn shows(permission: &Permission, call: &CallSeen) -> bool {
     let input = &call.input;
     let field = |key: &str| input.get(key).and_then(Value::as_str);
@@ -356,7 +415,9 @@ fn shows(permission: &Permission, call: &CallSeen) -> bool {
         }
         // A long command may be cut where it is drawn: its start is what is compared.
         let take = |text: &str| text.chars().take(LONG_COMMAND).collect::<String>();
-        return if command.chars().count() > LONG_COMMAND {
+        return if permission.block_cut {
+            permission.block == command
+        } else if command.chars().count() > LONG_COMMAND {
             take(&permission.block) == take(&command)
         } else {
             permission.block == command
@@ -409,6 +470,22 @@ fn read_permission(dialog: &Dialog, calls: &[CallSeen]) -> Reading {
     else {
         return Reading::Up;
     };
+    // What is left of a block cut at the top may be the end of a longer command, another call's:
+    // it is the prompt's only while it is the newest call's whole command and the end of no other
+    // call's. A subagent's calls are not kept, so a subagent's prompt cut down to the newest
+    // call's whole command would still be taken for it; whether a subagent's prompt is drawn in
+    // the main terminal at all was not measured.
+    if permission.block_cut {
+        let ends_so = |seen: &CallSeen| {
+            seen.input
+                .get("command")
+                .and_then(Value::as_str)
+                .is_some_and(|command| compact(command).ends_with(&permission.block))
+        };
+        if call + 1 != calls.len() || calls.iter().filter(|seen| ends_so(seen)).count() != 1 {
+            return Reading::Up;
+        }
+    }
     // Moved off the first option or in a text field, the prompt is not as it was published, and
     // what it offers there (the footer's Tab) differs.
     let choices = permission.choices();
@@ -1022,6 +1099,93 @@ mod tests {
             .label
             .starts_with("Yes, and always allow access to "));
         assert!(prompt.choices[1].label.ends_with(" from this project"));
+    }
+
+    /// The screen at the end of a capture taken at `cols` by `rows`, as the daemon reads it.
+    fn captured(bytes: &[u8], cols: u16, rows: u16) -> String {
+        let mut screen = crate::terminal::snapshot::TerminalSnapshot::new(rows, cols);
+        screen.process(bytes);
+        screen.visible_text_undimmed()
+    }
+
+    const RULE_120X40: &[u8] =
+        include_bytes!("../../../testdata/claude_interaction_rule_2.1.332_120x40.bin");
+    const RULE_36X14: &[u8] =
+        include_bytes!("../../../testdata/claude_interaction_rule_2.1.332_36x14.bin");
+    const RULE_36X12: &[u8] =
+        include_bytes!("../../../testdata/claude_interaction_rule_2.1.332_36x12.bin");
+
+    fn ls() -> CallSeen {
+        call(
+            "Bash",
+            json!({"command": "ls", "description": "List files in current directory"}),
+        )
+    }
+
+    fn assert_ls_prompt(screen: &str, calls: &[CallSeen]) {
+        let (call, prompt) = permission(read(screen, calls));
+        assert_eq!(call, calls.len() - 1);
+        assert_eq!(prompt.title.as_deref(), Some("ls"));
+        assert_eq!(
+            summary(&prompt),
+            [
+                ("1".to_string(), ChoiceEffect::Allow, true),
+                ("2".to_string(), ChoiceEffect::Deny, true),
+            ]
+        );
+        assert_eq!(
+            key(screen, &calls[call], &choice("2", None)),
+            press(Input::Text("2".into()))
+        );
+    }
+
+    /// 2.1.332 in auto mode with an ask rule for `ls`: the prompt names the rule under the
+    /// command, and is read whole at desktop size.
+    #[test]
+    fn a_prompt_naming_an_ask_rule_is_published() {
+        assert_ls_prompt(&captured(RULE_120X40, 120, 40), &[bash(), ls()]);
+    }
+
+    /// On a terminal shorter than the dialog, Claude Code leaves out its top rows, the solid rule
+    /// and the title first, and says how many above the footer: 36 by 14 leaves out two, 36 by
+    /// 12 four, the first dashed rule with them.
+    #[test]
+    fn a_prompt_cut_at_the_top_by_a_short_terminal_is_published() {
+        for screen in [captured(RULE_36X14, 36, 14), captured(RULE_36X12, 36, 12)] {
+            assert_ls_prompt(&screen, &[bash(), ls()]);
+            // Another call's prompt cut the same way is not this one's.
+            assert_eq!(read(&screen, &[bash()]), Reading::Up);
+        }
+    }
+
+    /// The cut mark counts only as the last row above the footer, where Claude Code draws it: the
+    /// same rows with it elsewhere are no prompt.
+    #[test]
+    fn a_cut_mark_away_from_the_footer_cuts_nothing() {
+        let screen = captured(RULE_36X12, 36, 12)
+            .replace("\u{2191} 4 more lines", "placeholder")
+            .replace("2. No", "\u{2191} 4 more lines")
+            .replace("placeholder", "2. No");
+        assert_eq!(read(&screen, &[ls()]), Reading::Unknown);
+    }
+
+    /// With the first dashed rule left out, what is drawn may be the end of a longer command: the
+    /// prompt is published only for the newest call whose whole command it is, and no other
+    /// call's command ends with it.
+    #[test]
+    fn a_prompt_cut_above_its_command_is_published_only_without_doubt() {
+        let screen = captured(RULE_36X12, 36, 12);
+        let other = |command: &str| call("Bash", json!({ "command": command }));
+        // Only a longer command ends with what is drawn.
+        assert_eq!(read(&screen, &[other("cd x && ls")]), Reading::Up);
+        // A longer command of the turn ends with it too.
+        assert_eq!(read(&screen, &[other("cd x && ls"), ls()]), Reading::Up);
+        // Two calls of the same command.
+        assert_eq!(read(&screen, &[ls(), bash(), ls()]), Reading::Up);
+        // The call it matches is not the newest.
+        assert_eq!(read(&screen, &[ls(), bash()]), Reading::Up);
+        // With its first dashed rule drawn, the command is whole and none of this applies.
+        assert_ls_prompt(&captured(RULE_36X14, 36, 14), &[other("cd x && ls"), ls()]);
     }
 
     #[test]

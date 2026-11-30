@@ -136,7 +136,11 @@ Measured on 2.1.328.
   `Yes, and …` with a rule not to ask again (`allow_remember`), `No` or `No, and tell Claude what to do differently`
   (`deny`). Where the prompt offers to amend the answer (Bash's, Write's and Edit's do, WebFetch's does not), its first
   option, `Yes`, and its last, the `No` one, take optional text, which reaches Claude with the answer. The options that
-  switch the permission mode (to auto mode, or to accepting edits for the session) are not published.
+  switch the permission mode (to auto mode, or to accepting edits for the session) are not published. On a terminal
+  shorter than the prompt (a phone's, say), the agent leaves out the prompt's top rows (2.1.332); the prompt is still
+  published while what is left shows the command whole, and, once the command's first rows are left out, only while
+  that is the turn's newest call's whole command and the end of no other call's. A prompt cut further than that has no
+  card and is answered in the terminal.
 - **`AskUserQuestion`**: one question or several, single-select or multi-select. A single-select question takes a
   written answer `instead` of an option, a multi-select one `with` its options. Several questions are answered in
   turn and submitted from the review page the agent shows last. Its `Chat about this` option is not published.

@@ -717,6 +717,19 @@ an unnumbered `Next`/`Submit` row and a review page (`1. Submit answers`). The s
 rule with its highlighted command marked `  ❯ /name`; pasted `/probe` + Enter ran `/probecmd`. Not measured: a digit
 pressed in a focused text field or the rule row, Down past the last row, an MCP prompt.
 
+Measured on 2.1.332 (PTYs of 36 columns and 12 to 16 rows, and 120x40, stub API, auto mode; captures in
+`apps/daemon/testdata/claude-interaction-captures.md`). In auto mode an ask rule that matches the call keeps the prompt
+and adds two rows between the command's closing dashed rule and `Do you want …?`: `Rule <rule> from <source> overrides
+auto mode.` (`Rule Bash(ls:*) from project local settings overrides auto mode.`) and `/permissions to let auto mode
+decide`; the hooks are those of any prompt (`PreToolUse`, `PermissionRequest`, then `Notification` `permission_prompt`).
+On a terminal shorter than a permission dialog, its top rows are left out, the solid rule first, then the title, the
+description and the dashed rules, and `↑ <n> more lines` (`↑ 1 more line`) is drawn as the last row above the footer,
+`<n>` being how many rows are left out; the options and the footer stay. The `ls` prompt with its rule rows takes 16
+rows at 36 columns: 15 rows leave out one, 14 two (rule and title), 13 three, and 12 four, the first dashed rule among
+them, so `ls` is the screen's top row. An `AskUserQuestion` dialog on such a terminal loses its rows the same way: at 36
+by 14 its solid rule is gone with no mark, the chip row at the top of the screen, and at 36 by 12 the chip row goes too
+and `↑ 1 more line` is drawn under `Chat about this`.
+
 ### How the global config file is saved, and what a kill leaves behind
 
 Read from the 2.1.316 executable; the write count measured. `.claude.json` is saved under a lock on `<file>.lock`,

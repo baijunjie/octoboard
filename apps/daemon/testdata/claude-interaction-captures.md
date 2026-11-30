@@ -54,3 +54,17 @@ The composer. Offsets are the end of the state.
 | 69410 | `/probe` pasted: popup with `/probecmd` highlighted (Enter ran `/probecmd`, not `/probe`) |
 | 73351 | the same after the custom command loaded: `/probe` highlighted above `/probecmd` |
 | 116051 | `compare [Image #8] and [Image #9]` in the box, two pasted image paths |
+
+## `claude_interaction_rule_2.1.332_<cols>x<rows>.bin`
+
+Captured on 2026-11-30 from Claude Code 2.1.332, the same way but in auto mode (`permissions.defaultMode: "auto"`)
+with an ask rule for `ls` in the project's `.claude/settings.local.json` (`{"permissions": {"ask": ["Bash(ls:*)"]}}`),
+the stand-in answering `run ls` with a Bash call of `ls` described as `List files in current directory`. Each file was
+captured in a PTY of the size its name gives and is replayed into a `TerminalSnapshot` of that size. The probe
+directory is `/private/tmp/pr-2332x`, left as it was. Each file ends with the prompt up.
+
+| file | bytes | state |
+|---|---|---|
+| `…_120x40.bin` | 6109 | the whole prompt: solid rule, `Bash command`, the description, `ls` between dashed rules, then `Rule Bash(ls:*) from project local settings overrides auto mode.` and `/permissions to let auto mode decide` above `Do you want to proceed?`, `1. Yes` / `2. No` |
+| `…_36x14.bin` | 3926 | the same cut at the top: the solid rule and the title left out, `↑ 2 more lines` above the footer, both dashed rules drawn |
+| `…_36x12.bin` | 4451 | cut further: `↑ 4 more lines`, the first dashed rule left out too, `ls` the screen's top row |
