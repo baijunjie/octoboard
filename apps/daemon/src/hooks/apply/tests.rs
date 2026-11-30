@@ -2515,9 +2515,10 @@ fn claude_call(transcript: &std::path::Path, id: &str, command: &str) -> Vec<u8>
 }
 
 /// The calls a prompt can be matched to are the turn's: each tool call the hooks report is kept
-/// (the most recent ones only, and none of a subagent's), and a prompt submission forgets them.
+/// (the most recent ones only, and none of a subagent's), and the next turn's prompt submission
+/// forgets them.
 #[tokio::test]
-async fn the_calls_of_a_turn_are_kept_from_its_hooks_and_a_prompt_submission_clears_them() {
+async fn the_calls_of_a_turn_are_kept_from_its_hooks_and_the_next_turn_forgets_them() {
     use crate::session::interaction::CALLS_KEPT;
     let (state, _dir, live, path) =
         claude_session_with_transcript("server-calls-kept", SessionStatus::Idle);
@@ -2551,6 +2552,7 @@ async fn the_calls_of_a_turn_are_kept_from_its_hooks_and_a_prompt_submission_cle
         Some(format!("t{CALLS_KEPT}").as_str())
     );
 
+    apply_hook(&state, "s", &claude_hook("Stop", &path), None);
     apply_hook(&state, "s", &claude_hook("UserPromptSubmit", &path), None);
     assert!(live.interaction.calls().is_empty());
 }
@@ -2576,6 +2578,177 @@ async fn a_hook_that_raises_the_hand_starts_the_watch_of_the_screen() {
         .interaction
         .watching
         .load(std::sync::atomic::Ordering::Acquire));
+}
+
+/// What a provider's hooks say of its turns: `Prompt` is a prompt submission, which opens a turn,
+/// `Stop` ends it and `Ask` waits on the user. The tool calls are the test provider's `PreToolUse`
+/// (`crate::adapter::test_provider::TestPrompts`).
+struct TurnHooks;
+
+impl crate::hooks::HookInterpreter for TurnHooks {
+    fn status(&self, event: &str, _payload: &serde_json::Value) -> Option<SessionStatus> {
+        match event {
+            "Prompt" => Some(SessionStatus::Working),
+            "Ask" => Some(SessionStatus::WaitingUser),
+            "Stop" => Some(SessionStatus::Idle),
+            _ => None,
+        }
+    }
+
+    fn past_startup(&self, _event: &str, _payload: &serde_json::Value) -> bool {
+        true
+    }
+
+    fn starts_conversation(&self, event: &str, _payload: &serde_json::Value) -> bool {
+        event == "Prompt"
+    }
+
+    fn turn_end(&self, event: &str, _payload: &serde_json::Value) -> Option<hooks::TurnEnd> {
+        (event == "Stop").then_some(hooks::TurnEnd {
+            last_assistant_message: None,
+            failed: false,
+            backstop: false,
+        })
+    }
+}
+
+static TURN_HOOKS: TurnHooks = TurnHooks;
+
+/// A live session `s` of the test provider, idle, whose screen shows a prompt for a `Bash` call
+/// running `ls`.
+fn turn_hooks_session(
+    name: &str,
+) -> (
+    Arc<AppState>,
+    crate::test_support::ScratchDir,
+    crate::test_support::StandIn,
+) {
+    let (state, dir) = app_state(name);
+    state
+        .store
+        .insert_console(&crate::test_support::console(&dir))
+        .unwrap();
+    let mut session = crate::test_support::console_session("s", SessionStatus::Idle);
+    session.agent = AgentId::TEST;
+    state.store.insert_session(&session).unwrap();
+    let live = crate::test_support::fake_live_session(
+        "s",
+        AgentId::TEST,
+        80,
+        24,
+        "printf 'PROMPT Bash ls\\r\\n'; sleep 30",
+    );
+    crate::session::spawn_reader_thread(live.clone(), 8 * 1024);
+    state.register_live(live.clone());
+    (state, dir, live)
+}
+
+fn turn_hook(state: &Arc<AppState>, event: &str) {
+    let payload = serde_json::json!({"hook_event_name": event});
+    apply_hook(state, "s", payload.to_string().as_bytes(), None);
+}
+
+fn turn_call(state: &Arc<AppState>, id: &str) {
+    let payload = serde_json::json!({
+        "hook_event_name": "PreToolUse",
+        "tool_use_id": id,
+        "tool_name": "Bash",
+        "tool_input": {"command": "ls"},
+    });
+    apply_hook(state, "s", payload.to_string().as_bytes(), None);
+}
+
+fn kept_call_ids(live: &crate::session::LiveSession) -> Vec<Option<String>> {
+    live.interaction
+        .calls()
+        .into_iter()
+        .map(|call| call.id)
+        .collect()
+}
+
+/// A prompt submission that arrives after the first call of the turn it opens, as hooks an agent
+/// posts asynchronously can, keeps that call, so the prompt the session then waits on is
+/// published for it; the calls of the turn before are forgotten all the same.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_prompt_submission_arriving_after_its_turns_call_keeps_the_call() {
+    let _hooks = crate::test_support::test_provider::declaring_hooks(&TURN_HOOKS);
+    let (state, _dir, live) = turn_hooks_session("server-late-prompt-submission");
+    let hook = |event: &str| turn_hook(&state, event);
+    let call = |id: &str| turn_call(&state, id);
+    let kept = || kept_call_ids(&live);
+
+    hook("Prompt");
+    call("earlier");
+    hook("Stop");
+    call("current");
+    hook("Prompt");
+    assert_eq!(kept(), [Some("current".to_string())]);
+
+    hook("Ask");
+    assert_eq!(status_of(&state), SessionStatus::WaitingUser);
+    let published = live.clone();
+    assert!(
+        crate::test_support::within(PATIENCE, move || published
+            .interaction
+            .interaction()
+            .is_some_and(|shown| shown.call_id.as_deref() == Some("current")))
+        .await,
+        "the prompt was not published for the turn's call: {:?}",
+        live.interaction.interaction()
+    );
+}
+
+/// The real end of a turn the terminal title already closed as cancelled, arriving after the next
+/// turn's first call and before that turn's prompt submission, closes no turn a second time: the
+/// submission still keeps the call.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_late_end_of_a_turn_closed_off_the_title_keeps_the_next_turns_call() {
+    let _hooks = crate::test_support::test_provider::declaring_hooks(&TURN_HOOKS);
+    let (state, _dir, live) = turn_hooks_session("server-late-end-after-title");
+
+    turn_hook(&state, "Prompt");
+    turn_call(&state, "cancelled");
+    state.end_turn_off_title("s");
+    turn_call(&state, "current");
+    turn_hook(&state, "Stop");
+    turn_hook(&state, "Prompt");
+    assert_eq!(kept_call_ids(&live), [Some("current".to_string())]);
+}
+
+/// A turn closed off the title and then really ended is one closed turn: the next turn's prompt
+/// submission forgets its calls all the same.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_turn_closed_off_the_title_and_really_ended_is_forgotten_by_the_next_turn() {
+    let _hooks = crate::test_support::test_provider::declaring_hooks(&TURN_HOOKS);
+    let (state, _dir, live) = turn_hooks_session("server-title-closed-turn-forgotten");
+
+    turn_hook(&state, "Prompt");
+    turn_call(&state, "cancelled");
+    state.end_turn_off_title("s");
+    turn_hook(&state, "Stop");
+    turn_hook(&state, "Prompt");
+    assert!(kept_call_ids(&live).is_empty());
+}
+
+/// A prompt submitted while the turn is still open (a steer) keeps the calls of that turn, and the
+/// next turn's submission forgets them.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_prompt_submitted_in_an_open_turn_keeps_its_calls() {
+    let _hooks = crate::test_support::test_provider::declaring_hooks(&TURN_HOOKS);
+    let (state, _dir, live) = turn_hooks_session("server-steer-keeps-calls");
+
+    turn_hook(&state, "Prompt");
+    turn_call(&state, "first");
+    turn_hook(&state, "Prompt");
+    turn_call(&state, "second");
+    assert_eq!(
+        kept_call_ids(&live),
+        [Some("first".to_string()), Some("second".to_string())]
+    );
+
+    turn_hook(&state, "Stop");
+    turn_hook(&state, "Prompt");
+    assert!(kept_call_ids(&live).is_empty());
 }
 
 /// What a provider that runs a hook before its startup screens are answered says of its events:

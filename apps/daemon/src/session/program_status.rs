@@ -662,8 +662,8 @@ fn apply_within(
         if let Some(live) = &live {
             live.turn_messages.turn_boundary();
             // The calls a prompt can be matched to are the turn's, as a hook's turn start keeps
-            // them.
-            live.interaction.turn_started();
+            // them: a call whose hook arrived ahead of this report stays.
+            live.interaction.turn_started(state.turn_closes(id));
         }
         state.turn_started(id, None);
     } else if was_held && !held && next == Some(ReportedState::Idle) && state.turn_is_open(id) {

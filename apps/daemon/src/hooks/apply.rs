@@ -235,18 +235,19 @@ fn apply_hook(
         }
     }
 
-    // The calls a prompt can be matched to: the current turn's, which a new prompt submission
-    // begins.
+    // The calls a prompt can be matched to: the current turn's. A prompt submission forgets those
+    // of the turns before it, but not a call of its own turn whose hook arrived ahead of it.
     if let (Some(reader), Some(event), Some(live)) = (
         provider.and_then(|provider| provider.interactions()),
         event.as_deref(),
         state.live_session(session_id),
     ) {
+        let turn_closes = state.turn_closes(session_id);
         if interpreter.is_some_and(|interpreter| interpreter.starts_conversation(event, &payload)) {
-            live.interaction.turn_started();
+            live.interaction.turn_started(turn_closes);
         }
         if let Some(call) = reader.call_started(event, &payload) {
-            live.interaction.call_started(call);
+            live.interaction.call_started(call, turn_closes);
         }
     }
 

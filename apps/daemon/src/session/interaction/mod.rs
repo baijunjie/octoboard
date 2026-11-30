@@ -10,7 +10,10 @@
 //!
 //! - **The calls.** Each hook event that starts a tool call is handed to the provider's
 //!   [`InteractionReader::call_started`], and the calls of the current turn are kept here, newest
-//!   last, each string of their input cut ([`CALLS_KEPT`]).
+//!   last, each string of their input cut ([`CALLS_KEPT`]): the calls reported since the session's
+//!   last turn closed (`AppState::turn_closes`). A turn's start forgets only the calls of the turns
+//!   before it, since it can be reported after its own first call: an agent can post its hooks
+//!   asynchronously, and a program's status report travels apart from the hooks.
 //! - **The prompt.** While the session is shown waiting on the user, its screen is read every
 //!   [`watch::POLL`] by the provider's [`InteractionReader::read`], which says whether a prompt is
 //!   up, which of the calls it belongs to, and what it offers. A prompt is published only when the
@@ -189,9 +192,26 @@ pub struct InteractionState {
 
 #[derive(Default)]
 struct Inner {
-    calls: VecDeque<CallSeen>,
+    calls: VecDeque<Kept>,
     published: Option<Published>,
     opened: Option<Opened>,
+}
+
+impl Inner {
+    /// Forgets the calls reported before the session's latest turn closed, `turn_closes` its count
+    /// of turns closed now: they belong to a turn that is over. The count is read before this lock
+    /// is taken, so a call reported meanwhile can carry a later count than `turn_closes`, and is
+    /// kept.
+    fn forget_closed_turns(&mut self, turn_closes: u64) {
+        self.calls.retain(|kept| kept.turn_closes >= turn_closes);
+    }
+}
+
+/// A call kept, with the session's count of turns closed (`AppState::turn_closes`) when it was
+/// reported.
+struct Kept {
+    call: CallSeen,
+    turn_closes: u64,
 }
 
 /// The prompt the watch saw up, and how many writes had been made into the session's input when
@@ -208,20 +228,33 @@ impl InteractionState {
         self.inner.lock().expect("interaction lock poisoned")
     }
 
-    /// Keeps a call a hook reported starting.
-    pub fn call_started(&self, call: CallSeen) {
+    /// Keeps a call a hook reported starting, `turn_closes` the session's count of turns closed
+    /// (`AppState::turn_closes`) as it was reported, and forgets the calls of the turns that closed
+    /// before it.
+    pub fn call_started(&self, call: CallSeen, turn_closes: u64) {
         let mut inner = self.lock();
+        inner.forget_closed_turns(turn_closes);
         if inner.calls.len() == CALLS_KEPT {
             inner.calls.pop_front();
         }
-        inner.calls.push_back(call);
+        inner.calls.push_back(Kept { call, turn_closes });
     }
 
-    /// Forgets the calls of the turn before a new one.
-    pub fn turn_started(&self) {
+    /// Forgets the calls of the turns before the one starting, `turn_closes` the session's count of
+    /// turns closed (`AppState::turn_closes`) now. A call reported since the latest turn closed is
+    /// the starting turn's own, reported ahead of its start, and is kept, as is the prompt the
+    /// watch saw up for it.
+    pub fn turn_started(&self, turn_closes: u64) {
         let mut inner = self.lock();
-        inner.calls.clear();
-        inner.opened = None;
+        inner.forget_closed_turns(turn_closes);
+        let opened_kept = inner
+            .opened
+            .as_ref()
+            .and_then(|opened| opened.call.as_ref())
+            .is_some_and(|call| inner.calls.iter().any(|kept| kept.call == *call));
+        if !opened_kept {
+            inner.opened = None;
+        }
         drop(inner);
         self.clear_lowered();
     }
@@ -276,7 +309,11 @@ impl InteractionState {
     }
 
     pub(crate) fn calls(&self) -> Vec<CallSeen> {
-        self.lock().calls.iter().cloned().collect()
+        self.lock()
+            .calls
+            .iter()
+            .map(|kept| kept.call.clone())
+            .collect()
     }
 
     /// The prompt published for the session, as a client receives it.

@@ -90,7 +90,8 @@ mod tests {
             "Bash",
             &serde_json::json!({"command": "ls"}),
         );
-        live.interaction.call_started(call.clone());
+        live.interaction
+            .call_started(call.clone(), state.turn_closes("s"));
         let choice = |id: &str| PermissionChoice {
             id: id.to_string(),
             label: id.to_string(),

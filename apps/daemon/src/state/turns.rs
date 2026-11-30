@@ -63,6 +63,11 @@ pub(super) struct TurnState {
     /// its prompt (`note_turn_end`). Only ever moves on, so a reader that compares it with an
     /// earlier reading sees an end even when the next turn has already started.
     ends: u64,
+    /// How many times a turn of this session went from open to closed. Unlike `ends`, a late end
+    /// of a turn already closed (its real end after the title closed it) and a sighting back at the
+    /// prompt with the turn left open do not count, so that each turn closed counts once; only
+    /// ever moves on.
+    closes: u64,
     /// The id of the turn the session's latest event that names one belongs to
     /// (`hooks::turn_key`): while the agent is working, its current turn's.
     key: Option<String>,
@@ -296,6 +301,9 @@ impl AppState {
             live.usage_limit.turn_ended();
         }
         if let Some(turn) = self.turns.lock().expect("turn lock poisoned").get_mut(id) {
+            if turn.open {
+                turn.closes += 1;
+            }
             turn.open = false;
             turn.reported = false;
             turn.credited = None;
@@ -324,6 +332,7 @@ impl AppState {
             turn.ended_off_title = true;
             turn.last_event_at = now_millis();
             turn.ends += 1;
+            turn.closes += 1;
             turn.echo_pending = true;
         }
     }
@@ -355,6 +364,15 @@ impl AppState {
             .expect("turn lock poisoned")
             .get(id)
             .map_or(0, |turn| turn.ends)
+    }
+
+    /// How many times a turn of this session went from open to closed; see [`TurnState::closes`].
+    pub fn turn_closes(&self, id: &str) -> u64 {
+        self.turns
+            .lock()
+            .expect("turn lock poisoned")
+            .get(id)
+            .map_or(0, |turn| turn.closes)
     }
 
     /// Counts a message Octoboard wrote into the session while its turn ran.
@@ -543,6 +561,7 @@ impl AppState {
         turn.ended_off_title = false;
         turn.last_event_at = now_millis();
         turn.ends += 1;
+        turn.closes += 1;
         // Only a signal that named its own turn leaves an echo behind; the echo itself does not.
         turn.echo_pending = !clock_attributed;
         self.capacity_retries.turn_ended(id);
@@ -596,6 +615,28 @@ mod tests {
         );
         state.turn_started("s", Some("open the next turn"));
         assert_eq!(state.written_mid_turn("s"), 0);
+    }
+
+    /// Each turn closed counts once among the turns closed, however it closed: a real end that
+    /// follows the title's close of the same turn, a cancel or an end with no turn open, and a
+    /// sighting back at the prompt add none, though each counts among the ends.
+    #[test]
+    fn each_turn_closed_counts_once() {
+        let (state, _dir) = app_state("state-turn-closes");
+        state.turn_started("s", None);
+        state.end_turn_off_title("s");
+        assert_eq!(state.close_turn("s", false), TurnClose::OwesReport);
+        assert_eq!((state.turn_closes("s"), state.turn_ends("s")), (1, 2));
+
+        state.abandon_turn("s");
+        state.note_turn_end("s");
+        assert_eq!((state.turn_closes("s"), state.turn_ends("s")), (1, 4));
+
+        state.turn_started("s", None);
+        state.abandon_turn("s");
+        state.turn_started("s", None);
+        assert_eq!(state.close_turn("s", false), TurnClose::OwesReport);
+        assert_eq!(state.turn_closes("s"), 3);
     }
 
     /// Only one report may come out of one turn, and only when the session did not report for

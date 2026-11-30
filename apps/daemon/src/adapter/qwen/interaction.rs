@@ -1122,6 +1122,7 @@ mod tests {
             QwenInteractions
                 .call_started("PreToolUse", &payload)
                 .unwrap(),
+            state.turn_closes("s"),
         );
         let mut events = state.subscribe();
         live.on_output(include_bytes!("../../../testdata/qwen_question_0.28.4.bin"));

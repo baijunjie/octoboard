@@ -44,12 +44,24 @@ fn session_in(
     let live = fake_live_session("s", AgentId::TEST, 80, 24, script);
     crate::session::spawn_reader_thread(live.clone(), 8 * 1024);
     state.register_live(live.clone());
-    live.interaction.call_started(CallSeen::new(
-        Some("call-1".to_string()),
-        "Bash",
-        &json!({"command": "ls"}),
-    ));
+    report_call(&state, &live, "call-1", "ls");
     (state, live, dir)
+}
+
+/// Reports the call `id` of the tool `Bash` running `command` starting in session `s`, as a hook
+/// does.
+fn report_call(state: &AppState, live: &LiveSession, id: &str, command: &str) {
+    live.interaction.call_started(
+        CallSeen::new(Some(id.to_string()), "Bash", &json!({"command": command})),
+        state.turn_closes("s"),
+    );
+}
+
+/// Starts the turn after the one the calls kept so far were reported in, which forgets them.
+fn next_turn(state: &AppState, live: &LiveSession) {
+    state.turn_started("s", None);
+    state.close_turn("s", false);
+    live.interaction.turn_started(state.turn_closes("s"));
 }
 
 /// Draws `PROMPT Bash ls`, then shows the input box once a key comes in.
@@ -123,7 +135,7 @@ fn a_prompt_matched_to_no_call_is_not_published() {
         SessionStatus::WaitingUser,
         PROMPT_THEN_INPUT,
     );
-    live.interaction.turn_started();
+    next_turn(&state, &live);
     wait_screen(&live, "PROMPT Bash ls");
     let mut watch = Watch::default();
     watch.look(&state, &live, reader());
@@ -575,11 +587,7 @@ fn a_prompt_of_another_call_is_published_under_a_new_id() {
     let mut watch = Watch::default();
     let first = published(&mut watch, &state, &live);
     let mut events = state.subscribe();
-    live.interaction.call_started(CallSeen::new(
-        Some("call-2".to_string()),
-        "Bash",
-        &json!({"command": "ls"}),
-    ));
+    report_call(&state, &live, "call-2", "ls");
     watch.look(&state, &live, reader());
     let second = live.interaction.interaction().unwrap();
     assert_ne!(second.id, first.id);
@@ -764,27 +772,55 @@ async fn ticks(count: u32) {
     }
 }
 
-/// A prompt is kept to the last [`CALLS_KEPT`] calls, the oldest going first, and a new turn
-/// forgets them all.
+/// A prompt is kept to the last [`CALLS_KEPT`] calls, the oldest going first. A turn's start
+/// forgets the calls reported before a turn closed, and keeps those reported since, which are its
+/// own reported ahead of it; so does a call reported after a turn closed.
 #[test]
-fn calls_are_kept_up_to_a_limit_and_a_turn_forgets_them() {
+fn calls_are_kept_up_to_a_limit_and_only_a_closed_turns_are_forgotten() {
     let state = InteractionState::default();
+    let call = |id: &str| CallSeen::new(Some(id.to_string()), "Bash", &json!({}));
+    let ids = || -> Vec<String> {
+        state
+            .calls()
+            .into_iter()
+            .map(|call| call.id.unwrap())
+            .collect()
+    };
     for index in 0..CALLS_KEPT + 3 {
-        state.call_started(CallSeen::new(
-            Some(format!("call-{index}")),
-            "Bash",
-            &json!({}),
-        ));
+        state.call_started(call(&format!("call-{index}")), 0);
     }
-    let kept = state.calls();
+    let kept = ids();
     assert_eq!(kept.len(), CALLS_KEPT);
-    assert_eq!(kept[0].id.as_deref(), Some("call-3"));
-    assert_eq!(
-        kept.last().unwrap().id.as_deref(),
-        Some(format!("call-{}", CALLS_KEPT + 2).as_str())
-    );
-    state.turn_started();
-    assert!(state.calls().is_empty());
+    assert_eq!(kept[0], "call-3");
+    assert_eq!(kept.last().unwrap(), &format!("call-{}", CALLS_KEPT + 2));
+
+    state.turn_started(0);
+    assert_eq!(ids(), kept, "no turn closed since they were reported");
+    state.turn_started(1);
+    assert!(ids().is_empty());
+
+    state.call_started(call("closed"), 1);
+    state.call_started(call("early"), 2);
+    assert_eq!(ids(), ["early"]);
+    state.turn_started(2);
+    assert_eq!(ids(), ["early"]);
+    // A start whose count was read before a call was reported keeps the call.
+    state.turn_started(1);
+    assert_eq!(ids(), ["early"]);
+}
+
+/// A turn's start that keeps the call a prompt seen up was matched to keeps when that prompt was
+/// first seen up, as the writes made by then; one that forgets the call forgets the prompt too.
+#[test]
+fn a_turn_start_keeps_the_prompt_seen_up_only_with_its_call() {
+    let state = InteractionState::default();
+    let call = CallSeen::new(Some("early".to_string()), "Bash", &json!({}));
+    state.call_started(call.clone(), 0);
+    assert_eq!(state.opened_writes(Some(&call), 5), 5);
+    state.turn_started(0);
+    assert_eq!(state.opened_writes(Some(&call), 9), 5);
+    state.turn_started(1);
+    assert_eq!(state.opened_writes(Some(&call), 9), 9);
 }
 
 /// Each string of a call's input is cut at the limit on a character boundary, with the cut said;
@@ -1059,11 +1095,7 @@ fn an_answer_is_acknowledged_once_the_agent_goes_on_to_another_calls_prompt() {
     );
     let mut watch = Watch::default();
     let id = published(&mut watch, &state, &live).id;
-    live.interaction.call_started(CallSeen::new(
-        Some("call-2".to_string()),
-        "Bash",
-        &json!({"command": "pwd"}),
-    ));
+    report_call(&state, &live, "call-2", "pwd");
     press::answer(&state, &live, &id, choice("1")).expect("acknowledged");
     assert_eq!(keys_read(&dir), "1", "only the answered prompt's key");
     assert!(live.interaction.interaction().is_none());
@@ -1087,11 +1119,7 @@ fn an_answer_is_not_waiting_when_another_calls_prompt_is_up_before_any_key() {
     let mut watch = Watch::default();
     let id = published(&mut watch, &state, &live).id;
     // The same prompt now belongs to a later call.
-    live.interaction.call_started(CallSeen::new(
-        Some("call-2".to_string()),
-        "Bash",
-        &json!({"command": "ls"}),
-    ));
+    report_call(&state, &live, "call-2", "ls");
     let refused = press::answer(&state, &live, &id, choice("1")).unwrap_err();
     assert_eq!(code_of(&refused), error_code::INTERACTION_NOT_WAITING);
     assert!(keys_read(&dir).is_empty());
@@ -1176,7 +1204,7 @@ fn the_watch_stops_when_the_session_waits_with_no_call_known() {
         SessionStatus::WaitingUser,
         PROMPT_THEN_INPUT,
     );
-    live.interaction.turn_started();
+    next_turn(&state, &live);
     wait_screen(&live, "PROMPT Bash ls");
     let mut watch = Watch::default();
     assert!(!watch.look(&state, &live, reader()));
@@ -1186,11 +1214,7 @@ fn the_watch_stops_when_the_session_waits_with_no_call_known() {
         assert!(watch.look(&state, &live, reader()), "a press is watched");
     }
     assert!(!watch.look(&state, &live, reader()));
-    live.interaction.call_started(CallSeen::new(
-        Some("call-1".to_string()),
-        "Bash",
-        &json!({"command": "ls"}),
-    ));
+    report_call(&state, &live, "call-1", "ls");
     assert!(watch.look(&state, &live, reader()));
     assert!(live.interaction.interaction().is_some());
 }
@@ -1204,17 +1228,13 @@ async fn the_running_watch_ends_for_a_wait_with_no_call_known() {
         SessionStatus::WaitingUser,
         PROMPT_THEN_INPUT,
     );
-    live.interaction.turn_started();
+    next_turn(&state, &live);
     wait_screen(&live, "PROMPT Bash ls");
     watch::ensure(&state, &live);
     ticks(4).await;
     assert!(!live.interaction.watching.load(Ordering::Acquire));
     assert!(live.interaction.interaction().is_none());
-    live.interaction.call_started(CallSeen::new(
-        Some("call-1".to_string()),
-        "Bash",
-        &json!({"command": "ls"}),
-    ));
+    report_call(&state, &live, "call-1", "ls");
     watch::ensure(&state, &live);
     ticks(4).await;
     assert!(live.interaction.interaction().is_some());
@@ -1292,8 +1312,10 @@ fn a_reader_is_given_the_screen_it_asks_for() {
 }
 
 /// For a provider whose status comes from its program's reports, a `working` report opens a turn
-/// that forgets the calls of the one before, and a `blocked` report starts the watch, which
-/// publishes the prompt of a call reported since.
+/// that forgets the calls of the turn before, with no call reported since as well as with one,
+/// and keeps a call reported since that turn ended, ahead of the report, as a hook travelling
+/// apart from the report can arrive; a `blocked` report starts the watch, which publishes that
+/// call's prompt.
 #[tokio::test(flavor = "multi_thread")]
 async fn reported_status_opens_the_turns_calls_and_starts_the_watch() {
     let (state, live, _dir) = session(
@@ -1302,24 +1324,43 @@ async fn reported_status_opens_the_turns_calls_and_starts_the_watch() {
         PROMPT_THEN_INPUT,
     );
     wait_screen(&live, "PROMPT Bash ls");
-    live.on_output(b"\x1b]7501;state=working\x07");
     let until = |what: &str, holds: &dyn Fn() -> bool| {
         assert!(
             crate::session::wait::wait_for(PATIENCE, holds),
             "{what} not seen in time"
         );
     };
-    until("the turn's calls forgotten", &|| {
-        status_of(&state) == SessionStatus::Working && live.interaction.calls().is_empty()
+    let kept = || -> Vec<Option<String>> {
+        live.interaction
+            .calls()
+            .into_iter()
+            .map(|call| call.id)
+            .collect()
+    };
+    // `call-1`, kept as the session was made, came ahead of the report opening its turn.
+    live.on_output(b"\x1b]7501;state=working\x07");
+    until("the turn opened", &|| {
+        status_of(&state) == SessionStatus::Working
     });
-    live.interaction.call_started(CallSeen::new(
-        Some("call-1".to_string()),
-        "Bash",
-        &json!({"command": "ls"}),
-    ));
+    assert_eq!(kept(), [Some("call-1".to_string())]);
+    live.on_output(b"\x1b]7501;state=done\x07");
+    until("the turn ended", &|| !state.turn_is_open("s"));
+
+    live.on_output(b"\x1b]7501;state=working\x07");
+    until("the second turn opened", &|| state.turn_is_open("s"));
+    assert!(kept().is_empty(), "{:?}", kept());
+    live.on_output(b"\x1b]7501;state=done\x07");
+    until("the second turn ended", &|| !state.turn_is_open("s"));
+
+    report_call(&state, &live, "call-2", "ls");
+    live.on_output(b"\x1b]7501;state=working\x07");
+    until("the next turn opened", &|| state.turn_is_open("s"));
+    assert_eq!(kept(), [Some("call-2".to_string())]);
     live.on_output(b"\x1b]7501;state=blocked:kind=permission\x07");
     until("the prompt published", &|| {
-        live.interaction.interaction().is_some()
+        live.interaction
+            .interaction()
+            .is_some_and(|shown| shown.call_id.as_deref() == Some("call-2"))
     });
     assert!(live.interaction.watching.load(Ordering::Acquire));
 }

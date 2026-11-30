@@ -21,16 +21,24 @@ A prompt is published as `Session.interaction` only while all of these hold:
 - the session is shown *waiting for the user* (`status: "waiting_user"`); the field is absent at any other status;
 - the provider declares the prompt's kind;
 - the provider recognises the prompt on the agent's screen, which is read about every quarter of a second while the
-  session waits, **and** matches it to a tool call the agent's hooks reported starting in the current turn (the turn's
-  last 16 calls are kept; a new prompt the agent is sent starts a new turn, and so does a `working` report for an agent
-  whose status comes from its program's reports, which also start the watch of the screen when they say the agent
-  waits on the user);
+  session waits, **and** matches it to a tool call the agent's hooks reported starting in the current turn (which
+  calls those are is set out below);
 - the prompt is as it first appears: nothing picked, ticked or typed in it and no text field open, and for questions,
   their first page. A prompt the user has begun answering in the conversation view is left to the conversation view.
 
 So nothing is published for a prompt no hook reported a call for (Codex's MCP elicitations, a prompt that was already
 up when the daemon started), for one in a layout the provider does not know, or for one that would take more than
 32 KiB as published.
+
+The current turn's calls are the calls reported since a turn of the session last ended, at most the newest 16 of them.
+Each turn that ends counts once, however its end is learned: a turn first taken as ended from the agent's terminal
+title and then reported ending ends once. The session being seen back at its prompt while its turn stays open ends no
+turn and forgets no calls. A turn starts with a new prompt the agent is sent, or with a `working` report while no turn
+is open for an agent whose status comes from its program's reports (reports that also start the watch of the screen
+when they say the agent waits on the user). A turn's start forgets the calls reported before the latest turn ended and
+keeps those reported since: they belong to the starting turn, even where the agent's hooks, delivered apart from its
+start, report them before it. So a prompt sent while a turn is still open (a message steered into the running turn)
+forgets none of that turn's calls.
 
 Each prompt published gets a new `id`, which an answer has to name. A prompt that changes on screen is published again
 under a new `id`; so is one still up and unchanged after anything was typed into the session's conversation view since it was
