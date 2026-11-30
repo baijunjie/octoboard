@@ -1,0 +1,19 @@
+/* A chosen menu item's check mark (`MenuItemCheck`) sits at the item's end, in the row after its label, rather than where
+   HeroUI puts it, out of the row at the item's start, in padding that pushes the item's icon and label in past those of
+   the menu's other items (`docs/conventions/ui-standard.md`, "Menus"). The mark keeps its box while it is not shown, so
+   a run of choices ends on one edge. A submenu's chevron is another indicator and keeps HeroUI's placement. Unlayered,
+   so it wins over HeroUI's rules in `@layer components`. */
+.menu-item__indicator[data-slot="menu-item-indicator"] {
+  position: static;
+  translate: none;
+}
+
+/* The item takes back the start padding of an item without a mark: HeroUI's `px-2` for a menu drawn in the page,
+   `px-2.5` for one in a dropdown's popover. */
+.menu-item:has([data-slot="menu-item-indicator"]) {
+  padding-inline-start: calc(var(--spacing) * 2);
+}
+
+.dropdown__popover .menu-item:has([data-slot="menu-item-indicator"]) {
+  padding-inline-start: calc(var(--spacing) * 2.5);
+}

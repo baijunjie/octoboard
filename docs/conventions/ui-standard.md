@@ -215,6 +215,9 @@ showing one piece of content in a modal layer (the file viewer) keeps that conte
 - **Copy actions are top-level items in a group of their own**; a text-editing menu keeps Copy, Paste and Select all
   together. A menu shows at once, and an item awaiting data stays disabled without a reason until it arrives (a failed
   lookup leaves it disabled with one).
+- **A chosen item's check mark sits at the item's end**, after its label and anything else at the end, never at its
+  start: every item's icon and label keep one column whether or not it is a choice. A choice's mark keeps its place
+  while it is not shown.
 - **A submenu list that is incomplete or failed to load puts one status glyph on its trigger**, after the label and
   before the chevron. A truncated list uses a warning triangle and still offers the returned choices. A failed
   list uses a circled error mark and closes the submenu. The glyph's tooltip explains the status on hover and

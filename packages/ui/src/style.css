@@ -104,6 +104,7 @@
 @import "./primitives/DatePicker.css";
 @import "./primitives/Badge.css";
 @import "./primitives/Disclosure.css";
+@import "./primitives/Menu.css";
 
 @import "./terminal/TerminalSurface.css";
 

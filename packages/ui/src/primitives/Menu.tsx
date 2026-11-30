@@ -201,7 +201,9 @@ export function menuOfTrigger(trigger: Element | null | undefined): Element | nu
   return trigger?.id ? document.querySelector(`[role=menu][aria-labelledby="${CSS.escape(trigger.id)}"]`) : null;
 }
 
-/** HeroUI's check mark of a `MenuItem` in `MenuChoices`, shown while it is the chosen one. */
+/** HeroUI's check mark of a `MenuItem` in `MenuChoices`, shown while it is the chosen one. HeroUI sets it at the item's
+ * start; `Menu.css` makes it part of the row instead, so it is given last, after the rest of the item's content
+ * (`docs/conventions/ui-standard.md`, "Menus"). */
 export function MenuItemCheck(): React.ReactElement {
   return <Dropdown.ItemIndicator />;
 }
