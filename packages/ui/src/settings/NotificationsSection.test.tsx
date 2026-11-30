@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 import { act } from "react";
-import { expect, it, vi } from "vitest";
+import { expect, it, onTestFinished, vi } from "vitest";
 
 import type { NotificationCapability, PlatformAdapter } from "../platform";
 import type { Event, Settings } from "../protocol";
 import { DEFAULT_SETTINGS } from "../store";
 import { errorAlerts } from "../components/alerts/errorAlerts";
 import { NotificationsSection } from "./NotificationsSection";
+import { SettingsFocusContext } from "./useSectionRefocus";
 import type { HostFacts } from "../platform/host";
 import { BROWSER_HOST, MAC_HOST, WINDOWS_HOST } from "../test/hosts";
 import { mountHost } from "../test/mountHost";
@@ -118,4 +119,35 @@ it("shows the switches where the platform has no notifications at all, since the
   const container = mountHost(<NotificationsSection />, { platform: { kind: "browser", host: BROWSER_HOST }, daemon });
   expect(container.textContent).toContain("Notifications are not available here.");
   expect(container.querySelectorAll("input[type=checkbox]")).toHaveLength(4);
+});
+
+/** The section with a stand-in for the settings dialog's selected section entry, which the context hands out. */
+function mountWithSectionEntry() {
+  const sectionEntry = document.body.appendChild(document.createElement("button"));
+  onTestFinished(() => sectionEntry.remove());
+  const daemon = testDaemon({ state: { settings: DEFAULT_SETTINGS } });
+  const container = mountHost(
+    <SettingsFocusContext.Provider value={() => sectionEntry}>
+      <NotificationsSection />
+    </SettingsFocusContext.Provider>,
+    { platform: { kind: "tauri", host: BROWSER_HOST, notifications: { ...base } }, daemon },
+  );
+  return { container, daemon, sectionEntry, toggle: (label: string) => container.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`) };
+}
+
+it("hands focus on a switch to the section entry when the daemon's settings arrive without it, its group staying", async () => {
+  const { daemon, sectionEntry, toggle } = mountWithSectionEntry();
+  act(() => toggle("Notify when a run starts a session")!.focus());
+  await act(async () => daemon.store.setState({ unsentSettings: ["notify_scheduled_task_started"] }));
+  expect(toggle("Notify when a run starts a session")).toBeNull();
+  expect(toggle("Notify when a scheduled task run fails")).not.toBeNull();
+  expect(document.activeElement).toBe(sectionEntry);
+});
+
+it("hands focus in a group to the section entry when the daemon's settings arrive without any of its switches", async () => {
+  const { container, daemon, sectionEntry, toggle } = mountWithSectionEntry();
+  act(() => toggle("Notify when a session is waiting for you")!.focus());
+  await act(async () => daemon.store.setState({ unsentSettings: ["notify_session_waiting"] }));
+  expect(container.textContent).not.toContain("Sessions");
+  expect(document.activeElement).toBe(sectionEntry);
 });

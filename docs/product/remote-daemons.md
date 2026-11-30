@@ -207,7 +207,7 @@ before it did, by that setting's default. Against a daemon that sends none of th
 Notifications section shows neither its Sessions nor its Scheduled tasks group, while a waiting session still notifies
 and a failed run still does. The scheduled task form offers the **Script** group, **Archive sessions automatically** and
 **Catch up missed runs** only to a daemon that sends **Notify when a script's condition is not met**
-(`notify_scheduled_task_condition_not_met`), which was released together with them. A daemon without the catch-up
+(`notify_scheduled_task_condition_not_met`), which comes with them. A daemon without the catch-up
 window makes up any missed run up to 24 hours old.
 
 ## Opening a remote daemon in the browser
