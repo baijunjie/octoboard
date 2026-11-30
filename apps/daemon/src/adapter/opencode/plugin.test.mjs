@@ -366,6 +366,21 @@ test("the hook writes no file", async () => {
   assert.deepEqual(before, ["octoboard.js", "octoboard.json", "package.json"]);
 });
 
+test("the shell gets the user's compatibility variables back, and none the user lacks, not even as empty", async () => {
+  const { hooks } = await load({
+    ...launch(false),
+    user_claude_env: { OPENCODE_DISABLE_CLAUDE_CODE: "true", OPENCODE_DISABLE_CLAUDE_CODE_PROMPT: null },
+  });
+  const output = { env: {} };
+  await hooks["shell.env"]({}, output);
+  assert.equal(output.env.OPENCODE_DISABLE_CLAUDE_CODE, "true");
+  assert.ok("OPENCODE_DISABLE_CLAUDE_CODE_PROMPT" in output.env);
+  assert.equal(output.env.OPENCODE_DISABLE_CLAUDE_CODE_PROMPT, undefined);
+  // What the spawn builds from it leaves the variable out.
+  const spawned = { ...{ OPENCODE_DISABLE_CLAUDE_CODE_PROMPT: "1" }, ...output.env };
+  assert.equal(JSON.stringify(spawned).includes("PROMPT"), false);
+});
+
 test("a data file with no rule to write leaves the permission untouched", async () => {
   const { hooks } = await load({ hook: "/nonexistent/hook" });
   const config = { permission: { edit: "deny" }, agent: { build: { permission: "ask" } } };

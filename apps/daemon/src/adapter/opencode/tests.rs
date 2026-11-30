@@ -481,6 +481,34 @@ fn the_plugin_is_given_the_shells_own_title_setting() {
     }
 }
 
+/// The user's Claude compatibility variables travel as written; one their shell lacks travels as
+/// `null`, never as an empty text, which OpenCode's own configuration schema refuses.
+#[test]
+fn a_compatibility_variable_the_shell_lacks_is_written_as_null() {
+    let mut fixture = spec_fixture();
+    fixture.shell_env.insert(
+        "OPENCODE_DISABLE_CLAUDE_CODE".to_string(),
+        "true".to_string(),
+    );
+    OpenCodeProvider.plan(&fixture.spec()).expect("plan");
+    let data: Value = serde_json::from_str(
+        &std::fs::read_to_string(injection_dir(&fixture).join("octoboard.json")).expect("data"),
+    )
+    .expect("JSON");
+    assert_eq!(
+        data["user_claude_env"]["OPENCODE_DISABLE_CLAUDE_CODE"],
+        "true"
+    );
+    assert_eq!(
+        data["user_claude_env"]["OPENCODE_DISABLE_CLAUDE_CODE_PROMPT"],
+        Value::Null
+    );
+    assert_eq!(
+        data["user_claude_env"]["OPENCODE_DISABLE_CLAUDE_CODE_SKILLS"],
+        Value::Null
+    );
+}
+
 /// A session's title is `OC | <title>`; the bare title outside a session, a blank one and the name
 /// OpenCode gives a session before it has generated a title carry no task.
 #[test]

@@ -688,7 +688,11 @@ const setUp = async (context, v2) => {
       try {
         output.env.OPENCODE_CONFIG_CONTENT = process.env.OCTOBOARD_OPENCODE_ORIGINAL_CONFIG || "";
         output.env.OCTOBOARD_OPENCODE_ORIGINAL_CONFIG = "";
-        Object.assign(output.env, data.user_claude_env);
+        // A variable the user's shell lacks is `null` here: it is set to `undefined`, which the
+        // spawned environment leaves out, since OpenCode refuses an empty value for these.
+        for (const [name, value] of Object.entries(data.user_claude_env || {})) {
+          output.env[name] = typeof value === "string" ? value : undefined;
+        }
         if (process.env.OCTOBOARD_OPENCODE_SERVER) {
           output.env.OPENCODE_SERVER_PASSWORD = "";
           output.env.OPENCODE_SERVER_USERNAME = "";
