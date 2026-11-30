@@ -2,18 +2,29 @@
 //! see `super::background_store`), with the delayed emptying of the task list.
 
 use std::collections::{HashMap, HashSet};
-use std::sync::Arc;
+use std::sync::{Arc, Weak};
 use std::time::Duration;
 
 use super::background_store::{Current, SavedWork};
 use super::AppState;
 use crate::hooks::BackgroundTasksChange;
-use crate::protocol::{BackgroundTask, SessionStatus};
+use crate::processes::ledger::SCAN_INTERVAL;
+use crate::protocol::{AgentId, BackgroundTask, SessionStatus};
 
 /// How long a subagent's stop that leaves no background work stands before the list is emptied.
 /// A subagent handing over to the next one stops and starts within the same instant, and the list
 /// must not publish empty in between.
 pub(crate) const EMPTY_TASKS_DELAY: Duration = Duration::from_secs(2);
+
+/// How many looks in a row (one every [`SCAN_INTERVAL`], so about 6 s) must find a task's processes
+/// listening before it stands. A script someone awaits, a test suite say, may open a port briefly;
+/// a service keeps it. A task goes back at the first look that finds no listener.
+const STANDING_AFTER_LOOKS: u32 = 4;
+
+/// What marks a task's processes among its agent's children, as the agent's provider says
+/// ([`crate::adapter::AgentProvider::task_process_marker`]): given by the caller, since the
+/// providers sit in a layer above the state.
+pub type TaskMarker = fn(AgentId, &BackgroundTask) -> Option<String>;
 
 /// What is known of one session's background work.
 #[derive(Default)]
@@ -34,6 +45,9 @@ pub(super) struct BackgroundWork {
     /// Set while the work was loaded at start and its session's process has not been found yet;
     /// the work is hidden until then, see [`AppState::restore_background_work`].
     loaded: Option<Loaded>,
+    /// How many looks in a row found each task's processes listening, by task id
+    /// ([`STANDING_AFTER_LOOKS`]).
+    listening_looks: HashMap<String, u32>,
 }
 
 /// How the work loaded at start stands, until its session's process is found.
@@ -58,13 +72,14 @@ impl BackgroundWork {
         self.started
             .retain(|_, at| now.duration_since(*at) < EMPTY_TASKS_DELAY);
         match change {
-            BackgroundTasksChange::Replace(list) => {
+            BackgroundTasksChange::Replace(mut list) => {
                 self.pending_empty = None;
                 if self.loaded.is_some() {
                     self.loaded = Some(Loaded::Replaced);
                 }
                 self.started.clear();
                 self.remember_descriptions(&list);
+                self.carry_standing(&mut list);
                 self.tasks = list;
             }
             BackgroundTasksChange::Finished(ids) => {
@@ -75,6 +90,7 @@ impl BackgroundWork {
                 self.remember_descriptions(&listed);
                 self.started.remove(&id);
                 let mut rest: Vec<_> = listed.into_iter().filter(|task| task.id != id).collect();
+                self.carry_standing(&mut rest);
                 // A start that arrived just before this stop is running even if the registry
                 // the stop carries predates it.
                 let recent: Vec<_> = self.started.keys().cloned().collect();
@@ -127,6 +143,48 @@ impl BackgroundWork {
         !std::mem::take(&mut self.tasks).is_empty()
     }
 
+    /// Keeps for each of `list` with a command the standing the current list gave the same task: a
+    /// task found to run a service ([`Self::settle_standing`]) stays standing through the next
+    /// list the agent gives, which says nothing of ports and would show the session at work until
+    /// the next look.
+    fn carry_standing(&self, list: &mut [BackgroundTask]) {
+        for task in list.iter_mut().filter(|task| task.command.is_some()) {
+            task.standing |= self
+                .tasks
+                .iter()
+                .any(|known| known.id == task.id && known.command.is_some() && known.standing);
+        }
+    }
+
+    /// Counts a look at each of the tasks `looked_at`: one in `listening` adds to the looks in a
+    /// row that found it so, and stands once there are [`STANDING_AFTER_LOOKS`]; one that is not
+    /// starts again and does not stand. Whether any task changed.
+    fn settle_standing(&mut self, looked_at: &[String], listening: &HashSet<String>) -> bool {
+        let mut changed = false;
+        for task in self
+            .tasks
+            .iter_mut()
+            .filter(|task| looked_at.contains(&task.id))
+        {
+            let looks = self.listening_looks.entry(task.id.clone()).or_default();
+            *looks = if listening.contains(&task.id) {
+                looks.saturating_add(1)
+            } else {
+                0
+            };
+            // Only the rise waits for the looks: a task already standing, restored after a restart
+            // that lost the count, stays while it is found listening.
+            let standing =
+                *looks >= STANDING_AFTER_LOOKS || (task.standing && listening.contains(&task.id));
+            changed |= task.standing != standing;
+            task.standing = standing;
+        }
+        let tasks = &self.tasks;
+        self.listening_looks
+            .retain(|id, _| tasks.iter().any(|task| &task.id == id));
+        changed
+    }
+
     /// What is kept of the work across a daemon restart, for the process of `launch`: the tasks and
     /// the descriptions. The rest is about the next two seconds, which a restart does not carry.
     /// The tasks are none while the emptying is waiting out [`EMPTY_TASKS_DELAY`]: a restart in
@@ -164,6 +222,7 @@ impl BackgroundWork {
             description: self.descriptions.get(&id).cloned(),
             id,
             kind: Some("subagent".to_string()),
+            ..Default::default()
         }
     }
 
@@ -176,6 +235,15 @@ impl BackgroundWork {
             }
         }
     }
+}
+
+/// The tasks of one session whose processes may be looked at for a listening port.
+struct ServiceCandidate {
+    session: String,
+    /// The launch of the session's process, whose agent the tasks' processes are children of.
+    launch: String,
+    /// Each task's id with the marker its processes carry.
+    tasks: Vec<(String, String)>,
 }
 
 impl AppState {
@@ -240,6 +308,99 @@ impl AppState {
         if changed {
             self.publish_if_idle(id);
         }
+    }
+
+    /// The tasks of every session with a process that its provider can find the processes of: each
+    /// with a command, standing or not, with the marker those processes carry (`marker_of`). Reads
+    /// no process.
+    fn service_candidates(&self, marker_of: TaskMarker) -> Vec<ServiceCandidate> {
+        let listed: Vec<(String, Vec<BackgroundTask>)> = self
+            .background_tasks
+            .lock()
+            .expect("background tasks lock poisoned")
+            .iter()
+            .filter(|(_, work)| work.loaded.is_none())
+            .map(|(id, work)| {
+                let commanded = work.tasks.iter().filter(|task| task.command.is_some());
+                (id.clone(), commanded.cloned().collect::<Vec<_>>())
+            })
+            .filter(|(_, tasks)| !tasks.is_empty())
+            .collect();
+        listed
+            .into_iter()
+            .filter_map(|(session, tasks)| {
+                let live = self.live_session(&session)?;
+                let tasks: Vec<(String, String)> = tasks
+                    .iter()
+                    .filter_map(|task| Some((task.id.clone(), marker_of(live.agent, task)?)))
+                    .collect();
+                (!tasks.is_empty()).then(|| ServiceCandidate {
+                    session,
+                    launch: live.launch_id.clone(),
+                    tasks,
+                })
+            })
+            .collect()
+    }
+
+    /// Looks for a listening port among the processes of every candidate's tasks, from one read
+    /// of the process table and of the sockets, counts the look for each task
+    /// ([`BackgroundWork::settle_standing`]), and publishes each session whose list changed. A
+    /// session whose processes cannot be told is left as it was. **Blocks** on the process table
+    /// and the file.
+    fn settle_services(&self, candidates: Vec<ServiceCandidate>) {
+        let asked: Vec<_> = candidates
+            .iter()
+            .map(|candidate| (candidate.launch.clone(), candidate.tasks.clone()))
+            .collect();
+        let answered = self.process_ledger.tasks_listening(&asked);
+        for candidate in candidates {
+            let Some(listening) = answered.get(&candidate.launch) else {
+                continue;
+            };
+            let looked_at: Vec<String> = candidate.tasks.into_iter().map(|(id, _)| id).collect();
+            self.set_listening(&candidate.session, &looked_at, listening);
+        }
+    }
+
+    /// Counts a look at the tasks of `id` among `looked_at`, those in `listening` found listening
+    /// ([`BackgroundWork::settle_standing`]), and saves and publishes the list if that changed it.
+    /// **Blocks** on the file.
+    fn set_listening(&self, id: &str, looked_at: &[String], listening: &HashSet<String>) {
+        let changed = self
+            .background_tasks
+            .lock()
+            .expect("background tasks lock poisoned")
+            .get_mut(id)
+            .is_some_and(|work| work.settle_standing(looked_at, listening));
+        if changed {
+            self.persist_background_tasks(id);
+            self.publish_if_idle(id);
+        }
+    }
+
+    /// Starts the task that looks, every [`SCAN_INTERVAL`], at the tasks of the sessions that have
+    /// one with a command, for a port its processes listen on: such a task is a service nobody
+    /// waits on, and stands (`BackgroundTask::standing`) once [`STANDING_AFTER_LOOKS`] looks in a
+    /// row have found it listening. Nothing is read while no session has such a task. It holds the
+    /// state weakly, so a test or a shutdown can release it. `marker_of` says what marks a task's
+    /// processes, from the task's agent.
+    pub fn spawn_service_check(self: &Arc<Self>, marker_of: TaskMarker) {
+        let state: Weak<Self> = Arc::downgrade(self);
+        tokio::spawn(async move {
+            let mut ticks = tokio::time::interval(SCAN_INTERVAL);
+            ticks.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+            loop {
+                ticks.tick().await;
+                let Some(state) = state.upgrade() else { return };
+                let candidates = state.service_candidates(marker_of);
+                if candidates.is_empty() {
+                    continue;
+                }
+                let _ =
+                    tokio::task::spawn_blocking(move || state.settle_services(candidates)).await;
+            }
+        });
     }
 
     /// Copies the session's work to the file, as it is now. The file is written under the saved
@@ -449,7 +610,7 @@ mod tests {
     use crate::hooks::BackgroundTasksChange;
     use crate::protocol::{BackgroundTask, Event, SessionStatus};
     use crate::state::test_support::{insert_record, subagent};
-    use crate::test_support::app_state;
+    use crate::test_support::{app_state, idle_stand_in};
     use std::time::Duration;
 
     fn stopped(id: &str, listed: &[&str]) -> BackgroundTasksChange {
@@ -521,6 +682,7 @@ mod tests {
             id: id.to_string(),
             kind: Some(kind.to_string()),
             description: Some("probe".to_string()),
+            ..Default::default()
         };
         work.apply(
             BackgroundTasksChange::Replace(vec![
@@ -620,6 +782,7 @@ mod tests {
             id: "sub".to_string(),
             kind: Some("subagent".to_string()),
             description: None,
+            ..Default::default()
         }];
         assert_eq!(work.apply(stopped("sub", &["sub"]), now, 7), Some(7));
         work.apply(BackgroundTasksChange::Started(vec![task("shell")]), now, 8);
@@ -650,11 +813,379 @@ mod tests {
         );
     }
 
+    /// A shell task with the command it runs.
+    fn commanded(id: &str, command: &str) -> BackgroundTask {
+        BackgroundTask {
+            command: Some(command.to_string()),
+            ..task(id)
+        }
+    }
+
+    /// What marks a task's processes, as each agent's provider says.
+    fn marker_of(agent: AgentId, task: &BackgroundTask) -> Option<String> {
+        crate::adapter::provider(agent).task_process_marker(task)
+    }
+
+    fn ids_of(tasks: &[&str]) -> Vec<String> {
+        tasks.iter().map(|id| id.to_string()).collect()
+    }
+
+    fn set_of(ids: &[&str]) -> HashSet<String> {
+        ids.iter().map(|id| id.to_string()).collect()
+    }
+
+    /// `looks` looks at the tasks `looked_at` of session `id`, each finding `listening` listening.
+    fn look(state: &AppState, id: &str, looked_at: &[&str], listening: &[&str], looks: u32) {
+        for _ in 0..looks {
+            state.set_listening(id, &ids_of(looked_at), &set_of(listening));
+        }
+    }
+
+    /// A task stands once enough looks in a row found it listening, one that is not among them
+    /// is left as it is, and it goes back at the first look that finds no listener.
+    #[test]
+    fn a_task_stands_after_enough_looks_and_goes_back_at_the_first_without_a_listener() {
+        let mut work = BackgroundWork::default();
+        let now = tokio::time::Instant::now();
+        let mut passive = commanded("passive", "x");
+        passive.standing = true;
+        work.apply(
+            BackgroundTasksChange::Replace(vec![
+                commanded("server", "python3 -m http.server"),
+                commanded("wait", "sleep 45"),
+                passive,
+            ]),
+            now,
+            1,
+        );
+        let looked_at = ids_of(&["server", "wait"]);
+        let standing = |work: &BackgroundWork| -> Vec<bool> {
+            work.tasks.iter().map(|task| task.standing).collect()
+        };
+        for _ in 1..STANDING_AFTER_LOOKS {
+            assert!(!work.settle_standing(&looked_at, &set_of(&["server"])));
+        }
+        assert_eq!(standing(&work), [false, false, true]);
+        assert!(work.settle_standing(&looked_at, &set_of(&["server"])));
+        assert_eq!(standing(&work), [true, false, true]);
+        // The same answer changes nothing.
+        assert!(!work.settle_standing(&looked_at, &set_of(&["server"])));
+        // The first look with no listener takes it off, and it counts from the start again.
+        assert!(work.settle_standing(&looked_at, &set_of(&[])));
+        assert_eq!(standing(&work), [false, false, true]);
+        for _ in 1..STANDING_AFTER_LOOKS {
+            assert!(!work.settle_standing(&looked_at, &set_of(&["server"])));
+        }
+        assert_eq!(standing(&work), [false, false, true]);
+    }
+
+    /// A task restored as standing, whose count of looks a restart lost, stays standing at the
+    /// first look that finds it listening, and goes back at the first that does not.
+    #[test]
+    fn a_restored_standing_task_stays_while_it_is_found_listening() {
+        let mut work = BackgroundWork::default();
+        let now = tokio::time::Instant::now();
+        let mut server = commanded("server", "serve");
+        server.standing = true;
+        work.apply(BackgroundTasksChange::Replace(vec![server]), now, 1);
+        // Replace carries the standing a list gives it; the count of looks is none.
+        assert!(work.listening_looks.is_empty());
+        assert!(!work.settle_standing(&ids_of(&["server"]), &set_of(&["server"])));
+        assert!(work.tasks[0].standing);
+        assert!(work.settle_standing(&ids_of(&["server"]), &set_of(&[])));
+        assert!(!work.tasks[0].standing);
+    }
+
+    /// A port opened briefly, by a script someone awaits, never stands: the looks in a row are
+    /// counted again after one that finds nothing.
+    #[test]
+    fn a_task_that_listens_only_briefly_never_stands() {
+        let mut work = BackgroundWork::default();
+        let now = tokio::time::Instant::now();
+        work.apply(
+            BackgroundTasksChange::Replace(vec![commanded("suite", "run tests")]),
+            now,
+            1,
+        );
+        let looked_at = ids_of(&["suite"]);
+        for _ in 0..3 {
+            for _ in 1..STANDING_AFTER_LOOKS {
+                work.settle_standing(&looked_at, &set_of(&["suite"]));
+            }
+            work.settle_standing(&looked_at, &set_of(&[]));
+        }
+        assert!(!work.tasks[0].standing);
+    }
+
+    /// The `Stop` that lists a service again says nothing of ports, so the task keeps standing
+    /// through it; a task that had no command, or was not standing, does not start to.
+    #[test]
+    fn a_standing_task_keeps_standing_through_the_next_list() {
+        let mut work = BackgroundWork::default();
+        let now = tokio::time::Instant::now();
+        work.apply(
+            BackgroundTasksChange::Replace(vec![commanded("server", "serve"), task("plain")]),
+            now,
+            1,
+        );
+        for _ in 0..STANDING_AFTER_LOOKS {
+            work.settle_standing(&ids_of(&["server"]), &set_of(&["server"]));
+        }
+        let relisted = BackgroundTasksChange::Replace(vec![
+            commanded("server", "serve"),
+            commanded("other", "sleep 5"),
+            task("plain"),
+        ]);
+        work.apply(relisted, now, 2);
+        let standing: Vec<_> = work
+            .tasks
+            .iter()
+            .map(|task| (task.id.as_str(), task.standing))
+            .collect();
+        assert_eq!(
+            standing,
+            [("server", true), ("other", false), ("plain", false)]
+        );
+        // A subagent's stop lists the registry whole as well.
+        work.apply(
+            BackgroundTasksChange::SubagentStopped {
+                id: "gone".to_string(),
+                tasks: vec![commanded("server", "serve"), subagent("gone")],
+            },
+            now,
+            3,
+        );
+        assert_eq!(ids(&work), ["server"]);
+        assert!(work.tasks[0].standing);
+        // A task the agent lists with no command has nothing to carry it by.
+        work.apply(BackgroundTasksChange::Replace(vec![task("server")]), now, 4);
+        assert!(!work.tasks[0].standing);
+    }
+
+    /// Only the tasks with a command of a session with a process whose provider names a marker are
+    /// looked at, the marker being what the provider says its processes carry.
+    #[test]
+    fn the_tasks_looked_at_for_a_port_are_those_with_a_command_of_a_live_session() {
+        let (state, dir) = app_state("service-candidates");
+        insert_record(&state, &dir, "s", SessionStatus::Idle);
+        insert_record(&state, &dir, "dead", SessionStatus::Idle);
+        let both = BackgroundTasksChange::Replace(vec![
+            commanded("server", "echo 'hi'; serve"),
+            task("plain"),
+        ]);
+        state.apply_background_tasks_change("s", both.clone());
+        state.apply_background_tasks_change("dead", both);
+        assert!(
+            state.service_candidates(marker_of).is_empty(),
+            "no session has a process"
+        );
+        let live = idle_stand_in("s");
+        state.register_live(live.clone());
+        let candidates = state.service_candidates(marker_of);
+        assert_eq!(candidates.len(), 1);
+        assert_eq!(candidates[0].session, "s");
+        assert_eq!(candidates[0].launch, live.launch_id);
+        // The marker is the provider's to say, not this test's.
+        let server = commanded("server", "echo 'hi'; serve");
+        let marker = crate::adapter::provider(live.agent)
+            .task_process_marker(&server)
+            .expect("the provider marks a task with a command");
+        assert_eq!(candidates[0].tasks, [("server".to_string(), marker)]);
+    }
+
+    /// A task that already stands is looked at again, so it goes back when its server stops; a
+    /// session whose agent names no marker for its tasks is not looked at.
+    #[test]
+    fn the_tasks_looked_at_include_the_standing_ones_and_leave_out_an_agent_without_a_marker() {
+        let (state, dir) = app_state("service-candidates-kinds");
+        insert_record(&state, &dir, "s", SessionStatus::Idle);
+        let mut server = commanded("server", "serve");
+        server.standing = true;
+        state.apply_background_tasks_change(
+            "s",
+            BackgroundTasksChange::Replace(vec![server, task("plain")]),
+        );
+        let live = idle_stand_in("s");
+        state.register_live(live.clone());
+        let candidates = state.service_candidates(marker_of);
+        assert_eq!(candidates.len(), 1);
+        let ids: Vec<_> = candidates[0]
+            .tasks
+            .iter()
+            .map(|(id, _)| id.as_str())
+            .collect();
+        assert_eq!(ids, ["server"]);
+
+        // Another agent runs its tasks in a way no child of it tells.
+        insert_record(&state, &dir, "other", SessionStatus::Idle);
+        state.apply_background_tasks_change(
+            "other",
+            BackgroundTasksChange::Replace(vec![commanded("server", "serve")]),
+        );
+        let other = crate::test_support::idle_stand_in_of("other", crate::protocol::AgentId::TEST);
+        state.register_live(other.clone());
+        let sessions: Vec<_> = state
+            .service_candidates(marker_of)
+            .into_iter()
+            .map(|candidate| candidate.session)
+            .collect();
+        assert_eq!(sessions, ["s"]);
+    }
+
+    /// What a flip of a task's standing saved is what a restarted daemon gives back for the same
+    /// launch: the command and the standing both.
+    #[test]
+    fn a_task_found_to_stand_is_saved_with_its_command() {
+        let (state, dir) = app_state("standing-saved");
+        insert_record(&state, &dir, "s", SessionStatus::Idle);
+        let launch = idle_stand_in("s");
+        state.register_live(launch.clone());
+        let path = dir.join("background-tasks.json");
+        state.load_saved_background(&path);
+        state.apply_background_tasks_change(
+            "s",
+            BackgroundTasksChange::Replace(vec![commanded("server", "serve")]),
+        );
+        look(&state, "s", &["server"], &["server"], STANDING_AFTER_LOOKS);
+
+        let (next, next_dir) = app_state("standing-saved-next");
+        insert_record(&next, &next_dir, "s", SessionStatus::Idle);
+        next.load_saved_background(&path);
+        next.restore_background_work("s", &launch.launch_id);
+        let restored = next.background_tasks_of("s");
+        assert_eq!(restored.len(), 1);
+        assert_eq!(restored[0].command.as_deref(), Some("serve"));
+        assert!(restored[0].standing);
+    }
+
+    /// A flip of a task's standing is saved and published to the clients once, and the same answer
+    /// again says nothing.
+    #[test]
+    fn a_task_found_to_stand_is_published_once() {
+        let (state, dir) = app_state("standing-published");
+        insert_record(&state, &dir, "s", SessionStatus::Idle);
+        state.apply_background_tasks_change(
+            "s",
+            BackgroundTasksChange::Replace(vec![commanded("server", "serve")]),
+        );
+        let mut events = state.subscribe();
+        look(
+            &state,
+            "s",
+            &["server"],
+            &["server"],
+            STANDING_AFTER_LOOKS - 1,
+        );
+        assert!(
+            events.try_recv().is_err(),
+            "a look that changes nothing says nothing"
+        );
+        look(&state, "s", &["server"], &["server"], 1);
+        let Event::SessionUpserted { session } = events.try_recv().unwrap() else {
+            panic!("a task that came to stand must be published")
+        };
+        assert!(session.background_tasks[0].standing);
+        look(&state, "s", &["server"], &["server"], 1);
+        assert!(events.try_recv().is_err());
+        look(&state, "s", &["server"], &[], 1);
+        let Event::SessionUpserted { session } = events.try_recv().unwrap() else {
+            panic!("a task that stopped standing must be published")
+        };
+        assert!(!session.background_tasks[0].standing);
+    }
+
+    /// The periodic look, over a real server: a task listed before its server listens is not marked
+    /// until the server does, the next look after it marks it and tells the clients, and once the
+    /// server is gone the look after that takes the mark off.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn the_periodic_look_follows_a_server_as_it_starts_and_stops_listening() {
+        use crate::test_support::{
+            assert_stops_running, fake_live_session, perl_task_command, runtime_advanced,
+            runtime_settled, wait_for_pid, Background, KillOnDrop,
+        };
+        let (state, dir) = app_state("service-check-follows");
+        insert_record(&state, &dir, "s", SessionStatus::Idle);
+        let (serve_file, go) = (dir.join("serve"), dir.join("go"));
+        let serve = perl_task_command(&dir, "listen", &serve_file, true);
+        let script = format!(
+            "{}exec sleep 300",
+            Background::claude_shell_task(&serve).after(&go).line()
+        );
+        let agent = fake_live_session("s", crate::protocol::AgentId::CLAUDE, 80, 24, &script);
+        state.register_live(agent.clone());
+        state.apply_background_tasks_change(
+            "s",
+            BackgroundTasksChange::Replace(vec![commanded("server", &serve)]),
+        );
+        let standing = || state.background_tasks_of("s")[0].standing;
+        let mut events = state.subscribe();
+        state.spawn_service_check(marker_of);
+        // Its first look finds the task and no process of it.
+        runtime_settled().await;
+        runtime_advanced(SCAN_INTERVAL).await;
+        assert!(!standing(), "nothing runs it yet");
+
+        std::fs::write(&go, "").unwrap();
+        let server = wait_for_pid(&serve_file);
+        let _guard = KillOnDrop(vec![server]);
+        for _ in 1..STANDING_AFTER_LOOKS {
+            runtime_advanced(SCAN_INTERVAL).await;
+        }
+        assert!(!standing(), "not yet seen listening for long enough");
+        runtime_advanced(SCAN_INTERVAL).await;
+        assert!(standing(), "the server listens");
+        let mut told = false;
+        while let Ok(event) = events.try_recv() {
+            if let Event::SessionUpserted { session } = event {
+                told |= session.background_tasks.iter().any(|task| task.standing);
+            }
+        }
+        assert!(told, "the clients were told it stands");
+
+        // SAFETY: signals a process of this test's own fixture.
+        assert_eq!(unsafe { libc::kill(server, libc::SIGKILL) }, 0);
+        assert_stops_running(server);
+        runtime_advanced(SCAN_INTERVAL).await;
+        assert!(!standing(), "the server is gone");
+    }
+
+    /// The look holds the state weakly: once the state is dropped, the task ends and the state is
+    /// freed.
+    #[tokio::test]
+    async fn the_periodic_look_does_not_keep_the_state_alive() {
+        let (state, _dir) = app_state("service-check-weak");
+        let weak = Arc::downgrade(&state);
+        state.spawn_service_check(marker_of);
+        drop(state);
+        crate::test_support::runtime_advanced(SCAN_INTERVAL).await;
+        assert!(weak.upgrade().is_none());
+    }
+
+    /// A session whose only task stands still counts as working for the accounts' sharing: the
+    /// change of sharing ends its process, and a server with it.
+    #[test]
+    fn a_standing_task_still_keeps_a_session_working_for_the_accounts_sharing() {
+        let (state, dir) = app_state("standing-activity");
+        insert_record(&state, &dir, "s", SessionStatus::Idle);
+        let live = idle_stand_in("s");
+        state.register_live(live.clone());
+        let record = state.session_record("s").unwrap();
+        state.apply_background_tasks_change(
+            "s",
+            BackgroundTasksChange::Replace(vec![commanded("server", "serve")]),
+        );
+        look(&state, "s", &["server"], &["server"], STANDING_AFTER_LOOKS);
+        assert!(state.background_tasks_of("s")[0].standing);
+        assert_eq!(state.activity_of(&record), Some(true));
+    }
+
     fn task(id: &str) -> BackgroundTask {
         BackgroundTask {
             id: id.to_string(),
             kind: Some("shell".to_string()),
             description: None,
+            ..Default::default()
         }
     }
 }

@@ -26,10 +26,12 @@ session" in `docs/product/sessions.md`. A console session is archived from its o
 "Console sessions and project sessions" in `docs/product/sessions.md`). The user archives a session from its row's menu.
 A session at its prompt or interrupted, with no unarchived session under it, is archived at once, since nothing is cut
 short, unless a branch or worktree bound to it needs the user's word or its process inspection finds a tree old enough
-to offer a keep choice; one starting, at work, waiting for the user, dormant, working in background, being resumed, or
-with an unarchived session under it asks for confirmation first. The confirmation says the session is being archived and can
-be restored from the archive if the user wants to continue the conversation, and, for a session working in background,
-that the work it is running in the background is stopped. Under that it has up to three sections, each under its own
+to offer a keep choice; one starting, at work, waiting for the user, dormant, at its prompt with background tasks
+listed (*working in background*, or one whose tasks are all standing, such as a server it started; see "Standing
+background tasks" in `docs/product/background-tasks.md`), being resumed, or with an unarchived session under it asks
+for confirmation first. The confirmation says the session is being archived and can be restored from the archive if
+the user wants to continue the conversation, and, for a session at its prompt with background tasks listed, that its
+background work stops. Under that it has up to three sections, each under its own
 heading, in this order, each shown only while it has something to show and set apart from the one above it by a
 divider:
 

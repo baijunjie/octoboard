@@ -110,7 +110,8 @@ A session row's action menu offers:
   archived session's row, only while the agent's application is installed on the daemon's host; Grok Build has none.
   On a session that is not archived it asks for confirmation first, since the open archives the session (see "The
   confirmation" there). Disabled while the session, not archived, is locked ("Session locked" under its name), while it
-  is not at rest ("Session busy"), while it is shown as switching its account or is *starting* (no reason shown), and
+  is not at rest ("Background task running" when only standing background tasks hold it, "Session busy" otherwise),
+  while it is shown as switching its account or is *starting* (no reason shown), and
   while it has no conversation yet ("No conversation yet"), as "When it can be used" there sets out, with the
   precedence and the descriptions. Where the application may not see the
   conversation, it stays enabled and shows a muted line under its name saying so, the full sentence being its

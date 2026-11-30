@@ -304,6 +304,15 @@ pub(crate) fn fd_path(pid: i32, fd: i32) -> std::io::Result<Option<PathBuf>> {
 /// adds nothing. The listening TCP sockets of the system, by inode, from `/proc/net/tcp` and
 /// `tcp6`; then the processes' descriptors that are one of them.
 pub(crate) fn listening_ports(pids: &[i32]) -> Vec<u16> {
+    listening_ports_by_pid(pids)
+        .into_iter()
+        .map(|(_, port)| port)
+        .collect()
+}
+
+/// [`listening_ports`], each port with the pid of the process in `pids` that listens on it, the
+/// system's listening sockets read once for all of them.
+pub(crate) fn listening_ports_by_pid(pids: &[i32]) -> Vec<(i32, u16)> {
     let mut listening = HashMap::new();
     for table in ["/proc/net/tcp", "/proc/net/tcp6"] {
         if let Ok(text) = std::fs::read_to_string(table) {
@@ -317,7 +326,7 @@ pub(crate) fn listening_ports(pids: &[i32]) -> Vec<u16> {
     for &pid in pids {
         for inode in socket_inodes(Path::new(&format!("/proc/{pid}/fd"))) {
             if let Some(&port) = listening.get(&inode) {
-                ports.insert(port);
+                ports.insert((pid, port));
             }
         }
     }

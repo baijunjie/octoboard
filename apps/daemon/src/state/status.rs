@@ -957,6 +957,7 @@ mod tests {
                 id: "dev-server".to_string(),
                 kind: Some("shell".to_string()),
                 description: None,
+                ..Default::default()
             }]),
         );
         let wire = state.wire_session(state.session_record("s").unwrap());
@@ -976,6 +977,7 @@ mod tests {
                 id: "dev-server".to_string(),
                 kind: Some("shell".to_string()),
                 description: None,
+                ..Default::default()
             }]),
         );
         assert!(state

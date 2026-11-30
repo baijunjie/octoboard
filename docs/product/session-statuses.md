@@ -7,10 +7,10 @@
 | Waiting for the user | `waiting_user` | an orange (warning) raised hand that waves now and then | The agent is waiting on a permission decision, including its folder-trust confirmation, or has asked the user a question through its own ask-the-user tool; or Octoboard is asking the user on the agent's behalf while the agent's call waits, which is a session request (see "Waiting for the answer" in `docs/product/session-requests.md`). |
 | Dormant | `dormant` | an orange (warning) "zz", two Zs rising | The conversation view of a running Claude Code session shows one of its views of its background agents, and the session is held there until the user leaves it. See "Dormant" below. |
 | Paused | `idle`, with `paused` true | a green pause sign in a circle | The process is sitting at its prompt after a turn that ended abnormally — cancelled, ended by a declined prompt, stopped on a usage limit, failed, or cut short by the session's process ending. See "Paused" below. |
-| Done | `idle`, with `has_conversation` true | a green circle with a check mark | The process is running and sitting at its prompt with nothing left running in the background and no delegated work in progress, and the session has a conversation. See "Done, awaiting instructions and child sessions working" below. |
+| Done | `idle`, with `has_conversation` true | a green circle with a check mark | The process is running and sitting at its prompt with no work left running in the background (standing tasks aside) and no delegated work in progress, and the session has a conversation. See "Done, awaiting instructions and child sessions working" below. |
 | Awaiting instructions | `idle`, with `has_conversation` false | a green speech bubble | The process is running and sitting at its prompt, and the session has never had a conversation: it waits for its first instruction. |
-| Child sessions working | `idle`, while a session under it is starting, working, waiting for the user, dormant or has work left running in the background | a hollow green ring with a filled green dot in its centre, pinging outward | The process is sitting at its prompt with nothing of its own left running, while work it delegated is in progress in the sessions under it. See "Done, awaiting instructions and child sessions working" below. |
-| Working in background | `idle`, with a non-empty `background_tasks` | a hollow green ring, pinging outward | The process is sitting at its prompt, but its last turn ended with work still running in the background. Claude Code and Grok Build sessions only; see "Working in background" below. |
+| Child sessions working | `idle`, while a session under it is starting, working, waiting for the user, dormant or has work left running in the background that does not stand | a hollow green ring with a filled green dot in its centre, pinging outward | The process is sitting at its prompt with nothing of its own left running, while work it delegated is in progress in the sessions under it. See "Done, awaiting instructions and child sessions working" below. |
+| Working in background | `idle`, with a `background_tasks` entry that is not `standing` | a hollow green ring, pinging outward | The process is sitting at its prompt, but its last turn ended with work still running in the background that someone waits on. Claude Code and Grok Build sessions only; see "Working in background" below. |
 | Switching account | any status except `archived`, with `switching_account` true, or queued in this window's account switch | the *starting* spinner | An account switch holds the session, or, in the window that confirmed the switch, the session waits for its turn in it (see "While a session is switching" in `docs/product/switching-session-accounts.md`). It appears in place of the session's stored status and shares the loading rank with *starting* (see "The status order" in `docs/product/order-of-projects-and-sessions.md`). |
 | Reconnecting | `starting`, `working`, `waiting_user`, `dormant` or `idle`, with `holder_link` `pending` | the *starting* spinner | The session's process still runs but Octoboard cannot reach it for now, and retries by itself (see "A holder that cannot be connected to" in `docs/product/process-holders.md`). Worked out by the client alone and shown in place of the session's own status and of *switching account*; the stored status, which may be out of date until the process is reached again, is unchanged, and lists ranked by status sort the session by it. |
 | Status unknown | any value the window does not know | a dashed empty circle in the muted grey | A status a daemon newer than the window gives the session. The session is still shown, and nothing is decided from its status. See "Status unknown" below. |
@@ -38,10 +38,10 @@ A session shows the first of these that applies:
 3. Its wire status, when that is not `idle` — *dormant* included, which the daemon works out (see "Dormant" below) —
    or *status unknown* for a wire status the window does not know.
 4. *Paused*, while `paused` is true.
-5. *Working in background*, while it has work left running in the background (Claude Code and Grok Build only; for the
-   other agents this step never applies).
+5. *Working in background*, while it has work left running in the background that does not stand (Claude Code and Grok
+   Build only; for the other agents this step never applies).
 6. *Child sessions working*, while a session under it is starting, working, waiting for the user, dormant or has work
-   left running in the background.
+   left running in the background that does not stand.
 7. *Done*, when it has a conversation.
 8. *Awaiting instructions*.
 
@@ -220,84 +220,15 @@ owner, no report is synthesized for that turn. Whether Grok produces that sequen
 
 A Claude Code or Grok Build turn can end while work it started is still running in the background. The agent lists that
 work, and the session then reads as *working in background* instead of *done* or any other status at its prompt until
-none of it is left. On the wire it is still `idle`; what sets it apart is the session's `background_tasks`, one entry
-per piece of work: `id`, and `type` and `description` where the agent gives them. When and how the agent lists the work
-differs between the two agents.
-
-**How Claude Code's list is kept.** The work is a shell command sent to the background (by the user, or by Claude Code
-when it runs past the tool's time limit), a Monitor, an MCP tool call still waiting, or a background agent. Claude Code
-lists it as the turn ends, and as its background subagents start and stop between turns:
-
-- Every turn end Claude Code reports carries the complete list of what is still running, and replaces the one before; a
-  turn end listing nothing empties it. A turn that ends in an error empties it too.
-- When a piece of work finishes, Claude Code tells the session so in a turn of its own, started by a **completion
-  notice**, and the session reads as *working* for that turn as for any other. A completion notice is either a
-  `<task-notification>`, which names the work, so that work leaves the list at once; or a subagent's hand-back, which
-  Claude Code 2.1.322 sends when a background subagent finishes and when a subagent resumed with `SendMessage` hands
-  back: the subagent's final report in an `<agent-message from="…">` block marked `[Subagent hand-back]`. A hand-back
-  names no work, so the list stays as it was until that turn ends. A message another Claude session sends comes in the
-  same block without the marker; it is new work, not a completion notice.
-- Between turns, while the session is at its prompt, a background subagent's own starts and stops keep the list current,
-  since a subagent can wake to its own background work without the session taking a turn. A subagent that starts or
-  resumes joins the list; one that stops leaves it, and the rest of the list becomes everything Claude Code reports as
-  still running across the whole session at that moment. A subagent's activity never changes the session's status: while
-  one works between turns the session keeps reading as *working in background*, not *working*. Inside a turn these
-  starts and stops change nothing, the turn's end listing everything. Only a named subagent counts; Claude Code's
-  internal helper agents are never listed. A subagent listed because it started carries its description only if an
-  earlier report had named it.
-- A subagent stop that would leave nothing running takes effect only after about **2 seconds**, so one subagent handing
-  over to the next does not make the session flash to another status at its prompt in between; a turn end, a subagent
-  starting, or another subagent stop within that time decides the list instead.
-- Clearing the conversation with `/clear` does not end work running in the background (measured on Claude Code 2.1.303),
-  so the session keeps reading as *working in background*.
-
-**How Grok Build's list is kept** (measured on Grok Build 1.0.77). The work is a shell command sent to the background, a
-monitor, or a background subagent; its `type` is `shell`, `monitor` or `subagent` as Grok Build gives it, and its
-`description` is the description Grok Build gives the work, or, for a shell command, which has none, its command line.
-Grok Build lists it only as the session's own turns end:
-
-- Every turn end carries the complete list of what is still running, and replaces the one before; a turn end listing
-  nothing empties it. A turn that ends in an error empties it too. The turn end Grok Build reports as the session shuts
-  down changes nothing.
-- When a background shell command or subagent finishes, Grok Build wakes the session for a turn of its own, started by
-  a **completion notice**, and the session reads as *working* for that turn as for any other. A completion notice is a
-  prompt wrapped in `<system-reminder>`: `Background task "<id>" completed (…)` for a shell command, and `While you were
-  idle, N background subagent(s) completed:` followed by a `=== Task <id> ===` block for each subagent. The work it
-  names leaves the list at once, and that turn's end lists what is left. It counts as a prompt Grok Build sent itself,
-  not one sent from its input box.
-- A subagent's own starts and stops are not read: between the session's turns the list changes only by a completion
-  notice.
-- A turn whose end lists work still running is held on that work, not over. Grok Build's turn-end backstop (see its
-  attribution under "What the statuses are derived from" above) is ignored while the session is at its prompt with work
-  listed, so it does not end that turn either. Once the session is *working* again, on a completion notice or any other
-  prompt, a turn that reports no end of its own is ended by the backstop as any other is.
-
-**On either agent:**
-
-- The list survives Octoboard's own restart, planned or after a crash, while the session's process keeps running in
-  its process holder: it is written to disk whenever it changes (see `~/.octoboard/background-tasks.json` under
-  `docs/product/files-octoboard-owns.md`), and a session Octoboard takes over again after the restart gets it back when
-  the process taken over is the one that left that work, so it keeps reading as *working in background* until its
-  agent reports again. What the agent reported while Octoboard was down is applied on top of it. A Claude Code subagent
-  stop still waiting out the 2 seconds above when Octoboard went down counts as having emptied the list.
-- When the process taken over is another one than the process that left the saved list, the saved list is dropped,
-  together with the subagent starts, stops and finished-work notices reported on top of it, which say nothing of what
-  the earlier process left; a turn end reported meanwhile, which lists everything still running, stands. A session kept
-  claimed for a process holder that cannot be connected to yet (see "A holder that cannot be connected to" in
-  `docs/product/process-holders.md`) shows no list until that holder's terminal is taken over, and then gets the list
-  back on the same terms; the saved list of a session whose process is not taken over at all is dropped.
-- The list goes when the session's process ends — archived, interrupted, switched to another account, restarted for a
-  change of model or switches, or handed off. The launch's background work is stopped except for processes the user
-  kept, under "Automatic stopping and its boundaries" in `docs/product/background-processes.md`. A session resumed or
-  restarted on its conversation starts with no list: Claude Code does not start stopped background agents again when it
-  resumes a conversation, and work the agent itself starts again in the new process is listed by that turn's end.
-- It is given only while the session is at its prompt: in any other status the session shows that status and no list,
-  and what was last listed shows again if it comes back to its prompt without a new turn end.
+none of it is left, or all that is left is standing tasks, which run on with nobody waiting for them to end (a server
+listening on a port, a passive watcher). On the wire it is still `idle`; what sets it apart is the session's
+`background_tasks`. How the list is kept, and which tasks stand and what they still count for, are in
+`docs/product/background-tasks.md`.
 
 **In every other respect it is like any other session at its prompt.** It takes a message straight away (see "Messages held
 until a session can take them" in `docs/product/message-delivery.md`). It can be handed off, the receiving session
 being told of the work it left running (see "What can be handed off" in `docs/product/handing-off-sessions.md`), but
-it is not opened in its agent's application until that work is over (see "When it can be used" in
+it is not opened in its agent's application until that work is over, standing tasks included (see "When it can be used" in
 `docs/product/opening-a-session-in-its-agents-app.md`). The session it
 is bound to reads as *child sessions working* (see "Done,
 awaiting instructions and child sessions working" below). Unlike one *done* or *awaiting instructions* with no session under it,
@@ -361,7 +292,7 @@ reports, so an unreported prompt the old record holds, read in that window (a re
 prompt), counts; and a late report from a process an earlier version started (which names no launch) counts when it
 arrives after the relaunch has finished, as does one from a process that ended before the daemon last restarted.
 
-A session with a conversation that is at its prompt, with nothing left running in the background
+A session with a conversation that is at its prompt, with nothing left running in the background but standing tasks
 and no delegated work in progress, is *done*; one that has never had a conversation is *awaiting instructions*. So:
 
 - a session opened by hand with no brief is *awaiting instructions* until its first turn, then *done* after it;
@@ -371,11 +302,12 @@ and no delegated work in progress, is *done*; one that has never had a conversat
   change of model and effort, bring it back *done* — or *working*, when it is sent a prompt to continue, and *paused*
   when its last turn ended abnormally (see "Paused" below).
 
-**Child sessions working** is a session at its prompt, with nothing of its own left running in the background, while a
+**Child sessions working** is a session at its prompt, with nothing of its own left running in the background but
+standing tasks, while a
 session bound to it — or, at any depth, bound to one of those — is *starting*, *working*, *waiting for the user* or
-*dormant*, or is at its prompt with work left running in the background, whether it shows *working in background* or
-*paused*, since that work is still going. Sessions under it that are at their prompt with nothing left running in the
-background, *interrupted* or *archived* do not count. It takes precedence over *done* and *awaiting instructions*, and gives way to *paused* and
+*dormant*, or is at its prompt with work left running in the background that does not stand, whether it shows *working
+in background* or *paused*, since that work is still going. Sessions under it that are at their prompt with nothing left
+running in the background but standing tasks, *interrupted* or *archived* do not count. It takes precedence over *done* and *awaiting instructions*, and gives way to *paused* and
 *working in background* (see "Which status a session shows" above).
 
 **Done and child sessions working are sessions at their prompt in every respect but their glyph and name.** Each
@@ -383,8 +315,10 @@ takes a message straight away (see
 "Messages held until a session can take them" in `docs/product/message-delivery.md`). Both can be handed off, the
 sessions under one with *child sessions working* moving to the receiving session and reporting to it from then on (see
 "What can be handed off" in `docs/product/handing-off-sessions.md`). Neither *done* nor *child sessions working* holds up a
-quit by itself; for *child sessions working*, the busy sessions under it do (see "Quitting" in
-`docs/product/application-lifecycle.md`). Archiving one with an unarchived session under it asks for confirmation, as
+quit by itself, unless it has standing tasks listed, which the quit would stop (see "Standing background tasks" in
+`docs/product/background-tasks.md`); for *child sessions working*, the busy sessions under it do (see "Quitting" in
+`docs/product/application-lifecycle.md`). Nor is either opened in its agent's application while it has standing tasks
+listed, and archiving it then asks for confirmation. Archiving one with an unarchived session under it asks for confirmation, as
 for any owner (see "Archiving, interruption and resuming" in `docs/product/archiving-and-resuming-sessions.md`).
 
 Each has its own glyph and name wherever a session's status is shown or said, as every status does (see "The top
@@ -472,10 +406,10 @@ gone.
 session can take them" in `docs/product/message-delivery.md`), can be handed off (see "What can be handed off" in
 `docs/product/handing-off-sessions.md`), is archived at once when nothing else asks for a confirmation (see "Archiving,
 interruption and resuming" in `docs/product/archiving-and-resuming-sessions.md`), and holds up no quit by itself (see
-"Quitting" in `docs/product/application-lifecycle.md`). A paused session that still has work running in the background is
-the exception: quitting asks for confirmation for it, as for *working in background*, it is not opened in its agent's
-application until that work is over, and its owner reads as *child sessions working*; it can still be handed off, as
-*working in background* can.
+"Quitting" in `docs/product/application-lifecycle.md`). A paused session that still has background tasks listed is
+the exception: quitting asks for confirmation for it, as for *working in background*, and it is not opened in its agent's
+application until they are over, standing tasks included; with a task that does not stand, its owner reads as *child
+sessions working*. It can still be handed off, as *working in background* can.
 
 ## Dormant
 

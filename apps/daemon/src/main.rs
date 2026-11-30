@@ -593,6 +593,9 @@ async fn run_daemon(
     if state.does(StartWork::KeepAwake) {
         keep_awake::spawn(&state);
     }
+    if state.does(StartWork::StandingTasks) {
+        state.spawn_service_check(|agent, task| adapter::provider(agent).task_process_marker(task));
+    }
     if state.does(StartWork::ProjectGit) {
         // Likewise off the runtime: it runs `git` in every project's directory, a few at a time.
         project_git::remote::reconcile_remote_urls(&state);

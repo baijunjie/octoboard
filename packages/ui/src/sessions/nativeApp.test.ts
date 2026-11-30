@@ -45,6 +45,17 @@ describe("openInAppBlock", () => {
     expect(openInAppBlock(t, session("waiting_user", { at_usage_limit: true, background_tasks: [] }))).toBeUndefined();
   });
 
+  it("gives a session whose only tasks stand a reason of its own, as opening it stops its server", () => {
+    const standing = { detail: "A background task this session started, such as a server, is still running. Opening the session in the agent's app would stop the task.", state: "Background task running" };
+    const server = { id: "srv", standing: true };
+    expect(openInAppBlock(t, session("idle", { background_tasks: [server] }))).toEqual(standing);
+    expect(openInAppBlock(t, session("waiting_user", { at_usage_limit: true, background_tasks: [server] }))).toEqual(standing);
+    // A task someone waits on beside it is the plain busy reason.
+    expect(openInAppBlock(t, session("idle", { background_tasks: [server, { id: "wait" }] }))?.state).toBe("Session busy");
+    // A session at work is busy, whatever it runs beside.
+    expect(openInAppBlock(t, session("working", { background_tasks: [server] }))?.state).toBe("Session busy");
+  });
+
   it("keeps a locked session that is not archived from being opened, as archiving refuses it", () => {
     expect(openInAppBlock(t, session("interrupted", { locked: true }))).toEqual({ detail: "The session is locked, so it cannot be archived and opened in the agent's app.", state: "Session locked" });
     expect(openInAppBlock(t, session("archived", { locked: true }))).toBeUndefined();

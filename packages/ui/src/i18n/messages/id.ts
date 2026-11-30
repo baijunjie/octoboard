@@ -1186,6 +1186,8 @@ export const id: Translation<"other"> = {
   "sidebar.session.resumeFailedTitle": "Tidak dapat melanjutkan sesi",
   "sidebar.session.reopenFailedTitle": "Tidak dapat membuka kembali sesi",
   "sidebar.session.openInApp.working": "Sesi masih bekerja atau menunggu Anda. Sesi dapat dibuka setelah menunggu instruksi atau terhenti.",
+  "sidebar.session.openInApp.standing": "Tugas latar belakang yang dimulai sesi ini, seperti server, masih berjalan. Membuka sesi di aplikasi agen akan menghentikan tugas itu.",
+  "sidebar.session.openInApp.standing.reason": "Tugas latar belakang berjalan",
   "sidebar.session.openInApp.locked": "Sesi terkunci, sehingga tidak dapat diarsipkan dan dibuka di aplikasi agen.",
   "sidebar.session.openInApp.starting": "Sesi masih dimulai, sehingga belum dapat dibuka.",
   "sidebar.session.openInApp.noConversation": "Sesi belum punya percakapan, jadi tidak ada yang bisa dibuka.",

@@ -30,8 +30,10 @@ middle of a turn, waiting for the user for anything else, or *dormant*: it would
 the receiving session starts on it.
 
 **Work left running in the background does not hold a handoff.** A session at its prompt with background tasks listed
-(*working in background*, *paused* with such work, or at its usage-limit screen over a turn that left such work) is
-handed off, and the handoff package lists those tasks for the receiving session (see "The handoff package" below).
+(*working in background*, *paused* with such work, at its usage-limit screen over a turn that left such work, or with
+only standing tasks listed, such as a server it started; see "Standing background tasks" in
+`docs/product/background-tasks.md`) is handed off, and the handoff package lists those tasks, standing ones included,
+for the receiving session (see "The handoff package" below).
 
 **Nor do the sessions under it.** Every session bound to it moves to the receiving session whatever it is doing —
 starting, working, waiting for the user or at its prompt with work running in the background included — and what such
@@ -93,8 +95,8 @@ in "Session rows" in `docs/product/sidebar-session-rows.md`.
 It opens the **handoff dialog**, titled "Hand off session", which opens with keyboard focus on its **Hand off**
 button, or on **Cancel** while Hand off cannot be pressed. Its first sentence names the session to be handed off; it
 then says that a new session of another agent takes over this session's place and this one is archived, and that
-the conversation does not carry over: the new session starts by reading a record of it. While the session has work
-running in the background, a warning follows at the top of the dialog's body, titled that background tasks may stop:
+the conversation does not carry over: the new session starts by reading a record of it. While the session has
+background tasks listed, standing ones included, a warning follows at the top of the dialog's body, titled that background tasks may stop:
 it says how many background tasks the session has running, that they may end when it is handed off, and that the new
 session is told of them; the tasks themselves are not listed. One that appears after the dialog opened is announced.
 While the handoff request is under way the count stays as it was when it was sent. Then, under the heading

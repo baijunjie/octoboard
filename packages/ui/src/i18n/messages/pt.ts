@@ -1185,6 +1185,8 @@ export const pt: Translation<"one" | "many" | "other"> = {
   "sidebar.session.resumeFailedTitle": "Não foi possível retomar a sessão",
   "sidebar.session.reopenFailedTitle": "Não foi possível reabrir a sessão",
   "sidebar.session.openInApp.working": "A sessão ainda está trabalhando ou esperando por você. Ela pode ser aberta quando estiver aguardando instruções ou interrompida.",
+  "sidebar.session.openInApp.standing": "Uma tarefa em segundo plano que esta sessão iniciou, como um servidor, ainda está em execução. Abrir a sessão no app do agente interromperia essa tarefa.",
+  "sidebar.session.openInApp.standing.reason": "Tarefa em segundo plano ativa",
   "sidebar.session.openInApp.locked": "A sessão está bloqueada, portanto não pode ser arquivada nem aberta no app do agente.",
   "sidebar.session.openInApp.starting": "A sessão ainda está iniciando, portanto ainda não pode ser aberta.",
   "sidebar.session.openInApp.noConversation": "A sessão ainda não tem conversa, então não há nada para abrir.",

@@ -75,7 +75,39 @@ async fn background_work_keeps_a_session_from_being_idle_after_its_report() {
             id: "b1".to_string(),
             kind: None,
             description: None,
+            ..Default::default()
         }]),
+    );
+    assert_eq!(idle_after_report(&state, &worker(&state)), None);
+}
+
+/// A task that only stands (a service nobody waits on) leaves the session idle after its report,
+/// where a task someone waits on does not.
+#[tokio::test]
+async fn a_standing_task_leaves_a_session_idle_after_its_report() {
+    let (state, _dir, _hub) = team_state(
+        "idle-after-standing",
+        &[("worker", "hub", false, SessionStatus::Idle)],
+    );
+    state
+        .note_report_accepted("worker", false, state.turn_opened("worker"))
+        .unwrap();
+    let task = |id: &str, standing| crate::protocol::BackgroundTask {
+        id: id.to_string(),
+        standing,
+        ..Default::default()
+    };
+    state.apply_background_tasks_change(
+        "worker",
+        crate::hooks::BackgroundTasksChange::Replace(vec![task("server", true)]),
+    );
+    assert!(idle_after_report(&state, &worker(&state)).is_some());
+    state.apply_background_tasks_change(
+        "worker",
+        crate::hooks::BackgroundTasksChange::Replace(vec![
+            task("server", true),
+            task("wait", false),
+        ]),
     );
     assert_eq!(idle_after_report(&state, &worker(&state)), None);
 }

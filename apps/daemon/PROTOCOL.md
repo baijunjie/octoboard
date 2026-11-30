@@ -1278,7 +1278,7 @@ absent, ahead of the session's launch override and its inherited default, since 
 with no effort set.
 
 `Session.background_tasks` lists the work a Claude Code or Grok Build session has left running in the background,
-including its named subagents (`type` `"subagent"`); it is `BackgroundTask { id, type?, description? }` as the agent's
+including its named subagents (`type` `"subagent"`); it is `BackgroundTask { id, type?, description?, command?, standing? }` as the agent's
 hooks name each entry (for a Grok shell command, which has no description, its command line). Codex sessions never have
 one. The daemon keeps it on disk across its own restart while the session's process keeps running, and drops it when
 that process exits. Every `Stop` replaces the list with the one it carries, so a `Stop` without tasks empties it (Grok's
@@ -1298,6 +1298,25 @@ before adding itself, and a completion notification does neither. The list is pr
 while the session is `idle`: for any other status it is absent, though the daemon keeps what it was told for the next
 time the session is idle. An idle session with tasks takes messages like any idle session; the tasks only say that its
 work is not over.
+
+`BackgroundTask.command` is the command line the task runs, where the agent names one (a Claude Code shell or monitor
+task; absent for a subagent). `BackgroundTask.standing` (absent when false) says the task runs on with nobody waiting on
+its end: a service listening on a port, or a passive watcher. A standing task stays listed, and a handoff lists it, but it
+is not work the session is held on for what only shows or paces the session: a client does not show the session as
+working in the background for it, "Prevent sleep" does not count it, and it does not keep an idle session from being
+`idle_after_report`; a session whose tasks all stand reads as `idle`. What ends the agent's process still counts every
+task, a standing one included, since it stops a server too: the quit confirmation and `octoboardd stop`, archiving,
+opening the session in its agent's application, a change of an account's sharing, and the refusals that read the session's
+work (such as `session_working`'s) all see the tasks as before. On Claude Code a `Stop` marks standing from the start a
+monitor with no `command`, `server` and `tool` (one Claude Code arms by itself, such as an artifact's live updates), and
+the daemon marks standing a task with a `command` once its processes have been seen listening on a TCP port by four looks
+in a row (a script someone awaits may open a port briefly): the daemon looks every two seconds, at the agent's direct
+children whose command line carries the task's command (the shell Claude Code runs it in) and what descends from them,
+so a server that begins listening after the turn is found, and a task goes back to not standing at the first look that
+finds no listener. An agent whose provider names no such marker has no task marked by a port. Only a task standing from
+the start, a passive watcher, can end a turn: a Claude Code `Stop` that lists only such tasks is a turn end like one that
+lists none, so the turn is closed and reported as usual; neither the look for a port nor the `idle_prompt` backstop closes
+a turn, which stays open while any task is listed.
 
 `Session.paused` is `true` on a session at its prompt (`idle`) whose last turn ended abnormally, and absent otherwise.
 It is a plain flag: it names no reason. A turn ends abnormally when the user cancels it or an owner's
@@ -1859,7 +1878,7 @@ the setting later resumes nothing until the next start. A client may learn it fr
 `keep_awake` (default `false`, Prevent sleep) is the application-wide choice for the daemon to keep the machine it runs
 on awake, and `keep_awake_when` (`always` or `working`, default `working`) says when: `always` for as long as the
 setting is on, `working` only while some session, in any console or project, is at work, which is a session shown as
-`starting`, `working` or `dormant`, or `idle` with a non-empty `background_tasks` (a session waiting for the user is not
+`starting`, `working` or `dormant`, or `idle` with a `background_tasks` entry that is not `standing` (a session waiting for the user is not
 at work). The daemon holds from its start, with no client connected, and releases at once when the answer turns false;
 the system releases a hold with the process. What it holds is the system's idle sleep and, where the host ties the two
 together, its idle display sleep: on macOS the IOKit assertions `PreventUserIdleDisplaySleep` and
@@ -6171,7 +6190,7 @@ directory.
   `observed_effort` (what the agent's records show, `null` until reported) and `default_effort` (the effort the agent
   runs the observed model at by itself, `null` when the records name an effort or no model, or the catalogue gives
   none); `pinned`; `locked`; `idle_after_report` (true while a session with a parent is shown `idle`, has no
-  `background_tasks`, nothing queued for it and, for a coordinator, no session bound to it with a process, and its last
+  `background_tasks` that is not `standing`, nothing queued for it and, for a coordinator, no session bound to it with a process, and its last
   report — its own or synthesised — was accepted for its parent (delivered, queued or kept, not left unsent) since a
   turn of it last opened, a turn Octoboard started with something of its own that needs no report back (such as a
   session request's outcome) not counting; false otherwise, and for a session with no parent; the parent is also sent

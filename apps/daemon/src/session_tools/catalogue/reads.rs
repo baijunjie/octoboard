@@ -102,7 +102,9 @@ pub(super) const GET_SESSION: ToolDef = ToolDef {
          `owner_kind` whether that is a console or a project session, and `kind` whether the \
          session itself is a console session. An idle session with a non-empty \
          `background_tasks` takes messages like any idle session but still has work running in \
-         the background. A non-null `writes_held` says why messages for a running \
+         the background, unless every task in it is `standing: true` (a service listening on a \
+         port, or a passive watcher), which nobody waits on. A non-null \
+         `writes_held` says why messages for a running \
          session are queued rather than written into it, whatever its `status` reads; \
          `queued_messages` counts them, and the messages kept for an interrupted session to take \
          when it is resumed (shared information, and the reports and notices for an owner). An \
@@ -159,7 +161,9 @@ pub(super) const LIST_PROJECTS: ToolDef = ToolDef {
          orchestration. A session with `yours: false` is not this caller's to drive — it is \
          independent, or reports to a different parent session — leave it alone. An idle session \
          with a non-empty `background_tasks` takes messages like any idle session but still has \
-         work running in the background. A non-null `writes_held` says why messages for a running \
+         work running in the background, unless every task in it is `standing: true` (a service \
+         listening on a port, or a passive watcher), which nobody waits on. A non-null \
+         `writes_held` says why messages for a running \
          session are queued rather than written into it, whatever its `status` reads; \
          `queued_messages` counts them, and the messages kept for an interrupted session to take \
          when it is resumed (shared information, and the reports and notices for an owner). With \
@@ -459,7 +463,9 @@ pub(super) const LIST_SESSIONS: ToolDef = ToolDef {
          narrow the list, and a session must match every one given. Use it to find who to share \
          information with, or an owner to hand a session to or bind to. An idle session \
          with a non-empty `background_tasks` takes messages like any idle session but \
-         still has work running in the background. A non-null `writes_held` says why \
+         still has work running in the background, unless every task in it is `standing: true` \
+         (a service listening on a port, or a passive watcher), which nobody waits on. A non-null \
+         `writes_held` says why \
          messages for a running session are queued rather than written into it, whatever \
          its `status` reads; `queued_messages` counts them, and the messages kept for \
          an interrupted session to take when it is resumed (shared information, and the reports \

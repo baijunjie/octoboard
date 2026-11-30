@@ -15,13 +15,42 @@ export const isKnownSessionStatus = knownValues<SessionStatus>({ starting: true,
  * (`Session.has_conversation`). */
 export type StatusKind = SessionStatus | "unknown" | "paused" | "background" | "delegated" | "done";
 
-/** Whether an idle session has work left running in the background. */
-export function runsInBackground(session: Pick<Session, "status" | "background_tasks">): boolean {
+/** Whether an idle session lists any background task, a standing one (`BackgroundTask.standing`) included: what an
+ * operation that ends the agent's process interrupts, whether or not anyone waits on it. */
+export function hasBackgroundTasks(session: Pick<Session, "status" | "background_tasks">): boolean {
   return session.status === "idle" && !!session.background_tasks?.length;
+}
+
+/** Whether `session` lists a background task someone waits on: one that is not `standing` (a service listening on a
+ * port or a passive watcher, which runs on with nobody waiting on its end and is no work). Whatever the status. */
+function hasBackgroundWork(session: Pick<Session, "background_tasks">): boolean {
+  return !!session.background_tasks?.some((task) => !task.standing);
+}
+
+/** Whether an idle session has work left running in the background: a task that does not merely stand
+ * (`BackgroundTask.standing`). */
+export function runsInBackground(session: Pick<Session, "status" | "background_tasks">): boolean {
+  return session.status === "idle" && hasBackgroundWork(session);
 }
 
 /** The wire statuses of a session at work: starting, working, or dormant, whose background agents may be at work. */
 const WORKING_STATUSES: ReadonlySet<string> = new Set<SessionStatus>(["starting", "working", "dormant"]);
+
+/** Whether `session` is at rest apart from tasks that all stand (`BackgroundTask.standing`): it is idle, or waiting only
+ * for a usage-limit dialog, and lists background tasks of which none is awaited. Opening it in the agent's app stops
+ * them, which `sessionIsBusy` counts and this tells apart. */
+export function holdsOnlyStandingTasks(session: Pick<Session, "status" | "background_tasks" | "at_usage_limit">): boolean {
+  const atRest = session.status === "idle" || (session.status === "waiting_user" && !!session.at_usage_limit);
+  return atRest && !!session.background_tasks?.length && !hasBackgroundWork(session);
+}
+
+/** Whether ending the agent's process of `session` (a quit, an archive) interrupts something: it is starting, working,
+ * dormant, or idle with any background task, a standing one included, since the process's end stops a server too. The
+ * daemon's `holds_quit` (`apps/daemon/src/coordinator/stop_check.rs`) reads the same, with the waiting for the user a
+ * quit adds. */
+export function sessionRunsSomething(session: Pick<Session, "status" | "background_tasks">): boolean {
+  return WORKING_STATUSES.has(session.status) || hasBackgroundTasks(session);
+}
 
 /** Whether `session` is at work: starting, working or dormant, or idle with work left running in the background (a
  * paused one included). A session waiting for the user is not, which is what separates what holds the computer awake
@@ -35,12 +64,14 @@ export function sessionIsWorking(session: Session): boolean {
  * answer lets it go on), showing its background agents, or idle with work left running in the background. A session
  * still starting is not counted here, as it has no process yet; and one shown waiting only for a usage-limit dialog
  * (`Session.at_usage_limit`) is at rest, its turn having stopped on the account's limit, unless it also has work left
- * running in the background (the daemon serves its `background_tasks` then, though its status is not `idle`). What
+ * running in the background (the daemon serves its `background_tasks` then, though its status is not `idle`). Every
+ * task counts, a standing one (`BackgroundTask.standing`) included, unlike `runsInBackground`: what this gates ends the
+ * agent's process, which stops a standing server too. What
  * opening a session in its agent's application waits out, as the daemon's `what_it_is_doing` does, over the same
  * notion of the status (`status_for_switch`). */
 export function sessionIsBusy(session: Pick<Session, "status" | "background_tasks" | "at_usage_limit">): boolean {
   if (session.status === "waiting_user") return !session.at_usage_limit || !!session.background_tasks?.length;
-  return session.status === "working" || session.status === "dormant" || runsInBackground(session);
+  return session.status === "working" || session.status === "dormant" || hasBackgroundTasks(session);
 }
 
 /** Whether `session` is at its turn in the way that keeps it from being handed off: working, showing its background

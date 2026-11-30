@@ -1228,6 +1228,8 @@ export const tr: Translation<"one" | "other"> = {
   "sidebar.session.resumeFailedTitle": "Oturum sürdürülemedi",
   "sidebar.session.reopenFailedTitle": "Oturum yeniden açılamadı",
   "sidebar.session.openInApp.working": "Oturum hâlâ çalışıyor veya sizi bekliyor. Talimat beklemeye başladığında veya kesildiğinde açılabilir.",
+  "sidebar.session.openInApp.standing": "Bu oturumun başlattığı bir arka plan görevi, örneğin bir sunucu, hâlâ çalışıyor. Oturumu ajanın uygulamasında açmak bu görevi durdurur.",
+  "sidebar.session.openInApp.standing.reason": "Arka plan görevi çalışıyor",
   "sidebar.session.openInApp.locked": "Oturum kilitli olduğundan arşivlenip ajanın uygulamasında açılamaz.",
   "sidebar.session.openInApp.starting": "Oturum hâlâ başlıyor, bu yüzden henüz açılamaz.",
   "sidebar.session.openInApp.noConversation": "Oturumun henüz konuşması yok, bu yüzden açılacak bir şey yok.",

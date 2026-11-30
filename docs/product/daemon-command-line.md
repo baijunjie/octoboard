@@ -81,7 +81,8 @@ free is gone at once.
   `docs/product/server-form.md`).
 - **`octoboardd stop [--force]`** first asks the running daemon (`POST /stop-check`) whether stopping it would interrupt
   work, counted as the application's quit confirmation counts it: a session that is starting, working, waiting for the
-  user, dormant, or idle with work left running in the background (which covers one paused with such work), and a shell
+  user, dormant, or idle with any background task listed (which covers one paused with such work, and one whose tasks
+  are all standing, such as a server it started), and a shell
   terminal that is running and busy. Where it would, `stop` says what runs (up to ten sessions and terminals by name,
   then how many more), stops nothing and exits with status 1; `--force` skips the check and stops regardless. A daemon
   that cannot be asked (an earlier build, or one whose key is not recorded) is taken as one that may be running work and

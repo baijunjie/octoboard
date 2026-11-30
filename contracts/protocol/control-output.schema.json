@@ -699,6 +699,14 @@
         "description": {
           "type": "string",
           "description": "What the task is, as the agent describes it, absent when it gave none."
+        },
+        "command": {
+          "type": "string",
+          "description": "The command line the task runs, absent when the agent gave none (a subagent, a passive\nwatcher). What a service task is found among the agent's processes by."
+        },
+        "standing": {
+          "type": "boolean",
+          "description": "The task runs on with nobody waiting on its end: a service listening on a port, or a\npassive watcher. It is not work the session is held on, so a client does not show the\nsession as at work for it, though it stays listed."
         }
       },
       "required": [

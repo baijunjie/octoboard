@@ -1186,6 +1186,8 @@ export const ar: Translation<"zero" | "one" | "two" | "few" | "many" | "other"> 
   "sidebar.session.resumeFailedTitle": "تعذر استئناف الجلسة",
   "sidebar.session.reopenFailedTitle": "تعذرت إعادة فتح الجلسة",
   "sidebar.session.openInApp.working": "ما زالت الجلسة تعمل أو بانتظارك. يمكن فتحها عندما تنتظر التعليمات أو تتوقف.",
+  "sidebar.session.openInApp.standing": "ما زالت مهمة في الخلفية بدأتها هذه الجلسة، مثل خادم، قيد التشغيل. سيؤدي فتح الجلسة في تطبيق الوكيل إلى إيقاف هذه المهمة.",
+  "sidebar.session.openInApp.standing.reason": "مهمة في الخلفية قيد التشغيل",
   "sidebar.session.openInApp.locked": "الجلسة مقفلة، لذا لا يمكن أرشفتها وفتحها في تطبيق الوكيل.",
   "sidebar.session.openInApp.starting": "ما زالت الجلسة قيد البدء، لذا لا يمكن فتحها بعد.",
   "sidebar.session.openInApp.noConversation": "ليس للجلسة محادثة بعد، فلا يوجد ما يُفتح.",

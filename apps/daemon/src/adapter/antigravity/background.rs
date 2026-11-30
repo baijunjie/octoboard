@@ -119,6 +119,7 @@ impl Command {
             id: self.call.clone(),
             kind: Some(self.kind.to_string()),
             description: self.description.clone(),
+            ..Default::default()
         }
     }
 }
@@ -236,6 +237,7 @@ impl Kept {
             id: id.to_string(),
             kind: Some(SUBAGENT_TASK.to_string()),
             description,
+            ..Default::default()
         }])]
     }
 }
@@ -329,6 +331,7 @@ mod tests {
             id: id.to_string(),
             kind: Some("shell".to_string()),
             description: Some(command_line.to_string()),
+            ..Default::default()
         }
     }
 
@@ -382,6 +385,7 @@ mod tests {
             id: id.to_string(),
             kind: Some("schedule".to_string()),
             description: Some(description.to_string()),
+            ..Default::default()
         }
     }
 
@@ -567,6 +571,7 @@ mod tests {
                 id: id.clone(),
                 kind: Some("subagent".to_string()),
                 description: Some("Probe Sleeper".to_string()),
+                ..Default::default()
             }])]
         );
         for (at, payload) in payloads.iter().enumerate() {

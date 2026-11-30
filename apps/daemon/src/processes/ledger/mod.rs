@@ -56,6 +56,7 @@
 mod attribute;
 mod carry;
 mod keepable;
+mod listening;
 mod looks;
 mod persist;
 mod scan;
@@ -85,7 +86,7 @@ pub(crate) use keepable::AGENT_CONSOLE_OVERRIDE;
 pub use trees::{MoveRefused, TreesStopped};
 
 /// How often the table is read while there is anything to follow.
-const SCAN_INTERVAL: Duration = Duration::from_secs(2);
+pub(crate) const SCAN_INTERVAL: Duration = Duration::from_secs(2);
 
 /// How long a process may work in a removed directory before it is stopped.
 const CWD_GRACE: Duration = Duration::from_secs(60);

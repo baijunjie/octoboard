@@ -9,8 +9,9 @@
 //! once, until a hold succeeds.
 //!
 //! "Working" is the UI's own reading of a session (`sessionIsWorking`): starting, working or
-//! dormant, or idle with work left running in the background, in any console or project. A
-//! session waiting for the user is not at work. The set of working sessions is kept from the
+//! dormant, or idle with work left running in the background (not a task that stands, a service
+//! or a passive watcher), in any console or project. A session waiting for the user is not at
+//! work. The set of working sessions is kept from the
 //! `session_upserted` and `session_deleted` events, which carry the status a client is shown, and
 //! read afresh from the store when the daemon falls behind them or a console or project is
 //! deleted, which removes its sessions without an event for each.
@@ -157,12 +158,12 @@ fn working_sessions(state: &AppState) -> HashSet<String> {
 }
 
 /// Whether `session`, as a client is shown it, is at work: starting, working or dormant, or idle
-/// with work left running in the background. Mirrors the UI's `sessionIsWorking`; the two must
-/// stay in step.
+/// with work left running in the background (a standing task is none). Mirrors the UI's
+/// `sessionIsWorking`; the two must stay in step.
 pub(crate) fn session_is_working(session: &Session) -> bool {
     match session.status {
         SessionStatus::Starting | SessionStatus::Working | SessionStatus::Dormant => true,
-        SessionStatus::Idle => !session.background_tasks.is_empty(),
+        SessionStatus::Idle => session.background_tasks.iter().any(|task| !task.standing),
         SessionStatus::WaitingUser | SessionStatus::Interrupted | SessionStatus::Archived => false,
     }
 }

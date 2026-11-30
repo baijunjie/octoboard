@@ -1214,6 +1214,8 @@ export const th: Translation<"other"> = {
   "sidebar.session.resumeFailedTitle": "ดำเนินเซสชันต่อไม่ได้",
   "sidebar.session.reopenFailedTitle": "เปิดเซสชันใหม่ไม่ได้",
   "sidebar.session.openInApp.working": "เซสชันยังทำงานอยู่หรือรอการตอบกลับ เปิดได้เมื่อรอคำสั่งหรือถูกหยุดไว้",
+  "sidebar.session.openInApp.standing": "งานเบื้องหลังที่เซสชันนี้เริ่มไว้ เช่น เซิร์ฟเวอร์ ยังทำงานอยู่ การเปิดเซสชันในแอปของเอเจนต์จะหยุดงานนั้น",
+  "sidebar.session.openInApp.standing.reason": "ยังมีงานเบื้องหลังทำงานอยู่",
   "sidebar.session.openInApp.locked": "เซสชันถูกล็อก จึงเก็บถาวรและเปิดในแอปของเอเจนต์ไม่ได้",
   "sidebar.session.openInApp.starting": "เซสชันยังเริ่มต้นอยู่ จึงยังเปิดไม่ได้",
   "sidebar.session.openInApp.noConversation": "เซสชันยังไม่มีบทสนทนา จึงไม่มีอะไรให้เปิด",

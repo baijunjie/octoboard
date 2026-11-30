@@ -443,6 +443,13 @@ pub(crate) fn listening_ports(pids: &[i32]) -> Vec<u16> {
     pids.iter().flat_map(|&pid| ports_of(pid)).collect()
 }
 
+/// [`listening_ports`], each port with the pid of the process in `pids` that listens on it.
+pub(crate) fn listening_ports_by_pid(pids: &[i32]) -> Vec<(i32, u16)> {
+    pids.iter()
+        .flat_map(|&pid| ports_of(pid).into_iter().map(move |port| (pid, port)))
+        .collect()
+}
+
 fn ports_of(pid: i32) -> Vec<u16> {
     let fd_size = std::mem::size_of::<libc::proc_fdinfo>();
     // SAFETY: a null buffer only asks how many bytes the descriptor list needs.

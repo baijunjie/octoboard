@@ -120,7 +120,16 @@ fn a_session_is_working_as_the_ui_reads_it() {
         id: "t".to_string(),
         kind: None,
         description: None,
+        ..Default::default()
     }];
+    assert!(session_is_working(&background));
+    // A service nobody waits on is no work, alone or beside none; another task still is.
+    background.background_tasks[0].standing = true;
+    assert!(!session_is_working(&background));
+    background.background_tasks.push(BackgroundTask {
+        id: "wait".to_string(),
+        ..Default::default()
+    });
     assert!(session_is_working(&background));
     background.status = SessionStatus::WaitingUser;
     assert!(!session_is_working(&background));

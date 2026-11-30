@@ -1185,6 +1185,8 @@ export const hi: Translation<"one" | "other"> = {
   "sidebar.session.resumeFailedTitle": "सेशन फिर से शुरू नहीं हो सका",
   "sidebar.session.reopenFailedTitle": "सेशन दोबारा नहीं खुल सका",
   "sidebar.session.openInApp.working": "सेशन अभी काम कर रहा है या आपका इंतज़ार कर रहा है। निर्देशों की प्रतीक्षा में आने या रुकने के बाद इसे खोला जा सकता है।",
+  "sidebar.session.openInApp.standing": "इस सेशन का शुरू किया बैकग्राउंड टास्क, जैसे कोई सर्वर, अभी चल रहा है। सेशन को एजेंट के ऐप में खोलने पर वह टास्क बंद हो जाएगा।",
+  "sidebar.session.openInApp.standing.reason": "बैकग्राउंड टास्क चल रहा है",
   "sidebar.session.openInApp.locked": "सेशन लॉक है, इसलिए उसे आर्काइव करके एजेंट के ऐप में नहीं खोला जा सकता।",
   "sidebar.session.openInApp.starting": "सेशन अभी शुरू हो रहा है, इसलिए इसे अभी नहीं खोला जा सकता।",
   "sidebar.session.openInApp.noConversation": "सेशन में अभी कोई बातचीत नहीं है, इसलिए खोलने के लिए कुछ नहीं है।",

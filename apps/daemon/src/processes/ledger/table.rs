@@ -295,6 +295,16 @@ pub fn listening_ports(pids: &[ProcessId]) -> Vec<u16> {
     ports
 }
 
+/// [`listening_ports`], each port with the process of `pids` that listens on it, read once for all
+/// of them, repeats and order left as the system gave them.
+pub fn listening_ports_by_pid(pids: &[ProcessId]) -> Vec<(ProcessId, u16)> {
+    let pids: Vec<i32> = pids.iter().map(|pid| pid.0 as i32).collect();
+    platform::listening_ports_by_pid(&pids)
+        .into_iter()
+        .map(|(pid, port)| (ProcessId(pid as u32), port))
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -353,7 +363,80 @@ mod tests {
         let port = reserved.port();
         let listener = std::net::TcpListener::bind(("127.0.0.1", port)).unwrap();
         assert!(listening_ports(&[pid]).contains(&port));
+        assert!(listening_ports_by_pid(&[pid]).contains(&(pid, port)));
         drop(listener);
         assert!(!listening_ports(&[pid]).contains(&port));
+    }
+
+    /// The ports are told by the process that holds them, from one read for all of the pids asked
+    /// about: this process holds two, another a third, a process that listens on nothing gives
+    /// none, and a process not asked about is left out.
+    #[test]
+    // Unix only: the other listener is a perl process the shell starts.
+    #[cfg(unix)]
+    fn listening_ports_are_told_by_the_process_that_holds_them() {
+        use crate::test_support::{
+            perl_task_command, wait_for_pid, Children, KillOnDrop, ScratchDir,
+        };
+        let me = ProcessId(std::process::id());
+        let (first, second) = (
+            crate::test_support::ClosedPort::new(),
+            crate::test_support::ClosedPort::new(),
+        );
+        let (a, b) = (first.port(), second.port());
+        let _held = (
+            std::net::TcpListener::bind(("127.0.0.1", a)).unwrap(),
+            std::net::TcpListener::bind(("127.0.0.1", b)).unwrap(),
+        );
+        let dir = ScratchDir::new("table-ports-by-pid");
+        let pid_file = dir.join("listener");
+        let command = perl_task_command(&dir, "listen", &pid_file, true);
+        let shell = std::process::Command::new("/bin/sh")
+            .args(["-c", &command])
+            .spawn()
+            .expect("the shell starts");
+        let quiet = std::process::Command::new("/bin/sleep")
+            .arg("60")
+            .spawn()
+            .expect("sleep starts");
+        let quiet_pid = ProcessId(quiet.id());
+        let _children = Children(vec![shell, quiet]);
+        let listener = wait_for_pid(&pid_file);
+        let _guard = KillOnDrop(vec![listener]);
+        let other = ProcessId(listener as u32);
+
+        let both = listening_ports_by_pid(&[me, other, quiet_pid]);
+        let mine: Vec<u16> = both
+            .iter()
+            .filter(|(pid, _)| *pid == me)
+            .map(|(_, port)| *port)
+            .collect();
+        let theirs: Vec<u16> = both
+            .iter()
+            .filter(|(pid, _)| *pid == other)
+            .map(|(_, port)| *port)
+            .collect();
+        assert!(mine.contains(&a) && mine.contains(&b), "{both:?}");
+        assert_eq!(
+            theirs.len(),
+            1,
+            "the other process listens on one port: {both:?}"
+        );
+        assert!(!mine.contains(&theirs[0]));
+        assert!(
+            both.iter().all(|(pid, _)| *pid == me || *pid == other),
+            "a process that listens on nothing gives no port: {both:?}"
+        );
+        // Only the pids asked about are read.
+        assert!(listening_ports_by_pid(&[other])
+            .iter()
+            .all(|(pid, _)| *pid == other));
+        assert!(listening_ports_by_pid(&[quiet_pid]).is_empty());
+        assert!(listening_ports_by_pid(&[]).is_empty());
+        // The same ports as the unattributed read gives.
+        let mut ports: Vec<u16> = both.iter().map(|(_, port)| *port).collect();
+        ports.sort_unstable();
+        ports.dedup();
+        assert_eq!(ports, listening_ports(&[me, other, quiet_pid]));
     }
 }

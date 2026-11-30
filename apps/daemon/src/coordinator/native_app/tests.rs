@@ -546,6 +546,7 @@ fn running_in_the_background() -> crate::hooks::BackgroundTasksChange {
         id: "dev-server".to_string(),
         kind: Some("shell".to_string()),
         description: None,
+        ..Default::default()
     }])
 }
 
@@ -585,6 +586,36 @@ async fn an_idle_session_running_work_in_the_background_is_not_opened_until_it_i
         .expect("opened");
     assert!(asked.load(Ordering::SeqCst));
     assert!(live.poll_exit());
+}
+
+/// A task that only stands (a server listening on a port) does not make a session read as at work
+/// in the UI, but opening the session in its agent's application ends the agent's process and the
+/// server with it: the session is refused all the same.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_idle_session_whose_only_task_stands_is_not_opened() {
+    let (state, dir) = app_state("native-app-standing");
+    let live = with_process(&state, &dir, SessionStatus::Idle);
+    state.apply_background_tasks_change(
+        "s",
+        crate::hooks::BackgroundTasksChange::Replace(vec![crate::protocol::BackgroundTask {
+            id: "dev-server".to_string(),
+            standing: true,
+            ..Default::default()
+        }]),
+    );
+    let (asked, ask) = asked_app();
+
+    let err = open_with(&state, "s", Vec::new(), installed, shell, ask)
+        .await
+        .expect_err("refused");
+
+    assert_eq!(code_of(&err), error_code::SESSION_WORKING);
+    assert!(
+        err.to_string().contains("running work in the background"),
+        "{err}"
+    );
+    assert!(!asked.load(Ordering::SeqCst));
+    assert!(!live.poll_exit(), "its process was left running");
 }
 
 /// A session showing a view of its background agents is dormant, which is at work, whatever its

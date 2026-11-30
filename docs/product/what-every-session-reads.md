@@ -354,11 +354,13 @@ relationship. Console sessions read `coordinator`; project sessions use the role
 Session records sent to windows carry `role` too, always, and name the parent `bound_to`. A project session's role
 cannot be inferred from a non-null parent alone, since a coordinator can also have a parent: it is read from `role`.
 
-Each record also carries `background_tasks`: for a Claude Code or Grok Build session working in background, the work it
-left running, each entry with `id` and, where the agent gives them, `type` and `description`; an empty list for every
-other session.
+Each record also carries `background_tasks`: for a Claude Code or Grok Build session at its prompt, the work it left
+running, each entry with `id` and, where the agent gives them, `type`, `description` and `command`, and `standing: true`
+on a task that stands; an empty list for every other session.
 Such a session's `status` is `idle`: it takes a message like any other session at its prompt, but its work is not over
-(see "Working in background" in `docs/product/session-statuses.md`).
+(see "Working in background" in `docs/product/session-statuses.md`) — unless every task in it is standing, a service
+listening on a port or a passive watcher, which nobody waits on (see "Standing background tasks" in
+`docs/product/background-tasks.md`). The descriptions of `get_session`, `list_sessions` and `list_projects` say so.
 
 Each record also carries `paused`: `true` for a session whose `status` is `idle` and whose last turn ended abnormally —
 cancelled, ended by a declined prompt, stopped on a usage limit, failed, or cut short by its process ending in the
@@ -369,7 +371,8 @@ Each record also carries `idle_after_report`, which tells a child session that i
 instructions. It is `true` while all of these hold, and `false` otherwise:
 
 - the session has a parent;
-- its `status` is `idle` — `paused` or not — with an empty `background_tasks`, and nothing is queued for it;
+- its `status` is `idle` — `paused` or not — with no `background_tasks` entry that is not standing, and nothing is
+  queued for it;
 - for a coordinator, no session bound to it has a process;
 - a report of it, its own or synthesised (see "When a session does not report" in
   `docs/product/reporting-to-owners.md`), has been accepted for its parent — delivered, queued, or kept for an

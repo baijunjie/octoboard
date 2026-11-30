@@ -72,6 +72,8 @@ pub(crate) mod stand_in;
 pub(crate) mod test_provider;
 
 pub(crate) use app::*;
+#[cfg(unix)]
+pub(crate) use background::perl_task_command;
 pub(crate) use background::Background;
 pub(crate) use clock::*;
 pub(crate) use closed_port::ClosedPort;

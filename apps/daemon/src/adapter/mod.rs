@@ -80,8 +80,8 @@ use crate::agents::models::{ModelCatalogue, NoCatalogue};
 use crate::hooks::{HookInterpreter, NoHooks};
 use crate::platform::shell::ResolvedBinary;
 use crate::protocol::{
-    error_code, AgentId, CodedError, GitWorkflowSettings, Notice, Session, SessionKind,
-    TerminalAppearance,
+    error_code, AgentId, BackgroundTask, CodedError, GitWorkflowSettings, Notice, Session,
+    SessionKind, TerminalAppearance,
 };
 use crate::providers::{NativeMemory, ProviderDescriptor, ProviderSettings};
 use crate::records::{NoRecords, RecordStore};
@@ -645,6 +645,15 @@ pub trait AgentProvider: Send + Sync {
     /// How the provider's hook events are read.
     fn hooks(&self) -> &'static dyn HookInterpreter {
         &NoHooks
+    }
+
+    /// What marks the processes of a background task among the agent's own children, as the text
+    /// its direct child's command line carries (every argument joined with a space), for a task
+    /// that has a command: how the daemon finds the processes a task runs, to see whether it is a
+    /// service listening on a port (`BackgroundTask::standing`). `None` where the agent runs its
+    /// tasks in a way no child of it tells, which leaves its tasks never detected as services.
+    fn task_process_marker(&self, _task: &BackgroundTask) -> Option<String> {
+        None
     }
 
     /// Whether the provider's hooks or its own signals give its sessions their status. Where they

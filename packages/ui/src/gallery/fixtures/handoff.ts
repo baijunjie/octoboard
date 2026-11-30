@@ -88,6 +88,12 @@ const watching = sessionOf("s-handoff-watching", console_.id, api.id, "Serve the
   background_tasks: [{ id: "task-preview", type: "shell", description: "pnpm dev --port 5173" }],
   started_at: minutesAgo(40),
 });
+// Idle with only a dev server standing on a port: no work anyone waits on, so its menu gives Open in the agent's app a
+// reason of its own, not "Session busy".
+const standing = sessionOf("s-handoff-standing", console_.id, api.id, "Keep the docs preview up", "idle", {
+  background_tasks: [{ id: "task-docs", type: "shell", description: "pnpm docs:dev", command: "pnpm docs:dev --port 4173", standing: true }],
+  started_at: minutesAgo(35),
+});
 const limited = sessionOf("s-handoff-limited", console_.id, web.id, "Re-run the ranking benchmarks", "waiting_user", {
   at_usage_limit: true,
   started_at: minutesAgo(55),
@@ -100,7 +106,7 @@ const limited = sessionOf("s-handoff-limited", console_.id, web.id, "Re-run the 
 const backgroundState = snapshotState({
   consoles: [console_],
   projects: [web, api],
-  sessions: [hub, coordinator, ...owned, ...hubOwned, bare, working, watching, limited],
+  sessions: [hub, coordinator, ...owned, ...hubOwned, bare, working, watching, standing, limited],
   settings,
 });
 
@@ -302,6 +308,16 @@ export const handoffScenarios: Scenario[] = [
     state: backgroundState,
     nativeApps: ["claude", "codex"],
     steps: [openMenu(watching.title)],
+  },
+  {
+    id: "sidebar-session-menu-open-in-app-standing",
+    group: GROUP,
+    category: "normal",
+    title: "Menu of an idle session with only a server running, Open in the agent's app disabled",
+    description: "Open in Claude app is greyed out with \"Running in the background\" on a short line under the label, not \"Session busy\", since the session is idle and only a server it started stands on a port: opening it in the agent's app would stop that server. Hand off is enabled. Look at how much room the reason line takes in the menu.",
+    state: backgroundState,
+    nativeApps: ["claude", "codex"],
+    steps: [openMenu(standing.title)],
   },
   {
     id: "sidebar-session-menu-open-in-app-working",

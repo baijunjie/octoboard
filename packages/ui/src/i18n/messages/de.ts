@@ -1216,6 +1216,8 @@ export const de: Translation<"one" | "other"> = {
   "sidebar.session.resumeFailedTitle": "Sitzung konnte nicht fortgesetzt werden",
   "sidebar.session.reopenFailedTitle": "Sitzung konnte nicht erneut geöffnet werden",
   "sidebar.session.openInApp.working": "Die Sitzung arbeitet noch oder wartet auf dich. Sie lässt sich öffnen, sobald sie auf Anweisungen wartet oder unterbrochen ist.",
+  "sidebar.session.openInApp.standing": "Eine Hintergrundaufgabe, die diese Sitzung gestartet hat, etwa ein Server, läuft noch. Beim Öffnen der Sitzung in der App des Agenten würde die Aufgabe beendet.",
+  "sidebar.session.openInApp.standing.reason": "Hintergrundaufgabe läuft",
   "sidebar.session.openInApp.locked": "Die Sitzung ist gesperrt und kann daher nicht archiviert und in der App des Agenten geöffnet werden.",
   "sidebar.session.openInApp.starting": "Die Sitzung startet noch und kann noch nicht geöffnet werden.",
   "sidebar.session.openInApp.noConversation": "Die Sitzung hat noch kein Gespräch, also gibt es nichts zu öffnen.",

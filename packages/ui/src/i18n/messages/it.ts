@@ -1186,6 +1186,8 @@ export const it: Translation<"one" | "many" | "other"> = {
   "sidebar.session.resumeFailedTitle": "Impossibile riprendere la sessione",
   "sidebar.session.reopenFailedTitle": "Impossibile riaprire la sessione",
   "sidebar.session.openInApp.working": "La sessione è ancora al lavoro o ti sta aspettando. Si può aprire quando attende istruzioni o è interrotta.",
+  "sidebar.session.openInApp.standing": "Un’attività in background avviata da questa sessione, come un server, è ancora in esecuzione. Aprire la sessione nell’app dell’agente fermerebbe quell’attività.",
+  "sidebar.session.openInApp.standing.reason": "Attività in background in corso",
   "sidebar.session.openInApp.locked": "La sessione è bloccata, quindi non può essere archiviata e aperta nell’app dell’agente.",
   "sidebar.session.openInApp.starting": "La sessione si sta ancora avviando, quindi non è ancora possibile aprirla.",
   "sidebar.session.openInApp.noConversation": "La sessione non ha ancora una conversazione, quindi non c’è nulla da aprire.",

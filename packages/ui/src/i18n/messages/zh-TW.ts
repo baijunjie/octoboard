@@ -1216,6 +1216,8 @@ export const zhTW: Translation<"other"> = {
   "sidebar.session.resumeFailedTitle": "無法恢復工作階段",
   "sidebar.session.reopenFailedTitle": "無法重新開啟工作階段",
   "sidebar.session.openInApp.working": "工作階段仍在運作或正在等你回應。等它開始等候指示或已中斷後才能開啟。",
+  "sidebar.session.openInApp.standing": "此工作階段啟動的背景工作（例如伺服器）仍在執行。在代理程式的應用程式中開啟工作階段會停止此工作。",
+  "sidebar.session.openInApp.standing.reason": "仍有背景工作在執行",
   "sidebar.session.openInApp.locked": "工作階段已鎖定，無法封存並在代理程式的應用程式中開啟。",
   "sidebar.session.openInApp.starting": "工作階段仍在啟動，暫時無法開啟。",
   "sidebar.session.openInApp.noConversation": "工作階段尚無對話，沒有可開啟的內容。",

@@ -2526,6 +2526,7 @@ async fn a_working_session_blocks_a_change_and_is_left_running() {
                         id: "task".to_string(),
                         kind: None,
                         description: None,
+                        ..Default::default()
                     },
                 ]),
             );

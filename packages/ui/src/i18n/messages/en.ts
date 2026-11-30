@@ -1367,6 +1367,8 @@ export const en = {
   "sidebar.session.resumeFailedTitle": "Could not resume the session",
   "sidebar.session.reopenFailedTitle": "Could not reopen the session",
   "sidebar.session.openInApp.working": "The session is still working or waiting for you. It can be opened once it is waiting for instructions or interrupted.",
+  "sidebar.session.openInApp.standing": "A background task this session started, such as a server, is still running. Opening the session in the agent's app would stop the task.",
+  "sidebar.session.openInApp.standing.reason": "Background task running",
   "sidebar.session.openInApp.locked": "The session is locked, so it cannot be archived and opened in the agent's app.",
   "sidebar.session.openInApp.starting": "The session is still starting, so it cannot be opened yet.",
   "sidebar.session.openInApp.noConversation": "The session has no conversation yet, so there is nothing to open.",

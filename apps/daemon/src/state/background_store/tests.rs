@@ -12,6 +12,7 @@ fn task(id: &str) -> BackgroundTask {
         id: id.to_string(),
         kind: Some("shell".to_string()),
         description: None,
+        ..Default::default()
     }
 }
 

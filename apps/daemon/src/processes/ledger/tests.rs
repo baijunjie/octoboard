@@ -39,7 +39,9 @@ use crate::test_support::{
     tagged_live_session, Launched,
 };
 #[cfg(unix)]
-use crate::test_support::{detached, detached_in, fake_live_session, perl_write};
+use crate::test_support::{
+    detached, detached_in, fake_live_session, perl_task_command, perl_write,
+};
 
 /// Where [`sleeper`] reads how long to sleep.
 const SLEEP_VAR: &str = "OCTOBOARDD_TEST_LEDGER_SLEEP";
@@ -3463,4 +3465,174 @@ fn saving_the_ledger_leaves_a_file_named_like_its_stem_alone() {
         ],
         "a temporary was left behind"
     );
+}
+
+/// The tasks of a Claude Code agent as the daemon asks for them: each with the marker Claude's
+/// provider names for its command.
+#[cfg(unix)]
+fn marked(tasks: &[(&str, &str)]) -> Vec<(String, String)> {
+    let provider = crate::adapter::provider(AgentId::CLAUDE);
+    tasks
+        .iter()
+        .map(|(id, command)| {
+            let task = crate::protocol::BackgroundTask {
+                id: (*id).to_string(),
+                command: Some((*command).to_string()),
+                ..Default::default()
+            };
+            (
+                (*id).to_string(),
+                provider
+                    .task_process_marker(&task)
+                    .expect("Claude marks a task with a command"),
+            )
+        })
+        .collect()
+}
+
+/// Waits up to [`PATIENCE`] for the tasks of `launch` found listening to be `expected`.
+#[cfg(unix)]
+fn listening_becomes(
+    ledger: &ProcessLedger,
+    launch: &str,
+    tasks: &[(String, String)],
+    expected: &[&str],
+) {
+    let expected: HashSet<String> = expected.iter().map(|id| (*id).to_string()).collect();
+    let deadline = Instant::now() + PATIENCE;
+    loop {
+        let found = ledger
+            .tasks_listening(&[(launch.to_string(), tasks.to_vec())])
+            .remove(launch);
+        if found.as_ref() == Some(&expected) {
+            return;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "the tasks found listening stayed {found:?}, not {expected:?}"
+        );
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+/// The lookup over real processes, as Claude Code lays them out: the agent's direct child is the
+/// shell with `eval '<command>'` in its command line and the program is below it. A task whose
+/// program listens on a port is found by its marker (a `'` in the command quoted as Claude Code
+/// quotes it), a task whose program does not listen is not, nor is one whose marker no child of
+/// the agent carries; once the listener is gone, the task is not found listening any more.
+#[test]
+// Unix only: the marker is the command line of the POSIX shell Claude Code runs a task in.
+#[cfg(unix)]
+fn a_task_whose_program_listens_is_found_by_its_marker_and_not_once_it_stops() {
+    let (state, dir) = app_state("ledger-tasks-listening");
+    let (serve_file, wait_file) = (dir.join("serve"), dir.join("wait"));
+    let serve = perl_task_command(&dir, "listen", &serve_file, true);
+    let wait = perl_task_command(&dir, "wait", &wait_file, false);
+    let agent = agent(
+        &state,
+        "s",
+        &format!(
+            "{}{}",
+            Background::claude_shell_task(&serve).line(),
+            Background::claude_shell_task(&wait).line()
+        ),
+    );
+    let (listener, waiter) = (wait_for_pid(&serve_file), wait_for_pid(&wait_file));
+    let _guard = KillOnDrop(vec![listener, waiter]);
+    let ledger = &state.process_ledger;
+    let tasks = marked(&[
+        ("serve", &serve),
+        ("wait", &wait),
+        ("absent", "echo nothing runs this"),
+    ]);
+
+    // Both programs run, only the first listens, and nothing carries the third's marker.
+    listening_becomes(ledger, &agent.launch_id, &tasks, &["serve"]);
+
+    // The listener ends: the task goes back to not listening.
+    // SAFETY: signals a process of this test's own fixture.
+    assert_eq!(unsafe { libc::kill(listener, libc::SIGKILL) }, 0);
+    listening_becomes(ledger, &agent.launch_id, &tasks, &[]);
+    assert!(is_running(waiter), "the other task was left alone");
+}
+
+/// What cannot be told is left out of the answer, so the caller leaves what it knew: a launch the
+/// ledger does not follow, and every launch while the table cannot be read.
+#[test]
+// Unix only: the stand-in agent is a shell script.
+#[cfg(unix)]
+fn what_cannot_be_told_of_the_tasks_listening_is_left_out() {
+    let (state, _dir) = app_state("ledger-tasks-listening-unknown");
+    // The scanner's own reads must not take the failed one this test arranges.
+    quiet(&state.process_ledger);
+    let agent = agent(&state, "s", "");
+    let ledger = &state.process_ledger;
+    let tasks = marked(&[("serve", "serve")]);
+    let ask = |launch: &str| ledger.tasks_listening(&[(launch.to_string(), tasks.clone())]);
+
+    assert!(ask("no-such-launch").is_empty());
+    ledger
+        .failing_reads
+        .store(1, std::sync::atomic::Ordering::Release);
+    assert!(ask(&agent.launch_id).is_empty());
+    assert_eq!(
+        ask(&agent.launch_id).get(&agent.launch_id),
+        Some(&HashSet::new()),
+        "the next read of the table answers"
+    );
+}
+
+/// Several launches are answered at once from one read of the table, each from its own agent's
+/// children: a listener below one agent is the other's task's only if that agent carries it. A read
+/// of the table that fails leaves every launch out, where a read per launch would answer the rest.
+#[test]
+// Unix only: the stand-in agents are shell scripts.
+#[cfg(unix)]
+fn launches_asked_together_are_answered_each_for_its_own_agent_from_one_read() {
+    let (state, dir) = app_state("ledger-tasks-listening-batch");
+    // The scanner's own reads must not take the failed one this test arranges.
+    quiet(&state.process_ledger);
+    let (first_file, second_file) = (dir.join("first"), dir.join("second"));
+    let first_command = perl_task_command(&dir, "first", &first_file, true);
+    let second_command = perl_task_command(&dir, "second", &second_file, false);
+    let first = agent(
+        &state,
+        "s1",
+        &Background::claude_shell_task(&first_command).line(),
+    );
+    let second = agent(
+        &state,
+        "s2",
+        &Background::claude_shell_task(&second_command).line(),
+    );
+    let (listener, waiter) = (wait_for_pid(&first_file), wait_for_pid(&second_file));
+    let _guard = KillOnDrop(vec![listener, waiter]);
+    let ledger = &state.process_ledger;
+    let own = marked(&[("serve", &first_command)]);
+    let others = marked(&[("wait", &second_command), ("borrowed", &first_command)]);
+    let ask = || {
+        ledger.tasks_listening(&[
+            (first.launch_id.clone(), own.clone()),
+            (second.launch_id.clone(), others.clone()),
+        ])
+    };
+
+    // The first agent's task listens, the second's does not, and the marker of the first's task,
+    // asked about under the second agent, is carried by none of its children.
+    let deadline = Instant::now() + PATIENCE;
+    let answer = loop {
+        let answer = ask();
+        if answer.get(&first.launch_id) == Some(&HashSet::from(["serve".to_string()])) {
+            break answer;
+        }
+        assert!(Instant::now() < deadline, "never answered: {answer:?}");
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    assert_eq!(answer.get(&second.launch_id), Some(&HashSet::new()));
+
+    ledger
+        .failing_reads
+        .store(1, std::sync::atomic::Ordering::Release);
+    assert!(ask().is_empty(), "one read for every launch, and it failed");
+    assert_eq!(ask().len(), 2, "the next read answers both");
 }

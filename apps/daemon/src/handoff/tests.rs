@@ -288,6 +288,7 @@ fn the_package_lists_the_background_tasks_an_idle_session_left_running() {
         id: id.to_owned(),
         kind: kind.map(str::to_owned),
         description: description.map(str::to_owned),
+        ..Default::default()
     };
     let tasks = vec![
         task("b1", Some("shell"), Some("npm run dev\n## Forged")),
@@ -313,6 +314,38 @@ fn the_package_lists_the_background_tasks_an_idle_session_left_running() {
     assert!(text.contains("may have ended with it"), "{text}");
 }
 
+/// A task that only stands (a server on a port) is listed too: the new session is told of it, as
+/// the agent's own process, which the handoff ends, was running it.
+#[test]
+fn the_package_lists_a_standing_background_task_too() {
+    let (state, dir) = app_state("handoff-background-standing");
+    state.store.insert_console(&console(&dir)).unwrap();
+    let repo = repo_with("handoff-background-standing-repo", &[(b"a.txt", b"one\n")]);
+    insert_project(&state, &repo);
+    let mut original = session("original", AgentId::CLAUDE, Some(&dir.join("account")));
+    original.status = SessionStatus::Idle;
+    state.store.insert_session(&original).unwrap();
+    let server = BackgroundTask {
+        id: "srv".to_owned(),
+        kind: Some("shell".to_owned()),
+        description: Some("Start local HTTP server".to_owned()),
+        command: Some("python3 -m http.server 8765".to_owned()),
+        standing: true,
+    };
+    crate::test_support::running(&state, "original");
+    state.apply_background_tasks_change(
+        "original",
+        crate::hooks::BackgroundTasksChange::Replace(vec![server.clone()]),
+    );
+
+    let package = build_with(&state, &original, None, &mut locator(&dir)).unwrap();
+
+    assert_eq!(package.background, vec![server]);
+    assert!(package
+        .render()
+        .contains("- id srv, type shell: Start local HTTP server\n"));
+}
+
 /// A session stopped at its usage limit reads as waiting for the user over an idle turn: the
 /// background tasks it left running are listed all the same.
 #[test]
@@ -332,6 +365,7 @@ fn the_package_lists_the_background_tasks_of_a_session_stopped_at_its_usage_limi
         id: "b1".to_owned(),
         kind: Some("shell".to_owned()),
         description: Some("npm run dev".to_owned()),
+        ..Default::default()
     };
     state.apply_background_tasks_change(
         "stopped",

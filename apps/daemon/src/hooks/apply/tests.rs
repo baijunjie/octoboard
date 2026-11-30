@@ -1226,6 +1226,148 @@ async fn a_backstop_turn_end_is_ignored_while_background_work_is_listed() {
     assert!(read(&state));
 }
 
+/// A task a look found standing does not let the backstop close the turn: Grok's `idle_prompt` of a
+/// session at its prompt is ignored while any task is listed, a standing one alone included.
+#[tokio::test]
+async fn a_backstop_turn_end_is_ignored_while_only_a_task_the_look_found_standing_is_listed() {
+    let interpreter = crate::adapter::provider(AgentId::GROK).hooks();
+    let backstop = serde_json::json!({"notificationType": "idle_prompt"});
+    let (state, _dir, _live) = grok_session("server-grok-backstop-standing", SessionStatus::Idle);
+    state.apply_background_tasks_change(
+        "s",
+        crate::hooks::BackgroundTasksChange::Replace(vec![crate::protocol::BackgroundTask {
+            id: "server".to_string(),
+            command: Some("python3 -m http.server".to_string()),
+            standing: true,
+            ..Default::default()
+        }]),
+    );
+    let unkept = hooks::HookCarry::default();
+    let session = hooks::HookSession::new("s", None, None, &unkept);
+    assert!(!read_turn_boundary(
+        &state,
+        &session,
+        interpreter,
+        "Notification",
+        &backstop
+    ));
+}
+
+/// A Claude `Stop` that lists a shell server holds the turn, and the `idle_prompt` Claude Code
+/// fires is no turn end whatever the task's standing then is: the turn stays open and nothing is
+/// reported, as with any task.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_claude_turn_held_on_a_server_stays_open_whatever_its_standing() {
+    use crate::test_support::owner_team::{hub_heard, team_state};
+    let (state, _dir, hub) = team_state(
+        "server-claude-held-server",
+        &[("w", "hub", false, SessionStatus::Idle)],
+    );
+    apply_hook(
+        &state,
+        "w",
+        br#"{"hook_event_name": "UserPromptSubmit", "prompt": "go"}"#,
+        None,
+    );
+    let server = |standing| crate::protocol::BackgroundTask {
+        id: "srv".to_string(),
+        kind: Some("shell".to_string()),
+        command: Some("python3 -m http.server 8765".to_string()),
+        standing,
+        ..Default::default()
+    };
+    let stop = serde_json::json!({
+        "hook_event_name": "Stop",
+        "last_assistant_message": "SERVER-HELD",
+        "background_tasks": [{"id": "srv", "type": "shell", "command": "python3 -m http.server 8765"}],
+    });
+    apply_hook(&state, "w", stop.to_string().as_bytes(), None);
+    assert!(state.turn_is_open("w"), "held on the server");
+    state.apply_background_tasks_change(
+        "w",
+        crate::hooks::BackgroundTasksChange::Replace(vec![server(true)]),
+    );
+    state.quiet_past_backstop("w");
+    apply_hook(
+        &state,
+        "w",
+        br#"{"hook_event_name": "Notification", "notification_type": "idle_prompt"}"#,
+        None,
+    );
+    assert!(
+        state.turn_is_open("w"),
+        "nothing closes a turn held on a task, standing or not"
+    );
+    assert!(!hub_heard(&state, &hub).await.contains("SERVER-HELD"));
+}
+
+/// A Claude `Stop` whose only listed task is a passive watcher (Claude Code arms one by itself for
+/// a published artifact) ends the turn: the turn closes and the owner is given the report, though
+/// the watcher stays listed.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_claude_stop_listing_only_a_passive_watcher_ends_the_turn_and_reports_to_the_owner() {
+    use crate::test_support::owner_team::{hub_heard_of, team_state};
+    let (state, _dir, hub) = team_state(
+        "server-claude-stop-watcher",
+        &[("w", "hub", false, SessionStatus::Idle)],
+    );
+    apply_hook(
+        &state,
+        "w",
+        br#"{"hook_event_name": "UserPromptSubmit", "prompt": "go"}"#,
+        None,
+    );
+    assert!(state.turn_is_open("w"));
+    let stop = serde_json::json!({
+        "hook_event_name": "Stop",
+        "last_assistant_message": "WATCHER-ONLY-DONE",
+        "background_tasks": [
+            {"id": "art", "type": "monitor", "description": "live updates for an artifact"},
+        ],
+    });
+    apply_hook(&state, "w", stop.to_string().as_bytes(), None);
+
+    assert!(!state.turn_is_open("w"), "the turn ended");
+    let listed: Vec<_> = state
+        .background_tasks_of("w")
+        .into_iter()
+        .map(|task| (task.id, task.standing))
+        .collect();
+    assert_eq!(listed, [("art".to_string(), true)]);
+    let heard = hub_heard_of(&hub, "WATCHER-ONLY-DONE").await;
+    assert!(heard.contains("WATCHER-ONLY-DONE"), "{heard}");
+}
+
+/// A Claude `Stop` that lists a task someone waits on beside a passive watcher still holds the
+/// turn: it stays open, and nothing is reported.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_claude_stop_listing_a_shell_task_beside_a_watcher_holds_the_turn() {
+    use crate::test_support::owner_team::{hub_heard, team_state};
+    let (state, _dir, hub) = team_state(
+        "server-claude-stop-held",
+        &[("w", "hub", false, SessionStatus::Idle)],
+    );
+    apply_hook(
+        &state,
+        "w",
+        br#"{"hook_event_name": "UserPromptSubmit", "prompt": "go"}"#,
+        None,
+    );
+    let stop = serde_json::json!({
+        "hook_event_name": "Stop",
+        "last_assistant_message": "HELD-NOT-REPORTED",
+        "background_tasks": [
+            {"id": "art", "type": "monitor", "description": "live updates for an artifact"},
+            {"id": "wait", "type": "shell", "command": "sleep 45; echo finished"},
+        ],
+    });
+    apply_hook(&state, "w", stop.to_string().as_bytes(), None);
+
+    assert!(state.turn_is_open("w"), "held on the script");
+    assert_eq!(state.background_tasks_of("w").len(), 2);
+    assert!(!hub_heard(&state, &hub).await.contains("HELD-NOT-REPORTED"));
+}
+
 /// The quiet gate is what keeps a backstop from closing a turn that is still producing events; a
 /// turn held on listed work has gone quiet past it, and the backstop still must not close it. The
 /// control is the same turn with nothing listed, which the backstop does close: a closed turn is
@@ -2834,6 +2976,7 @@ fn shell_task(id: &str) -> crate::protocol::BackgroundTask {
         id: id.to_string(),
         kind: Some("shell".to_string()),
         description: None,
+        ..Default::default()
     }
 }
 

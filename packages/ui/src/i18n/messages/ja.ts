@@ -1215,6 +1215,8 @@ export const ja: Translation<"other"> = {
   "sidebar.session.resumeFailedTitle": "セッションを再開できませんでした",
   "sidebar.session.reopenFailedTitle": "セッションを開き直せませんでした",
   "sidebar.session.openInApp.working": "セッションは処理中か応答待ちです。指示待ちになるか中断された後に開けます。",
+  "sidebar.session.openInApp.standing": "このセッションが起動したバックグラウンドのタスク（サーバーなど）はまだ実行中です。エージェントのアプリでセッションを開くと、そのタスクは停止します。",
+  "sidebar.session.openInApp.standing.reason": "バックグラウンドのタスクが実行中",
   "sidebar.session.openInApp.locked": "セッションはロックされているため、アーカイブしてエージェントのアプリで開くことはできません。",
   "sidebar.session.openInApp.starting": "セッションはまだ起動中のため、開けません。",
   "sidebar.session.openInApp.noConversation": "このセッションにはまだ会話がないため、開くものがありません。",

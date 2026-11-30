@@ -455,6 +455,7 @@ mod tests {
                 id: "dev-server".to_string(),
                 kind: Some("shell".to_string()),
                 description: None,
+                ..Default::default()
             }]),
         );
         let mut child = project_session("working-child", "console-1", Some("of-a"));

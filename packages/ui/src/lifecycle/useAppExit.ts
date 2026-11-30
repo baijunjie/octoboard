@@ -7,7 +7,7 @@ import { isDaemonRefusal } from "../errors/codes";
 import { isReloading } from "../platform/reloadPage";
 import { usePlatform } from "../platform/react";
 import type { Session, ShellTerminal } from "../protocol";
-import { isLive, sessionIsWorking } from "../sessions/sessionStatus";
+import { isLive, sessionRunsSomething } from "../sessions/sessionStatus";
 import { reportDaemonRestartFailure } from "../updates/restartFailure";
 import { reportDaemonExit, reportExitFailure } from "./exitFailure";
 
@@ -79,14 +79,14 @@ export interface QuitHolders {
 
 /** What holds a quit up among `sessions` and `terminals`; a quit asks for confirmation when either does. A
  * session idle but running in the background holds it up too, as the quit would end that
- * work. One at its prompt with nothing left running is in the middle of nothing that is reported, so it does
+ * work, a service nobody waits on (a standing task) included. One at its prompt with nothing left running is in the middle of nothing that is reported, so it does
  * not, though the quit still ends it and leaves it interrupted and resumable like the rest; one whose child
  * sessions are working holds it up only through those sessions. The daemon's `holds_quit`
  * (`apps/daemon/src/coordinator/stop_check.rs`) applies the same rule for `octoboardd stop`; the cases in
  * `apps/daemon/testdata/quit_holders_cases.json`, which a test of each runs, keep the two in step. */
 export function quitHolders(sessions: readonly Session[], terminals: readonly ShellTerminal[] = []): QuitHolders {
   return {
-    sessions: sessions.some((s) => sessionIsWorking(s) || s.status === "waiting_user"),
+    sessions: sessions.some((s) => sessionRunsSomething(s) || s.status === "waiting_user"),
     terminals: terminals.some((terminal) => terminal.state === "running" && terminal.busy),
   };
 }

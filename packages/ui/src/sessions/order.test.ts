@@ -369,6 +369,11 @@ describe("archiveNeedsConfirmation", () => {
     const busy = { ...session("busy", "idle", 1), background_tasks: [{ id: "b1" }] };
     expect(archiveNeedsConfirmation([busy].values(), busy)).toBe(true);
   });
+
+  it("asks for an idle session whose only task stands too, as archiving stops that server", () => {
+    const serving = { ...session("serving", "idle", 1), background_tasks: [{ id: "srv", standing: true }] };
+    expect(archiveNeedsConfirmation([serving].values(), serving)).toBe(true);
+  });
 });
 
 describe("sortProjects", () => {

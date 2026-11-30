@@ -306,6 +306,19 @@ it.each<[string, DialogRequest, Session[], string, string]>([
   expect(confirmText()).toBe(plain);
 });
 
+it.each([
+  ["nothing left running", [], "To continue the conversation, reopen the session from the archive."],
+  ["only a task that stands, which the archive stops too", [{ id: "srv", standing: true }], "Its background work stops."],
+  ["a task someone waits on", [{ id: "wait" }], "Its background work stops."],
+  ["a task that stands beside one someone waits on", [{ id: "srv", standing: true }, { id: "wait" }], "Its background work stops."],
+])("tells what archiving does to a session with %s", (_, tasks, message) => {
+  const idle = sessionOf("s-bg", console_.id, project.id, "Serving", "idle", { background_tasks: tasks });
+  mount({ kind: "archive-session", session: idle }, [idle]);
+  const text = document.querySelector("[role=alertdialog]")?.textContent ?? "";
+  expect(text).toContain(message);
+  expect(text.includes("Its background work stops.")).toBe(tasks.length > 0);
+});
+
 it("draws the confirm button of archiving in the danger colour only while a deletion option is ticked", async () => {
   mount({ kind: "archive-session", session: owner }, [owner], [], {
     request: async () => ({ type: "session_branches_inspected", id: null, items: [UNCOMMITTED, UNMERGED] }),

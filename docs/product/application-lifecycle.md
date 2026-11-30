@@ -232,8 +232,8 @@ window closed is the last one on screen:
 The rest of this section reads "the window" as the last window on screen.
 
 **With the switch off, closing the window quits.** It is an ordinary quit gesture, taking exactly the path `Cmd+Q` takes
-(see "Quitting" below): with a session starting, working, waiting for the user, dormant or working in background, or a
-busy shell terminal, it asks the same confirmation, where Cancel leaves the window open and everything running, and
+(see "Quitting" below): with a session that holds a quit up there, or a busy shell terminal, it asks the same
+confirmation, where Cancel leaves the window open and everything running, and
 otherwise it quits at once. The sessions a confirmed close ends are left *interrupted* and resumable, just as any confirmed quit
 leaves them (see "Archiving, interruption and resuming" in `docs/product/archiving-and-resuming-sessions.md`).
 
@@ -313,11 +313,13 @@ version (see "A daemon of another version" above).
 
 - **While any session is *starting*, *working*, *waiting for the user*, *dormant* or *working in background*, quitting
   asks for confirmation.** One working in background counts because the quit would also end the work it left running
-  (see "Working in background" in `docs/product/session-statuses.md`), and so does a *paused* one that still has work
-  running in the background; a dormant one counts because its background agents
-  may be at work (see "Dormant" in `docs/product/session-statuses.md`). Any other session at its prompt — *paused*,
-  *done*, *awaiting instructions* or with *child sessions working* — does not count by itself: it is in the middle of nothing that is
-  reported, and the quit still leaves it interrupted and resumable like the others. One with child sessions working
+  (see "Working in background" in `docs/product/session-statuses.md`), and so does any other session at its prompt that
+  still has background tasks listed, a *paused* one or one whose tasks are all standing, such as a server it started,
+  which the quit stops too (see "Standing background tasks" in `docs/product/background-tasks.md`); a dormant one
+  counts because its background agents may be at work (see "Dormant" in `docs/product/session-statuses.md`). Any other
+  session at its prompt — *paused*, *done*, *awaiting instructions* or with *child sessions working*, with no background
+  task listed — does not count by itself: it is in the middle of nothing that is reported, and the quit still leaves it
+  interrupted and resumable like the others. One with child sessions working
   holds the quit up only through the busy sessions under it, which count by their own status.
   The message says that quitting interrupts those sessions and that each stays resumable next time.
 - **While any shell terminal is busy, quitting asks for confirmation too** (see "Busy shells" in
@@ -345,7 +347,7 @@ version (see "A daemon of another version" above).
   automatic account switch, or its restore of the session, that the shutdown cuts short tells nobody (see "When the
   switch fails" in `docs/product/automatic-account-switch.md`).
 - With no session *starting*, *working*, *waiting for the user*, *dormant* or *working in background* — none at all, or
-  only ones otherwise at their prompt — and no busy shell terminal, quitting is immediate and asks nothing, and a window
+  only ones otherwise at their prompt with no background task listed — and no busy shell terminal, quitting is immediate and asks nothing, and a window
   closed into the background is not brought back for it.
 - While the daemon is not running — it failed to start, or has exited, or is being started again — every quit is
   immediate and asks nothing, and no daemon is started again after it.

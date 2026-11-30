@@ -70,6 +70,9 @@ pub enum StartWork {
     KeepAwake,
     /// The projects' git workers: the remote addresses, the periodic fetch and the automatic pull.
     ProjectGit,
+    /// Telling the background tasks that run a service from the ones a session waits on: nobody
+    /// is shown a session's state.
+    StandingTasks,
 }
 
 impl AppState {

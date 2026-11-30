@@ -229,6 +229,7 @@ fn running_task(entry: &Value) -> Option<BackgroundTask> {
         id: text_field(entry, "id")?,
         kind: text_field(entry, "agent_type"),
         description: text_field(entry, "description"),
+        ..Default::default()
     })
 }
 
@@ -337,6 +338,7 @@ mod tests {
             id: "general-purpose-call_2".to_string(),
             kind: Some("general-purpose".to_string()),
             description: Some("probe sub".to_string()),
+            ..Default::default()
         }
     }
 
@@ -582,12 +584,14 @@ mod tests {
                 BackgroundTask {
                     id: "bare".to_string(),
                     kind: None,
-                    description: None
+                    description: None,
+                    ..Default::default()
                 },
                 BackgroundTask {
                     id: "shell-1".to_string(),
                     kind: Some("shell".to_string()),
                     description: Some("tail log".to_string()),
+                    ..Default::default()
                 },
             ]))
         );

@@ -561,6 +561,14 @@ pub(crate) fn fd_path(_pid: i32, _fd: i32) -> std::io::Result<Option<PathBuf>> {
 /// The TCP ports any of `pids` listens on, from the system's TCP tables for IPv4 and IPv6, in no
 /// order and possibly repeated.
 pub(crate) fn listening_ports(pids: &[i32]) -> Vec<u16> {
+    listening_ports_by_pid(pids)
+        .into_iter()
+        .map(|(_, port)| port)
+        .collect()
+}
+
+/// [`listening_ports`], each port with the pid of the process in `pids` that owns it.
+pub(crate) fn listening_ports_by_pid(pids: &[i32]) -> Vec<(i32, u16)> {
     let owned = |owner: u32| pids.contains(&(owner as i32));
     let mut ports = Vec::new();
     if let Some(table) = tcp_listeners(AF_INET, size_of::<MIB_TCPROW_OWNER_PID>()) {
@@ -573,7 +581,7 @@ pub(crate) fn listening_ports(pids: &[i32]) -> Vec<u16> {
         ports.extend(
             rows.iter()
                 .filter(|row| owned(row.dwOwningPid))
-                .map(|row| u16::from_be(row.dwLocalPort as u16)),
+                .map(|row| (row.dwOwningPid as i32, u16::from_be(row.dwLocalPort as u16))),
         );
     }
     if let Some(table) = tcp_listeners(AF_INET6, size_of::<MIB_TCP6ROW_OWNER_PID>()) {
@@ -585,10 +593,10 @@ pub(crate) fn listening_ports(pids: &[i32]) -> Vec<u16> {
         ports.extend(
             rows.iter()
                 .filter(|row| owned(row.dwOwningPid))
-                .map(|row| u16::from_be(row.dwLocalPort as u16)),
+                .map(|row| (row.dwOwningPid as i32, u16::from_be(row.dwLocalPort as u16))),
         );
     }
-    ports.retain(|&port| port != 0);
+    ports.retain(|&(_, port)| port != 0);
     ports
 }
 

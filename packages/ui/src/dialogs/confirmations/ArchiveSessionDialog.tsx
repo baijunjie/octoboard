@@ -6,7 +6,7 @@ import { InlineReference } from "../../i18n/InlineReference";
 import { Message, useT } from "../../i18n/react";
 import type { Session } from "../../protocol";
 import { sessionDisplayTitle } from "../../sessions/sessionLabel";
-import { runsInBackground } from "../../sessions/sessionStatus";
+import { hasBackgroundTasks } from "../../sessions/sessionStatus";
 import { useDaemon } from "../../store";
 import { useBranchCleanup } from "../BranchCleanupOptions";
 import { useProcessStopping } from "../ProcessStopOptions";
@@ -39,7 +39,7 @@ export function ArchiveSessionDialog({ requested, inspection, onClose }: {
     <ConfirmDialog
       title={t("dialog.archiveSession.title")}
       subject={<Message id="dialog.archiveSession.subject" params={{ title: <InlineReference dir="auto" wrap>{sessionDisplayTitle(t, session)}</InlineReference> }} />}
-      message={t(runsInBackground(session) ? "dialog.archiveSession.messageBackground" : "dialog.archiveSession.message")}
+      message={t(hasBackgroundTasks(session) ? "dialog.archiveSession.messageBackground" : "dialog.archiveSession.message")}
       // Nothing in it: the sections are in `extraControl`, bound sessions first. It stays defined for the warning icon.
       consequences={null}
       confirmLabel={t(cleanup.forcing ? "dialog.archiveSession.confirmDelete" : "dialog.archiveSession.confirm")}

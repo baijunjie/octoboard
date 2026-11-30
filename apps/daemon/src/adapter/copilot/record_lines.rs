@@ -305,6 +305,7 @@ impl Work {
                         kind: text_field(data, "agentName"),
                         description: text_field(data, "agentDescription")
                             .or_else(|| text_field(data, "agentDisplayName")),
+                        ..Default::default()
                     };
                     self.agents.insert(id, agent.clone());
                     self.running.push(agent);
@@ -367,6 +368,7 @@ impl Work {
                                 id,
                                 kind: Some(SHELL_TASK.to_string()),
                                 description,
+                                ..Default::default()
                             });
                         }
                     }

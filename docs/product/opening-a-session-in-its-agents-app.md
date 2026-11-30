@@ -52,18 +52,23 @@ At rest is at its prompt with nothing left running in the background, stopped on
 usage-limit screen included) with nothing left running in the background, or interrupted. A session still starting, in
 the middle of a turn, waiting for the user for anything else, *dormant*, or at its prompt with work left running in the
 background is not opened until it is at rest. Unlike a handoff (see "What can be handed off" in
-`docs/product/handing-off-sessions.md`), work left running in the background holds the open.
+`docs/product/handing-off-sessions.md`), work left running in the background holds the open, a standing task included,
+such as a server the session started, since opening ends the agent's process and stops it (see "Standing background
+tasks" in `docs/product/background-tasks.md`).
 
 In a session's action menu the item is disabled, in this order of precedence:
 
 - for a session that is not archived and is locked, with "Session locked" under its label;
-- for a session that is not at rest, with "Session busy" under its label, as Hand off shows it;
+- for a session at its prompt (its usage-limit screen included) held only by background tasks that all stand, with
+  "Background task running" under its label;
+- for a session that is not at rest otherwise, with "Session busy" under its label, as Hand off shows it;
 - while the session is shown as switching its account, and while it is *starting*, with no line under its label;
 - for a session with no conversation yet (see "Done, awaiting instructions and child sessions working" in
   `docs/product/session-statuses.md`), which has nothing to open, with "No conversation yet" under its label.
 
 Each has a full sentence as its description for assistive technology: that the session is locked, so it cannot be
-archived and opened; that it is still working or waiting for the user and can be opened once it is waiting for
+archived and opened; that a background task it started, such as a server, is still running and opening the session in
+the agent's app would stop it; that it is still working or waiting for the user and can be opened once it is waiting for
 instructions or interrupted; that it is switching its account; that it is still starting; that it has no conversation
 yet. A lock on an archived session does not keep it from being opened. In the archive view the button is unavailable
 rather than disabled for a session with no conversation yet: its tooltip and its description for assistive technology

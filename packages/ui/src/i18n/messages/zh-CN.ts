@@ -1256,6 +1256,8 @@ export const zhCN: Translation<"other"> = {
   "sidebar.session.resumeFailedTitle": "无法恢复会话",
   "sidebar.session.reopenFailedTitle": "无法重新打开会话",
   "sidebar.session.openInApp.working": "会话仍在工作或正在等你回应。等它开始等待指令或已中断后才能打开。",
+  "sidebar.session.openInApp.standing": "该会话启动的后台任务（如服务器）仍在运行。在智能体的应用中打开会话会停止该任务。",
+  "sidebar.session.openInApp.standing.reason": "后台任务运行中",
   "sidebar.session.openInApp.locked": "会话已锁定，无法归档并在智能体的应用中打开。",
   "sidebar.session.openInApp.starting": "会话仍在启动，暂时无法打开。",
   "sidebar.session.openInApp.noConversation": "会话尚无对话，没有可打开的内容。",

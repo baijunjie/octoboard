@@ -469,6 +469,17 @@ export type BackgroundTask = {
    * What the task is, as the agent describes it, absent when it gave none.
    */
   description?: string,
+  /**
+   * The command line the task runs, absent when the agent gave none (a subagent, a passive
+   * watcher). What a service task is found among the agent's processes by.
+   */
+  command?: string,
+  /**
+   * The task runs on with nobody waiting on its end: a service listening on a port, or a
+   * passive watcher. It is not work the session is held on, so a client does not show the
+   * session as at work for it, though it stays listed.
+   */
+  standing?: boolean,
 };
 
 /**

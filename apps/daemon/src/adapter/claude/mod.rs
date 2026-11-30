@@ -78,7 +78,7 @@ use super::{
 };
 use crate::hostfs::replace::{replace_beside, Permissions};
 use crate::platform::shell::{self, Arg, ResolvedBinary, Stderr};
-use crate::protocol::AgentId;
+use crate::protocol::{AgentId, BackgroundTask};
 use crate::providers::{claude, ProviderDescriptor};
 use crate::session::screen::ScreenReader;
 use crate::session_tools;
@@ -320,6 +320,10 @@ impl AgentProvider for ClaudeProvider {
 
     fn hooks(&self) -> &'static dyn crate::hooks::HookInterpreter {
         &hooks::ClaudeHooks
+    }
+
+    fn task_process_marker(&self, task: &BackgroundTask) -> Option<String> {
+        task.command.as_deref().map(hooks::task_process_marker)
     }
 
     fn interactions(&self) -> Option<&'static dyn crate::session::interaction::InteractionReader> {
@@ -723,6 +727,27 @@ mod tests {
     use super::*;
     use crate::adapter::tests::spec_fixture;
     use crate::providers::{ProviderSettings, SettingValue};
+
+    /// A background command's processes are found by the `eval '<command>'` the shell Claude Code
+    /// runs it in carries, the command single-quoted with a `'` in it written `'"'"'`; a task
+    /// with no command has none.
+    #[test]
+    fn a_task_is_marked_by_its_command_as_the_shell_it_runs_in_quotes_it() {
+        let task = |command: Option<&str>| BackgroundTask {
+            id: "t".to_string(),
+            command: command.map(str::to_string),
+            ..Default::default()
+        };
+        assert_eq!(
+            ClaudeProvider.task_process_marker(&task(Some("sleep 45; echo finished"))),
+            Some("eval 'sleep 45; echo finished'".to_string())
+        );
+        assert_eq!(
+            ClaudeProvider.task_process_marker(&task(Some("echo 'a b'"))),
+            Some("eval 'echo '\"'\"'a b'\"'\"''".to_string())
+        );
+        assert_eq!(ClaudeProvider.task_process_marker(&task(None)), None);
+    }
 
     /// Claude Code's bare launch: `--resume`, `--model` and the task after `--`, a word shaped like a
     /// subcommand given its leading space as in the plan; a new conversation is given no id.

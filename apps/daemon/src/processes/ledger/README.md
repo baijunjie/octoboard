@@ -31,6 +31,7 @@ decisions are unknown are preserved for the next daemon too.
 Where things are: `mod.rs` the types, the launch lifecycle, reconciliation and `ForgetLaunch`, `attribute.rs` the rules
 that attribute processes to launches, `scan.rs` the scan of the table, the scanner thread and the stop of what ended
 launches left and what has worked in a removed directory, `keepable.rs` why a tree cannot be kept (`Unkeepable`, the agent-console rule and the agent-command-group rule),
+`listening.rs` which of an agent's background tasks have a process listening on a port,
 `looks.rs` the deadline-bounded looks at working directories
 and project directories, `trees.rs` listings and stop, keep and move by tree, `carry.rs` carry-over between launches,
 `persist.rs` what is kept on disk (`Persisted::from_book`, `read_back`), `stop.rs` stopping by identity and the rounds of
@@ -90,6 +91,11 @@ signals that follow what started meanwhile, and `table.rs` the table as the ledg
 - `ProcessLedger::reconcile` — reconcile persisted attribution with the running process table.
 - `ProcessLedger::trees_of_sessions`, `ProcessLedger::trees_of_project` — produce the process-tree
   listings consumed by session and project requests.
+- `ProcessLedger::tasks_listening` — for each launch given, with the marker each of its background tasks' processes
+  carry in their command line (from the provider), which tasks have a process listening on a TCP port: a direct child
+  of the launch's agent whose command line holds the marker, or what descends from it. Every launch is answered from one
+  read of the table and one of the processes' sockets, and a launch whose answer cannot be told is left out. The session
+  state's periodic look at `BackgroundTask::standing` calls it every `SCAN_INTERVAL`.
 - `ProcessLedger::trees_still_running` — which of the trees a session's earlier listing named still run, for what a
   restart ended.
 - `ProcessLedger::trees_counted` — count the trees of every project and console session, without

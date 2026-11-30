@@ -109,12 +109,15 @@ of the session once if it stays idle after that report (see "Notices to an owner
 
 **No report is synthesised for a Claude Code or Grok Build turn that ends with work still running in the background** —
 the session is then working in background (see "Working in background" in `docs/product/session-statuses.md`): its work
-is not over. Grok Build's backstop does not end such a turn either. The turn in which the agent tells the session that
+is not over. A Claude Code turn whose remaining tasks are all passive watchers, such as the live updates of an artifact
+it published, is not held: it is reported on as one that lists nothing. A turn held on a task found later to be a
+standing server stays unreported (see "Standing background tasks" in `docs/product/background-tasks.md`). Grok Build's backstop does not end such a turn either. The turn in which the agent tells the session that
 work has finished is judged like any other: reported on, unless it too ends with work still running.
 
 **No report is synthesised for a Claude Code turn followed at once by a completion notice.** A turn can end just as the
 background work it waited on finishes: its end lists nothing still running, but Claude Code has not yet told the session
-that the work finished (see completion notices under "Working in background" in `docs/product/session-statuses.md`).
+that the work finished (see completion notices under "How Claude Code's list is kept" in
+`docs/product/background-tasks.md`).
 So the report owed for a Claude Code turn that did not end in an error waits **2 seconds**, and is dropped when the
 session starts a turn on a completion notice within that time; that turn is judged in its place, like any other. Every
 report synthesised for such a turn therefore reaches its owner about 2 seconds after the turn ends. A turn started by

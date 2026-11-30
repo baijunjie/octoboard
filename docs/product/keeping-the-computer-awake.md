@@ -30,8 +30,10 @@ While Prevent sleep is on, the daemon keeps the computer awake according to When
 - **While sessions work**, the choice to begin with: while at least one session, in any console or project, is
   *starting*, *working*, *dormant* or *working in background*, a *paused* one that still has work running in the
   background included (see `docs/product/session-statuses.md`). A session *waiting for the user* does not count, nor
-  does one otherwise at its prompt — so this is the set that holds a quit up (see "Quitting" in
-  `docs/product/application-lifecycle.md`) without the sessions waiting for the user. Once no session counts, the
+  does one otherwise at its prompt, and a background task that is standing, such as a server the session started, is
+  no work here (see "Standing background tasks" in `docs/product/background-tasks.md`) — so this is the set that holds
+  a quit up (see "Quitting" in `docs/product/application-lifecycle.md`) without the sessions waiting for the user and
+  those whose background tasks all stand. Once no session counts, the
   computer is left to sleep by the system's own settings.
 
 The hold is the daemon's own: it is taken from the daemon's start, with no window open and no client connected, and

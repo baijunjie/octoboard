@@ -1,14 +1,14 @@
 //! `stop_impact`: what an `octoboardd stop` would interrupt, which is what the application's quit
 //! confirmation asks the user about: a session at work (starting, working or dormant, or idle with
-//! work left running in the background, which covers one paused with such work), a session waiting
-//! for the user, and a shell terminal that is running and busy. Mirrors the UI's `quitHolders`
+//! a task left running in the background), a session waiting for the user, and a shell terminal
+//! that is running and busy. A task that only stands, a server nobody waits on, counts too, since
+//! the quit stops it; so does a paused session with such work. Mirrors the UI's `quitHolders`
 //! (`packages/ui/src/lifecycle/useAppExit.ts`), and the two must stay in step: a test of each runs
 //! the cases in `apps/daemon/testdata/quit_holders_cases.json`.
 
 use serde::{Deserialize, Serialize};
 
 use super::handover_check::{ImpactSession, ImpactTerminal};
-use crate::keep_awake::session_is_working;
 use crate::protocol::{Session, SessionStatus, ShellTerminal, ShellTerminalState};
 use crate::state::AppState;
 
@@ -28,7 +28,15 @@ impl StopImpact {
 /// Whether `session`, as a client is shown it, holds a quit up. The cases in
 /// `apps/daemon/testdata/quit_holders_cases.json` pin this rule and the UI's together.
 fn holds_quit(session: &Session) -> bool {
-    session_is_working(session) || session.status == SessionStatus::WaitingUser
+    match session.status {
+        SessionStatus::Starting
+        | SessionStatus::Working
+        | SessionStatus::Dormant
+        | SessionStatus::WaitingUser => true,
+        // Any task counts, a standing one too: the quit ends its process, and a server with it.
+        SessionStatus::Idle => !session.background_tasks.is_empty(),
+        SessionStatus::Interrupted | SessionStatus::Archived => false,
+    }
 }
 
 /// Whether `terminal` holds a quit up: it runs something. Pinned with [`holds_quit`].
@@ -76,16 +84,54 @@ mod tests {
     use crate::protocol::{AgentId, BackgroundTask};
     use crate::test_support::project_session;
 
-    fn session(status: SessionStatus, background: bool) -> Session {
+    fn session(status: SessionStatus, background: bool, standing: bool) -> Session {
         let mut session = project_session("s", AgentId::CLAUDE, status);
-        if background {
+        if background || standing {
             session.background_tasks = vec![BackgroundTask {
                 id: "t".to_owned(),
-                kind: None,
-                description: None,
+                standing,
+                ..Default::default()
             }];
         }
         session
+    }
+
+    /// What a stop would interrupt names an idle session whose only task stands, since the stop ends
+    /// the agent's process and a server with it, and leaves out one with nothing listed.
+    #[test]
+    fn the_stop_impact_names_an_idle_session_whose_only_task_stands() {
+        let (state, dir) = crate::test_support::app_state("stop-impact-standing");
+        state
+            .store
+            .insert_console(&crate::test_support::console(&dir))
+            .unwrap();
+        for id in ["quiet", "serving"] {
+            state
+                .store
+                .insert_session(&crate::test_support::console_session(
+                    id,
+                    SessionStatus::Idle,
+                ))
+                .unwrap();
+        }
+        state.apply_background_tasks_change(
+            "serving",
+            crate::hooks::BackgroundTasksChange::Replace(vec![BackgroundTask {
+                id: "srv".to_owned(),
+                command: Some("python3 -m http.server".to_owned()),
+                standing: true,
+                ..Default::default()
+            }]),
+        );
+
+        let impact = stop_impact(&state).unwrap();
+
+        let ids: Vec<_> = impact
+            .sessions
+            .iter()
+            .map(|held| held.id.as_str())
+            .collect();
+        assert_eq!(ids, ["serving"]);
     }
 
     /// The rule the application's quit confirmation applies, in the cases both sides run.
@@ -106,6 +152,8 @@ mod tests {
             status: SessionStatus,
             #[serde(default)]
             background: bool,
+            #[serde(default)]
+            standing: bool,
         }
         #[derive(serde::Deserialize)]
         struct TerminalCase {
@@ -125,7 +173,7 @@ mod tests {
                 .sessions
                 .iter()
                 .filter(|held| {
-                    let mut record = session(held.status, held.background);
+                    let mut record = session(held.status, held.background, held.standing);
                     record.id = held.id.clone();
                     holds_quit(&record)
                 })

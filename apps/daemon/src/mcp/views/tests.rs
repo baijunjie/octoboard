@@ -26,6 +26,7 @@ fn a_description_lists_the_background_tasks_of_an_idle_session_only() {
             id: "b1".to_string(),
             kind: Some("shell".to_string()),
             description: None,
+            ..Default::default()
         }]),
     );
     assert_eq!(describe(&session), json!([{"id": "b1", "type": "shell"}]));

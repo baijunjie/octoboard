@@ -232,8 +232,8 @@ one that starts meanwhile waits for the change. A sign-in that starts while a ch
 is answered once the whole sequence below has ended.
 
 **Idle sessions are ended and resumed around the change.** A session that is idle — at its prompt, waiting for the
-user's next message, with nothing on screen only the user can answer and nothing running in the background — does not
-refuse a change. The change goes through these phases, in order, each told in the account's sharing state:
+user's next message, with nothing on screen only the user can answer and no background task listed, a standing one
+included (see "Standing background tasks" in `docs/product/background-tasks.md`) — does not refuse a change. The change goes through these phases, in order, each told in the account's sharing state:
 
 1. **Waiting.** Changes of different accounts of the same agent do not overlap: the change first waits for the
    agent's other sharing work — another account's change, a launch's repair, a switch's copy — to finish. The idle

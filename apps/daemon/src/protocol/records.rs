@@ -406,7 +406,7 @@ pub struct SessionContext {
 /// One piece of work a session's agent left running in the background when its turn ended: a
 /// shell command, a monitor, an MCP call or an agent, as the agent itself lists it.
 #[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BackgroundTask {
     /// The agent's id for the task; the same id its completion notification names.
     pub id: String,
@@ -418,6 +418,16 @@ pub struct BackgroundTask {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(optional))]
     pub description: Option<String>,
+    /// The command line the task runs, absent when the agent gave none (a subagent, a passive
+    /// watcher). What a service task is found among the agent's processes by.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub command: Option<String>,
+    /// The task runs on with nobody waiting on its end: a service listening on a port, or a
+    /// passive watcher. It is not work the session is held on, so a client does not show the
+    /// session as at work for it, though it stays listed.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub standing: bool,
 }
 
 /// A `session_notice` that stands: a condition of the session's running launch the user is told
@@ -828,6 +838,30 @@ mod tests {
         AgentAvailability, AgentId, Availability, ConsoleSessionColour, Event, Request,
         RequestBody, Settings, ShellTerminal, ShellTerminalState,
     };
+
+    /// A background task's command and standing are sent only when set, and a task from a daemon
+    /// before them (which has neither) reads as one with no command that does not stand.
+    #[test]
+    fn a_background_tasks_command_and_standing_are_sent_only_when_set() {
+        let mut task = crate::protocol::BackgroundTask {
+            id: "t".to_string(),
+            ..Default::default()
+        };
+        assert_eq!(
+            serde_json::to_value(&task).unwrap(),
+            serde_json::json!({"id": "t"})
+        );
+        task.command = Some("python3 -m http.server".to_string());
+        task.standing = true;
+        assert_eq!(
+            serde_json::to_value(&task).unwrap(),
+            serde_json::json!({"id": "t", "command": "python3 -m http.server", "standing": true})
+        );
+        let back: crate::protocol::BackgroundTask =
+            serde_json::from_value(serde_json::json!({"id": "t", "type": "shell"})).unwrap();
+        assert_eq!(back.command, None);
+        assert!(!back.standing);
+    }
 
     /// An inexact screen is sent as `true` on a session and on a shell terminal, and left out
     /// otherwise.

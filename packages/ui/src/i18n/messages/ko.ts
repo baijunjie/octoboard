@@ -1216,6 +1216,8 @@ export const ko: Translation<"other"> = {
   "sidebar.session.resumeFailedTitle": "세션을 재개하지 못했습니다",
   "sidebar.session.reopenFailedTitle": "세션을 다시 열지 못했습니다",
   "sidebar.session.openInApp.working": "세션이 아직 작업 중이거나 응답을 기다리고 있습니다. 지시를 기다리는 상태이거나 중단된 후에 열 수 있습니다.",
+  "sidebar.session.openInApp.standing": "이 세션이 시작한 백그라운드 작업(예: 서버)이 아직 실행 중입니다. 에이전트 앱에서 세션을 열면 그 작업이 중지됩니다.",
+  "sidebar.session.openInApp.standing.reason": "실행 중인 백그라운드 작업 있음",
   "sidebar.session.openInApp.locked": "세션이 잠겨 있어 아카이브한 뒤 에이전트 앱에서 열 수 없습니다.",
   "sidebar.session.openInApp.starting": "세션이 아직 시작 중이라 열 수 없습니다.",
   "sidebar.session.openInApp.noConversation": "세션에 아직 대화가 없어 열 내용이 없습니다.",

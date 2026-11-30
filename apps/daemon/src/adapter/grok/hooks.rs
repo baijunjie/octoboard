@@ -287,6 +287,7 @@ fn background_task(entry: &Value) -> Option<BackgroundTask> {
         id: text_field(entry, "id")?,
         kind: text_field(entry, "type"),
         description: text_field(entry, "description").or_else(|| text_field(entry, "command")),
+        ..Default::default()
     })
 }
 

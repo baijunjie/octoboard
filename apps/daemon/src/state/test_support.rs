@@ -33,5 +33,6 @@ pub(super) fn subagent(id: &str) -> BackgroundTask {
         id: id.to_string(),
         kind: Some("subagent".to_string()),
         description: None,
+        ..Default::default()
     }
 }

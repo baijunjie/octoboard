@@ -1,5 +1,5 @@
 {
-  "description": "What holds a quit of the application, or an `octoboardd stop`, up: the daemon's stop check (coordinator/stop_check.rs, holds_quit and terminal_holds_quit) and a window's quit confirmation (packages/ui/src/lifecycle/useAppExit.ts, quitHolders) both read the sessions with the status a client is shown. A Rust test and a UI test both run every case, so that the two copies of the rule stay in step. `background` is whether the session has work left running in the background.",
+  "description": "What holds a quit of the application, or an `octoboardd stop`, up: the daemon's stop check (coordinator/stop_check.rs, holds_quit and terminal_holds_quit) and a window's quit confirmation (packages/ui/src/lifecycle/useAppExit.ts, quitHolders) both read the sessions with the status a client is shown. A Rust test and a UI test both run every case, so that the two copies of the rule stay in step. `background` is whether the session has work left running in the background; `standing` is whether it has only a task that stands (a server nobody waits on), which the quit stops too.",
   "cases": [
     {
       "name": "starting, working and dormant sessions hold it up",
@@ -27,6 +27,24 @@
       ],
       "shellTerminals": [],
       "holdingSessions": ["background"],
+      "holdingShellTerminals": []
+    },
+    {
+      "name": "an idle session whose only task stands holds it up, as the quit stops that task too",
+      "sessions": [{ "id": "server", "status": "idle", "standing": true }],
+      "shellTerminals": [],
+      "holdingSessions": ["server"],
+      "holdingShellTerminals": []
+    },
+    {
+      "name": "an interrupted or archived session does not hold it up, whatever task is listed for it",
+      "sessions": [
+        { "id": "interrupted-serving", "status": "interrupted", "standing": true },
+        { "id": "archived-serving", "status": "archived", "standing": true },
+        { "id": "interrupted-background", "status": "interrupted", "background": true }
+      ],
+      "shellTerminals": [],
+      "holdingSessions": [],
       "holdingShellTerminals": []
     },
     {

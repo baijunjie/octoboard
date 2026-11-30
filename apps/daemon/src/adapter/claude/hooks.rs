@@ -1,11 +1,12 @@
 //! How Claude Code's hook events are read.
 //!
 //! `Stop` and `StopFailure` are mutually exclusive, so both mean "turn over"; a `Stop` carrying a
-//! non-empty `background_tasks` means held on background work, not finished. That is an idle
-//! session with those tasks running (see [`HookInterpreter::background_tasks_change`]), not a
-//! working one: `idle_prompt` fires 60 s after such a `Stop` for a shell, monitor or MCP task, and
-//! only an agent task suppresses it, so a session read as working would flip to idle at an
-//! arbitrary moment. `Notification` carries the state in `notification_type`, of which
+//! `background_tasks` with a task that is not standing means held on background work, not finished
+//! (one listing only passive watchers, such as an artifact's live updates, is a turn end). That is
+//! an idle session with those tasks running (see [`HookInterpreter::background_tasks_change`]),
+//! not a working one: `idle_prompt` fires 60 s after such a `Stop` for a shell, monitor or MCP
+//! task, and only an agent task suppresses it, so a session read as working would flip to idle at
+//! an arbitrary moment. `Notification` carries the state in `notification_type`, of which
 //! `idle_prompt` is the only one worth mapping: its `permission_prompt` does fire, but a fixed six
 //! seconds after the `PermissionRequest` that already raised the hand, so it says nothing new.
 //! `idle_prompt` is no use as a general backstop either, being armed by `Stop`: a turn that fires
@@ -191,8 +192,11 @@ impl HookInterpreter for ClaudeHooks {
 
     fn turn_end(&self, event: &str, payload: &Value) -> Option<TurnEnd> {
         match event {
-            // A non-empty `background_tasks` means held on work still running, so the turn is
-            // not over and synthesising here would report an unfinished turn as a result.
+            // A `background_tasks` with a task that is not standing means held on work still
+            // running, so the turn is not over and synthesising here would report an unfinished
+            // turn as a result. A list of only passive watchers (an artifact's live updates,
+            // which Claude Code arms by itself, standing from the parse) holds nothing: nobody
+            // waits on them.
             "Stop" if has_background_work(payload) => None,
             "Stop" => Some(TurnEnd {
                 last_assistant_message: text_field(payload, "last_assistant_message"),
@@ -320,15 +324,35 @@ fn background_tasks(payload: &Value) -> Vec<BackgroundTask> {
 }
 
 fn background_task(entry: &Value) -> Option<BackgroundTask> {
+    let kind = text_field(entry, "type");
+    let command = text_field(entry, "command");
+    // A monitor with no command, server or tool is one Claude Code arms by itself (the live
+    // updates of a published artifact, measured on 2.1.332): nobody waits on it. A monitor the
+    // Monitor tool starts carries its command, and is the wait the agent asked for.
+    let passive_watcher = kind.as_deref() == Some("monitor")
+        && command.is_none()
+        && text_field(entry, "server").is_none()
+        && text_field(entry, "tool").is_none();
     Some(BackgroundTask {
         id: text_field(entry, "id")?,
-        kind: text_field(entry, "type"),
+        kind,
         description: text_field(entry, "description"),
+        command,
+        standing: passive_watcher,
     })
 }
 
-/// Whether a `Stop` only holds the turn on background work: the same list
-/// [`HookInterpreter::background_tasks_change`] records, so the two agree.
+/// What the shell Claude Code runs a background command in carries in its command line:
+/// `/bin/zsh -c source <snapshot> ... && eval '<command>' < /dev/null && pwd -P >| <file>`, with the
+/// command single-quoted and a `'` inside it written `'"'"'` (measured on 2.1.332). That shell is
+/// a direct child of the agent, and the command's own processes are its children.
+pub(super) fn task_process_marker(command: &str) -> String {
+    format!("eval '{}'", command.replace('\'', "'\"'\"'"))
+}
+
+/// Whether a `Stop` holds the turn on background work: it lists a task that is not standing as
+/// parsed ([`HookInterpreter::background_tasks_change`] records the whole list). Only a passive
+/// watcher is standing at the parse; the daemon's look for a listening port never ends a turn.
 fn has_background_work(payload: &Value) -> bool {
-    !background_tasks(payload).is_empty()
+    background_tasks(payload).iter().any(|task| !task.standing)
 }

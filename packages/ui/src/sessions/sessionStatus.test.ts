@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { sessionOf } from "../fixtures/builders";
 import type { Session, SessionStatus } from "../protocol";
 import type { ShownStatusKind } from "./sessionStatus";
-import { delegatingSessionIds, hasNoProcess, holdsAccountSwitch, isLive, isSummaryStatus, sessionIsBusy, sessionIsWorking, sessionStopsAHandoff, sessionShownStatusKind, sessionStatusKind, showsSwitching, SUMMARY_STATUSES } from "./sessionStatus";
+import { delegatingSessionIds, hasBackgroundTasks, hasNoProcess, holdsAccountSwitch, holdsOnlyStandingTasks, isLive, isSummaryStatus, runsInBackground, sessionIsBusy, sessionRunsSomething, sessionIsWorking, sessionStopsAHandoff, sessionShownStatusKind, sessionStatusKind, showsSwitching, SUMMARY_STATUSES } from "./sessionStatus";
 
 const NONE: ReadonlySet<string> = new Set();
 const kindOf = (status: SessionStatus, extra: Partial<Session> = {}, delegating: ReadonlySet<string> = NONE) =>
@@ -15,6 +15,8 @@ it.each<[string, SessionStatus, object, boolean]>([
   ["dormant", "dormant", {}, true],
   ["idle with work in the background", "idle", { background_tasks: [{ id: "t" }] }, true],
   ["paused with work in the background", "idle", { paused: true, background_tasks: [{ id: "t" }] }, true],
+  ["idle with a standing task and another that is awaited", "idle", { background_tasks: [{ id: "s", standing: true }, { id: "t" }] }, true],
+  ["idle with only a standing task", "idle", { background_tasks: [{ id: "s", standing: true }] }, false],
   ["waiting for the user", "waiting_user", {}, false],
   ["idle with nothing running", "idle", {}, false],
   ["paused", "idle", { paused: true }, false],
@@ -88,6 +90,21 @@ describe("sessionStatusKind", () => {
     expect(kindOf("working", { background_tasks: tasks })).toBe("working");
   });
 
+  it("reads idle with only standing tasks as it reads idle with none", () => {
+    const standing = [{ id: "server", standing: true }];
+    expect(kindOf("idle", { background_tasks: standing })).toBe("idle");
+    expect(kindOf("idle", { has_conversation: true, background_tasks: standing })).toBe("done");
+    expect(kindOf("idle", { background_tasks: [...standing, { id: "wait" }] })).toBe("background");
+  });
+
+  it("shows a session whose only task stands as it shows one with none, and one with an awaited task as in the background", () => {
+    const standing = [{ id: "server", standing: true }];
+    const shown = (extra: Partial<Session>) => sessionShownStatusKind(sessionOf("s", "c", "p", "T", "idle", { has_conversation: true, ...extra }), NONE, NONE);
+    expect(shown({ background_tasks: standing })).toBe("done");
+    expect(shown({ background_tasks: [...standing, { id: "wait" }] })).toBe("background");
+    expect(shown({ paused: true, background_tasks: standing })).toBe("paused");
+  });
+
   it("reads an idle session as idle until its conversation has begun, then as done", () => {
     expect(kindOf("idle", { has_conversation: false })).toBe("idle");
     expect(kindOf("idle", { has_conversation: true })).toBe("done");
@@ -127,6 +144,11 @@ describe("delegatingSessionIds", () => {
       const child = sessionOf("bg", "c", "p", "bg", "idle", { bound_to: "owner", paused, background_tasks: [{ id: "b" }] });
       expect(delegatingSessionIds([at("owner", "idle"), child])).toEqual(new Set(["owner"]));
     }
+  });
+
+  it("does not mark the owner of an idle session whose only background task stands", () => {
+    const child = sessionOf("srv", "c", "p", "srv", "idle", { bound_to: "owner", background_tasks: [{ id: "b", standing: true }] });
+    expect(delegatingSessionIds([at("owner", "idle"), child])).toEqual(new Set());
   });
 
   it("marks every owner above a session working in the background, which reads as delegated over done", () => {
@@ -199,20 +221,75 @@ describe("sessionIsBusy", () => {
     ["waiting for the user", "waiting_user", {}, true],
     ["showing its background agents", "dormant", {}, true],
     ["idle with work in the background", "idle", { background_tasks: [{ id: "t" }] }, true],
+    ["idle with only a standing task", "idle", { background_tasks: [{ id: "s", standing: true }] }, true],
     ["idle with nothing running", "idle", {}, false],
     ["idle, its last turn cut short", "idle", { paused: true }, false],
     ["interrupted", "interrupted", {}, false],
     ["archived", "archived", {}, false],
     ["waiting only for a usage-limit dialog", "waiting_user", { at_usage_limit: true }, false],
     ["waiting only for a usage-limit dialog, with work in the background", "waiting_user", { at_usage_limit: true, background_tasks: [{ id: "t" }] }, true],
+    ["waiting only for a usage-limit dialog, with only a standing task", "waiting_user", { at_usage_limit: true, background_tasks: [{ id: "s", standing: true }] }, true],
     ["waiting for the user and flagged not at a limit", "waiting_user", { at_usage_limit: false }, true],
     ["working, whatever the limit flag says", "working", { at_usage_limit: true }, true],
   ])("is %s: busy is %s", (_name, status, extra, busy) => {
     expect(sessionIsBusy(sessionOf("s", "c", "p", "T", status, extra))).toBe(busy);
   });
 
+  it("counts a standing task as busy though it is not running in the background", () => {
+    const server = sessionOf("s", "c", "p", "T", "idle", { background_tasks: [{ id: "srv", standing: true }] });
+    expect(sessionIsBusy(server)).toBe(true);
+    expect(runsInBackground(server)).toBe(false);
+  });
+
   it("does not count a session that is still starting, which has no process to be busy with", () => {
     expect(sessionIsBusy(sessionOf("s", "c", "p", "T", "starting"))).toBe(false);
+  });
+});
+
+describe("sessionRunsSomething", () => {
+  it.each<[string, SessionStatus, Partial<Session>, boolean]>([
+    ["starting", "starting", {}, true],
+    ["working", "working", {}, true],
+    ["dormant", "dormant", {}, true],
+    ["waiting for the user, which a quit adds on its own", "waiting_user", {}, false],
+    ["idle with a task someone waits on", "idle", { background_tasks: [{ id: "t" }] }, true],
+    ["idle with only a standing task, which a quit stops too", "idle", { background_tasks: [{ id: "s", standing: true }] }, true],
+    ["idle with nothing running", "idle", {}, false],
+    ["interrupted with a task listed", "interrupted", { background_tasks: [{ id: "t" }] }, false],
+  ])("is %s: %s", (_name, status, extra, runs) => {
+    expect(sessionRunsSomething(sessionOf("s", "c", "p", "T", status, extra))).toBe(runs);
+  });
+});
+
+describe("hasBackgroundTasks", () => {
+  it.each<[string, SessionStatus, Partial<Session>, boolean]>([
+    ["idle with a task someone waits on", "idle", { background_tasks: [{ id: "t" }] }, true],
+    ["idle with only a standing task", "idle", { background_tasks: [{ id: "s", standing: true }] }, true],
+    ["idle with none", "idle", { background_tasks: [] }, false],
+    ["idle with no list", "idle", {}, false],
+    ["working with a task listed", "working", { background_tasks: [{ id: "t" }] }, false],
+    ["interrupted with a task listed", "interrupted", { background_tasks: [{ id: "t" }] }, false],
+  ])("is %s: %s", (_name, status, extra, has) => {
+    expect(hasBackgroundTasks(sessionOf("s", "c", "p", "T", status, extra))).toBe(has);
+  });
+});
+
+describe("holdsOnlyStandingTasks", () => {
+  const standing = { id: "s", standing: true };
+  it.each<[string, SessionStatus, Partial<Session>, boolean]>([
+    ["idle with only a standing task", "idle", { background_tasks: [standing] }, true],
+    ["idle with several, all standing", "idle", { background_tasks: [standing, { id: "w", standing: true }] }, true],
+    ["idle with a standing task and one someone waits on", "idle", { background_tasks: [standing, { id: "t" }] }, false],
+    ["idle with only a task someone waits on", "idle", { background_tasks: [{ id: "t" }] }, false],
+    ["idle with none", "idle", {}, false],
+    ["idle with an empty list", "idle", { background_tasks: [] }, false],
+    ["waiting only on a usage-limit dialog, with only a standing task", "waiting_user", { at_usage_limit: true, background_tasks: [standing] }, true],
+    ["waiting for the user otherwise, with only a standing task", "waiting_user", { background_tasks: [standing] }, false],
+    ["working with only a standing task", "working", { background_tasks: [standing] }, false],
+    ["dormant with only a standing task", "dormant", { background_tasks: [standing] }, false],
+    ["interrupted with only a standing task", "interrupted", { background_tasks: [standing] }, false],
+  ])("is %s: %s", (_name, status, extra, only) => {
+    expect(holdsOnlyStandingTasks(sessionOf("s", "c", "p", "T", status, extra))).toBe(only);
   });
 });
 
@@ -222,6 +299,7 @@ describe("sessionStopsAHandoff", () => {
     ["waiting for the user", "waiting_user", {}, true],
     ["showing its background agents", "dormant", {}, true],
     ["idle with work in the background", "idle", { background_tasks: [{ id: "t" }] }, false],
+    ["idle with only a standing task", "idle", { background_tasks: [{ id: "s", standing: true }] }, false],
     ["idle with nothing running", "idle", {}, false],
     ["interrupted", "interrupted", {}, false],
     ["archived", "archived", {}, false],

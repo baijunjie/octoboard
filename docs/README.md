@@ -41,6 +41,9 @@ Where to start, by question:
 - [Background processes](product/background-processes.md) — processes started by agents, automatic cleanup, keeping
   processes running, carrying them over on a handoff, account switch, model change or change of an account's sharing,
   moving them between sessions, project processes and process choices when archiving.
+- [Background tasks](product/background-tasks.md) — the background tasks a session's agent leaves running: how each
+  agent's list is kept, how it survives restarts, and standing tasks (servers and passive watchers) and what they count
+  for.
 - [Processes panel](product/processes-panel.md) — the right pane's Processes panel: the session filter, project
   processes, a process's card, Stop and Keep.
 - [Resuming a conversation by its session ID](product/resuming-a-conversation-by-its-session-id.md) — opening a

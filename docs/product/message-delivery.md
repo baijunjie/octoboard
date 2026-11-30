@@ -678,7 +678,7 @@ one is checked too.
   view took" below.
 
 A prompt Claude Code submits to itself does not count as a prompt sent: a completion notice (a `<task-notification>`
-or a subagent's hand-back; see "Working in background" in `docs/product/session-statuses.md`), or a message from another
+or a subagent's hand-back; see "How Claude Code's list is kept" in `docs/product/background-tasks.md`), or a message from another
 Claude session, which arrives like a hand-back in an `<agent-message from="…">` block. Such a prompt neither confirms
 a message written during the wait nor lifts the hold below. Any other prompt counts, whoever sends it.
 

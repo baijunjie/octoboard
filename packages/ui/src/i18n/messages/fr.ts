@@ -1186,6 +1186,8 @@ export const fr: Translation<"one" | "many" | "other"> = {
   "sidebar.session.resumeFailedTitle": "Impossible de reprendre la session",
   "sidebar.session.reopenFailedTitle": "Impossible de rouvrir la session",
   "sidebar.session.openInApp.working": "La session travaille encore ou vous attend. Elle peut être ouverte dès qu’elle attend des instructions ou qu’elle est interrompue.",
+  "sidebar.session.openInApp.standing": "Une tâche en arrière-plan lancée par cette session, un serveur par exemple, tourne encore. Ouvrir la session dans l’app de l’agent arrêterait cette tâche.",
+  "sidebar.session.openInApp.standing.reason": "Tâche en arrière-plan active",
   "sidebar.session.openInApp.locked": "La session est verrouillée : elle ne peut pas être archivée ni ouverte dans l’app de l’agent.",
   "sidebar.session.openInApp.starting": "La session démarre encore et ne peut pas encore être ouverte.",
   "sidebar.session.openInApp.noConversation": "La session n’a pas encore de conversation, il n’y a donc rien à ouvrir.",

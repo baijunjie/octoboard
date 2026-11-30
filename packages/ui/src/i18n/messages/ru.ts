@@ -1186,6 +1186,8 @@ export const ru: Translation<"one" | "few" | "many" | "other"> = {
   "sidebar.session.resumeFailedTitle": "Не удалось возобновить сеанс",
   "sidebar.session.reopenFailedTitle": "Не удалось снова открыть сеанс",
   "sidebar.session.openInApp.working": "Сеанс ещё работает или ждёт вас. Его можно открыть, когда он ждёт указаний или прерван.",
+  "sidebar.session.openInApp.standing": "Фоновая задача, запущенная этим сеансом, например сервер, всё ещё работает. Если открыть сеанс в приложении агента, фоновая задача остановится.",
+  "sidebar.session.openInApp.standing.reason": "Фоновая задача работает",
   "sidebar.session.openInApp.locked": "Сеанс заблокирован, поэтому его нельзя архивировать и открыть в приложении агента.",
   "sidebar.session.openInApp.starting": "Сеанс ещё запускается, поэтому пока нельзя его открыть.",
   "sidebar.session.openInApp.noConversation": "У сеанса ещё нет разговора, открывать нечего.",

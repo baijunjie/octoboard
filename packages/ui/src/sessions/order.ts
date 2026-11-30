@@ -1,6 +1,6 @@
 import { type Console, type Project, type Session } from "../protocol";
 import { listedAmongConsoleSessions } from "./sessionKind";
-import { holdsPendingLink, isLive, runsInBackground, sessionShownStatusKind, sessionStatusKind, showsSwitching, type ShownStatusKind } from "./sessionStatus";
+import { holdsPendingLink, isLive, hasBackgroundTasks, sessionShownStatusKind, sessionStatusKind, showsSwitching, type ShownStatusKind } from "./sessionStatus";
 
 /** How soon a session wants a person: the ones that need someone to act or look come first (a raised
  * hand, a session that cannot take messages while its background agents are on view, a turn that ended
@@ -277,14 +277,14 @@ export function isUnusedSession(session: Session, hasBoundSessions: boolean): bo
 
 /** Whether archiving `session` asks the user first, as far as the sessions say. One sitting at its
  * prompt (`idle`) or with no process (`interrupted`) is archived at once, since nothing is cut
- * short; one at work, raising a hand or with work left running in the background asks, and so
+ * short; one at work, raising a hand or with a task left running in the background (a standing one included) asks, and so
  * does one with an unarchived session bound to it or to one bound to it, since the archive
  * reaches both levels and ends their processes too. A bound branch or worktree git refuses to
  * remove makes it ask as well, which only the daemon can say. */
 export function archiveNeedsConfirmation(sessions: Iterable<Session>, session: Session): boolean {
   if (session.status !== "idle" && session.status !== "interrupted") return true;
-  // Its background work ends with it.
-  if (runsInBackground(session)) return true;
+  // Its background tasks end with it, a standing one too.
+  if (hasBackgroundTasks(session)) return true;
   // One pass, so that a one-shot iterator such as a Map's `values()` serves too.
   const archivedChildren = new Set<string>();
   const unarchivedElsewhere: string[] = [];

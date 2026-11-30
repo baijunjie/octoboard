@@ -254,6 +254,7 @@ fn task(id: &str, kind: &str, description: &str) -> BackgroundTask {
         id: id.to_string(),
         kind: Some(kind.to_string()),
         description: Some(description.to_string()),
+        ..Default::default()
     }
 }
 
@@ -280,9 +281,147 @@ fn a_claude_stop_with_background_work_is_idle_with_its_tasks() {
                 id: "b2".to_string(),
                 kind: None,
                 description: None,
+                ..Default::default()
             },
         ]))
     );
+}
+
+/// What a Claude `Stop` lists is read with the command each task runs, and the tasks nobody waits
+/// on are marked standing from the start: a monitor with no command, server or tool, which Claude
+/// Code arms by itself. A monitor the Monitor tool starts has a command and is a wait the agent
+/// asked for; a shell task and an MCP monitor are not marked either.
+#[test]
+fn a_claude_stop_marks_a_passive_watcher_standing_and_reads_each_command() {
+    let stop = json!({"background_tasks": [
+        {"id": "srv", "type": "shell", "status": "running", "description": "Start local HTTP server",
+         "command": "python3 -m http.server 8765 --bind 127.0.0.1"},
+        {"id": "wait", "type": "monitor", "status": "running", "description": "Wait for the flag",
+         "command": "until [ -f /tmp/flag ]; do sleep 2; done; echo flag-seen"},
+        {"id": "art", "type": "monitor", "description": "live updates for an artifact"},
+        {"id": "mcp", "type": "monitor", "server": "docs", "description": "an MCP monitor"},
+        {"id": "tool", "type": "monitor", "tool": "watch", "description": "a tool monitor"},
+    ]});
+    let Some(BackgroundTasksChange::Replace(tasks)) =
+        of(AgentId::CLAUDE).background_tasks_change("Stop", &stop)
+    else {
+        panic!("a Stop replaces the list")
+    };
+    let read: Vec<_> = tasks
+        .iter()
+        .map(|task| (task.id.as_str(), task.command.as_deref(), task.standing))
+        .collect();
+    assert_eq!(
+        read,
+        [
+            (
+                "srv",
+                Some("python3 -m http.server 8765 --bind 127.0.0.1"),
+                false
+            ),
+            (
+                "wait",
+                Some("until [ -f /tmp/flag ]; do sleep 2; done; echo flag-seen"),
+                false
+            ),
+            ("art", None, true),
+            ("mcp", None, false),
+            ("tool", None, false),
+        ]
+    );
+}
+
+/// A Claude `Stop` listing only a passive watcher (standing from the parse) is a turn end, one
+/// that lists a shell task as well is not, and the list recorded stays whole either way.
+#[test]
+fn a_claude_stop_with_only_a_passive_watcher_ends_the_turn() {
+    let watcher = json!({"id": "art", "type": "monitor", "description": "live updates"});
+    let shell = json!({"id": "sh", "type": "shell", "command": "npm run dev"});
+    let only = json!({"background_tasks": [watcher]});
+    let both = json!({"background_tasks": [watcher, shell]});
+    assert!(of(AgentId::CLAUDE).turn_end("Stop", &only).is_some());
+    assert!(of(AgentId::CLAUDE).turn_end("Stop", &both).is_none());
+    for (payload, count) in [(&only, 1), (&both, 2)] {
+        let Some(BackgroundTasksChange::Replace(tasks)) =
+            of(AgentId::CLAUDE).background_tasks_change("Stop", payload)
+        else {
+            panic!("a Stop replaces the list")
+        };
+        assert_eq!(tasks.len(), count);
+    }
+}
+
+/// Only a task standing as parsed, the passive watcher, can end a Claude turn: a `Stop` that lists
+/// a shell task (a server too, whatever a later look finds), a monitor with a command, or an MCP
+/// monitor or tool holds the turn, alone or beside a watcher.
+#[test]
+fn a_claude_stop_lists_nothing_but_a_passive_watcher_to_end_the_turn() {
+    let watcher = json!({"id": "art", "type": "monitor", "description": "live updates"});
+    let held_by = [
+        json!({"id": "srv", "type": "shell", "command": "python3 -m http.server 8765"}),
+        json!({"id": "wait", "type": "monitor", "command": "until [ -f /tmp/flag ]; do sleep 2; done"}),
+        json!({"id": "mcp", "type": "monitor", "server": "docs"}),
+        json!({"id": "tool", "type": "monitor", "tool": "watch"}),
+        json!({"id": "bare", "type": "shell"}),
+    ];
+    for entry in held_by {
+        for tasks in [json!([entry]), json!([watcher, entry])] {
+            let stop = json!({"background_tasks": tasks});
+            assert!(
+                of(AgentId::CLAUDE).turn_end("Stop", &stop).is_none(),
+                "{stop}"
+            );
+        }
+    }
+    let watchers = json!({"background_tasks": [watcher, {"id": "again", "type": "monitor"}]});
+    assert!(of(AgentId::CLAUDE).turn_end("Stop", &watchers).is_some());
+}
+
+/// A named subagent's stop lists the registry as a `Stop` does, so its entries are read the same
+/// way: with their commands, and a passive watcher standing from the start.
+#[test]
+fn a_named_subagents_stop_reads_the_commands_and_the_passive_watchers_as_a_stop_does() {
+    let stop = json!({
+        "agent_id": "x", "agent_type": "general-purpose",
+        "background_tasks": [
+            {"id": "srv", "type": "shell", "command": "python3 -m http.server 8765"},
+            {"id": "art", "type": "monitor", "description": "live updates for an artifact"},
+        ],
+    });
+    let Some(BackgroundTasksChange::SubagentStopped { tasks, .. }) =
+        of(AgentId::CLAUDE).background_tasks_change("SubagentStop", &stop)
+    else {
+        panic!("a named subagent's stop lists the registry")
+    };
+    let read: Vec<_> = tasks
+        .iter()
+        .map(|task| (task.id.as_str(), task.command.as_deref(), task.standing))
+        .collect();
+    assert_eq!(
+        read,
+        [
+            ("srv", Some("python3 -m http.server 8765"), false),
+            ("art", None, true),
+        ]
+    );
+}
+
+/// Only Claude Code's entries carry a command, and nothing but a monitor is a watcher: the other
+/// agents' tasks are read as they were, never standing, and a `monitor` an agent other than Claude
+/// lists is not taken for Claude's.
+#[test]
+fn the_other_agents_tasks_are_never_read_as_standing() {
+    let grok = json!({"hookEventName": "Stop", "backgroundTasks": [
+        {"id": "m", "type": "monitor", "description": "watch"},
+    ]});
+    let Some(BackgroundTasksChange::Replace(tasks)) =
+        of(AgentId::GROK).background_tasks_change("Stop", &grok)
+    else {
+        panic!("a Stop replaces the list")
+    };
+    assert!(tasks
+        .iter()
+        .all(|task| !task.standing && task.command.is_none()));
 }
 
 /// `idle_prompt` is the same idle whether or not tasks run, and says nothing about them.
@@ -456,6 +595,7 @@ fn a_grok_stop_lists_only_entries_with_an_id() {
                 id: "bare".to_string(),
                 kind: None,
                 description: None,
+                ..Default::default()
             },
         ]))
     );

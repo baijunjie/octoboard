@@ -1185,6 +1185,8 @@ export const vi: Translation<"other"> = {
   "sidebar.session.resumeFailedTitle": "Không tiếp tục được phiên",
   "sidebar.session.reopenFailedTitle": "Không mở lại được phiên",
   "sidebar.session.openInApp.working": "Phiên vẫn đang làm việc hoặc đang chờ bạn. Có thể mở khi phiên chờ chỉ dẫn hoặc đã bị gián đoạn.",
+  "sidebar.session.openInApp.standing": "Một tác vụ nền do phiên này khởi động, chẳng hạn máy chủ, vẫn đang chạy. Mở phiên trong ứng dụng của tác tử sẽ dừng tác vụ đó.",
+  "sidebar.session.openInApp.standing.reason": "Tác vụ nền đang chạy",
   "sidebar.session.openInApp.locked": "Phiên đã bị khóa nên không thể lưu trữ và mở trong ứng dụng của tác tử.",
   "sidebar.session.openInApp.starting": "Phiên vẫn đang khởi động nên chưa thể mở.",
   "sidebar.session.openInApp.noConversation": "Phiên chưa có cuộc trò chuyện nên không có gì để mở.",

@@ -1655,6 +1655,7 @@ async fn a_session_that_is_busy_itself_is_not_handed_off() {
             id: "dev-server".to_string(),
             kind: Some("shell".to_string()),
             description: None,
+            ..Default::default()
         }]),
     );
     assert_eq!(fixture.refusal_of("background"), None);
@@ -1725,6 +1726,7 @@ async fn a_session_with_a_working_child_is_handed_off_and_the_child_follows_it()
             id: "dev-server".to_string(),
             kind: Some("shell".to_string()),
             description: None,
+            ..Default::default()
         }]),
     );
     assert_eq!(fixture.refusal_of("original"), None);
@@ -1837,9 +1839,32 @@ async fn work_in_the_background_under_a_usage_limit_dialog_does_not_stop_a_hando
             id: "dev-server".to_string(),
             kind: Some("shell".to_string()),
             description: None,
+            ..Default::default()
         }]),
     );
     assert_eq!(fixture.refusal_of("stopped"), None);
+}
+
+/// A child whose only task stands is still flagged as at work in the takeover note: the handoff
+/// counts every task it lists, a standing one included.
+#[tokio::test]
+async fn the_takeover_still_flags_a_child_whose_only_task_stands() {
+    let fixture = Fixture::new("takeover-flag-standing");
+    fixture.run(session("original", true, "idle", None, false));
+    let _child = fixture.run(session("child", true, "idle", Some("original"), false));
+    fixture.state.apply_background_tasks_change(
+        "child",
+        crate::hooks::BackgroundTasksChange::Replace(vec![crate::protocol::BackgroundTask {
+            id: "dev-server".to_string(),
+            standing: true,
+            ..Default::default()
+        }]),
+    );
+
+    let receiving = fixture.handoff("original").await.unwrap();
+
+    let output = fixture.output_of(&receiving.id, "what it held is yours now");
+    assert!(output.contains("are still at it"), "{output}");
 }
 
 /// The note that children are still at work follows what each is shown doing: a child showing its
@@ -1867,6 +1892,7 @@ async fn the_takeover_flags_only_children_that_are_shown_at_work() {
                         id: "dev-server".to_string(),
                         kind: None,
                         description: None,
+                        ..Default::default()
                     },
                 ]),
             );
