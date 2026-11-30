@@ -1,18 +1,18 @@
 ---
 title: "透過 SSH 連線"
-description: "透過 SSH，在這台電腦的桌面應用程式或瀏覽器中使用 Linux 伺服器或另一台電腦上的 Octoboard。SSH 會在兩台裝置之間建立加密的直接連線，不需要中繼或雲端服務。"
+description: "透過 SSH，在這台電腦的桌面應用程式或瀏覽器中使用 Linux 伺服器或另一台電腦上的 Octoboard。SSH 會在兩台裝置之間建立加密的直接連線，不需要雲端服務，除非你透過 Tailscale 或 UU 遠程連到主機，否則也不需要中繼。"
 ---
 
-import { Code, Steps } from "@astrojs/starlight/components";
-import { commands, productName } from "../../../commands.ts";
+import { Code, Steps, TabItem, Tabs } from "@astrojs/starlight/components";
+import { commands, productName, sshAccess, tunnel } from "../../../commands.ts";
 
-透過 SSH，在這台電腦的桌面應用程式或瀏覽器中使用 Linux 伺服器或另一台電腦上的 {productName}。SSH 會在兩台裝置之間建立加密的直接連線，不需要中繼或雲端服務。
+透過 SSH，在這台電腦的桌面應用程式或瀏覽器中使用 Linux 伺服器或另一台電腦上的 {productName}。SSH 會在兩台裝置之間建立加密的直接連線，不需要雲端服務，除非你透過 Tailscale 或 UU 遠程連到主機，否則也不需要中繼。
 
 不確定該用哪種方式？[選擇連線方式](../choose-how-to-connect/)比較了這種方式，以及不需要 SSH、只用瀏覽器的幾種方式。
 
 <strong>這台電腦上的桌面應用程式</strong> · <strong>透過 SSH 轉送存取的瀏覽器</strong> ⟷ SSH ⟷ <strong>Linux 伺服器或另一台電腦</strong>
 
-<details>
+<details open>
 <summary>新手須知</summary>
 
 - <strong>主機：</strong>執行 {productName}、你要連過去的那台機器，可以是 Linux 伺服器，也可以是另一台 Mac 或 Windows 電腦。
@@ -22,6 +22,8 @@ import { commands, productName } from "../../../commands.ts";
 - <strong>SSH 轉送：</strong>一個 SSH 指令，讓主機上的東西出現在你自己的電腦上，瀏覽器就能在本機開啟它。
 - <strong>指紋（主機金鑰）：</strong>標識一台機器 SSH 身分的一串短碼。核對一次，就能確認連上的是正確的機器。
 - <strong>金鑰檔案：</strong>代替密碼登入用的檔案。有些伺服器供應商會給你一個。
+- <strong>連接埠：</strong>一個數字，用來選定電腦上的一個入口，像門牌號碼。不另外設定時，SSH 使用 <code dir="ltr">{sshAccess.port}</code> 連接埠。
+- <strong>本機金鑰：</strong>應用程式保管的一把金鑰，用它不輸入密碼就能登入主機。
 
 </details>
 
@@ -34,6 +36,13 @@ import { commands, productName } from "../../../commands.ts";
   如果主機是 Mac 或 Windows 電腦，需要在它的系統設定裡開啟 SSH 登入，方法見[用另一台電腦當作主機](#用另一台電腦當作主機)。
 - <strong>如果主機是 Linux 伺服器，需要先在上面安裝並啟動 {productName}。</strong>方法見[安裝 › Linux 伺服器](../install/linux/)。{productName} 的伺服器程式 octoboardd，應用程式裡稱為「背景服務」。
 - <strong>這台電腦上的 {productName} 應用程式</strong>（macOS 或 Windows 版）。只用瀏覽器的話可以不裝。
+
+## 終端機、使用者名稱和位址
+
+- <strong>開啟終端機：</strong>在 Mac 上按 <code dir="ltr">⌘ 空白鍵</code>，輸入 <code dir="ltr">終端機</code> 後按 Return。在 Windows 上開啟「開始」功能表，輸入 <code dir="ltr">PowerShell</code> 後按 Enter。
+- <strong>以系統管理員身分開啟 PowerShell</strong>（Windows 主機用）：在「開始」功能表輸入 <code dir="ltr">PowerShell</code>，在 <strong>Windows PowerShell</strong> 上按右鍵，選擇「以系統管理員身分執行」。
+- <strong>查看 Mac 帳號的簡短名稱</strong>（也就是 SSH 要的使用者名稱）：在那台 Mac 的終端機裡執行 <code dir="ltr">{commands.whoami}</code>。它會顯示類似 <code dir="ltr">alex</code> 的名字，而不是全名。
+- <strong>填寫指令：</strong>把整個預留位置連同角括號一起取代。使用者為 <code dir="ltr">alex</code>、位址為 <code dir="ltr">192.168.1.20</code> 時，<code dir="ltr">{commands.signIn}</code> 就變成 <code dir="ltr">{commands.signInExample}</code>。
 
 ## 連線到 Linux 伺服器
 
@@ -69,13 +78,190 @@ import { commands, productName } from "../../../commands.ts";
 
 1. 在你要連過去的電腦上，開啟 {productName} 的<strong>設定 › 存取</strong>。
 2. 點選那裡的<strong>開啟系統設定</strong>（macOS）或<strong>開啟設定</strong>（Windows），依照該列提供的路徑開啟<strong>遠端登入</strong>（macOS）或 <strong>OpenSSH Server</strong>（Windows），讓這台電腦接受 SSH 登入。這一步需要系統管理員權限。回到 {productName}，該列會顯示<strong>已開啟</strong>。
-3. 開啟<strong>允許遠端存取</strong>，點選<strong>允許</strong>確認，並讓 {productName} 保持執行，結束後遠端存取也會隨之中斷。
-4. 點選<strong>複製連線資訊</strong>，再透過電子郵件或聊天工具傳到另一台電腦。
+3. 開啟<strong>允許遠端存取</strong>，點選<strong>允許</strong>確認，並讓 {productName} 保持執行，結束後遠端存取也會隨之中斷。請讓主機保持喚醒並在線，同時讓 {productName} 保持執行：主機休眠時，誰都連不上它。
+4. 點選<strong>複製連線資訊</strong>，再透過電子郵件或聊天工具傳到另一台電腦。連線資訊用主機在其自身網路中的名稱指稱它（Mac 上是以 <code dir="ltr">.local</code> 結尾的名稱），只有同一網路中的電腦才找得到它。需要從其他網路連線時，請參閱[從另一個網路連線](#從另一個網路連線)。
 5. 在你要用來工作的電腦上，依照[連線到 Linux 伺服器](#連線到-linux-伺服器)的第 2 到 5 步加入這台主機，貼上你傳過去的資訊。用主機上的使用者名稱和密碼登入。
 
 </Steps>
 
 看到一個獨立的視窗開啟，顯示主機上的專案和工作階段，就表示成功了。
+
+<span id="from-another-network"></span>
+
+## 從另一個網路連線
+
+連線資訊用主機在其自身網路中的名稱指稱它，只有同一網路中的電腦才找得到這個名稱。家用或辦公室的網路通常也無法從網際網路連入。因此，從另一個網路連線時，應用程式需要一條通到主機 SSH 的路徑。下面的步驟用 UU 遠程連接兩台 Mac 或 Windows 電腦，之後介紹 Tailscale 和公開位址。
+
+### 完整步驟：用 UU 遠程連接兩台電腦
+
+你需要：
+
+- 兩台電腦都是 Mac 或 Windows 電腦，都已安裝 UU 遠程（Windows 版本 4.21.0 或更新，macOS 版本 4.32.0 或更新），並登入同一個帳號。
+- 主機處於喚醒和在線狀態，並出現在你工作的這台電腦上 UU 遠程的<strong>我的设备</strong>中。
+
+<Steps>
+
+1. 在主機上，完成[用另一台電腦當作主機](#用另一台電腦當作主機)的第 1 到 4 步：開啟 SSH 登入和<strong>允許遠端存取</strong>，並複製連線資訊。然後讓主機保持喚醒，並保持 {productName} 執行。
+2. 在你工作的這台電腦上，開啟 [UU 遠程](https://uuyc.163.com/)，從<strong>我的设备</strong>開啟主機，點選<strong>更多</strong>，選擇<strong>端口映射</strong>，新增一條對應：<strong>本地端口</strong>填 <code dir="ltr">{sshAccess.mappedPort}</code>，<strong>目标地址</strong>填 <code dir="ltr">{tunnel.loopback}</code>，<strong>目标端口</strong>填 <code dir="ltr">{sshAccess.port}</code>。啟用後，等它顯示為已連線。這裡的 <code dir="ltr">{tunnel.loopback}</code> 指主機本身。如果這台電腦上 <code dir="ltr">{sshAccess.mappedPort}</code> 已被占用，請換一個連接埠，並在第 4 步也用它。千萬不要用瀏覽器連接埠 <code dir="ltr">{commands.defaultPort}</code>。
+3. 在你工作的這台電腦上，依[連線到 Linux 伺服器](#連線到-linux-伺服器)的第 2 和 3 步加入主機：開啟<strong>遠端裝置</strong>，選擇<strong>加入遠端背景服務</strong>，貼上連線資訊。
+4. 儲存前，把<strong>主機</strong>改為 <code dir="ltr">{tunnel.loopback}</code>，把<strong>SSH 連接埠</strong>改為對應的本地連接埠（<code dir="ltr">{sshAccess.mappedPort}</code>）。這裡的 <code dir="ltr">{tunnel.loopback}</code> 指你工作的這台電腦本身，UU 遠程在它上面監聽。保持使用者名稱不變，然後依[連線到 Linux 伺服器](#連線到-linux-伺服器)的第 5 步儲存並連線，用主機帳號的密碼登入。連線期間請保持這條對應開啟。
+
+</Steps>
+
+當一個獨立的 {productName} 視窗開啟，顯示主機的專案和工作階段時，就表示成功了。
+
+請把它當作獨立的已儲存背景服務加入，不要動你在本地網路中使用的那個：對已加入金鑰的已儲存背景服務儲存不同的<strong>主機</strong>、<strong>SSH 連接埠</strong>或<strong>使用者</strong>，應用程式會先從舊位址收回金鑰。從另一個網路無法連入舊位址，主機的清單中就會留下一行過期的記錄。
+
+### 其他方式
+
+- <strong>Tailscale：</strong>在兩台電腦上都安裝並登入同一個帳號，再確認兩台在 Tailscale 裡都顯示在線。把主機當作獨立的已儲存遠端背景服務加入，<strong>主機</strong>填主機的 Tailscale 名稱或 <code dir="ltr">100.x.y.z</code> 位址（Tailscale 都會顯示），<strong>SSH 連接埠</strong>填 <code dir="ltr">{sshAccess.port}</code>。SSH 不會對網際網路開放。
+
+與僅限瀏覽器的[透過 Tailscale 用瀏覽器存取](../browser-over-tailscale/)和[透過 UU 遠程用瀏覽器存取](../browser-over-uu-remote/)不同，這些方式傳輸的是 SSH 本身，所以桌面應用程式可以使用。
+
+### 進階：公開位址
+
+只有在無法使用 Tailscale 和 UU 遠程時才用它。它會讓 SSH 對整個網際網路開放，所以必須嚴格依順序操作。公開 IP 位址是網際網路能連到的位址，需要網路業者提供。動態網域名稱是一個會跟隨變動位址的名稱。VPN（Tailscale 就是一種）則是把兩台電腦放進同一個私有網路。
+
+<Steps>
+
+1. 在主機所在的同一個網路裡，在你工作的電腦上建立金鑰檔案，保持預設設定：
+
+   <Code code={sshAccess.keygen} lang="sh" />
+
+2. 仍在同一個網路裡，把它的公開金鑰加入主機。主機是 Mac 或 Linux 時，用你自己的值執行下面的指令（見[終端機、使用者名稱和位址](#終端機使用者名稱和位址)）：
+
+   <Code code={sshAccess.copyId} lang="sh" />
+
+   主機是 Windows 時，改為手動加入 <code dir="ltr">.pub</code> 檔案中的那一行（即使從 Mac 或 Linux 電腦操作，<code dir="ltr">ssh-copy-id</code> 也可能對 Windows 不起作用）：系統管理員帳號加入 <code dir="ltr">{sshAccess.authorizedKeysWindowsAdmin}</code>（只應允許 Administrators 和 SYSTEM 寫入），其他帳號加入 <code dir="ltr">{sshAccess.authorizedKeysWindowsUser}</code>。
+
+3. 仍在同一個網路裡，在<strong>遠端裝置</strong>中把主機加入為已儲存的遠端背景服務，<strong>驗證方式</strong>選<strong>金鑰檔案</strong>，私密金鑰填 <code dir="ltr">{sshAccess.keyFile}</code>。連線，並確認不用密碼就能登入。當應用程式詢問是否加入這台電腦的金鑰時，選擇<strong>不加入</strong>：這裡金鑰檔案就是金鑰。
+4. 依[關閉密碼登入](#關閉密碼登入)在主機上關閉密碼登入，並檢查結果。
+5. 確保你仍能直接在主機上操作，以防出問題。
+6. 到這一步才在路由器上設定，把某個連接埠轉送到主機的 <code dir="ltr">{sshAccess.port}</code> 連接埠。
+7. 在那個已儲存的遠端背景服務裡，把<strong>主機</strong>改為公開位址或動態網域名稱，把<strong>SSH 連接埠</strong>改為轉送的連接埠，然後儲存並連線。這個背景服務上應用程式沒有自己的金鑰，所以不會收回任何東西。如果你還是選了<strong>加入金鑰</strong>，請趁仍在同一個網路裡，先在背景服務的頁面關閉<strong>本機金鑰</strong>，並用<strong>關閉並移除</strong>確認：<strong>驗證方式</strong>會回來。選擇<strong>金鑰檔案</strong>，再次輸入金鑰檔案路徑（它不會被保留），儲存，然後才改<strong>主機</strong>。
+
+</Steps>
+
+<span id="turn-off-password-sign-in"></span>
+
+## 關閉密碼登入
+
+任何能連到 SSH 的人都可以嘗試你帳號的密碼，短密碼很快就會被猜出。只有使用公開位址時，SSH 才會暴露在整個網際網路面前，但無論哪種情況金鑰都更安全，所以請關閉密碼登入。
+
+開始之前：
+
+- 確保你能直接在主機上操作（用它的鍵盤和螢幕），或有別的方式登入進去，以防出問題。在全部做完之前，保持一個能正常運作的工作階段不要關。
+- 這會關閉所有到該主機的 SSH 連線的密碼登入，而不只是 {productName} 的。
+- 對用金鑰檔案登入的已儲存背景服務，有金鑰檔案就夠了。對其他已儲存背景服務：在<strong>遠端裝置</strong>中開啟那個已儲存的背景服務，確認<strong>本機金鑰</strong>已開啟（如果之前選過<strong>不加入</strong>，請開啟它）。接著中斷連線再重新連線，確認應用程式不再詢問密碼就能連上。
+- 如果你也在終端機裡用 <code dir="ltr">ssh</code>，請先把那台電腦自己的公開金鑰加入主機的 <code dir="ltr">{commands.authorizedKeys}</code>（主機是 Windows 時，見[進階：公開位址](#進階公開位址)中的兩個檔案位置）：應用程式的金鑰儲存在系統的憑證儲存區中，終端機不會用它。
+
+<Steps>
+
+1. 在主機上關閉密碼登入，每次只執行一條指令：
+
+   <Tabs syncKey="host">
+   <TabItem label="macOS">
+   在主機上開啟「終端機」。
+
+   1. 寫入關閉密碼登入的檔案：
+
+      <Code code={sshAccess.writeDropIn} lang="sh" />
+
+      這條指令會把它寫入的兩行印出來：這是正常的。如果提示 <code dir="ltr">No such file or directory</code>，表示你的系統不使用這個資料夾：請就此停下，改把同樣的兩行放到 <code dir="ltr">{sshAccess.sshdConfig}</code> 的開頭，再繼續檢查。
+   2. 檢查設定。它應當什麼都不輸出。如果輸出了錯誤，請就此停下：依[如何復原](#如何復原)刪除該檔案，不要繼續。如果你把那兩行放到了 <code dir="ltr">{sshAccess.sshdConfig}</code> 裡，請從那裡刪除，然後像上面一樣重新啟動或重新載入 SSH。
+
+      <Code code={sshAccess.checkConfig} lang="sh" />
+
+      如果只提示 <code dir="ltr">{sshAccess.privilegeSeparation}</code>（Ubuntu 22.10 及更新版本），這不是設定錯誤：先執行 <code dir="ltr">{sshAccess.mkdirRunSshd}</code>，再檢查一次。
+   3. 重新啟動 SSH：
+
+      <Code code={sshAccess.restartMac} lang="sh" />
+   </TabItem>
+   <TabItem label="Windows">
+   在主機上以系統管理員身分開啟 PowerShell 視窗。
+
+   1. 用以系統管理員身分開啟的編輯器開啟 <code dir="ltr">{sshAccess.windowsConfig}</code>，在所有以 <code dir="ltr">Match</code> 開頭的行之上加入一行 <code dir="ltr">{sshAccess.noPassword}</code>（預設檔案以 <code dir="ltr">Match Group administrators</code> 區塊結尾，寫在它下面的行只對該群組生效）。儲存檔案。
+   2. 檢查設定。它應當什麼都不輸出。如果輸出了錯誤，請就此停下：刪除剛加入的那一行，不要繼續。
+
+      <Code code={sshAccess.checkConfigWindows} lang="powershell" />
+   3. 重新啟動 SSH 服務：
+
+      <Code code={sshAccess.restartWindows} lang="powershell" />
+   </TabItem>
+   <TabItem label="Linux">
+   在主機上開啟「終端機」。
+
+   1. 寫入關閉密碼登入的檔案：
+
+      <Code code={sshAccess.writeDropIn} lang="sh" />
+
+      這條指令會把它寫入的兩行印出來：這是正常的。如果提示 <code dir="ltr">No such file or directory</code>，表示你的系統不使用這個資料夾：請就此停下，改把同樣的兩行放到 <code dir="ltr">{sshAccess.sshdConfig}</code> 的開頭，再繼續檢查。
+   2. 檢查設定。它應當什麼都不輸出。如果輸出了錯誤，請就此停下：依[如何復原](#如何復原)刪除該檔案，不要繼續。如果你把那兩行放到了 <code dir="ltr">{sshAccess.sshdConfig}</code> 裡，請從那裡刪除，然後像上面一樣重新啟動或重新載入 SSH。
+
+      <Code code={sshAccess.checkConfig} lang="sh" />
+
+      如果只提示 <code dir="ltr">{sshAccess.privilegeSeparation}</code>（Ubuntu 22.10 及更新版本），這不是設定錯誤：先執行 <code dir="ltr">{sshAccess.mkdirRunSshd}</code>，再檢查一次。
+   3. 重新載入 SSH。如果提示找不到該服務，表示你的發行版把它稱為 <code dir="ltr">sshd</code>，請改為執行 <code dir="ltr">{sshAccess.reloadLinuxAlt}</code>。如果提示服務未執行、無法重新載入（Ubuntu 22.10 及更新版本中 SSH 會依需求啟動），就不需要再做什麼：下次連線會讀取新設定。
+
+      <Code code={sshAccess.reloadLinux} lang="sh" />
+   </TabItem>
+   </Tabs>
+
+2. 確認密碼會被拒絕。在你工作的這台電腦上（如果用 UU 遠程，請保持對應開啟），把 <code dir="ltr">{sshAccess.userPlaceholder}</code> 換成主機帳號的簡短名稱，把 <code dir="ltr">{sshAccess.portPlaceholder}</code> 換成應用程式中顯示的 SSH 連接埠，執行：
+
+   <Code code={sshAccess.checkPasswordOff} lang="sh" />
+
+   把 <code dir="ltr">{sshAccess.serverPlaceholder}</code> 換成主機的位址：即應用程式中<strong>主機</strong>裡填的位址，照 UU 遠程的完整步驟就是 <code dir="ltr">{tunnel.loopback}</code>。
+
+   照 UU 遠程的完整步驟，就是：
+
+   <Code code={sshAccess.checkPasswordOffMapped} lang="sh" />
+
+   它會輸出：
+
+   - <code dir="ltr">{sshAccess.permissionDenied}</code>，且沒有詢問密碼：通過。在有些系統上文字會更長，例如 <code dir="ltr">{sshAccess.permissionDeniedLong}</code>：這同樣算通過。
+   - 詢問了密碼：密碼登入仍然開著。檢查檔案和重新啟動。
+   - 問你是否繼續連線：這是第一次連這個位址。只有確定是你的主機才回答 <code dir="ltr">yes</code>，然後重新看結果。這還不算通過。
+   - 逾時或顯示 <code dir="ltr">Connection refused</code>：連不上主機（對應已關、主機休眠或連接埠不對）。解決後重新執行：目前還什麼都沒有證明。
+
+3. 在 {productName} 中沿同一路徑再連線一次，確認主機的專案和工作階段能開啟。
+
+</Steps>
+
+關閉密碼之後，不要再修改那個已儲存背景服務的<strong>主機</strong>、<strong>SSH 連接埠</strong>或<strong>使用者</strong>：儲存修改時應用程式會從舊位址收回它的金鑰，之後應用程式只能用金鑰檔案進入，或在主機上重新開啟密碼。
+
+### 如何復原
+
+直接在主機上重新開啟密碼登入：
+
+<Tabs syncKey="host">
+<TabItem label="macOS">
+macOS 上，在終端機中執行：
+
+<Code code={sshAccess.undoMac} lang="sh" />
+
+如果你把那兩行放到了 <code dir="ltr">{sshAccess.sshdConfig}</code> 裡，不要執行上面的指令：從 <code dir="ltr">{sshAccess.sshdConfig}</code> 中刪除那兩行，然後只執行最後一行（重新啟動或重新載入）。
+</TabItem>
+<TabItem label="Windows">
+Windows 上，用以系統管理員身分開啟的編輯器，從 <code dir="ltr">{sshAccess.windowsConfig}</code> 中刪除剛加入的那一行，然後執行：
+
+<Code code={sshAccess.restartWindows} lang="powershell" />
+</TabItem>
+<TabItem label="Linux">
+Linux 上，在終端機中執行：
+
+<Code code={sshAccess.undoLinux} lang="sh" />
+
+如果你把那兩行放到了 <code dir="ltr">{sshAccess.sshdConfig}</code> 裡，不要執行上面的指令：從 <code dir="ltr">{sshAccess.sshdConfig}</code> 中刪除那兩行，然後只執行最後一行（重新啟動或重新載入）。
+</TabItem>
+</Tabs>
+
+<details>
+<summary>為什麼檔名以 010- 開頭</summary>
+
+SSH 對每項設定採用它最先讀到的值。檔名以 <code dir="ltr">{sshAccess.dropInPrefix}</code> 開頭，是為了讓它先於系統自帶的檔案被讀取：macOS 有 <code dir="ltr">100-macos.conf</code>，Ubuntu 雲端映像檔有 <code dir="ltr">50-cloud-init.conf</code>，其中可能寫著 <code dir="ltr">PasswordAuthentication yes</code>。
+
+</details>
 
 ## 從瀏覽器連線
 
@@ -90,7 +276,7 @@ import { commands, productName } from "../../../commands.ts";
 
      把指令中的 <code dir="ltr">{commands.server}</code> 換成伺服器位址。
 2. 在用來瀏覽的電腦上，開啟「終端機」（macOS）或 PowerShell（Windows），執行這個 SSH 指令。視窗可能會要求輸入密碼，之後就不再顯示任何內容，這是正常的。使用期間請不要關閉它，關閉後瀏覽器的連線就會中斷。
-3. 在瀏覽器中開啟以 <code dir="ltr">http://127.0.0.1:</code> 開頭的瀏覽器位址。
+3. 在瀏覽器中開啟以 <code dir="ltr">http://{tunnel.loopback}:</code> 開頭的瀏覽器位址。
 
 </Steps>
 
@@ -101,7 +287,8 @@ import { commands, productName } from "../../../commands.ts";
 ## 連不上時
 
 - <strong>提示「無法連線到伺服器」，或 SSH 指令提示「Connection refused」、逾時：</strong>主機上的 SSH 登入沒有開啟，或位址、SSH 連接埠不對。請確認<strong>遠端登入</strong>或 <strong>OpenSSH Server</strong> 已開啟，並且能用上面的 <code dir="ltr">ssh</code> 指令登入。
-- <strong>提示「無法登入」或「Permission denied」：</strong>使用者名稱、密碼或金鑰檔案不對。
+- <strong>提示「找不到主機」，詳細資訊裡有「failed to lookup address information」或「nodename nor servname provided」或「No such host is known. (os error 11001)」：</strong>這台電腦用這個名稱找不到主機。以 <code dir="ltr">.local</code> 結尾的名稱只在同一網路中有效。請依[從另一個網路連線](#從另一個網路連線)準備一條路徑，再相應修改<strong>主機</strong>和<strong>SSH 連接埠</strong>，或另外加入一個已儲存的遠端背景服務。
+- <strong>提示「無法登入」，或「Permission denied」：</strong>使用者名稱、密碼或金鑰檔案不對；或者主機上的密碼登入已關閉，或這台電腦的金鑰已從主機上刪除。
 - <strong>提示「主機金鑰不相符」：</strong>回應的機器不是你之前連過的那台。伺服器重新安裝後會這樣，但也可能是出了問題。在弄清楚原因之前請不要繼續。
 - <strong>瀏覽器頁面打不開：</strong>SSH 視窗被關掉了，或其中的指令已停止。請重新執行它，再重新整理頁面。
 
@@ -111,6 +298,7 @@ import { commands, productName } from "../../../commands.ts";
 - <strong>核對主機身分：</strong>第一次成功連線後，應用程式會記住主機的身分標識（主機金鑰），之後標識改變時就拒絕連線並提醒你。
 - <strong>不儲存密碼：</strong>應用程式從不儲存你的密碼。第一次用密碼或自己的金鑰檔案登入後，它會詢問是否為這台電腦加入一把專用的 SSH 金鑰，供之後登入使用；只有你選擇<strong>加入金鑰</strong>，它才會把金鑰加入主機。
 - <strong>隨時收回權限：</strong>在那台電腦上，到<strong>遠端裝置</strong>中該背景服務的頁面關閉<strong>本機金鑰</strong>，或者移除這個已儲存的背景服務，應用程式就會把它的金鑰從主機允許登入的 SSH 金鑰清單中刪除；如果連不上主機，應用程式會告訴你，這時那一行可能還在。你也可以自己在主機上的這份清單裡（Linux 和 macOS 上是 <code dir="ltr">{commands.authorizedKeys}</code> 檔案）刪除這台電腦對應的那一行。這把金鑰就不能再登入了；已經建立的連線不受影響，直到它自行中斷。
+- <strong>SSH 可從外部連入：</strong>如果能從本地網路之外連到 SSH，請[關閉密碼登入](#關閉密碼登入)，讓只有金鑰才能登入。
 
 ## 在遠端視窗中工作
 

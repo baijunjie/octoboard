@@ -11,19 +11,19 @@ Open {productName} in a browser on another computer through the port mapping of 
 
 This guide opens {productName} in a browser on your own computer. That's sharper and more responsive than remote desktop, but takes more steps. If you don't mind some lag and blur, simply use UU Remote's remote desktop to work on the host directly.
 
-Not sure this is the way for you? See [Choose how to connect](../choose-how-to-connect/).
+Not sure this is the way for you? See [Choose how to connect](../choose-how-to-connect/). To use the desktop app instead, carry SSH through UU Remote (this needs SSH sign-in turned on at the host): see [From another network](../remote-connections/#from-another-network) in [Connect over SSH](../remote-connections/).
 
 <Aside type="caution">
 These steps haven't been tested between two devices yet. They follow UU Remote's own help.
 </Aside>
 
-<strong>Browser on your computer</strong> → <strong>127.0.0.1 on your computer</strong> ⟷ UU Remote ⟷ <strong>127.0.0.1 on the host</strong> → <strong>{productName}</strong>
+<strong>Browser on your computer</strong> → <strong>{tunnel.loopback} on your computer</strong> ⟷ UU Remote ⟷ <strong>{tunnel.loopback} on the host</strong> → <strong>{productName}</strong>
 
 <details>
 <summary>New to this?</summary>
 
-- <strong>127.0.0.1 (loopback):</strong> an address that always means “this same computer”.
-- <strong>Port:</strong> a number that picks one program on a computer, like a door number. <code dir="ltr">127.0.0.1:{commands.defaultPort}</code> is port {commands.defaultPort} on this computer.
+- <strong>{tunnel.loopback} (loopback):</strong> an address that always means “this same computer”.
+- <strong>Port:</strong> a number that picks one program on a computer, like a door number. <code dir="ltr">{tunnel.loopback}:{commands.defaultPort}</code> is port {commands.defaultPort} on this computer.
 - <strong>Port mapping (端口映射):</strong> a UU Remote feature that makes a port on the host appear as a port on your own computer.
 - <strong>Terminal:</strong> the window you type commands into: Terminal on macOS, PowerShell on Windows.
 
@@ -46,7 +46,7 @@ UU Remote's port mapping makes the host's {productName} appear on your own compu
    <HostBrowserAddress />
 2. Make a port on the host's <code dir="ltr">{tunnel.loopback}</code> that leads to {productName}. This port is the <strong>host port</strong> in the steps below.
 
-   Nothing to run: {productName} itself listens on the browser port, on <code dir="ltr">127.0.0.1</code> alone. The host port is the <strong>Browser port</strong> in <strong>Settings › Access</strong> ({commands.defaultPort} unless you changed it).
+   Nothing to run: {productName} itself listens on the browser port, on <code dir="ltr">{tunnel.loopback}</code> alone. The host port is the <strong>Browser port</strong> in <strong>Settings › Access</strong> ({commands.defaultPort} unless you changed it).
 
 </Steps>
 
@@ -60,26 +60,35 @@ UU Remote's port mapping makes the host's {productName} appear on your own compu
    | --- | --- |
    | Name (名称) | {productName} |
    | Local port (本地端口) | <code dir="ltr">{commands.defaultPort}</code> |
-   | Target address (目标地址) | <code dir="ltr">127.0.0.1</code> |
+   | Target address (目标地址) | <code dir="ltr">{tunnel.loopback}</code> |
    | Target port (目标端口) | the host port |
 
-   Save and enable it, and wait until it shows as connected. If {commands.defaultPort} is taken on this computer, pick another local port and change it in the browser address too.
-2. Check that only this computer can use the mapping. Open Terminal (macOS) or PowerShell (Windows) on this computer and run:
+   Save and enable it, and wait until it shows as connected. The <strong>local port</strong> is the port the mapping uses on this computer: {commands.defaultPort} like the host port, unless {commands.defaultPort} is taken here, in which case pick another free port. The address you open changes with it, and only in its port:
+
+   | Host browser port | UU Remote local port | Address to open |
+   | --- | --- | --- |
+   | <code dir="ltr">{commands.defaultPort}</code> | <code dir="ltr">{commands.defaultPort}</code> | <code dir="ltr">http://{tunnel.loopback}:{commands.defaultPort}{tunnel.keyQuery}…</code> |
+   | <code dir="ltr">{commands.defaultPort}</code> | <code dir="ltr">{tunnel.exampleLocalPort}</code> | <code dir="ltr">{tunnel.mappedAddressExample}</code> |
+
+   Replace only the number after <code dir="ltr">{tunnel.loopback}:</code> with your local port, and keep everything from <code dir="ltr">{tunnel.keyQuery}</code> on as you copied it.
+2. Check that only this computer can use the mapping. Open Terminal (macOS) or PowerShell (Windows) on this computer and run the command below. If your local port isn't {commands.defaultPort}, replace <code dir="ltr">{tunnel.localPort}</code> with it.
 
    <Tabs syncKey="visitor">
    <TabItem label="macOS">
-   <Code code={tunnel.checkListener} lang="sh" />
+   <Code code={tunnel.checkListenerLocal} lang="sh" />
 
-   You should see a line containing <code dir="ltr">127.0.0.1:{commands.defaultPort}</code> and <code dir="ltr">LISTEN</code>.
+   You should see a line containing <code dir="ltr">{tunnel.loopback}:{tunnel.localPort}</code> (with your local port) and <code dir="ltr">LISTEN</code>.
    </TabItem>
    <TabItem label="Windows">
-   <Code code={tunnel.checkListenerWindows} lang="powershell" />
+   <Code code={tunnel.checkListenerLocalWindows} lang="powershell" />
 
-   You should see a line that starts with <code dir="ltr">TCP</code>, then <code dir="ltr">127.0.0.1:{commands.defaultPort}</code>, and ends with <code dir="ltr">LISTENING</code> and a number.
+   You should see a line that starts with <code dir="ltr">TCP</code>, then <code dir="ltr">{tunnel.loopback}:{tunnel.localPort}</code> (with your local port), and ends with <code dir="ltr">LISTENING</code> and a number.
    </TabItem>
    </Tabs>
 
-   If you see <code dir="ltr">*:{commands.defaultPort}</code> or <code dir="ltr">0.0.0.0:{commands.defaultPort}</code> in its place, delete the mapping: other devices on your network could reach {productName}.
+   If no such line appears, stop here: the mapping isn't running. Check in UU Remote that it is enabled and shows as connected, and that the local port is the one you entered.
+
+   If you see <code dir="ltr">*:{tunnel.localPort}</code> or <code dir="ltr">0.0.0.0:{tunnel.localPort}</code> in its place, delete the mapping: other devices on your network could reach {productName}.
 3. Open the browser address you copied on the host. It starts with <code dir="ltr">{tunnel.addressStart}</code>.
 
 </Steps>
@@ -88,8 +97,8 @@ You'll know it worked when {productName} opens in the browser tab without asking
 
 ## If it doesn't work
 
-- <strong>The mapping shows as connected, but the page doesn't load:</strong> <strong>Allow browser access</strong> is off, or {productName} isn't running on the host.
-- <strong>The mapping won't save or connect:</strong> the local port may be taken on this computer. Pick another one, and change it in the browser address too.
+- <strong>The mapping shows as connected, but the page doesn't load:</strong> check these in order. The mapping's <strong>Target port</strong> is the host's <strong>Browser port</strong> in <strong>Settings › Access</strong>. {productName} is running on the host, and <strong>Allow browser access</strong> is on. The address you copied opens in a browser on the host itself: if it doesn't open there either, copy it again.
+- <strong>The mapping won't save or connect:</strong> the local port may be taken on this computer. Pick another one, and change the port in the browser address too.
 - <strong>The page is refused or blank:</strong> check that you opened the address at <code dir="ltr">{tunnel.loopback}</code>.
 
 ## Turn it off
@@ -101,5 +110,5 @@ You'll know it worked when {productName} opens in the browser tab without asking
 ## Security
 
 - <strong>The address is the password:</strong> its key gives full control of {productName} on the host, running any command included. It lasts until you rotate it. It stays in the browser's history and bookmarks, and syncs to your other devices if browser sync is on.
-- <strong>Who can reach it:</strong> anyone who reaches the host port and has the key. On the host it listens on <code dir="ltr">127.0.0.1</code> only; anyone who can use your UU Remote account to map ports to the host can reach it too, so keep that account secure.
-- <strong>Only on computers nobody else signs in to:</strong> another user account on the host or on your computer can connect to these <code dir="ltr">127.0.0.1</code> ports, and can take the host's browser port while {productName} isn't running or is restarting, or your computer's mapped port while the mapping isn't running, and receive the key when your browser reconnects. With [Connect over SSH](../remote-connections/), a Linux host with browser access off doesn't have this weakness, nor does a Mac or Windows host you use from the desktop app, and neither does your own computer when you use the desktop app. In a browser your computer still has it, because the SSH forward listens on a <code dir="ltr">127.0.0.1</code> port there too.
+- <strong>Who can reach it:</strong> anyone who reaches the host port and has the key. On the host it listens on <code dir="ltr">{tunnel.loopback}</code> only; anyone who can use your UU Remote account to map ports to the host can reach it too, so keep that account secure.
+- <strong>Only on computers nobody else signs in to:</strong> another user account on the host or on your computer can connect to these <code dir="ltr">{tunnel.loopback}</code> ports, and can take the host's browser port while {productName} isn't running or is restarting, or your computer's mapped port while the mapping isn't running, and receive the key when your browser reconnects. With [Connect over SSH](../remote-connections/), a Linux host with browser access off doesn't have this weakness, nor does a Mac or Windows host you use from the desktop app, and neither does your own computer when you use the desktop app. In a browser your computer still has it, because the SSH forward listens on a <code dir="ltr">{tunnel.loopback}</code> port there too.

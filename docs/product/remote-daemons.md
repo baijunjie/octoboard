@@ -87,7 +87,9 @@ A new remote daemon and a saved one are filled in on the same form, on the Remot
 - **Name**: what the remote window, its tab, the menus and the Remote devices page show for it. Left blank, it is the
   host.
 - **User**, **Host** and **SSH port** (1 to 65535, 22 to begin with), each required; a host or user with a space in it
-  is refused.
+  is refused. A host that ends in a port, `name:22` or `[address]:22`, is refused, the port belonging under SSH port;
+  an IPv6 address on its own, with several colons, is a host, typed bare or in brackets, and one typed in brackets is
+  saved without them (and so is the name a blank Name takes from it).
 - **Authentication**: **Password**, the remote user's password, asked for at each connection; or **Key file**, a
   private key file on this computer, whose path is then asked for (`~` standing for the home folder) and whose
   passphrase is asked for at a connection only where the key has one. A daemon whose host has this computer's key
@@ -111,7 +113,9 @@ reports" below says:
 
 1. **The password**, for a daemon that authenticates with one, is asked for first, unless its connection is already held
    (Open), naming the daemon and the user, and saying it is used for this connection only and not stored.
-2. **The SSH connection** the application makes itself, to the host and port, verifying the host's key against the
+2. **The SSH connection** the application makes itself, to the host and port: the host name is looked up once, and the
+   connection made to the addresses it gives, the lookup and reaching the host sharing one time limit of 20 seconds.
+   The connection verifies the host's key against the
    pinned fingerprint, and authenticating with the password (answering a keyboard-interactive login with it where the
    host asks for one), the key file or this computer's key. A host that stops answering fails the connection rather than
    holding it.
@@ -155,8 +159,12 @@ below), and the reconnection of a window whose connection dropped (see "A droppe
   different host key than the one pinned and the connection was refused, and that, if the server's key has really
   changed, the saved daemon is edited, its pinned host key cleared and the daemon connected again; both fingerprints
   are under Error details.
-- **No SSH server answers** at the host and port: an alert naming the address, asking to check the host, the port and
-  that the server is running.
+- **The host name cannot be found**, the lookup failing or giving no address: an alert titled that the host could not
+  be found, naming the host, asking to check the name, and saying that a name ending in `.local` works only on the same
+  local network; the resolver's own message is under Error details.
+- **No SSH server answers** at the host and port (refused, or no answer within the time limit, a lookup that does not
+  finish in time included, which Error details words as such): an alert naming the address, asking to check the host,
+  the port and that the server is running.
 - **The sign-in is refused**: an alert asking to check the user and the password or key file.
 - **The key file cannot be read or decoded, or its passphrase is wrong**: an alert saying so.
 - **This computer's key is no longer accepted** (it was removed on the host): the password dialog, saying the server no
@@ -453,7 +461,8 @@ connects or fails.
 **A connection that would meet the same answer again** — the remote machine refuses the password or the key, or
 shows a host key other than the one pinned, or the key file cannot be read or needs a passphrase — is tried again only
 after **5 minutes**, whatever connection asks, so that a password the machine refuses is not sent again and again (a
-host may ban a computer that does so). Try again tries it at once all the same.
+host may ban a computer that does so). Try again tries it at once all the same. A remote machine that cannot be
+reached, or whose host name cannot be found, is not such a connection: it is tried again after the usual pause.
 
 The owner key is read again over each new SSH connection, and whenever the window has no connection open, so a key
 rotated meanwhile is followed: the window is pointed at the new key only where it changed.

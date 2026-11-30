@@ -48,6 +48,33 @@ test("every listener the Tailscale and UU Remote guides start binds loopback alo
   for (const command of Object.values(tunnel)) assert.equal(/funnel/i.test(command), false, command);
 });
 
+test("the example local ports of the guides are not the browser port, and every relay they start binds loopback alone", () => {
+  const { tunnel, sshAccess } = loadWithEnv(commandsModule, ["tunnel", "sshAccess"]) as unknown as { tunnel: Record<string, string>; sshAccess: Record<string, string> };
+  const port = String(appConfig.defaultBrowserPort);
+  assert.notEqual(tunnel.exampleLocalPort, port);
+  assert.notEqual(sshAccess.mappedPort, port);
+  assert.match(tunnel.visitorForwardAny, /^socat TCP-LISTEN:<local port>,bind=127\.0\.0\.1,/);
+  assert.ok(tunnel.visitorForwardWindowsAny.includes("listenaddress=127.0.0.1 listenport=<local port> "));
+  assert.ok(sshAccess.checkPasswordOffMapped.includes(`-p ${sshAccess.mappedPort} `));
+  assert.ok(sshAccess.checkPasswordOffMapped.endsWith("@127.0.0.1"));
+});
+
+test("the file that turns off password sign-in sorts before the system's own drop-ins, is the one the commands write, and is the one the undo commands remove", () => {
+  const { sshAccess } = loadWithEnv(commandsModule, ["sshAccess"]) as unknown as { sshAccess: Record<string, string> };
+  // sshd takes the first value it reads for a setting; macOS ships 100-macos.conf and Ubuntu cloud images 50-cloud-init.conf.
+  const dropInFile = sshAccess.writeDropIn.split("sudo tee ").pop()!;
+  const name = dropInFile.split("/").pop()!;
+  assert.ok(dropInFile.startsWith("/etc/ssh/sshd_config.d/"));
+  for (const system of ["100-macos.conf", "50-cloud-init.conf"]) assert.ok(name < system, `${name} < ${system}`);
+  assert.ok(name.startsWith(sshAccess.dropInPrefix));
+  assert.ok(sshAccess.writeDropIn.includes(sshAccess.noPassword));
+  assert.ok(sshAccess.writeDropIn.endsWith(`sudo tee ${dropInFile}`));
+  assert.ok(sshAccess.undoMac.startsWith(`sudo rm ${dropInFile}\n`));
+  assert.ok(sshAccess.undoLinux.startsWith(`sudo rm ${dropInFile}\n`));
+  assert.ok(sshAccess.undoMac.endsWith(sshAccess.restartMac));
+  assert.ok(sshAccess.undoLinux.endsWith(sshAccess.reloadLinux));
+});
+
 // The facts "Your system stays as it was" quotes are copies of what the daemon, the install script and the desktop
 // application decide, which the docs read from none of them: each is held here to what decides it. What a Rust source
 // decides is quoted in a fixture beside it, which that package's own test holds to the source; the rest is read as it

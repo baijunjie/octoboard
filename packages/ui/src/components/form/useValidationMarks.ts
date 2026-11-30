@@ -27,7 +27,7 @@ export function useValidationMarks() {
       if (edited.current.has(field)) markLeft(field);
     },
     markLeft,
-    shown: (field: string, message: string | undefined) => (attempted || left.has(field) ? message : undefined),
+    shown: <M>(field: string, message: M | undefined): M | undefined => (attempted || left.has(field) ? message : undefined),
     attempt: () => {
       setAttempted(true);
       setAttempts((count) => count + 1);

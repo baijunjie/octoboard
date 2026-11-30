@@ -1,18 +1,18 @@
 ---
 title: "SSH ile bağlanın"
-description: "Octoboard’u bir Linux sunucusunda veya başka bir bilgisayarda bu bilgisayardan, masaüstü uygulamasında ya da bir tarayıcıda SSH ile kullanın: doğrudan o makineye şifreli bir bağlantı, aktarıcı veya bulut hizmeti olmadan."
+description: "Octoboard’u bir Linux sunucusunda veya başka bir bilgisayarda bu bilgisayardan, masaüstü uygulamasında ya da bir tarayıcıda SSH ile kullanın: doğrudan o makineye şifreli bir bağlantı, bulut hizmeti olmadan ve ana makineye Tailscale ya da UU Remote üzerinden ulaşmadıkça aktarıcı olmadan."
 ---
 
-import { Code, Steps } from "@astrojs/starlight/components";
-import { commands, productName } from "../../../commands.ts";
+import { Code, Steps, TabItem, Tabs } from "@astrojs/starlight/components";
+import { commands, productName, sshAccess, tunnel } from "../../../commands.ts";
 
-{productName} uygulamasını bir Linux sunucusunda veya başka bir bilgisayarda bu bilgisayardan, masaüstü uygulamasında ya da bir tarayıcıda SSH ile kullanın: doğrudan o makineye şifreli bir bağlantı, aktarıcı veya bulut hizmeti olmadan.
+{productName} uygulamasını bir Linux sunucusunda veya başka bir bilgisayarda bu bilgisayardan, masaüstü uygulamasında ya da bir tarayıcıda SSH ile kullanın: doğrudan o makineye şifreli bir bağlantı, bulut hizmeti olmadan ve ana makineye Tailscale ya da UU Remote üzerinden ulaşmadıkça aktarıcı olmadan.
 
 Bunun sizin için doğru yol olup olmadığından emin değil misiniz? [Bağlanma yolunu seçin](../choose-how-to-connect/) sayfası, bunu SSH gerektirmeyen yalnızca tarayıcı yollarıyla karşılaştırır.
 
 <strong>Bu bilgisayardaki masaüstü uygulaması</strong> · <strong>SSH yönlendirmesiyle tarayıcı</strong> ⟷ SSH ⟷ <strong>Linux sunucusu veya başka bir bilgisayar</strong>
 
-<details>
+<details open>
 <summary>Bu konuya yeni misiniz?</summary>
 
 - <strong>Ana makine:</strong> {productName} uygulamasının çalıştığı ve ulaşmak istediğiniz makine; bir Linux sunucusu ya da başka bir Mac veya Windows bilgisayarı.
@@ -22,6 +22,8 @@ Bunun sizin için doğru yol olup olmadığından emin değil misiniz? [Bağlanm
 - <strong>SSH yönlendirmesi:</strong> ana makinedeki bir şeyi kendi bilgisayarınızda görünür kılan bir SSH komutu; böylece tarayıcınız onu orada açabilir.
 - <strong>Parmak izi (ana makine anahtarı):</strong> bir makinenin SSH kimliğini belirleyen kısa bir kod. Bir kez kontrol etmek, doğru makineye ulaştığınızı gösterir.
 - <strong>Anahtar dosyası:</strong> parola yerine oturum açmanızı sağlayan bir dosya. Bazı sunucu sağlayıcıları size bir tane verir.
+- <strong>Bağlantı noktası (port):</strong> bir bilgisayarda tek bir girişi seçen sayı, kapı numarası gibi. Başka bir şey ayarlanmadıkça SSH <code dir="ltr">{sshAccess.port}</code> numaralı noktayı kullanır.
+- <strong>Bu bilgisayarın anahtarı:</strong> uygulamanın sakladığı ve ana makinede parolasız oturum açmak için kullandığı anahtar.
 
 </details>
 
@@ -34,6 +36,13 @@ Bunun sizin için doğru yol olup olmadığından emin değil misiniz? [Bağlanm
   Ana makine bir Mac veya Windows bilgisayarıysa, SSH ile oturum açmayı sistem ayarlarından siz açarsınız; nasıl yapılacağını [Başka bir bilgisayarı ana makine olarak kullanın](#başka-bir-bilgisayarı-ana-makine-olarak-kullanın) bölümü gösterir.
 - <strong>Bir Linux sunucusu için, üzerine kurulmuş ve başlatılmış {productName}.</strong> Nasıl yapılacağını [Kurulum › Linux sunucusu](../install/linux/) gösterir. {productName} sunucu programı octoboardd’ye uygulama “hizmet” der.
 - <strong>Bu bilgisayarda {productName} uygulaması</strong>, macOS veya Windows için; yalnızca bir tarayıcı kullanmayacaksanız.
+
+## Terminal, kullanıcı adı ve adresler
+
+- <strong>Terminal açma:</strong> Mac’te <code dir="ltr">⌘ Boşluk</code> tuşlarına basın, <code dir="ltr">Terminal</code> yazın ve Return’e basın. Windows’ta Başlat menüsünü açın, <code dir="ltr">PowerShell</code> yazın ve Enter’a basın.
+- <strong>PowerShell’i yönetici olarak açma</strong> (Windows ana makinesi için): Başlat menüsüne <code dir="ltr">PowerShell</code> yazın, <strong>Windows PowerShell</strong> üzerine sağ tıklayın ve “Yönetici olarak çalıştır”ı seçin.
+- <strong>Bir Mac hesabının kısa adını bulma</strong> (SSH’nin istediği kullanıcı adı): o Mac’te Terminal’de <code dir="ltr">{commands.whoami}</code> çalıştırın. Uzun adı değil, <code dir="ltr">alex</code> gibi bir ad yazdırır.
+- <strong>Bir komutu doldurma:</strong> yer tutucunun tamamını, açılı ayraçlarla birlikte değiştirin. <code dir="ltr">alex</code> kullanıcısı ve <code dir="ltr">192.168.1.20</code> adresi için <code dir="ltr">{commands.signIn}</code> komutu <code dir="ltr">{commands.signInExample}</code> olur.
 
 ## Linux sunucusuna bağlanın
 
@@ -69,13 +78,190 @@ Ayrı bir {productName} penceresi açılıp sunucunun projelerini ve oturumları
 
 1. Ulaşmak istediğiniz bilgisayarda {productName} içinde <strong>Ayarlar › Erişim</strong> bölümünü açın.
 2. Orada <strong>Sistem Ayarları’nı aç</strong> (macOS) veya <strong>Ayarlar’ı aç</strong> (Windows) düğmesini seçin ve satırın verdiği yolu izleyerek <strong>Uzaktan Oturum Açma</strong> (macOS) veya <strong>OpenSSH Server</strong> (Windows) seçeneğini açın; böylece bu bilgisayar SSH ile oturum açmayı kabul eder. Bunun için yönetici yetkisi gerekir. {productName} uygulamasına döndüğünüzde satır <strong>Açık</strong> gösterir.
-3. <strong>Uzaktan erişime izin ver</strong> seçeneğini açın, onaylamak için <strong>İzin ver</strong> düğmesini seçin ve {productName} uygulamasını açık tutun: kapatırsanız uzaktan erişim durur.
-4. <strong>Bağlantı bilgilerini kopyala</strong> düğmesini seçin ve bilgileri diğer bilgisayara, örneğin e-posta veya sohbetle gönderin.
+3. <strong>Uzaktan erişime izin ver</strong> seçeneğini açın, onaylamak için <strong>İzin ver</strong> düğmesini seçin ve {productName} uygulamasını açık tutun: kapatırsanız uzaktan erişim durur. Ana makineyi uyanık ve çevrimiçi tutun, {productName} çalışır durumda olsun: uyurken ona hiçbir şey ulaşamaz.
+4. <strong>Bağlantı bilgilerini kopyala</strong> düğmesini seçin ve bilgileri diğer bilgisayara, örneğin e-posta veya sohbetle gönderin. Bağlantı bilgileri ana makineyi kendi ağındaki adıyla (Mac’te <code dir="ltr">.local</code> ile biten bir ad) belirtir; bu adı yalnızca aynı ağdaki bilgisayarlar bulabilir. Başka bir ağdan bağlanmak için [Başka bir ağdan](#başka-bir-ağdan) bölümüne bakın.
 5. Çalışacağınız bilgisayarda ana makineyi, [Linux sunucusuna bağlanın](#linux-sunucusuna-bağlanın) bölümünün 2. ile 5. adımlarındaki gibi ekleyin ve gönderdiğiniz bilgileri yapıştırın. Ana makinedeki kullanıcı adınız ve parolanızla oturum açın.
 
 </Steps>
 
 Ana makinenin projelerini ve oturumlarını gösteren ayrı bir pencere açıldığında işe yaradığını anlarsınız.
+
+<span id="from-another-network"></span>
+
+## Başka bir ağdan
+
+Bağlantı bilgileri ana makineyi kendi ağındaki adıyla belirtir ve bu adı yalnızca o ağdaki bilgisayarlar bulabilir. Ev ya da ofis ağına da genellikle internetten ulaşılamaz. Bu yüzden başka bir ağdan uygulamanın ana makinenin SSH’sine giden bir yola ihtiyacı vardır. Aşağıdaki adımlar iki Mac ya da Windows bilgisayar arasında UU Remote’u kullanır; ardından Tailscale ve herkese açık adres gelir.
+
+### Adım adım: iki bilgisayar arasında UU Remote
+
+Şunlar gerekir:
+
+- İki bilgisayar da Mac ya da Windows bilgisayar olmalı, UU Remote kurulu olmalı (Windows’ta 4.21.0 veya üstü, macOS’ta 4.32.0 veya üstü) ve aynı hesapla oturum açılmış olmalı.
+- Ana makine uyanık ve çevrimiçi olmalı, ayrıca çalıştığınız bilgisayardaki UU Remote’ta <strong>Cihazlarım</strong> (我的设备) altında görünmeli. UU Remote’un arayüzü Çince olduğundan Çince etiketler Türkçelerin yanında verilir.
+
+<Steps>
+
+1. Ana makinede [Başka bir bilgisayarı ana makine olarak kullanın](#başka-bir-bilgisayarı-ana-makine-olarak-kullanın) bölümünün 1 ila 4. adımlarını yapın: SSH ile oturum açmayı ve <strong>Uzaktan erişime izin ver</strong> ayarını açın, bağlantı bilgilerini kopyalayın. Sonra ana makineyi uyanık, {productName} çalışır halde bırakın.
+2. Çalıştığınız bilgisayarda [UU Remote](https://uuyc.163.com/) içinde ana makineyi <strong>Cihazlarım</strong> (我的设备) bölümünden açın, <strong>Diğer</strong> (更多) seçeneğini, sonra <strong>Bağlantı noktası eşleme</strong> (端口映射) seçeneğini seçin ve bir eşleme ekleyin: <strong>Yerel bağlantı noktası</strong> (本地端口) <code dir="ltr">{sshAccess.mappedPort}</code>, <strong>Hedef adres</strong> (目标地址) <code dir="ltr">{tunnel.loopback}</code>, <strong>Hedef bağlantı noktası</strong> (目标端口) <code dir="ltr">{sshAccess.port}</code>. Açın ve bağlandı görünene kadar bekleyin. Burada <code dir="ltr">{tunnel.loopback}</code> ana makinenin kendisi demektir. Bu bilgisayarda <code dir="ltr">{sshAccess.mappedPort}</code> kullanımdaysa başka bir bağlantı noktası seçin ve 4. adımda da onu kullanın. Tarayıcı bağlantı noktasını, <code dir="ltr">{commands.defaultPort}</code>, asla kullanmayın.
+3. Çalıştığınız bilgisayarda ana makineyi [Linux sunucusuna bağlanın](#linux-sunucusuna-bağlanın) bölümünün 2 ve 3. adımlarındaki gibi ekleyin: <strong>Uzak cihazlar</strong> bölümünü açın, <strong>Uzak hizmet ekle</strong> seçeneğini seçin ve bağlantı bilgilerini yapıştırın.
+4. Kaydetmeden önce <strong>Ana makine</strong> alanını <code dir="ltr">{tunnel.loopback}</code>, <strong>SSH bağlantı noktası</strong> alanını eşlemenin yerel bağlantı noktası (<code dir="ltr">{sshAccess.mappedPort}</code>) yapın. Burada <code dir="ltr">{tunnel.loopback}</code>, UU Remote’un dinlediği, çalıştığınız bilgisayarın kendisi demektir. Kullanıcı adını olduğu gibi bırakın, [Linux sunucusuna bağlanın](#linux-sunucusuna-bağlanın) bölümünün 5. adımındaki gibi kaydedip bağlanın ve ana makinedeki hesabın parolasıyla oturum açın. Bağlıyken eşlemeyi açık tutun.
+
+</Steps>
+
+Ayrı bir {productName} penceresi açılıp ana makinenin projelerini ve oturumlarını gösterdiğinde işe yaradığını anlarsınız.
+
+Bunu ayrı bir kayıtlı hizmet olarak ekleyin, yerel ağda kullandığınıza dokunmayın: anahtarı eklenmiş kayıtlı bir hizmette farklı bir <strong>Ana makine</strong>, <strong>SSH bağlantı noktası</strong> ya da <strong>Kullanıcı</strong> kaydetmek, uygulamanın önce anahtarı eski adresten geri almasına yol açar. Başka bir ağdan o adrese ulaşılamaz, bu yüzden ana makinenin listesinde eski bir satır kalır.
+
+### Diğer yollar
+
+- <strong>Tailscale:</strong> iki bilgisayara da kurun ve aynı hesapla oturum açın, sonra Tailscale’de ikisinin de çevrimiçi göründüğünü doğrulayın. Ana makineyi ayrı bir kayıtlı uzak hizmet olarak ekleyin; <strong>Ana makine</strong> alanına Tailscale adını ya da <code dir="ltr">100.x.y.z</code> adresini (ikisini de Tailscale gösterir), <strong>SSH bağlantı noktası</strong> alanına <code dir="ltr">{sshAccess.port}</code> yazın. SSH internete kapalı kalır.
+
+Yalnızca tarayıcıya yönelik [Tailscale üzerinden tarayıcı](../browser-over-tailscale/) ve [UU Remote üzerinden tarayıcı](../browser-over-uu-remote/) kılavuzlarından farklı olarak bu yollar SSH’nin kendisini taşır, bu yüzden masaüstü uygulaması çalışır.
+
+### Gelişmiş: herkese açık adres
+
+Bunu yalnızca ne Tailscale’i ne de UU Remote’u kullanabiliyorsanız kullanın. SSH’yi tüm internete açar, bu yüzden sıraya tam uyun. Herkese açık IP adresi internetten ulaşılabilen bir adrestir ve internet sağlayıcınızın vermesi gerekir. Dinamik DNS, değişen bir adresi izleyen bir addır. Tailscale’in de içinde olduğu VPN ise iki bilgisayarı tek bir özel ağa koyar.
+
+<Steps>
+
+1. Ana makineyle aynı ağda, çalıştığınız bilgisayarda varsayılanları kabul ederek bir anahtar dosyası oluşturun:
+
+   <Code code={sshAccess.keygen} lang="sh" />
+
+2. Genel anahtarını, hâlâ aynı ağdayken, ana makineye ekleyin. Mac ya da Linux ana makinesinde bunu kendi değerlerinizle çalıştırın ([Terminal, kullanıcı adı ve adresler](#terminal-kullanıcı-adı-ve-adresler) bölümüne bakın):
+
+   <Code code={sshAccess.copyId} lang="sh" />
+
+   Windows ana makinesinde bunun yerine <code dir="ltr">.pub</code> dosyasındaki satırı elle ekleyin (<code dir="ltr">ssh-copy-id</code>, bir Mac ya da Linux bilgisayardan bile olsa Windows'ta çalışmayabilir): yönetici hesabı için <code dir="ltr">{sshAccess.authorizedKeysWindowsAdmin}</code> dosyasına, ki yalnızca Administrators ve SYSTEM yazabilmeli; diğer hesaplar için <code dir="ltr">{sshAccess.authorizedKeysWindowsUser}</code> dosyasına.
+
+3. Hâlâ aynı ağdayken ana makineyi <strong>Uzak cihazlar</strong> içinde kayıtlı uzak hizmet olarak ekleyin; <strong>Kimlik doğrulama</strong> alanını <strong>Anahtar dosyası</strong> yapın ve özel anahtar olarak <code dir="ltr">{sshAccess.keyFile}</code> girin. Bağlanın ve parolasız oturum açtığını doğrulayın. Uygulama bu bilgisayarın anahtarını eklemeyi önerdiğinde <strong>Anahtarı ekleme</strong> seçeneğini seçin: burada anahtar dosyası anahtarın yerini tutar.
+4. [Parolayla oturum açmayı kapatın](#parolayla-oturum-açmayı-kapatın) bölümündeki gibi ana makinede parolayla oturum açmayı kapatın ve denetleyin.
+5. Bir şey ters giderse diye ana makinenin kendisinde çalışabildiğinizden emin olun.
+6. Ancak şimdi yönlendiricinizi, bir bağlantı noktasını ana makinenin <code dir="ltr">{sshAccess.port}</code> bağlantı noktasına yönlendirecek şekilde ayarlayın.
+7. O kayıtlı uzak hizmette <strong>Ana makine</strong> alanını herkese açık adres ya da dinamik DNS adı, <strong>SSH bağlantı noktası</strong> alanını yönlendirilen bağlantı noktası yapın, sonra kaydedip bağlanın. Bu hizmette uygulamanın kendi anahtarı yoktur, bu yüzden geri alınacak bir şey olmaz. Yine de <strong>Anahtarı ekle</strong> seçeneğini seçtiyseniz, hâlâ aynı ağdayken önce hizmetin sayfasında <strong>Bu bilgisayarın anahtarı</strong> ayarını kapatın ve <strong>Kapat ve sil</strong> ile onaylayın: <strong>Kimlik doğrulama</strong> geri gelir. <strong>Anahtar dosyası</strong> seçin, anahtar dosyası yolunu yeniden girin (saklanmaz), kaydedin ve ancak sonra <strong>Ana makine</strong> değerini değiştirin.
+
+</Steps>
+
+<span id="turn-off-password-sign-in"></span>
+
+## Parolayla oturum açmayı kapatın
+
+SSH’ye ulaşabilen herkes hesabınızın parolasını deneyebilir ve kısa bir parola çabucak bulunur. SSH’yi tüm internetin önüne yalnızca herkese açık adres koyar, ama anahtar her durumda daha güvenlidir; bu yüzden parolaları kapatın.
+
+Başlamadan önce:
+
+- Bir şey ters giderse diye ana makinenin kendisinde (klavyesi ve ekranıyla) çalışabildiğinizden ya da başka bir giriş yolunuz olduğundan emin olun. Bitirene kadar çalışan bir oturumu açık tutun.
+- Bu, ana makineye yapılan her SSH bağlantısı için parolayla oturum açmayı kapatır, yalnızca {productName} için değil.
+- Anahtar dosyasıyla oturum açan kayıtlı bir hizmette anahtar dosyası yeter. Diğer kayıtlı hizmetlerde: <strong>Uzak cihazlar</strong> içinde kayıtlı hizmeti açın ve <strong>Bu bilgisayarın anahtarı</strong> ayarının açık olduğunu doğrulayın (daha önce <strong>Anahtarı ekleme</strong> seçtiyseniz açın). Sonra bağlantıyı kesin, yeniden bağlanın ve uygulamanın parola sormadan bağlandığını doğrulayın.
+- Terminalde <code dir="ltr">ssh</code> de kullanıyorsanız, önce o bilgisayarın kendi genel anahtarını ana makinede <code dir="ltr">{commands.authorizedKeys}</code> dosyasına ekleyin (Windows ana makinesinde [Gelişmiş: herkese açık adres](#gelişmiş-herkese-açık-adres) bölümündeki iki dosya konumuna bakın): uygulamanın anahtarı sistemin kimlik bilgisi deposunda tutulur ve terminal onu kullanmaz.
+
+<Steps>
+
+1. Ana makinede parolaları kapatın, komutları tek tek çalıştırın:
+
+   <Tabs syncKey="host">
+   <TabItem label="macOS">
+   Ana makinede Terminal’i açın.
+
+   1. Parolaları kapatan dosyayı yazın:
+
+      <Code code={sshAccess.writeDropIn} lang="sh" />
+
+      Komut yazdığı iki satırı yazdırır: bu beklenen durumdur. <code dir="ltr">No such file or directory</code> derse sisteminiz o klasörü kullanmıyordur: durun ve aynı iki satırı bunun yerine <code dir="ltr">{sshAccess.sshdConfig}</code> dosyasının en başına koyun, sonra denetimle devam edin.
+   2. Ayarları denetleyin. Hiçbir şey yazdırmamalı. Bir hata yazdırırsa durun: dosyayı [Geri alma](#geri-alma) bölümündeki gibi silin ve devam etmeyin. Satırları bunun yerine <code dir="ltr">{sshAccess.sshdConfig}</code> dosyasına koyduysanız, oradan kaldırın, sonra SSH'yi yukarıdaki gibi yeniden başlatın veya yeniden yükleyin.
+
+      <Code code={sshAccess.checkConfig} lang="sh" />
+
+      Yalnızca <code dir="ltr">{sshAccess.privilegeSeparation}</code> derse (Ubuntu 22.10 ve sonrası) bu bir ayar hatası değildir: önce <code dir="ltr">{sshAccess.mkdirRunSshd}</code> çalıştırın ve yeniden denetleyin.
+   3. SSH’yi yeniden başlatın:
+
+      <Code code={sshAccess.restartMac} lang="sh" />
+   </TabItem>
+   <TabItem label="Windows">
+   Ana makinede yönetici olarak bir PowerShell penceresi açın.
+
+   1. Yönetici olarak açtığınız bir düzenleyicide <code dir="ltr">{sshAccess.windowsConfig}</code> dosyasını açın ve <code dir="ltr">Match</code> ile başlayan herhangi bir satırın üstüne <code dir="ltr">{sshAccess.noPassword}</code> satırını ekleyin (varsayılan dosya bir <code dir="ltr">Match Group administrators</code> bloğuyla biter ve onun altındaki bir satır yalnızca o grup için geçerli olur). Kaydedin.
+   2. Ayarları denetleyin. Hiçbir şey yazdırmamalı. Bir hata yazdırırsa durun: eklediğiniz satırı kaldırın ve devam etmeyin.
+
+      <Code code={sshAccess.checkConfigWindows} lang="powershell" />
+   3. SSH sunucusunu yeniden başlatın:
+
+      <Code code={sshAccess.restartWindows} lang="powershell" />
+   </TabItem>
+   <TabItem label="Linux">
+   Ana makinede Terminal’i açın.
+
+   1. Parolaları kapatan dosyayı yazın:
+
+      <Code code={sshAccess.writeDropIn} lang="sh" />
+
+      Komut yazdığı iki satırı yazdırır: bu beklenen durumdur. <code dir="ltr">No such file or directory</code> derse sisteminiz o klasörü kullanmıyordur: durun ve aynı iki satırı bunun yerine <code dir="ltr">{sshAccess.sshdConfig}</code> dosyasının en başına koyun, sonra denetimle devam edin.
+   2. Ayarları denetleyin. Hiçbir şey yazdırmamalı. Bir hata yazdırırsa durun: dosyayı [Geri alma](#geri-alma) bölümündeki gibi silin ve devam etmeyin. Satırları bunun yerine <code dir="ltr">{sshAccess.sshdConfig}</code> dosyasına koyduysanız, oradan kaldırın, sonra SSH'yi yukarıdaki gibi yeniden başlatın veya yeniden yükleyin.
+
+      <Code code={sshAccess.checkConfig} lang="sh" />
+
+      Yalnızca <code dir="ltr">{sshAccess.privilegeSeparation}</code> derse (Ubuntu 22.10 ve sonrası) bu bir ayar hatası değildir: önce <code dir="ltr">{sshAccess.mkdirRunSshd}</code> çalıştırın ve yeniden denetleyin.
+   3. SSH’yi yeniden yükleyin. Hizmetin bulunamadığını söylerse dağıtımınız ona <code dir="ltr">sshd</code> der: bunun yerine <code dir="ltr">{sshAccess.reloadLinuxAlt}</code> çalıştırın. Hizmetin etkin olmadığını ve yeniden yüklenemediğini söylerse (Ubuntu 22.10 ve sonrasında SSH istek geldiğinde başlar) başka bir şey gerekmez: sonraki bağlantı yeni ayarı okur.
+
+      <Code code={sshAccess.reloadLinux} lang="sh" />
+   </TabItem>
+   </Tabs>
+
+2. Parolaların reddedildiğini doğrulayın. Çalıştığınız bilgisayarda (UU Remote kullanıyorsanız eşleme açıkken), <code dir="ltr">{sshAccess.userPlaceholder}</code> yerine ana makine hesabının kısa adını ve <code dir="ltr">{sshAccess.portPlaceholder}</code> yerine uygulamada görünen SSH bağlantı noktasını yazarak şunu çalıştırın:
+
+   <Code code={sshAccess.checkPasswordOff} lang="sh" />
+
+   <code dir="ltr">{sshAccess.serverPlaceholder}</code> yerine ana makinenin adresini yazın: uygulamada <strong>Ana makine</strong> alanına girdiğiniz adres; UU Remote adımlarında <code dir="ltr">{tunnel.loopback}</code>.
+
+   UU Remote adımları için şöyle olur:
+
+   <Code code={sshAccess.checkPasswordOffMapped} lang="sh" />
+
+   Yazdırdıkları:
+
+   - Parola sormadan <code dir="ltr">{sshAccess.permissionDenied}</code>: geçti. Bazı sistemlerde metin uzar, örneğin <code dir="ltr">{sshAccess.permissionDeniedLong}</code>: bu da geçer.
+   - Parola soruyor: parolalar hâlâ açık. Dosyayı ve yeniden başlatmayı denetleyin.
+   - Bağlanmaya devam edip etmeyeceğinizi soruyor: bu adres için ilk kez. Yalnızca sizin ana makineniz ise <code dir="ltr">yes</code> yanıtlayın, sonra sonucu yeniden okuyun. Bu henüz geçmek sayılmaz.
+   - Zaman aşımı ya da <code dir="ltr">Connection refused</code>: ana makineye ulaşılamıyor (eşleme kapalı, ana makine uykuda, yanlış bağlantı noktası). Düzeltip yeniden çalıştırın: henüz hiçbir şey kanıtlanmadı.
+
+3. {productName} üzerinden aynı yoldan yeniden bağlanın ve ana makinenin projelerinin ve oturumlarının açıldığını doğrulayın.
+
+</Steps>
+
+Parola kapalıyken o kayıtlı hizmetin <strong>Ana makine</strong>, <strong>SSH bağlantı noktası</strong> ya da <strong>Kullanıcı</strong> değerini sonradan değiştirmeyin: değişikliği kaydetmek, uygulamanın anahtarını eski adresten geri almasına yol açar ve ardından uygulama yalnızca bir anahtar dosyasıyla ya da ana makinede parolayı yeniden açarak içeri girebilir.
+
+### Geri alma
+
+Parolaları ana makinenin kendisinden yeniden açın:
+
+<Tabs syncKey="host">
+<TabItem label="macOS">
+macOS’ta, Terminal’de:
+
+<Code code={sshAccess.undoMac} lang="sh" />
+
+Satırları <code dir="ltr">{sshAccess.sshdConfig}</code> dosyasına koyduysanız yukarıdaki komutları çalıştırmayın: satırları <code dir="ltr">{sshAccess.sshdConfig}</code> dosyasından kaldırın, sonra yalnızca son satırı (yeniden başlatma veya yeniden yükleme) çalıştırın.
+</TabItem>
+<TabItem label="Windows">
+Windows’ta, yönetici olarak açtığınız bir düzenleyicide <code dir="ltr">{sshAccess.windowsConfig}</code> dosyasından eklediğiniz satırı kaldırın, sonra şunu çalıştırın:
+
+<Code code={sshAccess.restartWindows} lang="powershell" />
+</TabItem>
+<TabItem label="Linux">
+Linux’ta, bir terminalde:
+
+<Code code={sshAccess.undoLinux} lang="sh" />
+
+Satırları <code dir="ltr">{sshAccess.sshdConfig}</code> dosyasına koyduysanız yukarıdaki komutları çalıştırmayın: satırları <code dir="ltr">{sshAccess.sshdConfig}</code> dosyasından kaldırın, sonra yalnızca son satırı (yeniden başlatma veya yeniden yükleme) çalıştırın.
+</TabItem>
+</Tabs>
+
+<details>
+<summary>Dosya adı neden 010- ile başlıyor</summary>
+
+SSH her ayar için okuduğu ilk değeri kullanır. Dosya adı <code dir="ltr">{sshAccess.dropInPrefix}</code> ile başlar ki sistemin kendi dosyalarından önce okunsun: macOS’ta <code dir="ltr">100-macos.conf</code> vardır, Ubuntu bulut imajlarında ise <code dir="ltr">PasswordAuthentication yes</code> diyebilen <code dir="ltr">50-cloud-init.conf</code> bulunur.
+
+</details>
 
 ## Bir tarayıcıdan
 
@@ -90,7 +276,7 @@ Ana makinenin projelerini ve oturumlarını gösteren ayrı bir pencere açıld�
 
      Komuttaki <code dir="ltr">{commands.server}</code> yerine sunucunun adresini yazın.
 2. Tarayıcıyı kullanacağınız bilgisayarda SSH komutunu Terminal’de (macOS) veya PowerShell’de (Windows) çalıştırın. Pencere parolanızı isteyebilir, sonra başka bir şey göstermez; bu normaldir. Çalışırken açık bırakın: kapatırsanız tarayıcının bağlantısı kesilir.
-3. <code dir="ltr">http://127.0.0.1:</code> ile başlayan tarayıcı adresini tarayıcınızda açın.
+3. <code dir="ltr">http://{tunnel.loopback}:</code> ile başlayan tarayıcı adresini tarayıcınızda açın.
 
 </Steps>
 
@@ -101,7 +287,8 @@ Bu adresi yalnızca SSH yönlendirmesi üzerinden {productName} uygulamasına ul
 ## Çalışmazsa
 
 - <strong>“Sunucuya ulaşılamadı” ya da SSH komutu “Connection refused” diyor veya zaman aşımına uğruyor:</strong> ana makinede SSH ile oturum açma kapalı ya da adres veya SSH bağlantı noktası yanlış. <strong>Uzaktan Oturum Açma</strong> veya <strong>OpenSSH Server</strong> seçeneğinin açık olduğunu ve yukarıdaki <code dir="ltr">ssh</code> komutuyla oturum açabildiğinizi denetleyin.
-- <strong>“Oturum açılamadı” ya da “Permission denied”:</strong> kullanıcı adı, parola veya anahtar dosyası yanlış.
+- <strong>“Ana makine bulunamadı” ve ayrıntılarda “failed to lookup address information” ya da “nodename nor servname provided” ya da “No such host is known. (os error 11001)”:</strong> bu bilgisayar ana makineyi o adla bulamıyor. <code dir="ltr">.local</code> ile biten bir ad yalnızca aynı ağda çalışır. [Başka bir ağdan](#başka-bir-ağdan) bölümündeki gibi bir yol hazırlayın, sonra <strong>Ana makine</strong> ve <strong>SSH bağlantı noktası</strong> değerlerini buna göre değiştirin ya da ayrı bir kayıtlı uzak hizmet ekleyin.
+- <strong>“Oturum açılamadı” ya da “Permission denied”:</strong> kullanıcı adı, parola veya anahtar dosyası yanlış; ya da ana makinede parolayla oturum açma kapalı ya da bu bilgisayarın anahtarı ana makineden kaldırılmış.
 - <strong>“Ana makine anahtarı eşleşmiyor”:</strong> yanıt veren makine, daha önce bağlandığınız makine değil. Bu, bir sunucu yeniden kurulduktan sonra olur ama bir şeylerin ters gittiği anlamına da gelebilir. Nedenini öğrenene kadar devam etmeyin.
 - <strong>Tarayıcı sayfası yüklenmiyor:</strong> SSH penceresi kapatılmış ya da komutu durmuş. Yeniden çalıştırın ve sayfayı yenileyin.
 
@@ -111,6 +298,7 @@ Bu adresi yalnızca SSH yönlendirmesi üzerinden {productName} uygulamasına ul
 - <strong>Hangi makineye ulaştığınızı denetleyin:</strong> uygulama, ilk başarılı bağlantıda ana makine anahtarını, yani makinenin SSH kimliğini hatırlar ve bu kimlik sonradan değişirse bağlantıyı bir uyarıyla engeller.
 - <strong>Parola saklanmaz:</strong> uygulama parolanızı asla kaydetmez. İlk kez bir parolayla veya kendi anahtar dosyanızla oturum açtıktan sonra, sonraki oturum açmalar için bu bilgisayara ait ayrı bir SSH anahtarı eklenip eklenmeyeceğini sorar ve onu ana makineye yalnızca <strong>Anahtarı ekle</strong> seçeneğini seçerseniz ekler.
 - <strong>Bir bilgisayarın erişimini kaldırın:</strong> o bilgisayarda, <strong>Uzak cihazlar</strong> içindeki hizmetin sayfasında <strong>Bu bilgisayarın anahtarı</strong> ayarını kapatın veya kayıtlı hizmeti kaldırın; uygulama o zaman anahtarını ana makinenin izin verilen SSH anahtarları listesinden çıkarır ve ana makineye ulaşamadıysa bunu size bildirir; bu durumda girdi hâlâ orada olabilir. O bilgisayarın girdisini ana makinedeki listeden kendiniz de silebilirsiniz (Linux ve macOS’te <code dir="ltr">{commands.authorizedKeys}</code>). O anahtar bir daha oturum açamaz; zaten açık olan bir bağlantı sona erene kadar kalır.
+- <strong>SSH’ye dışarıdan ulaşılabiliyorsa:</strong> SSH’ye yerel ağınızın dışından ulaşılabiliyorsa [parolayla oturum açmayı kapatın](#parolayla-oturum-açmayı-kapatın); böylece yalnızca anahtarlar oturum açabilir.
 
 ## Uzak bir pencerede
 

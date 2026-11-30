@@ -57,6 +57,8 @@ export const buildServer = entryOf("build", "Build server", "10.0.4.17", "passwo
 export const homeLab = entryOf("home-lab", "Home lab", "lab.local", "key");
 /** Signs in with a password and has said no to this computer's key, so its page offers to turn the key on. */
 export const workstation = entryOf("workstation", "Office workstation", "ws-12.corp.example.com", "password", { deviceKey: { declined: true, file: null, mark: null } });
+/** A host name with a typo in it, which cannot be looked up. */
+const misspelled = entryOf("misspelled", "Staging", "stagging.example.com", "device");
 export const relay = entryOf("relay", "Edge relay in the Frankfurt data centre", "relay-fra-02.edge.example.net", "key", { user: "octoboard" });
 
 /** What the Remote devices page lists: every state a saved daemon can be in. */
@@ -199,7 +201,7 @@ export const remoteDaemonsScenarios: Scenario[] = [
     category: "normal",
     title: "Remote devices page with no remote daemons",
     description:
-      "With nothing saved the content area shows the empty state alone, centred in it: the glyph, No remote daemons yet, the line saying what a remote daemon is, and Add remote daemon as the panel's action. The sidebar keeps its header with the add button and holds one compact empty row in the list's place, whose press starts Add remote daemon too. The breadcrumb has no device after Remote devices.",
+      "With nothing saved the content area shows the empty state alone, centred in it: the glyph, No remote daemons yet, the line saying what a remote daemon is, and Add remote daemon as the panel's action with the SSH connection guide link beside it. The sidebar keeps its header with the add button and holds one compact empty row in the list's place, whose press starts Add remote daemon too. The breadcrumb has no device after Remote devices.",
     state,
     desktopApp: true,
     remoteDaemons: { entries: [] },
@@ -212,7 +214,7 @@ export const remoteDaemonsScenarios: Scenario[] = [
     category: "normal",
     title: "Add remote daemon form, blank",
     description:
-      "The blank form Add remote daemon opens in the content area, titled Add remote daemon, with none of the saved devices selected in the sidebar: the Connection details field has focus, with the icon-only Paste button as its trailing control (its tooltip reads Paste), then the cards for the name, address and sign-in, Save and Cancel and no Remove card. Where the platform cannot read the clipboard the button is not drawn. A clipboard that cannot be read opens an error alert titled Could not paste the connection details, laid out as any other error alert.",
+      "The blank form Add remote daemon opens in the content area, titled Add remote daemon, with none of the saved devices selected in the sidebar: the Connection details field has focus, with the icon-only Paste button as its trailing control (its tooltip reads Paste), then the cards for the name, address and sign-in (in the address card's User, Host and SSH port row, the Host field carries a short description under it, naming SSH port as a chip, closed by the Connecting from another network guide link inline in the text), Save and Cancel and no Remove card. Where the platform cannot read the clipboard the button is not drawn. A clipboard that cannot be read opens an error alert titled Could not paste the connection details, laid out as any other error alert.",
     state,
     desktopApp: true,
     clipboard: { text: CONNECTION_LINE },
@@ -357,13 +359,15 @@ export const remoteDaemonsScenarios: Scenario[] = [
     category: "exceptional",
     title: "Remote device form with invalid fields",
     description:
-      "Home lab's form after its SSH port was set out of range and its key file path emptied, and Save was pressed: every invalid field shows its own error under it and focus is on the first of them, the SSH port. Save stays enabled, since it is the press that reports what is wrong; Revert drops the changes. A field that is only edited shows its error when it is left.",
+      "Home lab's form after its host was given a port (lab.local:2222), its SSH port set out of range and its key file path emptied, and Save was pressed: every invalid field shows its own error under it (under Host, the line saying to put the port in the SSH port field, with SSH port as a chip, in place of its description with the guide link) and focus is on the first of them, the Host. Save stays enabled, since it is the press that reports what is wrong; Revert drops the changes. A field that is only edited shows its error when it is left.",
     state,
     desktopApp: true,
     remoteDaemons: { entries: [staging, homeLab] },
     steps: [
       showPage,
       (ui) => selectDevice(ui, homeLab),
+      (ui) => ui.focus(ui.t("remoteDaemons.form.host")),
+      (ui) => ui.type("lab.local:2222"),
       (ui) => ui.focus(ui.t("remoteDaemons.form.port")),
       (ui) => ui.type("99999"),
       (ui) => ui.focus(ui.t("remoteDaemons.form.keyPath")),
@@ -377,14 +381,14 @@ export const remoteDaemonsScenarios: Scenario[] = [
     group: GROUP,
     category: "exceptional",
     title: "Remote devices page after a failed connection",
-    description: "A connection that fails for a known reason ends in an alert titled Could not reach the server, with the server's address as a chip in its sentence and the shell's own words behind Error details; the list stays as it was. There is no Report issue: this is not an unexpected failure.",
+    description: "A connection that fails for a known reason ends in an alert titled Could not find the host, here a host name that could not be looked up (the entry's host, misspelled, shown as a chip in its sentence) and the resolver's own words behind Error details; the list stays as it was. There is no Report issue: this is not an unexpected failure. A server that does not answer (Could not reach the server, with its address as a chip) is laid out the same.",
     state,
     desktopApp: true,
     remoteDaemons: {
-      entries: [staging],
-      outcomes: { staging: { outcome: "unreachable", detail: "ssh: connect to host staging.example.com port 22: Connection timed out" } },
+      entries: [misspelled],
+      outcomes: { misspelled: { outcome: "host_not_found", detail: "failed to lookup address information: nodename nor servname provided, or not known" } },
     },
-    steps: [showPage, (ui) => ui.press(connectOf(ui, staging))],
+    steps: [showPage, (ui) => ui.press(connectOf(ui, misspelled))],
   },
 
   {

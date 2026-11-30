@@ -1,18 +1,18 @@
 ---
 title: "الاتصال عبر SSH"
-description: "استخدم Octoboard على خادم Linux أو كمبيوتر آخر من هذا الكمبيوتر، في تطبيق سطح المكتب أو في متصفح، عبر SSH: اتصال مشفّر مباشر بذلك الجهاز، دون وسيط أو خدمة سحابية."
+description: "استخدم Octoboard على خادم Linux أو كمبيوتر آخر من هذا الكمبيوتر، في تطبيق سطح المكتب أو في متصفح، عبر SSH: اتصال مشفّر مباشر بذلك الجهاز، دون خدمة سحابية ودون وسيط ما لم تصل إلى المضيف عبر Tailscale أو UU Remote."
 ---
 
-import { Code, Steps } from "@astrojs/starlight/components";
-import { commands, productName } from "../../../commands.ts";
+import { Code, Steps, TabItem, Tabs } from "@astrojs/starlight/components";
+import { commands, productName, sshAccess, tunnel } from "../../../commands.ts";
 
-استخدم {productName} على خادم Linux أو كمبيوتر آخر من هذا الكمبيوتر، في تطبيق سطح المكتب أو في متصفح، عبر SSH: اتصال مشفّر مباشر بذلك الجهاز، دون وسيط أو خدمة سحابية.
+استخدم {productName} على خادم Linux أو كمبيوتر آخر من هذا الكمبيوتر، في تطبيق سطح المكتب أو في متصفح، عبر SSH: اتصال مشفّر مباشر بذلك الجهاز، دون خدمة سحابية ودون وسيط ما لم تصل إلى المضيف عبر Tailscale أو UU Remote.
 
 لست متأكدًا أن هذه هي الطريقة المناسبة لك؟ تقارن [اختر طريقة الاتصال](../choose-how-to-connect/) بينها وبين الطرق التي تعمل في المتصفح فقط ولا تحتاج إلى SSH.
 
 <strong>تطبيق سطح المكتب على هذا الكمبيوتر</strong> · <strong>المتصفح عبر إعادة توجيه SSH</strong> ⟷ SSH ⟷ <strong>خادم Linux أو كمبيوتر آخر</strong>
 
-<details>
+<details open>
 <summary>هل هذا جديد عليك؟</summary>
 
 - <strong>المضيف:</strong> الجهاز الذي يعمل عليه {productName} وتريد الوصول إليه، وهو خادم Linux أو كمبيوتر Mac أو Windows آخر.
@@ -22,6 +22,8 @@ import { commands, productName } from "../../../commands.ts";
 - <strong>إعادة توجيه SSH:</strong> أمر SSH يجعل شيئًا على المضيف يظهر على كمبيوترك، ليتمكن متصفحك من فتحه هناك.
 - <strong>البصمة (مفتاح المضيف):</strong> رمز قصير يعرّف SSH على جهاز ما. التحقق منه مرة واحدة يؤكد لك أنك وصلت إلى الجهاز الصحيح.
 - <strong>ملف المفتاح:</strong> ملف يسجّل دخولك بدلًا من كلمة المرور. يعطيك بعض مزوّدي الخوادم ملفًا كهذا.
+- <strong>المنفذ:</strong> رقم يحدد مدخلًا واحدًا في الكمبيوتر، مثل رقم الباب. يستخدم SSH المنفذ <code dir="ltr">{sshAccess.port}</code> ما لم يُضبط غيره.
+- <strong>مفتاح هذا الكمبيوتر:</strong> مفتاح يحتفظ به التطبيق ويسجّل به الدخول إلى المضيف دون كلمة مرور.
 
 </details>
 
@@ -34,6 +36,13 @@ import { commands, productName } from "../../../commands.ts";
   وإذا كان المضيف كمبيوتر Mac أو Windows، فأنت تشغّل تسجيل الدخول عبر SSH من إعدادات النظام فيه؛ ويوضح [استخدام كمبيوتر آخر كمضيف](#استخدام-كمبيوتر-آخر-كمضيف) كيف.
 - <strong>بالنسبة إلى خادم Linux، أن يكون {productName} مثبّتًا عليه ومشغّلًا.</strong> يوضح [التثبيت › خادم Linux](../install/linux/) كيف. برنامج الخادم الخاص بـ {productName}، octoboardd، هو ما يسمّيه التطبيق «الخدمة».
 - <strong>تطبيق {productName} على هذا الكمبيوتر</strong>، لنظام macOS أو Windows، إلا إذا كنت ستستخدم متصفحًا فقط.
+
+## الطرفية واسم المستخدم والعناوين
+
+- <strong>فتح الطرفية:</strong> على جهاز Mac اضغط <code dir="ltr">⌘ Space</code> واكتب <code dir="ltr">Terminal</code> ثم اضغط Return. على Windows افتح قائمة Start واكتب <code dir="ltr">PowerShell</code> ثم اضغط Enter.
+- <strong>فتح PowerShell كمسؤول</strong> (لمضيف Windows): في قائمة Start اكتب <code dir="ltr">PowerShell</code>، وانقر بزر الفأرة الأيمن على <strong>Windows PowerShell</strong> واختر “Run as administrator”.
+- <strong>معرفة الاسم المختصر لحساب Mac،</strong> وهو اسم المستخدم الذي يطلبه SSH: في Terminal على ذلك الـ Mac شغّل <code dir="ltr">{commands.whoami}</code>. يطبع شيئًا مثل <code dir="ltr">alex</code> وليس الاسم الطويل.
+- <strong>ملء أمر:</strong> استبدل العنصر النائب كله بما فيه الأقواس الزاويّة. للمستخدم <code dir="ltr">alex</code> والعنوان <code dir="ltr">192.168.1.20</code> يصبح <code dir="ltr">{commands.signIn}</code> هو <code dir="ltr">{commands.signInExample}</code>.
 
 ## الاتصال بخادم Linux
 
@@ -69,13 +78,190 @@ import { commands, productName } from "../../../commands.ts";
 
 1. على الكمبيوتر الذي تريد الوصول إليه، افتح <strong>الإعدادات › الوصول</strong> في {productName}.
 2. اختر هناك <strong>فتح إعدادات النظام</strong> (في macOS) أو <strong>فتح الإعدادات</strong> (في Windows)، وشغّل <strong>تسجيل الدخول عن بُعد</strong> (في macOS) أو <strong>OpenSSH Server</strong> (في Windows) باتباع المسار الذي يذكره الصف، ليقبل هذا الكمبيوتر تسجيلات الدخول عبر SSH. يحتاج هذا إلى مسؤول. وعند العودة إلى {productName}، يعرض الصف حينئذٍ <strong>قيد التشغيل</strong>.
-3. شغّل <strong>السماح بالوصول عن بُعد</strong>، واختر <strong>سماح</strong> للتأكيد، وأبقِ {productName} قيد التشغيل: إذا أغلقته توقف الوصول عن بُعد.
-4. اختر <strong>نسخ بيانات الاتصال</strong>، وأرسلها إلى الكمبيوتر الآخر، مثلًا بالبريد الإلكتروني أو في محادثة.
+3. شغّل <strong>السماح بالوصول عن بُعد</strong>، واختر <strong>سماح</strong> للتأكيد، وأبقِ {productName} قيد التشغيل: إذا أغلقته توقف الوصول عن بُعد. أبقِ المضيف مستيقظًا ومتصلًا بالإنترنت مع تشغيل {productName}: وهو نائم لا يصل إليه شيء.
+4. اختر <strong>نسخ بيانات الاتصال</strong>، وأرسلها إلى الكمبيوتر الآخر، مثلًا بالبريد الإلكتروني أو في محادثة. تسمّي تفاصيل الاتصال المضيف باسمه على شبكته الخاصة (على جهاز Mac اسم ينتهي بـ <code dir="ltr">.local</code>)، ولا تجده إلا الحواسيب الموجودة على الشبكة نفسها. للاتصال من شبكة أخرى، انظر [من شبكة أخرى](#من-شبكة-أخرى).
 5. على الكمبيوتر الذي ستعمل منه، أضف المضيف كما في الخطوات من 2 إلى 5 في [الاتصال بخادم Linux](#الاتصال-بخادم-linux)، وألصق البيانات التي أرسلتها. سجّل الدخول باسم المستخدم وكلمة المرور على المضيف.
 
 </Steps>
 
 ستعرف أن كل شيء نجح عندما تفتح نافذة منفصلة تعرض مشاريع المضيف وجلساته.
+
+<span id="from-another-network"></span>
+
+## من شبكة أخرى
+
+تسمّي بيانات الاتصال المضيف باسمه على شبكته الخاصة، ولا تجده إلا الحواسيب الموجودة على تلك الشبكة. كما أن شبكة المنزل أو المكتب لا يمكن عادةً الوصول إليها من الإنترنت. لذلك يحتاج التطبيق من شبكة أخرى إلى مسار يصل إلى SSH على المضيف. يستخدم الشرح أدناه UU Remote بين جهازي Mac أو Windows، ثم يأتي Tailscale وعنوان عام.
+
+### خطوة بخطوة: UU Remote بين حاسوبين
+
+تحتاج إلى:
+
+- أن يكون الحاسوبان جهاز Mac أو Windows، وعليهما UU Remote مثبّت (الإصدار 4.21.0 أو أحدث على Windows و4.32.0 أو أحدث على macOS) ومسجَّل الدخول بالحساب نفسه.
+- أن يكون المضيف مستيقظًا ومتصلًا بالإنترنت ويظهر ضمن <strong>أجهزتي</strong> (我的设备) في UU Remote على الحاسوب الذي تعمل منه. واجهة UU Remote بالصينية، لذلك تُذكر تسمياتها الصينية بجانب العربية.
+
+<Steps>
+
+1. على المضيف، نفّذ الخطوات من 1 إلى 4 في [استخدام كمبيوتر آخر كمضيف](#استخدام-كمبيوتر-آخر-كمضيف): فعّل تسجيل الدخول عبر SSH و<strong>السماح بالوصول عن بُعد</strong> وانسخ بيانات الاتصال. ثم أبقِ المضيف مستيقظًا مع تشغيل {productName}.
+2. على الحاسوب الذي تعمل منه، افتح المضيف في [UU Remote](https://uuyc.163.com/) من <strong>أجهزتي</strong> (我的设备)، واختر <strong>المزيد</strong> (更多) ثم <strong>تعيين المنافذ</strong> (端口映射)، وأضف تعيينًا: <strong>المنفذ المحلي</strong> (本地端口) <code dir="ltr">{sshAccess.mappedPort}</code> و<strong>عنوان الهدف</strong> (目标地址) <code dir="ltr">{tunnel.loopback}</code> و<strong>منفذ الهدف</strong> (目标端口) <code dir="ltr">{sshAccess.port}</code>. فعّله وانتظر حتى يظهر أنه متصل. هنا <code dir="ltr">{tunnel.loopback}</code> تعني المضيف نفسه. إذا كان <code dir="ltr">{sshAccess.mappedPort}</code> مستخدمًا على هذا الحاسوب فاختر منفذًا آخر واستخدمه في الخطوة 4 أيضًا. لا تستخدم أبدًا منفذ المتصفح <code dir="ltr">{commands.defaultPort}</code>.
+3. على الحاسوب الذي تعمل منه، أضف المضيف كما في الخطوتين 2 و3 من [الاتصال بخادم Linux](#الاتصال-بخادم-linux): افتح <strong>الأجهزة البعيدة</strong> واختر <strong>إضافة خدمة عن بُعد</strong> والصق بيانات الاتصال.
+4. قبل الحفظ، غيّر <strong>المضيف</strong> إلى <code dir="ltr">{tunnel.loopback}</code> و<strong>منفذ SSH</strong> إلى المنفذ المحلي للتعيين (<code dir="ltr">{sshAccess.mappedPort}</code>). هنا <code dir="ltr">{tunnel.loopback}</code> تعني الحاسوب الذي تعمل منه، حيث يستمع UU Remote. أبقِ اسم المستخدم كما هو، ثم احفظ واتصل كما في الخطوة 5 من [الاتصال بخادم Linux](#الاتصال-بخادم-linux) بكلمة مرور حساب المضيف. أبقِ التعيين مفعّلًا ما دمت متصلًا.
+
+</Steps>
+
+ستعرف أن كل شيء نجح عندما تُفتح نافذة {productName} منفصلة تعرض مشاريع المضيف وجلساته.
+
+أضف هذا كخدمة محفوظة منفصلة ولا تعدّل التي تستخدمها على الشبكة المحلية: حفظ <strong>المضيف</strong> أو <strong>منفذ SSH</strong> أو <strong>المستخدم</strong> مختلف لخدمة محفوظة أُضيف مفتاحها يجعل التطبيق يسحب المفتاح أولًا من العنوان القديم. ولا يمكن الوصول إلى ذلك العنوان من شبكة أخرى، فيبقى سطر قديم في قائمة المضيف.
+
+### طرق أخرى
+
+- <strong>Tailscale:</strong> ثبّته على الحاسوبين وسجّل الدخول بالحساب نفسه، ثم تأكد أن كليهما يظهر متصلًا في Tailscale. أضف المضيف كخدمة بعيدة محفوظة منفصلة، واجعل <strong>المضيف</strong> اسمه في Tailscale أو عنوانه <code dir="ltr">100.x.y.z</code> (يعرض Tailscale كليهما) و<strong>منفذ SSH</strong> هو <code dir="ltr">{sshAccess.port}</code>. يبقى SSH مغلقًا أمام الإنترنت.
+
+بخلاف الدليلين الخاصين بالمتصفح فقط [المتصفح عبر Tailscale](../browser-over-tailscale/) و[المتصفح عبر UU Remote](../browser-over-uu-remote/)، تنقل هذه الطرق SSH نفسه، لذلك يعمل تطبيق سطح المكتب.
+
+### متقدم: عنوان عام
+
+استخدمه فقط إذا تعذّر عليك استخدام Tailscale وUU Remote. فهو يفتح SSH للإنترنت كله، فاتبع الترتيب بدقة. عنوان IP العام هو عنوان يصل إليه الإنترنت، ويجب أن يمنحه لك مزوّد الإنترنت. DNS الديناميكي اسم يتبع عنوانًا يتغير. أما VPN، ومنه Tailscale، فيضع الحاسوبين في شبكة خاصة واحدة.
+
+<Steps>
+
+1. على الشبكة نفسها التي عليها المضيف، أنشئ ملف مفتاح على الحاسوب الذي تعمل منه مع قبول الإعدادات الافتراضية:
+
+   <Code code={sshAccess.keygen} lang="sh" />
+
+2. أضف مفتاحه العام إلى المضيف، وما زلت على الشبكة نفسها. على مضيف Mac أو Linux شغّل هذا بقيمك أنت (انظر [الطرفية واسم المستخدم والعناوين](#الطرفية-واسم-المستخدم-والعناوين)):
+
+   <Code code={sshAccess.copyId} lang="sh" />
+
+   على مضيف Windows أضف يدويًا سطر ملف <code dir="ltr">.pub</code> بدل ذلك (قد لا يعمل <code dir="ltr">ssh-copy-id</code> مع Windows، حتى من جهاز Mac أو Linux): لحساب المسؤول إلى <code dir="ltr">{sshAccess.authorizedKeysWindowsAdmin}</code>، الذي يجب ألا يكتب فيه إلا Administrators وSYSTEM؛ ولأي حساب آخر إلى <code dir="ltr">{sshAccess.authorizedKeysWindowsUser}</code>.
+
+3. وما زلت على الشبكة نفسها، أضف المضيف كخدمة بعيدة محفوظة في <strong>الأجهزة البعيدة</strong>، واجعل <strong>المصادقة</strong> هي <strong>ملف المفتاح</strong> والمفتاح الخاص <code dir="ltr">{sshAccess.keyFile}</code>. اتصل وتأكد أن الدخول يتم دون كلمة مرور. عندما يعرض التطبيق إضافة مفتاح هذا الكمبيوتر، اختر <strong>عدم الإضافة</strong>: هنا ملف المفتاح هو المفتاح.
+4. أوقف تسجيل الدخول بكلمة المرور على المضيف وتحقق منه، كما في [إيقاف تسجيل الدخول بكلمة المرور](#إيقاف-تسجيل-الدخول-بكلمة-المرور).
+5. تأكد أنك ما زلت قادرًا على العمل على المضيف نفسه، تحسبًا لأي خطأ.
+6. الآن فقط اضبط الراوتر ليحوّل منفذًا إلى المنفذ <code dir="ltr">{sshAccess.port}</code> في المضيف.
+7. في تلك الخدمة البعيدة المحفوظة، غيّر <strong>المضيف</strong> إلى العنوان العام أو اسم DNS الديناميكي و<strong>منفذ SSH</strong> إلى المنفذ المحوَّل، ثم احفظ واتصل. ليس للتطبيق مفتاح خاص به في هذه الخدمة، فلا يُسحب شيء. إن اخترت <strong>إضافة المفتاح</strong> رغم ذلك، فأوقف <strong>مفتاح هذا الكمبيوتر</strong> أولًا في صفحة الخدمة وأنت ما زلت على الشبكة نفسها، وأكّد بـ <strong>إيقاف وإزالة</strong>: يعود خيار <strong>المصادقة</strong>. اختر <strong>ملف المفتاح</strong> وأدخل مسار ملف المفتاح من جديد (لا يُحفظ)، ثم احفظ، وبعد ذلك فقط غيّر <strong>المضيف</strong>.
+
+</Steps>
+
+<span id="turn-off-password-sign-in"></span>
+
+## إيقاف تسجيل الدخول بكلمة المرور
+
+يستطيع أي شخص يصل إلى SSH تجربة كلمة مرور حسابك، وكلمة المرور القصيرة تُخمَّن بسرعة. العنوان العام وحده يضع SSH أمام الإنترنت كله، لكن المفتاح أكثر أمانًا في كل الأحوال، فأوقف كلمات المرور.
+
+قبل أن تبدأ:
+
+- تأكد أنك تستطيع العمل على المضيف نفسه (بلوحة مفاتيحه وشاشته) أو أن لديك طريقة دخول أخرى، تحسبًا لأي خطأ. أبقِ جلسة تعمل مفتوحة حتى تنتهي.
+- هذا يوقف تسجيل الدخول بكلمة المرور لكل اتصال SSH بالمضيف، لا لـ {productName} وحده.
+- في خدمة محفوظة تسجّل الدخول بملف مفتاح، يكفي ملف المفتاح. وفي أي خدمة محفوظة أخرى: في <strong>الأجهزة البعيدة</strong> افتح الخدمة المحفوظة وتأكد أن <strong>مفتاح هذا الكمبيوتر</strong> مفعّل (إن اخترت <strong>عدم الإضافة</strong> سابقًا فعّله). ثم اقطع الاتصال واتصل مجددًا وتأكد أن التطبيق يتصل دون أن يطلب كلمة مرور.
+- إذا كنت تستخدم <code dir="ltr">ssh</code> في الطرفية أيضًا، فأضف أولًا المفتاح العام الخاص بذلك الحاسوب على المضيف، في <code dir="ltr">{commands.authorizedKeys}</code> (على مضيف Windows انظر موضعي الملف في [متقدم: عنوان عام](#متقدم-عنوان-عام)): مفتاح التطبيق محفوظ في مخزن بيانات الاعتماد في النظام، والطرفية لا تستخدمه.
+
+<Steps>
+
+1. أوقف كلمات المرور على المضيف، ونفّذ الأوامر واحدًا واحدًا:
+
+   <Tabs syncKey="host">
+   <TabItem label="macOS">
+   افتح Terminal على المضيف.
+
+   1. اكتب الملف الذي يوقف كلمات المرور:
+
+      <Code code={sshAccess.writeDropIn} lang="sh" />
+
+      يطبع الأمر السطرين اللذين كتبهما: هذا متوقع. إن قال <code dir="ltr">No such file or directory</code> فنظامك لا يستخدم ذلك المجلد: توقف وضع السطرين نفسيهما في أول <code dir="ltr">{sshAccess.sshdConfig}</code> بدل ذلك، ثم تابع الفحص.
+   2. افحص الإعدادات. يجب ألا يطبع شيئًا. إن طبع خطأ فتوقف: احذف الملف كما في [كيف تتراجع](#كيف-تتراجع) ولا تتابع. إذا وضعت السطرين في <code dir="ltr">{sshAccess.sshdConfig}</code> بدل ذلك، فاحذفهما من هناك ثم أعد تشغيل SSH أو تحميله كما سبق.
+
+      <Code code={sshAccess.checkConfig} lang="sh" />
+
+      إن قال فقط <code dir="ltr">{sshAccess.privilegeSeparation}</code> (Ubuntu 22.10 وما بعده) فليس هذا خطأ في الإعدادات: نفّذ <code dir="ltr">{sshAccess.mkdirRunSshd}</code> أولًا ثم افحص مجددًا.
+   3. أعد تشغيل SSH:
+
+      <Code code={sshAccess.restartMac} lang="sh" />
+   </TabItem>
+   <TabItem label="Windows">
+   افتح نافذة PowerShell كمسؤول على المضيف.
+
+   1. افتح <code dir="ltr">{sshAccess.windowsConfig}</code> في محرر فتحته كمسؤول، وأضف السطر <code dir="ltr">{sshAccess.noPassword}</code> فوق أي سطر يبدأ بـ <code dir="ltr">Match</code> (ينتهي الملف الافتراضي بكتلة <code dir="ltr">Match Group administrators</code>، والسطر الذي يوضع تحتها يسري على تلك المجموعة وحدها). احفظ الملف.
+   2. افحص الإعدادات. يجب ألا يطبع شيئًا. إن طبع خطأ فتوقف: احذف السطر الذي أضفته ولا تتابع.
+
+      <Code code={sshAccess.checkConfigWindows} lang="powershell" />
+   3. أعد تشغيل خادم SSH:
+
+      <Code code={sshAccess.restartWindows} lang="powershell" />
+   </TabItem>
+   <TabItem label="Linux">
+   افتح Terminal على المضيف.
+
+   1. اكتب الملف الذي يوقف كلمات المرور:
+
+      <Code code={sshAccess.writeDropIn} lang="sh" />
+
+      يطبع الأمر السطرين اللذين كتبهما: هذا متوقع. إن قال <code dir="ltr">No such file or directory</code> فنظامك لا يستخدم ذلك المجلد: توقف وضع السطرين نفسيهما في أول <code dir="ltr">{sshAccess.sshdConfig}</code> بدل ذلك، ثم تابع الفحص.
+   2. افحص الإعدادات. يجب ألا يطبع شيئًا. إن طبع خطأ فتوقف: احذف الملف كما في [كيف تتراجع](#كيف-تتراجع) ولا تتابع. إذا وضعت السطرين في <code dir="ltr">{sshAccess.sshdConfig}</code> بدل ذلك، فاحذفهما من هناك ثم أعد تشغيل SSH أو تحميله كما سبق.
+
+      <Code code={sshAccess.checkConfig} lang="sh" />
+
+      إن قال فقط <code dir="ltr">{sshAccess.privilegeSeparation}</code> (Ubuntu 22.10 وما بعده) فليس هذا خطأ في الإعدادات: نفّذ <code dir="ltr">{sshAccess.mkdirRunSshd}</code> أولًا ثم افحص مجددًا.
+   3. أعد تحميل SSH. إذا قال إن الخدمة غير موجودة، فتوزيعتك تسميها <code dir="ltr">sshd</code>: نفّذ <code dir="ltr">{sshAccess.reloadLinuxAlt}</code> بدلًا منه. وإذا قال إن الخدمة غير نشطة ولا يمكن إعادة تحميلها (في Ubuntu 22.10 وما بعده يبدأ SSH عند الطلب)، فلا حاجة إلى شيء آخر: يقرأ الاتصال التالي الإعداد الجديد.
+
+      <Code code={sshAccess.reloadLinux} lang="sh" />
+   </TabItem>
+   </Tabs>
+
+2. تأكد أن كلمات المرور مرفوضة. على الحاسوب الذي تعمل منه (مع بقاء تعيين UU Remote مفعّلًا إن كنت تستخدمه) نفّذ هذا الأمر، مع الاسم المختصر لحساب المضيف بدل <code dir="ltr">{sshAccess.userPlaceholder}</code> ومنفذ SSH الظاهر في التطبيق بدل <code dir="ltr">{sshAccess.portPlaceholder}</code>:
+
+   <Code code={sshAccess.checkPasswordOff} lang="sh" />
+
+   استبدل <code dir="ltr">{sshAccess.serverPlaceholder}</code> بعنوان المضيف: العنوان الذي في <strong>المضيف</strong> داخل التطبيق، وهو <code dir="ltr">{tunnel.loopback}</code> في شرح UU Remote.
+
+   وفي شرح UU Remote يكون:
+
+   <Code code={sshAccess.checkPasswordOffMapped} lang="sh" />
+
+   ما يطبعه:
+
+   - <code dir="ltr">{sshAccess.permissionDenied}</code> دون طلب كلمة مرور: نجح. في بعض الأنظمة يطول النص، مثل <code dir="ltr">{sshAccess.permissionDeniedLong}</code>: وهذا يُعدّ نجاحًا أيضًا.
+   - يطلب كلمة مرور: كلمات المرور ما زالت مفعّلة. افحص الملف وإعادة التشغيل.
+   - يسأل هل تتابع الاتصال: هذه أول مرة لهذا العنوان. أجب <code dir="ltr">yes</code> فقط إن كان هذا مضيفك، ثم اقرأ النتيجة مجددًا. هذا لا يعني النجاح بعد.
+   - انتهاء المهلة أو <code dir="ltr">Connection refused</code>: لا يمكن الوصول إلى المضيف (التعيين متوقف أو المضيف نائم أو المنفذ خاطئ). أصلح ذلك وأعد التنفيذ: لم يثبت شيء بعد.
+
+3. اتصل مجددًا من {productName} عبر المسار نفسه وتأكد أن مشاريع المضيف وجلساته تُفتح.
+
+</Steps>
+
+بعد إيقاف كلمات المرور، لا تغيّر لاحقًا <strong>المضيف</strong> أو <strong>منفذ SSH</strong> أو <strong>المستخدم</strong> لتلك الخدمة المحفوظة: عند حفظ التغيير يسحب التطبيق مفتاحها من العنوان القديم، وبعدها لا يدخل إلا بملف مفتاح، أو بإعادة تفعيل كلمات المرور على المضيف.
+
+### كيف تتراجع
+
+أعد تفعيل كلمات المرور من المضيف نفسه:
+
+<Tabs syncKey="host">
+<TabItem label="macOS">
+على macOS، في Terminal:
+
+<Code code={sshAccess.undoMac} lang="sh" />
+
+إذا وضعت السطرين في <code dir="ltr">{sshAccess.sshdConfig}</code> بدل ذلك، فلا تنفّذ الأوامر أعلاه: احذف السطرين من <code dir="ltr">{sshAccess.sshdConfig}</code> ثم نفّذ السطر الأخير فقط (إعادة التشغيل أو إعادة التحميل).
+</TabItem>
+<TabItem label="Windows">
+على Windows، احذف السطر الذي أضفته من <code dir="ltr">{sshAccess.windowsConfig}</code> في محرر فتحته كمسؤول، ثم نفّذ:
+
+<Code code={sshAccess.restartWindows} lang="powershell" />
+</TabItem>
+<TabItem label="Linux">
+على Linux، في الطرفية:
+
+<Code code={sshAccess.undoLinux} lang="sh" />
+
+إذا وضعت السطرين في <code dir="ltr">{sshAccess.sshdConfig}</code> بدل ذلك، فلا تنفّذ الأوامر أعلاه: احذف السطرين من <code dir="ltr">{sshAccess.sshdConfig}</code> ثم نفّذ السطر الأخير فقط (إعادة التشغيل أو إعادة التحميل).
+</TabItem>
+</Tabs>
+
+<details>
+<summary>لماذا يبدأ اسم الملف بـ 010-</summary>
+
+يأخذ SSH أول قيمة يقرؤها لكل إعداد. يبدأ اسم الملف بـ <code dir="ltr">{sshAccess.dropInPrefix}</code> ليُقرأ قبل ملفات النظام: في macOS الملف <code dir="ltr">100-macos.conf</code>، وفي صور Ubuntu السحابية الملف <code dir="ltr">50-cloud-init.conf</code> الذي قد يحتوي على <code dir="ltr">PasswordAuthentication yes</code>.
+
+</details>
 
 ## من متصفح
 
@@ -90,7 +276,7 @@ import { commands, productName } from "../../../commands.ts";
 
      استبدل <code dir="ltr">{commands.server}</code> في الأمر بعنوان الخادم.
 2. على الكمبيوتر الذي ستتصفح منه، شغّل أمر SSH في Terminal (في macOS) أو PowerShell (في Windows). قد تطلب النافذة كلمة المرور، ثم لا تعرض شيئًا بعد ذلك؛ وهذا طبيعي. اتركها مفتوحة أثناء عملك: إغلاقها يقطع اتصال المتصفح.
-3. افتح في متصفحك عنوان المتصفح، الذي يبدأ بـ <code dir="ltr">http://127.0.0.1:</code>.
+3. افتح في متصفحك عنوان المتصفح، الذي يبدأ بـ <code dir="ltr">http://{tunnel.loopback}:</code>.
 
 </Steps>
 
@@ -101,7 +287,8 @@ import { commands, productName } from "../../../commands.ts";
 ## إذا لم يعمل
 
 - <strong>“تعذّر الوصول إلى الخادم”، أو يقول أمر SSH “Connection refused” أو تنتهي مهلته:</strong> تسجيل الدخول عبر SSH متوقف على المضيف، أو العنوان أو منفذ SSH غير صحيح. تأكد من أن <strong>تسجيل الدخول عن بُعد</strong> أو <strong>OpenSSH Server</strong> قيد التشغيل، ومن أنك تستطيع تسجيل الدخول بأمر <code dir="ltr">ssh</code> أعلاه.
-- <strong>“تعذّر تسجيل الدخول”، أو “Permission denied”:</strong> اسم المستخدم أو كلمة المرور أو ملف المفتاح غير صحيح.
+- <strong>“تعذّر العثور على المضيف” مع “failed to lookup address information” أو “nodename nor servname provided” أو “No such host is known. (os error 11001)” في التفاصيل:</strong> لا يجد هذا الحاسوب المضيف بهذا الاسم. الاسم الذي ينتهي بـ <code dir="ltr">.local</code> يعمل على الشبكة نفسها فقط. جهّز مسارًا كما في [من شبكة أخرى](#من-شبكة-أخرى)، ثم غيّر <strong>المضيف</strong> و<strong>منفذ SSH</strong> بما يناسبه، أو أضف خدمة بعيدة محفوظة منفصلة.
+- <strong>“تعذّر تسجيل الدخول” أو “Permission denied”:</strong> اسم المستخدم أو كلمة المرور أو ملف المفتاح غير صحيح؛ أو أن تسجيل الدخول بكلمة المرور متوقف على المضيف، أو أن مفتاح هذا الكمبيوتر أُزيل منه.
 - <strong>“مفتاح المضيف غير مطابق”:</strong> الجهاز الذي يرد ليس الجهاز الذي اتصلت به من قبل. يحدث هذا بعد إعادة تثبيت الخادم، لكنه قد يعني أيضًا وجود خلل. لا تتابع حتى تعرف السبب.
 - <strong>لا تُحمَّل صفحة المتصفح:</strong> أُغلقت نافذة SSH، أو توقف أمرها. شغّله من جديد وأعد تحميل الصفحة.
 
@@ -111,6 +298,7 @@ import { commands, productName } from "../../../commands.ts";
 - <strong>تحقق من أي جهاز تصل إليه:</strong> يتذكر التطبيق مفتاح المضيف، وهو هوية SSH للجهاز، عند أول اتصال ناجح، ويمنع الاتصال بتنبيه إذا تغيّرت هذه الهوية لاحقًا.
 - <strong>لا تُخزَّن كلمة مرور:</strong> لا يحفظ التطبيق كلمة مرورك أبدًا. بعد أن تسجّل الدخول أول مرة بكلمة مرور أو بملف المفتاح الخاص بك، يسأل هل يضيف مفتاح SSH منفصلًا خاصًا بهذا الكمبيوتر لتسجيلات الدخول اللاحقة، ولا يضيفه إلى المضيف إلا إذا اخترت <strong>إضافة المفتاح</strong>.
 - <strong>سحب وصول كمبيوتر:</strong> على ذلك الكمبيوتر، أوقف <strong>مفتاح هذا الكمبيوتر</strong> في صفحة الخدمة ضمن <strong>الأجهزة البعيدة</strong>، أو أزل الخدمة المحفوظة؛ عندها يحذف التطبيق مفتاحه من قائمة مفاتيح SSH المسموح بها على المضيف، ويخبرك إن تعذّر عليه الوصول إلى المضيف، وفي هذه الحالة ربما ما زال المدخل هناك. ويمكنك أيضًا أن تحذف بنفسك مدخل ذلك الكمبيوتر من القائمة على المضيف (<code dir="ltr">{commands.authorizedKeys}</code> في Linux وmacOS). لن يستطيع ذلك المفتاح تسجيل الدخول بعدها؛ أما الاتصال المفتوح فيبقى حتى ينتهي.
+- <strong>إمكانية الوصول إلى SSH من الخارج:</strong> إذا أمكن الوصول إلى SSH من خارج شبكتك المحلية، فـ[أوقف تسجيل الدخول بكلمة المرور](#إيقاف-تسجيل-الدخول-بكلمة-المرور) ليقتصر الدخول على المفاتيح.
 
 ## في نافذة بعيدة
 

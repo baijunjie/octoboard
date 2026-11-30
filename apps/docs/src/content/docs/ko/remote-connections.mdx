@@ -1,18 +1,18 @@
 ---
 title: "SSH로 연결"
-description: "SSH로 이 컴퓨터에서 Linux 서버나 다른 컴퓨터의 Octoboard를 데스크톱 앱이나 브라우저로 사용합니다. 중계 서비스나 클라우드 서비스 없이 그 컴퓨터에 바로 연결하는 암호화된 연결입니다."
+description: "SSH로 이 컴퓨터에서 Linux 서버나 다른 컴퓨터의 Octoboard를 데스크톱 앱이나 브라우저로 사용합니다. 클라우드 서비스 없이, Tailscale이나 UU Remote로 호스트에 접속하는 경우를 제외하면 중계 서비스 없이 그 컴퓨터에 바로 연결하는 암호화된 연결입니다."
 ---
 
-import { Code, Steps } from "@astrojs/starlight/components";
-import { commands, productName } from "../../../commands.ts";
+import { Code, Steps, TabItem, Tabs } from "@astrojs/starlight/components";
+import { commands, productName, sshAccess, tunnel } from "../../../commands.ts";
 
-SSH로 이 컴퓨터에서 Linux 서버나 다른 컴퓨터의 {productName}을(를) 데스크톱 앱이나 브라우저로 사용합니다. 중계 서비스나 클라우드 서비스 없이 그 컴퓨터에 바로 연결하는 암호화된 연결입니다.
+SSH로 이 컴퓨터에서 Linux 서버나 다른 컴퓨터의 {productName}을(를) 데스크톱 앱이나 브라우저로 사용합니다. 클라우드 서비스 없이, Tailscale이나 UU Remote로 호스트에 접속하는 경우를 제외하면 중계 서비스 없이 그 컴퓨터에 바로 연결하는 암호화된 연결입니다.
 
 이 방법이 맞는지 잘 모르겠나요? [연결 방법 선택](../choose-how-to-connect/)에서 SSH가 필요 없는 브라우저 전용 방법과 비교해 보세요.
 
 <strong>이 컴퓨터의 데스크톱 앱</strong> · <strong>SSH 포워드를 통한 브라우저</strong> ⟷ SSH ⟷ <strong>Linux 서버 또는 다른 컴퓨터</strong>
 
-<details>
+<details open>
 <summary>처음이라면</summary>
 
 - <strong>호스트:</strong> {productName}이(가) 실행되는, 접속하려는 컴퓨터입니다. Linux 서버나 다른 Mac, Windows PC가 해당합니다.
@@ -22,6 +22,8 @@ SSH로 이 컴퓨터에서 Linux 서버나 다른 컴퓨터의 {productName}을(
 - <strong>SSH 포워드:</strong> 호스트에 있는 것이 내 컴퓨터에서도 보이게 만들어, 브라우저로 열 수 있게 해 주는 SSH 명령입니다.
 - <strong>지문(호스트 키):</strong> 컴퓨터의 SSH를 식별하는 짧은 코드입니다. 한 번 확인해 두면 제대로 된 컴퓨터에 접속했음을 알 수 있습니다.
 - <strong>키 파일:</strong> 비밀번호 대신 로그인해 주는 파일입니다. 서버 제공업체가 주는 경우가 있습니다.
+- <strong>포트:</strong> 컴퓨터의 출입구 하나를 고르는 번호로, 호수와 비슷합니다. SSH는 따로 정하지 않으면 포트 <code dir="ltr">{sshAccess.port}</code>를 씁니다.
+- <strong>이 컴퓨터의 키:</strong> 앱이 보관하며, 비밀번호 없이 호스트에 로그인할 때 쓰는 키입니다.
 
 </details>
 
@@ -34,6 +36,13 @@ SSH로 이 컴퓨터에서 Linux 서버나 다른 컴퓨터의 {productName}을(
   Mac이나 Windows PC가 호스트라면 시스템 설정에서 SSH 로그인을 켜야 합니다. 방법은 [다른 컴퓨터를 호스트로 사용하기](#다른-컴퓨터를-호스트로-사용하기)에 나와 있습니다.
 - <strong>Linux 서버라면 서버에 {productName}을(를) 설치하고 시작해 두세요.</strong> 방법은 [설치 › Linux 서버](../install/linux/)에 나와 있습니다. {productName} 서버 프로그램인 octoboardd를 앱에서는 ‘데몬’이라고 부릅니다.
 - <strong>이 컴퓨터에 설치한 {productName} 앱</strong>(macOS 또는 Windows). 브라우저만 쓸 거라면 필요 없습니다.
+
+## 터미널, 사용자 이름, 주소
+
+- <strong>터미널 열기:</strong> Mac에서는 <code dir="ltr">⌘ Space</code>를 누르고 <code dir="ltr">터미널</code>을 입력한 뒤 Return을 누릅니다. Windows에서는 시작 메뉴를 열고 <code dir="ltr">PowerShell</code>을 입력한 뒤 Enter를 누릅니다.
+- <strong>PowerShell을 관리자 권한으로 열기</strong>(Windows 호스트): 시작 메뉴에서 <code dir="ltr">PowerShell</code>을 입력하고 <strong>Windows PowerShell</strong>을 마우스 오른쪽 버튼으로 눌러 '관리자 권한으로 실행'을 선택합니다.
+- <strong>Mac 계정의 짧은 이름 찾기</strong>(SSH가 요구하는 사용자 이름): 그 Mac의 터미널에서 <code dir="ltr">{commands.whoami}</code>를 실행합니다. 긴 이름이 아니라 <code dir="ltr">alex</code> 같은 이름이 나옵니다.
+- <strong>명령의 빈칸 채우기:</strong> 꺾쇠괄호까지 포함해 빈칸 전체를 바꿉니다. 사용자 <code dir="ltr">alex</code>, 주소 <code dir="ltr">192.168.1.20</code>이면 <code dir="ltr">{commands.signIn}</code>은 <code dir="ltr">{commands.signInExample}</code>이 됩니다.
 
 ## Linux 서버에 연결하기
 
@@ -69,13 +78,190 @@ SSH로 이 컴퓨터에서 Linux 서버나 다른 컴퓨터의 {productName}을(
 
 1. 접속하려는 컴퓨터에서 {productName}의 <strong>설정 › 접근</strong>을 여세요.
 2. 거기서 <strong>시스템 설정 열기</strong>(macOS) 또는 <strong>설정 열기</strong>(Windows)를 누르고, 해당 항목에 나온 경로를 따라 <strong>원격 로그인</strong>(macOS) 또는 <strong>OpenSSH Server</strong>(Windows)를 켜서 이 컴퓨터가 SSH 로그인을 받게 하세요. 관리자 권한이 필요합니다. {productName}으로 돌아오면 해당 항목에 <strong>켬</strong>이라고 표시됩니다.
-3. <strong>원격 접근 허용</strong>을 켜고 <strong>허용</strong>을 눌러 확인한 다음, {productName}을(를) 계속 실행해 두세요. 종료하면 원격 접근이 멈춥니다.
-4. <strong>연결 정보 복사</strong>를 누르고, 이메일이나 메신저 등으로 다른 컴퓨터에 보내세요.
+3. <strong>원격 접근 허용</strong>을 켜고 <strong>허용</strong>을 눌러 확인한 다음, {productName}을(를) 계속 실행해 두세요. 종료하면 원격 접근이 멈춥니다. 호스트는 절전 상태가 되지 않게 하고, 온라인 상태에서 {productName}을 실행해 두세요. 절전 중에는 아무것도 닿지 않습니다.
+4. <strong>연결 정보 복사</strong>를 누르고, 이메일이나 메신저 등으로 다른 컴퓨터에 보내세요. 연결 정보는 호스트를 그 호스트가 있는 네트워크에서의 이름(Mac에서는 <code dir="ltr">.local</code>로 끝나는 이름)으로 가리키며, 같은 네트워크의 컴퓨터만 그 이름을 찾을 수 있습니다. 다른 네트워크에서 연결하려면 [다른 네트워크에서](#다른-네트워크에서)를 참고하세요.
 5. 작업할 컴퓨터에서 [Linux 서버에 연결하기](#linux-서버에-연결하기)의 2~5단계와 같이 호스트를 추가하되, 보낸 연결 정보를 붙여넣으세요. 호스트의 사용자 이름과 비밀번호로 로그인하세요.
 
 </Steps>
 
 별도의 창이 열리고 호스트의 프로젝트와 세션이 보이면 성공입니다.
+
+<span id="from-another-network"></span>
+
+## 다른 네트워크에서
+
+연결 정보는 호스트를 그 호스트가 있는 네트워크에서의 이름으로 가리키며, 그 이름은 같은 네트워크의 컴퓨터만 찾을 수 있습니다. 또한 집이나 사무실 네트워크는 보통 인터넷에서 닿지 않습니다. 그래서 다른 네트워크에서는 앱이 호스트의 SSH에 닿는 경로가 필요합니다. 아래 안내는 Mac 또는 Windows PC 두 대 사이에서 UU Remote를 쓰고, 이어서 Tailscale과 공개 주소를 소개합니다.
+
+### 따라 하기: 두 컴퓨터 사이의 UU Remote
+
+필요한 것:
+
+- 두 컴퓨터가 모두 Mac 또는 Windows PC이고, UU Remote가 설치되어 있으며(Windows는 4.21.0 이상, macOS는 4.32.0 이상) 같은 계정으로 로그인되어 있어야 합니다.
+- 호스트가 절전 상태가 아니고 온라인이며, 작업하는 컴퓨터의 UU Remote에서 <strong>내 기기</strong>(我的设备)에 보여야 합니다. UU Remote의 화면은 중국어이므로 한국어 이름 옆에 중국어 표시를 함께 적습니다.
+
+<Steps>
+
+1. 호스트에서 [다른 컴퓨터를 호스트로 사용하기](#다른-컴퓨터를-호스트로-사용하기)의 1~4단계를 합니다. SSH 로그인과 <strong>원격 접근 허용</strong>를 켜고 연결 정보를 복사합니다. 그다음 호스트는 절전 상태가 되지 않게 하고 {productName}을 실행해 둡니다.
+2. 작업하는 컴퓨터에서 [UU Remote](https://uuyc.163.com/)의 <strong>내 기기</strong>(我的设备)에서 호스트를 열고, <strong>더보기</strong>(更多)를 선택한 다음 <strong>포트 매핑</strong>(端口映射)을 선택해 매핑을 추가합니다. <strong>로컬 포트</strong>(本地端口)는 <code dir="ltr">{sshAccess.mappedPort}</code>, <strong>대상 주소</strong>(目标地址)는 <code dir="ltr">{tunnel.loopback}</code>, <strong>대상 포트</strong>(目标端口)는 <code dir="ltr">{sshAccess.port}</code>입니다. 매핑을 켜고 연결됨으로 표시될 때까지 기다립니다. 여기서 <code dir="ltr">{tunnel.loopback}</code>은 호스트 자신입니다. 이 컴퓨터에서 <code dir="ltr">{sshAccess.mappedPort}</code>가 이미 쓰이고 있으면 다른 포트를 고르고 4단계에서도 그 포트를 쓰세요. 브라우저 포트 <code dir="ltr">{commands.defaultPort}</code>는 절대 쓰지 마세요.
+3. 작업하는 컴퓨터에서 [Linux 서버에 연결하기](#linux-서버에-연결하기)의 2~3단계처럼 호스트를 추가합니다. <strong>원격 기기</strong>를 열고 <strong>원격 데몬 추가</strong>를 선택한 다음 연결 정보를 붙여 넣으세요.
+4. 저장하기 전에 <strong>호스트</strong>를 <code dir="ltr">{tunnel.loopback}</code>로, <strong>SSH 포트</strong>를 매핑의 로컬 포트(<code dir="ltr">{sshAccess.mappedPort}</code>)로 바꿉니다. 여기서 <code dir="ltr">{tunnel.loopback}</code>은 UU Remote가 기다리고 있는, 작업하는 컴퓨터 자신입니다. 사용자 이름은 그대로 두고, [Linux 서버에 연결하기](#linux-서버에-연결하기)의 5단계처럼 저장하고 연결하며 호스트 계정의 비밀번호로 로그인합니다. 연결해 있는 동안에는 매핑을 켜 둔 채로 두세요.
+
+</Steps>
+
+별도의 {productName} 창이 열리고 호스트의 프로젝트와 세션이 보이면 성공입니다.
+
+이것은 별도의 저장된 데몬으로 추가하고, 로컬 네트워크에서 쓰는 데몬은 건드리지 마세요. 키를 이미 추가한 저장된 데몬에서 다른 <strong>호스트</strong>, <strong>SSH 포트</strong>, <strong>사용자</strong>를 저장하면 앱이 먼저 이전 주소에서 키를 거둡니다. 다른 네트워크에서는 그 주소에 닿지 않아 호스트의 목록에 오래된 줄이 남습니다.
+
+### 다른 방법
+
+- <strong>Tailscale:</strong> 두 컴퓨터에 모두 설치하고 같은 계정으로 로그인한 뒤, Tailscale에서 둘 다 온라인으로 보이는지 확인하세요. 호스트를 별도의 저장된 원격 데몬으로 추가하고, <strong>호스트</strong>에는 호스트의 Tailscale 이름이나 <code dir="ltr">100.x.y.z</code> 주소(둘 다 Tailscale에 표시됨)를, <strong>SSH 포트</strong>에는 <code dir="ltr">{sshAccess.port}</code>를 입력하세요. SSH는 인터넷에 열리지 않습니다.
+
+브라우저 전용인 [Tailscale로 브라우저 연결](../browser-over-tailscale/)·[UU Remote로 브라우저 연결](../browser-over-uu-remote/) 안내와 달리, 이 방법들은 SSH 자체를 실어 나르므로 데스크톱 앱을 쓸 수 있습니다.
+
+### 고급: 공개 주소
+
+Tailscale도 UU Remote도 쓸 수 없을 때만 쓰세요. SSH가 인터넷 전체에 열리므로 순서를 정확히 지키세요. 공개 IP 주소는 인터넷에서 닿는 주소로, 인터넷 사업자가 줘야 합니다. 동적 DNS는 바뀌는 주소를 따라가는 이름입니다. Tailscale 같은 VPN은 대신 두 컴퓨터를 하나의 사설 네트워크에 넣습니다.
+
+<Steps>
+
+1. 호스트와 같은 네트워크에서, 작업하는 컴퓨터에 키 파일을 만듭니다. 기본값을 그대로 둡니다.
+
+   <Code code={sshAccess.keygen} lang="sh" />
+
+2. 같은 네트워크에서 그 공개 키를 호스트에 추가합니다. 호스트가 Mac이나 Linux이면 내 값으로 이 명령을 실행하세요([터미널, 사용자 이름, 주소](#터미널-사용자-이름-주소) 참고).
+
+   <Code code={sshAccess.copyId} lang="sh" />
+
+   호스트가 Windows이면 대신 <code dir="ltr">.pub</code> 파일의 한 줄을 직접 추가하세요(Mac이나 Linux 컴퓨터에서도 <code dir="ltr">ssh-copy-id</code>는 Windows에서 안 될 수 있습니다). 관리자 계정이면 <code dir="ltr">{sshAccess.authorizedKeysWindowsAdmin}</code>에(이 파일은 Administrators와 SYSTEM만 쓸 수 있어야 합니다), 그 밖의 계정이면 <code dir="ltr">{sshAccess.authorizedKeysWindowsUser}</code>에 추가합니다.
+
+3. 같은 네트워크에서 <strong>원격 기기</strong>에 호스트를 저장된 원격 데몬으로 추가하고, <strong>인증</strong>을 <strong>키 파일</strong>로, 개인 키를 <code dir="ltr">{sshAccess.keyFile}</code>로 지정합니다. 연결해서 비밀번호 없이 로그인되는지 확인하세요. 앱이 이 컴퓨터의 키를 추가할지 물으면 <strong>추가 안 함</strong>를 선택하세요. 여기서는 키 파일이 키를 대신합니다.
+4. [비밀번호 로그인 끄기](#비밀번호-로그인-끄기)처럼 호스트에서 비밀번호 로그인을 끄고 확인합니다.
+5. 문제가 생길 때를 대비해 호스트 자체를 조작할 수 있는지 확인해 두세요.
+6. 이제서야 공유기에서 어떤 포트를 호스트의 포트 <code dir="ltr">{sshAccess.port}</code>로 전달하도록 설정합니다.
+7. 그 저장된 원격 데몬에서 <strong>호스트</strong>를 공개 주소나 동적 DNS 이름으로, <strong>SSH 포트</strong>를 전달한 포트로 바꾸고 저장해 연결합니다. 이 데몬에는 앱 자체의 키가 없으므로 거둬 갈 것이 없습니다. 그래도 <strong>키 추가</strong>를 선택했다면, 아직 같은 네트워크에 있을 때 데몬 페이지에서 먼저 <strong>이 컴퓨터의 키</strong>를 끄고 <strong>끄고 제거</strong>로 확인하세요. <strong>인증</strong>이 다시 나타납니다. <strong>키 파일</strong>을 선택하고 키 파일 경로를 다시 입력한 뒤(저장되지 않습니다) 저장하고, 그다음에야 <strong>호스트</strong>를 바꾸세요.
+
+</Steps>
+
+<span id="turn-off-password-sign-in"></span>
+
+## 비밀번호 로그인 끄기
+
+SSH에 닿을 수 있는 사람은 누구나 계정 비밀번호를 시도할 수 있고, 짧은 비밀번호는 금방 추측됩니다. SSH가 인터넷 전체에 노출되는 것은 공개 주소를 쓸 때뿐이지만, 키가 어느 경우에나 더 안전하므로 비밀번호를 끄세요.
+
+시작하기 전에:
+
+- 문제가 생길 때를 대비해 호스트 자체(키보드와 화면)를 조작할 수 있거나 다른 접속 수단이 있는지 확인하세요. 끝낼 때까지 동작하는 세션은 열어 두세요.
+- 이 설정은 {productName}만이 아니라 호스트로 들어오는 모든 SSH 연결의 비밀번호 로그인을 끕니다.
+- 키 파일로 로그인하는 저장된 데몬이라면 키 파일만으로 충분합니다. 그 밖의 저장된 데몬이라면: <strong>원격 기기</strong>에서 저장된 데몬을 열어 <strong>이 컴퓨터의 키</strong>가 켜져 있는지 확인하세요(전에 <strong>추가 안 함</strong>를 선택했다면 켜세요). 그다음 연결을 끊고 다시 연결해서, 앱이 비밀번호를 묻지 않고 연결되는지 확인하세요.
+- 터미널의 <code dir="ltr">ssh</code>도 쓴다면, 먼저 그 컴퓨터 자신의 공개 키를 호스트의 <code dir="ltr">{commands.authorizedKeys}</code>에 추가하세요(호스트가 Windows이면 [고급: 공개 주소](#고급-공개-주소)의 두 파일 위치 참고). 앱의 키는 시스템의 자격 증명 저장소에 있어 터미널은 쓰지 않습니다.
+
+<Steps>
+
+1. 호스트에서 비밀번호를 끕니다. 명령은 하나씩 실행하세요.
+
+   <Tabs syncKey="host">
+   <TabItem label="macOS">
+   호스트에서 터미널을 엽니다.
+
+   1. 비밀번호를 끄는 파일을 씁니다.
+
+      <Code code={sshAccess.writeDropIn} lang="sh" />
+
+      명령은 쓴 두 줄을 그대로 출력합니다. 정상입니다. <code dir="ltr">No such file or directory</code>라고 나오면 시스템이 그 폴더를 쓰지 않는 것입니다. 여기서 멈추고 같은 두 줄을 <code dir="ltr">{sshAccess.sshdConfig}</code>의 맨 위에 넣은 뒤 확인을 이어 가세요.
+   2. 설정을 확인합니다. 아무것도 출력되지 않아야 합니다. 오류가 출력되면 여기서 멈추고, [되돌리기](#되돌리기)처럼 파일을 지운 뒤 더 진행하지 마세요. 대신 <code dir="ltr">{sshAccess.sshdConfig}</code>에 두 줄을 넣었다면 거기서 지우고, 위와 같이 SSH를 다시 시작하거나 다시 불러오세요.
+
+      <Code code={sshAccess.checkConfig} lang="sh" />
+
+      <code dir="ltr">{sshAccess.privilegeSeparation}</code>라고만 나오면(Ubuntu 22.10 이후) 설정 오류가 아닙니다. 먼저 <code dir="ltr">{sshAccess.mkdirRunSshd}</code>를 실행하고 다시 확인하세요.
+   3. SSH를 다시 시작합니다.
+
+      <Code code={sshAccess.restartMac} lang="sh" />
+   </TabItem>
+   <TabItem label="Windows">
+   호스트에서 PowerShell을 관리자 권한으로 엽니다.
+
+   1. 관리자 권한으로 연 편집기에서 <code dir="ltr">{sshAccess.windowsConfig}</code>를 열고, <code dir="ltr">Match</code>로 시작하는 줄이 있으면 그 위에 <code dir="ltr">{sshAccess.noPassword}</code> 줄을 추가합니다(기본 파일은 <code dir="ltr">Match Group administrators</code> 블록으로 끝나고, 그 아래에 쓴 줄은 그 그룹에만 적용됩니다). 저장합니다.
+   2. 설정을 확인합니다. 아무것도 출력되지 않아야 합니다. 오류가 출력되면 여기서 멈추고, 추가한 줄을 지운 뒤 더 진행하지 마세요.
+
+      <Code code={sshAccess.checkConfigWindows} lang="powershell" />
+   3. SSH 서버를 다시 시작합니다.
+
+      <Code code={sshAccess.restartWindows} lang="powershell" />
+   </TabItem>
+   <TabItem label="Linux">
+   호스트에서 터미널을 엽니다.
+
+   1. 비밀번호를 끄는 파일을 씁니다.
+
+      <Code code={sshAccess.writeDropIn} lang="sh" />
+
+      명령은 쓴 두 줄을 그대로 출력합니다. 정상입니다. <code dir="ltr">No such file or directory</code>라고 나오면 시스템이 그 폴더를 쓰지 않는 것입니다. 여기서 멈추고 같은 두 줄을 <code dir="ltr">{sshAccess.sshdConfig}</code>의 맨 위에 넣은 뒤 확인을 이어 가세요.
+   2. 설정을 확인합니다. 아무것도 출력되지 않아야 합니다. 오류가 출력되면 여기서 멈추고, [되돌리기](#되돌리기)처럼 파일을 지운 뒤 더 진행하지 마세요. 대신 <code dir="ltr">{sshAccess.sshdConfig}</code>에 두 줄을 넣었다면 거기서 지우고, 위와 같이 SSH를 다시 시작하거나 다시 불러오세요.
+
+      <Code code={sshAccess.checkConfig} lang="sh" />
+
+      <code dir="ltr">{sshAccess.privilegeSeparation}</code>라고만 나오면(Ubuntu 22.10 이후) 설정 오류가 아닙니다. 먼저 <code dir="ltr">{sshAccess.mkdirRunSshd}</code>를 실행하고 다시 확인하세요.
+   3. SSH 설정을 다시 불러옵니다. 서비스를 찾을 수 없다고 나오면, 사용 중인 배포판에서는 이름이 <code dir="ltr">sshd</code>입니다. 대신 <code dir="ltr">{sshAccess.reloadLinuxAlt}</code>를 실행하세요. 서비스가 활성 상태가 아니어서 다시 불러올 수 없다고 나오면(Ubuntu 22.10 이후에서는 SSH가 필요할 때 시작됩니다) 따로 할 일은 없습니다. 다음 연결에서 새 설정을 읽습니다.
+
+      <Code code={sshAccess.reloadLinux} lang="sh" />
+   </TabItem>
+   </Tabs>
+
+2. 비밀번호가 거부되는지 확인합니다. 작업하는 컴퓨터에서(UU Remote를 쓴다면 매핑을 켜 둔 채로) <code dir="ltr">{sshAccess.userPlaceholder}</code> 자리에 호스트 계정의 짧은 이름을, <code dir="ltr">{sshAccess.portPlaceholder}</code> 자리에 앱에 표시된 SSH 포트를 넣어 다음 명령을 실행합니다.
+
+   <Code code={sshAccess.checkPasswordOff} lang="sh" />
+
+   <code dir="ltr">{sshAccess.serverPlaceholder}</code>는 호스트의 주소로 바꿉니다. 앱의 <strong>호스트</strong>에 넣은 주소이며, UU Remote 예시에서는 <code dir="ltr">{tunnel.loopback}</code>입니다.
+
+   UU Remote 예시에서는 이렇게 됩니다.
+
+   <Code code={sshAccess.checkPasswordOffMapped} lang="sh" />
+
+   출력되는 내용:
+
+   - 비밀번호를 묻지 않고 <code dir="ltr">{sshAccess.permissionDenied}</code>: 통과입니다. 시스템에 따라 <code dir="ltr">{sshAccess.permissionDeniedLong}</code>처럼 뒤에 더 이어질 수 있습니다. 이것도 통과입니다.
+   - 비밀번호를 묻는 경우: 아직 비밀번호가 켜져 있습니다. 파일과 재시작을 확인하세요.
+   - 계속 연결할지 묻는 경우: 이 주소로는 처음 연결하는 것입니다. 내 호스트일 때만 <code dir="ltr">yes</code>라고 답하고 결과를 다시 읽으세요. 아직 통과가 아닙니다.
+   - 시간 초과 또는 <code dir="ltr">Connection refused</code>: 호스트에 닿지 않습니다(매핑이 꺼짐, 호스트가 절전 중, 포트 오류 등). 고친 뒤 다시 실행하세요. 아직 아무것도 확인되지 않았습니다.
+
+3. {productName}에서 같은 경로로 다시 연결해, 호스트의 프로젝트와 세션이 열리는지 확인합니다.
+
+</Steps>
+
+비밀번호를 끈 뒤에는 그 저장된 데몬의 <strong>호스트</strong>, <strong>SSH 포트</strong>, <strong>사용자</strong>를 바꾸지 마세요. 변경을 저장하면 앱이 이전 주소에서 그 키를 거두고, 그 뒤에는 키 파일을 쓰거나 호스트에서 비밀번호를 다시 켜야만 앱이 들어갈 수 있습니다.
+
+### 되돌리기
+
+호스트 자체에서 비밀번호를 다시 켭니다.
+
+<Tabs syncKey="host">
+<TabItem label="macOS">
+macOS에서는 터미널에서 다음을 실행합니다.
+
+<Code code={sshAccess.undoMac} lang="sh" />
+
+대신 <code dir="ltr">{sshAccess.sshdConfig}</code>에 두 줄을 넣었다면 위의 명령은 실행하지 말고, <code dir="ltr">{sshAccess.sshdConfig}</code>에서 그 줄을 지운 뒤 마지막 줄(다시 시작 또는 다시 불러오기)만 실행하세요.
+</TabItem>
+<TabItem label="Windows">
+Windows에서는 관리자 권한으로 연 편집기에서 <code dir="ltr">{sshAccess.windowsConfig}</code>에 추가한 줄을 지우고 다음을 실행합니다.
+
+<Code code={sshAccess.restartWindows} lang="powershell" />
+</TabItem>
+<TabItem label="Linux">
+Linux에서는 터미널에서 다음을 실행합니다.
+
+<Code code={sshAccess.undoLinux} lang="sh" />
+
+대신 <code dir="ltr">{sshAccess.sshdConfig}</code>에 두 줄을 넣었다면 위의 명령은 실행하지 말고, <code dir="ltr">{sshAccess.sshdConfig}</code>에서 그 줄을 지운 뒤 마지막 줄(다시 시작 또는 다시 불러오기)만 실행하세요.
+</TabItem>
+</Tabs>
+
+<details>
+<summary>파일 이름이 010-으로 시작하는 이유</summary>
+
+SSH는 각 설정에서 가장 먼저 읽은 값을 씁니다. 파일 이름을 <code dir="ltr">{sshAccess.dropInPrefix}</code>으로 시작하는 것은 시스템 자체 파일보다 먼저 읽히게 하려는 것입니다. macOS에는 <code dir="ltr">100-macos.conf</code>가 있고, Ubuntu 클라우드 이미지에는 <code dir="ltr">PasswordAuthentication yes</code>가 적혀 있을 수 있는 <code dir="ltr">50-cloud-init.conf</code>가 있습니다.
+
+</details>
 
 ## 브라우저에서 연결하기
 
@@ -90,7 +276,7 @@ SSH로 이 컴퓨터에서 Linux 서버나 다른 컴퓨터의 {productName}을(
 
      명령의 <code dir="ltr">{commands.server}</code>을(를) 서버 주소로 바꾸세요.
 2. 브라우저를 쓸 컴퓨터의 터미널(macOS) 또는 PowerShell(Windows)에서 SSH 명령을 실행하세요. 비밀번호를 물을 수 있고, 그 뒤에는 아무것도 표시되지 않는데 정상입니다. 작업하는 동안 창을 열어 두세요. 닫으면 브라우저 연결이 끊어집니다.
-3. <code dir="ltr">http://127.0.0.1:</code>로 시작하는 브라우저 주소를 브라우저에서 여세요.
+3. <code dir="ltr">http://{tunnel.loopback}:</code>로 시작하는 브라우저 주소를 브라우저에서 여세요.
 
 </Steps>
 
@@ -101,7 +287,8 @@ SSH 포워드로 {productName}에 접속할 수 있는 사람만 이 주소를 �
 ## 연결되지 않을 때
 
 - <strong>“서버에 연결할 수 없습니다”라고 나오거나, SSH 명령이 “Connection refused”라고 하거나 시간이 초과될 때:</strong> 호스트의 SSH 로그인이 꺼져 있거나 주소 또는 SSH 포트가 틀렸습니다. <strong>원격 로그인</strong> 또는 <strong>OpenSSH Server</strong>가 켜져 있는지, 위의 <code dir="ltr">ssh</code> 명령으로 로그인할 수 있는지 확인하세요.
-- <strong>“로그인할 수 없습니다”라고 나오거나 “Permission denied”일 때:</strong> 사용자 이름, 비밀번호 또는 키 파일이 틀렸습니다.
+- <strong>“호스트를 찾을 수 없습니다”라고 나오고 자세한 내용에 “failed to lookup address information” 또는 “nodename nor servname provided” 또는 “No such host is known. (os error 11001)”가 있을 때:</strong> 이 컴퓨터가 그 이름으로 호스트를 찾지 못한 것입니다. <code dir="ltr">.local</code>로 끝나는 이름은 같은 네트워크에서만 통합니다. [다른 네트워크에서](#다른-네트워크에서)처럼 경로를 마련한 다음 <strong>호스트</strong>와 <strong>SSH 포트</strong>를 그에 맞게 바꾸거나, 별도의 저장된 원격 데몬을 추가하세요.
+- <strong>“로그인할 수 없습니다”라고 나오거나 “Permission denied”가 나올 때:</strong> 사용자 이름, 비밀번호, 키 파일이 틀렸거나, 호스트에서 비밀번호 로그인이 꺼져 있거나, 이 컴퓨터의 키가 호스트에서 지워졌습니다.
 - <strong>“호스트 키가 일치하지 않습니다”라고 나올 때:</strong> 응답한 컴퓨터가 이전에 연결했던 컴퓨터가 아닙니다. 서버를 다시 설치한 뒤에 생기기도 하지만, 뭔가 잘못됐다는 뜻일 수도 있습니다. 이유를 알기 전에는 계속하지 마세요.
 - <strong>브라우저 페이지가 열리지 않을 때:</strong> SSH 창을 닫았거나 그 명령이 멈췄습니다. 다시 실행하고 페이지를 새로 고치세요.
 
@@ -111,6 +298,7 @@ SSH 포워드로 {productName}에 접속할 수 있는 사람만 이 주소를 �
 - <strong>어느 컴퓨터에 접속하는지 확인:</strong> 앱은 처음 연결에 성공할 때 호스트 키(그 컴퓨터의 SSH 신원)를 기억해 두고, 나중에 그 신원이 바뀌면 경고를 띄우고 연결을 차단합니다.
 - <strong>비밀번호를 저장하지 않음:</strong> 앱은 비밀번호를 저장하지 않습니다. 처음에 비밀번호나 내 키 파일로 로그인하고 나면, 앞으로 로그인할 때 쓸 이 컴퓨터 전용의 별도 SSH 키를 추가할지 묻고, <strong>키 추가</strong>를 선택한 경우에만 호스트에 추가합니다.
 - <strong>컴퓨터의 접속 권한 없애기:</strong> 그 컴퓨터에서 <strong>원격 기기</strong>에 있는 해당 데몬의 페이지에서 <strong>이 컴퓨터의 키</strong>를 끄거나 저장된 데몬을 제거하세요. 그러면 앱이 호스트의 허용된 SSH 키 목록에서 그 키를 지웁니다. 호스트에 연결하지 못하면 앱이 이를 알려 주며, 이때는 항목이 아직 남아 있을 수 있습니다. 호스트에서 그 목록(Linux와 macOS에서는 <code dir="ltr">{commands.authorizedKeys}</code>)에 있는 그 컴퓨터의 항목을 직접 지워도 됩니다. 그러면 그 키로는 다시 로그인할 수 없고, 이미 열린 연결은 끝날 때까지 유지됩니다.
+- <strong>밖에서 SSH에 닿는 경우:</strong> 로컬 네트워크 밖에서 SSH에 닿는다면 [비밀번호 로그인을 꺼서](#비밀번호-로그인-끄기) 키로만 로그인할 수 있게 하세요.
 
 ## 원격 창에서
 

@@ -11,19 +11,19 @@ import HostBrowserAddress from "../../../snippets/tr/host-browser-address.mdx";
 
 Bu kılavuz {productName} uygulamasını kendi bilgisayarınızdaki bir tarayıcıda açar. Bu, uzak masaüstünden daha net ve daha hızlı tepki verir ama daha çok adım gerektirir. Biraz gecikme ve bulanıklık sizi rahatsız etmiyorsa, ana makinede doğrudan çalışmak için UU Remote’un uzak masaüstünü kullanmanız yeterlidir.
 
-Bunun sizin için doğru yol olup olmadığından emin değil misiniz? [Bağlanma yolunu seçin](../choose-how-to-connect/) sayfasına bakın.
+Bunun sizin için doğru yol olup olmadığından emin değil misiniz? [Bağlanma yolunu seçin](../choose-how-to-connect/) sayfasına bakın. Bunun yerine masaüstü uygulamasını kullanmak için SSH’yi UU Remote üzerinden taşıyın (bunun için ana makinede SSH ile oturum açma açık olmalıdır): [SSH ile bağlanın](../remote-connections/) kılavuzundaki [Başka bir ağdan](../remote-connections/#başka-bir-ağdan) bölümüne bakın.
 
 <Aside type="caution">
 Bu adımlar henüz iki cihaz arasında sınanmadı. UU Remote’un kendi yardımını izlerler.
 </Aside>
 
-<strong>Bilgisayarınızdaki tarayıcı</strong> → <strong>bilgisayarınızdaki 127.0.0.1</strong> ⟷ UU Remote ⟷ <strong>ana makinedeki 127.0.0.1</strong> → <strong>{productName}</strong>
+<strong>Bilgisayarınızdaki tarayıcı</strong> → <strong>bilgisayarınızdaki {tunnel.loopback}</strong> ⟷ UU Remote ⟷ <strong>ana makinedeki {tunnel.loopback}</strong> → <strong>{productName}</strong>
 
 <details>
 <summary>Bu konuya yeni misiniz?</summary>
 
-- <strong>127.0.0.1 (loopback):</strong> her zaman “bu aynı bilgisayar” anlamına gelen bir adres.
-- <strong>Bağlantı noktası (port):</strong> bir bilgisayarda tek bir programı seçen, kapı numarası gibi bir sayı. <code dir="ltr">127.0.0.1:{commands.defaultPort}</code>, bu bilgisayardaki {commands.defaultPort} numaralı bağlantı noktasıdır.
+- <strong>{tunnel.loopback} (loopback):</strong> her zaman “bu aynı bilgisayar” anlamına gelen bir adres.
+- <strong>Bağlantı noktası (port):</strong> bir bilgisayarda tek bir programı seçen, kapı numarası gibi bir sayı. <code dir="ltr">{tunnel.loopback}:{commands.defaultPort}</code>, bu bilgisayardaki {commands.defaultPort} numaralı bağlantı noktasıdır.
 - <strong>Bağlantı noktası eşleme (端口映射):</strong> ana makinedeki bir bağlantı noktasını kendi bilgisayarınızda bir bağlantı noktası olarak gösteren bir UU Remote özelliği.
 - <strong>Terminal:</strong> komutları yazdığınız pencere: macOS’te Terminal, Windows’ta PowerShell.
 
@@ -46,7 +46,7 @@ UU Remote’un bağlantı noktası eşlemesi, ana makinedeki {productName} uygul
    <HostBrowserAddress />
 2. Ana makinenin <code dir="ltr">{tunnel.loopback}</code> adresinde, {productName} uygulamasına çıkan bir bağlantı noktası oluşturun. Bu bağlantı noktası, aşağıdaki adımlarda <strong>ana makine bağlantı noktasıdır</strong>.
 
-   Çalıştırılacak bir şey yok: {productName} tarayıcı bağlantı noktasını kendisi dinler, yalnızca <code dir="ltr">127.0.0.1</code> üzerinde. Ana makine bağlantı noktası, <strong>Ayarlar › Erişim</strong> bölümündeki <strong>Tarayıcı bağlantı noktası</strong> değeridir (değiştirmediyseniz {commands.defaultPort}).
+   Çalıştırılacak bir şey yok: {productName} tarayıcı bağlantı noktasını kendisi dinler, yalnızca <code dir="ltr">{tunnel.loopback}</code> üzerinde. Ana makine bağlantı noktası, <strong>Ayarlar › Erişim</strong> bölümündeki <strong>Tarayıcı bağlantı noktası</strong> değeridir (değiştirmediyseniz {commands.defaultPort}).
 
 </Steps>
 
@@ -60,26 +60,35 @@ UU Remote’un bağlantı noktası eşlemesi, ana makinedeki {productName} uygul
    | --- | --- |
    | Ad (名称) | {productName} |
    | Yerel bağlantı noktası (本地端口) | <code dir="ltr">{commands.defaultPort}</code> |
-   | Hedef adres (目标地址) | <code dir="ltr">127.0.0.1</code> |
+   | Hedef adres (目标地址) | <code dir="ltr">{tunnel.loopback}</code> |
    | Hedef bağlantı noktası (目标端口) | ana makine bağlantı noktası |
 
-   Kaydedin, etkinleştirin ve bağlı olarak görünene kadar bekleyin. {commands.defaultPort} bu bilgisayarda kullanılıyorsa başka bir yerel bağlantı noktası seçin ve tarayıcı adresinde de değiştirin.
-2. Eşlemeyi yalnızca bu bilgisayarın kullanabildiğini denetleyin. Bu bilgisayarda Terminal’i (macOS) veya PowerShell’i (Windows) açın ve şunu çalıştırın:
+   Kaydedip etkinleştirin ve bağlı görünene kadar bekleyin. <strong>Yerel bağlantı noktası</strong>, eşlemenin bu bilgisayarda kullandığı bağlantı noktasıdır: {commands.defaultPort} burada kullanılmıyorsa ana makine bağlantı noktası gibi {commands.defaultPort}, kullanılıyorsa boş başka bir bağlantı noktası. Açtığınız adres onunla değişir ve yalnızca bağlantı noktası kısmında:
+
+   | Ana makinenin tarayıcı bağlantı noktası | UU Remote yerel bağlantı noktası | Açılacak adres |
+   | --- | --- | --- |
+   | <code dir="ltr">{commands.defaultPort}</code> | <code dir="ltr">{commands.defaultPort}</code> | <code dir="ltr">http://{tunnel.loopback}:{commands.defaultPort}{tunnel.keyQuery}…</code> |
+   | <code dir="ltr">{commands.defaultPort}</code> | <code dir="ltr">{tunnel.exampleLocalPort}</code> | <code dir="ltr">{tunnel.mappedAddressExample}</code> |
+
+   Yalnızca <code dir="ltr">{tunnel.loopback}:</code> sonrasındaki sayıyı yerel bağlantı noktanızla değiştirin ve <code dir="ltr">{tunnel.keyQuery}</code> ile başlayan kısmı kopyaladığınız gibi bırakın.
+2. Eşlemeyi yalnızca bu bilgisayarın kullanabildiğini denetleyin. Bu bilgisayarda Terminal’i (macOS) ya da PowerShell’i (Windows) açın ve aşağıdaki komutu çalıştırın. Yerel bağlantı noktanız {commands.defaultPort} değilse <code dir="ltr">{tunnel.localPort}</code> yerine onu yazın.
 
    <Tabs syncKey="visitor">
    <TabItem label="macOS">
-   <Code code={tunnel.checkListener} lang="sh" />
+   <Code code={tunnel.checkListenerLocal} lang="sh" />
 
-   <code dir="ltr">127.0.0.1:{commands.defaultPort}</code> ve <code dir="ltr">LISTEN</code> içeren bir satır görmelisiniz.
+   <code dir="ltr">{tunnel.loopback}:{tunnel.localPort}</code> (kendi yerel bağlantı noktanızla) ve <code dir="ltr">LISTEN</code> içeren bir satır görmelisiniz.
    </TabItem>
    <TabItem label="Windows">
-   <Code code={tunnel.checkListenerWindows} lang="powershell" />
+   <Code code={tunnel.checkListenerLocalWindows} lang="powershell" />
 
-   <code dir="ltr">TCP</code> ile başlayan, sonra <code dir="ltr">127.0.0.1:{commands.defaultPort}</code> gelen ve <code dir="ltr">LISTENING</code> ile bir sayıyla biten bir satır görmelisiniz.
+   <code dir="ltr">TCP</code> ile başlayan, sonra <code dir="ltr">{tunnel.loopback}:{tunnel.localPort}</code> (kendi yerel bağlantı noktanızla) gelen ve <code dir="ltr">LISTENING</code> ile bir sayıyla biten bir satır görmelisiniz.
    </TabItem>
    </Tabs>
 
-   Onun yerine <code dir="ltr">*:{commands.defaultPort}</code> veya <code dir="ltr">0.0.0.0:{commands.defaultPort}</code> görürseniz eşlemeyi silin: ağınızdaki diğer cihazlar {productName} uygulamasına ulaşabilir.
+   Böyle bir satır çıkmazsa burada durun: eşleme çalışmıyor. UU Remote’ta etkin olduğunu, bağlı göründüğünü ve yerel bağlantı noktasının girdiğiniz olduğunu denetleyin.
+
+   Onun yerine <code dir="ltr">*:{tunnel.localPort}</code> ya da <code dir="ltr">0.0.0.0:{tunnel.localPort}</code> görüyorsanız eşlemeyi silin: ağınızdaki başka cihazlar {productName}’a ulaşabilir.
 3. Ana makinede kopyaladığınız tarayıcı adresini açın. <code dir="ltr">{tunnel.addressStart}</code> ile başlar.
 
 </Steps>
@@ -88,8 +97,8 @@ UU Remote’un bağlantı noktası eşlemesi, ana makinedeki {productName} uygul
 
 ## Çalışmazsa
 
-- <strong>Eşleme bağlı görünüyor ama sayfa yüklenmiyor:</strong> <strong>Tarayıcı erişimine izin ver</strong> kapalı veya {productName} ana makinede çalışmıyor.
-- <strong>Eşleme kaydedilmiyor veya bağlanmıyor:</strong> yerel bağlantı noktası bu bilgisayarda kullanılıyor olabilir. Başka birini seçin ve tarayıcı adresinde de değiştirin.
+- <strong>Eşleme bağlı görünüyor ama sayfa yüklenmiyor:</strong> şunları sırayla denetleyin. Eşlemenin <strong>Hedef bağlantı noktası</strong>, ana makinenin <strong>Ayarlar › Erişim</strong> içindeki <strong>Tarayıcı bağlantı noktası</strong>dır. {productName} ana makinede çalışıyor ve <strong>Tarayıcı erişimine izin ver</strong> açık. Kopyaladığınız adres ana makinenin kendi tarayıcısında açılıyor: orada da açılmıyorsa adresi yeniden kopyalayın.
+- <strong>Eşleme kaydedilmiyor veya bağlanmıyor:</strong> yerel bağlantı noktası bu bilgisayarda kullanılıyor olabilir. Başka birini seçin ve tarayıcı adresindeki bağlantı noktasını da değiştirin.
 - <strong>Sayfa reddediliyor veya boş:</strong> adresi <code dir="ltr">{tunnel.loopback}</code> üzerinden açtığınızı denetleyin.
 
 ## Kapatın
@@ -101,5 +110,5 @@ UU Remote’un bağlantı noktası eşlemesi, ana makinedeki {productName} uygul
 ## Güvenlik
 
 - <strong>Adres paroladır:</strong> anahtarı, ana makinedeki {productName} uygulamasının tam denetimini verir; her komutu çalıştırmak dahil. Siz yenileyene kadar geçerlidir. Tarayıcının geçmişinde ve yer imlerinde kalır, tarayıcı eşitlemesi açıksa diğer cihazlarınıza da eşitlenir.
-- <strong>Kimler ulaşabilir:</strong> ana makine bağlantı noktasına ulaşan ve anahtara sahip olan herkes. Ana makinede yalnızca <code dir="ltr">127.0.0.1</code> adresini dinler; UU Remote hesabınızı kullanarak ana makineye bağlantı noktası eşleyebilen herkes de ona ulaşabilir, bu yüzden o hesabı güvende tutun.
-- <strong>Yalnızca başka kimsenin oturum açmadığı bilgisayarlarda:</strong> ana makinedeki ya da bilgisayarınızdaki başka bir kullanıcı hesabı bu <code dir="ltr">127.0.0.1</code> bağlantı noktalarına bağlanabilir ve ana makinede {productName} çalışmıyorken ya da yeniden başlarken tarayıcı bağlantı noktasını, bilgisayarınızda eşleme çalışmıyorken eşlenen bağlantı noktasını alıp tarayıcınız yeniden bağlandığında anahtarı alabilir. [SSH ile bağlanma](../remote-connections/) yöntemi, tarayıcı erişimi kapalı bir Linux ana makinesinde ve masaüstü uygulamasıyla kullanılan bir Mac veya Windows ana makinesinde bu zayıflığa sahip değildir; masaüstü uygulamasını kullandığınızda kendi bilgisayarınızda da yoktur. Ancak tarayıcıda bilgisayarınızda bu zayıflık yine vardır, çünkü orada da SSH yönlendirmesi bir <code dir="ltr">127.0.0.1</code> bağlantı noktasını dinler.
+- <strong>Kimler ulaşabilir:</strong> ana makine bağlantı noktasına ulaşan ve anahtara sahip olan herkes. Ana makinede yalnızca <code dir="ltr">{tunnel.loopback}</code> adresini dinler; UU Remote hesabınızı kullanarak ana makineye bağlantı noktası eşleyebilen herkes de ona ulaşabilir, bu yüzden o hesabı güvende tutun.
+- <strong>Yalnızca başka kimsenin oturum açmadığı bilgisayarlarda:</strong> ana makinedeki ya da bilgisayarınızdaki başka bir kullanıcı hesabı bu <code dir="ltr">{tunnel.loopback}</code> bağlantı noktalarına bağlanabilir ve ana makinede {productName} çalışmıyorken ya da yeniden başlarken tarayıcı bağlantı noktasını, bilgisayarınızda eşleme çalışmıyorken eşlenen bağlantı noktasını alıp tarayıcınız yeniden bağlandığında anahtarı alabilir. [SSH ile bağlanma](../remote-connections/) yöntemi, tarayıcı erişimi kapalı bir Linux ana makinesinde ve masaüstü uygulamasıyla kullanılan bir Mac veya Windows ana makinesinde bu zayıflığa sahip değildir; masaüstü uygulamasını kullandığınızda kendi bilgisayarınızda da yoktur. Ancak tarayıcıda bilgisayarınızda bu zayıflık yine vardır, çünkü orada da SSH yönlendirmesi bir <code dir="ltr">{tunnel.loopback}</code> bağlantı noktasını dinler.

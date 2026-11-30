@@ -121,8 +121,9 @@ the page drops the form, asking first once anything in it was changed.
 
 With no remote daemon saved, the content area shows only the empty state, centred (see "The full panel" in
 `docs/product/empty-states.md`): a server glyph, the heading **No remote daemons yet**, as the page's heading, a line
-saying that a remote daemon is the daemon on another computer, reached over SSH, and **Add remote daemon** as its
-action.
+saying that a remote daemon is the daemon on another computer, reached over SSH, **Add remote daemon** as its
+action, and a button-styled link, **SSH connection guide**, to the documentation site's Connect over SSH guide (see
+"Links from the application" in `docs/product/documentation-site.md`).
 
 ## The form
 
@@ -131,7 +132,10 @@ The form holds the fields of a saved remote daemon, whose meaning and rules are 
 
 - **Connection**: Connection details, with its Paste button (see "Pasting connection details" below), then Name, then
   User, Host and SSH port in one row, which stacks where the content area is too narrow for it. The row mirrors under a
-  right-to-left language, as any row of controls does; the fields' text stays left to right.
+  right-to-left language, as any row of controls does; the fields' text stays left to right. Host's description says
+  that this computer must be able to reach it, and that where it cannot, an address from a VPN or a port mapping is
+  used, with the port under SSH port; it ends with a link, **Connecting from another network**, to the documentation
+  site's guide on it (see "Links from the application" in `docs/product/documentation-site.md`).
 - **Sign-in**: Authentication, a choice of Password or Key file, and the key file's path where Key file is chosen. For
   a device whose host has this computer's key added, a line in place of the choice says connections sign in with this
   computer's key, and that to use a password or a key file instead the key is turned off (see "This computer's key"
@@ -145,7 +149,7 @@ Under the cards are **Save** and **Revert** for a saved device, and **Save** and
 
 - **Save** is available whenever the form would save something other than what is saved, and is disabled only while
   nothing is changed or while a save is under way. Two inputs that save the same count as no change: text is saved
-  without the spaces around it, a blank name as the host, the port as a number, and a key file's path only where Key
+  without the spaces around it, a host in brackets without them, a blank name as the host, the port as a number, and a key file's path only where Key
   file is the way to sign in. A save that fails is an error alert titled that the remote daemon could not be saved, and
   leaves the form as it was. A save that changes the host, port or user of a device whose key is added takes the
   key back first, which may take seconds (see "Taking the key back" in `docs/product/remote-daemons.md`).
@@ -155,8 +159,8 @@ Under the cards are **Save** and **Revert** for a saved device, and **Save** and
   follows it again from then on. A field being edited is never overwritten.
 
 **What is wrong with a field is said under it** (see "Errors under a field" in `docs/product/error-alerts.md`) once the
-field was edited and then left, never merely because another control changed: a missing host or user, a port outside 1
-to 65535, a missing key file path while Key file is chosen, and text in Connection details that is not connection
+field was edited and then left, never merely because another control changed: a missing host or user, a host that ends
+in a port (saying to enter only the host there, the port going under SSH port), a port outside 1 to 65535, a missing key file path while Key file is chosen, and text in Connection details that is not connection
 details. Pressing Save while anything is wrong saves nothing, says what is wrong under every such field, and moves focus
 to the first of them.
 

@@ -9,21 +9,21 @@ import HostBrowserAddress from "../../../snippets/de/host-browser-address.mdx";
 
 Öffne {productName} in einem Browser auf einem anderen Computer über dein eigenes Tailscale-Netzwerk, ohne SSH und ohne Remote-Desktop. Der Host ist der Computer, auf dem {productName} läuft: ein Mac, ein Windows-PC oder ein Linux-Server, auf dem octoboardd läuft. Die SSH-Anmeldung (Entfernte Anmeldung unter macOS) kann ausgeschaltet bleiben.
 
-Du bist nicht sicher, ob das der richtige Weg für dich ist? Siehe [Verbindungsart wählen](../choose-how-to-connect/).
+Du bist nicht sicher, ob das der richtige Weg für dich ist? Siehe [Verbindungsart wählen](../choose-how-to-connect/). Willst du stattdessen die Desktop-App verwenden, leite SSH durch Tailscale (dafür muss die SSH-Anmeldung auf dem Host eingeschaltet sein): siehe [Aus einem anderen Netzwerk](../remote-connections/#aus-einem-anderen-netzwerk) unter [Über SSH verbinden](../remote-connections/).
 
 <Aside type="caution">
 Diese Schritte wurden noch nicht vollständig getestet. Sie folgen der Dokumentation von Tailscale Serve und den eigenen Prüfungen von {productName}. Die Relay-Programme wurden auf einem einzelnen Computer ausprobiert, einschließlich der Live-Verbindung des Browsers; Tailscale Serve zwischen zwei Geräten und die Weiterleitung unter Windows wurden noch nicht ausprobiert.
 </Aside>
 
-<strong>Browser auf deinem Computer</strong> → <strong>Relay auf deinem Computer (127.0.0.1)</strong> ⟷ Tailscale ⟷ <strong>Browser-Port auf dem Host (127.0.0.1)</strong> → <strong>{productName}</strong>
+<strong>Browser auf deinem Computer</strong> → <strong>Relay auf deinem Computer ({tunnel.loopback})</strong> ⟷ Tailscale ⟷ <strong>Browser-Port auf dem Host ({tunnel.loopback})</strong> → <strong>{productName}</strong>
 
 <details>
 <summary>Neu hier?</summary>
 
 - <strong>Tailscale:</strong> ein Dienst, der deine Geräte über das Internet zu einem privaten Netzwerk verbindet, egal wo sie stehen. Du meldest dich dort mit deinem eigenen Konto an.
 - <strong>Tailnet:</strong> dein Tailscale-Netzwerk: die Geräte, die bei deinem Tailscale-Konto angemeldet sind.
-- <strong>127.0.0.1 (Loopback):</strong> eine Adresse, die immer „genau dieser Computer“ bedeutet.
-- <strong>Port:</strong> eine Zahl, die ein Programm auf einem Computer auswählt, wie eine Türnummer. <code dir="ltr">127.0.0.1:{commands.defaultPort}</code> ist Port {commands.defaultPort} auf diesem Computer.
+- <strong>{tunnel.loopback} (Loopback):</strong> eine Adresse, die immer „genau dieser Computer“ bedeutet.
+- <strong>Port:</strong> eine Zahl, die ein Programm auf einem Computer auswählt, wie eine Türnummer. <code dir="ltr">{tunnel.loopback}:{commands.defaultPort}</code> ist Port {commands.defaultPort} auf diesem Computer.
 - <strong>socat:</strong> ein kleines, kostenloses Programm, das eine Verbindung von einem Ort an einen anderen weitergibt. Hier ist es das Relay.
 - <strong>Tailscale Serve:</strong> ein Tailscale-Befehl, der einen Port nur für dein Tailnet freigibt. Sein Verwandter, Tailscale Funnel, würde ihn für das gesamte Internet freigeben; verwende ihn hier niemals.
 - <strong>Terminal:</strong> das Fenster, in das du Befehle eingibst: Terminal unter macOS, PowerShell unter Windows.
@@ -36,141 +36,228 @@ Aus Sicherheitsgründen nimmt {productName} nur einen Browser an, der es unter <
 
 ## Bevor du anfängst
 
-- <strong>Tailscale auf beiden Computern,</strong> angemeldet im selben Tailnet. Verwende ein Tailnet, das nur deine eigenen Geräte enthält: Jedes Gerät, das es zum Host durchlässt, kann den freigegebenen Port erreichen.
-- <strong>socat auf jedem Mac oder Linux-Computer, von dem aus du im Browser arbeitest.</strong> Ein Host braucht es nie, und ein Windows-Computer, von dem aus du im Browser arbeitest, auch nicht.
+- <strong>Tailscale ist auf beiden Computern installiert und beim selben Konto angemeldet.</strong> Computer, die bei einem Konto angemeldet sind, teilen ein Tailnet: das private Netzwerk deines Kontos, das nur diese Geräte nutzen können. Verwende ein Tailnet, das nur deine eigenen Geräte enthält: Jedes Gerät, das es zum Host durchlässt, kann den freigegebenen Port erreichen.
+- <strong>Beide Computer sind online und sehen sich gegenseitig.</strong> Öffne in der Tailscale-App auf jedem Computer die Geräteliste (das Symbol in der Menüleiste auf dem Mac, das Symbol im Infobereich unter Windows). Der andere Computer sollte dort als verbunden aufgeführt sein. Fehlt er oder ist er offline, behebe das zuerst: Nichts weiter unten funktioniert, bevor beide Computer sich sehen.
+- <strong>Das Terminal ist auf beiden Computern geöffnet.</strong> Du gibst ein paar Befehle ein. Bis zu zwei Fenster bleiben geöffnet, während du arbeitest: Tailscale Serve auf dem Host und das Relay auf deinem Computer.
 
-  <Tabs>
-  <TabItem label="macOS">
-  Installiere zuerst [Homebrew](https://brew.sh/), falls du es nicht hast (macOS bringt kein Werkzeug mit, das diese Aufgabe erledigen kann), und führe dann dies im Terminal aus:
+## Schnellstart: zwei Macs
 
-  <Code code={tunnel.installSocatMac} lang="sh" />
-  </TabItem>
-  <TabItem label="Windows">
-  Es ist nichts zu installieren: Ein Windows-Computer, von dem aus du im Browser arbeitest, verwendet stattdessen einen eingebauten Befehl.
-  </TabItem>
-  <TabItem label="Linux">
-  <Code code={tunnel.installSocatLinux} lang="sh" />
-
-  Verwende den Paketmanager deiner Distribution (<code dir="ltr">dnf</code>, <code dir="ltr">pacman</code> und so weiter), wenn es nicht <code dir="ltr">apt</code> ist.
-  </TabItem>
-  </Tabs>
-- <strong>Bis zu zwei geöffnete Fenster</strong>, während du arbeitest: Tailscale Serve auf dem Host und das Relay auf deinem Computer (außer unter Windows).
-
-## Auf dem Host
+Das ist der Standardweg: Der Host und der Computer, von dem aus du im Browser arbeitest, sind beide Macs. Der Browser-Port des Hosts ist {commands.defaultPort}, und Port {commands.defaultPort} muss auf dem Computer, von dem aus du im Browser arbeitest, frei sein. Für einen Windows-PC, einen Linux-Server oder einen anderen Port siehe [Weitere Konfigurationen](#weitere-konfigurationen).
 
 <Steps>
 
-1. Besorge dir die Browser-Adresse, die den Schlüssel trägt, mit dem sich der Browser anmeldet.
+1. <strong>Auf dem Computer, von dem aus du im Browser arbeitest:</strong> Installiere einmalig socat, das kleine Programm, das als Relay dient. Installiere zuerst [Homebrew](https://brew.sh/), falls du es nicht hast (macOS bringt kein Werkzeug mit, das diese Aufgabe erledigen kann), und führe dann dies im Terminal aus:
 
-   <Tabs syncKey="host">
-   <TabItem label="macOS">
+   <Code code={tunnel.installSocatMac} lang="sh" />
+2. <strong>Auf dem Host:</strong> Besorge dir die Browser-Adresse, die den Schlüssel trägt, mit dem sich der Browser anmeldet.
+
    <HostBrowserAddress />
-   </TabItem>
-   <TabItem label="Windows">
-   <HostBrowserAddress />
-   </TabItem>
-   <TabItem label="Linux">
-   Führe diese beiden Befehle als der Benutzer aus, als der octoboardd läuft. Der erste öffnet den Browser-Port, ausschließlich auf <code dir="ltr">127.0.0.1</code> (mit <code dir="ltr">--port</code> und einer Zahl wählst du einen anderen Port); der zweite gibt die Adresse aus. Kopiere die ausgegebene Adresse, die mit <code dir="ltr">{tunnel.addressStart}</code> beginnt, und ignoriere den SSH-Befehl, den er danach ausgibt.
 
-   <Code code={commands.browserOn} lang="sh" />
+   Der <strong>Browser-Port</strong> ist im Rest dieser Anleitung der <strong>Host-Port</strong>: {commands.defaultPort}, sofern du ihn nicht geändert hast.
+3. <strong>Auf dem Host:</strong> Gib den Browser-Port mit Tailscale Serve für dein Tailnet frei. Verwende niemals Tailscale Funnel, das ihn im öffentlichen Internet bereitstellen würde. Wähle den Tab für dein Tailscale: Die App aus dem App Store hat ihren Befehl im Inneren der App, daher beginnen ihre Befehle mit dem vollen Pfad.
 
-   <Code code={commands.address} lang="sh" />
-   </TabItem>
-   </Tabs>
-2. Notiere den Port, auf dem {productName} auf dem Host an <code dir="ltr">{tunnel.loopback}</code> lauscht. Dieser Port ist der <strong>Host-Port</strong> in den folgenden Schritten.
+   <Tabs syncKey="tailscale-app">
+   <TabItem label="Eigenständige App">
+   Bei der eigenständigen App (von der Website von Tailscale) installiere ihren Befehl zuerst in ihren Einstellungen unter „CLI integration“. Führe dann dies im Terminal aus und lass das Fenster geöffnet:
 
-   <Tabs syncKey="host">
-   <TabItem label="macOS">
-   Es ist nichts auszuführen: {productName} selbst lauscht auf dem Browser-Port, ausschließlich auf <code dir="ltr">127.0.0.1</code>. Der Host-Port ist der <strong>Browser-Port</strong> ({commands.defaultPort}, sofern du ihn nicht geändert hast).
-   </TabItem>
-   <TabItem label="Windows">
-   Es ist nichts auszuführen: {productName} selbst lauscht auf dem Browser-Port, ausschließlich auf <code dir="ltr">127.0.0.1</code>. Der Host-Port ist der <strong>Browser-Port</strong> ({commands.defaultPort}, sofern du ihn nicht geändert hast).
-   </TabItem>
-   <TabItem label="Linux">
-   Es ist nichts weiter auszuführen: octoboardd lauscht selbst auf dem Browser-Port, ausschließlich auf <code dir="ltr">127.0.0.1</code>. Der Host-Port ist <code dir="ltr">{commands.defaultPort}</code> oder die Zahl, die du mit <code dir="ltr">--port</code> angegeben hast.
-   </TabItem>
-   </Tabs>
-3. Gib den Host-Port mit Tailscale Serve für dein Tailnet frei und lass das Fenster geöffnet. Verwende niemals Tailscale Funnel, das ihn im öffentlichen Internet bereitstellen würde.
-
-   <Tabs syncKey="host">
-   <TabItem label="macOS">
    <Code code={tunnel.serveBrowserPort} lang="sh" />
-
-   Wenn du die Tailscale-App aus dem App Store hast, führe den Befehl als <code dir="ltr">{tunnel.macCli}</code> anstelle von <code dir="ltr">tailscale</code> aus. Bei der eigenständigen App installiere den Befehl zuerst in ihren Einstellungen unter „CLI integration“.
-
-   Verwende deinen Port, wenn du den <strong>Browser-Port</strong> geändert hast.
    </TabItem>
-   <TabItem label="Windows">
-   In PowerShell oder in der Eingabeaufforderung:
+   <TabItem label="App-Store-App">
+   Der eigene Befehl der App ist <code dir="ltr">{tunnel.macCli}</code> und steht anstelle von <code dir="ltr">tailscale</code>. Führe dies im Terminal aus und lass das Fenster geöffnet:
 
-   <Code code={tunnel.serveBrowserPort} lang="powershell" />
-
-   Verwende deinen Port, wenn du den <strong>Browser-Port</strong> geändert hast.
+   <Code code={tunnel.serveBrowserPortMac} lang="sh" />
    </TabItem>
-   <TabItem label="Linux">
-   <Code code={tunnel.serveBrowserPort} lang="sh" />
+   </Tabs>
+4. <strong>Auf dem Host:</strong> Prüfe, ob der Port freigegeben ist. Führe in einem zweiten Terminal-Fenster dies aus (bei der App-Store-App mit dem vollen Pfad):
 
-   Wenn Tailscale meldet, dass dir die Berechtigung fehlt, erlaube deinem Benutzer einmalig die Verwaltung mit <code dir="ltr">{tunnel.linuxOperator}</code> oder führe den Befehl mit <code dir="ltr">sudo</code> aus.
+   <Tabs syncKey="tailscale-app">
+   <TabItem label="Eigenständige App">
+   <Code code={tunnel.serveStatus} lang="sh" />
+   </TabItem>
+   <TabItem label="App-Store-App">
+   <Code code={tunnel.serveStatusMac} lang="sh" />
    </TabItem>
    </Tabs>
 
-   Zur Kontrolle führe in einem anderen Fenster <code dir="ltr">{tunnel.serveStatus}</code> aus: Es sollte den Host-Port auflisten.
+   Es sollte den Host-Port auflisten, etwa so (der genaue Wortlaut hängt von der Tailscale-Version ab):
 
-</Steps>
-
-## Auf dem Computer, von dem aus du im Browser arbeitest
-
-<Steps>
-
-1. Suche den Host in der Tailscale-App auf diesem Computer und notiere seinen Namen (wie <code dir="ltr">my-mac</code>) oder seine Adresse (eine Zahl wie <code dir="ltr">100.x.y.z</code>).
-2. Starte das Relay auf diesem Computer, das den Host hier unter <code dir="ltr">{tunnel.loopback}:{commands.defaultPort}</code> erscheinen lässt. Wenn Port {commands.defaultPort} auf diesem Computer bereits belegt ist, wähle einen anderen Port und ändere ihn auch in der Browser-Adresse.
-
-   <Tabs syncKey="visitor">
-   <TabItem label="macOS oder Linux">
-   Ersetze im folgenden Befehl <code dir="ltr">{tunnel.host}</code> durch den Namen oder die Adresse des Hosts und <code dir="ltr">{tunnel.hostPort}</code> durch den Host-Port.
-
-   <Code code={tunnel.visitorForward} lang="sh" />
-
-   Zum Beispiel für einen Mac-Host namens <code dir="ltr">my-mac</code>:
+   <Code code={tunnel.serveStatusExample} lang="text" />
+5. <strong>Auf dem Computer, von dem aus du im Browser arbeitest:</strong> Suche den Host in der Tailscale-App und notiere seinen Namen (wie <code dir="ltr">my-mac</code>). Ersetze im folgenden Befehl <code dir="ltr">my-mac</code> durch diesen Namen, führe ihn dann im Terminal aus und lass das Fenster geöffnet. Solange es funktioniert, gibt er nichts aus.
 
    <Code code={tunnel.visitorForwardExample} lang="sh" />
+6. <strong>Auf dem Computer, von dem aus du im Browser arbeitest:</strong> Prüfe, ob das Relay lauscht. Führe in einem zweiten Terminal-Fenster aus:
 
-   Führe ihn im Terminal aus und lass das Fenster geöffnet.
-   </TabItem>
-   <TabItem label="Windows">
-   Öffne PowerShell als Administrator. Ersetze im folgenden Befehl <code dir="ltr">{tunnel.hostIp}</code> durch die <code dir="ltr">100.x.y.z</code>-Adresse des Hosts (dieser Befehl braucht die Zahl; ein Name funktioniert nicht) und <code dir="ltr">{tunnel.hostPort}</code> durch den Host-Port.
+   <Code code={tunnel.checkListener} lang="sh" />
 
-   <Code code={tunnel.visitorForwardWindows} lang="powershell" />
+   Du solltest eine Zeile wie diese sehen, mit <code dir="ltr">{tunnel.loopback}:{commands.defaultPort}</code> und <code dir="ltr">LISTEN</code>:
 
-   Diese Weiterleitung bleibt bestehen, auch über Neustarts hinweg, bis du sie löschst (siehe unten), daher gibt es kein Fenster, das geöffnet bleiben muss. Sie braucht den Dienst „IP-Hilfsdienst“ (IP Helper), der standardmäßig läuft.
-   </TabItem>
-   </Tabs>
-3. Öffne die Browser-Adresse, die du auf dem Host kopiert hast. Sie beginnt mit <code dir="ltr">{tunnel.addressStart}</code>.
+   <Code code={tunnel.checkListenerExample} lang="text" />
+
+   Erscheint keine solche Zeile, höre hier auf: Das Relay läuft nicht. Lies die Meldung in seinem Fenster und siehe [Wenn es nicht funktioniert](#wenn-es-nicht-funktioniert).
+7. Öffne die Browser-Adresse, die du auf dem Host kopiert hast. Sie beginnt mit <code dir="ltr">{tunnel.addressStart}</code>.
 
 </Steps>
 
 Es hat geklappt, wenn sich {productName} im Browser-Tab öffnet, ohne dass du dich anmelden musst.
 
+### Freigabe beenden
+
+<Steps>
+
+1. Drücke auf dem Computer, von dem aus du im Browser gearbeitet hast, <kbd>Strg</kbd>+<kbd>C</kbd> im Fenster des Relays.
+2. Drücke auf dem Host <kbd>Strg</kbd>+<kbd>C</kbd> im Fenster von Tailscale Serve.
+3. Prüfe auf dem Host, dass nichts mehr freigegeben ist:
+
+   <Tabs syncKey="tailscale-app">
+   <TabItem label="Eigenständige App">
+   <Code code={tunnel.serveStatus} lang="sh" />
+
+   Wird der Port noch aufgelistet, entferne ihn mit:
+
+   <Code code={tunnel.serveBrowserPortOff} lang="sh" />
+   </TabItem>
+   <TabItem label="App-Store-App">
+   <Code code={tunnel.serveStatusMac} lang="sh" />
+
+   Wird der Port noch aufgelistet, entferne ihn mit:
+
+   <Code code={tunnel.serveBrowserPortOffMac} lang="sh" />
+   </TabItem>
+   </Tabs>
+4. Schalte auf dem Host <strong>Browserzugriff erlauben</strong> in <strong>Einstellungen › Zugriff</strong> aus, wenn du ihn nicht mehr brauchst. Das schließt den Browser-Port und trennt jede Seite, die mit dem Schlüssel geöffnet wurde.
+
+</Steps>
+
+## Weitere Konfigurationen
+
+Die Schritte des Schnellstarts gelten für jede Konfiguration, außer wo unten etwas anderes steht.
+
+### Ein Windows- oder Linux-Host
+
+<Tabs syncKey="host">
+<TabItem label="Windows">
+Besorge die Adresse und den Host-Port wie in Schritt 2 des Schnellstarts, gib dann den Port in PowerShell oder in der Eingabeaufforderung frei und lass das Fenster geöffnet:
+
+<Code code={tunnel.serveBrowserPort} lang="powershell" />
+
+Prüfe es in einem anderen Fenster mit <code dir="ltr">{tunnel.serveStatus}</code>.
+</TabItem>
+<TabItem label="Linux">
+Führe diese beiden Befehle als der Benutzer aus, als der octoboardd läuft. Der erste öffnet den Browser-Port, ausschließlich auf <code dir="ltr">{tunnel.loopback}</code> (mit <code dir="ltr">{tunnel.portOption}</code> und einer Zahl wählst du einen anderen Port); der zweite gibt die Adresse aus. Kopiere die ausgegebene Adresse, die mit <code dir="ltr">{tunnel.addressStart}</code> beginnt, und ignoriere den SSH-Befehl, den er danach ausgibt.
+
+<Code code={commands.browserOn} lang="sh" />
+
+<Code code={commands.address} lang="sh" />
+
+Der Host-Port ist <code dir="ltr">{commands.defaultPort}</code> oder die Zahl, die du mit <code dir="ltr">{tunnel.portOption}</code> angegeben hast. Gib ihn frei und lass das Fenster geöffnet:
+
+<Code code={tunnel.serveBrowserPort} lang="sh" />
+
+Wenn Tailscale meldet, dass dir die Berechtigung fehlt, erlaube deinem Benutzer einmalig die Verwaltung mit <code dir="ltr">{tunnel.linuxOperator}</code> oder führe den Befehl mit <code dir="ltr">sudo</code> aus. Prüfe es in einem anderen Fenster mit <code dir="ltr">{tunnel.serveStatus}</code>.
+</TabItem>
+</Tabs>
+
+### Ein Windows- oder Linux-Computer, von dem aus du im Browser arbeitest
+
+<Tabs syncKey="visitor">
+<TabItem label="Windows">
+Es ist nichts zu installieren: Windows verwendet statt socat einen eingebauten Befehl. Suche den Host in der Tailscale-App auf diesem Computer und notiere seine <code dir="ltr">100.x.y.z</code>-Adresse. Öffne PowerShell als Administrator. Ersetze im folgenden Befehl <code dir="ltr">{tunnel.hostIp}</code> durch diese Adresse (dieser Befehl braucht die Zahl; ein Name funktioniert nicht) und <code dir="ltr">{tunnel.hostPort}</code> durch den Host-Port.
+
+<Code code={tunnel.visitorForwardWindows} lang="powershell" />
+
+Diese Weiterleitung bleibt bestehen, auch über Neustarts hinweg, bis du sie löschst, daher gibt es kein Fenster, das geöffnet bleiben muss. Sie braucht den Dienst „IP-Hilfsdienst“ (IP Helper), der standardmäßig läuft. Prüfe sie wie in Schritt 6 des Schnellstarts, aber mit diesem Befehl:
+
+<Code code={tunnel.checkListenerWindows} lang="powershell" />
+
+Du solltest eine Zeile sehen, die mit <code dir="ltr">TCP</code> beginnt, dann <code dir="ltr">{tunnel.loopback}:{commands.defaultPort}</code> zeigt und mit <code dir="ltr">LISTENING</code> und einer Zahl endet. Zum Beenden lösche die Weiterleitung in PowerShell, als Administrator ausgeführt:
+
+<Code code={tunnel.visitorForwardWindowsOff} lang="powershell" />
+</TabItem>
+<TabItem label="Linux">
+Installiere socat:
+
+<Code code={tunnel.installSocatLinux} lang="sh" />
+
+Verwende den Paketmanager deiner Distribution (<code dir="ltr">dnf</code>, <code dir="ltr">pacman</code> und so weiter), wenn es nicht <code dir="ltr">apt</code> ist. Starte dann das Relay wie in Schritt 5 des Schnellstarts. Ersetze im folgenden Befehl <code dir="ltr">{tunnel.host}</code> durch den Namen des Hosts oder seine <code dir="ltr">100.x.y.z</code>-Adresse und <code dir="ltr">{tunnel.hostPort}</code> durch den Host-Port. Lass das Fenster geöffnet.
+
+<Code code={tunnel.visitorForward} lang="sh" />
+
+Prüfe und beende es wie auf einem Mac.
+</TabItem>
+</Tabs>
+
+### Ein anderer Port
+
+Zwei Ports können vom Standard abweichen. Der <strong>Host-Port</strong> ist der <strong>Browser-Port</strong> des Hosts ({commands.defaultPort}, sofern du ihn nicht geändert hast). Der <strong>lokale Port</strong> ist der Port, den das Relay oder die Weiterleitung auf deinem Computer verwendet: dieselbe Zahl wie der Host-Port, außer er ist auf deinem Computer belegt; dann wähle einen beliebigen freien Port, etwa <code dir="ltr">{tunnel.exampleLocalPort}</code>. Wo welcher Port hingehört:
+
+| Wo | Welcher Teil | Verwende |
+| --- | --- | --- |
+| Tailscale-Serve-Befehl auf dem Host | beide Zahlen: nach <code dir="ltr">--tcp=</code> und nach <code dir="ltr">tcp://{tunnel.loopback}:</code> | den Host-Port |
+| Befehl, der die Freigabe entfernt, auf dem Host | die Zahl nach <code dir="ltr">--tcp=</code> | den Host-Port |
+| Relay (macOS oder Linux) | die Zahl nach <code dir="ltr">TCP-LISTEN:</code> | den lokalen Port |
+| Relay (macOS oder Linux) | die Zahl nach dem Namen des Hosts und <code dir="ltr">:</code> | den Host-Port |
+| Weiterleitung unter Windows | <code dir="ltr">listenport</code> | den lokalen Port |
+| Weiterleitung unter Windows | <code dir="ltr">connectport</code> | den Host-Port |
+| Befehl, der die Weiterleitung unter Windows löscht | <code dir="ltr">listenport</code> | den lokalen Port |
+| Browser-Adresse | die Zahl nach <code dir="ltr">{tunnel.loopback}:</code> | den lokalen Port |
+| Prüfung, ob das Relay oder die Weiterleitung lauscht | die Zahl nach <code dir="ltr">:</code> | den lokalen Port |
+
+Nur der Port in der Browser-Adresse ändert sich: Behalte alles ab <code dir="ltr">{tunnel.keyQuery}</code> so bei, wie du es kopiert hast. Die Befehle mit jedem Port als Platzhalter:
+
+<Tabs syncKey="tailscale-app">
+<TabItem label="Eigenständige App">
+Gib auf dem Host den Host-Port frei und entferne ihn später wieder:
+
+<Code code={tunnel.serveBrowserPortAny} lang="sh" />
+
+<Code code={tunnel.serveBrowserPortOffAny} lang="sh" />
+</TabItem>
+<TabItem label="App-Store-App">
+Gib auf dem Host den Host-Port frei und entferne ihn später wieder:
+
+<Code code={tunnel.serveBrowserPortAnyMac} lang="sh" />
+
+<Code code={tunnel.serveBrowserPortOffAnyMac} lang="sh" />
+</TabItem>
+</Tabs>
+
+<Tabs syncKey="visitor">
+<TabItem label="macOS oder Linux">
+Starte auf dem Computer, von dem aus du im Browser arbeitest, das Relay und prüfe es:
+
+<Code code={tunnel.visitorForwardAny} lang="sh" />
+
+<Code code={tunnel.checkListenerLocal} lang="sh" />
+</TabItem>
+<TabItem label="Windows">
+Lege auf dem Computer, von dem aus du im Browser arbeitest, die Weiterleitung an, prüfe sie und lösche sie (PowerShell als Administrator):
+
+<Code code={tunnel.visitorForwardWindowsAny} lang="powershell" />
+
+<Code code={tunnel.checkListenerLocalWindows} lang="powershell" />
+
+<Code code={tunnel.visitorForwardWindowsOffAny} lang="powershell" />
+</TabItem>
+</Tabs>
+
+Zum Beispiel öffnest du bei dem Host-Port <code dir="ltr">{commands.defaultPort}</code> und dem lokalen Port <code dir="ltr">{tunnel.exampleLocalPort}</code> die Adresse <code dir="ltr">{tunnel.mappedAddressExample}</code>.
+
 ## Wenn es nicht funktioniert
 
-- <strong>Die Seite lädt nicht:</strong> Eines der Fenster wurde geschlossen oder sein Befehl beendet. Prüfe, ob das Relay auf deinem Computer und Tailscale Serve noch laufen und ob <code dir="ltr">{tunnel.serveStatus}</code> auf dem Host den Host-Port auflistet.
-- <strong>socat meldet „Address already in use“:</strong> Dieser Port ist auf diesem Computer belegt. Wähle einen anderen Port; auf deinem Computer ändere ihn auch in der Browser-Adresse.
+- <strong>Die Seite lädt nicht:</strong> Eines der Fenster wurde geschlossen oder sein Befehl beendet. Prüfe, ob das Relay auf deinem Computer und Tailscale Serve noch laufen und ob der Serve-Status auf dem Host den Host-Port auflistet.
+- <strong>socat meldet „Address already in use“:</strong> Dieser Port ist auf diesem Computer belegt. Wähle einen anderen lokalen Port und ändere ihn auch in der Browser-Adresse (siehe [Ein anderer Port](#ein-anderer-port)).
 - <strong>Die Seite wird abgelehnt oder bleibt leer:</strong> Prüfe, ob du die Adresse unter <code dir="ltr">{tunnel.loopback}</code> geöffnet hast und nicht über den Tailscale-Namen des Hosts oder seine <code dir="ltr">100.x.y.z</code>-Adresse.
 - <strong>Das Relay auf deinem Computer gibt „Connection refused“ aus, oder die Seite wird abgelehnt, wenn du sie öffnest:</strong> <strong>Browserzugriff erlauben</strong> ist ausgeschaltet, ein anderes Programm belegt den Browser-Port (die Einstellungen sagen es), oder {productName} läuft auf dem Host nicht (unter Linux läuft octoboardd nicht oder <code dir="ltr">{commands.browserOn}</code> wurde nicht ausgeführt).
 
-## Ausschalten
+## Mehr zum Ausschalten
 
-- <strong>Auf dem Computer, von dem aus du im Browser gearbeitet hast:</strong> Beende socat mit <kbd>Strg</kbd>+<kbd>C</kbd> oder lösche unter Windows die Weiterleitung in PowerShell, als Administrator ausgeführt:
-
-  <Code code={tunnel.visitorForwardWindowsOff} lang="powershell" />
-- <strong>Auf dem Host:</strong> Beende den Tailscale-Serve-Befehl mit <kbd>Strg</kbd>+<kbd>C</kbd>. Prüfe mit <code dir="ltr">{tunnel.serveStatus}</code>, dass nichts mehr freigegeben ist; wenn der Port noch aufgelistet wird, entferne ihn mit <code dir="ltr">{tunnel.serveBrowserPortOff}</code>.
-- <strong>Bei einem Mac- oder Windows-Host</strong> schalte <strong>Browserzugriff erlauben</strong> aus, wenn du ihn nicht mehr brauchst. Das schließt den Browser-Port und trennt jede Seite, die mit dem Schlüssel geöffnet wurde.
-- <strong>Bei einem Linux-Host</strong> führe <code dir="ltr">{commands.browserOff}</code> aus, wenn du ihn nicht mehr brauchst. Das schließt den Browser-Port und trennt jede Seite, die mit dem Schlüssel geöffnet wurde.
+- <strong>Bei einem Linux-Host</strong> führe <code dir="ltr">{commands.browserOff}</code> aus, wenn du den Browserzugriff nicht mehr brauchst, anstelle des letzten Schritts des Schnellstarts. Das schließt den Browser-Port und trennt jede Seite, die mit dem Schlüssel geöffnet wurde.
+- <strong>Bei einem anderen Port oder unter Windows oder Linux</strong> beende das Relay oder lösche die Weiterleitung und entferne die Freigabe mit den Befehlen unter [Ein anderer Port](#ein-anderer-port).
 - <strong>Wenn die Adresse möglicherweise durchgesickert ist,</strong> gib ihr mit <strong>Schlüssel erneuern</strong> unter <strong>Einstellungen › Zugriff</strong> einen neuen Schlüssel, oder unter Linux mit <code dir="ltr">{tunnel.rotate}</code>. Seiten, die mit der alten Adresse geöffnet sind, werden getrennt.
 
 ## Sicherheit
 
 - <strong>Die Adresse ist das Passwort:</strong> Ihr Schlüssel gibt die volle Kontrolle über {productName} auf dem Host, einschließlich der Ausführung beliebiger Befehle. Er gilt, bis du ihn erneuerst. Er bleibt im Verlauf und in den Lesezeichen des Browsers und wird mit deinen anderen Geräten synchronisiert, wenn die Browser-Synchronisierung eingeschaltet ist.
-- <strong>Wer sie erreichen kann:</strong> jeder, der den Host-Port erreicht und den Schlüssel hat. Der Browser-Port und das Relay lauschen nur auf <code dir="ltr">127.0.0.1</code>, daher können andere Geräte im Netzwerk des Hosts oder in deinem lokalen Netzwerk sie nicht erreichen; Tailscale Serve macht den Host-Port nur aus deinem Tailnet erreichbar, soweit dessen Zugriffsregeln es erlauben.
-- <strong>Nur auf Computern, an denen sich sonst niemand anmeldet:</strong> Ein anderes Benutzerkonto auf dem Host oder auf deinem Computer kann sich mit diesen <code dir="ltr">127.0.0.1</code>-Ports verbinden, und kann den Browser-Port auf dem Host übernehmen, solange {productName} nicht läuft oder neu startet, oder den Relay-Port auf deinem Computer, solange das Relay nicht läuft, und den Schlüssel erhalten, wenn sich dein Browser neu verbindet. [Über SSH verbinden](../remote-connections/) hat bei einem Linux-Host mit ausgeschaltetem Browserzugriff und bei einem Mac- oder Windows-Host, den du mit der Desktop-App nutzt, diese Schwäche nicht, und auch dein eigener Computer hat sie nicht, wenn du die Desktop-App nutzt. Im Browser hat dein Computer sie weiterhin, denn dort lauscht die SSH-Weiterleitung ebenfalls auf einem <code dir="ltr">127.0.0.1</code>-Port.
+- <strong>Wer sie erreichen kann:</strong> jeder, der den Host-Port erreicht und den Schlüssel hat. Der Browser-Port und das Relay lauschen nur auf <code dir="ltr">{tunnel.loopback}</code>, daher können andere Geräte im Netzwerk des Hosts oder in deinem lokalen Netzwerk sie nicht erreichen; Tailscale Serve macht den Host-Port nur aus deinem Tailnet erreichbar, soweit dessen Zugriffsregeln es erlauben.
+- <strong>Nur auf Computern, an denen sich sonst niemand anmeldet:</strong> Ein anderes Benutzerkonto auf dem Host oder auf deinem Computer kann sich mit diesen <code dir="ltr">{tunnel.loopback}</code>-Ports verbinden, und kann den Browser-Port auf dem Host übernehmen, solange {productName} nicht läuft oder neu startet, oder den Relay-Port auf deinem Computer, solange das Relay nicht läuft, und den Schlüssel erhalten, wenn sich dein Browser neu verbindet. [Über SSH verbinden](../remote-connections/) hat bei einem Linux-Host mit ausgeschaltetem Browserzugriff und bei einem Mac- oder Windows-Host, den du mit der Desktop-App nutzt, diese Schwäche nicht, und auch dein eigener Computer hat sie nicht, wenn du die Desktop-App nutzt. Im Browser hat dein Computer sie weiterhin, denn dort lauscht die SSH-Weiterleitung ebenfalls auf einem <code dir="ltr">{tunnel.loopback}</code>-Port.
 - <strong>Niemals Funnel:</strong> Tailscale Funnel würde den Port für das gesamte Internet veröffentlichen.

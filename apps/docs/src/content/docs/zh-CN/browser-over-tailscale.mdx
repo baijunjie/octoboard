@@ -9,21 +9,21 @@ import HostBrowserAddress from "../../../snippets/zh-CN/host-browser-address.mdx
 
 通过你自己的 Tailscale 网络，在另一台电脑的浏览器中打开 {productName}，无需 SSH 或远程桌面。主机是运行 {productName} 的那台电脑：Mac、Windows 电脑，或运行 octoboardd 的 Linux 服务器。SSH 登录（macOS 上的“远程登录”）可以保持关闭。
 
-不确定该用哪种方式？请看[选择连接方式](../choose-how-to-connect/)。
+不确定该用哪种方式？请看[选择连接方式](../choose-how-to-connect/)。如果想改用桌面应用，让 SSH 经由 Tailscale（这需要主机已开启 SSH 登录）：见[通过 SSH 连接](../remote-connections/)中的[从另一个网络连接](../remote-connections/#从另一个网络连接)。
 
 <Aside type="caution">
 这些步骤尚未完整实测，依据 Tailscale Serve 的文档和 {productName} 自身的检查编写。转发程序已在单台电脑上试过，包括浏览器的实时连接；两台设备之间的 Tailscale Serve 以及 Windows 上的转发尚未实测。
 </Aside>
 
-<strong>你电脑上的浏览器</strong> → <strong>你电脑上的转发程序（127.0.0.1）</strong> ⟷ Tailscale ⟷ <strong>主机上的浏览器端口（127.0.0.1）</strong> → <strong>{productName}</strong>
+<strong>你电脑上的浏览器</strong> → <strong>你电脑上的转发程序（{tunnel.loopback}）</strong> ⟷ Tailscale ⟷ <strong>主机上的浏览器端口（{tunnel.loopback}）</strong> → <strong>{productName}</strong>
 
 <details>
 <summary>新手须知</summary>
 
 - <strong>Tailscale：</strong>一项把你的设备通过互联网连成私有网络的服务，不管设备在哪里都能用。你用自己的账号登录它。
 - <strong>tailnet：</strong>你的 Tailscale 网络，也就是登录了你 Tailscale 账号的那些设备。
-- <strong>127.0.0.1（回环地址）：</strong>永远指“本机”的地址。
-- <strong>端口：</strong>用来指定电脑上某个程序的编号，就像门牌号。<code dir="ltr">127.0.0.1:{commands.defaultPort}</code> 就是本机的 {commands.defaultPort} 端口。
+- <strong>{tunnel.loopback}（回环地址）：</strong>永远指“本机”的地址。
+- <strong>端口：</strong>用来指定电脑上某个程序的编号，就像门牌号。<code dir="ltr">{tunnel.loopback}:{commands.defaultPort}</code> 就是本机的 {commands.defaultPort} 端口。
 - <strong>socat：</strong>一个免费的小程序，负责把连接从一处转到另一处。这里用它做转发程序。
 - <strong>Tailscale Serve：</strong>Tailscale 的一条命令，只把端口共享给你的 tailnet。与它相近的 Tailscale Funnel 会把端口共享到整个互联网，这里千万不要用。
 - <strong>终端：</strong>输入命令的窗口，macOS 上是“终端”，Windows 上是 PowerShell。
@@ -36,141 +36,228 @@ import HostBrowserAddress from "../../../snippets/zh-CN/host-browser-address.mdx
 
 ## 准备工作
 
-- <strong>两台电脑都装好 Tailscale，</strong>并登录同一个 tailnet。请使用只包含你自己设备的 tailnet：它允许访问主机的每台设备，都能访问你共享的端口。
-- <strong>用来浏览的 Mac 或 Linux 电脑都要装 socat。</strong>主机永远不需要，用来浏览的 Windows 电脑也不需要。
+- <strong>两台电脑都装好 Tailscale，并登录同一个账号。</strong>登录同一个账号的电脑共用一个 tailnet：你账号的私有网络，只有这些设备能用。请使用只包含你自己设备的 tailnet：它允许访问主机的每台设备，都能访问你共享的端口。
+- <strong>两台电脑都在线，并且彼此能看到对方。</strong>在每台电脑的 Tailscale 应用中打开设备列表（Mac 上是菜单栏图标，Windows 上是通知区域图标）。另一台电脑应显示为已连接。如果找不到它或它显示离线，请先解决：两台电脑彼此看到之前，下面的步骤都无法进行。
+- <strong>两台电脑都打开“终端”。</strong>你要输入几条命令。操作期间最多有两个窗口需要保持打开：主机上的 Tailscale Serve，以及你电脑上的转发程序。
 
-  <Tabs>
-  <TabItem label="macOS">
-  如果还没有 [Homebrew](https://brew.sh/)，请先安装它（macOS 自带的工具都做不了这件事），然后在“终端”中运行：
+## 快速上手：两台 Mac
 
-  <Code code={tunnel.installSocatMac} lang="sh" />
-  </TabItem>
-  <TabItem label="Windows">
-  无需安装：用来浏览的 Windows 电脑改用系统自带的命令。
-  </TabItem>
-  <TabItem label="Linux">
-  <Code code={tunnel.installSocatLinux} lang="sh" />
-
-  如果发行版不用 <code dir="ltr">apt</code>，请改用它的包管理器（<code dir="ltr">dnf</code>、<code dir="ltr">pacman</code> 等）。
-  </TabItem>
-  </Tabs>
-- <strong>使用期间最多要开着两个窗口：</strong>主机上的 Tailscale Serve，以及你电脑上的转发程序（Windows 电脑不需要）。
-
-## 在主机上
+这是默认路径：主机和用来浏览的电脑都是 Mac。主机的浏览器端口是 {commands.defaultPort}，用来浏览的电脑上的 {commands.defaultPort} 端口必须空闲。如果是 Windows 电脑、Linux 服务器或要换端口，请看[其他情况](#其他情况)。
 
 <Steps>
 
-1. 获取浏览器地址，地址里带有登录密钥，用浏览器打开即可直接登录。
+1. <strong>在用来浏览的电脑上：</strong>安装一次 socat，这个小程序就是转发程序。如果还没有 [Homebrew](https://brew.sh/)，请先安装它（macOS 自带的工具都做不了这件事），然后在“终端”中运行：
 
-   <Tabs syncKey="host">
-   <TabItem label="macOS">
+   <Code code={tunnel.installSocatMac} lang="sh" />
+2. <strong>在主机上：</strong>获取浏览器地址，地址里带有登录密钥，用浏览器打开即可直接登录。
+
    <HostBrowserAddress />
-   </TabItem>
-   <TabItem label="Windows">
-   <HostBrowserAddress />
-   </TabItem>
-   <TabItem label="Linux">
-   以运行 octoboardd 的用户身份执行这两条命令。第一条只在 <code dir="ltr">127.0.0.1</code> 上打开浏览器端口（加上 <code dir="ltr">--port</code> 和一个数字可改用其他端口）；第二条打印地址。复制它打印的、以 <code dir="ltr">{tunnel.addressStart}</code> 开头的地址，忽略它之后打印的 SSH 命令。
 
-   <Code code={commands.browserOn} lang="sh" />
+   <strong>浏览器端口</strong>就是本页后文所说的<strong>主机端口</strong>：没改过的话是 {commands.defaultPort}。
+3. <strong>在主机上：</strong>用 Tailscale Serve 把浏览器端口共享给你的 tailnet。千万不要用 Tailscale Funnel，它会把端口放到公共互联网上。请选择你所用 Tailscale 对应的标签页：App Store 版的命令在应用内部，所以它的命令以完整路径开头。
 
-   <Code code={commands.address} lang="sh" />
-   </TabItem>
-   </Tabs>
-2. 记下 {productName} 在主机 <code dir="ltr">{tunnel.loopback}</code> 上监听的端口。它就是下文中的<strong>主机端口</strong>。
+   <Tabs syncKey="tailscale-app">
+   <TabItem label="独立版应用">
+   如果用的是独立版（从 Tailscale 官网下载），请先在它的设置中的 CLI integration 里安装命令。然后在“终端”中运行下面的命令，并保持窗口打开：
 
-   <Tabs syncKey="host">
-   <TabItem label="macOS">
-   无需运行任何命令：{productName} 自己就在浏览器端口上监听，而且只监听 <code dir="ltr">127.0.0.1</code>。主机端口就是<strong>浏览器端口</strong>（没改过的话是 {commands.defaultPort}）。
-   </TabItem>
-   <TabItem label="Windows">
-   无需运行任何命令：{productName} 自己就在浏览器端口上监听，而且只监听 <code dir="ltr">127.0.0.1</code>。主机端口就是<strong>浏览器端口</strong>（没改过的话是 {commands.defaultPort}）。
-   </TabItem>
-   <TabItem label="Linux">
-   无需再运行任何东西：octoboardd 自己在浏览器端口上监听，而且只监听 <code dir="ltr">127.0.0.1</code>。主机端口是 <code dir="ltr">{commands.defaultPort}</code>，或你用 <code dir="ltr">--port</code> 指定的数字。
-   </TabItem>
-   </Tabs>
-3. 用 Tailscale Serve 把主机端口共享给你的 tailnet，不要关闭窗口。不要使用 Tailscale Funnel，它会把端口公开到互联网上。
-
-   <Tabs syncKey="host">
-   <TabItem label="macOS">
    <Code code={tunnel.serveBrowserPort} lang="sh" />
-
-   如果用的是 App Store 版 Tailscale，请用 <code dir="ltr">{tunnel.macCli}</code> 代替命令中的 <code dir="ltr">tailscale</code>。如果用的是独立版，请先在它的设置中的 CLI integration 里安装命令。
-
-   如果改过<strong>浏览器端口</strong>，请换成你的端口。
    </TabItem>
-   <TabItem label="Windows">
-   在 PowerShell 或命令提示符中运行：
+   <TabItem label="App Store 版应用">
+   这个应用自带的命令是 <code dir="ltr">{tunnel.macCli}</code>，用它代替 <code dir="ltr">tailscale</code>。在“终端”中运行下面的命令，并保持窗口打开：
 
-   <Code code={tunnel.serveBrowserPort} lang="powershell" />
-
-   如果改过<strong>浏览器端口</strong>，请换成你的端口。
+   <Code code={tunnel.serveBrowserPortMac} lang="sh" />
    </TabItem>
-   <TabItem label="Linux">
-   <Code code={tunnel.serveBrowserPort} lang="sh" />
+   </Tabs>
+4. <strong>在主机上：</strong>确认端口已共享。在第二个“终端”窗口中运行下面的命令（App Store 版请用完整路径）：
 
-   如果 Tailscale 提示权限不足，请运行一次 <code dir="ltr">{tunnel.linuxOperator}</code> 让你的用户可以管理它，或用 <code dir="ltr">sudo</code> 运行这条命令。
+   <Tabs syncKey="tailscale-app">
+   <TabItem label="独立版应用">
+   <Code code={tunnel.serveStatus} lang="sh" />
+   </TabItem>
+   <TabItem label="App Store 版应用">
+   <Code code={tunnel.serveStatusMac} lang="sh" />
    </TabItem>
    </Tabs>
 
-   检查方法：在另一个窗口运行 <code dir="ltr">{tunnel.serveStatus}</code>，列表中应该有主机端口。
+   它应该列出主机端口，大致如下（具体措辞因 Tailscale 版本而异）：
 
-</Steps>
-
-## 在用来浏览的电脑上
-
-<Steps>
-
-1. 在这台电脑的 Tailscale 应用中找到主机，记下它的名称（如 <code dir="ltr">my-mac</code>）或地址（形如 <code dir="ltr">100.x.y.z</code> 的数字）。
-2. 在这台电脑上启动转发程序，让主机出现在本机的 <code dir="ltr">{tunnel.loopback}:{commands.defaultPort}</code> 上。如果这台电脑上的 {commands.defaultPort} 端口已被占用，请换一个端口，并在浏览器地址中也改成它。
-
-   <Tabs syncKey="visitor">
-   <TabItem label="macOS 或 Linux">
-   把下面命令中的 <code dir="ltr">{tunnel.host}</code> 换成主机的名称或地址，<code dir="ltr">{tunnel.hostPort}</code> 换成主机端口。
-
-   <Code code={tunnel.visitorForward} lang="sh" />
-
-   比如主机是一台名为 <code dir="ltr">my-mac</code> 的 Mac：
+   <Code code={tunnel.serveStatusExample} lang="text" />
+5. <strong>在用来浏览的电脑上：</strong>在 Tailscale 应用中找到主机，记下它的名称（如 <code dir="ltr">my-mac</code>）。把下面命令里的 <code dir="ltr">my-mac</code> 换成它，然后在“终端”中运行，并保持窗口打开。正常工作时它不会输出任何内容。
 
    <Code code={tunnel.visitorForwardExample} lang="sh" />
+6. <strong>在用来浏览的电脑上：</strong>确认转发程序在监听。在第二个“终端”窗口中运行：
 
-   在“终端”中运行，不要关闭窗口。
-   </TabItem>
-   <TabItem label="Windows">
-   以管理员身份打开 PowerShell。把下面命令中的 <code dir="ltr">{tunnel.hostIp}</code> 换成主机的 <code dir="ltr">100.x.y.z</code> 地址（这条命令只认数字地址，填名称不行），<code dir="ltr">{tunnel.hostPort}</code> 换成主机端口。
+   <Code code={tunnel.checkListener} lang="sh" />
 
-   <Code code={tunnel.visitorForwardWindows} lang="powershell" />
+   你应该看到类似下面这样的一行，其中有 <code dir="ltr">{tunnel.loopback}:{commands.defaultPort}</code> 和 <code dir="ltr">LISTEN</code>：
 
-   这个转发会一直保留，重启后也在，直到你删除它（见下文），所以不需要开着窗口。它依赖默认运行的 IP Helper 服务。
-   </TabItem>
-   </Tabs>
-3. 打开在主机上复制的浏览器地址。它以 <code dir="ltr">{tunnel.addressStart}</code> 开头。
+   <Code code={tunnel.checkListenerExample} lang="text" />
+
+   如果没有出现这样的行，请停在这里：转发程序没有运行。看一下它窗口里的提示，并参阅[连不上时](#连不上时)。
+7. 打开在主机上复制的浏览器地址。它以 <code dir="ltr">{tunnel.addressStart}</code> 开头。
 
 </Steps>
 
 看到 {productName} 在浏览器标签页中打开，而且没有要求你登录，就说明成功了。
 
+### 停止共享
+
+<Steps>
+
+1. 在用来浏览的电脑上，在转发程序的窗口中按 <kbd>Ctrl</kbd>+<kbd>C</kbd>。
+2. 在主机上，在 Tailscale Serve 的窗口中按 <kbd>Ctrl</kbd>+<kbd>C</kbd>。
+3. 在主机上，确认已不再共享任何内容：
+
+   <Tabs syncKey="tailscale-app">
+   <TabItem label="独立版应用">
+   <Code code={tunnel.serveStatus} lang="sh" />
+
+   如果端口仍在列表中，用下面的命令移除它：
+
+   <Code code={tunnel.serveBrowserPortOff} lang="sh" />
+   </TabItem>
+   <TabItem label="App Store 版应用">
+   <Code code={tunnel.serveStatusMac} lang="sh" />
+
+   如果端口仍在列表中，用下面的命令移除它：
+
+   <Code code={tunnel.serveBrowserPortOffMac} lang="sh" />
+   </TabItem>
+   </Tabs>
+4. 在主机上，不再需要时请关闭<strong>设置 › 访问</strong>中的<strong>允许浏览器访问</strong>。这会关闭浏览器端口，并断开所有用该密钥打开的页面。
+
+</Steps>
+
+## 其他情况
+
+快速上手的步骤适用于所有情况，下面单独说明的除外。
+
+### Windows 或 Linux 主机
+
+<Tabs syncKey="host">
+<TabItem label="Windows">
+按快速上手的第 2 步获取地址和主机端口，然后在 PowerShell 或命令提示符中共享端口，并保持窗口打开：
+
+<Code code={tunnel.serveBrowserPort} lang="powershell" />
+
+在另一个窗口中用 <code dir="ltr">{tunnel.serveStatus}</code> 确认。
+</TabItem>
+<TabItem label="Linux">
+以运行 octoboardd 的用户身份运行下面两条命令。第一条只在 <code dir="ltr">{tunnel.loopback}</code> 上打开浏览器端口（加上 <code dir="ltr">{tunnel.portOption}</code> 和一个数字可改用其他端口）；第二条打印地址。复制它打印出的、以 <code dir="ltr">{tunnel.addressStart}</code> 开头的地址，忽略它随后打印的 SSH 命令。
+
+<Code code={commands.browserOn} lang="sh" />
+
+<Code code={commands.address} lang="sh" />
+
+主机端口是 <code dir="ltr">{commands.defaultPort}</code>，或你用 <code dir="ltr">{tunnel.portOption}</code> 指定的数字。共享它，并保持窗口打开：
+
+<Code code={tunnel.serveBrowserPort} lang="sh" />
+
+如果 Tailscale 提示你没有权限，请用 <code dir="ltr">{tunnel.linuxOperator}</code> 让你的用户获得一次管理权限，或在命令前加 <code dir="ltr">sudo</code>。在另一个窗口中用 <code dir="ltr">{tunnel.serveStatus}</code> 确认。
+</TabItem>
+</Tabs>
+
+### 用来浏览的 Windows 或 Linux 电脑
+
+<Tabs syncKey="visitor">
+<TabItem label="Windows">
+无需安装任何东西：Windows 用内置命令代替 socat。在这台电脑的 Tailscale 应用中找到主机，记下它的 <code dir="ltr">100.x.y.z</code> 地址。以管理员身份打开 PowerShell。把下面命令里的 <code dir="ltr">{tunnel.hostIp}</code> 换成这个地址（这条命令需要数字，用名称不行），把 <code dir="ltr">{tunnel.hostPort}</code> 换成主机端口。
+
+<Code code={tunnel.visitorForwardWindows} lang="powershell" />
+
+这个转发会一直保留，重启后也在，直到你删除它，所以不需要开着窗口。它依赖默认运行的 IP Helper 服务。像快速上手的第 6 步那样确认，但改用下面的命令：
+
+<Code code={tunnel.checkListenerWindows} lang="powershell" />
+
+你应该看到一行以 <code dir="ltr">TCP</code> 开头、接着是 <code dir="ltr">{tunnel.loopback}:{commands.defaultPort}</code>，并以 <code dir="ltr">LISTENING</code> 和一个数字结尾。要停止，请以管理员身份运行 PowerShell，删除转发：
+
+<Code code={tunnel.visitorForwardWindowsOff} lang="powershell" />
+</TabItem>
+<TabItem label="Linux">
+安装 socat：
+
+<Code code={tunnel.installSocatLinux} lang="sh" />
+
+如果你的发行版用的不是 <code dir="ltr">apt</code>，请用它自己的包管理器（<code dir="ltr">dnf</code>、<code dir="ltr">pacman</code> 等）。然后像快速上手的第 5 步那样启动转发程序。把下面命令里的 <code dir="ltr">{tunnel.host}</code> 换成主机的名称或它的 <code dir="ltr">100.x.y.z</code> 地址，把 <code dir="ltr">{tunnel.hostPort}</code> 换成主机端口。保持窗口打开。
+
+<Code code={tunnel.visitorForward} lang="sh" />
+
+确认和停止的方法与 Mac 相同。
+</TabItem>
+</Tabs>
+
+### 换用其他端口
+
+有两个端口可能与默认值不同。<strong>主机端口</strong>是主机的<strong>浏览器端口</strong>（没改过的话是 {commands.defaultPort}）。<strong>本地端口</strong>是转发程序或转发在你电脑上用的端口：如果你的电脑上没有被占用，就和主机端口相同；被占用的话，请换一个空闲端口，比如 <code dir="ltr">{tunnel.exampleLocalPort}</code>。各自填在哪里：
+
+| 位置 | 哪一部分 | 填入 |
+| --- | --- | --- |
+| 主机上的 Tailscale Serve 命令 | 两个数字：<code dir="ltr">--tcp=</code> 后面和 <code dir="ltr">tcp://{tunnel.loopback}:</code> 后面 | 主机端口 |
+| 主机上取消共享的命令 | <code dir="ltr">--tcp=</code> 后面的数字 | 主机端口 |
+| 转发程序（macOS 或 Linux） | <code dir="ltr">TCP-LISTEN:</code> 后面的数字 | 本地端口 |
+| 转发程序（macOS 或 Linux） | 主机名称和 <code dir="ltr">:</code> 后面的数字 | 主机端口 |
+| Windows 转发 | <code dir="ltr">listenport</code> | 本地端口 |
+| Windows 转发 | <code dir="ltr">connectport</code> | 主机端口 |
+| 删除 Windows 转发的命令 | <code dir="ltr">listenport</code> | 本地端口 |
+| 浏览器地址 | <code dir="ltr">{tunnel.loopback}:</code> 后面的数字 | 本地端口 |
+| 检查转发程序或转发是否在监听 | <code dir="ltr">:</code> 后面的数字 | 本地端口 |
+
+只有浏览器地址里的端口会变：从 <code dir="ltr">{tunnel.keyQuery}</code> 起的内容保持复制时的样子。把每个端口都换成占位符的命令如下：
+
+<Tabs syncKey="tailscale-app">
+<TabItem label="独立版应用">
+在主机上，共享主机端口，之后再取消：
+
+<Code code={tunnel.serveBrowserPortAny} lang="sh" />
+
+<Code code={tunnel.serveBrowserPortOffAny} lang="sh" />
+</TabItem>
+<TabItem label="App Store 版应用">
+在主机上，共享主机端口，之后再取消：
+
+<Code code={tunnel.serveBrowserPortAnyMac} lang="sh" />
+
+<Code code={tunnel.serveBrowserPortOffAnyMac} lang="sh" />
+</TabItem>
+</Tabs>
+
+<Tabs syncKey="visitor">
+<TabItem label="macOS 或 Linux">
+在用来浏览的电脑上，启动转发程序并检查：
+
+<Code code={tunnel.visitorForwardAny} lang="sh" />
+
+<Code code={tunnel.checkListenerLocal} lang="sh" />
+</TabItem>
+<TabItem label="Windows">
+在用来浏览的电脑上，添加转发、检查并删除（以管理员身份运行 PowerShell）：
+
+<Code code={tunnel.visitorForwardWindowsAny} lang="powershell" />
+
+<Code code={tunnel.checkListenerLocalWindows} lang="powershell" />
+
+<Code code={tunnel.visitorForwardWindowsOffAny} lang="powershell" />
+</TabItem>
+</Tabs>
+
+例如主机端口是 <code dir="ltr">{commands.defaultPort}</code>、本地端口是 <code dir="ltr">{tunnel.exampleLocalPort}</code>，就打开 <code dir="ltr">{tunnel.mappedAddressExample}</code>。
+
 ## 连不上时
 
-- <strong>页面打不开：</strong>某个窗口被关掉了，或它的命令已停止。检查你电脑上的转发程序和 Tailscale Serve 是否仍在运行，以及主机上的 <code dir="ltr">{tunnel.serveStatus}</code> 是否列出了主机端口。
-- <strong>socat 提示“Address already in use”：</strong>这台电脑上的该端口已被占用。请换一个端口；如果是你这边的电脑，浏览器地址里也要改成它。
+- <strong>页面打不开：</strong>某个窗口被关掉了，或它的命令已停止。检查你电脑上的转发程序和 Tailscale Serve 是否仍在运行，以及主机上的 Serve 状态是否列出了主机端口。
+- <strong>socat 提示“Address already in use”：</strong>这台电脑上的该端口已被占用。请换一个本地端口，并在浏览器地址中也改成它（见[换用其他端口](#换用其他端口)）。
 - <strong>页面被拒绝或一片空白：</strong>请确认打开的是 <code dir="ltr">{tunnel.loopback}</code> 开头的地址，而不是主机的 Tailscale 名称或 <code dir="ltr">100.x.y.z</code> 地址。
-- <strong>打开页面时，你电脑上的转发程序打印“Connection refused”，或页面被拒绝：</strong><strong>允许浏览器访问</strong>没有开启，另一个程序占用了浏览器端口（设置里会提示），或主机上的 {productName} 没有运行（Linux 上是 octoboardd 没有运行，或还没执行 <code dir="ltr">{commands.browserOn}</code>）。
+- <strong>你电脑上的转发程序打印“Connection refused”，或打开时页面被拒绝：</strong><strong>允许浏览器访问</strong>没有开启，另一个程序占用了浏览器端口（设置里会提示），或主机上的 {productName} 没有运行（Linux 上是 octoboardd 没有运行，或没有运行过 <code dir="ltr">{commands.browserOn}</code>）。
 
-## 停止使用
+## 停止使用的更多说明
 
-- <strong>在用来浏览的电脑上：</strong>按 <kbd>Ctrl</kbd>+<kbd>C</kbd> 停止 socat；在 Windows 上，以管理员身份打开 PowerShell，删除转发：
-
-  <Code code={tunnel.visitorForwardWindowsOff} lang="powershell" />
-- <strong>在主机上：</strong>按 <kbd>Ctrl</kbd>+<kbd>C</kbd> 停止 Tailscale Serve 命令。用 <code dir="ltr">{tunnel.serveStatus}</code> 确认已不再共享任何内容；如果端口仍在列表中，用 <code dir="ltr">{tunnel.serveBrowserPortOff}</code> 移除它。
-- <strong>主机是 Mac 或 Windows 时，</strong>不再需要时请关闭<strong>允许浏览器访问</strong>。这会关闭浏览器端口，并断开所有用该密钥打开的页面。
-- <strong>主机是 Linux 时，</strong>不再需要时请运行 <code dir="ltr">{commands.browserOff}</code>。这会关闭浏览器端口，并断开所有用该密钥打开的页面。
+- <strong>主机是 Linux 时，</strong>不再需要浏览器访问时请运行 <code dir="ltr">{commands.browserOff}</code>，代替快速上手的最后一步。这会关闭浏览器端口，并断开所有用该密钥打开的页面。
+- <strong>换用其他端口，或在 Windows、Linux 上，</strong>用[换用其他端口](#换用其他端口)中的命令停止转发程序或删除转发，并取消共享。
 - <strong>如果地址可能已泄露，</strong>在<strong>设置 › 访问</strong>点击<strong>轮换密钥</strong>给它换一个新密钥，Linux 上运行 <code dir="ltr">{tunnel.rotate}</code>。用旧地址打开的页面会被断开。
 
 ## 安全
 
 - <strong>地址就是密码：</strong>地址里的密钥可以完全控制主机上的 {productName}，包括运行任何命令。密钥在你轮换之前一直有效。它会留在浏览器的历史记录和书签里，开启同步后还会同步到你的其他设备。
-- <strong>谁能访问：</strong>能访问主机端口并持有密钥的任何人。浏览器端口和你电脑上的转发程序只监听 <code dir="ltr">127.0.0.1</code>，主机所在网络或你本地网络中的其他设备访问不到；Tailscale Serve 只让你的 tailnet 能访问主机端口，并受它的访问规则限制。
-- <strong>只在没有其他人登录的电脑上使用：</strong>主机或你电脑上的其他用户账户可以连接这些 <code dir="ltr">127.0.0.1</code> 端口；{productName} 没在运行或正在重启时，他们还可以占用主机上的浏览器端口；你电脑上的转发程序没在运行时，则可以占用它的端口；在你的浏览器重连时拿到密钥。[通过 SSH 连接](../remote-connections/)时，关闭了浏览器访问的 Linux 主机、以及从桌面应用使用的 Mac 或 Windows 主机，都没有这个弱点；用桌面应用时，你自己的电脑也没有。但用浏览器时，你用来浏览的电脑仍有这个弱点，因为那里的 SSH 转发同样监听 <code dir="ltr">127.0.0.1</code> 端口。
+- <strong>谁能访问：</strong>能访问主机端口并持有密钥的任何人。浏览器端口和你电脑上的转发程序只监听 <code dir="ltr">{tunnel.loopback}</code>，主机所在网络或你本地网络中的其他设备访问不到；Tailscale Serve 只让你的 tailnet 能访问主机端口，并受它的访问规则限制。
+- <strong>只在没有其他人登录的电脑上使用：</strong>主机或你电脑上的其他用户账户可以连接这些 <code dir="ltr">{tunnel.loopback}</code> 端口；{productName} 没在运行或正在重启时，他们还可以占用主机上的浏览器端口；你电脑上的转发程序没在运行时，则可以占用它的端口；在你的浏览器重连时拿到密钥。[通过 SSH 连接](../remote-connections/)时，关闭了浏览器访问的 Linux 主机、以及从桌面应用使用的 Mac 或 Windows 主机，都没有这个弱点；用桌面应用时，你自己的电脑也没有。但用浏览器时，你用来浏览的电脑仍有这个弱点，因为那里的 SSH 转发同样监听 <code dir="ltr">{tunnel.loopback}</code> 端口。
 - <strong>不要使用 Funnel：</strong>Tailscale Funnel 会把端口公开到整个互联网。

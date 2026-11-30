@@ -7,23 +7,23 @@ import { Aside, Code, Steps, TabItem, Tabs } from "@astrojs/starlight/components
 import { commands, productName, tunnel } from "../../../commands.ts";
 import HostBrowserAddress from "../../../snippets/ja/host-browser-address.mdx";
 
-NetEase のリモート操作アプリ [UU Remote](https://uuyc.163.com/) のポートマッピングを通して、別のコンピューターのブラウザで {productName} を開きます。SSH もリモートデスクトップも使いません。ホストとは {productName} が動いているコンピューターのことです。SSH ログイン（macOS ではリモートログイン）はオフのままで構わず、リモートデスクトップのセッションも必要ありません。UU Remote の画面は中国語なので、このガイドでは日本語の名前に、画面に出る中国語の表示を添えています。
+NetEase のリモート操作アプリ [UU Remote](https://uuyc.163.com/) のポートマッピングを通して、別のコンピューターのブラウザで {productName} を開きます。SSH もリモートデスクトップも使いません。ホストとは {productName} が動いているコンピューターのことです。SSH サインイン（macOS ではリモートログイン）はオフのままで構わず、リモートデスクトップのセッションも必要ありません。UU Remote の画面は中国語なので、このガイドでは日本語の名前に、画面に出る中国語の表示を添えています。
 
 このガイドでは、自分のコンピューターのブラウザで {productName} を開きます。リモートデスクトップより鮮明で反応がよい方法ですが、手順は多くなります。遅れやぼやけが気にならないなら、UU Remote のリモートデスクトップでホストを直接操作するだけで済みます。
 
-この方法が自分に合っているかわからない場合は、[接続方法を選ぶ](../choose-how-to-connect/)をご覧ください。
+この方法が自分に合っているかわからない場合は、[接続方法を選ぶ](../choose-how-to-connect/)をご覧ください。代わりにデスクトップアプリを使うには、SSH を UU Remote 経由にします（ホストで SSH サインインがオンになっている必要があります）。[SSH で接続](../remote-connections/)の[別のネットワークから](../remote-connections/#別のネットワークから)を参照してください。
 
 <Aside type="caution">
 この手順は、まだ 2 台のデバイスの間ではテストできていません。UU Remote の公式ヘルプに基づいています。
 </Aside>
 
-<strong>自分のコンピューターのブラウザ</strong> → <strong>自分のコンピューターの 127.0.0.1</strong> ⟷ UU Remote ⟷ <strong>ホストの 127.0.0.1</strong> → <strong>{productName}</strong>
+<strong>自分のコンピューターのブラウザ</strong> → <strong>自分のコンピューターの {tunnel.loopback}</strong> ⟷ UU Remote ⟷ <strong>ホストの {tunnel.loopback}</strong> → <strong>{productName}</strong>
 
 <details>
 <summary>はじめての方へ</summary>
 
-- <strong>127.0.0.1（ループバック）:</strong> 常に「このコンピューター自身」を指すアドレスです。
-- <strong>ポート:</strong> コンピューター上の 1 つのプログラムを選ぶための番号で、部屋番号のようなものです。<code dir="ltr">127.0.0.1:{commands.defaultPort}</code> は、このコンピューターのポート {commands.defaultPort} を指します。
+- <strong>{tunnel.loopback}（ループバック）:</strong> 常に「このコンピューター自身」を指すアドレスです。
+- <strong>ポート:</strong> コンピューター上の 1 つのプログラムを選ぶための番号で、部屋番号のようなものです。<code dir="ltr">{tunnel.loopback}:{commands.defaultPort}</code> は、このコンピューターのポート {commands.defaultPort} を指します。
 - <strong>ポートマッピング（端口映射）:</strong> ホストのポートを、自分のコンピューターのポートとして見せる UU Remote の機能です。
 - <strong>ターミナル:</strong> コマンドを入力するウィンドウです。macOS ではターミナル、Windows では PowerShell を使います。
 
@@ -46,7 +46,7 @@ UU Remote のポートマッピングを使うと、ホストの {productName} �
    <HostBrowserAddress />
 2. ホストの <code dir="ltr">{tunnel.loopback}</code> に、{productName} につながるポートを用意します。このポートが、以降の手順でいう<strong>ホストのポート</strong>です。
 
-   実行するものはありません。{productName} 自身が、ブラウザ用ポートで <code dir="ltr">127.0.0.1</code> だけを待ち受けています。ホストのポートは、<strong>設定 › アクセス</strong>の<strong>ブラウザ用ポート</strong>です（変更していなければ {commands.defaultPort}）。
+   実行するものはありません。{productName} 自身が、ブラウザ用ポートで <code dir="ltr">{tunnel.loopback}</code> だけを待ち受けています。ホストのポートは、<strong>設定 › アクセス</strong>の<strong>ブラウザ用ポート</strong>です（変更していなければ {commands.defaultPort}）。
 
 </Steps>
 
@@ -60,26 +60,35 @@ UU Remote のポートマッピングを使うと、ホストの {productName} �
    | --- | --- |
    | 名前（名称） | {productName} |
    | ローカルポート（本地端口） | <code dir="ltr">{commands.defaultPort}</code> |
-   | ターゲットアドレス（目标地址） | <code dir="ltr">127.0.0.1</code> |
+   | ターゲットアドレス（目标地址） | <code dir="ltr">{tunnel.loopback}</code> |
    | ターゲットポート（目标端口） | ホストのポート |
 
-   保存して有効にし、接続済みと表示されるまで待ちます。このコンピューターで {commands.defaultPort} がすでに使われている場合は、別のローカルポートを選び、ブラウザのアドレスのポートも同じように変えてください。
-2. このコンピューターだけがマッピングを使えることを確認します。このコンピューターでターミナル（macOS）または PowerShell（Windows）を開き、次のコマンドを実行します。
+   保存して有効にし、接続済みと表示されるまで待ちます。<strong>ローカルポート</strong>は、このマッピングがこのコンピューターで使うポートです。このコンピューターで {commands.defaultPort} が使われていなければホストのポートと同じ {commands.defaultPort}、使われている場合は空いている別のポートを選びます。開くアドレスもそれに合わせて変わりますが、変わるのはポートの部分だけです。
+
+   | ホストのブラウザ用ポート | UU Remote のローカルポート | 開くアドレス |
+   | --- | --- | --- |
+   | <code dir="ltr">{commands.defaultPort}</code> | <code dir="ltr">{commands.defaultPort}</code> | <code dir="ltr">http://{tunnel.loopback}:{commands.defaultPort}{tunnel.keyQuery}…</code> |
+   | <code dir="ltr">{commands.defaultPort}</code> | <code dir="ltr">{tunnel.exampleLocalPort}</code> | <code dir="ltr">{tunnel.mappedAddressExample}</code> |
+
+   <code dir="ltr">{tunnel.loopback}:</code> の後ろの番号だけを自分のローカルポートに置き換え、<code dir="ltr">{tunnel.keyQuery}</code> から後ろは、コピーしたままにします。
+2. このコンピューターだけがマッピングを使えることを確認します。このコンピューターでターミナル（macOS）または PowerShell（Windows）を開き、次のコマンドを実行します。ローカルポートが {commands.defaultPort} でない場合は、<code dir="ltr">{tunnel.localPort}</code> をそのポートに置き換えます。
 
    <Tabs syncKey="visitor">
    <TabItem label="macOS">
-   <Code code={tunnel.checkListener} lang="sh" />
+   <Code code={tunnel.checkListenerLocal} lang="sh" />
 
-   <code dir="ltr">127.0.0.1:{commands.defaultPort}</code> と <code dir="ltr">LISTEN</code> を含む行が表示されるはずです。
+   <code dir="ltr">{tunnel.loopback}:{tunnel.localPort}</code>（自分のローカルポート）と <code dir="ltr">LISTEN</code> を含む行が表示されるはずです。
    </TabItem>
    <TabItem label="Windows">
-   <Code code={tunnel.checkListenerWindows} lang="powershell" />
+   <Code code={tunnel.checkListenerLocalWindows} lang="powershell" />
 
-   <code dir="ltr">TCP</code> で始まり、次に <code dir="ltr">127.0.0.1:{commands.defaultPort}</code> があり、<code dir="ltr">LISTENING</code> と数字で終わる行が表示されるはずです。
+   <code dir="ltr">TCP</code> で始まり、次に <code dir="ltr">{tunnel.loopback}:{tunnel.localPort}</code>（自分のローカルポート）があり、<code dir="ltr">LISTENING</code> と数字で終わる行が表示されるはずです。
    </TabItem>
    </Tabs>
 
-   代わりに <code dir="ltr">*:{commands.defaultPort}</code> や <code dir="ltr">0.0.0.0:{commands.defaultPort}</code> と表示された場合は、マッピングを削除してください。ネットワーク上のほかのデバイスが {productName} に届いてしまいます。
+   そのような行が出ない場合は、ここで止めてください。マッピングが動いていません。UU Remote で、マッピングが有効で接続済みと表示されていること、ローカルポートが入力したものであることを確認します。
+
+   代わりに <code dir="ltr">*:{tunnel.localPort}</code> または <code dir="ltr">0.0.0.0:{tunnel.localPort}</code> と表示された場合は、マッピングを削除してください。同じネットワークにある別のデバイスから {productName} に届いてしまう可能性があります。
 3. ホストでコピーしたブラウザのアドレスを開きます。<code dir="ltr">{tunnel.addressStart}</code> で始まるアドレスです。
 
 </Steps>
@@ -88,7 +97,7 @@ UU Remote のポートマッピングを使うと、ホストの {productName} �
 
 ## うまくいかないとき
 
-- <strong>マッピングは接続済みと表示されるのに、ページが開かない:</strong> <strong>ブラウザアクセスを許可</strong>がオフになっているか、ホストで {productName} が動いていません。
+- <strong>マッピングは接続済みと表示されるのに、ページが開かない:</strong> 次を順に確認します。マッピングの<strong>ターゲットポート</strong>が、ホストの<strong>設定 › アクセス</strong>にある<strong>ブラウザ用ポート</strong>と同じであること。ホストで {productName} が動いていて、<strong>ブラウザアクセスを許可</strong>がオンであること。コピーしたアドレスが、ホスト自身のブラウザで開けること。そこでも開けない場合は、アドレスをもう一度コピーしてください。
 - <strong>マッピングが保存できない、または接続できない:</strong> このコンピューターで、ローカルポートがすでに使われている可能性があります。別のポートを選び、ブラウザのアドレスのポートも同じように変えてください。
 - <strong>ページが拒否される、または空白になる:</strong> <code dir="ltr">{tunnel.loopback}</code> のアドレスで開いたことを確認してください。
 
@@ -101,5 +110,5 @@ UU Remote のポートマッピングを使うと、ホストの {productName} �
 ## セキュリティ
 
 - <strong>アドレスはパスワードと同じ:</strong> アドレスに含まれるキーで、ホスト上の {productName} をフルコントロールでき、任意のコマンドも実行できます。キーは更新するまで有効です。ブラウザの履歴やブックマークに残り、ブラウザの同期がオンなら、ほかのデバイスにも同期されます。
-- <strong>誰が届くか:</strong> ホストのポートに届いて、キーを持っている人なら誰でも届きます。ホストでは <code dir="ltr">127.0.0.1</code> だけを待ち受けます。ただし、自分の UU Remote アカウントを使ってホストへのポートをマッピングできる人も届いてしまうので、そのアカウントを安全に保ってください。
-- <strong>他の人がサインインしないコンピューターでだけ使う:</strong> ホストや自分のコンピューターにある別のユーザーアカウントは、これらの <code dir="ltr">127.0.0.1</code> のポートに接続できます。ホストでは {productName} が動いていない間や再起動中にブラウザ用ポートを、自分のコンピューターではマッピングが動いていない間にそのマッピングのポートを奪って、ブラウザが再接続したときにキーを受け取ってしまうこともあります。[SSH で接続](../remote-connections/)する方法では、ブラウザアクセスをオフにした Linux のホストと、デスクトップアプリから使う Mac や Windows のホストにこの弱点はなく、デスクトップアプリを使う場合は自分のコンピューターにもありません。ただしブラウザを使う場合は、ブラウジングに使うコンピューターにこの弱点が残ります。そこでも SSH のフォワードが <code dir="ltr">127.0.0.1</code> のポートで待ち受けるためです。
+- <strong>誰が届くか:</strong> ホストのポートに届いて、キーを持っている人なら誰でも届きます。ホストでは <code dir="ltr">{tunnel.loopback}</code> だけを待ち受けます。ただし、自分の UU Remote アカウントを使ってホストへのポートをマッピングできる人も届いてしまうので、そのアカウントを安全に保ってください。
+- <strong>他の人がサインインしないコンピューターでだけ使う:</strong> ホストや自分のコンピューターにある別のユーザーアカウントは、これらの <code dir="ltr">{tunnel.loopback}</code> のポートに接続できます。ホストでは {productName} が動いていない間や再起動中にブラウザ用ポートを、自分のコンピューターではマッピングが動いていない間にそのマッピングのポートを奪って、ブラウザが再接続したときにキーを受け取ってしまうこともあります。[SSH で接続](../remote-connections/)する方法では、ブラウザアクセスをオフにした Linux のホストと、デスクトップアプリから使う Mac や Windows のホストにこの弱点はなく、デスクトップアプリを使う場合は自分のコンピューターにもありません。ただしブラウザを使う場合は、ブラウジングに使うコンピューターにこの弱点が残ります。そこでも SSH のフォワードが <code dir="ltr">{tunnel.loopback}</code> のポートで待ち受けるためです。

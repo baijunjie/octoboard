@@ -11,19 +11,19 @@ import HostBrowserAddress from "../../../snippets/ar/host-browser-address.mdx";
 
 يفتح هذا الدليل {productName} في متصفح على جهازك. وهذه الطريقة أوضح وأسرع استجابة من سطح المكتب البعيد، لكنها تحتاج إلى خطوات أكثر. وإذا كان بعض التأخر وعدم الوضوح لا يزعجانك، فاستخدم ببساطة سطح المكتب البعيد في UU Remote للعمل على المضيف مباشرة.
 
-لست متأكدًا أن هذه هي الطريقة المناسبة لك؟ راجع [اختر طريقة الاتصال](../choose-how-to-connect/).
+لست متأكدًا أن هذه هي الطريقة المناسبة لك؟ راجع [اختر طريقة الاتصال](../choose-how-to-connect/). لاستخدام تطبيق سطح المكتب بدلًا من ذلك، مرّر SSH عبر UU Remote (يتطلب هذا تفعيل تسجيل الدخول عبر SSH على المضيف): انظر [من شبكة أخرى](../remote-connections/#من-شبكة-أخرى) في [الاتصال عبر SSH](../remote-connections/).
 
 <Aside type="caution">
 لم تُختبر هذه الخطوات بين جهازين بعد. فهي تتبع مساعدة UU Remote نفسها.
 </Aside>
 
-<strong>المتصفح على كمبيوترك</strong> ← <strong>127.0.0.1 على كمبيوترك</strong> ⟷ UU Remote ⟷ <strong>127.0.0.1 على المضيف</strong> ← <strong>{productName}</strong>
+<strong>المتصفح على كمبيوترك</strong> ← <strong>{tunnel.loopback} على كمبيوترك</strong> ⟷ UU Remote ⟷ <strong>{tunnel.loopback} على المضيف</strong> ← <strong>{productName}</strong>
 
 <details>
 <summary>هل هذا جديد عليك؟</summary>
 
-- <strong>127.0.0.1 (loopback):</strong> عنوان يعني دائمًا “هذا الكمبيوتر نفسه”.
-- <strong>المنفذ (Port):</strong> رقم يحدد برنامجًا واحدًا على الكمبيوتر، مثل رقم باب. <code dir="ltr">127.0.0.1:{commands.defaultPort}</code> هو المنفذ {commands.defaultPort} على هذا الكمبيوتر.
+- <strong>{tunnel.loopback} (loopback):</strong> عنوان يعني دائمًا “هذا الكمبيوتر نفسه”.
+- <strong>المنفذ (Port):</strong> رقم يحدد برنامجًا واحدًا على الكمبيوتر، مثل رقم باب. <code dir="ltr">{tunnel.loopback}:{commands.defaultPort}</code> هو المنفذ {commands.defaultPort} على هذا الكمبيوتر.
 - <strong>تعيين المنافذ (端口映射):</strong> ميزة في UU Remote تجعل منفذًا على المضيف يظهر كمنفذ على كمبيوترك.
 - <strong>Terminal:</strong> النافذة التي تكتب فيها الأوامر: Terminal في macOS، وPowerShell في Windows.
 
@@ -46,7 +46,7 @@ import HostBrowserAddress from "../../../snippets/ar/host-browser-address.mdx";
    <HostBrowserAddress />
 2. أنشئ منفذًا على <code dir="ltr">{tunnel.loopback}</code> الخاص بالمضيف يؤدي إلى {productName}. هذا المنفذ هو <strong>منفذ المضيف</strong> في الخطوات أدناه.
 
-   لا شيء يُشغَّل: {productName} نفسه ينصت على منفذ المتصفح، على <code dir="ltr">127.0.0.1</code> وحده. ومنفذ المضيف هو <strong>منفذ المتصفح</strong> في <strong>الإعدادات › الوصول</strong> ({commands.defaultPort} ما لم تغيّره).
+   لا شيء يُشغَّل: {productName} نفسه ينصت على منفذ المتصفح، على <code dir="ltr">{tunnel.loopback}</code> وحده. ومنفذ المضيف هو <strong>منفذ المتصفح</strong> في <strong>الإعدادات › الوصول</strong> ({commands.defaultPort} ما لم تغيّره).
 
 </Steps>
 
@@ -60,26 +60,35 @@ import HostBrowserAddress from "../../../snippets/ar/host-browser-address.mdx";
    | --- | --- |
    | الاسم (名称) | {productName} |
    | المنفذ المحلي (本地端口) | <code dir="ltr">{commands.defaultPort}</code> |
-   | عنوان الهدف (目标地址) | <code dir="ltr">127.0.0.1</code> |
+   | عنوان الهدف (目标地址) | <code dir="ltr">{tunnel.loopback}</code> |
    | منفذ الهدف (目标端口) | منفذ المضيف |
 
-   احفظه وفعّله، وانتظر حتى يظهر أنه متصل. إذا كان {commands.defaultPort} مستخدمًا على هذا الكمبيوتر، فاختر منفذًا محليًا آخر وغيّره في عنوان المتصفح أيضًا.
-2. تأكد من أن هذا الكمبيوتر وحده يستطيع استخدام التعيين. افتح Terminal (في macOS) أو PowerShell (في Windows) على هذا الكمبيوتر وشغّل:
+   احفظه وفعّله، وانتظر حتى يظهر أنه متصل. <strong>المنفذ المحلي</strong> هو المنفذ الذي يستخدمه التعيين على هذا الكمبيوتر: {commands.defaultPort} مثل منفذ المضيف، ما لم يكن {commands.defaultPort} مستخدمًا هنا؛ وعندها اختر منفذًا خاليًا آخر. ويتغير العنوان الذي تفتحه تبعًا له، وفي المنفذ وحده:
+
+   | منفذ متصفح المضيف | المنفذ المحلي في UU Remote | العنوان المراد فتحه |
+   | --- | --- | --- |
+   | <code dir="ltr">{commands.defaultPort}</code> | <code dir="ltr">{commands.defaultPort}</code> | <code dir="ltr">http://{tunnel.loopback}:{commands.defaultPort}{tunnel.keyQuery}…</code> |
+   | <code dir="ltr">{commands.defaultPort}</code> | <code dir="ltr">{tunnel.exampleLocalPort}</code> | <code dir="ltr">{tunnel.mappedAddressExample}</code> |
+
+   استبدل بمنفذك المحلي الرقم الذي بعد <code dir="ltr">{tunnel.loopback}:</code> وحده، وأبقِ كل ما يبدأ من <code dir="ltr">{tunnel.keyQuery}</code> كما نسخته.
+2. تأكد من أن هذا الكمبيوتر وحده يستطيع استخدام التعيين. افتح Terminal (في macOS) أو PowerShell (في Windows) على هذا الكمبيوتر وشغّل الأمر أدناه. إذا لم يكن منفذك المحلي {commands.defaultPort}، فاستبدل <code dir="ltr">{tunnel.localPort}</code> به.
 
    <Tabs syncKey="visitor">
    <TabItem label="macOS">
-   <Code code={tunnel.checkListener} lang="sh" />
+   <Code code={tunnel.checkListenerLocal} lang="sh" />
 
-   يجب أن ترى سطرًا يحتوي على <code dir="ltr">127.0.0.1:{commands.defaultPort}</code> و<code dir="ltr">LISTEN</code>.
+   يجب أن ترى سطرًا يحتوي على <code dir="ltr">{tunnel.loopback}:{tunnel.localPort}</code> (مع منفذك المحلي) و<code dir="ltr">LISTEN</code>.
    </TabItem>
    <TabItem label="Windows">
-   <Code code={tunnel.checkListenerWindows} lang="powershell" />
+   <Code code={tunnel.checkListenerLocalWindows} lang="powershell" />
 
-   يجب أن ترى سطرًا يبدأ بـ <code dir="ltr">TCP</code>، ثم <code dir="ltr">127.0.0.1:{commands.defaultPort}</code>، وينتهي بـ <code dir="ltr">LISTENING</code> ورقم.
+   يجب أن ترى سطرًا يبدأ بـ <code dir="ltr">TCP</code>، ثم <code dir="ltr">{tunnel.loopback}:{tunnel.localPort}</code> (مع منفذك المحلي)، وينتهي بـ <code dir="ltr">LISTENING</code> ورقم.
    </TabItem>
    </Tabs>
 
-   إذا رأيت <code dir="ltr">*:{commands.defaultPort}</code> أو <code dir="ltr">0.0.0.0:{commands.defaultPort}</code> بدلًا منه، فاحذف التعيين: فقد تستطيع أجهزة أخرى على شبكتك الوصول إلى {productName}.
+   إذا لم يظهر سطر كهذا فتوقف هنا: التعيين لا يعمل. تأكد في UU Remote من أنه مفعّل ويظهر أنه متصل، وأن المنفذ المحلي هو الذي أدخلته.
+
+   إذا رأيت <code dir="ltr">*:{tunnel.localPort}</code> أو <code dir="ltr">0.0.0.0:{tunnel.localPort}</code> بدلًا منه، فاحذف التعيين: فقد تستطيع أجهزة أخرى على شبكتك الوصول إلى {productName}.
 3. افتح عنوان المتصفح الذي نسخته على المضيف. وهو يبدأ بـ <code dir="ltr">{tunnel.addressStart}</code>.
 
 </Steps>
@@ -88,8 +97,8 @@ import HostBrowserAddress from "../../../snippets/ar/host-browser-address.mdx";
 
 ## إذا لم يعمل
 
-- <strong>يظهر التعيين متصلًا، لكن الصفحة لا تُحمَّل:</strong> <strong>السماح بالوصول من المتصفح</strong> متوقف، أو أن {productName} لا يعمل على المضيف.
-- <strong>لا يُحفظ التعيين أو لا يتصل:</strong> قد يكون المنفذ المحلي مستخدمًا على هذا الكمبيوتر. اختر منفذًا آخر، وغيّره في عنوان المتصفح أيضًا.
+- <strong>يظهر التعيين متصلًا، لكن الصفحة لا تُحمَّل:</strong> افحص ما يلي بالترتيب. <strong>منفذ الهدف</strong> في التعيين هو <strong>منفذ المتصفح</strong> على المضيف في <strong>الإعدادات › الوصول</strong>. {productName} يعمل على المضيف، و<strong>السماح بالوصول من المتصفح</strong> مفعّل. والعنوان الذي نسخته يُفتح في متصفح على المضيف نفسه: فإن لم يُفتح هناك أيضًا فانسخه من جديد.
+- <strong>لا يُحفظ التعيين أو لا يتصل:</strong> قد يكون المنفذ المحلي مستخدمًا على هذا الكمبيوتر. اختر منفذًا آخر، وغيّر المنفذ في عنوان المتصفح أيضًا.
 - <strong>تُرفض الصفحة أو تظهر فارغة:</strong> تأكد من أنك فتحت العنوان على <code dir="ltr">{tunnel.loopback}</code>.
 
 ## إيقافه
@@ -101,5 +110,5 @@ import HostBrowserAddress from "../../../snippets/ar/host-browser-address.mdx";
 ## الأمان
 
 - <strong>العنوان هو كلمة المرور:</strong> مفتاحه يمنح تحكمًا كاملًا في {productName} على المضيف، بما في ذلك تشغيل أي أمر. ويبقى صالحًا إلى أن تجدّده. ويبقى في سجل المتصفح وإشاراته المرجعية، ويُزامَن إلى أجهزتك الأخرى إذا كانت مزامنة المتصفح مفعّلة.
-- <strong>من يستطيع الوصول إليه:</strong> كل من يصل إلى منفذ المضيف ويملك المفتاح. وعلى المضيف ينصت على <code dir="ltr">127.0.0.1</code> فقط؛ ويستطيع الوصول إليه أيضًا كل من يستطيع استخدام حساب UU Remote الخاص بك لتعيين منافذ إلى المضيف، فأبقِ ذلك الحساب مؤمّنًا.
-- <strong>فقط على أجهزة لا يسجّل الدخول إليها أحد غيرك:</strong> يستطيع حساب مستخدم آخر على المضيف أو على كمبيوترك الاتصال بمنافذ <code dir="ltr">127.0.0.1</code> هذه، ويستطيع أن يستولي على منفذ المتصفح في المضيف عندما لا يعمل {productName} أو يُعاد تشغيله، أو على المنفذ المعيَّن في كمبيوترك عندما لا يعمل التعيين، ويتلقى المفتاح عندما يعيد متصفحك الاتصال. عند [الاتصال عبر SSH](../remote-connections/)، لا يوجد هذا الضعف في مضيف Linux عند إيقاف الوصول من المتصفح، ولا في مضيف Mac أو Windows عند استخدامه من تطبيق سطح المكتب، ولا في كمبيوترك أنت عند استخدام تطبيق سطح المكتب. أما في المتصفح فيبقى هذا الضعف في كمبيوترك، لأن إعادة توجيه SSH هناك تستمع أيضًا على منفذ <code dir="ltr">127.0.0.1</code>.
+- <strong>من يستطيع الوصول إليه:</strong> كل من يصل إلى منفذ المضيف ويملك المفتاح. وعلى المضيف ينصت على <code dir="ltr">{tunnel.loopback}</code> فقط؛ ويستطيع الوصول إليه أيضًا كل من يستطيع استخدام حساب UU Remote الخاص بك لتعيين منافذ إلى المضيف، فأبقِ ذلك الحساب مؤمّنًا.
+- <strong>فقط على أجهزة لا يسجّل الدخول إليها أحد غيرك:</strong> يستطيع حساب مستخدم آخر على المضيف أو على كمبيوترك الاتصال بمنافذ <code dir="ltr">{tunnel.loopback}</code> هذه، ويستطيع أن يستولي على منفذ المتصفح في المضيف عندما لا يعمل {productName} أو يُعاد تشغيله، أو على المنفذ المعيَّن في كمبيوترك عندما لا يعمل التعيين، ويتلقى المفتاح عندما يعيد متصفحك الاتصال. عند [الاتصال عبر SSH](../remote-connections/)، لا يوجد هذا الضعف في مضيف Linux عند إيقاف الوصول من المتصفح، ولا في مضيف Mac أو Windows عند استخدامه من تطبيق سطح المكتب، ولا في كمبيوترك أنت عند استخدام تطبيق سطح المكتب. أما في المتصفح فيبقى هذا الضعف في كمبيوترك، لأن إعادة توجيه SSH هناك تستمع أيضًا على منفذ <code dir="ltr">{tunnel.loopback}</code>.

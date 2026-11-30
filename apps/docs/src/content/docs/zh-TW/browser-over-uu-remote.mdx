@@ -11,19 +11,19 @@ import HostBrowserAddress from "../../../snippets/zh-TW/host-browser-address.mdx
 
 本頁介紹的是在自己電腦的瀏覽器中開啟 {productName}，這種方式比遠端桌面清晰流暢，但步驟較多。如果不介意延遲和模糊，直接用 UU 遠程的遠端桌面在主機上操作即可。
 
-不確定該用哪種方式？請看[選擇連線方式](../choose-how-to-connect/)。
+不確定該用哪種方式？請看[選擇連線方式](../choose-how-to-connect/)。如果想改用桌面應用程式，讓 SSH 經由 UU 遠程（這需要主機已開啟 SSH 登入）：請見[透過 SSH 連線](../remote-connections/)中的[從另一個網路連線](../remote-connections/#從另一個網路連線)。
 
 <Aside type="caution">
 這些步驟尚未在兩台裝置之間實測，是依據 UU 遠程本身的說明撰寫的。
 </Aside>
 
-<strong>你電腦上的瀏覽器</strong> → <strong>你電腦上的 127.0.0.1</strong> ⟷ UU 遠程 ⟷ <strong>主機上的 127.0.0.1</strong> → <strong>{productName}</strong>
+<strong>你電腦上的瀏覽器</strong> → <strong>你電腦上的 {tunnel.loopback}</strong> ⟷ UU 遠程 ⟷ <strong>主機上的 {tunnel.loopback}</strong> → <strong>{productName}</strong>
 
 <details>
 <summary>新手須知</summary>
 
-- <strong>127.0.0.1（回送位址）：</strong>永遠代表「本機」的位址。
-- <strong>連接埠：</strong>用來指定電腦上某個程式的編號，就像門牌號碼。<code dir="ltr">127.0.0.1:{commands.defaultPort}</code> 就是本機的 {commands.defaultPort} 連接埠。
+- <strong>{tunnel.loopback}（回送位址）：</strong>永遠代表「本機」的位址。
+- <strong>連接埠：</strong>用來指定電腦上某個程式的編號，就像門牌號碼。<code dir="ltr">{tunnel.loopback}:{commands.defaultPort}</code> 就是本機的 {commands.defaultPort} 連接埠。
 - <strong>連接埠對應（介面上為「端口映射」）：</strong>UU 遠程的一項功能，讓主機上的某個連接埠出現在你自己的電腦上。
 - <strong>終端機：</strong>輸入指令的視窗，macOS 上是「終端機」，Windows 上是 PowerShell。
 
@@ -46,7 +46,7 @@ UU 遠程的連接埠對應會讓主機上的 {productName} 出現在你自己�
    <HostBrowserAddress />
 2. 在主機的 <code dir="ltr">{tunnel.loopback}</code> 上準備一個能連到 {productName} 的連接埠。下文的<strong>主機連接埠</strong>就是這個連接埠。
 
-   不需要執行任何指令：{productName} 本身就在瀏覽器連接埠上監聽，而且只監聽 <code dir="ltr">127.0.0.1</code>。主機連接埠就是<strong>設定 › 存取</strong>裡的<strong>瀏覽器連接埠</strong>（沒改過的話是 {commands.defaultPort}）。
+   不需要執行任何指令：{productName} 本身就在瀏覽器連接埠上監聽，而且只監聽 <code dir="ltr">{tunnel.loopback}</code>。主機連接埠就是<strong>設定 › 存取</strong>裡的<strong>瀏覽器連接埠</strong>（沒改過的話是 {commands.defaultPort}）。
 
 </Steps>
 
@@ -60,26 +60,35 @@ UU 遠程的連接埠對應會讓主機上的 {productName} 出現在你自己�
    | --- | --- |
    | 名称 | {productName} |
    | 本地端口 | <code dir="ltr">{commands.defaultPort}</code> |
-   | 目标地址 | <code dir="ltr">127.0.0.1</code> |
+   | 目标地址 | <code dir="ltr">{tunnel.loopback}</code> |
    | 目标端口 | 主機連接埠 |
 
-   儲存並啟用，等它顯示已連線。如果這台電腦上的 {commands.defaultPort} 連接埠已被占用，請換一個本地連接埠，並在瀏覽器位址中也改成它。
-2. 確認只有這台電腦能使用這條對應。在這台電腦上開啟「終端機」（macOS）或 PowerShell（Windows），執行：
+   儲存並啟用，等它顯示已連線。<strong>本地連接埠</strong>是這筆對應在這台電腦上使用的連接埠：如果這台電腦上的 {commands.defaultPort} 沒有被占用，就和主機連接埠一樣用 {commands.defaultPort}；被占用的話，請換一個空閒的連接埠。要開啟的位址也隨之變化，但只有其中的連接埠會變：
+
+   | 主機的瀏覽器連接埠 | UU 遠程的本地連接埠 | 要開啟的位址 |
+   | --- | --- | --- |
+   | <code dir="ltr">{commands.defaultPort}</code> | <code dir="ltr">{commands.defaultPort}</code> | <code dir="ltr">http://{tunnel.loopback}:{commands.defaultPort}{tunnel.keyQuery}…</code> |
+   | <code dir="ltr">{commands.defaultPort}</code> | <code dir="ltr">{tunnel.exampleLocalPort}</code> | <code dir="ltr">{tunnel.mappedAddressExample}</code> |
+
+   只把 <code dir="ltr">{tunnel.loopback}:</code> 後面的數字換成你的本地連接埠，從 <code dir="ltr">{tunnel.keyQuery}</code> 起的內容保持複製時的樣子。
+2. 確認只有這台電腦能用這筆對應。在這台電腦上開啟「終端機」（macOS）或 PowerShell（Windows），執行下面的指令。如果你的本地連接埠不是 {commands.defaultPort}，請把 <code dir="ltr">{tunnel.localPort}</code> 換成它。
 
    <Tabs syncKey="visitor">
    <TabItem label="macOS">
-   <Code code={tunnel.checkListener} lang="sh" />
+   <Code code={tunnel.checkListenerLocal} lang="sh" />
 
-   輸出中應該有一行同時包含 <code dir="ltr">127.0.0.1:{commands.defaultPort}</code> 和 <code dir="ltr">LISTEN</code>。
+   輸出中應該有一行同時包含 <code dir="ltr">{tunnel.loopback}:{tunnel.localPort}</code>（換成你的本地連接埠）和 <code dir="ltr">LISTEN</code>。
    </TabItem>
    <TabItem label="Windows">
-   <Code code={tunnel.checkListenerWindows} lang="powershell" />
+   <Code code={tunnel.checkListenerLocalWindows} lang="powershell" />
 
-   輸出中應該有一行以 <code dir="ltr">TCP</code> 開頭、接著是 <code dir="ltr">127.0.0.1:{commands.defaultPort}</code>，並以 <code dir="ltr">LISTENING</code> 和一個數字結尾。
+   輸出中應該有一行以 <code dir="ltr">TCP</code> 開頭、接著是 <code dir="ltr">{tunnel.loopback}:{tunnel.localPort}</code>（換成你的本地連接埠），並以 <code dir="ltr">LISTENING</code> 和一個數字結尾。
    </TabItem>
    </Tabs>
 
-   如果那個位置顯示的是 <code dir="ltr">*:{commands.defaultPort}</code> 或 <code dir="ltr">0.0.0.0:{commands.defaultPort}</code>，請刪除這條對應：你網路中的其他裝置也能存取 {productName}。
+   如果沒有出現這樣的行，請停在這裡：對應沒有執行。在 UU 遠程中確認它已啟用並顯示已連線，且本地連接埠就是你填寫的那個。
+
+   如果那個位置顯示的是 <code dir="ltr">*:{tunnel.localPort}</code> 或 <code dir="ltr">0.0.0.0:{tunnel.localPort}</code>，請刪除這筆對應：你網路中的其他裝置也能存取 {productName}。
 3. 開啟在主機上複製的瀏覽器位址。它以 <code dir="ltr">{tunnel.addressStart}</code> 開頭。
 
 </Steps>
@@ -88,8 +97,8 @@ UU 遠程的連接埠對應會讓主機上的 {productName} 出現在你自己�
 
 ## 連不上時
 
-- <strong>對應顯示已連線，但頁面打不開：</strong><strong>允許瀏覽器存取</strong>沒有開啟，或主機上的 {productName} 沒有在執行。
-- <strong>對應無法儲存或連不上：</strong>這台電腦上的本地連接埠可能已被占用。請換一個，並在瀏覽器位址中也改成它。
+- <strong>對應顯示已連線，但頁面打不開：</strong>請依序檢查。對應的<strong>目標連接埠</strong>要與主機上<strong>設定 › 存取</strong>裡的<strong>瀏覽器連接埠</strong>一致。主機上的 {productName} 正在執行，而且<strong>允許瀏覽器存取</strong>已開啟。複製的位址能在主機自己的瀏覽器中開啟：如果在那裡也打不開，請重新複製位址。
+- <strong>對應無法儲存或連不上：</strong>這台電腦上的本地連接埠可能已被占用。請換一個，並在瀏覽器位址中也改成這個連接埠。
 - <strong>頁面被拒絕或一片空白：</strong>請確認開啟的是 <code dir="ltr">{tunnel.loopback}</code> 開頭的位址。
 
 ## 停止使用
@@ -101,5 +110,5 @@ UU 遠程的連接埠對應會讓主機上的 {productName} 出現在你自己�
 ## 安全性
 
 - <strong>位址就是密碼：</strong>位址裡的金鑰可以完全控制主機上的 {productName}，包括執行任何指令。金鑰在你輪替之前一直有效。它會留在瀏覽器的瀏覽紀錄和書籤裡，開啟同步後還會同步到你的其他裝置。
-- <strong>誰能存取：</strong>能連到主機連接埠並持有金鑰的任何人。主機上的連接埠只監聽 <code dir="ltr">127.0.0.1</code>；能用你的 UU 遠程帳號對這台主機進行連接埠對應的人也能存取它，請妥善保管這個帳號。
-- <strong>只在沒有其他人登入的電腦上使用：</strong>主機或你電腦上的其他使用者帳戶可以連到這些 <code dir="ltr">127.0.0.1</code> 連接埠；{productName} 沒在執行或正在重新啟動時，他們還可以占用主機上的瀏覽器連接埠；你電腦上的對應沒在執行時，則可以占用它對應的連接埠；在你的瀏覽器重新連線時拿到金鑰。[透過 SSH 連線](../remote-connections/)時，關閉了瀏覽器存取的 Linux 主機、以及從桌面應用程式使用的 Mac 或 Windows 主機，都沒有這個弱點；用桌面應用程式時，你自己的電腦也沒有。但用瀏覽器時，你用來瀏覽的電腦仍有這個弱點，因為那裡的 SSH 轉送同樣監聽 <code dir="ltr">127.0.0.1</code> 連接埠。
+- <strong>誰能存取：</strong>能連到主機連接埠並持有金鑰的任何人。主機上的連接埠只監聽 <code dir="ltr">{tunnel.loopback}</code>；能用你的 UU 遠程帳號對這台主機進行連接埠對應的人也能存取它，請妥善保管這個帳號。
+- <strong>只在沒有其他人登入的電腦上使用：</strong>主機或你電腦上的其他使用者帳戶可以連到這些 <code dir="ltr">{tunnel.loopback}</code> 連接埠；{productName} 沒在執行或正在重新啟動時，他們還可以占用主機上的瀏覽器連接埠；你電腦上的對應沒在執行時，則可以占用它對應的連接埠；在你的瀏覽器重新連線時拿到金鑰。[透過 SSH 連線](../remote-connections/)時，關閉了瀏覽器存取的 Linux 主機、以及從桌面應用程式使用的 Mac 或 Windows 主機，都沒有這個弱點；用桌面應用程式時，你自己的電腦也沒有。但用瀏覽器時，你用來瀏覽的電腦仍有這個弱點，因為那裡的 SSH 轉送同樣監聽 <code dir="ltr">{tunnel.loopback}</code> 連接埠。

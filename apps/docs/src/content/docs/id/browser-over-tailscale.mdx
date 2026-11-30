@@ -9,21 +9,21 @@ import HostBrowserAddress from "../../../snippets/id/host-browser-address.mdx";
 
 Buka {productName} di browser pada komputer lain melalui jaringan Tailscale Anda sendiri, tanpa SSH atau desktop jarak jauh. Host adalah komputer yang menjalankan {productName}: Mac, PC Windows, atau server Linux yang menjalankan octoboardd. Login SSH (Login Jarak Jauh di macOS) boleh tetap nonaktif.
 
-Belum yakin ini cara yang tepat untuk Anda? Lihat [Pilih cara terhubung](../choose-how-to-connect/).
+Belum yakin ini cara yang tepat untuk Anda? Lihat [Pilih cara terhubung](../choose-how-to-connect/). Untuk memakai aplikasi desktop, bawa SSH melalui Tailscale (ini memerlukan login SSH aktif di host): lihat [Dari jaringan lain](../remote-connections/#dari-jaringan-lain) di [Terhubung melalui SSH](../remote-connections/).
 
 <Aside type="caution">
 Langkah-langkah ini belum diuji sepenuhnya. Langkah-langkah ini mengikuti dokumentasi Tailscale Serve dan pemeriksaan {productName} sendiri. Program relay sudah dicoba di satu komputer, termasuk koneksi langsung browser; Tailscale Serve di antara dua perangkat dan penerusan di Windows belum dicoba.
 </Aside>
 
-<strong>Browser di komputer Anda</strong> → <strong>relay di komputer Anda (127.0.0.1)</strong> ⟷ Tailscale ⟷ <strong>port browser di host (127.0.0.1)</strong> → <strong>{productName}</strong>
+<strong>Browser di komputer Anda</strong> → <strong>relay di komputer Anda ({tunnel.loopback})</strong> ⟷ Tailscale ⟷ <strong>port browser di host ({tunnel.loopback})</strong> → <strong>{productName}</strong>
 
 <details>
 <summary>Baru mengenal ini?</summary>
 
 - <strong>Tailscale:</strong> layanan yang menghubungkan perangkat Anda menjadi jaringan pribadi lewat internet, di mana pun perangkat itu berada. Anda masuk ke layanan ini dengan akun Anda sendiri.
 - <strong>Tailnet:</strong> jaringan Tailscale Anda: perangkat-perangkat yang masuk ke akun Tailscale Anda.
-- <strong>127.0.0.1 (loopback):</strong> alamat yang selalu berarti “komputer yang sama ini”.
-- <strong>Port:</strong> angka yang memilih satu program di komputer, seperti nomor pintu. <code dir="ltr">127.0.0.1:{commands.defaultPort}</code> adalah port {commands.defaultPort} di komputer ini.
+- <strong>{tunnel.loopback} (loopback):</strong> alamat yang selalu berarti “komputer yang sama ini”.
+- <strong>Port:</strong> angka yang memilih satu program di komputer, seperti nomor pintu. <code dir="ltr">{tunnel.loopback}:{commands.defaultPort}</code> adalah port {commands.defaultPort} di komputer ini.
 - <strong>socat:</strong> program kecil dan gratis yang meneruskan koneksi dari satu tempat ke tempat lain. Di sini ia berperan sebagai relay.
 - <strong>Tailscale Serve:</strong> perintah Tailscale yang membagikan sebuah port hanya ke tailnet Anda. Saudaranya, Tailscale Funnel, akan membagikannya ke seluruh internet; jangan pernah memakainya di sini.
 - <strong>Terminal:</strong> jendela tempat Anda mengetik perintah: Terminal di macOS, PowerShell di Windows.
@@ -36,141 +36,228 @@ Demi keamanan, {productName} hanya menerima browser yang membukanya di <code dir
 
 ## Sebelum Anda mulai
 
-- <strong>Tailscale di kedua komputer,</strong> masuk ke tailnet yang sama. Pakai tailnet yang hanya berisi perangkat Anda sendiri: setiap perangkat yang diizinkannya menjangkau host dapat menjangkau port yang Anda bagikan.
-- <strong>socat di setiap komputer Mac atau Linux yang Anda pakai untuk menjelajah.</strong> Host tidak pernah memerlukannya, begitu juga komputer Windows yang Anda pakai untuk menjelajah.
+- <strong>Tailscale terpasang di kedua komputer dan masuk ke akun yang sama.</strong> Komputer yang masuk ke satu akun berbagi satu tailnet: jaringan pribadi akun Anda, yang hanya bisa dipakai perangkat-perangkat itu. Gunakan tailnet yang hanya berisi perangkat Anda sendiri: setiap perangkat yang diizinkannya menjangkau host dapat menjangkau port yang Anda bagikan.
+- <strong>Kedua komputer online dan saling melihat.</strong> Di aplikasi Tailscale pada setiap komputer, buka daftar perangkat (ikon bilah menu di Mac, ikon baki sistem di Windows). Komputer yang lain seharusnya terdaftar sebagai terhubung. Jika tidak ada atau offline, perbaiki dulu: tidak ada langkah di bawah yang berfungsi sebelum kedua komputer saling melihat.
+- <strong>Terminal terbuka di kedua komputer.</strong> Anda akan mengetik beberapa perintah. Hingga dua jendela tetap terbuka selama Anda bekerja: Tailscale Serve di host dan relay di komputer Anda.
 
-  <Tabs>
-  <TabItem label="macOS">
-  Instal [Homebrew](https://brew.sh/) lebih dulu jika belum punya (macOS tidak menyertakan alat yang dapat melakukan tugas ini), lalu jalankan ini di Terminal:
+## Mulai cepat: dua Mac
 
-  <Code code={tunnel.installSocatMac} lang="sh" />
-  </TabItem>
-  <TabItem label="Windows">
-  Tidak ada yang perlu diinstal: komputer Windows tempat Anda browsing memakai perintah bawaan sebagai gantinya.
-  </TabItem>
-  <TabItem label="Linux">
-  <Code code={tunnel.installSocatLinux} lang="sh" />
-
-  Pakai pengelola paket distribusi Anda (<code dir="ltr">dnf</code>, <code dir="ltr">pacman</code>, dan sebagainya) jika bukan <code dir="ltr">apt</code>.
-  </TabItem>
-  </Tabs>
-- <strong>Hingga dua jendela dibiarkan terbuka</strong> selama Anda bekerja: Tailscale Serve di host dan relay di komputer Anda (kecuali di Windows).
-
-## Di host
+Ini jalur default: host dan komputer tempat Anda browsing sama-sama Mac. Port browser host adalah {commands.defaultPort}, dan port {commands.defaultPort} harus bebas di komputer tempat Anda browsing. Untuk PC Windows, server Linux, atau port lain, lihat [Pengaturan lainnya](#pengaturan-lainnya).
 
 <Steps>
 
-1. Dapatkan alamat browser, yang membawa kunci untuk memasukkan browser.
+1. <strong>Di komputer tempat Anda browsing:</strong> instal socat sekali saja, program kecil yang berperan sebagai relay. Instal [Homebrew](https://brew.sh/) dulu jika belum punya (macOS tidak menyertakan alat yang bisa melakukan ini), lalu jalankan ini di Terminal:
 
-   <Tabs syncKey="host">
-   <TabItem label="macOS">
+   <Code code={tunnel.installSocatMac} lang="sh" />
+2. <strong>Di host:</strong> ambil alamat browser, yang membawa kunci untuk memasukkan browser.
+
    <HostBrowserAddress />
-   </TabItem>
-   <TabItem label="Windows">
-   <HostBrowserAddress />
-   </TabItem>
-   <TabItem label="Linux">
-   Jalankan dua perintah ini sebagai pengguna yang menjalankan octoboardd. Yang pertama membuka port browser, hanya di <code dir="ltr">127.0.0.1</code> (tambahkan <code dir="ltr">--port</code> dan angka untuk memakai port lain); yang kedua mencetak alamat. Salin alamat yang dicetak, yang diawali <code dir="ltr">{tunnel.addressStart}</code>, dan abaikan perintah SSH yang dicetak setelahnya.
 
-   <Code code={commands.browserOn} lang="sh" />
+   <strong>Port browser</strong> adalah <strong>port host</strong> di sisa panduan ini: {commands.defaultPort} kecuali Anda mengubahnya.
+3. <strong>Di host:</strong> bagikan port browser ke tailnet Anda dengan Tailscale Serve. Jangan pernah memakai Tailscale Funnel, yang akan menaruhnya di internet publik. Pilih tab untuk Tailscale yang Anda punya: aplikasi App Store menyimpan perintahnya di dalam aplikasi, sehingga perintahnya diawali path lengkap.
 
-   <Code code={commands.address} lang="sh" />
-   </TabItem>
-   </Tabs>
-2. Catat port tempat {productName} mendengarkan di <code dir="ltr">{tunnel.loopback}</code> milik host. Port ini adalah <strong>port host</strong> pada langkah-langkah berikut.
+   <Tabs syncKey="tailscale-app">
+   <TabItem label="Aplikasi mandiri">
+   Dengan aplikasi mandiri (dari situs Tailscale), instal dulu perintahnya dari pengaturannya, di bawah CLI integration. Lalu jalankan ini di Terminal dan biarkan jendelanya terbuka:
 
-   <Tabs syncKey="host">
-   <TabItem label="macOS">
-   Tidak ada yang perlu dijalankan: {productName} sendiri mendengarkan di port browser, hanya di <code dir="ltr">127.0.0.1</code>. Port host-nya adalah <strong>Port browser</strong> ({commands.defaultPort} kecuali Anda mengubahnya).
-   </TabItem>
-   <TabItem label="Windows">
-   Tidak ada yang perlu dijalankan: {productName} sendiri mendengarkan di port browser, hanya di <code dir="ltr">127.0.0.1</code>. Port host-nya adalah <strong>Port browser</strong> ({commands.defaultPort} kecuali Anda mengubahnya).
-   </TabItem>
-   <TabItem label="Linux">
-   Tidak ada lagi yang perlu dijalankan: octoboardd sendiri mendengarkan di port browser, hanya di <code dir="ltr">127.0.0.1</code>. Port host adalah <code dir="ltr">{commands.defaultPort}</code>, atau angka yang Anda berikan dengan <code dir="ltr">--port</code>.
-   </TabItem>
-   </Tabs>
-3. Bagikan port host ke tailnet Anda dengan Tailscale Serve, dan biarkan jendelanya terbuka. Jangan pernah memakai Tailscale Funnel, yang akan menempatkannya di internet publik.
-
-   <Tabs syncKey="host">
-   <TabItem label="macOS">
    <Code code={tunnel.serveBrowserPort} lang="sh" />
-
-   Dengan aplikasi Tailscale dari App Store, jalankan perintah itu sebagai <code dir="ltr">{tunnel.macCli}</code> sebagai ganti <code dir="ltr">tailscale</code>. Dengan aplikasi mandiri, instal dulu perintahnya dari pengaturannya, di bawah CLI integration.
-
-   Pakai port Anda jika Anda mengubah <strong>Port browser</strong>.
    </TabItem>
-   <TabItem label="Windows">
-   Di PowerShell atau Command Prompt:
+   <TabItem label="Aplikasi App Store">
+   Perintah milik aplikasinya adalah <code dir="ltr">{tunnel.macCli}</code>, yang menggantikan <code dir="ltr">tailscale</code>. Jalankan ini di Terminal dan biarkan jendelanya terbuka:
 
-   <Code code={tunnel.serveBrowserPort} lang="powershell" />
-
-   Pakai port Anda jika Anda mengubah <strong>Port browser</strong>.
+   <Code code={tunnel.serveBrowserPortMac} lang="sh" />
    </TabItem>
-   <TabItem label="Linux">
-   <Code code={tunnel.serveBrowserPort} lang="sh" />
+   </Tabs>
+4. <strong>Di host:</strong> periksa bahwa port sudah dibagikan. Di jendela Terminal kedua, jalankan ini (dengan path lengkap untuk aplikasi App Store):
 
-   Jika Tailscale menyatakan Anda tidak memiliki izin, izinkan pengguna Anda mengelolanya sekali dengan <code dir="ltr">{tunnel.linuxOperator}</code>, atau jalankan perintah dengan <code dir="ltr">sudo</code>.
+   <Tabs syncKey="tailscale-app">
+   <TabItem label="Aplikasi mandiri">
+   <Code code={tunnel.serveStatus} lang="sh" />
+   </TabItem>
+   <TabItem label="Aplikasi App Store">
+   <Code code={tunnel.serveStatusMac} lang="sh" />
    </TabItem>
    </Tabs>
 
-   Untuk memeriksa, jalankan <code dir="ltr">{tunnel.serveStatus}</code> di jendela lain: port host seharusnya terdaftar.
+   Seharusnya menampilkan port host, kira-kira seperti ini (kalimatnya berbeda menurut versi Tailscale):
 
-</Steps>
-
-## Di komputer tempat Anda akan browsing
-
-<Steps>
-
-1. Temukan host di aplikasi Tailscale di komputer ini, dan catat namanya (seperti <code dir="ltr">my-mac</code>) atau alamatnya (angka seperti <code dir="ltr">100.x.y.z</code>).
-2. Mulai relay di komputer ini, yang membuat host tampak di <code dir="ltr">{tunnel.loopback}:{commands.defaultPort}</code> di sini. Jika port {commands.defaultPort} sudah dipakai di komputer ini, pilih port lain dan ubah juga di alamat browser.
-
-   <Tabs syncKey="visitor">
-   <TabItem label="macOS atau Linux">
-   Pada perintah di bawah, ganti <code dir="ltr">{tunnel.host}</code> dengan nama atau alamat host, dan <code dir="ltr">{tunnel.hostPort}</code> dengan port host.
-
-   <Code code={tunnel.visitorForward} lang="sh" />
-
-   Misalnya, untuk host Mac bernama <code dir="ltr">my-mac</code>:
+   <Code code={tunnel.serveStatusExample} lang="text" />
+5. <strong>Di komputer tempat Anda browsing:</strong> temukan host di aplikasi Tailscale dan catat namanya (seperti <code dir="ltr">my-mac</code>). Pada perintah di bawah, ganti <code dir="ltr">my-mac</code> dengan nama itu, lalu jalankan di Terminal dan biarkan jendelanya terbuka. Perintah ini tidak mencetak apa pun selama berfungsi.
 
    <Code code={tunnel.visitorForwardExample} lang="sh" />
+6. <strong>Di komputer tempat Anda browsing:</strong> periksa bahwa relay sedang mendengarkan. Di jendela Terminal kedua, jalankan:
 
-   Jalankan di Terminal dan biarkan jendelanya terbuka.
-   </TabItem>
-   <TabItem label="Windows">
-   Buka PowerShell sebagai administrator. Pada perintah di bawah, ganti <code dir="ltr">{tunnel.hostIp}</code> dengan alamat <code dir="ltr">100.x.y.z</code> milik host (perintah ini memerlukan angkanya; nama tidak akan berfungsi), dan <code dir="ltr">{tunnel.hostPort}</code> dengan port host.
+   <Code code={tunnel.checkListener} lang="sh" />
 
-   <Code code={tunnel.visitorForwardWindows} lang="powershell" />
+   Anda seharusnya melihat baris seperti ini, dengan <code dir="ltr">{tunnel.loopback}:{commands.defaultPort}</code> dan <code dir="ltr">LISTEN</code>:
 
-   Penerusan ini tetap ada, termasuk setelah restart, sampai Anda menghapusnya (lihat di bawah), jadi tidak ada jendela yang perlu dibiarkan terbuka. Penerusan ini memerlukan layanan IP Helper, yang berjalan secara default.
-   </TabItem>
-   </Tabs>
-3. Buka alamat browser yang Anda salin di host. Alamat ini diawali <code dir="ltr">{tunnel.addressStart}</code>.
+   <Code code={tunnel.checkListenerExample} lang="text" />
+
+   Jika baris seperti itu tidak muncul, berhenti di sini: relay tidak berjalan. Baca pesan di jendelanya, dan lihat [Jika tidak berhasil](#jika-tidak-berhasil).
+7. Buka alamat browser yang Anda salin di host. Alamat itu diawali <code dir="ltr">{tunnel.addressStart}</code>.
 
 </Steps>
 
-Anda tahu semuanya berhasil saat {productName} terbuka di tab browser tanpa meminta Anda masuk.
+Anda tahu ini berhasil saat {productName} terbuka di tab browser tanpa meminta Anda masuk.
+
+### Berhenti berbagi
+
+<Steps>
+
+1. Di komputer tempat Anda browsing, tekan <kbd>Ctrl</kbd>+<kbd>C</kbd> di jendela relay.
+2. Di host, tekan <kbd>Ctrl</kbd>+<kbd>C</kbd> di jendela Tailscale Serve.
+3. Di host, periksa bahwa tidak ada lagi yang dibagikan:
+
+   <Tabs syncKey="tailscale-app">
+   <TabItem label="Aplikasi mandiri">
+   <Code code={tunnel.serveStatus} lang="sh" />
+
+   Jika port masih terdaftar, hapus dengan:
+
+   <Code code={tunnel.serveBrowserPortOff} lang="sh" />
+   </TabItem>
+   <TabItem label="Aplikasi App Store">
+   <Code code={tunnel.serveStatusMac} lang="sh" />
+
+   Jika port masih terdaftar, hapus dengan:
+
+   <Code code={tunnel.serveBrowserPortOffMac} lang="sh" />
+   </TabItem>
+   </Tabs>
+4. Di host, nonaktifkan <strong>Izinkan akses browser</strong> di <strong>Pengaturan › Akses</strong> saat Anda tidak lagi memerlukannya. Ini menutup port browser dan memutus setiap halaman yang dibuka dengan kunci itu.
+
+</Steps>
+
+## Pengaturan lainnya
+
+Langkah-langkah mulai cepat berlaku untuk setiap pengaturan, kecuali yang disebut di bawah.
+
+### Host Windows atau Linux
+
+<Tabs syncKey="host">
+<TabItem label="Windows">
+Ambil alamat dan port host seperti pada langkah 2 mulai cepat, lalu bagikan port di PowerShell atau Command Prompt, dan biarkan jendelanya terbuka:
+
+<Code code={tunnel.serveBrowserPort} lang="powershell" />
+
+Periksa dengan <code dir="ltr">{tunnel.serveStatus}</code> di jendela lain.
+</TabItem>
+<TabItem label="Linux">
+Jalankan kedua perintah ini sebagai pengguna yang menjalankan octoboardd. Yang pertama membuka port browser, hanya di <code dir="ltr">{tunnel.loopback}</code> (tambahkan <code dir="ltr">{tunnel.portOption}</code> dan angka untuk memakai port lain); yang kedua mencetak alamat. Salin alamat yang dicetak, yang diawali <code dir="ltr">{tunnel.addressStart}</code>, dan abaikan perintah SSH yang dicetaknya setelah itu.
+
+<Code code={commands.browserOn} lang="sh" />
+
+<Code code={commands.address} lang="sh" />
+
+Port host adalah <code dir="ltr">{commands.defaultPort}</code>, atau angka yang Anda berikan dengan <code dir="ltr">{tunnel.portOption}</code>. Bagikan, dan biarkan jendelanya terbuka:
+
+<Code code={tunnel.serveBrowserPort} lang="sh" />
+
+Jika Tailscale menyatakan Anda tidak punya izin, izinkan pengguna Anda mengelolanya sekali dengan <code dir="ltr">{tunnel.linuxOperator}</code>, atau jalankan perintah dengan <code dir="ltr">sudo</code>. Periksa dengan <code dir="ltr">{tunnel.serveStatus}</code> di jendela lain.
+</TabItem>
+</Tabs>
+
+### Komputer Windows atau Linux tempat Anda browsing
+
+<Tabs syncKey="visitor">
+<TabItem label="Windows">
+Tidak ada yang perlu diinstal: Windows memakai perintah bawaan sebagai ganti socat. Temukan host di aplikasi Tailscale di komputer ini dan catat alamat <code dir="ltr">100.x.y.z</code>-nya. Buka PowerShell sebagai administrator. Pada perintah di bawah, ganti <code dir="ltr">{tunnel.hostIp}</code> dengan alamat itu (perintah ini memerlukan angka; nama tidak berfungsi) dan <code dir="ltr">{tunnel.hostPort}</code> dengan port host.
+
+<Code code={tunnel.visitorForwardWindows} lang="powershell" />
+
+Penerusan ini tetap ada, termasuk setelah restart, sampai Anda menghapusnya, jadi tidak ada jendela yang perlu dibiarkan terbuka. Penerusan ini memerlukan layanan IP Helper, yang berjalan secara default. Periksa seperti pada langkah 6 mulai cepat, dengan perintah ini:
+
+<Code code={tunnel.checkListenerWindows} lang="powershell" />
+
+Anda seharusnya melihat baris yang diawali <code dir="ltr">TCP</code>, lalu <code dir="ltr">{tunnel.loopback}:{commands.defaultPort}</code>, dan diakhiri <code dir="ltr">LISTENING</code> dan sebuah angka. Untuk menghentikannya, hapus penerusan di PowerShell yang dijalankan sebagai administrator:
+
+<Code code={tunnel.visitorForwardWindowsOff} lang="powershell" />
+</TabItem>
+<TabItem label="Linux">
+Instal socat:
+
+<Code code={tunnel.installSocatLinux} lang="sh" />
+
+Gunakan manajer paket distribusi Anda (<code dir="ltr">dnf</code>, <code dir="ltr">pacman</code>, dan seterusnya) jika bukan <code dir="ltr">apt</code>. Lalu mulai relay seperti pada langkah 5 mulai cepat. Pada perintah di bawah, ganti <code dir="ltr">{tunnel.host}</code> dengan nama host atau alamat <code dir="ltr">100.x.y.z</code>-nya, dan <code dir="ltr">{tunnel.hostPort}</code> dengan port host. Biarkan jendelanya terbuka.
+
+<Code code={tunnel.visitorForward} lang="sh" />
+
+Periksa dan hentikan seperti di Mac.
+</TabItem>
+</Tabs>
+
+### Port lain
+
+Dua port bisa berbeda dari default. <strong>Port host</strong> adalah <strong>Port browser</strong> host ({commands.defaultPort} kecuali Anda mengubahnya). <strong>Port lokal</strong> adalah port yang dipakai relay atau penerusan di komputer Anda: angka yang sama dengan port host, kecuali port itu sudah dipakai di komputer Anda; dalam hal itu pilih port bebas mana pun, misalnya <code dir="ltr">{tunnel.exampleLocalPort}</code>. Ke mana masing-masing dimasukkan:
+
+| Di mana | Bagian mana | Gunakan |
+| --- | --- | --- |
+| Perintah Tailscale Serve, di host | kedua angka: setelah <code dir="ltr">--tcp=</code> dan setelah <code dir="ltr">tcp://{tunnel.loopback}:</code> | port host |
+| Perintah yang menghapus berbagi, di host | angka setelah <code dir="ltr">--tcp=</code> | port host |
+| Relay (macOS atau Linux) | angka setelah <code dir="ltr">TCP-LISTEN:</code> | port lokal |
+| Relay (macOS atau Linux) | angka setelah nama host dan <code dir="ltr">:</code> | port host |
+| Penerusan Windows | <code dir="ltr">listenport</code> | port lokal |
+| Penerusan Windows | <code dir="ltr">connectport</code> | port host |
+| Perintah yang menghapus penerusan Windows | <code dir="ltr">listenport</code> | port lokal |
+| Alamat browser | angka setelah <code dir="ltr">{tunnel.loopback}:</code> | port lokal |
+| Pemeriksaan bahwa relay atau penerusan mendengarkan | angka setelah <code dir="ltr">:</code> | port lokal |
+
+Hanya port di alamat browser yang berubah: pertahankan semua mulai <code dir="ltr">{tunnel.keyQuery}</code> seperti yang Anda salin. Perintah dengan setiap port sebagai placeholder:
+
+<Tabs syncKey="tailscale-app">
+<TabItem label="Aplikasi mandiri">
+Di host, bagikan port host dan hapus nanti:
+
+<Code code={tunnel.serveBrowserPortAny} lang="sh" />
+
+<Code code={tunnel.serveBrowserPortOffAny} lang="sh" />
+</TabItem>
+<TabItem label="Aplikasi App Store">
+Di host, bagikan port host dan hapus nanti:
+
+<Code code={tunnel.serveBrowserPortAnyMac} lang="sh" />
+
+<Code code={tunnel.serveBrowserPortOffAnyMac} lang="sh" />
+</TabItem>
+</Tabs>
+
+<Tabs syncKey="visitor">
+<TabItem label="macOS atau Linux">
+Di komputer tempat Anda browsing, mulai relay dan periksa:
+
+<Code code={tunnel.visitorForwardAny} lang="sh" />
+
+<Code code={tunnel.checkListenerLocal} lang="sh" />
+</TabItem>
+<TabItem label="Windows">
+Di komputer tempat Anda browsing, tambahkan penerusan, periksa, dan hapus (PowerShell yang dijalankan sebagai administrator):
+
+<Code code={tunnel.visitorForwardWindowsAny} lang="powershell" />
+
+<Code code={tunnel.checkListenerLocalWindows} lang="powershell" />
+
+<Code code={tunnel.visitorForwardWindowsOffAny} lang="powershell" />
+</TabItem>
+</Tabs>
+
+Misalnya, dengan port host <code dir="ltr">{commands.defaultPort}</code> dan port lokal <code dir="ltr">{tunnel.exampleLocalPort}</code>, Anda membuka <code dir="ltr">{tunnel.mappedAddressExample}</code>.
 
 ## Jika tidak berhasil
 
-- <strong>Halaman tidak termuat:</strong> salah satu jendela ditutup atau perintahnya berhenti. Pastikan relay di komputer Anda dan Tailscale Serve masih berjalan, dan <code dir="ltr">{tunnel.serveStatus}</code> di host menampilkan port host.
-- <strong>socat menyatakan “Address already in use”:</strong> port itu sudah dipakai di komputer tersebut. Pilih port lain; di komputer Anda, ubah juga di alamat browser.
+- <strong>Halaman tidak termuat:</strong> salah satu jendela ditutup atau perintahnya berhenti. Pastikan relay di komputer Anda dan Tailscale Serve masih berjalan, dan status Serve di host menampilkan port host.
+- <strong>socat menyatakan “Address already in use”:</strong> port itu sudah dipakai di komputer tersebut. Pilih port lokal lain dan ubah juga di alamat browser (lihat [Port lain](#port-lain)).
 - <strong>Halaman ditolak atau kosong:</strong> periksa bahwa Anda membuka alamat di <code dir="ltr">{tunnel.loopback}</code>, bukan nama Tailscale host atau alamat <code dir="ltr">100.x.y.z</code>.
-- <strong>Relay di komputer Anda mencetak “Connection refused”, atau halaman ditolak, saat Anda membukanya:</strong> <strong>Izinkan akses browser</strong> nonaktif, program lain memakai port browser (Pengaturan menyebutkannya), atau {productName} tidak berjalan di host (di Linux, octoboardd tidak berjalan, atau <code dir="ltr">{commands.browserOn}</code> belum dijalankan).
+- <strong>Relay di komputer Anda mencetak “Connection refused”, atau halaman ditolak saat Anda membukanya:</strong> <strong>Izinkan akses browser</strong> nonaktif, program lain memegang port browser (Pengaturan memberi tahu), atau {productName} tidak berjalan di host (di Linux, octoboardd tidak berjalan, atau <code dir="ltr">{commands.browserOn}</code> belum dijalankan).
 
-## Mematikannya
+## Lebih lanjut tentang mematikannya
 
-- <strong>Di komputer tempat Anda browsing:</strong> hentikan socat dengan <kbd>Ctrl</kbd>+<kbd>C</kbd>, atau di Windows hapus penerusan di PowerShell yang dijalankan sebagai administrator:
-
-  <Code code={tunnel.visitorForwardWindowsOff} lang="powershell" />
-- <strong>Di host:</strong> hentikan perintah Tailscale Serve dengan <kbd>Ctrl</kbd>+<kbd>C</kbd>. Periksa dengan <code dir="ltr">{tunnel.serveStatus}</code> bahwa tidak ada lagi yang dibagikan; jika port masih terdaftar, hapus dengan <code dir="ltr">{tunnel.serveBrowserPortOff}</code>.
-- <strong>Di host Mac atau Windows,</strong> nonaktifkan <strong>Izinkan akses browser</strong> saat Anda tidak lagi memerlukannya. Ini menutup port browser dan memutus setiap halaman yang dibuka dengan kunci itu.
-- <strong>Di host Linux,</strong> jalankan <code dir="ltr">{commands.browserOff}</code> saat tidak lagi memerlukannya. Ini menutup port browser dan memutus setiap halaman yang dibuka dengan kunci.
+- <strong>Di host Linux,</strong> jalankan <code dir="ltr">{commands.browserOff}</code> saat tidak lagi memerlukan akses browser, sebagai ganti langkah terakhir mulai cepat. Ini menutup port browser dan memutus setiap halaman yang dibuka dengan kunci itu.
+- <strong>Untuk port lain, atau di Windows atau Linux,</strong> hentikan relay atau hapus penerusan, dan hapus berbagi, dengan perintah di [Port lain](#port-lain).
 - <strong>Jika alamat mungkin bocor,</strong> beri alamat kunci baru dengan <strong>Ganti kunci</strong> di <strong>Pengaturan › Akses</strong>, atau di Linux dengan <code dir="ltr">{tunnel.rotate}</code>. Halaman yang terbuka dengan alamat lama akan terputus.
 
 ## Keamanan
 
 - <strong>Alamat adalah kata sandi:</strong> kuncinya memberi kendali penuh atas {productName} di host, termasuk menjalankan perintah apa pun. Kunci berlaku sampai Anda menggantinya. Alamat tersimpan di riwayat dan bookmark browser, serta tersinkron ke perangkat Anda yang lain jika sinkronisasi browser aktif.
-- <strong>Siapa yang dapat menjangkaunya:</strong> siapa pun yang mencapai port host dan memiliki kuncinya. Port browser dan relay hanya mendengarkan di <code dir="ltr">127.0.0.1</code>, sehingga perangkat lain di jaringan host atau jaringan lokal Anda tidak dapat menjangkaunya; Tailscale Serve membuat port host hanya dapat dijangkau dari tailnet Anda, sejauh aturan aksesnya mengizinkan.
-- <strong>Hanya di komputer yang tidak dipakai login orang lain:</strong> akun pengguna lain di host atau di komputer Anda dapat terhubung ke port <code dir="ltr">127.0.0.1</code> ini, dan dapat mengambil port browser di host selama {productName} tidak berjalan atau sedang dimulai ulang, atau port relay di komputer Anda selama relay tidak berjalan, lalu menerima kunci saat browser Anda tersambung kembali. [Terhubung melalui SSH](../remote-connections/) tidak memiliki kelemahan ini di host Linux dengan akses browser nonaktif, maupun di host Mac atau Windows yang dipakai dari aplikasi desktop, dan komputer Anda sendiri juga tidak memilikinya saat memakai aplikasi desktop. Di browser, komputer Anda tetap memilikinya, karena penerusan SSH di sana juga mendengarkan di port <code dir="ltr">127.0.0.1</code>.
+- <strong>Siapa yang dapat menjangkaunya:</strong> siapa pun yang mencapai port host dan memiliki kuncinya. Port browser dan relay hanya mendengarkan di <code dir="ltr">{tunnel.loopback}</code>, sehingga perangkat lain di jaringan host atau jaringan lokal Anda tidak dapat menjangkaunya; Tailscale Serve membuat port host hanya dapat dijangkau dari tailnet Anda, sejauh aturan aksesnya mengizinkan.
+- <strong>Hanya di komputer yang tidak dipakai login orang lain:</strong> akun pengguna lain di host atau di komputer Anda dapat terhubung ke port <code dir="ltr">{tunnel.loopback}</code> ini, dan dapat mengambil port browser di host selama {productName} tidak berjalan atau sedang dimulai ulang, atau port relay di komputer Anda selama relay tidak berjalan, lalu menerima kunci saat browser Anda tersambung kembali. [Terhubung melalui SSH](../remote-connections/) tidak memiliki kelemahan ini di host Linux dengan akses browser nonaktif, maupun di host Mac atau Windows yang dipakai dari aplikasi desktop, dan komputer Anda sendiri juga tidak memilikinya saat memakai aplikasi desktop. Di browser, komputer Anda tetap memilikinya, karena penerusan SSH di sana juga mendengarkan di port <code dir="ltr">{tunnel.loopback}</code>.
 - <strong>Jangan pernah Funnel:</strong> Tailscale Funnel akan memublikasikan port ke seluruh internet.

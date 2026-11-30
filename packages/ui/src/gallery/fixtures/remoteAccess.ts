@@ -203,7 +203,7 @@ export const remoteAccessScenarios: Scenario[] = [
     category: "normal",
     title: "Access on macOS, both serving",
     description:
-      "The Access section of the Mac application with both switches on, under its lead, in three groups. This computer's browser: the Allow browser access switch, on; the Browser port row (Port 3369, Change port); the Local address field, its address with Open in browser and Copy icon buttons at the field's end. Other computers: Remote Login, with its On badge, since the Mac's SSH server is running and the way in logs in through it, above a strip of two tabs, the App tab (selected) and Browser (the next scenario); the App tab holds the Allow remote access switch, on, and the connection details, whose short description names the Add remote daemon button and the Connection details field as chips, as one line of text with Copy connection details and, beneath it, their QR code on a white square (it stays black on white in the dark theme). Key: Rotate key, whose description says the key is shared by browser and remote access. The page is long: Other computers and Key are below the fold of a short window.",
+      "The Access section of the Mac application with both switches on, under its lead, in three groups. This computer's browser: the Allow browser access switch, on; the Browser port row (Port 3369, Change port); the Local address field, its address with Open in browser and Copy icon buttons at the field's end. Other computers: Remote Login, with its On badge, since the Mac's SSH server is running and the way in logs in through it, above a strip of two tabs, the App tab (selected) and Browser (the next scenario); the App tab holds the Allow remote access switch, on, and the connection details, whose short description names the Add remote daemon button and the Connection details field as chips, as one line of text with Copy connection details and, beneath it, their QR code on a white square (it stays black on white in the dark theme) and the Connecting from another network guide link under the code; SSH password sign-in, its description warning that anyone who can reach this computer's SSH can try its password, with the How to turn off password sign-in guide link as a button at the row's end. Key: Rotate key, whose description says the key is shared by browser and remote access. The page is long: Other computers and Key are below the fold of a short window.",
     state: macServing,
     host: MAC_HOST,
     desktopApp: true,
@@ -285,7 +285,7 @@ export const remoteAccessScenarios: Scenario[] = [
     category: "normal",
     title: "Allow remote access, asking first",
     description:
-      "Turning Allow remote access on, in the App tab, opens a destructive confirmation, titled Allow remote access?, with three paragraphs: what whoever has the address can do, that the key lasts until it is rotated, and that another computer logs in over SSH. It says nothing of the browser port, which Allow browser access is for. The switch stays off behind it until Allow is chosen.",
+      "Turning Allow remote access on, in the App tab, opens a destructive confirmation, titled Allow remote access?, with four paragraphs: what whoever has the address can do, that the key lasts until it is rotated, that another computer logs in over SSH, and the warning about password sign-in. It says nothing of the browser port, which Allow browser access is for. The switch stays off behind it until Allow is chosen.",
     state: windowsOff,
     host: WINDOWS_HOST,
     desktopApp: true,

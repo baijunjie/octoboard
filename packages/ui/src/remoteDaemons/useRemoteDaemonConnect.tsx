@@ -38,6 +38,9 @@ interface Flow {
 /** The command that prints a server's host key fingerprint, as the host key dialog tells the owner to run it. */
 const FINGERPRINT_COMMAND = "ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub";
 
+/** The ending of a name that only the computers of one local network can look up, the same in every language. */
+const LOCAL_SUFFIX = ".local";
+
 /**
  * Connecting to a remote daemon, from the press on Connect to the daemon's window opening: asks for the password first
  * (a key's passphrase only when the shell asks, and nothing for this device's own key unless the server refuses it, when the
@@ -110,6 +113,15 @@ export function useRemoteDaemonConnect(capability: RemoteDaemonsCapability, onCh
           t("remoteDaemons.error.unreachable.body", { address: isolate(address) }),
           outcome.detail,
           <Message id="remoteDaemons.error.unreachable.body" params={{ address: <InlineReference monospace dir="ltr" wrap>{address}</InlineReference> }} />,
+        );
+        break;
+      case "host_not_found":
+        // The host is a chip in the alert's body; the message keeps it as text for the report.
+        fail(
+          t("remoteDaemons.error.hostNotFound.title"),
+          t("remoteDaemons.error.hostNotFound.body", { host: isolate(entry.host), suffix: LOCAL_SUFFIX }),
+          outcome.detail,
+          <Message id="remoteDaemons.error.hostNotFound.body" params={{ host: <InlineReference monospace dir="ltr" wrap>{entry.host}</InlineReference>, suffix: <InlineReference monospace dir="ltr">{LOCAL_SUFFIX}</InlineReference> }} />,
         );
         break;
       case "device_key_refused":

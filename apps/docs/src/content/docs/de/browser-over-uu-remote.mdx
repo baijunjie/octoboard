@@ -11,19 +11,19 @@ import HostBrowserAddress from "../../../snippets/de/host-browser-address.mdx";
 
 Diese Anleitung öffnet {productName} in einem Browser auf deinem eigenen Computer. Das ist schärfer und reaktionsschneller als Remote-Desktop, braucht aber mehr Schritte. Wenn dir etwas Verzögerung und Unschärfe nichts ausmachen, arbeite einfach über den Remote-Desktop von UU Remote direkt auf dem Host.
 
-Du bist nicht sicher, ob das der richtige Weg für dich ist? Siehe [Verbindungsart wählen](../choose-how-to-connect/).
+Du bist nicht sicher, ob das der richtige Weg für dich ist? Siehe [Verbindungsart wählen](../choose-how-to-connect/). Willst du stattdessen die Desktop-App verwenden, leite SSH durch UU Remote (dafür muss die SSH-Anmeldung auf dem Host eingeschaltet sein): siehe [Aus einem anderen Netzwerk](../remote-connections/#aus-einem-anderen-netzwerk) unter [Über SSH verbinden](../remote-connections/).
 
 <Aside type="caution">
 Diese Schritte wurden noch nicht zwischen zwei Geräten getestet. Sie folgen der eigenen Hilfe von UU Remote.
 </Aside>
 
-<strong>Browser auf deinem Computer</strong> → <strong>127.0.0.1 auf deinem Computer</strong> ⟷ UU Remote ⟷ <strong>127.0.0.1 auf dem Host</strong> → <strong>{productName}</strong>
+<strong>Browser auf deinem Computer</strong> → <strong>{tunnel.loopback} auf deinem Computer</strong> ⟷ UU Remote ⟷ <strong>{tunnel.loopback} auf dem Host</strong> → <strong>{productName}</strong>
 
 <details>
 <summary>Neu hier?</summary>
 
-- <strong>127.0.0.1 (Loopback):</strong> eine Adresse, die immer „genau dieser Computer“ bedeutet.
-- <strong>Port:</strong> eine Zahl, die ein Programm auf einem Computer auswählt, wie eine Türnummer. <code dir="ltr">127.0.0.1:{commands.defaultPort}</code> ist Port {commands.defaultPort} auf diesem Computer.
+- <strong>{tunnel.loopback} (Loopback):</strong> eine Adresse, die immer „genau dieser Computer“ bedeutet.
+- <strong>Port:</strong> eine Zahl, die ein Programm auf einem Computer auswählt, wie eine Türnummer. <code dir="ltr">{tunnel.loopback}:{commands.defaultPort}</code> ist Port {commands.defaultPort} auf diesem Computer.
 - <strong>Portzuordnung (端口映射):</strong> eine Funktion von UU Remote, die einen Port auf dem Host als Port auf deinem eigenen Computer erscheinen lässt.
 - <strong>Terminal:</strong> das Fenster, in das du Befehle eingibst: Terminal unter macOS, PowerShell unter Windows.
 
@@ -46,7 +46,7 @@ Die Portzuordnung von UU Remote lässt {productName} des Hosts auf deinem eigene
    <HostBrowserAddress />
 2. Richte einen Port an <code dir="ltr">{tunnel.loopback}</code> des Hosts ein, der zu {productName} führt. Dieser Port ist in den folgenden Schritten der <strong>Host-Port</strong>.
 
-   Es ist nichts auszuführen: {productName} selbst lauscht auf dem Browser-Port, ausschließlich auf <code dir="ltr">127.0.0.1</code>. Der Host-Port ist der <strong>Browser-Port</strong> unter <strong>Einstellungen › Zugriff</strong> ({commands.defaultPort}, sofern du ihn nicht geändert hast).
+   Es ist nichts auszuführen: {productName} selbst lauscht auf dem Browser-Port, ausschließlich auf <code dir="ltr">{tunnel.loopback}</code>. Der Host-Port ist der <strong>Browser-Port</strong> unter <strong>Einstellungen › Zugriff</strong> ({commands.defaultPort}, sofern du ihn nicht geändert hast).
 
 </Steps>
 
@@ -60,26 +60,35 @@ Die Portzuordnung von UU Remote lässt {productName} des Hosts auf deinem eigene
    | --- | --- |
    | Name (名称) | {productName} |
    | Lokaler Port (本地端口) | <code dir="ltr">{commands.defaultPort}</code> |
-   | Zieladresse (目标地址) | <code dir="ltr">127.0.0.1</code> |
+   | Zieladresse (目标地址) | <code dir="ltr">{tunnel.loopback}</code> |
    | Zielport (目标端口) | der Host-Port |
 
-   Speichere und aktiviere sie und warte, bis sie als verbunden angezeigt wird. Wenn {commands.defaultPort} auf diesem Computer belegt ist, wähle einen anderen lokalen Port und ändere ihn auch in der Browser-Adresse.
-2. Prüfe, dass nur dieser Computer die Zuordnung nutzen kann. Öffne auf diesem Computer das Terminal (macOS) oder PowerShell (Windows) und führe aus:
+   Speichere und aktiviere sie und warte, bis sie als verbunden angezeigt wird. Der <strong>lokale Port</strong> ist der Port, den die Zuordnung auf diesem Computer verwendet: {commands.defaultPort} wie der Host-Port, außer {commands.defaultPort} ist hier belegt; dann wähle einen anderen freien Port. Die Adresse, die du öffnest, ändert sich mit ihm, und zwar nur im Port:
+
+   | Browser-Port des Hosts | Lokaler Port in UU Remote | Adresse zum Öffnen |
+   | --- | --- | --- |
+   | <code dir="ltr">{commands.defaultPort}</code> | <code dir="ltr">{commands.defaultPort}</code> | <code dir="ltr">http://{tunnel.loopback}:{commands.defaultPort}{tunnel.keyQuery}…</code> |
+   | <code dir="ltr">{commands.defaultPort}</code> | <code dir="ltr">{tunnel.exampleLocalPort}</code> | <code dir="ltr">{tunnel.mappedAddressExample}</code> |
+
+   Ersetze nur die Zahl nach <code dir="ltr">{tunnel.loopback}:</code> durch deinen lokalen Port und behalte alles ab <code dir="ltr">{tunnel.keyQuery}</code> so bei, wie du es kopiert hast.
+2. Prüfe, dass nur dieser Computer die Zuordnung nutzen kann. Öffne auf diesem Computer das Terminal (macOS) oder PowerShell (Windows) und führe den folgenden Befehl aus. Ist dein lokaler Port nicht {commands.defaultPort}, ersetze <code dir="ltr">{tunnel.localPort}</code> durch ihn.
 
    <Tabs syncKey="visitor">
    <TabItem label="macOS">
-   <Code code={tunnel.checkListener} lang="sh" />
+   <Code code={tunnel.checkListenerLocal} lang="sh" />
 
-   Du solltest eine Zeile sehen, die <code dir="ltr">127.0.0.1:{commands.defaultPort}</code> und <code dir="ltr">LISTEN</code> enthält.
+   Du solltest eine Zeile sehen, die <code dir="ltr">{tunnel.loopback}:{tunnel.localPort}</code> (mit deinem lokalen Port) und <code dir="ltr">LISTEN</code> enthält.
    </TabItem>
    <TabItem label="Windows">
-   <Code code={tunnel.checkListenerWindows} lang="powershell" />
+   <Code code={tunnel.checkListenerLocalWindows} lang="powershell" />
 
-   Du solltest eine Zeile sehen, die mit <code dir="ltr">TCP</code> beginnt, dann <code dir="ltr">127.0.0.1:{commands.defaultPort}</code> zeigt und mit <code dir="ltr">LISTENING</code> und einer Zahl endet.
+   Du solltest eine Zeile sehen, die mit <code dir="ltr">TCP</code> beginnt, dann <code dir="ltr">{tunnel.loopback}:{tunnel.localPort}</code> (mit deinem lokalen Port) zeigt und mit <code dir="ltr">LISTENING</code> und einer Zahl endet.
    </TabItem>
    </Tabs>
 
-   Wenn du stattdessen <code dir="ltr">*:{commands.defaultPort}</code> oder <code dir="ltr">0.0.0.0:{commands.defaultPort}</code> siehst, lösche die Zuordnung: Andere Geräte in deinem Netzwerk könnten {productName} erreichen.
+   Erscheint keine solche Zeile, höre hier auf: Die Zuordnung läuft nicht. Prüfe in UU Remote, ob sie aktiviert ist und als verbunden angezeigt wird und ob der lokale Port der ist, den du eingegeben hast.
+
+   Wenn du stattdessen <code dir="ltr">*:{tunnel.localPort}</code> oder <code dir="ltr">0.0.0.0:{tunnel.localPort}</code> siehst, lösche die Zuordnung: Andere Geräte in deinem Netzwerk könnten {productName} erreichen.
 3. Öffne die Browser-Adresse, die du auf dem Host kopiert hast. Sie beginnt mit <code dir="ltr">{tunnel.addressStart}</code>.
 
 </Steps>
@@ -88,8 +97,8 @@ Es hat geklappt, wenn sich {productName} im Browser-Tab öffnet, ohne dass du di
 
 ## Wenn es nicht funktioniert
 
-- <strong>Die Zuordnung wird als verbunden angezeigt, aber die Seite lädt nicht:</strong> <strong>Browserzugriff erlauben</strong> ist ausgeschaltet, oder {productName} läuft auf dem Host nicht.
-- <strong>Die Zuordnung lässt sich nicht speichern oder verbinden:</strong> Möglicherweise ist der lokale Port auf diesem Computer belegt. Wähle einen anderen und ändere ihn auch in der Browser-Adresse.
+- <strong>Die Zuordnung wird als verbunden angezeigt, aber die Seite lädt nicht:</strong> Prüfe der Reihe nach: Der <strong>Zielport</strong> der Zuordnung ist der <strong>Browser-Port</strong> des Hosts unter <strong>Einstellungen › Zugriff</strong>. {productName} läuft auf dem Host, und <strong>Browserzugriff erlauben</strong> ist eingeschaltet. Die kopierte Adresse lässt sich im Browser auf dem Host selbst öffnen: Geht sie dort auch nicht auf, kopiere sie erneut.
+- <strong>Die Zuordnung lässt sich nicht speichern oder verbinden:</strong> Möglicherweise ist der lokale Port auf diesem Computer belegt. Wähle einen anderen und ändere den Port auch in der Browser-Adresse.
 - <strong>Die Seite wird abgelehnt oder bleibt leer:</strong> Prüfe, ob du die Adresse unter <code dir="ltr">{tunnel.loopback}</code> geöffnet hast.
 
 ## Ausschalten
@@ -101,5 +110,5 @@ Es hat geklappt, wenn sich {productName} im Browser-Tab öffnet, ohne dass du di
 ## Sicherheit
 
 - <strong>Die Adresse ist das Passwort:</strong> Ihr Schlüssel gibt die volle Kontrolle über {productName} auf dem Host, einschließlich der Ausführung beliebiger Befehle. Er gilt, bis du ihn erneuerst. Er bleibt im Verlauf und in den Lesezeichen des Browsers und wird mit deinen anderen Geräten synchronisiert, wenn die Browser-Synchronisierung eingeschaltet ist.
-- <strong>Wer sie erreichen kann:</strong> jeder, der den Host-Port erreicht und den Schlüssel hat. Auf dem Host lauscht er nur auf <code dir="ltr">127.0.0.1</code>; wer dein UU-Remote-Konto nutzen kann, um Ports zum Host zuzuordnen, kann ihn ebenfalls erreichen, daher halte dieses Konto sicher.
-- <strong>Nur auf Computern, an denen sich sonst niemand anmeldet:</strong> Ein anderes Benutzerkonto auf dem Host oder auf deinem Computer kann sich mit diesen <code dir="ltr">127.0.0.1</code>-Ports verbinden, und kann den Browser-Port auf dem Host übernehmen, solange {productName} nicht läuft oder neu startet, oder den zugeordneten Port auf deinem Computer, solange die Zuordnung nicht läuft, und den Schlüssel erhalten, wenn sich dein Browser neu verbindet. [Über SSH verbinden](../remote-connections/) hat bei einem Linux-Host mit ausgeschaltetem Browserzugriff und bei einem Mac- oder Windows-Host, den du mit der Desktop-App nutzt, diese Schwäche nicht, und auch dein eigener Computer hat sie nicht, wenn du die Desktop-App nutzt. Im Browser hat dein Computer sie weiterhin, denn dort lauscht die SSH-Weiterleitung ebenfalls auf einem <code dir="ltr">127.0.0.1</code>-Port.
+- <strong>Wer sie erreichen kann:</strong> jeder, der den Host-Port erreicht und den Schlüssel hat. Auf dem Host lauscht er nur auf <code dir="ltr">{tunnel.loopback}</code>; wer dein UU-Remote-Konto nutzen kann, um Ports zum Host zuzuordnen, kann ihn ebenfalls erreichen, daher halte dieses Konto sicher.
+- <strong>Nur auf Computern, an denen sich sonst niemand anmeldet:</strong> Ein anderes Benutzerkonto auf dem Host oder auf deinem Computer kann sich mit diesen <code dir="ltr">{tunnel.loopback}</code>-Ports verbinden, und kann den Browser-Port auf dem Host übernehmen, solange {productName} nicht läuft oder neu startet, oder den zugeordneten Port auf deinem Computer, solange die Zuordnung nicht läuft, und den Schlüssel erhalten, wenn sich dein Browser neu verbindet. [Über SSH verbinden](../remote-connections/) hat bei einem Linux-Host mit ausgeschaltetem Browserzugriff und bei einem Mac- oder Windows-Host, den du mit der Desktop-App nutzt, diese Schwäche nicht, und auch dein eigener Computer hat sie nicht, wenn du die Desktop-App nutzt. Im Browser hat dein Computer sie weiterhin, denn dort lauscht die SSH-Weiterleitung ebenfalls auf einem <code dir="ltr">{tunnel.loopback}</code>-Port.

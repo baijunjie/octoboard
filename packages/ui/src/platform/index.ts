@@ -837,6 +837,8 @@ export type RemoteDaemonConnectOutcome =
   | { outcome: "host_key_unknown"; fingerprint: string }
   | { outcome: "host_key_mismatch"; expected: string; actual: string }
   | { outcome: "unreachable"; detail: string }
+  /** The host name could not be looked up, so nothing was asked of any server; `detail` is the resolver's message. */
+  | { outcome: "host_not_found"; detail: string }
   | { outcome: "auth_failed"; detail: string }
   /** The server no longer accepts this device's key; the owner signs in with the password, and is then asked about the
    * key as at a first connection. */

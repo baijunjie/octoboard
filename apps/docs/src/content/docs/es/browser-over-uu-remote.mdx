@@ -11,19 +11,19 @@ Abre {productName} en un navegador de otro equipo mediante la asignación de pue
 
 Esta guía abre {productName} en un navegador de tu propio equipo. Eso es más nítido y fluido que el escritorio remoto, pero requiere más pasos. Si no te importan algo de retraso y de borrosidad, usa simplemente el escritorio remoto de UU Remote para trabajar directamente en el host.
 
-¿No estás seguro de que esta sea la mejor opción? Consulta [Elige cómo conectarte](../choose-how-to-connect/).
+¿No estás seguro de que esta sea la mejor opción? Consulta [Elige cómo conectarte](../choose-how-to-connect/). Para usar en su lugar la app de escritorio, lleva SSH por UU Remote (esto requiere el inicio de sesión por SSH activado en el host): consulta [Desde otra red](../remote-connections/#desde-otra-red) en [Conectarse por SSH](../remote-connections/).
 
 <Aside type="caution">
 Estos pasos todavía no se han probado entre dos dispositivos. Siguen la propia ayuda de UU Remote.
 </Aside>
 
-<strong>Navegador en tu equipo</strong> → <strong>127.0.0.1 en tu equipo</strong> ⟷ UU Remote ⟷ <strong>127.0.0.1 en el host</strong> → <strong>{productName}</strong>
+<strong>Navegador en tu equipo</strong> → <strong>{tunnel.loopback} en tu equipo</strong> ⟷ UU Remote ⟷ <strong>{tunnel.loopback} en el host</strong> → <strong>{productName}</strong>
 
 <details>
 <summary>¿Es la primera vez?</summary>
 
-- <strong>127.0.0.1 (loopback):</strong> una dirección que siempre significa «este mismo equipo».
-- <strong>Puerto:</strong> un número que elige un programa de un equipo, como el número de una puerta. <code dir="ltr">127.0.0.1:{commands.defaultPort}</code> es el puerto {commands.defaultPort} de este equipo.
+- <strong>{tunnel.loopback} (loopback):</strong> una dirección que siempre significa «este mismo equipo».
+- <strong>Puerto:</strong> un número que elige un programa de un equipo, como el número de una puerta. <code dir="ltr">{tunnel.loopback}:{commands.defaultPort}</code> es el puerto {commands.defaultPort} de este equipo.
 - <strong>Asignación de puertos (端口映射):</strong> una función de UU Remote que hace que un puerto del host aparezca como un puerto de tu propio equipo.
 - <strong>Terminal:</strong> la ventana en la que escribes comandos: Terminal en macOS, PowerShell en Windows.
 
@@ -46,7 +46,7 @@ La asignación de puertos de UU Remote hace que {productName} del host aparezca 
    <HostBrowserAddress />
 2. Crea un puerto en el <code dir="ltr">{tunnel.loopback}</code> del host que lleve a {productName}. Este puerto es el <strong>puerto del host</strong> en los pasos siguientes.
 
-   No hay que ejecutar nada: {productName} escucha por sí mismo en el puerto del navegador, solo en <code dir="ltr">127.0.0.1</code>. El puerto del host es el <strong>Puerto del navegador</strong> en <strong>Ajustes › Acceso</strong> ({commands.defaultPort} salvo que lo hayas cambiado).
+   No hay que ejecutar nada: {productName} escucha por sí mismo en el puerto del navegador, solo en <code dir="ltr">{tunnel.loopback}</code>. El puerto del host es el <strong>Puerto del navegador</strong> en <strong>Ajustes › Acceso</strong> ({commands.defaultPort} salvo que lo hayas cambiado).
 
 </Steps>
 
@@ -60,26 +60,35 @@ La asignación de puertos de UU Remote hace que {productName} del host aparezca 
    | --- | --- |
    | Nombre (名称) | {productName} |
    | Puerto local (本地端口) | <code dir="ltr">{commands.defaultPort}</code> |
-   | Dirección de destino (目标地址) | <code dir="ltr">127.0.0.1</code> |
+   | Dirección de destino (目标地址) | <code dir="ltr">{tunnel.loopback}</code> |
    | Puerto de destino (目标端口) | el puerto del host |
 
-   Guárdala y actívala, y espera hasta que aparezca como conectada. Si {commands.defaultPort} está ocupado en este equipo, elige otro puerto local y cámbialo también en la dirección del navegador.
-2. Comprueba que solo este equipo puede usar la asignación. Abre Terminal (macOS) o PowerShell (Windows) en este equipo y ejecuta:
+   Guárdala y actívala, y espera hasta que aparezca como conectada. El <strong>puerto local</strong> es el puerto que usa la asignación en este equipo: {commands.defaultPort}, como el puerto del host, salvo que {commands.defaultPort} esté ocupado aquí; en ese caso elige otro puerto libre. La dirección que abres cambia con él, y solo en su puerto:
+
+   | Puerto del navegador del host | Puerto local de UU Remote | Dirección que abrir |
+   | --- | --- | --- |
+   | <code dir="ltr">{commands.defaultPort}</code> | <code dir="ltr">{commands.defaultPort}</code> | <code dir="ltr">http://{tunnel.loopback}:{commands.defaultPort}{tunnel.keyQuery}…</code> |
+   | <code dir="ltr">{commands.defaultPort}</code> | <code dir="ltr">{tunnel.exampleLocalPort}</code> | <code dir="ltr">{tunnel.mappedAddressExample}</code> |
+
+   Sustituye solo el número que sigue a <code dir="ltr">{tunnel.loopback}:</code> por tu puerto local y conserva todo desde <code dir="ltr">{tunnel.keyQuery}</code> tal como lo copiaste.
+2. Comprueba que solo este equipo puede usar la asignación. Abre Terminal (macOS) o PowerShell (Windows) en este equipo y ejecuta el comando siguiente. Si tu puerto local no es {commands.defaultPort}, sustituye <code dir="ltr">{tunnel.localPort}</code> por él.
 
    <Tabs syncKey="visitor">
    <TabItem label="macOS">
-   <Code code={tunnel.checkListener} lang="sh" />
+   <Code code={tunnel.checkListenerLocal} lang="sh" />
 
-   Deberías ver una línea que contenga <code dir="ltr">127.0.0.1:{commands.defaultPort}</code> y <code dir="ltr">LISTEN</code>.
+   Deberías ver una línea que contenga <code dir="ltr">{tunnel.loopback}:{tunnel.localPort}</code> (con tu puerto local) y <code dir="ltr">LISTEN</code>.
    </TabItem>
    <TabItem label="Windows">
-   <Code code={tunnel.checkListenerWindows} lang="powershell" />
+   <Code code={tunnel.checkListenerLocalWindows} lang="powershell" />
 
-   Deberías ver una línea que empiece por <code dir="ltr">TCP</code>, siga con <code dir="ltr">127.0.0.1:{commands.defaultPort}</code> y termine con <code dir="ltr">LISTENING</code> y un número.
+   Deberías ver una línea que empiece por <code dir="ltr">TCP</code>, siga con <code dir="ltr">{tunnel.loopback}:{tunnel.localPort}</code> (con tu puerto local) y termine con <code dir="ltr">LISTENING</code> y un número.
    </TabItem>
    </Tabs>
 
-   Si en su lugar ves <code dir="ltr">*:{commands.defaultPort}</code> o <code dir="ltr">0.0.0.0:{commands.defaultPort}</code>, elimina la asignación: otros dispositivos de tu red podrían acceder a {productName}.
+   Si no aparece ninguna línea así, detente aquí: la asignación no se está ejecutando. Comprueba en UU Remote que está activada y aparece como conectada, y que el puerto local es el que introdujiste.
+
+   Si en su lugar ves <code dir="ltr">*:{tunnel.localPort}</code> o <code dir="ltr">0.0.0.0:{tunnel.localPort}</code>, elimina la asignación: otros dispositivos de tu red podrían acceder a {productName}.
 3. Abre la dirección del navegador que copiaste en el host. Empieza por <code dir="ltr">{tunnel.addressStart}</code>.
 
 </Steps>
@@ -88,8 +97,8 @@ Sabrás que ha funcionado cuando {productName} se abra en la pestaña del navega
 
 ## Si no funciona
 
-- <strong>La asignación aparece como conectada, pero la página no carga:</strong> <strong>Permitir acceso desde el navegador</strong> está desactivado, o {productName} no se está ejecutando en el host.
-- <strong>La asignación no se guarda o no se conecta:</strong> puede que el puerto local esté ocupado en este equipo. Elige otro y cámbialo también en la dirección del navegador.
+- <strong>La asignación aparece como conectada, pero la página no carga:</strong> comprueba esto por orden. El <strong>Puerto de destino</strong> de la asignación es el <strong>Puerto del navegador</strong> del host en <strong>Ajustes › Acceso</strong>. {productName} se está ejecutando en el host y <strong>Permitir acceso desde el navegador</strong> está activado. La dirección que copiaste se abre en un navegador del propio host: si tampoco se abre allí, cópiala de nuevo.
+- <strong>La asignación no se guarda o no se conecta:</strong> puede que el puerto local esté ocupado en este equipo. Elige otro y cambia también el puerto en la dirección del navegador.
 - <strong>La página se rechaza o aparece en blanco:</strong> comprueba que abriste la dirección en <code dir="ltr">{tunnel.loopback}</code>.
 
 ## Desactivarlo
@@ -101,5 +110,5 @@ Sabrás que ha funcionado cuando {productName} se abra en la pestaña del navega
 ## Seguridad
 
 - <strong>La dirección es la contraseña:</strong> su clave da control total de {productName} en el host, incluida la ejecución de cualquier comando. Dura hasta que la renuevas. Queda en el historial y los marcadores del navegador y se sincroniza con tus otros dispositivos si la sincronización del navegador está activada.
-- <strong>Quién puede acceder:</strong> cualquiera que llegue al puerto del host y tenga la clave. En el host escucha solo en <code dir="ltr">127.0.0.1</code>; quien pueda usar tu cuenta de UU Remote para asignar puertos al host también puede llegar a él, así que mantén esa cuenta protegida.
-- <strong>Solo en equipos en los que nadie más inicia sesión:</strong> otra cuenta de usuario del host o de tu equipo puede conectarse a estos puertos <code dir="ltr">127.0.0.1</code> y puede ocupar el puerto del navegador del host mientras {productName} no está en marcha o se reinicia, o el puerto asignado de tu equipo mientras la asignación no está en marcha, y recibir la clave cuando tu navegador se reconecte. [Conectarse por SSH](../remote-connections/) no tiene este punto débil en un host Linux con el acceso desde el navegador desactivado, ni en un host Mac o Windows que uses desde la app de escritorio, y tu propio equipo tampoco lo tiene si usas la app de escritorio. En un navegador, tu equipo sigue teniéndolo, porque allí el reenvío de SSH también escucha en un puerto <code dir="ltr">127.0.0.1</code>.
+- <strong>Quién puede acceder:</strong> cualquiera que llegue al puerto del host y tenga la clave. En el host escucha solo en <code dir="ltr">{tunnel.loopback}</code>; quien pueda usar tu cuenta de UU Remote para asignar puertos al host también puede llegar a él, así que mantén esa cuenta protegida.
+- <strong>Solo en equipos en los que nadie más inicia sesión:</strong> otra cuenta de usuario del host o de tu equipo puede conectarse a estos puertos <code dir="ltr">{tunnel.loopback}</code> y puede ocupar el puerto del navegador del host mientras {productName} no está en marcha o se reinicia, o el puerto asignado de tu equipo mientras la asignación no está en marcha, y recibir la clave cuando tu navegador se reconecte. [Conectarse por SSH](../remote-connections/) no tiene este punto débil en un host Linux con el acceso desde el navegador desactivado, ni en un host Mac o Windows que uses desde la app de escritorio, y tu propio equipo tampoco lo tiene si usas la app de escritorio. En un navegador, tu equipo sigue teniéndolo, porque allí el reenvío de SSH también escucha en un puerto <code dir="ltr">{tunnel.loopback}</code>.

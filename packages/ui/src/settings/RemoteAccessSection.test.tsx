@@ -144,6 +144,21 @@ it("asks before turning remote access on, and sends nothing when the confirmatio
   expect(request).not.toHaveBeenCalled();
 });
 
+it("warns in the confirmation that SSH reachable from outside the local network should take keys only", async () => {
+  const { container } = await mount(remoteAccessOf());
+  await act(async () => switchOf(container).click());
+  expect(dialog()?.textContent).toContain("allow key sign-in only");
+  expect(dialog()?.querySelector("a")).toBeNull();
+});
+
+it("links the guides for connecting from another network and for turning off password sign-in beside the connection details", async () => {
+  const { container } = await mount(WITH_DETAILS);
+  const hrefOf = (name: string) => [...container.querySelectorAll("a")].find((anchor) => anchor.textContent?.includes(name))?.getAttribute("href");
+  expect(hrefOf("Connecting from another network")).toBe("https://octoboard.dev/docs/remote-connections/#from-another-network");
+  expect(hrefOf("How to turn off password sign-in")).toBe("https://octoboard.dev/docs/remote-connections/#turn-off-password-sign-in");
+  expect(container.textContent).toContain("Anyone who can reach this computer’s SSH can try its account password.");
+});
+
 it("leaves the browser port out of the confirmation, where the daemon has one too", async () => {
   for (const platform of [WINDOWS, DESKTOP]) {
     const { container } = await mount(BROWSER_OFF, platform);
@@ -172,7 +187,7 @@ it("turns remote access off without asking", async () => {
 it("puts the SSH server first, then the switch, then the connection details and Rotate key while remote access serves", async () => {
   const { container } = await mount(WITH_DETAILS);
   expect(container.querySelector('[role="tab"]')).toBeNull();
-  expect(rowsOf(container)).toEqual(["remote-access.remote-login", "remote-access.allow", "remote-access.connection", "remote-access.rotate"]);
+  expect(rowsOf(container)).toEqual(["remote-access.remote-login", "remote-access.allow", "remote-access.connection", "remote-access.password", "remote-access.rotate"]);
 });
 
 it("leads with a sentence about another computer's app that does not mention the browser", async () => {
@@ -228,7 +243,7 @@ it("offers the connection details and no more when a search finds only them", as
   const found = { ids: new Set(["remote-access.connection" as const]), groups: new Set<never>() };
   const { container } = await mount(WITH_DETAILS, DESKTOP, found);
   const hidden = [...container.querySelectorAll("[data-settings-search-id][hidden]")].map((row) => row.getAttribute("data-settings-search-id"));
-  expect(hidden).toEqual(["remote-access.remote-login", "remote-access.allow", "remote-access.rotate"]);
+  expect(hidden).toEqual(["remote-access.remote-login", "remote-access.allow", "remote-access.password", "remote-access.rotate"]);
 });
 
 it("offers Rotate key while either way in serves, and not while nothing does", async () => {
@@ -469,7 +484,7 @@ it("puts the switch, the port and the local address in the browser's group, the 
 it("keeps the remote switch above the tabs of neither way: it is the application tab's, with the failure and the connection details", async () => {
   const { container } = await mount({ ...BROWSER_OFF, allowed: true, state: "serving", connection: { text: DETAILS, qr: ["1"] } });
   expect(tabNamed(container, "App").getAttribute("aria-selected")).toBe("true");
-  expect(groupsOf(container)[1]).toEqual(["settings.remoteAccess.group.others", ["remote-access.remote-login", "remote-access.allow", "remote-access.connection"]]);
+  expect(groupsOf(container)[1]).toEqual(["settings.remoteAccess.group.others", ["remote-access.remote-login", "remote-access.allow", "remote-access.connection", "remote-access.password"]]);
   expect(switchOf(container)).not.toBeNull();
 });
 

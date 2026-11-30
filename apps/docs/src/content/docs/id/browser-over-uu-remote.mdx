@@ -11,19 +11,19 @@ Buka {productName} di browser pada komputer lain melalui pemetaan port [UU Remot
 
 Panduan ini membuka {productName} di browser pada komputer Anda sendiri. Cara itu lebih tajam dan responsif daripada desktop jarak jauh, tetapi butuh lebih banyak langkah. Jika Anda tidak keberatan dengan sedikit jeda dan gambar buram, cukup gunakan desktop jarak jauh UU Remote untuk bekerja langsung di host.
 
-Belum yakin ini cara yang tepat untuk Anda? Lihat [Pilih cara terhubung](../choose-how-to-connect/).
+Belum yakin ini cara yang tepat untuk Anda? Lihat [Pilih cara terhubung](../choose-how-to-connect/). Untuk memakai aplikasi desktop, bawa SSH melalui UU Remote (ini memerlukan login SSH aktif di host): lihat [Dari jaringan lain](../remote-connections/#dari-jaringan-lain) di [Terhubung melalui SSH](../remote-connections/).
 
 <Aside type="caution">
 Langkah-langkah ini belum diuji di antara dua perangkat. Langkah-langkah ini mengikuti bantuan UU Remote sendiri.
 </Aside>
 
-<strong>Browser di komputer Anda</strong> → <strong>127.0.0.1 di komputer Anda</strong> ⟷ UU Remote ⟷ <strong>127.0.0.1 di host</strong> → <strong>{productName}</strong>
+<strong>Browser di komputer Anda</strong> → <strong>{tunnel.loopback} di komputer Anda</strong> ⟷ UU Remote ⟷ <strong>{tunnel.loopback} di host</strong> → <strong>{productName}</strong>
 
 <details>
 <summary>Baru mengenal ini?</summary>
 
-- <strong>127.0.0.1 (loopback):</strong> alamat yang selalu berarti “komputer yang sama ini”.
-- <strong>Port:</strong> angka yang memilih satu program di komputer, seperti nomor pintu. <code dir="ltr">127.0.0.1:{commands.defaultPort}</code> adalah port {commands.defaultPort} di komputer ini.
+- <strong>{tunnel.loopback} (loopback):</strong> alamat yang selalu berarti “komputer yang sama ini”.
+- <strong>Port:</strong> angka yang memilih satu program di komputer, seperti nomor pintu. <code dir="ltr">{tunnel.loopback}:{commands.defaultPort}</code> adalah port {commands.defaultPort} di komputer ini.
 - <strong>Pemetaan port (端口映射):</strong> fitur UU Remote yang membuat sebuah port di host tampak sebagai port di komputer Anda sendiri.
 - <strong>Terminal:</strong> jendela tempat Anda mengetik perintah: Terminal di macOS, PowerShell di Windows.
 
@@ -46,7 +46,7 @@ Pemetaan port UU Remote membuat {productName} milik host tampak di komputer Anda
    <HostBrowserAddress />
 2. Buat sebuah port di <code dir="ltr">{tunnel.loopback}</code> milik host yang mengarah ke {productName}. Port ini adalah <strong>port host</strong> pada langkah-langkah berikut.
 
-   Tidak ada yang perlu dijalankan: {productName} sendiri mendengarkan di port browser, hanya di <code dir="ltr">127.0.0.1</code>. Port host-nya adalah <strong>Port browser</strong> di <strong>Pengaturan › Akses</strong> ({commands.defaultPort} kecuali Anda mengubahnya).
+   Tidak ada yang perlu dijalankan: {productName} sendiri mendengarkan di port browser, hanya di <code dir="ltr">{tunnel.loopback}</code>. Port host-nya adalah <strong>Port browser</strong> di <strong>Pengaturan › Akses</strong> ({commands.defaultPort} kecuali Anda mengubahnya).
 
 </Steps>
 
@@ -60,26 +60,35 @@ Pemetaan port UU Remote membuat {productName} milik host tampak di komputer Anda
    | --- | --- |
    | Nama (名称) | {productName} |
    | Port lokal (本地端口) | <code dir="ltr">{commands.defaultPort}</code> |
-   | Alamat tujuan (目标地址) | <code dir="ltr">127.0.0.1</code> |
+   | Alamat tujuan (目标地址) | <code dir="ltr">{tunnel.loopback}</code> |
    | Port tujuan (目标端口) | port host |
 
-   Simpan dan aktifkan, lalu tunggu sampai statusnya terhubung. Jika {commands.defaultPort} sudah dipakai di komputer ini, pilih port lokal lain dan ubah juga di alamat browser.
-2. Periksa bahwa hanya komputer ini yang dapat memakai pemetaan itu. Buka Terminal (macOS) atau PowerShell (Windows) di komputer ini dan jalankan:
+   Simpan dan aktifkan, lalu tunggu sampai tampil terhubung. <strong>Port lokal</strong> adalah port yang dipakai pemetaan di komputer ini: {commands.defaultPort} seperti port host, kecuali {commands.defaultPort} sudah dipakai di sini; dalam hal itu pilih port bebas lain. Alamat yang Anda buka berubah mengikutinya, dan hanya pada portnya:
+
+   | Port browser host | Port lokal UU Remote | Alamat yang dibuka |
+   | --- | --- | --- |
+   | <code dir="ltr">{commands.defaultPort}</code> | <code dir="ltr">{commands.defaultPort}</code> | <code dir="ltr">http://{tunnel.loopback}:{commands.defaultPort}{tunnel.keyQuery}…</code> |
+   | <code dir="ltr">{commands.defaultPort}</code> | <code dir="ltr">{tunnel.exampleLocalPort}</code> | <code dir="ltr">{tunnel.mappedAddressExample}</code> |
+
+   Ganti hanya angka setelah <code dir="ltr">{tunnel.loopback}:</code> dengan port lokal Anda, dan pertahankan semua mulai <code dir="ltr">{tunnel.keyQuery}</code> seperti yang Anda salin.
+2. Periksa bahwa hanya komputer ini yang bisa memakai pemetaan. Buka Terminal (macOS) atau PowerShell (Windows) di komputer ini dan jalankan perintah di bawah. Jika port lokal Anda bukan {commands.defaultPort}, ganti <code dir="ltr">{tunnel.localPort}</code> dengannya.
 
    <Tabs syncKey="visitor">
    <TabItem label="macOS">
-   <Code code={tunnel.checkListener} lang="sh" />
+   <Code code={tunnel.checkListenerLocal} lang="sh" />
 
-   Anda seharusnya melihat baris yang memuat <code dir="ltr">127.0.0.1:{commands.defaultPort}</code> dan <code dir="ltr">LISTEN</code>.
+   Anda seharusnya melihat baris yang memuat <code dir="ltr">{tunnel.loopback}:{tunnel.localPort}</code> (dengan port lokal Anda) dan <code dir="ltr">LISTEN</code>.
    </TabItem>
    <TabItem label="Windows">
-   <Code code={tunnel.checkListenerWindows} lang="powershell" />
+   <Code code={tunnel.checkListenerLocalWindows} lang="powershell" />
 
-   Anda seharusnya melihat baris yang diawali <code dir="ltr">TCP</code>, lalu <code dir="ltr">127.0.0.1:{commands.defaultPort}</code>, dan diakhiri <code dir="ltr">LISTENING</code> dan sebuah angka.
+   Anda seharusnya melihat baris yang diawali <code dir="ltr">TCP</code>, lalu <code dir="ltr">{tunnel.loopback}:{tunnel.localPort}</code> (dengan port lokal Anda), dan diakhiri <code dir="ltr">LISTENING</code> dan sebuah angka.
    </TabItem>
    </Tabs>
 
-   Jika yang Anda lihat adalah <code dir="ltr">*:{commands.defaultPort}</code> atau <code dir="ltr">0.0.0.0:{commands.defaultPort}</code>, hapus pemetaannya: perangkat lain di jaringan Anda dapat menjangkau {productName}.
+   Jika baris seperti itu tidak muncul, berhenti di sini: pemetaan tidak berjalan. Periksa di UU Remote bahwa pemetaan aktif dan tampil terhubung, dan bahwa port lokalnya sama dengan yang Anda masukkan.
+
+   Jika Anda melihat <code dir="ltr">*:{tunnel.localPort}</code> atau <code dir="ltr">0.0.0.0:{tunnel.localPort}</code> sebagai gantinya, hapus pemetaan: perangkat lain di jaringan Anda bisa menjangkau {productName}.
 3. Buka alamat browser yang Anda salin di host. Alamat ini diawali <code dir="ltr">{tunnel.addressStart}</code>.
 
 </Steps>
@@ -88,8 +97,8 @@ Anda tahu semuanya berhasil saat {productName} terbuka di tab browser tanpa memi
 
 ## Jika tidak berhasil
 
-- <strong>Pemetaan tampak terhubung, tetapi halaman tidak termuat:</strong> <strong>Izinkan akses browser</strong> nonaktif, atau {productName} tidak berjalan di host.
-- <strong>Pemetaan tidak mau tersimpan atau terhubung:</strong> port lokal mungkin sudah dipakai di komputer ini. Pilih port lain, dan ubah juga di alamat browser.
+- <strong>Pemetaan tampak terhubung, tetapi halaman tidak termuat:</strong> periksa berurutan. <strong>Port tujuan</strong> pemetaan adalah <strong>Port browser</strong> host di <strong>Pengaturan › Akses</strong>. {productName} berjalan di host, dan <strong>Izinkan akses browser</strong> aktif. Alamat yang Anda salin terbuka di browser pada host itu sendiri: jika di sana pun tidak terbuka, salin lagi.
+- <strong>Pemetaan tidak mau tersimpan atau terhubung:</strong> port lokal mungkin sudah dipakai di komputer ini. Pilih port lain, dan ubah juga port di alamat browser.
 - <strong>Halaman ditolak atau kosong:</strong> periksa bahwa Anda membuka alamat di <code dir="ltr">{tunnel.loopback}</code>.
 
 ## Mematikannya
@@ -101,5 +110,5 @@ Anda tahu semuanya berhasil saat {productName} terbuka di tab browser tanpa memi
 ## Keamanan
 
 - <strong>Alamat adalah kata sandi:</strong> kuncinya memberi kendali penuh atas {productName} di host, termasuk menjalankan perintah apa pun. Kunci berlaku sampai Anda menggantinya. Alamat tersimpan di riwayat dan bookmark browser, serta tersinkron ke perangkat Anda yang lain jika sinkronisasi browser aktif.
-- <strong>Siapa yang dapat menjangkaunya:</strong> siapa pun yang mencapai port host dan memiliki kuncinya. Di host, port itu hanya mendengarkan di <code dir="ltr">127.0.0.1</code>; siapa pun yang dapat memakai akun UU Remote Anda untuk memetakan port ke host juga dapat menjangkaunya, jadi amankan akun itu.
-- <strong>Hanya di komputer yang tidak dipakai login orang lain:</strong> akun pengguna lain di host atau di komputer Anda dapat terhubung ke port <code dir="ltr">127.0.0.1</code> ini, dan dapat mengambil port browser di host selama {productName} tidak berjalan atau sedang dimulai ulang, atau port yang dipetakan di komputer Anda selama pemetaan tidak berjalan, lalu menerima kunci saat browser Anda tersambung kembali. [Terhubung melalui SSH](../remote-connections/) tidak memiliki kelemahan ini di host Linux dengan akses browser nonaktif, maupun di host Mac atau Windows yang dipakai dari aplikasi desktop, dan komputer Anda sendiri juga tidak memilikinya saat memakai aplikasi desktop. Di browser, komputer Anda tetap memilikinya, karena penerusan SSH di sana juga mendengarkan di port <code dir="ltr">127.0.0.1</code>.
+- <strong>Siapa yang dapat menjangkaunya:</strong> siapa pun yang mencapai port host dan memiliki kuncinya. Di host, port itu hanya mendengarkan di <code dir="ltr">{tunnel.loopback}</code>; siapa pun yang dapat memakai akun UU Remote Anda untuk memetakan port ke host juga dapat menjangkaunya, jadi amankan akun itu.
+- <strong>Hanya di komputer yang tidak dipakai login orang lain:</strong> akun pengguna lain di host atau di komputer Anda dapat terhubung ke port <code dir="ltr">{tunnel.loopback}</code> ini, dan dapat mengambil port browser di host selama {productName} tidak berjalan atau sedang dimulai ulang, atau port yang dipetakan di komputer Anda selama pemetaan tidak berjalan, lalu menerima kunci saat browser Anda tersambung kembali. [Terhubung melalui SSH](../remote-connections/) tidak memiliki kelemahan ini di host Linux dengan akses browser nonaktif, maupun di host Mac atau Windows yang dipakai dari aplikasi desktop, dan komputer Anda sendiri juga tidak memilikinya saat memakai aplikasi desktop. Di browser, komputer Anda tetap memilikinya, karena penerusan SSH di sana juga mendengarkan di port <code dir="ltr">{tunnel.loopback}</code>.

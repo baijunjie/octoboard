@@ -90,6 +90,10 @@ pub enum ConnectOutcome {
     Unreachable {
         detail: String,
     },
+    /// The host name could not be looked up, so nothing was asked of any server.
+    HostNotFound {
+        detail: String,
+    },
     AuthFailed {
         detail: String,
     },
@@ -146,6 +150,7 @@ impl From<ConnectError> for ConnectOutcome {
     fn from(err: ConnectError) -> Self {
         match err {
             ConnectError::Unreachable(detail) => Self::Unreachable { detail },
+            ConnectError::HostNotFound(detail) => Self::HostNotFound { detail },
             ConnectError::HostKeyUnknown { fingerprint } => Self::HostKeyUnknown { fingerprint },
             ConnectError::HostKeyMismatch { expected, actual } => {
                 Self::HostKeyMismatch { expected, actual }
@@ -298,6 +303,10 @@ mod tests {
         assert_eq!(
             outcome(ConnectError::Unreachable("down".into())),
             serde_json::json!({"outcome": "unreachable", "detail": "down"})
+        );
+        assert_eq!(
+            outcome(ConnectError::HostNotFound("no such name".into())),
+            serde_json::json!({"outcome": "host_not_found", "detail": "no such name"})
         );
         assert_eq!(
             outcome(ConnectError::HostKeyUnknown {

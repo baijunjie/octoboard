@@ -1,5 +1,8 @@
 import React, { useEffect, useId, useRef, useState } from "react";
 
+import { useDocsUrl } from "../components/hooks/useDocsUrl";
+import { DOCS_LINKS } from "../format/docsLinks";
+import { ExternalLink } from "../components/text/ExternalLink";
 import { ChoiceWarning } from "../components/alerts/ChoiceWarning";
 import { PasteButton } from "../components/controls/PasteButton";
 import { useDialogAction } from "../components/dialog/dialogHooks";
@@ -12,7 +15,7 @@ import type { RemoteDaemonAuth, RemoteDaemonEntry, RemoteDaemonEntryInput } from
 import { Button, Radio, RadioGroup } from "../primitives";
 import { FormCard } from "../components/card/FormCard";
 import { parseConnectionDetails } from "./connectionDetails";
-import { DEFAULT_SSH_PORT, parsePort } from "./port";
+import { DEFAULT_SSH_PORT, hostCarriesPort, parsePort, savedHost } from "./port";
 
 /** The examples the fields show, formats that are the same in every language. */
 const EXAMPLES = {
@@ -53,10 +56,10 @@ function fieldsOf(entry: RemoteDaemonEntry | undefined): Fields {
 }
 
 /** What each field comes to once saved, so that two inputs that save the same are the same: text trimmed, a blank name
- * the host, the port a number, the key file only where it is the way to sign in, a blank path of `octoboardd` none. */
+ * the host, a bracketed IPv6 address without its brackets, the port a number, the key file only where it is the way to sign in, a blank path of `octoboardd` none. */
 const SAVED_AS: { [K in keyof Fields]: (fields: Fields) => unknown } = {
-  name: (fields) => fields.name.trim() || fields.host.trim(),
-  host: (fields) => fields.host.trim(),
+  name: (fields) => fields.name.trim() || savedHost(fields.host),
+  host: (fields) => savedHost(fields.host),
   port: (fields) => parsePort(fields.port) ?? fields.port,
   user: (fields) => fields.user.trim(),
   auth: (fields) => fields.auth,
@@ -100,6 +103,7 @@ export function RemoteDaemonForm({ entry, onSave, onCancel, autoFocus = false }:
   autoFocus?: boolean;
 }): React.ReactElement {
   const t = useT();
+  const fromAnotherNetworkUrl = useDocsUrl(DOCS_LINKS.fromAnotherNetwork);
   const fingerprintLabelId = useId();
   const repointWarningId = useId();
   const saved = fieldsOf(entry);
@@ -135,13 +139,21 @@ export function RemoteDaemonForm({ entry, onSave, onCancel, autoFocus = false }:
   const repointed = entry?.auth === "device" && (["host", "port", "user"] as const).some((key) => differs(key, fields, saved)) ? entry : undefined;
   const repointDescribedBy = repointed ? repointWarningId : undefined;
   const portNumber = parsePort(fields.port);
-  const hostError = fields.host.trim() ? undefined : t("remoteDaemons.form.host.required");
+  const portReference = <InlineReference>{t("remoteDaemons.form.port")}</InlineReference>;
+  const hostError = !fields.host.trim()
+    ? t("remoteDaemons.form.host.required")
+    : hostCarriesPort(fields.host)
+      ? <Message id="remoteDaemons.form.host.withPort" params={{ port: portReference }} />
+      : undefined;
   const portError = portNumber === undefined ? t("remoteDaemons.form.port.invalid") : undefined;
   const userError = fields.user.trim() ? undefined : t("remoteDaemons.form.user.required");
   const keyPathError = fields.auth === "key" && !fields.keyPath.trim() ? t("remoteDaemons.form.keyPath.required") : undefined;
   const detailsInvalid = !!details.trim() && !parseConnectionDetails(details);
   const detailsError = detailsInvalid ? t("remoteDaemons.form.details.invalid", { command: CONNECTION_COMMAND }) : undefined;
   const valid = !detailsError && !hostError && !portError && !userError && !keyPathError;
+  const hostDescription = (
+    <Message id="remoteDaemons.form.host.description" params={{ port: portReference, guide: <ExternalLink href={fromAnotherNetworkUrl}>{t("docs.fromAnotherNetwork")}</ExternalLink> }} />
+  );
   const example = (value: string) => t("common.example", { example: value });
 
   const changeDetails = (text: string) => {
@@ -184,8 +196,8 @@ export function RemoteDaemonForm({ entry, onSave, onCancel, autoFocus = false }:
     void run(async () => {
       await onSave({
         id: entry?.id ?? null,
-        name: fields.name.trim() || fields.host.trim(),
-        host: fields.host.trim(),
+        name: fields.name.trim() || savedHost(fields.host),
+        host: savedHost(fields.host),
         port: portNumber,
         user: fields.user.trim(),
         auth: fields.auth,
@@ -230,7 +242,7 @@ export function RemoteDaemonForm({ entry, onSave, onCancel, autoFocus = false }:
             <TextInput label={t("remoteDaemons.form.user")} value={fields.user} onChange={(user) => change({ user })} placeholder={example(EXAMPLES.user)} dir="ltr" describedBy={repointDescribedBy} errorMessage={marks.shown("user", userError)} onBlur={() => marks.leave("user")} />
           </div>
           <div className="min-w-0 flex-1">
-            <TextInput label={t("remoteDaemons.form.host")} value={fields.host} onChange={(host) => change({ host })} placeholder={example(EXAMPLES.host)} dir="ltr" describedBy={repointDescribedBy} errorMessage={marks.shown("host", hostError)} onBlur={() => marks.leave("host")} />
+            <TextInput label={t("remoteDaemons.form.host")} value={fields.host} onChange={(host) => change({ host })} placeholder={example(EXAMPLES.host)} description={hostDescription} dir="ltr" describedBy={repointDescribedBy} errorMessage={marks.shown("host", hostError)} onBlur={() => marks.leave("host")} />
           </div>
           <div className="@md:w-28 @md:shrink-0">
             <TextInput label={t("remoteDaemons.form.port")} value={fields.port} onChange={(port) => change({ port })} placeholder={example(EXAMPLES.port)} dir="ltr" describedBy={repointDescribedBy} errorMessage={marks.shown("port", portError)} onBlur={() => marks.leave("port")} />

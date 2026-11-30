@@ -5,8 +5,11 @@ import { focusLanding } from "../components/focus/regionFocus";
 import { MODAL_OPEN } from "../components/focus/selectors";
 import { ContentMain } from "../components/panel/ContentMain";
 import { CenteredEmptyPanel } from "../components/panel/EmptyPanel";
+import { ExternalLink } from "../components/text/ExternalLink";
 import { FadedScroller, useFadeRegion } from "../components/scroll/scrollFade";
 import { StatusBadge } from "../components/status/StatusBadge";
+import { useDocsUrl } from "../components/hooks/useDocsUrl";
+import { DOCS_LINKS } from "../format/docsLinks";
 import { isolate } from "../i18n/isolate";
 import { useT } from "../i18n/react";
 import { ringForAutomaticFocus } from "../input/lastInput";
@@ -31,6 +34,7 @@ import { useRemoteDevices } from "./RemoteDevices";
  */
 export function RemoteDevicePage({ drawerOpen = false }: { drawerOpen?: boolean }): React.ReactElement {
   const t = useT();
+  const guideUrl = useDocsUrl(DOCS_LINKS.connectOverSsh);
   // The page's scroller is a region named by what the page is of: the device it shows, or the new one's form.
   const titleId = useId();
   const { entries, entriesRead, statuses, selectedId, adding, startAdd, cancelAdd, save, connecting, connect, askRemove } = useRemoteDevices();
@@ -70,7 +74,7 @@ export function RemoteDevicePage({ drawerOpen = false }: { drawerOpen?: boolean 
       return (
         <ContentMain ref={pageRef} data-region="devices" className={`min-h-0 flex-col ${region.insetRing}`}>
           <FadedScroller region={region} className="flex min-h-0 flex-1 flex-col p-8">
-            <CenteredEmptyPanel icon={Server} headingLevel={1} headingId={titleId} message={t("remoteDaemons.empty")} description={t("remoteDaemons.empty.description")} action={{ label: t("remoteDaemons.add"), icon: Plus, onPress: startAdd }} />
+            <CenteredEmptyPanel icon={Server} headingLevel={1} headingId={titleId} message={t("remoteDaemons.empty")} description={t("remoteDaemons.empty.description")} action={{ label: t("remoteDaemons.add"), icon: Plus, onPress: startAdd }} linkAction={<ExternalLink href={guideUrl} appearance="button" size="sm">{t("remoteDaemons.empty.guide")}</ExternalLink>} />
           </FadedScroller>
         </ContentMain>
       );

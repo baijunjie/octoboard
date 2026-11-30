@@ -3,9 +3,12 @@ import { CircleCheck } from "lucide-react";
 
 import { raiseError } from "../components/alerts/raiseError";
 import { CopyCommand } from "../components/controls/CopyBox";
+import { ExternalLink } from "../components/text/ExternalLink";
 import { QrCode } from "../components/qr/QrCode";
 import { StatusBadge } from "../components/status/StatusBadge";
 import { TextTabStrip } from "../components/tabs/TextTabStrip";
+import { useDocsUrl } from "../components/hooks/useDocsUrl";
+import { DOCS_LINKS } from "../format/docsLinks";
 import { ActionableError } from "../errors/actionableError";
 import type { PlainMessageKey } from "../i18n/catalog";
 import { InlinePath, pathText } from "../i18n/InlinePath";
@@ -49,6 +52,8 @@ type WayIn = "app" | "browser";
  */
 export function OtherComputersGroup({ remoteAccess, loginOn, announce }: { remoteAccess: RemoteAccess; loginOn: boolean | undefined; announce: boolean }): React.ReactElement {
   const t = useT();
+  const fromAnotherNetworkUrl = useDocsUrl(DOCS_LINKS.fromAnotherNetwork);
+  const turnOffPasswordUrl = useDocsUrl(DOCS_LINKS.turnOffPasswordSignIn);
   const { remoteLogin } = usePlatform();
   // The section is in the local window only, so the daemon whose section it is runs on this computer.
   const sshServer = sshServerWords(daemonOs());
@@ -102,6 +107,7 @@ export function OtherComputersGroup({ remoteAccess, loginOn, announce }: { remot
             <p>{t("settings.remoteAccess.confirm.access")}</p>
             <p>{t("settings.remoteAccess.confirm.keyApp")}</p>
             <p>{t("settings.remoteAccess.confirm.ssh")}</p>
+            <p>{t("settings.remoteAccess.confirm.password")}</p>
           </>
         }
       />
@@ -120,9 +126,18 @@ export function OtherComputersGroup({ remoteAccess, loginOn, announce }: { remot
             <div className="flex flex-col gap-3">
               <CopyCommand text={connection.text} copyText={t("settings.remoteAccess.connection.copy")} failedText={t("settings.remoteAccess.connection.copyFailed")} />
               <QrCode rows={connection.qr} label={t("settings.remoteAccess.connection.qr")} />
+              <p className="text-sm">
+                <ExternalLink href={fromAnotherNetworkUrl}>{t("docs.fromAnotherNetwork")}</ExternalLink>
+              </p>
             </div>
           }
         />
+      )}
+      {/* Where this computer's SSH can be reached from outside its network, its account password can be tried by anyone. */}
+      {connection && (
+        <SettingRow searchId="remote-access.password" label={t("settings.remoteAccess.password.label")} description={t("settings.remoteAccess.password.description")}>
+          <ExternalLink href={turnOffPasswordUrl} appearance="button" size="sm">{t("settings.remoteAccess.password.guide")}</ExternalLink>
+        </SettingRow>
       )}
     </>
   );
@@ -177,7 +192,7 @@ export function OtherComputersGroup({ remoteAccess, loginOn, announce }: { remot
     </>
   );
   // What each way in shows, so that a search can tell which tab holds what it found.
-  const appShown = shows("remote-access.allow") || (failure != null && shows("remote-access.failed")) || (connection !== null && shows("remote-access.connection"));
+  const appShown = shows("remote-access.allow") || (failure != null && shows("remote-access.failed")) || (connection !== null && (shows("remote-access.connection") || shows("remote-access.password")));
   const browserShown = (forwardCommand !== null && shows("remote-access.browser-forward")) || (portServed && shows("remote-access.browser-address")) || (portFailed && shows("remote-access.browser-closed")) || (browserPort && !browserAllowed && shows("remote-access.browser-off"));
   // The tabs are there only where the daemon has a browser port, and while a search finds something in one of them.
   const tabbed = browserPort && (appShown || browserShown);

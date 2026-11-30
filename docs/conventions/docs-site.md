@@ -41,6 +41,10 @@ relative to `apps/docs/` unless they start with `apps/`, `packages/`, `scripts/`
 - **In a translated page, an anchor uses the target heading's slug in that language**: Starlight derives a heading's id
   from its text, so an English fragment copied into a translation is a broken link (it is right only where that language
   has no translation of the target page). Retitling a heading changes the anchors to it.
+- **A section the application links to has a language-independent anchor**, `<span id="<english-slug>"></span>` right
+  before its heading in every translation (`packages/ui/src/format/docsLinks.ts` cannot know a translated slug); the English
+  page needs none. `apps/docs/src/docsLinks.test.ts` holds every page and anchor `DOCS_LINKS` names to the pages, so
+  retitling the English heading fails it until the spans and the helper follow.
 
 ## Features pages
 

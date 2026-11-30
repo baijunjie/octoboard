@@ -596,6 +596,7 @@ it("asks where octoboardd is, saves the path in the entry and connects again", a
 
 it.each([
   [{ outcome: "unreachable", detail: "connection refused" }, "Could not reach the server"],
+  [{ outcome: "host_not_found", detail: "failed to lookup address information" }, "Could not find the host"],
   [{ outcome: "auth_failed", detail: "denied" }, "Could not sign in"],
   [{ outcome: "key_unreadable", detail: "bad key" }, "Could not read the key file"],
   [{ outcome: "no_owner_endpoint", detail: "no socket" }, "The daemon cannot be connected to"],
@@ -609,6 +610,18 @@ it.each([
   await press(modal()!, "Connect");
   expect(alert().title).toBe(title);
   expect((alert().error as ActionableError).detail).toBe((outcome as { detail: string }).detail);
+});
+
+it("names the host a name lookup could not find, and says a .local name works only on the same local network", async () => {
+  connect.mockResolvedValueOnce({ outcome: "host_not_found", detail: "nodename nor servname provided" });
+  const container = await mount();
+  await pressTile(container);
+  await type(firstInput(modal()!), "pw");
+  await press(modal()!, "Connect");
+  const message = (alert().error as ActionableError).message;
+  expect(message).toContain("staging.example.com");
+  expect(message).toContain(".local");
+  expect(message).not.toContain("SSH server");
 });
 
 it("raises a failure the app does not recognise as unexpected, with the shell's text as what failed", async () => {
@@ -1049,6 +1062,8 @@ it("shows the empty state alone as the page, and a compact empty row in the side
   expect(headings.map((one) => [one.tagName, one.textContent])).toEqual([["H1", "No remote daemons yet"]]);
   expect(container.textContent).toContain("A remote daemon is the daemon on another computer, reached over SSH.");
   expect(deviceRows(container)).toEqual([]);
+  const guide = [...container.querySelectorAll("main a")].find((anchor) => anchor.textContent?.includes("SSH connection guide"));
+  expect(guide?.getAttribute("href")).toBe("https://octoboard.dev/docs/remote-connections/");
   expect(container.querySelector("form")).toBeNull();
   const emptyRow = [...container.querySelectorAll<HTMLButtonElement>("button")].find((one) => one.textContent?.includes("No remote daemons yet") && !one.closest("main"))!;
   expect(emptyRow).toBeDefined();

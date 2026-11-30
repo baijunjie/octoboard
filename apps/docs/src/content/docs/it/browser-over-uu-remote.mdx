@@ -11,19 +11,19 @@ Apri {productName} in un browser su un altro computer attraverso il port mapping
 
 Questa guida apre {productName} in un browser sul tuo computer. È più nitido e reattivo del desktop remoto, ma richiede più passaggi. Se non ti dispiacciono un po’ di ritardo e di sfocatura, usa semplicemente il desktop remoto di UU Remote per lavorare direttamente sull’host.
 
-Non sai se è la strada giusta per te? Vedi [Scegli come connetterti](../choose-how-to-connect/).
+Non sai se è la strada giusta per te? Vedi [Scegli come connetterti](../choose-how-to-connect/). Per usare invece l’app desktop, fai passare SSH da UU Remote (serve l’accesso SSH attivo sull’host): vedi [Da un’altra rete](../remote-connections/#da-unaltra-rete) in [Connettersi tramite SSH](../remote-connections/).
 
 <Aside type="caution">
 Questi passaggi non sono ancora stati provati tra due dispositivi. Seguono la guida di UU Remote.
 </Aside>
 
-<strong>Browser sul tuo computer</strong> → <strong>127.0.0.1 sul tuo computer</strong> ⟷ UU Remote ⟷ <strong>127.0.0.1 sull’host</strong> → <strong>{productName}</strong>
+<strong>Browser sul tuo computer</strong> → <strong>{tunnel.loopback} sul tuo computer</strong> ⟷ UU Remote ⟷ <strong>{tunnel.loopback} sull’host</strong> → <strong>{productName}</strong>
 
 <details>
 <summary>Sei alle prime armi?</summary>
 
-- <strong>127.0.0.1 (loopback):</strong> un indirizzo che significa sempre “questo stesso computer”.
-- <strong>Porta:</strong> un numero che sceglie un programma su un computer, come il numero di una porta di casa. <code dir="ltr">127.0.0.1:{commands.defaultPort}</code> è la porta {commands.defaultPort} su questo computer.
+- <strong>{tunnel.loopback} (loopback):</strong> un indirizzo che significa sempre “questo stesso computer”.
+- <strong>Porta:</strong> un numero che sceglie un programma su un computer, come il numero di una porta di casa. <code dir="ltr">{tunnel.loopback}:{commands.defaultPort}</code> è la porta {commands.defaultPort} su questo computer.
 - <strong>Port mapping (端口映射):</strong> una funzione di UU Remote che fa comparire una porta dell’host come una porta sul tuo computer.
 - <strong>Terminale:</strong> la finestra in cui digiti i comandi: Terminale su macOS, PowerShell su Windows.
 
@@ -46,7 +46,7 @@ Il port mapping di UU Remote fa comparire {productName} dell’host sul tuo comp
    <HostBrowserAddress />
 2. Crea una porta su <code dir="ltr">{tunnel.loopback}</code> dell’host che porti a {productName}. Questa porta è la <strong>porta dell’host</strong> nei passaggi seguenti.
 
-   Non c’è nulla da eseguire: {productName} stesso ascolta sulla porta del browser, solo su <code dir="ltr">127.0.0.1</code>. La porta dell’host è la <strong>Porta del browser</strong> in <strong>Impostazioni › Accesso</strong> ({commands.defaultPort} se non l’hai cambiata).
+   Non c’è nulla da eseguire: {productName} stesso ascolta sulla porta del browser, solo su <code dir="ltr">{tunnel.loopback}</code>. La porta dell’host è la <strong>Porta del browser</strong> in <strong>Impostazioni › Accesso</strong> ({commands.defaultPort} se non l’hai cambiata).
 
 </Steps>
 
@@ -60,26 +60,35 @@ Il port mapping di UU Remote fa comparire {productName} dell’host sul tuo comp
    | --- | --- |
    | Nome (名称) | {productName} |
    | Porta locale (本地端口) | <code dir="ltr">{commands.defaultPort}</code> |
-   | Indirizzo di destinazione (目标地址) | <code dir="ltr">127.0.0.1</code> |
+   | Indirizzo di destinazione (目标地址) | <code dir="ltr">{tunnel.loopback}</code> |
    | Porta di destinazione (目标端口) | la porta dell’host |
 
-   Salvala e attivala, poi aspetta che risulti connessa. Se {commands.defaultPort} è occupata su questo computer, scegli un’altra porta locale e cambiala anche nell’indirizzo del browser.
-2. Controlla che solo questo computer possa usare la mappatura. Apri Terminale (macOS) o PowerShell (Windows) su questo computer ed esegui:
+   Salvala e attivala, e aspetta che risulti connessa. La <strong>porta locale</strong> è la porta che la mappatura usa su questo computer: {commands.defaultPort} come la porta dell’host, a meno che {commands.defaultPort} sia occupata qui; in tal caso scegli un’altra porta libera. L’indirizzo che apri cambia con essa, e solo nella porta:
+
+   | Porta del browser dell’host | Porta locale di UU Remote | Indirizzo da aprire |
+   | --- | --- | --- |
+   | <code dir="ltr">{commands.defaultPort}</code> | <code dir="ltr">{commands.defaultPort}</code> | <code dir="ltr">http://{tunnel.loopback}:{commands.defaultPort}{tunnel.keyQuery}…</code> |
+   | <code dir="ltr">{commands.defaultPort}</code> | <code dir="ltr">{tunnel.exampleLocalPort}</code> | <code dir="ltr">{tunnel.mappedAddressExample}</code> |
+
+   Sostituisci solo il numero dopo <code dir="ltr">{tunnel.loopback}:</code> con la tua porta locale, e tieni tutto da <code dir="ltr">{tunnel.keyQuery}</code> in poi com’era quando l’hai copiato.
+2. Controlla che solo questo computer possa usare la mappatura. Apri Terminale (macOS) o PowerShell (Windows) su questo computer ed esegui il comando qui sotto. Se la tua porta locale non è {commands.defaultPort}, sostituisci <code dir="ltr">{tunnel.localPort}</code> con essa.
 
    <Tabs syncKey="visitor">
    <TabItem label="macOS">
-   <Code code={tunnel.checkListener} lang="sh" />
+   <Code code={tunnel.checkListenerLocal} lang="sh" />
 
-   Dovresti vedere una riga che contiene <code dir="ltr">127.0.0.1:{commands.defaultPort}</code> e <code dir="ltr">LISTEN</code>.
+   Dovresti vedere una riga che contiene <code dir="ltr">{tunnel.loopback}:{tunnel.localPort}</code> (con la tua porta locale) e <code dir="ltr">LISTEN</code>.
    </TabItem>
    <TabItem label="Windows">
-   <Code code={tunnel.checkListenerWindows} lang="powershell" />
+   <Code code={tunnel.checkListenerLocalWindows} lang="powershell" />
 
-   Dovresti vedere una riga che inizia con <code dir="ltr">TCP</code>, poi <code dir="ltr">127.0.0.1:{commands.defaultPort}</code>, e termina con <code dir="ltr">LISTENING</code> e un numero.
+   Dovresti vedere una riga che inizia con <code dir="ltr">TCP</code>, poi <code dir="ltr">{tunnel.loopback}:{tunnel.localPort}</code> (con la tua porta locale), e finisce con <code dir="ltr">LISTENING</code> e un numero.
    </TabItem>
    </Tabs>
 
-   Se al suo posto vedi <code dir="ltr">*:{commands.defaultPort}</code> o <code dir="ltr">0.0.0.0:{commands.defaultPort}</code>, elimina la mappatura: altri dispositivi della tua rete potrebbero raggiungere {productName}.
+   Se non compare nessuna riga di questo tipo, fermati qui: la mappatura non è in esecuzione. Controlla in UU Remote che sia attiva e risulti connessa, e che la porta locale sia quella che hai inserito.
+
+   Se invece vedi <code dir="ltr">*:{tunnel.localPort}</code> oppure <code dir="ltr">0.0.0.0:{tunnel.localPort}</code>, elimina la mappatura: altri dispositivi della tua rete potrebbero raggiungere {productName}.
 3. Apri l’indirizzo del browser che hai copiato sull’host. Inizia con <code dir="ltr">{tunnel.addressStart}</code>.
 
 </Steps>
@@ -88,8 +97,8 @@ Saprai che ha funzionato quando {productName} si apre nella scheda del browser s
 
 ## Se non funziona
 
-- <strong>La mappatura risulta connessa, ma la pagina non si carica:</strong> <strong>Consenti accesso dal browser</strong> è disattivato, oppure {productName} non è in esecuzione sull’host.
-- <strong>La mappatura non si salva o non si connette:</strong> la porta locale potrebbe essere occupata su questo computer. Scegline un’altra e cambiala anche nell’indirizzo del browser.
+- <strong>La mappatura risulta connessa, ma la pagina non si carica:</strong> controlla questi punti in ordine. La <strong>Porta di destinazione</strong> della mappatura è la <strong>Porta del browser</strong> dell’host in <strong>Impostazioni › Accesso</strong>. {productName} è in esecuzione sull’host e <strong>Consenti accesso dal browser</strong> è attivo. L’indirizzo che hai copiato si apre in un browser sull’host stesso: se non si apre nemmeno lì, copialo di nuovo.
+- <strong>La mappatura non si salva o non si connette:</strong> la porta locale potrebbe essere occupata su questo computer. Scegline un’altra e cambia la porta anche nell’indirizzo del browser.
 - <strong>La pagina è rifiutata o vuota:</strong> controlla di aver aperto l’indirizzo a <code dir="ltr">{tunnel.loopback}</code>.
 
 ## Disattivarlo
@@ -101,5 +110,5 @@ Saprai che ha funzionato quando {productName} si apre nella scheda del browser s
 ## Sicurezza
 
 - <strong>L’indirizzo è la password:</strong> la sua chiave dà il controllo completo di {productName} sull’host, compresa l’esecuzione di qualsiasi comando. Dura finché non la rinnovi. Resta nella cronologia e nei segnalibri del browser e si sincronizza con gli altri tuoi dispositivi se la sincronizzazione del browser è attiva.
-- <strong>Chi può raggiungerlo:</strong> chiunque raggiunga la porta dell’host e abbia la chiave. Sull’host ascolta solo su <code dir="ltr">127.0.0.1</code>; può raggiungerlo anche chiunque possa usare il tuo account UU Remote per mappare porte verso l’host, quindi proteggi bene quell’account.
-- <strong>Solo su computer a cui non accede nessun altro:</strong> un altro account utente sull’host o sul tuo computer può connettersi a queste porte <code dir="ltr">127.0.0.1</code> e può prendere la porta del browser dell’host mentre {productName} non è in esecuzione o si riavvia, o la porta mappata sul tuo computer mentre la mappatura non è in esecuzione, e ricevere la chiave quando il browser si riconnette. [Connettersi tramite SSH](../remote-connections/) non ha questo punto debole su un host Linux con l’accesso dal browser disattivato, né su un host Mac o Windows usato dall’app desktop, e nemmeno il tuo computer se usi l’app desktop. In un browser il tuo computer ce l’ha ancora, perché lì anche l’inoltro SSH è in ascolto su una porta <code dir="ltr">127.0.0.1</code>.
+- <strong>Chi può raggiungerlo:</strong> chiunque raggiunga la porta dell’host e abbia la chiave. Sull’host ascolta solo su <code dir="ltr">{tunnel.loopback}</code>; può raggiungerlo anche chiunque possa usare il tuo account UU Remote per mappare porte verso l’host, quindi proteggi bene quell’account.
+- <strong>Solo su computer a cui non accede nessun altro:</strong> un altro account utente sull’host o sul tuo computer può connettersi a queste porte <code dir="ltr">{tunnel.loopback}</code> e può prendere la porta del browser dell’host mentre {productName} non è in esecuzione o si riavvia, o la porta mappata sul tuo computer mentre la mappatura non è in esecuzione, e ricevere la chiave quando il browser si riconnette. [Connettersi tramite SSH](../remote-connections/) non ha questo punto debole su un host Linux con l’accesso dal browser disattivato, né su un host Mac o Windows usato dall’app desktop, e nemmeno il tuo computer se usi l’app desktop. In un browser il tuo computer ce l’ha ancora, perché lì anche l’inoltro SSH è in ascolto su una porta <code dir="ltr">{tunnel.loopback}</code>.

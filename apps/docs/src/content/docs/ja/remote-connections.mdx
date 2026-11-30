@@ -1,18 +1,18 @@
 ---
 title: "SSH で接続"
-description: "このコンピューターから、Linux サーバーや別のコンピューターの Octoboard を、デスクトップアプリまたはブラウザで SSH 経由で使います。相手のマシンへの暗号化された直接接続で、中継サービスやクラウドサービスは使いません。"
+description: "このコンピューターから、Linux サーバーや別のコンピューターの Octoboard を、デスクトップアプリまたはブラウザで SSH 経由で使います。相手のマシンへの暗号化された直接接続で、クラウドサービスは使わず、Tailscale や UU Remote 経由でホストにつなぐ場合を除いて中継サービスも使いません。"
 ---
 
-import { Code, Steps } from "@astrojs/starlight/components";
-import { commands, productName } from "../../../commands.ts";
+import { Code, Steps, TabItem, Tabs } from "@astrojs/starlight/components";
+import { commands, productName, sshAccess, tunnel } from "../../../commands.ts";
 
-このコンピューターから、Linux サーバーや別のコンピューターの {productName} を、デスクトップアプリまたはブラウザで SSH 経由で使います。相手のマシンへの暗号化された直接接続で、中継サービスやクラウドサービスは使いません。
+このコンピューターから、Linux サーバーや別のコンピューターの {productName} を、デスクトップアプリまたはブラウザで SSH 経由で使います。相手のマシンへの暗号化された直接接続で、クラウドサービスは使わず、Tailscale や UU Remote 経由でホストにつなぐ場合を除いて中継サービスも使いません。
 
 この方法が自分に合っているかわからない場合は、[接続方法を選ぶ](../choose-how-to-connect/)で、SSH が不要なブラウザ専用の方法と比べてみてください。
 
 <strong>このコンピューターのデスクトップアプリ</strong> · <strong>SSH フォワード経由のブラウザ</strong> ⟷ SSH ⟷ <strong>Linux サーバーまたは別のコンピューター</strong>
 
-<details>
+<details open>
 <summary>はじめての方へ</summary>
 
 - <strong>ホスト:</strong> {productName} が動いていて、つなぎたい相手のマシンのことです。Linux サーバー、または別の Mac や Windows PC です。
@@ -22,6 +22,8 @@ import { commands, productName } from "../../../commands.ts";
 - <strong>SSH フォワード:</strong> ホスト上にあるものを自分のコンピューター上に見せるための SSH コマンドです。これで、自分のブラウザからそれを開けるようになります。
 - <strong>フィンガープリント（ホスト鍵）:</strong> マシンの SSH を見分けるための短いコードです。一度確認しておけば、正しいマシンにつながったとわかります。
 - <strong>鍵ファイル:</strong> パスワードの代わりにサインインに使うファイルです。サーバーの提供元から渡されることがあります。
+- <strong>ポート:</strong> コンピューターの入口を 1 つ選ぶ番号で、部屋番号のようなものです。SSH は、設定しなければポート <code dir="ltr">{sshAccess.port}</code> を使います。
+- <strong>このコンピューターの鍵:</strong> アプリが保管している鍵で、パスワードなしでホストにサインインするためのものです。
 
 </details>
 
@@ -31,9 +33,16 @@ import { commands, productName } from "../../../commands.ts";
 
   <Code code={commands.signIn} lang="sh" />
 
-  ホストが Mac や Windows PC の場合は、そのシステム設定で SSH ログインをオンにします。やり方は[別のコンピューターをホストにする](#別のコンピューターをホストにする)で説明します。
+  ホストが Mac や Windows PC の場合は、そのシステム設定で SSH サインインをオンにします。やり方は[別のコンピューターをホストにする](#別のコンピューターをホストにする)で説明します。
 - <strong>Linux サーバーの場合は、そこにインストールして起動した {productName}。</strong>やり方は[インストール › Linux サーバー](../install/linux/)にあります。{productName} のサーバー用プログラム octoboardd を、アプリでは「デーモン」と呼びます。
 - <strong>このコンピューターに入れた {productName} アプリ。</strong>macOS 用または Windows 用です。ブラウザだけで使う場合は不要です。
+
+## ターミナル、ユーザー名、アドレス
+
+- <strong>ターミナルを開く:</strong> Mac では <code dir="ltr">⌘ Space</code> を押して <code dir="ltr">ターミナル</code> と入力し、Return を押します。Windows では、スタートメニューを開いて <code dir="ltr">PowerShell</code> と入力し、Enter を押します。
+- <strong>PowerShell を管理者として開く</strong>（Windows のホスト）: スタートメニューで <code dir="ltr">PowerShell</code> と入力し、<strong>Windows PowerShell</strong> を右クリックして「管理者として実行」を選びます。
+- <strong>Mac アカウントの短い名前を調べる</strong>（SSH が求めるユーザー名です）: その Mac のターミナルで <code dir="ltr">{commands.whoami}</code> を実行します。長い名前ではなく、<code dir="ltr">alex</code> のような名前が表示されます。
+- <strong>コマンドの空欄を埋める:</strong> 山かっこも含めて、空欄全体を置き換えます。ユーザー <code dir="ltr">alex</code>、アドレス <code dir="ltr">192.168.1.20</code> なら、<code dir="ltr">{commands.signIn}</code> は <code dir="ltr">{commands.signInExample}</code> になります。
 
 ## Linux サーバーに接続する
 
@@ -68,14 +77,191 @@ import { commands, productName } from "../../../commands.ts";
 <Steps>
 
 1. つなぎたいコンピューターで、{productName} の<strong>設定 › アクセス</strong>を開きます。
-2. そこで<strong>システム設定を開く</strong>（macOS）または <strong>設定を開く</strong>（Windows）を選び、その行が示す手順に従って<strong>リモートログイン</strong>（macOS）または <strong>OpenSSH Server</strong>（Windows）をオンにします。これで、このコンピューターが SSH でのサインインを受け付けるようになります。管理者の権限が必要です。{productName} に戻ると、その行に<strong>オン</strong>と表示されます。
-3. <strong>リモートアクセスを許可</strong>をオンにし、<strong>許可</strong>を選んで確定します。{productName} は起動したままにしてください。終了すると、リモートアクセスも止まります。
-4. <strong>接続情報をコピー</strong>を選び、もう一方のコンピューターに、たとえばメールやチャットで送ります。
+2. そこで<strong>システム設定を開く</strong>（macOS）または<strong>設定を開く</strong>（Windows）を選び、その行が示す手順に従って<strong>リモートログイン</strong>（macOS）または <strong>OpenSSH Server</strong>（Windows）をオンにします。これで、このコンピューターが SSH でのサインインを受け付けるようになります。管理者の権限が必要です。{productName} に戻ると、その行に<strong>オン</strong>と表示されます。
+3. <strong>リモートアクセスを許可</strong>をオンにし、<strong>許可</strong>を選んで確定します。{productName} は起動したままにしてください。終了すると、リモートアクセスも止まります。ホストはスリープさせず、オンラインのまま {productName} を起動しておいてください。スリープ中は、どこからも届きません。
+4. <strong>接続情報をコピー</strong>を選び、もう一方のコンピューターに、たとえばメールやチャットで送ります。接続情報では、ホストをそのネットワーク内での名前（Mac では <code dir="ltr">.local</code> で終わる名前）で指定していて、同じネットワークのコンピューターからしか見つかりません。別のネットワークからつなぐ場合は、[別のネットワークから](#別のネットワークから)を参照してください。
 5. 作業に使うコンピューターで、[Linux サーバーに接続する](#linux-サーバーに接続する)の手順 2 から 5 と同じようにホストを追加し、送られてきた情報を貼り付けます。ホストのユーザー名とパスワードでサインインします。
 
 </Steps>
 
 別のウィンドウが開いて、ホストのプロジェクトとセッションが表示されれば成功です。
+
+<span id="from-another-network"></span>
+
+## 別のネットワークから
+
+接続情報では、ホストをそのネットワーク内での名前で指定していて、その名前を見つけられるのは同じネットワークのコンピューターだけです。また、家庭や職場のネットワークには、たいていインターネットから届きません。そのため、別のネットワークからは、アプリがホストの SSH に届く通り道が必要です。以下の手順では、Mac または Windows PC 2 台のあいだで UU Remote を使い、そのあとに Tailscale と公開アドレスを紹介します。
+
+### 手順: 2 台のコンピューターのあいだで UU Remote を使う
+
+必要なもの:
+
+- 両方のコンピューターが Mac または Windows PC で、UU Remote がインストールされ（Windows はバージョン 4.21.0 以降、macOS は 4.32.0 以降）、同じアカウントでサインインしていること。
+- ホストがスリープしておらずオンラインで、作業するコンピューターの UU Remote の「マイデバイス（我的设备）」に表示されていること。UU Remote の画面は中国語なので、中国語の表示を日本語の名前の横に添えます。
+
+<Steps>
+
+1. ホストで、[別のコンピューターをホストにする](#別のコンピューターをホストにする)の手順 1 から 4 を行います。SSH サインインと<strong>リモートアクセスを許可</strong>をオンにして、接続情報をコピーします。そのあと、ホストはスリープさせず、{productName} を起動したままにします。
+2. 作業するコンピューターで、[UU Remote](https://uuyc.163.com/) の「マイデバイス（我的设备）」からホストを開き、「その他（更多）」、続けて「ポートマッピング（端口映射）」を選んで、マッピングを追加します。「ローカルポート（本地端口）」は <code dir="ltr">{sshAccess.mappedPort}</code>、「ターゲットアドレス（目标地址）」は <code dir="ltr">{tunnel.loopback}</code>、「ターゲットポート（目标端口）」は <code dir="ltr">{sshAccess.port}</code> です。オンにして、接続済みと表示されるまで待ちます。ここでの <code dir="ltr">{tunnel.loopback}</code> はホスト自身のことです。このコンピューターで <code dir="ltr">{sshAccess.mappedPort}</code> が使われている場合は別のポートを選び、手順 4 でも同じポートを使います。ブラウザのポート <code dir="ltr">{commands.defaultPort}</code> は絶対に使わないでください。
+3. 作業するコンピューターで、[Linux サーバーに接続する](#linux-サーバーに接続する)の手順 2 と 3 のようにホストを追加します。<strong>リモートデバイス</strong>を開き、<strong>リモートデーモンを追加</strong>を選んで、接続情報を貼り付けます。
+4. 保存する前に、<strong>ホスト</strong>を <code dir="ltr">{tunnel.loopback}</code> に、<strong>SSH ポート</strong>をマッピングのローカルポート（<code dir="ltr">{sshAccess.mappedPort}</code>）に変えます。ここでの <code dir="ltr">{tunnel.loopback}</code> は、UU Remote が待ち受けている、作業するコンピューター自身のことです。ユーザー名はそのままにして、[Linux サーバーに接続する](#linux-サーバーに接続する)の手順 5 のように保存して接続し、ホストのアカウントのパスワードでサインインします。つないでいる間は、マッピングをオンのままにします。
+
+</Steps>
+
+別の {productName} ウィンドウが開いて、ホストのプロジェクトとセッションが表示されれば成功です。
+
+これは別の保存済みのデーモンとして追加し、ローカルネットワークで使っているものは触らないでください。鍵を追加済みの保存済みのデーモンで、別の<strong>ホスト</strong>、<strong>SSH ポート</strong>、<strong>ユーザー</strong>を保存すると、アプリはまず古いアドレスから鍵を削除します。別のネットワークからはそのアドレスに届かないため、ホストの一覧に古い行が残ります。
+
+### ほかの方法
+
+- <strong>Tailscale:</strong> 両方のコンピューターに入れて、同じアカウントでサインインし、Tailscale で両方がオンラインと表示されることを確かめます。ホストは別の保存済みのリモートデーモンとして追加し、<strong>ホスト</strong>にはホストの Tailscale 上の名前か <code dir="ltr">100.x.y.z</code> のアドレス（どちらも Tailscale に表示されます）、<strong>SSH ポート</strong>には <code dir="ltr">{sshAccess.port}</code> を入力します。SSH はインターネットには公開されません。
+
+ブラウザ専用の[Tailscale 経由のブラウザ](../browser-over-tailscale/)や[UU Remote 経由のブラウザ](../browser-over-uu-remote/)のガイドと違って、これらは SSH そのものを運ぶので、デスクトップアプリが使えます。
+
+### 上級者向け: 公開アドレス
+
+Tailscale も UU Remote も使えない場合にだけ使ってください。SSH がインターネット全体に開かれるので、順番を必ず守ります。公開 IP アドレスは、インターネットから届くアドレスで、プロバイダーから割り当ててもらう必要があります。動的 DNS は、変わるアドレスに合わせて指す先が変わる名前です。Tailscale のような VPN は、代わりに 2 台を 1 つのプライベートネットワークに入れます。
+
+<Steps>
+
+1. ホストと同じネットワークで、作業するコンピューターに鍵ファイルを作ります。設定は既定のままにします。
+
+   <Code code={sshAccess.keygen} lang="sh" />
+
+2. その公開鍵を、同じネットワークのまま、ホストに追加します。ホストが Mac や Linux の場合は、自分の値でこのコマンドを実行します（[ターミナル、ユーザー名、アドレス](#ターミナルユーザー名アドレス)を参照）。
+
+   <Code code={sshAccess.copyId} lang="sh" />
+
+   ホストが Windows の場合は、代わりに <code dir="ltr">.pub</code> ファイルの 1 行を手で追加します（<code dir="ltr">ssh-copy-id</code> は、Mac や Linux のコンピューターからでも Windows には使えないことがあります）。管理者アカウントなら <code dir="ltr">{sshAccess.authorizedKeysWindowsAdmin}</code>（書き込めるのは Administrators と SYSTEM だけにします）に、それ以外のアカウントなら <code dir="ltr">{sshAccess.authorizedKeysWindowsUser}</code> に追加します。
+
+3. 同じネットワークのまま、<strong>リモートデバイス</strong>でホストを保存済みのリモートデーモンとして追加し、<strong>認証</strong>を<strong>鍵ファイル</strong>、秘密鍵を <code dir="ltr">{sshAccess.keyFile}</code> にします。接続して、パスワードなしでサインインできることを確かめます。アプリがこのコンピューターの鍵を追加するか尋ねたら、<strong>追加しない</strong>を選びます。ここでは鍵ファイルが鍵の代わりです。
+4. [パスワードでのサインインをオフにする](#パスワードでのサインインをオフにする)のとおり、ホストでパスワードでのサインインをオフにして、確かめます。
+5. 何かあったときのために、ホスト自体を操作できることを確かめておきます。
+6. ここで初めて、ルーターで、あるポートをホストのポート <code dir="ltr">{sshAccess.port}</code> に転送するよう設定します。
+7. その保存済みのリモートデーモンで、<strong>ホスト</strong>を公開アドレスまたは動的 DNS の名前に、<strong>SSH ポート</strong>を転送したポートに変えて、保存して接続します。このデーモンにはアプリ自身の鍵がないので、削除されるものはありません。それでも<strong>鍵を追加</strong>を選んだ場合は、まだ同じネットワークにいるうちに、デーモンのページで先に<strong>このコンピューターの鍵</strong>をオフにし、<strong>オフにして削除</strong>で確定します。<strong>認証</strong>が戻ってきます。<strong>鍵ファイル</strong>を選んで鍵ファイルのパスをもう一度入力し（保存されません）、保存してから、はじめて<strong>ホスト</strong>を変えます。
+
+</Steps>
+
+<span id="turn-off-password-sign-in"></span>
+
+## パスワードでのサインインをオフにする
+
+SSH に届く人なら誰でも、アカウントのパスワードを試せます。短いパスワードはすぐに当てられてしまいます。SSH がインターネット全体に開かれるのは公開アドレスのときだけですが、鍵のほうがどの場合でも安全なので、パスワードをオフにします。
+
+始める前に:
+
+- 何かあったときのために、ホスト自体（キーボードと画面）を操作できるか、ほかの入り方があることを確かめます。終わるまで、動いているセッションは開いたままにします。
+- これは、{productName} だけでなく、ホストへのすべての SSH 接続でパスワードでのサインインをオフにします。
+- 鍵ファイルでサインインする保存済みのデーモンなら、鍵ファイルだけで足ります。それ以外の保存済みのデーモンでは、次を行います。<strong>リモートデバイス</strong>で保存済みのデーモンを開き、<strong>このコンピューターの鍵</strong>がオンになっていることを確かめます（以前に<strong>追加しない</strong>を選んだ場合はオンにします）。そのあといったん切断してもう一度接続し、アプリがパスワードを聞かれずに接続できることを確かめます。
+- ターミナルの <code dir="ltr">ssh</code> も使う場合は、先にそのコンピューター自身の公開鍵をホストの <code dir="ltr">{commands.authorizedKeys}</code> に追加します（ホストが Windows の場合は、[上級者向け: 公開アドレス](#上級者向け-公開アドレス)の 2 つのファイルの場所を参照）。アプリの鍵はシステムの資格情報ストアにあり、ターミナルはそれを使いません。
+
+<Steps>
+
+1. ホストでパスワードをオフにします。コマンドは 1 つずつ実行します。
+
+   <Tabs syncKey="host">
+   <TabItem label="macOS">
+   ホストでターミナルを開きます。
+
+   1. パスワードをオフにするファイルを書き込みます。
+
+      <Code code={sshAccess.writeDropIn} lang="sh" />
+
+      コマンドは、書き込んだ 2 行をそのまま表示します。これが正常です。<code dir="ltr">No such file or directory</code> と表示された場合は、お使いのシステムはそのフォルダーを使っていません。ここで止め、同じ 2 行を <code dir="ltr">{sshAccess.sshdConfig}</code> の先頭に書いてから、確認に進みます。
+   2. 設定を確認します。何も表示されないのが正常です。エラーが表示されたら、ここで止め、[元に戻す](#元に戻す)のとおりファイルを削除して、先へ進まないでください。代わりに <code dir="ltr">{sshAccess.sshdConfig}</code> に 2 行を書いた場合は、そこから削除し、上と同じように SSH を再起動または再読み込みします。
+
+      <Code code={sshAccess.checkConfig} lang="sh" />
+
+      <code dir="ltr">{sshAccess.privilegeSeparation}</code> とだけ表示された場合は（Ubuntu 22.10 以降）、設定のエラーではありません。先に <code dir="ltr">{sshAccess.mkdirRunSshd}</code> を実行して、もう一度確認します。
+   3. SSH を再起動します。
+
+      <Code code={sshAccess.restartMac} lang="sh" />
+   </TabItem>
+   <TabItem label="Windows">
+   ホストで、管理者として PowerShell を開きます。
+
+   1. 管理者として開いたエディタで <code dir="ltr">{sshAccess.windowsConfig}</code> を開き、<code dir="ltr">Match</code> で始まる行があれば、その行より上に <code dir="ltr">{sshAccess.noPassword}</code> の行を追加します（初期状態のファイルは <code dir="ltr">Match Group administrators</code> のブロックで終わっていて、その下に書いた行はそのグループにしか効きません）。保存します。
+   2. 設定を確認します。何も表示されないのが正常です。エラーが表示されたら、ここで止め、追加した行を削除して、先へ進まないでください。
+
+      <Code code={sshAccess.checkConfigWindows} lang="powershell" />
+   3. SSH サーバーを再起動します。
+
+      <Code code={sshAccess.restartWindows} lang="powershell" />
+   </TabItem>
+   <TabItem label="Linux">
+   ホストでターミナルを開きます。
+
+   1. パスワードをオフにするファイルを書き込みます。
+
+      <Code code={sshAccess.writeDropIn} lang="sh" />
+
+      コマンドは、書き込んだ 2 行をそのまま表示します。これが正常です。<code dir="ltr">No such file or directory</code> と表示された場合は、お使いのシステムはそのフォルダーを使っていません。ここで止め、同じ 2 行を <code dir="ltr">{sshAccess.sshdConfig}</code> の先頭に書いてから、確認に進みます。
+   2. 設定を確認します。何も表示されないのが正常です。エラーが表示されたら、ここで止め、[元に戻す](#元に戻す)のとおりファイルを削除して、先へ進まないでください。代わりに <code dir="ltr">{sshAccess.sshdConfig}</code> に 2 行を書いた場合は、そこから削除し、上と同じように SSH を再起動または再読み込みします。
+
+      <Code code={sshAccess.checkConfig} lang="sh" />
+
+      <code dir="ltr">{sshAccess.privilegeSeparation}</code> とだけ表示された場合は（Ubuntu 22.10 以降）、設定のエラーではありません。先に <code dir="ltr">{sshAccess.mkdirRunSshd}</code> を実行して、もう一度確認します。
+   3. SSH を再読み込みします。サービスが見つからないと表示された場合は、お使いのディストリビューションでは <code dir="ltr">sshd</code> という名前です。代わりに <code dir="ltr">{sshAccess.reloadLinuxAlt}</code> を実行してください。サービスが動いていないので再読み込みできないと表示された場合は（Ubuntu 22.10 以降では SSH が必要なときに起動します）、ほかに何もする必要はありません。次の接続で新しい設定が読まれます。
+
+      <Code code={sshAccess.reloadLinux} lang="sh" />
+   </TabItem>
+   </Tabs>
+
+2. パスワードが拒否されることを確かめます。作業するコンピューター（UU Remote を使うなら、マッピングをオンにしたまま）で、<code dir="ltr">{sshAccess.userPlaceholder}</code> をホストのアカウントの短い名前に、<code dir="ltr">{sshAccess.portPlaceholder}</code> をアプリに表示されている SSH ポートに置き換えて、次のコマンドを実行します。
+
+   <Code code={sshAccess.checkPasswordOff} lang="sh" />
+
+   <code dir="ltr">{sshAccess.serverPlaceholder}</code> をホストのアドレスに置き換えます。アプリの<strong>ホスト</strong>に入れたアドレスで、UU Remote の手順なら <code dir="ltr">{tunnel.loopback}</code> です。
+
+   UU Remote の手順なら、次のようになります。
+
+   <Code code={sshAccess.checkPasswordOffMapped} lang="sh" />
+
+   表示される内容:
+
+   - パスワードを聞かれずに <code dir="ltr">{sshAccess.permissionDenied}</code> と表示される: 合格です。システムによっては、<code dir="ltr">{sshAccess.permissionDeniedLong}</code> のように続きが表示されます。これも合格です。
+   - パスワードを聞かれる: まだパスワードがオンです。ファイルと再起動を確認します。
+   - 接続を続けるか尋ねられる: このアドレスへの最初の接続です。自分のホストの場合だけ <code dir="ltr">yes</code> と答え、もう一度結果を読みます。これはまだ合格ではありません。
+   - タイムアウトまたは <code dir="ltr">Connection refused</code> と表示される: ホストに届いていません（マッピングがオフ、ホストがスリープ、ポートの間違いなど）。直してもう一度実行します。まだ何も確かめられていません。
+
+3. {productName} から同じ経路でもう一度接続し、ホストのプロジェクトとセッションが開くことを確かめます。
+
+</Steps>
+
+パスワードをオフにしたあとで、その保存済みのデーモンの<strong>ホスト</strong>、<strong>SSH ポート</strong>、<strong>ユーザー</strong>を変えないでください。変更を保存すると、アプリが古いアドレスから鍵を削除し、そのあとアプリが入れるのは、鍵ファイルを使う場合か、ホストでパスワードを再びオンにした場合だけになります。
+
+### 元に戻す
+
+ホスト自体で、パスワードを再びオンにします。
+
+<Tabs syncKey="host">
+<TabItem label="macOS">
+macOS では、ターミナルで次を実行します。
+
+<Code code={sshAccess.undoMac} lang="sh" />
+
+代わりに <code dir="ltr">{sshAccess.sshdConfig}</code> に 2 行を書いた場合は、上のコマンドを実行せず、<code dir="ltr">{sshAccess.sshdConfig}</code> からその 2 行を削除してから、最後の 1 行（再起動または再読み込み）だけを実行します。
+</TabItem>
+<TabItem label="Windows">
+Windows では、管理者として開いたエディタで <code dir="ltr">{sshAccess.windowsConfig}</code> から追加した行を削除し、次を実行します。
+
+<Code code={sshAccess.restartWindows} lang="powershell" />
+</TabItem>
+<TabItem label="Linux">
+Linux では、ターミナルで次を実行します。
+
+<Code code={sshAccess.undoLinux} lang="sh" />
+
+代わりに <code dir="ltr">{sshAccess.sshdConfig}</code> に 2 行を書いた場合は、上のコマンドを実行せず、<code dir="ltr">{sshAccess.sshdConfig}</code> からその 2 行を削除してから、最後の 1 行（再起動または再読み込み）だけを実行します。
+</TabItem>
+</Tabs>
+
+<details>
+<summary>ファイル名が 010- で始まる理由</summary>
+
+SSH は各設定について最初に読んだ値を使います。ファイル名を <code dir="ltr">{sshAccess.dropInPrefix}</code> で始めているのは、システム自身のファイルより先に読ませるためです。macOS には <code dir="ltr">100-macos.conf</code> があり、Ubuntu のクラウドイメージには <code dir="ltr">PasswordAuthentication yes</code> と書かれていることがある <code dir="ltr">50-cloud-init.conf</code> があります。
+
+</details>
 
 ## ブラウザから接続する
 
@@ -90,7 +276,7 @@ import { commands, productName } from "../../../commands.ts";
 
      コマンド中の <code dir="ltr">{commands.server}</code> を、サーバーのアドレスに置き換えます。
 2. ブラウザを使うコンピューターで、ターミナル（macOS）または PowerShell（Windows）から SSH コマンドを実行します。パスワードを聞かれることがあり、その後は何も表示されませんが、正常です。作業している間はウィンドウを開いたままにしてください。閉じると、ブラウザの接続が切れます。
-3. <code dir="ltr">http://127.0.0.1:</code> で始まるブラウザのアドレスを、ブラウザで開きます。
+3. <code dir="ltr">http://{tunnel.loopback}:</code> で始まるブラウザのアドレスを、ブラウザで開きます。
 
 </Steps>
 
@@ -100,8 +286,9 @@ import { commands, productName } from "../../../commands.ts";
 
 ## うまくいかないとき
 
-- <strong>「サーバーに接続できませんでした」と表示される、または SSH コマンドが「Connection refused」と表示されたりタイムアウトしたりする:</strong> ホストで SSH ログインがオフになっているか、アドレスまたは SSH ポートが違っています。<strong>リモートログイン</strong>または <strong>OpenSSH Server</strong> がオンになっているか、上の <code dir="ltr">ssh</code> コマンドでサインインできるかを確認してください。
-- <strong>「サインインできませんでした」と表示される、または「Permission denied」と表示される:</strong> ユーザー名、パスワード、鍵ファイルのどれかが違っています。
+- <strong>「サーバーに接続できませんでした」と表示される、または SSH コマンドが「Connection refused」と表示されたりタイムアウトしたりする:</strong> ホストで SSH サインインがオフになっているか、アドレスまたは SSH ポートが違っています。<strong>リモートログイン</strong>または <strong>OpenSSH Server</strong> がオンになっているか、上の <code dir="ltr">ssh</code> コマンドでサインインできるかを確認してください。
+- <strong>「ホストが見つかりませんでした」と表示され、詳細に「failed to lookup address information」または「nodename nor servname provided」または「No such host is known. (os error 11001)」とある:</strong> このコンピューターが、その名前ではホストを見つけられません。<code dir="ltr">.local</code> で終わる名前は、同じネットワーク内でしか使えません。[別のネットワークから](#別のネットワークから)のように通り道を用意し、<strong>ホスト</strong>と<strong>SSH ポート</strong>をそれに合わせて変えるか、別の保存済みのリモートデーモンを追加してください。
+- <strong>「サインインできませんでした」と表示される、または「Permission denied」と表示される:</strong> ユーザー名、パスワード、鍵ファイルのどれかが違っています。または、ホストでパスワードでのサインインがオフになっているか、このコンピューターの鍵がホストから削除されています。
 - <strong>「ホスト鍵が一致しません」と表示される:</strong> 応答しているマシンが、以前に接続したものと別のマシンです。サーバーを入れ直したあとに起きることがありますが、何か問題が起きている可能性もあります。理由がわかるまで、先へ進まないでください。
 - <strong>ブラウザのページが開かない:</strong> SSH のウィンドウが閉じられたか、コマンドが止まっています。もう一度実行して、ページを再読み込みしてください。
 
@@ -111,6 +298,7 @@ import { commands, productName } from "../../../commands.ts";
 - <strong>どのマシンにつながるかを確認する:</strong> アプリは初めて接続できたときに、ホスト鍵（マシンの SSH の身元）を記憶し、あとでその身元が変わると、警告を出して接続を止めます。
 - <strong>パスワードは保存しない:</strong> アプリがパスワードを保存することはありません。パスワードまたは自分の鍵ファイルで最初にサインインしたあと、以降のサインイン用に、このコンピューター専用の別の SSH 鍵を追加するかどうかを尋ね、<strong>鍵を追加</strong>を選んだ場合にだけホストに追加します。
 - <strong>コンピューターのアクセスを取り消す:</strong> そのコンピューターで、<strong>リモートデバイス</strong>にあるそのデーモンのページの<strong>このコンピューターの鍵</strong>をオフにするか、保存済みのデーモンを取り除きます。すると、アプリがホストの許可する SSH 鍵の一覧からその鍵を削除します。ホストに接続できなかった場合はアプリがそれを知らせ、そのときはエントリが残っている可能性があります。ホスト上のその一覧（Linux と macOS では <code dir="ltr">{commands.authorizedKeys}</code>）から、そのコンピューターのエントリを自分で削除することもできます。その鍵では二度とサインインできなくなります。すでに開いている接続は、終了するまで残ります。
+- <strong>外から SSH に届く場合:</strong> ローカルネットワークの外から SSH に届く状態なら、[パスワードでのサインインをオフにして](#パスワードでのサインインをオフにする)、鍵でしかサインインできないようにしてください。
 
 ## リモートウィンドウでの操作
 

@@ -405,9 +405,16 @@ describe("the Access section", () => {
     expect(idsOf("allow browser access")).toContain("remote-access.browser-allow");
     expect(idsOf("ssh forward")).toEqual(expect.arrayContaining(["remote-access.browser-forward", "remote-access.browser-port"]));
     // Step 2 names the local address it points at.
-    expect(idsOf("local address")).toEqual(["remote-access.browser-local", "remote-access.browser-address"]);
+    expect(idsOf("local address")).toEqual(["remote-access.browser-local", "remote-access.connection", "remote-access.browser-address"]);
     expect(idsOf("allow remote access")).toContain("remote-access.allow");
     expect(idsOf("connection details")).toEqual(["remote-access.connection"]);
+  });
+
+  it("finds the password sign-in row by its words while connection details are shown, and not otherwise", () => {
+    expect(idsOf("password sign-in")).toContain("remote-access.password");
+    expect(idsOf("account password")).toContain("remote-access.password");
+    expect(idsOf("password sign-in", remoteAccessOf({ allowed: true, state: "serving", browser_port: 3369 }))).not.toContain("remote-access.password");
+    expect(idsOf("password sign-in", remoteAccessOf())).not.toContain("remote-access.password");
   });
 
   it("finds a whole group by its heading", () => {
@@ -432,11 +439,12 @@ describe("the Access section", () => {
       "remote-access.remote-login",
       "remote-access.allow",
       "remote-access.connection",
+      "remote-access.password",
       "remote-access.browser-forward",
       "remote-access.browser-address",
       "remote-access.rotate",
     ]);
-    expect(shownIds(taken)).toEqual(["remote-access.browser-allow", "remote-access.browser-failed", "remote-access.browser-port", "remote-access.remote-login", "remote-access.allow", "remote-access.connection", "remote-access.browser-closed", "remote-access.rotate"]);
+    expect(shownIds(taken)).toEqual(["remote-access.browser-allow", "remote-access.browser-failed", "remote-access.browser-port", "remote-access.remote-login", "remote-access.allow", "remote-access.connection", "remote-access.password", "remote-access.browser-closed", "remote-access.rotate"]);
     expect(shownIds(off)).toEqual(["remote-access.browser-allow", "remote-access.browser-port", "remote-access.remote-login", "remote-access.allow", "remote-access.browser-off"]);
   });
 

@@ -4,9 +4,9 @@ description: "Compara las formas de usar Octoboard en un servidor Linux o en otr
 ---
 
 import { Aside } from "@astrojs/starlight/components";
-import { productName } from "../../../commands.ts";
+import { productName, tunnel } from "../../../commands.ts";
 
-{productName} nunca se abre a la red por sí mismo, así que otro equipo necesita un camino seguro hasta él. SSH es un inicio de sesión cifrado estándar, incluido en macOS, Windows y Linux, y es la vía principal: desde la app de escritorio o desde un navegador. Si prefieres no activar el inicio de sesión por SSH en el host, un relé de terceros, Tailscale o UU Remote, puede llevar la conexión de un navegador.
+{productName} nunca se abre a la red por sí mismo, así que otro equipo necesita un camino seguro hasta él. SSH es un inicio de sesión cifrado estándar, incluido en macOS, Windows y Linux, y es la vía principal: desde la app de escritorio o desde un navegador. Si prefieres no activar el inicio de sesión por SSH en el host, un relé de terceros, Tailscale o UU Remote, puede llevar la conexión de un navegador. Un relé también puede llevar el propio SSH, lo que permite que la app de escritorio llegue a un host de otra red: consulta [Desde otra red](../remote-connections/#desde-otra-red).
 
 El <strong>host</strong> es la máquina en la que se ejecuta {productName} y a la que quieres acceder.
 
@@ -14,26 +14,35 @@ El <strong>host</strong> es la máquina en la que se ejecuta {productName} y a l
 Si te da igual algo de retraso al escribir y una imagen borrosa, no necesitas ninguna de las configuraciones siguientes: abre el host en el escritorio remoto de [UU Remote](https://uuyc.163.com/) y usa {productName} directamente en el host. Funciona con un host Mac o Windows, no con un servidor Linux. La interfaz de UU Remote está en chino. Para tener una ventana nítida y fluida en tu propio equipo, elige una de las opciones siguientes.
 </Aside>
 
+## Elección rápida
+
+- App de escritorio, host en la misma red: [@SSHT@](../remote-connections/).
+- App de escritorio, host en otra red: SSH más UU Remote o Tailscale, mira [Desde otra red](../remote-connections/#desde-otra-red).
+- Solo navegador, sin SSH, dos Mac o PC con Windows que ya usan UU Remote: [Navegador a través de UU Remote](../browser-over-uu-remote/). Si no: [Navegador a través de Tailscale](../browser-over-tailscale/).
+- Te basta con controlar todo el escritorio: el escritorio remoto de UU Remote, como en el consejo de abajo.
+
+Elijas lo que elijas, el host debe estar despierto y conectado, con {productName} en marcha.
+
 | | [SSH](../remote-connections/) | [Tailscale](../browser-over-tailscale/) | [UU Remote](../browser-over-uu-remote/) |
 | --- | --- | --- | --- |
-| Se usa desde | App de escritorio o navegador | Solo navegador | Solo navegador |
+| Se usa desde | App de escritorio o navegador | Navegador; la app de escritorio mediante SSH por encima | Navegador; la app de escritorio mediante SSH por encima |
 | Hosts compatibles | Servidor Linux, Mac, PC con Windows | Servidor Linux, Mac, PC con Windows | Solo Mac o PC con Windows |
 | En el host activas o instalas | Inicio de sesión por SSH (Acceso remoto en un Mac, OpenSSH Server en Windows; un servidor Linux ya lo tiene) | Tailscale | UU Remote |
-| En tu propio equipo instalas | Nada adicional | Tailscale; además socat en un equipo Mac o Linux | UU Remote (Mac o Windows) |
-| El tráfico pasa por | Una conexión directa, sin terceros | La red de Tailscale, con tu cuenta | El servicio de NetEase UU Remote, con tu cuenta |
-| Funciona fuera de la misma red | Solo si se puede llegar al host: en la misma red, en una dirección pública o por VPN | Sí | Sí |
+| En tu propio equipo instalas | Nada adicional; desde otra red, también Tailscale o UU Remote si usas uno | Tailscale; además socat en un equipo Mac o Linux | UU Remote (Mac o Windows) |
+| El tráfico pasa por | Una conexión directa, sin terceros; desde otra red, por Tailscale o UU Remote si usas uno | La red de Tailscale, con tu cuenta | El servicio de NetEase UU Remote, con tu cuenta |
+| Funciona fuera de la misma red | Sí, con un camino hasta el SSH del host: Tailscale, una asignación de puertos de UU Remote o una dirección pública ([cómo](../remote-connections/#desde-otra-red)) | Sí | Sí |
 | Ideal para | Servidores; la app de escritorio completa; hosts Linux en los que también inician sesión otras personas, y hosts Mac o Windows que usas desde la app de escritorio | Acceder a tus propias máquinas desde cualquier lugar sin SSH | Usuarios de China continental que ya usan UU Remote |
 
 ## Antes de elegir un relé
 
-Las guías de relé requieren más pasos que SSH: ejecutas comandos en ambos equipos y los mantienes en marcha en ventanas abiertas mientras trabajas.
+Las guías de relé llevan más pasos que SSH: Tailscale necesita comandos en los dos equipos, que siguen en ventanas abiertas mientras trabajas; UU Remote necesita ajustes, una comprobación en una terminal y su asignación de puertos activada.
 
 <Aside type="caution">
 Las guías de Tailscale y UU Remote aún no se han probado por completo entre dos dispositivos. Siguen la documentación de esos servicios y las comprobaciones propias de {productName}.
 </Aside>
 
 <Aside type="caution" title="Solo en equipos en los que nadie más inicia sesión">
-Con un relé, otra cuenta de usuario del host o de tu propio equipo podría capturar la clave del navegador. Usa Tailscale o UU Remote solo en equipos en los que inicies sesión únicamente tú. [Conectarse por SSH](../remote-connections/) no tiene este punto débil en un host Linux con el acceso desde el navegador desactivado, ni en un host Mac o Windows que uses desde la app de escritorio, y tu propio equipo tampoco lo tiene si usas la app de escritorio. En un navegador, tu equipo sigue teniéndolo, porque allí el reenvío de SSH también escucha en un puerto <code dir="ltr">127.0.0.1</code>.
+Con un relé, otra cuenta de usuario del host o de tu propio equipo podría capturar la clave del navegador. Usa Tailscale o UU Remote solo en equipos en los que inicies sesión únicamente tú. [Conectarse por SSH](../remote-connections/) no tiene este punto débil en un host Linux con el acceso desde el navegador desactivado, ni en un host Mac o Windows que uses desde la app de escritorio, y tu propio equipo tampoco lo tiene si usas la app de escritorio. En un navegador, tu equipo sigue teniéndolo, porque allí el reenvío de SSH también escucha en un puerto <code dir="ltr">{tunnel.loopback}</code>. Esto solo se refiere a la clave del navegador de las guías de relé: con SSH, incluso a través de Tailscale o UU Remote, no hay clave del navegador.
 </Aside>
 
 ## Siguiente

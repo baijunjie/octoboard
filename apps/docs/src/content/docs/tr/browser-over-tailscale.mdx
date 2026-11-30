@@ -9,21 +9,21 @@ import HostBrowserAddress from "../../../snippets/tr/host-browser-address.mdx";
 
 {productName} uygulamasını, SSH veya uzak masaüstü olmadan, kendi Tailscale ağınız üzerinden başka bir bilgisayarın tarayıcısında açın. Ana makine, {productName} uygulamasını çalıştıran bilgisayardır: bir Mac, bir Windows bilgisayarı ya da octoboardd çalıştıran bir Linux sunucusu. SSH ile oturum açma (macOS’te Uzaktan Oturum Açma) kapalı kalabilir.
 
-Bunun sizin için doğru yol olup olmadığından emin değil misiniz? [Bağlanma yolunu seçin](../choose-how-to-connect/) sayfasına bakın.
+Bunun sizin için doğru yol olup olmadığından emin değil misiniz? [Bağlanma yolunu seçin](../choose-how-to-connect/) sayfasına bakın. Bunun yerine masaüstü uygulamasını kullanmak için SSH’yi Tailscale üzerinden taşıyın (bunun için ana makinede SSH ile oturum açma açık olmalıdır): [SSH ile bağlanın](../remote-connections/) kılavuzundaki [Başka bir ağdan](../remote-connections/#başka-bir-ağdan) bölümüne bakın.
 
 <Aside type="caution">
 Bu adımlar henüz tam olarak sınanmadı. Tailscale Serve belgelerini ve {productName} uygulamasının kendi denetimlerini izlerler. Aktarıcı programlar, tarayıcının canlı bağlantısı dahil tek bir bilgisayarda denendi; Tailscale Serve’ün iki cihaz arasındaki kullanımı ve Windows yönlendirmesi henüz denenmedi.
 </Aside>
 
-<strong>Bilgisayarınızdaki tarayıcı</strong> → <strong>bilgisayarınızdaki aktarıcı (127.0.0.1)</strong> ⟷ Tailscale ⟷ <strong>ana makinedeki tarayıcı bağlantı noktası (127.0.0.1)</strong> → <strong>{productName}</strong>
+<strong>Bilgisayarınızdaki tarayıcı</strong> → <strong>bilgisayarınızdaki aktarıcı ({tunnel.loopback})</strong> ⟷ Tailscale ⟷ <strong>ana makinedeki tarayıcı bağlantı noktası ({tunnel.loopback})</strong> → <strong>{productName}</strong>
 
 <details>
 <summary>Bu konuya yeni misiniz?</summary>
 
 - <strong>Tailscale:</strong> cihazlarınızı, nerede olurlarsa olsunlar, internet üzerinden özel bir ağda birbirine bağlayan bir hizmet. Ona kendi hesabınızla oturum açarsınız.
 - <strong>Tailnet:</strong> sizin Tailscale ağınız: Tailscale hesabınızda oturum açmış cihazlar.
-- <strong>127.0.0.1 (loopback):</strong> her zaman “bu aynı bilgisayar” anlamına gelen bir adres.
-- <strong>Bağlantı noktası (port):</strong> bir bilgisayarda tek bir programı seçen, kapı numarası gibi bir sayı. <code dir="ltr">127.0.0.1:{commands.defaultPort}</code>, bu bilgisayardaki {commands.defaultPort} numaralı bağlantı noktasıdır.
+- <strong>{tunnel.loopback} (loopback):</strong> her zaman “bu aynı bilgisayar” anlamına gelen bir adres.
+- <strong>Bağlantı noktası (port):</strong> bir bilgisayarda tek bir programı seçen, kapı numarası gibi bir sayı. <code dir="ltr">{tunnel.loopback}:{commands.defaultPort}</code>, bu bilgisayardaki {commands.defaultPort} numaralı bağlantı noktasıdır.
 - <strong>socat:</strong> bir bağlantıyı bir yerden başka bir yere ileten küçük, ücretsiz bir program. Burada aktarıcıdır.
 - <strong>Tailscale Serve:</strong> bir bağlantı noktasını yalnızca tailnet’inizle paylaşan bir Tailscale komutu. Akrabası Tailscale Funnel onu tüm internetle paylaşırdı; burada asla kullanmayın.
 - <strong>Terminal:</strong> komutları yazdığınız pencere: macOS’te Terminal, Windows’ta PowerShell.
@@ -36,141 +36,228 @@ Güvenlik için {productName}, yalnızca kendisini <code dir="ltr">{tunnel.loopb
 
 ## Başlamadan önce
 
-- <strong>İki bilgisayarda da Tailscale,</strong> aynı tailnet’te oturum açmış olarak. Yalnızca kendi cihazlarınızı içeren bir tailnet kullanın: ana makineye ulaşmasına izin verdiği her cihaz, paylaştığınız bağlantı noktasına ulaşabilir.
-- <strong>Tarayıcıyı kullandığınız her Mac veya Linux bilgisayarında socat.</strong> Ana makineye hiç gerekmez, tarayıcıyı kullandığınız Windows bilgisayarına da gerekmez.
+- <strong>Tailscale iki bilgisayarda da kurulu ve aynı hesapla oturum açılmış.</strong> Aynı hesapla oturum açmış bilgisayarlar bir tailnet’i paylaşır: hesabınızın yalnızca bu cihazların kullanabildiği özel ağı. Yalnızca kendi cihazlarınızı içeren bir tailnet kullanın: ana makineye ulaşmasına izin verdiği her cihaz, paylaştığınız bağlantı noktasına ulaşabilir.
+- <strong>İki bilgisayar da çevrimiçi ve birbirini görüyor.</strong> Her bilgisayardaki Tailscale uygulamasında cihaz listesini açın (Mac’te menü çubuğu simgesi, Windows’ta bildirim alanı simgesi). Diğer bilgisayar bağlı olarak listelenmelidir. Listede yoksa ya da çevrimdışıysa önce bunu düzeltin: iki bilgisayar birbirini görmeden aşağıdakilerin hiçbiri çalışmaz.
+- <strong>Terminal iki bilgisayarda da açık.</strong> Birkaç komut yazacaksınız. Çalışırken en fazla iki pencere açık kalır: ana makinede Tailscale Serve ve bilgisayarınızda aktarıcı.
 
-  <Tabs>
-  <TabItem label="macOS">
-  Yoksa önce [Homebrew](https://brew.sh/) kurun (macOS bu işi yapabilecek bir araçla gelmez), sonra Terminal’de şunu çalıştırın:
+## Hızlı başlangıç: iki Mac
 
-  <Code code={tunnel.installSocatMac} lang="sh" />
-  </TabItem>
-  <TabItem label="Windows">
-  Kurulacak bir şey yok: tarayıcıyı kullandığınız bir Windows bilgisayarı yerleşik bir komut kullanır.
-  </TabItem>
-  <TabItem label="Linux">
-  <Code code={tunnel.installSocatLinux} lang="sh" />
-
-  <code dir="ltr">apt</code> değilse dağıtımınızın paket yöneticisini (<code dir="ltr">dnf</code>, <code dir="ltr">pacman</code> vb.) kullanın.
-  </TabItem>
-  </Tabs>
-- <strong>Siz çalışırken açık bırakılan en çok iki pencere:</strong> ana makinedeki Tailscale Serve ve bilgisayarınızdaki aktarıcı (Windows hariç).
-
-## Ana makinede
+Varsayılan yol budur: ana makine ve tarayıcıyı kullandığınız bilgisayar ikisi de Mac’tir. Ana makinenin tarayıcı bağlantı noktası {commands.defaultPort}’dir ve {commands.defaultPort} numaralı bağlantı noktası tarayıcıyı kullandığınız bilgisayarda boş olmalıdır. Windows PC, Linux sunucusu ya da başka bir bağlantı noktası için [Diğer kurulumlar](#diğer-kurulumlar) bölümüne bakın.
 
 <Steps>
 
-1. Tarayıcının oturum açmasını sağlayan anahtarı taşıyan tarayıcı adresini alın.
+1. <strong>Tarayıcıyı kullanacağınız bilgisayarda:</strong> aktarıcı görevi gören küçük programı, socat’ı bir kez kurun. Yoksa önce [Homebrew](https://brew.sh/)’u kurun (macOS’ta bu işi yapabilecek bir araç yoktur), ardından Terminal’de şunu çalıştırın:
 
-   <Tabs syncKey="host">
-   <TabItem label="macOS">
+   <Code code={tunnel.installSocatMac} lang="sh" />
+2. <strong>Ana makinede:</strong> tarayıcının oturum açmasını sağlayan anahtarı taşıyan tarayıcı adresini alın.
+
    <HostBrowserAddress />
-   </TabItem>
-   <TabItem label="Windows">
-   <HostBrowserAddress />
-   </TabItem>
-   <TabItem label="Linux">
-   Bu iki komutu octoboardd’yi çalıştıran kullanıcı olarak çalıştırın. İlki tarayıcı bağlantı noktasını yalnızca <code dir="ltr">127.0.0.1</code> üzerinde açar (başka bir bağlantı noktası için <code dir="ltr">--port</code> ve bir sayı ekleyin); ikincisi adresi yazdırır. Yazdırılan, <code dir="ltr">{tunnel.addressStart}</code> ile başlayan adresi kopyalayın ve ardından yazdırılan SSH komutunu yok sayın.
 
-   <Code code={commands.browserOn} lang="sh" />
+   <strong>Tarayıcı bağlantı noktası</strong>, bu kılavuzun geri kalanında <strong>ana makine bağlantı noktası</strong> olur: değiştirmediyseniz {commands.defaultPort}.
+3. <strong>Ana makinede:</strong> tarayıcı bağlantı noktasını Tailscale Serve ile tailnet’inizle paylaşın. Onu herkese açık internete çıkaracak Tailscale Funnel’ı asla kullanmayın. Sahip olduğunuz Tailscale’in sekmesini seçin: App Store uygulaması komutunu uygulamanın içinde tutar, bu yüzden komutları tam yolla başlar.
 
-   <Code code={commands.address} lang="sh" />
-   </TabItem>
-   </Tabs>
-2. {productName} uygulamasının ana makinede <code dir="ltr">{tunnel.loopback}</code> üzerinde dinlediği bağlantı noktasını not edin. Bu bağlantı noktası, aşağıdaki adımlardaki <strong>ana makine bağlantı noktasıdır</strong> değeridir.
+   <Tabs syncKey="tailscale-app">
+   <TabItem label="Bağımsız uygulama">
+   Bağımsız uygulamayla (Tailscale’in sitesinden), önce komutu uygulamanın ayarlarında CLI integration altından kurun. Sonra Terminal’de şunu çalıştırın ve pencereyi açık bırakın:
 
-   <Tabs syncKey="host">
-   <TabItem label="macOS">
-   Çalıştırılacak bir şey yok: {productName} tarayıcı bağlantı noktasını kendisi dinler, yalnızca <code dir="ltr">127.0.0.1</code> üzerinde. Ana makine bağlantı noktası, <strong>Tarayıcı bağlantı noktası</strong> değeridir (değiştirmediyseniz {commands.defaultPort}).
-   </TabItem>
-   <TabItem label="Windows">
-   Çalıştırılacak bir şey yok: {productName} tarayıcı bağlantı noktasını kendisi dinler, yalnızca <code dir="ltr">127.0.0.1</code> üzerinde. Ana makine bağlantı noktası, <strong>Tarayıcı bağlantı noktası</strong> değeridir (değiştirmediyseniz {commands.defaultPort}).
-   </TabItem>
-   <TabItem label="Linux">
-   Çalıştırılacak başka bir şey yok: octoboardd tarayıcı bağlantı noktasını kendisi dinler, yalnızca <code dir="ltr">127.0.0.1</code> üzerinde. Ana makine bağlantı noktası <code dir="ltr">{commands.defaultPort}</code> ya da <code dir="ltr">--port</code> ile verdiğiniz sayıdır.
-   </TabItem>
-   </Tabs>
-3. Ana makine bağlantı noktasını Tailscale Serve ile tailnet’inizle paylaşın ve pencereyi açık bırakın. Onu genel internete açacak Tailscale Funnel’ı asla kullanmayın.
-
-   <Tabs syncKey="host">
-   <TabItem label="macOS">
    <Code code={tunnel.serveBrowserPort} lang="sh" />
-
-   App Store’daki Tailscale uygulamasıyla komutu <code dir="ltr">tailscale</code> yerine <code dir="ltr">{tunnel.macCli}</code> olarak çalıştırın. Bağımsız uygulamayla önce komutu, uygulamanın ayarlarında CLI integration altından kurun.
-
-   <strong>Tarayıcı bağlantı noktası</strong> değerini değiştirdiyseniz kendi bağlantı noktanızı kullanın.
    </TabItem>
-   <TabItem label="Windows">
-   PowerShell’de veya Komut İstemi’nde:
+   <TabItem label="App Store uygulaması">
+   Uygulamanın kendi komutu <code dir="ltr">{tunnel.macCli}</code> olup <code dir="ltr">tailscale</code> yerine geçer. Terminal’de şunu çalıştırın ve pencereyi açık bırakın:
 
-   <Code code={tunnel.serveBrowserPort} lang="powershell" />
-
-   <strong>Tarayıcı bağlantı noktası</strong> değerini değiştirdiyseniz kendi bağlantı noktanızı kullanın.
+   <Code code={tunnel.serveBrowserPortMac} lang="sh" />
    </TabItem>
-   <TabItem label="Linux">
-   <Code code={tunnel.serveBrowserPort} lang="sh" />
+   </Tabs>
+4. <strong>Ana makinede:</strong> paylaşıldığını denetleyin. İkinci bir Terminal penceresinde şunu çalıştırın (App Store uygulamasında tam yolla):
 
-   Tailscale izniniz olmadığını söylerse, kullanıcınızın onu yönetmesine <code dir="ltr">{tunnel.linuxOperator}</code> ile bir kez izin verin ya da komutu <code dir="ltr">sudo</code> ile çalıştırın.
+   <Tabs syncKey="tailscale-app">
+   <TabItem label="Bağımsız uygulama">
+   <Code code={tunnel.serveStatus} lang="sh" />
+   </TabItem>
+   <TabItem label="App Store uygulaması">
+   <Code code={tunnel.serveStatusMac} lang="sh" />
    </TabItem>
    </Tabs>
 
-   Denetlemek için başka bir pencerede <code dir="ltr">{tunnel.serveStatus}</code> komutunu çalıştırın: ana makine bağlantı noktasını listelemelidir.
+   Ana makine bağlantı noktasını şuna benzer şekilde listelemelidir (ifade Tailscale sürümüne göre değişir):
 
-</Steps>
-
-## Tarayıcıyı kullanacağınız bilgisayarda
-
-<Steps>
-
-1. Bu bilgisayardaki Tailscale uygulamasında ana makineyi bulun ve adını (örneğin <code dir="ltr">my-mac</code>) ya da adresini (<code dir="ltr">100.x.y.z</code> gibi bir sayı) not edin.
-2. Bu bilgisayarda, ana makineyi burada <code dir="ltr">{tunnel.loopback}:{commands.defaultPort}</code> adresinde gösteren aktarıcıyı başlatın. {commands.defaultPort} numaralı bağlantı noktası bu bilgisayarda zaten kullanılıyorsa başka bir bağlantı noktası seçin ve tarayıcı adresinde de değiştirin.
-
-   <Tabs syncKey="visitor">
-   <TabItem label="macOS veya Linux">
-   Aşağıdaki komutta <code dir="ltr">{tunnel.host}</code> yerine ana makinenin adını ya da adresini, <code dir="ltr">{tunnel.hostPort}</code> yerine ana makine bağlantı noktasını yazın.
-
-   <Code code={tunnel.visitorForward} lang="sh" />
-
-   Örneğin <code dir="ltr">my-mac</code> adlı bir Mac ana makinesi için:
+   <Code code={tunnel.serveStatusExample} lang="text" />
+5. <strong>Tarayıcıyı kullanacağınız bilgisayarda:</strong> Tailscale uygulamasında ana makineyi bulun ve adını (örneğin <code dir="ltr">my-mac</code>) not edin. Aşağıdaki komutta <code dir="ltr">my-mac</code> yerine bu adı yazın, sonra Terminal’de çalıştırın ve pencereyi açık bırakın. Çalışırken hiçbir şey yazdırmaz.
 
    <Code code={tunnel.visitorForwardExample} lang="sh" />
+6. <strong>Tarayıcıyı kullanacağınız bilgisayarda:</strong> aktarıcının dinlediğini denetleyin. İkinci bir Terminal penceresinde şunu çalıştırın:
 
-   Terminal’de çalıştırın ve pencereyi açık bırakın.
-   </TabItem>
-   <TabItem label="Windows">
-   PowerShell’i yönetici olarak açın. Aşağıdaki komutta <code dir="ltr">{tunnel.hostIp}</code> yerine ana makinenin <code dir="ltr">100.x.y.z</code> adresini (bu komut sayıyı ister; ad işe yaramaz), <code dir="ltr">{tunnel.hostPort}</code> yerine ana makine bağlantı noktasını yazın.
+   <Code code={tunnel.checkListener} lang="sh" />
 
-   <Code code={tunnel.visitorForwardWindows} lang="powershell" />
+   <code dir="ltr">{tunnel.loopback}:{commands.defaultPort}</code> ve <code dir="ltr">LISTEN</code> içeren, buna benzer bir satır görmelisiniz:
 
-   Bu yönlendirme, siz silene kadar (aşağıya bakın) yeniden başlatmalardan sonra da yerinde kalır; bu yüzden açık tutulacak bir pencere yoktur. Varsayılan olarak çalışan IP Helper hizmetini gerektirir.
-   </TabItem>
-   </Tabs>
-3. Ana makinede kopyaladığınız tarayıcı adresini açın. <code dir="ltr">{tunnel.addressStart}</code> ile başlar.
+   <Code code={tunnel.checkListenerExample} lang="text" />
+
+   Böyle bir satır çıkmazsa burada durun: aktarıcı çalışmıyor. Penceresindeki iletiyi okuyun ve [Çalışmazsa](#çalışmazsa) bölümüne bakın.
+7. Ana makinede kopyaladığınız tarayıcı adresini açın. Adres <code dir="ltr">{tunnel.addressStart}</code> ile başlar.
 
 </Steps>
 
-{productName} tarayıcı sekmesinde, oturum açmanızı istemeden açıldığında işe yaradığını anlarsınız.
+{productName} tarayıcı sekmesinde sizden oturum açmanızı istemeden açıldığında çalıştığını anlarsınız.
+
+### Paylaşımı durdurma
+
+<Steps>
+
+1. Tarayıcıyı kullandığınız bilgisayarda aktarıcının penceresinde <kbd>Ctrl</kbd>+<kbd>C</kbd> tuşlarına basın.
+2. Ana makinede Tailscale Serve penceresinde <kbd>Ctrl</kbd>+<kbd>C</kbd> tuşlarına basın.
+3. Ana makinede artık hiçbir şeyin paylaşılmadığını denetleyin:
+
+   <Tabs syncKey="tailscale-app">
+   <TabItem label="Bağımsız uygulama">
+   <Code code={tunnel.serveStatus} lang="sh" />
+
+   Bağlantı noktası hâlâ listeleniyorsa şununla kaldırın:
+
+   <Code code={tunnel.serveBrowserPortOff} lang="sh" />
+   </TabItem>
+   <TabItem label="App Store uygulaması">
+   <Code code={tunnel.serveStatusMac} lang="sh" />
+
+   Bağlantı noktası hâlâ listeleniyorsa şununla kaldırın:
+
+   <Code code={tunnel.serveBrowserPortOffMac} lang="sh" />
+   </TabItem>
+   </Tabs>
+4. Ana makinede artık gerekmediğinde <strong>Ayarlar › Erişim</strong> içindeki <strong>Tarayıcı erişimine izin ver</strong> seçeneğini kapatın. Bu, tarayıcı bağlantı noktasını kapatır ve anahtarla açılmış her sayfanın bağlantısını keser.
+
+</Steps>
+
+## Diğer kurulumlar
+
+Hızlı başlangıcın adımları, aşağıda anılanlar dışında her kurulum için geçerlidir.
+
+### Windows veya Linux ana makinesi
+
+<Tabs syncKey="host">
+<TabItem label="Windows">
+Adresi ve ana makine bağlantı noktasını hızlı başlangıcın 2. adımındaki gibi alın, sonra bağlantı noktasını PowerShell’de veya Komut İstemi’nde paylaşın ve pencereyi açık bırakın:
+
+<Code code={tunnel.serveBrowserPort} lang="powershell" />
+
+Başka bir pencerede <code dir="ltr">{tunnel.serveStatus}</code> ile denetleyin.
+</TabItem>
+<TabItem label="Linux">
+Bu iki komutu octoboardd’nin çalıştığı kullanıcı olarak çalıştırın. Birincisi tarayıcı bağlantı noktasını yalnızca <code dir="ltr">{tunnel.loopback}</code> üzerinde açar (başka bir bağlantı noktası için <code dir="ltr">{tunnel.portOption}</code> ve bir sayı ekleyin); ikincisi adresi yazdırır. Yazdırdığı adresi, <code dir="ltr">{tunnel.addressStart}</code> ile başlayanı, kopyalayın ve ardından yazdırdığı SSH komutunu yok sayın.
+
+<Code code={commands.browserOn} lang="sh" />
+
+<Code code={commands.address} lang="sh" />
+
+Ana makine bağlantı noktası <code dir="ltr">{commands.defaultPort}</code> veya <code dir="ltr">{tunnel.portOption}</code> ile verdiğiniz sayıdır. Paylaşın ve pencereyi açık bırakın:
+
+<Code code={tunnel.serveBrowserPort} lang="sh" />
+
+Tailscale izniniz olmadığını söylerse kullanıcınızın onu yönetmesine bir kez <code dir="ltr">{tunnel.linuxOperator}</code> ile izin verin ya da komutu <code dir="ltr">sudo</code> ile çalıştırın. Başka bir pencerede <code dir="ltr">{tunnel.serveStatus}</code> ile denetleyin.
+</TabItem>
+</Tabs>
+
+### Tarayıcıyı kullandığınız Windows veya Linux bilgisayarı
+
+<Tabs syncKey="visitor">
+<TabItem label="Windows">
+Kurulacak bir şey yok: Windows, socat yerine yerleşik bir komut kullanır. Bu bilgisayardaki Tailscale uygulamasında ana makineyi bulun ve <code dir="ltr">100.x.y.z</code> adresini not edin. PowerShell’i yönetici olarak açın. Aşağıdaki komutta <code dir="ltr">{tunnel.hostIp}</code> yerine bu adresi (bu komut sayıyı ister; ad işe yaramaz), <code dir="ltr">{tunnel.hostPort}</code> yerine ana makine bağlantı noktasını yazın.
+
+<Code code={tunnel.visitorForwardWindows} lang="powershell" />
+
+Bu yönlendirme, siz silene kadar yeniden başlatmalardan sonra da yerinde kalır; bu yüzden açık tutulacak bir pencere yoktur. Varsayılan olarak çalışan IP Helper hizmetini gerektirir. Hızlı başlangıcın 6. adımındaki gibi, ama bu komutla denetleyin:
+
+<Code code={tunnel.checkListenerWindows} lang="powershell" />
+
+<code dir="ltr">TCP</code> ile başlayan, sonra <code dir="ltr">{tunnel.loopback}:{commands.defaultPort}</code> gelen ve <code dir="ltr">LISTENING</code> ile bir sayıyla biten bir satır görmelisiniz. Durdurmak için yönlendirmeyi yönetici olarak çalıştırılan PowerShell’de silin:
+
+<Code code={tunnel.visitorForwardWindowsOff} lang="powershell" />
+</TabItem>
+<TabItem label="Linux">
+socat’ı kurun:
+
+<Code code={tunnel.installSocatLinux} lang="sh" />
+
+Dağıtımınızın paket yöneticisi <code dir="ltr">apt</code> değilse onu (<code dir="ltr">dnf</code>, <code dir="ltr">pacman</code> vb.) kullanın. Sonra aktarıcıyı hızlı başlangıcın 5. adımındaki gibi başlatın. Aşağıdaki komutta <code dir="ltr">{tunnel.host}</code> yerine ana makinenin adını ya da <code dir="ltr">100.x.y.z</code> adresini, <code dir="ltr">{tunnel.hostPort}</code> yerine ana makine bağlantı noktasını yazın. Pencereyi açık bırakın.
+
+<Code code={tunnel.visitorForward} lang="sh" />
+
+Mac’te olduğu gibi denetleyin ve durdurun.
+</TabItem>
+</Tabs>
+
+### Başka bir bağlantı noktası
+
+İki bağlantı noktası varsayılandan farklı olabilir. <strong>Ana makine bağlantı noktası</strong>, ana makinenin <strong>Tarayıcı bağlantı noktası</strong>dır (değiştirmediyseniz {commands.defaultPort}). <strong>Yerel bağlantı noktası</strong>, aktarıcının ya da yönlendirmenin bilgisayarınızda kullandığı bağlantı noktasıdır: bilgisayarınızda kullanılmıyorsa ana makine bağlantı noktasıyla aynı sayı; kullanılıyorsa boş herhangi bir bağlantı noktası, örneğin <code dir="ltr">{tunnel.exampleLocalPort}</code>. Her birinin nereye gittiği:
+
+| Nerede | Hangi kısım | Kullanın |
+| --- | --- | --- |
+| Ana makinede Tailscale Serve komutu | iki sayı: <code dir="ltr">--tcp=</code> sonrası ve <code dir="ltr">tcp://{tunnel.loopback}:</code> sonrası | ana makine bağlantı noktasını |
+| Ana makinede paylaşımı kaldıran komut | <code dir="ltr">--tcp=</code> sonrasındaki sayı | ana makine bağlantı noktasını |
+| Aktarıcı (macOS veya Linux) | <code dir="ltr">TCP-LISTEN:</code> sonrasındaki sayı | yerel bağlantı noktasını |
+| Aktarıcı (macOS veya Linux) | ana makinenin adından ve <code dir="ltr">:</code> sonrasındaki sayı | ana makine bağlantı noktasını |
+| Windows yönlendirmesi | <code dir="ltr">listenport</code> | yerel bağlantı noktasını |
+| Windows yönlendirmesi | <code dir="ltr">connectport</code> | ana makine bağlantı noktasını |
+| Windows yönlendirmesini silen komut | <code dir="ltr">listenport</code> | yerel bağlantı noktasını |
+| Tarayıcı adresi | <code dir="ltr">{tunnel.loopback}:</code> sonrasındaki sayı | yerel bağlantı noktasını |
+| Aktarıcının veya yönlendirmenin dinlediğini denetleme | <code dir="ltr">:</code> sonrasındaki sayı | yerel bağlantı noktasını |
+
+Yalnızca tarayıcı adresindeki bağlantı noktası değişir: <code dir="ltr">{tunnel.keyQuery}</code> ile başlayan kısmı kopyaladığınız gibi bırakın. Her bağlantı noktası yer tutucu olarak yazılmış komutlar:
+
+<Tabs syncKey="tailscale-app">
+<TabItem label="Bağımsız uygulama">
+Ana makinede ana makine bağlantı noktasını paylaşın ve sonra kaldırın:
+
+<Code code={tunnel.serveBrowserPortAny} lang="sh" />
+
+<Code code={tunnel.serveBrowserPortOffAny} lang="sh" />
+</TabItem>
+<TabItem label="App Store uygulaması">
+Ana makinede ana makine bağlantı noktasını paylaşın ve sonra kaldırın:
+
+<Code code={tunnel.serveBrowserPortAnyMac} lang="sh" />
+
+<Code code={tunnel.serveBrowserPortOffAnyMac} lang="sh" />
+</TabItem>
+</Tabs>
+
+<Tabs syncKey="visitor">
+<TabItem label="macOS veya Linux">
+Tarayıcıyı kullandığınız bilgisayarda aktarıcıyı başlatın ve denetleyin:
+
+<Code code={tunnel.visitorForwardAny} lang="sh" />
+
+<Code code={tunnel.checkListenerLocal} lang="sh" />
+</TabItem>
+<TabItem label="Windows">
+Tarayıcıyı kullandığınız bilgisayarda yönlendirmeyi ekleyin, denetleyin ve silin (yönetici olarak çalıştırılan PowerShell):
+
+<Code code={tunnel.visitorForwardWindowsAny} lang="powershell" />
+
+<Code code={tunnel.checkListenerLocalWindows} lang="powershell" />
+
+<Code code={tunnel.visitorForwardWindowsOffAny} lang="powershell" />
+</TabItem>
+</Tabs>
+
+Örneğin ana makine bağlantı noktası <code dir="ltr">{commands.defaultPort}</code> ve yerel bağlantı noktası <code dir="ltr">{tunnel.exampleLocalPort}</code> ise <code dir="ltr">{tunnel.mappedAddressExample}</code> adresini açarsınız.
 
 ## Çalışmazsa
 
-- <strong>Sayfa yüklenmiyor:</strong> pencerelerden biri kapatılmış ya da komutu durmuş. Bilgisayarınızdaki aktarıcının ve Tailscale Serve’ün hâlâ çalıştığını ve ana makinede <code dir="ltr">{tunnel.serveStatus}</code> komutunun ana makine bağlantı noktasını listelediğini denetleyin.
-- <strong>socat “Address already in use” diyor:</strong> o bağlantı noktası o bilgisayarda kullanılıyor. Başka bir bağlantı noktası seçin; kendi bilgisayarınızda tarayıcı adresinde de değiştirin.
+- <strong>Sayfa yüklenmiyor:</strong> pencerelerden biri kapatılmış ya da komutu durmuş. Bilgisayarınızdaki aktarıcının ve Tailscale Serve’ün hâlâ çalıştığını ve ana makinedeki Serve durumunun ana makine bağlantı noktasını listelediğini denetleyin.
+- <strong>socat “Address already in use” diyor:</strong> o bağlantı noktası o bilgisayarda kullanılıyor. Başka bir yerel bağlantı noktası seçin ve tarayıcı adresinde de değiştirin ([Başka bir bağlantı noktası](#başka-bir-bağlantı-noktası) bölümüne bakın).
 - <strong>Sayfa reddediliyor veya boş:</strong> adresi, ana makinenin Tailscale adıyla ya da <code dir="ltr">100.x.y.z</code> adresiyle değil, <code dir="ltr">{tunnel.loopback}</code> üzerinden açtığınızı denetleyin.
-- <strong>Sayfayı açtığınızda bilgisayarınızdaki aktarıcı “Connection refused” yazdırıyor ya da sayfa reddediliyor:</strong> <strong>Tarayıcı erişimine izin ver</strong> kapalı, başka bir program tarayıcı bağlantı noktasını tutuyor (Ayarlar bunu söyler) ya da {productName} ana makinede çalışmıyor (Linux’ta octoboardd çalışmıyor ya da <code dir="ltr">{commands.browserOn}</code> çalıştırılmamış).
+- <strong>Bilgisayarınızdaki aktarıcı “Connection refused” yazdırıyor ya da sayfayı açınca reddediliyor:</strong> <strong>Tarayıcı erişimine izin ver</strong> kapalı, tarayıcı bağlantı noktasını başka bir program tutuyor (Ayarlar söyler) veya {productName} ana makinede çalışmıyor (Linux’ta octoboardd çalışmıyor ya da <code dir="ltr">{commands.browserOn}</code> çalıştırılmamış).
 
-## Kapatın
+## Kapatma hakkında daha fazlası
 
-- <strong>Tarayıcıyı kullandığınız bilgisayarda:</strong> socat’ı <kbd>Ctrl</kbd>+<kbd>C</kbd> ile durdurun ya da Windows’ta yönlendirmeyi yönetici olarak çalıştırılan PowerShell’de silin:
-
-  <Code code={tunnel.visitorForwardWindowsOff} lang="powershell" />
-- <strong>Ana makinede:</strong> Tailscale Serve komutunu <kbd>Ctrl</kbd>+<kbd>C</kbd> ile durdurun. <code dir="ltr">{tunnel.serveStatus}</code> ile artık hiçbir şeyin paylaşılmadığını denetleyin; bağlantı noktası hâlâ listeleniyorsa <code dir="ltr">{tunnel.serveBrowserPortOff}</code> ile kaldırın.
-- <strong>Mac veya Windows ana makinesinde,</strong> artık gerekmediğinde <strong>Tarayıcı erişimine izin ver</strong> seçeneğini kapatın. Bu, tarayıcı bağlantı noktasını kapatır ve anahtarla açılmış her sayfanın bağlantısını keser.
-- <strong>Linux ana makinesinde</strong> artık gerekmediğinde <code dir="ltr">{commands.browserOff}</code> komutunu çalıştırın. Bu, tarayıcı bağlantı noktasını kapatır ve anahtarla açılmış tüm sayfaların bağlantısını keser.
+- <strong>Linux ana makinesinde,</strong> tarayıcı erişimine artık ihtiyaç duymadığınızda, hızlı başlangıcın son adımı yerine <code dir="ltr">{commands.browserOff}</code> komutunu çalıştırın. Bu, tarayıcı bağlantı noktasını kapatır ve anahtarla açılmış her sayfanın bağlantısını keser.
+- <strong>Başka bir bağlantı noktasında ya da Windows veya Linux’ta,</strong> aktarıcıyı durdurun veya yönlendirmeyi silin ve paylaşımı [Başka bir bağlantı noktası](#başka-bir-bağlantı-noktası) bölümündeki komutlarla kaldırın.
 - <strong>Adres sızmış olabilirse,</strong> <strong>Ayarlar › Erişim</strong> bölümündeki <strong>Anahtarı yenile</strong> ile ya da Linux’ta <code dir="ltr">{tunnel.rotate}</code> ile ona yeni bir anahtar verin. Eski adresle açık olan sayfaların bağlantısı kesilir.
 
 ## Güvenlik
 
 - <strong>Adres paroladır:</strong> anahtarı, ana makinedeki {productName} uygulamasının tam denetimini verir; her komutu çalıştırmak dahil. Siz yenileyene kadar geçerlidir. Tarayıcının geçmişinde ve yer imlerinde kalır, tarayıcı eşitlemesi açıksa diğer cihazlarınıza da eşitlenir.
-- <strong>Kimler ulaşabilir:</strong> ana makine bağlantı noktasına ulaşan ve anahtara sahip olan herkes. Tarayıcı bağlantı noktası ve aktarıcı yalnızca <code dir="ltr">127.0.0.1</code> adresini dinler, bu yüzden ana makinenin ya da yerel ağınızın diğer cihazları onlara ulaşamaz; Tailscale Serve, ana makine bağlantı noktasını erişim kurallarının izin verdiği ölçüde yalnızca tailnet’inizden ulaşılabilir kılar.
-- <strong>Yalnızca başka kimsenin oturum açmadığı bilgisayarlarda:</strong> ana makinedeki ya da bilgisayarınızdaki başka bir kullanıcı hesabı bu <code dir="ltr">127.0.0.1</code> bağlantı noktalarına bağlanabilir ve ana makinede {productName} çalışmıyorken ya da yeniden başlarken tarayıcı bağlantı noktasını, bilgisayarınızda aktarıcı çalışmıyorken aktarıcının bağlantı noktasını alıp tarayıcınız yeniden bağlandığında anahtarı alabilir. [SSH ile bağlanma](../remote-connections/) yöntemi, tarayıcı erişimi kapalı bir Linux ana makinesinde ve masaüstü uygulamasıyla kullanılan bir Mac veya Windows ana makinesinde bu zayıflığa sahip değildir; masaüstü uygulamasını kullandığınızda kendi bilgisayarınızda da yoktur. Ancak tarayıcıda bilgisayarınızda bu zayıflık yine vardır, çünkü orada da SSH yönlendirmesi bir <code dir="ltr">127.0.0.1</code> bağlantı noktasını dinler.
+- <strong>Kimler ulaşabilir:</strong> ana makine bağlantı noktasına ulaşan ve anahtara sahip olan herkes. Tarayıcı bağlantı noktası ve aktarıcı yalnızca <code dir="ltr">{tunnel.loopback}</code> adresini dinler, bu yüzden ana makinenin ya da yerel ağınızın diğer cihazları onlara ulaşamaz; Tailscale Serve, ana makine bağlantı noktasını erişim kurallarının izin verdiği ölçüde yalnızca tailnet’inizden ulaşılabilir kılar.
+- <strong>Yalnızca başka kimsenin oturum açmadığı bilgisayarlarda:</strong> ana makinedeki ya da bilgisayarınızdaki başka bir kullanıcı hesabı bu <code dir="ltr">{tunnel.loopback}</code> bağlantı noktalarına bağlanabilir ve ana makinede {productName} çalışmıyorken ya da yeniden başlarken tarayıcı bağlantı noktasını, bilgisayarınızda aktarıcı çalışmıyorken aktarıcının bağlantı noktasını alıp tarayıcınız yeniden bağlandığında anahtarı alabilir. [SSH ile bağlanma](../remote-connections/) yöntemi, tarayıcı erişimi kapalı bir Linux ana makinesinde ve masaüstü uygulamasıyla kullanılan bir Mac veya Windows ana makinesinde bu zayıflığa sahip değildir; masaüstü uygulamasını kullandığınızda kendi bilgisayarınızda da yoktur. Ancak tarayıcıda bilgisayarınızda bu zayıflık yine vardır, çünkü orada da SSH yönlendirmesi bir <code dir="ltr">{tunnel.loopback}</code> bağlantı noktasını dinler.
 - <strong>Asla Funnel değil:</strong> Tailscale Funnel, bağlantı noktasını tüm internette yayımlardı.

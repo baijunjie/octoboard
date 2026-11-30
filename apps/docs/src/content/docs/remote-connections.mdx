@@ -1,18 +1,18 @@
 ---
 title: "Connect over SSH"
-description: "Use Octoboard on a Linux server or another computer from this computer, in the desktop app or a browser, through SSH: an encrypted connection straight to that machine, with no relay or cloud service."
+description: "Use Octoboard on a Linux server or another computer from this computer, in the desktop app or a browser, through SSH: an encrypted connection straight to that machine, with no cloud service and no relay unless you reach the host through Tailscale or UU Remote."
 ---
 
-import { Code, Steps } from "@astrojs/starlight/components";
-import { commands, productName } from "../../commands.ts";
+import { Code, Steps, TabItem, Tabs } from "@astrojs/starlight/components";
+import { commands, productName, sshAccess, tunnel } from "../../commands.ts";
 
-Use {productName} on a Linux server or another computer from this computer, in the desktop app or a browser, through SSH: an encrypted connection straight to that machine, with no relay or cloud service.
+Use {productName} on a Linux server or another computer from this computer, in the desktop app or a browser, through SSH: an encrypted connection straight to that machine, with no cloud service and no relay unless you reach the host through Tailscale or UU Remote.
 
 Not sure this is the way for you? [Choose how to connect](../choose-how-to-connect/) compares it with the browser-only ways that don't need SSH.
 
 <strong>Desktop app on this computer</strong> · <strong>Browser via an SSH forward</strong> ⟷ SSH ⟷ <strong>Linux server or another computer</strong>
 
-<details>
+<details open>
 <summary>New to this?</summary>
 
 - <strong>Host:</strong> the machine {productName} runs on and that you want to reach, a Linux server or another Mac or Windows PC.
@@ -22,6 +22,8 @@ Not sure this is the way for you? [Choose how to connect](../choose-how-to-conne
 - <strong>SSH forward:</strong> an SSH command that makes something on the host appear on your own computer, so your browser can open it there.
 - <strong>Fingerprint (host key):</strong> a short code that identifies a machine's SSH. Checking it once tells you that you reached the right machine.
 - <strong>Key file:</strong> a file that signs you in instead of a password. Some server providers give you one.
+- <strong>Port:</strong> a number that picks one entry point on a computer, like a door number. SSH uses port <code dir="ltr">{sshAccess.port}</code> unless set otherwise.
+- <strong>This computer's key:</strong> a key the app keeps, which lets it sign in to the host without a password.
 
 </details>
 
@@ -34,6 +36,13 @@ Not sure this is the way for you? [Choose how to connect](../choose-how-to-conne
   For a Mac or Windows PC as the host, you turn on SSH sign-in in its system settings; [Use another computer as the host](#use-another-computer-as-the-host) shows how.
 - <strong>For a Linux server, {productName} installed and started on it.</strong> [Installation › Linux server](../install/linux/) shows how. {productName}'s server program, octoboardd, is what the app calls the daemon.
 - <strong>The {productName} app on this computer</strong>, for macOS or Windows, unless you'll use only a browser.
+
+## Terminal, user name and addresses
+
+- <strong>Open a terminal:</strong> on a Mac, press <code dir="ltr">⌘ Space</code>, type <code dir="ltr">Terminal</code> and press Return. On Windows, open the Start menu, type <code dir="ltr">PowerShell</code> and press Enter.
+- <strong>Open PowerShell as administrator</strong> (for a Windows host): open the Start menu, type <code dir="ltr">PowerShell</code>, right-click <strong>Windows PowerShell</strong> and choose <strong>Run as administrator</strong>.
+- <strong>Find a Mac account's short name,</strong> which is the user name SSH takes: in Terminal on that Mac, run <code dir="ltr">{commands.whoami}</code>. It prints something like <code dir="ltr">alex</code>, not the long name.
+- <strong>Fill in a command:</strong> replace the whole placeholder, angle brackets included. For the user <code dir="ltr">alex</code> and the address <code dir="ltr">192.168.1.20</code>, <code dir="ltr">{commands.signIn}</code> becomes <code dir="ltr">{commands.signInExample}</code>.
 
 ## Connect to a Linux server
 
@@ -69,13 +78,186 @@ You can also reach a Mac or Windows PC that runs the {productName} app.
 
 1. On the computer you want to reach, open <strong>Settings › Access</strong> in {productName}.
 2. Select <strong>Open System Settings</strong> (macOS) or <strong>Open Settings</strong> (Windows) there, and turn on <strong>Remote Login</strong> (macOS) or <strong>OpenSSH Server</strong> (Windows), following the path the row gives, so this computer accepts SSH sign-ins. This needs an administrator. Back in {productName}, the row then shows <strong>On</strong>.
-3. Turn on <strong>Allow remote access</strong>, select <strong>Allow</strong> to confirm, and keep {productName} running: if you quit it, remote access stops.
-4. Select <strong>Copy connection details</strong>, and send them to the other computer, for example by email or chat.
+3. Turn on <strong>Allow remote access</strong>, select <strong>Allow</strong> to confirm, and keep {productName} running: if you quit it, remote access stops. Keep the host awake and online, with {productName} running: while it sleeps, nothing can reach it.
+4. Select <strong>Copy connection details</strong>, and send them to the other computer, for example by email or chat. The details name the host by its name on its own network (on a Mac, a name ending in <code dir="ltr">.local</code>), which only computers on that network can find. To connect from another network, see [From another network](#from-another-network).
 5. On the computer you'll work from, add the host as in steps 2 to 5 of [Connect to a Linux server](#connect-to-a-linux-server), pasting the details you sent. Sign in with your user name and password on the host.
 
 </Steps>
 
 You'll know it worked when a separate window opens with the host's projects and sessions.
+
+## From another network
+
+The connection details name the host by its name on its own network, which only computers on that network can find. A home or office network also usually can't be reached from the internet. So from another network, the app needs a path to the host's SSH. The walk-through below uses UU Remote between two Macs or Windows PCs; Tailscale and a public address follow.
+
+### Walk-through: UU Remote between two computers
+
+You need:
+
+- Both computers are a Mac or a Windows PC, with UU Remote installed (version 4.21.0 or later on Windows, 4.32.0 or later on macOS) and signed in to the same account.
+- The host is awake and online, and appears under <strong>My devices</strong> (我的设备) in UU Remote on the computer you work from. UU Remote's interface is in Chinese, so its Chinese labels are given beside the English.
+
+<Steps>
+
+1. On the host, do steps 1 to 4 of [Use another computer as the host](#use-another-computer-as-the-host): turn on SSH sign-in and <strong>Allow remote access</strong>, and copy the connection details. Then leave the host awake with {productName} running.
+2. On the computer you work from, open the host in [UU Remote](https://uuyc.163.com/) from <strong>My devices</strong> (我的设备), choose <strong>More</strong> (更多) and then <strong>Port mapping</strong> (端口映射), and add a mapping: <strong>Local port</strong> (本地端口) <code dir="ltr">{sshAccess.mappedPort}</code>, <strong>Target address</strong> (目标地址) <code dir="ltr">{tunnel.loopback}</code>, <strong>Target port</strong> (目标端口) <code dir="ltr">{sshAccess.port}</code>. Enable it and wait until it shows as connected. Here <code dir="ltr">{tunnel.loopback}</code> means the host itself. If <code dir="ltr">{sshAccess.mappedPort}</code> is taken on this computer, pick another port and use it in step 4 too. Never use the browser port, <code dir="ltr">{commands.defaultPort}</code>.
+3. On the computer you work from, add the host as in steps 2 and 3 of [Connect to a Linux server](#connect-to-a-linux-server): open <strong>Remote devices</strong>, select <strong>Add remote daemon</strong> and paste the connection details.
+4. Before you save, change <strong>Host</strong> to <code dir="ltr">{tunnel.loopback}</code> and <strong>SSH port</strong> to the mapping's local port (<code dir="ltr">{sshAccess.mappedPort}</code>). Here <code dir="ltr">{tunnel.loopback}</code> means the computer you work from, where UU Remote listens. Keep the user name, then save and connect as in step 5 of [Connect to a Linux server](#connect-to-a-linux-server), signing in with the host account's password. Keep the mapping enabled while you're connected.
+
+</Steps>
+
+You'll know it worked when a separate {productName} window opens, showing the host's projects and sessions.
+
+Add this as its own saved remote daemon, and leave the one you use on the local network alone: saving a different <strong>Host</strong>, <strong>SSH port</strong> or <strong>User</strong> on a saved daemon whose key was added makes the app take the key back from the old address first. From another network that address can't be reached, so a stale line stays in the host's list.
+
+### Other ways
+
+- <strong>Tailscale:</strong> install it on both computers and sign in to the same account, then check that both show as online in Tailscale. Add the host as its own saved remote daemon, with <strong>Host</strong> set to its Tailscale name or its <code dir="ltr">100.x.y.z</code> address (Tailscale shows both) and <strong>SSH port</strong> set to <code dir="ltr">{sshAccess.port}</code>. SSH stays closed to the internet.
+
+Unlike the browser-only guides [Browser over Tailscale](../browser-over-tailscale/) and [Browser over UU Remote](../browser-over-uu-remote/), these carry SSH itself, so the desktop app works.
+
+### Advanced: a public address
+
+Use this only when you can't use Tailscale or UU Remote. It opens SSH to the whole internet, so follow the order exactly. A public IP address is one the internet can reach, which your internet provider has to give you. Dynamic DNS is a name that follows an address that changes. A VPN, which Tailscale is, puts both computers in one private network instead.
+
+<Steps>
+
+1. On the same network as the host, create a key file on the computer you work from, accepting the defaults:
+
+   <Code code={sshAccess.keygen} lang="sh" />
+
+2. Add its public key to the host, still on the same network. On a Mac or Linux host, run this with your own values (see [Terminal, user name and addresses](#terminal-user-name-and-addresses)):
+
+   <Code code={sshAccess.copyId} lang="sh" />
+
+   On a Windows host, add the line of the <code dir="ltr">.pub</code> file by hand instead (<code dir="ltr">ssh-copy-id</code> may not work against Windows, even from a Mac or Linux computer): for an administrator account, to <code dir="ltr">{sshAccess.authorizedKeysWindowsAdmin}</code>, which only Administrators and SYSTEM should be able to write; for any other account, to <code dir="ltr">{sshAccess.authorizedKeysWindowsUser}</code>.
+
+3. Still on the same network, add the host as a saved remote daemon in <strong>Remote devices</strong> with <strong>Authentication</strong> set to <strong>Key file</strong> and the private key <code dir="ltr">{sshAccess.keyFile}</code>. Connect, and check that it signs in without a password. When the app offers to add this computer's key, choose <strong>Do not add</strong>: here the key file is the key.
+4. Turn off password sign-in on the host and check it, as in [Turn off password sign-in](#turn-off-password-sign-in).
+5. Make sure you can still work at the host itself, in case something goes wrong.
+6. Only now set your router to forward a port to the host's port <code dir="ltr">{sshAccess.port}</code>.
+7. In that saved remote daemon, change <strong>Host</strong> to the public address or dynamic DNS name and <strong>SSH port</strong> to the forwarded port, then save and connect. The app has no key of its own on this daemon, so nothing is taken back. If you chose <strong>Add key</strong> anyway, first turn off <strong>This computer's key</strong> on the daemon's page while you are still on the same network, and confirm with <strong>Turn off and remove</strong>: <strong>Authentication</strong> comes back. Choose <strong>Key file</strong> and enter the key file path again (it is not kept), save, and only then change <strong>Host</strong>.
+
+</Steps>
+
+## Turn off password sign-in
+
+Anyone who can reach SSH can try your account's password, and a short one is guessed quickly. Only a public address puts SSH in front of the whole internet, but a key is safer in every case, so turn passwords off.
+
+Before you start:
+
+- Be able to work at the host itself (its keyboard and screen), or have another way in, in case something goes wrong. Keep a working session open until you finish.
+- This turns off password sign-in for every SSH connection to the host, not only {productName}'s.
+- For a saved daemon that signs in with a key file, the key file is enough. For any other saved daemon: In <strong>Remote devices</strong>, open the saved daemon and check that <strong>This computer's key</strong> is on (if you chose <strong>Do not add</strong> earlier, turn it on). Then disconnect, connect again, and check that the app connects without asking for a password.
+- If you also use <code dir="ltr">ssh</code> in a terminal, first add that computer's own public key on the host, to <code dir="ltr">{commands.authorizedKeys}</code> (on a Windows host, see the two file locations in [Advanced: a public address](#advanced-a-public-address)): the app's key is kept in the system's credential store, so a terminal doesn't use it.
+
+<Steps>
+
+1. Turn passwords off on the host, running one command at a time:
+
+   <Tabs syncKey="host">
+   <TabItem label="macOS">
+   Open Terminal on the host.
+
+   1. Write the file that turns passwords off:
+
+      <Code code={sshAccess.writeDropIn} lang="sh" />
+
+      The command prints the two lines it wrote: that is expected. If it says <code dir="ltr">No such file or directory</code>, your system doesn't use that folder: stop, and put the same two lines at the top of <code dir="ltr">{sshAccess.sshdConfig}</code> instead, then go on with the check.
+   2. Check the settings. It should print nothing. If it prints an error, stop: delete the file as in [To undo](#to-undo) and don't go on. If you put the lines in <code dir="ltr">{sshAccess.sshdConfig}</code> instead, remove them from there, then restart or reload SSH as above.
+
+      <Code code={sshAccess.checkConfig} lang="sh" />
+
+      If it only says <code dir="ltr">{sshAccess.privilegeSeparation}</code> (Ubuntu 22.10 and later), that is not a settings error: run <code dir="ltr">{sshAccess.mkdirRunSshd}</code> first and check again.
+   3. Restart SSH:
+
+      <Code code={sshAccess.restartMac} lang="sh" />
+   </TabItem>
+   <TabItem label="Windows">
+   Open a PowerShell window as administrator on the host.
+
+   1. Open <code dir="ltr">{sshAccess.windowsConfig}</code> in an editor opened as administrator, and add the line <code dir="ltr">{sshAccess.noPassword}</code> above any line that starts with <code dir="ltr">Match</code> (the default file ends with a <code dir="ltr">Match Group administrators</code> block, and a line below it would apply only to that group). Save it.
+   2. Check the settings. It should print nothing. If it prints an error, stop: remove the line you added and don't go on.
+
+      <Code code={sshAccess.checkConfigWindows} lang="powershell" />
+   3. Restart the SSH server:
+
+      <Code code={sshAccess.restartWindows} lang="powershell" />
+   </TabItem>
+   <TabItem label="Linux">
+   Open a terminal on the host.
+
+   1. Write the file that turns passwords off:
+
+      <Code code={sshAccess.writeDropIn} lang="sh" />
+
+      The command prints the two lines it wrote: that is expected. If it says <code dir="ltr">No such file or directory</code>, your system doesn't use that folder: stop, and put the same two lines at the top of <code dir="ltr">{sshAccess.sshdConfig}</code> instead, then go on with the check.
+   2. Check the settings. It should print nothing. If it prints an error, stop: delete the file as in [To undo](#to-undo) and don't go on. If you put the lines in <code dir="ltr">{sshAccess.sshdConfig}</code> instead, remove them from there, then restart or reload SSH as above.
+
+      <Code code={sshAccess.checkConfig} lang="sh" />
+
+      If it only says <code dir="ltr">{sshAccess.privilegeSeparation}</code> (Ubuntu 22.10 and later), that is not a settings error: run <code dir="ltr">{sshAccess.mkdirRunSshd}</code> first and check again.
+   3. Reload SSH. If it says the service isn't found, your distribution calls it <code dir="ltr">sshd</code>: run <code dir="ltr">{sshAccess.reloadLinuxAlt}</code> instead. If it says the service isn't active and can't be reloaded (on Ubuntu 22.10 and later SSH starts on demand), nothing more is needed: the next connection reads the new setting.
+
+      <Code code={sshAccess.reloadLinux} lang="sh" />
+   </TabItem>
+   </Tabs>
+
+2. Check that passwords are refused. On the computer you work from (with the UU Remote mapping on, if you use it), run this with the host account's short name in place of <code dir="ltr">{sshAccess.userPlaceholder}</code> and the SSH port shown in the app in place of <code dir="ltr">{sshAccess.portPlaceholder}</code>:
+
+   <Code code={sshAccess.checkPasswordOff} lang="sh" />
+
+   Replace <code dir="ltr">{sshAccess.serverPlaceholder}</code> with the host's address: the one in <strong>Host</strong> in the app, which is <code dir="ltr">{tunnel.loopback}</code> for the UU Remote walk-through.
+
+   For the UU Remote walk-through, that is:
+
+   <Code code={sshAccess.checkPasswordOffMapped} lang="sh" />
+
+   What it prints:
+
+   - <code dir="ltr">{sshAccess.permissionDenied}</code>, with no password prompt: passed. On some systems the text continues, for example <code dir="ltr">{sshAccess.permissionDeniedLong}</code>: that passes too.
+   - A password prompt: passwords are still on. Check the file and the restart.
+   - A question about continuing to connect: this is the first time for this address. Answer <code dir="ltr">yes</code> only if it's your host, then read the result again. This is not a pass yet.
+   - A timeout or <code dir="ltr">Connection refused</code>: the host can't be reached (mapping off, host asleep, wrong port). Fix that and run it again: nothing is proven yet.
+
+3. Connect again from {productName} over the same path, and check that the host's projects and sessions open.
+
+</Steps>
+
+With passwords off, don't change the <strong>Host</strong>, <strong>SSH port</strong> or <strong>User</strong> of that saved daemon later: saving the change makes the app take its key back from the old address, and then only a key file, or turning passwords back on at the host, gets the app in.
+
+### To undo
+
+Turn passwords back on from the host itself:
+
+<Tabs syncKey="host">
+<TabItem label="macOS">
+On macOS, in Terminal:
+
+<Code code={sshAccess.undoMac} lang="sh" />
+
+If you put the lines in <code dir="ltr">{sshAccess.sshdConfig}</code> instead, don't run the commands above: remove the lines from <code dir="ltr">{sshAccess.sshdConfig}</code>, then run only the last line (the restart or reload).
+</TabItem>
+<TabItem label="Windows">
+On Windows, remove the line you added from <code dir="ltr">{sshAccess.windowsConfig}</code> in an editor opened as administrator, then run:
+
+<Code code={sshAccess.restartWindows} lang="powershell" />
+</TabItem>
+<TabItem label="Linux">
+On Linux, in a terminal:
+
+<Code code={sshAccess.undoLinux} lang="sh" />
+
+If you put the lines in <code dir="ltr">{sshAccess.sshdConfig}</code> instead, don't run the commands above: remove the lines from <code dir="ltr">{sshAccess.sshdConfig}</code>, then run only the last line (the restart or reload).
+</TabItem>
+</Tabs>
+
+<details>
+<summary>Why the file name starts with 010-</summary>
+
+SSH uses the first value it reads for each setting. The file name starts with <code dir="ltr">{sshAccess.dropInPrefix}</code> so it is read before the system's own files: macOS has <code dir="ltr">100-macos.conf</code>, and Ubuntu cloud images have <code dir="ltr">50-cloud-init.conf</code>, which can say <code dir="ltr">PasswordAuthentication yes</code>.
+
+</details>
 
 ## From a browser
 
@@ -90,7 +272,7 @@ You'll know it worked when a separate window opens with the host's projects and 
 
      Replace <code dir="ltr">{commands.server}</code> in the command with the server's address.
 2. On the computer you'll browse from, run the SSH command in Terminal (macOS) or PowerShell (Windows). The window may ask for your password, then shows nothing more; that's normal. Leave it open while you work: closing it disconnects the browser.
-3. Open the browser address, which starts with <code dir="ltr">http://127.0.0.1:</code>, in your browser.
+3. Open the browser address, which starts with <code dir="ltr">http://{tunnel.loopback}:</code>, in your browser.
 
 </Steps>
 
@@ -101,7 +283,8 @@ Only someone who can reach {productName} through the SSH forward can use this ad
 ## If it doesn't work
 
 - <strong>“Could not reach the server”, or the SSH command says “Connection refused” or times out:</strong> SSH sign-in is off on the host, or the address or SSH port is wrong. Check that <strong>Remote Login</strong> or <strong>OpenSSH Server</strong> is on, and that you can sign in with the <code dir="ltr">ssh</code> command above.
-- <strong>“Could not sign in”, or “Permission denied”:</strong> the user name, password or key file is wrong.
+- <strong>“Could not find the host”, with “failed to lookup address information” or “nodename nor servname provided” or “No such host is known. (os error 11001)” in the details:</strong> this computer can't find the host by that name. A name ending in <code dir="ltr">.local</code> works only on the same network. Set up a path as in [From another network](#from-another-network), then change <strong>Host</strong> and <strong>SSH port</strong> to match, or add a separate saved remote daemon.
+- <strong>“Could not sign in”, or “Permission denied”:</strong> the user name, password or key file is wrong; or password sign-in is off on the host, or this computer's key was removed from it.
 - <strong>“The host key does not match”:</strong> the machine answering isn't the one you connected to before. This happens after a server is reinstalled, but it can also mean something is wrong. Don't continue until you know why.
 - <strong>The browser page doesn't load:</strong> the SSH window was closed, or its command stopped. Run it again and reload the page.
 
@@ -111,6 +294,7 @@ Only someone who can reach {productName} through the SSH forward can use this ad
 - <strong>Check which machine you reach:</strong> the app remembers the host key, the machine's SSH identity, on the first successful connection and blocks the connection with an alert if that identity later changes.
 - <strong>No password stored:</strong> the app never saves your password. After you first sign in with a password or your own key file, it asks whether to add a separate SSH key of this computer's for future sign-ins, and adds it to the host only if you select <strong>Add key</strong>.
 - <strong>Take away a computer's access:</strong> on that computer, turn off <strong>This computer's key</strong> on the daemon's page in <strong>Remote devices</strong>, or remove the saved daemon; the app then takes its key out of the host's list of allowed SSH keys, and tells you if it could not reach the host, in which case the entry may still be there. You can also remove that computer's entry from the list on the host yourself (<code dir="ltr">{commands.authorizedKeys}</code> on Linux and macOS). That key then can't sign in again; a connection already open stays until it ends.
+- <strong>SSH reachable from outside:</strong> if SSH can be reached from outside your local network, [turn off password sign-in](#turn-off-password-sign-in), so that only keys can sign in.
 
 ## In a remote window
 

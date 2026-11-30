@@ -9,21 +9,21 @@ import HostBrowserAddress from "../../../snippets/pt/host-browser-address.mdx";
 
 Abra o {productName} em um navegador em outro computador pela sua própria rede Tailscale, sem SSH nem área de trabalho remota. O host é o computador que executa o {productName}: um Mac, um PC com Windows ou um servidor Linux que executa o octoboardd. O login SSH (Login remoto no macOS) pode continuar desativado.
 
-Não tem certeza de que esta é a melhor forma para você? Veja [Escolha como se conectar](../choose-how-to-connect/).
+Não tem certeza de que esta é a melhor forma para você? Veja [Escolha como se conectar](../choose-how-to-connect/). Para usar o app para desktop no lugar, leve o SSH pelo Tailscale (isso exige o login SSH ativado no host): veja [De outra rede](../remote-connections/#de-outra-rede) em [Conectar por SSH](../remote-connections/).
 
 <Aside type="caution">
 Estes passos ainda não foram totalmente testados. Eles seguem a documentação do Tailscale Serve e as verificações do próprio {productName}. Os programas retransmissores foram testados em um único computador, inclusive a conexão ao vivo do navegador; o Tailscale Serve entre dois dispositivos e o encaminhamento no Windows ainda não foram testados.
 </Aside>
 
-<strong>Navegador no seu computador</strong> → <strong>retransmissor no seu computador (127.0.0.1)</strong> ⟷ Tailscale ⟷ <strong>porta do navegador no host (127.0.0.1)</strong> → <strong>{productName}</strong>
+<strong>Navegador no seu computador</strong> → <strong>retransmissor no seu computador ({tunnel.loopback})</strong> ⟷ Tailscale ⟷ <strong>porta do navegador no host ({tunnel.loopback})</strong> → <strong>{productName}</strong>
 
 <details>
 <summary>Novo por aqui?</summary>
 
 - <strong>Tailscale:</strong> um serviço que liga os seus dispositivos em uma rede privada pela internet, onde quer que estejam. Você faz login nele com a sua própria conta.
 - <strong>Tailnet:</strong> a sua rede Tailscale: os dispositivos conectados à sua conta do Tailscale.
-- <strong>127.0.0.1 (loopback):</strong> um endereço que sempre significa “este mesmo computador”.
-- <strong>Porta:</strong> um número que escolhe um programa em um computador, como o número de uma porta de entrada. <code dir="ltr">127.0.0.1:{commands.defaultPort}</code> é a porta {commands.defaultPort} neste computador.
+- <strong>{tunnel.loopback} (loopback):</strong> um endereço que sempre significa “este mesmo computador”.
+- <strong>Porta:</strong> um número que escolhe um programa em um computador, como o número de uma porta de entrada. <code dir="ltr">{tunnel.loopback}:{commands.defaultPort}</code> é a porta {commands.defaultPort} neste computador.
 - <strong>socat:</strong> um programa pequeno e gratuito que passa uma conexão de um lugar para outro. Aqui ele é o retransmissor.
 - <strong>Tailscale Serve:</strong> um comando do Tailscale que compartilha uma porta somente com a sua tailnet. O parente dele, o Tailscale Funnel, a compartilharia com a internet inteira; nunca o use aqui.
 - <strong>Terminal:</strong> a janela em que você digita comandos: Terminal no macOS, PowerShell no Windows.
@@ -36,141 +36,228 @@ Por segurança, o {productName} só aceita um navegador que o abra em <code dir=
 
 ## Antes de começar
 
-- <strong>Tailscale nos dois computadores,</strong> conectado à mesma tailnet. Use uma tailnet que tenha apenas os seus próprios dispositivos: todo dispositivo que ela deixa alcançar o host pode alcançar a porta que você compartilha.
-- <strong>socat em cada computador Mac ou Linux de onde você navega.</strong> Um host nunca precisa dele, nem um computador com Windows de onde você navega.
+- <strong>O Tailscale está instalado nos dois computadores e conectado à mesma conta.</strong> Computadores conectados a uma mesma conta compartilham uma tailnet: a rede privada da sua conta, que só esses dispositivos podem usar. Use uma tailnet que contenha só os seus próprios dispositivos: todo dispositivo que ela deixa chegar ao host pode chegar à porta que você compartilha.
+- <strong>Os dois computadores estão online e se enxergam.</strong> No app do Tailscale de cada computador, abra a lista de dispositivos (o ícone da barra de menus no Mac, o ícone da bandeja no Windows). O outro computador deve aparecer como conectado. Se ele não aparecer ou estiver offline, resolva isso primeiro: nada do que vem a seguir funciona até os dois computadores se enxergarem.
+- <strong>O Terminal está aberto nos dois computadores.</strong> Você vai digitar alguns comandos. Até duas janelas ficam abertas enquanto você trabalha: o Tailscale Serve no host e o retransmissor no seu computador.
 
-  <Tabs>
-  <TabItem label="macOS">
-  Instale antes o [Homebrew](https://brew.sh/) se você não o tiver (o macOS não inclui nenhuma ferramenta que faça esse trabalho) e depois execute isto no Terminal:
+## Início rápido: dois Macs
 
-  <Code code={tunnel.installSocatMac} lang="sh" />
-  </TabItem>
-  <TabItem label="Windows">
-  Não há nada a instalar: um computador Windows de onde você navega usa um comando integrado.
-  </TabItem>
-  <TabItem label="Linux">
-  <Code code={tunnel.installSocatLinux} lang="sh" />
-
-  Use o gerenciador de pacotes da sua distribuição (<code dir="ltr">dnf</code>, <code dir="ltr">pacman</code> e assim por diante) se não for o <code dir="ltr">apt</code>.
-  </TabItem>
-  </Tabs>
-- <strong>Até duas janelas deixadas abertas</strong> enquanto você trabalha: o Tailscale Serve no host e o retransmissor no seu computador (exceto no Windows).
-
-## No host
+Este é o caminho padrão: o host e o computador de onde você navega são dois Macs. A porta do navegador do host é {commands.defaultPort}, e a porta {commands.defaultPort} precisa estar livre no computador de onde você navega. Para um PC com Windows, um servidor Linux ou outra porta, veja [Outras configurações](#outras-configurações).
 
 <Steps>
 
-1. Obtenha o endereço do navegador, que contém a chave que faz o login do navegador.
+1. <strong>No computador de onde você vai navegar:</strong> instale o socat uma única vez, o pequeno programa que faz o papel de retransmissor. Instale antes o [Homebrew](https://brew.sh/) se você não o tiver (o macOS não traz nenhuma ferramenta capaz de fazer isso) e execute isto no Terminal:
 
-   <Tabs syncKey="host">
-   <TabItem label="macOS">
+   <Code code={tunnel.installSocatMac} lang="sh" />
+2. <strong>No host:</strong> obtenha o endereço do navegador, que traz a chave com a qual o navegador faz login.
+
    <HostBrowserAddress />
-   </TabItem>
-   <TabItem label="Windows">
-   <HostBrowserAddress />
-   </TabItem>
-   <TabItem label="Linux">
-   Execute estes dois comandos como o usuário que executa o octoboardd. O primeiro abre a porta do navegador, somente em <code dir="ltr">127.0.0.1</code> (acrescente <code dir="ltr">--port</code> e um número para usar outra porta); o segundo imprime o endereço. Copie o endereço impresso, que começa com <code dir="ltr">{tunnel.addressStart}</code>, e ignore o comando SSH que ele imprime depois.
 
-   <Code code={commands.browserOn} lang="sh" />
+   A <strong>Porta do navegador</strong> é a <strong>porta do host</strong> no resto deste guia: {commands.defaultPort}, a menos que você a tenha alterado.
+3. <strong>No host:</strong> compartilhe a porta do navegador com a sua tailnet usando o Tailscale Serve. Nunca use o Tailscale Funnel, que a colocaria na internet pública. Escolha a aba do Tailscale que você tem: o app da App Store guarda o comando dentro do app, então os comandos dele começam pelo caminho completo.
 
-   <Code code={commands.address} lang="sh" />
-   </TabItem>
-   </Tabs>
-2. Anote a porta em que o {productName} escuta em <code dir="ltr">{tunnel.loopback}</code> no host. Essa porta é a <strong>porta do host</strong> nos passos abaixo.
+   <Tabs syncKey="tailscale-app">
+   <TabItem label="App independente">
+   Com o app independente (o do site do Tailscale), instale antes o comando dele nas configurações, em CLI integration. Depois execute isto no Terminal e deixe a janela aberta:
 
-   <Tabs syncKey="host">
-   <TabItem label="macOS">
-   Não há nada a executar: o próprio {productName} escuta na porta do navegador, somente em <code dir="ltr">127.0.0.1</code>. A porta do host é a <strong>Porta do navegador</strong> ({commands.defaultPort}, a menos que você a tenha alterado).
-   </TabItem>
-   <TabItem label="Windows">
-   Não há nada a executar: o próprio {productName} escuta na porta do navegador, somente em <code dir="ltr">127.0.0.1</code>. A porta do host é a <strong>Porta do navegador</strong> ({commands.defaultPort}, a menos que você a tenha alterado).
-   </TabItem>
-   <TabItem label="Linux">
-   Não há mais nada a executar: o próprio octoboardd escuta na porta do navegador, somente em <code dir="ltr">127.0.0.1</code>. A porta do host é <code dir="ltr">{commands.defaultPort}</code>, ou o número que você indicou com <code dir="ltr">--port</code>.
-   </TabItem>
-   </Tabs>
-3. Compartilhe a porta do host com a sua tailnet usando o Tailscale Serve e deixe a janela aberta. Nunca use o Tailscale Funnel, que a colocaria na internet pública.
-
-   <Tabs syncKey="host">
-   <TabItem label="macOS">
    <Code code={tunnel.serveBrowserPort} lang="sh" />
-
-   Com o app do Tailscale da App Store, execute o comando como <code dir="ltr">{tunnel.macCli}</code> no lugar de <code dir="ltr">tailscale</code>. Com o app independente, instale antes o comando nas configurações dele, em CLI integration.
-
-   Use a sua porta se você alterou a <strong>Porta do navegador</strong>.
    </TabItem>
-   <TabItem label="Windows">
-   No PowerShell ou no Prompt de Comando:
+   <TabItem label="App da App Store">
+   O comando do próprio app é <code dir="ltr">{tunnel.macCli}</code>, que substitui <code dir="ltr">tailscale</code>. Execute isto no Terminal e deixe a janela aberta:
 
-   <Code code={tunnel.serveBrowserPort} lang="powershell" />
-
-   Use a sua porta se você alterou a <strong>Porta do navegador</strong>.
+   <Code code={tunnel.serveBrowserPortMac} lang="sh" />
    </TabItem>
-   <TabItem label="Linux">
-   <Code code={tunnel.serveBrowserPort} lang="sh" />
+   </Tabs>
+4. <strong>No host:</strong> confira se a porta está compartilhada. Em uma segunda janela do Terminal, execute isto (com o caminho completo para o app da App Store):
 
-   Se o Tailscale disser que você não tem permissão, deixe o seu usuário gerenciá-lo uma vez com <code dir="ltr">{tunnel.linuxOperator}</code> ou execute o comando com <code dir="ltr">sudo</code>.
+   <Tabs syncKey="tailscale-app">
+   <TabItem label="App independente">
+   <Code code={tunnel.serveStatus} lang="sh" />
+   </TabItem>
+   <TabItem label="App da App Store">
+   <Code code={tunnel.serveStatusMac} lang="sh" />
    </TabItem>
    </Tabs>
 
-   Para conferir, execute <code dir="ltr">{tunnel.serveStatus}</code> em outra janela: ele deve listar a porta do host.
+   Ele deve listar a porta do host, mais ou menos assim (o texto varia conforme a versão do Tailscale):
 
-</Steps>
-
-## No computador de onde você vai navegar
-
-<Steps>
-
-1. Encontre o host no app do Tailscale neste computador e anote o nome dele (como <code dir="ltr">my-mac</code>) ou o endereço (um número como <code dir="ltr">100.x.y.z</code>).
-2. Inicie o retransmissor neste computador, que faz o host aparecer em <code dir="ltr">{tunnel.loopback}:{commands.defaultPort}</code> aqui. Se a porta {commands.defaultPort} já estiver ocupada neste computador, escolha outra porta e altere-a também no endereço do navegador.
-
-   <Tabs syncKey="visitor">
-   <TabItem label="macOS ou Linux">
-   No comando abaixo, substitua <code dir="ltr">{tunnel.host}</code> pelo nome ou endereço do host e <code dir="ltr">{tunnel.hostPort}</code> pela porta do host.
-
-   <Code code={tunnel.visitorForward} lang="sh" />
-
-   Por exemplo, para um host Mac chamado <code dir="ltr">my-mac</code>:
+   <Code code={tunnel.serveStatusExample} lang="text" />
+5. <strong>No computador de onde você vai navegar:</strong> encontre o host no app do Tailscale e anote o nome dele (como <code dir="ltr">my-mac</code>). No comando abaixo, troque <code dir="ltr">my-mac</code> por esse nome, depois execute-o no Terminal e deixe a janela aberta. Enquanto funciona, ele não imprime nada.
 
    <Code code={tunnel.visitorForwardExample} lang="sh" />
+6. <strong>No computador de onde você vai navegar:</strong> confira se o retransmissor está escutando. Em uma segunda janela do Terminal, execute:
 
-   Execute-o no Terminal e deixe a janela aberta.
-   </TabItem>
-   <TabItem label="Windows">
-   Abra o PowerShell como administrador. No comando abaixo, substitua <code dir="ltr">{tunnel.hostIp}</code> pelo endereço <code dir="ltr">100.x.y.z</code> do host (este comando precisa do número; um nome não funciona) e <code dir="ltr">{tunnel.hostPort}</code> pela porta do host.
+   <Code code={tunnel.checkListener} lang="sh" />
 
-   <Code code={tunnel.visitorForwardWindows} lang="powershell" />
+   Você deve ver uma linha como esta, com <code dir="ltr">{tunnel.loopback}:{commands.defaultPort}</code> e <code dir="ltr">LISTEN</code>:
 
-   Esse encaminhamento permanece, inclusive depois de reinicializações, até você excluí-lo (veja abaixo), então não há janela para manter aberta. Ele precisa do serviço IP Helper, que é executado por padrão.
-   </TabItem>
-   </Tabs>
-3. Abra o endereço do navegador que você copiou no host. Ele começa com <code dir="ltr">{tunnel.addressStart}</code>.
+   <Code code={tunnel.checkListenerExample} lang="text" />
+
+   Se nenhuma linha assim aparecer, pare aqui: o retransmissor não está em execução. Leia a mensagem na janela dele e veja [Se não funcionar](#se-não-funcionar).
+7. Abra o endereço do navegador que você copiou no host. Ele começa com <code dir="ltr">{tunnel.addressStart}</code>.
 
 </Steps>
 
 Você saberá que funcionou quando o {productName} abrir na aba do navegador sem pedir que você faça login.
 
+### Parar de compartilhar
+
+<Steps>
+
+1. No computador de onde você navegou, pressione <kbd>Ctrl</kbd>+<kbd>C</kbd> na janela do retransmissor.
+2. No host, pressione <kbd>Ctrl</kbd>+<kbd>C</kbd> na janela do Tailscale Serve.
+3. No host, confira se nada mais está compartilhado:
+
+   <Tabs syncKey="tailscale-app">
+   <TabItem label="App independente">
+   <Code code={tunnel.serveStatus} lang="sh" />
+
+   Se a porta ainda estiver listada, remova-a com:
+
+   <Code code={tunnel.serveBrowserPortOff} lang="sh" />
+   </TabItem>
+   <TabItem label="App da App Store">
+   <Code code={tunnel.serveStatusMac} lang="sh" />
+
+   Se a porta ainda estiver listada, remova-a com:
+
+   <Code code={tunnel.serveBrowserPortOffMac} lang="sh" />
+   </TabItem>
+   </Tabs>
+4. No host, desative <strong>Permitir acesso pelo navegador</strong> em <strong>Ajustes › Acesso</strong> quando não precisar mais dele. Isso fecha a porta do navegador e desconecta todas as páginas abertas com a chave.
+
+</Steps>
+
+## Outras configurações
+
+Os passos do início rápido valem para qualquer configuração, exceto o que é indicado abaixo.
+
+### Um host Windows ou Linux
+
+<Tabs syncKey="host">
+<TabItem label="Windows">
+Obtenha o endereço e a porta do host como no passo 2 do início rápido, depois compartilhe a porta no PowerShell ou no Prompt de Comando e deixe a janela aberta:
+
+<Code code={tunnel.serveBrowserPort} lang="powershell" />
+
+Confira com <code dir="ltr">{tunnel.serveStatus}</code> em outra janela.
+</TabItem>
+<TabItem label="Linux">
+Execute estes dois comandos como o usuário com o qual o octoboardd é executado. O primeiro abre a porta do navegador, somente em <code dir="ltr">{tunnel.loopback}</code> (acrescente <code dir="ltr">{tunnel.portOption}</code> e um número para usar outra porta); o segundo imprime o endereço. Copie o endereço impresso, que começa com <code dir="ltr">{tunnel.addressStart}</code>, e ignore o comando SSH que ele imprime depois.
+
+<Code code={commands.browserOn} lang="sh" />
+
+<Code code={commands.address} lang="sh" />
+
+A porta do host é <code dir="ltr">{commands.defaultPort}</code>, ou o número que você indicou com <code dir="ltr">{tunnel.portOption}</code>. Compartilhe-a e deixe a janela aberta:
+
+<Code code={tunnel.serveBrowserPort} lang="sh" />
+
+Se o Tailscale disser que você não tem permissão, permita uma vez que o seu usuário o gerencie com <code dir="ltr">{tunnel.linuxOperator}</code>, ou execute o comando com <code dir="ltr">sudo</code>. Confira com <code dir="ltr">{tunnel.serveStatus}</code> em outra janela.
+</TabItem>
+</Tabs>
+
+### Um computador Windows ou Linux de onde você navega
+
+<Tabs syncKey="visitor">
+<TabItem label="Windows">
+Não há nada para instalar: o Windows usa um comando embutido no lugar do socat. Encontre o host no app do Tailscale neste computador e anote o endereço <code dir="ltr">100.x.y.z</code> dele. Abra o PowerShell como administrador. No comando abaixo, troque <code dir="ltr">{tunnel.hostIp}</code> por esse endereço (este comando exige o número; um nome não funciona) e <code dir="ltr">{tunnel.hostPort}</code> pela porta do host.
+
+<Code code={tunnel.visitorForwardWindows} lang="powershell" />
+
+Esse encaminhamento permanece, inclusive depois de reinicializações, até você excluí-lo, então não há janela para manter aberta. Ele precisa do serviço IP Helper, que é executado por padrão. Confira como no passo 6 do início rápido, com este comando:
+
+<Code code={tunnel.checkListenerWindows} lang="powershell" />
+
+Você deve ver uma linha que começa com <code dir="ltr">TCP</code>, depois <code dir="ltr">{tunnel.loopback}:{commands.defaultPort}</code>, e termina com <code dir="ltr">LISTENING</code> e um número. Para parar, exclua o encaminhamento no PowerShell executado como administrador:
+
+<Code code={tunnel.visitorForwardWindowsOff} lang="powershell" />
+</TabItem>
+<TabItem label="Linux">
+Instale o socat:
+
+<Code code={tunnel.installSocatLinux} lang="sh" />
+
+Use o gerenciador de pacotes da sua distribuição (<code dir="ltr">dnf</code>, <code dir="ltr">pacman</code> e assim por diante) se não for o <code dir="ltr">apt</code>. Depois inicie o retransmissor como no passo 5 do início rápido. No comando abaixo, troque <code dir="ltr">{tunnel.host}</code> pelo nome do host ou pelo endereço <code dir="ltr">100.x.y.z</code> dele, e <code dir="ltr">{tunnel.hostPort}</code> pela porta do host. Deixe a janela aberta.
+
+<Code code={tunnel.visitorForward} lang="sh" />
+
+Confira e pare como em um Mac.
+</TabItem>
+</Tabs>
+
+### Outra porta
+
+Duas portas podem diferir do padrão. A <strong>porta do host</strong> é a <strong>Porta do navegador</strong> do host ({commands.defaultPort}, a menos que você a tenha alterado). A <strong>porta local</strong> é a porta que o retransmissor ou o encaminhamento usa no seu computador: o mesmo número da porta do host, a menos que ele esteja ocupado no seu computador; nesse caso escolha qualquer porta livre, como <code dir="ltr">{tunnel.exampleLocalPort}</code>. Onde vai cada uma:
+
+| Onde | Qual parte | Use |
+| --- | --- | --- |
+| Comando do Tailscale Serve, no host | os dois números: depois de <code dir="ltr">--tcp=</code> e depois de <code dir="ltr">tcp://{tunnel.loopback}:</code> | a porta do host |
+| Comando que remove o compartilhamento, no host | o número depois de <code dir="ltr">--tcp=</code> | a porta do host |
+| Retransmissor (macOS ou Linux) | o número depois de <code dir="ltr">TCP-LISTEN:</code> | a porta local |
+| Retransmissor (macOS ou Linux) | o número depois do nome do host e de <code dir="ltr">:</code> | a porta do host |
+| Encaminhamento no Windows | <code dir="ltr">listenport</code> | a porta local |
+| Encaminhamento no Windows | <code dir="ltr">connectport</code> | a porta do host |
+| Comando que exclui o encaminhamento no Windows | <code dir="ltr">listenport</code> | a porta local |
+| Endereço do navegador | o número depois de <code dir="ltr">{tunnel.loopback}:</code> | a porta local |
+| Conferência de que o retransmissor ou o encaminhamento está escutando | o número depois de <code dir="ltr">:</code> | a porta local |
+
+Só muda a porta no endereço do navegador: mantenha tudo a partir de <code dir="ltr">{tunnel.keyQuery}</code> como você copiou. Os comandos com cada porta como espaço reservado:
+
+<Tabs syncKey="tailscale-app">
+<TabItem label="App independente">
+No host, compartilhe a porta do host e depois remova-a:
+
+<Code code={tunnel.serveBrowserPortAny} lang="sh" />
+
+<Code code={tunnel.serveBrowserPortOffAny} lang="sh" />
+</TabItem>
+<TabItem label="App da App Store">
+No host, compartilhe a porta do host e depois remova-a:
+
+<Code code={tunnel.serveBrowserPortAnyMac} lang="sh" />
+
+<Code code={tunnel.serveBrowserPortOffAnyMac} lang="sh" />
+</TabItem>
+</Tabs>
+
+<Tabs syncKey="visitor">
+<TabItem label="macOS ou Linux">
+No computador de onde você navega, inicie o retransmissor e confira:
+
+<Code code={tunnel.visitorForwardAny} lang="sh" />
+
+<Code code={tunnel.checkListenerLocal} lang="sh" />
+</TabItem>
+<TabItem label="Windows">
+No computador de onde você navega, adicione o encaminhamento, confira e exclua (PowerShell executado como administrador):
+
+<Code code={tunnel.visitorForwardWindowsAny} lang="powershell" />
+
+<Code code={tunnel.checkListenerLocalWindows} lang="powershell" />
+
+<Code code={tunnel.visitorForwardWindowsOffAny} lang="powershell" />
+</TabItem>
+</Tabs>
+
+Por exemplo, com a porta do host <code dir="ltr">{commands.defaultPort}</code> e a porta local <code dir="ltr">{tunnel.exampleLocalPort}</code>, você abre <code dir="ltr">{tunnel.mappedAddressExample}</code>.
+
 ## Se não funcionar
 
-- <strong>A página não carrega:</strong> uma das janelas foi fechada ou o comando dela parou. Confira se o retransmissor no seu computador e o Tailscale Serve ainda estão em execução e se <code dir="ltr">{tunnel.serveStatus}</code> no host lista a porta do host.
-- <strong>O socat diz “Address already in use”:</strong> essa porta está ocupada nesse computador. Escolha outra porta; no seu computador, altere-a também no endereço do navegador.
+- <strong>A página não carrega:</strong> uma das janelas foi fechada ou o comando dela parou. Confira se o retransmissor no seu computador e o Tailscale Serve ainda estão em execução e se o status do Serve no host lista a porta do host.
+- <strong>O socat diz “Address already in use”:</strong> essa porta está ocupada nesse computador. Escolha outra porta local e altere-a também no endereço do navegador (veja [Outra porta](#outra-porta)).
 - <strong>A página é recusada ou fica em branco:</strong> verifique se você abriu o endereço em <code dir="ltr">{tunnel.loopback}</code>, e não pelo nome do host no Tailscale nem pelo endereço <code dir="ltr">100.x.y.z</code>.
-- <strong>O retransmissor no seu computador imprime “Connection refused”, ou a página é recusada, ao abri-la:</strong> <strong>Permitir acesso pelo navegador</strong> está desativado, outro programa ocupa a porta do navegador (os Ajustes informam) ou o {productName} não está em execução no host (no Linux, o octoboardd não está em execução ou <code dir="ltr">{commands.browserOn}</code> não foi executado).
+- <strong>O retransmissor no seu computador imprime “Connection refused”, ou a página é recusada quando você a abre:</strong> <strong>Permitir acesso pelo navegador</strong> está desativado, outro programa ocupa a porta do navegador (os ajustes avisam) ou o {productName} não está em execução no host (no Linux, o octoboardd não está em execução ou <code dir="ltr">{commands.browserOn}</code> não foi executado).
 
-## Desativar
+## Mais sobre desativar
 
-- <strong>No computador de onde você navegou:</strong> pare o socat com <kbd>Ctrl</kbd>+<kbd>C</kbd> ou, no Windows, exclua o encaminhamento no PowerShell executado como administrador:
-
-  <Code code={tunnel.visitorForwardWindowsOff} lang="powershell" />
-- <strong>No host:</strong> pare o comando do Tailscale Serve com <kbd>Ctrl</kbd>+<kbd>C</kbd>. Confira com <code dir="ltr">{tunnel.serveStatus}</code> que nada mais está compartilhado; se a porta ainda estiver listada, remova-a com <code dir="ltr">{tunnel.serveBrowserPortOff}</code>.
-- <strong>Em um host Mac ou Windows,</strong> desative <strong>Permitir acesso pelo navegador</strong> quando não precisar mais dele. Isso fecha a porta do navegador e desconecta todas as páginas abertas com a chave.
-- <strong>Em um host Linux,</strong> execute <code dir="ltr">{commands.browserOff}</code> quando não precisar mais dele. Isso fecha a porta do navegador e desconecta todas as páginas abertas com a chave.
+- <strong>Em um host Linux,</strong> execute <code dir="ltr">{commands.browserOff}</code> quando não precisar mais do acesso pelo navegador, no lugar do último passo do início rápido. Isso fecha a porta do navegador e desconecta todas as páginas abertas com a chave.
+- <strong>Com outra porta, ou no Windows ou no Linux,</strong> pare o retransmissor ou exclua o encaminhamento, e remova o compartilhamento, com os comandos de [Outra porta](#outra-porta).
 - <strong>Se o endereço puder ter vazado,</strong> dê a ele uma nova chave com <strong>Renovar chave</strong> em <strong>Ajustes › Acesso</strong> ou, no Linux, com <code dir="ltr">{tunnel.rotate}</code>. As páginas abertas com o endereço antigo são desconectadas.
 
 ## Segurança
 
 - <strong>O endereço é a senha:</strong> a chave dele dá controle total do {productName} no host, inclusive para executar qualquer comando. Ela vale até você renová-la. Ela fica no histórico e nos favoritos do navegador e é sincronizada com os seus outros dispositivos se a sincronização do navegador estiver ativada.
-- <strong>Quem pode alcançá-lo:</strong> qualquer pessoa que alcance a porta do host e tenha a chave. A porta do navegador e o retransmissor escutam somente em <code dir="ltr">127.0.0.1</code>, então outros dispositivos na rede do host ou na sua rede local não conseguem alcançá-los; o Tailscale Serve torna a porta do host acessível somente pela sua tailnet, dentro do que as regras de acesso dela permitem.
-- <strong>Somente em computadores em que ninguém mais faz login:</strong> outra conta de usuário no host ou no seu computador pode se conectar a essas portas <code dir="ltr">127.0.0.1</code> e pode tomar a porta do navegador do host enquanto o {productName} não está em execução ou está reiniciando, ou a porta do retransmissor no seu computador enquanto ele não está em execução, e receber a chave quando o seu navegador se reconectar. [Conectar por SSH](../remote-connections/) não tem essa fraqueza em um host Linux com o acesso pelo navegador desativado, nem em um host Mac ou Windows usado pelo app para desktop, nem no seu próprio computador quando você usa o app para desktop. No navegador, o seu computador ainda a tem, porque lá o encaminhamento SSH também escuta em uma porta <code dir="ltr">127.0.0.1</code>.
+- <strong>Quem pode alcançá-lo:</strong> qualquer pessoa que alcance a porta do host e tenha a chave. A porta do navegador e o retransmissor escutam somente em <code dir="ltr">{tunnel.loopback}</code>, então outros dispositivos na rede do host ou na sua rede local não conseguem alcançá-los; o Tailscale Serve torna a porta do host acessível somente pela sua tailnet, dentro do que as regras de acesso dela permitem.
+- <strong>Somente em computadores em que ninguém mais faz login:</strong> outra conta de usuário no host ou no seu computador pode se conectar a essas portas <code dir="ltr">{tunnel.loopback}</code> e pode tomar a porta do navegador do host enquanto o {productName} não está em execução ou está reiniciando, ou a porta do retransmissor no seu computador enquanto ele não está em execução, e receber a chave quando o seu navegador se reconectar. [Conectar por SSH](../remote-connections/) não tem essa fraqueza em um host Linux com o acesso pelo navegador desativado, nem em um host Mac ou Windows usado pelo app para desktop, nem no seu próprio computador quando você usa o app para desktop. No navegador, o seu computador ainda a tem, porque lá o encaminhamento SSH também escuta em uma porta <code dir="ltr">{tunnel.loopback}</code>.
 - <strong>Nunca o Funnel:</strong> o Tailscale Funnel publicaria a porta para a internet inteira.

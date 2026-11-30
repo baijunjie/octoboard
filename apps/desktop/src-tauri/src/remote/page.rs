@@ -181,6 +181,7 @@ mod tests {
                 actual: "b".into(),
             },
             ConnectOutcome::Unreachable { detail: "x".into() },
+            ConnectOutcome::HostNotFound { detail: "x".into() },
             ConnectOutcome::AuthFailed { detail: "x".into() },
             ConnectOutcome::DeviceKeyRefused,
             ConnectOutcome::KeyUnreadable { detail: "x".into() },

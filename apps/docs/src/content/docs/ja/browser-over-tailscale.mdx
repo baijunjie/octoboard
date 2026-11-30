@@ -7,23 +7,23 @@ import { Aside, Code, Steps, TabItem, Tabs } from "@astrojs/starlight/components
 import { commands, productName, tunnel } from "../../../commands.ts";
 import HostBrowserAddress from "../../../snippets/ja/host-browser-address.mdx";
 
-自分の Tailscale ネットワークを通して、別のコンピューターのブラウザで {productName} を開きます。SSH もリモートデスクトップも使いません。ホストとは {productName} が動いているコンピューターのことで、Mac、Windows PC、または octoboardd を動かしている Linux サーバーです。SSH ログイン（macOS ではリモートログイン）はオフのままで構いません。
+自分の Tailscale ネットワークを通して、別のコンピューターのブラウザで {productName} を開きます。SSH もリモートデスクトップも使いません。ホストとは {productName} が動いているコンピューターのことで、Mac、Windows PC、または octoboardd を動かしている Linux サーバーです。SSH サインイン（macOS ではリモートログイン）はオフのままで構いません。
 
-この方法が自分に合っているかわからない場合は、[接続方法を選ぶ](../choose-how-to-connect/)をご覧ください。
+この方法が自分に合っているかわからない場合は、[接続方法を選ぶ](../choose-how-to-connect/)をご覧ください。代わりにデスクトップアプリを使うには、SSH を Tailscale 経由にします（ホストで SSH サインインがオンになっている必要があります）。[SSH で接続](../remote-connections/)の[別のネットワークから](../remote-connections/#別のネットワークから)を参照してください。
 
 <Aside type="caution">
 この手順は、まだ十分にテストできていません。Tailscale Serve のドキュメントと、{productName} 自身の確認に基づいています。中継プログラムは 1 台のコンピューターで試していて、ブラウザのライブ接続も含めて確認済みですが、2 台のデバイスの間での Tailscale Serve と、Windows のフォワードは、まだ試していません。
 </Aside>
 
-<strong>自分のコンピューターのブラウザ</strong> → <strong>自分のコンピューターの中継（127.0.0.1）</strong> ⟷ Tailscale ⟷ <strong>ホストのブラウザ用ポート（127.0.0.1）</strong> → <strong>{productName}</strong>
+<strong>自分のコンピューターのブラウザ</strong> → <strong>自分のコンピューターの中継（{tunnel.loopback}）</strong> ⟷ Tailscale ⟷ <strong>ホストのブラウザ用ポート（{tunnel.loopback}）</strong> → <strong>{productName}</strong>
 
 <details>
 <summary>はじめての方へ</summary>
 
 - <strong>Tailscale:</strong> 自分のデバイスを、どこにあってもインターネット越しに 1 つのプライベートなネットワークにつなぐサービスです。自分のアカウントでサインインして使います。
 - <strong>Tailnet:</strong> 自分の Tailscale ネットワークのことで、自分の Tailscale アカウントにサインインしているデバイスの集まりです。
-- <strong>127.0.0.1（ループバック）:</strong> 常に「このコンピューター自身」を指すアドレスです。
-- <strong>ポート:</strong> コンピューター上の 1 つのプログラムを選ぶための番号で、部屋番号のようなものです。<code dir="ltr">127.0.0.1:{commands.defaultPort}</code> は、このコンピューターのポート {commands.defaultPort} を指します。
+- <strong>{tunnel.loopback}（ループバック）:</strong> 常に「このコンピューター自身」を指すアドレスです。
+- <strong>ポート:</strong> コンピューター上の 1 つのプログラムを選ぶための番号で、部屋番号のようなものです。<code dir="ltr">{tunnel.loopback}:{commands.defaultPort}</code> は、このコンピューターのポート {commands.defaultPort} を指します。
 - <strong>socat:</strong> 接続をある場所から別の場所へ受け渡す、小さな無料のプログラムです。ここでは中継の役目をします。
 - <strong>Tailscale Serve:</strong> ポートを自分の tailnet の中だけに共有する Tailscale のコマンドです。似た機能の Tailscale Funnel はインターネット全体に共有してしまうので、ここでは絶対に使わないでください。
 - <strong>ターミナル:</strong> コマンドを入力するウィンドウです。macOS ではターミナル、Windows では PowerShell を使います。
@@ -36,141 +36,228 @@ import HostBrowserAddress from "../../../snippets/ja/host-browser-address.mdx";
 
 ## 始める前に
 
-- <strong>両方のコンピューターに Tailscale が入っていて、</strong>同じ tailnet にサインインしていること。自分のデバイスだけが入っている tailnet を使ってください。ホストに届くことを許可されたデバイスは、共有したポートにも届きます。
-- <strong>ブラウザを使う側の Mac または Linux のコンピューターには、それぞれ socat が必要です。</strong>ホストには不要で、ブラウザを使う側の Windows のコンピューターにも不要です。
+- <strong>両方のコンピューターに Tailscale が入っていて、同じアカウントでサインインしていること。</strong>同じアカウントでサインインしたコンピューターは tailnet を共有します。tailnet は、あなたのアカウントのプライベートなネットワークで、そのデバイスだけが使えます。自分のデバイスだけが入っている tailnet を使ってください。ホストに届くことを許可されたデバイスは、共有したポートにも届きます。
+- <strong>両方のコンピューターがオンラインで、お互いが見えていること。</strong>それぞれのコンピューターの Tailscale アプリでデバイス一覧を開きます（Mac ではメニューバーのアイコン、Windows では通知領域のアイコン）。もう一方のコンピューターが接続済みとして載っているはずです。載っていない、またはオフラインの場合は、先にそれを直してください。両方のコンピューターがお互いを見られるようになるまで、以下の手順は動きません。
+- <strong>両方のコンピューターでターミナルを開いておくこと。</strong>いくつかコマンドを入力します。作業中に開いたままにするウィンドウは最大 2 つです。ホストの Tailscale Serve と、自分のコンピューターの中継です。
 
-  <Tabs>
-  <TabItem label="macOS">
-  まだ入っていなければ、先に [Homebrew](https://brew.sh/) をインストールしてください（macOS には、この役目を果たせる標準のツールがありません）。そのうえで、ターミナルで次のコマンドを実行します。
+## クイックスタート: Mac 2 台
 
-  <Code code={tunnel.installSocatMac} lang="sh" />
-  </TabItem>
-  <TabItem label="Windows">
-  インストールするものはありません。ブラウザを使う側の Windows コンピューターは、標準のコマンドで代用します。
-  </TabItem>
-  <TabItem label="Linux">
-  <Code code={tunnel.installSocatLinux} lang="sh" />
-
-  <code dir="ltr">apt</code> ではないディストリビューションを使っている場合は、そのパッケージマネージャー（<code dir="ltr">dnf</code>、<code dir="ltr">pacman</code> など）を使ってください。
-  </TabItem>
-  </Tabs>
-- <strong>作業中は、ウィンドウを最大 2 つ開いたままにします。</strong>ホストでは Tailscale Serve、自分のコンピューターでは中継（Windows では不要）です。
-
-## ホストでの操作
+これが標準の手順です。ホストもブラウザを使うコンピューターも Mac とします。ホストのブラウザ用ポートは {commands.defaultPort} で、ブラウザを使うコンピューターではポート {commands.defaultPort} が空いている必要があります。Windows PC、Linux サーバー、または別のポートの場合は、[そのほかの構成](#そのほかの構成)を見てください。
 
 <Steps>
 
-1. ブラウザのアドレスを手に入れます。このアドレスには、ブラウザをサインインさせるキーが含まれています。
+1. <strong>ブラウザを使うコンピューターで:</strong> 中継の役目をする小さなプログラム、socat を 1 回だけインストールします。まだ入っていなければ、先に [Homebrew](https://brew.sh/) をインストールしてください（macOS には、この役目を果たせる標準のツールがありません）。そのうえで、ターミナルで次のコマンドを実行します。
 
-   <Tabs syncKey="host">
-   <TabItem label="macOS">
+   <Code code={tunnel.installSocatMac} lang="sh" />
+2. <strong>ホストで:</strong> ブラウザのアドレスを取得します。このアドレスには、ブラウザをサインインさせるキーが含まれています。
+
    <HostBrowserAddress />
-   </TabItem>
-   <TabItem label="Windows">
-   <HostBrowserAddress />
-   </TabItem>
-   <TabItem label="Linux">
-   octoboardd を動かしているユーザーとして、次の 2 つのコマンドを実行します。1 つ目はブラウザ用ポートを <code dir="ltr">127.0.0.1</code> だけで開きます（別のポートを使うには <code dir="ltr">--port</code> と番号を付けます）。2 つ目はアドレスを表示します。表示された <code dir="ltr">{tunnel.addressStart}</code> で始まるアドレスをコピーし、そのあとに表示される SSH のコマンドは無視します。
 
-   <Code code={commands.browserOn} lang="sh" />
+   <strong>ブラウザ用ポート</strong>の番号が、このガイドの以降で言う<strong>ホストのポート</strong>です。変更していなければ {commands.defaultPort} です。
+3. <strong>ホストで:</strong> Tailscale Serve で、ブラウザ用ポートを自分の tailnet に共有します。公開インターネットにさらしてしまう Tailscale Funnel は絶対に使わないでください。使っている Tailscale のタブを選びます。App Store 版アプリはコマンドをアプリの中に持っているため、コマンドはフルパスで始まります。
 
-   <Code code={commands.address} lang="sh" />
-   </TabItem>
-   </Tabs>
-2. ホストの <code dir="ltr">{tunnel.loopback}</code> で {productName} が待ち受けているポートを確認します。このポートが、以降の手順の<strong>ホストのポート</strong>です。
+   <Tabs syncKey="tailscale-app">
+   <TabItem label="単体版アプリ">
+   単体版アプリ（Tailscale の Web サイトから入手したもの）の場合は、先にアプリの設定の「CLI integration」の項目からコマンドをインストールします。そのうえで、ターミナルで次のコマンドを実行し、ウィンドウは開いたままにします。
 
-   <Tabs syncKey="host">
-   <TabItem label="macOS">
-   実行するものはありません。{productName} 自身が、ブラウザ用ポートで <code dir="ltr">127.0.0.1</code> だけを待ち受けています。ホストのポートは<strong>ブラウザ用ポート</strong>です（変更していなければ {commands.defaultPort}）。
-   </TabItem>
-   <TabItem label="Windows">
-   実行するものはありません。{productName} 自身が、ブラウザ用ポートで <code dir="ltr">127.0.0.1</code> だけを待ち受けています。ホストのポートは<strong>ブラウザ用ポート</strong>です（変更していなければ {commands.defaultPort}）。
-   </TabItem>
-   <TabItem label="Linux">
-   ほかに動かすものはありません。octoboardd 自身がブラウザ用ポートを <code dir="ltr">127.0.0.1</code> だけで待ち受けます。ホストのポートは <code dir="ltr">{commands.defaultPort}</code>、または <code dir="ltr">--port</code> で指定した番号です。
-   </TabItem>
-   </Tabs>
-3. Tailscale Serve で、ホストのポートを自分の tailnet に共有します。ウィンドウは開いたままにします。Tailscale Funnel は絶対に使わないでください。ポートがインターネットに公開されてしまいます。
-
-   <Tabs syncKey="host">
-   <TabItem label="macOS">
    <Code code={tunnel.serveBrowserPort} lang="sh" />
-
-   App Store 版の Tailscale アプリを使っている場合は、<code dir="ltr">tailscale</code> の代わりに <code dir="ltr">{tunnel.macCli}</code> でコマンドを実行します。単体版のアプリの場合は、先にアプリの設定の「CLI integration」の項目からコマンドをインストールしてください。
-
-   <strong>ブラウザ用ポート</strong>を変更している場合は、そのポートを使ってください。
    </TabItem>
-   <TabItem label="Windows">
-   PowerShell またはコマンドプロンプトで実行します。
+   <TabItem label="App Store 版アプリ">
+   アプリ自身のコマンドは <code dir="ltr">{tunnel.macCli}</code> で、<code dir="ltr">tailscale</code> の代わりに使います。ターミナルで次のコマンドを実行し、ウィンドウは開いたままにします。
 
-   <Code code={tunnel.serveBrowserPort} lang="powershell" />
-
-   <strong>ブラウザ用ポート</strong>を変更している場合は、そのポートを使ってください。
+   <Code code={tunnel.serveBrowserPortMac} lang="sh" />
    </TabItem>
-   <TabItem label="Linux">
-   <Code code={tunnel.serveBrowserPort} lang="sh" />
+   </Tabs>
+4. <strong>ホストで:</strong> 共有されていることを確認します。2 つ目のターミナルのウィンドウで、次のコマンドを実行します（App Store 版アプリではフルパスで実行します）。
 
-   Tailscale から権限がないと言われた場合は、<code dir="ltr">{tunnel.linuxOperator}</code> で自分のユーザーに管理を一度許可するか、コマンドを <code dir="ltr">sudo</code> 付きで実行します。
+   <Tabs syncKey="tailscale-app">
+   <TabItem label="単体版アプリ">
+   <Code code={tunnel.serveStatus} lang="sh" />
+   </TabItem>
+   <TabItem label="App Store 版アプリ">
+   <Code code={tunnel.serveStatusMac} lang="sh" />
    </TabItem>
    </Tabs>
 
-   確認するには、別のウィンドウで <code dir="ltr">{tunnel.serveStatus}</code> を実行します。ホストのポートが一覧に表示されるはずです。
+   ホストのポートが、次のように一覧に出るはずです（表示の文言は Tailscale のバージョンによって異なります）。
 
-</Steps>
-
-## ブラウザを使うコンピューターでの操作
-
-<Steps>
-
-1. このコンピューターの Tailscale アプリでホストを見つけ、その名前（<code dir="ltr">my-mac</code> など）またはアドレス（<code dir="ltr">100.x.y.z</code> のような数字）を控えます。
-2. このコンピューターで中継を起動します。これで、ホストがこのコンピューターの <code dir="ltr">{tunnel.loopback}:{commands.defaultPort}</code> にあるように見えます。このコンピューターですでにポート {commands.defaultPort} が使われている場合は、別のポートを選び、ブラウザのアドレスのポートも同じように変えてください。
-
-   <Tabs syncKey="visitor">
-   <TabItem label="macOS または Linux">
-   下のコマンドの <code dir="ltr">{tunnel.host}</code> をホストの名前またはアドレスに、<code dir="ltr">{tunnel.hostPort}</code> をホストのポートに置き換えます。
-
-   <Code code={tunnel.visitorForward} lang="sh" />
-
-   たとえば、<code dir="ltr">my-mac</code> という名前の Mac がホストの場合は次のとおりです。
+   <Code code={tunnel.serveStatusExample} lang="text" />
+5. <strong>ブラウザを使うコンピューターで:</strong> Tailscale アプリでホストを見つけ、その名前（<code dir="ltr">my-mac</code> など）を控えます。下のコマンドの <code dir="ltr">my-mac</code> をその名前に置き換えてターミナルで実行し、ウィンドウは開いたままにします。うまく動いている間は、何も表示されません。
 
    <Code code={tunnel.visitorForwardExample} lang="sh" />
+6. <strong>ブラウザを使うコンピューターで:</strong> 中継が待ち受けていることを確認します。2 つ目のターミナルのウィンドウで、次のコマンドを実行します。
 
-   ターミナルで実行し、ウィンドウは開いたままにします。
-   </TabItem>
-   <TabItem label="Windows">
-   PowerShell を管理者として開きます。下のコマンドの <code dir="ltr">{tunnel.hostIp}</code> をホストの <code dir="ltr">100.x.y.z</code> のアドレスに置き換え（このコマンドには数字が必要で、名前では動きません）、<code dir="ltr">{tunnel.hostPort}</code> をホストのポートに置き換えます。
+   <Code code={tunnel.checkListener} lang="sh" />
 
-   <Code code={tunnel.visitorForwardWindows} lang="powershell" />
+   <code dir="ltr">{tunnel.loopback}:{commands.defaultPort}</code> と <code dir="ltr">LISTEN</code> を含む、次のような行が表示されるはずです。
 
-   このフォワードは、再起動しても、削除する（下記参照）まで残ります。そのため、開いたままにしておくウィンドウはありません。標準で動いている IP Helper サービスが必要です。
-   </TabItem>
-   </Tabs>
-3. ホストでコピーしたブラウザのアドレスを開きます。<code dir="ltr">{tunnel.addressStart}</code> で始まるアドレスです。
+   <Code code={tunnel.checkListenerExample} lang="text" />
+
+   そのような行が出ない場合は、ここで止めてください。中継が動いていません。中継のウィンドウのメッセージを読み、[うまくいかないとき](#うまくいかないとき)を見てください。
+7. ホストでコピーしたブラウザのアドレスを開きます。アドレスは <code dir="ltr">{tunnel.addressStart}</code> で始まります。
 
 </Steps>
 
-サインインを求められずに、ブラウザのタブで {productName} が開けば成功です。
+{productName} がブラウザのタブでサインインを求められずに開けば、うまくいっています。
+
+### 共有を止める
+
+<Steps>
+
+1. ブラウザを使ったコンピューターで、中継のウィンドウで <kbd>Ctrl</kbd>+<kbd>C</kbd> を押します。
+2. ホストで、Tailscale Serve のウィンドウで <kbd>Ctrl</kbd>+<kbd>C</kbd> を押します。
+3. ホストで、何も共有されていないことを確認します。
+
+   <Tabs syncKey="tailscale-app">
+   <TabItem label="単体版アプリ">
+   <Code code={tunnel.serveStatus} lang="sh" />
+
+   ポートがまだ一覧に残っている場合は、次のコマンドで削除します。
+
+   <Code code={tunnel.serveBrowserPortOff} lang="sh" />
+   </TabItem>
+   <TabItem label="App Store 版アプリ">
+   <Code code={tunnel.serveStatusMac} lang="sh" />
+
+   ポートがまだ一覧に残っている場合は、次のコマンドで削除します。
+
+   <Code code={tunnel.serveBrowserPortOffMac} lang="sh" />
+   </TabItem>
+   </Tabs>
+4. ホストで、使わなくなったら<strong>設定 › アクセス</strong>の<strong>ブラウザアクセスを許可</strong>をオフにします。これでブラウザ用ポートが閉じ、そのキーで開いているページはすべて切断されます。
+
+</Steps>
+
+## そのほかの構成
+
+クイックスタートの手順は、以下で触れる点を除き、どの構成でもそのまま使えます。
+
+### Windows または Linux のホスト
+
+<Tabs syncKey="host">
+<TabItem label="Windows">
+クイックスタートの手順 2 と同じようにアドレスとホストのポートを取得し、PowerShell またはコマンドプロンプトでポートを共有して、ウィンドウは開いたままにします。
+
+<Code code={tunnel.serveBrowserPort} lang="powershell" />
+
+別のウィンドウで <code dir="ltr">{tunnel.serveStatus}</code> を実行して確認します。
+</TabItem>
+<TabItem label="Linux">
+octoboardd を動かしているユーザーとして、次の 2 つのコマンドを実行します。1 つ目は <code dir="ltr">{tunnel.loopback}</code> だけでブラウザ用ポートを開きます（別のポートを使うには <code dir="ltr">{tunnel.portOption}</code> と番号を付けます）。2 つ目はアドレスを表示します。表示された <code dir="ltr">{tunnel.addressStart}</code> で始まるアドレスをコピーし、その後ろに表示される SSH のコマンドは無視してください。
+
+<Code code={commands.browserOn} lang="sh" />
+
+<Code code={commands.address} lang="sh" />
+
+ホストのポートは <code dir="ltr">{commands.defaultPort}</code>、または <code dir="ltr">{tunnel.portOption}</code> で指定した番号です。それを共有し、ウィンドウは開いたままにします。
+
+<Code code={tunnel.serveBrowserPort} lang="sh" />
+
+Tailscale に権限がないと言われたら、<code dir="ltr">{tunnel.linuxOperator}</code> で自分のユーザーに一度だけ管理を許可するか、コマンドを <code dir="ltr">sudo</code> 付きで実行します。別のウィンドウで <code dir="ltr">{tunnel.serveStatus}</code> を実行して確認します。
+</TabItem>
+</Tabs>
+
+### ブラウザを使う Windows または Linux のコンピューター
+
+<Tabs syncKey="visitor">
+<TabItem label="Windows">
+インストールするものはありません。Windows では、socat の代わりに標準のコマンドを使います。このコンピューターの Tailscale アプリでホストを見つけ、その <code dir="ltr">100.x.y.z</code> のアドレスを控えます。管理者として PowerShell を開きます。下のコマンドの <code dir="ltr">{tunnel.hostIp}</code> をそのアドレスに（このコマンドには数字が必要で、名前は使えません）、<code dir="ltr">{tunnel.hostPort}</code> をホストのポートに置き換えます。
+
+<Code code={tunnel.visitorForwardWindows} lang="powershell" />
+
+このフォワードは、再起動しても、削除するまで残ります。そのため、開いたままにしておくウィンドウはありません。標準で動いている IP Helper サービスが必要です。確認はクイックスタートの手順 6 と同じですが、次のコマンドを使います。
+
+<Code code={tunnel.checkListenerWindows} lang="powershell" />
+
+<code dir="ltr">TCP</code> で始まり、次に <code dir="ltr">{tunnel.loopback}:{commands.defaultPort}</code> があり、<code dir="ltr">LISTENING</code> と数字で終わる行が表示されるはずです。止めるには、管理者として開いた PowerShell でフォワードを削除します。
+
+<Code code={tunnel.visitorForwardWindowsOff} lang="powershell" />
+</TabItem>
+<TabItem label="Linux">
+socat をインストールします。
+
+<Code code={tunnel.installSocatLinux} lang="sh" />
+
+ディストリビューションのパッケージマネージャーが <code dir="ltr">apt</code> でなければ、そちら（<code dir="ltr">dnf</code>、<code dir="ltr">pacman</code> など）を使ってください。続いて、クイックスタートの手順 5 と同じように中継を起動します。下のコマンドの <code dir="ltr">{tunnel.host}</code> をホストの名前または <code dir="ltr">100.x.y.z</code> のアドレスに、<code dir="ltr">{tunnel.hostPort}</code> をホストのポートに置き換えます。ウィンドウは開いたままにします。
+
+<Code code={tunnel.visitorForward} lang="sh" />
+
+確認と停止は Mac と同じです。
+</TabItem>
+</Tabs>
+
+### 別のポート
+
+2 つのポートは、標準の番号と違うことがあります。<strong>ホストのポート</strong>は、ホストの<strong>ブラウザ用ポート</strong>です（変更していなければ {commands.defaultPort}）。<strong>ローカルポート</strong>は、中継やフォワードが自分のコンピューターで使うポートです。自分のコンピューターで使われていなければホストのポートと同じ番号で、使われている場合は空いている好きなポート（たとえば <code dir="ltr">{tunnel.exampleLocalPort}</code>）を選びます。それぞれを入れる場所は次のとおりです。
+
+| 場所 | 部分 | 入れるポート |
+| --- | --- | --- |
+| ホストの Tailscale Serve のコマンド | 2 つの番号: <code dir="ltr">--tcp=</code> の後ろと <code dir="ltr">tcp://{tunnel.loopback}:</code> の後ろ | ホストのポート |
+| ホストで共有を取り消すコマンド | <code dir="ltr">--tcp=</code> の後ろの番号 | ホストのポート |
+| 中継（macOS または Linux） | <code dir="ltr">TCP-LISTEN:</code> の後ろの番号 | ローカルポート |
+| 中継（macOS または Linux） | ホストの名前と <code dir="ltr">:</code> の後ろの番号 | ホストのポート |
+| Windows のフォワード | <code dir="ltr">listenport</code> | ローカルポート |
+| Windows のフォワード | <code dir="ltr">connectport</code> | ホストのポート |
+| Windows のフォワードを削除するコマンド | <code dir="ltr">listenport</code> | ローカルポート |
+| ブラウザのアドレス | <code dir="ltr">{tunnel.loopback}:</code> の後ろの番号 | ローカルポート |
+| 中継またはフォワードが待ち受けていることの確認 | <code dir="ltr">:</code> の後ろの番号 | ローカルポート |
+
+変わるのはブラウザのアドレスのポートだけです。<code dir="ltr">{tunnel.keyQuery}</code> から後ろは、コピーしたままにします。それぞれのポートをプレースホルダーにしたコマンドは次のとおりです。
+
+<Tabs syncKey="tailscale-app">
+<TabItem label="単体版アプリ">
+ホストで、ホストのポートを共有し、あとで取り消します。
+
+<Code code={tunnel.serveBrowserPortAny} lang="sh" />
+
+<Code code={tunnel.serveBrowserPortOffAny} lang="sh" />
+</TabItem>
+<TabItem label="App Store 版アプリ">
+ホストで、ホストのポートを共有し、あとで取り消します。
+
+<Code code={tunnel.serveBrowserPortAnyMac} lang="sh" />
+
+<Code code={tunnel.serveBrowserPortOffAnyMac} lang="sh" />
+</TabItem>
+</Tabs>
+
+<Tabs syncKey="visitor">
+<TabItem label="macOS または Linux">
+ブラウザを使うコンピューターで、中継を起動して確認します。
+
+<Code code={tunnel.visitorForwardAny} lang="sh" />
+
+<Code code={tunnel.checkListenerLocal} lang="sh" />
+</TabItem>
+<TabItem label="Windows">
+ブラウザを使うコンピューターで、フォワードを追加し、確認して、削除します（管理者として開いた PowerShell）。
+
+<Code code={tunnel.visitorForwardWindowsAny} lang="powershell" />
+
+<Code code={tunnel.checkListenerLocalWindows} lang="powershell" />
+
+<Code code={tunnel.visitorForwardWindowsOffAny} lang="powershell" />
+</TabItem>
+</Tabs>
+
+たとえば、ホストのポートが <code dir="ltr">{commands.defaultPort}</code>、ローカルポートが <code dir="ltr">{tunnel.exampleLocalPort}</code> なら、<code dir="ltr">{tunnel.mappedAddressExample}</code> を開きます。
 
 ## うまくいかないとき
 
-- <strong>ページが開かない:</strong> ウィンドウのどれかが閉じられたか、コマンドが止まっています。自分のコンピューターの中継と Tailscale Serve がまだ動いていること、ホストで <code dir="ltr">{tunnel.serveStatus}</code> がホストのポートを一覧に出していることを確認してください。
-- <strong>socat が「Address already in use」と表示する:</strong> そのコンピューターで、そのポートはすでに使われています。別のポートを選んでください。自分のコンピューターの場合は、ブラウザのアドレスのポートも変えます。
+- <strong>ページが開かない:</strong> ウィンドウのどれかが閉じられたか、コマンドが止まっています。自分のコンピューターの中継と Tailscale Serve がまだ動いていること、ホストの Serve の状態にホストのポートが出ていることを確認してください。
+- <strong>socat が「Address already in use」と表示する:</strong> そのコンピューターで、そのポートはすでに使われています。別のローカルポートを選び、ブラウザのアドレスのポートも同じように変えてください（[別のポート](#別のポート)を見てください）。
 - <strong>ページが拒否される、または空白になる:</strong> ホストの Tailscale の名前や <code dir="ltr">100.x.y.z</code> のアドレスではなく、<code dir="ltr">{tunnel.loopback}</code> のアドレスで開いたことを確認してください。
-- <strong>ページを開くと、自分のコンピューターの中継が「Connection refused」と表示する、またはページが拒否される:</strong> <strong>ブラウザアクセスを許可</strong>がオフになっているか、ほかのプログラムがブラウザ用ポートを使っているか（設定に表示されます）、ホストで {productName} が動いていません（Linux では octoboardd が動いていないか、<code dir="ltr">{commands.browserOn}</code> を実行していません）。
+- <strong>自分のコンピューターの中継が「Connection refused」と表示する、またはページを開くと拒否される:</strong> <strong>ブラウザアクセスを許可</strong>がオフになっているか、別のプログラムがブラウザ用ポートを使っている（設定に表示されます）か、ホストで {productName} が動いていません（Linux では、octoboardd が動いていないか、<code dir="ltr">{commands.browserOn}</code> を実行していません）。
 
-## 使い終わったら止める
+## 止め方の補足
 
-- <strong>ブラウザを使ったコンピューターで:</strong> <kbd>Ctrl</kbd>+<kbd>C</kbd> で socat を止めます。Windows では、管理者として開いた PowerShell でフォワードを削除します。
-
-  <Code code={tunnel.visitorForwardWindowsOff} lang="powershell" />
-- <strong>ホストで:</strong> Tailscale Serve のコマンドを <kbd>Ctrl</kbd>+<kbd>C</kbd> で止めます。<code dir="ltr">{tunnel.serveStatus}</code> で、何も共有されていないことを確認します。ポートがまだ一覧に残っている場合は、<code dir="ltr">{tunnel.serveBrowserPortOff}</code> で削除します。
-- <strong>Mac または Windows のホストでは、</strong>使わなくなったら<strong>ブラウザアクセスを許可</strong>をオフにします。これでブラウザ用ポートが閉じ、そのキーで開いているページはすべて切断されます。
-- <strong>Linux のホストでは、</strong>使わなくなったら <code dir="ltr">{commands.browserOff}</code> を実行します。これでブラウザ用ポートが閉じ、そのキーで開いているページはすべて切断されます。
+- <strong>Linux のホストでは、</strong>ブラウザアクセスが不要になったら、クイックスタートの最後の手順の代わりに <code dir="ltr">{commands.browserOff}</code> を実行します。これでブラウザ用ポートが閉じ、そのキーで開いているページはすべて切断されます。
+- <strong>別のポートの場合、または Windows や Linux では、</strong>[別のポート](#別のポート)のコマンドで、中継を止めるかフォワードを削除し、共有を取り消します。
 - <strong>アドレスが漏れたかもしれないときは、</strong><strong>設定 › アクセス</strong>の<strong>キーを更新</strong>で新しいキーに替えます。Linux では <code dir="ltr">{tunnel.rotate}</code> を使います。古いアドレスで開いているページは切断されます。
 
 ## セキュリティ
 
 - <strong>アドレスはパスワードと同じ:</strong> アドレスに含まれるキーで、ホスト上の {productName} をフルコントロールでき、任意のコマンドも実行できます。キーは更新するまで有効です。ブラウザの履歴やブックマークに残り、ブラウザの同期がオンなら、ほかのデバイスにも同期されます。
-- <strong>誰が届くか:</strong> ホストのポートに届いて、キーを持っている人なら誰でも届きます。ブラウザ用ポートと中継は <code dir="ltr">127.0.0.1</code> だけを待ち受けるので、ホストや自分のローカルネットワークにあるほかのデバイスからは届きません。Tailscale Serve は、アクセスルールで許される範囲で、ホストのポートを自分の tailnet からだけ届くようにします。
-- <strong>他の人がサインインしないコンピューターでだけ使う:</strong> ホストや自分のコンピューターにある別のユーザーアカウントは、これらの <code dir="ltr">127.0.0.1</code> のポートに接続できます。ホストでは {productName} が動いていない間や再起動中にブラウザ用ポートを、自分のコンピューターでは中継が動いていない間にその中継のポートを奪って、ブラウザが再接続したときにキーを受け取ってしまうこともあります。[SSH で接続](../remote-connections/)する方法では、ブラウザアクセスをオフにした Linux のホストと、デスクトップアプリから使う Mac や Windows のホストにこの弱点はなく、デスクトップアプリを使う場合は自分のコンピューターにもありません。ただしブラウザを使う場合は、ブラウジングに使うコンピューターにこの弱点が残ります。そこでも SSH のフォワードが <code dir="ltr">127.0.0.1</code> のポートで待ち受けるためです。
+- <strong>誰が届くか:</strong> ホストのポートに届いて、キーを持っている人なら誰でも届きます。ブラウザ用ポートと中継は <code dir="ltr">{tunnel.loopback}</code> だけを待ち受けるので、ホストや自分のローカルネットワークにあるほかのデバイスからは届きません。Tailscale Serve は、アクセスルールで許される範囲で、ホストのポートを自分の tailnet からだけ届くようにします。
+- <strong>他の人がサインインしないコンピューターでだけ使う:</strong> ホストや自分のコンピューターにある別のユーザーアカウントは、これらの <code dir="ltr">{tunnel.loopback}</code> のポートに接続できます。ホストでは {productName} が動いていない間や再起動中にブラウザ用ポートを、自分のコンピューターでは中継が動いていない間にその中継のポートを奪って、ブラウザが再接続したときにキーを受け取ってしまうこともあります。[SSH で接続](../remote-connections/)する方法では、ブラウザアクセスをオフにした Linux のホストと、デスクトップアプリから使う Mac や Windows のホストにこの弱点はなく、デスクトップアプリを使う場合は自分のコンピューターにもありません。ただしブラウザを使う場合は、ブラウジングに使うコンピューターにこの弱点が残ります。そこでも SSH のフォワードが <code dir="ltr">{tunnel.loopback}</code> のポートで待ち受けるためです。
 - <strong>Funnel は使わない:</strong> Tailscale Funnel は、ポートをインターネット全体に公開してしまいます。

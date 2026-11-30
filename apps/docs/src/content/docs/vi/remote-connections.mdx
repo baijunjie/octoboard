@@ -1,18 +1,18 @@
 ---
 title: "Kết nối qua SSH"
-description: "Dùng Octoboard trên máy chủ Linux hoặc một máy tính khác từ máy tính này, trong ứng dụng trên máy tính hoặc trình duyệt, qua SSH: một kết nối mã hóa thẳng tới máy đó, không qua dịch vụ chuyển tiếp hay đám mây."
+description: "Dùng Octoboard trên máy chủ Linux hoặc một máy tính khác từ máy tính này, trong ứng dụng trên máy tính hoặc trình duyệt, qua SSH: một kết nối mã hóa thẳng tới máy đó, không qua dịch vụ đám mây và không qua dịch vụ chuyển tiếp, trừ khi bạn tới máy đích bằng Tailscale hoặc UU Remote."
 ---
 
-import { Code, Steps } from "@astrojs/starlight/components";
-import { commands, productName } from "../../../commands.ts";
+import { Code, Steps, TabItem, Tabs } from "@astrojs/starlight/components";
+import { commands, productName, sshAccess, tunnel } from "../../../commands.ts";
 
-Dùng {productName} trên máy chủ Linux hoặc một máy tính khác từ máy tính này, trong ứng dụng trên máy tính hoặc trình duyệt, qua SSH: một kết nối mã hóa thẳng tới máy đó, không qua dịch vụ chuyển tiếp hay đám mây.
+Dùng {productName} trên máy chủ Linux hoặc một máy tính khác từ máy tính này, trong ứng dụng trên máy tính hoặc trình duyệt, qua SSH: một kết nối mã hóa thẳng tới máy đó, không qua dịch vụ đám mây và không qua dịch vụ chuyển tiếp, trừ khi bạn tới máy đích bằng Tailscale hoặc UU Remote.
 
 Chưa chắc đây là cách phù hợp với bạn? [Chọn cách kết nối](../choose-how-to-connect/) so sánh nó với các cách chỉ dùng trình duyệt mà không cần SSH.
 
 <strong>Ứng dụng trên máy tính này</strong> · <strong>Trình duyệt qua chuyển tiếp SSH</strong> ⟷ SSH ⟷ <strong>Máy chủ Linux hoặc máy tính khác</strong>
 
-<details>
+<details open>
 <summary>Mới làm quen?</summary>
 
 - <strong>Máy đích:</strong> máy mà {productName} chạy trên đó và bạn muốn truy cập tới: một máy chủ Linux, hoặc một máy Mac hay PC Windows khác.
@@ -22,6 +22,8 @@ Chưa chắc đây là cách phù hợp với bạn? [Chọn cách kết nối](
 - <strong>Chuyển tiếp SSH:</strong> một lệnh SSH khiến thứ gì đó trên máy đích hiện ra trên máy tính của bạn, để trình duyệt mở được nó ở đó.
 - <strong>Dấu vân tay (khóa máy chủ):</strong> một mã ngắn nhận diện SSH của một máy. Kiểm tra nó một lần cho bạn biết mình đã tới đúng máy.
 - <strong>Tệp khóa:</strong> một tệp dùng để đăng nhập thay cho mật khẩu. Một số nhà cung cấp máy chủ có cấp cho bạn.
+- <strong>Cổng:</strong> một con số chọn một cửa vào của máy tính, giống số cửa. SSH dùng cổng <code dir="ltr">{sshAccess.port}</code> nếu không đặt khác.
+- <strong>Khóa của máy tính này:</strong> một khóa do ứng dụng giữ, giúp nó đăng nhập vào máy đích mà không cần mật khẩu.
 
 </details>
 
@@ -34,6 +36,13 @@ Chưa chắc đây là cách phù hợp với bạn? [Chọn cách kết nối](
   Nếu máy đích là Mac hoặc PC Windows, bạn bật đăng nhập SSH trong cài đặt hệ thống của nó; [Dùng máy tính khác làm máy đích](#dùng-máy-tính-khác-làm-máy-đích) hướng dẫn cách làm.
 - <strong>Với máy chủ Linux, {productName} đã được cài và khởi động trên đó.</strong> [Cài đặt › Máy chủ Linux](../install/linux/) hướng dẫn cách làm. Chương trình máy chủ của {productName}, tức octoboardd, chính là thứ mà ứng dụng gọi là daemon.
 - <strong>Ứng dụng {productName} trên máy tính này</strong>, cho macOS hoặc Windows, trừ khi bạn chỉ dùng trình duyệt.
+
+## Terminal, tên người dùng và địa chỉ
+
+- <strong>Mở terminal:</strong> trên Mac, nhấn <code dir="ltr">⌘ Space</code>, gõ <code dir="ltr">Terminal</code> rồi nhấn Return. Trên Windows, mở menu Start, gõ <code dir="ltr">PowerShell</code> rồi nhấn Enter.
+- <strong>Mở PowerShell với quyền quản trị viên</strong> (cho máy đích Windows): trong menu Start gõ <code dir="ltr">PowerShell</code>, bấm chuột phải vào <strong>Windows PowerShell</strong> rồi chọn “Run as administrator”.
+- <strong>Tìm tên ngắn của tài khoản Mac,</strong> chính là tên người dùng SSH cần: trong Terminal trên Mac đó, chạy <code dir="ltr">{commands.whoami}</code>. Nó in ra kiểu <code dir="ltr">alex</code>, không phải tên dài.
+- <strong>Điền vào một lệnh:</strong> thay cả phần giữ chỗ, kể cả dấu ngoặc nhọn. Với người dùng <code dir="ltr">alex</code> và địa chỉ <code dir="ltr">192.168.1.20</code>, <code dir="ltr">{commands.signIn}</code> thành <code dir="ltr">{commands.signInExample}</code>.
 
 ## Kết nối với máy chủ Linux
 
@@ -69,13 +78,190 @@ Bạn cũng có thể truy cập một máy Mac hoặc PC Windows đang chạy �
 
 1. Trên máy tính bạn muốn truy cập tới, mở <strong>Cài đặt › Truy cập</strong> trong {productName}.
 2. Tại đó chọn <strong>Mở Cài đặt hệ thống</strong> (macOS) hoặc <strong>Mở Cài đặt</strong> (Windows), rồi bật <strong>Đăng nhập từ xa</strong> (macOS) hoặc <strong>OpenSSH Server</strong> (Windows), làm theo đường dẫn mà dòng đó chỉ ra, để máy tính này nhận đăng nhập SSH. Việc này cần quyền quản trị viên. Quay lại {productName}, dòng đó sẽ hiện <strong>Bật</strong>.
-3. Bật <strong>Cho phép truy cập từ xa</strong>, chọn <strong>Cho phép</strong> để xác nhận, và để {productName} tiếp tục chạy: nếu bạn thoát ứng dụng, truy cập từ xa sẽ dừng.
-4. Chọn <strong>Sao chép thông tin kết nối</strong>, rồi gửi chúng sang máy tính kia, chẳng hạn qua email hoặc tin nhắn.
+3. Bật <strong>Cho phép truy cập từ xa</strong>, chọn <strong>Cho phép</strong> để xác nhận, và để {productName} tiếp tục chạy: nếu bạn thoát ứng dụng, truy cập từ xa sẽ dừng. Giữ máy đích thức và trực tuyến, với {productName} đang chạy: khi nó ngủ, không gì tới được nó.
+4. Chọn <strong>Sao chép thông tin kết nối</strong>, rồi gửi chúng sang máy tính kia, chẳng hạn qua email hoặc tin nhắn. Thông tin kết nối gọi máy đích bằng tên của nó trên mạng riêng (trên Mac là tên kết thúc bằng <code dir="ltr">.local</code>), và chỉ máy tính trong cùng mạng mới tìm được tên đó. Từ mạng khác, xem [Từ mạng khác](#từ-mạng-khác).
 5. Trên máy tính bạn sẽ làm việc, thêm máy đích như ở bước 2 đến 5 của [Kết nối với máy chủ Linux](#kết-nối-với-máy-chủ-linux), dán thông tin bạn đã gửi. Đăng nhập bằng tên người dùng và mật khẩu của bạn trên máy đích.
 
 </Steps>
 
 Bạn sẽ biết là đã thành công khi một cửa sổ riêng mở ra, hiện các dự án và phiên của máy đích.
+
+<span id="from-another-network"></span>
+
+## Từ mạng khác
+
+Thông tin kết nối gọi máy đích bằng tên của nó trong mạng riêng, và chỉ máy tính trong mạng đó mới tìm được tên này. Mạng gia đình hoặc văn phòng thường cũng không thể truy cập từ internet. Vì vậy, từ mạng khác, ứng dụng cần một đường tới SSH của máy đích. Phần hướng dẫn bên dưới dùng UU Remote giữa hai máy Mac hoặc PC Windows; sau đó là Tailscale và địa chỉ công khai.
+
+### Từng bước: UU Remote giữa hai máy tính
+
+Bạn cần:
+
+- Cả hai máy tính đều là Mac hoặc PC Windows, đã cài UU Remote (phiên bản 4.21.0 trở lên trên Windows, 4.32.0 trở lên trên macOS) và đăng nhập cùng một tài khoản.
+- Máy đích đang thức, trực tuyến và hiện trong <strong>Thiết bị của tôi</strong> (我的设备) của UU Remote trên máy tính bạn làm việc. Giao diện UU Remote bằng tiếng Trung, nên nhãn tiếng Trung được ghi bên cạnh nhãn tiếng Việt.
+
+<Steps>
+
+1. Trên máy đích, làm các bước 1 đến 4 của [Dùng máy tính khác làm máy đích](#dùng-máy-tính-khác-làm-máy-đích): bật đăng nhập SSH và <strong>Cho phép truy cập từ xa</strong>, rồi sao chép thông tin kết nối. Sau đó để máy đích thức với {productName} đang chạy.
+2. Trên máy tính bạn làm việc, mở máy đích trong [UU Remote](https://uuyc.163.com/) từ <strong>Thiết bị của tôi</strong> (我的设备), chọn <strong>Thêm</strong> (更多) rồi <strong>Ánh xạ cổng</strong> (端口映射), và thêm một ánh xạ: <strong>Cổng cục bộ</strong> (本地端口) <code dir="ltr">{sshAccess.mappedPort}</code>, <strong>Địa chỉ đích</strong> (目标地址) <code dir="ltr">{tunnel.loopback}</code>, <strong>Cổng đích</strong> (目标端口) <code dir="ltr">{sshAccess.port}</code>. Bật nó và chờ đến khi hiện đã kết nối. Ở đây <code dir="ltr">{tunnel.loopback}</code> là chính máy đích. Nếu <code dir="ltr">{sshAccess.mappedPort}</code> đã bị dùng trên máy này, chọn cổng khác và dùng nó cả ở bước 4. Tuyệt đối không dùng cổng trình duyệt, <code dir="ltr">{commands.defaultPort}</code>.
+3. Trên máy tính bạn làm việc, thêm máy đích như ở bước 2 và 3 của [Kết nối với máy chủ Linux](#kết-nối-với-máy-chủ-linux): mở <strong>Thiết bị từ xa</strong>, chọn <strong>Thêm daemon từ xa</strong> và dán thông tin kết nối.
+4. Trước khi lưu, đổi <strong>Máy chủ</strong> thành <code dir="ltr">{tunnel.loopback}</code> và <strong>Cổng SSH</strong> thành cổng cục bộ của ánh xạ (<code dir="ltr">{sshAccess.mappedPort}</code>). Ở đây <code dir="ltr">{tunnel.loopback}</code> là chính máy tính bạn làm việc, nơi UU Remote lắng nghe. Giữ nguyên tên người dùng, rồi lưu và kết nối như ở bước 5 của [Kết nối với máy chủ Linux](#kết-nối-với-máy-chủ-linux), bằng mật khẩu của tài khoản trên máy đích. Giữ ánh xạ ở trạng thái bật trong lúc bạn đang kết nối.
+
+</Steps>
+
+Bạn sẽ biết là đã thành công khi một cửa sổ {productName} riêng mở ra, hiển thị các dự án và phiên của máy đích.
+
+Hãy thêm nó làm một daemon đã lưu riêng, và đừng đụng tới cái bạn dùng trong mạng cục bộ: lưu <strong>Máy chủ</strong>, <strong>Cổng SSH</strong> hoặc <strong>Người dùng</strong> khác trên một daemon đã lưu và đã thêm khóa sẽ khiến ứng dụng lấy lại khóa từ địa chỉ cũ trước. Từ mạng khác không tới được địa chỉ đó, nên một dòng cũ còn lại trong danh sách của máy đích.
+
+### Các cách khác
+
+- <strong>Tailscale:</strong> cài trên cả hai máy tính và đăng nhập cùng một tài khoản, rồi kiểm tra cả hai đều hiện trực tuyến trong Tailscale. Thêm máy đích làm một daemon từ xa đã lưu riêng, với <strong>Máy chủ</strong> là tên của nó trên Tailscale hoặc địa chỉ <code dir="ltr">100.x.y.z</code> (Tailscale hiển thị cả hai) và <strong>Cổng SSH</strong> là <code dir="ltr">{sshAccess.port}</code>. SSH vẫn đóng với internet.
+
+Khác với các hướng dẫn chỉ dành cho trình duyệt là [Trình duyệt qua Tailscale](../browser-over-tailscale/) và [Trình duyệt qua UU Remote](../browser-over-uu-remote/), các cách này mang chính SSH, nên ứng dụng máy tính dùng được.
+
+### Nâng cao: địa chỉ công khai
+
+Chỉ dùng khi bạn không thể dùng Tailscale hay UU Remote. Cách này mở SSH ra toàn bộ internet, nên làm đúng thứ tự. Địa chỉ IP công khai là địa chỉ internet tới được, do nhà cung cấp internet cấp cho bạn. DNS động là một tên đi theo địa chỉ thay đổi. VPN, trong đó có Tailscale, đặt hai máy tính vào cùng một mạng riêng.
+
+<Steps>
+
+1. Trong cùng mạng với máy đích, tạo một tệp khóa trên máy tính bạn làm việc, giữ các giá trị mặc định:
+
+   <Code code={sshAccess.keygen} lang="sh" />
+
+2. Thêm khóa công khai của nó vào máy đích, vẫn trong cùng mạng. Trên máy đích Mac hoặc Linux, chạy lệnh này với giá trị của bạn (xem [Terminal, tên người dùng và địa chỉ](#terminal-tên-người-dùng-và-địa-chỉ)):
+
+   <Code code={sshAccess.copyId} lang="sh" />
+
+   Trên máy đích Windows, hãy tự thêm dòng trong tệp <code dir="ltr">.pub</code> (<code dir="ltr">ssh-copy-id</code> có thể không dùng được với Windows, kể cả từ máy Mac hay Linux): với tài khoản quản trị viên thì thêm vào <code dir="ltr">{sshAccess.authorizedKeysWindowsAdmin}</code>, tệp mà chỉ Administrators và SYSTEM nên ghi được; với tài khoản khác thì thêm vào <code dir="ltr">{sshAccess.authorizedKeysWindowsUser}</code>.
+
+3. Vẫn trong cùng mạng, thêm máy đích làm daemon từ xa đã lưu trong <strong>Thiết bị từ xa</strong>, với <strong>Xác thực</strong> là <strong>Tệp khóa</strong> và khóa riêng <code dir="ltr">{sshAccess.keyFile}</code>. Kết nối và kiểm tra đăng nhập được mà không cần mật khẩu. Khi ứng dụng đề nghị thêm khóa của máy tính này, chọn <strong>Không thêm</strong>: ở đây tệp khóa chính là khóa.
+4. Tắt đăng nhập bằng mật khẩu trên máy đích và kiểm tra, như trong [Tắt đăng nhập bằng mật khẩu](#tắt-đăng-nhập-bằng-mật-khẩu).
+5. Đảm bảo bạn vẫn thao tác được ngay trên máy đích, phòng khi có sự cố.
+6. Đến lúc này mới cấu hình router để chuyển tiếp một cổng tới cổng <code dir="ltr">{sshAccess.port}</code> của máy đích.
+7. Trong daemon từ xa đã lưu đó, đổi <strong>Máy chủ</strong> thành địa chỉ công khai hoặc tên DNS động và <strong>Cổng SSH</strong> thành cổng đã chuyển tiếp, rồi lưu và kết nối. Ứng dụng không có khóa riêng trên daemon này, nên không có gì bị lấy lại. Nếu bạn vẫn chọn <strong>Thêm khóa</strong>, hãy tắt <strong>Khóa của máy tính này</strong> trên trang của daemon trước, khi bạn còn ở cùng mạng, và xác nhận bằng <strong>Tắt và xóa</strong>: <strong>Xác thực</strong> sẽ hiện lại. Chọn <strong>Tệp khóa</strong>, nhập lại đường dẫn tệp khóa (nó không được giữ), lưu, rồi mới đổi <strong>Máy chủ</strong>.
+
+</Steps>
+
+<span id="turn-off-password-sign-in"></span>
+
+## Tắt đăng nhập bằng mật khẩu
+
+Bất kỳ ai tới được SSH đều có thể thử mật khẩu tài khoản của bạn, và mật khẩu ngắn bị đoán ra rất nhanh. Chỉ địa chỉ công khai mới đặt SSH trước toàn bộ internet, nhưng khóa an toàn hơn trong mọi trường hợp, nên hãy tắt mật khẩu.
+
+Trước khi bắt đầu:
+
+- Đảm bảo bạn thao tác được ngay trên máy đích (bàn phím và màn hình của nó) hoặc có cách vào khác, phòng khi có sự cố. Giữ một phiên đang chạy tốt mở cho đến khi xong.
+- Việc này tắt đăng nhập bằng mật khẩu cho mọi kết nối SSH tới máy đích, không chỉ của {productName}.
+- Với daemon đã lưu đăng nhập bằng tệp khóa, chỉ cần tệp khóa. Với daemon đã lưu khác: Trong <strong>Thiết bị từ xa</strong>, mở daemon đã lưu và kiểm tra <strong>Khóa của máy tính này</strong> đang bật (nếu trước đó bạn chọn <strong>Không thêm</strong>, hãy bật nó). Sau đó ngắt kết nối, kết nối lại và kiểm tra ứng dụng kết nối được mà không hỏi mật khẩu.
+- Nếu bạn cũng dùng <code dir="ltr">ssh</code> trong terminal, hãy thêm trước khóa công khai riêng của máy tính đó trên máy đích, vào <code dir="ltr">{commands.authorizedKeys}</code> (trên máy đích Windows, xem hai vị trí tệp trong [Nâng cao: địa chỉ công khai](#nâng-cao-địa-chỉ-công-khai)): khóa của ứng dụng nằm trong kho thông tin xác thực của hệ thống, terminal không dùng nó.
+
+<Steps>
+
+1. Tắt mật khẩu trên máy đích, chạy từng lệnh một:
+
+   <Tabs syncKey="host">
+   <TabItem label="macOS">
+   Mở Terminal trên máy đích.
+
+   1. Ghi tệp tắt mật khẩu:
+
+      <Code code={sshAccess.writeDropIn} lang="sh" />
+
+      Lệnh in ra hai dòng nó vừa ghi: đó là bình thường. Nếu báo <code dir="ltr">No such file or directory</code>, hệ thống của bạn không dùng thư mục đó: hãy dừng lại và đặt hai dòng đó vào đầu <code dir="ltr">{sshAccess.sshdConfig}</code>, rồi tiếp tục bước kiểm tra.
+   2. Kiểm tra cài đặt. Nó không được in gì. Nếu in ra lỗi, hãy dừng lại: xóa tệp như trong [Cách hoàn tác](#cách-hoàn-tác) và đừng đi tiếp. Nếu bạn đặt hai dòng đó trong <code dir="ltr">{sshAccess.sshdConfig}</code>, hãy xóa chúng ở đó, rồi khởi động lại hoặc nạp lại SSH như trên.
+
+      <Code code={sshAccess.checkConfig} lang="sh" />
+
+      Nếu chỉ báo <code dir="ltr">{sshAccess.privilegeSeparation}</code> (Ubuntu 22.10 trở lên), đó không phải lỗi cài đặt: chạy <code dir="ltr">{sshAccess.mkdirRunSshd}</code> trước rồi kiểm tra lại.
+   3. Khởi động lại SSH:
+
+      <Code code={sshAccess.restartMac} lang="sh" />
+   </TabItem>
+   <TabItem label="Windows">
+   Mở cửa sổ PowerShell với quyền quản trị viên trên máy đích.
+
+   1. Mở <code dir="ltr">{sshAccess.windowsConfig}</code> trong một trình soạn thảo mở với quyền quản trị viên, và thêm dòng <code dir="ltr">{sshAccess.noPassword}</code> phía trên mọi dòng bắt đầu bằng <code dir="ltr">Match</code> (tệp mặc định kết thúc bằng khối <code dir="ltr">Match Group administrators</code>, và một dòng đặt bên dưới nó chỉ áp dụng cho nhóm đó). Lưu tệp.
+   2. Kiểm tra cài đặt. Nó không được in gì. Nếu in ra lỗi, hãy dừng lại: xóa dòng bạn đã thêm và đừng đi tiếp.
+
+      <Code code={sshAccess.checkConfigWindows} lang="powershell" />
+   3. Khởi động lại máy chủ SSH:
+
+      <Code code={sshAccess.restartWindows} lang="powershell" />
+   </TabItem>
+   <TabItem label="Linux">
+   Mở Terminal trên máy đích.
+
+   1. Ghi tệp tắt mật khẩu:
+
+      <Code code={sshAccess.writeDropIn} lang="sh" />
+
+      Lệnh in ra hai dòng nó vừa ghi: đó là bình thường. Nếu báo <code dir="ltr">No such file or directory</code>, hệ thống của bạn không dùng thư mục đó: hãy dừng lại và đặt hai dòng đó vào đầu <code dir="ltr">{sshAccess.sshdConfig}</code>, rồi tiếp tục bước kiểm tra.
+   2. Kiểm tra cài đặt. Nó không được in gì. Nếu in ra lỗi, hãy dừng lại: xóa tệp như trong [Cách hoàn tác](#cách-hoàn-tác) và đừng đi tiếp. Nếu bạn đặt hai dòng đó trong <code dir="ltr">{sshAccess.sshdConfig}</code>, hãy xóa chúng ở đó, rồi khởi động lại hoặc nạp lại SSH như trên.
+
+      <Code code={sshAccess.checkConfig} lang="sh" />
+
+      Nếu chỉ báo <code dir="ltr">{sshAccess.privilegeSeparation}</code> (Ubuntu 22.10 trở lên), đó không phải lỗi cài đặt: chạy <code dir="ltr">{sshAccess.mkdirRunSshd}</code> trước rồi kiểm tra lại.
+   3. Nạp lại SSH. Nếu báo không tìm thấy dịch vụ, bản phân phối của bạn gọi nó là <code dir="ltr">sshd</code>: hãy chạy <code dir="ltr">{sshAccess.reloadLinuxAlt}</code> thay thế. Nếu báo dịch vụ không hoạt động và không thể nạp lại (từ Ubuntu 22.10 SSH khởi động khi có yêu cầu), thì không cần làm gì thêm: kết nối kế tiếp sẽ đọc cài đặt mới.
+
+      <Code code={sshAccess.reloadLinux} lang="sh" />
+   </TabItem>
+   </Tabs>
+
+2. Kiểm tra mật khẩu bị từ chối. Trên máy tính bạn làm việc (với ánh xạ UU Remote đang bật, nếu bạn dùng), chạy lệnh này, thay <code dir="ltr">{sshAccess.userPlaceholder}</code> bằng tên ngắn của tài khoản trên máy đích và <code dir="ltr">{sshAccess.portPlaceholder}</code> bằng cổng SSH hiển thị trong ứng dụng:
+
+   <Code code={sshAccess.checkPasswordOff} lang="sh" />
+
+   Thay <code dir="ltr">{sshAccess.serverPlaceholder}</code> bằng địa chỉ của máy đích: địa chỉ ở <strong>Máy chủ</strong> trong ứng dụng, tức là <code dir="ltr">{tunnel.loopback}</code> trong phần hướng dẫn UU Remote.
+
+   Với phần hướng dẫn UU Remote, lệnh là:
+
+   <Code code={sshAccess.checkPasswordOffMapped} lang="sh" />
+
+   Nó in ra:
+
+   - <code dir="ltr">{sshAccess.permissionDenied}</code>, không hỏi mật khẩu: đạt. Trên một số hệ thống, chữ dài hơn, ví dụ <code dir="ltr">{sshAccess.permissionDeniedLong}</code>: vậy cũng là đạt.
+   - Hỏi mật khẩu: mật khẩu vẫn đang bật. Kiểm tra tệp và việc khởi động lại.
+   - Hỏi có tiếp tục kết nối không: đây là lần đầu với địa chỉ này. Chỉ trả lời <code dir="ltr">yes</code> nếu đó đúng là máy đích của bạn, rồi đọc lại kết quả. Đây chưa phải là đạt.
+   - Hết thời gian chờ hoặc <code dir="ltr">Connection refused</code>: không tới được máy đích (ánh xạ tắt, máy đích ngủ, sai cổng). Sửa rồi chạy lại: chưa chứng minh được gì.
+
+3. Kết nối lại từ {productName} qua cùng đường đó và kiểm tra các dự án và phiên của máy đích mở được.
+
+</Steps>
+
+Khi đã tắt mật khẩu, đừng đổi <strong>Máy chủ</strong>, <strong>Cổng SSH</strong> hay <strong>Người dùng</strong> của daemon đã lưu đó về sau: lưu thay đổi khiến ứng dụng lấy lại khóa của nó từ địa chỉ cũ, và sau đó ứng dụng chỉ vào được bằng tệp khóa, hoặc bằng cách bật lại mật khẩu trên máy đích.
+
+### Cách hoàn tác
+
+Bật lại mật khẩu ngay trên máy đích:
+
+<Tabs syncKey="host">
+<TabItem label="macOS">
+Trên macOS, trong Terminal:
+
+<Code code={sshAccess.undoMac} lang="sh" />
+
+Nếu bạn đặt hai dòng đó trong <code dir="ltr">{sshAccess.sshdConfig}</code>, đừng chạy các lệnh ở trên: xóa hai dòng khỏi <code dir="ltr">{sshAccess.sshdConfig}</code>, rồi chỉ chạy dòng cuối (khởi động lại hoặc nạp lại).
+</TabItem>
+<TabItem label="Windows">
+Trên Windows, xóa dòng bạn đã thêm khỏi <code dir="ltr">{sshAccess.windowsConfig}</code> trong một trình soạn thảo mở với quyền quản trị viên, rồi chạy:
+
+<Code code={sshAccess.restartWindows} lang="powershell" />
+</TabItem>
+<TabItem label="Linux">
+Trên Linux, trong terminal:
+
+<Code code={sshAccess.undoLinux} lang="sh" />
+
+Nếu bạn đặt hai dòng đó trong <code dir="ltr">{sshAccess.sshdConfig}</code>, đừng chạy các lệnh ở trên: xóa hai dòng khỏi <code dir="ltr">{sshAccess.sshdConfig}</code>, rồi chỉ chạy dòng cuối (khởi động lại hoặc nạp lại).
+</TabItem>
+</Tabs>
+
+<details>
+<summary>Vì sao tên tệp bắt đầu bằng 010-</summary>
+
+SSH dùng giá trị đầu tiên nó đọc được cho mỗi cài đặt. Tên tệp bắt đầu bằng <code dir="ltr">{sshAccess.dropInPrefix}</code> để nó được đọc trước các tệp của hệ thống: macOS có <code dir="ltr">100-macos.conf</code>, còn ảnh đám mây Ubuntu có <code dir="ltr">50-cloud-init.conf</code>, trong đó có thể ghi <code dir="ltr">PasswordAuthentication yes</code>.
+
+</details>
 
 ## Từ trình duyệt
 
@@ -90,7 +276,7 @@ Bạn sẽ biết là đã thành công khi một cửa sổ riêng mở ra, hi�
 
      Thay <code dir="ltr">{commands.server}</code> trong lệnh bằng địa chỉ của máy chủ.
 2. Trên máy tính bạn sẽ dùng trình duyệt, chạy lệnh SSH trong Terminal (macOS) hoặc PowerShell (Windows). Cửa sổ có thể hỏi mật khẩu của bạn, sau đó không hiện thêm gì; như vậy là bình thường. Hãy để nó mở khi làm việc: đóng nó là trình duyệt mất kết nối.
-3. Mở địa chỉ trình duyệt, bắt đầu bằng <code dir="ltr">http://127.0.0.1:</code>, trong trình duyệt của bạn.
+3. Mở địa chỉ trình duyệt, bắt đầu bằng <code dir="ltr">http://{tunnel.loopback}:</code>, trong trình duyệt của bạn.
 
 </Steps>
 
@@ -101,7 +287,8 @@ Chỉ ai truy cập được {productName} qua chuyển tiếp SSH mới dùng �
 ## Nếu không được
 
 - <strong>“Không tới được máy chủ”, hoặc lệnh SSH báo “Connection refused” hay hết thời gian chờ:</strong> đăng nhập SSH đang tắt trên máy đích, hoặc địa chỉ hay cổng SSH sai. Kiểm tra xem <strong>Đăng nhập từ xa</strong> hoặc <strong>OpenSSH Server</strong> đã bật chưa, và bạn có đăng nhập được bằng lệnh <code dir="ltr">ssh</code> ở trên không.
-- <strong>“Không đăng nhập được”, hoặc “Permission denied”:</strong> tên người dùng, mật khẩu hoặc tệp khóa sai.
+- <strong>“Không tìm thấy máy chủ”, với “failed to lookup address information” hoặc “nodename nor servname provided” hoặc “No such host is known. (os error 11001)” trong phần chi tiết:</strong> máy tính này không tìm thấy máy đích theo tên đó. Tên kết thúc bằng <code dir="ltr">.local</code> chỉ dùng được trong cùng một mạng. Chuẩn bị một đường như trong [Từ mạng khác](#từ-mạng-khác), rồi đổi <strong>Máy chủ</strong> và <strong>Cổng SSH</strong> cho khớp, hoặc thêm một daemon từ xa đã lưu riêng.
+- <strong>“Không đăng nhập được”, hoặc “Permission denied”:</strong> tên người dùng, mật khẩu hoặc tệp khóa sai; hoặc đăng nhập bằng mật khẩu đã tắt trên máy đích, hoặc khóa của máy tính này đã bị xóa khỏi máy đích.
 - <strong>“Khóa máy chủ không khớp”:</strong> máy đang trả lời không phải máy bạn đã kết nối trước đó. Điều này xảy ra sau khi máy chủ được cài lại, nhưng cũng có thể là dấu hiệu có điều gì đó không ổn. Đừng tiếp tục cho đến khi bạn biết lý do.
 - <strong>Trang trên trình duyệt không tải:</strong> cửa sổ SSH đã bị đóng, hoặc lệnh của nó đã dừng. Chạy lại nó rồi tải lại trang.
 
@@ -111,6 +298,7 @@ Chỉ ai truy cập được {productName} qua chuyển tiếp SSH mới dùng �
 - <strong>Kiểm tra bạn đang tới máy nào:</strong> ứng dụng ghi nhớ khóa máy chủ, tức danh tính SSH của máy, ở lần kết nối thành công đầu tiên, và chặn kết nối kèm cảnh báo nếu danh tính đó sau này thay đổi.
 - <strong>Không lưu mật khẩu:</strong> ứng dụng không bao giờ lưu mật khẩu của bạn. Sau khi bạn đăng nhập lần đầu bằng mật khẩu hoặc tệp khóa của riêng mình, ứng dụng hỏi có thêm một khóa SSH riêng của máy tính này cho các lần đăng nhập sau hay không, và chỉ thêm khóa vào máy đích nếu bạn chọn <strong>Thêm khóa</strong>.
 - <strong>Thu hồi quyền truy cập của một máy tính:</strong> trên máy tính đó, hãy tắt <strong>Khóa của máy tính này</strong> trên trang của daemon trong <strong>Thiết bị từ xa</strong>, hoặc gỡ bỏ daemon đã lưu; khi đó ứng dụng sẽ xóa khóa của nó khỏi danh sách khóa SSH được phép trên máy đích, và báo cho bạn nếu không kết nối được với máy đích, khi ấy mục đó có thể vẫn còn. Bạn cũng có thể tự xóa mục của máy tính đó khỏi danh sách trên máy đích (<code dir="ltr">{commands.authorizedKeys}</code> trên Linux và macOS). Khóa đó sẽ không đăng nhập lại được; kết nối đang mở vẫn còn cho đến khi kết thúc.
+- <strong>SSH truy cập được từ bên ngoài:</strong> nếu SSH truy cập được từ ngoài mạng cục bộ của bạn, hãy [tắt đăng nhập bằng mật khẩu](#tắt-đăng-nhập-bằng-mật-khẩu) để chỉ khóa mới đăng nhập được.
 
 ## Trong cửa sổ từ xa
 

@@ -4,9 +4,9 @@ description: "Octoboard’u bir Linux sunucusunda veya başka bir bilgisayarda k
 ---
 
 import { Aside } from "@astrojs/starlight/components";
-import { productName } from "../../../commands.ts";
+import { productName, tunnel } from "../../../commands.ts";
 
-{productName} kendini hiçbir zaman ağa açmaz, bu yüzden başka bir bilgisayarın ona güvenli bir yol bulması gerekir. SSH, macOS, Windows ve Linux’ta yerleşik standart bir şifreli oturum açma yöntemidir ve asıl yoldur: masaüstü uygulamasından ya da bir tarayıcıdan. Ana makinede SSH ile oturum açmayı açmak istemezseniz, üçüncü taraf bir aktarıcı olan Tailscale veya UU Remote, bunun yerine bir tarayıcının bağlantısını taşıyabilir.
+{productName} kendini hiçbir zaman ağa açmaz, bu yüzden başka bir bilgisayarın ona güvenli bir yol bulması gerekir. SSH, macOS, Windows ve Linux’ta yerleşik standart bir şifreli oturum açma yöntemidir ve asıl yoldur: masaüstü uygulamasından ya da bir tarayıcıdan. Ana makinede SSH ile oturum açmayı açmak istemezseniz, üçüncü taraf bir aktarıcı olan Tailscale veya UU Remote, bunun yerine bir tarayıcının bağlantısını taşıyabilir. Bir aktarıcı SSH’nin kendisini de taşıyabilir; böylece masaüstü uygulaması başka bir ağdaki ana makineye ulaşır: [Başka bir ağdan](../remote-connections/#başka-bir-ağdan) bölümüne bakın.
 
 <strong>Ana makine</strong>, {productName} uygulamasının çalıştığı ve ulaşmak istediğiniz makinedir.
 
@@ -14,26 +14,35 @@ import { productName } from "../../../commands.ts";
 Biraz giriş gecikmesi ve bulanık bir görüntü sizin için sorun değilse aşağıdaki kurulumların hiçbirine gerek yok: ana makineyi [UU Remote](https://uuyc.163.com/)’un uzak masaüstünde açın ve {productName} uygulamasını doğrudan ana makinede kullanın. Bu, Mac veya Windows ana makinelerde çalışır, Linux sunucusunda çalışmaz. UU Remote’un arayüzü Çincedir. Kendi bilgisayarınızda net ve hızlı tepki veren bir pencere için aşağıdaki yollardan birini seçin.
 </Aside>
 
+## Hızlı seçim
+
+- Masaüstü uygulaması, ana makine aynı ağda: [@SSHT@](../remote-connections/).
+- Masaüstü uygulaması, ana makine başka bir ağda: SSH artı UU Remote veya Tailscale, bkz. [Başka bir ağdan](../remote-connections/#başka-bir-ağdan).
+- Yalnızca tarayıcı, SSH yok, zaten UU Remote kullanan iki Mac veya Windows bilgisayar: [UU Remote üzerinden tarayıcı](../browser-over-uu-remote/). Aksi halde: [Tailscale üzerinden tarayıcı](../browser-over-tailscale/).
+- Tüm masaüstünü denetlemek sorun değilse: aşağıdaki ipucundaki gibi UU Remote’un uzak masaüstü.
+
+Hangisini seçerseniz seçin, ana makine uyanık ve çevrimiçi olmalı, {productName} çalışır durumda olmalı.
+
 | | [SSH](../remote-connections/) | [Tailscale](../browser-over-tailscale/) | [UU Remote](../browser-over-uu-remote/) |
 | --- | --- | --- | --- |
-| Şuradan kullanılır | Masaüstü uygulaması veya tarayıcı | Yalnızca tarayıcı | Yalnızca tarayıcı |
+| Şuradan kullanılır | Masaüstü uygulaması veya tarayıcı | Tarayıcı; masaüstü uygulaması üzerindeki SSH ile | Tarayıcı; masaüstü uygulaması üzerindeki SSH ile |
 | Desteklenen ana makineler | Linux sunucusu, Mac, Windows bilgisayarı | Linux sunucusu, Mac, Windows bilgisayarı | Yalnızca Mac veya Windows bilgisayarı |
 | Ana makinede açtığınız ya da kurduğunuz | SSH ile oturum açma (Mac’te Uzaktan Oturum Açma, Windows’ta OpenSSH Server; Linux sunucusunda zaten vardır) | Tailscale | UU Remote |
-| Kendi bilgisayarınıza kurduğunuz | Ek bir şey gerekmez | Tailscale; Mac veya Linux bilgisayarında ayrıca socat | UU Remote (Mac veya Windows) |
-| Trafiğin geçtiği yer | Doğrudan bağlantı, üçüncü taraf yok | Tailscale’in ağı, hesabınızla | NetEase UU Remote’un hizmeti, hesabınızla |
-| Aynı ağda değilken çalışır mı | Yalnızca ana makineye ulaşılabiliyorsa: aynı ağda, genel bir adreste veya VPN üzerinden | Evet | Evet |
+| Kendi bilgisayarınıza kurduğunuz | Ek bir şey gerekmez; başka bir ağdan, kullanıyorsanız Tailscale veya UU Remote da | Tailscale; Mac veya Linux bilgisayarında ayrıca socat | UU Remote (Mac veya Windows) |
+| Trafiğin geçtiği yer | Doğrudan bağlantı, üçüncü taraf yok; başka bir ağdan, kullanıyorsanız Tailscale veya UU Remote üzerinden | Tailscale’in ağı, hesabınızla | NetEase UU Remote’un hizmeti, hesabınızla |
+| Aynı ağda değilken çalışır mı | Evet, ana makinenin SSH’sine giden bir yolla: Tailscale, UU Remote bağlantı noktası eşleme ya da herkese açık adres ([nasıl](../remote-connections/#başka-bir-ağdan)) | Evet | Evet |
 | En uygun olduğu durum | Sunucular; tam masaüstü uygulaması; başkalarının da oturum açtığı Linux ana makineleri ve masaüstü uygulamasıyla kullanılan Mac veya Windows ana makineleri | Kendi makinelerinize SSH olmadan her yerden ulaşmak | Zaten UU Remote kullanan, anakara Çin’deki kullanıcılar |
 
 ## Bir aktarıcı seçmeden önce
 
-Aktarıcı kılavuzları SSH’den daha fazla adım içerir: her iki bilgisayarda da komutlar çalıştırır ve siz çalışırken onları açık pencerelerde çalışır durumda tutarsınız.
+Aktarıcı kılavuzları SSH'den daha çok adım gerektirir: Tailscale iki bilgisayarda da komutlar gerektirir ve bunlar siz çalışırken açık pencerelerde çalışır durumda kalır; UU Remote ayarlar, terminalde bir denetim ve açık kalan port eşlemesi gerektirir.
 
 <Aside type="caution">
 Tailscale ve UU Remote kılavuzları henüz iki cihaz arasında tam olarak sınanmadı. Bu hizmetlerin kendi belgelerini ve {productName} uygulamasının kendi denetimlerini izlerler.
 </Aside>
 
 <Aside type="caution" title="Yalnızca başka kimsenin oturum açmadığı bilgisayarlarda">
-Bir aktarıcıyla, ana makinedeki veya kendi bilgisayarınızdaki başka bir kullanıcı hesabı tarayıcının anahtarını ele geçirebilir. Tailscale veya UU Remote’u yalnızca sizin oturum açtığınız bilgisayarlarda kullanın. [SSH ile bağlanma](../remote-connections/) yöntemi, tarayıcı erişimi kapalı bir Linux ana makinesinde ve masaüstü uygulamasıyla kullanılan bir Mac veya Windows ana makinesinde bu zayıflığa sahip değildir; masaüstü uygulamasını kullandığınızda kendi bilgisayarınızda da yoktur. Ancak tarayıcıda bilgisayarınızda bu zayıflık yine vardır, çünkü orada da SSH yönlendirmesi bir <code dir="ltr">127.0.0.1</code> bağlantı noktasını dinler.
+Bir aktarıcıyla, ana makinedeki veya kendi bilgisayarınızdaki başka bir kullanıcı hesabı tarayıcının anahtarını ele geçirebilir. Tailscale veya UU Remote’u yalnızca sizin oturum açtığınız bilgisayarlarda kullanın. [SSH ile bağlanma](../remote-connections/) yöntemi, tarayıcı erişimi kapalı bir Linux ana makinesinde ve masaüstü uygulamasıyla kullanılan bir Mac veya Windows ana makinesinde bu zayıflığa sahip değildir; masaüstü uygulamasını kullandığınızda kendi bilgisayarınızda da yoktur. Ancak tarayıcıda bilgisayarınızda bu zayıflık yine vardır, çünkü orada da SSH yönlendirmesi bir <code dir="ltr">{tunnel.loopback}</code> bağlantı noktasını dinler. Bu yalnızca aktarıcı kılavuzlarındaki tarayıcı anahtarıyla ilgilidir: SSH’de, Tailscale veya UU Remote üzerinden bile, tarayıcı anahtarı yoktur.
 </Aside>
 
 ## Sonraki adım

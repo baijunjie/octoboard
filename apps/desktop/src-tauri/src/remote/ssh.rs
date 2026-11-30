@@ -6,6 +6,8 @@
 //! that stops answering fails the connection rather than holding it forever. A failure comes back
 //! by kind, for the UI to say what went wrong and what to do about it.
 
+use std::future::Future;
+use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -68,6 +70,9 @@ pub struct Target {
 pub enum ConnectError {
     /// The host could not be reached, or did not speak SSH.
     Unreachable(String),
+    /// The host name could not be resolved to an address: no connection was attempted. Carries the
+    /// resolver's message.
+    HostNotFound(String),
     /// No fingerprint is pinned: the host showed this one, which the owner may confirm.
     HostKeyUnknown { fingerprint: String },
     /// The host's key is not the pinned one.
@@ -82,10 +87,10 @@ pub enum ConnectError {
 
 impl ConnectError {
     /// Whether trying again with the same target would meet the same answer: every failure but a
-    /// host that could not be reached — a refused password or key, a host key other than the one
+    /// host that could not be reached or found — a refused password or key, a host key other than the one
     /// expected, and a key file that cannot be read or needs its passphrase.
     pub fn is_refusal(&self) -> bool {
-        !matches!(self, Self::Unreachable(_))
+        !matches!(self, Self::Unreachable(_) | Self::HostNotFound(_))
     }
 }
 
@@ -235,8 +240,27 @@ pub struct Session {
     command_limit: Duration,
 }
 
+/// The addresses the system resolver gives `host`.
+async fn resolve(host: String, port: u16) -> std::io::Result<Vec<SocketAddr>> {
+    Ok(tokio::net::lookup_host((host, port)).await?.collect())
+}
+
 /// Connects to `target` and authenticates.
 pub async fn connect(target: &Target) -> Result<Session, ConnectError> {
+    connect_with(target, resolve, CONNECT_TIMEOUT).await
+}
+
+/// [`connect`] with the host name looked up by `lookup`, and `limit` the time the lookup and reaching the host
+/// share. The tests give a lookup of their own, so that none of them depends on the machine's resolver.
+async fn connect_with<L, F>(
+    target: &Target,
+    lookup: L,
+    limit: Duration,
+) -> Result<Session, ConnectError>
+where
+    L: FnOnce(String, u16) -> F,
+    F: Future<Output = std::io::Result<Vec<SocketAddr>>>,
+{
     // The key is read first: a passphrase it needs is asked for before anything goes out.
     let key = match &target.secret {
         Secret::Key { path, passphrase } => Some(Arc::new(load_key(path, passphrase.as_deref())?)),
@@ -256,16 +280,38 @@ pub async fn connect(target: &Target) -> Result<Session, ConnectError> {
         seen: seen.clone(),
         _ended: Ended(ended_flag),
     };
-    let address = (target.host.as_str(), target.port);
+    let deadline = tokio::time::Instant::now() + limit;
+    // The name is looked up on its own, once, so that a name that does not resolve is told from a
+    // host that refuses or does not answer (`client::connect` reports both as an I/O error), and
+    // the connection is made to the addresses found rather than to a second lookup of the name.
+    let found = tokio::time::timeout_at(deadline, lookup(target.host.clone(), target.port))
+        .await
+        .map_err(|_| {
+            ConnectError::Unreachable(format!(
+                "looking up {} did not finish within {} seconds",
+                target.host,
+                limit.as_secs()
+            ))
+        })?;
+    let addresses = match found {
+        Ok(addresses) if !addresses.is_empty() => addresses,
+        Ok(_) => {
+            return Err(ConnectError::HostNotFound(format!(
+                "no address found for {}",
+                target.host
+            )))
+        }
+        Err(err) => return Err(ConnectError::HostNotFound(err.to_string())),
+    };
     let connected =
-        tokio::time::timeout(CONNECT_TIMEOUT, client::connect(config, address, handler))
+        tokio::time::timeout_at(deadline, client::connect(config, &addresses[..], handler))
             .await
             .map_err(|_| {
                 ConnectError::Unreachable(format!(
                     "{}:{} did not answer within {} seconds",
                     target.host,
                     target.port,
-                    CONNECT_TIMEOUT.as_secs()
+                    limit.as_secs()
                 ))
             })?;
     let shown = seen.lock().unwrap_or_else(|e| e.into_inner()).clone();
@@ -690,6 +736,86 @@ mod tests {
         })
         .await;
         assert!(matches!(refused.err(), Some(ConnectError::Unreachable(_))));
+    }
+
+    fn lost_target() -> Target {
+        Target {
+            host: "box.example".into(),
+            port: 22,
+            user: "owner".into(),
+            secret: password("right"),
+            pinned: None,
+        }
+    }
+
+    #[tokio::test]
+    async fn a_host_name_that_cannot_be_resolved_is_not_found_rather_than_unreachable() {
+        let failed = connect_with(
+            &lost_target(),
+            |_, _| async { Err(std::io::Error::other("nodename nor servname provided")) },
+            CONNECT_TIMEOUT,
+        )
+        .await;
+        assert_eq!(
+            failed.err(),
+            Some(ConnectError::HostNotFound(
+                "nodename nor servname provided".into()
+            ))
+        );
+        let empty =
+            connect_with(&lost_target(), |_, _| async { Ok(vec![]) }, CONNECT_TIMEOUT).await;
+        assert!(matches!(empty.err(), Some(ConnectError::HostNotFound(_))));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_lookup_that_never_finishes_is_worded_as_a_lookup_rather_than_a_server_not_answering()
+    {
+        let slow = connect_with(
+            &lost_target(),
+            |_, _| std::future::pending::<std::io::Result<Vec<SocketAddr>>>(),
+            CONNECT_TIMEOUT,
+        )
+        .await;
+        match slow.err() {
+            Some(ConnectError::Unreachable(detail)) => {
+                assert!(detail.contains("looking up box.example"), "{detail}")
+            }
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[tokio::test]
+    async fn a_host_name_that_resolves_but_refuses_is_unreachable_rather_than_not_found() {
+        let closed = ClosedPort::new();
+        let refused = connect(&Target {
+            host: "localhost".into(),
+            port: closed.port(),
+            user: "owner".into(),
+            secret: password("right"),
+            pinned: None,
+        })
+        .await;
+        assert!(matches!(refused.err(), Some(ConnectError::Unreachable(_))));
+    }
+
+    #[test]
+    fn only_a_host_that_could_not_be_reached_or_found_is_tried_again_at_once() {
+        assert!(!ConnectError::Unreachable("down".into()).is_refusal());
+        assert!(!ConnectError::HostNotFound("no such name".into()).is_refusal());
+        for refusal in [
+            ConnectError::HostKeyUnknown {
+                fingerprint: "SHA256:a".into(),
+            },
+            ConnectError::HostKeyMismatch {
+                expected: "SHA256:a".into(),
+                actual: "SHA256:b".into(),
+            },
+            ConnectError::PassphraseNeeded,
+            ConnectError::KeyUnreadable("bad".into()),
+            ConnectError::AuthFailed("denied".into()),
+        ] {
+            assert!(refusal.is_refusal(), "{refusal:?}");
+        }
     }
 
     #[tokio::test]

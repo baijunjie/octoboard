@@ -1,18 +1,18 @@
 ---
 title: "Se connecter via SSH"
-description: "Utilisez Octoboard sur un serveur Linux ou un autre ordinateur depuis cet ordinateur, dans l’app de bureau ou un navigateur, par SSH : une connexion chiffrée directe vers cette machine, sans relais ni service cloud."
+description: "Utilisez Octoboard sur un serveur Linux ou un autre ordinateur depuis cet ordinateur, dans l’app de bureau ou un navigateur, par SSH : une connexion chiffrée directe vers cette machine, sans service cloud et sans relais, sauf si vous joignez l’hôte par Tailscale ou UU Remote."
 ---
 
-import { Code, Steps } from "@astrojs/starlight/components";
-import { commands, productName } from "../../../commands.ts";
+import { Code, Steps, TabItem, Tabs } from "@astrojs/starlight/components";
+import { commands, productName, sshAccess, tunnel } from "../../../commands.ts";
 
-Utilisez {productName} sur un serveur Linux ou un autre ordinateur depuis cet ordinateur, dans l’app de bureau ou un navigateur, par SSH : une connexion chiffrée directe vers cette machine, sans relais ni service cloud.
+Utilisez {productName} sur un serveur Linux ou un autre ordinateur depuis cet ordinateur, dans l’app de bureau ou un navigateur, par SSH : une connexion chiffrée directe vers cette machine, sans service cloud et sans relais, sauf si vous joignez l’hôte par Tailscale ou UU Remote.
 
 Vous ne savez pas si c’est la bonne voie pour vous ? [Choisir comment se connecter](../choose-how-to-connect/) la compare aux voies réservées au navigateur qui n’ont pas besoin de SSH.
 
 <strong>App de bureau sur cet ordinateur</strong> · <strong>Navigateur via une redirection SSH</strong> ⟷ SSH ⟷ <strong>Serveur Linux ou autre ordinateur</strong>
 
-<details>
+<details open>
 <summary>Vous débutez ?</summary>
 
 - <strong>Hôte :</strong> la machine sur laquelle {productName} fonctionne et que vous voulez atteindre, un serveur Linux ou un autre Mac ou PC Windows.
@@ -22,6 +22,8 @@ Vous ne savez pas si c’est la bonne voie pour vous ? [Choisir comment se con
 - <strong>Redirection SSH :</strong> une commande SSH qui fait apparaître sur votre propre ordinateur quelque chose qui se trouve sur l’hôte, pour que votre navigateur puisse l’y ouvrir.
 - <strong>Empreinte (clé d’hôte) :</strong> un court code qui identifie le SSH d’une machine. La vérifier une fois vous confirme que vous avez atteint la bonne machine.
 - <strong>Fichier de clé :</strong> un fichier qui vous connecte à la place d’un mot de passe. Certains fournisseurs de serveurs vous en donnent un.
+- <strong>Port :</strong> un numéro qui choisit une entrée d’un ordinateur, comme un numéro de porte. SSH utilise le port <code dir="ltr">{sshAccess.port}</code> sauf réglage contraire.
+- <strong>Clé de cet ordinateur :</strong> une clé que garde l’app et qui lui permet de se connecter à l’hôte sans mot de passe.
 
 </details>
 
@@ -34,6 +36,13 @@ Vous ne savez pas si c’est la bonne voie pour vous ? [Choisir comment se con
   Si l’hôte est un Mac ou un PC Windows, vous activez la connexion SSH dans ses réglages système ; [Utiliser un autre ordinateur comme hôte](#utiliser-un-autre-ordinateur-comme-hôte) montre comment faire.
 - <strong>Pour un serveur Linux, {productName} installé et démarré dessus.</strong> [Installation › Serveur Linux](../install/linux/) montre comment faire. Le programme serveur de {productName}, octoboardd, est ce que l’app appelle le service.
 - <strong>L’app {productName} sur cet ordinateur</strong>, pour macOS ou Windows, sauf si vous n’utilisez qu’un navigateur.
+
+## Terminal, nom d’utilisateur et adresses
+
+- <strong>Ouvrir un terminal :</strong> sur un Mac, appuyez sur <code dir="ltr">⌘ Espace</code>, saisissez <code dir="ltr">Terminal</code> puis appuyez sur Retour. Sous Windows, ouvrez le menu Démarrer, saisissez <code dir="ltr">PowerShell</code> puis appuyez sur Entrée.
+- <strong>Ouvrir PowerShell en administrateur</strong> (pour un hôte Windows) : dans le menu Démarrer, saisissez <code dir="ltr">PowerShell</code>, faites un clic droit sur <strong>Windows PowerShell</strong> et choisissez « Exécuter en tant qu’administrateur ».
+- <strong>Trouver le nom court d’un compte Mac,</strong> c’est-à-dire l’utilisateur que demande SSH : dans Terminal, sur ce Mac, exécutez <code dir="ltr">{commands.whoami}</code>. Il affiche quelque chose comme <code dir="ltr">alex</code>, pas le nom long.
+- <strong>Remplir une commande :</strong> remplacez tout l’espace réservé, chevrons compris. Pour l’utilisateur <code dir="ltr">alex</code> et l’adresse <code dir="ltr">192.168.1.20</code>, <code dir="ltr">{commands.signIn}</code> devient <code dir="ltr">{commands.signInExample}</code>.
 
 ## Se connecter à un serveur Linux
 
@@ -69,13 +78,190 @@ Vous pouvez aussi atteindre un Mac ou un PC Windows sur lequel fonctionne l’ap
 
 1. Sur l’ordinateur que vous voulez atteindre, ouvrez <strong>Réglages › Accès</strong> dans {productName}.
 2. Sélectionnez-y <strong>Ouvrir Réglages Système</strong> (macOS) ou <strong>Ouvrir Paramètres</strong> (Windows), et activez <strong>Connexion à distance</strong> (macOS) ou <strong>OpenSSH Server</strong> (Windows), en suivant le chemin que donne la ligne, pour que cet ordinateur accepte les connexions SSH. Cela demande un administrateur. De retour dans {productName}, la ligne affiche alors <strong>Activée</strong>.
-3. Activez <strong>Autoriser l’accès à distance</strong>, sélectionnez <strong>Autoriser</strong> pour confirmer, et laissez {productName} en marche : si vous le quittez, l’accès à distance s’arrête.
-4. Sélectionnez <strong>Copier les informations de connexion</strong>, et envoyez-les à l’autre ordinateur, par exemple par e-mail ou par messagerie.
+3. Activez <strong>Autoriser l’accès à distance</strong>, sélectionnez <strong>Autoriser</strong> pour confirmer, et laissez {productName} en marche : si vous le quittez, l’accès à distance s’arrête. Gardez l’hôte éveillé et en ligne, avec {productName} lancé : tant qu’il dort, rien ne peut l’atteindre.
+4. Sélectionnez <strong>Copier les informations de connexion</strong>, et envoyez-les à l’autre ordinateur, par exemple par e-mail ou par messagerie. Les détails de connexion désignent l’hôte par son nom sur son propre réseau (sur un Mac, un nom qui se termine par <code dir="ltr">.local</code>), que seuls les ordinateurs de ce réseau peuvent trouver. Depuis un autre réseau, voir [Depuis un autre réseau](#depuis-un-autre-réseau).
 5. Sur l’ordinateur depuis lequel vous travaillerez, ajoutez l’hôte comme aux étapes 2 à 5 de [Se connecter à un serveur Linux](#se-connecter-à-un-serveur-linux), en collant les informations que vous avez envoyées. Connectez-vous avec votre nom d’utilisateur et votre mot de passe sur l’hôte.
 
 </Steps>
 
 Vous saurez que ça a marché quand une fenêtre distincte s’ouvre avec les projets et les sessions de l’hôte.
+
+<span id="from-another-network"></span>
+
+## Depuis un autre réseau
+
+Les informations de connexion désignent l’hôte par son nom sur son propre réseau, que seuls les ordinateurs de ce réseau trouvent. De plus, un réseau domestique ou de bureau n’est généralement pas joignable depuis internet. Depuis un autre réseau, l’app a donc besoin d’un chemin jusqu’au SSH de l’hôte. Le pas-à-pas ci-dessous utilise UU Remote entre deux Mac ou PC Windows ; Tailscale et une adresse publique suivent.
+
+### Pas à pas : UU Remote entre deux ordinateurs
+
+Il vous faut :
+
+- Deux ordinateurs, Mac ou PC Windows, avec UU Remote installé (version 4.21.0 ou plus récente sous Windows, 4.32.0 ou plus récente sous macOS) et connectés au même compte.
+- L’hôte est éveillé et en ligne, et apparaît sous <strong>Mes appareils</strong> (我的设备) dans UU Remote sur l’ordinateur depuis lequel vous travaillez. L’interface de UU Remote est en chinois, ses libellés chinois sont donc donnés à côté des libellés français.
+
+<Steps>
+
+1. Sur l’hôte, faites les étapes 1 à 4 de [Utiliser un autre ordinateur comme hôte](#utiliser-un-autre-ordinateur-comme-hôte) : activez la connexion SSH et <strong>Autoriser l’accès à distance</strong>, et copiez les informations de connexion. Laissez ensuite l’hôte éveillé, avec {productName} lancé.
+2. Sur l’ordinateur depuis lequel vous travaillez, ouvrez l’hôte dans [UU Remote](https://uuyc.163.com/) depuis <strong>Mes appareils</strong> (我的设备), choisissez <strong>Plus</strong> (更多) puis <strong>Mappage de ports</strong> (端口映射), et ajoutez un mappage : <strong>Port local</strong> (本地端口) <code dir="ltr">{sshAccess.mappedPort}</code>, <strong>Adresse cible</strong> (目标地址) <code dir="ltr">{tunnel.loopback}</code>, <strong>Port cible</strong> (目标端口) <code dir="ltr">{sshAccess.port}</code>. Activez-le et attendez qu’il s’affiche comme connecté. Ici, <code dir="ltr">{tunnel.loopback}</code> désigne l’hôte lui-même. Si <code dir="ltr">{sshAccess.mappedPort}</code> est pris sur cet ordinateur, choisissez un autre port et utilisez-le aussi à l’étape 4. N’utilisez jamais le port du navigateur, <code dir="ltr">{commands.defaultPort}</code>.
+3. Sur l’ordinateur depuis lequel vous travaillez, ajoutez l’hôte comme aux étapes 2 et 3 de [Se connecter à un serveur Linux](#se-connecter-à-un-serveur-linux) : ouvrez <strong>Appareils distants</strong>, sélectionnez <strong>Ajouter un service distant</strong> et collez les informations de connexion.
+4. Avant d’enregistrer, changez <strong>Hôte</strong> en <code dir="ltr">{tunnel.loopback}</code> et <strong>Port SSH</strong> en port local du mappage (<code dir="ltr">{sshAccess.mappedPort}</code>). Ici, <code dir="ltr">{tunnel.loopback}</code> désigne l’ordinateur depuis lequel vous travaillez, où UU Remote écoute. Gardez le nom d’utilisateur, puis enregistrez et connectez-vous comme à l’étape 5 de [Se connecter à un serveur Linux](#se-connecter-à-un-serveur-linux), avec le mot de passe du compte de l’hôte. Laissez le mappage activé tant que vous êtes connecté.
+
+</Steps>
+
+Vous saurez que cela a marché quand une fenêtre {productName} distincte s’ouvre, avec les projets et les sessions de l’hôte.
+
+Ajoutez-le comme un service enregistré à part et ne touchez pas à celui que vous utilisez sur le réseau local : enregistrer un autre <strong>Hôte</strong>, <strong>Port SSH</strong> ou <strong>Utilisateur</strong> sur un service enregistré dont la clé a été ajoutée fait d’abord retirer la clé de l’ancienne adresse par l’app. Depuis un autre réseau, cette adresse n’est pas joignable ; une ligne périmée reste donc dans la liste de l’hôte.
+
+### Autres possibilités
+
+- <strong>Tailscale :</strong> installez-le sur les deux ordinateurs et connectez-vous au même compte, puis vérifiez que les deux apparaissent en ligne dans Tailscale. Ajoutez l’hôte comme service distant enregistré à part, avec <strong>Hôte</strong> réglé sur son nom Tailscale ou son adresse <code dir="ltr">100.x.y.z</code> (Tailscale affiche les deux) et <strong>Port SSH</strong> sur <code dir="ltr">{sshAccess.port}</code>. SSH reste fermé à internet.
+
+Contrairement aux guides réservés au navigateur [Navigateur via Tailscale](../browser-over-tailscale/) et [Navigateur via UU Remote](../browser-over-uu-remote/), ces chemins portent SSH lui-même, donc l’app de bureau fonctionne.
+
+### Avancé : une adresse publique
+
+N’y recourez que si vous ne pouvez utiliser ni Tailscale ni UU Remote. Cela ouvre SSH à tout internet, suivez donc l’ordre à la lettre. Une adresse IP publique est une adresse que joint internet et que votre fournisseur doit vous donner. Le DNS dynamique est un nom qui suit une adresse changeante. Un VPN, comme Tailscale, place plutôt les deux ordinateurs dans un réseau privé.
+
+<Steps>
+
+1. Sur le même réseau que l’hôte, créez un fichier de clé sur l’ordinateur depuis lequel vous travaillez, en gardant les valeurs par défaut :
+
+   <Code code={sshAccess.keygen} lang="sh" />
+
+2. Ajoutez sa clé publique à l’hôte, toujours sur le même réseau. Sur un hôte Mac ou Linux, exécutez ceci avec vos valeurs (voir [Terminal, nom d’utilisateur et adresses](#terminal-nom-dutilisateur-et-adresses)) :
+
+   <Code code={sshAccess.copyId} lang="sh" />
+
+   Sur un hôte Windows, ajoutez plutôt à la main la ligne du fichier <code dir="ltr">.pub</code> (<code dir="ltr">ssh-copy-id</code> peut ne pas fonctionner avec Windows, même depuis un Mac ou un ordinateur Linux) : pour un compte administrateur, dans <code dir="ltr">{sshAccess.authorizedKeysWindowsAdmin}</code>, que seuls les administrateurs et SYSTEM devraient pouvoir écrire ; pour tout autre compte, dans <code dir="ltr">{sshAccess.authorizedKeysWindowsUser}</code>.
+
+3. Toujours sur le même réseau, ajoutez l’hôte comme service distant enregistré dans <strong>Appareils distants</strong>, avec <strong>Authentification</strong> réglée sur <strong>Fichier de clé</strong> et la clé privée <code dir="ltr">{sshAccess.keyFile}</code>. Connectez-vous et vérifiez que la connexion se fait sans mot de passe. Quand l’app propose d’ajouter la clé de cet ordinateur, choisissez <strong>Ne pas ajouter</strong> : ici, le fichier de clé est la clé.
+4. Désactivez la connexion par mot de passe sur l’hôte et vérifiez-le, comme dans [Désactiver la connexion par mot de passe](#désactiver-la-connexion-par-mot-de-passe).
+5. Assurez-vous de pouvoir toujours travailler sur l’hôte lui-même, au cas où quelque chose tournerait mal.
+6. Seulement maintenant, configurez votre routeur pour rediriger un port vers le port <code dir="ltr">{sshAccess.port}</code> de l’hôte.
+7. Dans ce service distant enregistré, changez <strong>Hôte</strong> en adresse publique ou nom DNS dynamique et <strong>Port SSH</strong> en port redirigé, puis enregistrez et connectez-vous. L’app n’a pas de clé propre sur ce service, donc rien n’est retiré. Si vous avez quand même choisi <strong>Ajouter la clé</strong>, désactivez d’abord <strong>Clé de cet ordinateur</strong> sur la page du service, tant que vous êtes encore sur le même réseau, et confirmez avec <strong>Désactiver et supprimer</strong> : <strong>Authentification</strong> réapparaît. Choisissez <strong>Fichier de clé</strong>, saisissez de nouveau le chemin du fichier de clé (il n’est pas conservé), enregistrez, et seulement ensuite changez <strong>Hôte</strong>.
+
+</Steps>
+
+<span id="turn-off-password-sign-in"></span>
+
+## Désactiver la connexion par mot de passe
+
+Quiconque joint SSH peut essayer le mot de passe de votre compte, et un mot de passe court est vite deviné. Seule une adresse publique met SSH devant tout internet, mais une clé est plus sûre dans tous les cas : désactivez donc les mots de passe.
+
+Avant de commencer :
+
+- Assurez-vous de pouvoir travailler sur l’hôte lui-même (clavier et écran) ou d’avoir un autre accès, au cas où quelque chose tournerait mal. Gardez une session qui fonctionne ouverte jusqu’à la fin.
+- Cela désactive la connexion par mot de passe pour toute connexion SSH à l’hôte, pas seulement celle de {productName}.
+- Pour un service enregistré qui se connecte avec un fichier de clé, ce fichier suffit. Pour tout autre service enregistré : Dans <strong>Appareils distants</strong>, ouvrez le service enregistré et vérifiez que <strong>Clé de cet ordinateur</strong> est activée (si vous aviez choisi <strong>Ne pas ajouter</strong>, activez-la). Déconnectez-vous ensuite, reconnectez-vous et vérifiez que l’app se connecte sans demander de mot de passe.
+- Si vous utilisez aussi <code dir="ltr">ssh</code> dans un terminal, ajoutez d’abord la clé publique propre à cet ordinateur sur l’hôte, dans <code dir="ltr">{commands.authorizedKeys}</code> (sur un hôte Windows, voir les deux emplacements de fichier dans [Avancé : une adresse publique](#avancé-une-adresse-publique)) : la clé de l’app est dans le magasin d’identifiants du système, et un terminal ne l’utilise pas.
+
+<Steps>
+
+1. Désactivez les mots de passe sur l’hôte, en exécutant une commande à la fois :
+
+   <Tabs syncKey="host">
+   <TabItem label="macOS">
+   Ouvrez Terminal sur l’hôte.
+
+   1. Écrivez le fichier qui désactive les mots de passe :
+
+      <Code code={sshAccess.writeDropIn} lang="sh" />
+
+      La commande affiche les deux lignes qu’elle a écrites : c’est normal. Si elle dit <code dir="ltr">No such file or directory</code>, votre système n’utilise pas ce dossier : arrêtez-vous et mettez plutôt ces deux mêmes lignes tout en haut de <code dir="ltr">{sshAccess.sshdConfig}</code>, puis poursuivez avec la vérification.
+   2. Vérifiez les réglages. Rien ne doit s’afficher. Si une erreur s’affiche, arrêtez-vous : supprimez le fichier comme dans [Annuler](#annuler) et n’allez pas plus loin. Si vous avez mis les lignes dans <code dir="ltr">{sshAccess.sshdConfig}</code>, retirez-les de là, puis redémarrez ou rechargez SSH comme ci-dessus.
+
+      <Code code={sshAccess.checkConfig} lang="sh" />
+
+      Si elle dit seulement <code dir="ltr">{sshAccess.privilegeSeparation}</code> (Ubuntu 22.10 et plus récent), ce n’est pas une erreur de réglage : exécutez d’abord <code dir="ltr">{sshAccess.mkdirRunSshd}</code> et vérifiez à nouveau.
+   3. Redémarrez SSH :
+
+      <Code code={sshAccess.restartMac} lang="sh" />
+   </TabItem>
+   <TabItem label="Windows">
+   Ouvrez une fenêtre PowerShell en administrateur sur l’hôte.
+
+   1. Ouvrez <code dir="ltr">{sshAccess.windowsConfig}</code> dans un éditeur lancé en administrateur et ajoutez la ligne <code dir="ltr">{sshAccess.noPassword}</code> au-dessus de toute ligne qui commence par <code dir="ltr">Match</code> (le fichier par défaut se termine par un bloc <code dir="ltr">Match Group administrators</code>, et une ligne en dessous ne s’appliquerait qu’à ce groupe). Enregistrez-le.
+   2. Vérifiez les réglages. Rien ne doit s’afficher. Si une erreur s’affiche, arrêtez-vous : retirez la ligne ajoutée et n’allez pas plus loin.
+
+      <Code code={sshAccess.checkConfigWindows} lang="powershell" />
+   3. Redémarrez le serveur SSH :
+
+      <Code code={sshAccess.restartWindows} lang="powershell" />
+   </TabItem>
+   <TabItem label="Linux">
+   Ouvrez Terminal sur l’hôte.
+
+   1. Écrivez le fichier qui désactive les mots de passe :
+
+      <Code code={sshAccess.writeDropIn} lang="sh" />
+
+      La commande affiche les deux lignes qu’elle a écrites : c’est normal. Si elle dit <code dir="ltr">No such file or directory</code>, votre système n’utilise pas ce dossier : arrêtez-vous et mettez plutôt ces deux mêmes lignes tout en haut de <code dir="ltr">{sshAccess.sshdConfig}</code>, puis poursuivez avec la vérification.
+   2. Vérifiez les réglages. Rien ne doit s’afficher. Si une erreur s’affiche, arrêtez-vous : supprimez le fichier comme dans [Annuler](#annuler) et n’allez pas plus loin. Si vous avez mis les lignes dans <code dir="ltr">{sshAccess.sshdConfig}</code>, retirez-les de là, puis redémarrez ou rechargez SSH comme ci-dessus.
+
+      <Code code={sshAccess.checkConfig} lang="sh" />
+
+      Si elle dit seulement <code dir="ltr">{sshAccess.privilegeSeparation}</code> (Ubuntu 22.10 et plus récent), ce n’est pas une erreur de réglage : exécutez d’abord <code dir="ltr">{sshAccess.mkdirRunSshd}</code> et vérifiez à nouveau.
+   3. Rechargez SSH. S’il dit que le service est introuvable, votre distribution l’appelle <code dir="ltr">sshd</code> : exécutez plutôt <code dir="ltr">{sshAccess.reloadLinuxAlt}</code>. S’il dit que le service n’est pas actif et ne peut pas être rechargé (depuis Ubuntu 22.10, SSH démarre à la demande), rien de plus n’est nécessaire : la connexion suivante lit le nouveau réglage.
+
+      <Code code={sshAccess.reloadLinux} lang="sh" />
+   </TabItem>
+   </Tabs>
+
+2. Vérifiez que les mots de passe sont refusés. Sur l’ordinateur depuis lequel vous travaillez (avec le mappage UU Remote activé, si vous l’utilisez), exécutez ceci avec le nom court du compte de l’hôte à la place de <code dir="ltr">{sshAccess.userPlaceholder}</code> et le port SSH affiché dans l’app à la place de <code dir="ltr">{sshAccess.portPlaceholder}</code> :
+
+   <Code code={sshAccess.checkPasswordOff} lang="sh" />
+
+   Remplacez <code dir="ltr">{sshAccess.serverPlaceholder}</code> par l’adresse de l’hôte : celle de <strong>Hôte</strong> dans l’app, soit <code dir="ltr">{tunnel.loopback}</code> pour le pas-à-pas UU Remote.
+
+   Pour le pas-à-pas UU Remote, cela donne :
+
+   <Code code={sshAccess.checkPasswordOffMapped} lang="sh" />
+
+   Ce qu’elle affiche :
+
+   - <code dir="ltr">{sshAccess.permissionDenied}</code>, sans demande de mot de passe : réussi. Sur certains systèmes, le texte se prolonge, par exemple <code dir="ltr">{sshAccess.permissionDeniedLong}</code> : cela réussit aussi.
+   - Une demande de mot de passe : les mots de passe sont encore actifs. Vérifiez le fichier et le redémarrage.
+   - Une question sur la poursuite de la connexion : c’est la première fois pour cette adresse. Répondez <code dir="ltr">yes</code> seulement si c’est bien votre hôte, puis relisez le résultat. Ce n’est pas encore une réussite.
+   - Un délai dépassé ou <code dir="ltr">Connection refused</code> : l’hôte n’est pas joignable (mappage coupé, hôte en veille, mauvais port). Corrigez cela et relancez : rien n’est encore prouvé.
+
+3. Reconnectez-vous depuis {productName} par le même chemin et vérifiez que les projets et les sessions de l’hôte s’ouvrent.
+
+</Steps>
+
+Une fois les mots de passe désactivés, ne modifiez plus ensuite <strong>Hôte</strong>, <strong>Port SSH</strong> ni <strong>Utilisateur</strong> de ce service enregistré : en enregistrant la modification, l’app retire sa clé de l’ancienne adresse, et seul un fichier de clé, ou la réactivation des mots de passe sur l’hôte, lui permet alors d’entrer.
+
+### Annuler
+
+Réactivez les mots de passe depuis l’hôte lui-même :
+
+<Tabs syncKey="host">
+<TabItem label="macOS">
+Sous macOS, dans Terminal :
+
+<Code code={sshAccess.undoMac} lang="sh" />
+
+Si vous avez mis les lignes dans <code dir="ltr">{sshAccess.sshdConfig}</code>, n’exécutez pas les commandes ci-dessus : retirez les lignes de <code dir="ltr">{sshAccess.sshdConfig}</code>, puis exécutez seulement la dernière ligne (le redémarrage ou le rechargement).
+</TabItem>
+<TabItem label="Windows">
+Sous Windows, retirez la ligne ajoutée de <code dir="ltr">{sshAccess.windowsConfig}</code> dans un éditeur lancé en administrateur, puis exécutez :
+
+<Code code={sshAccess.restartWindows} lang="powershell" />
+</TabItem>
+<TabItem label="Linux">
+Sous Linux, dans un terminal :
+
+<Code code={sshAccess.undoLinux} lang="sh" />
+
+Si vous avez mis les lignes dans <code dir="ltr">{sshAccess.sshdConfig}</code>, n’exécutez pas les commandes ci-dessus : retirez les lignes de <code dir="ltr">{sshAccess.sshdConfig}</code>, puis exécutez seulement la dernière ligne (le redémarrage ou le rechargement).
+</TabItem>
+</Tabs>
+
+<details>
+<summary>Pourquoi le nom du fichier commence par 010-</summary>
+
+SSH retient la première valeur qu’il lit pour chaque réglage. Le nom du fichier commence par <code dir="ltr">{sshAccess.dropInPrefix}</code> pour qu’il soit lu avant les fichiers du système : macOS a <code dir="ltr">100-macos.conf</code> et les images cloud d’Ubuntu ont <code dir="ltr">50-cloud-init.conf</code>, qui peut contenir <code dir="ltr">PasswordAuthentication yes</code>.
+
+</details>
 
 ## Depuis un navigateur
 
@@ -90,7 +276,7 @@ Vous saurez que ça a marché quand une fenêtre distincte s’ouvre avec les pr
 
      Remplacez <code dir="ltr">{commands.server}</code> dans la commande par l’adresse du serveur.
 2. Sur l’ordinateur depuis lequel vous naviguerez, exécutez la commande SSH dans Terminal (macOS) ou PowerShell (Windows). La fenêtre peut vous demander votre mot de passe, puis n’affiche plus rien : c’est normal. Laissez-la ouverte pendant que vous travaillez : la fermer déconnecte le navigateur.
-3. Ouvrez dans votre navigateur l’adresse du navigateur, qui commence par <code dir="ltr">http://127.0.0.1:</code>.
+3. Ouvrez dans votre navigateur l’adresse du navigateur, qui commence par <code dir="ltr">http://{tunnel.loopback}:</code>.
 
 </Steps>
 
@@ -101,7 +287,8 @@ Seule une personne qui peut atteindre {productName} par la redirection SSH peut 
 ## Si ça ne marche pas
 
 - <strong>« Impossible de joindre le serveur », ou la commande SSH indique « Connection refused » ou expire :</strong> la connexion SSH est désactivée sur l’hôte, ou l’adresse ou le port SSH est incorrect. Vérifiez que <strong>Connexion à distance</strong> ou <strong>OpenSSH Server</strong> est activé, et que vous pouvez vous connecter avec la commande <code dir="ltr">ssh</code> ci-dessus.
-- <strong>« Connexion impossible », ou « Permission denied » :</strong> le nom d’utilisateur, le mot de passe ou le fichier de clé est incorrect.
+- <strong>« Hôte introuvable », avec « failed to lookup address information » ou « nodename nor servname provided » ou « No such host is known. (os error 11001) » dans les détails :</strong> cet ordinateur ne trouve pas l’hôte sous ce nom. Un nom qui se termine par <code dir="ltr">.local</code> ne fonctionne que sur le même réseau. Mettez en place un chemin comme dans [Depuis un autre réseau](#depuis-un-autre-réseau), puis changez <strong>Hôte</strong> et <strong>Port SSH</strong> en conséquence, ou ajoutez un service distant enregistré à part.
+- <strong>« Connexion impossible », ou « Permission denied » :</strong> le nom d’utilisateur, le mot de passe ou le fichier de clé est incorrect ; ou la connexion par mot de passe est désactivée sur l’hôte, ou la clé de cet ordinateur en a été retirée.
 - <strong>« La clé d’hôte ne correspond pas » :</strong> la machine qui répond n’est pas celle à laquelle vous vous étiez connecté auparavant. Cela arrive après la réinstallation d’un serveur, mais cela peut aussi signaler un problème. Ne continuez pas avant de savoir pourquoi.
 - <strong>La page du navigateur ne se charge pas :</strong> la fenêtre SSH a été fermée, ou sa commande s’est arrêtée. Exécutez-la de nouveau et rechargez la page.
 
@@ -111,6 +298,7 @@ Seule une personne qui peut atteindre {productName} par la redirection SSH peut 
 - <strong>Vérifiez quelle machine vous atteignez :</strong> l’app mémorise la clé d’hôte, l’identité SSH de la machine, lors de la première connexion réussie et bloque la connexion avec une alerte si cette identité change par la suite.
 - <strong>Aucun mot de passe enregistré :</strong> l’app n’enregistre jamais votre mot de passe. Après votre première connexion avec un mot de passe ou votre propre fichier de clé, elle demande s’il faut ajouter une clé SSH distincte, propre à cet ordinateur, pour les connexions suivantes, et ne l’ajoute à l’hôte que si vous sélectionnez <strong>Ajouter la clé</strong>.
 - <strong>Retirer l’accès d’un ordinateur :</strong> sur cet ordinateur, désactivez <strong>Clé de cet ordinateur</strong> sur la page du service dans <strong>Appareils distants</strong>, ou retirez le service enregistré ; l’app retire alors sa clé de la liste des clés SSH autorisées de l’hôte, et vous prévient si elle n’a pas pu joindre l’hôte, auquel cas l’entrée s’y trouve peut-être encore. Vous pouvez aussi supprimer vous-même l’entrée de cet ordinateur dans cette liste sur l’hôte (<code dir="ltr">{commands.authorizedKeys}</code> sous Linux et macOS). Cette clé ne pourra plus se connecter ; une connexion déjà ouverte reste active jusqu’à sa fin.
+- <strong>SSH joignable de l’extérieur :</strong> si SSH est joignable depuis l’extérieur de votre réseau local, [désactivez la connexion par mot de passe](#désactiver-la-connexion-par-mot-de-passe) pour que seules les clés puissent se connecter.
 
 ## Dans une fenêtre distante
 

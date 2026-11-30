@@ -86,7 +86,7 @@ was selected, and the other tab cannot be chosen until the search is over or fin
 only the SSH server or rows of other groups, there are no tabs.
 
 The **App** tab holds the Allow remote access switch, why remote access could not be served (while it could
-not), and, while remote access serves, the connection details. The **Browser** tab holds the steps for a browser on
+not), and, while remote access serves, the connection details and SSH password sign-in. The **Browser** tab holds the steps for a browser on
 another computer, or the line to turn browser access on (see "The Browser tab").
 
 ### The SSH server
@@ -120,8 +120,9 @@ by the owner's own forward still works (see "Remote access to the desktop applic
 `docs/product/who-can-reach-the-daemon.md`).
 
 **Turning it on asks first**, in a confirmation saying that whoever reaches the address with its key can do everything
-the owner can on this computer, running any command included; that the key lasts until it is rotated; and that reaching
-it from another computer goes through an SSH login to this one. It says nothing of the browser, its history, bookmarks
+the owner can on this computer, running any command included; that the key lasts until it is rotated; that reaching
+it from another computer goes through an SSH login to this one; and that where SSH can be reached from outside the
+local network anyone who gets to it can try the account password, so only key sign-in should be allowed. It says nothing of the browser, its history, bookmarks
 and sync, or its port: those are the Allow browser access confirmation's. **Allow** turns it on; Cancel leaves it off.
 Turning it off asks nothing, and closes the socket or pipe and the connections made through it, leaving whatever runs
 through the browser port as it is. The switch shows the daemon's own state throughout, and a change that fails is an
@@ -156,8 +157,21 @@ QR code below it. The host is the name this computer announces on its network (o
 `<LocalHostName>.local`; on Linux its host name and on Windows its computer name, as the system reports them), the port
 the default SSH port, the fingerprint that of this computer's SSH host key where it can be read, and the path of
 `octoboardd` the application's own. Its description says that on the other computer **Add remote daemon** is chosen and
-the details pasted into its Connection details field (see "Saved remote daemons" in `docs/product/remote-daemons.md`),
-and that the host is to be corrected there if the other computer cannot reach this one by that name.
+the details pasted into its Connection details field (see "Saved remote daemons" in `docs/product/remote-daemons.md`);
+that the host is this computer's name on its local network, which at best works only from the same network; and that
+where it does not reach this computer, the host there, and the SSH port if needed, is changed to an address that does,
+such as one from a VPN or a port mapping. It names no particular product. Under the QR code is a link, **Connecting
+from another network**, to the documentation site's guide on it (see "Links from the application" in
+`docs/product/documentation-site.md`).
+
+### SSH password sign-in
+
+One row, shown whenever the connection details are. Its description says that anyone who can reach this computer's SSH
+can try its account password, and that where SSH can be reached from outside the local network, only key sign-in should
+be allowed. It holds no switch: its control is a button-styled link, **How to turn off password sign-in**, to the
+documentation site's steps for that (see "Links from the application" in `docs/product/documentation-site.md`). The
+application neither reads nor changes the SSH server's password setting. Searching in Settings finds the row, by its
+label and description, only while it is shown.
 
 ### The Browser tab
 

@@ -306,6 +306,13 @@ const INDEX = {
       shown: ({ remoteAccess }) => servedConnection(remoteAccess) !== null,
     },
     {
+      id: "remote-access.password",
+      label: "settings.remoteAccess.password.label",
+      description: ["settings.remoteAccess.password.description"],
+      group: OTHER_COMPUTERS,
+      shown: ({ remoteAccess }) => servedConnection(remoteAccess) !== null,
+    },
+    {
       id: "remote-access.browser-forward",
       label: "settings.remoteAccess.forward.label",
       // Said with no address token where the daemon lists no address of this computer, with it otherwise.

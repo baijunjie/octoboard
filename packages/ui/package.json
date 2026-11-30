@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./agent-marks": "./src/providers/agentMarks.ts",
+    "./docs-links": "./src/format/docsLinks.ts",
     "./languages": "./src/i18n/languages.ts",
     "./match-language": "./src/i18n/matchLanguage.ts",
     "./preview-messages": "./src/website-preview/messages.ts"

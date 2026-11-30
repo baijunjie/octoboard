@@ -11,19 +11,19 @@ Mở {productName} trong trình duyệt trên một máy tính khác qua tính n
 
 Hướng dẫn này mở {productName} trong trình duyệt trên máy tính của chính bạn. Cách đó rõ nét và phản hồi nhanh hơn điều khiển máy từ xa, nhưng nhiều bước hơn. Nếu bạn không ngại độ trễ và hình ảnh hơi mờ, cứ dùng tính năng điều khiển máy từ xa của UU Remote để thao tác trực tiếp trên máy đích.
 
-Chưa chắc đây là cách phù hợp với bạn? Xem [Chọn cách kết nối](../choose-how-to-connect/).
+Chưa chắc đây là cách phù hợp với bạn? Xem [Chọn cách kết nối](../choose-how-to-connect/). Để dùng ứng dụng máy tính thay vào đó, hãy cho SSH đi qua UU Remote (cần bật đăng nhập SSH trên máy đích): xem [Từ mạng khác](../remote-connections/#từ-mạng-khác) trong [Kết nối qua SSH](../remote-connections/).
 
 <Aside type="caution">
 Các bước này chưa được thử giữa hai thiết bị. Chúng dựa theo phần trợ giúp của chính UU Remote.
 </Aside>
 
-<strong>Trình duyệt trên máy tính của bạn</strong> → <strong>127.0.0.1 trên máy tính của bạn</strong> ⟷ UU Remote ⟷ <strong>127.0.0.1 trên máy đích</strong> → <strong>{productName}</strong>
+<strong>Trình duyệt trên máy tính của bạn</strong> → <strong>{tunnel.loopback} trên máy tính của bạn</strong> ⟷ UU Remote ⟷ <strong>{tunnel.loopback} trên máy đích</strong> → <strong>{productName}</strong>
 
 <details>
 <summary>Mới làm quen?</summary>
 
-- <strong>127.0.0.1 (loopback):</strong> một địa chỉ luôn có nghĩa là “chính máy tính này”.
-- <strong>Cổng:</strong> một con số chọn ra một chương trình trên máy tính, giống số cửa. <code dir="ltr">127.0.0.1:{commands.defaultPort}</code> là cổng {commands.defaultPort} trên máy tính này.
+- <strong>{tunnel.loopback} (loopback):</strong> một địa chỉ luôn có nghĩa là “chính máy tính này”.
+- <strong>Cổng:</strong> một con số chọn ra một chương trình trên máy tính, giống số cửa. <code dir="ltr">{tunnel.loopback}:{commands.defaultPort}</code> là cổng {commands.defaultPort} trên máy tính này.
 - <strong>Ánh xạ cổng (端口映射):</strong> một tính năng của UU Remote khiến một cổng trên máy đích hiện ra như một cổng trên máy tính của bạn.
 - <strong>Terminal:</strong> cửa sổ để bạn gõ lệnh: Terminal trên macOS, PowerShell trên Windows.
 
@@ -46,7 +46,7 @@ Tính năng ánh xạ cổng của UU Remote làm cho {productName} của máy �
    <HostBrowserAddress />
 2. Tạo một cổng trên <code dir="ltr">{tunnel.loopback}</code> của máy đích dẫn tới {productName}. Cổng này là <strong>cổng của máy đích</strong> trong các bước bên dưới.
 
-   Không cần chạy gì: chính {productName} lắng nghe trên cổng trình duyệt, chỉ tại <code dir="ltr">127.0.0.1</code>. Cổng của máy đích là <strong>Cổng trình duyệt</strong> trong <strong>Cài đặt › Truy cập</strong> ({commands.defaultPort} nếu bạn chưa đổi).
+   Không cần chạy gì: chính {productName} lắng nghe trên cổng trình duyệt, chỉ tại <code dir="ltr">{tunnel.loopback}</code>. Cổng của máy đích là <strong>Cổng trình duyệt</strong> trong <strong>Cài đặt › Truy cập</strong> ({commands.defaultPort} nếu bạn chưa đổi).
 
 </Steps>
 
@@ -60,26 +60,35 @@ Tính năng ánh xạ cổng của UU Remote làm cho {productName} của máy �
    | --- | --- |
    | Tên (名称) | {productName} |
    | Cổng cục bộ (本地端口) | <code dir="ltr">{commands.defaultPort}</code> |
-   | Địa chỉ đích (目标地址) | <code dir="ltr">127.0.0.1</code> |
+   | Địa chỉ đích (目标地址) | <code dir="ltr">{tunnel.loopback}</code> |
    | Cổng đích (目标端口) | cổng của máy đích |
 
-   Lưu và bật nó, rồi đợi cho đến khi nó hiện là đã kết nối. Nếu {commands.defaultPort} đã bị chiếm trên máy tính này, hãy chọn cổng cục bộ khác và đổi cả trong địa chỉ trình duyệt.
-2. Kiểm tra rằng chỉ máy tính này dùng được ánh xạ. Mở Terminal (macOS) hoặc PowerShell (Windows) trên máy tính này và chạy:
+   Lưu và bật nó, rồi đợi đến khi hiện là đã kết nối. <strong>Cổng cục bộ</strong> là cổng mà ánh xạ dùng trên máy tính này: {commands.defaultPort} giống cổng của máy đích, trừ khi {commands.defaultPort} đã bị chiếm ở đây; khi ấy hãy chọn một cổng trống khác. Địa chỉ bạn mở thay đổi theo nó, và chỉ ở phần cổng:
+
+   | Cổng trình duyệt của máy đích | Cổng cục bộ trong UU Remote | Địa chỉ cần mở |
+   | --- | --- | --- |
+   | <code dir="ltr">{commands.defaultPort}</code> | <code dir="ltr">{commands.defaultPort}</code> | <code dir="ltr">http://{tunnel.loopback}:{commands.defaultPort}{tunnel.keyQuery}…</code> |
+   | <code dir="ltr">{commands.defaultPort}</code> | <code dir="ltr">{tunnel.exampleLocalPort}</code> | <code dir="ltr">{tunnel.mappedAddressExample}</code> |
+
+   Chỉ thay số sau <code dir="ltr">{tunnel.loopback}:</code> bằng cổng cục bộ của bạn, và giữ nguyên mọi thứ từ <code dir="ltr">{tunnel.keyQuery}</code> trở đi như bạn đã sao chép.
+2. Kiểm tra chỉ máy tính này dùng được ánh xạ. Mở Terminal (macOS) hoặc PowerShell (Windows) trên máy tính này và chạy lệnh bên dưới. Nếu cổng cục bộ của bạn không phải {commands.defaultPort}, hãy thay <code dir="ltr">{tunnel.localPort}</code> bằng nó.
 
    <Tabs syncKey="visitor">
    <TabItem label="macOS">
-   <Code code={tunnel.checkListener} lang="sh" />
+   <Code code={tunnel.checkListenerLocal} lang="sh" />
 
-   Bạn sẽ thấy một dòng chứa <code dir="ltr">127.0.0.1:{commands.defaultPort}</code> và <code dir="ltr">LISTEN</code>.
+   Bạn sẽ thấy một dòng chứa <code dir="ltr">{tunnel.loopback}:{tunnel.localPort}</code> (với cổng cục bộ của bạn) và <code dir="ltr">LISTEN</code>.
    </TabItem>
    <TabItem label="Windows">
-   <Code code={tunnel.checkListenerWindows} lang="powershell" />
+   <Code code={tunnel.checkListenerLocalWindows} lang="powershell" />
 
-   Bạn sẽ thấy một dòng bắt đầu bằng <code dir="ltr">TCP</code>, rồi <code dir="ltr">127.0.0.1:{commands.defaultPort}</code>, và kết thúc bằng <code dir="ltr">LISTENING</code> cùng một con số.
+   Bạn sẽ thấy một dòng bắt đầu bằng <code dir="ltr">TCP</code>, rồi <code dir="ltr">{tunnel.loopback}:{tunnel.localPort}</code> (với cổng cục bộ của bạn), và kết thúc bằng <code dir="ltr">LISTENING</code> cùng một số.
    </TabItem>
    </Tabs>
 
-   Nếu thay vào đó bạn thấy <code dir="ltr">*:{commands.defaultPort}</code> hoặc <code dir="ltr">0.0.0.0:{commands.defaultPort}</code>, hãy xóa ánh xạ: các thiết bị khác trong mạng của bạn có thể tới được {productName}.
+   Nếu không có dòng nào như vậy, hãy dừng ở đây: ánh xạ không chạy. Kiểm tra trong UU Remote rằng nó đang bật và hiện là đã kết nối, và cổng cục bộ đúng là cổng bạn đã nhập.
+
+   Nếu bạn thấy <code dir="ltr">*:{tunnel.localPort}</code> hoặc <code dir="ltr">0.0.0.0:{tunnel.localPort}</code> thay vào đó, hãy xóa ánh xạ: các thiết bị khác trong mạng của bạn có thể truy cập {productName}.
 3. Mở địa chỉ trình duyệt bạn đã sao chép trên máy đích. Nó bắt đầu bằng <code dir="ltr">{tunnel.addressStart}</code>.
 
 </Steps>
@@ -88,8 +97,8 @@ Bạn sẽ biết là đã thành công khi {productName} mở trong thẻ trìn
 
 ## Nếu không được
 
-- <strong>Ánh xạ hiện là đã kết nối, nhưng trang không tải:</strong> <strong>Cho phép truy cập từ trình duyệt</strong> đang tắt, hoặc {productName} không chạy trên máy đích.
-- <strong>Ánh xạ không lưu hoặc không kết nối được:</strong> cổng cục bộ có thể đã bị chiếm trên máy tính này. Hãy chọn cổng khác, và đổi cả trong địa chỉ trình duyệt.
+- <strong>Ánh xạ hiện là đã kết nối, nhưng trang không tải:</strong> kiểm tra lần lượt. <strong>Cổng đích</strong> của ánh xạ là <strong>Cổng trình duyệt</strong> của máy đích trong <strong>Cài đặt › Truy cập</strong>. {productName} đang chạy trên máy đích, và <strong>Cho phép truy cập từ trình duyệt</strong> đang bật. Địa chỉ bạn đã sao chép mở được trong trình duyệt trên chính máy đích: nếu ở đó cũng không mở được, hãy sao chép lại.
+- <strong>Ánh xạ không lưu hoặc không kết nối được:</strong> cổng cục bộ có thể đã bị chiếm trên máy tính này. Hãy chọn cổng khác, và đổi cả cổng trong địa chỉ trình duyệt.
 - <strong>Trang bị từ chối hoặc trống:</strong> kiểm tra bạn đã mở địa chỉ tại <code dir="ltr">{tunnel.loopback}</code>.
 
 ## Tắt đi
@@ -101,5 +110,5 @@ Bạn sẽ biết là đã thành công khi {productName} mở trong thẻ trìn
 ## Bảo mật
 
 - <strong>Địa chỉ chính là mật khẩu:</strong> khóa của nó cho toàn quyền điều khiển {productName} trên máy đích, kể cả chạy bất kỳ lệnh nào. Nó có hiệu lực cho đến khi bạn đổi khóa. Nó nằm lại trong lịch sử và dấu trang của trình duyệt, đồng thời đồng bộ sang các thiết bị khác của bạn nếu bật đồng bộ trình duyệt.
-- <strong>Ai tới được nó:</strong> bất kỳ ai tới được cổng của máy đích và có khóa. Trên máy đích, nó chỉ lắng nghe tại <code dir="ltr">127.0.0.1</code>; bất kỳ ai dùng được tài khoản UU Remote của bạn để ánh xạ cổng tới máy đích cũng tới được nó, nên hãy giữ tài khoản đó an toàn.
-- <strong>Chỉ dùng trên những máy mà không ai khác đăng nhập:</strong> một tài khoản người dùng khác trên máy đích hoặc trên máy tính của bạn có thể kết nối tới các cổng <code dir="ltr">127.0.0.1</code> này, và có thể chiếm cổng trình duyệt trên máy đích khi {productName} không chạy hoặc đang khởi động lại, hoặc cổng được ánh xạ trên máy của bạn khi ánh xạ không chạy, rồi nhận được khóa khi trình duyệt của bạn kết nối lại. [Kết nối qua SSH](../remote-connections/) không có điểm yếu này trên máy đích Linux đã tắt truy cập từ trình duyệt, cũng như trên máy đích Mac hoặc Windows khi dùng từ ứng dụng máy tính, và máy tính của bạn cũng không có khi dùng ứng dụng máy tính. Nhưng trong trình duyệt, máy tính của bạn vẫn có điểm yếu này, vì chuyển tiếp SSH ở đó cũng lắng nghe trên một cổng <code dir="ltr">127.0.0.1</code>.
+- <strong>Ai tới được nó:</strong> bất kỳ ai tới được cổng của máy đích và có khóa. Trên máy đích, nó chỉ lắng nghe tại <code dir="ltr">{tunnel.loopback}</code>; bất kỳ ai dùng được tài khoản UU Remote của bạn để ánh xạ cổng tới máy đích cũng tới được nó, nên hãy giữ tài khoản đó an toàn.
+- <strong>Chỉ dùng trên những máy mà không ai khác đăng nhập:</strong> một tài khoản người dùng khác trên máy đích hoặc trên máy tính của bạn có thể kết nối tới các cổng <code dir="ltr">{tunnel.loopback}</code> này, và có thể chiếm cổng trình duyệt trên máy đích khi {productName} không chạy hoặc đang khởi động lại, hoặc cổng được ánh xạ trên máy của bạn khi ánh xạ không chạy, rồi nhận được khóa khi trình duyệt của bạn kết nối lại. [Kết nối qua SSH](../remote-connections/) không có điểm yếu này trên máy đích Linux đã tắt truy cập từ trình duyệt, cũng như trên máy đích Mac hoặc Windows khi dùng từ ứng dụng máy tính, và máy tính của bạn cũng không có khi dùng ứng dụng máy tính. Nhưng trong trình duyệt, máy tính của bạn vẫn có điểm yếu này, vì chuyển tiếp SSH ở đó cũng lắng nghe trên một cổng <code dir="ltr">{tunnel.loopback}</code>.

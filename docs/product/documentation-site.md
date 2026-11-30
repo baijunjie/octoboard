@@ -99,13 +99,46 @@ cover:
   `update` and `uninstall` are refused, `browser on` and `browser off` change the Allow browser access setting, and
   `address` prints an address only while Allow browser access or, on a Mac, Allow remote access is on, both of which
   start off.
-- **Choose how to connect**: a comparison of SSH, Tailscale and UU Remote — where each is used from, which hosts it
-  supports, what is turned on or installed on each computer, which service the traffic passes through, whether it works
-  across networks, and what each is best for.
-- **Connect over SSH**: connecting the desktop app to a Linux server, using another Mac or Windows PC as the host,
-  connecting from a browser through an SSH forward, troubleshooting, security and working in a remote window.
+- **Choose how to connect**: quick picks by situation (the desktop app with the host on the same network or on another
+  one, a browser only, controlling the whole desktop), then a comparison of SSH, Tailscale and UU Remote — where each is
+  used from, which hosts it supports, what is turned on or installed on each computer, which service the traffic passes
+  through, whether it works across networks, and what each is best for. It says that a relay can also carry SSH
+  itself, so that the desktop app reaches a host on another network, and its SSH column counts that path: SSH works
+  across networks given a path to the host's SSH (Tailscale, a UU Remote port mapping or a public address), and the
+  relay columns' desktop-app use is through SSH over the relay.
+- **Connect over SSH**: what is needed; opening a terminal, finding a Mac account's short name and filling in a
+  command's placeholders; connecting the desktop app to a Linux server; using another Mac or Windows PC as the host;
+  connecting from another network; turning off password sign-in; connecting from a browser through an SSH forward;
+  troubleshooting, security and working in a remote window.
+  - **From another network** says why the connection details' host name (a local-network name) does not reach the
+    host there. Its main path is a walk-through of a UU Remote port mapping between two Macs or Windows PCs: a mapping
+    from a local port to the host's port 22, then the host added with Host `127.0.0.1` and the mapping's local port as
+    SSH port. Tailscale follows as another way (the host's Tailscale name or address, port 22). Either is added as a
+    separate saved remote daemon, since saving a different Host, SSH port or User on a saved daemon whose key was added
+    takes the key back from the old address first (see "Taking the key back" in `docs/product/remote-daemons.md`).
+  - **Advanced: a public address**, for when neither relay can be used, opens SSH to the internet only last: on the
+    same network, a key file is created and its public key added to the host, the host is saved with that key file
+    and This computer's key declined, password sign-in is turned off and checked, and only then is a router port
+    forwarded to port 22 and the saved daemon's Host and SSH port changed to the public address.
+  - **Turn off password sign-in** lists what to have first (a way in at the host itself, the saved daemon signing in
+    by a key file or by This computer's key without a password, a terminal's own key added where `ssh` is used in a
+    terminal), then per system: write the setting (an sshd drop-in read before the system's own files on macOS and
+    Linux, a line above any `Match` line of `sshd_config` on Windows), check the configuration and restart or reload
+    SSH; then a check from the computer worked from that a password is refused, with what each possible answer means,
+    and connecting again from the application. A subsection, To undo, turns passwords back on per system.
+  - The troubleshooting list covers Could not find the host (with the resolvers' messages on macOS, Linux and
+    Windows, a `.local` name working only on the same network), and the security list advises turning off password
+    sign-in wherever SSH can be reached from outside the local network.
 - **Browser over Tailscale** and **Browser over UU Remote**: reaching a host's browser address through that relay
   without SSH sign-in on the host, with the commands for each computer, troubleshooting, turning it off and security.
+  Each points to Connect over SSH's From another network for using the desktop app instead, by carrying SSH through the
+  relay, which needs SSH sign-in turned on at the host. Browser over Tailscale leads with a quick start for two Macs on
+  the default port, giving each Tailscale command for both the standalone app and the App Store app (whose command is
+  run by its full path inside the app), then other setups: a Windows or Linux host, a Windows or Linux computer browsed
+  from, and another port, with a table of which number goes where (the host port, the host's Browser port; the local
+  port, the relay's or forward's port on the reader's computer). Browser over UU Remote gives the mapping's fields as a
+  table, a table of how the address to open follows the local port, and a check that the mapping listens on
+  `127.0.0.1` only, with the port to put in its placeholder.
 - **Features** pages, one per feature:
   - **Managed accounts**: adding several accounts for each agent, signing them in and keeping them organized.
   - **Account continuity**: moving a session to another account of the same agent while keeping the conversation, by
@@ -177,7 +210,23 @@ for a Mac or a Windows PC only, since UU Remote has no port mapping on Linux. Bo
 - that their steps have not been fully tested between two devices;
 - to use a relay only on computers nobody else signs in to, since another user account on the host or on the reader's
   own computer could catch the browser's key. They add that Connect over SSH does not have this weakness on a Mac or
-  Linux host, nor on the reader's own computer in the desktop app, while a browser on the reader's computer still has it.
+  Linux host, nor on the reader's own computer in the desktop app, while a browser on the reader's computer still has it;
+  the comparison page adds that SSH carried over a relay has no browser key at all.
+
+### Links from the application
+
+The application links to these guides and sections, opening them in the system browser:
+
+| Link | Address | Linked from |
+|---|---|---|
+| Connect over SSH | `remote-connections/` | The Remote devices page's empty state (see "With none saved" in `docs/product/remote-devices-page.md`) |
+| From another network | `remote-connections/#from-another-network` | The Access section's connection details (see "Connection details" in `docs/product/remote-access-settings.md`) and the remote daemon form's Host (see "The form" in `docs/product/remote-devices-page.md`) |
+| Turn off password sign-in | `remote-connections/#turn-off-password-sign-in` | The Access section's SSH password sign-in row (see "SSH password sign-in" in `docs/product/remote-access-settings.md`) |
+
+A link opens the page in the language the application shows, under `/docs/` of the website's address
+(`https://octoboard.dev`): `/docs/<page>/` in English and `/docs/<tag>/<page>/` in the others, a language without the
+page showing the English one as above. A linked section's anchor is the same in every language, the English heading's
+own, which each translation of the page carries before its translated heading.
 
 ## Look and navigation
 

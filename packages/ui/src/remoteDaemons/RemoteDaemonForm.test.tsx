@@ -563,3 +563,55 @@ it("takes back what Save said, and what was left, once a save has succeeded", as
   expect(text()).not.toContain("Enter the host.");
   expect(text()).not.toContain("Enter the user.");
 });
+
+it.each(["staging.example.com:22", "[fe80::1]:22", "192.0.2.7:3369", "box:"])("refuses the host %s, which carries a port, and says the port goes under SSH port", async (host) => {
+  mount();
+  fillNew();
+  type(field("Host"), host);
+  await leave("Host");
+  expect(text()).toContain("Enter only the host here. The port goes under SSH port.");
+  await press("Save");
+  expect(onSave).not.toHaveBeenCalled();
+});
+
+it("says nothing of a host with a port until the field was edited and left, and a Save with one saves nothing and puts focus on Host", async () => {
+  mount();
+  type(field("User"), "me");
+  type(field("Host"), "box.example.com:22");
+  expect(text()).not.toContain("Enter only the host here");
+  await press("Save");
+  expect(onSave).not.toHaveBeenCalled();
+  expect(text()).toContain("Enter only the host here. The port goes under SSH port.");
+  expect(document.activeElement).toBe(field("Host"));
+  type(field("Host"), "box.example.com");
+  expect(text()).not.toContain("Enter only the host here");
+  await press("Save");
+  expect(saved().host).toBe("box.example.com");
+});
+
+it.each(["staging.example.com", "192.0.2.7", "fe80::1", "::1", "2001:db8::8a2e:370:7334"])("accepts the host %s", async (host) => {
+  mount();
+  fillNew();
+  type(field("Host"), host);
+  await leave("Host");
+  expect(text()).not.toContain("Enter only the host here");
+  await press("Save");
+  expect(saved().host).toBe(host);
+});
+
+it("accepts a bracketed IPv6 host and saves it without the brackets, which a name lookup cannot read", async () => {
+  mount();
+  fillNew();
+  type(field("Host"), " [fe80::1] ");
+  await leave("Host");
+  expect(text()).not.toContain("Enter only the host here");
+  await press("Save");
+  expect(saved().host).toBe("fe80::1");
+});
+
+it("tells what to enter as the host from another network, with a link to the guide for it", () => {
+  mount();
+  expect(text()).toContain("Where it can’t, use an address from a VPN or a port mapping");
+  const link = [...document.body.querySelectorAll("a")].find((anchor) => anchor.textContent?.includes("Connecting from another network"));
+  expect(link?.getAttribute("href")).toBe("https://octoboard.dev/docs/remote-connections/#from-another-network");
+});
