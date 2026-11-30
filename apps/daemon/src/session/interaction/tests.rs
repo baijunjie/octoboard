@@ -764,6 +764,72 @@ async fn the_watch_of_a_session_that_does_not_wait_ends_at_once() {
     assert!(live.interaction.interaction().is_none());
 }
 
+/// A call reported while the session is not shown waiting starts no watch of its screen; one
+/// reported while it is, with the watch stopped for want of a call, starts it again and has the
+/// prompt published for that call.
+#[tokio::test(start_paused = true)]
+async fn a_call_reported_starts_the_watch_only_while_the_session_waits() {
+    let (state, live, _dir) = session(
+        "interaction-call-reported",
+        SessionStatus::Working,
+        PROMPT_THEN_INPUT,
+    );
+    wait_screen(&live, "PROMPT Bash ls");
+    report_call(&state, &live, "call-2", "ls");
+    watch::call_reported(&state, &live);
+    assert!(!live.interaction.watching.load(Ordering::Acquire));
+
+    state
+        .apply_hook_status("s", SessionStatus::WaitingUser)
+        .unwrap();
+    next_turn(&state, &live);
+    watch::ensure(&state, &live);
+    ticks(4).await;
+    assert!(!live.interaction.watching.load(Ordering::Acquire));
+    assert!(live.interaction.interaction().is_none());
+
+    report_call(&state, &live, "late", "ls");
+    watch::call_reported(&state, &live);
+    assert!(live.interaction.watching.load(Ordering::Acquire));
+    ticks(4).await;
+    let shown = live.interaction.interaction().expect("published");
+    assert_eq!(shown.call_id.as_deref(), Some("late"));
+}
+
+/// A title that says only the user can act starts the watch of the screen even where no hook
+/// raised the hand, and a further title while it still says so starts no second one.
+#[tokio::test(start_paused = true)]
+async fn a_title_saying_only_the_user_can_act_starts_one_watch() {
+    let (_state, live, _dir) = session(
+        "interaction-title-watch",
+        SessionStatus::Working,
+        PROMPT_THEN_INPUT,
+    );
+    wait_screen(&live, "PROMPT Bash ls");
+    let started = || live.interaction.watches_started.load(Ordering::Acquire);
+    let title = |text: &str| {
+        let title = crate::adapter::test_provider::NEEDS_USER_TITLE;
+        live.on_output(format!("\x1b]0;{title} {text}\x07").as_bytes());
+        assert!(live.needs_user_action());
+    };
+    assert!(!live.interaction.watching.load(Ordering::Acquire));
+    assert_eq!(started(), 0);
+
+    title("one");
+    crate::test_support::tasks_idle().await;
+    assert!(live.interaction.watching.load(Ordering::Acquire));
+    assert_eq!(started(), 1, "one watch");
+
+    title("two");
+    title("three");
+    crate::test_support::tasks_idle().await;
+    assert!(live.interaction.watching.load(Ordering::Acquire));
+    assert_eq!(started(), 1, "no second watch");
+    ticks(4).await;
+    let shown = live.interaction.interaction().expect("published");
+    assert_eq!(shown.call_id.as_deref(), Some("call-1"));
+}
+
 /// Lets the watch's polls run on the paused clock.
 async fn ticks(count: u32) {
     for _ in 0..count {

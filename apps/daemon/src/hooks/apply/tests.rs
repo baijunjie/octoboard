@@ -2623,6 +2623,18 @@ fn turn_hooks_session(
     crate::test_support::ScratchDir,
     crate::test_support::StandIn,
 ) {
+    turn_hooks_session_with(name, |live| live)
+}
+
+/// [`turn_hooks_session`], its process set up by `configure` before it is registered.
+fn turn_hooks_session_with(
+    name: &str,
+    configure: fn(crate::test_support::StandIn) -> crate::test_support::StandIn,
+) -> (
+    Arc<AppState>,
+    crate::test_support::ScratchDir,
+    crate::test_support::StandIn,
+) {
     let (state, dir) = app_state(name);
     state
         .store
@@ -2631,13 +2643,13 @@ fn turn_hooks_session(
     let mut session = crate::test_support::console_session("s", SessionStatus::Idle);
     session.agent = AgentId::TEST;
     state.store.insert_session(&session).unwrap();
-    let live = crate::test_support::fake_live_session(
+    let live = configure(crate::test_support::fake_live_session(
         "s",
         AgentId::TEST,
         80,
         24,
         "printf 'PROMPT Bash ls\\r\\n'; sleep 30",
-    );
+    ));
     crate::session::spawn_reader_thread(live.clone(), 8 * 1024);
     state.register_live(live.clone());
     (state, dir, live)
@@ -2686,16 +2698,7 @@ async fn a_prompt_submission_arriving_after_its_turns_call_keeps_the_call() {
 
     hook("Ask");
     assert_eq!(status_of(&state), SessionStatus::WaitingUser);
-    let published = live.clone();
-    assert!(
-        crate::test_support::within(PATIENCE, move || published
-            .interaction
-            .interaction()
-            .is_some_and(|shown| shown.call_id.as_deref() == Some("current")))
-        .await,
-        "the prompt was not published for the turn's call: {:?}",
-        live.interaction.interaction()
-    );
+    published_for(&live, "current").await;
 }
 
 /// The real end of a turn the terminal title already closed as cancelled, arriving after the next
@@ -2749,6 +2752,101 @@ async fn a_prompt_submitted_in_an_open_turn_keeps_its_calls() {
     turn_hook(&state, "Stop");
     turn_hook(&state, "Prompt");
     assert!(kept_call_ids(&live).is_empty());
+}
+
+/// A call whose hook arrives after the hook that raised the hand for its prompt, once the watch
+/// of the screen has stopped for want of a call to match the prompt to, starts the watch again,
+/// and the prompt is published for that call.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_call_reported_after_the_hand_went_up_has_its_prompt_published() {
+    let _hooks = crate::test_support::test_provider::declaring_hooks(&TURN_HOOKS);
+    let (state, _dir, live) = turn_hooks_session("server-call-after-the-hand");
+
+    turn_hook(&state, "Prompt");
+    turn_hook(&state, "Ask");
+    assert_eq!(status_of(&state), SessionStatus::WaitingUser);
+    watch_stopped(&live).await;
+
+    turn_call(&state, "late");
+    published_for(&live, "late").await;
+}
+
+/// Has the test provider's title say that only the user can act.
+fn title_needing_the_user(live: &crate::session::LiveSession) {
+    let title = format!(
+        "\x1b]0;{} now\x07",
+        crate::adapter::test_provider::NEEDS_USER_TITLE
+    );
+    live.on_output(title.as_bytes());
+    assert!(live.needs_user_action());
+}
+
+/// Waits until the watch of the session's screen has stopped.
+async fn watch_stopped(live: &Arc<crate::session::LiveSession>) {
+    let watched = live.clone();
+    assert!(
+        crate::test_support::within(PATIENCE, move || !watched
+            .interaction
+            .watching
+            .load(std::sync::atomic::Ordering::Acquire))
+        .await,
+        "the watch of the screen went on"
+    );
+}
+
+/// Waits for the prompt to be published for call `id`.
+async fn published_for(live: &Arc<crate::session::LiveSession>, id: &'static str) {
+    let published = live.clone();
+    assert!(
+        crate::test_support::within(PATIENCE, move || published
+            .interaction
+            .interaction()
+            .is_some_and(|shown| shown.call_id.as_deref() == Some(id)))
+        .await,
+        "the prompt was not published for call {id}: {:?}",
+        live.interaction.interaction()
+    );
+}
+
+/// A session whose agent reviews its approvals itself raises no hand for a permission hook; a
+/// prompt that reaches the screen all the same raises it by the title alone, which has the prompt
+/// published for its call.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_hand_the_title_raises_has_the_prompt_published() {
+    let _hooks = crate::test_support::test_provider::declaring_hooks(&TURN_HOOKS);
+    let (state, _dir, live) = turn_hooks_session_with("server-title-raises-the-hand", |live| {
+        live.with_auto_review()
+    });
+
+    turn_hook(&state, "Prompt");
+    turn_call(&state, "current");
+    turn_hook(&state, "Ask");
+    assert_eq!(status_of(&state), SessionStatus::Working);
+    assert!(!live
+        .interaction
+        .watching
+        .load(std::sync::atomic::Ordering::Acquire));
+
+    title_needing_the_user(&live);
+    published_for(&live, "current").await;
+}
+
+/// A prompt submission arriving after the hook that raised the hand, as hooks an agent posts
+/// asynchronously can, lowers it and stops the watch of the screen; the title saying only the user
+/// can act raises it again, and the prompt is published for its call.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_title_raising_the_hand_a_late_prompt_submission_lowered_has_the_prompt_published() {
+    let _hooks = crate::test_support::test_provider::declaring_hooks(&TURN_HOOKS);
+    let (state, _dir, live) = turn_hooks_session("server-title-after-late-submission");
+
+    turn_call(&state, "current");
+    turn_hook(&state, "Ask");
+    turn_hook(&state, "Prompt");
+    assert_eq!(status_of(&state), SessionStatus::Working);
+    watch_stopped(&live).await;
+
+    title_needing_the_user(&live);
+    published_for(&live, "current").await;
 }
 
 /// What a provider that runs a hook before its startup screens are answered says of its events:

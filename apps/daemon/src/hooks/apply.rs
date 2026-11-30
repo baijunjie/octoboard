@@ -248,6 +248,7 @@ fn apply_hook(
         }
         if let Some(call) = reader.call_started(event, &payload) {
             live.interaction.call_started(call, turn_closes);
+            crate::session::interaction::watch::call_reported(state, &live);
         }
     }
 

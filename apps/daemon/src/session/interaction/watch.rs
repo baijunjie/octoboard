@@ -27,6 +27,10 @@ pub fn ensure(state: &Arc<AppState>, live: &Arc<LiveSession>) {
     if live.interaction.watching.swap(true, Ordering::AcqRel) {
         return;
     }
+    #[cfg(test)]
+    live.interaction
+        .watches_started
+        .fetch_add(1, Ordering::AcqRel);
     let (state, live) = (state.clone(), live.clone());
     let Ok(runtime) = tokio::runtime::Handle::try_current() else {
         live.interaction.watching.store(false, Ordering::Release);
@@ -49,6 +53,19 @@ pub fn ensure(state: &Arc<AppState>, live: &Arc<LiveSession>) {
             }
         }
     });
+}
+
+/// Starts the watch of `live`'s screen again for a call its hooks just reported, while the session
+/// is shown waiting on the user: a watch that found no call to match the prompt to has stopped
+/// ([`Watch::look`]), and an agent that posts its hooks asynchronously can report the call after
+/// the hook that raised the hand for its prompt.
+pub fn call_reported(state: &Arc<AppState>, live: &Arc<LiveSession>) {
+    let waiting = state
+        .session_record(&live.id)
+        .is_ok_and(|session| state.shown_status(&session) == SessionStatus::WaitingUser);
+    if waiting {
+        ensure(state, live);
+    }
 }
 
 /// What the watch has seen over its readings.
@@ -164,7 +181,8 @@ impl Watch {
         }
         // A wait with no call of the turn to match a prompt to can publish nothing (a session
         // request's hand, a usage-limit dialog, a prompt before any call was reported); the next
-        // hook that raises the hand starts the watch again.
+        // hook that raises the hand starts the watch again, and so does a call reported while the
+        // hand is up ([`call_reported`]).
         (waiting && !calls.is_empty())
             || live.interaction.published().is_some()
             || live.interaction.pressing()

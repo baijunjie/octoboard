@@ -110,8 +110,19 @@ impl TitleObserver {
             // must not block that reader while the agent is still draining its output.
             if let (true, Some(runtime)) = (cleared || action_required, &self.runtime) {
                 let id = session.id.clone();
+                let launch_id = session.launch_id.clone();
                 runtime.spawn_blocking(move || {
                     if action_required {
+                        // The prompt is read off the screen while the session waits, as on a
+                        // hook's wait: no hook may have raised the hand (one the agent resolves
+                        // itself is held back), or a later hook may have lowered it and stopped
+                        // the watch before the title came.
+                        if let Some(live) = state
+                            .live_session(&id)
+                            .filter(|live| live.launch_id == launch_id)
+                        {
+                            crate::session::interaction::watch::ensure(&state, &live);
+                        }
                         crate::messaging::owner_notices::tell_owner_it_waits(&state, &id);
                     }
                     if cleared {

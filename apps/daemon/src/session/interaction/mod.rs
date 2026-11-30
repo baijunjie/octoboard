@@ -183,6 +183,9 @@ pub struct InteractionState {
     inner: Mutex<Inner>,
     /// Whether a watch of the session's screen runs ([`watch::ensure`]).
     pub(crate) watching: AtomicBool,
+    /// How many watches [`watch::ensure`] has started.
+    #[cfg(test)]
+    pub(crate) watches_started: std::sync::atomic::AtomicUsize,
     /// Whether an answer is being pressed: one at a time.
     pressing: AtomicBool,
     /// Whether the session's hand was lowered by a prompt leaving the screen
