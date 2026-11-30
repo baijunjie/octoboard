@@ -23,6 +23,7 @@ use crate::session_request::{self, Change, Edits, Perform, Performed};
 use crate::state::AppState;
 
 use super::relaunch::setting_text;
+use super::CallFuture;
 
 /// Hands a session of the caller's off to a new session of another agent, which takes its place and
 /// stays the caller's; see `coordinator::handoff` for what moves and what is refused. The caller is
@@ -34,7 +35,18 @@ use super::relaunch::setting_text;
 ///
 /// The new session is launched through `launch`: `term::launch` outside the tests, which cannot
 /// start an agent.
-pub(in crate::mcp) async fn handoff_session(
+pub(in crate::mcp) fn handoff_session<'a>(
+    state: &'a Arc<AppState>,
+    caller: &'a Session,
+    arguments: &'a Map<String, Value>,
+    launch: impl FnOnce(crate::session::term::LaunchRequest) -> Result<crate::session::term::Launch>
+        + Send
+        + 'static,
+) -> CallFuture<'a> {
+    Box::pin(handoff_session_to_the_end(state, caller, arguments, launch))
+}
+
+async fn handoff_session_to_the_end(
     state: &Arc<AppState>,
     caller: &Session,
     arguments: &Map<String, Value>,

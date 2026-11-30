@@ -35,11 +35,7 @@ use crate::session_request::{
 };
 use crate::state::AppState;
 
-/// What a tool that writes returns. They are boxed in a function of their own because their
-/// futures are large, and `dispatch` holds a temporary for each tool it can call: in a debug build
-/// that put a long test of the tools past its stack.
-type CallFuture<'a> =
-    std::pin::Pin<Box<dyn std::future::Future<Output = Result<Value>> + Send + 'a>>;
+use super::CallFuture;
 
 /// The tasks a caller reaches: a console session's console, a coordinator's own project.
 enum Scope {

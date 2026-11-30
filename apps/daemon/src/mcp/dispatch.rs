@@ -56,7 +56,9 @@ pub(crate) async fn call(
     arguments: &Map<String, Value>,
 ) -> Result<Value> {
     if runs_on_the_call(tool) {
-        return dispatch(state, session_id, tool, arguments).await;
+        // Boxed, as the spawned task below is, so this future stays small: `dispatch`'s is as large
+        // as its largest tool's, and held here it would grow the frame of every caller of `call`.
+        return Box::pin(dispatch(state, session_id, tool, arguments)).await;
     }
     let (state, session_id, tool, arguments) = (
         state.clone(),

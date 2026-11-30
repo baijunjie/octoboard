@@ -528,8 +528,9 @@ Binding rules for code, one home per rule; the structure docs keep placement and
   unreleased schema, and late clippy warnings in test code.
 - [Verifying the daemon on Linux](memory/verifying-the-daemon-on-linux.md) — running the daemon's tests and clippy in a
   Linux container with plain cargo, verifying under systemd and a real SSH login with systemd as PID 1, proving with a
-  second user's scan that no key reaches another user, and testing the self-update end to end against a local HTTPS
-  origin.
+  second user's scan that no key reaches another user, testing the self-update end to end against a local HTTPS
+  origin, and reading a stack overflow only on Linux as a large future, measuring the stack headroom on macOS with a
+  lowered `RUST_MIN_STACK`.
 - [Writing desktop shell code](memory/writing-desktop-shell-code.md) — finding and checking every native hook after a
   move of `tauri`, `tray-icon` or `muda`, and checking event state by changing it while a page loads.
 - [Writing documentation pages](memory/writing-documentation-pages.md) — checking `#fragment` anchors against the

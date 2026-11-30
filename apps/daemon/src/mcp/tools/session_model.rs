@@ -28,12 +28,27 @@ use crate::session_tools::catalogue::qualified_tool_name;
 use crate::state::AppState;
 
 use super::relaunch::{no_conversation_note, relaunch_note};
+use super::CallFuture;
 
 /// Changes the model and reasoning effort of a session of the caller's; see
 /// `coordinator::model_change::set_session_model_with`. The shell environment the default account
 /// is read from comes from `snapshot` and the session is relaunched through `launch`:
 /// `env_shell::launch_snapshot` and `term::launch` outside the tests, which cannot start an agent.
-pub(in crate::mcp) async fn set_session_model(
+pub(in crate::mcp) fn set_session_model<'a>(
+    state: &'a Arc<AppState>,
+    caller: &'a Session,
+    arguments: &'a Map<String, Value>,
+    snapshot: impl FnOnce() -> Result<HashMap<String, String>> + Send + 'static,
+    launch: impl FnOnce(crate::session::term::LaunchRequest) -> Result<crate::session::term::Launch>
+        + Send
+        + 'static,
+) -> CallFuture<'a> {
+    Box::pin(set_session_model_to_the_end(
+        state, caller, arguments, snapshot, launch,
+    ))
+}
+
+async fn set_session_model_to_the_end(
     state: &Arc<AppState>,
     caller: &Session,
     arguments: &Map<String, Value>,

@@ -60,6 +60,24 @@ crate outside the repository that depends only on what they use (typically `libc
 reporting that it proves it compiles, not how it behaves. How a PTY ends has no such fallback: report it as
 unverified on Linux.
 
+## Read a stack overflow only on Linux as a large future, and measure the headroom on macOS
+
+Applies when a daemon test overflows its stack in the Linux checks (`linux-daemon.yml`, a debug build) while
+`pnpm verify` on macOS passes, and when a change deepens an async call chain that many calls go through (a tool
+`mcp::dispatch` can call that relaunches or launches a session). Test threads and the daemon's tokio workers run on the
+2 MiB default stack; in a debug build an `async fn` future held inline keeps every temporary of its callee, and a `match`
+over many such calls is as large as its largest arm, so one long test body making many calls runs past 2 MiB. macOS
+frames have come out just under the limit where Linux's went over, so a passing local run says nothing about the
+headroom, and no Linux container is needed to see it:
+
+- Lower the test stack on macOS: run the test through `pnpm test:rust` with `RUST_MIN_STACK` set below the default (half
+  of it shows less than 2x headroom). Set it only once the test binary is built: rustc reads the variable too, and
+  crashed building `russh` under it.
+- Find the large future with `std::mem::size_of_val` on the un-awaited future.
+- Fix by boxing the large future where it is held inline (`Box::pin`, or a function returning a boxed future, as the MCP
+  tools' `CallFuture` in `apps/daemon/src/mcp/tools/mod.rs`), not by raising a stack size, which the daemon's workers
+  share.
+
 ## Verify the daemon under systemd and a real login in a container with systemd as PID 1
 
 Applies when a Linux check depends on systemd or on a login session: the example user unit
