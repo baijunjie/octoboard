@@ -80,7 +80,7 @@ function differences(
     enabled: fields.enabled !== task.enabled,
     autoArchive: fields.autoArchive !== taskFields.autoArchive,
     catchUpHours: fields.catchUpHours !== taskFields.catchUpHours,
-    script: shown.script === undefined || !sameValue(shown.script, scriptOf(taskFields, paths)),
+    script: shown.script === undefined || !sameValue(shown.script, scriptOf(taskFields, paths, task.script)),
   };
 }
 
@@ -180,7 +180,8 @@ export function useTaskDraft({ task, consoleId, consoles, projects, onSave }: {
   };
 
   const schedule = scheduleOf(fields, zone.zone);
-  const script = scriptOf(fields, paths);
+  // A file's arguments left alone stay as the task holds them, or as a save that is out sent them.
+  const script = scriptOf(fields, paths, base?.script);
   const prompt = fields.prompt.trim();
   const shown = { fields, prompt, schedule, script, launch: builtLaunch };
   const fromTask = task && differences(shown, task, savedOwnerExists ? task.launch : withoutOwner(task.launch), scheduleOf(fieldsFor(task), zone.zone), fieldsFor(task), paths);

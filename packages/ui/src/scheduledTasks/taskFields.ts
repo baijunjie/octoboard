@@ -138,16 +138,26 @@ export function scriptProblems(fields: TaskFields): { text?: "missing"; path?: "
 
 /** The script step the fields describe: `null` for none, `undefined` while its text or path is blank, and `UNKNOWN_SCRIPT`
  * for a source of a kind this client does not know, which stands for the saved one and is never sent. An inline script is
- * the text as written, a file's path trimmed and its leading `~` expanded to the host's home (`paths`). */
-export function scriptOf(fields: TaskFields, paths?: HostPaths): ScheduledTaskScript | null | typeof UNKNOWN_SCRIPT | undefined {
+ * the text as written, a file's path trimmed and its leading `~` expanded to the host's home (`paths`). A file's arguments
+ * are read from their field (`argsOf`), except while the field still shows `saved`'s arguments as `fieldsOf` writes them:
+ * then they are `saved`'s own, since the field cannot hold an argument with a line break or one of only whitespace, and a
+ * change to another part of the script must not rewrite arguments the user left alone. */
+export function scriptOf(fields: TaskFields, paths?: HostPaths, saved?: ScheduledTaskScript | null): ScheduledTaskScript | null | typeof UNKNOWN_SCRIPT | undefined {
   if (fields.scriptKind === "none") return null;
   if (fields.scriptKind === "unknown") return UNKNOWN_SCRIPT;
   if (Object.keys(scriptProblems(fields)).length > 0) return undefined;
   return {
-    source: fields.scriptKind === "inline" ? { kind: "inline", text: fields.scriptText } : { kind: "file", path: filePath(fields.scriptPath, paths), args: argsOf(fields.scriptArgs) },
+    source: fields.scriptKind === "inline" ? { kind: "inline", text: fields.scriptText } : { kind: "file", path: filePath(fields.scriptPath, paths), args: argsShown(fields.scriptArgs, saved) },
     condition: fields.scriptCondition,
     timeout_seconds: fields.scriptTimeout * TIMEOUT_UNITS[fields.scriptTimeoutUnit],
   };
+}
+
+/** The arguments the Arguments field's `text` stands for: `saved`'s file arguments where the field shows them unchanged,
+ * else the field read one per line. */
+function argsShown(text: string, saved: ScheduledTaskScript | null | undefined): string[] {
+  const savedArgs = saved?.source.kind === "file" ? saved.source.args : undefined;
+  return savedArgs && text === savedArgs.join("\n") ? savedArgs : argsOf(text);
 }
 
 /** Whether the script step may leave the prompt blank: its condition is Never, so no session is ever started. */

@@ -237,6 +237,18 @@ it("builds the script the fields describe: none, an inline script as written, a 
     .toEqual({ source: { kind: "file", path: "/bin/check", args: ["-v", "--all"] }, condition: "always", timeout_seconds: 7200 });
 });
 
+it("keeps a saved file script's arguments, which the field cannot hold, while the Arguments field shows them unchanged", () => {
+  const script = { source: { kind: "file" as const, path: "/usr/bin/true", args: ["first\nsecond", "", " ", "--flag"] }, condition: "always" as const, timeout_seconds: 600 };
+  const fields = fieldsOf(taskOf({ script }), "c-1", NOW, "UTC");
+  expect(scriptOf(fields, undefined, script)).toEqual(script);
+  expect(scriptOf({ ...fields, scriptTimeout: 11, scriptTimeoutUnit: "minutes" }, undefined, script)).toEqual({ ...script, timeout_seconds: 660 });
+  expect(scriptOf({ ...fields, scriptPath: "/usr/bin/false" }, undefined, script)).toMatchObject({ source: { args: script.source.args } });
+  // Once the field itself is edited it is read by its own rules: one argument per line, blank lines skipped.
+  expect(scriptOf({ ...fields, scriptArgs: `${fields.scriptArgs}\n--more` }, undefined, script)).toMatchObject({ source: { args: ["first", "second", "--flag", "--more"] } });
+  // With no saved script to keep, the field is read the same way.
+  expect(scriptOf(fields)).toMatchObject({ source: { args: ["first", "second", "--flag"] } });
+});
+
 it("finds the script's text or path missing while it is blank, and checks only the form picked", () => {
   expect(scriptProblems(scripted({ scriptText: " \n\t" }))).toEqual({ text: "missing" });
   expect(scriptOf(scripted({ scriptText: " " }))).toBeUndefined();

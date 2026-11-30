@@ -1753,6 +1753,33 @@ it("shows a saved task's script, sends it whole when a part changes, and null wh
   expect(lastSent("update_scheduled_task")).toEqual({ type: "update_scheduled_task", task: REPORT.id, script: null });
 });
 
+// The Arguments field cannot hold an argument with a line break or one of only whitespace; a session's tool can save them.
+const FILE_SCRIPT = { source: { kind: "file" as const, path: "/usr/bin/true", args: ["first\nsecond", "", "--flag"] }, condition: "always" as const, timeout_seconds: 600 };
+
+it.each([
+  ["timeout", async (container: HTMLElement) => {
+    act(() => timeoutField(container).focus());
+    type(timeoutField(container), "11");
+    await act(async () => timeoutField(container).blur());
+  }, { timeout_seconds: 660 }],
+  ["condition", async () => choose("Start a session", "When the exit code is 0"), { condition: "exit_code_zero" }],
+  ["path", async (container: HTMLElement) => type(fieldNamed(container, "File path"), "/usr/bin/false"), { source: { ...FILE_SCRIPT.source, path: "/usr/bin/false" } }],
+] as const)("keeps a file script's saved arguments exactly when only its %s changes", async (_part, edit, changed) => {
+  held = [{ ...REPORT, script: FILE_SCRIPT }];
+  const { container } = await mount();
+  await edit(container);
+  await press(saveButton(container));
+  expect(lastSent("update_scheduled_task")).toEqual({ type: "update_scheduled_task", task: REPORT.id, script: { ...FILE_SCRIPT, ...changed } });
+});
+
+it("saves a file script's arguments as the field reads them once the Arguments field itself is edited", async () => {
+  held = [{ ...REPORT, script: FILE_SCRIPT }];
+  const { container } = await mount();
+  type(fieldNamed(container, "Arguments"), "first\nsecond\n\n--flag\n--more");
+  await press(saveButton(container));
+  expect(lastSent("update_scheduled_task")).toMatchObject({ script: { source: { kind: "file", path: "/usr/bin/true", args: ["first", "second", "--flag", "--more"] } } });
+});
+
 it("leaves a task's script out of a save that changes another part", async () => {
   held = [{ ...REPORT, script: INLINE_SCRIPT }];
   const { container } = await mount();

@@ -205,7 +205,9 @@ they stay in view while the form scrolls.
   right once it holds text and saying the file is an executable started directly rather than through a shell, saved
   without the blanks around it, and **Arguments**, a multi-line monospace field reading No arguments while empty and
   taking one argument to a line: blank lines, those of only whitespace included, are skipped, and every other line is
-  an argument as written, its spaces included. File path shows a saved path as the window writes the daemon host's
+  an argument as written, its spaces included. Saved arguments the field cannot hold as they are (one with a line
+  break, or a blank one, which only a session's tool saves) are shown one to a line and kept exactly as saved until
+  Arguments itself is edited, so a change to another part of the script does not rewrite them. File path shows a saved path as the window writes the daemon host's
   paths, with the home directory as `~` where those are written so (see "How paths are shown" in
   `docs/product/settings.md`), but only where saving what it shows would give the stored path back, so a path stored
   with a literal `~` is shown as stored; a leading `~` typed in it is saved as the daemon host's home directory, where
