@@ -114,7 +114,7 @@ describe.each(CASES)("in $name", ({ platform, state }) => {
 
   it.each(sections)("the %s section renders exactly the entries the search index shows for it, each in its group and worded as indexed", async (section) => {
     const { panel, reads } = await mountSection(section, platform, state);
-    const context: SettingsSearchContext = { platform, keepAwake: state.host?.keep_awake === true, applicationDaemon: state.host ? state.host.application === true : undefined, settings: state.settings as Settings, remoteAccess: state.remoteAccess ?? null, reads };
+    const context: SettingsSearchContext = { platform, keepAwake: state.host?.keep_awake === true, applicationDaemon: state.host ? state.host.application === true : undefined, settings: state.settings as Settings, unsentSettings: state.unsentSettings ?? [], remoteAccess: state.remoteAccess ?? null, reads };
     const rendered = [...panel.querySelectorAll<HTMLElement>("[data-settings-search-id]")];
     const entries = SETTINGS_SEARCH_INDEX[section].filter((entry) => !entry.shown || entry.shown(context));
     expect(rendered.map((element) => element.dataset.settingsSearchId)).toEqual(entries.map((entry) => entry.id));
@@ -140,7 +140,7 @@ it("shows the choice of when to prevent sleep for a value this build does not kn
   const entry = SETTINGS_SEARCH_INDEX.general.find((candidate) => candidate.id === "keep_awake_when")!;
   const shown = (keep_awake_when: string) => {
     const settings = { ...DEFAULT_SETTINGS, keep_awake: true, keep_awake_when } as Settings;
-    return entry.shown!({ platform: CASES[0]!.platform, keepAwake: true, settings, remoteAccess: null, reads: { launchAtLogin: false, macosPermissions: false, macosPermissionsUnreadable: false } });
+    return entry.shown!({ platform: CASES[0]!.platform, keepAwake: true, settings, unsentSettings: [], remoteAccess: null, reads: { launchAtLogin: false, macosPermissions: false, macosPermissionsUnreadable: false } });
   };
   expect(shown("always")).toBe(true);
   expect(shown("from_a_newer_daemon")).toBe(true);
@@ -151,7 +151,7 @@ it("shows the choice of when to prevent sleep for a value this build does not kn
 async function renderedMatchesIndex(section: SettingsSectionId, overrides: Partial<PlatformAdapter>, state: Partial<State> = CASES[0]!.state): Promise<{ rendered: (string | undefined)[]; indexed: string[] }> {
   const platform: PlatformAdapter = { ...CASES[0]!.platform, ...overrides };
   const { panel, reads } = await mountSection(section, platform, state);
-  const context: SettingsSearchContext = { platform, keepAwake: true, settings: state.settings as Settings, remoteAccess: state.remoteAccess ?? null, reads };
+  const context: SettingsSearchContext = { platform, keepAwake: true, settings: state.settings as Settings, unsentSettings: state.unsentSettings ?? [], remoteAccess: state.remoteAccess ?? null, reads };
   return {
     rendered: [...panel.querySelectorAll<HTMLElement>("[data-settings-search-id]")].map((element) => element.dataset.settingsSearchId),
     indexed: SETTINGS_SEARCH_INDEX[section].filter((entry) => !entry.shown || entry.shown(context)).map((entry) => entry.id),
@@ -172,6 +172,23 @@ describe("before the reads of the system have answered", () => {
     const { rendered, indexed } = await renderedMatchesIndex(section, waiting);
     expect(rendered).toEqual(indexed);
     expect(indexed).not.toContain(waitingId);
+  });
+});
+
+describe("against a daemon released before the notification switches", () => {
+  const NOTIFICATION_SWITCHES = ["notify_session_waiting", "notify_scheduled_task_failed", "notify_scheduled_task_condition_not_met", "notify_scheduled_task_started"] as const;
+
+  it("the Notifications section renders and indexes none of the switches the daemon does not send, nor their groups", async () => {
+    const { rendered, indexed } = await renderedMatchesIndex("notifications", {}, { ...CASES[0]!.state, unsentSettings: NOTIFICATION_SWITCHES });
+    expect(rendered).toEqual(indexed);
+    expect(indexed).toEqual(["notifications"]);
+    expect(document.querySelector('[role="tabpanel"] [data-settings-search-group]')).toBeNull();
+  });
+
+  it("indexes a switch the daemon sends beside one it does not", async () => {
+    const { rendered, indexed } = await renderedMatchesIndex("notifications", {}, { ...CASES[0]!.state, unsentSettings: ["notify_scheduled_task_started"] });
+    expect(rendered).toEqual(indexed);
+    expect(indexed).toEqual(["notifications", "notify_session_waiting", "notify_scheduled_task_failed", "notify_scheduled_task_condition_not_met"]);
   });
 });
 
@@ -200,7 +217,7 @@ const BROWSER_TAB = ["remote-access.browser-forward", "remote-access.browser-add
 async function mountAccess(remoteAccess: NonNullable<State["remoteAccess"]>) {
   const state = { ...CASES[0]!.state, remoteAccess };
   const { panel, reads } = await mountSection("remote-access", CASES[0]!.platform, state);
-  const context: SettingsSearchContext = { platform: CASES[0]!.platform, keepAwake: true, settings: state.settings as Settings, remoteAccess, reads };
+  const context: SettingsSearchContext = { platform: CASES[0]!.platform, keepAwake: true, settings: state.settings as Settings, unsentSettings: [], remoteAccess, reads };
   const indexed = SETTINGS_SEARCH_INDEX["remote-access"].filter((entry) => !entry.shown || entry.shown(context)).map((entry) => entry.id);
   const tab = [...panel.querySelectorAll<HTMLElement>('[role="tab"]')].find((element) => element.textContent?.trim() === "Browser")!;
   const rendered = () => [...panel.querySelectorAll<HTMLElement>("[data-settings-search-id]")].map((element) => element.dataset.settingsSearchId);

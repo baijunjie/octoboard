@@ -12,7 +12,7 @@ import type { HostPaths } from "../format/hostPath";
 import { isolate } from "../i18n/isolate";
 import { useT } from "../i18n/react";
 import type { Console, Project, Schedule, ScheduledTask, ScheduledTaskLaunch } from "../protocol";
-import { type State, useDaemonStore } from "../store";
+import { offersCatchUp, offersScriptStep, type State, useDaemonStore } from "../store";
 import { sameValue } from "../values/sameValue";
 import { isBlankPrompt } from "./blankPrompt";
 import { draftAfter, draftBase, draftOver, fieldsSaved, NO_DRAFT, type TaskDraftEvent, type TaskSave, withSave } from "./taskDraft";
@@ -173,6 +173,10 @@ export function useTaskDraft({ task, consoleId, consoles, projects, onSave }: {
   const taskLaunch = useTaskLaunch({ base: base?.launch, console: target.console, project: target.project, fields, keepsOwner });
   const builtLaunch = taskLaunch.launch;
   const groups = useChoiceGroups();
+  // A daemon of the same generation released before the script step, automatic archiving or the catch-up window would
+  // drop them from a save, so the form offers none of them to it.
+  const scriptStepOffered = useDaemonStore(offersScriptStep);
+  const catchUpOffered = useDaemonStore((s) => offersCatchUp(task, s.scheduledTasks?.values()));
 
   const change = (patch: Partial<TaskFields>) => {
     apply({ type: "edit", patch });
@@ -281,6 +285,10 @@ export function useTaskDraft({ task, consoleId, consoles, projects, onSave }: {
     /** The agent, the account and the launch settings, as the pickers show and change them. */
     launchPickers: taskLaunch.pickers,
     changed,
+    /** Whether the daemon has the script step and automatic archiving (`offersScriptStep`), which the form shows only then. */
+    scriptStepOffered,
+    /** Whether the daemon has the catch-up window (`offersCatchUp`), whose picker the form shows only then. */
+    catchUpOffered,
     /** Whether the prompt may be left blank. */
     promptOptional: promptOptional(fields),
     dirty,

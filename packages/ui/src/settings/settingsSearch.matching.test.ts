@@ -23,7 +23,7 @@ const DESKTOP: PlatformAdapter = {
   appMenu: { onSettingsRequested: () => () => {}, setLabels: async () => {} },
 };
 
-const context = (overrides: Partial<SettingsSearchContext> = {}): SettingsSearchContext => ({ platform: BROWSER, keepAwake: false, settings: DEFAULT_SETTINGS, remoteAccess: null, reads: { launchAtLogin: true, macosPermissions: true, macosPermissionsUnreadable: false }, ...overrides });
+const context = (overrides: Partial<SettingsSearchContext> = {}): SettingsSearchContext => ({ platform: BROWSER, keepAwake: false, settings: DEFAULT_SETTINGS, unsentSettings: [], remoteAccess: null, reads: { launchAtLogin: true, macosPermissions: true, macosPermissionsUnreadable: false }, ...overrides });
 const withSettings = (changes: Partial<Settings>): Settings => ({ ...DEFAULT_SETTINGS, ...changes });
 
 const SECTION_LABELS: Record<SettingsSectionId, Parameters<typeof sectionMatches>[1]> = {
@@ -262,6 +262,13 @@ describe("sectionMatches", () => {
       expect([...ids]).toEqual(["notifications"]);
       expect(groups.size).toBe(0);
       expect([...find("notifications", "waiting").ids]).toEqual(["notify_session_waiting"]);
+    });
+
+    it("finds none of the notification switches a daemon released before them does not send", () => {
+      const older = context({ unsentSettings: ["notify_session_waiting", "notify_scheduled_task_failed", "notify_scheduled_task_condition_not_met", "notify_scheduled_task_started"] });
+      expect([...find("notifications", "waiting", older).ids]).toEqual([]);
+      expect([...find("notifications", "scheduled tasks", older).ids]).toEqual([]);
+      expect([...find("notifications", "scheduled tasks").ids].length).toBeGreaterThan(0);
     });
 
     it("finds the updates version row by its name and by its section, and not by a word that is not its name", () => {

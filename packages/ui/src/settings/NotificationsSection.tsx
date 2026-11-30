@@ -10,18 +10,25 @@ import { useSectionRefocus } from "./useSectionRefocus";
 import { raiseError } from "../components/alerts/raiseError";
 import { Button } from "../primitives";
 import { DaemonSwitchSetting } from "./DaemonSwitchSetting";
+import { offersSetting, useDaemonStore } from "../store";
 import { SettingsGroup } from "./SettingsGroup";
+
+/** The switches of the Scheduled tasks group, in the order it shows them. */
+const SCHEDULED_TASK_SWITCHES = ["notify_scheduled_task_failed", "notify_scheduled_task_condition_not_met", "notify_scheduled_task_started"] as const;
 
 /** Whether Octoboard may notify when a session raises its hand, with the ask where the platform
  * wants it made from a user gesture (a browser). Pressing the Enable button is that gesture. Where the system
  * has a pane for the app's notifications (the desktop app, `notificationSettings`) there is a button to it instead.
  * Below it the Sessions group (whether a session that starts waiting for the user notifies) and the Scheduled tasks
- * group (which outcomes of a task's run raise a notification): switches the daemon holds, so every window follows them. */
+ * group (which outcomes of a task's run raise a notification): switches the daemon holds, so every window follows them.
+ * A group is shown only where the daemon sends its switches (a daemon released before them would drop their writes). */
 export function NotificationsSection(): React.ReactElement {
   const t = useT();
   const { notifications, host } = usePlatform();
   const { status, request } = useNotificationPermission();
   useSectionRefocus([status]);
+  const sessionsOffered = useDaemonStore((s) => offersSetting(s, "notify_session_waiting"));
+  const scheduledTasksOffered = useDaemonStore((s) => SCHEDULED_TASK_SWITCHES.some((field) => offersSetting(s, field)));
 
   // A promise chain rather than `try`/`catch`, which the React Compiler leaves a function with uncompiled; started inside
   // it so a synchronous throw from the platform reaches the same `catch`.
@@ -58,14 +65,16 @@ export function NotificationsSection(): React.ReactElement {
           )}
         </SettingRow>
       </div>
-      <SettingsGroup title="sidebar.sessions">
-        <DaemonSwitchSetting field="notify_session_waiting" />
-      </SettingsGroup>
-      <SettingsGroup title="scheduledTasks.label">
-        <DaemonSwitchSetting field="notify_scheduled_task_failed" />
-        <DaemonSwitchSetting field="notify_scheduled_task_condition_not_met" />
-        <DaemonSwitchSetting field="notify_scheduled_task_started" />
-      </SettingsGroup>
+      {sessionsOffered && (
+        <SettingsGroup title="sidebar.sessions">
+          <DaemonSwitchSetting field="notify_session_waiting" />
+        </SettingsGroup>
+      )}
+      {scheduledTasksOffered && (
+        <SettingsGroup title="scheduledTasks.label">
+          {SCHEDULED_TASK_SWITCHES.map((field) => <DaemonSwitchSetting key={field} field={field} />)}
+        </SettingsGroup>
+      )}
     </>
   );
 }

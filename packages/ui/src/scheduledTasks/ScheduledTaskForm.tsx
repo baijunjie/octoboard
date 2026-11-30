@@ -42,6 +42,8 @@ const ROW = "grid grid-cols-1 gap-5 @md:grid-cols-2 @md:items-start";
  * The Script card holds the optional script step each run executes first: its source (none, script text in a monospace
  * field, or a file path with its arguments one to a line), when it starts the session (the condition), and the timeout as
  * a number and a unit, bounded so that it stays within a day. The Prompt is optional while the condition is Never.
+ * A daemon of the same generation released before them is offered neither the Script card and Archive sessions
+ * automatically, nor Catch up missed runs, since it would drop them from the save.
  * Save is available while the form would save something other than the task holds (always, for a new task); Revert
  * drops every change (Cancel, for a new task, leaves it: `onCancel`); neither asks, each being the user's own discard, and
  * both wait while a save is in flight. Save and Revert, which disable themselves as
@@ -163,13 +165,13 @@ export function ScheduledTaskForm({ draft, consoles, projects, actionBar, onCanc
         />
         <LaunchSettingsFields {...launchPickers.settings} isDisabled={launchPickers.gone} note={t(projectTask ? "dialog.session.launchInheritanceNote" : "dialog.consoleSession.launchInheritanceNote")} />
         {/* The row's own padding is the card's. */}
-        <div className="-my-4">
+        {draft.scriptStepOffered && <div className="-my-4">
           <SettingRow label={t("scheduledTasks.form.autoArchive")} description={t(fields.autoArchive ? "scheduledTasks.form.autoArchive.descriptionOn" : "scheduledTasks.form.autoArchive.descriptionOff")} compact>
             <Switch label={t("scheduledTasks.form.autoArchive")} selected={fields.autoArchive} onSelectedChange={(autoArchive) => change({ autoArchive })} />
           </SettingRow>
-        </div>
+        </div>}
       </FormCard>
-      <FormCard title={t("scheduledTasks.form.section.script")}>
+      {draft.scriptStepOffered && <FormCard title={t("scheduledTasks.form.section.script")}>
         {/* A source of a kind this client does not know shows no value, as a schedule of an unknown kind does. */}
         <OptionSelect<ScriptKind | "">
           label={t("scheduledTasks.form.script")}
@@ -249,7 +251,7 @@ export function ScheduledTaskForm({ draft, consoles, projects, actionBar, onCanc
             </div>
           </>
         )}
-      </FormCard>
+      </FormCard>}
       <FormCard title={t("scheduledTasks.form.section.schedule")}>
         {/* The kind and its time in one row where the card is wide enough, and stacked where it is not, as the remote
             device form's address is. Every kind keeps the same two tracks: what a weekly, monthly or yearly schedule adds goes
@@ -369,8 +371,9 @@ export function ScheduledTaskForm({ draft, consoles, projects, actionBar, onCanc
             </div>
           </LabelledGroup>
         )}
-        {/* A manual-only task has no occurrence to miss, and a kind this client does not know has no field. */}
-        {fields.kind !== undefined && fields.kind !== "manual" && (
+        {/* A manual-only task has no occurrence to miss, a kind this client does not know has no field, and a daemon
+            without the window would drop it. */}
+        {draft.catchUpOffered && fields.kind !== undefined && fields.kind !== "manual" && (
           <OptionSelect<string>
             label={t("scheduledTasks.form.catchUp")}
             options={catchUpOptions}

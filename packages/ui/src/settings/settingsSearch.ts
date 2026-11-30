@@ -25,6 +25,8 @@ export interface SettingsSearchContext {
    * absent until it has said. */
   applicationDaemon?: boolean;
   settings: Settings;
+  /** The settings the daemon did not send (`State.unsentSettings`), whose controls are not offered. */
+  unsentSettings: readonly (keyof Settings)[];
   /** Where remote access and browser access stand, which decides what the Access section shows
    * beyond its switches (null where the daemon offers none, when the section is not listed at all). */
   remoteAccess: RemoteAccess | null;
@@ -59,10 +61,11 @@ export interface SettingsSearchEntry<Id extends string = string> {
 }
 
 /** The entry of a switch the daemon holds, worded as `DaemonSwitchSetting` words it: its id is the field. Its help tip's
- * text is not shown on the row, so it is not searched. */
+ * text is not shown on the row, so it is not searched. Like the row, it is shown only where the daemon sends the
+ * setting, and then where `shown` says. */
 function daemonSwitch<F extends BooleanField>(field: F, group?: PlainMessageKey, shown?: (context: SettingsSearchContext) => boolean): SettingsSearchEntry<F> {
   const { label, description } = booleanSetting(field);
-  return { id: field, label, description: [description.on, description.off], group, shown };
+  return { id: field, label, description: [description.on, description.off], group, shown: (context) => !context.unsentSettings.includes(field) && (shown?.(context) ?? true) };
 }
 
 /** The entry of an item of the Git workflow that is a switch, worded in either position as `GitSection` words it. */

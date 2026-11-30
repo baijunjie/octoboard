@@ -5,6 +5,7 @@ import { sameValue } from "../values/sameValue";
 import { type AccountLogin, type AccountQuota, type AccountSharing, type Agent, type AgentCliStatus, type Event, type Page, type Project, type QueuedMessage, type ScheduledTask, type ScheduledTaskRun, type Settings, type ShellTerminal } from "../protocol";
 import { CODE } from "../errors/codes";
 import { DEFAULT_SETTINGS } from "./defaultSettings";
+import { unsentSettingsOf } from "./settingsOffered";
 import type { PageSubmission, State, TrustPrompt } from "./state";
 import { sessionRequestOf, withRequest } from "./sessionRequests";
 import { standingNoticeSession } from "./standingNotices";
@@ -86,6 +87,12 @@ function keepSameQuotas(previous: AccountQuota[], quotas: AccountQuota[]): Accou
  * compatibility" in docs/conventions/protocol-and-contracts.md). */
 function withDefaults(settings: Settings): Settings {
   return { ...DEFAULT_SETTINGS, ...settings };
+}
+
+/** The fields `settings` leaves out (`unsentSettingsOf`), or `previous` itself where they are the same ones. */
+function keepSameUnsent(previous: State["unsentSettings"], settings: Settings): State["unsentSettings"] {
+  const unsent = unsentSettingsOf(settings);
+  return sameValue(previous, unsent) ? previous : unsent;
 }
 
 /** `next` with each field the value `previous` already holds when it is the same data, or `previous` itself when every
@@ -255,6 +262,7 @@ export function reducer(state: State, action: Action): State {
             sessionRequests: [],
             gitStatuses: keepSame(state.gitStatuses, event.git_statuses, (s) => s.project),
             settings: keepSameFields(state.settings, withDefaults(event.settings)),
+            unsentSettings: keepSameUnsent(state.unsentSettings, event.settings),
             providers: sameValue(state.providers, event.providers) ? state.providers : event.providers,
             agentAvailability: new Map(event.agent_availability.map((a) => [a.agent, a])),
             agentCliStatuses: keepSame(state.agentCliStatuses, event.agent_cli_statuses, (s) => s.agent),
@@ -547,7 +555,8 @@ export function reducer(state: State, action: Action): State {
         }
         case "settings_updated": {
           const settings = keepSameFields(state.settings, withDefaults(event.settings));
-          return settings === state.settings ? state : { ...state, settings };
+          const unsentSettings = keepSameUnsent(state.unsentSettings, event.settings);
+          return settings === state.settings && unsentSettings === state.unsentSettings ? state : { ...state, settings, unsentSettings };
         }
         case "keep_awake_held_updated":
           return state.keepAwakeHeld === event.keep_awake_held ? state : { ...state, keepAwakeHeld: event.keep_awake_held };

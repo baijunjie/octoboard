@@ -90,6 +90,10 @@ export interface State {
   gitStatuses: Map<string, GitStatus>;
   /** The app-wide settings the daemon stores, as the last `snapshot` or `settings_updated` said. */
   settings: Settings;
+  /** The fields of the settings the daemon left out of the last `snapshot` or `settings_updated`, which `settings` holds
+   * from `DEFAULT_SETTINGS` (a daemon of the same generation released before them); `[]` until the first snapshot. A
+   * control that writes one is not offered (`offersSetting`). */
+  unsentSettings: readonly (keyof Settings)[];
   /** The providers the daemon has registered, in its registry order, as the last `snapshot` said: `[]` until the first
    * one arrives. They do not change while the daemon runs, so no event updates them. */
   providers: ProviderInfo[];
@@ -199,6 +203,7 @@ const initialState: State = {
   sessionRequests: [],
   gitStatuses: new Map(),
   settings: DEFAULT_SETTINGS,
+  unsentSettings: [],
   providers: [],
   agentAvailability: new Map(),
   nativeApps: [],

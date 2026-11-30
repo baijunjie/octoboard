@@ -200,10 +200,16 @@ Either way it says that the daemon's own web interface, which matches its versio
 instead. **Open in browser** connects again, holding the connection for the browser (see below).
 
 A remote daemon of the same protocol generation is connected whatever its release version. What a newer one reports
-that this application does not know is handled as `docs/product/values-a-newer-daemon-sends.md` says. A setting an
-older one does not send, having been added after it, is taken as that setting's default, which is what the daemons
-released before it did, so its switch shows and behaves with that meaning: **Notify when a session is waiting for you**,
-say, shows on, and a waiting session notifies.
+that this application does not know is handled as `docs/product/values-a-newer-daemon-sends.md` says. An older one
+drops a request field added after it without a word, so a control whose field it would drop is not offered: a setting
+it does not send is not shown in Settings nor found by its search, and the window behaves as the daemons released
+before it did, by that setting's default. Against a daemon that sends none of the notification switches, Settings'
+Notifications section shows neither its Sessions nor its Scheduled tasks group, while a waiting session still notifies
+and a failed run still does. The scheduled task form offers the **Script** group and **Archive sessions automatically**
+only to a daemon that sends **Notify when a script's condition is not met** (`notify_scheduled_task_condition_not_met`),
+which came with them, and **Catch up missed runs** only where the daemon sends the window on its tasks: on the task
+being edited, or, for a new task, on any task it lists (with none listed, it is not offered). A daemon without the
+window makes up any missed run up to 24 hours old.
 
 ## Opening a remote daemon in the browser
 
