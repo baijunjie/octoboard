@@ -3964,7 +3964,6 @@ export const tr: Translation<"one" | "other"> = {
   "queue.actions": "Mesaj işlemleri",
   "queue.moveEarlier": "Öne taşı",
   "queue.moveLater": "Arkaya taşı",
-  "queue.sending": "Gönderiliyor",
   "queue.command": "Komut",
   "queue.attachments": { one: "{count} dosya", other: "{count} dosya" },
   "queue.notDelivered": "Teslim edilmedi",

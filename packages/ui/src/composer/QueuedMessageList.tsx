@@ -12,7 +12,7 @@ import { StatusMark } from "../components/status/StatusMark";
 import { daemonMessage } from "../errors/daemonMessage";
 import { FadeOverflow } from "../components/text/FadeOverflow";
 import { useCurrentLanguage, useT } from "../i18n/react";
-import { Button, Spinner } from "../primitives";
+import { Button } from "../primitives";
 import type { QueuedMessage, QueuedMessageFailure, QueuedMode } from "../protocol";
 import { useDaemonStore } from "../store";
 import type { ComposerContext } from "./composerActions";
@@ -140,17 +140,19 @@ function QueuedMessageRow({ session, message, context, editing, editedMode, onEd
     { label: t("composer.mode.when_idle"), icon: Clock, selected: mode === "when_idle", disabled: sending, onClick: () => pickMode("when_idle") },
     { label: t("composer.mode.manual"), icon: Hand, selected: mode === "manual", disabled: sending, onClick: () => pickMode("manual") },
     "separator",
-    { label: t("queue.moveEarlier"), icon: ArrowUp, disabled: index <= 0, onClick: () => void moveQueued(context, session, message.id, index - 1) },
-    { label: t("queue.moveLater"), icon: ArrowDown, disabled: index >= count - 1, onClick: () => void moveQueued(context, session, message.id, index + 1) },
+    { label: t("queue.moveEarlier"), icon: ArrowUp, disabled: sending || index <= 0, onClick: () => void moveQueued(context, session, message.id, index - 1) },
+    { label: t("queue.moveLater"), icon: ArrowDown, disabled: sending || index >= count - 1, onClick: () => void moveQueued(context, session, message.id, index + 1) },
   ];
   return (
     <div className={`flex items-start gap-2 py-2 ps-1 pe-2 ${editing ? "rounded-lg bg-[var(--tint-accent-bg)]" : ""}`}>
       {onDragStart ? (
-        // A handle for a mouse or pen; the menu's Move earlier and Move later are the way for every input.
+        // A handle for a mouse or pen; the menu's Move earlier and Move later are the way for every input. A message
+        // being handed over is already held by delivery, so where it stands no longer matters: its handle is drawn
+        // disabled and starts no drag.
         <span
           aria-hidden
-          className="flex h-(--row-control-size) w-6 shrink-0 cursor-grab items-center justify-center text-app-muted"
-          onPointerDown={(event) => onDragStart(message.id, event.nativeEvent)}
+          className={`flex h-(--row-control-size) w-6 shrink-0 items-center justify-center text-app-muted ${sending ? "opacity-(--disabled-opacity)" : "cursor-grab"}`}
+          onPointerDown={sending ? undefined : (event) => onDragStart(message.id, event.nativeEvent)}
         >
           <GripVertical className="size-4" />
         </span>
@@ -165,14 +167,7 @@ function QueuedMessageRow({ session, message, context, editing, editedMode, onEd
           </div>
         )}
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-app-muted">
-          {sending ? (
-            <StatusBadge variant="soft" color="accent" className="inline-flex items-center gap-1">
-              <Spinner size="xs" color="current" />
-              {t("queue.sending")}
-            </StatusBadge>
-          ) : (
-            <StatusBadge variant="soft">{t(mode === "when_idle" ? "composer.mode.when_idle" : "composer.mode.manual")}</StatusBadge>
-          )}
+          <StatusBadge variant="soft">{t(mode === "when_idle" ? "composer.mode.when_idle" : "composer.mode.manual")}</StatusBadge>
           {message.command && <StatusBadge>{t("queue.command")}</StatusBadge>}
           {attachments > 0 && (
             <span className="inline-flex items-center gap-1">
@@ -191,14 +186,18 @@ function QueuedMessageRow({ session, message, context, editing, editedMode, onEd
       </div>
       <div className="flex shrink-0 items-center gap-1">
         {/* The actions menu's trigger look (`ICON_TRIGGER_CLASS`), so the row's icon buttons read as one set. */}
-        {/* Not while the message is being edited: what would go is not what the editor holds. */}
-        <Button variant="ghost" className={ICON_TRIGGER_CLASS} label={t("queue.sendNow")} tooltip={t("queue.sendNow")} disabled={sending || editing} onPress={() => void sendQueuedNow(context, session, message.id)}>
+        {/* Not while the message is being edited: what would go is not what the editor holds. While it is handed over it
+            is pending, whose spinner tells that it is being sent and which, unlike disabling it, keeps the focus it
+            holds. */}
+        <Button variant="ghost" className={ICON_TRIGGER_CLASS} label={t("queue.sendNow")} tooltip={t("queue.sendNow")} pending={sending} disabled={editing} onPress={() => void sendQueuedNow(context, session, message.id)}>
           <Send className="size-4" />
         </Button>
         <Button data-row-landing="" variant="ghost" className={ICON_TRIGGER_CLASS} label={t("queue.withdraw")} tooltip={t("queue.withdraw")} onPress={() => void withdrawQueued(context, session, message.id)}>
           <X className="size-4" />
         </Button>
-        <ActionMenu label={t("queue.actions")} items={items} />
+        {/* Every entry is unavailable while it is handed over, so the menu does not open then. A trigger disabled while it
+            holds focus loses it in WebKit; the user accepted that rather than an automatic focus move here. */}
+        <ActionMenu label={t("queue.actions")} items={items} disabled={sending} />
       </div>
     </div>
   );

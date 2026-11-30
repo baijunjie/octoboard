@@ -47,11 +47,11 @@ session can take one; a resumed session that ends again before it takes the mess
 the user, say — leaves the message in its place, marked Refused with the reason and its mode kept, and raises an error
 alert saying the message could not be sent.
 
-While a message is being handed over it shows as **Sending**: it can no longer be edited or have its mode changed, and
-it can be withdrawn only while it waits for the session it resumes, or while delivery holds it queued and has not
-written it; not while it is being handed over or written. Once written it leaves the queue. A message delivery held and
-then dropped unwritten — the session's process ended, or a relaunch or a handoff took delivery's queue — comes back as
-it was, waiting, with no mark and its mode kept.
+While a message is being handed over it can no longer be edited or have its mode changed (see "The queue line" below for
+how its row shows it), and it can be withdrawn only while it waits for the session it resumes, or while delivery holds
+it queued and has not written it; not while it is being handed over or written. Once written it leaves the queue. A
+message delivery held and then dropped unwritten — the session's process ended, or a relaunch or a handoff took
+delivery's queue — comes back as it was, waiting, with no mark and its mode kept.
 
 ## Messages that come back
 
@@ -120,21 +120,25 @@ Its **View** button opens a popover, the one place a window lists and manages th
 a list named **Queued messages**. Each message's row shows:
 
 - the start of its text on one line, in a monospaced face for a slash command;
-- its mode, **When idle** or **Manual**, or **Sending** with a wait indicator while it is being handed over;
+- its mode, **When idle** or **Manual**;
 - **Command** for a slash command, and how many files it carries;
 - **Not delivered** or **Refused**, with the reason, for a message that came back (see "Messages that come back"
   above);
 - **Editing** while it is being edited in this window's composer, the row tinted.
 
-Each row ends with **Send now** (unavailable while the message is being sent or edited), **Withdraw**, and a **Message
-actions** menu holding **Edit**, only while the composer is on in the window (see "Editing a queued message" in
+Each row ends with **Send now** (unavailable while the message is being edited), **Withdraw**, and a **Message actions**
+menu holding **Edit**, only while the composer is on in the window (see "Editing a queued message" in
 `docs/product/message-composer.md`), the two modes **When idle** and **Manual** with the current one marked, and **Move
 earlier** and **Move later**. With more than one message, a row can also be dragged by its handle, with a mouse or a
 pen, to another place, the row being dragged drawn lifted above the others; the menu's moves are the way for every
-input. The order shown is the daemon's: a drop shows the new order until the daemon's queue changes, and falls back
-where the move is refused. When a row leaves with keyboard focus in it, focus goes to the Withdraw of the row now in its
-place, else of the row before it (never to Send now, where a repeated Enter would send it). A failure raises an error
-alert saying the message could not be sent, could not be withdrawn, or the queued message could not be changed.
+input. While a message is being handed over, its row's Send now is busy, a wait indicator over its icon: pressing it
+does nothing, and it keeps keyboard focus. Its Message actions menu is unavailable and does not open, and its handle is
+dimmed and starts no drag, while the other rows can still be moved around it. Its Withdraw stays, refused once the
+daemon can no longer take the message back (see "Sending a queued message now" above). The order shown is the daemon's:
+a drop shows the new order until the daemon's queue changes, and falls back where the move is refused. When a row leaves
+with keyboard focus in it, focus goes to the Withdraw of the row now in its place, else of the row before it (never to
+Send now, where a repeated Enter would send it). A failure raises an error alert saying the message could not be sent,
+could not be withdrawn, or the queued message could not be changed.
 
 **Keyboard**: the line is a stop of its own in the `F6` cycle, just before the conversation view, while it shows (see "Moving
 focus between regions with F6" in `docs/product/moving-focus-between-regions.md`); `F6` lands on View. When the line

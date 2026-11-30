@@ -3697,7 +3697,6 @@ export const es: Translation<"one" | "many" | "other"> = {
   "queue.actions": "Acciones del mensaje",
   "queue.moveEarlier": "Mover antes",
   "queue.moveLater": "Mover después",
-  "queue.sending": "Enviando",
   "queue.command": "Comando",
   "queue.attachments": { one: "{count} archivo", many: "{count} de archivos", other: "{count} archivos" },
   "queue.notDelivered": "No entregado",

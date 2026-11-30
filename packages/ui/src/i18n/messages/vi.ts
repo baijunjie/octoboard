@@ -3696,7 +3696,6 @@ export const vi: Translation<"other"> = {
   "queue.actions": "Thao tác với tin nhắn",
   "queue.moveEarlier": "Chuyển lên trước",
   "queue.moveLater": "Chuyển xuống sau",
-  "queue.sending": "Đang gửi",
   "queue.command": "Lệnh",
   "queue.attachments": { other: "{count} tệp" },
   "queue.notDelivered": "Chưa được gửi tới",

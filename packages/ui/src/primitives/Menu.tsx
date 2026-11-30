@@ -29,12 +29,14 @@ export function Menu({ open, onOpenChange, children }: {
 
 /** HeroUI's dropdown trigger, the button that opens its `Menu`. Its name and description are `label` and `describedBy`,
  * as a `Button`'s; `focusOnPress={false}` leaves focus where it was (the menu takes it once it opens), and `hidden` keeps
- * it out of sight and out of the tab order, for a menu opened some other way (a context menu). */
-export function MenuTrigger({ ref, label, describedBy, hidden, focusOnPress, className, children }: {
+ * it out of sight and out of the tab order, for a menu opened some other way (a context menu). `disabled` keeps it from
+ * opening, for a menu none of whose entries can act. */
+export function MenuTrigger({ ref, label, describedBy, hidden, disabled, focusOnPress, className, children }: {
   ref?: React.Ref<HTMLButtonElement>;
   label?: string;
   describedBy?: string;
   hidden?: boolean;
+  disabled?: boolean;
   focusOnPress?: boolean;
   className?: string;
   children: React.ReactNode;
@@ -42,7 +44,7 @@ export function MenuTrigger({ ref, label, describedBy, hidden, focusOnPress, cla
   return (
     <Dropdown.Trigger
       ref={ref}
-      {...definedProps({ "aria-label": label, "aria-describedby": describedBy, hidden, excludeFromTabOrder: hidden, isDisabled: useDisabled(), className })}
+      {...definedProps({ "aria-label": label, "aria-describedby": describedBy, hidden, excludeFromTabOrder: hidden, isDisabled: useDisabled(disabled), className })}
       preventFocusOnPress={focusOnPress === false || undefined}
     >
       {children}

@@ -3696,7 +3696,6 @@ export const hi: Translation<"one" | "other"> = {
   "queue.actions": "संदेश की कार्रवाइयाँ",
   "queue.moveEarlier": "पहले ले जाएँ",
   "queue.moveLater": "बाद में ले जाएँ",
-  "queue.sending": "भेजा जा रहा है",
   "queue.command": "कमांड",
   "queue.attachments": { one: "{count} फ़ाइल", other: "{count} फ़ाइलें" },
   "queue.notDelivered": "डिलीवर नहीं हुआ",

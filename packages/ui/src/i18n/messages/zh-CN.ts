@@ -3962,7 +3962,6 @@ export const zhCN: Translation<"other"> = {
   "queue.actions": "消息操作",
   "queue.moveEarlier": "前移",
   "queue.moveLater": "后移",
-  "queue.sending": "发送中",
   "queue.command": "命令",
   "queue.attachments": { other: "{count} 个文件" },
   "queue.notDelivered": "未送达",

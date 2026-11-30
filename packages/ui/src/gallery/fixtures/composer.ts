@@ -159,7 +159,7 @@ export const composerScenarios: Scenario[] = [
     id: "composer-failures",
     category: "exceptional",
     title: "Queued messages being sent, not delivered and refused",
-    description: "In the queue line's list, a message being handed over reads Sending with a spinner, and its Send now is disabled. One that delivery reported not taken came back as manual with a Not delivered badge, and one whose send now was refused keeps its mode with a Refused badge; each badge has a mark whose popover says why in the user's language, the daemon's own text under it.",
+    description: "In the queue line's list, a message being handed over shows a spinner in place of its Send now icon, while its second line still shows its mode like the others'. Its menu button is disabled (the menu does not open), its drag handle is dimmed and cannot be dragged, and its Withdraw stays available. One that delivery reported not taken came back as manual with a Not delivered badge, and one whose send now was refused keeps its mode with a Refused badge; each badge has a mark whose popover says why in the user's language, the daemon's own text under it.",
     state: stateWith([
       queuedMessage({ id: "q-sending", text: "Run the migration on the staging database.", state: "sending" }),
       queuedMessage({ id: "q-back", text: "Summarise what changed in the API since yesterday.", mode: "manual", failure: { kind: "not_delivered", code: "message_not_taken", params: { agent: "claude" }, message: "Claude Code did not take a message from Octoboard that was written while its turn ran" } }),

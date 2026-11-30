@@ -3876,7 +3876,6 @@ export const ja: Translation<"other"> = {
   "queue.actions": "メッセージの操作",
   "queue.moveEarlier": "前へ移動",
   "queue.moveLater": "後ろへ移動",
-  "queue.sending": "送信中",
   "queue.command": "コマンド",
   "queue.attachments": { other: "ファイル {count} 件" },
   "queue.notDelivered": "未配信",

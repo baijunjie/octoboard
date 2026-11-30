@@ -3697,7 +3697,6 @@ export const ru: Translation<"one" | "few" | "many" | "other"> = {
   "queue.actions": "Действия с сообщением",
   "queue.moveEarlier": "Переместить выше",
   "queue.moveLater": "Переместить ниже",
-  "queue.sending": "Отправляется",
   "queue.command": "Команда",
   "queue.attachments": { one: "{count} файл", few: "{count} файла", many: "{count} файлов", other: "{count} файла" },
   "queue.notDelivered": "Не доставлено",

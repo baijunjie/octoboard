@@ -3875,7 +3875,6 @@ export const th: Translation<"other"> = {
   "queue.actions": "การดำเนินการกับข้อความ",
   "queue.moveEarlier": "ย้ายขึ้น",
   "queue.moveLater": "ย้ายลง",
-  "queue.sending": "กำลังส่ง",
   "queue.command": "คำสั่ง",
   "queue.attachments": { other: "{count} ไฟล์" },
   "queue.notDelivered": "ส่งไม่ถึง",

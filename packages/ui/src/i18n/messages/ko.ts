@@ -3877,7 +3877,6 @@ export const ko: Translation<"other"> = {
   "queue.actions": "메시지 작업",
   "queue.moveEarlier": "앞으로 이동",
   "queue.moveLater": "뒤로 이동",
-  "queue.sending": "보내는 중",
   "queue.command": "명령",
   "queue.attachments": { other: "파일 {count}개" },
   "queue.notDelivered": "전달되지 않음",

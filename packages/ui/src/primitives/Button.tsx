@@ -130,7 +130,7 @@ export function Button(props: ButtonBaseProps & {
   /** `submit` submits the form around it. */
   type?: "button" | "submit";
   /** Shows the pending indicator over the hidden content without changing the button's width, unavailable and busy,
-   * while what it started runs. */
+   * while what it started, or the same action begun some other way, runs. */
   pending?: boolean;
   /** A decorative indicator to show while pending, in place of the default spinner. */
   pendingIndicator?: React.ReactNode;

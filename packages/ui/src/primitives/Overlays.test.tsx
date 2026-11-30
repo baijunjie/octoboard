@@ -7,7 +7,7 @@ import { activateMenuItem, Menu, MenuChoices, MenuItem, MenuList, menuOfTrigger,
 import { onFocusScopeRestore } from "./focus";
 import { Modal, ModalBody, ModalHeading } from "./Modal";
 import { partSelector, toastStateAttributes } from "./parts";
-import { mount } from "./testSupport";
+import { mount, pressWithMouse } from "./testSupport";
 import { closeToast, showToast, Toast, ToastContent, ToastRegion } from "./Toast";
 import { TooltipContent, TooltipRoot as Tooltip, TooltipTrigger, useTooltipState } from "./tooltipParts";
 import { withModality } from "../components/dialog/dialogTestSupport";
@@ -319,4 +319,35 @@ it("tells an open tooltip and a live toast apart from their closing forms by the
     toastElement.removeAttribute(name);
   }
   act(() => closeToast(key));
+});
+
+const triggerMenu = (onOpenChange: (open: boolean) => void, disabled?: boolean) => (
+  <Menu open={false} onOpenChange={onOpenChange}>
+    <MenuTrigger label="More actions" disabled={disabled}>…</MenuTrigger>
+    <MenuPopover>
+      <MenuList onAction={() => {}}>
+        <MenuItem id="rename" textValue="Rename">Rename</MenuItem>
+      </MenuList>
+    </MenuPopover>
+  </Menu>
+);
+
+it("keeps a disabled menu trigger disabled and from asking its menu to open", () => {
+  const onOpenChange = vi.fn();
+  const { container } = mount(triggerMenu(onOpenChange, true));
+  const trigger = container.querySelector("button")!;
+  expect(trigger.disabled).toBe(true);
+  pressWithMouse(trigger);
+  expect(onOpenChange).not.toHaveBeenCalled();
+});
+
+it("leaves a menu trigger that is not disabled enabled and asking its menu to open on a press", () => {
+  for (const disabled of [undefined, false]) {
+    const onOpenChange = vi.fn();
+    const { container } = mount(triggerMenu(onOpenChange, disabled));
+    const trigger = container.querySelector("button")!;
+    expect(trigger.disabled).toBe(false);
+    pressWithMouse(trigger);
+    expect(onOpenChange).toHaveBeenCalledWith(true);
+  }
 });

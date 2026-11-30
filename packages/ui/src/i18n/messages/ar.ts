@@ -3697,7 +3697,6 @@ export const ar: Translation<"zero" | "one" | "two" | "few" | "many" | "other"> 
   "queue.actions": "إجراءات الرسالة",
   "queue.moveEarlier": "نقل إلى موضع أسبق",
   "queue.moveLater": "نقل إلى موضع لاحق",
-  "queue.sending": "جارٍ الإرسال",
   "queue.command": "أمر",
   "queue.attachments": { zero: "{count} ملف", one: "{count} ملف", two: "{count} ملف", few: "{count} ملفات", many: "{count} ملفًا", other: "{count} ملف" },
   "queue.notDelivered": "لم تُسلَّم",

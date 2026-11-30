@@ -4195,7 +4195,6 @@ export const en = {
   "queue.actions": "Message actions",
   "queue.moveEarlier": "Move earlier",
   "queue.moveLater": "Move later",
-  "queue.sending": "Sending",
   "queue.command": "Command",
   "queue.attachments": { one: "{count} file", other: "{count} files" },
   "queue.notDelivered": "Not delivered",

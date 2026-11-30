@@ -3733,7 +3733,6 @@ export const de: Translation<"one" | "other"> = {
   "queue.actions": "Aktionen für die Nachricht",
   "queue.moveEarlier": "Nach vorne",
   "queue.moveLater": "Nach hinten",
-  "queue.sending": "Wird gesendet",
   "queue.command": "Befehl",
   "queue.attachments": { one: "{count} Datei", other: "{count} Dateien" },
   "queue.notDelivered": "Nicht zugestellt",

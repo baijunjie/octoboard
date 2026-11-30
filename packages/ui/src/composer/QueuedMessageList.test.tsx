@@ -20,6 +20,17 @@ const first = queuedMessage({ id: "m1", text: "first" });
 const second = queuedMessage({ id: "m2", text: "second" });
 const third = queuedMessage({ id: "m3", text: "third" });
 
+const openMenuItems = () => [...document.body.querySelectorAll<HTMLElement>('[role="menuitem"], [role="menuitemradio"]')];
+
+// A mouse press on a row's handle and the drag to `to`, then the release there: the pointer events of a drag by its handle.
+const pressHandle = (handle: Element, from: number, to: number) => {
+  handle.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, clientY: from, pointerType: "mouse" }));
+  document.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, clientY: to, pointerType: "mouse" }));
+};
+const releaseHandle = (to: number) => document.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, clientY: to, pointerType: "mouse" }));
+// Rows stand 40px apart, as jsdom has no layout for the drag to read.
+const place = (container: HTMLElement) => container.querySelectorAll<HTMLElement>("[data-queued]").forEach((row, i) => vi.spyOn(row, "getBoundingClientRect").mockReturnValue(new DOMRect(0, i * 40, 300, 40)));
+
 function setUp(messages: QueuedMessage[], { editing, refuseMove = false, editable = true }: { editing?: string; refuseMove?: boolean; editable?: boolean } = {}) {
   const sent: ClientRequestBody[] = [];
   const daemon = testDaemon({
@@ -38,12 +49,16 @@ function setUp(messages: QueuedMessage[], { editing, refuseMove = false, editabl
   const order = () => [...container.querySelectorAll("[data-queued]")].map((element) => element.getAttribute("data-queued"));
   const openMenu = async (id: string) => {
     await click(row(id).querySelector('button[aria-label="Message actions"]'));
-    return [...document.body.querySelectorAll<HTMLElement>('[role="menuitem"], [role="menuitemradio"]')];
+    return openMenuItems();
   };
   return { sent, container, row, order, openMenu, rerender: (shown: QueuedMessage[]) => container.render(render(shown)) };
 }
 
-const isDisabled = (element: Element | null | undefined) => element?.getAttribute("aria-disabled") === "true" || (element as HTMLButtonElement | null | undefined)?.disabled === true;
+// A control that is not there is neither enabled nor disabled, so a missing one fails the case instead of reading as enabled.
+const isDisabled = (element: Element | null | undefined) => {
+  if (!element) throw new Error("the control being checked is not in the page");
+  return element.getAttribute("aria-disabled") === "true" || (element as HTMLButtonElement).disabled === true;
+};
 const itemNamed = (items: HTMLElement[], name: string) => items.find((item) => item.textContent?.includes(name));
 
 describe("a queued message's row", () => {
@@ -115,25 +130,139 @@ describe("a queued message's row", () => {
     expect(itemNamed(await openMenu("m1"), "Edit")).toBeUndefined();
   });
 
-  it("offers no drag handle for a single message", () => {
+  it("offers no drag handle for a single message, one being handed over included", () => {
     const { row } = setUp([first]);
     expect(row("m1").querySelector(".cursor-grab")).toBeNull();
+    const sending = setUp([queuedMessage({ id: "m9", text: "going", state: "sending" })]);
+    expect(sending.row("m9").querySelector(".cursor-grab")).toBeNull();
+    expect(sending.row("m9").firstElementChild!.firstElementChild!.querySelector("svg")).toBeNull();
   });
 });
 
 describe("a message being handed over", () => {
   const sending = queuedMessage({ id: "m1", text: "going", state: "sending" });
+  // The row's second line: the badges and marks under its text.
+  const detailLine = (row: HTMLElement) => row.querySelector(".flex-wrap");
+  // The row's handle: the first block of the row, drawn for every row when there is more than one message.
+  const handle = (row: HTMLElement) => row.firstElementChild!.firstElementChild!;
+  const withdraw = (row: HTMLElement) => row.querySelector('button[aria-label="Withdraw"]');
+  const sendNow = (row: HTMLElement) => row.querySelector<HTMLButtonElement>('button[aria-label="Send now"]');
+  const menuTrigger = (row: HTMLElement) => row.querySelector('button[aria-label="Message actions"]');
 
-  it("shows as sending, and can be neither sent again, edited nor given another mode", async () => {
+  it("shows its mode on the second line as a waiting message does, and no state badge", () => {
+    const { row } = setUp([queuedMessage({ id: "m1", text: "going", state: "sending", mode: "manual" }), second]);
+    expect(detailLine(row("m1"))!.textContent).toContain("Manual");
+    expect(detailLine(row("m2"))!.textContent).toContain("When idle");
+    expect(detailLine(row("m1"))!.textContent).not.toContain("Sending");
+    expect(row("m1").textContent).not.toContain("Sending");
+  });
+
+  it("shows what else the message carries beside its mode", () => {
+    const { row } = setUp([queuedMessage({ id: "m1", text: "a", state: "sending", command: true, files: ["/b.txt", "/c.txt"] }), second]);
+    const line = detailLine(row("m1"))!;
+    expect(line.textContent).toContain("When idle");
+    expect(line.textContent).toContain("Command");
+    expect(line.textContent).toContain("2 files");
+  });
+
+  it("shows Send now as busy, not disabled, and sends nothing when it is pressed", async () => {
+    const { row, sent } = setUp([sending, second]);
+    const button = sendNow(row("m1"));
+    expect(button).not.toBeNull();
+    expect(button!.getAttribute("aria-busy")).toBe("true");
+    expect(button!.disabled).toBe(false);
+    expect(button!.querySelector(".app-spinner")).not.toBeNull();
+    await click(button);
+    expect(sent).toEqual([]);
+    // A waiting message's is neither busy nor spinning, and sends.
+    expect(sendNow(row("m2"))!.getAttribute("aria-busy")).not.toBe("true");
+    expect(row("m2").querySelector(".app-spinner")).toBeNull();
+    await click(sendNow(row("m2")));
+    expect(sent).toEqual([{ type: "send_queued_message", session: "s", message: "m2" }]);
+  });
+
+  it("keeps the focus Send now holds when its message turns to sending", async () => {
+    const { row, rerender } = setUp([first, second]);
+    act(() => sendNow(row("m1"))!.focus());
+    expect(document.activeElement).toBe(sendNow(row("m1")));
+    rerender([queuedMessage({ id: "m1", text: "first", state: "sending" }), second]);
+    await act(async () => {});
+    expect(sendNow(row("m1"))!.getAttribute("aria-busy")).toBe("true");
+    // jsdom keeps focus on a control that turns disabled, so the button not being natively disabled is what stands for focus being kept in WebKit.
+    expect(sendNow(row("m1"))!.disabled).toBe(false);
+    expect(document.activeElement).toBe(sendNow(row("m1")));
+  });
+
+  it("keeps Withdraw enabled, and withdraws through it, which the daemon answers by whether it is too late", async () => {
+    const { row, sent } = setUp([sending, second]);
+    expect(isDisabled(withdraw(row("m1")))).toBe(false);
+    await click(withdraw(row("m1")));
+    expect(sent).toEqual([{ type: "withdraw_queued_message", session: "s", message: "m1" }]);
+  });
+
+  it("keeps the actions menu but disabled, so it cannot be opened", async () => {
     const { row, openMenu } = setUp([sending, second]);
-    expect(row("m1").textContent).toContain("Sending");
-    expect(isDisabled(row("m1").querySelector('button[aria-label="Send now"]'))).toBe(true);
-    const items = await openMenu("m1");
-    expect(isDisabled(itemNamed(items, "Edit"))).toBe(true);
-    expect(isDisabled(itemNamed(items, "When idle"))).toBe(true);
-    expect(isDisabled(itemNamed(items, "Manual"))).toBe(true);
-    // It can still be withdrawn, which the daemon answers by whether it is too late.
-    expect(isDisabled(row("m1").querySelector('button[aria-label="Withdraw"]'))).toBe(false);
+    expect(menuTrigger(row("m1"))).not.toBeNull();
+    expect(isDisabled(menuTrigger(row("m1")))).toBe(true);
+    await click(menuTrigger(row("m1")));
+    expect(openMenuItems()).toEqual([]);
+    expect(menuTrigger(row("m1"))!.getAttribute("aria-expanded")).not.toBe("true");
+    // A waiting message's menu opens the same way.
+    expect(isDisabled(menuTrigger(row("m2")))).toBe(false);
+    expect((await openMenu("m2")).length).toBeGreaterThan(0);
+  });
+
+  describe("its drag handle", () => {
+    it("is still drawn, but dimmed and not offered for grabbing", () => {
+      const { row } = setUp([sending, second]);
+      expect(handle(row("m1")).querySelector("svg")).not.toBeNull();
+      expect(handle(row("m1")).className).toContain("opacity-(--disabled-opacity)");
+      expect(handle(row("m1")).className).not.toContain("cursor-grab");
+      expect(handle(row("m2")).className).toContain("cursor-grab");
+      expect(handle(row("m2")).className).not.toContain("opacity-(--disabled-opacity)");
+    });
+
+    it("starts no drag and moves nothing when pressed and dragged", async () => {
+      const { container, row, sent, order } = setUp([sending, second, third]);
+      place(container);
+      await act(async () => pressHandle(handle(row("m1")), 20, 110));
+      expect(row("m1").hasAttribute("data-row-dragging")).toBe(false);
+      await act(async () => releaseHandle(110));
+      expect(sent).toEqual([]);
+      expect(order()).toEqual(["m1", "m2", "m3"]);
+    });
+
+    it("does start a drag from a waiting message's handle in the same gesture", async () => {
+      const { container, row } = setUp([sending, second, third]);
+      place(container);
+      await act(async () => pressHandle(handle(row("m2")), 60, 110));
+      expect(row("m2").hasAttribute("data-row-dragging")).toBe(true);
+      await act(async () => releaseHandle(110));
+    });
+  });
+
+  it("disables every entry of a menu that is open when its message turns to sending", async () => {
+    const { openMenu, rerender } = setUp([first, second, third]);
+    const items = await openMenu("m2");
+    for (const name of ["Edit", "When idle", "Manual", "Move earlier", "Move later"]) {
+      expect(isDisabled(itemNamed(items, name))).toBe(false);
+    }
+    rerender([first, queuedMessage({ id: "m2", text: "second", state: "sending" }), third]);
+    await act(async () => {});
+    const now = openMenuItems();
+    for (const name of ["Edit", "When idle", "Manual", "Move earlier", "Move later"]) {
+      expect(isDisabled(itemNamed(now, name))).toBe(true);
+    }
+  });
+
+  it("leaves a waiting message's row as it was, and lets it still be moved around the one being handed over", async () => {
+    const { row, openMenu } = setUp([sending, queuedMessage({ id: "m2", text: "second", mode: "manual" })]);
+    expect(detailLine(row("m2"))!.textContent).toContain("Manual");
+    expect(isDisabled(sendNow(row("m2")))).toBe(false);
+    expect(isDisabled(withdraw(row("m2")))).toBe(false);
+    const items = await openMenu("m2");
+    expect(itemNamed(items, "Edit")).toBeDefined();
+    expect(isDisabled(itemNamed(items, "Move earlier"))).toBe(false);
   });
 });
 
@@ -159,12 +288,10 @@ describe("dragging a message", () => {
   function drag(row: HTMLElement, from: number, to: number) {
     const handle = row.querySelector<HTMLElement>(".cursor-grab")!;
     return act(async () => {
-      handle.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, clientY: from, pointerType: "mouse" }));
-      document.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, clientY: to, pointerType: "mouse" }));
-      document.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, clientY: to, pointerType: "mouse" }));
+      pressHandle(handle, from, to);
+      releaseHandle(to);
     });
   }
-  const place = (container: HTMLElement) => container.querySelectorAll<HTMLElement>("[data-queued]").forEach((row, i) => vi.spyOn(row, "getBoundingClientRect").mockReturnValue(new DOMRect(0, i * 40, 300, 40)));
 
   it("shows the order dropped until the daemon's queue changes, then follows the daemon's", async () => {
     const { container, sent, order, row, rerender } = setUp([first, second, third]);
@@ -219,6 +346,14 @@ describe("a message leaving the list", () => {
     const { row, rerender } = setUp([first, second, third]);
     act(() => row("m2").querySelector<HTMLElement>('button[aria-label="Send now"]')!.focus());
     rerender([first, third]);
+    await act(async () => {});
+    expect(focused()).toEqual({ row: "m3", label: "Withdraw" });
+  });
+
+  it("lands on a message being handed over's Withdraw when it takes the place of the one that left", async () => {
+    const { row, rerender } = setUp([first, second, queuedMessage({ id: "m3", text: "going", state: "sending" })]);
+    act(() => row("m2").querySelector<HTMLElement>('button[aria-label="Withdraw"]')!.focus());
+    rerender([first, queuedMessage({ id: "m3", text: "going", state: "sending" })]);
     await act(async () => {});
     expect(focused()).toEqual({ row: "m3", label: "Withdraw" });
   });

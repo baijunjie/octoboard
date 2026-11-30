@@ -53,6 +53,7 @@ export function ActionMenu({
   onClosed,
   onOpened,
   filter,
+  disabled,
 }: {
   label: string;
   /** The entries, or a function that makes them when the menu opens. */
@@ -99,6 +100,10 @@ export function ActionMenu({
    * highlighted item: its entries take no `shortcut` letters (they are not run, and none is drawn or announced) and no
    * `commandShortcut` (focus is in the field, not the menu). */
   filter?: ActionMenuFilter;
+  /** Keeps the trigger from opening the menu, drawn disabled, for a menu none of whose entries can act now; it stays
+   * mounted in its place. A trigger disabled while it holds focus loses it in WebKit, so a caller that can disable it
+   * under focus hands focus on itself. It disables the trigger only: a `contextTargetRef` still opens the menu. */
+  disabled?: boolean;
 }): React.ReactElement {
   const t = useT();
   const host = useHost();
@@ -311,6 +316,7 @@ export function ActionMenu({
               ref={triggerRef}
               label={label}
               hidden={contextOnly}
+              disabled={disabled}
               focusOnPress={false}
               className={contextOnly ? "hidden" : ICON_TRIGGER_CLASS}
             >

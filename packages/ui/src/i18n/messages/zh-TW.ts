@@ -3877,7 +3877,6 @@ export const zhTW: Translation<"other"> = {
   "queue.actions": "訊息動作",
   "queue.moveEarlier": "前移",
   "queue.moveLater": "後移",
-  "queue.sending": "傳送中",
   "queue.command": "指令",
   "queue.attachments": { other: "{count} 個檔案" },
   "queue.notDelivered": "未送達",

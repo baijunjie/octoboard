@@ -3697,7 +3697,6 @@ export const id: Translation<"other"> = {
   "queue.actions": "Tindakan pesan",
   "queue.moveEarlier": "Pindahkan ke atas",
   "queue.moveLater": "Pindahkan ke bawah",
-  "queue.sending": "Mengirim",
   "queue.command": "Perintah",
   "queue.attachments": { other: "{count} file" },
   "queue.notDelivered": "Tidak terkirim",

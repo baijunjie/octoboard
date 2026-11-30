@@ -1628,3 +1628,48 @@ describe("onOpened", () => {
     expect(stale).not.toHaveBeenCalled();
   });
 });
+
+describe("disabled", () => {
+  const entries: ActionMenuEntry[] = [{ label: "Rename", icon: Trash2, onClick: () => {} }];
+
+  it("draws the trigger disabled, in place, and does not open the menu from a press, taking no focus for a key", async () => {
+    const { trigger } = mount({ items: entries, disabled: true });
+    expect(trigger.disabled).toBe(true);
+    await openBy(trigger, "pointer");
+    expect(trigger.getAttribute("aria-expanded")).not.toBe("true");
+    expect(document.querySelector("[role=menu]")).toBeNull();
+    // A disabled button takes no focus, so no key can reach it.
+    act(() => trigger.focus());
+    expect(document.activeElement).not.toBe(trigger);
+  });
+
+  it("leaves the trigger enabled and opening where it is omitted or false", async () => {
+    const { trigger, rerender } = mount({ items: entries });
+    expect(trigger.disabled).toBe(false);
+    rerender({ disabled: false });
+    expect(trigger.disabled).toBe(false);
+    await openBy(trigger, "pointer");
+    expect(trigger.getAttribute("aria-expanded")).toBe("true");
+    expect(document.querySelector("[role=menu]")).not.toBeNull();
+  });
+
+  it("opens again once it is lifted", async () => {
+    const { trigger, rerender } = mount({ items: entries, disabled: true });
+    rerender({ disabled: false });
+    expect(trigger.disabled).toBe(false);
+    await openBy(trigger, "pointer");
+    expect(document.querySelector("[role=menu]")).not.toBeNull();
+  });
+
+  it("disables only the trigger: a right-click on the context target still opens the menu", async () => {
+    const target = document.body.appendChild(document.createElement("div"));
+    onTestFinished(() => target.remove());
+    const { trigger } = mount({ items: entries, disabled: true, contextTargetRef: { current: target } });
+    expect(trigger.disabled).toBe(true);
+    await act(async () => {
+      target.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 30, clientY: 40 }));
+    });
+    runOutTimers();
+    expect(document.querySelector("[role=menu]")).not.toBeNull();
+  });
+});
