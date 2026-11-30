@@ -245,6 +245,8 @@ it("keeps a saved file script's arguments, which the field cannot hold, while th
   expect(scriptOf({ ...fields, scriptPath: "/usr/bin/false" }, undefined, script)).toMatchObject({ source: { args: script.source.args } });
   // Once the field itself is edited it is read by its own rules: one argument per line, blank lines skipped.
   expect(scriptOf({ ...fields, scriptArgs: `${fields.scriptArgs}\n--more` }, undefined, script)).toMatchObject({ source: { args: ["first", "second", "--flag", "--more"] } });
+  // Edited and set back to what was shown, it stands for the saved arguments again.
+  expect(scriptOf({ ...fields, scriptArgs: `${fields.scriptArgs}\n--more`.slice(0, fields.scriptArgs.length) }, undefined, script)).toEqual(script);
   // With no saved script to keep, the field is read the same way.
   expect(scriptOf(fields)).toMatchObject({ source: { args: ["first", "second", "--flag"] } });
 });

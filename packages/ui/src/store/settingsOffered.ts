@@ -1,4 +1,4 @@
-import type { ScheduledTask, Settings } from "../protocol";
+import type { Settings } from "../protocol";
 import { DEFAULT_SETTINGS } from "./defaultSettings";
 import type { State } from "./state";
 
@@ -26,11 +26,10 @@ export function offersScriptStep(state: Pick<State, "unsentSettings">): boolean 
   return offersSetting(state, "notify_scheduled_task_condition_not_met");
 }
 
-/** Whether the daemon has the catch-up window, which it says by sending `catch_up_hours` on its tasks: `task`'s where
- * one is asked about, else any listed task's; with none listed it is not offered. A daemon released before it made up
- * any missed run up to a day old, and drops a window sent to it. */
-export function offersCatchUp(task: ScheduledTask | undefined, tasks: Iterable<ScheduledTask> | undefined): boolean {
-  if (task) return "catch_up_hours" in task;
-  for (const one of tasks ?? []) if ("catch_up_hours" in one) return true;
-  return false;
+/** Whether the daemon has the catch-up window, which it says as it says it has the script step
+ * (`notify_scheduled_task_condition_not_met`): both came after desktop-v0.1.0-beta.9 and ship together in the next
+ * release, so no released daemon has one without the other (an unreleased build between them is not covered). A daemon
+ * without the window makes up any missed run up to a day old, and drops a window sent to it. */
+export function offersCatchUp(state: Pick<State, "unsentSettings">): boolean {
+  return offersSetting(state, "notify_scheduled_task_condition_not_met");
 }

@@ -26,9 +26,10 @@ export function NotificationsSection(): React.ReactElement {
   const t = useT();
   const { notifications, host } = usePlatform();
   const { status, request } = useNotificationPermission();
-  useSectionRefocus([status]);
   const sessionsOffered = useDaemonStore((s) => offersSetting(s, "notify_session_waiting"));
   const scheduledTasksOffered = useDaemonStore((s) => SCHEDULED_TASK_SWITCHES.some((field) => offersSetting(s, field)));
+  // A group leaves when the daemon turns out not to send its switches.
+  useSectionRefocus([status, sessionsOffered, scheduledTasksOffered]);
 
   // A promise chain rather than `try`/`catch`, which the React Compiler leaves a function with uncompiled; started inside
   // it so a synchronous throw from the platform reaches the same `catch`.

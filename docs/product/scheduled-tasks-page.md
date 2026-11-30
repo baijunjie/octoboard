@@ -208,8 +208,8 @@ they stay in view while the form scrolls.
   without the blanks around it, and **Arguments**, a multi-line monospace field reading No arguments while empty and
   taking one argument to a line: blank lines, those of only whitespace included, are skipped, and every other line is
   an argument as written, its spaces included. Saved arguments the field cannot hold as they are (one with a line
-  break, or a blank one, which only a session's tool saves) are shown one to a line and kept exactly as saved until
-  Arguments itself is edited, so a change to another part of the script does not rewrite them. File path shows a saved path as the window writes the daemon host's
+  break, or a blank one, which only a session's tool saves) are shown one to a line and kept exactly as saved while
+  Arguments reads as they were shown, so a change to another part of the script does not rewrite them. File path shows a saved path as the window writes the daemon host's
   paths, with the home directory as `~` where those are written so (see "How paths are shown" in
   `docs/product/settings.md`), but only where saving what it shows would give the stored path back, so a path stored
   with a literal `~` is shown as stored; a leading `~` typed in it is saved as the daemon host's home directory, where
@@ -234,7 +234,7 @@ they stay in view while the form scrolls.
   hours, 12 hours, 24 hours, 3 days and 7 days, saying that a run missed while the application was not running or the
   computer was asleep is made up once if it was due within that time (see "Running a task" in
   `docs/product/scheduled-tasks.md`); it is not shown for Manual only, nor for a schedule of a kind the window does not
-  know, nor to a daemon that does not send the window on its tasks. Then **Enabled**, a switch, saying the task runs on its schedule, or will once turned on.
+  know, nor, as the Script group is not, to a daemon that does not have it. Then **Enabled**, a switch, saying the task runs on its schedule, or will once turned on.
 
 **Report to** defaults to direct reporting to the user and lists the console's console sessions that are neither archived
 nor still starting, each with its colour. A saved console session outside that list remains visible while selected, and

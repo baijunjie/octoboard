@@ -80,6 +80,7 @@ and changes them through the settings tools (see "Application settings: `get_set
 `docs/product/settings-in-a-configuration.md`). Each is found by a settings search as any row is (see
 `docs/product/searching-settings.md`).
 
-Both groups are shown on every client, one with no notifications at all included, whatever the System notifications
-row says: a switch only chooses what is announced, and a notification the system or the browser does not allow is
+Both groups are shown on every client connected to a daemon that has the switches (see "A version mismatch" in
+`docs/product/remote-daemons.md`), one with no notifications at all included, whatever the System notifications row
+says: a switch only chooses what is announced, and a notification the system or the browser does not allow is
 still not shown.

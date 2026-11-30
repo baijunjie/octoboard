@@ -2108,66 +2108,61 @@ it("hides the catch-up window for a manual-only task, and for a schedule of a ki
   expect(labelsOf(other.container)).not.toContain("Catch up missed runs");
 });
 
-/** `task` as a daemon released before the catch-up window sends it: with no `catch_up_hours`. */
-function withoutCatchUp(task: ScheduledTask): ScheduledTask {
-  const { catch_up_hours: _none, ...rest } = task;
-  return rest as ScheduledTask;
-}
-
-it("offers no catch-up window for a task from a daemon that sends none, and opens it clean", async () => {
-  held = [withoutCatchUp(REPORT)];
+it("opens a task that carries no catch-up window clean, with it off", async () => {
+  const { catch_up_hours: _none, ...older } = REPORT;
+  held = [older as ScheduledTask];
   const { container } = await mount();
-  expect(labelsOf(container)).not.toContain("Catch up missed runs");
+  expect(withoutIsolates(pickerNamed("Catch up missed runs").textContent)).toContain("Off");
   expect(isDisabled(saveButton(container))).toBe(true);
-  type(prompt(container), "Summarise last week");
-  await press(saveButton(container));
-  expect(lastSent("update_scheduled_task")).toEqual({ type: "update_scheduled_task", task: REPORT.id, prompt: "Summarise last week" });
 });
 
-it("offers a new task the catch-up window only where a listed task carries one", async () => {
-  held = [withoutCatchUp(REPORT)];
-  const older = await mount();
-  await press(named(sidebar(older.container), "New scheduled task"));
-  expect(labelsOf(older.container)).not.toContain("Catch up missed runs");
-  type(prompt(older.container), "Tidy the backlog");
-  await press(buttonNamed(page(older.container)!, "Save"));
-  expect(lastSent("create_scheduled_task")).not.toHaveProperty("catch_up_hours");
-
-  // With no task listed nothing tells that the daemon has it.
-  held = [];
-  const none = await mount();
-  await press(named(sidebar(none.container), "New scheduled task"));
-  expect(labelsOf(none.container)).not.toContain("Catch up missed runs");
-
-  held = [withoutCatchUp(REPORT), taskOf("t-newer")];
-  const newer = await mount();
-  await press(named(sidebar(newer.container), "New scheduled task"));
-  expect(labelsOf(newer.container)).toContain("Catch up missed runs");
-});
-
-const SCRIPT_STEP_UNSENT: (keyof Settings)[] = ["notify_session_waiting", "notify_scheduled_task_failed", "notify_scheduled_task_condition_not_met", "notify_scheduled_task_started"];
-
-it("offers neither the Script group nor automatic archiving against a daemon that does not send the script step's notification switch", async () => {
-  unsentSettings = SCRIPT_STEP_UNSENT;
+it("offers neither the Script group, automatic archiving nor the catch-up window against a daemon that does not send the script step's notification switch", async () => {
+  unsentSettings = ["notify_scheduled_task_condition_not_met"];
   const { container } = await mount();
-  const offered = () => ({ script: pickerNamed("Source") !== undefined, archive: page(container)!.textContent!.includes("Archive sessions automatically") });
-  expect(offered()).toEqual({ script: false, archive: false });
+  const offered = () => ({
+    script: pickerNamed("Source") !== undefined,
+    archive: page(container)!.textContent!.includes("Archive sessions automatically"),
+    catchUp: labelsOf(container).includes("Catch up missed runs"),
+  });
+  expect(offered()).toEqual({ script: false, archive: false, catchUp: false });
   expect(isDisabled(saveButton(container))).toBe(true);
   await press(named(sidebar(container), "New scheduled task"));
-  expect(offered()).toEqual({ script: false, archive: false });
+  expect(offered()).toEqual({ script: false, archive: false, catchUp: false });
   type(prompt(container), "Tidy the backlog");
   await press(buttonNamed(page(container)!, "Save"));
   const created = lastSent("create_scheduled_task");
   expect(created).toMatchObject({ prompt: "Tidy the backlog" });
   expect(created).not.toHaveProperty("script");
   expect(created).not.toHaveProperty("auto_archive");
+  expect(created).not.toHaveProperty("catch_up_hours");
 });
 
-it("offers the Script group and automatic archiving against a daemon that sends the script step's notification switch", async () => {
+it.each([
+  ["the Script group", (container: HTMLElement) => fieldNamed(container, "File path")],
+  ["Archive sessions automatically", (container: HTMLElement) => page(container)!.querySelector<HTMLElement>("[data-task-offered=archive] input")!],
+  ["Catch up missed runs", () => pickerNamed("Catch up missed runs")],
+] as const)("hands focus in %s to the Name field when settings without the script step arrive", async (_control, focused) => {
+  held = [{ ...REPORT, script: FILE_SCRIPT }];
+  const { container, daemon } = await mount();
+  act(() => focused(container).focus());
+  expect(document.activeElement).toBe(focused(container));
+  await act(async () => daemon.store.setState({ unsentSettings: ["notify_scheduled_task_condition_not_met"] }));
+  expect(document.activeElement).toBe(nameField(container));
+});
+
+it("offers a new task the catch-up window from the daemon's settings, with no task listed", async () => {
+  held = [];
+  const { container } = await mount();
+  await press(named(sidebar(container), "New scheduled task"));
+  expect(labelsOf(container)).toContain("Catch up missed runs");
+});
+
+it("offers the Script group, automatic archiving and the catch-up window against a daemon that sends the script step's notification switch", async () => {
   unsentSettings = ["notify_scheduled_task_started"];
   const { container } = await mount();
   expect(pickerNamed("Source")).toBeDefined();
   expect(page(container)!.textContent).toContain("Archive sessions automatically");
+  expect(labelsOf(container)).toContain("Catch up missed runs");
 });
 
 it("shows no value for a script condition or source kind this client does not know, keeps the condition in a save until one is picked, and never sends an unknown source", async () => {

@@ -5,7 +5,7 @@ import { accountOf, markdownContent, pageOf, sessionOf } from "../fixtures/build
 import { DEFAULT_SETTINGS } from "./defaultSettings";
 import { offersCatchUp, offersScriptStep, offersSetting } from "./settingsOffered";
 import { BRIEF_RECONNECT, ENDLESS_RECONNECT, type ConnectionState, type ReconnectPolicy } from "../daemon-client";
-import type { Event, Project, ProviderInfo, ScheduledTask, ShellTerminal } from "../protocol";
+import type { Event, Project, ProviderInfo, ShellTerminal } from "../protocol";
 import { TEST_PROVIDERS } from "../test/testProviders";
 import { accountQuotaOf } from "../accounts/accountQuotaOf";
 import { createDaemon, dismissAccountLogin, setAccountSwitchesQueued, trackAccountLogin, trackAgentCliUpdate, trackPagesListing } from ".";
@@ -660,27 +660,30 @@ it("completes the settings a daemon of the same generation sends from their defa
 it("holds which settings the daemon left out, so their controls are not offered, until it sends them", () => {
   const daemon = createDaemon({ origin: "http://localhost:1234", key: "k" });
   expect(daemon.store.getState().unsentSettings).toEqual([]);
-  const { notify_session_waiting: _a, notify_scheduled_task_failed: _b, notify_scheduled_task_condition_not_met: _c, notify_scheduled_task_started: _d, ...older } = DEFAULT_SETTINGS;
+  const { notify_scheduled_task_condition_not_met: _gone, ...older } = DEFAULT_SETTINGS;
   client.onEvents!([{ type: "settings_updated", settings: older as typeof DEFAULT_SETTINGS }]);
   const state = daemon.store.getState();
-  expect(state.unsentSettings).toEqual(["notify_session_waiting", "notify_scheduled_task_failed", "notify_scheduled_task_condition_not_met", "notify_scheduled_task_started"]);
-  expect([offersSetting(state, "notify_session_waiting"), offersSetting(state, "keep_awake"), offersScriptStep(state)]).toEqual([false, true, false]);
+  expect(state.unsentSettings).toEqual(["notify_scheduled_task_condition_not_met"]);
+  expect([offersSetting(state, "notify_scheduled_task_condition_not_met"), offersSetting(state, "notify_session_waiting"), offersScriptStep(state), offersCatchUp(state)]).toEqual([false, true, false, false]);
   // The same settings again leave the state as it was.
   client.onEvents!([{ type: "settings_updated", settings: structuredClone(older) as typeof DEFAULT_SETTINGS }]);
   expect(daemon.store.getState()).toBe(state);
   client.onEvents!([{ type: "settings_updated", settings: DEFAULT_SETTINGS }]);
   expect(daemon.store.getState().unsentSettings).toEqual([]);
-  expect(offersScriptStep(daemon.store.getState())).toBe(true);
+  expect([offersScriptStep(daemon.store.getState()), offersCatchUp(daemon.store.getState())]).toEqual([true, true]);
 });
 
-it("tells the catch-up window offered by the task asked about, else by any listed task carrying one, and not with none listed", () => {
-  const task = (id: string, catchUp: boolean) => ({ id, ...(catchUp && { catch_up_hours: 0 }) }) as unknown as ScheduledTask;
-  expect(offersCatchUp(task("a", true), [task("b", false)])).toBe(true);
-  expect(offersCatchUp(task("a", false), [task("b", true)])).toBe(false);
-  expect(offersCatchUp(undefined, [task("a", false), task("b", true)])).toBe(true);
-  expect(offersCatchUp(undefined, [task("a", false)])).toBe(false);
-  expect(offersCatchUp(undefined, [])).toBe(false);
-  expect(offersCatchUp(undefined, undefined)).toBe(false);
+it("takes which settings the daemon left out from each snapshot, a later full one clearing them", () => {
+  const daemon = createDaemon({ origin: "http://localhost:1234", key: "k" });
+  const snapshot = (settings: Partial<typeof DEFAULT_SETTINGS>) => ({
+    type: "snapshot", hosts: [], consoles: [], projects: [], sessions: [], trusted_directories: [], settings, git_statuses: [], providers: TEST_PROVIDERS,
+    agent_availability: [], account_quotas: [], account_logins: [], account_sharing: [], agent_cli_statuses: [], home_dir: null, host: { os: "macos", path_style: "unix", file_links: true, trash: "trash", settings: "system_settings", keep_awake: false }, keep_awake_held: false, shell_terminals: [],
+  } as unknown as Event);
+  const { notify_session_waiting: _a, notify_scheduled_task_condition_not_met: _b, ...older } = DEFAULT_SETTINGS;
+  client.onEvents!([snapshot(older)]);
+  expect(daemon.store.getState().unsentSettings).toEqual(["notify_session_waiting", "notify_scheduled_task_condition_not_met"]);
+  client.onEvents!([snapshot(DEFAULT_SETTINGS)]);
+  expect(daemon.store.getState().unsentSettings).toEqual([]);
 });
 
 it("holds the providers a snapshot serves, empty before one arrives, and keeps the same array when a later snapshot repeats them", () => {

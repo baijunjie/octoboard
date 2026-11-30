@@ -205,10 +205,9 @@ drops a request field added after it without a word, so a control whose field it
 it does not send is not shown in Settings nor found by its search, and the window behaves as the daemons released
 before it did, by that setting's default. Against a daemon that sends none of the notification switches, Settings'
 Notifications section shows neither its Sessions nor its Scheduled tasks group, while a waiting session still notifies
-and a failed run still does. The scheduled task form offers the **Script** group and **Archive sessions automatically**
-only to a daemon that sends **Notify when a script's condition is not met** (`notify_scheduled_task_condition_not_met`),
-which came with them, and **Catch up missed runs** only where the daemon sends the window on its tasks: on the task
-being edited, or, for a new task, on any task it lists (with none listed, it is not offered). A daemon without the
+and a failed run still does. The scheduled task form offers the **Script** group, **Archive sessions automatically** and
+**Catch up missed runs** only to a daemon that sends **Notify when a script's condition is not met**
+(`notify_scheduled_task_condition_not_met`), which was released together with them. A daemon without the catch-up
 window makes up any missed run up to 24 hours old.
 
 ## Opening a remote daemon in the browser

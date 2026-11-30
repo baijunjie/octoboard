@@ -176,7 +176,7 @@ export function useTaskDraft({ task, consoleId, consoles, projects, onSave }: {
   // A daemon of the same generation released before the script step, automatic archiving or the catch-up window would
   // drop them from a save, so the form offers none of them to it.
   const scriptStepOffered = useDaemonStore(offersScriptStep);
-  const catchUpOffered = useDaemonStore((s) => offersCatchUp(task, s.scheduledTasks?.values()));
+  const catchUpOffered = useDaemonStore(offersCatchUp);
 
   const change = (patch: Partial<TaskFields>) => {
     apply({ type: "edit", patch });

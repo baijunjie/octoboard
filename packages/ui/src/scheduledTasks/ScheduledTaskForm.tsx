@@ -2,6 +2,7 @@ import React, { useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 
 import { FormCard } from "../components/card/FormCard";
+import { useHandoffAfterRemoval } from "../components/focus/HandoffOnUnmount";
 import { useFocusLeavingWhenDisabled } from "../components/dialog/dialogHooks";
 import { DateTimeInput } from "../components/form/DateTimeInput";
 import { LabelledGroup } from "../components/form/LabelledGroup";
@@ -77,6 +78,9 @@ export function ScheduledTaskForm({ draft, consoles, projects, actionBar, onCanc
   });
   useFocusLeavingWhenDisabled(saveRef, !dirty, nameRef, () => nameRef.current);
   useFocusLeavingWhenDisabled(revertRef, !dirty || busy, nameRef, () => nameRef.current);
+  // What the daemon turns out not to have (its settings arrive after the form opened) leaves the form: focus inside it
+  // goes to the Name field, which always stays.
+  const handoffFrom = useHandoffAfterRemoval(() => nameRef.current);
 
   const consoleOptions = consoles.map((one) => ({ value: one.id, label: one.name }));
   const projectOptions = [
@@ -165,13 +169,14 @@ export function ScheduledTaskForm({ draft, consoles, projects, actionBar, onCanc
         />
         <LaunchSettingsFields {...launchPickers.settings} isDisabled={launchPickers.gone} note={t(projectTask ? "dialog.session.launchInheritanceNote" : "dialog.consoleSession.launchInheritanceNote")} />
         {/* The row's own padding is the card's. */}
-        {draft.scriptStepOffered && <div className="-my-4">
+        {draft.scriptStepOffered && <>{handoffFrom("[data-task-offered=archive]")}<div className="-my-4" data-task-offered="archive">
           <SettingRow label={t("scheduledTasks.form.autoArchive")} description={t(fields.autoArchive ? "scheduledTasks.form.autoArchive.descriptionOn" : "scheduledTasks.form.autoArchive.descriptionOff")} compact>
             <Switch label={t("scheduledTasks.form.autoArchive")} selected={fields.autoArchive} onSelectedChange={(autoArchive) => change({ autoArchive })} />
           </SettingRow>
-        </div>}
+        </div></>}
       </FormCard>
-      {draft.scriptStepOffered && <FormCard title={t("scheduledTasks.form.section.script")}>
+      {/* Kept in a box of no layout of its own, so that focus inside it is handed on when it leaves. */}
+      {draft.scriptStepOffered && <>{handoffFrom("[data-task-offered=script]")}<div className="contents" data-task-offered="script"><FormCard title={t("scheduledTasks.form.section.script")}>
         {/* A source of a kind this client does not know shows no value, as a schedule of an unknown kind does. */}
         <OptionSelect<ScriptKind | "">
           label={t("scheduledTasks.form.script")}
@@ -251,7 +256,7 @@ export function ScheduledTaskForm({ draft, consoles, projects, actionBar, onCanc
             </div>
           </>
         )}
-      </FormCard>}
+      </FormCard></div></>}
       <FormCard title={t("scheduledTasks.form.section.schedule")}>
         {/* The kind and its time in one row where the card is wide enough, and stacked where it is not, as the remote
             device form's address is. Every kind keeps the same two tracks: what a weekly, monthly or yearly schedule adds goes
@@ -374,13 +379,18 @@ export function ScheduledTaskForm({ draft, consoles, projects, actionBar, onCanc
         {/* A manual-only task has no occurrence to miss, a kind this client does not know has no field, and a daemon
             without the window would drop it. */}
         {draft.catchUpOffered && fields.kind !== undefined && fields.kind !== "manual" && (
-          <OptionSelect<string>
-            label={t("scheduledTasks.form.catchUp")}
-            options={catchUpOptions}
-            value={String(fields.catchUpHours)}
-            onChange={(hours) => change({ catchUpHours: Number(hours) })}
-            description={t("scheduledTasks.form.catchUp.description")}
-          />
+          <>
+            {handoffFrom("[data-task-offered=catch-up]")}
+            <div className="contents" data-task-offered="catch-up">
+              <OptionSelect<string>
+                label={t("scheduledTasks.form.catchUp")}
+                options={catchUpOptions}
+                value={String(fields.catchUpHours)}
+                onChange={(hours) => change({ catchUpHours: Number(hours) })}
+                description={t("scheduledTasks.form.catchUp.description")}
+              />
+            </div>
+          </>
         )}
         {/* The row's own padding is the card's. */}
         <div className="-my-4">
