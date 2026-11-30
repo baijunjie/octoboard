@@ -313,7 +313,7 @@
         "windows",
         "unavailable"
       ],
-      "description": "The plan quota of one account as the agent's own CLI last reported it. For a provider that\ndeclares no quota window (`QuotaWindowNaming::kinds` empty) it is instead a reading of the\naccount's sign-in: no plan, no windows, the email when signed in, and the not-signed-in state\nin `unavailable` when signed out. Runtime state of the daemon: never stored and never part of\nan exported configuration."
+      "description": "The plan quota of one account as last read: as the agent's own CLI reported it, or, for OpenCode\nGo alone, from the vendor's usage endpoint. For a provider that\ndeclares no quota window (`QuotaWindowNaming::kinds` empty) it is instead a reading of the\naccount's sign-in: no plan, no windows, the email when signed in, and the not-signed-in state\nin `unavailable` when signed out. Runtime state of the daemon: never stored and never part of\nan exported configuration."
     },
     "AccountSharing": {
       "type": "object",
@@ -699,6 +699,14 @@
         "description": {
           "type": "string",
           "description": "What the task is, as the agent describes it, absent when it gave none."
+        },
+        "command": {
+          "type": "string",
+          "description": "The command line the task runs, absent when the agent gave none (a subagent, a passive\nwatcher). What a service task is found among the agent's processes by."
+        },
+        "standing": {
+          "type": "boolean",
+          "description": "The task runs on with nobody waiting on its end: a service listening on a port, or a\npassive watcher. It is not work the session is held on, so a client does not show the\nsession as at work for it, though it stays listed."
         }
       },
       "required": [
@@ -3580,6 +3588,10 @@
           "type": "boolean",
           "description": "Whether the session composer is on (the message editor below a session's terminal), carried\nlike `run_in_background`: the client holds it, the daemon builds none and passes it through\nan import's reply as it came, and only a client that has the composer applies it."
         },
+        "composer_send_key": {
+          "type": "string",
+          "description": "The key that sends a message from the session composer (`enter` or `primary_enter`, the\nlatter ⌘ Enter on a Mac and Ctrl Enter elsewhere), carried like `session_composer`: the client\nholds it, the daemon passes it through as it came, and a value the importing client does not\nknow is ignored."
+        },
         "keep_awake": {
           "type": "boolean",
           "description": "Whether the daemon holds its host awake (Prevent sleep, see `Settings.keep_awake`). The\ndaemon builds it when the General section is exported and applies it from an import,\nwhether or not this host can hold: the value is stored either way."
@@ -5472,7 +5484,7 @@
                 "string",
                 "null"
               ],
-              "description": "The IANA name of the time zone schedules are read in, the daemon machine's own local\nzone (`Europe/Berlin`), as it is when the list is sent; null when that zone has no IANA\nname (one given as a POSIX rule). A daily, weekdays, weekly or monthly schedule's time of\nday is a wall-clock time in this zone."
+              "description": "The IANA name of the time zone schedules are read in, the daemon machine's own local\nzone (`Europe/Berlin`), as it is when the list is sent; null when that zone has no IANA\nname (one given as a POSIX rule). A daily, weekdays, weekly, monthly or yearly schedule's time of\nday is a wall-clock time in this zone."
             },
             "type": {
               "type": "string",
@@ -5591,7 +5603,7 @@
             "type",
             "run"
           ],
-          "description": "A run of a scheduled task was recorded, started or failed. The task's own\n`scheduled_task_upserted`, with its new `last_run_at`, is sent with it. A client raises the\nsystem notification of a failed run from this."
+          "description": "A run of a scheduled task was recorded: started, failed, or its script's condition not met.\nThe task's own `scheduled_task_upserted`, with its new `last_run_at`, is sent with it. A\nclient raises the system notification of the run's outcome from this, where the outcome's\nnotification setting is on."
         },
         {
           "type": "object",
@@ -8610,7 +8622,8 @@
     "LoginAnswerKind": {
       "type": "string",
       "enum": [
-        "secret_text"
+        "secret_text",
+        "choice"
       ],
       "description": "The input a login question asks the user for."
     },
@@ -8656,8 +8669,15 @@
           "description": "The question in English, for the log; not for display."
         },
         "answer_kind": {
-          "description": "When present, the question takes masked text. The default is a yes/no question.",
+          "description": "When present, the question takes masked text or one of `options`. The default is a yes/no\nquestion.",
           "$ref": "#/$defs/LoginAnswerKind"
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The choices of a `choice` question, in the provider's own vocabulary and in the order to\noffer them."
         }
       },
       "required": [
@@ -9438,12 +9458,19 @@
           "format": "uint",
           "minimum": 0,
           "description": "How many trees, at least one."
+        },
+        "memory_bytes": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "description": "The resident memory of every process in those trees, summed."
         }
       },
       "required": [
-        "trees"
+        "trees",
+        "memory_bytes"
       ],
-      "description": "How many trees there are under one project, or for one console session, in the count of\nevery project's and console session's trees. It names a project or a console session, never\nboth."
+      "description": "How many trees there are under one project, or for one console session, and the memory their\nprocesses use, in the count of every project's and console session's trees. It names a project\nor a console session, never both."
     },
     "ProcessTree": {
       "type": "object",
@@ -10164,7 +10191,7 @@
             "string",
             "null"
           ],
-          "description": "The model's display name for `weekly_model`; absent for the other kinds."
+          "description": "The model's or plan's display name for `weekly_model`, `session_model` and `monthly_model`;\nabsent for the other kinds."
         },
         "used_percent": {
           "type": "number",
@@ -10219,9 +10246,19 @@
           "type": "string",
           "const": "credit_period",
           "description": "A pool of credits over a billing period."
+        },
+        {
+          "type": "string",
+          "const": "session_model",
+          "description": "The five-hour window of one model, named by `label`."
+        },
+        {
+          "type": "string",
+          "const": "monthly_model",
+          "description": "A monthly window of one model, named by `label`."
         }
       ],
-      "description": "The kind of a quota window. Not every provider has every kind: Claude Code has `session`,\n`weekly` and `weekly_model`, Codex `session` and `weekly`, Grok Build `credit_period`."
+      "description": "The kind of a quota window. Not every provider has every kind: a provider's descriptor declares\nthe ones it reports (`QuotaWindowNaming::kinds`)."
     },
     "QuotaWindowNaming": {
       "type": "object",
@@ -10663,6 +10700,37 @@
         {
           "type": "object",
           "properties": {
+            "month": {
+              "type": "integer",
+              "format": "uint8",
+              "minimum": 0,
+              "maximum": 255
+            },
+            "day": {
+              "type": "integer",
+              "format": "uint8",
+              "minimum": 0,
+              "maximum": 255
+            },
+            "time": {
+              "$ref": "#/$defs/TimeOfDay"
+            },
+            "kind": {
+              "type": "string",
+              "const": "yearly"
+            }
+          },
+          "required": [
+            "kind",
+            "month",
+            "day",
+            "time"
+          ],
+          "description": "On day `day` (1 to 31) of month `month` (1 to 12) every year, at `time`. A day the month\nnever has is refused; 29 February runs on 28 February in a year that has no 29th."
+        },
+        {
+          "type": "object",
+          "properties": {
             "kind": {
               "type": "string",
               "const": "manual"
@@ -10687,6 +10755,10 @@
             "started_independent": {
               "type": "boolean"
             },
+            "script": {
+              "description": "What the task's script came to; left out for a task without one.",
+              "$ref": "#/$defs/ScriptOutcome"
+            },
             "kind": {
               "type": "string",
               "const": "started"
@@ -10697,7 +10769,24 @@
             "session",
             "started_independent"
           ],
-          "description": "The session `session` was started and handed the prompt. `started_independent` is true\nwhen the task names a console session to report to that could not take sessions by then\n(archived, deleted or still starting), so the session was started reporting to none."
+          "description": "The session `session` was started and handed the prompt (and the script's result, for a\ntask with a script). `started_independent` is true when the task names a console session\nto report to that could not take sessions by then (archived, deleted or still starting),\nso the session was started reporting to none."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "script": {
+              "$ref": "#/$defs/ScriptOutcome"
+            },
+            "kind": {
+              "type": "string",
+              "const": "condition_not_met"
+            }
+          },
+          "required": [
+            "kind",
+            "script"
+          ],
+          "description": "The task's script ended and its condition did not hold, so no session was started. Not a\nfailure."
         },
         {
           "type": "object",
@@ -10714,6 +10803,10 @@
             "message": {
               "type": "string"
             },
+            "script": {
+              "description": "What the task's script came to, where it was executed; left out for a task without one\nand for a run that failed before the script was executed.",
+              "$ref": "#/$defs/ScriptOutcome"
+            },
             "kind": {
               "type": "string",
               "const": "failed"
@@ -10725,7 +10818,7 @@
             "params",
             "message"
           ],
-          "description": "No session was started: the refusal or launch failure, as an `error` reply would carry it\n(`code`, `params`, and `message`, its English account with the raw detail)."
+          "description": "No session was started: the refusal or launch failure, as an `error` reply would carry it\n(`code`, `params`, and `message`, its English account with the raw detail). A script that\ntimed out or could not start fails the run with `script_timed_out` or\n`script_could_not_start`."
         }
       ],
       "description": "What came of a run."
@@ -10771,7 +10864,7 @@
         },
         "prompt": {
           "type": "string",
-          "description": "The opening task the started session is handed; never blank."
+          "description": "The opening task the started session is handed; never blank, except for a task whose\nscript's condition is [`ScriptCondition::Never`], which starts no session."
         },
         "schedule": {
           "$ref": "#/$defs/Schedule"
@@ -10779,6 +10872,31 @@
         "enabled": {
           "type": "boolean",
           "description": "A disabled task does not run on its schedule."
+        },
+        "auto_archive": {
+          "type": "boolean",
+          "description": "Whether the session a run starts is archived once its first turn ends while it is not\nwaiting on the user. Read at each run; a session that reports to a console session is left\nto that session's own archiving on its `done` report, so this does nothing for it."
+        },
+        "catch_up_hours": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "description": "How old a missed occurrence may be, in hours, and still be made up by one catch-up run;\none of [`CATCH_UP_HOURS`], 0 for a task that makes none up. Read at each pass of the\nscheduler."
+        },
+        "script": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ScheduledTaskScript"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What each run executes first, and by what of its result the run starts the session; null\nfor a task whose runs start the session at once."
+        },
+        "script_running": {
+          "type": "boolean",
+          "description": "Whether a run's script is executing now. Not stored: the daemon's own knowledge, true from\nthe moment a run starts its script until it ends, and told to every client by each\n`scheduled_task_upserted` at either moment. A run's session starting or working is not\npart of it: the client reads that from the sessions in `run_sessions`."
         },
         "created_at": {
           "type": "integer",
@@ -10820,6 +10938,10 @@
         "prompt",
         "schedule",
         "enabled",
+        "auto_archive",
+        "catch_up_hours",
+        "script",
+        "script_running",
         "created_at",
         "updated_at",
         "next_run_at",
@@ -10839,6 +10961,10 @@
           "description": "For a create, the launch settings the task would be saved with; for an update, present\nonly when the call changes launch settings, and then the whole launch as it would be saved\n(the settings the call left out stay as the task holds them). Its `title` is the task's\nname.",
           "$ref": "#/$defs/ScheduledTaskLaunch"
         },
+        "prompt": {
+          "type": "string",
+          "description": "For a create, the prompt the task would be saved with, blank for a task whose script never\nstarts a session; for an update, present only when the call changes the prompt, and then\nthe prompt it would be saved with, blank where the call clears it. The text itself, where\nthere is any, is also the event's `prompt`."
+        },
         "schedule": {
           "description": "For a create, the schedule the task would be saved with; for an update, present only when\nthe call changes the schedule.",
           "$ref": "#/$defs/Schedule"
@@ -10846,9 +10972,30 @@
         "enabled": {
           "type": "boolean",
           "description": "For a create, whether the task would be saved on; for `set_scheduled_task_enabled`, what it\nis set to; left out otherwise."
+        },
+        "auto_archive": {
+          "type": "boolean",
+          "description": "For a create, whether the task would archive the sessions its runs start; for an update,\npresent only when the call changes it; left out otherwise."
+        },
+        "catch_up_hours": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "description": "For a create, the catch-up window in hours the task would be saved with; for an update,\npresent only when the call changes it; left out otherwise."
+        },
+        "script": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ScheduledTaskScript"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "For a create of a task with a script, the script it would be saved with; for an update,\npresent only when the call changes the script, and then the script it would be saved with,\nor null where the call clears it; left out otherwise. In full, with the text an agent\nwrote."
         }
       },
-      "description": "What a `session_request` for a scheduled task change asks for, in the event's `scheduled_task`\nfield. Every field is left out where the request does not carry it, so a client reads only\nwhat is there; the task's prompt is the event's own `prompt`, since it is text an agent wrote."
+      "description": "What a `session_request` for a scheduled task change asks for, in the event's `scheduled_task`\nfield. Every field is left out where the request does not carry it, so a client reads only\nwhat is there; the text of the task's prompt is also the event's own `prompt`, since it is text\nan agent wrote."
     },
     "ScheduledTaskLaunch": {
       "type": "object",
@@ -10911,7 +11058,7 @@
         "ran_at": {
           "type": "integer",
           "format": "int64",
-          "description": "When the run started its session, or failed to."
+          "description": "When the run ended: its session was started, it failed, or its script's condition did not\nhold. After the script, for a task with one."
         },
         "due_at": {
           "type": [
@@ -10937,6 +11084,197 @@
         "outcome"
       ],
       "description": "One run of a scheduled task: what started it and what came of it. The daemon keeps the last\n[`SCHEDULED_TASK_RUNS_KEPT`] of each task, and drops them with the task."
+    },
+    "ScheduledTaskScript": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/ScriptSource"
+        },
+        "condition": {
+          "$ref": "#/$defs/ScriptCondition",
+          "description": "What of the script's result starts the session."
+        },
+        "timeout_seconds": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "description": "How long the script may run before it is killed, in seconds, from\n[`SCRIPT_TIMEOUT_MIN_SECONDS`] to [`SCRIPT_TIMEOUT_MAX_SECONDS`]. A client names it; the\nagents' tools fill in [`DEFAULT_SCRIPT_TIMEOUT_SECONDS`] when a call leaves it out."
+        }
+      },
+      "required": [
+        "source",
+        "condition",
+        "timeout_seconds"
+      ],
+      "description": "The script step of a scheduled task: what a run executes before it decides whether to start\nthe task's session. See \"Scheduled tasks\" in `apps/daemon/PROTOCOL.md`."
+    },
+    "ScriptCondition": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "always",
+          "description": "Whatever the result."
+        },
+        {
+          "type": "string",
+          "const": "exit_code_zero",
+          "description": "The script exited with code 0."
+        },
+        {
+          "type": "string",
+          "const": "exit_code_nonzero",
+          "description": "The script exited with a code other than 0, or was ended by a signal."
+        },
+        {
+          "type": "string",
+          "const": "stdout_not_empty",
+          "description": "The script ended and printed something other than whitespace to standard output."
+        },
+        {
+          "type": "string",
+          "const": "never",
+          "description": "Never: the run only executes the script."
+        }
+      ],
+      "description": "What of a script's result makes a run start the task's session."
+    },
+    "ScriptEnd": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "code": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int32"
+            },
+            "kind": {
+              "type": "string",
+              "const": "exited"
+            }
+          },
+          "required": [
+            "kind",
+            "code"
+          ],
+          "description": "It ended by itself; `code` is null when a signal ended it."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "timed_out"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "description": "It was still running when its timeout passed and was killed."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "message": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "could_not_start"
+            }
+          },
+          "required": [
+            "kind",
+            "message"
+          ],
+          "description": "It could not be started: the English account of why, with the system's own wording."
+        }
+      ],
+      "description": "How a script ended."
+    },
+    "ScriptOutcome": {
+      "type": "object",
+      "properties": {
+        "end": {
+          "$ref": "#/$defs/ScriptEnd"
+        },
+        "stdout_tail": {
+          "type": "string"
+        },
+        "stderr_tail": {
+          "type": "string"
+        },
+        "stdout_cut": {
+          "type": "boolean",
+          "description": "Whether the script wrote more to standard output than `stdout_tail` holds."
+        },
+        "stderr_cut": {
+          "type": "boolean",
+          "description": "Whether the script wrote more to standard error than `stderr_tail` holds."
+        },
+        "condition_held": {
+          "type": "boolean",
+          "description": "Whether the task's condition held for the script's result; false for a script that timed\nout or could not start."
+        }
+      },
+      "required": [
+        "end",
+        "stdout_tail",
+        "stderr_tail",
+        "stdout_cut",
+        "stderr_cut",
+        "condition_held"
+      ],
+      "description": "What a run's script came to. The tails are the last [`SCRIPT_OUTPUT_TAIL_BYTES`] bytes of each\nstream (text, with any invalid UTF-8 replaced), cut at a character boundary."
+    },
+    "ScriptSource": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "inline"
+            }
+          },
+          "required": [
+            "kind",
+            "text"
+          ],
+          "description": "Script text, run by the user's login shell (PowerShell on Windows). Not blank."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string"
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "kind": {
+              "type": "string",
+              "const": "file"
+            }
+          },
+          "required": [
+            "kind",
+            "path",
+            "args"
+          ],
+          "description": "The executable file at `path`, run directly with `args` as its arguments. `path` is not\nblank."
+        }
+      ],
+      "description": "What a script is."
     },
     "SendMode": {
       "oneOf": [
@@ -11692,6 +12030,22 @@
           "$ref": "#/$defs/DaemonUpdateChannel",
           "description": "The release line the daemon's update check follows. `stable` unless the user chose `beta`."
         },
+        "notify_session_waiting": {
+          "type": "boolean",
+          "description": "Whether a session that starts waiting for the user raises a notification in every window.\nOn unless the user turned it off. Only the notification: the app icon's badge and the\nraised hand do not depend on it."
+        },
+        "notify_scheduled_task_failed": {
+          "type": "boolean",
+          "description": "Whether a scheduled task's run that failed (its session could not start, or its script\ntimed out or could not start) raises a notification in every window. On unless the user\nturned it off; one switch for every task."
+        },
+        "notify_scheduled_task_condition_not_met": {
+          "type": "boolean",
+          "description": "Whether a run whose script ended with its condition not met, so that no session started,\nraises a notification in every window. Off unless the user turned it on."
+        },
+        "notify_scheduled_task_started": {
+          "type": "boolean",
+          "description": "Whether a run that started its session raises a notification in every window. Off unless\nthe user turned it on."
+        },
         "default_clone_dir": {
           "type": "string",
           "description": "The directory a `git` association clones into when none is named: the one the user set, or\n`~/Projects` (expanded) while none is. Always an absolute, lexically normalised path."
@@ -11803,6 +12157,10 @@
         "resume_sessions_on_start",
         "daemon_update_check",
         "daemon_update_channel",
+        "notify_session_waiting",
+        "notify_scheduled_task_failed",
+        "notify_scheduled_task_condition_not_met",
+        "notify_scheduled_task_started",
         "default_clone_dir",
         "accounts",
         "account_order",
@@ -12358,6 +12716,13 @@
           },
           "description": "The files the call changed, each as the agent spells it: not checked, and possibly relative\nto the session's working directory. Empty for a call that changed none."
         },
+        "changes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ToolFileChange"
+          },
+          "description": "The change the call proposes to each file, as the agent's provider reads it from the call\nand its result, in the order the call names the files. A declined or failed call keeps the\nchange it proposed, which may not have been made. Left out for a call that proposes no\nchange to a file, and for one whose change the provider cannot read."
+        },
         "status": {
           "$ref": "#/$defs/ToolStatus"
         },
@@ -12430,6 +12795,28 @@
         }
       ],
       "description": "What kind of thing a tool call does, whichever agent made it. A value a client does not know\nreads as `other`."
+    },
+    "ToolFileChange": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "The file, as the agent spells it: not checked, and possibly relative to the session's\nworking directory."
+        },
+        "patch": {
+          "type": "string",
+          "description": "The change as the hunks of a unified diff (`@@ -a,b +c,d @@` lines, each followed by its\nlines marked ` `, `-` or `+`), with no file headers. Line numbers are the file's where the\nagent's record gives them; where it does not, each text the call changes (a replaced text,\na patch's chunk) is numbered as starting at line 1. A hunk cut to the budget keeps at least\nits header; empty when the budget ran out before this file."
+        },
+        "truncated": {
+          "type": "boolean",
+          "description": "Whether hunks or lines of `patch` were cut."
+        }
+      },
+      "required": [
+        "path",
+        "patch"
+      ],
+      "description": "The change a tool call makes to one file."
     },
     "ToolStatus": {
       "oneOf": [
