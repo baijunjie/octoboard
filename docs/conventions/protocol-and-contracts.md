@@ -120,7 +120,9 @@ tolerates) are in `apps/daemon/PROTOCOL.md`, "Versions and compatibility". What 
   shown as unknown or left out, never as zero or empty. Not: reading `capabilities.owned_accounts === true`,
   which would hide Add account for every agent against a daemon that predates the field. Settings get this from the
   store, which fills a field the daemon did not send from `DEFAULT_SETTINGS`, so a new setting's entry there must be
-  the released daemons' meaning.
+  the released daemons' meaning. The other way round, a client never offers a control whose request field an older
+  daemon of the same generation would silently ignore: it offers it only where the daemon sends a field that came with
+  it.
 - **Never read a request with `deny_unknown_fields`, and never add a required input within a generation.** A change that
   breaks a released generation raises `GENERATION`; `protocol::compatibility` fails against the last release's snapshot
   in `contracts/protocol/released/` (refreshed by `release:version`) until it does.
