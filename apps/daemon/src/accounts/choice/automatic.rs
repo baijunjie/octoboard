@@ -72,6 +72,30 @@ pub(crate) fn automatic_open_choice(
     Ok(None)
 }
 
+/// The agent and the account an opening of `preferred` takes, before its account is resolved
+/// against the project and console ([`session_account`]): what [`automatic_open_choice`] picks
+/// when `automatic` (of `preferred` alone unless `other_agents`), else `preferred` and the account
+/// the opening asked for (`requested`, `Some(None)` the default account, `None` none).
+pub(crate) fn opening_choice(
+    state: &Arc<AppState>,
+    preferred: AgentId,
+    console: &Console,
+    project: Option<&Project>,
+    requested: Option<Option<String>>,
+    automatic: bool,
+    other_agents: bool,
+) -> Result<(AgentId, Option<Option<String>>)> {
+    let picked = if automatic {
+        automatic_open_choice(state, preferred, console, project, None, other_agents)?
+    } else {
+        None
+    };
+    Ok(match picked {
+        Some((agent, account)) => (agent, Some(account)),
+        None => (preferred, requested),
+    })
+}
+
 /// Every account of `agent`, `None` the default account, in the order the user keeps them in
 /// (`Store::account_order`), which the session dialog lists them in: where an automatic choice
 /// finds candidates alike, the earlier one wins. Accounts the saved order does not name follow, the

@@ -363,7 +363,10 @@ fn list_agent_models_description() -> &'static str {
              default applies. Use it before passing a `model` or `effort`, or a `launch` that \
              holds them, to any tool you have that takes one; an `effort` can still be refused \
              or lowered by the agent for a model that does not advertise it. A catalogue belongs \
-             to an account, so name `account` to read another account's.{cache} When the agent \
+             to an account (a plan can offer fewer models), and `account` and `account_name` \
+             say whose this is: with `account` left out, the account a session of the agent \
+             that you opened, or requested in your own console, now without naming one would run \
+             on (in `project`, where you name one), which can change as quotas move.{cache} When the agent \
              cannot be asked, `models` is empty and `unavailable` (`code` and `message`) says \
              why: leave `model` out then, which takes the default."
         )
@@ -389,8 +392,23 @@ pub(super) fn list_agent_models() -> ToolDef {
                     "account": {
                         "type": "string",
                         "description": "An account's id or name, or `default` for the agent's \
-                                        default account. It must belong to `agent`. Defaults to the \
-                                        agent's default account.",
+                                        default account. It must belong to `agent`. Left out, the \
+                                        account a session of `agent` that you opened, or requested \
+                                        in your own console, now without naming one would run on, \
+                                        chosen as such a \
+                                        session's is: automatic selection where it is on, your \
+                                        own account for your own agent, the project's or \
+                                        console's account for the agent.",
+                    },
+                    "project": {
+                        "type": "string",
+                        "description": "The project, by id or name, that the session `account` \
+                                        is left out for would open in; ignored when `account` is \
+                                        given. From a console session, the project of your \
+                                        console the session would open in; leave it out for a \
+                                        console session (one in no project). A project session \
+                                        can name only its own project, which leaving it out also \
+                                        reads.",
                     },
                 }),
                 &["agent"],

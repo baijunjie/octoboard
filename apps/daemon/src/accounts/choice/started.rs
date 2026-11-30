@@ -4,9 +4,9 @@ use std::sync::Arc;
 
 use anyhow::Result;
 
-use super::automatic::automatic_open_choice;
-use super::session_agent;
+use super::automatic::{automatic_open_choice, opening_choice};
 use super::standing::{account_can_open, agent_can_open};
+use super::{session_account, session_agent};
 use crate::protocol::{AgentId, Console, Project, Session, SessionKind};
 use crate::state::AppState;
 
@@ -65,6 +65,24 @@ pub(crate) fn choice_for_started_session(
         None => None,
     };
     Ok((agent, account))
+}
+
+/// The account a session of `agent` that `caller` started now in `project` of `console` (none for
+/// a console session) without naming an account would open on: [`choice_for_started_session`]'s
+/// account, settled as the opening settles it ([`opening_choice`], then [`session_account`]). The
+/// automatic choice can change before a later opening, as quotas move.
+pub(crate) fn started_session_account(
+    state: &Arc<AppState>,
+    caller: &Session,
+    console: &Console,
+    project: Option<&Project>,
+    agent: AgentId,
+) -> Result<Option<String>> {
+    let (_, chosen) =
+        choice_for_started_session(state, caller, console, project, Some(agent), |_| Ok(None))?;
+    let automatic = chosen.is_none() && state.store.auto_select_account()?;
+    let (agent, chosen) = opening_choice(state, agent, console, project, chosen, automatic, false)?;
+    Ok(session_account(state, agent, console, project, chosen)?.0)
 }
 
 /// The agent and account of a session `caller` starts, or hands one off to, in `project` of

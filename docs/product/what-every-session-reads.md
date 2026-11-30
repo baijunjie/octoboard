@@ -15,7 +15,7 @@ changes" and "Listing a project's branches" below).
 | `list_project_changes` | `project?`, `worktree?`, `branch?`, `base?`, `base_remote?`, `commit?`, `limit?`, `offset?` | What has changed in a project of the caller's own console, without running `git` there: the uncommitted changes of one of its worktrees, what a branch has changed since it forked from a base together with its commits, or one of those commits; a page at a time. See "Reading a project's changes" below. |
 | `list_project_branches` | `project?`, `limit?`, `offset?` | The local branches of a project of the caller's own console, without running `git` there, each with its tip, its worktree and the session responsible for it; a page at a time. See "Listing a project's branches" below. |
 | `read_project_diff` | `project?`, `path`, `old_path?`, `group?`, `worktree?`, `commit?`, `parent?`, `offset?`, `max_bytes?` | The diff of one change `list_project_changes` lists, a window of it at a time. See "Reading a project's changes" below. |
-| `list_agent_models` | `agent`, `account?` | The models an agent offers and the reasoning-effort levels of each. See "Reading the models an agent offers" below. |
+| `list_agent_models` | `agent`, `account?`, `project?` | The models an agent offers and the reasoning-effort levels of each. See "Reading the models an agent offers" below. |
 | `list_consoles` | — | Every console, each as `console` (its id), `name` and `yours` (whether it is the caller's own console). The id, or a name that names one console, is what a `console` argument takes. |
 | `list_projects` | `console?`, `project?`, `refresh?` | The projects of a console: the caller's own in full, another's only as far as needed to target one of its projects; optionally one project, and optionally with their git status checked first. See "Listing a console's projects" below. |
 | `list_archived_sessions` | `console?`, `project?`, `owner?`, `yours?`, `kind?`, `branch?`, `check_resumable?`, `limit?`, `before?` | The archived sessions of every console, console sessions included, whoever owns them, each with its owner, newest archived first, optionally narrowed, a page at a time. See "Listing archived sessions" below. |
@@ -303,12 +303,25 @@ a final reply.
 
 ## Reading the models an agent offers
 
-`list_agent_models` takes `agent` (`claude`, `codex` or `grok`) and an optional `account`: an account of that agent by
-id or by name, or `default`; left out, the agent's default account. An account that does not exist, or belongs to
-another agent, is refused. It lists what the model pickers list for that account (see "The models offered" and "The
-reasoning effort offered" in `docs/product/model-and-reasoning-effort.md`), from the same answers the pickers reuse, so
-a call runs nothing while an answer is fresh. The answer is `agent`, `account` (the account's id, or `default`),
-`models`, `default_model`, `default_model_source` and `unavailable`:
+`list_agent_models` takes `agent` (`claude`, `codex` or `grok`), an optional `account` and an optional `project`.
+`account` is an account of that agent by id or by name, or `default`; an account that does not exist, or belongs to
+another agent, is refused. Accounts of one agent can offer different models (a plan can offer fewer), so with
+`account` left out the account listed is the one a session of `agent` would run on if the caller opened it, or
+requested it in its own console, now without naming an account — chosen exactly as for such a session (see "The agent
+and account of a session a session starts" in `docs/product/hub-orchestration.md`, `agent` counting as named), so
+automatic account selection where it is on, the caller's own account for a session of its own agent, and the project's
+or console's account for the agent all take part as they would there. Where automatic selection is on, the account
+listed can change from one call to the next as quotas move. `project` (an id or a name) says where that
+session would open, and is not read when `account` is given:
+
+- from a console session, a project of the caller's own console, any other being refused; left out, a console session
+  of that console;
+- from a project session, only its own project, any other being refused; left out, its own project too.
+
+It lists what the model pickers list for that account (see "The models offered" and "The reasoning effort offered" in
+`docs/product/model-and-reasoning-effort.md`), from the same answers the pickers reuse, so a call runs nothing while an
+answer is fresh. The answer is `agent`, `account` (the id of the account listed, or `default`), `account_name` (its
+display name), `models`, `default_model`, `default_model_source` and `unavailable`:
 
 - each model is `id` — what a `model` argument takes — `name` and `efforts`, the levels an `effort` argument takes for
   that model, and, only where the agent says so (Claude Code), `version`, the concrete model the id currently stands

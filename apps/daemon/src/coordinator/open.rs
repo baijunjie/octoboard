@@ -28,7 +28,7 @@ use super::resume::{
 };
 use super::Followup;
 use crate::accounts::choice::{
-    automatic_open_choice, refuse_if_agent_unavailable, refuse_unless_agent_added, session_account,
+    opening_choice, refuse_if_agent_unavailable, refuse_unless_agent_added, session_account,
     session_agent,
 };
 
@@ -267,32 +267,21 @@ pub(super) fn resolve_open_with(
     let automatic = request.account.is_none()
         && request.resume_agent_session_id.is_none()
         && state.store.auto_select_account()?;
-    let picked = if automatic {
-        automatic_open_choice(
-            state,
-            preferred,
-            &console,
-            project.as_ref(),
-            None,
-            request.agent.is_none(),
-        )?
-    } else {
-        None
-    };
-    let agent = picked.as_ref().map_or(preferred, |(agent, _)| *agent);
+    let (agent, chosen) = opening_choice(
+        state,
+        preferred,
+        &console,
+        project.as_ref(),
+        request.account.clone(),
+        automatic,
+        request.agent.is_none(),
+    )?;
     refuse_if_agent_unavailable(state, agent)?;
     // After the availability check, as in the UI, where "not installed" wins over "not added".
     refuse_unless_agent_added(state, agent)?;
 
-    let (account_id, config_dir) = session_account(
-        state,
-        agent,
-        &console,
-        project.as_ref(),
-        picked
-            .map(|(_, account)| account)
-            .or_else(|| request.account.clone()),
-    )?;
+    let (account_id, config_dir) =
+        session_account(state, agent, &console, project.as_ref(), chosen)?;
     refuse_unless_account_usable(
         state,
         agent,

@@ -19,7 +19,7 @@ mod refusals;
 mod standing;
 mod started;
 
-pub(crate) use automatic::{automatic_open_choice, candidate_accounts, switch_target_except};
+pub(crate) use automatic::{candidate_accounts, opening_choice, switch_target_except};
 #[cfg(test)]
 pub(crate) use automatic::{preferred_weekly_account, soonest_available_account};
 pub(crate) use refusals::{
@@ -30,7 +30,7 @@ pub(crate) use refusals::{
 pub(crate) use standing::{
     account_can_open, agent_can_open, agent_is_available, cannot_open, CannotOpen,
 };
-pub(crate) use started::choice_for_started_session;
+pub(crate) use started::{choice_for_started_session, started_session_account};
 
 /// The directory of an account: the pinned one, else the default account's, resolved from
 /// `shell_env`, the snapshot the caller took when it had a default side.

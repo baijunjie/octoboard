@@ -6222,12 +6222,17 @@ directory.
   see `docs/product/messages-held-after-a-usage-limit.md`), `unsent_message`, or `submission_uncertain` (Codex's own queue may have accepted a message; it is not sent again,
   and later messages wait at most three seconds or until another prompt is submitted), and `explanation` in prose. See
   "Messages held until a session can take them" in `docs/product/message-delivery.md`.
-- `list_agent_models` takes `agent` and an optional `account` (an account's id or name, or `default`; absent is the
-  default account) and answers `{ agent, account, models, unavailable }`, `account` being the id or `default`, each
-  model `{ id, name, efforts }` and `unavailable` `null` or `{ code, message }` with `models` empty. It runs what
-  the `list_agent_models` control request runs, cache included, and an account that does not exist or belongs to another
-  agent is `unknown_account`. The `model` and `effort` of every tool that takes them, `launch` included, must be among
-  what it lists.
+- `list_agent_models` takes `agent`, an optional `account` (an account's id or name, or `default`) and an optional
+  `project` (an id or name). With `account` absent, the account listed is the one a session of `agent` that the caller
+  opened, or requested in its own console, now without naming an account would run on, chosen as `open_session`
+  chooses it (automatic selection where it is on, the caller's own account for its own agent, the project's or
+  console's reference), in `project`: a console session's choice among its console's projects, a console session when
+  absent; a project session's own project, which is all it may name. It answers `{ agent, account, account_name,
+  default_model, default_model_source, models, unavailable }`, `account` being the id or `default` and `account_name`
+  its display name, each model `{ id, name, efforts, version?, available? }` and `unavailable` `null` or `{ code,
+  message }` with `models` empty. It runs what the `list_agent_models` control request runs, cache included, and an
+  account that does not exist or belongs to another agent is `unknown_account`. The `model` and `effort` of every tool
+  that takes them, `launch` included, must be among what it lists.
 - `read_session_history` takes an optional `session` (any session, defaulting to the caller) and optional `limit` (1 to
   100, default 20) and `before` (an entry's `index`, 0 or more, not past the history's length), and answers `{ session,
   unavailable, total, older, entries }`: the `limit` entries before `before` (the end when absent), oldest first, each

@@ -163,7 +163,7 @@ async fn dispatch(
             project_branches::list_project_branches(state, &session, arguments).await
         }
         "read_project_diff" => project_changes::read_project_diff(state, &session, arguments).await,
-        "list_agent_models" => models::list_agent_models(state, arguments).await,
+        "list_agent_models" => models::list_agent_models(state, &session, arguments).await,
         "read_session_history" => history::read_session_history(state, &session, arguments).await,
         "get_project" => settings::get_project(state, &session, arguments).await,
         "list_agents" => agents::list_agents(state, arguments).await,
