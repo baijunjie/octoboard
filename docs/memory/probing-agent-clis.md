@@ -64,8 +64,9 @@ machine (the user's direction). Instead:
   that wants a key (401) from one that is not there (404).
 - Read any shape the code does not recognise as unreadable, never as a number or as a refused or signed-out account
   (P6 in the same doc), and test against fixtures of the shape the source and docs give.
-- Mark every unverified point in the code with `TODO(docs/plans/<plan>/<milestone>.md)`, naming a plan milestone that
-  runs it against a real account; the comments convention allows no `TODO` that waits on nothing scheduled.
+- Mark every unverified point beside the code that rests on it with `TODO(<the account it needs>)`, as
+  `docs/conventions/comments.md`, "TODO", sets out for an outside condition out of reach. Write no verification plan:
+  no account of the kind is expected, so nothing would carry it out.
 
 ## `--help` is not the authority on what a CLI supports
 

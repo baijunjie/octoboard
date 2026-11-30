@@ -87,8 +87,7 @@ impl QuotaProbe for AntigravityQuota {
                 // A bucket may carry `remaining_amount` in place of the fraction (the backend's
                 // `remaining` is one of the two); a count with no total gives no percentage, so
                 // it is unreadable.
-                // TODO(docs/plans/20261130-real-account-verification/04-antigravity-paid-quota.md):
-                // no reading has shown such a bucket.
+                // TODO(a Google AI Pro or Ultra account): no reading has shown such a bucket.
                 let remaining = bucket["remaining_fraction"]
                     .as_f64()
                     .filter(|n| (0.0..=1.0).contains(n))
@@ -141,8 +140,8 @@ impl QuotaProbe for AntigravityQuota {
 /// window of Pro and Ultra. The CLI passes the backend's name through without reading it, and
 /// gives a five-hour bucket no constant of its own; `5h` is the name a third-party reader
 /// (CodexBar) expects, with the spellings it also takes.
-// TODO(docs/plans/20261130-real-account-verification/04-antigravity-paid-quota.md):
-// the five-hour name is from no reading of a Pro or Ultra account.
+// TODO(a Google AI Pro or Ultra account): the five-hour name is from no reading of such an
+// account.
 fn bucket_kind(window: &Value) -> Option<QuotaWindowKind> {
     let name = window
         .as_str()?

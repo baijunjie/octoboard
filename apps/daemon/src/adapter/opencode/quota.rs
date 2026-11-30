@@ -19,9 +19,9 @@
 //! (`testdata/opencode_go_usage_1.19.0.json`) and a made-up key gets a 401. A reply of another
 //! shape is an unreadable reading.
 //!
-//! TODO(docs/plans/20261130-real-account-verification/01-opencode-go-quota.md): the 403
-//! `EntitlementError` for a key Go does not cover, the shape of a `rate-limited` meter and the real
-//! length of the monthly period are still from the documentation alone.
+//! TODO(an OpenCode Go account): the 403 `EntitlementError` for a key Go does not cover, the
+//! shape of a `rate-limited` meter and the real length of the monthly period are still from the
+//! documentation alone.
 
 use std::collections::HashMap;
 use std::path::Path;

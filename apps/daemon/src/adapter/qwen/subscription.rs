@@ -233,8 +233,8 @@ pub(super) async fn sign_in(
 
     // The tokens are saved by now; this request has the server choose the subscription for the
     // account (user scope, the way the terminal screen does).
-    // TODO(docs/plans/20261130-real-account-verification/05-qwen-subscription-sign-in.md):
-    // read from the server's code, not measured.
+    // TODO(a Qwen Plus or Pro subscription): this step and the device code's lifetime are read from
+    // the server's code, not measured.
     let activated = guarded(
         flow,
         process,

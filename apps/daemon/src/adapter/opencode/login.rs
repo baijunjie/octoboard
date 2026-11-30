@@ -18,9 +18,9 @@
 //! OpenCode 2 is driven the same way: its `auth login` menus were not measured, and an end that
 //! does not say the sign-in succeeded reads as not confirmed.
 //!
-//! TODO(docs/plans/20261130-real-account-verification/02-opencode-sign-in.md): the end of both
-//! sign-ins, the line the CLI prints and the credential it stores, is unverified; an end that does
-//! not say so reads as not confirmed, never as signed in.
+//! TODO(a ChatGPT Plus or Pro and a GitHub Copilot account): the end of both sign-ins (the line
+//! the CLI prints and the credential it stores) and the ChatGPT device code's lifetime are
+//! unverified.
 
 use std::future::Future;
 use std::pin::Pin;

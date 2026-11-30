@@ -213,8 +213,8 @@ fn plan_quota(result: &Value) -> Result<Reading, ReplyProblem> {
         monthly_budget(quota)?
     } else {
         // Built from the CLI's own projection of a paid account (1.0.114) and its usage display.
-        // TODO(docs/plans/20261130-real-account-verification/03-copilot-paid-quota.md):
-        // not yet read from a paid account.
+        // TODO(a paid Copilot account): not yet compared with a paid account's reply, a Business or
+        // Enterprise seat's pooled budget, or a spent budget with additional paid usage on and off.
         let quotas = match result.get("providerQuotas") {
             None => &[][..],
             Some(quotas) => quotas.as_array().ok_or(ReplyProblem::Unreadable)?,
@@ -297,9 +297,8 @@ fn monthly_budget(quota: &Value) -> Result<Budget, ReplyProblem> {
 /// `/usage` shows as those rows; an unlimited one is left out. The CLI's own name for the
 /// session limit's quota is `5hour-session-ratelimits`, so it is the five-hour window.
 fn usage_limits(result: &Value) -> Result<Vec<QuotaWindow>, ReplyProblem> {
-    // TODO(docs/plans/20261130-real-account-verification/03-copilot-paid-quota.md):
-    // which accounts the service gives these limits to, and whether a reading with no model turn
-    // holds them, is not yet measured.
+    // TODO(a paid Copilot account): which accounts the service gives these limits to, and whether
+    // a reading with no model turn holds them, is not yet measured.
     let mut windows = Vec::new();
     for (key, kind, minutes) in [
         ("session", QuotaWindowKind::Session, SESSION_MINUTES),

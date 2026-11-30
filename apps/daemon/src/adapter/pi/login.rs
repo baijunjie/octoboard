@@ -68,9 +68,9 @@ struct Route {
 }
 
 /// The routes, in the order they are offered.
-// TODO(docs/plans/20261130-real-account-verification/06-pi-sign-in-routes.md): that the exit status
-// 0 after a page was shown is a completed sign-in, and the credential read back, are from Pi's
-// source only.
+// TODO(an account with each route's provider): that the exit status 0 after a page was shown is
+// a completed sign-in, and that the credential reads back as signed in (also once Pi refreshes it),
+// are from Pi's source only.
 const ROUTES: &[Route] = &[
     Route {
         id: "anthropic",

@@ -28,8 +28,13 @@ The project-specific rules for code comments and for what committed text may ref
 - **A `TODO` waiting on an upstream project cites its issue as `TODO(org/repo#n, <url>)`**
   (`apps/daemon/src/adapter/codex/mod.rs`).
 - **A `TODO` waiting on an upstream release with no issue to cite is written `TODO(<project> <release>)`.** Every `TODO`
-  says what it waits for: an upstream issue, an upstream release, a plan or ticket as the rule above allows, or the
-  restore condition of a suspended test case (`docs/conventions/tests.md`, "What a test asserts"). A `TODO` that waits
-  for nothing scheduled is not allowed, since nothing will ever act on it.
+  says what it waits for: an upstream issue, an upstream release, a plan or ticket as the rule above allows, the
+  restore condition of a suspended test case (`docs/conventions/tests.md`, "What a test asserts"), or an outside
+  condition the project cannot bring about. A `TODO` that names nothing it waits for is not allowed, since nothing
+  will ever act on it.
+- **A `TODO` waiting on an outside condition the project cannot bring about, such as an account or hardware it has no
+  access to, is written `TODO(<condition>)`**, such as `TODO(a paid Copilot account)` beside code whose outside
+  behaviour no real run has confirmed, so it is not taken as measured (P7), and says what is to be confirmed once the
+  condition is met, so a search for `TODO` finds every such point when it is.
 - **A deliberately left transitional layer is marked `TODO`, naming the milestone doc that removes it** as the
   `agent-plan-exec` skill's "Boundaries" sets out; the milestone that closes deletes the `TODO` with the layer.
