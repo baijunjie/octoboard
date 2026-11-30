@@ -10,6 +10,24 @@ segment at the same length, so the byte offsets and the screen columns are those
 - `codex_interaction_command.bin`: a command approval (`touch probe_cmd_out.txt && echo created`), three options.
 - `codex_interaction_command_granted.bin`: the same after `1`: the composer is back (`Gone`).
 - `codex_interaction_patch.bin`: an `apply_patch` outside the workspace; `Destination:` is cut mid-word across rows.
+- `codex_interaction_patch_narrow.bin` (4 KB): an `apply_patch` adding `narrow3.txt` (a relative path) in a 36x40 PTY,
+  with `sandbox_mode = "read-only"` so that an edit inside the workspace asks; replayed at 36 columns. The title,
+  `Description:`, the second and third options and the footer each wrap over two rows, a wrapped option's second row
+  indented under its label; `Destination:` stands alone on its row and the path follows on the rows after it, cut
+  mid-word every 32 columns.
+- `codex_interaction_patch_narrow_granted.bin` (5 KB): the same approval after `y`: the patch applied and the
+  composer back (`Gone`).
+- `codex_interaction_patch_absolute.bin` (4 KB): the same arrangement, the terminal started in the probe directory by
+  its linked spelling (`--cd /tmp/probe-dir/project`), the patch adding `/private/tmp/probe-dir/project/abs3.txt`:
+  `Destination:` shows that path as the patch wrote it.
+- `codex_interaction_patch_link.bin` (4 KB): the other way round, started as `--cd /private/tmp/probe-dir/project`, the
+  patch adding `/tmp/probe-dir/project/link.txt`: `Destination:` shows `/tmp/probe-dir/project/link.txt`, as written,
+  not resolved. With the default workspace sandbox instead of read-only, this edit and the one above were each applied
+  without asking (not captured).
+- `codex_interaction_command_narrow.bin` (4 KB): a command approval in a 36x40 PTY (`touch probe_cmd_out.txt && echo
+  created`, asked with escalated permissions under the read-only sandbox), replayed at 36 columns. The title, `Reason:`,
+  the command, the second option's label (over three rows), the third and the footer wrap; the command breaks after
+  `&&`.
 - `codex_interaction_mcp.bin`: an MCP tool approval form (`stubmcp`, `probe_tool`), four options without key letters.
 - `codex_interaction_mcp_granted.bin`: after "Always allow": the composer is back.
 - `codex_interaction_elicitation.txt`: an MCP elicitation form; no hook fires for it.
@@ -35,5 +53,4 @@ segment at the same length, so the byte offsets and the screen columns are those
 
 Not measured: a digit on the last page of several questions (Enter submitting all is; the digit is expected to), a digit
 on a middle page (Enter is), patch cancel, digit `2` on command and patch prompts (the letters `p` and `a` are pressed
-instead), a notes field on a page before the last, wrapped option
-rows, MCP server names with characters outside letters and digits.
+instead), a notes field on a page before the last, MCP server names with characters outside letters and digits.

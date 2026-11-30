@@ -148,7 +148,8 @@ impl InteractionReader for CodexInteractions {
     }
 }
 
-/// What the screen shows, by its last row.
+/// What the screen shows, by its footer: the last row, or for an approval the paragraph that
+/// ends in it.
 enum View {
     /// The composer is back with no prompt.
     Gone,
@@ -171,8 +172,22 @@ impl View {
         };
         let footer = rows[last].trim();
         let above = &rows[..last];
-        if footer == APPROVAL_FOOTER {
-            return Approval::command_or_patch(above).map_or(View::Unrecognised, View::Approval);
+        // A narrow terminal wraps an approval's footer over the rows of its paragraph, as it wraps
+        // the title (`docs/agent-cli-reference.md`, "Codex 0.167.1: prompts on screen").
+        let start = above
+            .iter()
+            .rposition(|row| row.trim().is_empty())
+            .map_or(0, |blank| blank + 1);
+        let approval_above = if footer == APPROVAL_FOOTER {
+            Some(above)
+        } else if paragraph(&rows[start..=last]) == APPROVAL_FOOTER {
+            Some(&rows[..start])
+        } else {
+            None
+        };
+        if let Some(approval_above) = approval_above {
+            return Approval::command_or_patch(approval_above)
+                .map_or(View::Unrecognised, View::Approval);
         }
         if footer == FORM_FOOTER {
             return Approval::mcp(above).map_or(View::Unrecognised, View::Approval);
@@ -259,6 +274,15 @@ fn option_rows(rows: &[&str]) -> (Vec<Row>, usize) {
     (found, consumed)
 }
 
+/// The rows of a paragraph the terminal wrapped at word boundaries, read as one line again.
+fn paragraph(rows: &[&str]) -> String {
+    rows.iter()
+        .map(|row| row.trim())
+        .filter(|row| !row.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 /// `text` without whitespace, for comparing what the screen wraps with what a call holds.
 fn squashed(text: &str) -> String {
     text.chars().filter(|c| !c.is_whitespace()).collect()
@@ -300,11 +324,19 @@ enum What {
 impl Approval {
     /// The approval `above`, the rows over the footer, shows of a command or an edit.
     fn command_or_patch(above: &[&str]) -> Option<Approval> {
-        let title = above
-            .iter()
-            .rposition(|row| matches!(row.trim(), COMMAND_TITLE | PATCH_TITLE))?;
-        let patch = above[title].trim() == PATCH_TITLE;
-        let body = &above[title + 1..];
+        // The title is the last run of rows, up to a blank one, that reads as a title once joined,
+        // however many rows a narrow terminal wraps it over.
+        let (title, end) = (0..above.len()).rev().find_map(|start| {
+            let end = start
+                + above[start..]
+                    .iter()
+                    .take_while(|row| !row.trim().is_empty())
+                    .count();
+            let text = paragraph(&above[start..end]);
+            matches!(text.as_str(), COMMAND_TITLE | PATCH_TITLE).then_some((text, end))
+        })?;
+        let patch = title == PATCH_TITLE;
+        let body = &above[end..];
         let first = body.iter().position(|row| option_row(row).is_some())?;
         let (meta, options) = (&body[..first], &body[first..]);
         let (choices, keys) = options_with_keys(&option_rows(options).0);
@@ -438,7 +470,16 @@ impl Approval {
             return None;
         }
         let (title, detail) = match &self.what {
-            What::Command { command, reason } => (command.clone(), reason.clone()),
+            // The call's own command: the screen's breaks it into rows where the terminal wraps.
+            // `is_about` matched the call by its command, so it has one.
+            What::Command { command, reason } => (
+                call.input
+                    .get("command")
+                    .and_then(Value::as_str)
+                    .unwrap_or(command)
+                    .to_string(),
+                reason.clone(),
+            ),
             What::Patch {
                 destination,
                 description,
@@ -560,12 +601,7 @@ impl Page {
         let (number, total) = question_position(above[header].trim())?;
         let body = &above[header + 1..];
         let first = body.iter().position(|row| option_row(row).is_some())?;
-        let text = body[..first]
-            .iter()
-            .map(|row| row.trim())
-            .filter(|row| !row.is_empty())
-            .collect::<Vec<_>>()
-            .join(" ");
+        let text = paragraph(&body[..first]);
         let (rows, consumed) = option_rows(&body[first..]);
         let highlight = rows.iter().position(|row| row.highlighted);
         let options = rows
@@ -740,8 +776,9 @@ fn question_key(page: &Page, call: &CallSeen, answers: &[QuestionAnswer]) -> Nex
 mod tests {
     use super::*;
 
-    fn replay(capture: &[u8]) -> String {
-        let mut screen = crate::terminal::snapshot::TerminalSnapshot::new(40, 120);
+    /// `capture` replayed into a 40-row screen `cols` wide, the size it was captured at.
+    fn replay(capture: &[u8], cols: u16) -> String {
+        let mut screen = crate::terminal::snapshot::TerminalSnapshot::new(40, cols);
         screen.process(capture);
         screen.visible_text()
     }
@@ -782,9 +819,10 @@ mod tests {
 
     #[test]
     fn a_command_approval_is_matched_to_its_call_and_offers_three_choices() {
-        let screen = replay(include_bytes!(
-            "../../../testdata/codex_interaction_command.bin"
-        ));
+        let screen = replay(
+            include_bytes!("../../../testdata/codex_interaction_command.bin"),
+            120,
+        );
         let (call, prompt) = shown(&screen);
         assert_eq!(call.tool, "Bash");
         let prompt = permission(prompt);
@@ -811,9 +849,10 @@ mod tests {
 
     #[test]
     fn a_command_approval_without_a_matching_call_is_left_to_the_terminal() {
-        let screen = replay(include_bytes!(
-            "../../../testdata/codex_interaction_command.bin"
-        ));
+        let screen = replay(
+            include_bytes!("../../../testdata/codex_interaction_command.bin"),
+            120,
+        );
         assert_eq!(CodexInteractions.read(&screen, &[]), Reading::Up);
         let other = CallSeen::new(None, "Bash", &serde_json::json!({"command": "ls"}));
         assert_eq!(CodexInteractions.read(&screen, &[other]), Reading::Up);
@@ -826,7 +865,7 @@ mod tests {
             include_bytes!("../../../testdata/codex_interaction_mcp_granted.bin"),
         ] {
             assert_eq!(
-                CodexInteractions.read(&replay(capture), &calls()),
+                CodexInteractions.read(&replay(capture, 120), &calls()),
                 Reading::Gone
             );
         }
@@ -835,9 +874,10 @@ mod tests {
 
     #[test]
     fn a_patch_approval_is_matched_by_its_destination() {
-        let screen = replay(include_bytes!(
-            "../../../testdata/codex_interaction_patch.bin"
-        ));
+        let screen = replay(
+            include_bytes!("../../../testdata/codex_interaction_patch.bin"),
+            120,
+        );
         let (call, prompt) = shown(&screen);
         assert_eq!(call.tool, "apply_patch");
         let prompt = permission(prompt);
@@ -859,28 +899,186 @@ mod tests {
 
     #[test]
     fn a_patch_path_must_start_at_a_separator_of_the_destination() {
-        let screen = replay(include_bytes!(
-            "../../../testdata/codex_interaction_patch.bin"
-        ));
-        let patch = |path: &str| {
-            let text = format!("*** Begin Patch\n*** Add File: {path}\n+x\n*** End Patch\n");
-            CallSeen::new(None, "apply_patch", &serde_json::json!({ "command": text }))
-        };
+        let screen = replay(
+            include_bytes!("../../../testdata/codex_interaction_patch.bin"),
+            120,
+        );
         assert_eq!(
-            CodexInteractions.read(&screen, &[patch("../utside_probe.txt")]),
+            CodexInteractions.read(&screen, &[patch_call("../utside_probe.txt")]),
             Reading::Up
         );
         assert!(matches!(
-            CodexInteractions.read(&screen, &[patch("../outside_probe.txt")]),
+            CodexInteractions.read(&screen, &[patch_call("../outside_probe.txt")]),
             Reading::Shown { .. }
         ));
     }
 
+    /// A patch approval captured on a phone-width terminal (36 columns): the title, the
+    /// description and the footer wrap over two rows each, the options' labels under them, and
+    /// the destination stands on the rows after its label, cut inside the file name.
+    fn narrow_patch() -> String {
+        replay(
+            include_bytes!("../../../testdata/codex_interaction_patch_narrow.bin"),
+            36,
+        )
+    }
+
+    fn patch_call(path: &str) -> CallSeen {
+        let text = format!("*** Begin Patch\n*** Add File: {path}\n+hello\n*** End Patch\n");
+        CallSeen::new(
+            Some("call_narrow".to_string()),
+            "apply_patch",
+            &serde_json::json!({ "command": text }),
+        )
+    }
+
+    #[test]
+    fn a_patch_approval_wrapped_on_a_narrow_terminal_is_published_and_answered() {
+        let screen = narrow_patch();
+        let call = patch_call("narrow3.txt");
+        let Reading::Shown { call: 0, prompt } =
+            CodexInteractions.read(&screen, std::slice::from_ref(&call))
+        else {
+            panic!("not shown\n{screen}");
+        };
+        let prompt = permission(prompt);
+        assert_eq!(
+            prompt.title.as_deref(),
+            Some("/private/tmp/probe-dir/project/narrow3.txt")
+        );
+        assert_eq!(prompt.detail.as_deref(), Some("Apply proposed file edits"));
+        assert_eq!(
+            prompt
+                .choices
+                .iter()
+                .map(|choice| (choice.label.as_str(), choice.effect))
+                .collect::<Vec<_>>(),
+            [
+                ("Yes, proceed", ChoiceEffect::Allow),
+                (
+                    "Yes, and don't ask again for these files",
+                    ChoiceEffect::AllowRemember
+                ),
+                (
+                    "No, and tell Codex what to do differently",
+                    ChoiceEffect::Deny
+                )
+            ]
+        );
+        let answer = Answer::Choice {
+            id: "1".to_string(),
+            text: None,
+        };
+        assert_eq!(
+            CodexInteractions.next_key(&screen, &call, &answer),
+            NextKey::Press(Input::Text("y".to_string()))
+        );
+        assert_eq!(
+            CodexInteractions.read(&screen, &[patch_call("other.txt")]),
+            Reading::Up
+        );
+    }
+
+    /// A patch naming its file by an absolute path, in a project reached by the other spelling of
+    /// a linked directory (`/tmp` links to `/private/tmp` on macOS), both ways round: Codex shows
+    /// the path as the patch wrote it, not resolved, so it is matched as written.
+    #[test]
+    fn a_patch_naming_its_file_by_an_absolute_path_is_matched_as_written() {
+        for (capture, path) in [
+            (
+                &include_bytes!("../../../testdata/codex_interaction_patch_absolute.bin")[..],
+                "/private/tmp/probe-dir/project/abs3.txt",
+            ),
+            (
+                include_bytes!("../../../testdata/codex_interaction_patch_link.bin"),
+                "/tmp/probe-dir/project/link.txt",
+            ),
+        ] {
+            let screen = replay(capture, 36);
+            let Reading::Shown { call: 0, prompt } =
+                CodexInteractions.read(&screen, &[patch_call(path)])
+            else {
+                panic!("not shown for {path}\n{screen}");
+            };
+            assert_eq!(permission(prompt).title.as_deref(), Some(path));
+        }
+    }
+
+    /// The narrow patch approval once answered with `y`: the composer is back.
+    #[test]
+    fn a_narrow_patch_approval_answered_is_gone() {
+        let screen = replay(
+            include_bytes!("../../../testdata/codex_interaction_patch_narrow_granted.bin"),
+            36,
+        );
+        assert_eq!(
+            CodexInteractions.read(&screen, &[patch_call("narrow3.txt")]),
+            Reading::Gone
+        );
+    }
+
+    /// A command approval captured at 36 columns: the command wraps over two rows, and the second
+    /// option's label over three. The title is the call's command, not the screen's rows.
+    #[test]
+    fn a_narrow_command_approval_is_titled_with_the_calls_command() {
+        let screen = replay(
+            include_bytes!("../../../testdata/codex_interaction_command_narrow.bin"),
+            36,
+        );
+        // The recorded `PreToolUse` of the same command.
+        let call = calls()
+            .into_iter()
+            .find(|call| call.tool == "Bash")
+            .unwrap();
+        let command = "touch probe_cmd_out.txt && echo created";
+        let Reading::Shown { call: 0, prompt } =
+            CodexInteractions.read(&screen, std::slice::from_ref(&call))
+        else {
+            panic!("not shown\n{screen}");
+        };
+        let prompt = permission(prompt);
+        assert_eq!(prompt.title.as_deref(), Some(command));
+        assert_eq!(
+            prompt.detail.as_deref(),
+            Some("Do you want to let the probe create probe_cmd_out.txt?")
+        );
+        assert_eq!(
+            prompt
+                .choices
+                .iter()
+                .map(|choice| (choice.label.as_str(), choice.effect))
+                .collect::<Vec<_>>(),
+            [
+                ("Yes, proceed", ChoiceEffect::Allow),
+                (
+                    "Yes, and don't ask again for commands that start with `touch probe_cmd_out.txt`",
+                    ChoiceEffect::AllowRemember
+                ),
+                (
+                    "No, and tell Codex what to do differently",
+                    ChoiceEffect::Deny
+                )
+            ]
+        );
+        assert_eq!(
+            CodexInteractions.next_key(
+                &screen,
+                &call,
+                &Answer::Choice {
+                    id: "2".to_string(),
+                    text: None
+                }
+            ),
+            NextKey::Press(Input::Text("p".to_string()))
+        );
+    }
+
     #[test]
     fn an_mcp_approval_is_matched_by_server_and_tool() {
-        let screen = replay(include_bytes!(
-            "../../../testdata/codex_interaction_mcp.bin"
-        ));
+        let screen = replay(
+            include_bytes!("../../../testdata/codex_interaction_mcp.bin"),
+            120,
+        );
         let (call, prompt) = shown(&screen);
         assert_eq!(call.tool, "mcp__stubmcp__probe_tool");
         let prompt = permission(prompt);
@@ -922,9 +1120,10 @@ mod tests {
 
     #[test]
     fn approvals_are_answered_with_their_digit_and_never_with_text() {
-        let screen = replay(include_bytes!(
-            "../../../testdata/codex_interaction_command.bin"
-        ));
+        let screen = replay(
+            include_bytes!("../../../testdata/codex_interaction_command.bin"),
+            120,
+        );
         let call = calls()[0].clone();
         let choice = |id: &str, text: Option<&str>| Answer::Choice {
             id: id.to_string(),
@@ -938,9 +1137,10 @@ mod tests {
                 "{id}"
             );
         }
-        let patch = replay(include_bytes!(
-            "../../../testdata/codex_interaction_patch.bin"
-        ));
+        let patch = replay(
+            include_bytes!("../../../testdata/codex_interaction_patch.bin"),
+            120,
+        );
         let patch_call = calls()
             .into_iter()
             .find(|call| call.tool == "apply_patch")
@@ -949,9 +1149,10 @@ mod tests {
             CodexInteractions.next_key(&patch, &patch_call, &choice("2", None)),
             NextKey::Press(Input::Text("a".to_string()))
         );
-        let mcp = replay(include_bytes!(
-            "../../../testdata/codex_interaction_mcp.bin"
-        ));
+        let mcp = replay(
+            include_bytes!("../../../testdata/codex_interaction_mcp.bin"),
+            120,
+        );
         let mcp_call = calls()
             .into_iter()
             .find(|call| call.tool == "mcp__stubmcp__probe_tool")
@@ -973,9 +1174,10 @@ mod tests {
             CodexInteractions.next_key(&screen, &call, &choice("1", Some("why"))),
             NextKey::Stuck(_)
         ));
-        let gone = replay(include_bytes!(
-            "../../../testdata/codex_interaction_command_granted.bin"
-        ));
+        let gone = replay(
+            include_bytes!("../../../testdata/codex_interaction_command_granted.bin"),
+            120,
+        );
         assert!(matches!(
             CodexInteractions.next_key(&gone, &call, &choice("1", None)),
             NextKey::Stuck(_)
@@ -1000,9 +1202,10 @@ mod tests {
 
     #[test]
     fn a_question_is_published_from_the_call_with_a_note_beside_the_options() {
-        let screen = replay(include_bytes!(
-            "../../../testdata/codex_interaction_question.bin"
-        ));
+        let screen = replay(
+            include_bytes!("../../../testdata/codex_interaction_question.bin"),
+            120,
+        );
         let (_, prompt) = shown(&screen);
         let InteractionPrompt::Question(prompt) = prompt else {
             panic!("{prompt:?}")
@@ -1126,9 +1329,10 @@ mod tests {
     #[test]
     fn a_note_is_typed_through_down_tab_paste_and_enter() {
         let call = plan_call();
-        let first = replay(include_bytes!(
-            "../../../testdata/codex_interaction_question.bin"
-        ));
+        let first = replay(
+            include_bytes!("../../../testdata/codex_interaction_question.bin"),
+            120,
+        );
         let alone = vec![answer(&[], Some("Green please"))];
         // `None of the above` is the third row: two Downs from the first.
         assert_eq!(
@@ -1167,9 +1371,10 @@ mod tests {
             key(unanswered, &call, vec![answer(&[0], None); 3]),
             NextKey::Stuck(_)
         ));
-        let first = replay(include_bytes!(
-            "../../../testdata/codex_interaction_question.bin"
-        ));
+        let first = replay(
+            include_bytes!("../../../testdata/codex_interaction_question.bin"),
+            120,
+        );
         assert_eq!(
             CodexInteractions.next_key(unanswered, &call, &Answer::Dismiss),
             NextKey::Press(Input::Escape)

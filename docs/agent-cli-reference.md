@@ -1024,7 +1024,11 @@ model; captures in `apps/daemon/testdata/codex-interaction-captures.md`. The dae
   `3. No, and tell Codex what to do differently (esc)`; the footer is `Press enter to confirm or esc to cancel`. The
   digit and the letter take their option at once, no Enter; `p` also writes a prefix rule; Esc, `3` and `n` cancel and
   interrupt the turn. There is no field for text. The hooks are `PreToolUse` and `PermissionRequest` (tool `Bash` or
-  `apply_patch`, the patch as `tool_input.command`).
+  `apply_patch`, the patch as `tool_input.command`). On a narrow terminal (a phone's, 36 columns, measured in a
+  36x40 PTY for one patch and one command approval) both wrap the title, the option labels and the footer at word
+  boundaries over several rows, a wrapped option's later rows indented under its label; the patch's `Description:`
+  wraps the same way, and its `Destination:` stands alone with the path on the rows after it, cut mid-word at the row's
+  end; the command's `Reason:` and its command wrap at word boundaries.
 - **MCP tool approvals** are a form, `Field 1/1`, `Allow the <server> MCP server to run tool "<tool>"?`, the
   arguments, and `1. Allow`, `2. Allow for this session`, `3. Always allow`, `4. Cancel` with descriptions after two
   spaces; footer `enter to submit | esc to cancel`. A digit selects and submits; `4` and Esc cancel the call, not the
