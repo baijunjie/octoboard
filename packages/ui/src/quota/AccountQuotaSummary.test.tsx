@@ -75,6 +75,51 @@ it("shows short and general weekly windows before model windows with their remai
   expect(container.querySelector('[data-slot="meter-fill"]')?.getAttribute("style")).toContain("width: 82%");
 });
 
+it("keeps every headline to one line, giving way in the model's name, then the countdown, then the window's name, never in the percentage", () => {
+  const container = mount(<AccountQuotaSummary quota={quota()} />);
+  const rows = Array.from(container.querySelectorAll<HTMLElement>('[aria-hidden="true"]'));
+  // The shrink factor of a piece, by the class of the box around it, the flex item that gives way: what gives way first
+  // has the largest.
+  const shrink = (piece: Element) => {
+    const box = piece.parentElement!.className;
+    return Number(/\bshrink-\[(\d+)\]/.exec(box)?.[1] ?? (box.includes("shrink-0") ? 0 : 1));
+  };
+  for (const row of rows) {
+    // One flex row that keeps its white space, so it never wraps under the countdown.
+    expect(row.className).toMatch(/\bflex\b/);
+    expect(row.className).toContain("whitespace-pre");
+  }
+  // The session row: the window's name is a piece that clips and gives way last; the countdown before it.
+  const [name, countdown] = Array.from(rows[0]!.querySelectorAll(".overflow-hidden"));
+  expect(name!.textContent).toBe("Session");
+  expect(countdown!.textContent).toBe("resets in 1h 57m");
+  expect(shrink(countdown!)).toBeGreaterThan(shrink(name!));
+  // The percentage is the row's own text, in no piece that clips.
+  const pieces = Array.from(rows[0]!.querySelectorAll(".overflow-hidden"), (piece) => piece.textContent).join("");
+  expect(plain(rows[0]!)).toContain("82% remaining");
+  expect(pieces).not.toContain("82%");
+  // The model's window: the model's name is a piece of its own that gives way before anything, left to right; the rest
+  // of the window's name keeps its white space as written.
+  const reference = rows[2]!.querySelector<HTMLElement>("[data-inline-reference]")!;
+  const modelBox = reference.parentElement!;
+  expect(modelBox.parentElement).not.toBe(null);
+  expect(modelBox.className).toContain("overflow-hidden");
+  expect(modelBox.getAttribute("dir")).toBe("ltr");
+  expect(shrink(modelBox)).toBeGreaterThan(1000);
+  expect(reference.className).not.toContain("inline-reference--wrap");
+  const rest = Array.from(rows[2]!.querySelectorAll(".overflow-hidden")).filter((piece) => piece !== modelBox && !modelBox.contains(piece));
+  expect(rest.map((piece) => piece.textContent)).toEqual([" weekly"]);
+  expect(rest[0]!.className).toContain("whitespace-pre");
+  expect(plain(rows[2]!)).toBe("Fable weekly 100% remaining");
+  // A piece's tooltip hangs off the box around it, so each piece has a box of its own, holding it alone, directly in the
+  // row: the tooltip then opens at the piece, not over the whole row or from a wrapper with no box.
+  const pieceBoxes: [Element, HTMLElement][] = [[name!, rows[0]!], [countdown!, rows[0]!], [modelBox, rows[2]!], ...rest.map((piece): [Element, HTMLElement] => [piece, rows[2]!])];
+  for (const [piece, row] of pieceBoxes) {
+    expect(piece.parentElement!.children).toHaveLength(1);
+    expect(piece.parentElement!.parentElement).toBe(row);
+  }
+});
+
 it("draws no meter for a window of a kind this build does not know, and none at all where every window is such", () => {
   const future: QuotaWindow = { kind: "from_a_newer_daemon", label: "Future", used_percent: 100, resets_at: null, window_minutes: null };
   const mixed = mount(<AccountQuotaSummary quota={quota({ windows: [future, ...windows] })} />);

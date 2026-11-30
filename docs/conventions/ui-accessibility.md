@@ -33,7 +33,8 @@ interaction conventions are `docs/conventions/ui-standard.md`; what each view do
   for, which open with focus on the dialog itself**, so an Enter pressed before the user moved onto a control does
   nothing; one with a typed word opens in that field. One opened by picking a choice in a select returns focus to that
   select's trigger however it closes, the select showing the old choice until it succeeds. A form dialog opens in its
-  first text field (on its submit button where it has none), however it was opened; a field that appears later never
+  first text field (on its submit button where it has none), however it was opened, except a question form the user did
+  not ask for with nothing chosen yet, which opens on the dialog itself, never on Cancel; a field that appears later never
   takes focus. A dialog's form ignores the repeats of a held Enter or Space (except Space in a text field and Enter in a
   multi-line one).
 - **A control inside the row of a react-aria collection that manages focus (`GridList`, `Tree`) takes no tab stop of

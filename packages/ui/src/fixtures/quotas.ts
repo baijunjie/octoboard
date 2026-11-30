@@ -7,6 +7,8 @@ const WINDOW_MINUTES: Record<QuotaWindowKind, number> = {
   weekly: 7 * 24 * 60,
   weekly_model: 7 * 24 * 60,
   credit_period: 7 * 24 * 60,
+  session_model: 300,
+  monthly_model: 30 * 24 * 60,
 };
 
 /** A quota window `used` percent used that resets `resetsIn` minutes after the page loaded (never

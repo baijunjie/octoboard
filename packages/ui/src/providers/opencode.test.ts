@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { opencode } from "./opencode";
 import { served } from "./opencode.fixture";
 import { providerColour, providerMark, providerPresentation } from "./registry";
+import { choiceLoginQuestionKeys } from "../agents/providers";
 import { expectConversationViewNotices } from "../test/conversationViewNotices";
 
 describe("the OpenCode presentation module", () => {
@@ -47,6 +48,28 @@ describe("the OpenCode presentation module", () => {
     for (const [language, messages] of Object.entries(opencode.messages)) {
       const text = messages["provider.opencode.version_unmeasured"];
       for (const name of ["agent", "version"]) expect(text, `${language} {${name}}`).toContain(`{${name}}`);
+    }
+  });
+
+  it("words its login's route question, its send button and both routes in every language, naming no placeholder", () => {
+    const key = "provider.opencode.loginQuestion.sign_in_route";
+    const keys = choiceLoginQuestionKeys("opencode", "sign_in_route", ["chatgpt", "github-copilot"]);
+    expect(keys).toEqual({
+      question: key,
+      submit: `${key}.submit`,
+      options: [
+        { value: "chatgpt", label: `${key}.option.chatgpt`, description: `${key}.option.chatgpt.description` },
+        { value: "github-copilot", label: `${key}.option.github-copilot`, description: undefined },
+      ],
+    });
+    for (const [language, messages] of Object.entries(opencode.messages) as [string, Record<string, string>][]) {
+      for (const part of [key, `${key}.submit`, `${key}.option.chatgpt`, `${key}.option.chatgpt.description`, `${key}.option.github-copilot`]) {
+        expect(messages[part]?.trim(), `${language} ${part}`).toBeTruthy();
+        expect(messages[part], `${language} ${part}`).not.toMatch(/\{/);
+      }
+      // The routes are the two sign-ins' own brand names, the same in every language.
+      expect(messages[`${key}.option.chatgpt`], language).toBe("ChatGPT");
+      expect(messages[`${key}.option.github-copilot`], language).toBe("GitHub Copilot");
     }
   });
 
@@ -127,7 +150,7 @@ describe("the OpenCode presentation module", () => {
     expect(served.capabilities.owned_accounts).toBe(false);
     expect(served.capabilities.mcp_inventory).toBe(true);
     expect(served.settings.map((setting) => setting.id)).toEqual(["approval_mode", "claude_compatibility"]);
-    expect(served.quota_windows.kinds).toEqual([]);
+    expect(served.quota_windows.kinds).toEqual(["session_model", "weekly_model", "monthly_model"]);
   });
 });
 

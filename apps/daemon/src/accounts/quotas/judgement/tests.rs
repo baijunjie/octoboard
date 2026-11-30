@@ -66,6 +66,11 @@ fn a_model_window_never_counts_and_a_credit_pool_does() {
         ..window(QuotaWindowKind::WeeklyModel, 100.0, Some(NOW + 1))
     };
     assert!(exhausted_of(vec![model]).is_none());
+    let model_five_hour = QuotaWindow {
+        label: Some("Gemini Models".to_string()),
+        ..window(QuotaWindowKind::SessionModel, 100.0, Some(NOW + 1))
+    };
+    assert!(exhausted_of(vec![model_five_hour]).is_none());
     let pool = QuotaWindow {
         window_minutes: Some(30 * 24 * 60),
         ..window(QuotaWindowKind::CreditPeriod, 100.0, Some(NOW + 1))
@@ -327,8 +332,9 @@ fn a_used_up_non_finite_or_passed_weekly_window_does_not_rank() {
         // Used up, with no reset to wait for: not started, but there is nothing left to spend.
         window(QuotaWindowKind::Weekly, 100.0, None),
         window(QuotaWindowKind::Weekly, f64::NAN, None),
-        // A model's own weekly window never ranks, started or not.
+        // A model's own window never ranks, started or not.
         window(QuotaWindowKind::WeeklyModel, 10.0, None),
+        window(QuotaWindowKind::SessionModel, 10.0, Some(NOW + 1)),
     ];
     for window in ignored {
         assert!(expiring_weekly(&[window], NOW).is_none());

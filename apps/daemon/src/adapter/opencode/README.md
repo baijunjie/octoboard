@@ -17,5 +17,7 @@ configuration and event handling in this adapter.
 - `OpenCodeRecords` in `records.rs` implements the shared `RowRecords` interface. The v1 reader uses native CLI
   queries. The v2 reader uses projected session records and waits for legacy history import when required.
   Keep the feed's record sequence stable while the assistant's message is still streaming.
-- `accounts.rs` wires the default account's sign-in and inventory readings. `mcp_inventory.rs` reads the merged
-  MCP configuration through the native CLI.
+- `accounts.rs` wires the default account's sign-in and inventory readings. `login.rs` drives the ChatGPT and GitHub
+  Copilot device sign-ins of `opencode auth login` for the Log in dialog. `quota.rs` reads the OpenCode Go plan's usage
+  limits from the vendor's documented endpoint with the Go key from `auth.json`: the one reading that contacts a
+  service itself. `mcp_inventory.rs` reads the merged MCP configuration through the native CLI.

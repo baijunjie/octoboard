@@ -11,7 +11,7 @@ use super::login::flows::LoginFlow;
 use super::mcp_inventory::McpInventoryReader;
 use super::mcp_sign_in::McpServerAuth;
 use super::quotas::kick::KickCommand;
-use super::quotas::probe::QuotaProbe;
+use super::quotas::probe::{QuotaProbe, QuotaSource};
 use super::quotas::reset_credit::ResetCredits;
 use super::quotas::sign_in::SignInReading;
 use super::shared_config::{FileRegistry, SharedItem};
@@ -20,11 +20,19 @@ use crate::adapter::account_cli::{BackgroundRun, RunHome, RunWait};
 
 /// A provider's accounts, beyond launching a session against one.
 pub(crate) trait AccountOps: Send + Sync {
-    /// The quota probe: the conversation with the CLI and how its reply reads. `None`: Octoboard
-    /// reads no plan quota for the provider (its `QuotaWindowNaming::kinds` is empty), and the
-    /// account poll takes [`AccountOps::sign_in_state`] in its place.
+    /// The quota probe: the conversation with the CLI and how its reply reads. `None`: the
+    /// provider has none, and [`AccountOps::quota_source`] is `None` too unless it overrides that.
     fn quota_probe(&self) -> Option<&'static dyn QuotaProbe> {
         None
+    }
+
+    /// Where the provider's quota is read from: by default its [`AccountOps::quota_probe`], the
+    /// agent's own CLI asked the way a session would run it, and only a provider with no CLI
+    /// command for it overrides this with a direct reading (`QuotaSource::Direct`). `None`:
+    /// Octoboard reads no plan quota for the provider (its `QuotaWindowNaming::kinds` is empty),
+    /// and the account poll takes [`AccountOps::sign_in_state`] in its place.
+    fn quota_source(&self) -> Option<QuotaSource> {
+        self.quota_probe().map(QuotaSource::Cli)
     }
 
     /// The request that starts a usage window that has reset but not begun counting. `None`: no
@@ -170,11 +178,13 @@ mod tests {
     use crate::protocol::AgentId;
     use crate::providers::descriptors;
 
-    /// A provider hands out a quota probe exactly when it declares a kind of quota window.
+    /// A provider has a quota source exactly when it declares a kind of quota window.
     #[test]
-    fn a_provider_has_a_quota_probe_exactly_when_it_declares_a_quota_window() {
+    fn a_provider_has_a_quota_source_exactly_when_it_declares_a_quota_window() {
         for (agent, descriptor) in AgentId::ALL.into_iter().zip(descriptors()) {
-            let probe = provider(agent).accounts().and_then(|ops| ops.quota_probe());
+            let probe = provider(agent)
+                .accounts()
+                .and_then(|ops| ops.quota_source());
             assert_eq!(
                 probe.is_some(),
                 !descriptor.quota_windows.kinds.is_empty(),

@@ -18,8 +18,9 @@ it.each(["en", "zh-CN", "ar"] as const)("keeps the rich used-up sentence the pla
   const root = createRoot(container);
   onTestFinished(() => { act(() => root.unmount()); container.remove(); setLanguage(before); });
   const name = "العمل Work/中文";
-  for (const kind of ["session", "weekly", "credit_period", "weekly_model"] as const) {
-    const window: QuotaWindow = { kind, label: kind === "weekly_model" ? "model/中文" : null, used_percent: 100, resets_at: 7200000, window_minutes: null };
+  for (const kind of ["session", "weekly", "credit_period", "weekly_model", "session_model"] as const) {
+    const model = kind === "weekly_model" || kind === "session_model";
+    const window: QuotaWindow = { kind, label: model ? "model/中文" : null, used_percent: 100, resets_at: 7200000, window_minutes: null };
     const naming = quotaNaming({ agent: "claude", windows: [window] }, TEST_PROVIDERS);
     act(() => root.render(<p>{quotaUsedUpMessage(t, naming, name, window, 0)}</p>));
     const bare = (text: string) => text.replace(/[\u2068\u2069]/g, "");
@@ -29,6 +30,6 @@ it.each(["en", "zh-CN", "ar"] as const)("keeps the rich used-up sentence the pla
     expect(quotaUsedUpSentence(t, naming, name, window, 0)).not.toMatch(/<[^>]+>/);
     act(() => root.render(<QuotaWindowName naming={naming} window={window} t={t} />));
     expect(container.textContent).toBe(bare(quotaWindowLabel(t, naming, window)));
-    expect(container.querySelectorAll("code")).toHaveLength(Number(kind === "weekly_model"));
+    expect(container.querySelectorAll("code")).toHaveLength(Number(model));
   }
 });

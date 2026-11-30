@@ -2485,6 +2485,51 @@ Measured on 1.5.14 on 2026-11-22 with the user's own sign-in, a personal Google 
   custom `statusLine` command is given a JSON payload with quota buckets, by the release notes), but only inside a
   running TUI; not measured.
 
+### Plan quota on Google AI Pro and Ultra, and AI credits
+
+From documentation and the 1.5.14 executable, **not measured with an account** (no Pro or Ultra account was
+available, and no probe ran against the user's sign-in). The executable is a Go binary: the shapes below are read from
+its type metadata (struct field names, types and JSON tags), its embedded protobuf descriptors and its embedded release
+notes.
+
+- **What the plans say** (<https://antigravity.google/docs/plans>, read 2026-11-30): Free and AI Plus have "a
+  meaningful quota, refreshed weekly" and a weekly rate limit; Pro "a high, generous quota, refreshed every five hours
+  until the weekly limit is reached" and a higher weekly limit; Ultra the highest quota "refreshed every five hours"
+  and the highest weekly limits. Pro and Ultra can use purchased (or one-time promotional) AI credits for usage above
+  the baseline quota, consumed at Gemini Enterprise pricing, when the "AI Credit Overages" setting is Always. The page
+  gives no number of credits, no total and no reset schedule for them.
+- **The `/usage` reply** (`printmode.quotaJSON`, `groupJSON`, `bucketJSON`): `command.data` is `{"description"?,
+  "groups": [{"name", "description"?, "buckets": [{"id"?, "name", "description"?, "window"?, "disabled"?,
+  "remaining_fraction"?, "remaining_amount"?, "reset_time"?}]}]}`, every `?` field left out when empty.
+  `remaining_fraction` is a pointer to a float and `remaining_amount` a pointer to a 64-bit integer, so a fraction of
+  0 is printed, and either is absent when the backend sent the other or neither; `reset_time` is a string (RFC 3339,
+  UTC in JSON); `window` is a string the CLI passes through: the executable holds no window name of its own (no
+  `5h`, `five_hour` or `weekly` constant in the quota code).
+- **The backend's answer** behind it (`google.internal.cloud.code.v1internal.RetrieveUserQuotaSummaryResponse`):
+  `groups` of `QuotaSummaryGroup {display_name, description, buckets}`, each `QuotaSummaryBucket {bucket_id,
+  display_name, description, window (string), remaining: oneof {remaining_fraction (float), remaining_amount (int64)},
+  disabled, reset_time (Timestamp)}`, plus `model_availabilities` (operational, high traffic, congested). By the
+  release notes, the TUI's "Models & Quota" page shows a disabled bucket dimmed as "Disabled" with no bar.
+- **The five-hour bucket's name is not documented.** A third-party reader of the same reply (CodexBar,
+  <https://github.com/steipete/CodexBar>, `AntigravityQuotaSummaryParser.swift`, `AntigravityStatusProbe.swift` and
+  its tests) expects `window: "5h"` (ids `gemini-5h` and `3p-5h`, name "Five Hour Limit Remaining", in a fixture it
+  marks synthetic), takes `5-hour`, `five-hour`, `five hour` and `session` as the same, and words a group as "weekly
+  limit and five-hour limit"; its app-payload fixture's description reads "Within each group, models share a weekly
+  limit and a 5-hour limit."
+- **AI credits** are a separate command, `/credits`, whose JSON `command.data` is `printmode.creditsJSON
+  {"remaining_credits" (int64, always present), "plan_name"?, "upgrade_uri"?}`; the free account's `"no credits info
+  found"` is its error for an empty answer. The balance comes from `LoadCodeAssistResponse.paid_tier` (a `UserTier`),
+  whose `available_credits` are `Credits {credit_type: GOOGLE_ONE_AI, credit_amount (int64),
+  minimum_credit_amount_for_usage (int64)}`. A count, with no total and no period; the TUI shows "Available AI
+  Credits: %s" and "AI Credits: %d".
+- **Octoboard's reading**: each group's `weekly` bucket is a `weekly_model` window and its five-hour bucket (`5h`,
+  `5-hour` or `five-hour`, any case, `_` or a space for `-`) a `session_model` window of five hours, both labelled
+  with the group's name, the five-hour one first; the provider names its short window `5h` (`five_hour`). A
+  disabled bucket and a bucket of any other `window` are left out; a known bucket without a fraction from 0 to 1
+  (one giving only `remaining_amount`, say) makes the reading unreadable, never a guessed percentage. A free
+  account reads as before. AI credits are not read: a reading runs one command, and a count with no total has no
+  window to show it in.
+
 ### Degradations (terminal first)
 
 What a launch does when Octoboard's additions cannot be given (`docs/plans/terminal-first-degradation.md`, milestone
@@ -2528,7 +2573,8 @@ Successful completion of Google OAuth and hosted quota on Linux. On Windows, the
 session lifecycle beyond the first-run Terms of Service & Data Use screen.
 Whether `transcript_full.jsonl` is ever cut into several chunk files; an organisation account through **Use a Google
 Cloud project** or an account with a real Gemini API key; quota and AI credits on Google AI Pro or Ultra (the free
-plan showed two weekly windows and `/credits` reported "no credits info found"); the status line's payload; a
+plan showed two weekly windows and `/credits` reported "no credits info found"; what is known from source is in "Plan
+quota on Google AI Pro and Ultra, and AI credits"); the status line's payload; a
 subagent resumed by `send_message`, and the role of each of several subagents invoked at once; a written answer to a
 question of several choices; the ACP mode beyond `initialize` and `session/new`; how the title command runs on
 Windows.
@@ -3061,6 +3107,41 @@ under the user's own `HOME` (so the sign-in was the real one), with no prompt se
   `-32603`; Octoboard stops at the status. The quota reply capture is
   `apps/daemon/testdata/copilot_quota_free_1.0.114.json`. Copilot calls this window **Plan**. Octoboard
   uses that name for the `credit_period` according to Copilot's descriptor.
+- **Paid plans, Session and Weekly limits, unlimited plans (1.0.114; from the CLI's own code, not measured with an
+  account).** The shapes below come from the installed CLI's SDK types (`copilot-sdk/generated/rpc.d.ts`,
+  `session-events.d.ts` under the CLI's package in the cache directory), its `/usage` code, and runs of its own code
+  with no GitHub sign-in: the native display functions (`usageProjectDisplay`) of its `runtime.node` called from Node,
+  and the SDK server in a throwaway `HOME` and `COPILOT_HOME`, given a made-up token and a made-up
+  `copilot_internal` user response through `session.create`'s `github.authInfo.copilotUser` (which the runtime trusts
+  as given: `session.quota.get` projected it with no request to GitHub), with `github.copilotUrl` at a local stand-in
+  for the refresh's `GET /meta`.
+  - `/usage` reads `session.quota.refresh` (then `session.quota.get`) and shows its `snapshots` as the rows. Its
+    **Plan** row is `snapshots.chat` on the free plan and `snapshots.premium_interactions` on every other plan; a
+    plan whose premium requests are `isUnlimitedEntitlement: true` (`entitlementRequests: -1`) shows "Plan: no
+    limit" instead of a bar. Its **Session** and **Weekly** rows are `snapshots.session` and `snapshots.weekly`, in the
+    same snapshot shape (`remainingPercentage`, `resetDateEpochMs`, `isUnlimitedEntitlement`), shown whenever present.
+    The runtime's own quota ids for them are `5hour-session-ratelimits` and `weekly-session-ratelimits`, and it reads
+    `x-usage-ratelimit-…` response headers; where a reading with no model turn gets them from was not established
+    (neither a user response carrying those quota ids nor `COPILOT_DEBUG_RATELIMIT_SESSION_REM` /
+    `COPILOT_DEBUG_RATELIMIT_WEEKLY_REM` put them in the projection).
+  - A paid user response projects as `planTier` (`pro`, `pro_plus`, `business`, `enterprise`, `edu`, `max`, `access`;
+    `pro_plus` from the SKU `plus_monthly_subscriber_quota`), `isFreeUser: false`, and a `providerQuotas` entry with
+    `quotaId: "premium_interactions"`, `unit: "ai_credits"` on usage-based billing (`isTbbUser: true`) or
+    `"requests"` on premium-request billing, `capacityState` `available`, `exhausted` or `unlimited`, and
+    `budgetMetadata` `{unlimited, entitlement, consumed, remainingPercentage, usageAllowedWhenExhausted, overage,
+    overageAllowedWhenExhausted, resetAtEpochMs, …}`. An unlimited budget is `unlimited: true`, `entitlement: -1`,
+    `remainingPercentage: 100`, `capacityState: "unlimited"`. Additional paid usage shows as
+    `overageAllowedWhenExhausted: true` (and `overage`, with an optional cap `overageLimit`); the CLI's help says work
+    continues past the budget then. Unlimited `chat` and `completions` entries are left out of the projection.
+  - A user response with no quota snapshots and no SKU (as for an account with no Copilot plan, an assumption) and a
+    run with no user response at all both project as `planTier: "unknown"`, `snapshots: {}`, `isFreeUser: false` and
+    no `providerQuotas`.
+- **Octoboard's paid-plan reading.** The same requests as the free plan's. On a paid plan the **Plan** window is the
+  `premium_interactions` budget in `providerQuotas` (either unit); **Session** and **Weekly** windows come from
+  `snapshots.session` and `snapshots.weekly` on any plan, as the five-hour and weekly kinds. An unlimited budget or
+  limit gives no window, and so does a used-up budget the plan keeps serving past, so neither reads as an account
+  that cannot open a session; with no window left, and for the no-plan projection, the reading is "no quota to
+  report". Any other shape is an unreadable reply. None of this has been read from a paid account.
 - **Sources that gave nothing**: the ACP mode (`copilot --acp`): `initialize` and `session/new` carry no quota, the
   methods `account/getQuota`, `account.getQuota`, `github.com/copilot/usage` and `_github.com/copilot/usage` are refused
   with -32601, and `usage` is only one of the `availableCommands`, which a client can send no other way than as a
@@ -3321,9 +3402,10 @@ from the credential store, so it needs the user's consent);
 whether asking for the token item prompts while the macOS keychain is locked; a subagent's own background commands;
 how late the record is written while a hosted model streams its answer (the write-out times above are the
 stand-in's, whose answers come at once); the
-quota of a paid plan and when the Session and Weekly usage limits apply. On 1.0.114 with 1 of 200 free-plan
-credits used, `/usage`, `account.getQuota` and `session.quota.refresh` showed the monthly Plan budget alone.
-The quota requests for an account with no Copilot plan also remain unmeasured.
+quota of a paid plan and when the Session and Weekly usage limits apply (the shapes under "Plan quota" are from the
+CLI's code). On 1.0.114 with 1 of 200 free-plan credits used, `/usage`, `account.getQuota` and
+`session.quota.refresh` showed the monthly Plan budget alone. The quota requests for an account with no Copilot plan
+also remain unmeasured.
 
 ### ACP mode
 
@@ -3765,7 +3847,7 @@ terminal, and the idle report was written with it.
   other's name. On 1.19.6, `db path` still named the database under `XDG_DATA_HOME` with
   `OPENCODE_DATA_HOME`, `OPENCODE_DATA_DIR` and `OPENCODE_TEST_HOME` all pointed elsewhere. The executable has
   no OpenCode-specific data-directory override. Carrying a conversation and sharing the default configuration are
-  unavailable because there is no second account. OpenCode has no plan quota of its own.
+  unavailable because there is no second account.
 - `opencode auth list` prints the stored credentials and ends them with `N credentials`; when the environment
   supplies a provider's key it adds an `Environment` block ending in `N environment variable(s)`. Signed out it prints
   `0 credentials`. The output carries colour escapes when piped.
@@ -3781,10 +3863,34 @@ terminal, and the idle report was written with it.
   that provider's, as with the key in the environment. The free list is the vendor's and changes between runs:
   twelve in the captures, eleven a day later, when Octoboard read that account as signed in from the file and listed
   the 31 models.
-- **OpenCode has no plan of its own, so there is no plan quota to read.** It signs in to model providers, each of
-  which counts usage against its own key or subscription. `opencode stats` (1.19.6, "show token usage and cost
-  statistics") reports what the local database recorded of past sessions, not a limit, a remaining share or a reset;
-  Octoboard reads no quota for OpenCode, and its descriptor declares no quota window.
+- **OpenCode itself has no plan quota; the OpenCode Go subscription has usage limits.** `opencode stats` (1.19.6)
+  reports what the local database recorded of past sessions, not a limit, a remaining share or a reset, and no CLI
+  command reports the Go limits. Octoboard reads them from the vendor's documented endpoint, the one reading that
+  contacts a service itself. Measured with a real Go account on 2026-11-30 (OpenCode 1.19.0, another machine) where
+  marked; the rest is from the docs and the bundle:
+  - Source: https://opencode.ai/docs/go, "Usage": `GET https://opencode.ai/inference/go/v1/usage` with
+    `Authorization: Bearer <key>`, the key the user uses for Go. The answer's `usage` object has the meters
+    `rolling` (5-hour limit), `weekly` and `monthly`, each with `status` (`ok` or `rate-limited`), `percent` (integer
+    0 to 100, used) and `resetsAt` (ISO 8601; before the 5-hour window starts, five hours from now). A 401 is a
+    missing or invalid key; a 403 `{"type":"EntitlementError","message":"OpenCode Go subscription required."}` is a
+    key a Go subscription does not cover. The 5-hour limit is 20% of the monthly allowance and starts at first use;
+    the weekly limit is 50% and resets Monday 00:00 UTC; the monthly limit resets at the new paid period.
+    **Measured:** the endpoint answers 200 with exactly these fields, `percent` the share used and `resetsAt` with
+    milliseconds (`apps/daemon/testdata/opencode_go_usage_1.19.0.json`: rolling 3% resetting 10:41:16, weekly 1%
+    resetting Monday 00:00 UTC, monthly 21% resetting 2026-12-24); a made-up key gets 401
+    `{"type":"error","error":{"type":"AuthError","message":"Unauthorized"}}`. **Still from the docs:** the 403
+    `EntitlementError` for a key Go does not cover, the shape of a `rate-limited` meter, and the monthly period's length.
+  - The key (**measured:** a real Go key is the `opencode-go` entry of `auth.json`, `{"type":"api","key":"oc_s…"}`, 51
+    characters): the installed bundle (1.19.6, `strings` of `opencode.exe`) lists the provider `opencode-go` (name
+    "OpenCode Go", env `OPENCODE_API_KEY`, API `https://opencode.ai/inference/go/openai/v1`), and `opencode auth login`
+    stores a key as `auth.json` entry `{"<provider id>": {"type": "api", "key": …}}` (`t.set(E,{type:"api",key})`).
+    So the Go key is the `opencode-go` entry of `auth.json`. OpenCode 2 keeps credentials in its database after its own
+    migration (see "OpenCode 2"); whether `auth.json` stays beside it is not measured, and a key found nowhere reads as
+    no Go key.
+- The reading maps the meters to a model-own five-hour window (`session_model`), weekly window (`weekly_model`) and
+  monthly window (`monthly_model`, 30 days, the period length is not in the answer), each labelled "OpenCode Go": a
+  used-up Go meter never makes the account unusable, since OpenCode works on other keys and free models. A `rate-limited` meter is used up. A 401 and any other failure are a failed reading
+  (OpenCode is never read as signed out); a 403 `EntitlementError` and an account with no Go key read as no plan quota.
 - It is installed by its own installer (under `~/.opencode/bin`), from npm (`opencode-ai`) or with Homebrew, and
   `opencode upgrade` updates it.
 
@@ -3800,11 +3906,34 @@ A local model stand-in received markers from both the scratch home's `.claude/CL
 `CLAUDE.md`, and `opencode debug skill` found the scratch home's Claude skill. `OPENCODE_DISABLE_CLAUDE_CODE=true`
 suppressed both instructions and skills. `OPENCODE_DISABLE_CLAUDE_CODE_PROMPT=true` suppressed the instructions only,
 and `OPENCODE_DISABLE_CLAUDE_CODE_SKILLS=true` suppressed the skill only. Octoboard sets these flags per launch with
-its Claude compatibility setting and restores the shell's values for commands the agent runs.
+its Claude compatibility setting and restores the shell's values for commands the agent runs. A variable the shell
+lacks must be left out of those commands' environment, not set empty: OpenCode's configuration schema refuses an empty
+`OPENCODE_DISABLE_CLAUDE_CODE*` (`SchemaError ... got "" at ["OPENCODE_DISABLE_CLAUDE_CODE"]`), so `opencode providers
+list`, `models`, `stats` and `debug` failed inside a session that set them empty (measured on 1.19.0 on a real machine).
+The plugin leaves such a variable out by setting it to `undefined` in its `shell.env` hook; the 1.19.6 bundle spawns
+with `{...process.env, ...hook env}`, which an `undefined` value overrides and a spawn omits (from the bundle, not run).
 
-**Log in in Octoboard is not offered.** In 1.19.6, `opencode auth login --help` exposes the provider and method
-selectors `--provider` and `--method`. Its API-key path asks for a credential in the CLI. The available account's
-measured login is by API key. The OAuth flow and credential state are shelved until the user signs in with OAuth.
+**Log in in Octoboard: the OAuth device sign-ins only.** Measured on 1.19.6 on macOS in a scratch `HOME` and XDG
+directories with nothing signed in, on a pseudo-terminal, up to the printed code and no further (no sign-in was
+completed). The CLI's login needs a terminal (it draws its prompts there); `opencode auth login --help` has
+`--provider`/`-p` (id or name, skips the provider menu) and `--method`/`-m` (the method's label, skips the method menu).
+- `opencode auth login` lists providers (OpenCode recommended, OpenAI, GitHub Copilot, Google, Anthropic, OpenRouter,
+  Vercel AI Gateway, searchable, "Other").
+- `-p openai` offers `ChatGPT Pro/Plus (browser)` (a localhost callback), `ChatGPT Pro/Plus (headless)` and `Manually
+  enter API Key`. `-p openai -m "ChatGPT Pro/Plus (headless)"` prints `Go to: https://auth.openai.com/codex/device` and
+  `Enter code: <code>` (e.g. `B2CG-SYID4`) on two lines, then a "Waiting for authorization" spinner.
+- `-p github-copilot` first asks `Select GitHub deployment type` (`GitHub.com (Public)` default, `GitHub Enterprise`);
+  an Enter prints `Go to: https://github.com/login/device` and `Enter code: <code>` (e.g. `1399-1C12`), then the same
+  spinner. Enterprise asks for an address and is not offered.
+- From the CLI's source (bundle strings, not measured with an account): once authorized the credential is stored (an
+  `oauth` entry for OpenAI, per the plugin's `callback`), `Login successful` is printed and the command exits.
+  A failure prints `Failed to authorize`.
+
+Octoboard's dialog asks one choice question first (`sign_in_route`, with the two routes ChatGPT and GitHub Copilot as its
+options), then drives the matching command and shows the page and the code. A key typed by the user is not a route: the `Manually enter API Key` method and the
+other providers are left to `opencode auth login` in a terminal. The login is tried on OpenCode 2 the way it is on 1.x; its
+`auth login` menus were not measured. A real sign-in's end (the `Login successful` line, the stored entry) awaits an
+account.
 
 ### Conversations in the database
 
@@ -4648,6 +4777,36 @@ in the Web Shell. In the 0.28.4 acceptance run, the owner opened the authenticat
 catalogue was readable. The user waived the owner's key submission and the resulting sign-in reading. Tests
 cover reading a saved key.
 
+**A subscription (Qwen Plus or Pro), through the same server** (0.28.3, read from the bundle and probed up to the
+authorization page in a scratch home on 2026-11-30; from docs/source, not measured with an account past that). The
+subscription is a device authorization against `https://auth.qwen.ai` (client `qwen-code-cli`), run by Qwen Code's
+own `QwenSubscriptionSession.signIn`; the terminal screen (`/auth`, "Qwen Account with Subscription") and the Web Shell
+both use it, and there is no command that starts it. The Web Shell server exposes it, all behind the same bearer secret
+and with no other header:
+- `GET /auth/subscription` answered `{"enabled":true,"signedIn":false,"plansUrl":…}`.
+- `POST /auth/subscription/flows` (body `{}`) answered 201 `{"id","status":"waiting"}`; the flow
+  (`GET /auth/subscription/flows/<id>`) then carried `authorizationUrl`, `https://chat.qwen.ai/authorize?user_code=
+  XXXX-XXXX&client=…` (the code in the link; the page opens with it), and the server polls the token endpoint itself.
+  The flow ends `{"status":"ready","userInfo":{sub,name,email,member_type}}` or `{"status":"error","errorCode":…}`
+  (`expired_token`, `access_denied`, `network_error` and others); the view lives a minute after it ends.
+  `DELETE /auth/subscription/flows/<id>` answered 204 and ended the wait.
+- Starting a flow writes `<Qwen home>/subscription_credentials.json` at once with `baseUrl`, `clientId`, `webOrigin`,
+  `revision` and `signInAttempt` and **no `tokens`**; the tokens (`tokens.access_token`, `refresh_token`,
+  `token_type`, `scope`, `expires_in`, `expiresAt`) are saved when the user authorizes (from the schema in the bundle).
+  A file without `tokens.access_token` is not a sign-in.
+- The tokens do not choose the method. `POST /auth/subscription/model` with `{"settingsScope":"provider"}` is the
+  request that checks the plan (`member_type` `plus` or `pro`, else 403 `subscription_required`), picks a model and
+  saves `security.auth.selectedType: "qwen-subscription"`, `model.name` and `model.baseUrl` in the **user** settings (the
+  account's `settings.json`) where the workspace has not already chosen the subscription; 403 `auth_type_enforced` where
+  an administrator's policy limits the method. Without `settingsScope: "provider"` the Web Shell in a browser activates
+  through the workspace route, which saves into the **workspace's** `.qwen/settings.json`, so a login that left it to
+  the browser would not choose the method for the account.
+- Reading: an account is signed in by the subscription exactly when its settings choose `qwen-subscription` and the
+  credentials hold `tokens.access_token`; both come from the steps above.
+- `/usage`: the bundle's welcome text for a subscriber says "Run /usage to see your plan usage", and its server
+  carries a `subscriptionQuota` on a turn error and a "credits are expected to reset in …" message, but the request that
+  gets the figures was not traced and nothing here reads a subscription quota.
+
 ### Models, install and update
 
 No command lists models. The models an account can choose are the entries of `modelProviders` in its `settings.json`;
@@ -4883,10 +5042,10 @@ to a model. The captures are `apps/daemon/testdata/qwen_early_exit_*_0.28.3.bin`
 
 ### Not measured
 
-Qwen subscription sign-in and quota need a Qwen subscription or Coding Plan account. The
-`subscription_credentials.json` record is known from code. On 0.28.3 with a key, `/usage` showed only the local
-`/stats` counts. Also unmeasured: the owner's Web Shell key submission and resulting sign-in reading, and other
-sign-in routes besides choosing a key through `/auth`. What Esc gives back where more than one message was held,
+Qwen subscription quota needs a Qwen subscription or Coding Plan account, and so does the end of its sign-in (the
+authorization on the Qwen site and the activation after it); the flow is read from code and probed up to the
+authorization page. The `subscription_credentials.json` record is known from code. On 0.28.3 with a key, `/usage` showed only the local
+`/stats` counts. Also unmeasured: the owner's Web Shell key submission and resulting sign-in reading. What Esc gives back where more than one message was held,
 bare mode's tools and whether it loads the launch's MCP configuration, and the trust dialog's `blocked` report where Octoboard presses the dialog itself: it may raise the session's hand and tell
 a bound owner the session waits for the moment before the press, as the title's glyph did before the reports were
 read.
@@ -5234,13 +5393,44 @@ and 4 xAI rows in `pi --list-models` with its cached catalogue and `PI_OFFLINE=1
 were run with the user's credential linked into scratch and protected from writes. The file stayed byte-identical
 and the temporary lock was gone afterwards.
 
-**Device sign-in.** `pi auth login xai --no-browser` refuses pipes with exit 1, requiring an interactive terminal.
-On a private PTY, Pi 1.5.2 printed `Open <https URL on accounts.x.ai> and enter code: <device code>` and
-`Waiting for authentication...`, and left the browser closed. The probe cancelled before authorizing the device.
-Octoboard runs this command on a private PTY, shows the page and device code in its login dialog, and leaves the
-authorization and credential storage to Pi. The window's **Log in** uses xAI. The CLI's
-`pi auth login <provider>` remains available for other providers and `--api-key` for providers accepting a key.
-Octoboard's login has no provider picker or field for a key.
+**Account sign-in.** `pi auth login <provider> [--no-browser]` refuses pipes with exit 1, requiring an interactive
+terminal. Octoboard runs it on a private PTY, 1024 columns wide so a redirect URL stays on one row, and leaves the
+authorization and the credential storage to Pi. Its login dialog asks which provider to sign in to first, a choice
+question with one option per route below. The CLI's `--api-key` and every provider that has no account sign-in stay
+out of the dialog.
+
+The providers with an account sign-in were read from the package's own code on 1.5.2 (`@earendil-works/pi-ai`
+`dist/providers/*.js` `auth.oauth` and `dist/auth/oauth/*.js`), not from `pi --help`: `anthropic`, `openai`,
+`openai-codex`, `github-copilot`, `xai`, `kimi-coding`, `meta`, `openrouter` and `radius`. There is no Google
+sign-in. `radius` is not offered: it is Pi's own gateway, in early alpha by Pi's docs, and its sign-in was not probed.
+A real success was measured only for `xai` (above); for every other route only the screen up to the
+code or page was probed on a private PTY in a scratch home, on 2026-11-30, and the sign-in was never completed:
+
+| Provider | Run as | What Pi prints | Completes by |
+|---|---|---|---|
+| `xai` | `--no-browser` | `Open https://accounts.x.ai/... and enter code: <code>`, `Waiting for authentication...` | the device code |
+| `openai-codex` (ChatGPT Plus/Pro) | `--no-browser` (picks the device-code method; without it Pi prints a redirect URL, listening on port 1455, shared with the Codex CLI) | `Select OpenAI Codex login method: Device code login (headless)`, `Open https://auth.openai.com/codex/device and enter code: <code>` | the device code |
+| `github-copilot` | `--no-browser` | the prompt `GitHub Enterprise URL/domain (blank for github.com) (company.ghe.com): ` with no line ending, then `Open https://github.com/login/device and enter code: <code>` | the device code; Octoboard answers the prompt blank |
+| `kimi-coding` | `--no-browser` | `Open https://www.kimi.com/code/authorize_device?user_code=<code> and enter code: <code>` | the device code |
+| `meta` | `--no-browser` | `Open https://auth.meta.com/oauth/device/?code=<code> and enter code: <code>` | the device code |
+| `anthropic` (Claude Pro/Max) | no flag: Pi opens the browser itself and takes the browser method; `--no-browser` takes the copy-code method instead | `Open this URL to sign in:` and the `https://claude.ai/oauth/authorize?...` URL on the next line, redirecting to `http://localhost:53692/callback` | the browser redirect to a port the CLI listens on |
+| `openai` (ChatGPT) | `--no-browser` | the same two lines with an `https://auth.openai.com/api/accounts/authorize?...` URL, redirecting to `http://127.0.0.1:1455/auth/callback` | the browser redirect |
+| `openrouter` | `--no-browser` | `Listening for OpenRouter OAuth callback on http://127.0.0.1:<port>/...`, then the two lines with an `https://openrouter.ai/auth?...` URL | the browser redirect; the credential is an API key issued through OAuth |
+
+Every redirect route then prints a prompt to paste the redirect URL or code, which is optional (the redirect
+completes the login if the browser reaches the daemon's host); Octoboard never offers it. Anthropic's copy-code
+method, which prints `Paste the code Anthropic shows after you sign in: (code#state):` and needs the code pasted, is
+not offered. A success is `Logged in to <provider name>. Credentials saved to <dir>/auth.json` (from the source,
+`dist/cli/auth-login.js`) and exit 0, after a catalogue refresh of up to 15 seconds; a failure prints
+`Failed to log in to <name>: <message>` and exits 1, and a device code that runs out ends with a message saying
+`device ... expired` or `Device flow timed out`. Octoboard takes the exit status for the outcome, and the last
+line for the reason.
+
+Each route's saved credential is `type: "oauth"` in `auth.json` under the provider's id (OpenRouter's `refresh` is
+empty and `expires` is `Number.MAX_SAFE_INTEGER`). With fabricated entries for all eight ids and a far-future
+`expires` in a scratch `PI_CODING_AGENT_DIR`, `pi auth check --provider <id> --json --no-refresh` printed
+`{"status":"ready","provider":"<id>","authType":"oauth"}` for every one, so the sign-in reading needs nothing per
+provider. A real credential of each was not read.
 
 **Pi has no plan of its own, so there is no plan quota to read.** What a session spends is counted by each model
 provider against that provider's key or subscription, and `pi --help` (1.5.2) names no command for a quota or for
@@ -6340,7 +6530,7 @@ and the process killed; one Grok Build login completed on its own (see below).
 
 ### Before a login, on the quota path
 
-For Antigravity CLI and GitHub Copilot CLI, the quota probe and credential-presence rules are in the respective Plan quota and sign-in measurements. Pi, OpenCode and Qwen Code's key accounts have no plan quota to probe, so sign-in is read separately.
+For Antigravity CLI and GitHub Copilot CLI, the quota probe and credential-presence rules are in the respective Plan quota and sign-in measurements. Pi and Qwen Code's key accounts have no plan quota to probe, so sign-in is read separately; OpenCode's Go plan limits come from its usage endpoint instead, and an OpenCode account with no Go key is read for its sign-in alone.
 
 The same probes as in "Plan quota" below, against a directory that does not exist and one created empty:
 
@@ -7029,8 +7219,8 @@ directory, or left alone for the default account. The CLI handles its own login,
 
 The other agents’ quota measurements are in each agent’s section: GitHub Copilot CLI's free plan
 answers through its SDK server and Antigravity CLI's through `agy -p "/usage"`, both measured to run in a directory
-that is not the user's; Qwen Code has no quota for an account that signs in with a key; Pi and OpenCode have no plan
-of their own.
+that is not the user's; Qwen Code has no quota for an account that signs in with a key; Pi has no plan of its own, and
+OpenCode's only plan quota is the Go plan's limits from its usage endpoint ("OpenCode", plan quota).
 
 Codex and Grok Build want **stdin kept open until the reply is on stdout**: they exit silently when it closes first.
 Claude Code answers with stdin open as well, so all three are asked the same way. Each answers in about one to three
@@ -7202,7 +7392,7 @@ signed-in account of each (Claude Code 2.1.312, Codex 0.163.0, Grok Build 1.0.70
 
 ## Starting a quota window
 
-The measured kick commands below apply to Claude Code, Codex and Grok Build. GitHub Copilot CLI reports a fixed monthly reset rather than a first-use start. Antigravity CLI reports its two model groups’ weekly reset times without a start action. Pi and OpenCode have no plan quota, and Qwen Code’s key accounts report local use only.
+The measured kick commands below apply to Claude Code, Codex and Grok Build. GitHub Copilot CLI reports its Session, Weekly and Plan windows with reset times rather than a first-use start (the Session and Weekly ones from its documentation, not measured with an account). Antigravity CLI reports each model group's weekly reset time, and on Google AI Pro and Ultra a five-hour one (from documentation, not measured with an account), without a start action. OpenCode Go's limits come from its usage endpoint with no start action either; Pi has no plan quota, and Qwen Code’s key accounts report local use only.
 
 A first-use window starts counting at the account’s first request after it resets; until then the CLI reports it with no
 reset time, except Codex, which reports a placeholder reset (see the Codex measurement at the end of this section). A

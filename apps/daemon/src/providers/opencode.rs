@@ -5,8 +5,8 @@
 use super::layout::{AgentLayout, ConfigDirVarNames};
 use super::{
     AgentId, Capabilities, DeliveryQuirks, DetectionMarkers, InteractionKinds, ModelDisplay,
-    NativeMemory, ProviderCode, ProviderDescriptor, QuotaWindowNaming, SessionWindowName,
-    SettingChoice, SettingDescriptor, SettingKind, SwitchDefault,
+    NativeMemory, ProviderCode, ProviderDescriptor, QuotaWindowKind, QuotaWindowNaming,
+    SessionWindowName, SettingChoice, SettingDescriptor, SettingKind, SwitchDefault,
 };
 
 /// A launch of an OpenCode whose major and minor no measured version shares
@@ -87,7 +87,9 @@ pub(super) const DESCRIPTOR: ProviderDescriptor = ProviderDescriptor {
         config_sharing: false,
         // No variable moves its data directory, so it has the default account only.
         owned_accounts: false,
-        login_flow: false,
+        // ChatGPT and GitHub Copilot device sign-ins only; a key is entered at the CLI's own
+        // prompt.
+        login_flow: true,
         mcp_inventory: true,
         // Every command it runs leads a process group of its own, a child of OpenCode's process,
         // and it ends those groups as it exits on the host's request to end, a process the command
@@ -110,9 +112,15 @@ pub(super) const DESCRIPTOR: ProviderDescriptor = ProviderDescriptor {
             resume_instruction_as_launch_prompt: false,
         },
     },
+    // The OpenCode Go plan's rolling five-hour, weekly and monthly limits, as the plan's own
+    // windows: OpenCode works on other keys and free models when one is used up.
     quota_windows: QuotaWindowNaming {
-        kinds: &[],
-        session_window: SessionWindowName::Session,
+        kinds: &[
+            QuotaWindowKind::SessionModel,
+            QuotaWindowKind::WeeklyModel,
+            QuotaWindowKind::MonthlyModel,
+        ],
+        session_window: SessionWindowName::FiveHour,
         weekly_all_models: false,
         credit_period: None,
     },
@@ -238,7 +246,7 @@ mod tests {
                 console_trust: super::super::ConsoleTrust::Answered,
                 config_sharing: false,
                 owned_accounts: false,
-                login_flow: false,
+                login_flow: true,
                 mcp_inventory: true,
                 ends_command_groups_on_exit: true,
                 interactions: InteractionKinds::ALL,
@@ -251,7 +259,18 @@ mod tests {
                 },
             }
         );
-        assert!(descriptor.quota_windows.kinds.is_empty());
+        assert_eq!(
+            descriptor.quota_windows.kinds,
+            &[
+                QuotaWindowKind::SessionModel,
+                QuotaWindowKind::WeeklyModel,
+                QuotaWindowKind::MonthlyModel
+            ]
+        );
+        assert_eq!(
+            descriptor.quota_windows.session_window,
+            SessionWindowName::FiveHour
+        );
         assert_eq!(descriptor.model_display, ModelDisplay::PLAIN);
         assert_eq!(descriptor.codes, &[VERSION_UNMEASURED, MIGRATION_REQUIRED]);
         assert_eq!(

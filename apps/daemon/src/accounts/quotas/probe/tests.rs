@@ -14,8 +14,8 @@ fn probing_providers() -> impl Iterator<Item = AgentId> {
     AgentId::ALL.into_iter().filter(|agent| {
         provider(*agent)
             .accounts()
-            .and_then(|ops| ops.quota_probe())
-            .is_some()
+            .and_then(|ops| ops.quota_source())
+            .is_some_and(|source| matches!(source, QuotaSource::Cli(_)))
     })
 }
 
@@ -664,4 +664,126 @@ fn a_grok_reading_whose_home_cannot_be_prepared_fails_and_runs_nothing() {
         std::fs::read_to_string(account.join(crate::providers::grok::GROK_CONFIG_FILE)).unwrap(),
         users
     );
+}
+
+/// What a [`DirectProbe`] answers with.
+type DirectAnswer = fn() -> Result<Reading, ReplyProblem>;
+
+/// A provider that reads without its CLI: `answer` is what it says, and `asked` what it was given.
+struct DirectProbe {
+    answer: DirectAnswer,
+    asked: std::sync::Mutex<Vec<(Option<PathBuf>, Option<String>)>>,
+}
+
+impl DirectProbe {
+    fn answering(answer: DirectAnswer) -> Self {
+        Self {
+            answer,
+            asked: std::sync::Mutex::new(Vec::new()),
+        }
+    }
+}
+
+impl DirectQuota for DirectProbe {
+    fn read(&self, read: &DirectRead<'_>) -> Result<Reading, ReplyProblem> {
+        self.asked.lock().unwrap().push((
+            read.account_dir.map(Path::to_path_buf),
+            read.shell_env.get("DIRECT_MARKER").cloned(),
+        ));
+        (self.answer)()
+    }
+}
+
+/// Reads `probe` as `AgentId::TEST` would be, as `account` with a shell environment that carries a
+/// marker.
+fn run_direct_probe(
+    probe: &DirectProbe,
+    account: Option<&Path>,
+    trace: &mut ProbeTrace,
+) -> Result<Reading, QuotaUnavailable> {
+    let env = HashMap::from([("DIRECT_MARKER".to_owned(), "seen".to_owned())]);
+    read_directly(
+        AgentId::TEST,
+        probe,
+        &env,
+        account,
+        PATIENCE,
+        &AtomicBool::new(false),
+        trace,
+    )
+}
+
+/// A direct reading is the reading, given the account's directory and the shell environment of the
+/// reading.
+#[test]
+fn a_reading_answered_directly_is_the_reading() {
+    let probe = DirectProbe::answering(|| {
+        Ok(Reading {
+            plan: Some("go".to_owned()),
+            windows: vec![QuotaWindow {
+                kind: crate::protocol::QuotaWindowKind::Weekly,
+                label: None,
+                used_percent: 12.0,
+                resets_at: None,
+                window_minutes: None,
+            }],
+            reset_credits: None,
+        })
+    });
+    let account = ScratchDir::new("quota-direct-account");
+    let reading = run_direct_probe(&probe, Some(&*account), &mut ProbeTrace::default())
+        .expect("the direct reading");
+    assert_eq!(reading.plan.as_deref(), Some("go"));
+    assert_eq!(reading.windows[0].used_percent, 12.0);
+    assert_eq!(
+        *probe.asked.lock().unwrap(),
+        [(Some(account.to_path_buf()), Some("seen".to_owned()))]
+    );
+
+    run_direct_probe(&probe, None, &mut ProbeTrace::default()).expect("the direct reading");
+    assert_eq!(probe.asked.lock().unwrap()[1].0, None);
+}
+
+/// A problem a direct reading reports is the same state of the account's quota as the CLI's
+/// reply of that problem gives.
+#[test]
+fn a_problem_of_a_direct_reading_is_told_like_one_of_a_reply() {
+    let cases: [(DirectAnswer, crate::protocol::Code); 3] = [
+        (|| Err(ReplyProblem::NoWindows), code::NO_WINDOWS),
+        (|| Err(ReplyProblem::Unreadable), code::UNREADABLE_REPLY),
+        (
+            || Err(ReplyProblem::Error("it said no".to_owned())),
+            code::COMMAND_FAILED,
+        ),
+    ];
+    for (answer, expected) in cases {
+        let probe = DirectProbe::answering(answer);
+        let unavailable =
+            run_direct_probe(&probe, None, &mut ProbeTrace::default()).expect_err("no reading");
+        assert_eq!(unavailable.code, expected);
+    }
+    let probe = DirectProbe::answering(|| Err(ReplyProblem::Error("it said no".to_owned())));
+    let unavailable = run_direct_probe(&probe, None, &mut ProbeTrace::default()).unwrap_err();
+    assert!(unavailable.params["detail"].contains("it said no"));
+}
+
+/// A direct reading that finds the account signed out notes a reason for the log.
+#[test]
+fn a_direct_reading_that_finds_no_sign_in_notes_a_reason() {
+    let probe = DirectProbe::answering(|| Err(ReplyProblem::NotSignedIn));
+    let mut trace = ProbeTrace::default();
+    let unavailable = run_direct_probe(&probe, None, &mut trace).expect_err("no reading");
+    assert_eq!(unavailable.code, code::NOT_SIGNED_IN);
+    assert!(trace.reason.is_some());
+}
+
+/// A direct reading with nothing to read and no sign-in to tell is an empty reading that is marked
+/// as saying nothing of the sign-in, as a sign-in reading that cannot tell is.
+#[test]
+fn a_direct_reading_that_knows_nothing_is_empty_and_notes_the_sign_in_unknown() {
+    let probe = DirectProbe::answering(|| Err(ReplyProblem::NothingKnown));
+    let mut trace = ProbeTrace::default();
+    let reading = run_direct_probe(&probe, None, &mut trace).expect("an empty reading");
+    assert!(reading.windows.is_empty() && reading.plan.is_none());
+    assert!(trace.sign_in_unknown);
 }

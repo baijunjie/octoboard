@@ -14,7 +14,8 @@ pub use crate::providers::QuotaWindowKind;
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct QuotaWindow {
     pub kind: QuotaWindowKind,
-    /// The model's display name for `weekly_model`; absent for the other kinds.
+    /// The model's or plan's display name for `weekly_model`, `session_model` and `monthly_model`;
+    /// absent for the other kinds.
     pub label: Option<String>,
     /// How much of the window is used, normally 0 to 100; a value above 100 is passed on as the
     /// agent gives it.
@@ -97,7 +98,8 @@ impl QuotaUnavailable {
     }
 }
 
-/// The plan quota of one account as the agent's own CLI last reported it. For a provider that
+/// The plan quota of one account as last read: as the agent's own CLI reported it, or, for OpenCode
+/// Go alone, from the vendor's usage endpoint. For a provider that
 /// declares no quota window (`QuotaWindowNaming::kinds` empty) it is instead a reading of the
 /// account's sign-in: no plan, no windows, the email when signed in, and the not-signed-in state
 /// in `unavailable` when signed out. Runtime state of the daemon: never stored and never part of
@@ -159,6 +161,7 @@ mod tests {
                 quota(QuotaWindowKind::Weekly, None),
                 quota(QuotaWindowKind::WeeklyModel, Some("Fable")),
                 quota(QuotaWindowKind::CreditPeriod, None),
+                quota(QuotaWindowKind::SessionModel, Some("Gemini Models")),
             ],
             unavailable: Some(QuotaUnavailable::new(
                 quota_unavailable_code::TIMED_OUT,
@@ -187,6 +190,8 @@ mod tests {
                     {"kind": "weekly_model", "label": "Fable", "used_percent": 27.5,
                      "resets_at": 1_792_258_799_899_i64, "window_minutes": 300},
                     {"kind": "credit_period", "label": null, "used_percent": 27.5,
+                     "resets_at": 1_792_258_799_899_i64, "window_minutes": 300},
+                    {"kind": "session_model", "label": "Gemini Models", "used_percent": 27.5,
                      "resets_at": 1_792_258_799_899_i64, "window_minutes": 300},
                 ],
                 "unavailable": {"code": "quota_timed_out", "params": {"agent": "Claude Code"},

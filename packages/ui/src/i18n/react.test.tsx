@@ -112,3 +112,16 @@ it("lets a wrapping chip break after either path separator", () => {
     expect([...code.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE).map((node) => node.textContent)).toEqual(parts);
   }
 });
+
+it("renders each run of the message's own text through `literal` when given, the values put into it untouched", () => {
+  const before = currentLanguage();
+  setLanguage("zh-CN");
+  const container = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(container);
+  onTestFinished(() => { act(() => root.unmount()); container.remove(); setLanguage(before); });
+  const model = <InlineReference monospace>Gemini</InlineReference>;
+  act(() => root.render(<Message id="quota.window.fiveHourModel" params={{ model }} literal={(text) => <b>{text}</b>} />));
+  expect([...container.querySelectorAll("b")].map((run) => run.textContent)).toEqual(["5 小时 · ", " 模型"]);
+  expect(container.querySelector("b [data-inline-reference]")).toBeNull();
+  expect(container.textContent).toBe(bare(format("zh-CN", "quota.window.fiveHourModel", { model: "Gemini" })));
+});

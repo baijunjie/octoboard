@@ -397,7 +397,7 @@ export function createAccountReplies({ scenario, store, fail }: FixtureContext):
       const agent = servedLabel(body.agent);
       const running = store.getState().accountLogins.find((login) => login.agent === body.agent && login.account === account && login.status === "waiting");
       if (!running) return fail({ code: "login_not_running", params: { agent }, message: `${agent} is not being signed in for this account` });
-      const acceptsAnswer = running.question?.answer_kind === "secret_text" ? typeof body.answer === "object" : typeof body.answer === "string";
+      const acceptsAnswer = running.question?.answer_kind === undefined ? typeof body.answer === "string" : typeof body.answer === "object";
       if (running.question?.id !== body.question || !acceptsAnswer) {
         return fail({ code: "login_question_not_open", params: { agent }, message: `${agent} is not waiting on that question` });
       }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { isolate } from "../i18n/isolate";
+import { LANGUAGES } from "../i18n/languages";
 import { translatorFor, type KeyOf, type Translate } from "../i18n/catalog";
 import type { QuotaWindow } from "../protocol";
 import type { AccountQuota } from "../protocol";
@@ -48,6 +49,10 @@ it.each([
   [{ kind: "weekly" }, "Weekly"],
   [{ kind: "weekly_model", label: "Fable" }, `${isolate("Fable")} weekly`],
   [{ kind: "weekly_model", label: null }, "Weekly"],
+  [{ kind: "session_model", label: "Gemini Models" }, `${isolate("Gemini Models")} 5h`],
+  [{ kind: "session_model", label: null }, "5h"],
+  [{ kind: "monthly_model", label: "OpenCode Go" }, `${isolate("OpenCode Go")} monthly`],
+  [{ kind: "monthly_model", label: null }, "Monthly"],
   [{ kind: "credit_period", window_minutes: 7 * 24 * 60 }, "Weekly"],
   [{ kind: "credit_period", window_minutes: 30 * 24 * 60 }, "Monthly"],
   [{ kind: "credit_period", window_minutes: null }, "Credits"],
@@ -64,6 +69,45 @@ describe("naming a window as the agent's own interface does", () => {
     expect(quotaWindowPhrase(t, claude, window())).toBe("session limit");
     expect(quotaWindowLabel(t, codex, window())).toBe("5h");
     expect(quotaWindowPhrase(t, codex, window())).toBe("5h limit");
+  });
+
+  it("names a model's own 5-hour window after the model, as the agent calls its short window", () => {
+    const modelFiveHour = window({ kind: "session_model", label: "Gemini Models" });
+    expect(quotaWindowLabel(t, claude, modelFiveHour)).toBe(`${isolate("Gemini Models")} session`);
+    expect(quotaWindowPhrase(t, claude, modelFiveHour)).toBe(`${isolate("Gemini Models")} session limit`);
+    expect(quotaWindowLabel(t, codex, modelFiveHour)).toBe(`${isolate("Gemini Models")} 5h`);
+    expect(quotaWindowPhrase(t, codex, modelFiveHour)).toBe(`${isolate("Gemini Models")} 5h limit`);
+    expect(quotaWindowPhrase(t, codex, window({ kind: "session_model", label: null }))).toBe("5h limit");
+  });
+
+  it("names a 5-hour window that names no model as the agent calls its short window", () => {
+    const unnamed = window({ kind: "session_model", label: null });
+    expect(quotaWindowLabel(t, claude, unnamed)).toBe("Session");
+    expect(quotaWindowPhrase(t, claude, unnamed)).toBe("session limit");
+    expect(quotaWindowLabel(t, codex, unnamed)).toBe("5h");
+    expect(quotaWindowPhrase(t, codex, unnamed)).toBe("5h limit");
+  });
+
+  it("words a model's 5-hour window with the model in every language, as the label, the phrase and the macOS menu line", () => {
+    for (const language of LANGUAGES) {
+      const words = translatorFor(language);
+      for (const key of ["quota.window.sessionModel", "quota.window.fiveHourModel", "quota.windowPhrase.sessionModel", "quota.windowPhrase.fiveHourModel", "statusItem.macos.quota.window.sessionModel"] as const) {
+        const sentence = words(key, { model: "MODEL-NAME" });
+        expect(sentence, `${language} ${key}`).toContain("MODEL-NAME");
+        expect(sentence, `${language} ${key}`).not.toMatch(/\{/);
+      }
+    }
+  });
+
+  it("words a model's monthly window with the model in every language, as the label, the phrase and the macOS menu line", () => {
+    for (const language of LANGUAGES) {
+      const words = translatorFor(language);
+      for (const key of ["quota.window.monthlyModel", "quota.windowPhrase.monthlyModel", "statusItem.macos.quota.window.monthlyModel"] as const) {
+        const sentence = words(key, { model: "MODEL-NAME" });
+        expect(sentence, `${language} ${key}`).toContain("MODEL-NAME");
+        expect(sentence, `${language} ${key}`).not.toMatch(/\{/);
+      }
+    }
   });
 
   it("names Copilot's credit period Plan in the meter and in a sentence", () => {
@@ -109,6 +153,7 @@ const TITLE_CASE: Record<string, string> = {
   "quota.resetsNow": "statusItem.macos.quota.resetsNow",
   "quota.window.weeklyAll": "statusItem.macos.quota.window.weeklyAll",
   "quota.window.weeklyModel": "statusItem.macos.quota.window.weeklyModel",
+  "quota.window.sessionModel": "statusItem.macos.quota.window.sessionModel",
 };
 const macosKeys: KeyOf = (key) => (TITLE_CASE[key] ?? key) as typeof key;
 
@@ -140,6 +185,8 @@ describe("naming a window with a surface's own wording", () => {
     expect(quotaWindowLabel(t, codex, window({ kind: "weekly_model", label: null }), macosKeys)).toBe("Weekly");
     expect(quotaWindowLabel(t, codex, window({ kind: "credit_period", window_minutes: 30 * 24 * 60 }), macosKeys)).toBe("Monthly");
     expect(quotaWindowLabel(t, codex, window({ kind: "credit_period", window_minutes: null }), macosKeys)).toBe("Credits");
+    expect(quotaWindowLabel(t, claude, window({ kind: "session_model", label: "Gemini Models" }), macosKeys)).toBe(`${isolate("Gemini Models")} Session`);
+    expect(quotaWindowLabel(t, codex, window({ kind: "session_model", label: "Gemini Models" }), macosKeys)).toBe(`${isolate("Gemini Models")} 5h`);
   });
 
   it("words them in the shared wording unless another is chosen", () => {
@@ -169,6 +216,7 @@ it.each([
   [["weekly_model", "weekly", "credit_period"], "weekly"],
   [["credit_period"], "credit_period"],
   [["weekly_model"], undefined],
+  [["session_model", "weekly_model"], undefined],
   [[], undefined],
 ] as const)("chooses one account-wide quota window from %j", (kinds, expected) => {
   expect(primaryQuotaWindow(kinds.map((kind) => window({ kind })))?.kind).toBe(expected);
@@ -176,13 +224,14 @@ it.each([
 
 it("orders account-wide windows before models without mutating or reordering model limits", () => {
   const fable = window({ kind: "weekly_model", label: "Fable" });
+  const sonnetFiveHour = window({ kind: "session_model", label: "Sonnet" });
   const sonnet = window({ kind: "weekly_model", label: "Sonnet" });
   const credit = window({ kind: "credit_period" });
   const weekly = window({ kind: "weekly" });
   const session = window();
-  const source = Object.freeze([fable, credit, sonnet, weekly, session]);
-  expect(orderedQuotaWindows(source)).toEqual([session, weekly, credit, fable, sonnet]);
-  expect(source).toEqual([fable, credit, sonnet, weekly, session]);
+  const source = Object.freeze([fable, credit, sonnetFiveHour, sonnet, weekly, session]);
+  expect(orderedQuotaWindows(source)).toEqual([session, weekly, credit, fable, sonnetFiveHour, sonnet]);
+  expect(source).toEqual([fable, credit, sonnetFiveHour, sonnet, weekly, session]);
 });
 
 it("leaves out a window of a kind it does not know, keeping the rest in order", () => {
@@ -209,6 +258,8 @@ describe("exhaustedQuotaWindow", () => {
     ["a used-up window that resets exactly now", [window({ used_percent: 100, resets_at: NOW })], false],
     ["a window with room left", [window({ used_percent: 99.9, resets_at: NOW + MINUTE })], false],
     ["only a model-specific weekly window used up", [window({ kind: "weekly_model", label: "Fable", used_percent: 100 })], false],
+    ["only a model's own monthly window used up", [window({ kind: "monthly_model", label: "OpenCode Go", used_percent: 100 })], false],
+    ["only a model-specific 5-hour window used up", [window({ kind: "session_model", label: "Gemini Models", used_percent: 100 })], false],
     ["one window used up among several", [window({ used_percent: 20 }), window({ kind: "weekly", used_percent: 100, resets_at: NOW + MINUTE })], true],
     ["no windows", [], false],
     ["only a window of a kind it does not know used up", [window({ kind: "from_a_newer_daemon", used_percent: 100 })], false],
@@ -335,10 +386,17 @@ describe("loginStateOf", () => {
     expect(loginStateOf(undefined)).toBeUndefined();
   });
 
-  it("says logged in for a good reading, whatever windows it holds", () => {
-    expect(loginStateOf(reading({}))).toBe("in");
+  it("says logged in for a good reading that holds a window or an email", () => {
+    expect(loginStateOf(reading({ email: "dev@example.com" }))).toBe("in");
     expect(loginStateOf(reading({ windows: [window()] }))).toBe("in");
-    expect(loginStateOf(reading({ windows: [future] }))).toBe("in");
+    expect(loginStateOf(reading({ email: "dev@example.com", windows: [future] }))).toBe("in");
+  });
+
+  it("says nothing for a reading that holds nothing, which is how a sign-in that cannot be told is served, for any agent", () => {
+    for (const agent of ["claude", "opencode", "test_agent"]) {
+      expect(loginStateOf(reading({ agent }))).toBeUndefined();
+    }
+    expect(loginStateOf(reading({ windows: [future] }))).toBeUndefined();
   });
 
   it("says logged out for the failures that mean the account is not logged in", () => {

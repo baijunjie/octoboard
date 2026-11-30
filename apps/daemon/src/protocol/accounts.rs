@@ -286,10 +286,16 @@ pub struct LoginQuestion {
     pub params: Params,
     /// The question in English, for the log; not for display.
     pub message: String,
-    /// When present, the question takes masked text. The default is a yes/no question.
+    /// When present, the question takes masked text or one of `options`. The default is a yes/no
+    /// question.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(optional))]
     pub answer_kind: Option<LoginAnswerKind>,
+    /// The choices of a `choice` question, in the provider's own vocabulary and in the order to
+    /// offer them.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(test, ts(optional = nullable))]
+    pub options: Vec<String>,
 }
 
 impl LoginQuestion {
@@ -299,18 +305,28 @@ impl LoginQuestion {
             params: params(pairs),
             message: message.into(),
             answer_kind: None,
+            options: Vec::new(),
+        }
+    }
+
+    /// A question that takes one of `options`.
+    pub fn choice(id: &str, message: impl Into<String>, options: &[&str]) -> Self {
+        Self {
+            answer_kind: Some(LoginAnswerKind::Choice),
+            options: options.iter().map(|option| (*option).to_owned()).collect(),
+            ..Self::new(id, message, &[])
         }
     }
 
     pub fn accepts(&self, answer: &LoginAnswer) -> bool {
-        matches!(
-            (&self.answer_kind, answer),
+        match (&self.answer_kind, answer) {
             (None, LoginAnswer::Yes | LoginAnswer::No)
-                | (
-                    Some(LoginAnswerKind::SecretText),
-                    LoginAnswer::SecretText { .. }
-                )
-        )
+            | (Some(LoginAnswerKind::SecretText), LoginAnswer::SecretText { .. }) => true,
+            (Some(LoginAnswerKind::Choice), LoginAnswer::Choice { choice }) => {
+                self.options.contains(choice)
+            }
+            _ => false,
+        }
     }
 }
 
@@ -320,6 +336,7 @@ impl LoginQuestion {
 #[serde(rename_all = "snake_case")]
 pub enum LoginAnswerKind {
     SecretText,
+    Choice,
 }
 
 /// The user's answer to a `LoginQuestion`.
@@ -332,6 +349,11 @@ pub enum LoginAnswer {
     #[serde(untagged)]
     SecretText {
         secret_text: SecretLoginText,
+    },
+    /// One of the question's `options`.
+    #[serde(untagged)]
+    Choice {
+        choice: String,
     },
 }
 
@@ -643,5 +665,83 @@ mod tests {
                 },
             })
         );
+    }
+
+    #[test]
+    fn a_choice_question_travels_with_its_options_and_others_leave_them_out() {
+        let choice = serde_json::to_value(LoginQuestion::choice(
+            "sign_in_route",
+            "Choose.",
+            &["chatgpt", "github-copilot"],
+        ))
+        .unwrap();
+        assert_eq!(
+            choice,
+            serde_json::json!({
+                "id": "sign_in_route", "params": {}, "message": "Choose.",
+                "answer_kind": "choice", "options": ["chatgpt", "github-copilot"],
+            })
+        );
+        let yes_no = serde_json::to_value(LoginQuestion::new("keep", "Keep?", &[])).unwrap();
+        assert!(yes_no.get("options").is_none());
+        assert!(yes_no.get("answer_kind").is_none());
+    }
+
+    #[test]
+    fn a_choice_answer_travels_as_the_chosen_option() {
+        let request: Request = serde_json::from_str(
+            r#"{"type":"answer_account_login_question","id":"r","agent":"opencode","question":"sign_in_route","answer":{"choice":"chatgpt"}}"#,
+        )
+        .unwrap();
+        let RequestBody::AnswerAccountLoginQuestion { answer, .. } = request.body else {
+            panic!("an answer to a login question");
+        };
+        assert_eq!(
+            answer,
+            LoginAnswer::Choice {
+                choice: "chatgpt".to_owned()
+            }
+        );
+        // The answers that were there before still read as they did.
+        assert_eq!(
+            serde_json::from_str::<LoginAnswer>(r#""yes""#).unwrap(),
+            LoginAnswer::Yes
+        );
+        assert!(matches!(
+            serde_json::from_str::<LoginAnswer>(r#"{"secret_text":"s"}"#).unwrap(),
+            LoginAnswer::SecretText { .. }
+        ));
+        assert!(serde_json::from_str::<LoginAnswer>(r#"{"other":"s"}"#).is_err());
+    }
+
+    /// A question takes only the kind of answer it asks for, and a choice only one of its options.
+    #[test]
+    fn a_question_accepts_only_its_own_kind_of_answer() {
+        let choice = |text: &str| LoginAnswer::Choice {
+            choice: text.to_owned(),
+        };
+        let secret: LoginAnswer = serde_json::from_str(r#"{"secret_text":"s"}"#).unwrap();
+
+        let picking = LoginQuestion::choice("route", "Choose.", &["a", "b"]);
+        assert!(picking.accepts(&choice("a")));
+        assert!(picking.accepts(&choice("b")));
+        assert!(!picking.accepts(&choice("c")));
+        assert!(!picking.accepts(&choice("")));
+        assert!(!picking.accepts(&choice("A")));
+        assert!(!picking.accepts(&LoginAnswer::Yes));
+        assert!(!picking.accepts(&LoginAnswer::No));
+        assert!(!picking.accepts(&secret));
+
+        let yes_no = LoginQuestion::new("keep", "Keep?", &[]);
+        assert!(yes_no.accepts(&LoginAnswer::Yes));
+        assert!(yes_no.accepts(&LoginAnswer::No));
+        assert!(!yes_no.accepts(&choice("a")));
+        assert!(!yes_no.accepts(&secret));
+
+        let mut masked = LoginQuestion::new("key", "Key?", &[]);
+        masked.answer_kind = Some(crate::protocol::LoginAnswerKind::SecretText);
+        assert!(masked.accepts(&secret));
+        assert!(!masked.accepts(&choice("a")));
+        assert!(!masked.accepts(&LoginAnswer::Yes));
     }
 }

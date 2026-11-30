@@ -163,7 +163,7 @@ mod tests {
     /// Its capabilities are the measured ones: it pre-allocates the session id, runs the session's
     /// hook script, shares the default configuration, ends its commands' process groups on exit, takes
     /// images attached to a message, and runs a slash command written into its box. It offers
-    /// xAI device sign-in and configured MCP inventory. It asks
+    /// account sign-in to eight hosted providers and configured MCP inventory. It asks
     /// no tool approvals or questions, keeps no memory of its own, and has no quota windows,
     /// settings, codes or model naming of its own.
     #[test]

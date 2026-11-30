@@ -45,7 +45,8 @@ export type ProviderMessageName =
  * per language, keys under `provider.<id>.`, for the catalogs to merge in: its names, the copy named by
  * `ProviderMessageName`, the copy of each setting its descriptor declares (`provider.<id>.setting.<setting>.*`, see
  * `settingMessageKey`), the wording of each question its login asks (`provider.<id>.loginQuestion.<question>`, with its
- * answers under `.yes` and `.no` for a choice, or `.field` and `.submit` for secret text; it may name the question's own params, which are technical
+ * answers under `.yes` and `.no` for a yes/no choice, `.field` and `.submit` for secret text, or, for a question that
+ * offers options, `.submit` and one `.option.<id>` label each, with an optional `.option.<id>.description`; it may name the question's own params, which are technical
  * literals such as a path or a file name, drawn as such, and never names; the dialog's first sentence already names the
  * agent and the account) and the words of each code it declares (`provider.<id>.<code>`, with `.summary`, `.recovery` and
  * variants as for a core code). A provider without a `colour` draws in the neutral foreground. */

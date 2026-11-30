@@ -42,7 +42,9 @@ its usage limit until the reset) and `exhausted_until` (when the window that kee
 since the epoch; `null` when it is not used up or the agent gives no reset time), `unavailable` (the reason a reading is
 missing or could not be refreshed, else `null`), `can_open` and `cannot_open_reason` (below), and its `windows`, each
 with `kind` (`session` for the five-hour window, whichever agent's it is; `weekly` for the account-wide weekly window;
-`weekly_model` for a model's own weekly window, the model named by `label`; `credit_period` for a credit pool), `label`,
+`credit_period` for a credit pool; and for a model-specific window — see "Quota windows" in
+`docs/product/account-quotas.md` — `session_model`, `weekly_model` or `monthly_model`, its five-hour, weekly or monthly
+window, the model, model group or plan named by `label`), `label`,
 `used_percent`, `remaining_percent` (100 less the used share, never below 0), `resets_at` and `window_minutes`. Values
 are percentages only; no absolute token or money amount is given, and no account's sign-in email.
 

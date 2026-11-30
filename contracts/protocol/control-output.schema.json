@@ -313,7 +313,7 @@
         "windows",
         "unavailable"
       ],
-      "description": "The plan quota of one account as the agent's own CLI last reported it. For a provider that\ndeclares no quota window (`QuotaWindowNaming::kinds` empty) it is instead a reading of the\naccount's sign-in: no plan, no windows, the email when signed in, and the not-signed-in state\nin `unavailable` when signed out. Runtime state of the daemon: never stored and never part of\nan exported configuration."
+      "description": "The plan quota of one account as last read: as the agent's own CLI reported it, or, for OpenCode\nGo alone, from the vendor's usage endpoint. For a provider that\ndeclares no quota window (`QuotaWindowNaming::kinds` empty) it is instead a reading of the\naccount's sign-in: no plan, no windows, the email when signed in, and the not-signed-in state\nin `unavailable` when signed out. Runtime state of the daemon: never stored and never part of\nan exported configuration."
     },
     "AccountSharing": {
       "type": "object",
@@ -8622,7 +8622,8 @@
     "LoginAnswerKind": {
       "type": "string",
       "enum": [
-        "secret_text"
+        "secret_text",
+        "choice"
       ],
       "description": "The input a login question asks the user for."
     },
@@ -8668,8 +8669,15 @@
           "description": "The question in English, for the log; not for display."
         },
         "answer_kind": {
-          "description": "When present, the question takes masked text. The default is a yes/no question.",
+          "description": "When present, the question takes masked text or one of `options`. The default is a yes/no\nquestion.",
           "$ref": "#/$defs/LoginAnswerKind"
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The choices of a `choice` question, in the provider's own vocabulary and in the order to\noffer them."
         }
       },
       "required": [
@@ -10183,7 +10191,7 @@
             "string",
             "null"
           ],
-          "description": "The model's display name for `weekly_model`; absent for the other kinds."
+          "description": "The model's or plan's display name for `weekly_model`, `session_model` and `monthly_model`;\nabsent for the other kinds."
         },
         "used_percent": {
           "type": "number",
@@ -10238,9 +10246,19 @@
           "type": "string",
           "const": "credit_period",
           "description": "A pool of credits over a billing period."
+        },
+        {
+          "type": "string",
+          "const": "session_model",
+          "description": "The five-hour window of one model, named by `label`."
+        },
+        {
+          "type": "string",
+          "const": "monthly_model",
+          "description": "A monthly window of one model, named by `label`."
         }
       ],
-      "description": "The kind of a quota window. Not every provider has every kind: Claude Code has `session`,\n`weekly` and `weekly_model`, Codex `session` and `weekly`, Grok Build `credit_period`."
+      "description": "The kind of a quota window. Not every provider has every kind: a provider's descriptor declares\nthe ones it reports (`QuotaWindowNaming::kinds`)."
     },
     "QuotaWindowNaming": {
       "type": "object",

@@ -282,6 +282,6 @@ describe("the Antigravity CLI presentation module", () => {
     expect(served.native_memory).toBe("absent");
     expect(served.settings.map((setting) => setting.id)).toEqual(["approval_mode"]);
     expect(served.capabilities.mcp_inventory).toBe(true);
-    expect(served.quota_windows.kinds).toEqual(["weekly_model"]);
+    expect(served.quota_windows).toEqual({ kinds: ["session_model", "weekly_model"], session_window: "five_hour", weekly_all_models: false });
   });
 });

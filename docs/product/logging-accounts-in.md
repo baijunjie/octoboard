@@ -22,7 +22,8 @@ directory (for the default account, the directory the user's login shell gives t
 Antigravity CLI uses a private directory and reaches the system credential store from there. Octoboard never writes
 the credential, though it may use it: it reads the agent's sign-in record for the
 account's email (see "The account's sign-in email" in `docs/product/account-quota-readings.md`), and a GitHub Copilot
-CLI token the user keeps in plain text only to hand it to a run of the CLI through its environment. Each agent signs
+CLI token the user keeps in plain text only to hand it to a run of the CLI through its environment; reading OpenCode Go's
+usage sends OpenCode's Go key (see "OpenCode Go's usage" in `docs/product/account-quota-readings.md`). Each agent signs
 in its own way:
 
 | Agent | What the user sees |
@@ -32,11 +33,18 @@ in its own way:
 | Grok Build | Grok Build opens the authorization page in the browser itself, and Octoboard does not open it again. The login dialog shows the code to confirm on that page. |
 | Antigravity CLI | The CLI opens the Google authorization page. The login dialog offers the link and asks for the resulting authorization code in a masked field. |
 | GitHub Copilot CLI | Octoboard displays the GitHub device code and opens the authorization page. Where the CLI cannot save into the credential store and asks to save a token in plain text, the login dialog asks for the user’s choice. Copilot saves it in plaintext only on Yes and ends the login on No. |
-| OpenCode | Run `opencode auth login` on the daemon host to enter a model provider key. |
-| Qwen Code | Octoboard opens Qwen Code's authenticated Web Shell in the browser. The account owner enters the model provider key there, and Qwen Code saves it. |
-| Pi | For xAI, Octoboard displays a device code and opens the authorization page. For other model providers and API keys, sign in through Pi's terminal commands. |
+| OpenCode | The login first asks which account to sign in with: ChatGPT (Plus or Pro) or GitHub Copilot (see "A question from the agent" below). It then runs that device sign-in of `opencode auth login` — for GitHub Copilot, on github.com — and Octoboard displays the code and opens the authorization page. The login succeeds once OpenCode says the login succeeded and exits cleanly. A model provider key is not entered here: it is entered with `opencode auth login` in a terminal on the daemon host. |
+| Qwen Code | The login first asks how to sign in: with a Qwen subscription (Qwen Plus or Pro) or with a model provider key (see "A question from the agent" below). For a provider key, Octoboard opens Qwen Code's authenticated Web Shell in the browser; the account owner enters the key there, and Qwen Code saves it. For a subscription, Qwen Code runs a device sign-in and Octoboard displays the code and opens Qwen's authorization page; once it is authorized, Octoboard has Qwen Code switch the account to the subscription, which saves the login method and model in the account's settings. The subscription option's description says so, and choosing it is the user's consent. A subscription sign-in that is declined on the page, refused because the Qwen account has no Plus or Pro subscription or because a policy of the machine restricts how Qwen Code may sign in, fails with that reason; one whose code expires times out. |
+| Pi | The login first asks which model provider to log in to (see "A question from the agent" below): Anthropic, OpenAI Codex, OpenAI, GitHub Copilot, xAI, Kimi Code, Meta or OpenRouter, each described by the plans it signs in with where there is one to name. It then runs `pi auth login` for that provider. For OpenAI Codex, GitHub Copilot (on github.com), xAI, Kimi Code and Meta, Octoboard displays the device code and opens the authorization page. For OpenAI and OpenRouter, Octoboard opens the page; for Anthropic, Pi opens it itself on the daemon host and Octoboard does not open it again, only offers to. These three finish by redirecting the browser to Pi on the daemon host, so they complete only in a browser on that machine. The login succeeds when Pi exits cleanly after showing a page. API keys, Anthropic's sign-in by a copied code and Pi's other providers are not offered here; they are signed in to with Pi's terminal commands. |
 
-Qwen Code’s login supports provider keys. Subscription sign-in is unavailable pending verification with a Qwen subscription or Coding Plan account. Antigravity CLI’s supported dialog route is Google OAuth. The Google Cloud project and API-key routes remain unverified.
+For OpenCode and Pi, a page that is not an `https` address on the host the chosen provider's sign-in uses is not shown
+or opened; Qwen Code's subscription login fails on a page that is not Qwen's authorization page. A Pi login whose
+device code expires times out. OpenCode's and Pi's logins wait 16 minutes before they time out, a little longer than
+a GitHub device code lasts. These three agents' sign-ins beyond what could be measured without an account — the end of
+OpenCode's two sign-ins, Qwen Code's subscription sign-in, and Pi's routes other than xAI — follow the agents' own code
+and have not yet been completed with a real account; OpenCode 2 is signed in the same way as OpenCode 1, its menus
+unmeasured. Antigravity CLI’s supported dialog route is Google OAuth. The Google Cloud project and API-key routes
+remain unverified.
 
 Octoboard opens the page once, as soon as the agent has given it, and only in the window where the login was started,
 whether or not Settings is still open there. Opening it in the browser failing is shown in an error alert with the
@@ -45,8 +53,8 @@ address to open by hand.
 ## Agents Octoboard cannot log in
 
 Each agent the daemon serves says whether Octoboard can sign an account of it in without a terminal (its `login_flow`
-capability). OpenCode has no Log in button. The measured account uses an API key entered through `opencode auth login` on the daemon host. Support for OpenCode OAuth in the dialog is deferred pending verification with an OAuth account.
-A window connected to a daemon that does not send the
+capability). Every agent the daemon serves today declares that it can. A window connected to a daemon that does not
+send the
 capability treats every agent as one it can log in. For an agent that cannot:
 
 - **Log in is not offered**, neither in an account's actions menu nor after its **Not logged in** badge, and the daemon
@@ -120,9 +128,11 @@ a key (see "The focus ring after a focus move the window makes on its own" in
 ## A question from the agent
 
 While it runs, an agent's login may ask the user a question. The window uses the agent's wording for the question
-and the controls that answer it. A question can ask for a yes/no choice or a secret line of text.
+and the controls that answer it. A question can ask for a yes/no choice, a secret line of text, or a choice among the
+options the agent offers. OpenCode, Qwen Code and Pi ask the last before anything else, so their login dialog opens on
+it.
 
-**A yes/no choice.** While the login waits on a choice, the login dialog gives way to a question dialog titled
+**A yes/no choice.** While the login waits on a yes/no choice, the login dialog gives way to a question dialog titled
 "Login question", in the form of a confirmation the user did not ask for (an alert dialog, which
 assistive technology is told is described by its body). Its body opens with one sentence
 naming the agent and the account — that the agent needs the user's answer to finish logging in to the account — then
@@ -140,8 +150,17 @@ login page. The field is cleared once the answer has been sent; where sending it
 again. The daemon passes the
 answer directly to the CLI's private terminal. It is absent from logs, saved state and updates to other windows.
 
-**Only the user answers it.** The login waits until the user chooses an answer or submits the text. Closing the
-question dialog without answering — the close button or Escape —
+**A choice.** The question dialog, titled "Login question" as the others, opens with the sentence naming the agent and
+the account, then the question in the agent's words as the label of a list of radio buttons, one per option, in the
+order the agent gives them. Each option is named in the agent's words, with a line describing it under its name where
+the agent's wording has one. Nothing is chosen when it opens, and keyboard focus starts on the dialog itself, not on an
+option, as for any question the user did not ask for; it goes back there when the login moves on to another question.
+Its footer holds **Cancel** and the send button, worded for the question (such as **Continue**), which is unavailable
+until an option is chosen. While the answer is being sent the send button is pending and the dialog busy, and it cannot
+be closed until the daemon has replied. **Cancel**, the close button and Escape cancel the login.
+
+**Only the user answers it.** The login waits until the user chooses an answer, submits the text or sends an
+option. Closing the question dialog without answering — the close button or Escape —
 cancels the login, as closing the login dialog always does (see "The login dialog" above), and keyboard focus then goes
 where it goes when the login dialog closes. The login's timeout (10 minutes, or the time the agent's sign-in declares)
 stands still while the question is open, however long the user takes, and goes on with what was left once it is
@@ -159,7 +178,8 @@ login's own updates show where it is. Any other failure to send the answer is sh
 not send the answer", and the question dialog stays open.
 
 **A question the window cannot word.** A question the window has no wording for — asked by a daemon newer than the
-window, or by an agent the window has no copy of the question for — is not offered for an answer, and the login cannot
+window, or by an agent the window has no copy of the question for, or a choice offering an option the window has no
+name for, or no option at all — is not offered for an answer, and the login cannot
 go on in the window. The login dialog gives way to a failure alert of its own, in the form of an error alert (the
 danger icon, a close button, no Escape), titled "Could not show the login question". Its body says that the login to
 the agent's account is waiting for an answer, then that the agent asked a question that cannot be shown here, so the
@@ -168,9 +188,12 @@ sessions run, using the account's configuration directory, which it names as the
 paths (left out where the directory is not known). **Cancel login**, its only button, has keyboard focus; it and the
 close button cancel the login. Its appearing, with focus moving into it, is what assistive technology hears.
 
-The daemon takes the answer as `answer_account_login_question`, naming the question and supplying `yes`, `no` or
-a secret text answer. It refuses an answer with `login_not_running` when no login of the account runs, and with
-`login_question_not_open` when the login is not waiting on that question or its answer kind differs.
+The daemon serves a question's kind as its `answer_kind` — none for a yes/no choice, `secret_text`, or `choice` with the
+question's `options`, the agent's own ids of its options in the order to offer them. It takes the answer as
+`answer_account_login_question`, naming the question and supplying `yes`, `no`, a secret text answer
+(`{"secret_text": …}`) or the chosen option (`{"choice": …}`). It refuses an answer with `login_not_running` when no
+login of the account runs, and with `login_question_not_open` when the login is not waiting on that question, its
+answer kind differs, or the choice is not one of the question's options.
 
 ## How a login ends
 

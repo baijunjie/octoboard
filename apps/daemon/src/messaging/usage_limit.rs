@@ -267,7 +267,7 @@ mod tests {
                 .into_iter()
                 .map(|(kind, used_percent)| QuotaWindow {
                     kind,
-                    label: (kind == QuotaWindowKind::WeeklyModel).then(|| "Fable".to_string()),
+                    label: kind.is_model_own().then(|| "Fable".to_string()),
                     used_percent,
                     resets_at: Some(now_millis() + 86_400_000),
                     window_minutes: None,
@@ -519,12 +519,17 @@ mod tests {
     /// nothing, and one window at its limit is enough to keep the hold.
     #[tokio::test]
     async fn only_the_account_wide_windows_of_a_reading_say_it_recovered() {
-        use QuotaWindowKind::{CreditPeriod, Session, Weekly, WeeklyModel};
+        use QuotaWindowKind::{CreditPeriod, Session, SessionModel, Weekly, WeeklyModel};
         let (state, dir, live, _server) = session("usage-limit-windows");
         let account_dir = dir.join("claude-a").to_string_lossy().into_owned();
         let cases = [
             (vec![], false, "no window"),
             (vec![(WeeklyModel, 10.0)], false, "only a model's window"),
+            (
+                vec![(SessionModel, 10.0)],
+                false,
+                "only a model's five-hour window",
+            ),
             (
                 vec![(Weekly, 20.0), (Session, 100.0)],
                 false,
@@ -541,6 +546,11 @@ mod tests {
                 vec![(Weekly, 20.0), (WeeklyModel, 100.0)],
                 true,
                 "a model's alone used up",
+            ),
+            (
+                vec![(Weekly, 20.0), (SessionModel, 100.0)],
+                true,
+                "a model's five-hour window alone used up",
             ),
             (
                 vec![(Weekly, 20.0), (Session, 99.0)],

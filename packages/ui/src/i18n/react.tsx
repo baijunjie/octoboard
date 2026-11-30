@@ -40,10 +40,14 @@ export function Message<K extends MessageKey>({
   id,
   params,
   lead,
+  literal,
 }: {
   id: K;
   /** Text to put before this message's own, set when a parent hands its separator down. */
   lead?: string;
+  /** What each run of the message's own text is rendered as, for a layout that sizes the runs apart from the
+   * values put into them (a line whose text gives way in pieces); the run as a text node when not given. */
+  literal?: (text: string) => React.ReactNode;
 } & (MessageArgs<K> extends []
   ? { params?: never }
   : { params: MessageArgs<K, React.ReactNode>[0] })): React.ReactElement {
@@ -57,7 +61,7 @@ export function Message<K extends MessageKey>({
     if (index % 2 === 0) {
       if (index > 0 && index < parts.length - 1 && part !== "" && part.trim() === "") carry += part;
       else if (part !== "") {
-        nodes.push(carry + part);
+        nodes.push(literal ? <React.Fragment key={index}>{literal(carry + part)}</React.Fragment> : carry + part);
         carry = "";
       }
       return;
@@ -65,7 +69,7 @@ export function Message<K extends MessageKey>({
     nodes.push(<React.Fragment key={index}>{withLead(fill(values?.[part] ?? richGlobalParam(part, language, daemonHost), part, language), carry)}</React.Fragment>);
     carry = "";
   });
-  if (carry) nodes.push(carry);
+  if (carry) nodes.push(literal ? <React.Fragment key="end">{literal(carry)}</React.Fragment> : carry);
   return <>{nodes}</>;
 }
 

@@ -1,5 +1,7 @@
-//! A Qwen Code API-key sign-in through its own Web Shell. The user gives the key directly to
-//! Qwen Code. Octoboard only starts the loopback listener and reads the resulting sign-in state.
+//! A Qwen Code sign-in through its own Web Shell server. The user first chooses the route. A
+//! provider key is given directly to Qwen Code in its Web Shell, and Octoboard only starts the
+//! loopback listener and reads the resulting sign-in state. A subscription is driven through the
+//! server's subscription routes (`super::subscription`).
 
 use std::future::Future;
 use std::path::Path;
@@ -15,9 +17,15 @@ use crate::accounts::login::flows::{Flow, LoginFlow, Outcome, Progress};
 use crate::accounts::quotas::sign_in::SignInReading;
 use crate::accounts::AccountOps;
 use crate::adapter::account_dir;
+use crate::protocol::{LoginAnswer, LoginQuestion};
 use crate::providers::qwen::QWEN_SETTINGS_FILE;
 
 const SETTINGS_POLL: Duration = Duration::from_millis(500);
+/// Which of the two sign-in routes the user wants, worded by the UI as
+/// `provider.qwen.loginQuestion.sign_in_route`, with each route's id as an option.
+const ROUTE_QUESTION: &str = "sign_in_route";
+const SUBSCRIPTION: &str = "subscription";
+const PROVIDER_KEY: &str = "provider-key";
 
 pub(super) struct QwenLogin;
 
@@ -32,7 +40,27 @@ impl LoginFlow for QwenLogin {
     }
 }
 
+/// The question the login puts first: which route to sign in by.
+fn route_question() -> LoginQuestion {
+    LoginQuestion::choice(
+        ROUTE_QUESTION,
+        "Choose how to sign in: a Qwen Plus or Pro subscription, or a model provider key.",
+        &[SUBSCRIPTION, PROVIDER_KEY],
+    )
+}
+
 async fn sign_in(flow: &Flow, progress: &Progress, cancel: &Notify) -> Outcome {
+    let subscription = tokio::select! {
+        () = cancel.notified() => return Outcome::Cancelled,
+        answer = progress.ask(route_question()) => match answer {
+            Ok(LoginAnswer::Choice { choice }) => match choice.as_str() {
+                SUBSCRIPTION => true,
+                PROVIDER_KEY => false,
+                _ => return flow.failed("the chosen sign-in route is not one Qwen Code offers here"),
+            },
+            _ => return flow.failed("the sign-in route question did not receive a choice"),
+        },
+    };
     let mut command = match flow.command(&[
         "serve",
         "--hostname",
@@ -78,6 +106,13 @@ async fn sign_in(flow: &Flow, progress: &Progress, cancel: &Notify) -> Outcome {
             }
         }
     };
+    if subscription {
+        let server = super::subscription::Server::new(port, &access);
+        let outcome =
+            super::subscription::sign_in(flow, progress, cancel, &mut process, &server).await;
+        process.stop().await;
+        return outcome;
+    }
     // Startup can migrate old settings. Only a change after the listener came up can indicate
     // the user's browser action.
     let mut last_stamp = stamp(&settings);
@@ -131,6 +166,22 @@ fn listening_port(line: &str) -> Option<u16> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_route_question_offers_the_subscription_and_the_provider_key() {
+        let question = route_question();
+        assert_eq!(question.id, ROUTE_QUESTION);
+        assert!(question.accepts(&LoginAnswer::Choice {
+            choice: SUBSCRIPTION.into()
+        }));
+        assert!(question.accepts(&LoginAnswer::Choice {
+            choice: PROVIDER_KEY.into()
+        }));
+        assert!(!question.accepts(&LoginAnswer::Yes));
+        assert!(!question.accepts(&LoginAnswer::Choice {
+            choice: "api".into()
+        }));
+    }
 
     #[test]
     fn the_web_shell_reports_the_loopback_port_it_was_given() {

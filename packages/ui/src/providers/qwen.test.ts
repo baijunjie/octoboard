@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { qwen } from "./qwen";
 import { served } from "./qwen.fixture";
 import { providerColour, providerMark, providerPresentation } from "./registry";
+import { choiceLoginQuestionKeys } from "../agents/providers";
 import { expectConversationViewNotices } from "../test/conversationViewNotices";
 
 describe("the Qwen Code presentation module", () => {
@@ -49,6 +50,26 @@ describe("the Qwen Code presentation module", () => {
     for (const [language, messages] of Object.entries(qwen.messages)) {
       const hint = messages["provider.qwen.signInHint"];
       for (const placeholder of ["{command}", "{variable}", "{dir}", "{authCommand}"]) expect(hint, `${language} ${placeholder}`).toContain(placeholder);
+    }
+  });
+
+  it("words its login's route question, its send button and both routes in every language, naming no placeholder", () => {
+    const key = "provider.qwen.loginQuestion.sign_in_route";
+    const keys = choiceLoginQuestionKeys("qwen", "sign_in_route", ["subscription", "provider-key"]);
+    expect(keys).toEqual({
+      question: key,
+      submit: `${key}.submit`,
+      options: [
+        { value: "subscription", label: `${key}.option.subscription`, description: `${key}.option.subscription.description` },
+        { value: "provider-key", label: `${key}.option.provider-key`, description: `${key}.option.provider-key.description` },
+      ],
+    });
+    for (const [language, messages] of Object.entries(qwen.messages) as [string, Record<string, string>][]) {
+      for (const part of [key, `${key}.submit`, `${key}.option.subscription`, `${key}.option.subscription.description`, `${key}.option.provider-key`, `${key}.option.provider-key.description`]) {
+        expect(messages[part]?.trim(), `${language} ${part}`).toBeTruthy();
+        // Only the brand name's placeholder, which the provider-key description uses, is named.
+        expect(messages[part].replace("{qwen}", ""), `${language} ${part}`).not.toMatch(/\{/);
+      }
     }
   });
 

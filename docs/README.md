@@ -503,7 +503,7 @@ Binding rules for code, one home per rule; the structure docs keep placement and
   measured back to back, what to avoid when making checks cheaper, and profiling a slow UI test file before splitting
   it.
 - [Probing the agent CLIs](memory/probing-agent-clis.md) — establishing what an agent CLI actually does: which install,
-  oracles, positive controls and out-of-band proof.
+  oracles, positive controls and out-of-band proof, and building an account feature with no account of its kind.
 - [Raising an error alert in the UI](memory/raising-an-error-alert-in-the-ui.md) — reproducing a daemon failure with a
   real daemon on a throwaway `HOME` before keying a remedy or fixture to it.
 - [Reading daemon state in the UI](memory/reading-daemon-state-in-the-ui.md) — proving a component stayed idle by

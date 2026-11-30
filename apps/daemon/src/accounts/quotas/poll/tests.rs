@@ -1235,21 +1235,28 @@ fn only_a_successful_reading_of_an_idle_account_with_an_unstarted_window_is_kick
     assert!(quotas.claim_kick(&state, &key).is_some());
 }
 
-/// A kick goes to one cheap model, so it cannot start the window of another model.
+/// A kick goes to one cheap model, so it cannot start the window of another model, weekly or
+/// five-hour.
 #[test]
-fn a_models_own_weekly_window_with_no_reset_time_is_not_kicked() {
+fn a_models_own_window_with_no_reset_time_is_not_kicked() {
     let (state, _dir) = crate::test_support::app_state("quota-kick-weekly-model");
     state.store.set_auto_start_quota_windows(true).unwrap();
     let quotas = AccountQuotas::default();
     let key = key(AgentId::CLAUDE, None);
     let mut model = window(QuotaWindowKind::WeeklyModel, 0.0, None);
     model.label = Some("Fable".to_string());
+    let mut model_five_hour = window(QuotaWindowKind::SessionModel, 0.0, None);
+    model_five_hour.label = Some("Fable".to_string());
     let mut reading = quota_of(&key, false);
-    reading.windows = vec![model, window(QuotaWindowKind::Weekly, 40.0, Some(NOW))];
+    reading.windows = vec![
+        model,
+        model_five_hour,
+        window(QuotaWindowKind::Weekly, 40.0, Some(NOW)),
+    ];
     quotas.recorded(&state, key.clone(), reading.clone());
     assert!(quotas.claim_kick(&state, &key).is_none());
 
-    reading.windows[1] = window(QuotaWindowKind::Session, 0.0, None);
+    reading.windows[2] = window(QuotaWindowKind::Session, 0.0, None);
     quotas.recorded(&state, key.clone(), reading);
     assert!(quotas.claim_kick(&state, &key).is_some());
 }
@@ -1514,6 +1521,40 @@ fn only_a_sign_in_reading_that_could_not_tell_is_marked_unknown() {
             .1
             .sign_in_unknown
     );
+}
+
+/// An OpenCode account whose credentials are found nowhere is read as saying nothing: no
+/// windows, plan, email or failure, marked `sign_in_unknown`, which a client shows as no login
+/// state. One that holds a credential of another provider has no plan quota behind it instead.
+#[test]
+fn an_opencode_account_with_no_credential_reads_empty_and_unknown() {
+    let root = crate::test_support::ScratchDir::new("quota-opencode-unknown");
+    let env = HashMap::from([
+        ("HOME".to_string(), root.to_string_lossy().into_owned()),
+        (
+            "XDG_DATA_HOME".to_string(),
+            root.join("data").to_string_lossy().into_owned(),
+        ),
+        ("PATH".to_string(), "/usr/bin:/bin".to_string()),
+    ]);
+    let shell = move || Ok(env.clone());
+    let key = Key::of(AgentId::OPENCODE, None, None);
+
+    let (quota, trace) = read(&key, &shell, &AtomicBool::new(false));
+    assert!(trace.sign_in_unknown);
+    assert_eq!(quota.unavailable, None);
+    assert!(quota.windows.is_empty() && quota.plan.is_none() && quota.email.is_none());
+
+    let data = root.join("data").join("opencode");
+    std::fs::create_dir_all(&data).unwrap();
+    std::fs::write(
+        data.join("auth.json"),
+        r#"{"anthropic":{"type":"api","key":"sk-test"}}"#,
+    )
+    .unwrap();
+    let (quota, trace) = read(&key, &shell, &AtomicBool::new(false));
+    assert!(!trace.sign_in_unknown);
+    assert_eq!(quota.unavailable.unwrap().code, code::NO_WINDOWS);
 }
 
 /// For a provider with no quota probe, a signed-in reading that carries no email takes the one the

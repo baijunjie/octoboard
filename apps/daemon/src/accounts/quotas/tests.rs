@@ -368,3 +368,80 @@ pub(super) fn window(
         window_minutes: None,
     }
 }
+
+fn window_of(kind: QuotaWindowKind, label: Option<&str>, used_percent: f64) -> QuotaWindow {
+    QuotaWindow {
+        kind,
+        label: label.map(str::to_owned),
+        used_percent,
+        resets_at: None,
+        window_minutes: None,
+    }
+}
+
+/// Whether the held reading of the default account `agent`, made of `windows`, shows it recovered.
+fn verified_with(agent: AgentId, windows: Vec<QuotaWindow>) -> bool {
+    let quotas = AccountQuotas::default();
+    let key = key(agent, None);
+    let mut quota = quota_of(&key, false);
+    quota.windows = windows;
+    quotas.hold_for_test(&quota);
+    quotas.verified_available(agent, None, None, 0)
+}
+
+/// A model's own window neither shows the account recovered nor stands in the way of it: only the
+/// account-wide windows are judged, and at least one has to be there.
+#[test]
+fn only_the_account_wide_windows_verify_an_account_available() {
+    use QuotaWindowKind::{CreditPeriod, Session, SessionModel, Weekly, WeeklyModel};
+    let cases = [
+        (vec![], false, "no window"),
+        (
+            vec![window_of(WeeklyModel, Some("Fable"), 0.0)],
+            false,
+            "only a model's weekly window",
+        ),
+        (
+            vec![window_of(SessionModel, Some("Gemini Models"), 0.0)],
+            false,
+            "only a model's five-hour window",
+        ),
+        (
+            vec![
+                window_of(SessionModel, Some("Gemini Models"), 100.0),
+                window_of(WeeklyModel, Some("Gemini Models"), 100.0),
+                window_of(Weekly, None, 20.0),
+            ],
+            true,
+            "the models' windows used up beside an account-wide one with room",
+        ),
+        (
+            vec![
+                window_of(SessionModel, Some("Gemini Models"), 0.0),
+                window_of(Weekly, None, 100.0),
+            ],
+            false,
+            "an account-wide window used up beside a model's with room",
+        ),
+        (
+            vec![
+                window_of(Session, None, 20.0),
+                window_of(CreditPeriod, None, 99.0),
+            ],
+            true,
+            "every account-wide window with room",
+        ),
+        (
+            vec![window_of(Session, None, 100.0)],
+            false,
+            "a session window used up",
+        ),
+    ];
+    for (windows, available, what) in cases {
+        assert_eq!(
+            verified_with(AgentId::ANTIGRAVITY, windows),
+            available,
+            "{what}"
+        );
+    }
+}

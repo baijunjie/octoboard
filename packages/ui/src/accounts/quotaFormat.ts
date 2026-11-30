@@ -8,14 +8,17 @@ import { knownValues } from "../values/knownValue";
 const MINUTE = 60_000;
 const DAY_MINUTES = 24 * 60;
 
+/** A model's own windows share one rank, so they keep the daemon's order: each model's 5-hour window, then its weekly one. */
 const WINDOW_ORDER: Record<QuotaWindowKind, number> = {
   session: 0,
   weekly: 1,
   credit_period: 2,
   weekly_model: 3,
+  session_model: 3,
+  monthly_model: 3,
 };
 
-const isQuotaWindowKind = knownValues<QuotaWindowKind>({ session: true, weekly: true, credit_period: true, weekly_model: true });
+const isQuotaWindowKind = knownValues<QuotaWindowKind>({ session: true, weekly: true, credit_period: true, weekly_model: true, session_model: true, monthly_model: true });
 
 /** The windows of a kind this client knows, in the order given. A window of a newer daemon's kind is not shown and
  * never counts as exhausting the account, so every reader that lists or draws windows goes through this. */
@@ -46,13 +49,16 @@ export function isNotLoggedIn(unavailable: QuotaUnavailable | null): unavailable
   return unavailable !== null && ACCOUNT_STATE_CODES.has(unavailable.code);
 }
 
-/** Whether the account is logged in as far as its reading says: `"out"` when the reading says it is not,
- * `"in"` when a reading was taken (the last good windows of a failed one count), and `undefined` while that is not
- * known: a reading still to come, or one that failed for another reason with nothing read before. */
+/** Whether the account is logged in as far as its reading says: `"out"` when the reading says it is not, `"in"` when
+ * it holds a window of a known kind (the last good windows of a failed one count) or carries an email with no
+ * failure, and `undefined` otherwise: a reading still to come, a failed one with nothing read before, or one with no
+ * known window and no email, which is how the daemon serves a reading that cannot tell whether the account is signed
+ * in. */
 export function loginStateOf(quota: AccountQuota | "loading" | undefined): "in" | "out" | undefined {
   if (typeof quota !== "object") return undefined;
   if (isNotLoggedIn(quota.unavailable)) return "out";
-  return quota.unavailable === null || knownQuotaWindows(quota.windows).length > 0 ? "in" : undefined;
+  if (knownQuotaWindows(quota.windows).length > 0) return "in";
+  return quota.unavailable === null && quota.email ? "in" : undefined;
 }
 
 /** How much of `window` is left, as a whole percent from 0 to 100. The daemon passes a used
@@ -91,10 +97,20 @@ function isSessionNamed(naming: QuotaNaming): boolean {
   return naming.windowNaming?.session_window === "session";
 }
 
+/** The phrase of a model's own 5-hour window, by what the provider calls its short window. */
+export function modelFiveHourPhraseKey(naming: QuotaNaming): "quota.windowPhrase.sessionModel" | "quota.windowPhrase.fiveHourModel" {
+  return isSessionNamed(naming) ? "quota.windowPhrase.sessionModel" : "quota.windowPhrase.fiveHourModel";
+}
+
+/** The label of a model's own 5-hour window, by what the provider calls its short window. */
+export function modelFiveHourLabelKey(naming: QuotaNaming): "quota.window.sessionModel" | "quota.window.fiveHourModel" {
+  return isSessionNamed(naming) ? "quota.window.sessionModel" : "quota.window.fiveHourModel";
+}
+
 /** The window's name: "Session" or "5h" (as the agent's own interface calls its short window), "Weekly",
- * "Weekly · all models" (an account-wide one beside a model's own), "<Model> weekly". A credit pool uses the
- * provider's native name if declared, then the length of its current period. `keyOf` lets a surface that
- * words the two phrases of several words differently choose their messages. */
+ * "Weekly · all models" (an account-wide one beside a model's own), "<Model> weekly", "<Model> monthly",
+ * "<Model> 5h" or "<Model> session". A credit pool uses the provider's native name if declared, then the length of its current
+ * period. `keyOf` lets a surface that words the phrases of several words differently choose their messages. */
 export function quotaWindowLabel(t: Translate, naming: QuotaNaming, window: QuotaWindow, keyOf: KeyOf = sameKey): string {
   const weeklyAll = keyOf("quota.window.weeklyAll");
   const weeklyModel = keyOf("quota.window.weeklyModel");
@@ -105,6 +121,12 @@ export function quotaWindowLabel(t: Translate, naming: QuotaNaming, window: Quot
       return t(isWeeklyAllModels(naming, window) ? weeklyAll : "quota.window.weekly");
     case "weekly_model":
       return window.label ? t(weeklyModel, { model: isolate(window.label) }) : t("quota.window.weekly");
+    case "session_model":
+      return window.label
+        ? t(keyOf(modelFiveHourLabelKey(naming)), { model: isolate(window.label) })
+        : t(isSessionNamed(naming) ? "quota.window.session" : "quota.window.fiveHour");
+    case "monthly_model":
+      return window.label ? t(keyOf("quota.window.monthlyModel"), { model: isolate(window.label) }) : t("quota.window.monthly");
     case "credit_period": {
       if (naming.windowNaming?.credit_period === "plan") return t("quota.window.plan");
       const length = creditPeriodLength(window);
@@ -190,8 +212,8 @@ export function primaryQuotaWindow(windows: QuotaWindow[]): QuotaWindow | undefi
     ?? windows.find((window) => window.kind === "credit_period");
 }
 
-/** Whether a window of `kind` can keep an account from being used: a session, weekly or credit window. A model-specific
- * weekly limit never does, and neither does a kind this client does not know. */
+/** Whether a window of `kind` can keep an account from being used: a session, weekly or credit window. A model's own
+ * limit never does, and neither does a kind this client does not know. */
 function isExhaustingKind(kind: string): boolean {
   return kind === "session" || kind === "weekly" || kind === "credit_period";
 }
@@ -214,8 +236,8 @@ export function exhaustedQuotaWindow(quota: AccountQuota | "loading" | undefined
 }
 
 /** The window as a noun phrase inside a sentence, in lower case: "session limit", "5h limit", "weekly limit",
- * "credit limit". Unlike `quotaWindowLabel` it follows "its", so a credit pool is "credit limit" rather than
- * "Credits limit". */
+ * "<Model> 5h limit", "credit limit". Unlike `quotaWindowLabel` it follows "its", so a credit pool is "credit limit"
+ * rather than "Credits limit". */
 export function quotaWindowPhrase(t: Translate, naming: QuotaNaming, window: QuotaWindow): string {
   switch (window.kind) {
     case "session":
@@ -224,6 +246,12 @@ export function quotaWindowPhrase(t: Translate, naming: QuotaNaming, window: Quo
       return t(isWeeklyAllModels(naming, window) ? "quota.windowPhrase.weeklyAll" : "quota.windowPhrase.weekly");
     case "weekly_model":
       return window.label ? t("quota.windowPhrase.weeklyModel", { model: isolate(window.label) }) : t("quota.windowPhrase.weekly");
+    case "session_model":
+      return window.label
+        ? t(modelFiveHourPhraseKey(naming), { model: isolate(window.label) })
+        : t(isSessionNamed(naming) ? "quota.windowPhrase.session" : "quota.windowPhrase.fiveHour");
+    case "monthly_model":
+      return window.label ? t("quota.windowPhrase.monthlyModel", { model: isolate(window.label) }) : t("quota.windowPhrase.monthly");
     case "credit_period": {
       if (naming.windowNaming?.credit_period === "plan") return t("quota.windowPhrase.plan");
       const length = creditPeriodLength(window);

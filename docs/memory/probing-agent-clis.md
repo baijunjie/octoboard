@@ -54,6 +54,19 @@ answers only after tens of seconds — past the output cap, which counts the who
 Before calling such a reading done, run it once against a real account, read-only and with the user's agreement, and
 compare the output size and the elapsed time with the cap and timeout the reading runs under.
 
+When no account of the needed kind is reachable from this machine (a paid plan, a subscription, an OAuth sign-in), for
+a reading or a sign-in route alike, the feature is still built, and what it rests on stays unverified rather than
+treated as measured (`docs/conventions/principles.md`, P7). Skip the test; do not ask the user to run it on another
+machine (the user's direction). Instead:
+
+- Take the shape from the agent's own bundle or source and its upstream documentation, and probe as far as no account
+  reaches: up to the device code or page of a sign-in, or a request with no key or a bad one, which tells an endpoint
+  that wants a key (401) from one that is not there (404).
+- Read any shape the code does not recognise as unreadable, never as a number or as a refused or signed-out account
+  (P6 in the same doc), and test against fixtures of the shape the source and docs give.
+- Mark every unverified point in the code with `TODO(docs/plans/<plan>/<milestone>.md)`, naming a plan milestone that
+  runs it against a real account; the comments convention allows no `TODO` that waits on nothing scheduled.
+
 ## `--help` is not the authority on what a CLI supports
 
 It is still the first place to look: list the CLI's subcommands (`<cli> --help`, then `<cli> <subcommand> --help`)

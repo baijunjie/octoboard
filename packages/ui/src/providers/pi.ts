@@ -4,6 +4,21 @@ import type { ProviderPresentation } from "./types";
 const names = {
   "provider.pi.label": "Pi",
   "provider.pi.shortName": "Pi",
+  // The providers Pi logs an account in to, in the order the login question offers them, named as Pi names them; a
+  // description names the plan, as the provider does.
+  "provider.pi.loginQuestion.sign_in_provider.option.anthropic": "Anthropic",
+  "provider.pi.loginQuestion.sign_in_provider.option.anthropic.description": "Claude Pro/Max",
+  "provider.pi.loginQuestion.sign_in_provider.option.openai-codex": "OpenAI Codex",
+  "provider.pi.loginQuestion.sign_in_provider.option.openai-codex.description": "ChatGPT Plus/Pro",
+  "provider.pi.loginQuestion.sign_in_provider.option.openai": "OpenAI",
+  "provider.pi.loginQuestion.sign_in_provider.option.openai.description": "ChatGPT",
+  "provider.pi.loginQuestion.sign_in_provider.option.github-copilot": "GitHub Copilot",
+  "provider.pi.loginQuestion.sign_in_provider.option.xai": "xAI",
+  "provider.pi.loginQuestion.sign_in_provider.option.xai.description": "SuperGrok/X Premium",
+  "provider.pi.loginQuestion.sign_in_provider.option.kimi-coding": "Kimi Code",
+  "provider.pi.loginQuestion.sign_in_provider.option.meta": "Meta",
+  "provider.pi.loginQuestion.sign_in_provider.option.meta.description": "Muse",
+  "provider.pi.loginQuestion.sign_in_provider.option.openrouter": "OpenRouter",
 } as const;
 
 // How an account is signed in to a model provider with Pi's own CLI, said where Octoboard cannot log it in: Pi takes
@@ -30,9 +45,35 @@ const signInHint = {
   "zh-TW": "若要登入，請在工作階段執行環境的終端機中，將 {variable} 設為 {dir}，並針對你使用的模型供應商執行 {command}。",
 } as const;
 
-/** The messages of one language: the names, and the sign-in hint in that language. */
+// The login question that asks which provider to sign in to, and its send button, in each language.
+const loginQuestion = {
+  "ar": { question: "اختر مزوّد النماذج الذي تريد تسجيل الدخول إليه.", submit: "متابعة" },
+  "de": { question: "Wähle den Modellanbieter, bei dem du dich anmelden möchtest.", submit: "Weiter" },
+  "en": { question: "Choose the model provider to log in to.", submit: "Continue" },
+  "es": { question: "Elige el proveedor de modelos en el que iniciar sesión.", submit: "Continuar" },
+  "fr": { question: "Choisissez le fournisseur de modèles auquel vous connecter.", submit: "Continuer" },
+  "hi": { question: "चुनें कि किस मॉडल प्रोवाइडर में लॉगिन करना है।", submit: "जारी रखें" },
+  "id": { question: "Pilih penyedia model untuk login.", submit: "Lanjutkan" },
+  "it": { question: "Scegli il provider di modelli a cui accedere.", submit: "Continua" },
+  "ja": { question: "ログインするモデルプロバイダーを選んでください。", submit: "続行" },
+  "ko": { question: "로그인할 모델 제공업체를 선택해 주세요.", submit: "계속" },
+  "pt": { question: "Escolha o provedor de modelos em que entrar.", submit: "Continuar" },
+  "ru": { question: "Выберите поставщика моделей, в который нужно войти.", submit: "Продолжить" },
+  "th": { question: "เลือกผู้ให้บริการโมเดลที่จะลงชื่อเข้าใช้", submit: "ดำเนินการต่อ" },
+  "tr": { question: "Giriş yapılacak model sağlayıcısını seçin.", submit: "Devam" },
+  "vi": { question: "Chọn nhà cung cấp mô hình để đăng nhập.", submit: "Tiếp tục" },
+  "zh-CN": { question: "选择要登录的模型提供方。", submit: "继续" },
+  "zh-TW": { question: "選擇要登入的模型供應商。", submit: "繼續" },
+} as const;
+
+/** The messages of one language: the names, and the sign-in hint and login question in that language. */
 function messagesIn(language: keyof typeof signInHint) {
-  return { ...names, "provider.pi.signInHint": signInHint[language] } as const;
+  return {
+    ...names,
+    "provider.pi.signInHint": signInHint[language],
+    "provider.pi.loginQuestion.sign_in_provider": loginQuestion[language].question,
+    "provider.pi.loginQuestion.sign_in_provider.submit": loginQuestion[language].submit,
+  } as const;
 }
 
 /** Pi. The mark is taken from LobeHub's icon set (`@lobehub/icons-static-svg`, MIT), monochrome in the text colour as its

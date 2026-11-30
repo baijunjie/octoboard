@@ -103,6 +103,64 @@ it("masks the authorization code, sends it to the waiting login and clears the f
   expect(field.value).toBe("");
 });
 
+const piChoice = (patch: Partial<AccountLogin> = {}) => asking({
+  agent: "pi",
+  device_code: null,
+  authorization_url: null,
+  question: { id: "sign_in_provider", params: {}, message: "Choose the model provider to sign in to.", answer_kind: "choice", options: ["anthropic", "openai-codex", "xai"] },
+  ...patch,
+});
+
+it("lists the options of a choice question in the provider's words, none chosen, and sends the chosen one", async () => {
+  const { request, dialog, button } = setup(piChoice());
+  await settleFrames();
+  const text = withoutIsolates(dialog().textContent)!;
+  expect(text).toContain("Pi needs your answer to finish logging in to account Default.");
+  expect(text).toContain("Choose the model provider to log in to.");
+  const radios = Array.from(dialog().querySelectorAll<HTMLInputElement>('input[type="radio"]'));
+  expect(radios.map((radio) => radio.value)).toEqual(["anthropic", "openai-codex", "xai"]);
+  expect(radios.some((radio) => radio.checked)).toBe(false);
+  expect(text).toContain("OpenAI Codex");
+  expect(button("Continue")?.disabled).toBe(true);
+  await click(radios[1]);
+  await click(button("Continue"));
+  expect(request).toHaveBeenCalledExactlyOnceWith({
+    type: "answer_account_login_question",
+    agent: "pi",
+    account: null,
+    question: "sign_in_provider",
+    answer: { choice: "openai-codex" },
+  });
+});
+
+it("opens a choice question on the dialog itself, with every option still reachable by Tab", async () => {
+  const { dialog } = setup(piChoice());
+  await settleFrames();
+  expect(document.activeElement).not.toBe(null);
+  expect(dialog().contains(document.activeElement)).toBe(true);
+  expect(document.activeElement?.tagName).not.toBe("INPUT");
+  expect(document.activeElement?.tagName).not.toBe("BUTTON");
+  const radios = Array.from(dialog().querySelectorAll<HTMLInputElement>('input[type="radio"]'));
+  expect(radios.map((radio) => radio.tabIndex)).toEqual([0, 0, 0]);
+});
+
+it("shows an option's description under its label where the provider words one", async () => {
+  const { dialog } = setup(piChoice());
+  await settleFrames();
+  const text = withoutIsolates(dialog().textContent)!;
+  expect(text).toContain("Anthropic");
+  expect(text).toContain("Claude Pro/Max");
+});
+
+it("offers no answer to a choice whose options it has no words for", async () => {
+  const { dialog, title } = setup(piChoice({
+    question: { id: "sign_in_provider", params: {}, message: "Choose.", answer_kind: "choice", options: ["from_a_newer_daemon"] },
+  }));
+  await settleFrames();
+  expect(title()).toBe("Could not show the login question");
+  expect(dialog().querySelector('input[type="radio"]')).toBeNull();
+});
+
 it("shows a placeholder in the empty secret field, so it is not read as left blank", async () => {
   const { dialog } = setup(asking({
     agent: "antigravity",

@@ -601,8 +601,10 @@ const LIST_AGENTS_UNTIL_SESSION: &str =
     (`kind` `session` is the five-hour window";
 const LIST_AGENTS_FROM_WEEKLY: &str =
     ", `weekly` the weekly one across all models, `weekly_model` a \
-    weekly window of the model named by `label`, `credit_period` a pool of credits \
-    over a billing period). All values are percentages of a window: \
+    weekly window of the model or plan named by `label`, `session_model` a \
+    five-hour window of the model or plan named by `label`, `monthly_model` a \
+    monthly window of the model or plan named by `label`, `credit_period` a \
+    pool of credits over a billing period). All values are percentages of a window: \
     `used_percent` and `remaining_percent`, with `resets_at` (milliseconds since \
     the epoch) and `window_minutes`; no absolute token or dollar amount is \
     available. `exhausted` says the account's plan quota is used up until it \

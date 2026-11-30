@@ -467,7 +467,7 @@ The dialog and the daemon rank the same way:
 
 - Candidates are that agent's usable accounts. An account is not a candidate when it is used up
   (see "A used-up account" in `docs/product/account-quotas.md`): a five-hour, account-wide weekly, or credit-pool window
-  at 100% or more, whose reset is still ahead or absent, drops the whole account. A model-specific weekly limit never
+  at 100% or more, whose reset is still ahead or absent, drops the whole account. A model-specific window never
   does that, and it does not drive this pick either. Nor is an account a candidate while it is turned off (see "Turning
   an account off" in `docs/product/agent-accounts.md`), whatever its quota, while it is not logged in (see "An account
   that is not logged in" in `docs/product/account-quotas.md`), or while a change of its sharing of the default
@@ -477,7 +477,7 @@ The dialog and the daemon rank the same way:
   account first, then the stored accounts in the order they are kept.
 - The window that ranks is an account-wide weekly window, or a credit pool whose period is about a week (6 to 8 days,
   the ends included), the window "Quota windows" in `docs/product/account-quotas.md` calls **Weekly**. A five-hour
-  window, a model-specific weekly window, and a monthly credit pool are not that window. How much of the five-hour
+  window, a model-specific window, and a monthly credit pool are not that window. How much of the five-hour
   window remains is not a key, but whether it is running and when it resets decides between accounts tied on the
   weekly reset, as below.
 - The share used must be a finite number below 100. A reset that has passed (one at or before now) does not rank. A

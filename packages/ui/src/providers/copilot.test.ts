@@ -98,7 +98,7 @@ describe("the GitHub Copilot CLI presentation module", () => {
     expect(served.settings[0].kind).toEqual({ type: "choice", choices: [{ value: "allow_all", confirm: true }] });
     expect(served.settings[0].shown_to_agents).toBe(false);
     expect(served.capabilities.mcp_inventory).toBe(true);
-    expect(served.quota_windows.kinds).toEqual(["credit_period"]);
+    expect(served.quota_windows.kinds).toEqual(["session", "weekly", "credit_period"]);
   });
 
   it("words its login's plain-text question and both answers in every language, naming the file it sends as {file} and nothing else", () => {

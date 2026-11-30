@@ -23,7 +23,6 @@ use super::{retain_locked, window_id, AccountQuotas, Claim, Entry, Inner, Key, W
 use crate::adapter::provider;
 use crate::protocol::{
     quota_unavailable_code as code, AccountQuota, AgentId, Availability, Event, QuotaUnavailable,
-    QuotaWindowKind,
 };
 use crate::state::AppState;
 use crate::time::now_millis;
@@ -273,7 +272,7 @@ impl AccountQuotas {
 
     /// The claim for a kick of the account `key`, when its held reading calls for one: the setting
     /// is on, the account is not disabled, nothing is running for the account, the reading is a
-    /// successful one and shows a window with no reset time, other than a model's own weekly one,
+    /// successful one and shows a window with no reset time, other than a model's own one,
     /// that has not been kicked in its episode. Every such window then counts as kicked, as the one
     /// request is meant to start them all. None once the daemon is shutting down, with no window
     /// counted as kicked.
@@ -357,7 +356,7 @@ fn unkicked_windows(inner: &Inner, key: &Key) -> Option<Vec<WindowId>> {
     let fresh: Vec<WindowId> = quota
         .windows
         .iter()
-        .filter(|window| window.resets_at.is_none() && window.kind != QuotaWindowKind::WeeklyModel)
+        .filter(|window| window.resets_at.is_none() && !window.kind.is_model_own())
         .map(window_id)
         .filter(|id| !kicked.contains(id))
         .collect();
@@ -642,8 +641,9 @@ async fn kick_and_read(state: &Arc<AppState>, shell: &ShellSource, claim: Claim)
 }
 
 /// Reads one account in the shell environment `shell` gives, its quota or, for a provider with no
-/// quota probe, its sign-in (`read_sign_in`), with what the probe left to log (see
-/// `diagnostics.rs`). Blocking: it runs a subprocess, which setting `cancel` stops.
+/// quota source, its sign-in (`read_sign_in`), with what the probe left to log (see
+/// `diagnostics.rs`). Blocking: it runs a subprocess, which setting `cancel` stops (for the one
+/// provider read by a request of the daemon's own, the request is not sent once it is set).
 fn read(
     key: &Key,
     shell: &(dyn Fn() -> anyhow::Result<HashMap<String, String>> + Send + Sync),
@@ -665,7 +665,7 @@ fn read(
     let shell_env = shell();
     let Some(ops) = provider(key.agent)
         .accounts()
-        .filter(|ops| ops.quota_probe().is_some())
+        .filter(|ops| ops.quota_source().is_some())
     else {
         return (read_sign_in(key, &shell_env, &mut trace), trace);
     };

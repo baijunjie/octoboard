@@ -67,6 +67,7 @@ const LAYERS: &[(&str, &[&str])] = &[
             "holder",
             "host_open",
             "hostfs",
+            "http_client",
             "instance_lock",
             "key_file",
             "log_file",

@@ -171,7 +171,8 @@ export type AccountName = {
 export type AccountOutcome = "created" | "existing" | "left_out" | "failed";
 
 /**
- * The plan quota of one account as the agent's own CLI last reported it. For a provider that
+ * The plan quota of one account as last read: as the agent's own CLI reported it, or, for OpenCode
+ * Go alone, from the vendor's usage endpoint. For a provider that
  * declares no quota window (`QuotaWindowNaming::kinds` empty) it is instead a reading of the
  * account's sign-in: no plan, no windows, the email when signed in, and the not-signed-in state
  * in `unavailable` when signed out. Runtime state of the daemon: never stored and never part of
@@ -3569,12 +3570,15 @@ export type LocalMcpServer = {
  */
 export type LoginAnswer = "yes" | "no" | {
   secret_text: SecretLoginText,
+}
+| {
+  choice: string,
 };
 
 /**
  * The input a login question asks the user for.
  */
-export type LoginAnswerKind = "secret_text";
+export type LoginAnswerKind = "secret_text" | "choice";
 
 /**
  * Why a login failed.
@@ -3607,9 +3611,15 @@ export type LoginQuestion = {
    */
   message: string,
   /**
-   * When present, the question takes masked text. The default is a yes/no question.
+   * When present, the question takes masked text or one of `options`. The default is a yes/no
+   * question.
    */
   answer_kind?: Received<LoginAnswerKind>,
+  /**
+   * The choices of a `choice` question, in the provider's own vocabulary and in the order to
+   * offer them.
+   */
+  options?: Array<string>,
 };
 
 /**
@@ -4451,7 +4461,8 @@ export type QuotaUnavailable = {
 export type QuotaWindow = {
   kind: Received<QuotaWindowKind>,
   /**
-   * The model's display name for `weekly_model`; absent for the other kinds.
+   * The model's or plan's display name for `weekly_model`, `session_model` and `monthly_model`;
+   * absent for the other kinds.
    */
   label: string | null,
   /**
@@ -4470,10 +4481,10 @@ export type QuotaWindow = {
 };
 
 /**
- * The kind of a quota window. Not every provider has every kind: Claude Code has `session`,
- * `weekly` and `weekly_model`, Codex `session` and `weekly`, Grok Build `credit_period`.
+ * The kind of a quota window. Not every provider has every kind: a provider's descriptor declares
+ * the ones it reports (`QuotaWindowNaming::kinds`).
  */
-export type QuotaWindowKind = "session" | "weekly" | "weekly_model" | "credit_period";
+export type QuotaWindowKind = "session" | "weekly" | "weekly_model" | "credit_period" | "session_model" | "monthly_model";
 
 /**
  * How the provider's own interface names its quota windows, which Octoboard's wording follows.

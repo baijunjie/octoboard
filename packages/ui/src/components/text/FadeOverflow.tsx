@@ -296,6 +296,9 @@ interface FadeOverflowProps {
   title?: React.ReactNode;
   /** Off to keep a clipped label still on hover (see `useMarquee`); on by default. */
   marquee?: boolean;
+  /** Keeps the text's white space as written (`white-space: pre`) rather than collapsing it, for a piece of a line
+   * whose space at its start or end separates it from the next piece. Either way the text stays on one line. */
+  keepWhiteSpace?: boolean;
   children: React.ReactNode;
 }
 
@@ -318,6 +321,10 @@ interface FadeOverflowProps {
  * `as="span"` in running text it stays inline, never overflows, and so never clips, fades or grows
  * a tooltip. The first measurement is made before the first paint, so a label that does not fit
  * never shows a hard cut.
+ *
+ * Its tooltip is anchored to its parent element, so that parent must have a box of its own around
+ * this label alone: a `display: contents` parent has none and the tooltip lands in the window's
+ * corner, and a parent holding other content too centres it over all of that.
  */
 export function FadeOverflow({
   ref: forwarded,
@@ -330,6 +337,7 @@ export function FadeOverflow({
   titleWhenClipped,
   title,
   marquee = true,
+  keepWhiteSpace = false,
   children,
 }: FadeOverflowProps): React.ReactElement {
   const ref = useRef<HTMLElement>(null);
@@ -417,7 +425,7 @@ export function FadeOverflow({
       ref={attach}
       dir={dir}
       lang={lang}
-      className={`overflow-hidden whitespace-nowrap ${dir ? "align-match-parent" : ""} ${className}`}
+      className={`overflow-hidden ${keepWhiteSpace ? "whitespace-pre" : "whitespace-nowrap"} ${dir ? "align-match-parent" : ""} ${className}`}
       style={mask ? { maskImage: mask, WebkitMaskImage: mask } : undefined}
       onPointerEnter={follows ? () => setHovered(true) : undefined}
       onPointerLeave={follows ? () => setHovered(false) : undefined}

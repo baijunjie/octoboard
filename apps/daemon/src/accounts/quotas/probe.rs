@@ -1,4 +1,6 @@
-//! Asking an agent's own CLI for an account's quota. Each probe is a short conversation over
+//! Asking an agent's own CLI for an account's quota, and the one provider that does not
+//! (`QuotaSource::Direct`: OpenCode Go, whose CLI has no usage command; see
+//! `crate::adapter::opencode::quota`). Each probe is a short conversation over
 //! lines on the CLI's stdin and stdout (`crate::processes::subprocess::run_exchange`), measured in
 //! `docs/agent-cli-reference.md` ("Plan quota"). What to run, what to write and how each reply
 //! reads is the provider's own ([`QuotaProbe`], in `crate::adapter::<provider>::quota`); this
@@ -69,6 +71,9 @@ pub(crate) enum ReplyProblem {
     Error(String),
     /// The CLI answered that the account is not signed in.
     NotSignedIn,
+    /// For a [`DirectQuota`] only: nothing to read a quota from, and the account's sign-in cannot
+    /// be told either, so the reading is empty and says nothing of the sign-in.
+    NothingKnown,
 }
 
 /// What one run of a probe is for, given to [`QuotaProbe::prepare`] and [`QuotaProbe::launch`].
@@ -78,6 +83,37 @@ pub(crate) struct ProbeRun<'a> {
     pub account_dir: Option<&'a Path>,
     /// The home prepared by the account's provider for this particular run, if it needs one.
     pub own_dir: Option<&'a Path>,
+}
+
+/// Where a provider's quota is read from.
+pub(crate) enum QuotaSource {
+    /// By asking the agent's own CLI, which looks after its sign-in: the rule for every provider
+    /// but one.
+    Cli(&'static dyn QuotaProbe),
+    /// By a request of the daemon's own, for the one provider whose CLI has no usage command and
+    /// whose vendor documents an endpoint for it. Octoboard otherwise never uses a credential or
+    /// contacts a service itself (`docs/product/account-quota-readings.md`, "How a quota is
+    /// read"); such a provider says in its own module what it sends and where.
+    Direct(&'static dyn DirectQuota),
+}
+
+/// A provider's quota read without its CLI.
+pub(crate) trait DirectQuota: Send + Sync {
+    /// The reading for the account `read` describes. [`ReplyProblem::NothingKnown`] says the
+    /// account holds nothing to read a quota from and its sign-in cannot be told either.
+    fn read(&self, read: &DirectRead<'_>) -> Result<Reading, ReplyProblem>;
+}
+
+/// What a [`DirectQuota`] is given.
+pub(crate) struct DirectRead<'a> {
+    /// The account's configuration directory; `None` for the default account, whose directory is
+    /// wherever the shell environment puts it.
+    pub account_dir: Option<&'a Path>,
+    pub shell_env: &'a HashMap<String, String>,
+    /// How long the reading may take.
+    pub timeout: Duration,
+    /// Set when the daemon is stopping; checked before the reading starts.
+    pub cancel: &'a AtomicBool,
 }
 
 /// How one run of a probe is started.
@@ -228,21 +264,61 @@ pub(super) fn probe(
     cancel: &AtomicBool,
     trace: &mut ProbeTrace,
 ) -> Result<Reading, QuotaUnavailable> {
-    let Some(conversation) = provider(agent).accounts().and_then(|ops| ops.quota_probe()) else {
-        return Err(failed(agent, "it has no quota to read"));
-    };
-    probe_with(
-        agent,
-        Probing {
-            conversation,
-            probes_dir: run_homes,
-        },
+    match provider(agent)
+        .accounts()
+        .and_then(|ops| ops.quota_source())
+    {
+        None => Err(failed(agent, "it has no quota to read")),
+        Some(QuotaSource::Cli(conversation)) => probe_with(
+            agent,
+            Probing {
+                conversation,
+                probes_dir: run_homes,
+            },
+            shell_env,
+            config_dir,
+            timeout,
+            cancel,
+            trace,
+        ),
+        Some(QuotaSource::Direct(quota)) => {
+            read_directly(agent, quota, shell_env, config_dir, timeout, cancel, trace)
+        }
+    }
+}
+
+/// The reading of a provider that reads without its CLI: its reading as the account's quota state,
+/// a [`ReplyProblem::NothingKnown`] as an empty reading that notes the sign-in is unknown.
+fn read_directly(
+    agent: AgentId,
+    quota: &dyn DirectQuota,
+    shell_env: &HashMap<String, String>,
+    config_dir: Option<&Path>,
+    timeout: Duration,
+    cancel: &AtomicBool,
+    trace: &mut ProbeTrace,
+) -> Result<Reading, QuotaUnavailable> {
+    let read = quota.read(&DirectRead {
+        account_dir: config_dir,
         shell_env,
-        config_dir,
         timeout,
         cancel,
-        trace,
-    )
+    });
+    match read {
+        Err(ReplyProblem::NothingKnown) => {
+            trace.sign_in_unknown = true;
+            Ok(Reading {
+                plan: None,
+                windows: Vec::new(),
+                reset_credits: None,
+            })
+        }
+        other => other.map_err(|problem| {
+            unavailable_by(agent, problem, trace, || {
+                "the provider reads the account as signed out".to_string()
+            })
+        }),
+    }
 }
 
 /// What [`probe_with`] runs: the provider's side, and the parent of the directories probes run in
@@ -390,20 +466,34 @@ pub(super) fn probe_with(
     let companion = companion.take();
     conversation
         .read(&value, companion.as_ref())
-        .map_err(|problem| match problem {
-            ReplyProblem::NotSignedIn => {
-                trace.reason =
-                    Some(conversation.signed_out_reason(Some(&value), companion.as_ref()));
-                not_signed_in(agent)
-            }
-            ReplyProblem::Unreadable => unreadable(agent),
-            ReplyProblem::NoWindows => QuotaUnavailable::new(
-                code::NO_WINDOWS,
-                format!("{} reports no quota for this account", agent.label()),
-                &[("agent", agent.label())],
-            ),
-            ReplyProblem::Error(detail) => failed(agent, &detail),
+        .map_err(|problem| {
+            unavailable_by(agent, problem, trace, || {
+                conversation.signed_out_reason(Some(&value), companion.as_ref())
+            })
         })
+}
+
+/// What a problem with the reading is as the account's quota state. A not-signed-in one notes its
+/// reason in `trace`.
+fn unavailable_by(
+    agent: AgentId,
+    problem: ReplyProblem,
+    trace: &mut ProbeTrace,
+    signed_out_reason: impl FnOnce() -> String,
+) -> QuotaUnavailable {
+    match problem {
+        ReplyProblem::NotSignedIn => {
+            trace.reason = Some(signed_out_reason());
+            not_signed_in(agent)
+        }
+        ReplyProblem::Unreadable | ReplyProblem::NothingKnown => unreadable(agent),
+        ReplyProblem::NoWindows => QuotaUnavailable::new(
+            code::NO_WINDOWS,
+            format!("{} reports no quota for this account", agent.label()),
+            &[("agent", agent.label())],
+        ),
+        ReplyProblem::Error(detail) => failed(agent, &detail),
+    }
 }
 
 /// Why Octoboard ended the process before it ended itself, from how the exchange failed;

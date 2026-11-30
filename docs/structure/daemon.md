@@ -10,7 +10,7 @@ Paths in this doc that do not start with `apps/` or `packages/` are relative to 
 
 Stack (`apps/daemon/Cargo.toml`): tokio, axum 0.7 (HTTP and WebSocket), rusqlite with bundled SQLite, `portable-pty` and
 `alacritty_terminal` (PTYs and the parsed screen), `rmcp` (the MCP server), clap (CLI modes), `notify` (repository ref
-watching), `jiff` (a scheduled task's next run in the machine's local time zone, `src/coordinator/scheduled_tasks/next_run.rs`), ripgrep's libraries `ignore`, `globset` and `grep-*` (the project content search in `src/browse/content_search/`), `ureq` (the daemon's only outbound HTTP client, which reads the npm registry in `src/agents/cli/latest.rs` and the server form's release manifest and archive in `src/self_update/fetch.rs`),
+watching), `jiff` (a scheduled task's next run in the machine's local time zone, `src/coordinator/scheduled_tasks/next_run.rs`), ripgrep's libraries `ignore`, `globset` and `grep-*` (the project content search in `src/browse/content_search/`), `ureq` (the daemon's only outbound HTTP client: `src/http_client.rs` for a short text answer, which the npm registry lookup in `src/agents/cli/latest.rs` and the OpenCode Go usage reading in `src/adapter/opencode/quota.rs` use, and the server form's release manifest and archive in `src/self_update/fetch.rs`),
 serde. The crate is a member of the root Cargo workspace beside the desktop shell's Tauri crate.
 
 ## Entry points
@@ -193,7 +193,7 @@ desktop application's daemon gives its Access section while serving), `git_workf
 application-wide git workflow values and a project's overrides are combined: `effective`; the settings types are in
 `protocol/`), `host_tools.rs` (`HostTools`, the seam tests substitute stand-ins behind, `git` among them: the one place
 a project's git gets the user's `git`, handed out by pace with `Tools::git_for`, which `isolated_git` and
-`isolated_git_per_request` give browse reads), `instance_lock.rs` (one daemon per data directory, which it creates
+`isolated_git_per_request` give browse reads), `http_client.rs` (the one outbound HTTPS GET of a short text answer, `Get` and `Reply`: through the shell environment's proxy, bounded in time and size, refusing `http://` and optionally redirects; the self-updater keeps its own fetcher for the release download), `instance_lock.rs` (one daemon per data directory, which it creates
 private, whether one runs, and `hold`, the lock a command takes to read the store while none runs), `interface_language.rs` (the languages the interface is offered in, mirroring the UI's
 `i18n/languages.ts`), `key_file.rs` (a session's owner-only key file in its scratch directory: its path, `write` and
 `read`), `log_file.rs` (the rotated `daemon.log`, and a holder's own `holder-<id>.log`), `loopback.rs` (the std-only
@@ -488,7 +488,7 @@ and deadline in `adapter/copilot/models.rs`.
 
 ### Agent accounts
 
-- `src/accounts/` — accounts: `ops.rs` (`AccountOps`, what `AgentProvider::accounts` gives: a provider's quota probe,
+- `src/accounts/` — accounts: `ops.rs` (`AccountOps`, what `AgentProvider::accounts` gives: a provider's quota source (`quota_source`, by default its CLI quota probe),
   kick, sign-in email, sign-in reading (`sign_in_state`, for a provider with no plan quota), reset credits, sign-in flow, MCP inventory reader, MCP server sign-in, shareable configuration
   items and plugin registries, thread registry), `background_cli.rs` (an agent CLI run for an account in the background,
   shared by the login and the MCP server sign-in: the `Process` it runs in on pipes, killed with its whole session when ended
@@ -498,7 +498,7 @@ and deadline in `adapter/copilot/models.rs`.
   output is cut into `Line`s while the CLI runs (at line ends and at the cursor moves of a host that repaints the
   screen, a cursor-forward sequence read as a space), a prompt the CLI waits at handed over as an unfinished line once the
   output has been silent for a moment, one line is written back with `answer`, and a stop or a drop kills the session,
-  reaps the CLI and hangs the terminal up; nobody answers the CLI's terminal queries), `credential_presence.rs` (whether the host's credential store holds an item, by presence
+  reaps the CLI and hangs the terminal up, `drain` handing over what it has still to say after it exits; nobody answers the CLI's terminal queries), `credential_presence.rs` (whether the host's credential store holds an item, by presence
   alone and never its content: `item_present` runs `platform::credential_store`'s query through `run_bounded`, and
   every way of not getting an answer reads "cannot tell"), `mcp_inventory.rs` (an account's MCP servers and platform connectors read through the agent's CLI: the
   `McpInventoryReader` interface, and one reading per account at a time with later requests joining it, keyed by the
@@ -507,20 +507,20 @@ and deadline in `adapter/copilot/models.rs`.
   `adapter/grok/mcp_inventory.rs`), `mcp_sign_in.rs` (signing an account in to and out of an MCP server through the
   agent's own commands: the `McpServerAuth` interface, the runs held in `McpServerAuths`, one per account and server,
   and `request`, which starts or joins one; Codex's is `adapter/codex/mcp_auth.rs`), `quotas/` (plan quota read from the
-  agent's CLI, poller, judgement, kicks, reset credits; `probe.rs` the `QuotaProbe` interface with the conversation it
-  runs (its arguments and variables in `QuotaProbe::launch`, with an isolated `RunHome` from `AccountOps::run_home`
+  agent's CLI, poller, judgement, kicks, reset credits; `probe.rs` the `QuotaSource` a provider reads its quota from (`Cli`, the `QuotaProbe` interface with the conversation it
+  runs, for every provider but one; `Direct`, the `DirectQuota` interface, a request of the daemon's own, for OpenCode Go alone, whose `ReplyProblem::NothingKnown` is an empty reading saying nothing of the sign-in); a CLI probe's launch (its arguments and variables in `QuotaProbe::launch`, with an isolated `RunHome` from `AccountOps::run_home`
   under `paths::agent_query_homes_dir` where the CLI needs one; its `framing` and the
   `steps` its input is written in; reading the reply, and which other lines of the CLI are errors, `is_error_like`, with `marks_error` for the
   providers whose CLIs mark them in the common way; under test every probe also gives its stand-in data, `test_fixture`,
   which `probe/test_support.rs` builds the generic probe tests from, and each provider's reply tests are in
-  `adapter/<id>/quota/tests.rs`), `reset_credit.rs` the `ResetCredits` interface, `observation.rs` telling a window that is counting from one that
+  `adapter/<id>/quota/tests.rs`; `quota_windows.kinds` of the descriptor, `QuotaWindowKind` with `is_model_own`, says which windows a provider has and which never mark the account used up), `reset_credit.rs` the `ResetCredits` interface, `observation.rs` telling a window that is counting from one that
   has not begun by how its reported reset time moves across readings, for every agent, `sign_in.rs` the `SignInReading` that
   `AccountOps::sign_in_state` gives for a provider with no probe, which the poll publishes in the same account quota
   entry in the probe's place, the email falling back to `AccountOps::email`), `login/` (background sign-in;
   `flows.rs` the `LoginFlow` interface with the `Flow` it drives and, for a provider whose sign-in only one login can
   use, the code a second is refused with, how long the daemon waits for the sign-in where the provider declares its own
   (`timeout`; else `LOGIN_TIMEOUT` in `mod.rs`, which an MCP server's sign-in always takes), and `looks_like_device_code`, whether a piece of what a login prints is a device code; `Progress::ask`, how a flow puts a
-  provider-defined `LoginQuestion` to the user and waits for a yes/no or secret-text answer through
+  provider-defined `LoginQuestion` to the user and waits for a yes/no, secret-text or choice (one of the offered options) answer through
   `answer_account_login_question`. The login's `answer` in `mod.rs` checks the kind and passes the response to the
   flow. The login timeout pauses while the question is open (`login_clock` in `mod.rs`)), `dirs.rs`, `relocate.rs` (copying a session's record into another account's
   directory for a switch), `thread_registry.rs` (the `ThreadRegistry` interface of a provider's thread database, shared
@@ -575,7 +575,7 @@ and deadline in `adapter/copilot/models.rs`.
   `platform::shell`, filtered by `snapshot.rs` using Octoboard's own markers and every descriptor's
   `inherited_session_vars`, kept under the freshness rules of `cache.rs`), and resolving a binary on it into what starts
   it (`resolve_binary`, over `platform::shell::resolve_binary`), and the proxy it names for a host (`proxy_for` in
-  `proxy.rs`, which the npm registry lookup and the update's downloads go through). A daemon started inside an agent
+  `proxy.rs`, which the npm registry lookup, the OpenCode Go usage reading and the update's downloads go through). A daemon started inside an agent
   session inherits that session's variables, so `session_exports.rs` lays a launch's variables over the snapshot and
   records each one it changed (and each of the descriptor's `command_environment`, which the agent's CLI sets for its
   commands) in a marker variable; `launch_env.rs` is the environment a launch runs with, which never fails for want of a snapshot (the capture the policy allows, else the last capture however old, else the daemon's own environment, with the notice that says which and why); `session_environment_with` is the entry every launch's environment goes through
@@ -931,7 +931,7 @@ another process, `/proc/<pid>/exe`, on Linux alone; `image_source`, for the
   line, reset credits, per-session trust, configuration sharing, `owned_accounts` (whether an account beyond the default
   can have a directory of its own), `login_flow` (whether the daemon can sign an account in itself; a registry test
   in `src/accounts/ops.rs` holds it to the provider handing out a `LoginFlow`, and an empty `quota_windows.kinds`,
-  which means no plan quota, to it handing out no quota probe), the URL scheme of its desktop application
+  which means no plan quota, to it handing out no quota source), the URL scheme of its desktop application
   `native_app_scheme`, whether it ends its running commands' process groups as it exits
   `ends_command_groups_on_exit`, the delivery quirks, which prompts it publishes and answers `interactions`, `message_images`, `slash_commands`), `quota_windows` (`QuotaWindowNaming`, which windows the provider has and
   what its own interface calls them), `model_display` (`ModelDisplay`, how its model ids are shown), whether other
@@ -1099,9 +1099,9 @@ another process, `/proc/<pid>/exe`, on Linux alone; `image_source`, for the
   reading of a settings file, and OpenCode's `plugin.js` and Pi's `extension.js` the scripts written into a session's
   scratch directory that forward their program's events to Octoboard). Pi's extension also supplies its context
   figure and message channel. Antigravity CLI, GitHub Copilot CLI, OpenCode, Qwen Code and Pi’s `records.rs` files define their native records, and their
-  `accounts.rs` files wire up account operations. Qwen Code's `login.rs` launches the Web Shell, Pi's and
-  Antigravity's `login.rs` use the background PTY, and Copilot's and Antigravity's `quota.rs` supply their account
-  quota probes. The [OpenCode adapter README](../../apps/daemon/src/adapter/opencode/README.md) maps the
+  `accounts.rs` files wire up account operations. Qwen Code's `login.rs` launches the Web Shell and asks Subscription or Provider key, with `subscription.rs` driving the subscription sign-in on that server and having Qwen Code select it for the account; Pi's, OpenCode's and
+  Antigravity's `login.rs` use the background PTY (Pi's and OpenCode's first ask which provider to sign in to, as a choice question), and Copilot's and Antigravity's `quota.rs` supply their account
+  quota probes, OpenCode's its `DirectQuota`. The [OpenCode adapter README](../../apps/daemon/src/adapter/opencode/README.md) maps the
   versioned launch, record reader and private server. The shared `mod.rs` holds the launch/resume flow,
   where `LaunchPlan::first_message` is a first task the launch writes as the session's first message instead of passing it
   on the command line, and `place_first_task`, which every provider that passes the task there goes through, puts it
@@ -1196,7 +1196,7 @@ same scan.
 | foundation | `blocking_pass`, `interface_language`, `loopback`, `platform`, `request_body`, `request_guard`, `text`, `time`, `wire_path` |
 | providers | `providers` |
 | wire | `protocol` |
-| host | `browser`, `connection_details`, `env_shell`, `git`, `holder`, `host_open`, `hostfs`, `instance_lock`, `key_file`, `log_file`, `owner_key`, `owner_record`, `paths`, `processes` |
+| host | `browser`, `connection_details`, `env_shell`, `git`, `holder`, `host_open`, `hostfs`, `http_client`, `instance_lock`, `key_file`, `log_file`, `owner_key`, `owner_record`, `paths`, `processes` |
 | storage | `git_workflow`, `store` |
 | state | `state` |
 | workspace | `branch_cleanup`, `branch_origin`, `browse`, `host_tools`, `path_links`, `project_git`, `removal_safety`, `revert_gate`, `self_update`, `terminal` |
@@ -1369,6 +1369,7 @@ helpers' doc comments.
 |---|---|
 | Run `git` in a user's repository or against their remote | `src/git/run.rs`: a family's `Runner` (`UserGit` with the call site's `Policy` and `Limits`; `read`, `write`, and `write_remote` for a command that may reach a remote) and `GitError`, the one error type. A command that reaches a remote is built with `remote_command` (`src/git/env.rs`). The user's `git` comes from `HostTools::get().git_for(Pace)` (`src/host_tools.rs`; `Pace::Person` or `Pace::Scheduled`). A project's own repository goes through `project_git::project_git(state, pace)`. Browse reads use `IsolatedGit` (`src/git/isolated.rs`) from `isolated_git` or, for a browse request carrying `asked_by_person`, `isolated_git_per_request`. The revert gate's own `src/revert_gate/git.rs`, which runs inside the user's hook, is not run through it (the rules: `docs/conventions/daemon-processes-and-io.md`, "Git from the daemon") |
 | Change or end a terminal, or remove what one works in, from an operation a planned stop must not interleave with | `AppState::admit_change` (`src/state/handover_barrier.rs`); once the barrier is raised it refuses with `daemon_shutting_down` |
+| Fetch a short text answer over HTTPS (a version lookup, a vendor's documented usage endpoint) | `http_client::get_text` with its `Get` (`src/http_client.rs`); the release download of the self-update has its own fetcher (`src/self_update/fetch.rs`) |
 | Replace a file whole | `hostfs::replace::replace_file` (`src/hostfs/replace.rs`) |
 | Read from the disk within a bound | `hostfs::read_bounded` (with cancel), `read_regular` / `open_regular` for files the project does not own (`src/hostfs/mod.rs`); a project's files go through `browse::live` |
 | Read an agent's record | `src/records/line_file.rs`, the bounded line reader (also what record watches use) |

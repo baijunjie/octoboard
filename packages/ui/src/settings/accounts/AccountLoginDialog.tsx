@@ -16,7 +16,8 @@ import { isUncataloguedFailure } from "../../errors/uncataloguedFailure";
 import { classifyError } from "../../errors/errorRecovery";
 import { ConfirmDialog } from "../../components/dialog/ConfirmDialog";
 import { Dialog } from "../../components/dialog/Dialog";
-import { useDialogAction } from "../../components/dialog/dialogHooks";
+import { dialogAround } from "../../components/dialog/dialogElement";
+import { useDialogAction, useFocusWhenShown } from "../../components/dialog/dialogHooks";
 import { TextInput } from "../../components/form/TextInput";
 import { useIssueReport } from "../../components/alerts/useIssueReport";
 import { isolate } from "../../i18n/isolate";
@@ -29,11 +30,11 @@ import { ProviderName } from "../../components/text/ProviderName";
 import { ringForAutomaticFocus } from "../../input/lastInput";
 import { accountConfigDir } from "../../accounts/accountDir";
 import { accountLoginOf, loginIsActive } from "../../accounts/accountRecords";
-import { loginQuestionKeys, secretLoginQuestionKeys } from "../../agents/providers";
+import { choiceLoginQuestionKeys, loginQuestionKeys, secretLoginQuestionKeys } from "../../agents/providers";
 import type { MessageKey } from "../../i18n/catalog";
 import { useAccountLoginActions } from "./AccountLogin";
 import { raiseError } from "../../components/alerts/raiseError";
-import { Button, ModalStatusIcon, Spinner } from "../../primitives";
+import { Button, ModalStatusIcon, Radio, RadioGroup, Spinner } from "../../primitives";
 import { knownValues } from "../../values/knownValue";
 
 const isLoginStatus = knownValues<LoginStatus>({ starting: true, waiting: true, succeeded: true, failed: true, cancelled: true, timed_out: true });
@@ -84,13 +85,54 @@ function SecretQuestionDialog({ subject, question, words, url, send, close }: {
   );
 }
 
+function ChoiceQuestionDialog({ subject, question, words, send, close }: {
+  subject: React.ReactNode;
+  question: LoginQuestion;
+  words: NonNullable<ReturnType<typeof choiceLoginQuestionKeys>>;
+  send: (answer: LoginAnswer) => Promise<void>;
+  close: () => void;
+}): React.ReactElement {
+  const t = useT();
+  const [choice, setChoice] = useState("");
+  const { busy, run } = useDialogAction(question.id, t("settings.accounts.login.answerFailedTitle"));
+  // A question the user did not ask for, with nothing chosen yet: focus starts on the dialog itself, so an Enter typed
+  // before the user moved onto an option does nothing, and is put there again for the next question.
+  const groupRef = useRef<HTMLDivElement>(null);
+  useFocusWhenShown(() => dialogAround(groupRef), true, question.id);
+  const submit = () => {
+    if (busy || !choice) return;
+    void run(() => send({ choice }));
+  };
+  return (
+    <Dialog
+      title={t("settings.accounts.login.questionTitle")}
+      focusesItselfOnOpen
+      onClose={close}
+      busy={busy}
+      resetKey={question.id}
+      submitLabel={t(words.submit)}
+      submitDisabled={!busy && !choice}
+      onSubmit={submit}
+    >
+      <p>{subject}</p>
+      <div ref={groupRef}>
+        <RadioGroup variant="secondary" label={<QuestionText question={question} id={words.question} />} value={choice} onChange={setChoice}>
+          {words.options.map(({ value, label, description }) => <Radio key={value} value={value} description={description && t(description)}>{t(label)}</Radio>)}
+        </RadioGroup>
+      </div>
+    </Dialog>
+  );
+}
+
 /** The login of one account (`null` for an agent's default account), in a modal of its own. With `start` it asks the
  * daemon to start the login on opening; without, it takes up one that is already running (after a reload, or started by
  * another window). Its title is the plain "Log in"; the body opens with the sentence naming the agent and the account,
  * then shows where the login is, with the device code and the link to open the authorization page again where there is
  * one, and Cancel login. Closing it by any means ends a login that is still running. While the login waits on a
- * question of the agent's own, a question dialog stands in its place. A choice opens with focus on the dialog
- * itself. A secret question opens on its masked field and can offer the authorization link again. Both name the
+ * question of the agent's own, a question dialog stands in its place. A yes/no choice opens with focus on the dialog
+ * itself. A secret question opens on its masked field and can offer the authorization link again. A question that
+ * takes one of several options lists them as radio buttons, none chosen, under the question, with the send button
+ * disabled until one is. All three name the
  * agent and account, use the provider's wording, and hold their controls while sending the answer. Closing the
  * question ends the login unanswered. A question the window has no words for is not
  * offered for an answer and ends what the dialog is for: a failure alert of its own says that the login is waiting for
@@ -182,7 +224,8 @@ export function AccountLoginDialog({ agent, account, start, onClose }: {
   const question = !ended && login?.status === "waiting" ? login.question : undefined;
   const words = question && question.answer_kind === undefined ? loginQuestionKeys(agent, question.id) : undefined;
   const secretWords = question?.answer_kind === "secret_text" ? secretLoginQuestionKeys(agent, question.id) : undefined;
-  const asking = words !== undefined || secretWords !== undefined;
+  const choiceWords = question?.answer_kind === "choice" ? choiceLoginQuestionKeys(agent, question.id, question.options ?? []) : undefined;
+  const asking = words !== undefined || secretWords !== undefined || choiceWords !== undefined;
   // A question with no words here cannot be answered here: the failure form says so.
   const unworded = question !== undefined && !asking;
   const wasEnded = useRef(ended);
@@ -268,7 +311,7 @@ export function AccountLoginDialog({ agent, account, start, onClose }: {
       </Dialog>
     );
   }
-  if (question && (words || secretWords)) {
+  if (question && (words || secretWords || choiceWords)) {
     // An answer the login no longer waits for (another window gave one first, or the login ended) is not a failure:
     // the login's own updates show where it is.
     const send = (answer: LoginAnswer) => actions.answer(agent, account, question.id, answer).catch((err: unknown) => {
@@ -278,6 +321,9 @@ export function AccountLoginDialog({ agent, account, start, onClose }: {
     const subject = <Message id="settings.accounts.login.questionLead" params={{ agent: agentChip, name: who }} />;
     if (secretWords) {
       return <SecretQuestionDialog key={question.id} subject={subject} question={question} words={secretWords} url={login?.authorization_url} send={send} close={close} />;
+    }
+    if (choiceWords) {
+      return <ChoiceQuestionDialog key={question.id} subject={subject} question={question} words={choiceWords} send={send} close={close} />;
     }
     if (words) return (
       <ConfirmDialog

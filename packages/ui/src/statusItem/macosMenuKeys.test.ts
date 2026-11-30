@@ -6,6 +6,8 @@ import { MACOS_MENU_KEYS, menuKey, menuKeyOf } from "./macosMenuKeys";
 it("words a mapped line with its macOS variant on macOS and with the shared message elsewhere", () => {
   expect(menuKey(true, "statusItem.open")).toBe("statusItem.macos.open");
   expect(menuKey(true, "quota.resetsIn")).toBe("statusItem.macos.quota.resetsIn");
+  expect(menuKey(true, "quota.window.sessionModel")).toBe("statusItem.macos.quota.window.sessionModel");
+  expect(menuKey(false, "quota.window.sessionModel")).toBe("quota.window.sessionModel");
   expect(menuKey(false, "statusItem.open")).toBe("statusItem.open");
   expect(menuKey(false, "quota.resetsIn")).toBe("quota.resetsIn");
 });

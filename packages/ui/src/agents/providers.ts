@@ -159,6 +159,22 @@ export function secretLoginQuestionKeys(id: string, question: string): { questio
   return isMessageKey(key) && isMessageKey(field) && isMessageKey(submit) ? { question: key, field: field as PlainMessageKey, submit: submit as PlainMessageKey } : undefined;
 }
 
+/** The catalog keys of provider `id`'s wording of the choice `question` its login asks: the question itself
+ * (`provider.<id>.loginQuestion.<question>`), its send button (`.submit`) and, for each of `options`, in the order given,
+ * its label (`.option.<option>`) and its description (`.option.<option>.description`), which an option may do without.
+ * `undefined` unless the catalogs hold the question, the button and every label, as for the others. */
+export function choiceLoginQuestionKeys(id: string, question: string, options: readonly string[]): { question: MessageKey; submit: PlainMessageKey; options: { value: string; label: PlainMessageKey; description?: PlainMessageKey }[] } | undefined {
+  const key = `provider.${id}.loginQuestion.${question}`;
+  const submit = `${key}.submit`;
+  const keyed = options.map((value) => ({ value, label: `${key}.option.${value}`, description: `${key}.option.${value}.description` }));
+  if (!isMessageKey(key) || !isMessageKey(submit) || options.length === 0 || !keyed.every(({ label }) => isMessageKey(label))) return undefined;
+  return {
+    question: key,
+    submit: submit as PlainMessageKey,
+    options: keyed.map(({ value, label, description }) => ({ value, label: label as PlainMessageKey, description: isMessageKey(description) ? description as PlainMessageKey : undefined })),
+  };
+}
+
 /** The label of the action that opens provider `id`'s sessions in its own desktop application
  * (`provider.<id>.openInApp`), or `undefined` for a provider that declares no such application
  * (`capabilities.native_app_scheme`) or whose presentation module has no copy for it. */

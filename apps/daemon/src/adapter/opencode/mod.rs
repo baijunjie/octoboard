@@ -33,8 +33,10 @@
 mod accounts;
 mod hooks;
 mod interaction;
+mod login;
 mod mcp_inventory;
 mod models;
+mod quota;
 mod records;
 mod screen;
 mod server;
@@ -523,8 +525,8 @@ fn write_injection(
     let default_action =
         (spec.settings.choice("approval_mode") == Some(ASK_MODE)).then_some(ASK_MODE);
     let guard_tools: Vec<&str> = hooks::EDIT_TOOLS.iter().map(|(tool, _)| *tool).collect();
-    // A variable the user's shell lacks is `null`: the plugin removes it from the commands' environment,
-    // since OpenCode's own configuration schema refuses an empty value for these.
+    // A variable the user's shell lacks is `null`: the plugin removes it from the commands'
+    // environment, since OpenCode's own configuration schema refuses an empty value for these.
     let user_claude_env: HashMap<_, _> = CLAUDE_COMPATIBILITY_VARS
         .into_iter()
         .map(|name| (name, spec.shell_env.get(name).map(String::as_str)))

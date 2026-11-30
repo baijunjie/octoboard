@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 
 import { DEFAULT_ACCOUNT_ONLY_PROVIDER, FIXTURE_PROVIDERS, NO_QUOTA_PROVIDER, UNPRESENTED_PROVIDER } from "../fixtures/fixtureProviders";
-import { hasPlanQuota, offersLoginFlow, offersOwnedAccounts, takesMessageImages, takesSlashCommands } from "./providers";
+import { choiceLoginQuestionKeys, hasPlanQuota, offersLoginFlow, offersOwnedAccounts, takesMessageImages, takesSlashCommands } from "./providers";
 
 it("offers owned accounts for a served provider that declares them, and not for one that declares it has the default account only", () => {
   const served = [...FIXTURE_PROVIDERS, DEFAULT_ACCOUNT_ONLY_PROVIDER];
@@ -90,4 +90,27 @@ it("takes slash commands only for a served provider that declares them", () => {
   expect(takesSlashCommands([refusing], first.id)).toBe(false);
   expect(takesSlashCommands([{ ...first, capabilities: older as typeof first.capabilities }], first.id)).toBe(false);
   expect(takesSlashCommands([taking], "not_served")).toBe(false);
+});
+
+it("words a choice login question from the provider's copy: the question, its send button, and a label and a description where it has one for each option, in the order given", () => {
+  const key = "provider.opencode.loginQuestion.sign_in_route";
+  expect(choiceLoginQuestionKeys("opencode", "sign_in_route", ["github-copilot", "chatgpt"])).toEqual({
+    question: key,
+    submit: `${key}.submit`,
+    options: [
+      { value: "github-copilot", label: `${key}.option.github-copilot`, description: undefined },
+      { value: "chatgpt", label: `${key}.option.chatgpt`, description: `${key}.option.chatgpt.description` },
+    ],
+  });
+  expect(choiceLoginQuestionKeys("opencode", "sign_in_route", ["chatgpt"])?.options).toEqual([{ value: "chatgpt", label: `${key}.option.chatgpt`, description: `${key}.option.chatgpt.description` }]);
+});
+
+it("words no choice login question when the copy lacks the question, an option, or any option to offer", () => {
+  // An option a newer daemon offers that this client has no label for.
+  expect(choiceLoginQuestionKeys("opencode", "sign_in_route", ["chatgpt", "from_a_newer_daemon"])).toBeUndefined();
+  expect(choiceLoginQuestionKeys("opencode", "from_a_newer_daemon", ["chatgpt"])).toBeUndefined();
+  expect(choiceLoginQuestionKeys("not_a_provider", "sign_in_route", ["chatgpt"])).toBeUndefined();
+  expect(choiceLoginQuestionKeys("opencode", "sign_in_route", [])).toBeUndefined();
+  // Another provider's option is not this provider's.
+  expect(choiceLoginQuestionKeys("opencode", "sign_in_route", ["subscription"])).toBeUndefined();
 });

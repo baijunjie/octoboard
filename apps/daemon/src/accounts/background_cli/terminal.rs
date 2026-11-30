@@ -33,7 +33,8 @@ use std::time::Duration;
 use tokio::sync::mpsc;
 
 use super::{
-    end_session, end_session_on_drop, line_channel, take_last_words, Line, EXIT_POLL, LINE_LIMIT,
+    drain_lines, end_session, end_session_on_drop, line_channel, take_last_words, Line, EXIT_POLL,
+    LINE_LIMIT,
 };
 use crate::platform::proc::{ChildHandle, REAP_GRACE};
 use crate::platform::term::{self, Input, Pty, PtyReader, Size};
@@ -216,6 +217,12 @@ impl TerminalProcess {
     /// [`super::Process::last_words`] does.
     pub(crate) async fn last_words(&mut self, last_words: &mut String) {
         take_last_words(&mut self.lines, last_words).await;
+    }
+
+    /// Hands every line the CLI has still to say to `each`, a moment's worth after the last, as
+    /// [`super::Process::drain`] does.
+    pub(crate) async fn drain(&mut self, each: impl FnMut(Line)) {
+        drain_lines(&mut self.lines, each).await;
     }
 }
 

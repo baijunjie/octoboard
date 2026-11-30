@@ -1,7 +1,7 @@
 # Account quota readings
 
 How Octoboard reads the account quotas described in `docs/product/account-quotas.md`, for the accounts its "Which
-accounts have a quota" section names: how a quota is read, the sign-in email a reading carries, how the sign-in of an agent whose quota is unavailable is read, when readings are taken,
+accounts have a quota" section names: how a quota is read (OpenCode Go's included), the sign-in email a reading carries, how the sign-in of an agent whose quota is unavailable is read, when readings are taken,
 what a reading leaves behind (Claude Code's first-run set-up included), where Grok Build's readings run, how a run of an
 agent's CLI is stopped and what the daemon's log records of readings.
 
@@ -11,8 +11,9 @@ Octoboard asks the agent's own CLI, given the environment a session of that acco
 environment, with the agent's configuration directory set to the account's directory (left as the shell has it for the
 default account) — except Grok Build, GitHub Copilot CLI and Antigravity CLI, whose readings run against private directories. Grok Build reaches the account’s sign-in from that directory (see "Where Grok Build's readings run" below). It runs from the home directory, with no terminal. The
 CLI looks after its own sign-in, Keychain access and token refresh; Octoboard never uses a credential and never contacts
-a service of its own. It reads the agent's local sign-in record only to take the account's email from it (see "The
-account's sign-in email" below). Each agent is asked over the channel it offers its own front ends:
+a service of its own, with the one exception of OpenCode Go (see "OpenCode Go's usage" below). It reads the agent's
+local sign-in record only to take the account's email from it (see "The account's sign-in email" below). Each agent is
+asked over the channel it offers its own front ends:
 
 | Agent | What is run | What it is asked |
 |---|---|---|
@@ -20,8 +21,8 @@ account's sign-in email" below). Each agent is asked over the channel it offers 
 | Codex | `codex app-server`, with its plugins, remote plugins, apps and hooks turned off by `-c features.…=false` overrides | `account/rateLimits/read`, after `initialize` |
 | Grok Build | `grok agent --no-leader stdio`, in a process of its own rather than through a Grok already running | `_x.ai/billing`, after `initialize` |
 | Antigravity CLI | The CLI in an Octoboard-owned directory, using the system credential store | Its JSON `/usage` result supplies each model group's remaining fraction and reset time. This spends no model turn. |
-| GitHub Copilot CLI | The CLI's SDK server in an isolated configuration directory | It confirms the account identity before reading the monthly credit budget and reset time. |
-| OpenCode | — | Model providers bill their own keys or subscriptions. |
+| GitHub Copilot CLI | The CLI's SDK server in an isolated configuration directory | It confirms the account identity before reading the plan, its monthly budget with its reset time, and the Session and Weekly limits where the CLI reports them. |
+| OpenCode | Nothing: its CLI has no usage command | OpenCode Go's documented usage endpoint, asked by the daemon itself (see "OpenCode Go's usage" below). |
 | Qwen Code | — | For key accounts, the CLI reports local usage statistics. |
 | Pi | — | Model providers bill their own keys or subscriptions. |
 
@@ -69,6 +70,38 @@ Readings live in the daemon's memory only, the sign-in email included. They are 
 application settings a console session can read, and are never exported with the configuration (see "What is not
 configuration and never travels" in `docs/product/configuration-export-and-import.md`), so after the daemon restarts
 every account starts unread again.
+
+### OpenCode Go's usage
+
+OpenCode's CLI has no usage command, so for OpenCode the daemon asks OpenCode Go's documented usage endpoint itself:
+the one reading that uses a credential and contacts a service, an exception made for this endpoint alone. The
+credential is OpenCode's own Go key — the `opencode-go` entry, of type `api`, in the `auth.json` OpenCode keeps in its
+data directory — a plain API key that needs no refresh. It is sent as a bearer token in
+`GET https://opencode.ai/inference/go/v1/usage` and nowhere else: over HTTPS only, following no redirect, through the
+proxy the login shell's environment sets for that address, and given at most 20 seconds, less when the reading has less
+of its 60 seconds left. The key is held only for that request: it is never stored, written to the daemon's log, put
+into an error or sent to a window or a session.
+
+The answer is read as follows:
+
+- **A usage answer**: one window per meter it holds — its rolling, weekly and monthly meters as **OpenCode Go 5h**,
+  **OpenCode Go weekly** and **OpenCode Go monthly** (see "Quota windows" in `docs/product/account-quotas.md`) — with
+  the meter's percentage as the share used and its reset time as the window's. A meter the endpoint reports as rate
+  limited counts as fully used. A meter with any other status, a percentage outside 0 to 100, or an answer with no
+  meter, is a reply that could not be read. The reading names no plan.
+- **The key refused** (HTTP 401): a failed reading, never not logged in.
+- **A refusal saying the key has no Go subscription** (HTTP 403, `EntitlementError`): no quota to report.
+- **Any other answer, or none**: a failed reading.
+
+An account with no Go key sends nothing. When OpenCode holds some other credential for it — another model provider's
+entry in `auth.json`, or, asked of `opencode auth list` when that file holds none, a key OpenCode takes from the
+environment — it has no quota to report. When no credential can be found, the reading is empty — no plan, no windows,
+no reason — and says nothing about the sign-in: the account is neither refused nor passed over for it. An OpenCode account is never read as not logged in, since OpenCode works with
+no credential at all (on its free models, a key written in its configuration, a local provider).
+
+The endpoint, the key's place, the answer's shape and the refusal of a made-up key were measured with a real Go
+account on OpenCode 1.19.0; the refusal of a key without a Go subscription, a rate-limited meter and the real length of
+the monthly period follow the vendor's documentation.
 
 ## The account's sign-in email
 
@@ -123,7 +156,7 @@ is one of:
   for it, it is not a failed reading and is not tried less often, and the window shows no login state for it.
 
 Pi reads saved model-provider credentials, including keys and OAuth. Qwen Code checks configured provider keys or
-saved subscription sign-in. OpenCode reads the default account's model-provider sign-in.
+saved subscription sign-in.
 
 A client cannot tell a signed-in reading that carries no email from one that cannot tell, so the window shows the
 **Logged in** badge for such an agent's account only when the reading carries its email (see "The accounts table" in
@@ -180,9 +213,10 @@ turn waiting after the usage limit stopped it while automatic switching is on (s
 
 ## What reading a quota leaves behind
 
-Each reading starts one process of the agent; none is started once shutdown has begun, and no conversation is started (a
-kick does make a request; see "What a kick leaves behind" in `docs/product/starting-usage-windows.md`). Once the agent
-has replied, its standard input is closed and it is given up to **6 seconds** to exit by itself, since it may still be
+Each reading starts one process of the agent — for OpenCode none but the `opencode auth list` it may run to find the
+account's other credentials (see "OpenCode Go's usage" above); none is started once shutdown has begun, and no
+conversation is started (a kick does make a request; see "What a kick leaves behind" in
+`docs/product/starting-usage-windows.md`). Once the agent has replied, its standard input is closed and it is given up to **6 seconds** to exit by itself, since it may still be
 finishing work begun for the request — Claude Code can be writing a refreshed sign-in back to the Keychain then, which
 ending it at once could lose. The wait never runs past the reading's 60 seconds, its output still counts towards the
 8 MiB, and it ends at once when the daemon begins shutting down. A process still running when the wait ends is stopped
@@ -312,7 +346,8 @@ or `auth_status`, or an `error` field). A line from the agent is cut to 300 char
 
 A sign-in reading (see "Reading the sign-in of an agent whose quota is not read" above) is logged by the same rules,
 signed in counting as a reading that found the account signed in; one that cannot tell is not logged and changes
-nothing of what has been seen of the account.
+nothing of what has been seen of the account, and neither does OpenCode's empty reading of an account with no
+credential found (see "OpenCode Go's usage" above).
 
 What has been seen of each account is kept in the daemon's memory only, and forgotten when the account is removed or
 pointed at another directory. After the daemon starts, an account's first reading is never a change of sign-in, though

@@ -673,9 +673,11 @@ const setUp = async (context, v2) => {
     },
     // The configuration this session was launched with is Octoboard's for this one process: a
     // shell the agent starts gets the user's own back, so an OpenCode started from it is not
-    // given this plugin, this session's tools or its role. An empty value reads as unset. The
-    // same goes for the user's setting that turns the terminal title off, which the launch
-    // overrules for this process where their shell sets it.
+    // given this plugin, this session's tools or its role. An empty value reads as unset for these
+    // variables, but not for the Claude compatibility ones, which OpenCode's configuration refuses
+    // empty: those are left out where the user's shell lacks them. The same goes for the user's
+    // setting that turns the terminal title off, which the launch overrules for this process
+    // where their shell sets it.
     // OpenCode hands over the configuration it merged from the user's files, the inline value
     // and `OPENCODE_PERMISSION`, before it builds the agents' rules from it. Only that object is
     // changed: no file is written.

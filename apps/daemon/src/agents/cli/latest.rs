@@ -121,28 +121,20 @@ impl Network {
 /// The body served at `url`, asked for as JSON through `proxy`, over HTTPS alone, a redirect
 /// included, where `https_only`.
 fn get_json(url: &str, proxy: Option<ureq::Proxy>, https_only: bool) -> Result<String, Failure> {
-    let agent: ureq::Agent = ureq::Agent::config_builder()
-        .timeout_global(Some(LOOKUP_TIMEOUT))
-        .https_only(https_only)
-        .proxy(proxy)
-        .tls_config(
-            ureq::tls::TlsConfig::builder()
-                .root_certs(ureq::tls::RootCerts::PlatformVerifier)
-                .build(),
-        )
-        .build()
-        .into();
-    let mut response = agent
-        .get(url)
-        .header("Accept", "application/json")
-        .call()
-        .map_err(|err| Failure::Failed(err.to_string()))?;
-    response
-        .body_mut()
-        .with_config()
-        .limit(REPLY_LIMIT as u64)
-        .read_to_string()
-        .map_err(|err| Failure::Failed(err.to_string()))
+    crate::http_client::get_text(
+        url,
+        proxy,
+        &crate::http_client::Get {
+            timeout: LOOKUP_TIMEOUT,
+            body_limit: REPLY_LIMIT as u64,
+            https_only,
+            follow_redirects: true,
+            status_is_error: true,
+            headers: &[("Accept", "application/json")],
+        },
+    )
+    .map(|reply| reply.body)
+    .map_err(Failure::Failed)
 }
 
 /// The proxy `shell_env` names for the registry, `None` when it names none or `NO_PROXY` exempts

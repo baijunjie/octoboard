@@ -44,6 +44,7 @@ mod screen;
 mod settings;
 mod settings_file;
 mod shared_config;
+mod subscription;
 mod version;
 
 use std::collections::HashMap;

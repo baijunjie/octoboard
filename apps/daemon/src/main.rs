@@ -25,6 +25,7 @@ mod hooks;
 mod host_open;
 mod host_tools;
 mod hostfs;
+mod http_client;
 mod instance_lock;
 mod interface_language;
 mod keep_awake;

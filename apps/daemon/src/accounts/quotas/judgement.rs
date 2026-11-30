@@ -59,12 +59,12 @@ impl Exhausted {
 
 /// The window of the account's reading that keeps it from opening a session at `now`, if any: a
 /// session, weekly or credit-period window used up (100% or more) that has not reset yet or says
-/// nothing of when it does. A model's own weekly window never counts, as the account still serves
-/// the other models. A window whose reset time has passed is stale rather than exhausted. With
-/// several, the one that resets last is reported, since the account is unusable until then (one
-/// without a reset time counts as last). No reading, or one without windows, passes: an unknown
-/// quota never refuses. A reading kept over a failed re-read is judged by the windows it kept.
-/// The reading must be the account's under `config_dir`, as `Key` has it.
+/// nothing of when it does. A model's own window never counts, as the account still
+/// serves the other models. A window whose reset time has passed is stale rather than exhausted.
+/// With several, the one that resets last is reported, since the account is unusable until then
+/// (one without a reset time counts as last). No reading, or one without windows, passes: an
+/// unknown quota never refuses. A reading kept over a failed re-read is judged by the windows it
+/// kept. The reading must be the account's under `config_dir`, as `Key` has it.
 pub(super) fn exhausted_in(
     entries: &HashMap<Key, Entry>,
     agent: AgentId,
@@ -80,7 +80,7 @@ pub(super) fn exhausted_in(
     windows
         .iter()
         .filter(|window| {
-            window.kind != QuotaWindowKind::WeeklyModel
+            !window.kind.is_model_own()
                 && window.used_percent >= 100.0
                 && window.resets_at.is_none_or(|at| at > now)
         })
@@ -109,8 +109,9 @@ fn window_name(window: &QuotaWindow) -> String {
         return label.clone();
     }
     match window.kind {
-        QuotaWindowKind::Session => SESSION_WINDOW,
+        QuotaWindowKind::Session | QuotaWindowKind::SessionModel => SESSION_WINDOW,
         QuotaWindowKind::Weekly | QuotaWindowKind::WeeklyModel => "Weekly",
+        QuotaWindowKind::MonthlyModel => "Monthly",
         QuotaWindowKind::CreditPeriod => match window.window_minutes {
             Some(minutes) if ABOUT_A_WEEK.contains(&minutes) => "Weekly",
             Some(minutes) if (28 * 24 * 60..=31 * 24 * 60).contains(&minutes) => "Monthly",
@@ -138,7 +139,7 @@ impl ExpiringWeekly {
 
 /// A weekly window that still has quota and whose reset is still ahead, or not yet started.
 /// Account-wide `Weekly`, or `CreditPeriod` whose `window_minutes` is in [`ABOUT_A_WEEK`]. A
-/// model's own weekly window never counts. `used_percent` must be finite and below 100. A window
+/// model's own window never counts. `used_percent` must be finite and below 100. A window
 /// with no reset has not started, so its whole length is still ahead: it ranks as resetting one
 /// window length (a week when not given) from `now`, behind a running window of the same length. A
 /// reset not strictly after `now` does not rank. Among the windows of one account, the soonest
@@ -152,7 +153,10 @@ fn expiring_weekly(windows: &[QuotaWindow], now: i64) -> Option<ExpiringWeekly> 
             QuotaWindowKind::CreditPeriod => window
                 .window_minutes
                 .is_some_and(|minutes| ABOUT_A_WEEK.contains(&minutes)),
-            QuotaWindowKind::Session | QuotaWindowKind::WeeklyModel => false,
+            QuotaWindowKind::Session
+            | QuotaWindowKind::WeeklyModel
+            | QuotaWindowKind::SessionModel
+            | QuotaWindowKind::MonthlyModel => false,
         };
         if !weekly || !window.used_percent.is_finite() || window.used_percent >= 100.0 {
             continue;

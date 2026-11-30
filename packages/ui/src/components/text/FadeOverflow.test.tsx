@@ -266,6 +266,17 @@ it("leaves a sentence tooltip, passed as a node, in the tooltip's own font", () 
   finish();
 });
 
+it("keeps its text on one line, collapsing its white space unless asked to keep it as written", () => {
+  const collapsed = mount({ children: "5h · " }, false);
+  expect(collapsed.label.className).toContain("whitespace-nowrap");
+  expect(collapsed.label.className).not.toContain("whitespace-pre");
+  collapsed.finish();
+  const kept = mount({ keepWhiteSpace: true, children: "5h · " }, false);
+  expect(kept.label.className).toContain("whitespace-pre");
+  expect(kept.label.className).not.toContain("whitespace-nowrap");
+  kept.finish();
+});
+
 it("gives a label that fits no tooltip repeating what it already shows", () => {
   const { enter, settle, finish } = mount({ titleWhenClipped: "short", children: "short" }, false);
   enter();

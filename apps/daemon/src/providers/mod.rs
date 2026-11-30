@@ -605,8 +605,8 @@ pub enum NativeMemory {
     Unswitchable,
 }
 
-/// The kind of a quota window. Not every provider has every kind: Claude Code has `session`,
-/// `weekly` and `weekly_model`, Codex `session` and `weekly`, Grok Build `credit_period`.
+/// The kind of a quota window. Not every provider has every kind: a provider's descriptor declares
+/// the ones it reports (`QuotaWindowNaming::kinds`).
 #[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -619,6 +619,10 @@ pub enum QuotaWindowKind {
     WeeklyModel,
     /// A pool of credits over a billing period.
     CreditPeriod,
+    /// The five-hour window of one model, named by `label`.
+    SessionModel,
+    /// A monthly window of one model, named by `label`.
+    MonthlyModel,
 }
 
 impl QuotaWindowKind {
@@ -629,7 +633,21 @@ impl QuotaWindowKind {
             QuotaWindowKind::Weekly => "weekly",
             QuotaWindowKind::WeeklyModel => "weekly_model",
             QuotaWindowKind::CreditPeriod => "credit_period",
+            QuotaWindowKind::SessionModel => "session_model",
+            QuotaWindowKind::MonthlyModel => "monthly_model",
         }
+    }
+
+    /// Whether the window covers only part of what the account serves (one model or model group,
+    /// or one plan among the account's keys) rather than the account as a whole: it never keeps the
+    /// account from being used, as the account still serves the rest.
+    pub fn is_model_own(self) -> bool {
+        matches!(
+            self,
+            QuotaWindowKind::WeeklyModel
+                | QuotaWindowKind::SessionModel
+                | QuotaWindowKind::MonthlyModel
+        )
     }
 }
 
@@ -858,6 +876,53 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// A window kind is told on the wire by its name, and a model's own window is the one kind of
+    /// window that is not the account's.
+    #[test]
+    fn a_quota_window_kind_has_its_wire_name_and_a_models_own_windows_are_told_apart() {
+        for (kind, name, model_own) in [
+            (QuotaWindowKind::Session, "session", false),
+            (QuotaWindowKind::Weekly, "weekly", false),
+            (QuotaWindowKind::WeeklyModel, "weekly_model", true),
+            (QuotaWindowKind::CreditPeriod, "credit_period", false),
+            (QuotaWindowKind::SessionModel, "session_model", true),
+            (QuotaWindowKind::MonthlyModel, "monthly_model", true),
+        ] {
+            assert_eq!(kind.wire_name(), name);
+            assert_eq!(serde_json::to_value(kind).unwrap(), name);
+            assert_eq!(kind.is_model_own(), model_own, "{name}");
+        }
+    }
+
+    /// The quota windows each provider that reads a plan quota offers, as the plan gives them.
+    #[test]
+    fn the_providers_that_read_a_plan_quota_declare_the_windows_it_gives() {
+        let kinds = |agent: AgentId| agent.descriptor().quota_windows.kinds;
+        assert_eq!(
+            kinds(AgentId::COPILOT),
+            [
+                QuotaWindowKind::Session,
+                QuotaWindowKind::Weekly,
+                QuotaWindowKind::CreditPeriod
+            ]
+        );
+        assert_eq!(
+            kinds(AgentId::ANTIGRAVITY),
+            [QuotaWindowKind::SessionModel, QuotaWindowKind::WeeklyModel]
+        );
+        assert_eq!(
+            AgentId::ANTIGRAVITY
+                .descriptor()
+                .quota_windows
+                .session_window,
+            SessionWindowName::FiveHour
+        );
+        assert_eq!(
+            AgentId::OPENCODE.descriptor().quota_windows.session_window,
+            SessionWindowName::FiveHour
+        );
     }
 
     /// Setting ids are unique within a provider, a choice setting offers distinct choices, and a

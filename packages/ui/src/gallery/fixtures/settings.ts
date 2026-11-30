@@ -260,6 +260,22 @@ const detailsWorkState: Scenario["state"] = {
   ],
 };
 
+/** Antigravity CLI's default account on a paid plan, with two model groups that each have a 5-hour and a weekly window,
+ * the first group's 5-hour window used up while its weekly one is not: a model's own window never takes the account
+ * out of use. */
+const antigravityModelWindowsState: Scenario["state"] = {
+  ...quotaState,
+  accountQuotas: [
+    ...quotaState.accountQuotas!,
+    quotaOf("antigravity", null, "pro", [
+      quotaWindow("session_model", 100, 95, "Gemini 3.1 Pro"),
+      quotaWindow("weekly_model", 38, 4 * 24 * 60 + 6 * 60, "Gemini 3.1 Pro"),
+      quotaWindow("session_model", 22, 210, "Claude and GPT-OSS"),
+      quotaWindow("weekly_model", 61, 4 * 24 * 60 + 6 * 60, "Claude and GPT-OSS"),
+    ], { email: DEFAULT_EMAIL }),
+  ],
+};
+
 /** `detailsWorkState` with Work signed in under an address far longer than the dialog is wide, to see what the heading
  * does with it. */
 const longEmailDetailsState: Scenario["state"] = {
@@ -1536,9 +1552,18 @@ export const settingsScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Account details, the default account",
-    description: "The default account's details, in a modal titled Account details: the body starts with the bold name Default followed on the same line by the Max badge and \"Logged in\", its muted email dev@octoboard.example on the line under them, and the config directory is the line under that, ending right after the path with the small \"?\" that explains the default account. Usage shows all three windows, the model-specific one under a model name as long as one can be. Choose 560px to see the details stack at 768px and narrower: that name wraps beside its reset time on the same line, with its bar under it. Nothing in the dialog can be changed: the Disable and sharing switches are in Account settings.",
+    description: "The default account's details, in a modal titled Account details: the body starts with the bold name Default followed on the same line by the Max badge and \"Logged in\", its muted email dev@octoboard.example on the line under them, and the config directory is the line under that, ending right after the path with the small \"?\" that explains the default account. Usage shows all three windows, the model-specific one under a model name as long as one can be. Choose 560px to see the details stack at 768px and narrower: that name stays on one line beside its reset time, fading at its end where the line runs out while \"weekly 100% remaining\" stays whole, with its bar under it; in a longer language (German, Russian) the reset time then fades at its end too, and the remaining percentage is never cut. Nothing in the dialog can be changed: the Disable and sharing switches are in Account settings.",
     state: longModelNameState,
     steps: accountDetails(defaultAccount),
+  },
+  {
+    id: "settings-account-details-model-windows",
+    group: GROUP,
+    category: "normal",
+    title: "Account details, per-model 5h and weekly windows (Antigravity CLI)",
+    description: "The default Antigravity CLI account's details on a paid plan: Usage lists two model groups, each with its own \"5h\" window above its weekly one (Gemini 3.1 Pro 5h, Gemini 3.1 Pro weekly, then the same pair for the second group), every one with its own bar. Each headline keeps to one line beside its reset time and never cuts its remaining percentage: where it is too short the model's name fades at its end first (German at desktop width), then the reset time fades at its end (Russian or Japanese at Phone 390, where the name may be gone entirely). The first group's 5h window is spent, its bar empty, while the weekly one still has room; the account has no \"Limit reached\" mark, since a model's own limit never makes an account unusable.",
+    state: antigravityModelWindowsState,
+    steps: [...openAccounts, (ui) => ui.press(providerLabel(ui.t, FIXTURE_PROVIDERS, "antigravity")), openDetails(defaultAccount, "antigravity")],
   },
   {
     id: "settings-account-details-long-email",
@@ -2365,6 +2390,23 @@ export const settingsScenarios: Scenario[] = [
         params: {},
         message: "Paste the authorization code from the browser.",
         answer_kind: "secret_text",
+      },
+    })),
+    steps: openAccounts,
+  },
+  {
+    id: "settings-account-login-question-choice",
+    group: GROUP,
+    category: "normal",
+    title: "Account login, choose one of several options (Pi)",
+    description: "The default account's login waits on a question that offers a list: the \"Login question\" modal names Pi and its account, and under the question a radio group lists the eight model providers Pi can log in to, the longest list any agent asks, each named as the provider names itself with its plan (Claude Pro/Max, ChatGPT Plus/Pro, SuperGrok/X Premium) under it where it has one, none chosen. Focus starts on the dialog itself, and Tab reaches the first option. The footer's Continue button is disabled until one is chosen.",
+    state: withLogins(signedInState, loginOf("pi", null, {
+      question: {
+        id: "sign_in_provider",
+        params: {},
+        message: "Choose the model provider to log in to.",
+        answer_kind: "choice",
+        options: ["anthropic", "openai-codex", "openai", "github-copilot", "xai", "kimi-coding", "meta", "openrouter"],
       },
     })),
     steps: openAccounts,

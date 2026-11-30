@@ -146,9 +146,11 @@ pub(super) const DESCRIPTOR: ProviderDescriptor = ProviderDescriptor {
             resume_instruction_as_launch_prompt: false,
         },
     },
+    // A weekly window per model group on every plan, and a five-hour one per group on Google AI
+    // Pro and Ultra, which the plans page calls a quota "refreshed every five hours".
     quota_windows: QuotaWindowNaming {
-        kinds: &[QuotaWindowKind::WeeklyModel],
-        session_window: SessionWindowName::Session,
+        kinds: &[QuotaWindowKind::SessionModel, QuotaWindowKind::WeeklyModel],
+        session_window: SessionWindowName::FiveHour,
         weekly_all_models: false,
         credit_period: None,
     },

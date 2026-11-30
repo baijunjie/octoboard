@@ -1,6 +1,9 @@
 # Starting a usage window that has not begun counting
 
-GitHub Copilot CLI's free-plan budget has a fixed monthly reset, so Octoboard offers no action to start it. Antigravity CLI's two free-plan windows report their own reset times, and Octoboard offers no start action for them. Pi and OpenCode have no provider plan quota, and Qwen Code's API-key accounts expose local statistics only, so they have no windows to start.
+Octoboard starts no window of GitHub Copilot CLI's; its plan budget has a fixed monthly reset. Antigravity CLI's and
+OpenCode's windows are all model-specific windows (see "Quota windows" in `docs/product/account-quotas.md`), which are
+never started. Pi has no provider plan quota, and Qwen Code's API-key
+accounts expose local statistics only, so they have no windows to start.
 
 A first-use window begins counting on the account’s next request after a reset, and until then the agent reports
 it with no reset time: it shows no countdown (see "How an account's quota is shown" in
@@ -51,8 +54,9 @@ one a session asked for (see below), when all of these hold:
   included;
 - the reading succeeded: an account that is not logged in, whose directory does not exist, whose latest reading failed
   (even one still showing out-of-date windows) or that has no quota to report is never kicked;
-- the reading shows a window with no reset time that is not a **model-specific weekly** limit, which is never kicked:
-  the request goes to one model and cannot start another model's limit;
+- the reading shows a window with no reset time that is not a **model-specific** window (see "Quota windows" in
+  `docs/product/account-quotas.md`), which is never kicked: the request goes to one model and cannot start another
+  model's limit;
 - that window has not been kicked in its current episode.
 
 A reading a session asked for with `list_agents`' `refresh` (see `docs/product/listing-agents-from-a-session.md`) never kicks:

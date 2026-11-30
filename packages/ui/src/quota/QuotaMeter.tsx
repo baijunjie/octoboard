@@ -4,19 +4,35 @@ import { Message, useT } from "../i18n/react";
 import type { Agent, QuotaWindow } from "../protocol";
 import { useNow } from "../format/useNow";
 import { PROVIDER_FILL_CLASS, providerFillVars } from "./providerFill";
-import { QuotaWindowName } from "./quotaCopy";
+import { LinePiece, QuotaWindowName } from "./quotaCopy";
 import { quotaResetsIn, quotaWindowLabel, remainingPercentAt, type QuotaNaming } from "../accounts/quotaFormat";
 import { Meter } from "../primitives";
 
 /** The line above or beneath a quota bar: the window's headline ("5h 82% remaining") with the
  * countdown to its reset ("resets in 1h 57m") at its end. It is hidden from assistive technology,
- * since the bar carries the same facts as its name and value. */
+ * since the bar carries the same facts as its name and value.
+ *
+ * It keeps to one line and never cuts the remaining percentage. The line is one flex row with white space kept as
+ * written, holding the window's name in pieces (`QuotaWindowName`), the headline's own text and the countdown, so
+ * that where it is too short they give way in turn, each fading at its end with what it cuts in a tooltip: first a
+ * model's name, then the countdown, last the rest of the window's name. The headline's own text around the
+ * percentage is no piece and never shrinks. Each gives way before the next by a shrink factor far larger than the
+ * next one's: flex shares a shortfall by shrink factor times width, so the next one barely moves until the one before
+ * is gone. */
 function QuotaHeadline({ naming, window, resets, percent, muted }: { naming: QuotaNaming; window: QuotaWindow; resets: string | null; percent: number; muted?: boolean }): React.ReactElement {
   const t = useT();
   return (
-    <div aria-hidden="true" className={`flex items-baseline justify-between gap-x-3 text-sm ${muted ? "text-app-muted" : ""}`}>
-      <span className="min-w-0 font-medium [overflow-wrap:anywhere]">{<Message id="quota.remaining" params={{ window: <QuotaWindowName naming={naming} window={window} t={t} />, percent }} />}</span>
-      {resets && <span className="shrink-0 text-app-muted">{resets}</span>}
+    // The headline's pieces are children of the row itself, with no wrapper of `display: contents` between, which
+    // would leave a piece with no box to give way as; the row's weight is the headline's, and the countdown takes the
+    // normal weight back.
+    <div aria-hidden="true" className={`flex items-baseline whitespace-pre text-sm font-medium ${muted ? "text-app-muted" : ""}`}>
+      <Message id="quota.remaining" params={{ window: <QuotaWindowName naming={naming} window={window} t={t} oneLine />, percent }} />
+      {resets && (
+        <>
+          <span className="ms-auto w-3 shrink-0" />
+          <LinePiece className="shrink-[1000] font-normal text-app-muted" titleWhenClipped={resets}>{resets}</LinePiece>
+        </>
+      )}
     </div>
   );
 }

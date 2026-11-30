@@ -32,8 +32,10 @@ whose last running session has stopped, and turning it back on reads it at once 
 ## Agents whose quota Octoboard does not read
 
 Each agent the daemon serves declares the kinds of quota window it reports (`quota_windows.kinds`); an agent that
-declares none is one Octoboard reads no plan quota for. Pi and OpenCode have no plan quota of their own because each model provider bills the selected key or subscription. Qwen Code’s `/usage` shows local statistics for API-key accounts. Subscription quota is unavailable in Octoboard pending verification with a Qwen subscription or Coding Plan account.
-GitHub Copilot CLI’s additional paid-plan limits and Antigravity CLI’s paid tiers and AI credits are outside the verified readings. See "Quota windows" below for the quotas Octoboard reads. The window tells such an agent by that declaration, never by a reading. Its accounts are read,
+declares none is one Octoboard reads no plan quota for: today Pi and Qwen Code. Pi has no plan quota of its own because
+each model provider bills the selected key or subscription. Qwen Code’s `/usage` shows local statistics for API-key
+accounts, and its subscription quota is not read. See "Quota windows" below for the quotas Octoboard reads. The window
+tells such an agent by that declaration, never by a reading. Its accounts are read,
 on the same occasions and under the same rules as above, for their sign-in alone (see "Reading the sign-in of an agent
 whose quota is not read" in `docs/product/account-quota-readings.md`), and nothing about usage is shown for them:
 
@@ -67,8 +69,17 @@ it, so the same kind of window can carry a different name for different agents:
 | Claude Code | The **five-hour window**, called **Session**; the **account-wide weekly window**, called **Weekly · all models** when the same reading also has a model's own weekly window, and **Weekly** when it has none; and one weekly window per model that has a weekly limit of its own, named after the model (for example "Fable weekly") |
 | Codex | The **five-hour window**, called **5h**, and the **account-wide weekly window**, called **Weekly** |
 | Grok Build | One credit pool, named after its current period: **Weekly** for a period of about a week (6 to 8 days), **Monthly** for one of about a month (28 to 31 days), and **Credits** when the period is anything else or not given |
-| Antigravity CLI | On the free plan, **Gemini Models weekly** and **Claude and GPT models weekly**. Each window belongs to its model group. Octoboard does not start these windows. |
-| GitHub Copilot CLI | On the free plan, the monthly AI-credit budget, called **Plan**, with its fixed reset date. Octoboard does not start this window. |
+| Antigravity CLI | Model-specific windows only, one set per model group, named after the group: a weekly window on every plan (**Gemini Models weekly**, **Claude and GPT models weekly**), and on Google AI Pro and Ultra a five-hour window too (for example **Gemini Models 5h**). A bucket the CLI reports as disabled is not shown. AI credits are not shown. |
+| GitHub Copilot CLI | The plan's monthly budget, called **Plan**, with its fixed reset date: AI credits on the free plan, premium requests (or the AI credits that replace them) on a paid plan. Besides it, the five-hour window, called **Session**, and the weekly window, called **Weekly**, when the CLI reports those limits. A budget or limit the plan gives as unlimited is not shown, and neither is a used-up paid budget while the plan allows additional paid usage past it, so an account GitHub keeps serving never reads as used up. A reply that names no plan, no budget and no limit has no quota to report. |
+| OpenCode | For an account whose OpenCode credentials hold an OpenCode Go key, the Go plan's three windows, model-specific windows named after the plan: **OpenCode Go 5h**, **OpenCode Go weekly** and **OpenCode Go monthly** (its length taken as 30 days). An account with other credentials and no Go key has no quota to report (see "How a quota is read" in `docs/product/account-quota-readings.md`). |
+
+Octoboard starts none of Antigravity CLI's, GitHub Copilot CLI's or OpenCode's windows (see
+`docs/product/starting-usage-windows.md`). GitHub Copilot CLI's paid-plan readings and Antigravity CLI's five-hour
+windows follow the CLIs' own output formats and have not yet been confirmed with a paid account.
+
+A **model-specific** window is one that belongs to one model, model group or plan rather than to the whole account:
+Claude Code's per-model weekly windows, Antigravity CLI's windows and OpenCode Go's. Each is named after what its
+`label` names, and the account goes on serving everything else when one is used up.
 
 Inside a sentence — a used-up account's reason, an alert — a window is named the same way, as a limit: Claude Code's
 "session limit", Codex's "5h limit", "weekly limit" ("weekly limit for all models" where the name above is **Weekly ·
@@ -80,8 +91,9 @@ account cannot open a session" in `docs/product/opening-sessions.md`). The UI's 
 same rule, in their own words.
 
 In Settings, the rail's quota panel and the native menu's account details, windows appear in this order: the
-five-hour window, then the account-wide weekly window, then a credit pool, then **model-specific weekly** limits.
-Windows within the same kind keep the order the agent reported, including the model-specific limits.
+five-hour window, then the account-wide weekly window, then a credit pool, then the **model-specific** windows.
+Windows within the same kind keep the order the agent reported. The model-specific windows keep it among themselves
+whatever their length: model by model, each model's five-hour window, then its weekly one, then its monthly one.
 
 The plan is shown as the agent names it, with each word capitalised (`max` as **Max**, `plus` as **Plus**, `pro_lite`
 as **Pro Lite**); a name that already has capitals inside it keeps its own casing (**SuperGrok**). Codex's exact plan
@@ -116,13 +128,16 @@ Settings shows an account's quota in two places (see "The accounts table" and "T
 - the accounts table's **Usage** cell holds the account's compact usage bar, the one an account picker shows (see "In
   an account picker" below), with no numbers, and assistive technology reads what remains of its windows in words.
   Windows kept after a newer reading failed are drawn the same way, followed by the out-of-date mark. With no window to
-  draw — none read, not logged in, or a failed reading with nothing read before — the cell holds a dash, followed by
-  the failure mark when the reading failed (see "Quota states" below). A used-up account's cell is marked as "A used-up
-  account" below says;
+  draw — none read, only model-specific windows, not logged in, or a failed reading with nothing read before — the
+  cell holds a dash, followed by the failure mark when the reading failed (see "Quota states" below). A used-up
+  account's cell is marked as "A used-up account" below says;
 - the account's details dialog draws its quota as the rail's panel does, every window included.
 
 In the rail's panel, and in the account details dialog, each window has a line reading "<window> N% remaining", with
-the countdown at the end of the same line, above its bar.
+the countdown at the end of the same line, above its bar. The line never wraps, and the remaining percentage is never
+cut. Where the line is too short, its parts give way in turn, each fading at its end with its full text as a tooltip
+while it is cut: first the model's name in a model-specific window's name, then the countdown, last the rest of the
+window's name.
 
 How long ago the windows shown were read is shown in small muted text — at the end of the **Usage** heading in an
 account's details dialog in Settings (the table does not show it), at the end of its name line in the rail's panel
@@ -142,7 +157,7 @@ as "The icon's menu" in `docs/product/menu-bar-icon.md` says.
 In the rail's panel and the account details dialog, an account with both a five-hour and an account-wide weekly window
 shows the two as **one meter**: the five-hour window's line and its bar, directly beneath it a thinner bar for the
 weekly window, and beneath that the weekly window's line, in the muted text colour. Every other window — Grok Build's
-credit pool, a model-specific weekly limit, an account-wide weekly window with no five-hour window beside it — keeps a
+credit pool, a model-specific window, an account-wide weekly window with no five-hour window beside it — keeps a
 meter of its own, and the meters sit one to a row. For assistive technology each bar, the thin weekly one included, is
 named by its window and carries the remaining percent and the countdown as its value, and the drawn text is not read
 separately.
@@ -153,9 +168,9 @@ In the account picker of the session dialog and the handoff dialog (see the **Ag
 `docs/product/opening-sessions.md`), each account carries a compact, wordless usage bar before its name, in the agent's
 colour (none for an agent whose quota Octoboard does not read; see "Agents whose quota Octoboard does not read" above): what remains of the five-hour window, with the account-wide weekly window's thin bar beneath it, or, for an
 account without a five-hour window, one bar for its account-wide weekly window or its credit pool. An account with
-nothing to draw — not read yet, not logged in, unavailable, or whose latest reading failed so that its windows are out
-of date — shows an empty track. The tracks of a picker's or menu's bars have a hairline edge (a Settings table cell's
-have none), and the thin weekly bar is three quarters as tall as the main one, as everywhere a two-layer bar is drawn.
+nothing to draw — not read yet, with only model-specific windows, not logged in, unavailable, or whose latest reading
+failed so that its windows are out of date — shows an empty track. The tracks of a picker's or menu's bars have a
+hairline edge (a Settings table cell's have none), and the thin weekly bar is three quarters as tall as the main one, as everywhere a two-layer bar is drawn.
 The same bar fills the Usage cell of Settings' accounts table, wider, where out-of-date windows are drawn rather than
 the empty track (see "How an account's quota is shown" above). The bar is not read by assistive technology; the
 account's option states what remains of those windows in words instead, or, for a used-up account, that it is used up
@@ -209,7 +224,9 @@ An account is **used up** while the reading held for it has a five-hour, account
 that is 100% used or more and whose reset time is still to come or not given. The daemon and the window judge it the
 same way:
 
-- A **model-specific weekly limit** never makes an account used up: the account still serves the other models.
+- A **model-specific window** (see "Quota windows" above) never makes an account used up: the account still serves
+  the other models. So OpenCode Go's windows never do either: OpenCode goes on working on other keys and free models
+  when the Go plan's limit is reached.
 - A window whose reset time has passed no longer counts, even before a newer reading arrives.
 - An account with **no windows** — never read, still being read, not logged in, or unavailable with nothing read
   before — is never used up.
@@ -350,7 +367,7 @@ Its appearance and update timing are described in "The icon's look" in `docs/pro
 The windows drawn are those of an account picker's usage bar (see "In an account picker" above): the five-hour window,
 with the account-wide weekly window beneath it when the account has one; for an account without a five-hour window, one
 bar for its account-wide weekly window, or else its credit pool, each named as in "Quota windows" above. A
-model-specific weekly limit is never used. The button's accessible name identifies the agent and account name and, for
+model-specific window is never used. The button's accessible name identifies the agent and account name and, for
 each window drawn, the window and its whole remaining percent; the bars are not read separately. The button has no
 tooltip (see "Tooltips on icon-only controls" in `docs/product/labels-and-tooltips.md`).
 

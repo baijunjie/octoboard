@@ -33,6 +33,8 @@ export const MACOS_MENU_KEYS = {
   "quota.resetsNow": "statusItem.macos.quota.resetsNow",
   "quota.window.weeklyAll": "statusItem.macos.quota.window.weeklyAll",
   "quota.window.weeklyModel": "statusItem.macos.quota.window.weeklyModel",
+  "quota.window.sessionModel": "statusItem.macos.quota.window.sessionModel",
+  "quota.window.monthlyModel": "statusItem.macos.quota.window.monthlyModel",
   "accountChoice.disabled.reason": "statusItem.macos.quota.disabled",
 } as const satisfies Partial<Record<MessageKey, MessageKey>>;
 

@@ -89,8 +89,14 @@ pub(super) const DESCRIPTOR: ProviderDescriptor = ProviderDescriptor {
             resume_instruction_as_launch_prompt: false,
         },
     },
+    // The plan's monthly budget, called "Plan", and the usage limits its `/usage` shows as
+    // "Session" and "Weekly" (`docs/agent-cli-reference.md`, "GitHub Copilot CLI", "Plan quota").
     quota_windows: QuotaWindowNaming {
-        kinds: &[QuotaWindowKind::CreditPeriod],
+        kinds: &[
+            QuotaWindowKind::Session,
+            QuotaWindowKind::Weekly,
+            QuotaWindowKind::CreditPeriod,
+        ],
         session_window: SessionWindowName::Session,
         weekly_all_models: false,
         credit_period: Some(CreditPeriodName::Plan),

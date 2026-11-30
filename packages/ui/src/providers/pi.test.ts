@@ -2,8 +2,14 @@ import { describe, expect, it } from "vitest";
 
 import { LANGUAGES } from "../i18n/languages";
 import { pi } from "./pi";
+import { choiceLoginQuestionKeys } from "../agents/providers";
 import { served } from "./pi.fixture";
 import { providerColour, providerMark, providerPresentation } from "./registry";
+
+// The providers Pi signs an account in to, in the order its login question offers them (`adapter/pi/login.rs`).
+const ROUTES = ["anthropic", "openai-codex", "openai", "github-copilot", "xai", "kimi-coding", "meta", "openrouter"];
+// The ones whose plan is told under their name.
+const DESCRIBED = ["anthropic", "openai-codex", "openai", "xai", "meta"];
 
 describe("the Pi presentation module", () => {
   it("is the registered module of its id, and draws its mark in one path with the text colour as its fill", () => {
@@ -32,9 +38,55 @@ describe("the Pi presentation module", () => {
   it("words the same messages in every language Octoboard offers", () => {
     expect(Object.keys(pi.messages).sort()).toEqual([...LANGUAGES].sort());
     const keys = Object.keys(pi.messages.en).sort();
-    expect(keys).toEqual(["provider.pi.label", "provider.pi.shortName", "provider.pi.signInHint"]);
+    expect(keys).toEqual([
+      "provider.pi.label",
+      "provider.pi.loginQuestion.sign_in_provider",
+      ...ROUTES.map((route) => `provider.pi.loginQuestion.sign_in_provider.option.${route}`),
+      ...ROUTES.filter((route) => DESCRIBED.includes(route)).map((route) => `provider.pi.loginQuestion.sign_in_provider.option.${route}.description`),
+      "provider.pi.loginQuestion.sign_in_provider.submit",
+      "provider.pi.shortName",
+      "provider.pi.signInHint",
+    ].sort());
     for (const [language, messages] of Object.entries(pi.messages)) {
       expect(Object.keys(messages).sort(), language).toEqual(keys);
+    }
+  });
+
+  it("words its login's provider question, its send button and every route in every language, naming no placeholder", () => {
+    const key = "provider.pi.loginQuestion.sign_in_provider";
+    expect(choiceLoginQuestionKeys("pi", "sign_in_provider", ROUTES)?.options.map((option) => option.value)).toEqual(ROUTES);
+    for (const [language, messages] of Object.entries(pi.messages) as [string, Record<string, string>][]) {
+      for (const part of [key, `${key}.submit`, ...ROUTES.map((route) => `${key}.option.${route}`)]) {
+        expect(messages[part]?.trim(), `${language} ${part}`).toBeTruthy();
+        expect(messages[part], `${language} ${part}`).not.toMatch(/\{/);
+      }
+    }
+  });
+
+  it("names every route as Pi names its provider, the same in every language", () => {
+    const key = "provider.pi.loginQuestion.sign_in_provider";
+    const english = pi.messages.en as Record<string, string>;
+    expect(ROUTES.map((route) => english[`${key}.option.${route}`])).toEqual([
+      "Anthropic",
+      "OpenAI Codex",
+      "OpenAI",
+      "GitHub Copilot",
+      "xAI",
+      "Kimi Code",
+      "Meta",
+      "OpenRouter",
+    ]);
+    // The plan is the option's description, a plain name too.
+    expect(DESCRIBED.map((route) => english[`${key}.option.${route}.description`])).toEqual([
+      "Claude Pro/Max",
+      "ChatGPT Plus/Pro",
+      "ChatGPT",
+      "SuperGrok/X Premium",
+      "Muse",
+    ]);
+    for (const [language, messages] of Object.entries(pi.messages) as [string, Record<string, string>][]) {
+      for (const route of ROUTES) expect(messages[`${key}.option.${route}`], `${language} ${route}`).toBe(english[`${key}.option.${route}`]);
+      for (const route of DESCRIBED) expect(messages[`${key}.option.${route}.description`], `${language} ${route}`).toBe(english[`${key}.option.${route}.description`]);
     }
   });
 

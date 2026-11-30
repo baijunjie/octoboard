@@ -1,7 +1,8 @@
 //! What OpenCode's one account can be asked: whether it is signed in. One installation holds
 //! credentials for many model providers at once, in `auth.json` under its data directory, and
-//! also takes a provider's key from the environment; either is a sign-in. There is no login flow
-//! (a key is entered at the CLI's own prompt, `opencode auth login`) and no plan quota.
+//! also takes a provider's key from the environment; either is a sign-in. The OpenCode Go plan's
+//! usage limits are its only plan quota (`quota.rs`); an account with no Go key has none, and is
+//! read for this sign-in alone.
 //!
 //! It is never read as signed out. OpenCode works with neither: on the vendor's free models, on a
 //! provider whose key is written in its configuration file, on a local or compatible provider. A
@@ -26,7 +27,7 @@ use crate::protocol::AgentId;
 use crate::terminal::plain_text::strip_escapes;
 
 /// The credential record in the data directory: an object with an entry per model provider.
-const SIGN_IN_FILE: &str = "auth.json";
+pub(super) const SIGN_IN_FILE: &str = "auth.json";
 /// How long `opencode auth list` may take, and the most of its output that is read.
 const AUTH_LIST_TIMEOUT: Duration = Duration::from_secs(20);
 const AUTH_LIST_LIMIT: usize = 256 * 1024;
@@ -34,6 +35,16 @@ const AUTH_LIST_LIMIT: usize = 256 * 1024;
 pub(super) struct OpenCodeAccounts;
 
 impl AccountOps for OpenCodeAccounts {
+    fn login(&self) -> Option<&'static dyn crate::accounts::login::flows::LoginFlow> {
+        Some(&super::login::OpenCodeLogin)
+    }
+
+    fn quota_source(&self) -> Option<crate::accounts::quotas::probe::QuotaSource> {
+        Some(crate::accounts::quotas::probe::QuotaSource::Direct(
+            &super::quota::QUOTA,
+        ))
+    }
+
     fn mcp_inventory(
         &self,
     ) -> Option<&'static dyn crate::accounts::mcp_inventory::McpInventoryReader> {

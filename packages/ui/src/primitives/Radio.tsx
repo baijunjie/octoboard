@@ -12,7 +12,8 @@ export function RadioGroup({ label, labelDir, labelClassName, hideLabel, value, 
   labelDir?: "auto";
   labelClassName?: string;
   hideLabel?: boolean;
-  /** `""` for none chosen. */
+  /** `""` for none chosen, which the group takes as `null`: react-aria makes a radio tabbable only when the group's
+   * value is `null` (nothing chosen) or its own, so `""` would leave every radio out of the tab order. */
   value: string;
   onChange: (value: string) => void;
   /** Shows the choice and takes no change, yet keeps the group focusable. */
@@ -28,7 +29,7 @@ export function RadioGroup({ label, labelDir, labelClassName, hideLabel, value, 
   children: React.ReactNode;
 }): React.ReactElement {
   return (
-    <HeroRadioGroup variant={variant} value={value} onChange={onChange} isReadOnly={readOnly} isInvalid={invalid} isRequired={required} validationBehavior="aria" isDisabled={useDisabled()} className={[className, required && "[&_.label]:after:content-none"].filter(Boolean).join(" ") || undefined}>
+    <HeroRadioGroup variant={variant} value={value === "" ? null : value} onChange={onChange} isReadOnly={readOnly} isInvalid={invalid} isRequired={required} validationBehavior="aria" isDisabled={useDisabled()} className={[className, required && "[&_.label]:after:content-none"].filter(Boolean).join(" ") || undefined}>
       <HeroLabel dir={labelDir} className={hideLabel ? "sr-only" : labelClassName}>{label}</HeroLabel>
       {children}
     </HeroRadioGroup>

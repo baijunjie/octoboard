@@ -30,7 +30,7 @@ export const served: ProviderInfo = {
     slash_commands: true,
     delivery: { confirms_by_reported_prompt: false, holds_report_for_completion_notice: false, resume_instruction_as_launch_prompt: false },
   },
-  quota_windows: { kinds: ["weekly_model"], session_window: "session", weekly_all_models: false },
+  quota_windows: { kinds: ["session_model", "weekly_model"], session_window: "five_hour", weekly_all_models: false },
   model_display: { family_version: false, id_prefix: null, aliases: [], retired: [] },
   native_memory: "absent",
   settings: [

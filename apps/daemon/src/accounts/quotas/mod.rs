@@ -1,9 +1,11 @@
 //! How much of each account's plan quota is left, asked of the agent's own CLI. Octoboard never
 //! uses an agent's credentials or calls its servers: the CLI, run the way a session of the
-//! account would be, handles its own login, Keychain access and token refresh. What is asked and
-//! how a reply is read is `probe.rs`'s; this module keeps the readings, and `poll.rs` decides when
-//! to take them. Each reading also carries the email the account is signed in with, which
-//! `email.rs` takes from the agent's sign-in record whether or not the quota could be read.
+//! account would be, handles its own login, Keychain access and token refresh. The one exception
+//! is OpenCode Go, whose CLI has no usage command: its key goes to the vendor's documented
+//! endpoint (`adapter/opencode/quota.rs`). What is asked and how a reply is read is `probe.rs`'s;
+//! this module keeps the readings, and `poll.rs` decides when to take them. Each reading also
+//! carries the email the account is signed in with, which `email.rs` takes from the agent's
+//! sign-in record whether or not the quota could be read.
 //! What the daemon's log is told of the readings (sign-in changes, failures, probes Octoboard
 //! ended) is `diagnostics.rs`'s, with redaction of anything the agent printed.
 //!
@@ -40,8 +42,8 @@
 //! window, so the other accounts' readings are not held up behind a model round trip. A window is
 //! kicked once per episode, which ends only when a reading shows it with a reset time again, so a
 //! window that a kick does not start (a credit pool with no period, say) is not kicked over and
-//! over, and neither is one whose kick failed. A model's own weekly window is never kicked: the
-//! request goes to one cheap model and cannot start another's. A kick holds the account's claim and
+//! over, and neither is one whose kick failed. A model's own window is never kicked: the request
+//! goes to one cheap model and cannot start another's. A kick holds the account's claim and
 //! a slot like a reading does. A reading a session asked for over MCP ([`refresh_on_demand`]) is
 //! the exception: it starts no kick itself, and marks an account whose reading calls for one due
 //! instead, so that the poller's next tick reads it again and kicks it, as it would have after any
@@ -116,7 +118,7 @@ impl Key {
     }
 }
 
-/// What names a window within an account: its kind and, for a model's own weekly window, the model.
+/// What names a window within an account: its kind and, for a model's own window, the model.
 type WindowId = (QuotaWindowKind, Option<String>);
 
 fn window_id(window: &QuotaWindow) -> WindowId {
@@ -287,7 +289,7 @@ impl AccountQuotas {
                     .quota
                     .windows
                     .iter()
-                    .filter(|window| window.kind != QuotaWindowKind::WeeklyModel)
+                    .filter(|window| !window.kind.is_model_own())
                     .peekable();
                 entry.attempted_at >= started_at
                     && entry.quota.unavailable.is_none()

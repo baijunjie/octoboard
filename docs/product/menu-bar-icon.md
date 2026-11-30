@@ -206,8 +206,8 @@ the application's. From top to bottom:
    account. When the account has both
    a five-hour and an account-wide weekly window, the five-hour bar has a thinner weekly bar beneath it: **4 pt** over
    **3 pt**, **2 pt** apart, within a picture **56 × 9 pt**. Otherwise there is one **4 pt** bar, vertically centred in
-   that picture, with window priority five-hour, then account-wide weekly, then the credit pool; model-specific weekly
-   limits are excluded.
+   that picture, with window priority five-hour, then account-wide weekly, then the credit pool; model-specific windows
+   are excluded.
    An unread account, a reading without an eligible window or a failed latest reading has no opener bars,
    including when the submenu retains stale windows. Switching consoles or editing their account choices updates
    the bars. The bars are placed for a menu at most **640 pt** wide: a menu whose lines ask for more is laid out as

@@ -1086,6 +1086,18 @@
           "required": [
             "secret_text"
           ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "choice": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "choice"
+          ],
+          "description": "One of the question's `options`."
         }
       ],
       "description": "The user's answer to a `LoginQuestion`."

@@ -267,4 +267,8 @@ servers and skills but not its instructions.
   discovers shared `AGENTS.md` and `.agents/skills` natively.
 - **GitHub Copilot CLI** discovers Claude configuration natively. On GitHub Copilot CLI 1.0.114, `--no-custom-instructions` drops the injected role and the instruction files together and still loads Claude skills, agents and commands. Octoboard offers no separate Claude compatibility switch.
 - **Antigravity CLI** reads `AGENTS.md` and `GEMINI.md` natively. Its explicit `plugin import` command changes the user configuration. The CLI exposes no per-launch compatibility control, so Octoboard offers no extra switch.
-- **OpenCode** has a per-launch switch for Claude Code instructions and skills.
+- **OpenCode** has a per-launch switch for Claude Code instructions and skills. It applies to the session's own
+  OpenCode only: a command the session runs gets the user's shell's own values of OpenCode's Claude compatibility
+  variables (`OPENCODE_DISABLE_CLAUDE_CODE`, `OPENCODE_DISABLE_CLAUDE_CODE_PROMPT`,
+  `OPENCODE_DISABLE_CLAUDE_CODE_SKILLS`) back, and none of those the shell does not set, never an empty value, which
+  OpenCode's configuration refuses.
