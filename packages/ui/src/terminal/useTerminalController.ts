@@ -78,7 +78,7 @@ export function useTerminalController({
 }): void {
   const t = useT();
   const { request, isLocal, store } = useDaemon();
-  const { links, clipboard, host } = usePlatform();
+  const { links, clipboard, host, kind: platformKind } = usePlatform();
   const { style: pathStyle } = useHostPaths();
   const { resolved: colorTheme } = useOctoboardTheme();
   const fontSize = terminalFontSize.useValue();
@@ -109,7 +109,12 @@ export function useTerminalController({
         openLink: links && ((url) => links.open(url).catch((cause: unknown) => reportExternalLinkFailure(latest.current.t, url, cause))),
         onLinkHover: (link) => setLinkRef.current?.(link),
         copyToClipboard: programCopyHandler(clipboard, () => latest.current),
-        pasteImage: takesAttachments ? pasteImageHandlers(() => latest.current, clipboard?.readImage?.bind(clipboard)) : undefined,
+        pasteImage: takesAttachments ? pasteImageHandlers(
+          () => latest.current,
+          clipboard?.readImage?.bind(clipboard),
+          // The desktop shell reads its clipboard without asking; a browser may ask, which a key press must not.
+          platformKind === "tauri",
+        ) : undefined,
         dropFiles: takesAttachments ? dropFilesHandler(() => ({ ...latest.current, attachmentLimits: store.getState().attachmentLimits })) : undefined,
         // A path is checked and read on the daemon's host, whichever it is, but opened or revealed there only where the
         // host is this machine: in the window of a daemon elsewhere a file opens in the viewer and a folder is a link

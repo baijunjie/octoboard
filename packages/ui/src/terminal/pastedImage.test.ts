@@ -86,6 +86,31 @@ describe("the handlers of a terminal that pastes images", () => {
     expect(readImage).toHaveBeenCalledOnce();
   });
 
+  describe("the read on a key press", () => {
+    const latest = () => ({ t, request: looseRequestSender(async () => ({ type: "pasted_image_saved", id: null, path: PATH })), takesImages: () => true });
+
+    it.each([
+      ["by default", undefined],
+      ["where the platform says a read on a key asks for permission", false],
+    ])("is absent %s, though the platform reads an image", (_name, readsOnKey) => {
+      const pasting = readsOnKey === undefined ? pasteImageHandlers(latest, async () => undefined) : pasteImageHandlers(latest, async () => undefined, readsOnKey);
+      expect(pasting.readForKey).toBeUndefined();
+      expect(pasting.read).toBeDefined();
+    });
+
+    it("is absent where the platform cannot read an image, whatever readsOnKey says", () => {
+      expect(pasteImageHandlers(latest, undefined, true).readForKey).toBeUndefined();
+    });
+
+    it("is the platform's read where both say so", async () => {
+      const image = new Blob(["x"], { type: "image/png" });
+      const readImage = vi.fn(async () => image);
+      const pasting = pasteImageHandlers(latest, readImage, true);
+      await expect(pasting.readForKey!()).resolves.toBe(image);
+      expect(readImage).toHaveBeenCalledOnce();
+    });
+  });
+
   it.each(["image/png", "image/jpeg", "image/gif", "image/webp"])("save sends a %s as the bytes it is and answers the path the daemon gave", async (type) => {
     const bytes = Uint8Array.from([137, 80, 78, 71, 0, 255, 128]);
     const { requests, pasting } = handlers();

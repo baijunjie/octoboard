@@ -6,6 +6,8 @@ system terminal pastes the path of an image file dragged onto it. This is done f
 that it takes a pasted image file's path as an attached image (`message_images` in its capabilities): Claude Code,
 Codex and Grok Build each do (`[Image #1]` in their input). Because the agent reads the file, not the clipboard, it
 works also when the daemon runs on another machine than the window, and in a browser as well as in the desktop app.
+On macOS the desktop app also pastes a clipboard image on `Ctrl+V`, the key some agents read their own clipboard on
+(see "Ctrl+V on macOS" below).
 Pasting text, and the editing menu itself, are described in
 `docs/product/terminal-copy-paste-and-selection.md`; dropping image files onto the conversation view, in
 `docs/product/dropping-files-onto-a-terminal.md`.
@@ -20,7 +22,8 @@ Pasting text, and the editing menu itself, are described in
   clipboard is not read for an image and nothing is saved. A daemon that does not send `message_images` at all (one
   older than the capability) is taken as declaring it for every agent it serves.
 - **Both ways of pasting**: the platform's paste shortcut (Cmd+V on macOS, Ctrl+V elsewhere) and Paste in the
-  conversation view's editing menu.
+  conversation view's editing menu. `Ctrl+V` on macOS, which is no paste there, follows rules of its own (see "Ctrl+V
+  on macOS" below).
 - **Only a paste with no text.** When the clipboard holds text, the text is pasted, whether or not it also holds an
   image.
 - **The image** is the one the paste itself carries, or, where it carries none, the one read from the clipboard when
@@ -29,6 +32,30 @@ Pasting text, and the editing menu itself, are described in
   browser that offers no clipboard reading), the clipboard holds no image, or reading it fails or is refused, an empty
   paste is sent, with no alert. An agent may answer an empty paste by reading the clipboard itself, which only works
   on the machine the agent runs on.
+
+## Ctrl+V on macOS
+
+On macOS `Ctrl+V` is not the paste shortcut but a key the terminal sends to its program; agents such as Codex read
+their own clipboard on it, which only reaches the clipboard of the machine the agent runs on, so in a session on a
+daemon on another machine they find no image there. The desktop app therefore reads the clipboard for an image itself
+on that key:
+
+- **Where.** Only on macOS, only in the desktop app (its main window and its remote windows alike), only for `Ctrl+V`
+  with no other modifier, and only in the conversation view of a session whose agent takes images, as for a paste
+  (see "Which pastes paste an image" above). In a browser, whose clipboard read on a key press could ask for
+  permission, on other systems, where `Ctrl+V` is the paste shortcut already covered above, in a shell terminal, and
+  for an agent that takes no images, `Ctrl+V` reaches the program unchanged.
+- **When.** The clipboard is read when the key is pressed, never earlier. A held key reads and pastes once: its
+  repeats do nothing.
+- **An image wins over text.** Unlike the paste shortcut, the image is pasted even when the clipboard also holds text,
+  as an agent's own `Ctrl+V`, which reads images, would do.
+- **With an image**, it is saved and its path pasted exactly as a pasted image is: the same formats, limit, file
+  location, failures and destination checks (see "What is pasted", "Where the image is kept" and "When pasting an
+  image fails" below).
+- **With no image, or a read that fails**, there is no alert: the key itself (the `Ctrl+V` byte, `0x16`) is sent to
+  the agent as typed input after all, so whatever the agent does on `Ctrl+V` still happens. It is sent once the read
+  has answered, so it follows any key typed while the clipboard was being read; when by then another session is
+  selected or the session can no longer take input, it is not sent.
 
 ## What is pasted
 
@@ -40,8 +67,9 @@ Pasting text, and the editing menu itself, are described in
 - **At most 10 MiB per image**, measured after any conversion.
 - **The destination is checked again** once the image is read and once it is saved, either of which can take a
   permission prompt or a transfer: when by then another session is selected or the session can no longer take input,
-  nothing is pasted, and the paste is never redirected to another session. A file already saved stays until it is
-  removed with the rest (see "Where the image is kept" below).
+  nothing is pasted, and the paste is never redirected to another session. Found so once the image is read, nothing is
+  saved either; found so only once it is saved, the file already saved stays until it is removed with the rest (see
+  "Where the image is kept" below).
 - **Typing does not wait for the image.** The path is pasted once the file is saved, so text typed straight after an
   image paste can reach the agent before the image's path.
 

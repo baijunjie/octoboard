@@ -14,7 +14,7 @@ import { OSC_52, osc52ClipboardText } from "./osc52";
 import { installPathLinks, type PathAnswer, type PathLinkCache, type PathLinkTarget } from "./links/pathLinks";
 import { LinkClickReports } from "./links/linkClickReports";
 import { watchPointerForLinks } from "./links/pointerLinks";
-import { macEditingSequence, shiftEnterSequence } from "./terminalKeys";
+import { isPlainCtrl, macEditingSequence, shiftEnterSequence } from "./terminalKeys";
 import { terminalFontSize } from "./terminalFontSize";
 import {
   brokenUrlLinkProvider,
@@ -114,6 +114,10 @@ export interface TerminalControllerHandlers {
      * rejection pastes an empty paste without a word, as before images were pasted. Absent where the platform cannot
      * read one, which leaves such a paste empty. */
     read?: () => Promise<Blob | undefined>;
+    /** Reads the image the clipboard holds for `Ctrl+V` on macOS, which is no paste there but the key an agent such as
+     * Codex reads its own clipboard on, and so finds nothing when the agent runs on another machine. Absent where a read
+     * on a key press could ask for permission (a browser): the key then reaches the program as it always did. */
+    readForKey?: () => Promise<Blob | undefined>;
   };
   /** How files dropped on the terminal reach the session's agent where the page reads them itself (a window with no
    * native paths to give): uploaded to the session's daemon, the paths it answers pasted (see `dropFiles`). Absent for
@@ -351,19 +355,27 @@ export class TerminalController {
         if (event.type === "keydown") this.term.input(data, true);
         return false;
       }
-      if (
-        event.type === "keydown" &&
-        event.ctrlKey &&
-        !event.metaKey &&
-        !event.altKey &&
-        !event.shiftKey &&
-        event.key.toLowerCase() === "c"
-      ) {
+      if (event.type === "keydown" && isPlainCtrl(event, "c")) {
         event.preventDefault();
         this.programCopy = undefined;
         this.userActs++;
         this.sendInput(new Uint8Array([0x03]));
         return false;
+      }
+      if (event.type === "keydown" && this.options.host.os === "macos" && isPlainCtrl(event, "v")) {
+        const sessionId = this.inputSessionId;
+        const pasting = this.handlers.pasteImage;
+        const read = pasting?.readForKey;
+        if (sessionId && pasting && read && pasting.takes(sessionId)) {
+          event.preventDefault();
+          // A held key would save and paste the image once per repeat.
+          if (event.repeat) return false;
+          this.programCopy = undefined;
+          this.userActs++;
+          // With no image the key goes to the program after all, for whatever else it does there.
+          this.pasteClipboardImage(sessionId, pasting, read, () => this.term.input("\x16", true));
+          return false;
+        }
       }
       return true;
     });
@@ -667,13 +679,29 @@ export class TerminalController {
    */
   pasteImage(sessionId: string, image?: Blob): void {
     const pasting = this.handlers.pasteImage;
-    if (!pasting || !pasting.takes(sessionId) || !(image || pasting.read)) return this.paste("", sessionId);
-    new Promise<Blob | undefined>((resolve) => resolve(image ?? pasting.read?.()))
-      .then(
-        (blob) => (blob ? pasting.save(blob, sessionId) : ""),
-        () => "",
-      )
-      .then((text) => {
+    const read = image ? () => Promise.resolve(image) : pasting?.read;
+    if (!pasting || !pasting.takes(sessionId) || !read) return this.paste("", sessionId);
+    this.pasteClipboardImage(sessionId, pasting, read, () => this.paste("", sessionId));
+  }
+
+  /**
+   * Reads an image with `read`, saves it and pastes the text `save` answers; with no image, or a read that fails,
+   * `noImage` runs instead. The destination is checked again after the read and after the save, either of which may
+   * take a prompt or a transfer: a session no longer taking input gets nothing, and nothing is saved for it once the
+   * read finds it gone. `noImage` runs after the read, so it follows any key typed meanwhile.
+   */
+  private pasteClipboardImage(
+    sessionId: string,
+    pasting: NonNullable<TerminalControllerHandlers["pasteImage"]>,
+    read: () => Promise<Blob | undefined>,
+    noImage: () => void,
+  ): void {
+    new Promise<Blob | undefined>((resolve) => resolve(read()))
+      .catch(() => undefined)
+      .then(async (blob) => {
+        if (this.inputSessionId !== sessionId) return;
+        if (!blob) return noImage();
+        const text = await pasting.save(blob, sessionId);
         if (text !== undefined) this.paste(text, sessionId);
       })
       // `save` shows its own failures, so a rejection here has nothing more to tell the user.

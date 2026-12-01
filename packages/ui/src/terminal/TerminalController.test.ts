@@ -148,6 +148,16 @@ const { FakeTerminal } = vi.hoisted(() => {
       this.emit(data);
     }
 
+    /** What `input` was given, as `[data, wasUserInput]`. */
+    inputs: [string, boolean][] = [];
+
+    /** xterm's `input`: data entered as if typed, the user's where `wasUserInput` says so. */
+    input(data: string, wasUserInput = false): void {
+      this.inputs.push([data, wasUserInput]);
+      if (wasUserInput) this.userTypes(data);
+      else this.emit(data);
+    }
+
     /** Data xterm emits on its own, such as the answer to a query. */
     emit(data: string): void {
       for (const listener of this.dataListeners) listener(data);
@@ -1036,6 +1046,7 @@ describe("pasting an image", () => {
     reading.resolve(new Blob(["x"], { type: "image/png" }));
     await afterQueuedWork();
     expect(lastSocket().sent.filter((entry) => ArrayBuffer.isView(entry))).toEqual([]);
+    expect(save).not.toHaveBeenCalled();
   });
 
   it("takes no paste event while no session has the input", async () => {
@@ -1053,6 +1064,186 @@ describe("pasting an image", () => {
     term.element!.dispatchEvent(event);
     expect(event.defaultPrevented).toBe(false);
     expect(reachedXterm).toEqual([event]);
+  });
+
+  describe("as the Ctrl+V key on macOS", () => {
+    const image = () => new Blob(["png bytes"], { type: "image/png" });
+    const ctrlV = (modifiers: KeyboardEventInit = { ctrlKey: true }) => new KeyboardEvent("keydown", { key: "v", keyCode: 86, cancelable: true, ...modifiers });
+    /** Every byte any socket of the controller was sent, as text: a stale socket's too. */
+    const allSent = () => FakeSocket.all.flatMap((socket) => socket.sent.filter((entry) => ArrayBuffer.isView(entry)).map((entry) => new TextDecoder().decode(entry as Uint8Array)));
+
+    async function mountOn(host: HostFacts, pasting: Partial<NonNullable<TerminalControllerHandlers["pasteImage"]>> | undefined) {
+      controller.dispose();
+      await mountController(host, pasting && { pasteImage: { takes: () => true, save: vi.fn(async () => PATH), ...pasting } });
+      controller.attach("s-img", url("s-img"), false);
+      lastSocket().open();
+    }
+
+    /** Presses Ctrl+V, answering whether xterm is told to go on with the key. */
+    const press = (event = ctrlV()) => ({ event, goesOn: term.keyHandler!(event) });
+
+    it("pastes the path of the image the clipboard holds, as a paste, and sends no key byte", async () => {
+      const blob = image();
+      const save = vi.fn(async () => PATH);
+      const readForKey = vi.fn(async () => blob);
+      await mountOn(MAC_HOST, { save, readForKey });
+      const { event, goesOn } = press();
+      expect(goesOn).toBe(false);
+      expect(event.defaultPrevented).toBe(true);
+      await vi.waitFor(() => expect(sentText()).toEqual([bracketed(PATH)]));
+      expect(readForKey).toHaveBeenCalledOnce();
+      expect(save).toHaveBeenCalledExactlyOnceWith(blob, "s-img");
+      await afterQueuedWork();
+      expect(allSent()).toEqual([bracketed(PATH)]);
+    });
+
+    it("swallows the key while the clipboard is read, sending nothing until it is", async () => {
+      const reading = deferred<Blob | undefined>();
+      await mountOn(MAC_HOST, { readForKey: () => reading.promise });
+      expect(press().goesOn).toBe(false);
+      await afterQueuedWork();
+      expect(allSent()).toEqual([]);
+      reading.resolve(undefined);
+      await vi.waitFor(() => expect(sentText()).toEqual(["\x16"]));
+    });
+
+    it("sends nothing when the image could not be saved", async () => {
+      await mountOn(MAC_HOST, { readForKey: async () => image(), save: async () => undefined });
+      expect(press().goesOn).toBe(false);
+      await afterQueuedWork();
+      expect(allSent()).toEqual([]);
+    });
+
+    it.each([
+      ["a clipboard with no image", () => Promise.resolve(undefined)],
+      ["a clipboard that cannot be read", () => Promise.reject(new Error("denied"))],
+      ["a read that throws", () => { throw new Error("denied"); }],
+    ])("sends the key's own byte once, saving nothing, for %s", async (_name, readForKey) => {
+      const save = vi.fn(async () => PATH);
+      await mountOn(MAC_HOST, { readForKey, save });
+      expect(press().goesOn).toBe(false);
+      await vi.waitFor(() => expect(sentText()).toEqual(["\x16"]));
+      await afterQueuedWork();
+      expect(allSent()).toEqual(["\x16"]);
+      expect(save).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["input moves to another session", () => { controller.attach("s-other", url("s-other"), false); lastSocket().open(); }],
+      ["the input is held", () => controller.holdInput(true)],
+      ["the input is detached", () => controller.detach({ keepScreenFor: "s-img" })],
+      ["the terminal is disposed", () => controller.dispose()],
+    ])("sends and pastes nothing when %s while the clipboard is read", async (_name, leave) => {
+      const reading = deferred<Blob | undefined>();
+      const save = vi.fn(async () => PATH);
+      await mountOn(MAC_HOST, { readForKey: () => reading.promise, save });
+      expect(press().goesOn).toBe(false);
+      leave();
+      reading.resolve(image());
+      await afterQueuedWork();
+      expect(allSent()).toEqual([]);
+      expect(save).not.toHaveBeenCalled();
+    });
+
+    it("sends nothing when the input has left the session while the read was answered with no image", async () => {
+      const reading = deferred<Blob | undefined>();
+      await mountOn(MAC_HOST, { readForKey: () => reading.promise });
+      press();
+      controller.attach("s-other", url("s-other"), false);
+      lastSocket().open();
+      reading.resolve(undefined);
+      await afterQueuedWork();
+      expect(allSent()).toEqual([]);
+      expect(term.inputs).toEqual([]);
+    });
+
+    it("sends the key's own byte as the user's input, so the terminal scrolls to the bottom for it", async () => {
+      await mountOn(MAC_HOST, { readForKey: async () => undefined });
+      press();
+      await vi.waitFor(() => expect(term.inputs).toEqual([["\x16", true]]));
+      expect(allSent()).toEqual(["\x16"]);
+    });
+
+    it("swallows a repeat of the key, reading, saving and sending nothing", async () => {
+      const readForKey = vi.fn(async () => image());
+      const save = vi.fn(async () => PATH);
+      await mountOn(MAC_HOST, { readForKey, save });
+      const { event, goesOn } = press(ctrlV({ ctrlKey: true, repeat: true }));
+      expect(goesOn).toBe(false);
+      expect(event.defaultPrevented).toBe(true);
+      await afterQueuedWork();
+      expect(readForKey).not.toHaveBeenCalled();
+      expect(save).not.toHaveBeenCalled();
+      expect(allSent()).toEqual([]);
+      expect(term.inputs).toEqual([]);
+    });
+
+    it("pastes nothing once the input has moved while the image was saved", async () => {
+      const saving = deferred<string | undefined>();
+      await mountOn(MAC_HOST, { readForKey: async () => image(), save: () => saving.promise });
+      press();
+      await afterQueuedWork();
+      controller.attach("s-other", url("s-other"), false);
+      lastSocket().open();
+      saving.resolve(PATH);
+      await afterQueuedWork();
+      expect(allSent()).toEqual([]);
+    });
+
+    it.each([
+      ["a host that is not macOS", WINDOWS_HOST, {}, ctrlV()],
+      ["a platform that reads no image on a key (no readForKey)", MAC_HOST, { readForKey: undefined }, ctrlV()],
+      ["a session whose agent takes no images", MAC_HOST, { takes: () => false }, ctrlV()],
+      ["Ctrl+Shift+V", MAC_HOST, {}, ctrlV({ ctrlKey: true, shiftKey: true })],
+      ["Ctrl+Alt+V", MAC_HOST, {}, ctrlV({ ctrlKey: true, altKey: true })],
+      ["Ctrl+Meta+V", MAC_HOST, {}, ctrlV({ ctrlKey: true, metaKey: true })],
+      ["Cmd+V", MAC_HOST, {}, ctrlV({ metaKey: true })],
+      ["V alone", MAC_HOST, {}, ctrlV({})],
+    ] as const)("leaves the key to xterm, reading nothing, for %s", async (_name, host, pasting, event) => {
+      const readForKey = vi.fn(async () => image());
+      const save = vi.fn(async () => PATH);
+      await mountOn(host, { readForKey, save, ...pasting });
+      const { goesOn } = press(event);
+      expect(goesOn).toBe(true);
+      expect(event.defaultPrevented).toBe(false);
+      await afterQueuedWork();
+      expect(readForKey).not.toHaveBeenCalled();
+      expect(save).not.toHaveBeenCalled();
+      expect(allSent()).toEqual([]);
+    });
+
+    it("leaves the key to xterm in a terminal that takes no images, as a shell's", async () => {
+      await mountOn(MAC_HOST, undefined);
+      const { event, goesOn } = press();
+      expect(goesOn).toBe(true);
+      expect(event.defaultPrevented).toBe(false);
+      await afterQueuedWork();
+      expect(allSent()).toEqual([]);
+    });
+
+    it("leaves the key to xterm while no session has the input", async () => {
+      const readForKey = vi.fn(async () => image());
+      await mountOn(MAC_HOST, { readForKey });
+      controller.detach({ keepScreenFor: "s-img" });
+      const { goesOn } = press();
+      expect(goesOn).toBe(true);
+      await afterQueuedWork();
+      expect(readForKey).not.toHaveBeenCalled();
+    });
+
+    it("takes the key in lower and upper case alike", async () => {
+      await mountOn(MAC_HOST, { readForKey: async () => image() });
+      expect(press(new KeyboardEvent("keydown", { key: "V", ctrlKey: true, cancelable: true })).goesOn).toBe(false);
+      await vi.waitFor(() => expect(sentText()).toEqual([bracketed(PATH)]));
+    });
+
+    it("reads the clipboard on a keydown only, not on a key release", async () => {
+      const readForKey = vi.fn(async () => image());
+      await mountOn(MAC_HOST, { readForKey });
+      expect(term.keyHandler!(new KeyboardEvent("keyup", { key: "v", ctrlKey: true, cancelable: true }))).toBe(true);
+      await afterQueuedWork();
+      expect(readForKey).not.toHaveBeenCalled();
+    });
   });
 
   describe("as a paste the menu makes", () => {
@@ -1092,6 +1283,19 @@ describe("pasting an image", () => {
       controller.pasteImage("s-gone", new Blob(["x"], { type: "image/png" }));
       await afterQueuedWork();
       expect(sentText()).toEqual([]);
+    });
+
+    it("saves and pastes nothing once the input has moved while the clipboard was read", async () => {
+      const reading = deferred<Blob | undefined>();
+      const save = vi.fn(async () => PATH);
+      await mountPasting({ save, read: () => reading.promise });
+      controller.pasteImage("s-img");
+      controller.attach("s-other", url("s-other"), false);
+      lastSocket().open();
+      reading.resolve(new Blob(["x"], { type: "image/png" }));
+      await afterQueuedWork();
+      expect(save).not.toHaveBeenCalled();
+      expect(FakeSocket.all.flatMap((socket) => socket.sent.filter((entry) => ArrayBuffer.isView(entry)))).toEqual([]);
     });
 
     it("pastes an empty paste in a terminal that does not take images, reading nothing", async () => {

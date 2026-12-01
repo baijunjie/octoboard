@@ -261,7 +261,7 @@ Where to start, by question:
   the loading state.
 - [The conversation view of interrupted and archived sessions](product/conversation-view-of-interrupted-and-archived-sessions.md) —
   resuming on selection, the Resume or Reopen card, an archived session's history, and the saved terminal preview.
-- [Pasting an image into the conversation view](product/pasting-images.md) — which pastes paste a clipboard image, the
+- [Pasting an image into the conversation view](product/pasting-images.md) — which pastes paste a clipboard image (and Ctrl+V on macOS), the
   saved file's path that is pasted, where the file is kept and how a failure shows.
 - [Attaching a file to a session](product/attaching-files.md) — how a client with no shared file system uploads any
   file in parts to a session's scratch directory, its limits, the saved file's name and how a failure shows.

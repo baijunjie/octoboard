@@ -26,3 +26,8 @@ export function shiftEnterSequence(event: KeyboardEvent): string | undefined {
   if (event.ctrlKey || event.metaKey || event.altKey) return undefined;
   return "\x1b\r";
 }
+
+/** Whether `event` is `Ctrl` with `letter` and no other modifier. */
+export function isPlainCtrl(event: KeyboardEvent, letter: string): boolean {
+  return event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey && event.key.toLowerCase() === letter;
+}

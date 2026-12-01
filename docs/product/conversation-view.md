@@ -36,7 +36,9 @@ anyway is in "Selecting with the mouse" in `docs/product/terminal-copy-paste-and
 link is not reported to the agent (see `docs/product/terminal-links.md`). An Option-click
 (Alt-click outside macOS) moves the agent's prompt cursor to the clicked cell, by sending it arrow keys, only on a
 screen without mouse reporting and while the conversation view is scrolled to the bottom; under mouse reporting it never sends
-arrow keys. `Ctrl+C` reaches the agent, and so do `Tab` and `Shift+Tab`. `F6` and `Shift+F6` never do: they move
+arrow keys. `Ctrl+C` reaches the agent, and so do `Tab` and `Shift+Tab`. So does `Ctrl+V`, except that on macOS, in
+the desktop app, it first pastes an image the clipboard holds for an agent that takes images (see "Ctrl+V on macOS" in
+`docs/product/pasting-images.md`). `F6` and `Shift+F6` never do: they move
 keyboard focus to another region of the window (see "Moving focus between regions with F6" in
 `docs/product/moving-focus-between-regions.md`).
 

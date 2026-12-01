@@ -83,14 +83,17 @@ export async function savePastedImagePath(image: Blob, sessionId: string, { t, r
 
 /** The `pasteImage` handlers of a terminal controller: `takes` is whether the session's agent takes images; `save`
  * sends the image to the session's daemon and answers with the path to paste; `read` is the platform's, where it has
- * one. Everything comes through `latest` and `readImage`, since the controller is built once. */
+ * one, and `readForKey` the same where `readsOnKey` says a read asks for no permission. Everything comes through `latest`
+ * and `readImage`, since the controller is built once. */
 export function pasteImageHandlers(
   latest: () => { t: Translate; request: RequestSender; takesImages: (sessionId: string) => boolean },
   readImage: (() => Promise<Blob | undefined>) | undefined,
+  readsOnKey = false,
 ): NonNullable<TerminalControllerHandlers["pasteImage"]> {
   return {
     takes: (sessionId) => latest().takesImages(sessionId),
     read: readImage && (() => readImage()),
+    readForKey: readsOnKey && readImage ? () => readImage() : undefined,
     async save(image, sessionId) {
       const { t, request } = latest();
       try {
