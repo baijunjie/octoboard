@@ -173,18 +173,21 @@ it("opens a link through the platform, and never navigates the viewer", async ()
   expect(region().textContent).toContain("script");
 });
 
-it("keeps a real Markdown link pending until the platform finishes opening it", async () => {
+it("disables a Markdown link until the platform finishes opening it", async () => {
   let finish!: () => void;
   const openLink = vi.fn(() => new Promise<void>((resolve) => { finish = resolve; }));
   await open(markdownFile(), { open: openLink });
   const anchor = region().querySelector("a")!;
   await act(async () => anchor.click());
   expect(openLink).toHaveBeenCalledExactlyOnceWith("https://example.com/page");
-  expect(anchor.getAttribute("aria-busy")).toBe("true");
+  expect(anchor.getAttribute("aria-disabled")).toBe("true");
+  expect(anchor.hasAttribute("aria-busy")).toBe(false);
+  expect(anchor.hasAttribute("href")).toBe(false);
   await act(async () => anchor.click());
   expect(openLink).toHaveBeenCalledTimes(1);
   await act(async () => finish());
   expect(anchor.hasAttribute("aria-disabled")).toBe(false);
+  expect(anchor.getAttribute("href")).toBe("https://example.com/page");
 });
 
 

@@ -24,7 +24,7 @@ type Props = Omit<React.AnchorHTMLAttributes<HTMLAnchorElement>, "href" | "onCli
   onOpen?: (href: string) => void | Promise<void>;
   /** Takes the failure to open the link in place of the default alert, which names the address for the user to open by hand. */
   onFailure?: (cause: unknown) => void;
-  isPending?: boolean;
+  disabled?: boolean;
 };
 
 /** The body of an alert about an address that could not be opened: `message` and the address as plain text to copy. */
@@ -68,11 +68,11 @@ function reportForwardFailure(t: Translate, failure: LinkForwardError): void {
  * it, the anchor has none, because the desktop shell's shell plugin opens every web or mail anchor with
  * `target="_blank"` on any click that bubbles to the body, even one whose
  * default is prevented, which would open the address as written a second time and, in a remote window, never forwarded. */
-export function useExternalLinkAction({ href, onOpen, onFailure, isPending = false }: Pick<Props, "href" | "onOpen" | "onFailure" | "isPending">) {
+export function useExternalLinkAction({ href, onOpen, onFailure }: Pick<Props, "href" | "onOpen" | "onFailure">) {
   const t = useT();
   const platform = useOptionalPlatform();
   const opening = useRef(false);
-  const [pending, setPending] = useState(false);
+  const [busy, setBusy] = useState(false);
   let address: string | undefined;
   try {
     const url = new URL(href);
@@ -80,17 +80,16 @@ export function useExternalLinkAction({ href, onOpen, onFailure, isPending = fal
   } catch {
     // Invalid destinations remain readable rather than becoming an executable or relative URL.
   }
-  const busy = isPending || pending;
   const intercepted = !!onOpen || !!platform?.links || platform?.kind === "tauri";
   const activate = async () => {
     if (!address || opening.current || busy) return;
     opening.current = true;
-    setPending(true);
+    setBusy(true);
     const links = platform?.links;
     const open = onOpen ? () => onOpen(address) : links ? () => links.open(address) : () => Promise.reject(new Error(t("externalLink.unavailable")));
     await settle(open, onFailure ?? ((cause) => reportExternalLinkFailure(t, address, cause)), () => {
       opening.current = false;
-      setPending(false);
+      setBusy(false);
     });
   };
   return {
@@ -115,35 +114,38 @@ export function useExternalLinkAction({ href, onOpen, onFailure, isPending = fal
   };
 }
 
-/** A browser destination stays a real anchor while native shells open it outside the application. In a busy modal it is
- * a link that cannot be followed: no `href`, so neither a click, a middle click nor the keyboard reaches the address,
- * and no tab stop, while it is still read as a link, unavailable. */
-export function ExternalLink({ href, appearance = "text", size, variant = "secondary", onOpen, onFailure, isPending = false, children, className = "", ...props }: Props): React.ReactElement {
+/** A browser destination stays a real anchor while native shells open it outside the application. An explicitly
+ * disabled link or a link in a busy modal drops its destination and tab stop while keeping its accessible role. */
+export function ExternalLink({ href, appearance = "text", size, variant = "secondary", onOpen, onFailure, disabled, children, className = "", ...props }: Props): React.ReactElement {
   const t = useT();
   const focus = useFocusVisibleProps();
-  const action = useExternalLinkAction({ href, onOpen, onFailure, isPending });
-  const unfollowable = useBusy();
+  const action = useExternalLinkAction({ href, onOpen, onFailure });
+  const modalBusy = useBusy();
+  const unfollowable = disabled || modalBusy;
+  const unavailable = action.busy || unfollowable;
   if (!action.address) return <span>{children}</span>;
-  const spinner = appearance === "button" && action.busy && <Spinner size={size === "xs" ? "xs" : "sm"} color="current" />;
-  const label = <>{spinner}{children}<ExternalLinkIcon className={appearance === "button" ? "size-3.5" : "ms-1 size-[0.85em]"} /></>;
   return (
     <a
       {...props}
       {...focus}
-      role={unfollowable ? "link" : undefined}
-      aria-disabled={action.busy || unfollowable || undefined}
-      // After the disabled mark, so a browser that blurs the link as its `href` goes finds it already marked.
-      href={unfollowable ? undefined : action.address}
+      role={unavailable ? "link" : undefined}
+      aria-disabled={unavailable || undefined}
+      aria-busy={action.busy || undefined}
+      // Keep focus while the opener runs, even after removing the link's destination.
+      tabIndex={unfollowable ? undefined : action.busy ? -1 : props.tabIndex ?? 0}
+      href={unavailable ? undefined : action.address}
       target={action.target}
       rel="noopener noreferrer"
       aria-description={props["aria-description"] ?? t("common.opensExternally")}
-      aria-busy={action.busy || undefined}
       data-external-link=""
-      className={`outline-none ui-keyboard-focus:ring-2 ui-keyboard-focus:ring-focus ${appearance === "button" ? `${buttonClassName({ variant, size })}` : unfollowable ? "rounded-sm break-words cursor-default text-app-muted" : "rounded-sm break-words text-(--tint-accent-fg) underline underline-offset-2"} ${className}`}
+      className={`outline-none ui-keyboard-focus:ring-2 ui-keyboard-focus:ring-focus ${appearance === "button" ? buttonClassName({ variant, size }) : unavailable ? "rounded-sm break-words cursor-default text-app-muted" : "rounded-sm break-words text-(--tint-accent-fg) underline underline-offset-2"} ${className}`}
       onClick={unfollowable ? undefined : action.onClick}
       onAuxClick={unfollowable ? undefined : action.onAuxClick}
     >
-      {label}
+      {children}
+      <span className={`inline-flex shrink-0 align-[-0.125em] *:size-full ${appearance === "button" ? "size-3.5" : "ms-1 size-[0.85em]"}`}>
+        {action.busy ? <Spinner size="compact" color="current" /> : <ExternalLinkIcon className="m-0 size-full" />}
+      </span>
     </a>
   );
 }

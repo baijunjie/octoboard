@@ -92,7 +92,7 @@ recipe for a role that has a token, or overrides a HeroUI component's semantic c
 | Meaning | Glyph |
 | --- | --- |
 | A refresh that re-fetches data (Git status, Files, MCP inventory), and reloading the page | Lucide `RefreshCw`, rotating `motion-safe:animate-spin-slow` |
-| Every wait other than a refresh (a session starting, switching account or reconnecting, a pane or list loading, a terminal's cover, signing in, loading menu items or a select's options, a device or the daemon reconnecting, the operation a `pending` button began) | The layer's HeroUI `Spinner`, muted grey; on a surface with a fill of its own (a button, a tinted badge, a status strip) it takes that surface's text colour (`color="current"`) |
+| A wait shown with a glyph (a session starting, switching account or reconnecting, a pane or list loading, a terminal's cover, signing in, loading menu items or a select's options, a device or the daemon reconnecting, the operation a `pending` button began) | The layer's HeroUI `Spinner`, muted grey; on a surface with a fill of its own (a button, a tinted badge, a status strip) it takes that surface's text colour (`color="current"`) |
 | A menu entry that opens a settings dialog | Lucide `Settings2` (the gear `Settings` is only the rail's Settings button) |
 | Restart to apply an installed update | Lucide `Power` |
 
@@ -229,6 +229,8 @@ showing one piece of content in a modal layer (the file viewer) keeps that conte
   a `target` (the shell would open it twice). Its appearance follows what stands around it: the text appearance in
   prose or on its own, the button appearance beside buttons or among a place's button actions, and the text appearance
   for an address shown as data. Callers never remove the icon or restyle it.
+- **While its address opens, an `ExternalLink` is disabled and shows a spinner in place of its trailing icon.** The
+  spinner takes up the same space as the icon and the label stays visible.
 - **A chip that names a separate control is not interactive**; a chip is never itself a link.
 
 ### Empty states

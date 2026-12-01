@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useLayoutEffect, useRef } from "react";
 
 import { Button } from "../primitives";
 import { FadedScroller, useFadeRegion } from "../components/scroll/scrollFade";
@@ -10,12 +10,16 @@ const VARIANTS = ["primary", "secondary", "danger"] as const;
 const LINK_SIZES = ["xs", "sm"] as const;
 const LINK_VARIANTS = ["secondary", "outline"] as const;
 
-/** Each size and variant beside the same button idle, so the centered pending indicator and unchanged width can be
- * compared, plus the link drawn as a button (`ExternalLink`) with its leading spinner and the console dialog's
- * icon-only avatar field. Real pending actions live in the scenarios of their dialogs and rows; no screen holds a
- * pending button of every size at once. */
+/** Keeps the opening state on screen for comparison until the scenario reloads. */
+const holdLinkOpening = () => new Promise<void>(() => {});
+
+/** Buttons, links and the avatar field show idle beside pending to make their width easy to compare. */
 export function ButtonsGallery(): React.ReactElement {
   const region = useFadeRegion({ label: "Pending buttons" });
+  const externalLinks = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    externalLinks.current?.querySelectorAll<HTMLAnchorElement>("[data-preview-link-opening]").forEach((link) => link.click());
+  }, []);
   return (
     <main className={`flex h-full min-h-0 flex-col ${region.insetRing}`}>
       <FadedScroller region={region} className="min-h-0 flex-1 p-6">
@@ -37,8 +41,8 @@ export function ButtonsGallery(): React.ReactElement {
               ))}
             </div>
           </section>
-          <section className="flex flex-col gap-4" aria-labelledby="pending-link-title">
-            <h2 id="pending-link-title" className="font-semibold">Link drawn as a button, idle then pending</h2>
+          <section ref={externalLinks} className="flex flex-col gap-4" aria-labelledby="opening-link-title">
+            <h2 id="opening-link-title" className="font-semibold">External links, idle then opening</h2>
             <div className="flex flex-col gap-4 rounded-lg bg-surface p-4 shadow-(--panel-shadow)">
               {LINK_SIZES.map((size) => (
                 <div key={size} className="flex flex-wrap items-center gap-x-6 gap-y-3">
@@ -46,11 +50,16 @@ export function ButtonsGallery(): React.ReactElement {
                   {LINK_VARIANTS.map((variant) => (
                     <span key={variant} className="flex items-center gap-2">
                       <ExternalLink appearance="button" size={size} variant={variant} href="https://example.com/">Learn more</ExternalLink>
-                      <ExternalLink appearance="button" size={size} variant={variant} href="https://example.com/" isPending>Learn more</ExternalLink>
+                      <ExternalLink appearance="button" size={size} variant={variant} href="https://example.com/" data-preview-link-opening="" onOpen={holdLinkOpening}>Learn more</ExternalLink>
                     </span>
                   ))}
                 </div>
               ))}
+              <div className="flex items-center gap-2">
+                <span className="w-10 text-sm text-app-muted">Text</span>
+                <ExternalLink href="https://example.com/">Learn more</ExternalLink>
+                <ExternalLink href="https://example.com/" data-preview-link-opening="" onOpen={holdLinkOpening}>Learn more</ExternalLink>
+              </div>
             </div>
           </section>
           <section className="flex flex-col gap-4" aria-labelledby="pending-icon-title">

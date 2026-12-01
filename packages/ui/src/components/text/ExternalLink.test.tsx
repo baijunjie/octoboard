@@ -8,6 +8,7 @@ import { errorAlerts } from "../alerts/errorAlerts";
 import type { PlatformAdapter } from "../../platform";
 import { ForwardedLinkOpenError, LinkForwardError } from "../../platform/linkForwardError";
 import { PlatformProvider } from "../../platform/react";
+import { partSelector } from "../../primitives";
 import { ExternalLink } from "./ExternalLink";
 import { BROWSER_HOST } from "../../test/hosts";
 
@@ -32,20 +33,36 @@ it("keeps a real destination, visible external marker and accessible description
   expect(anchor.textContent).toBe("Guide");
 });
 
-it("routes native opening through the platform, with one pending activation and no navigation", async () => {
+it.each(["text", "button"] as const)("replaces the trailing icon of a %s link while the platform opens it", async (appearance) => {
   let finish!: () => void;
   const open = vi.fn(() => new Promise<void>((resolve) => { finish = resolve; }));
-  const anchor = mount(<ExternalLink href={URL}>Guide</ExternalLink>, { kind: "tauri", host: BROWSER_HOST, links: { open } });
+  const anchor = mount(<ExternalLink href={URL} appearance={appearance}>Guide</ExternalLink>, { kind: "tauri", host: BROWSER_HOST, links: { open } });
+  const icon = anchor.querySelector('svg[aria-hidden="true"]')!;
+  const iconSlot = anchor.lastElementChild;
+  expect(iconSlot?.contains(icon)).toBe(true);
   const click = new MouseEvent("click", { bubbles: true, cancelable: true });
   act(() => { anchor.focus(); anchor.dispatchEvent(click); });
   expect(click.defaultPrevented).toBe(true);
   expect(open).toHaveBeenCalledExactlyOnceWith(URL);
+  expect(anchor.getAttribute("aria-disabled")).toBe("true");
   expect(anchor.getAttribute("aria-busy")).toBe("true");
+  expect(anchor.hasAttribute("href")).toBe(false);
+  expect(anchor.tabIndex).toBe(-1);
+  expect(anchor.textContent).toBe("Guide");
+  const spinner = anchor.querySelector(partSelector.spinner);
+  expect(spinner?.getAttribute("aria-hidden")).toBe("true");
+  expect(spinner?.parentElement).toBe(iconSlot);
+  expect(anchor.lastElementChild).toBe(iconSlot);
+  expect(anchor.contains(icon)).toBe(false);
   act(() => anchor.click());
   expect(open).toHaveBeenCalledTimes(1);
   expect(document.activeElement).toBe(anchor);
   await act(async () => finish());
   expect(anchor.hasAttribute("aria-disabled")).toBe(false);
+  expect(anchor.hasAttribute("aria-busy")).toBe(false);
+  expect(anchor.getAttribute("href")).toBe(URL);
+  expect(anchor.querySelector(partSelector.spinner)).toBeNull();
+  expect(iconSlot?.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
 });
 
 it("leaves the anchor without a target wherever the app opens the address, so the desktop shell's own anchor handler never also opens it", () => {
@@ -89,26 +106,28 @@ it("never meets the shell plugin's body click handler, which opens any target=_b
   expect(platform.links!.open).toHaveBeenCalledTimes(2);
 });
 
-it("honours a caller's opening flow and its external pending state", async () => {
+it("honours a caller's opener over the platform's", async () => {
   const platformOpen = vi.fn();
   const customOpen = vi.fn();
   const anchor = mount(<ExternalLink href={URL} onOpen={customOpen}>Guide</ExternalLink>, { kind: "tauri", host: BROWSER_HOST, links: { open: platformOpen } });
   await act(async () => anchor.click());
   expect(customOpen).toHaveBeenCalledExactlyOnceWith(URL);
   expect(platformOpen).not.toHaveBeenCalled();
-  const pending = mount(<ExternalLink href={URL} isPending onOpen={customOpen}>Pending</ExternalLink>);
-  act(() => pending.click());
-  expect(customOpen).toHaveBeenCalledTimes(1);
-  expect(pending.getAttribute("aria-disabled")).toBe("true");
 });
 
-it("shows a decorative spinner before the label of a pending button link, and none on a text link", () => {
-  const button = mount(<ExternalLink href={URL} appearance="button" isPending>Open</ExternalLink>);
-  const spinner = button.querySelector("[data-slot=spinner]");
-  expect(spinner?.getAttribute("aria-hidden")).toBe("true");
-  expect(button.firstElementChild).toBe(spinner);
-  expect(button.textContent).toBe("Open");
-  expect(mount(<ExternalLink href={URL} appearance="button">Open</ExternalLink>).querySelector("[data-slot=spinner]")).toBeNull();
+it("keeps the external icon and accessible name on a caller-disabled link", () => {
+  const open = vi.fn();
+  const anchor = mount(<ExternalLink href={URL} disabled tabIndex={0} onOpen={open}>Guide</ExternalLink>);
+  expect(anchor.getAttribute("role")).toBe("link");
+  expect(anchor.getAttribute("aria-disabled")).toBe("true");
+  expect(anchor.hasAttribute("aria-busy")).toBe(false);
+  expect(anchor.textContent).toBe("Guide");
+  expect(anchor.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+  expect(anchor.querySelector(partSelector.spinner)).toBeNull();
+  expect(anchor.hasAttribute("href")).toBe(false);
+  expect(anchor.hasAttribute("tabindex")).toBe(false);
+  act(() => anchor.click());
+  expect(open).not.toHaveBeenCalled();
 });
 
 it("reports a failed opener with localized copy, the destination as plain text and the original cause", async () => {

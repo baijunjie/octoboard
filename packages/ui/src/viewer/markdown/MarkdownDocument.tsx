@@ -168,14 +168,15 @@ function DocumentExternalLink({ href, image, onOpen, children }: {
   return (
     <a
       {...focus}
-      href={action.address}
+      role={action.busy ? "link" : undefined}
+      aria-disabled={action.busy || undefined}
+      tabIndex={action.busy ? -1 : 0}
+      href={action.busy ? undefined : action.address}
       // eslint-disable-next-line native-title/native-title -- The sanctioned native title: a link in a Markdown document.
       title={href}
       target={action.target}
       rel="noopener noreferrer"
       aria-description={t("common.opensExternally")}
-      aria-disabled={action.busy || undefined}
-      aria-busy={action.busy || undefined}
       className="rounded-sm break-words text-(--tint-accent-fg) underline underline-offset-2 outline-none ui-keyboard-focus:ring-2 ui-keyboard-focus:ring-focus"
       style={image ? { textDecoration: "none" } : undefined}
       onClick={action.onClick}

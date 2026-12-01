@@ -115,7 +115,7 @@ export const SCENARIOS: Scenario[] = [
     group: "Component colors",
     category: "normal",
     title: "Buttons while pending",
-    description: "Each button size (xs, sm, md, lg) in the primary, secondary and danger variants, idle and then pending: the pending one hides its content while keeping its width and shows only a centered spinner. Then a link drawn as a button (xs and sm, secondary and outline), whose spinner stands ahead of its label and before the external-link glyph. Below, the console dialog's avatar field idle and while a picked image is read, where only the centered spinner is visible and the button keeps its width. The same button as it waits in a dialog or a row is in the scenarios of the dialog or the row, e.g. the import's progress, Updates while it checks and the Trash check of Remove account.",
+    description: "Each button size (xs, sm, md, lg) in the primary, secondary and danger variants, idle and then pending. The pending button keeps its width and shows a centered spinner. The button-styled links (xs and sm, secondary and outline) and text links show an idle example beside one that is opening. The link that is opening replaces the trailing external-link icon with a spinner and keeps its label and width. The console dialog's avatar field shows idle and while reading a picked image, with a centered spinner in the same width. Pending buttons also appear in the scenarios for their dialogs and rows, such as import progress, Updates while it checks and the Trash check of Remove account.",
     pendingButtons: true,
   },
   {
