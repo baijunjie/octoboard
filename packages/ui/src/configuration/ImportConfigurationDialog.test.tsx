@@ -23,6 +23,7 @@ import type { Event, GitWorkflowSettings, ClientRequestBody } from "../protocol"
 import { bindingFor, shortcutOverrides } from "../shortcuts/store";
 import { sessionOrderPreference } from "../store";
 import { resetTerminalFontSize, terminalFontSize } from "../terminal/terminalFontSize";
+import { DEFAULT_TERMINAL_SCROLL_SPEED, terminalScrollSpeed } from "../terminal/terminalScrollSpeed";
 import { markdownStyle } from "../viewer/markdown/markdownStyle";
 import { FOCUS_GRACE_MS, ImportConfigurationDialog } from "./ImportConfigurationDialog";
 import { agentSettingLinesOf, cardTitled, mountDialog, openTab, press, settingGroupsOf, settingLinesAcrossGroups, settingLinesOf } from "./testSupport";
@@ -631,7 +632,7 @@ const FOCUS = { code: "KeyK", primary: true, shift: true };
 const echoing = (settings: Record<string, unknown> = {}) => (body: ClientRequestBody): Promise<Event> => {
   if (body.type !== "import_configuration") return reply(body);
   const document = (body.document as { settings?: Record<string, unknown> }).settings ?? {};
-  const passedThrough = Object.fromEntries(["keyboard_shortcuts", "appearance", "markdown_style", "terminal_font_size", "run_in_background", "show_menu_bar_icon", "session_composer", "composer_send_key", "interface_language", "session_order"].flatMap((field) => (document[field] === undefined || document[field] === null ? [] : [[field, document[field]]])));
+  const passedThrough = Object.fromEntries(["keyboard_shortcuts", "appearance", "markdown_style", "terminal_font_size", "terminal_scroll_speed", "run_in_background", "show_menu_bar_icon", "session_composer", "composer_send_key", "interface_language", "session_order"].flatMap((field) => (document[field] === undefined || document[field] === null ? [] : [[field, document[field]]])));
   const applied = { ...MIXED_RESULT.settings_applied!, ...passedThrough, ...settings };
   return Promise.resolve({ type: "configuration_imported", ...MIXED_RESULT, settings_applied: body.apply_settings?.length ? applied : null });
 };
@@ -784,6 +785,7 @@ describe("the settings only this client holds, and the language", () => {
     onTestFinished(() => {
       markdownStyle.set("tailwind");
       resetTerminalFontSize();
+      terminalScrollSpeed.set(DEFAULT_TERMINAL_SCROLL_SPEED);
       setLanguage("en");
       runInBackground.set(false);
       showMenuBarIcon.set(true);
@@ -899,6 +901,41 @@ describe("the settings only this client holds, and the language", () => {
       expect(settingLines()["Conversation view font size"]).toBeUndefined();
       await press("Import");
       expect(terminalFontSize.get()).toBe(20);
+    });
+  });
+
+  describe("the terminal scroll speed", () => {
+    it("is reviewed against this client's speed, and applied and told in the result from what the daemon says it applied", async () => {
+      restoreOnFinish();
+      await reviewingSettings({ text: carrying({ terminal_scroll_speed: 2 }), reply: echoing() });
+      expect(settingLines()["Scroll speed"]).toEqual({ badge: "Set to the file's", note: "200% (now 100%)" });
+      await press("Import");
+      expect(terminalScrollSpeed.get()).toBe(2);
+      await openTab("Settings");
+      expect(resultSettingLines()["Scroll speed"]).toEqual({ badge: "200%" });
+    });
+
+    it("says nothing changes where the file's speed is this client's", async () => {
+      restoreOnFinish();
+      await reviewingSettings({ text: carrying({ terminal_scroll_speed: 1 }) });
+      expect(settingLines()["Scroll speed"]).toEqual({ badge: "No change" });
+    });
+
+    it("is held within the range and the steps this client offers", async () => {
+      restoreOnFinish();
+      await reviewingSettings({ text: carrying({ terminal_scroll_speed: 1.6 }), reply: echoing() });
+      expect(settingLines()["Scroll speed"]).toEqual({ badge: "Set to the file's", note: "150% (now 100%)" });
+      await press("Import");
+      expect(terminalScrollSpeed.get()).toBe(1.5);
+    });
+
+    it.each([[-1], ["fast"]])("is not listed, and not applied, where the file's speed is %j", async (speed) => {
+      restoreOnFinish();
+      terminalScrollSpeed.set(2);
+      await reviewingSettings({ text: carrying({ terminal_scroll_speed: speed }), reply: echoing() });
+      expect(settingLines()["Scroll speed"]).toBeUndefined();
+      await press("Import");
+      expect(terminalScrollSpeed.get()).toBe(2);
     });
   });
 

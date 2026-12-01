@@ -1327,6 +1327,7 @@ async fn the_clients_own_values_pass_through_an_import_untouched() {
         "appearance",
         "markdown_style",
         "terminal_font_size",
+        "terminal_scroll_speed",
         "run_in_background",
         "show_menu_bar_icon",
         "session_composer",
@@ -1339,6 +1340,7 @@ async fn the_clients_own_values_pass_through_an_import_untouched() {
     carried["settings"]["appearance"] = json!("dark");
     carried["settings"]["markdown_style"] = json!("github");
     carried["settings"]["terminal_font_size"] = json!(18);
+    carried["settings"]["terminal_scroll_speed"] = json!(1.5);
     carried["settings"]["run_in_background"] = json!(true);
     carried["settings"]["show_menu_bar_icon"] = json!(false);
     carried["settings"]["session_composer"] = json!(true);
@@ -1362,6 +1364,7 @@ async fn the_clients_own_values_pass_through_an_import_untouched() {
     assert_eq!(echoed.appearance.as_deref(), Some("dark"));
     assert_eq!(echoed.markdown_style.as_deref(), Some("github"));
     assert_eq!(echoed.terminal_font_size, Some(18));
+    assert_eq!(echoed.terminal_scroll_speed, Some(1.5));
     assert_eq!(echoed.run_in_background, Some(true));
     assert_eq!(echoed.show_menu_bar_icon, Some(false));
     assert_eq!(echoed.session_composer, Some(true));
@@ -1388,12 +1391,13 @@ async fn the_clients_own_values_pass_through_an_import_untouched() {
             echoed.appearance,
             echoed.markdown_style,
             echoed.terminal_font_size,
+            echoed.terminal_scroll_speed,
             echoed.run_in_background,
             echoed.show_menu_bar_icon,
             echoed.session_composer,
             echoed.composer_send_key
         ),
-        (None, None, None, None, None, None, None)
+        (None, None, None, None, None, None, None, None)
     );
 }
 
@@ -2295,11 +2299,12 @@ async fn applying_only_appearance_carries_the_theme_keys_and_leaves_the_daemons_
 }
 
 #[tokio::test]
-async fn the_terminal_font_size_is_echoed_with_the_appearance_section_alone() {
+async fn the_terminal_keys_are_echoed_with_the_appearance_section_alone() {
     let mut document = document_with_flat_general_and_appearance_keys();
     document["settings"]["terminal_font_size"] = json!(18);
+    document["settings"]["terminal_scroll_speed"] = json!(1.5);
 
-    let (state, _dir) = app_state("import-sections-font-size-appearance");
+    let (state, _dir) = app_state("import-sections-terminal-appearance");
     let imported = apply(
         &state,
         &document,
@@ -2308,12 +2313,11 @@ async fn the_terminal_font_size_is_echoed_with_the_appearance_section_alone() {
     )
     .await
     .unwrap();
-    assert_eq!(
-        imported.settings_applied.unwrap().terminal_font_size,
-        Some(18)
-    );
+    let applied = imported.settings_applied.unwrap();
+    assert_eq!(applied.terminal_font_size, Some(18));
+    assert_eq!(applied.terminal_scroll_speed, Some(1.5));
 
-    let (state, _dir) = app_state("import-sections-font-size-general");
+    let (state, _dir) = app_state("import-sections-terminal-general");
     let imported = apply(
         &state,
         &document,
@@ -2322,7 +2326,9 @@ async fn the_terminal_font_size_is_echoed_with_the_appearance_section_alone() {
     )
     .await
     .unwrap();
-    assert_eq!(imported.settings_applied.unwrap().terminal_font_size, None);
+    let applied = imported.settings_applied.unwrap();
+    assert_eq!(applied.terminal_font_size, None);
+    assert_eq!(applied.terminal_scroll_speed, None);
 }
 
 #[tokio::test]

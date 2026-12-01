@@ -85,6 +85,10 @@ language only when the daemon holds one; every other one is in every document wh
   number, one too large for the daemon to hold (above 4294967295), or a value that is not a number is read as absent, so
   an import leaves the client's own size as it is. The importing client holds a size outside its range of 10 to 24 to
   that range.
+- **Scroll speed**, under `terminal_scroll_speed`: the terminals' scroll speed as a multiplier, `1` for 100% (see
+  `docs/product/terminal-scroll-speed.md`). A finite number that is not negative is read as it is; a negative number or
+  a value that is not a number is read as absent, so an import leaves the client's own speed as it is. The importing
+  client holds the speed to its range of 0.25 to 3, at the nearest step of 0.25.
 
 **Agent behavior**
 
@@ -178,12 +182,12 @@ holds:
 
 ## The settings a client holds
 
-The theme, the Markdown style, the conversation view font size, the sorting, the message composer and its send key, keeping running in the
+The theme, the Markdown style, the conversation view font size, the scroll speed, the sorting, the message composer and its send key, keeping running in the
 background, showing the menu bar icon and the keyboard shortcuts are each client's own, kept in that client rather than
 by the daemon. So the client adds them to the document it saves, for the sections chosen alone — for General the
 sorting, whether the message composer shows, its send key and, where it has those settings, keeping running in the background and
 showing the menu bar icon; for Appearance the theme, the Markdown
-style and the conversation view font size; for Keyboard shortcuts its changed shortcuts — and the daemon builds none of
+style, the conversation view font size and the scroll speed; for Keyboard shortcuts its changed shortcuts — and the daemon builds none of
 them and applies none of them. A document with application settings asked of the daemon by any other program therefore
 has none of them. A remote window of the desktop application has neither keeping running in the background nor showing
 the menu bar icon, which are the main window's (see "The remote window" in `docs/product/remote-daemons.md`). The

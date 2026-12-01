@@ -9,6 +9,7 @@ import { BROWSER_HOST, MAC_HOST, WINDOWS_HOST } from "../test/hosts";
 import { RESIZE_SETTLE_MS, TerminalController, type TerminalControllerHandlers } from "./TerminalController";
 import { rowsReader } from "./screenTestSupport";
 import { resetTerminalFontSize, terminalFontSize } from "./terminalFontSize";
+import { DEFAULT_TERMINAL_SCROLL_SPEED, terminalScrollSpeed } from "./terminalScrollSpeed";
 import { afterQueuedWork, fakeTimers } from "../test/clock";
 
 /** Enough of xterm for the controller: writes are parsed in a later task, in order, as xterm's are,
@@ -66,6 +67,10 @@ const { FakeTerminal } = vi.hoisted(() => {
 
     attachCustomKeyEventHandler(handler: (event: KeyboardEvent) => boolean): void {
       this.keyHandler = handler;
+    }
+    wheelHandler?: (event: WheelEvent) => boolean;
+    attachCustomWheelEventHandler(handler: (event: WheelEvent) => boolean): void {
+      this.wheelHandler = handler;
     }
     textarea?: HTMLTextAreaElement;
     element?: HTMLElement;
@@ -746,6 +751,62 @@ describe("the font size of a terminal opened later", () => {
     terminalFontSize.set(20);
     new TerminalController({ onStatusChange: () => {} }, "dark", { host: BROWSER_HOST, fontSize: 12 });
     expect(FakeTerminal.last.options.fontSize).toBe(12);
+  });
+});
+
+describe("the scroll speed", () => {
+  it("starts as the user's choice, for a terminal opened later too", () => {
+    onTestFinished(() => terminalScrollSpeed.set(DEFAULT_TERMINAL_SCROLL_SPEED));
+    expect(term.options.scrollSensitivity).toBe(1);
+    terminalScrollSpeed.set(2);
+    new TerminalController({ onStatusChange: () => {} }, "dark", { host: BROWSER_HOST });
+    expect(FakeTerminal.last.options.scrollSensitivity).toBe(2);
+  });
+
+  it("is changed on the running terminal", () => {
+    controller.setScrollSpeed(2.5);
+    expect(term.options.scrollSensitivity).toBe(2.5);
+  });
+
+  describe("of a program that takes the wheel", () => {
+    /** A trackpad swipe of `pixels` over the terminal, as it reaches the viewport, and the one-line wheel events xterm is
+     * then handed, which are the reports (or arrow keys) it sends. */
+    function swipe(pixels: number): { held: boolean; lines: number } {
+      const listening = new AbortController();
+      const original = new WheelEvent("wheel", { deltaY: pixels, deltaMode: WheelEvent.DOM_DELTA_PIXEL, bubbles: true, cancelable: true });
+      let lines = 0;
+      let letThrough = true;
+      term.element!.addEventListener(
+        "wheel",
+        (event) => {
+          if (event === original) letThrough = term.wheelHandler!(original);
+          else if ((event as WheelEvent).deltaMode === WheelEvent.DOM_DELTA_LINE) lines += 1;
+        },
+        { signal: listening.signal },
+      );
+      term.element!.querySelector(".xterm-screen")!.dispatchEvent(original);
+      listening.abort();
+      return { held: !letThrough, lines };
+    }
+
+    beforeEach(() => {
+      // jsdom lays nothing out: the screen is 24 rows of 20 pixels.
+      term.element!.querySelector(".xterm-screen")!.getBoundingClientRect = () => ({ height: 480 }) as DOMRect;
+      term.modes.mouseTrackingMode = "any";
+    });
+
+    it("is sent a line for each line the wheel moved, at the speed the terminal has", () => {
+      expect(swipe(60)).toEqual({ held: true, lines: 3 });
+      controller.setScrollSpeed(2);
+      expect(swipe(60)).toEqual({ held: true, lines: 6 });
+      controller.setScrollSpeed(0.25);
+      expect(swipe(80)).toEqual({ held: true, lines: 1 });
+    });
+
+    it("leaves the wheel to xterm once the program no longer takes it", () => {
+      term.modes.mouseTrackingMode = "none";
+      expect(swipe(60)).toEqual({ held: false, lines: 0 });
+    });
   });
 });
 

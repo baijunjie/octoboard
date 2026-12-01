@@ -15,6 +15,7 @@ import type { TermStatus } from "../TerminalController";
 import { MAX_AUTO_RECONNECT_ATTEMPTS } from "../reconnectPolicy";
 import { PAST_ANY_RETRY_MS } from "../reconnectTestSupport";
 import { resetTerminalFontSize, terminalFontSize } from "../terminalFontSize";
+import { terminalScrollSpeed } from "../terminalScrollSpeed";
 import { ShellTerminalView, type ShellTerminalViewHandle } from "./ShellTerminalView";
 import { fakeTimers } from "../../test/clock";
 
@@ -53,6 +54,11 @@ const { FakeController } = vi.hoisted(() => {
     fontSizes: number[] = [];
     setFontSize(size: number): void {
       this.fontSizes.push(size);
+    }
+    /** The speeds the view later asked the controller to scroll at. */
+    scrollSpeeds: number[] = [];
+    setScrollSpeed(speed: number): void {
+      this.scrollSpeeds.push(speed);
     }
     fit(): void {
       this.fits += 1;
@@ -381,6 +387,16 @@ it("draws a shell at the other panels' code size as it opens, and keeps it there
   mount();
   expect(FakeController.last.options.fontSize).toBe(10);
   expect(FakeController.last.fontSizes).toEqual([]);
+});
+
+it("scrolls a shell at the scroll speed chosen, as it changes, though its font size is fixed", () => {
+  onTestFinished(() => terminalScrollSpeed.set(1));
+  mount();
+  expect(FakeController.last.scrollSpeeds.at(-1)).toBe(1);
+  act(() => terminalScrollSpeed.set(2));
+  expect(FakeController.last.scrollSpeeds.at(-1)).toBe(2);
+  mount();
+  expect(FakeController.last.scrollSpeeds.at(-1)).toBe(2);
 });
 
 it("names the terminal's input in the UI language, and follows a language change", () => {

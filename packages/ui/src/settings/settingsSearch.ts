@@ -183,6 +183,7 @@ const INDEX = {
     { id: "theme", label: "settings.theme.label", description: ["settings.theme.description"] },
     { id: "markdown-style", label: "settings.markdownStyle.label", description: ["settings.markdownStyle.description"] },
     { id: "terminal-font-size", label: "settings.terminalFontSize.label", description: ["settings.terminalFontSize.description"] },
+    { id: "terminal-scroll-speed", label: "settings.terminalScrollSpeed.label", description: ["settings.terminalScrollSpeed.description"] },
   ],
   git: [
     { id: "clone-dir", label: "settings.cloneDir.label", description: ["settings.cloneDir.description.gitUrl"], group: REPOSITORY },

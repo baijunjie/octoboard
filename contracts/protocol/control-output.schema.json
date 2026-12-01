@@ -3621,6 +3621,11 @@
           "minimum": 0,
           "description": "The terminals' font size in pixels, carried like `appearance`. The importing client\nkeeps a value it knows within its own range. A fractional size reads rounded, and anything\nthat is not a non-negative number is left out rather than refusing the document."
         },
+        "terminal_scroll_speed": {
+          "type": "number",
+          "format": "double",
+          "description": "The multiplier of the terminals' wheel scroll speed, carried like `appearance`. The\nimporting client keeps a value it knows within its own range and steps. Anything that is\nnot a finite non-negative number is left out rather than refusing the document."
+        },
         "default_clone_dir": {
           "type": "string",
           "description": "The default clone directory as `~/<relative path>` under the exporting machine's home\ndirectory (also `~` for the home directory itself), otherwise the absolute path, whatever\nthe export's paths choice. An import applies it only when the user asks to, and it must be\nusable here (absolute, or starting with `~/`). Absent in a document upgraded from version\n1, which did not carry it: importing it leaves this machine's as it is."

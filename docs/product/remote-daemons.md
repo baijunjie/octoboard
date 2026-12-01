@@ -19,7 +19,7 @@ What a window remembers of its daemon — the selected console, the sidebar's vi
 pane's panels, the shell terminals' tabs — is kept per daemon, under the SSH destination for a remote one, so one window
 neither changes nor removes another's. A remote daemon's window first opens with the layout the main window has, and
 keeps its own from then on. What is the application's is shared by every window, and a change in one reaches the others
-at once: the appearance, the conversation view font size and the keyboard shortcuts. The language is the daemon's: each
+at once: the appearance, the conversation view font size, the terminals' scroll speed and the keyboard shortcuts. The language is the daemon's: each
 window shows the one its own daemon holds (see `docs/product/language.md`). Each window's size and position are
 remembered on their own (see "The window's size and position across launches" in
 `docs/product/window-size-and-position.md`).
@@ -404,8 +404,8 @@ differences:
   background and Show menu bar icon in General (see `docs/product/general-settings.md`), the Permissions section, the
   Access section, and the application's updates (below). Cleanup's Clean up before uninstalling row has no action there
   and only says where the clean-up is done (see "Which installation it speaks for" in
-  `docs/product/clean-up-before-uninstalling.md`). Appearance, the conversation view font size and the keyboard shortcuts
-  are the application's, shared with every window.
+  `docs/product/clean-up-before-uninstalling.md`). Appearance, the conversation view font size, the terminals' scroll
+  speed and the keyboard shortcuts are the application's, shared with every window.
 - **Nothing is opened on the remote machine, and nothing of this computer is offered for the daemon's files**: no File
   manager, Default application or System terminal under Open in (see `docs/product/sidebar-project-rows.md` and "A row's
   actions" in `docs/product/project-pane.md`), no File manager or Default application in the file viewer's header, which

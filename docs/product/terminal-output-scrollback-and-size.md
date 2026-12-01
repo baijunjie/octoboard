@@ -13,7 +13,8 @@ scrollback it shows, and how its size and colours are set.
   scroll region, the saved and current cursor with the attributes each draws with, the terminal modes (mouse reporting,
   focus reporting, bracketed paste, application cursor and keypad keys, insert, newline and origin modes, a hidden
   cursor, disabled line wrap), the cursor style the agent chose and the window title. Attaching covers selecting a
-  session, reconnecting and reloading the window. The terminal itself keeps 10,000 lines of scrollback. An interrupted
+  session, reconnecting and reloading the window. The terminal itself keeps 10,000 lines of scrollback; how far the
+  wheel and the trackpad scroll it, or a full-screen program in it, is in `docs/product/terminal-scroll-speed.md`. An interrupted
   session shows the saved preview described in "The saved terminal preview" in
   `docs/product/conversation-view-of-interrupted-and-archived-sessions.md`; an archived one shows its history instead.
 - **A newly attached or reconnecting terminal therefore shows the agent's exact current screen however much output it

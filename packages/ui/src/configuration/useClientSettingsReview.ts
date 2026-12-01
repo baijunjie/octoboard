@@ -10,6 +10,7 @@ import { usePlatform } from "../platform/react";
 import { useOctoboardTheme } from "../preferences/theme";
 import { sessionOrderPreference, useDaemonStore } from "../store";
 import { terminalFontSize } from "../terminal/terminalFontSize";
+import { terminalScrollSpeed } from "../terminal/terminalScrollSpeed";
 import { markdownStyle } from "../viewer/markdown/markdownStyle";
 
 /**
@@ -27,6 +28,7 @@ export function useClientSettingsReview(document: unknown) {
   const heldLanguage = useDaemonStore((s) => s.settings.interface_language);
   const markdown = markdownStyle.useValue();
   const fontSize = terminalFontSize.useValue();
+  const scrollSpeed = terminalScrollSpeed.useValue();
   const inBackground = runInBackground.useValue();
   const menuBarIconShown = showMenuBarIcon.useValue();
   const composerShown = sessionComposerEnabled.useValue();
@@ -41,10 +43,11 @@ export function useClientSettingsReview(document: unknown) {
       appearance,
       markdown_style: markdown,
       terminal_font_size: fontSize,
+      terminal_scroll_speed: scrollSpeed,
       session_composer: composerShown,
       composer_send_key: sendKey,
       ...(platformSettings.backgroundRun && { run_in_background: inBackground }),
       ...(platformSettings.menuBarIcon && { show_menu_bar_icon: menuBarIconShown }),
-    }, platform.host), ...languageSettingValues(documentLanguage(document), isLanguage(heldLanguage) ? heldLanguage : language)];
+    }, platform.host, language), ...languageSettingValues(documentLanguage(document), isLanguage(heldLanguage) ? heldLanguage : language)];
   return { platformSettings, setAppearance, sorting, values };
 }

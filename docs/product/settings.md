@@ -209,8 +209,8 @@ the desktop application. Which rows each group holds, where each is shown and wh
 
 ## Appearance
 
-How the window looks: three rows, **Theme**, **Markdown style** and **Conversation view font size**, under no group
-heading.
+How the window looks: four rows, **Theme**, **Markdown style**, **Conversation view font size** and **Scroll speed**,
+under no group heading.
 
 ### Theme
 
@@ -244,6 +244,18 @@ the on-screen keyboard does not come up. Above 768 px the field has a fixed widt
 under the name and the text, the reset button keeping its size (see "In a narrow window" above).
 
 The range, the default, what follows the size and where it is kept are in `docs/product/terminal-font-size.md`.
+
+### Scroll speed
+
+How far the wheel and the trackpad scroll the terminals, as a slider: the current speed shown as a percentage, in the
+window's language, above a track with one thumb. The slider's name is the row's, given to assistive technology rather
+than shown again beside it. There is no reset button. Every move of the thumb applies to the terminals at once. The
+row's description says that the speed applies to the conversation views and the Terminal panel's terminals, including
+programs that handle scrolling themselves, such as an agent's full-screen view. Above 768 px the slider has a fixed
+width; at 768 px and below it fills the row under the name and the text (see "In a narrow window" above).
+
+The range, the steps, the default, what the speed applies to and where it is kept are in
+`docs/product/terminal-scroll-speed.md`.
 
 ## Agent behavior
 

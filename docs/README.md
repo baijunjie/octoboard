@@ -277,6 +277,9 @@ Where to start, by question:
 - [Conversation view font size](product/terminal-font-size.md) — the conversation view's font size: the Appearance row,
   the shortcuts, how every open conversation view follows it and where it is kept (Terminal panel shells keep the code
   text size).
+- [Terminal scroll speed](product/terminal-scroll-speed.md) — the Appearance setting for wheel and trackpad scroll
+  speed in every terminal: range, default, scrollback versus programs that take the wheel (line conversion), where it
+  is kept.
 - [Shell terminals](product/shell-terminals.md) — plain shells the daemon runs for a project: ownership, title and
   closing.
 - [Opening a project terminal](product/project-terminal.md) — which system terminal Open in › System terminal opens for a

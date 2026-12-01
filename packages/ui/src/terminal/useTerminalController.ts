@@ -19,6 +19,7 @@ import { dropFilesHandler } from "./droppedFiles";
 import { programCopyHandler } from "./osc52";
 import { pasteImageHandlers } from "./pastedImage";
 import { terminalFontSize } from "./terminalFontSize";
+import { terminalScrollSpeed } from "./terminalScrollSpeed";
 import { TerminalController, type TerminalControllerOptions, type TermStatus } from "./TerminalController";
 import { useTerminalFileDrop } from "./useTerminalFileDrop";
 
@@ -82,6 +83,7 @@ export function useTerminalController({
   const { style: pathStyle } = useHostPaths();
   const { resolved: colorTheme } = useOctoboardTheme();
   const fontSize = terminalFontSize.useValue();
+  const scrollSpeed = terminalScrollSpeed.useValue();
   const dragging = useResizeDrag();
   const holdingSize = resizing || dragging;
   const resizingRef = useLatest(holdingSize);
@@ -211,4 +213,9 @@ export function useTerminalController({
   useEffect(() => {
     if (!fixedFontSize) controllerRef.current?.setFontSize(fontSize);
   }, [fontSize]);
+
+  // Every terminal scrolls at the user's scroll speed, a fixed-size view too.
+  useEffect(() => {
+    controllerRef.current?.setScrollSpeed(scrollSpeed);
+  }, [scrollSpeed]);
 }

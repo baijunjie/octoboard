@@ -13,7 +13,7 @@ import { Dialog } from "../components/dialog/Dialog";
 import { useDialogAction, useRefocusIfLost, useSubmitValidation } from "../components/dialog/dialogHooks";
 import { dialogAround } from "../components/dialog/dialogElement";
 import { isolate } from "../i18n/isolate";
-import { Message, useT } from "../i18n/react";
+import { Message, useCurrentLanguage, useT } from "../i18n/react";
 import { usePlatform } from "../platform/react";
 import { replaceOverrides, shortcutOverrides, type Overrides } from "../shortcuts/store";
 import { writeConflict } from "../errors/writeConflict";
@@ -123,6 +123,7 @@ async function whileListening<T>(subscribe: () => () => void, work: () => Promis
  */
 export function ImportConfigurationDialog({ onClose }: { onClose: () => void }): React.ReactElement {
   const t = useT();
+  const language = useCurrentLanguage();
   const { request, onImportProgress } = useDaemon();
   const providers = useProviders();
   const { style } = useHostPaths();
@@ -390,7 +391,7 @@ export function ImportConfigurationDialog({ onClose }: { onClose: () => void }):
         };
   // The result's lines of the settings only the client holds, and the language the daemon applied.
   const resultLines = stage.kind === "result"
-    ? [...clientSettingValues(t, stage.clientSettings, undefined, host), ...languageSettingValues(stage.result.settings_applied?.interface_language)]
+    ? [...clientSettingValues(t, stage.clientSettings, undefined, host, language), ...languageSettingValues(stage.result.settings_applied?.interface_language)]
     : [];
 
   return (

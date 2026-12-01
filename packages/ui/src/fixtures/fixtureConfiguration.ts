@@ -404,6 +404,7 @@ const PASSED_THROUGH = {
   appearance: "appearance",
   markdown_style: "appearance",
   terminal_font_size: "appearance",
+  terminal_scroll_speed: "appearance",
   session_order: "general",
   run_in_background: "general",
   show_menu_bar_icon: "general",

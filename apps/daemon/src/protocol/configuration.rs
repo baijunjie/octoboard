@@ -293,6 +293,16 @@ pub struct DocumentSettings {
     )]
     #[cfg_attr(test, ts(optional))]
     pub terminal_font_size: Option<u32>,
+    /// The multiplier of the terminals' wheel scroll speed, carried like `appearance`. The
+    /// importing client keeps a value it knows within its own range and steps. Anything that is
+    /// not a finite non-negative number is left out rather than refusing the document.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "lenient_scroll_speed"
+    )]
+    #[cfg_attr(test, ts(optional))]
+    pub terminal_scroll_speed: Option<f64>,
     // Git.
     /// The default clone directory as `~/<relative path>` under the exporting machine's home
     /// directory (also `~` for the home directory itself), otherwise the absolute path, whatever
@@ -356,6 +366,7 @@ impl DocumentSettings {
             interface_language,
             markdown_style,
             terminal_font_size,
+            terminal_scroll_speed,
             session_order,
             resume_sessions_on_start,
             run_in_background,
@@ -392,7 +403,10 @@ impl DocumentSettings {
                     || session_order.is_some()
             }
             SettingsSection::Appearance => {
-                appearance.is_some() || markdown_style.is_some() || terminal_font_size.is_some()
+                appearance.is_some()
+                    || markdown_style.is_some()
+                    || terminal_font_size.is_some()
+                    || terminal_scroll_speed.is_some()
             }
             SettingsSection::Git => {
                 default_clone_dir.is_some()
@@ -436,6 +450,7 @@ impl DocumentSettings {
             interface_language,
             markdown_style,
             terminal_font_size,
+            terminal_scroll_speed,
             session_order,
             resume_sessions_on_start,
             run_in_background,
@@ -463,6 +478,7 @@ impl DocumentSettings {
             interface_language: interface_language.filter(|_| general),
             markdown_style: markdown_style.filter(|_| appearance_section),
             terminal_font_size: terminal_font_size.filter(|_| appearance_section),
+            terminal_scroll_speed: terminal_scroll_speed.filter(|_| appearance_section),
             session_order: session_order.filter(|_| general),
             resume_sessions_on_start: resume_sessions_on_start.filter(|_| general),
             run_in_background: run_in_background.filter(|_| general),
@@ -1058,6 +1074,17 @@ fn lenient_pixel_size<'de, D: serde::Deserializer<'de>>(
         .map(|size| size.round() as u32))
 }
 
+/// Reads a scroll speed multiplier written by another build: a finite non-negative number is
+/// kept as it is, and a value that is no such number (negative or text) reads as absent.
+fn lenient_scroll_speed<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<f64>, D::Error> {
+    let value = serde_json::Value::deserialize(deserializer)?;
+    Ok(value
+        .as_f64()
+        .filter(|speed| speed.is_finite() && *speed >= 0.0))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1069,6 +1096,7 @@ mod tests {
             appearance: Some("dark".to_string()),
             markdown_style: Some("github".to_string()),
             terminal_font_size: Some(18),
+            terminal_scroll_speed: Some(1.5),
             session_order: Some(DocumentSessionOrder {
                 sessions: Some("recent".to_string()),
                 active_projects: None,
@@ -1135,8 +1163,7 @@ mod tests {
     }
 
     #[test]
-    fn general_carries_its_keys_and_appearance_only_the_theme_markdown_style_and_terminal_font_size(
-    ) {
+    fn general_carries_its_keys_and_appearance_only_the_theme_markdown_style_and_terminal_keys() {
         assert_eq!(
             keys_of(&full().only(&[SettingsSection::General])),
             [
@@ -1154,7 +1181,12 @@ mod tests {
         );
         assert_eq!(
             keys_of(&full().only(&[SettingsSection::Appearance])),
-            ["appearance", "markdown_style", "terminal_font_size"]
+            [
+                "appearance",
+                "markdown_style",
+                "terminal_font_size",
+                "terminal_scroll_speed"
+            ]
         );
     }
 
@@ -1298,6 +1330,14 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(font_size.carried_sections(), [SettingsSection::Appearance]);
+        let scroll_speed = DocumentSettings {
+            terminal_scroll_speed: Some(1.5),
+            ..Default::default()
+        };
+        assert_eq!(
+            scroll_speed.carried_sections(),
+            [SettingsSection::Appearance]
+        );
         assert!(DocumentSettings::default().carried_sections().is_empty());
     }
 
@@ -1366,6 +1406,40 @@ mod tests {
     fn a_missing_terminal_font_size_reads_as_absent() {
         let settings: DocumentSettings = serde_json::from_value(serde_json::json!({})).unwrap();
         assert_eq!(settings.terminal_font_size, None);
+    }
+
+    /// What a document's `terminal_scroll_speed` reads as, the rest of the document being absent.
+    fn scroll_speed_read_from(speed: serde_json::Value) -> Option<f64> {
+        serde_json::from_value::<DocumentSettings>(
+            serde_json::json!({ "terminal_scroll_speed": speed }),
+        )
+        .expect("the document still parses")
+        .terminal_scroll_speed
+    }
+
+    #[test]
+    fn a_terminal_scroll_speed_reads_as_the_number_it_is_and_is_not_clamped() {
+        assert_eq!(scroll_speed_read_from(serde_json::json!(1.5)), Some(1.5));
+        assert_eq!(scroll_speed_read_from(serde_json::json!(1)), Some(1.0));
+        assert_eq!(scroll_speed_read_from(serde_json::json!(0.25)), Some(0.25));
+        assert_eq!(scroll_speed_read_from(serde_json::json!(40)), Some(40.0));
+        assert_eq!(scroll_speed_read_from(serde_json::json!(0)), Some(0.0));
+    }
+
+    #[test]
+    fn a_terminal_scroll_speed_that_is_no_finite_non_negative_number_reads_as_absent() {
+        assert_eq!(scroll_speed_read_from(serde_json::json!(-1)), None);
+        assert_eq!(scroll_speed_read_from(serde_json::json!(-0.5)), None);
+        assert_eq!(scroll_speed_read_from(serde_json::json!("fast")), None);
+        assert_eq!(scroll_speed_read_from(serde_json::json!("1.5")), None);
+        assert_eq!(scroll_speed_read_from(serde_json::json!(null)), None);
+        assert_eq!(scroll_speed_read_from(serde_json::json!(true)), None);
+    }
+
+    #[test]
+    fn a_missing_terminal_scroll_speed_reads_as_absent() {
+        let settings: DocumentSettings = serde_json::from_value(serde_json::json!({})).unwrap();
+        assert_eq!(settings.terminal_scroll_speed, None);
     }
 
     #[test]

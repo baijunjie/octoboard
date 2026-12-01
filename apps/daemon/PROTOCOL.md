@@ -2779,6 +2779,8 @@ DocumentSettings { // every key is optional (absent or null: not carried); a sec
                    appearance?,                         // "light" | "dark" | "system", added by the client
                    markdown_style?,                     // the style's id, added by the client
                    terminal_font_size?,                 // whole pixels, added by the client
+                   terminal_scroll_speed?,              // the multiplier of the terminals' wheel scroll speed, added
+                                                        // by the client
                    // git
                    default_clone_dir?,                  // `~/<relative path>` under the exporting machine's home
                                                         // directory, otherwise the absolute path; whatever
@@ -2855,7 +2857,7 @@ DocumentAccount   { name, directory, disabled: bool }
   section is carried by a document when any of its keys is present. The sections and their keys: General
   (`interface_language`, `resume_sessions_on_start`, `run_in_background`, `show_menu_bar_icon`, `session_composer`,
   `composer_send_key`, `keep_awake`, `keep_awake_when`, `auto_close_idle_shell_terminals`, `session_order`), Appearance (`appearance`, `markdown_style`,
-  `terminal_font_size`), Git (`default_clone_dir`, `auto_pull_repositories`, `git_workflow`), Agent behavior
+  `terminal_font_size`, `terminal_scroll_speed`), Git (`default_clone_dir`, `auto_pull_repositories`, `git_workflow`), Agent behavior
   (`auto_approve_session_requests`, `auto_approve_resume_requests`, `auto_approve_account_switches`,
   `auto_approve_handoffs`, `auto_approve_scheduled_task_changes`, `ask_questions_as_choices`,
   `keep_sessions_in_own_project`), Keyboard shortcuts
@@ -2864,12 +2866,14 @@ DocumentAccount   { name, directory, disabled: bool }
   (App behavior apart from General, the appearance and Markdown style under General) is read as it is: each of its keys
   counts toward the section it belongs to now. A key the document does not carry (absent or `null`) is left as this
   machine has it; `resume_sessions_on_start` is also absent in a document of a build without the setting. The client's
-  own keys are `appearance`, `markdown_style`, `terminal_font_size`, `session_order`, `run_in_background`,
+  own keys are `appearance`, `markdown_style`, `terminal_font_size`, `terminal_scroll_speed` (the multiplier of the
+  terminals' wheel scroll speed), `session_order`, `run_in_background`,
   `show_menu_bar_icon`, `session_composer` (whether the session composer is on), `composer_send_key` (the key that sends from it) and `keyboard_shortcuts`, which the daemon never builds, stores or reads: the client adds them to
   the document it saves, for the sections chosen only, applies them itself on import, and the daemon passes them through
   (`settings_applied` carries them back as they came), except `terminal_font_size`, which it normalises: a number that
   is not negative rounds to the nearest whole pixel, and anything else (a negative number, text) reads as absent, so
-  `settings_applied` carries the rounded size or none. `session_order` is
+  `settings_applied` carries the rounded size or none, and `terminal_scroll_speed`, which it reads leniently: a finite
+  non-negative number is kept as it is, and anything else reads as absent. `session_order` is
   `{ sessions, active_projects, inactive_projects }`, each part optional and passed through unchecked; the client writes
   all three, and on import applies each part whose value it knows. The settings of the Agent accounts section travel
   with the accounts, in `accounts.agent_settings`. Consoles are ordered by creation time and a console's `projects` by
@@ -3061,13 +3065,16 @@ configuration_imported { settings_applied?: { auto_close_idle_shell_terminals?, 
                                            ask_questions_as_choices?, keep_sessions_in_own_project?, git_workflow?,
                                            default_clone_dir?,          // only when it was applied
                                            interface_language?,         // only when this build offers it
-                                           appearance?, markdown_style?, terminal_font_size?, session_order?,
+                                           appearance?, markdown_style?, terminal_font_size?, terminal_scroll_speed?,
+                                           session_order?,
                                            run_in_background?, show_menu_bar_icon?, session_composer?, composer_send_key?,
                                            keyboard_shortcuts?,
                                            keep_awake?, keep_awake_when? /* only a name this build knows */ },
                                                                     // only keys of the sections listed in `apply_settings`;
                                                                     // the client-held ones are the document's, as they came
-                                                                    // (`terminal_font_size` rounded to a whole pixel)
+                                                                    // (`terminal_font_size` rounded to a whole pixel,
+                                                                    // `terminal_scroll_speed` dropped when it is no finite
+                                                                    // non-negative number)
                          settings_error?: Failure,   // the settings asked for could not be applied
                          clone_dir_applied?,         // the default clone directory written, which stays written when
                                                      // `settings_error` is set
@@ -3242,11 +3249,12 @@ Failure           { code, params, message }             // as an `error` reply c
   `exported_path`, and the clone-dependent choices worked out there), for the review to show whichever the user picks.
 - **The language and the client's own settings.** `settings.interface_language` is applied through `update_settings`
   only when this build offers the tag (a tag it does not is skipped, the rest still apply and `settings_applied` carries
-  no `interface_language`). `appearance`, `markdown_style`, `terminal_font_size`, `session_order`, `run_in_background`,
-  `show_menu_bar_icon` and `keyboard_shortcuts` are the one kind of setting the daemon does not apply: the
+  no `interface_language`). `appearance`, `markdown_style`, `terminal_font_size`, `terminal_scroll_speed`, `session_order`,
+  `run_in_background`, `show_menu_bar_icon` and `keyboard_shortcuts` are the one kind of setting the daemon does not apply: the
   client holds them, `{}` for the shortcuts meaning every shortcut at its default (which is what a client with none
   changed writes), and the daemon echoes them in `settings_applied` when the settings were applied, as they came
-  (`terminal_font_size` rounded to a whole pixel, or dropped when it is no such number), for the client to apply to
+  (`terminal_font_size` rounded to a whole pixel, or dropped when it is no such number; `terminal_scroll_speed` dropped
+  when it is no finite non-negative number), for the client to apply to
   itself, ignoring a value it does not know or a setting its platform lacks. The language is no
   client's own: the daemon applies it, and every window follows it.
 - **The Agent accounts settings.** `accounts.agent_settings` (`auto_select_account`, `auto_switch_on_usage_limit`,

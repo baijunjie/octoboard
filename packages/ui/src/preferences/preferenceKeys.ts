@@ -28,6 +28,7 @@ export const PREFERENCE_KEYS = {
   markdownView: "octoboard.markdownView",
   markdownStyle: "octoboard.markdownStyle",
   terminalFontSize: "octoboard.terminalFontSize",
+  terminalScrollSpeed: "octoboard.terminalScrollSpeed",
   sessionComposer: "octoboard.sessionComposer",
   composerSendKey: "octoboard.composerSendKey",
   composerHeight: "octoboard.composerHeight",

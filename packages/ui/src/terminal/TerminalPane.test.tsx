@@ -27,6 +27,7 @@ import type { Language } from "../i18n/languages";
 import { MAX_AUTO_RECONNECT_ATTEMPTS, reconnectDelay } from "./reconnectPolicy";
 import { PAST_ANY_RETRY_MS } from "./reconnectTestSupport";
 import { resetTerminalFontSize, terminalFontSize } from "./terminalFontSize";
+import { terminalScrollSpeed } from "./terminalScrollSpeed";
 import type { TermStatus } from "./TerminalController";
 import { dropUploads, type DropTurn } from "./dropUploads";
 import { LOADING_LIMIT_MS, TerminalPane, type TerminalPaneHandle } from "./TerminalPane";
@@ -95,6 +96,10 @@ const { FakeController } = vi.hoisted(() => {
     fontSize: number | undefined;
     setFontSize(size: number): void {
       this.fontSize = size;
+    }
+    scrollSpeed: number | undefined;
+    setScrollSpeed(speed: number): void {
+      this.scrollSpeed = speed;
     }
     fits = 0;
     fit(): void {
@@ -324,6 +329,16 @@ it("redraws a running terminal when the font size changes, and at the chosen siz
   expect(FakeController.last.fontSize).toBe(19);
   mount();
   expect(FakeController.last.fontSize).toBe(19);
+});
+
+it("scrolls a running terminal at the scroll speed chosen, as it changes, and at the chosen speed when it opens", () => {
+  onTestFinished(() => terminalScrollSpeed.set(1));
+  mount();
+  expect(FakeController.last.scrollSpeed).toBe(1);
+  act(() => terminalScrollSpeed.set(2.5));
+  expect(FakeController.last.scrollSpeed).toBe(2.5);
+  mount();
+  expect(FakeController.last.scrollSpeed).toBe(2.5);
 });
 
 it("holds its size while a docked pane eases, then fits once", () => {

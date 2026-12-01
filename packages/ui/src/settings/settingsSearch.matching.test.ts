@@ -76,10 +76,20 @@ describe("sectionMatches", () => {
     expect(find("appearance", "operating system").ids.has("theme")).toBe(true);
   });
 
-  it("finds the terminal font size row by font, size or terminal, alone or together, and no other Appearance row by them", () => {
-    for (const query of ["font", "size", "terminal", "terminal font size", "FONT SIZE"]) {
+  it("finds the terminal font size row by font or size, alone or together, and no other Appearance row by them", () => {
+    for (const query of ["font", "size", "terminal font size", "FONT SIZE"]) {
       expect([...find("appearance", query).ids], query).toEqual(["terminal-font-size"]);
     }
+  });
+
+  it("finds the terminal scroll speed row by scroll, speed or trackpad, alone or together, and no other Appearance row by them", () => {
+    for (const query of ["scroll", "speed", "trackpad", "scroll speed", "SCROLL SPEED"]) {
+      expect([...find("appearance", query).ids], query).toEqual(["terminal-scroll-speed"]);
+    }
+  });
+
+  it("finds both terminal rows by the word terminal", () => {
+    expect([...find("appearance", "terminal").ids]).toEqual(["terminal-font-size", "terminal-scroll-speed"]);
   });
 
   it("finds every entry of a section by the section's name", () => {
@@ -338,8 +348,8 @@ describe("the Updates section in a remote daemon's window", () => {
 describe("which section each row is indexed under", () => {
   const ids = (section: SettingsSectionId) => SETTINGS_SEARCH_INDEX[section].map((entry) => entry.id);
 
-  it("lists the theme, the Markdown style and the terminal font size under Appearance, in no group, and nothing else", () => {
-    expect(ids("appearance")).toEqual(["theme", "markdown-style", "terminal-font-size"]);
+  it("lists the theme, the Markdown style, the terminal font size and the terminal scroll speed under Appearance, in no group, and nothing else", () => {
+    expect(ids("appearance")).toEqual(["theme", "markdown-style", "terminal-font-size", "terminal-scroll-speed"]);
     expect(SETTINGS_SEARCH_INDEX.appearance.every((entry) => entry.group === undefined)).toBe(true);
   });
 
@@ -369,7 +379,8 @@ describe("which section each row is indexed under", () => {
     expect([...conversation.groups]).toEqual(["settings.general.group.conversation"]);
     expect(find("general", "terminals", given).ids.has("session-composer")).toBe(false);
     expect(find("general", "terminals", given).ids.has("composer-send-key")).toBe(false);
-    expect([...find("appearance", "conversation view", given).ids]).toEqual(["terminal-font-size"]);
+    // Both terminal rows are about the conversation views.
+    expect([...find("appearance", "conversation view", given).ids]).toEqual(["terminal-font-size", "terminal-scroll-speed"]);
   });
 
   it("finds the idle terminals row from General and not from Appearance, and the theme and the Markdown style from Appearance and not from General", () => {

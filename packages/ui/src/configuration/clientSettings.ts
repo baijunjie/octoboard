@@ -1,6 +1,7 @@
 import { composerSendKey, isComposerSendKey, sessionComposerEnabled, type ComposerSendKey } from "../composer/composerSetting";
 import { sendKeyName } from "../composer/sendKeyNames";
 import type { PlainMessageKey, Translate } from "../i18n/catalog";
+import { formatPercent } from "../format/percent";
 import { isolate } from "../i18n/isolate";
 import type { ThemeChoice } from "../preferences/theme";
 import type { HostFacts } from "../platform";
@@ -10,6 +11,7 @@ import type { DocumentSessionOrder, SettingsSection } from "../protocol";
 import { ACTIVE_PROJECT_SORTS, INACTIVE_PROJECT_SORTS, SESSION_SORTS, type SessionOrder } from "../sessions/order";
 import { sessionOrderPreference } from "../store";
 import { clampTerminalFontSize, terminalFontSize } from "../terminal/terminalFontSize";
+import { clampTerminalScrollSpeed, terminalScrollSpeed } from "../terminal/terminalScrollSpeed";
 import { MARKDOWN_STYLE_NAMES, MARKDOWN_STYLES, markdownStyle, type MarkdownStyle } from "../viewer/markdown/markdownStyle";
 
 /** The application settings only this client holds, as a configuration document's `settings` carries them: the daemon
@@ -20,6 +22,7 @@ export interface ClientSettings {
   appearance?: ThemeChoice;
   markdown_style?: MarkdownStyle;
   terminal_font_size?: number;
+  terminal_scroll_speed?: number;
   run_in_background?: boolean;
   show_menu_bar_icon?: boolean;
   session_composer?: boolean;
@@ -59,7 +62,7 @@ const THEME_LABEL: Record<ThemeChoice, PlainMessageKey> = {
 
 /** The values this client adds to a document it saves, for the Settings `sections` the document carries: for General
  * the session order (all three parts), whether the message composer shows, the key that sends from it, whether it runs in the background and whether it
- * shows its menu bar icon (each of the last two only where the platform has that); for Appearance the theme, the Markdown style and the terminal font size. */
+ * shows its menu bar icon (each of the last two only where the platform has that); for Appearance the theme, the Markdown style, the terminal font size and scroll speed. */
 export function heldClientSettings(
   current: { appearance: ThemeChoice },
   platform: ClientSettingsPlatform,
@@ -78,6 +81,7 @@ export function heldClientSettings(
       appearance: current.appearance,
       markdown_style: markdownStyle.get(),
       terminal_font_size: terminalFontSize.get(),
+      terminal_scroll_speed: terminalScrollSpeed.get(),
     }),
   };
 }
@@ -90,13 +94,14 @@ export function documentClientSettings(document: unknown, platform: ClientSettin
 /** The client settings `settings` (a document's, or an import's reply) carries that this client can stand behind. */
 export function clientSettingsOf(settings: unknown, platform: ClientSettingsPlatform): ClientSettings {
   if (typeof settings !== "object" || settings === null) return {};
-  const { appearance, markdown_style, terminal_font_size, run_in_background, show_menu_bar_icon, session_composer, composer_send_key, session_order } = settings as Record<string, unknown>;
+  const { appearance, markdown_style, terminal_font_size, terminal_scroll_speed, run_in_background, show_menu_bar_icon, session_composer, composer_send_key, session_order } = settings as Record<string, unknown>;
   const order = sessionOrderOf(session_order);
   const pixelSize = pixelSizeOf(terminal_font_size);
   return {
     ...(APPEARANCES.includes(appearance as ThemeChoice) && { appearance: appearance as ThemeChoice }),
     ...(MARKDOWN_STYLES.includes(markdown_style as MarkdownStyle) && { markdown_style: markdown_style as MarkdownStyle }),
     ...(pixelSize !== undefined && { terminal_font_size: clampTerminalFontSize(pixelSize) }),
+    ...(isScrollSpeed(terminal_scroll_speed) && { terminal_scroll_speed: clampTerminalScrollSpeed(terminal_scroll_speed) }),
     ...(platform.backgroundRun && typeof run_in_background === "boolean" && { run_in_background }),
     ...(platform.menuBarIcon && typeof show_menu_bar_icon === "boolean" && { show_menu_bar_icon }),
     ...(typeof session_composer === "boolean" && { session_composer }),
@@ -113,6 +118,12 @@ const MAX_PIXEL_SIZE = 4294967295;
  * daemon cannot hold) is no size, so the review never promises a change the daemon drops. */
 function pixelSizeOf(value: unknown): number | undefined {
   return typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= MAX_PIXEL_SIZE ? Math.round(value) : undefined;
+}
+
+/** Whether a document's value is a scroll speed as the daemon reads one: a finite number that is not negative. Held to
+ * the slider's range and steps once read. */
+function isScrollSpeed(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0;
 }
 
 /** The parts of a document's `session_order` whose value this client knows. */
@@ -135,6 +146,7 @@ export function applyClientSettings(values: ClientSettings, setAppearance: (choi
   if (values.appearance !== undefined) setAppearance(values.appearance);
   if (values.markdown_style !== undefined) markdownStyle.set(values.markdown_style);
   if (values.terminal_font_size !== undefined) terminalFontSize.set(values.terminal_font_size);
+  if (values.terminal_scroll_speed !== undefined) terminalScrollSpeed.set(values.terminal_scroll_speed);
   if (values.run_in_background !== undefined) runInBackground.set(values.run_in_background);
   if (values.show_menu_bar_icon !== undefined) showMenuBarIcon.set(values.show_menu_bar_icon);
   if (values.session_composer !== undefined) sessionComposerEnabled.set(values.session_composer);
@@ -157,12 +169,14 @@ export interface ClientSettingValue {
 
 /** The client settings `wanted` carries, in the order of the settings pages, worded as their settings pages word them.
  * With `current` (this client's own values), each carries the value this client has now. `host` says how the send key is
- * named (⌘ Enter or Ctrl Enter), isolated as it stands in a sentence. */
+ * named (⌘ Enter or Ctrl Enter), isolated as it stands in a sentence; `language` is the window's, which a percentage is
+ * formatted in. */
 export function clientSettingValues(
   t: Translate,
   wanted: ClientSettings,
   current: ClientSettings | undefined,
   host: Pick<HostFacts, "modifier">,
+  language: string,
 ): ClientSettingValue[] {
   // The language a value is named in, where it is one of its own: the Markdown style names are in English, as the
   // settings pages mark them.
@@ -171,6 +185,7 @@ export function clientSettingValues(
     appearance: ["settings.theme.label", (value) => t(THEME_LABEL[value])],
     markdown_style: ["settings.markdownStyle.label", (value) => MARKDOWN_STYLE_NAMES[value], () => "en"],
     terminal_font_size: ["settings.terminalFontSize.label", (value) => t("configuration.import.value.pixels", { size: value })],
+    terminal_scroll_speed: ["settings.terminalScrollSpeed.label", (value) => formatPercent(language, value)],
     run_in_background: ["settings.background.label", onOff],
     show_menu_bar_icon: ["settings.menuBarIcon.label", onOff],
     session_composer: ["settings.composer.label", onOff],

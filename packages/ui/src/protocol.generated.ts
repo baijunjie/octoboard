@@ -1964,6 +1964,12 @@ export type DocumentSettings = {
    */
   terminal_font_size?: number,
   /**
+   * The multiplier of the terminals' wheel scroll speed, carried like `appearance`. The
+   * importing client keeps a value it knows within its own range and steps. Anything that is
+   * not a finite non-negative number is left out rather than refusing the document.
+   */
+  terminal_scroll_speed?: number,
+  /**
    * The default clone directory as `~/<relative path>` under the exporting machine's home
    * directory (also `~` for the home directory itself), otherwise the absolute path, whatever
    * the export's paths choice. An import applies it only when the user asks to, and it must be

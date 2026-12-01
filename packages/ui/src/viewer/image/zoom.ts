@@ -115,8 +115,3 @@ export function zoomKey(event: Pick<KeyboardEvent, "key" | "code" | "altKey">): 
   if (event.code === "Minus") return "out";
   return undefined;
 }
-
-/** A scale as the percentage the zoom bar shows and the announcement speaks, in `language`'s format. */
-export function formatPercent(language: string, scale: number): string {
-  return new Intl.NumberFormat(language, { style: "percent", maximumFractionDigits: 0 }).format(scale);
-}

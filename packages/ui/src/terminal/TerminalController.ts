@@ -16,6 +16,8 @@ import { LinkClickReports } from "./links/linkClickReports";
 import { watchPointerForLinks } from "./links/pointerLinks";
 import { isPlainCtrl, macEditingSequence, shiftEnterSequence } from "./terminalKeys";
 import { terminalFontSize } from "./terminalFontSize";
+import { installProgramWheel } from "./programWheel";
+import { terminalScrollSpeed } from "./terminalScrollSpeed";
 import {
   brokenUrlLinkProvider,
   cellAtPoint,
@@ -282,6 +284,8 @@ export class TerminalController {
       scrollback: SCROLLBACK_ROWS,
       fontFamily: TERMINAL_FONT_FAMILY,
       fontSize: fontSize ?? terminalFontSize.get(),
+      // The scrollback's wheel speed; what a program that takes the wheel is sent follows it too (`installProgramWheel`).
+      scrollSensitivity: terminalScrollSpeed.get(),
       theme: XTERM_THEMES[initialColorTheme],
       // The colours on screen are the agent's own, picked for whichever background its own theme
       // setting assumes, so on the other one some of them all but vanish (a dark theme's pale
@@ -444,6 +448,7 @@ export class TerminalController {
     this.container = container;
     this.term.open(container);
     exposeReadOnlyView(this.term);
+    installProgramWheel(this.term, () => this.term.options.scrollSensitivity ?? 1);
     const { signal } = this.mountListeners;
     container.addEventListener(
       "mousedown",
@@ -769,6 +774,12 @@ export class TerminalController {
     this.handlers.onLinkHover?.(undefined);
     this.fit();
     this.syncSize();
+  }
+
+  /** Scrolls the running terminal at `speed` times the base wheel speed (`terminalScrollSpeed`): its scrollback, and
+   * what a program that takes the wheel is sent. */
+  setScrollSpeed(speed: number): void {
+    this.term.options.scrollSensitivity = speed;
   }
 
   /**

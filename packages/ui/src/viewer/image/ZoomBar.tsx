@@ -4,7 +4,8 @@ import React from "react";
 import { ROW_ICON_BUTTON_CLASS } from "../../components/controls/RowControls";
 import { useCurrentLanguage, useT } from "../../i18n/react";
 import { Button } from "../../primitives";
-import { canStep, formatPercent, type ZoomBounds } from "./zoom";
+import { formatPercent } from "../../format/percent";
+import { canStep, type ZoomBounds } from "./zoom";
 
 const BAR_BUTTON_CLASS = `row-icon-control ${ROW_ICON_BUTTON_CLASS}`;
 

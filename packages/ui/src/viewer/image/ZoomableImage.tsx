@@ -9,7 +9,8 @@ import { useCurrentLanguage, useT } from "../../i18n/react";
 import { useHost } from "../../platform/react";
 import { setKeyboardModality, useFocusVisibleProps } from "../../primitives";
 import { FrameSurface } from "../FrameSurface";
-import { anchoredScroll, FIT, formatPercent, stepScale, wheelFactor, zoomBounds, zoomKey, type ImageZoom, type Size, type ZoomBounds } from "./zoom";
+import { formatPercent } from "../../format/percent";
+import { anchoredScroll, FIT, stepScale, wheelFactor, zoomBounds, zoomKey, type ImageZoom, type Size, type ZoomBounds } from "./zoom";
 import { ZoomBar } from "./ZoomBar";
 import { ZoomGroup, ZoomGroupContext } from "./zoomGroup";
 

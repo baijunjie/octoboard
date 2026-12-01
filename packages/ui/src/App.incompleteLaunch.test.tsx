@@ -24,6 +24,7 @@ vi.mock("./terminal/TerminalController", () => ({
     syncSize() {}
     setInputLabel() {}
     setFontSize() {}
+    setScrollSpeed() {}
     detach() {}
     focus() {}
   },

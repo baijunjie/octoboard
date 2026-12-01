@@ -43,6 +43,7 @@ const { FocusTerminal } = vi.hoisted(() => {
     loadAddon(): void {}
     registerLinkProvider(): void {}
     attachCustomKeyEventHandler(): void {}
+    attachCustomWheelEventHandler(): void {}
     onScroll = disposable;
     onResize = disposable;
     onWriteParsed = disposable;

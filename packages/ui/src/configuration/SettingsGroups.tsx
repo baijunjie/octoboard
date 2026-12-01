@@ -113,7 +113,7 @@ export function SettingsGroups({
         ]}
       />
     ),
-    appearance: <SettingsGroupCard choice={choices?.appearance} title={t("settings.section.appearance")} lines={clientLines("appearance", "markdown_style", "terminal_font_size")} />,
+    appearance: <SettingsGroupCard choice={choices?.appearance} title={t("settings.section.appearance")} lines={clientLines("appearance", "markdown_style", "terminal_font_size", "terminal_scroll_speed")} />,
     git: (
       <SettingsGroupCard
         choice={choices?.git}
