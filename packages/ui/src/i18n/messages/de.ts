@@ -1698,6 +1698,8 @@ export const de: Translation<"one" | "other"> = {
   "viewer.image.failed.summary": "Die Bilddatei ist möglicherweise beschädigt, zu groß oder hat ein Format, das die Ansicht nicht unterstützt.",
   "viewer.image.failed.remedy": "Repariere oder ersetze die Datei oder wähle ein anderes Bild. Öffne sie dann erneut.",
   "viewer.image.asText": "Dieses Bild kann nicht angezeigt werden. Stattdessen wird sein Text angezeigt.",
+  "viewer.image.showImage": "Bild anzeigen",
+  "viewer.image.showSource": "Quelltext anzeigen",
   "viewer.image.zoom": "Zoomen",
   "viewer.image.zoomIn": "Vergrößern",
   "viewer.image.zoomOut": "Verkleinern",

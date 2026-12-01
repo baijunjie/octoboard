@@ -1668,6 +1668,8 @@ export const id: Translation<"other"> = {
   "viewer.image.failed.summary": "File gambar mungkin rusak, terlalu besar, atau menggunakan format yang tidak didukung penampil.",
   "viewer.image.failed.remedy": "Perbaiki atau ganti file, atau pilih gambar lain, lalu buka kembali.",
   "viewer.image.asText": "Gambar ini tidak dapat ditampilkan, sehingga teksnya ditampilkan sebagai gantinya.",
+  "viewer.image.showImage": "Tampilkan gambar",
+  "viewer.image.showSource": "Tampilkan sumber",
   "viewer.image.zoom": "Zoom",
   "viewer.image.zoomIn": "Perbesar",
   "viewer.image.zoomOut": "Perkecil",

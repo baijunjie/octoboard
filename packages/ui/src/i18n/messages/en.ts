@@ -1899,6 +1899,8 @@ export const en = {
   "viewer.image.failed.summary": "The image file may be damaged, too large or in a format the viewer does not support.",
   "viewer.image.failed.remedy": "Repair or replace the file, or choose another image, then open it again.",
   "viewer.image.asText": "This image cannot be displayed, so its text is shown instead.",
+  "viewer.image.showImage": "Show image",
+  "viewer.image.showSource": "Show source",
   "viewer.image.zoom": "Zoom",
   "viewer.image.zoomIn": "Zoom in",
   "viewer.image.zoomOut": "Zoom out",

@@ -1668,6 +1668,8 @@ export const fr: Translation<"one" | "many" | "other"> = {
   "viewer.image.failed.summary": "Le fichier image est peut-être endommagé, trop volumineux ou dans un format non pris en charge par la visionneuse.",
   "viewer.image.failed.remedy": "Réparez ou remplacez le fichier, ou choisissez une autre image, puis ouvrez-le de nouveau.",
   "viewer.image.asText": "Cette image ne peut pas être affichée. Son texte est donc affiché à la place.",
+  "viewer.image.showImage": "Afficher l’image",
+  "viewer.image.showSource": "Afficher le code source",
   "viewer.image.zoom": "Zoom",
   "viewer.image.zoomIn": "Zoom avant",
   "viewer.image.zoomOut": "Zoom arrière",

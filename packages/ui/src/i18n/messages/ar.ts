@@ -1668,6 +1668,8 @@ export const ar: Translation<"zero" | "one" | "two" | "few" | "many" | "other"> 
   "viewer.image.failed.summary": "قد يكون ملف الصورة تالفاً أو كبيراً جداً أو بتنسيق لا يدعمه العارض.",
   "viewer.image.failed.remedy": "أصلح الملف أو استبدله، أو اختر صورة أخرى، ثم افتحه مجدداً.",
   "viewer.image.asText": "لا يمكن عرض هذه الصورة، لذا يُعرض نصها بدلاً منها.",
+  "viewer.image.showImage": "إظهار الصورة",
+  "viewer.image.showSource": "إظهار المصدر",
   "viewer.image.zoom": "التكبير والتصغير",
   "viewer.image.zoomIn": "تكبير",
   "viewer.image.zoomOut": "تصغير",

@@ -1667,6 +1667,8 @@ export const pt: Translation<"one" | "many" | "other"> = {
   "viewer.image.failed.summary": "O arquivo de imagem pode estar danificado, ser grande demais ou estar em um formato incompatível com o visualizador.",
   "viewer.image.failed.remedy": "Repare ou substitua o arquivo, ou escolha outra imagem, e abra-o novamente.",
   "viewer.image.asText": "Não é possível exibir esta imagem, portanto seu texto é mostrado.",
+  "viewer.image.showImage": "Mostrar imagem",
+  "viewer.image.showSource": "Mostrar código-fonte",
   "viewer.image.zoom": "Zoom",
   "viewer.image.zoomIn": "Ampliar",
   "viewer.image.zoomOut": "Reduzir",

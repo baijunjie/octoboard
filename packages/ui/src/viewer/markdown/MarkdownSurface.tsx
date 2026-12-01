@@ -1,4 +1,4 @@
-import React, { Suspense, useCallback, useState } from "react";
+import React, { Suspense, useCallback } from "react";
 
 import { trackSuspenseFallback } from "../../components/hooks/lazyReadiness";
 import { useRenderLatest } from "../../components/hooks/useLatest";
@@ -15,10 +15,11 @@ import type { LineRange } from "../code/lineMarks";
 import { FIND_REGION } from "../find/findDom";
 import { FencedCode } from "./FencedCode";
 import { FrameSurface } from "../FrameSurface";
-import { markdownView, MarkdownViewToggle, type MarkdownView } from "./markdownView";
+import { markdownView, MarkdownViewToggle } from "./markdownView";
 import { useMarkdownLocation } from "./markdownLocation";
 import { copyDocument, isSelectAll, selectDocument } from "../selectAll";
 import { FileNotice } from "../notices";
+import { useViewChoice } from "../useViewChoice";
 import { ViewerEditMenu } from "../ViewerEditMenu";
 import { LoadingOverlay } from "../viewerStates";
 
@@ -51,20 +52,11 @@ export function MarkdownSurface({
   /** Ranges of `line`'s text the source marks. */
   marks?: readonly LineRange[];
 }): React.ReactElement {
-  const preferred = markdownView.useValue();
-  const askedFor = `${resetKey}\0${line}`;
-  const [chosen, setChosen] = useState<{ askedFor: string; view: MarkdownView }>();
-  const view = chosen?.askedFor === askedFor ? chosen.view : line !== undefined ? "source" : preferred;
+  const [view, choose] = useViewChoice(markdownView, resetKey, line, "source");
   if (textPlan(text) === "plain") return <CodeSurface resetKey={resetKey} name={name} text={text} theme={theme} line={line} marks={marks} />;
   return (
     <>
-      <MarkdownViewToggle
-        view={view}
-        onViewChange={(next) => {
-          setChosen({ askedFor, view: next });
-          markdownView.set(next);
-        }}
-      />
+      <MarkdownViewToggle view={view} onViewChange={choose} />
       {view === "source" ? (
         <CodeSurface resetKey={resetKey} name={name} text={text} theme={theme} line={line} marks={marks} />
       ) : (

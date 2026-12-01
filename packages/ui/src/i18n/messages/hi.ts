@@ -1667,6 +1667,8 @@ export const hi: Translation<"one" | "other"> = {
   "viewer.image.failed.summary": "तस्वीर की फ़ाइल खराब, बहुत बड़ी या ऐसे फ़ॉर्मैट में हो सकती है जिसे व्यूअर सपोर्ट नहीं करता।",
   "viewer.image.failed.remedy": "फ़ाइल ठीक करें या बदलें, या दूसरी तस्वीर चुनें, फिर दोबारा खोलें।",
   "viewer.image.asText": "यह तस्वीर नहीं दिखाई जा सकती, इसलिए इसकी जगह इसका टेक्स्ट दिखाया गया है।",
+  "viewer.image.showImage": "तस्वीर दिखाएँ",
+  "viewer.image.showSource": "सोर्स दिखाएँ",
   "viewer.image.zoom": "ज़ूम",
   "viewer.image.zoomIn": "ज़ूम इन करें",
   "viewer.image.zoomOut": "ज़ूम आउट करें",

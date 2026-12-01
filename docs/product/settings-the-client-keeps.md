@@ -24,6 +24,8 @@ Outside Settings:
 - the file viewer's wrap choice and its unified-or-split choice for a diff (see "Wrapping long lines" in
   `docs/product/file-viewer.md` and "What it shows" in `docs/product/project-pane-git-change-viewer.md`);
 - the document-or-source choice for a Markdown file (see `docs/product/markdown-documents.md`);
+- the image-or-source choice for an SVG, kept apart from the Markdown one (see "An SVG as an image or as its source" in
+  `docs/product/file-viewer.md`);
 - the project focus mode's switch that lists all of a project's sessions together (see "A project's focus mode" in
   `docs/product/focus-mode.md`).
 

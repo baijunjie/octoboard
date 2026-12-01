@@ -1737,6 +1737,8 @@ export const tr: Translation<"one" | "other"> = {
   "viewer.image.failed.summary": "Görüntü dosyası hasarlı, çok büyük veya görüntüleyicinin desteklemediği bir biçimde olabilir.",
   "viewer.image.failed.remedy": "Dosyayı onarın veya değiştirin ya da başka bir görüntü seçip yeniden açın.",
   "viewer.image.asText": "Bu görüntü görüntülenemediğinden yerine metni gösteriliyor.",
+  "viewer.image.showImage": "Görüntüyü göster",
+  "viewer.image.showSource": "Kaynağı göster",
   "viewer.image.zoom": "Yakınlaştırma",
   "viewer.image.zoomIn": "Yakınlaştır",
   "viewer.image.zoomOut": "Uzaklaştır",

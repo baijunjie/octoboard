@@ -1716,6 +1716,8 @@ export const ko: Translation<"other"> = {
   "viewer.image.failed.summary": "이미지 파일이 손상되었거나, 너무 크거나, 뷰어에서 지원하지 않는 형식일 수 있습니다.",
   "viewer.image.failed.remedy": "파일을 복구 또는 교체하거나 다른 이미지를 선택한 후 다시 열어 주세요.",
   "viewer.image.asText": "이 이미지를 표시할 수 없어 대신 텍스트를 표시합니다.",
+  "viewer.image.showImage": "이미지 표시",
+  "viewer.image.showSource": "소스 표시",
   "viewer.image.zoom": "확대/축소",
   "viewer.image.zoomIn": "확대",
   "viewer.image.zoomOut": "축소",

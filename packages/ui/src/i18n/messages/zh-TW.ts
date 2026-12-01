@@ -1716,6 +1716,8 @@ export const zhTW: Translation<"other"> = {
   "viewer.image.failed.summary": "圖片檔案可能已損壞、過大，或格式不受檢視器支援。",
   "viewer.image.failed.remedy": "請修復或替換此檔案，或選擇其他圖片後重新開啟。",
   "viewer.image.asText": "無法顯示此影像，改為顯示其文字。",
+  "viewer.image.showImage": "顯示圖片",
+  "viewer.image.showSource": "顯示原始碼",
   "viewer.image.zoom": "縮放",
   "viewer.image.zoomIn": "放大",
   "viewer.image.zoomOut": "縮小",

@@ -1668,6 +1668,8 @@ export const ru: Translation<"one" | "few" | "many" | "other"> = {
   "viewer.image.failed.summary": "Файл изображения может быть повреждён, слишком велик или иметь неподдерживаемый просмотрщиком формат.",
   "viewer.image.failed.remedy": "Исправьте или замените файл либо выберите другое изображение, затем откройте снова.",
   "viewer.image.asText": "Изображение нельзя отобразить, поэтому вместо него показан его текст.",
+  "viewer.image.showImage": "Показать изображение",
+  "viewer.image.showSource": "Показать исходный текст",
   "viewer.image.zoom": "Масштаб",
   "viewer.image.zoomIn": "Увеличить",
   "viewer.image.zoomOut": "Уменьшить",

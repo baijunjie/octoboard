@@ -77,12 +77,12 @@ export function FileViewer({
   const language = useCurrentLanguage();
   // The user's last choice, kept across files and restarts (`diffLayout`).
   const layout = diffLayout.useValue();
-  const [markdownViewSlot, setMarkdownViewSlot] = useState<HTMLElement | null>(null);
+  const [sourceViewSlot, setSourceViewSlot] = useState<HTMLElement | null>(null);
   const [layoutSlot, setLayoutSlot] = useState<HTMLElement | null>(null);
   const { claimWrap, claimed: wrapClaimed } = useWrapClaims();
   const controls = useMemo(
-    () => ({ markdownView: markdownViewSlot, layout: layoutSlot, claimWrap }),
-    [markdownViewSlot, layoutSlot, claimWrap],
+    () => ({ sourceView: sourceViewSlot, layout: layoutSlot, claimWrap }),
+    [sourceViewSlot, layoutSlot, claimWrap],
   );
   // A file a path link names is shown by the path as the daemon's host spells it, not a project-relative wire path.
   const hostPaths = useHostPathsOrEmpty();
@@ -255,13 +255,16 @@ export function FileViewer({
             <div data-viewer-last-details="" className={`min-w-0 flex-auto pb-1.5 ${renamedFrom !== undefined ? "pt-1" : "pt-1.5"}`}>
               {renamedFrom !== undefined ? <RenamedFrom path={renamedFrom} /> : fileSummary}
             </div>
-            {/* Slots preserve their order as the Markdown, diff layout and wrapping choices mount. */}
+            {/* Slots preserve their order as the diff layout and source (Markdown or SVG) choices mount. The
+                group is aligned to the trailing edge, so the source choice comes after the find and wrap
+                toggles that its source view brings: they appear on its leading side, and it stays under the
+                pointer from one press to the next. */}
             <RowIconGroup className="ms-auto -mt-0.5 h-8">
               {find.toggle && <FindToggle {...find.toggle} />}
               <CopyPathButton text={shownPath} />
-              <div ref={setMarkdownViewSlot} className="contents" />
               <div ref={setLayoutSlot} className="contents" />
               {wrapClaimed && <WrapToggleHost />}
+              <div ref={setSourceViewSlot} className="contents" />
               {(subject.host || subject.linkHost) && <HostPathButtons host={subject.host} linkHost={subject.linkHost} launchable={launchable} download={download} openDefault={openDefault} />}
             </RowIconGroup>
           </div>

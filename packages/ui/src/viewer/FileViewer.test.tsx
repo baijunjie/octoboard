@@ -1160,6 +1160,46 @@ it("offers File manager and Default application last in the controls, on a subje
   ]);
 });
 
+// The source choice (a Markdown file's document or source, an SVG's image or source) sits after the wrap choice, and the
+// find and wrap choices its source view brings stand on its leading side, so pressing it does not move it: its place
+// counted from the trailing end of the header's controls is the same in both views.
+const SOURCE_CHOICE_HOST = { project: "p", worktree: "w", path: "x" };
+const SVG_TEXT = "<svg xmlns='http://www.w3.org/2000/svg'/>";
+it.each([
+  ["a Markdown file", "docs/README.md", { kind: "text", text: "# Title\ntext", size: 12 } as const, "Show source", "Show document"],
+  ["an SVG file", "art/logo.svg", { kind: "image", mediaType: "image/svg+xml", url: `data:image/svg+xml,${encodeURIComponent(SVG_TEXT)}`, size: SVG_TEXT.length, text: SVG_TEXT } as const, "Show source", "Show image"],
+])("keeps the source choice of %s in the same place from the trailing end of the controls in both views, after the wrap choice", async (_, path, body, toSource, toDefault) => {
+  show({ key: path, path, host: { ...SOURCE_CHOICE_HOST, path }, content: { state: "file", body } });
+  await settleLazyImport();
+  const controls = () => [...dialog()!.querySelector("[data-viewer-last-details]")!.nextElementSibling!.querySelectorAll("button")].map((b) => b.getAttribute("aria-label")!);
+  const order = ["Find in file", "Copy path", "Show split diff", "Show unified diff", "Wrap lines", "Do not wrap lines", toSource, toDefault, "Open in file manager", "Open in default application"];
+  const fromEnd = (labels: string[], label: string) => labels.length - 1 - labels.indexOf(label);
+  const inOrder = (labels: string[]) => labels.map((label) => order.indexOf(label));
+
+  // The default view of both files is not the source: Markdown's document, the SVG's image.
+  const first = controls();
+  expect(first).toContain(toSource);
+  expect(inOrder(first)).toEqual([...inOrder(first)].sort((a, b) => a - b));
+  expect(first.indexOf("Copy path")).toBeLessThan(first.indexOf(toSource));
+  const placed = fromEnd(first, toSource);
+
+  act(() => button(toSource).click());
+  await settleLazyImport();
+  const second = controls();
+  expect(second).toContain(toDefault);
+  expect(inOrder(second)).toEqual([...inOrder(second)].sort((a, b) => a - b));
+  // Source brings the find and wrap choices, on the leading side of the choice.
+  expect(wrapToggles()).toHaveLength(1);
+  expect(second.indexOf("Find in file")).toBeGreaterThanOrEqual(0);
+  expect(second.indexOf("Wrap lines")).toBeLessThan(second.indexOf(toDefault));
+  expect(second.indexOf("Find in file")).toBeLessThan(second.indexOf(toDefault));
+  expect(fromEnd(second, toDefault)).toBe(placed);
+
+  act(() => button(toDefault).click());
+  await settleLazyImport();
+  expect(fromEnd(controls(), toSource)).toBe(placed);
+});
+
 it("sends no worktree for a file of the project's own directory, and offers the buttons for nothing without a host path", async () => {
   const request = vi.fn(async () => ({ type: "ack", id: null }) as never);
   show(textFile("a.ts", "x", { project: "p", path: "a.ts" }), undefined, { request });

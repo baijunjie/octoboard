@@ -38,10 +38,13 @@ The header has three parts, one under the other:
   **controls**, which hold the end of the details' last row, bottom-aligned with it. They move to a row of their own
   directly above the content, at its trailing side, only when that last row does not fit beside them; there is no
   fixed width at which they wrap. Their fixed order is **Find in file** (see
-  `docs/product/finding-in-the-file-viewer.md`), then **Copy path**, then the document-or-source choice for a Markdown
-  file (see `docs/product/markdown-documents.md`), then the diff's unified-or-split choice, then the wrap choice (see
-  "Wrapping long lines" below), then **File manager** and **Default application** — in a remote window of the desktop
-  application, **Download and open** alone. The size shows as a tag of its own, drawn as the title's neutral stage tag
+  `docs/product/finding-in-the-file-viewer.md`), then **Copy path**, then the diff's unified-or-split choice, then the
+  wrap choice (see "Wrapping long lines" below), then the **source choice** — the document-or-source choice for a
+  Markdown file (see `docs/product/markdown-documents.md`) or the image-or-source choice for an SVG (see "An SVG as an
+  image or as its source" below) — then **File manager** and **Default application** — in a remote window of the
+  desktop application, **Download and open** alone. The source choice comes after Find in file and the wrap choice,
+  which its source view brings and its other view does not, so they appear before it and pressing it leaves it under
+  the pointer. The size shows as a tag of its own, drawn as the title's neutral stage tag
   is, where the size is known; a rename's origin reads as a sentence naming the path. A file outside the project,
   which only a terminal's path link opens, shows its full path on the daemon's machine — under the
   home folder written from `~` on a Linux or macOS machine — and Copy path copies it as shown.
@@ -49,8 +52,8 @@ The header has three parts, one under the other:
   notice (see "Notices and stand-ins" below); they belong to the path's own item, and the path's fade cuts only the
   path, never them. They come before the controls in the keyboard's order.
 
-At most two of the three view choices are ever offered at once, since the document-or-source choice belongs to a whole
-Markdown file's body and the unified-or-split choice to a two-sided diff, and a Markdown diff keeps its source view
+At most two of the three view choices are ever offered at once, since the source choice belongs to a whole Markdown
+file's or SVG's body and the unified-or-split choice to a two-sided diff, and a diff of either keeps its source view
 alone. So the header never holds more than Find in file, Copy path, two view choices, and File manager and Default
 application or, in a remote window, Download and open, and the order on screen is also the order the keyboard moves
 through them.
@@ -63,12 +66,12 @@ on a row.
 
 **Each of the three view choices is a single icon button**: its icon shows the view on screen, pressing it switches to
 the other view, and its name — the tooltip and what assistive technology announces — says what pressing will do, so it
-alternates between "Show document" and "Show source", between "Show split diff" and "Show unified diff", and between
-"Wrap lines" and "Don't wrap lines". **Find in file**, offered only while the viewer shows text to search, is a
-fourth view control and follows the same convention: its icon is a magnifier, crossed out while the find bar is open,
-its name alternates between "Find in file" and "Close find", and it also tells assistive technology whether the bar is
-expanded. Nothing about the state is said in colour; the whole convention is in "Two-state icon toggles" in
-`docs/product/labels-and-tooltips.md`.
+alternates between "Show document" and "Show source" for a Markdown file, between "Show image" and "Show source" for an
+SVG, between "Show split diff" and "Show unified diff", and between "Wrap lines" and "Do not wrap lines". **Find in
+file**, offered only while the viewer shows text to search, is a fourth view control and follows the same convention:
+its icon is a magnifier, crossed out while the find bar is open, its name alternates between "Find in file" and "Close
+find", and it also tells assistive technology whether the bar is expanded. Nothing about the state is said in colour;
+the whole convention is in "Two-state icon toggles" in `docs/product/labels-and-tooltips.md`.
 
 **File manager and Default application** are the two actions of a file row's Open in submenu, on the same live file
 and with the same effect (see "A row's actions" in `docs/product/project-pane.md`): File manager opens the folder
@@ -114,8 +117,9 @@ one's do not, or when one subject has the subtitle row and the next has none.
 - **Images** — PNG, JPEG, GIF, WebP, BMP, ICO and SVG; AVIF on macOS 13 and later — open scaled down to fit and
   never above their actual size, on a checkerboard that shows their transparent areas, and can be zoomed and panned
   (see "Zooming an image" below). An image is only displayed: an SVG's scripts
-  never run and nothing it refers to is fetched. An image that cannot be decoded is an error in its place (see "Notices
-  and stand-ins" below); an SVG that cannot be decoded is shown as its text instead, with a failure notice saying so.
+  never run and nothing it refers to is fetched. An SVG shown as a whole file has its source a choice away (see "An SVG as
+  an image or as its source" below). An image that cannot be decoded is an error in its place (see "Notices and
+  stand-ins" below); an SVG that cannot be decoded is shown as its text instead, with a failure notice saying so.
 - **A large image** — one larger than the 4 MiB a read delivers and at most **32 MiB** — is read in parts and shown
   exactly as a smaller image is, with the same header, when it is a file the viewer opens as a file: from Files, from
   the terminal, or from a result of Find in files, read live from the project, a worktree or anywhere else on the
@@ -231,13 +235,35 @@ screen" in `docs/product/error-alerts.md`), its own text kept apart as raw text.
 A Markdown file opens as a rendered document — what it shows, how it looks and reads, its links, images, diagrams and
 formulas — as described in `docs/product/markdown-documents.md`.
 
+## An SVG as an image or as its source
+
+An SVG shown as a whole file opens as its **image**, and the header's source choice (see "The header" above) switches
+between the image and its **source**. Its icon shows the view on screen — a picture while the image is shown, a code
+glyph while the source is — and source is its pressed state. The source is the code view every other text file gets,
+so Find in file (see `docs/product/finding-in-the-file-viewer.md`) and the wrap choice (see "Wrapping long lines"
+below) are offered on it, and not on the image.
+
+- **Where it is offered**: an SVG opened for itself — from Files, from the terminal or from a result of Find in files —
+  and, in the Git mode, the version inside the project of a rename across the project's boundary, which is shown whole
+  as such a file is (see "What it shows" in `docs/product/project-pane-git-change-viewer.md`). Nowhere else an SVG
+  appears offers it: not a side of a comparison, a diff, the file behind a path in conflict or the preview in Find in
+  files.
+- **The image is the default.** The choice is remembered, like the other view choices: it holds for the next SVG, and
+  after the application restarts. It is kept apart from the Markdown file's document-or-source choice, so choosing one
+  never changes the other. It is kept by the client for itself, and in the desktop application by each window (see
+  `docs/product/settings-the-client-keeps.md`).
+- **An SVG opened at a line** opens in its source, at that line (see "Opening at a line" below).
+- **An SVG whose image cannot be decoded** is shown as its text, with the failure notice saying so (see "What it
+  shows" above), and offers no choice, its text being all there is to show. Opened at a line, the text is shown at that
+  line, marked as any file opened at a line is.
+
 ## Wrapping long lines
 
-The **wrap control**, the last of the header's three view choices, chooses whether lines too long for the viewer's
-width are broken onto the next line; its name alternates between "Wrap lines" and "Don't wrap lines". **Nothing wraps
+The **wrap control**, one of the header's three view choices, chooses whether lines too long for the viewer's
+width are broken onto the next line; its name alternates between "Wrap lines" and "Do not wrap lines". **Nothing wraps
 until it is turned on** in what the viewer shows as source text — prose as much as code. It is one choice for all of it,
-files and changes alike: code, a file shown as plain text, a Markdown file's source, a diff, a plain patch, and the
-file behind a path in conflict. The choice is remembered, like the unified-or-split choice: it holds for the next file
+files and changes alike: code, a file shown as plain text, a Markdown file's source, an SVG's source, a diff, a plain
+patch, and the file behind a path in conflict. The choice is remembered, like the unified-or-split choice: it holds for the next file
 and the next change, and after the application restarts. It is kept by the client for itself, and in the desktop
 application by each window (see `docs/product/settings-the-client-keeps.md`).
 
@@ -463,10 +489,11 @@ line (see "Opening a result" in `docs/product/finding-in-files.md`).
   marked match into view where it is out of view, as on a long line, leaving some of the text before it showing.
 - A Markdown file opens in its source, at the line, whatever the remembered document-or-source choice says, until the
   user chooses a view for that file; that choice is then remembered as usual (see `docs/product/markdown-documents.md`).
-  The same file opened at another line opens in its source again.
+  The same file opened at another line opens in its source again. An SVG does the same with its image-or-source choice
+  (see "An SVG as an image or as its source" above).
 - The line is brought into view once for each file and line: redrawing the code — a change of appearance or of the
-  wrap choice — does not scroll back to it. A line the file does not have leaves the file at its top. An image ignores
-  the line.
+  wrap choice — does not scroll back to it. A line the file does not have leaves the file at its top. An image other
+  than an SVG ignores the line.
 - **Marked matches** look like the find bar's current match (see "The matches" in
   `docs/product/finding-in-the-file-viewer.md`), and the find bar's own highlights are drawn over them. They stay while
   the file is shown at that line, redrawing the code included, and go when another file or line is shown.

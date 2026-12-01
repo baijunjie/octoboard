@@ -18,7 +18,7 @@ export const markdownView = createPersistedPreference<MarkdownView>(
 );
 
 /** The choice between a Markdown file's source and its rendered document, moved into the header's
- * Markdown view slot (`ControlsSlot`). It is drawn by whatever draws the file, so it exists only
+ * source view slot (`ControlsSlot`). It is drawn by whatever draws the file, so it exists only
  * while a Markdown file is on screen in a form that has both views. Source is the pressed state. */
 export function MarkdownViewToggle({
   view,
@@ -31,7 +31,7 @@ export function MarkdownViewToggle({
   const source = view === "source";
   return (
     <SlotToggle
-      slot="markdownView"
+      slot="sourceView"
       label={t(source ? "viewer.markdown.document" : "viewer.markdown.source")}
       isSelected={source}
       onChange={(selected) => onViewChange(selected ? "source" : "document")}

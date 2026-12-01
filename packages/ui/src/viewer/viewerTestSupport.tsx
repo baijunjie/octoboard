@@ -10,6 +10,8 @@ import type { Daemon } from "../store";
 import { TestHost } from "../test/TestHost";
 import { testDaemon } from "../test/testDaemon";
 import { BROWSER_HOST } from "../test/hosts";
+import { ControlsSlot } from "./controlsSlot";
+import { NoticeSlotBoxes, NoticeSlotsProvider } from "./notices";
 
 const NO_NOTIFICATIONS = { notice: () => {}, error: () => {} };
 
@@ -36,6 +38,23 @@ export function ViewerHost({
   // would be missed otherwise) and is replaced when `notifications.error` changes.
   React.useLayoutEffect(() => forwardAlerts(notifications.error), [notifications.error]);
   return <TestHost daemon={daemon} platform={{ kind: "browser", host: BROWSER_HOST, clipboard, links }}>{children}</TestHost>;
+}
+
+/** The places the viewer's header gives what a body draws into it, for a test that mounts a body without a
+ * `FileViewer`: a `role=dialog` holding the source view slot (an element marked `data-source-view-slot`) and the
+ * notice slots. */
+export function HeaderSlots({ children }: { children: React.ReactNode }): React.ReactElement {
+  const [sourceView, setSourceView] = React.useState<HTMLElement | null>(null);
+  const controls = React.useMemo(() => ({ sourceView, layout: null, claimWrap: () => () => {} }), [sourceView]);
+  return (
+    <div role="dialog">
+      <NoticeSlotsProvider>
+        <div data-source-view-slot="" ref={setSourceView} />
+        <NoticeSlotBoxes />
+        <ControlsSlot value={controls}>{children}</ControlsSlot>
+      </NoticeSlotsProvider>
+    </div>
+  );
 }
 
 /** The accessible names of the status marks under `root`, in document order: a popover mark is a

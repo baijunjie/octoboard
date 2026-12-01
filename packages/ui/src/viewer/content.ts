@@ -29,7 +29,7 @@ export type ViewerBody =
     mediaType: string;
     url: string;
     size: number;
-    /** An SVG's own text, shown as code when the image cannot be decoded. */
+    /** An SVG's own text: its source view, and what is shown when the image cannot be decoded. */
     text?: string;
   }
   | { kind: "binary"; size: number }

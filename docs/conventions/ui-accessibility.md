@@ -185,8 +185,9 @@ interaction conventions are `docs/conventions/ui-standard.md`; what each view do
 - **The content panel holds exactly one `main`** (`ContentMain`); a view that is a region rather than the main content
   is a named `<section>`.
 - **A control that shows or hides a region carries `aria-expanded`**, plus `aria-controls` for a floating panel (a
-  right-pane toggle only while its panel is in the document). A button whose name and icon swap with its state names
-  the action and carries no `aria-pressed` or `aria-expanded`. A hand-built list or tree marks its selected row
+  right-pane toggle only while its panel is in the document). A plain button whose name and icon swap with its state
+  (the zoom bar's fit button) names the action and carries no `aria-pressed` or `aria-expanded`; a two-state view
+  toggle follows "Not by colour alone" instead. A hand-built list or tree marks its selected row
   `aria-current`; HeroUI's `Tabs` and `ListBox` mark theirs and get none on top.
 - **An operation that reports how far it has got shows HeroUI's `ProgressBar`, named by what is in progress**, the
   count as its value text ("3 of 9"); while it cannot count yet it is indeterminate, with `aria-describedby` on the text

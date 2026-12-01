@@ -1,11 +1,12 @@
 # Markdown documents in the file viewer
 
 A Markdown file — one whose name ends in `.md` or `.markdown`, in any case — opens as a **rendered document**, and the
-first of the header's view choices switches between the document and the source. The source is the code view every
-other text file gets. The choice is remembered, like the unified-or-split and wrap choices: it holds for the next
-Markdown file, and after the application restarts. It is kept by the client for itself, and in the desktop application
-by each window (see `docs/product/settings-the-client-keeps.md`). A file opened at a line opens in its source instead (see "Opened from
-the terminal" in `docs/product/file-viewer.md`).
+header's source choice (see "The header" in `docs/product/file-viewer.md`) switches between the document and the source.
+The source is the code view every other text file gets. The choice is remembered, like the unified-or-split and wrap
+choices: it holds for the next Markdown file, and after the application restarts. It is kept by the client for itself,
+and in the desktop application by each window (see `docs/product/settings-the-client-keeps.md`), apart from an SVG's
+image-or-source choice (see "An SVG as an image or as its source" in `docs/product/file-viewer.md`). A file opened at a
+line opens in its source instead (see "Opening at a line" in `docs/product/file-viewer.md`).
 
 **What the document shows.** Headings, paragraphs, lists — GFM task lists among them, whose boxes show the state the
 text records and cannot be ticked — quotes, horizontal rules, tables, inline code, links, images, diagrams, formulas,

@@ -236,6 +236,7 @@ const CLIENT_SETTINGS = [
   setting("the terminal scroll speed", PREFERENCE_KEYS.terminalScrollSpeed, async () => (await import("../terminal/terminalScrollSpeed")).terminalScrollSpeed, 2.5, "2.5"),
   setting("the Markdown style", PREFERENCE_KEYS.markdownStyle, async () => (await import("../viewer/markdown/markdownStyle")).markdownStyle, "github", "github"),
   setting("the Markdown view", PREFERENCE_KEYS.markdownView, async () => (await import("../viewer/markdown/markdownView")).markdownView, "source", "source"),
+  setting("the SVG view", PREFERENCE_KEYS.svgView, async () => (await import("../viewer/image/svgView")).svgView, "source", "source"),
   setting("the diff layout", PREFERENCE_KEYS.diffLayout, async () => (await import("../viewer/code/diffLayout")).diffLayout, "split", "split"),
   setting("the word wrap", PREFERENCE_KEYS.wordWrap, async () => (await import("../viewer/code/wordWrap")).wordWrap, true, "true"),
   setting("the composer switch", PREFERENCE_KEYS.sessionComposer, async () => (await import("../composer/composerSetting")).sessionComposerEnabled, true, "true"),

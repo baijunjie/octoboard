@@ -5,17 +5,19 @@ import { useT } from "../i18n/react";
 import { CodeSurface } from "./code/CodeSurface";
 import type { LineRange } from "./code/lineMarks";
 import { isMarkdownName, type ViewerBody } from "./content";
+import { SvgSurface } from "./image/SvgSurface";
+import { SvgTextFallback } from "./image/SvgTextFallback";
 import { ZoomableImage } from "./image/ZoomableImage";
 import { MarkdownSurface } from "./markdown/MarkdownSurface";
-import { FileNotice } from "./notices";
 import { StandInActionContext } from "./standInAction";
 import { Unsupported } from "./viewerStates";
 
-/** One file body, whichever kind it is. A Markdown file's text is offered as a document when
- * `asDocument` says so: a whole file shown alone, not a side of a comparison or a conflict body, whose
- * markers are what it is looked at for. `liveFile` says the body is a file on the daemon's disk the viewer shows as a
- * subject of its own: where it cannot be displayed, or is too large, its stand-in offers what the viewer provides to
- * open it elsewhere (`StandInActionContext`). */
+/** One file body, whichever kind it is. A Markdown file's text is offered as a document, and an SVG's
+ * source as a view beside its image, when `asDocument` says so: a whole file shown alone, not a side of
+ * a comparison or a conflict body, whose markers are what it is looked at for. `liveFile` says the body
+ * is a file on the daemon's disk the viewer shows as a subject of its own: where it cannot be displayed,
+ * or is too large, its stand-in offers what the viewer provides to open it elsewhere
+ * (`StandInActionContext`). */
 export function BodyView({
   resetKey,
   name,
@@ -44,6 +46,9 @@ export function BodyView({
       if (asDocument && isMarkdownName(name)) return <MarkdownSurface resetKey={resetKey} name={name} text={body.text} theme={theme} line={line} marks={marks} />;
       return <CodeSurface resetKey={resetKey} name={name} text={body.text} theme={theme} line={line} marks={marks} />;
     case "image":
+      if (asDocument && body.text !== undefined) {
+        return <SvgSurface key={resetKey} resetKey={resetKey} name={name} url={body.url} text={body.text} theme={theme} line={line} marks={marks} />;
+      }
       return <ImageView key={resetKey} name={name} body={body} theme={theme} />;
     case "binary":
       return <Unsupported message={t("viewer.binary")} sizes={[body.size]} action={action} name={name} />;
@@ -69,12 +74,7 @@ function ImageView({
   const [failed, setFailed] = useState(false);
   if (failed) {
     return body.text !== undefined ? (
-      <>
-        {/* The image fails only once it has been fetched and decoded, long after the dialog was
-            drawn, so the fall back to its text, like the mark it brings, is spoken as well as shown. */}
-        <FileNotice tone="failed" sentence={t("viewer.image.asText")} speak />
-        <CodeSurface resetKey={body.url} name={name} text={body.text} theme={theme} />
-      </>
+      <SvgTextFallback source={<CodeSurface resetKey={body.url} name={name} text={body.text} theme={theme} />} />
     ) : (
       <PaneFailure announce title={t("viewer.image.failed")} summary={t("viewer.image.failed.summary")} remedy={t("viewer.image.failed.remedy")} />
     );

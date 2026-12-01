@@ -12,13 +12,13 @@ so the bar opens again with them.
 
 ## What is searched
 
-A file's code, highlighted or shown as plain text, a Markdown file's source, a rendered Markdown document together with
-the code of its fenced blocks (see `docs/product/markdown-documents.md`), a change's diff in either layout, and a plain
-patch. The rest of what the viewer draws — the header, the notices, a diagram's drawing — is not searched, nor are a
-diff's collapsed lines until they are expanded (see "Expanding the collapsed lines" in
+A file's code, highlighted or shown as plain text, a Markdown file's source, an SVG's source, a rendered Markdown
+document together with the code of its fenced blocks (see `docs/product/markdown-documents.md`), a change's diff in
+either layout, and a plain patch. The rest of what the viewer draws — the header, the notices, a diagram's drawing — is
+not searched, nor are a diff's collapsed lines until they are expanded (see "Expanding the collapsed lines" in
 `docs/product/project-pane-git-change-viewer.md`). In highlighted code and in a drawn diff a match lies within one line,
-and in a rendered document within one block — a paragraph, a heading, a list item, a table cell — never running from
-one into the next.
+and in a rendered document within one block — a paragraph, a heading, a list item, a table cell — never running from one
+into the next.
 
 An image shown as an image, a binary file, a stand-in and an error have nothing to search (see "Notices and stand-ins"
 in `docs/product/file-viewer.md`): there the header offers no Find in file and ⌘F does not open the bar.

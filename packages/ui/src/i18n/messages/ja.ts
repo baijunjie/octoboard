@@ -1715,6 +1715,8 @@ export const ja: Translation<"other"> = {
   "viewer.image.failed.summary": "画像ファイルが破損している、大きすぎる、またはビューアが対応しない形式である可能性があります。",
   "viewer.image.failed.remedy": "ファイルを修復または置き換えるか、別の画像を選択してから開き直してください。",
   "viewer.image.asText": "この画像を表示できないため、代わりにテキストを表示しています。",
+  "viewer.image.showImage": "画像を表示",
+  "viewer.image.showSource": "ソースを表示",
   "viewer.image.zoom": "ズーム",
   "viewer.image.zoomIn": "拡大",
   "viewer.image.zoomOut": "縮小",

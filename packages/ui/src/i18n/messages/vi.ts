@@ -1667,6 +1667,8 @@ export const vi: Translation<"other"> = {
   "viewer.image.failed.summary": "Tệp ảnh có thể bị hỏng, quá lớn hoặc dùng định dạng trình xem không hỗ trợ.",
   "viewer.image.failed.remedy": "Sửa hoặc thay tệp, hoặc chọn ảnh khác rồi mở lại.",
   "viewer.image.asText": "Không thể hiển thị ảnh này nên văn bản của ảnh được hiển thị thay thế.",
+  "viewer.image.showImage": "Hiển thị ảnh",
+  "viewer.image.showSource": "Hiển thị mã nguồn",
   "viewer.image.zoom": "Thu phóng",
   "viewer.image.zoomIn": "Phóng to",
   "viewer.image.zoomOut": "Thu nhỏ",

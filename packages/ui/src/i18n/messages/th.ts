@@ -1714,6 +1714,8 @@ export const th: Translation<"other"> = {
   "viewer.image.failed.summary": "ไฟล์ภาพอาจเสียหาย ใหญ่เกินไป หรือเป็นรูปแบบที่ตัวดูไม่รองรับ",
   "viewer.image.failed.remedy": "ซ่อมหรือแทนที่ไฟล์ หรือเลือกภาพอื่น แล้วเปิดอีกครั้ง",
   "viewer.image.asText": "แสดงภาพนี้ไม่ได้ จึงแสดงข้อความแทน",
+  "viewer.image.showImage": "แสดงภาพ",
+  "viewer.image.showSource": "แสดงต้นฉบับ",
   "viewer.image.zoom": "ซูม",
   "viewer.image.zoomIn": "ซูมเข้า",
   "viewer.image.zoomOut": "ซูมออก",

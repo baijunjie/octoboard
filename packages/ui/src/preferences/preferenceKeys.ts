@@ -29,6 +29,7 @@ export const PREFERENCE_KEYS = {
   wordWrap: "octoboard.wordWrap",
   contentSearchSplit: "octoboard.contentSearchSplit",
   markdownView: "octoboard.markdownView",
+  svgView: "octoboard.svgView",
   markdownStyle: "octoboard.markdownStyle",
   terminalFontSize: "octoboard.terminalFontSize",
   terminalScrollSpeed: "octoboard.terminalScrollSpeed",

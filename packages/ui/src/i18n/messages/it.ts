@@ -1668,6 +1668,8 @@ export const it: Translation<"one" | "many" | "other"> = {
   "viewer.image.failed.summary": "Il file immagine potrebbe essere danneggiato, troppo grande o in un formato non supportato dal visualizzatore.",
   "viewer.image.failed.remedy": "Ripara o sostituisci il file oppure scegli un’altra immagine, quindi aprilo di nuovo.",
   "viewer.image.asText": "Questa immagine non può essere visualizzata. Viene mostrato il suo testo.",
+  "viewer.image.showImage": "Mostra immagine",
+  "viewer.image.showSource": "Mostra sorgente",
   "viewer.image.zoom": "Zoom",
   "viewer.image.zoomIn": "Ingrandisci",
   "viewer.image.zoomOut": "Riduci",

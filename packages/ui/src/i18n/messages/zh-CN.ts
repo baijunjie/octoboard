@@ -1761,6 +1761,8 @@ export const zhCN: Translation<"other"> = {
   "viewer.image.failed.summary": "图片文件可能已损坏、过大，或格式不受查看器支持。",
   "viewer.image.failed.remedy": "请修复或替换该文件，或选择其他图片后重新打开。",
   "viewer.image.asText": "无法显示此图像，改为显示其文本。",
+  "viewer.image.showImage": "显示图片",
+  "viewer.image.showSource": "显示源码",
   "viewer.image.zoom": "缩放",
   "viewer.image.zoomIn": "放大",
   "viewer.image.zoomOut": "缩小",
