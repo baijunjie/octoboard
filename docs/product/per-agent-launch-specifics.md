@@ -231,6 +231,16 @@ The launch conditions that are visible:
   the same override (see "How a Codex account is read" in `docs/product/account-mcp-servers-and-connectors.md`), and so does
   signing the account in to or out of a server from Octoboard (see "Signing an account in to and out of an MCP server"
   in the same doc).
+- `HERDR_ENV=1`, the marker of the Herdr terminal multiplexer, is set in Codex's environment, so that what Codex copies
+  itself — a mouse selection (copy on select), `/copy` or its copy shortcut — is written to the terminal as OSC 52 as
+  well as to the clipboard of the machine Codex runs on, and Octoboard's terminal puts it on the clipboard of the
+  machine the window runs on, whichever machine the daemon runs on (see "Text a program copies" in
+  `docs/product/terminal-copy-paste-and-selection.md`). Without it, Codex outside SSH or tmux copies only to the
+  clipboard of its own machine. The variable reaches the commands Codex's model runs, like the rest of its environment,
+  so a program among them that looks for Herdr finds it: Herdr itself refuses to start inside a Codex session, taking it
+  for a nested Herdr (reported upstream in openai/codex#53208, not verified by Octoboard). A Claude Code MCP server
+  that asks for another value of it is not passed (see "Claude compatibility for Codex" in
+  `docs/product/compatibility-between-agents.md`).
 
 The user's `shell_environment_policy` is left as it is. Codex's default excludes are off unless the user sets
 `ignore_default_excludes = false`; where they apply, Codex removes every variable whose name holds `KEY`, `SECRET` or

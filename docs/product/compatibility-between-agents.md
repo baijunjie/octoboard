@@ -61,8 +61,8 @@ servers are not passed. A server is also left out when:
 - an `env` entry names a variable that steers Codex itself — `CODEX_*`, `OPENAI_*`, `RUST_LOG`, `RUST_BACKTRACE`,
   `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY` and `NO_PROXY` in either letter case, `SSL_CERT_FILE`, `SSL_CERT_DIR`,
   `NODE_OPTIONS`, `DYLD_*`, `LD_*` — at a value other than the one the launch already gives it;
-- an `env` entry would give a variable a value other than the one the user's shell, the launch or a server passed
-  before it gives it.
+- an `env` entry would give a variable a value other than the one the user's shell, the launch (`HERDR_ENV=1`, for one;
+  see "Codex" in `docs/product/per-agent-launch-specifics.md`) or a server passed before it gives it.
 
 **What reaches Codex's command line.** A stdio server's `command`, `args` and `cwd`, with their variables expanded, and
 an HTTP server's `url` are on Codex's own argv, which other users of the machine can list; `command` and `args` become

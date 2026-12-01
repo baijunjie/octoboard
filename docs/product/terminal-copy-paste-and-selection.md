@@ -83,10 +83,10 @@ terminal, and only the first three rules below apply to it (see "Text from elsew
 ## Selecting with the mouse
 
 A drag selects terminal text, except while the running program has mouse reporting on: then a plain drag goes to the
-program, which may highlight and copy the text itself (Claude Code's fullscreen view does), but makes no selection of
-the terminal's own. **Option-drag on macOS, and Shift-drag on other platforms, selects even under mouse reporting.** On
-macOS an Option-drag therefore always makes an ordinary selection, never a column (block) one; on other platforms an
-Alt-drag on a screen without mouse reporting selects a column.
+program, which may highlight and copy the text itself (Claude Code's fullscreen view and Codex do), but makes no
+selection of the terminal's own. **Option-drag on macOS, and Shift-drag on other platforms, selects even under mouse
+reporting.** On macOS an Option-drag therefore always makes an ordinary selection, never a column (block) one; on other
+platforms an Alt-drag on a screen without mouse reporting selects a column.
 
 Moving the pointer away to right-click keeps a selection made under mouse reporting: while the terminal holds a
 selection, pointer motion with no button held is not reported to a program that follows all motion, since the report (in
@@ -105,8 +105,13 @@ the main and the alternate screen.
 ## Text a program copies
 
 A program running in the terminal can put text on the clipboard with the OSC 52 escape sequence, as Claude Code does
-with the text selected in its fullscreen view. Whichever selection the request names, the text goes to the one system
-clipboard. Only writes are honoured:
+with the text selected in its fullscreen view, and Codex with whatever it copies itself: a mouse selection (it copies on
+select), `/copy` and its copy shortcut. Whichever selection the request names, the text goes to the one system
+clipboard, that of the machine the window runs on, so a program's copy reaches it when the session's daemon runs on
+another machine too. Codex sends its copies this way because of a variable its launch sets (see "Codex" in
+`docs/product/per-agent-launch-specifics.md`) and also puts them on the clipboard of the machine it runs on; a Codex in
+the plain launch (see "The plain launch" in `docs/product/launching-without-octoboards-additions.md`) copies only to the
+latter, so on a daemon on another machine its copy does not reach the window's clipboard. Only writes are honoured:
 
 - a request to read the clipboard is never answered, and a request to clear it is ignored;
 - a request in output written before the session was attached is ignored: whatever opens each attach (the first paint

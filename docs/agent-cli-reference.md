@@ -1107,6 +1107,23 @@ whose default excludes (names matching `*KEY*`, `*SECRET*`, `*TOKEN*`) are off u
 is set, in the user's or the project's `.codex/config.toml`; with them on, a variable so named is dropped on its own,
 `GIT_CONFIG_KEY_<n>` included while its `GIT_CONFIG_COUNT` stays, which fails every git ("missing config key").
 
+### Where Codex's copies go
+
+Measured on 0.167.1, macOS, in a PTY with a simulated mouse drag (copy on select, on by default in a terminal Codex
+does not recognise). Codex copies a selection, `/copy` and its copy shortcut to the native clipboard of the machine it
+runs on ("Copied 290 chars to host clipboard"), and writes the copy to its terminal as OSC 52 as well
+(`ESC ] 52 ; c ; <base64> BEL`) only when its environment holds `SSH_TTY` or `SSH_CONNECTION`, `TMUX` or `TMUX_PANE`,
+or `HERDR_ENV=1` (the Herdr multiplexer's marker); otherwise it writes OSC 52 only when the native copy fails. Without
+one of them the copy of a Codex running on another machine never reaches the clipboard of the machine its terminal is
+shown on. Octoboard therefore launches Codex with `HERDR_ENV=1`: in Codex's source at `rust-v0.167.1` the marker is read
+only by the copy, and on its main branch it selects `ClipboardCopyMode::Osc52`, which still copies natively too. The
+SSH variables were not used, since in the same source they also make Codex prefer device-code sign-in, refuse
+right-click text paste and stop linking local images. The marker reaches the commands Codex's model runs, like the rest
+of its environment (see "Codex copies its whole environment into files" above), so a program among them that looks for
+Herdr finds it; Herdr itself then refuses to start there ("nested herdr is disabled by default", reported in
+openai/codex#53208, not measured here). That issue asks Codex for a setting that copies through the terminal without
+such a marker (`[tui] clipboard = "osc52"` or `CODEX_CLIPBOARD=osc52`), which would replace it.
+
 ### A job a command starts in the background ends with the command
 
 Measured on 0.167, macOS. A plain `nohup … &` from a command the model runs is gone once that command finishes; a job

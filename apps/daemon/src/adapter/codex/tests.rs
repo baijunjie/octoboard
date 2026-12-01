@@ -668,6 +668,7 @@ fn claude_compatibility_skips_servers_that_set_what_the_launch_or_codex_owns() {
             "octo": server("OCTOBOARD_X", "1"),
             "log": server("RUST_LOG", "trace"),
             "proxy": server("https_proxy", "http://p"),
+            "herdr": server("HERDR_ENV", "0"),
             "ordinary": server("MY_KEY", "v")
         }})
         .to_string(),
@@ -686,7 +687,7 @@ fn claude_compatibility_skips_servers_that_set_what_the_launch_or_codex_owns() {
     spec.compatibility_sources = claude_sources();
     let plan = CodexProvider.plan(&spec).unwrap();
     let all = overrides(&plan.args);
-    for skipped in ["home", "gitcfg", "octo", "log", "proxy"] {
+    for skipped in ["home", "gitcfg", "octo", "log", "proxy", "herdr"] {
         let prefix = format!("mcp_servers.{skipped}.");
         assert!(!all.iter().any(|o| o.starts_with(&prefix)), "{skipped}");
     }
@@ -699,6 +700,13 @@ fn claude_compatibility_skips_servers_that_set_what_the_launch_or_codex_owns() {
         1
     );
     assert!(plan.env.contains(&("MY_KEY".to_string(), "v".to_string())));
+    // The launch's own marker stands, with no server's other value beside it.
+    let herdr: Vec<_> = plan
+        .env
+        .iter()
+        .filter(|(name, _)| name == "HERDR_ENV")
+        .collect();
+    assert_eq!(herdr, [&("HERDR_ENV".to_string(), "1".to_string())]);
 }
 
 /// A server the project's `.codex/config.toml` defines, in the working directory or up to the
@@ -1181,22 +1189,53 @@ fn the_approval_setting_is_read_from_the_pinned_codex_home() {
 }
 
 #[test]
-fn a_pinned_codex_home_is_exported_and_an_unpinned_launch_adds_nothing() {
+fn a_pinned_codex_home_is_exported_and_an_unpinned_launch_adds_no_export() {
     let mut fixture = spec_fixture();
-    assert!(CodexProvider
-        .plan(&fixture.spec())
-        .expect("plan")
-        .env
-        .is_empty());
+    let unpinned = CodexProvider.plan(&fixture.spec()).expect("plan");
+    assert!(!unpinned.env.iter().any(|(name, _)| name == "CODEX_HOME"));
 
     let dir = fixture.scratch.join("codex-alt");
     std::fs::create_dir_all(&dir).expect("config dir");
     fixture.config_dir = Some(dir.clone());
     let plan = CodexProvider.plan(&fixture.spec()).expect("plan");
+    let homes: Vec<_> = plan
+        .env
+        .iter()
+        .filter(|(name, _)| name == "CODEX_HOME")
+        .collect();
     assert_eq!(
-        plan.env,
-        vec![("CODEX_HOME".to_string(), dir.to_string_lossy().into_owned())]
+        homes,
+        [&("CODEX_HOME".to_string(), dir.to_string_lossy().into_owned())]
     );
+}
+
+/// Codex writes what it copies to the terminal as OSC 52 only inside SSH, tmux or Herdr, which
+/// Octoboard's terminal turns into a copy to the window's clipboard: the enhanced plan, and the
+/// reduced one that runs Codex's terminal without the private server after the hooks were
+/// refused, carry Herdr's marker, pinned or not. The bare plan sets none of the adapter's variables.
+#[test]
+fn every_enhanced_or_reduced_plan_carries_the_marker_that_makes_codex_copy_through_the_terminal() {
+    let marker = ("HERDR_ENV".to_string(), "1".to_string());
+    let mut fixture = spec_fixture();
+    let dir = fixture.scratch.join("codex-alt");
+    std::fs::create_dir_all(&dir).expect("config dir");
+    for pinned in [false, true] {
+        fixture.config_dir = pinned.then(|| dir.clone());
+        let spec = fixture.spec();
+        let enhanced = CodexProvider.plan(&spec).expect("plan");
+        let reduced = CodexProvider
+            .reduced_plan(&spec, &unknown_option())
+            .expect("a reduced plan");
+        assert!(reduced.private_server.is_none(), "pinned {pinned}");
+        for (kind, plan) in [("enhanced", enhanced), ("reduced", reduced)] {
+            let marked: Vec<_> = plan
+                .env
+                .iter()
+                .filter(|(name, _)| name == "HERDR_ENV")
+                .collect();
+            assert_eq!(marked, [&marker], "{kind}, pinned {pinned}");
+        }
+    }
 }
 
 #[test]

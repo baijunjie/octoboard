@@ -573,8 +573,8 @@ fn planned(spec: &LaunchSpec<'_>, left_out: Option<&LeftOut>) -> anyhow::Result<
     // may belong to an agent session it was started from.
     let home = super::account_dir(AgentId::CODEX, pinned, spec.shell_env);
     let config = read_config(&home);
-    // Set only for a pinned directory; otherwise the shell snapshot's own value, if any,
-    // stands.
+    // `CODEX_HOME` is set only for a pinned directory; otherwise the shell snapshot's own value,
+    // if any, stands.
     let mut env = pinned
         .map(|dir| {
             let (var, value) = codex::LAYOUT
@@ -583,6 +583,13 @@ fn planned(spec: &LaunchSpec<'_>, left_out: Option<&LeftOut>) -> anyhow::Result<
             vec![(var.to_string(), value.to_string_lossy().into_owned())]
         })
         .unwrap_or_default();
+    // Codex copies a selection or `/copy` to the clipboard of the machine it runs on, and sends it
+    // to the terminal as OSC 52 too only inside SSH, tmux or Herdr (0.167.1, measured), so the copy
+    // of a session on another machine's daemon would never reach the window's clipboard, where
+    // Octoboard's terminal puts an OSC 52 copy. Herdr's marker has no other use in Codex's source at
+    // rust-v0.167.1, whereas the SSH variables there also change its sign-in and pasting. Set ahead
+    // of the MCP servers below, which must not ask for another value of it.
+    env.push((HERDR_MARKER.0.to_string(), HERDR_MARKER.1.to_string()));
     // The compatibility source's MCP servers (Claude Code's), for the session's working
     // directory. A server of the same name in the account's own `config.toml` or the project's
     // `.codex/config.toml` stays as it is, and an unreadable one leaves nothing to compare
@@ -763,6 +770,10 @@ fn resolves_approvals_itself(mode: Option<PermissionMode>, config: &ConfigFile) 
 
 /// The configuration override that turns Codex's memories off for one launch.
 const MEMORIES_OFF: &str = "features.memories=false";
+
+/// The variable the Herdr terminal multiplexer sets, by which Codex also sends what it copies to
+/// the terminal as OSC 52.
+const HERDR_MARKER: (&str, &str) = ("HERDR_ENV", "1");
 
 /// The terminal title items every launch is given, in the order Codex's default title draws them.
 /// `thread-title` is left out: until a thread is named it falls back to the thread id.
