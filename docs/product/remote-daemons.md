@@ -394,10 +394,10 @@ A remote window is opened once its daemon is connected, never before, and is use
 differences:
 
 - **Its title** is the daemon's name followed by the application's name. **Its top bar** shows the daemon's name in a
-  chip at the bar's start, before the breadcrumb, with a server glyph, read by assistive technology as the daemon on
-  that name; the chip keeps its width while the breadcrumb beside it is cut short, and a name too long for it fades,
-  with the whole name in a tooltip (see "The top bar" in `docs/product/window-layout.md`). The chip is there on the
-  screens shown before the daemon's state has arrived too.
+  green chip with a server glyph, read by assistive technology as the daemon on that name, in the bar's start after the
+  sidebar toggle; where it sits, and when a name too long for its room fades with the whole name in a tooltip, is in
+  "The top bar" in `docs/product/window-layout.md`. The chip is there on the screens shown before the daemon's state has
+  arrived too, with no fixed maximum width there either.
 - **Settings are the remote daemon's.** Every setting the daemon keeps is that daemon's, the language included, so the
   window shows, and its Settings change, the language the remote daemon holds (see "The language the daemon holds" in
   `docs/product/language.md`). What is the application's own is not offered there: Launch at login, Keep running in the

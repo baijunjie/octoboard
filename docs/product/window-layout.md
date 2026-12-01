@@ -257,10 +257,14 @@ It runs, left to right:
   remote devices", and on the Scheduled tasks page "Show scheduled tasks" / "Hide scheduled tasks"), there only while
   there is a sidebar — so not while the window shows the welcome screen (see `docs/product/welcome-screen.md`).
 - **In a remote window** (see `docs/product/remote-daemons.md`), the **remote daemon's name**, in a chip with a server
-  glyph, on a fill of its own that it always shows, and set apart from the breadcrumb, since it names the machine rather than a
-  level of the path. Assistive technology reads it as the daemon on that name. It keeps its width while the breadcrumb
-  beside it fades first; a name too long for the chip's own width fades too, runs as a marquee while the pointer rests
-  on it, and shows whole in a tooltip. The main window has no chip.
+  glyph: a green bordered badge in both themes, set apart from the breadcrumb, since it names the machine rather than a
+  level of the path. Assistive technology reads it as the daemon on that name. It is in the bar's start, after the
+  sidebar toggle, and the chip has no fixed maximum width. While the sidebar is docked and shown, the chip sits at the
+  end of the start, against the sidebar's edge, and shows the whole name while the room left there allows; only a name
+  too long for that room fades, runs as a marquee while the pointer rests on it, and shows whole in a tooltip. While
+  the docked column eases open or closed, the chip keeps its whole width and moves with the start's end. While the
+  sidebar is hidden or floats, or there is no sidebar, the chip follows the buttons directly and always shows the whole
+  name, never cut short; the breadcrumb after it moves over to make room. The main window has no chip.
 - The selected session's **breadcrumb** — *console › project › session title* for a project session, *console ›
   session title* for a console session, which belongs to no project — followed by the session's status icon. The
   session title follows "Displayed names" in `docs/product/session-titles.md`. Nothing in the bar reports the
@@ -269,9 +273,10 @@ It runs, left to right:
   starts where the conversation view's area does, over the sidebar's inner edge, and follows that edge while the sidebar is
   resized and while the docked column eases open or closed (see "Hiding the sidebar" in `docs/product/pane-docking.md`).
   The start of the bar never becomes narrower than the buttons there — in the macOS application, that includes the clear
-  space kept for the window buttons. Once the column no longer reaches past that start, the breadcrumb stays beside the
-  sidebar toggle, which is also where it sits while the sidebar is hidden. While the sidebar floats it starts right
-  after the sidebar toggle as well. Its end mirrors this: while the right pane is docked, the breadcrumb's space ends
+  space kept for the window buttons — nor, in a remote window, than the buttons and the daemon's chip wherever the chip
+  keeps its whole width (above). Once the column no longer reaches past that start, the breadcrumb stays beside the
+  sidebar toggle (in a remote window, beside the chip), which is also where it sits while the sidebar is hidden. While
+  the sidebar floats it starts right after the sidebar toggle (or the chip) as well. Its end mirrors this: while the right pane is docked, the breadcrumb's space ends
   where the right pane does, rather than running on over it, and follows the pane's edge while it is resized. The end of
   the bar never becomes narrower than the toggles there, so once the pane no longer reaches past them, and while the
   right pane is not docked — not shown, or a floating group or a mobile panel — the breadcrumb's space runs on to the

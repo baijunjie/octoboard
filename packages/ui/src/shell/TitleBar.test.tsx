@@ -63,6 +63,17 @@ function mount(props: Partial<React.ComponentProps<typeof TitleBar>>, platform: 
   return { container, render };
 }
 
+function mountBare() {
+  const container = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(container);
+  act(() => root.render(<PlatformProvider value={{ kind: "browser", host: BROWSER_HOST }}><BareTitleBar /></PlatformProvider>));
+  onTestFinished(() => {
+    act(() => root.unmount());
+    container.remove();
+  });
+  return { container };
+}
+
 it("has a toggle per panel kind and none of its own for the pane, labelled with what it does and carrying its expanded state", () => {
   const onPress = vi.fn();
   const { container } = mount({ panelToggles: [toggle(true, onPress)] });
@@ -291,15 +302,55 @@ it("names the daemon in a window opened on a daemon elsewhere, for the eye and f
   expect(withoutIsolates(container.querySelector(".sr-only")!.textContent)).toBe("Daemon on Build box");
   expect(container.querySelector("[aria-hidden=true] [dir=auto]")!.textContent).toBe("Build box");
 
-  const bare = document.body.appendChild(document.createElement("div"));
-  const root = createRoot(bare);
-  act(() => root.render(<PlatformProvider value={{ kind: "browser", host: BROWSER_HOST }}><BareTitleBar /></PlatformProvider>));
-  onTestFinished(() => {
-    act(() => root.unmount());
-    bare.remove();
-  });
+  const { container: bare } = mountBare();
   expect(bare.textContent).toContain("Build box");
   expect(withoutIsolates(bare.querySelector(".sr-only")!.textContent)).toBe("Daemon on Build box");
+});
+
+it.each([
+  { hasSidebar: true, last: "sidebar toggle" },
+  { hasSidebar: false, last: "forward button" },
+])("puts the daemon name in the start segment after its last button ($last), not in the breadcrumb area", ({ hasSidebar }) => {
+  inRemoteWindow();
+  const { container } = mount({ hasSidebar, viewTrail: ["Settings"] });
+  const start = container.querySelector(".title-bar-start")!;
+  const chip = start.querySelector(".sr-only")!.parentElement!;
+  expect(withoutIsolates(chip.textContent)).toContain("Build box");
+  // Nothing follows the chip's wrapper in the segment's row: the chip is at its end.
+  expect(chip.parentElement!.nextElementSibling).toBeNull();
+  const buttons = Array.from(start.querySelectorAll("button"));
+  expect(buttons).toHaveLength(hasSidebar ? 3 : 2);
+  for (const button of buttons) {
+    expect(button.compareDocumentPosition(chip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  }
+  // The breadcrumb area holds its trail alone: the only name of the daemon in the bar is the one in the start segment.
+  const middle = start.nextElementSibling!;
+  expect(middle.textContent).toContain("Settings");
+  expect(middle.textContent).not.toContain("Build box");
+  expect(middle.querySelector(".sr-only")).toBeNull();
+  expect(container.querySelectorAll(".sr-only")).toHaveLength(1);
+});
+
+// Proxy for "may shrink to the sidebar's width": the chip's wrapper has a zero width (`w-0`), so the chip stays out of the
+// segment's min-content. Without it the wrapper keeps the chip's whole width.
+it.each([
+  { state: "over a settled docked sidebar", sidebarSpan: 280, sidebarEasing: false, shrinks: true },
+  { state: "while the column eases", sidebarSpan: 280, sidebarEasing: true, shrinks: false },
+  { state: "with no docked sidebar", sidebarSpan: 0, sidebarEasing: false, shrinks: false },
+])("lets the daemon name shrink to the room only $state: $shrinks", ({ sidebarSpan, sidebarEasing, shrinks }) => {
+  inRemoteWindow();
+  const { container } = mount({ sidebarSpan, sidebarEasing });
+  const wrapper = container.querySelector(".title-bar-start .sr-only")!.parentElement!.parentElement!;
+  expect(wrapper.classList.contains("w-0")).toBe(shrinks);
+});
+
+it("puts no fixed cap on the width of the daemon name, in the bar or in the bare one", () => {
+  inRemoteWindow();
+  const { container } = mount({});
+  const chips = [container.querySelector(".title-bar-start .sr-only")!.parentElement!, mountBare().container.querySelector(".sr-only")!.parentElement!];
+  for (const chip of chips) {
+    expect(chip.outerHTML).not.toMatch(/\bmax-w-/);
+  }
 });
 
 it("names no daemon in the local daemon's window", () => {

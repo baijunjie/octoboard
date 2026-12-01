@@ -213,9 +213,9 @@ The helper for each need is in `docs/structure/ui.md`, "Shared entry points"; th
 - **Every CSS rule written or generated keeps a tag, class or id in its rightmost compound** (`:where()` around
   ancestors or as a suffix, never `.prose :where(pre)`); WebKit tries rules without one against every element. Load
   `@tailwindcss/typography` only through `packages/ui/typography.mjs`.
-- **On the macOS translucent window chrome (top bar, rail) put only an icon, an avatar or the breadcrumb's one line**;
-  anything else goes in the opaque content panel, since the material's colour shifts with what is behind the window. A
-  glyph or tint placed there is measured against the material's colours in the comment on the window's surfaces in
-  `packages/ui/src/styles/surfaces.css`.
+- **On the macOS translucent window chrome (top bar, rail) put only an icon, an avatar, the breadcrumb's one line or a
+  remote window's daemon chip**; anything else goes in the opaque content panel, since the material's colour shifts with
+  what is behind the window. A glyph or tint placed there is measured against the material's colours in the comment on
+  the window's surfaces in `packages/ui/src/styles/surfaces.css`.
 - **A border that identifies a control or shows a selected state stays when HeroUI's look is kept:** it is not
   decorative, and keeps its 3:1 colour.

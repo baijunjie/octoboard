@@ -67,7 +67,9 @@ function colorClasses(color: StatusBadgeColor, variant: StatusBadgeVariant): str
  * centred in either reading direction. `single` forces that layout for content that is not detected
  * as one character, such as an element holding one glyph. `overflow` lets the badge shrink for text
  * that may be long: `"wrap"` breaks it inside a long word (a path in a tooltip, which cannot run past
- * its width). `dir` is the direction of that text where it is not the UI's. The other props, a `ref`
+ * its width); `"fade"` keeps it on one line and lets the badge shrink to what its row leaves it, a flex
+ * row of its own (a glyph and the text), with the caller giving the text a `FadeOverflow` that fades it
+ * once it no longer fits, and is never the circle. `dir` is the direction of that text where it is not the UI's. The other props, a `ref`
  * among them, go to the badge's span. */
 export function StatusBadge({ children, className = "", color = "default", variant = "bordered", size = "sm", separated = true, single = false, overflow, dir, ...rest }: Omit<React.ComponentProps<"span">, "color"> & {
   children?: React.ReactNode;
@@ -77,10 +79,10 @@ export function StatusBadge({ children, className = "", color = "default", varia
   size?: StatusBadgeSize;
   separated?: boolean;
   single?: boolean;
-  overflow?: "wrap";
+  overflow?: "wrap" | "fade";
   dir?: "ltr" | "auto";
 }): React.ReactElement {
-  const round = single || isSingleCharacter(children);
+  const round = overflow !== "fade" && (single || isSingleCharacter(children));
   return (
     <>
       {separated && <span className="sr-only">, </span>}
@@ -92,7 +94,7 @@ export function StatusBadge({ children, className = "", color = "default", varia
         data-color={color}
         data-variant={variant}
         data-size={size}
-        className={`inline w-auto font-[weight:inherit] ${overflow === "wrap" ? `min-w-0 shrink ${SIZES[size].wrapRadius} whitespace-normal [overflow-wrap:anywhere]` : "shrink-0 whitespace-nowrap rounded-full"} ${colorClasses(color, variant)} ${SIZES[size].spacing} ${round ? `inline-block ${SIZES[size].single} px-0 text-center` : ""} ${className}`}
+        className={`font-[weight:inherit] ${overflow === "fade" ? "inline-flex min-w-0 shrink items-center whitespace-nowrap rounded-full" : `inline w-auto ${overflow === "wrap" ? `min-w-0 shrink ${SIZES[size].wrapRadius} whitespace-normal [overflow-wrap:anywhere]` : "shrink-0 whitespace-nowrap rounded-full"}`} ${colorClasses(color, variant)} ${SIZES[size].spacing} ${round ? `inline-block ${SIZES[size].single} px-0 text-center` : ""} ${className}`}
       >
         {/* Content goes directly in the badge, with no chip label: its padding is more than a
             single-character badge and the compact metadata badges can take. */}

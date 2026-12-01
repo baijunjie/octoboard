@@ -1,7 +1,7 @@
 /* The top bar's start segment (`TitleBar.tsx`) is as wide as the rail plus the docked sidebar's
    clip, and `--sidebar-span` is the clip's target width, so the breadcrumb stays over the terminal
-   while the column eases. `min-width` is the buttons' own width: once the clip is narrower than
-   they are, the segment stops there instead of snapping across when the column finishes closing.
+   while the column eases. `min-width` is the width of what it holds (the buttons, and a remote
+   window's daemon chip wherever that keeps its width): once the clip is narrower than that, the segment stops there instead of snapping across when the column finishes closing.
    `min-content` is not put inside `max()`: that declaration is dropped, and the segment then stays
    at the buttons' width.
    While the column opens or closes the segment's own `width` eases over the same 200ms as the

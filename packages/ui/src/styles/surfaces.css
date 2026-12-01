@@ -21,7 +21,12 @@
    than `--chrome`, where `--app-muted` is 3.39:1. `--chrome-muted` is 5.63:1 on that and 12.08:1 on
    `--chrome` in dark, 5.60:1 on the light material (#e2e4e5) and 5.81:1 on `--chrome` in light,
    with room for a material tinted lighter or darker by what is behind the window (4.71:1 on
-   #d0d2d3). */
+   #d0d2d3).
+   A remote window's daemon chip (`TitleBar.tsx`) is a green bordered `StatusBadge`, its text
+   `--tint-success-fg` on its fill composited over the surface: 5.18:1 on `--chrome` and 5.05:1 on the
+   material in light (4.32:1 on #d0d2d3), 9.18:1 on `--chrome` but 4.32:1 on the material in dark
+   (3.42:1 on #5a5c5d). The dark material falls short of 4.5:1, kept by the user's decision: the chip
+   names the machine at a glance and is not text to read. */
 :root {
   --chrome: oklch(0.93 0.004 286);
   --chrome-muted: oklch(0.46 0.0138 285.94);

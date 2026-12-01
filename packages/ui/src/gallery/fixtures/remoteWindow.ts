@@ -108,7 +108,7 @@ export const remoteWindowScenarios: Scenario[] = [
     category: "normal",
     title: "Remote daemon's window, title bar",
     description:
-      "The window opened on Staging on Windows. The title bar names the daemon in a small chip with the Server glyph, filled like a control and set apart before the breadcrumb (console, project, selected session), so windows of several daemons can be told apart; it has no Remote menu button, as the Remote items are in the window's system menu (the title bar icon's, or Alt+Space), which the shell draws. The rail has no Remote devices button, and none of the application's own settings are offered. Choose a narrow width to see the breadcrumb fade while the chip keeps its width.",
+      "The window opened on Staging on Windows. The title bar names the daemon in a small green chip with the Server glyph (a success-tinted fill, green text and a hairline edge, as the bordered success status badge is, in both themes), in the start segment, at its end against the sidebar's edge, so windows of several daemons can be told apart; the breadcrumb (console, project, selected session) starts directly over the main area. It has no Remote menu button, as the Remote items are in the window's system menu (the title bar icon's, or Alt+Space), which the shell draws. The rail has no Remote devices button, and none of the application's own settings are offered. Hide the sidebar to see Back, Forward, the sidebar toggle, the chip and the breadcrumb follow one another, the chip at its whole width, with the breadcrumb moving over to make room.",
     state: titleBarState,
     host: WINDOWS_REMOTE_HOST,
     desktopApp: true,
@@ -122,7 +122,7 @@ export const remoteWindowScenarios: Scenario[] = [
     category: "normal",
     title: "Remote daemon's window, title bar with a long name",
     description:
-      "The window opened on a daemon with a long name: the chip keeps its fixed width and the name fades at its end instead of being cut off. Rest the mouse on it to see the name run as a marquee and, after a moment, in full in a tooltip.",
+      "The window opened on a daemon with a long name: the chip sits at the end of the start segment, against the sidebar's edge, and shows the whole name while the room allows. Narrow the docked sidebar until the name no longer fits: the chip shrinks and the name fades at its end instead of being cut off. Rest the mouse on it to see the name run as a marquee and, after a moment, in full in a tooltip. Hide the sidebar and the chip follows the buttons at its whole width, never truncated, with the breadcrumb moving over.",
     state: titleBarState,
     host: WINDOWS_REMOTE_HOST,
     desktopApp: true,

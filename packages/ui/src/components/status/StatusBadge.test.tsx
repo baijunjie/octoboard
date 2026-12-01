@@ -50,6 +50,40 @@ it("leaves out the comma without a name, wraps by overflow, and passes the rest 
   expect(markup).toContain("ms-auto");
 });
 
+it("lets a fading badge share a row with a glyph, shrink to what its row leaves it on one line, and keeps the other modes as they were", () => {
+  const fade = html(<StatusBadge overflow="fade" separated={false}>Build box</StatusBadge>);
+  expect(fade).toContain("inline-flex");
+  expect(fade).toContain("min-w-0");
+  expect(fade).toContain("shrink");
+  expect(fade).not.toContain("shrink-0");
+  expect(fade).toContain("whitespace-nowrap");
+  expect(fade).not.toContain("whitespace-normal");
+  // The default stays at its whole width on one line, and wrapping keeps breaking inside a long word.
+  const plain = html(<StatusBadge separated={false}>Build box</StatusBadge>);
+  expect(plain).toContain("shrink-0");
+  expect(plain).toContain("whitespace-nowrap");
+  expect(plain).not.toContain("min-w-0");
+  expect(plain).not.toContain("inline-flex");
+  const wrap = html(<StatusBadge overflow="wrap" separated={false}>Build box</StatusBadge>);
+  expect(wrap).toContain("min-w-0");
+  expect(wrap).not.toContain("shrink-0");
+  expect(wrap).toContain("whitespace-normal");
+  expect(wrap).not.toContain("inline-flex");
+});
+
+it("never makes a fading badge a circle, even for one character or an explicit single", () => {
+  for (const markup of [
+    html(<StatusBadge overflow="fade" separated={false}>M</StatusBadge>),
+    html(<StatusBadge overflow="fade" single separated={false}>M</StatusBadge>),
+  ]) {
+    expect(markup).toContain("inline-flex");
+    expect(markup).not.toContain("inline-block");
+    expect(markup).not.toContain("w-5");
+    expect(markup).not.toContain("px-0");
+    expect(markup).not.toContain("text-center");
+  }
+});
+
 it("seats a single character in a fixed width with no side padding, so it is centred in either direction", () => {
   const markup = html(<StatusBadge single separated={false}>M</StatusBadge>);
   expect(markup).toContain("inline-block w-5 px-0 text-center");

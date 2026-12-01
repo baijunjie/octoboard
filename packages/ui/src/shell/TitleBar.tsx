@@ -9,12 +9,12 @@ import { usePlatform } from "../platform/react";
 import type { Session } from "../protocol";
 import { sessionDisplayTitle } from "../sessions/sessionLabel";
 import { useDaemonStore, useSessionShownStatus } from "../store";
-import { Chip } from "../primitives";
 import { ChromeButton } from "./ChromeButton";
 import { FadeOverflow } from "../components/text/FadeOverflow";
 import { HandoffOnUnmount } from "../components/focus/HandoffOnUnmount";
 import { focusFellToPage } from "../components/focus/regionFocus";
 import { ringForAutomaticFocus } from "../input/lastInput";
+import { StatusBadge } from "../components/status/StatusBadge";
 import { StatusIcon } from "../components/status/StatusIcon";
 import { STATUS_MARK_POPOVER } from "../components/status/StatusMark";
 import { RECOVERED_DISPLAY_MARK_ID, RecoveredDisplayMark } from "../terminal/RecoveredDisplayMark";
@@ -62,24 +62,25 @@ function LeftInset(): React.ReactElement | null {
 }
 
 /** The name of the daemon the window shows, in a window opened on a daemon elsewhere (`remoteDaemonName`), so that
- * windows of several daemons are told apart; nothing in the local daemon's window. A small chip, on a fill of its own (`bg-default`) that it always shows,
- * so that it stands off the title bar, apart from the breadcrumb, as it marks the machine and is no level of the
- * path; it keeps its width while the breadcrumb beside it fades first, and a name too long for its fixed width fades,
- * runs as a marquee on hover and shows in full in a tooltip. */
+ * windows of several daemons are told apart; nothing in the local daemon's window. A green bordered `StatusBadge` with
+ * the Server glyph, so that it stands off the title bar, as it marks the machine and is no level of the breadcrumb's
+ * path. It shrinks only to what its row leaves it, where a name too long for that room fades, runs as a marquee on
+ * hover and shows in full in a tooltip. Its text falls short of 4.5:1 on the dark macOS material, an exception the
+ * user kept; the figures are in the comment on the window's surfaces in styles/surfaces.css. */
 function RemoteDaemonName(): React.ReactElement | null {
   const t = useT();
   const name = remoteDaemonName();
   if (name === undefined) return null;
   return (
-    <Chip size="sm" color="default" className="me-3 min-w-0 shrink-0 gap-1.5 bg-default px-2 text-default-foreground">
+    <StatusBadge color="success" separated={false} overflow="fade" className="gap-1.5">
       <Server className="size-3 shrink-0" />
       <span className="sr-only">{t("titleBar.remoteDaemon", { name: isolate(name) })}</span>
-      <span aria-hidden="true" className="flex max-w-40 min-w-0">
+      <span aria-hidden="true" className="flex min-w-0">
         <FadeOverflow as="span" dir="auto" className="min-w-0" titleWhenClipped={name}>
           {name}
         </FadeOverflow>
       </span>
-    </Chip>
+    </StatusBadge>
   );
 }
 
@@ -223,7 +224,7 @@ const toggleId = (kind: string) => `panel-toggle-${kind}`;
 
 /**
  * The bar across the top of the window, on the window chrome like the rail below it: Back and
- * Forward, the sidebar toggle, the selected session's breadcrumb with its status icon, and at the
+ * Forward, the sidebar toggle, in a remote window the daemon's chip, the selected session's breadcrumb with its status icon, and at the
  * end one toggle per panel kind the aside's owner has. The rest of the end is the window's drag
  * area: the other window controls are on the rail (`Rail.tsx`). The end is the reading direction's,
  * so under right-to-left it is at the window's left, where the bar's own padding keeps the macOS
@@ -261,15 +262,15 @@ export function TitleBar({
   const t = useT();
   return (
     <BarFrame>
-      {/* While the sidebar fits, as wide as the rail plus its clip, and never
-          narrower than these buttons. The breadcrumb after it stays over the main area while the
+      {/* While the sidebar fits, as wide as the rail plus its clip, and never narrower than these
+          buttons and, in a remote window, the daemon's chip where it keeps its width. The breadcrumb after it stays over the main area while the
           column eases; a floating sidebar contributes no span. */}
       <div
         className={`title-bar-start flex shrink-0 items-center ${sidebarEasing ? "title-bar-start-easing" : ""}`}
         style={{ "--sidebar-span": `${sidebarSpan}px` } as React.CSSProperties}
       >
         <LeftInset />
-        <div className="flex items-center gap-1 px-2">
+        <div className="flex min-w-0 flex-1 items-center gap-1 px-2">
           <ChromeButton label={t("titleBar.back")} onPress={onBack} isDisabled={!canGoBack}>
             <ArrowLeft className="size-4 rtl:-scale-x-100" />
           </ChromeButton>
@@ -291,10 +292,19 @@ export function TitleBar({
               )}
             </ChromeButton>
           )}
+          {/* The daemon's chip, at the segment's end. Over a settled docked sidebar the segment's width is the
+              sidebar's, and a zero width keeps the chip out of the segment's `min-content`, so it shrinks only when the
+              name does not fit. Otherwise, with no docked sidebar or while the column eases, it keeps its whole width
+              and the segment never goes narrower than the buttons and the chip: with none docked they follow one
+              another, and while easing the chip rides the segment's end instead of collapsing with it. */}
+          {remoteDaemonName() !== undefined && (
+            <div className={`flex min-w-0 grow justify-end ps-1 ${sidebarSpan > 0 && !sidebarEasing ? "w-0" : "shrink-0"}`}>
+              <RemoteDaemonName />
+            </div>
+          )}
         </div>
       </div>
       <div className="flex min-w-0 flex-1 items-center px-3">
-        <RemoteDaemonName />
         {viewTrail ? <Trail names={viewTrail} /> : selectedSession && <Breadcrumb session={selectedSession} focusTerminal={focusTerminal} />}
       </div>
       {/* While the aside is docked, as wide as it and never narrower than its toggles, so the
