@@ -362,6 +362,18 @@ mod tests {
     }
 
     #[test]
+    fn a_remote_window_is_granted_every_plugin_permission_the_main_window_is() {
+        // The UI calls the plugins the same in either window (a clipboard image pasted into a
+        // session, a link opened); one missing here fails there with nothing shown. The
+        // application's own permissions (no `:`) are the main window's own features.
+        let (_, remote) = capability("remote.json");
+        let (_, main) = capability("default.json");
+        for permission in main.iter().filter(|permission| permission.contains(':')) {
+            assert!(remote.contains(permission), "{permission}");
+        }
+    }
+
+    #[test]
     fn no_window_may_show_a_notification_through_the_plugin() {
         // On macOS the shell hears a notification's click through one delegate, which the plugin's
         // `notify` would replace for good; a page shows one through `show_notification` alone.
