@@ -118,9 +118,10 @@ accessible name carries the same explanation. It appears only while the project 
 session that is not archived, including a coordinator and the sessions under it; archived sessions with a parent alone
 do not make it appear. It is **off by default**: sessions under console sessions are shown separately as summary chips.
 Turning it on lists all of the project's live sessions as cards and hides the summary chips. The choice applies to every
-project's focus mode in this client and survives reloading, including while the switch is hidden; it is not a shared
-application setting and is not exported with configuration. If client storage is unavailable, the choice lasts for the
-current page load only.
+project's focus mode in this client and survives reloading, including while the switch is hidden; it is kept by the
+client for itself, and in the desktop application by each window (see `docs/product/settings-the-client-keeps.md`), and
+is not exported with configuration. If client storage is unavailable, the choice lasts for the current page load
+only.
 
 From the top, below the header:
 

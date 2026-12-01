@@ -65,11 +65,12 @@ Everything the window shows follows the chosen appearance, including:
   the same ink and paper as the highlighted code.
 - **A console's default avatar**, whose fills have their own light and dark values (see "Avatar" in
   `docs/product/consoles.md`).
-- **The native window's own appearance** in the macOS application — the window's close, minimise and zoom buttons
-  and anything else the system draws for the window. Choosing System hands the window's appearance back to the
-  operating system rather than pinning it to whatever System resolved to at that moment, so it keeps following a
-  live system change too. A client with no native window, such as the UI opened in a browser, has nothing native to
-  match and ignores this.
+- **The native window's own appearance** in the macOS application — the window's close, minimise and zoom buttons,
+  the sheets attached to the window, and anything else the system draws for the window. Choosing System hands the
+  window's appearance back to the operating system rather than pinning it to whatever System resolved to at that
+  moment, so it keeps following a live system change too. It is that window's alone (see "Windows, menus and the
+  system" below). A client with no native window, such as the UI opened in a browser, has nothing native to match and
+  ignores this.
 - **A report page**, every component of which is Octoboard's own and drawn in the chosen appearance: its code, diff
   and copyable blocks on the code highlighting scheme's own surface, and its charts in a palette stepped for each
   appearance (see `docs/product/report-page-components.md`). A page carries no colours of its own.
@@ -84,11 +85,26 @@ terminal's output. It is the text shade of the accent colour, with its own value
 How a launch avoids showing the window before the appearance has been applied is described under
 "Starting up" in `docs/product/application-lifecycle.md`.
 
+## Windows, menus and the system
+
+In the desktop application each window shows the appearance its own copy of the choice names (see "One copy per
+window" in `docs/product/settings-the-client-keeps.md`), so a remote daemon's window can be dark beside a light main
+window. What the system draws for a window follows that window's appearance alone: in the macOS application a window on
+Light or Dark is pinned to it, and a window on System follows the system's appearance, whatever the other windows are
+on. The save and open dialogs of a configuration export and import are attached to the window that opened them, on
+macOS as a sheet, so they are drawn in that window's appearance.
+
+What belongs to no window follows the system's appearance in the macOS application, whatever the windows are on: the
+application's menus in the menu bar, and the menu bar icon's menu, whose pictures — the status glyphs and the quota
+bars — are drawn in the appearance the menu is drawn in (see "The icon's menu" in `docs/product/menu-bar-icon.md`). On
+Windows the notification-area flyout follows the main window's appearance (see "The notification-area icon on Windows"
+in `docs/product/menu-bar-icon.md`).
+
 ## Where the choice is stored
 
-The choice is remembered **per client**, in that client's own browser storage. The daemon does not store it, and it is
-not among the files under `~/.octoboard` (see `docs/product/files-octoboard-owns.md`). A
-client tells the daemon only what the choice has resolved to, in two ways: light or dark, sent with a request that
+The choice is one of the settings the client keeps for itself, in its own browser storage, and in the desktop
+application each window keeps its own (see `docs/product/settings-the-client-keeps.md`). The daemon does not store it.
+A client tells the daemon only what the choice has resolved to, in two ways: light or dark, sent with a request that
 launches a session, used for that launch alone and never written to disk, so that a Grok Build session's theme matches
 the terminal (see "Grok Build's theme" in `docs/product/per-agent-launch-specifics.md`) and so that it counts towards
 the colours the session's terminal answers queries with; and the terminal's colours, sent by each attached terminal to
@@ -96,8 +112,7 @@ answer the programs that ask for them, of which the daemon keeps those most rece
 database across restarts, for terminals none of whose own clients has sent any (see "The colours and sizes a program
 reads" in `docs/product/terminal-queries.md`).
 
-So the choice itself does not travel between clients. A desktop window and a browser tab, or two machines reaching the
-same daemon, each keep their own; a client whose storage has been cleared is back to System. A configuration export
-that includes the Appearance section carries the exporting client's choice, and an import asked to apply that section sets
-it on the client that runs the import alone (see "The settings a client holds" in
-`docs/product/settings-in-a-configuration.md`).
+So the choice itself does not travel between clients, nor between the desktop application's windows; a client whose
+storage has been cleared is back to System. A configuration export that includes the Appearance section carries the
+choice of the window or tab it is made from, and an import asked to apply that section sets it on the window or tab that
+runs the import alone (see "The settings a client holds" in `docs/product/settings-in-a-configuration.md`).

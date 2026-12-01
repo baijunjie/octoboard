@@ -1,4 +1,4 @@
-import { createPersistedPreference } from "../preferences/persistedPreference";
+import { CLIENT_SETTING_SCOPE, createPersistedPreference } from "../preferences/persistedPreference";
 import { PREFERENCE_KEYS } from "../preferences/preferenceKeys";
 
 export const MIN_TERMINAL_SCROLL_SPEED = 0.25;
@@ -22,10 +22,11 @@ export function parseTerminalScrollSpeed(raw: string | null): number {
 }
 
 /** How fast the wheel and the trackpad scroll every terminal, as a multiplier: the user's choice in Settings, kept in
- * this client's `localStorage` and applied to every open terminal at once, both to the scrollback and to what a
- * program that takes the wheel (a fullscreen agent view, `less`, `vim`) is sent. */
+ * this window's `localStorage`, under its daemon (`CLIENT_SETTING_SCOPE`), and applied to every open terminal at once,
+ * both to the scrollback and to what a program that takes the wheel (a fullscreen agent view, `less`, `vim`) is sent. */
 export const terminalScrollSpeed = createPersistedPreference<number>(
   PREFERENCE_KEYS.terminalScrollSpeed,
   parseTerminalScrollSpeed,
   (value) => (value === DEFAULT_TERMINAL_SCROLL_SPEED ? null : String(value)),
+  CLIENT_SETTING_SCOPE,
 );

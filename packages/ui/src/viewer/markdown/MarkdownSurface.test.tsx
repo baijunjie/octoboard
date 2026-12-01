@@ -148,7 +148,7 @@ it("switches to the source and back, and stores the choice", async () => {
   expect(markdownView.get()).toBe("source");
   act(() => choice("Show document").click());
   expect(region().querySelector("h1")?.textContent).toBe("Title");
-  expect(localStorage.getItem(PREFERENCE_KEYS.markdownView)).toBe("document");
+  expect(localStorage.getItem(PREFERENCE_KEYS.markdownView)).toBeNull();
 });
 
 it("sanitizes raw HTML while allowing HTTP images", async () => {

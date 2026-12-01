@@ -183,9 +183,12 @@ export interface BadgeCapability {
 }
 
 export interface NativeWindowCapability {
-  /** Pins the window's appearance to `theme`; `undefined` hands control back to the OS, so the
+  /** Pins this window's appearance to `theme`; `undefined` hands control back to the OS, so the
    * window keeps following a live system appearance change instead of being pinned to whatever
-   * it happened to resolve to at the moment of the call. */
+   * it happened to resolve to at the moment of the call. On macOS only this window changes, and
+   * the web view's `prefers-color-scheme` follows it; the appearance the menu bar
+   * icon's menu is drawn in stays what it is (`StatusItemCapability.onMenuAppearance`). On Linux
+   * the toolkit's dark preference is the application's, so a pinned window pins the others too. */
   setTheme(theme: "light" | "dark" | undefined): Promise<void>;
   /** Shows a window the shell created hidden (`open_main_window` in
    * `apps/desktop/src-tauri/src/lib.rs`), once this process has pushed the native theme and
@@ -369,6 +372,11 @@ export interface StatusItemCapability {
   /** Subscribes to the menu beginning to open, returning the function that undoes it. A menu sent
    * while it is open is held until it closes, so what the handler asks for lands on the next one. */
   onOpened(handler: () => void): () => void;
+  /** Reports the appearance the native menu is drawn in, whatever each window is pinned to (the system's on macOS,
+   * where a window pins its own; elsewhere the local window's, which the flyout follows), once as the shell answers and
+   * then at every change, `undefined` where the shell cannot tell (the page's `prefers-color-scheme` is then the one to
+   * read). Returns the function that undoes it. A change heard before the first answer replaces that answer. */
+  onMenuAppearance?(handler: (appearance: "light" | "dark" | undefined) => void): () => void;
 }
 
 /** What the Windows notification-area flyout shows, built by the shell from the menu bar icon's model, already in the

@@ -1,13 +1,9 @@
-import { createPersistedPreference, type PersistedPreference, type PreferenceScope } from "../preferences/persistedPreference";
+import { createPersistedPreference, LAYOUT_SCOPE, type PersistedPreference } from "../preferences/persistedPreference";
 import { PREFERENCE_KEYS } from "../preferences/preferenceKeys";
 
 /** Each side's remembered docking choice. Responsive floating does not rewrite it; the right
  * pane's open panel kinds are stored separately. */
 export type DockedPanel = "sidebar" | "aside";
-
-/** The panes' layout is each window's, so kept per daemon, and a daemon's first window starts from the application's.
- */
-export const LAYOUT_SCOPE: PreferenceScope = { scope: "daemon", inherit: true };
 
 export const visibility: Record<DockedPanel, PersistedPreference<boolean>> = {
   sidebar: createPersistedPreference(PREFERENCE_KEYS.sidebarVisible, (raw) => raw !== "false", String, LAYOUT_SCOPE),

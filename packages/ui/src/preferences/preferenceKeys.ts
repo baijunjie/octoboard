@@ -2,6 +2,9 @@
  * read them so that a key can be named without loading the module that reads it, which reads its
  * preference as it is evaluated. */
 export const PREFERENCE_KEYS = {
+  // The key HeroUI's own `useTheme` kept the appearance under, which the app's own theme preference took over, so a
+  // choice made then still applies.
+  theme: "heroui-theme",
   language: "octoboard.language",
   sidebarVisible: "octoboard.sidebarVisible",
   asideDocked: "octoboard.asideDocked",

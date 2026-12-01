@@ -117,7 +117,7 @@ libc = "0.2"
 # versions already resolved transitively through `tauri-runtime-wry`, so promoting them to direct
 # dependencies does not shift anything else this crate depends on.
 objc2 = "=0.6.5"
-objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["NSAccessibilityProtocols", "NSApplication", "NSAttributedString", "NSBezierPath", "NSButton", "NSColor", "NSCell", "NSControl", "NSDockTile", "NSFont", "NSGraphics", "NSImage", "NSImageView", "NSMenu", "NSMenuItem", "NSResponder", "NSSegmentedControl", "NSStatusBarButton", "NSStatusItem", "NSStringDrawing", "NSTextAttachment", "block2", "NSView", "NSWindow", "NSWorkspace", "objc2-core-foundation"] }
+objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["NSAccessibilityProtocols", "NSAppearance", "NSApplication", "NSAttributedString", "NSBezierPath", "NSButton", "NSColor", "NSCell", "NSControl", "NSDockTile", "NSFont", "NSGraphics", "NSImage", "NSImageView", "NSMenu", "NSMenuItem", "NSResponder", "NSSegmentedControl", "NSStatusBarButton", "NSStatusItem", "NSStringDrawing", "NSTextAttachment", "block2", "NSView", "NSWindow", "NSWorkspace", "objc2-core-foundation"] }
 # For the system's preferred languages in `languages.rs`, the notification observers in
 # `lifecycle/macos.rs` and `tray/macos/` (and the main queue the latter applies a held menu on, and the
 # bytes of the raised hand's picture), the content rule list in `page_isolation/macos.rs`, in
@@ -126,7 +126,7 @@ objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["NSA
 # picks the pane's address, in `launch_at_login/macos.rs` the error a login item's registration
 # reports, in `notifications/macos.rs` the notifications and the delegate that hears a click on one,
 # pinned like `objc2-app-kit` above.
-objc2-foundation = { version = "=0.3.2", default-features = false, features = ["std", "block2", "NSArray", "NSAttributedString", "NSBundle", "NSData", "NSDictionary", "NSError", "NSGeometry", "NSLocale", "NSNotification", "NSOperation", "NSProcessInfo", "NSString", "NSURL", "NSUserNotification", "NSValue"] }
+objc2-foundation = { version = "=0.3.2", default-features = false, features = ["std", "block2", "NSArray", "NSAttributedString", "NSBundle", "NSData", "NSDictionary", "NSDistributedNotificationCenter", "NSError", "NSGeometry", "NSLocale", "NSNotification", "NSOperation", "NSProcessInfo", "NSString", "NSURL", "NSUserNotification", "NSValue"] }
 # For the content rule list `page_isolation/macos.rs` puts on the window's webview, and the block its
 # compile reports back through; `WebviewWindowBuilder::with_webview_configuration` takes this
 # crate's type. Pinned like `objc2-app-kit` above, `block2` to the version already resolved

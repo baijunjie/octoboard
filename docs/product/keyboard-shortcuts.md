@@ -253,20 +253,23 @@ Where a configurable shortcut is shown it is the command's current one, and it c
   focus mode's;
 - the tooltips that name a shortcut: the **+** that the New session commands act on, which shows the shortcut of
   whichever of the two it would take (see "Creating sessions from the keyboard" in `docs/product/sidebar.md`);
-- the macOS desktop app's native menu, whose **Settings…** item carries Open settings' shortcut.
+- the macOS desktop app's native menu, whose **Settings…** item carries Open settings' shortcut as the main window
+  binds it: the menu is the application's, so a remote daemon's window that binds Open settings otherwise opens
+  Settings with the main window's key, and its own binding is not taken by the page there either.
 
 ## Where the shortcuts are kept
 
-**Changed shortcuts are kept per client**, in that client's own browser storage, as the appearance choice is (see
-"Where the choice is stored" in `docs/product/appearance.md`). Only the shortcuts that differ from their defaults are
-kept; a client with none changed, or whose storage has been cleared, has every default. The daemon does not store them,
-so a desktop window and a browser tab, or two browsers reaching the same daemon, each have their own, and no agent can
-read or change them (see "Who reads and changes what" in `docs/product/agent-settings-tools.md`). A kept shortcut that
+**Changed shortcuts are kept per client**, in that client's own browser storage, and in the desktop application per
+window, as every setting the client keeps for itself is (see `docs/product/settings-the-client-keeps.md`). Only the
+shortcuts that differ from their defaults are kept; a client with none changed, or whose storage has been cleared, has
+every default. The daemon does not store them, so a desktop window and a browser tab, or two browsers reaching the same
+daemon, each have their own, and no agent can read or change them (see "Who reads and changes what" in
+`docs/product/agent-settings-tools.md`). A kept shortcut that
 cannot stand when it is read — one these rules refuse, or one for a command that no longer exists — is dropped, and
 its command has its default.
 
-A configuration export that includes the Keyboard shortcuts section carries the exporting client's changed shortcuts,
-and an import can apply a file's to the importing client (see "The application settings an export carries" and "The
+A configuration export that includes the Keyboard shortcuts section carries the changed shortcuts of the window or tab
+it is made from, and an import can apply a file's to the window or tab that runs it (see "The application settings an export carries" and "The
 keyboard shortcuts on import" in `docs/product/settings-in-a-configuration.md`).
 
 ## The shortcuts as data

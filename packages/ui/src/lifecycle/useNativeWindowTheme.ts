@@ -6,7 +6,7 @@ import { useSerialPush } from "../components/hooks/useSerialPush";
 
 /**
  * Pushes the user's theme choice onto the native window's own appearance (on macOS the traffic
- * lights, the window's shadow and any native dialog), so it matches the in-app choice instead of
+ * lights, the window's shadow and the sheets attached to it), so it matches the in-app choice instead of
  * trailing the OS appearance — CSS reaches only the page's own content. "system" is pushed as
  * `undefined` rather than as whatever it resolved to, so the window keeps following a live OS
  * appearance change.

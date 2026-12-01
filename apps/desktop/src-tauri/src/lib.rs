@@ -14,6 +14,7 @@
 #![deny(clippy::print_stderr)]
 
 mod app_settings;
+mod appearance;
 #[cfg(target_os = "macos")]
 mod apple_event;
 mod background;
@@ -152,6 +153,8 @@ pub fn run() {
             tray::set_tray_menu,
             tray::set_keep_awake_shown,
             badge::set_badge_count,
+            appearance::set_window_theme,
+            appearance::menu_appearance,
             notifications::show_notification,
             launch_at_login::launch_at_login_status,
             launch_at_login::set_launch_at_login,
@@ -237,6 +240,7 @@ pub fn run() {
                 }
                 return;
             }
+            appearance::on_window_event(window, event);
             match event {
                 WindowEvent::CloseRequested { api, .. } => {
                     background::handle_close_request(window, api);
@@ -273,6 +277,7 @@ pub fn run() {
             tray::flyout::make(app.handle());
             notifications::install(app.handle());
             lifecycle::install(app.handle());
+            appearance::install(app.handle());
             // The daemon is started on a thread of its own, with retries that can take most of a
             // minute in all, and the window opens once it has. A daemon that fails to start
             // (another instance already holds its lock, a corrupt database, ...) must not leave the

@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 import { readHost } from "../platform/host";
-import { createPersistedPreference } from "../preferences/persistedPreference";
+import { CLIENT_SETTING_SCOPE, createPersistedPreference } from "../preferences/persistedPreference";
 import { PREFERENCE_KEYS } from "../preferences/preferenceKeys";
 import { bindingsEqual, matches, parseBinding, sameKeys, type Binding, type ModifierHost } from "./binding";
 import { defaultBinding, isCommandId, REBINDABLE_COMMANDS, type CommandId } from "./commands";
@@ -76,8 +76,8 @@ export function sanitizeOverrides(value: unknown, host: ModifierHost): { overrid
   return { overrides: Object.fromEntries(candidates), skipped };
 }
 
-/** The user's shortcut overrides, kept in this client's `localStorage`. They are read when the module loads, before
- * any adapter exists, so they are judged against `readHost()`. */
+/** The user's shortcut overrides, kept in this window's `localStorage`, under its daemon (`CLIENT_SETTING_SCOPE`). They
+ * are read when the module loads, before any adapter exists, so they are judged against `readHost()`. */
 export const shortcutOverrides = createPersistedPreference<Overrides>(
   PREFERENCE_KEYS.keyboardShortcuts,
   (raw) => {
@@ -89,6 +89,7 @@ export const shortcutOverrides = createPersistedPreference<Overrides>(
     }
   },
   (value) => (Object.keys(value).length === 0 ? null : JSON.stringify(value)),
+  CLIENT_SETTING_SCOPE,
 );
 
 export function bindingFor(id: CommandId): Binding {

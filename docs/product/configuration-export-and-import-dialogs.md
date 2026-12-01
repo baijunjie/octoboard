@@ -14,8 +14,9 @@ Importing is the **Import** button of that section, and the **Import configurati
 which is what an installation with no console yet shows. The import dialog opened from Settings opens over Settings,
 which stays open under it, and belongs to the window rather than to Settings, so nothing that closes Settings ends it;
 when it closes, keyboard focus goes back to the section's **Import** button. Both go through the window's own file dialogs, so no place is
-imposed on the file: the desktop app raises its save and open dialogs, and a browser tab downloads the file and opens a
-file picker. Where the window can do neither, the welcome screen's button is not shown and the Configuration section
+imposed on the file: the desktop app raises its save and open dialogs, attached to the window the export or import is
+made in (on macOS as a sheet, in that window's appearance), and a browser tab downloads the file and opens a file
+picker. Where the window can do neither, the welcome screen's button is not shown and the Configuration section
 says that exporting and importing are not available (see "Configuration" in `docs/product/settings.md`).
 
 ## The file
@@ -83,7 +84,7 @@ Every checkbox of the two groups starts unchecked, and no note changes with the 
 
 **Export** is unavailable while nothing is chosen — Do not export consoles with no checkbox checked — and nothing says
 why, since the boxes that left it so are in view; a console with none of its projects checked still counts as chosen. It asks the daemon for the document with the sections checked, adds
-the settings this client holds of those sections to it — for General its sorting, whether the message composer shows
+the settings this client holds of those sections to it — in the desktop application, this window's own — for General its sorting, whether the message composer shows
 and its send key and, in the desktop application, keeping running in the background and showing the menu bar icon; for Appearance its theme, Markdown style, conversation
 view font size and scroll speed; for Keyboard shortcuts its changed shortcuts (see "The settings a client holds" in
 `docs/product/settings-in-a-configuration.md`) — and opens the save dialog. In the desktop app a

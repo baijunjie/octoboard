@@ -6,8 +6,15 @@
    its `--default` over a dialog, which would sit barely off `--background`. Its text is HeroUI's
    `--default-foreground` and its hairline `--app-muted` at 28%. The four HeroUI colours take their soft fill and their
    soft foreground pulled toward the foreground where it misses 4.5:1 on a surface a tag sits on (the measured minima
-   are in `StatusBadge`'s comment); the help one is the app's purple. */
-:root {
+   are in `StatusBadge`'s comment); the help one is the app's purple. The formulas are declared on `.light`, `.dark` and
+   their `data-theme` forms as well as `:root`, and the dark overrides below follow them, so that an element carrying
+   either class resolves the tokens itself, from the colours HeroUI declares for that appearance, instead of inheriting the
+   page's already substituted values: a colour read back in the other appearance (`resolveCssColour`) is then right. */
+:root,
+.light,
+[data-theme="light"],
+.dark,
+[data-theme="dark"] {
   --tint-default-bg: color-mix(in oklab, var(--foreground) 8%, transparent);
   --tint-default-edge: color-mix(in oklab, var(--app-muted) 28%, transparent);
   --tint-accent-bg: var(--accent-soft);

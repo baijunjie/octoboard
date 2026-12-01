@@ -14,8 +14,8 @@ export interface PersistedPreference<T> {
   useValue(): T;
   /**
    * Has this preference take up the value another window of the application stores under its key, as an application
-   * preference does from the start. For a daemon-scoped one, which does not, in a window that has no daemon of its
-   * own and so shows the local daemon's value. Idempotent.
+   * preference, and a daemon-scoped one with `follow`, does from the start. For a daemon-scoped one without it, in a
+   * window that has no daemon of its own and so shows the local daemon's value. Idempotent.
    */
   followStorage?(): void;
 }
@@ -29,9 +29,34 @@ export interface PersistedPreference<T> {
  * - `daemon`: what a window remembers of its daemon (the selected console, the file browsers' state),
  *   kept under that daemon's identity (`daemonScopedKey`), so the window of another daemon neither
  *   changes nor removes it. `inherit` reads the application's value under the bare key when the
- *   daemon has none of its own yet, for a layout a new daemon's window starts from.
+ *   daemon has none of its own yet, for a layout a new daemon's window starts from; under a daemon's key a value
+ *   whose serialization is "nothing" (its default) is then stored as `OWN_DEFAULT` instead of removed, so a window
+ *   that chose the default keeps it rather than falling back to the bare key again. `inherit: "once"` also stores the
+ *   value it starts from under the daemon's key as it is read, so a later change under the bare key no longer reaches
+ *   it. `follow` has it take up a change another window stores under the same key, as an application preference
+ *   does: between the windows that keep the bare key (the local daemon's, the tray flyout, a browser's tabs), since no
+ *   two windows show the same remote daemon.
  */
-export type PreferenceScope = { scope?: "application" } | { scope: "daemon"; inherit?: boolean };
+export type PreferenceScope =
+  | { scope?: "application" }
+  | { scope: "daemon"; inherit?: boolean | "once"; follow?: boolean };
+
+/** What a daemon-scoped preference that inherits stores, under a daemon's key, for a value whose serialization is
+ * nothing: the window's own choice of the default, read as `null` by `parse`. `index.html`'s theme bootstrap reads it
+ * as no light or dark choice, which is "system", without falling back. */
+export const OWN_DEFAULT = "octoboard.default";
+
+/**
+ * The scope of a setting the client keeps for itself rather than the daemon (the appearance, the sort, the keyboard
+ * shortcuts and the like): each window keeps its own, under its daemon, so a remote daemon's window neither changes
+ * nor follows the local one's; a remote daemon's window starts from the local one's the first time it reads the
+ * setting.
+ */
+export const CLIENT_SETTING_SCOPE: PreferenceScope = { scope: "daemon", inherit: "once", follow: true };
+
+/** The scope of a window's layout (the panes, their sizes, a split): each window's, so kept per daemon, and a daemon's
+ * window starts from the application's while it has none of its own. */
+export const LAYOUT_SCOPE: PreferenceScope = { scope: "daemon", inherit: true };
 
 let windowDaemonIdentity: string | undefined;
 
@@ -77,9 +102,13 @@ export function createPersistedPreference<T>(
   options: PreferenceScope = {},
 ): PersistedPreference<T> {
   const storageKey = storageKeyFor(key, options.scope);
+  // Under a daemon's own key, with a fallback to the bare key.
+  const inherits = options.scope === "daemon" && !!options.inherit && storageKey !== key;
+  const read = (raw: string | null) => parse(inherits && raw === OWN_DEFAULT ? null : raw);
   let stored = readStorage(storageKey);
-  if (stored === null && options.scope === "daemon" && options.inherit && storageKey !== key) stored = readStorage(key);
-  let value = parse(stored);
+  const inherited = stored === null && inherits;
+  if (inherited) stored = readStorage(key);
+  let value = read(stored);
   const listeners = new Set<() => void>();
 
   const subscribe = (listener: () => void) => {
@@ -90,7 +119,7 @@ export function createPersistedPreference<T>(
 
   const persist = () => {
     try {
-      const raw = serialize(value);
+      const raw = serialize(value) ?? (inherits ? OWN_DEFAULT : null);
       if (raw === null) localStorage.removeItem(storageKey);
       else localStorage.setItem(storageKey, raw);
     } catch {
@@ -109,11 +138,12 @@ export function createPersistedPreference<T>(
       } catch {
         return;
       }
-      value = parse(event.newValue);
+      value = read(event.newValue);
       for (const listener of listeners) listener();
     });
   };
-  if (options.scope !== "daemon") followStorage();
+  if (options.scope !== "daemon" || options.follow) followStorage();
+  if (inherited && options.scope === "daemon" && options.inherit === "once") persist();
 
   return {
     set(next, { persist: write = true } = {}) {

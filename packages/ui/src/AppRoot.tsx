@@ -69,11 +69,10 @@ export interface AppRootProps {
  * what happened on the daemon's machine in its terms.
  *
  * One render for every screen, so none of them is outside the boundary. `ErrorBoundary` wraps `ThemeProvider`, not the
- * other way around: `useTheme`'s state initialiser reads `localStorage` unguarded, and a throw there must still land on
- * the boundary's fallback rather than a blank window. The cost is that the fallback renders outside `ThemeProvider`
- * (see `NativeWindowThemeSync` for what that rules out); it still renders themed regardless, since `index.html`'s
- * bootstrap script already put the class on `<html>` before any of this ran. There must be only one `ThemeProvider`
- * instance (see its own comment).
+ * other way around, so a throw while it renders still lands on the boundary's fallback rather than a blank window. The
+ * cost is that the fallback renders outside `ThemeProvider` (see `NativeWindowThemeSync` for what that rules out); it
+ * still renders themed regardless, since `index.html`'s bootstrap script already put the class on `<html>` before any
+ * of this ran.
  */
 export function AppRoot({ platform, daemon, nativeSync, firstCheckDelayMs, insideUpdates, children }: AppRootProps): React.ReactElement {
   // Before the first message below reads it; the host does not change, so announcing it again is a no-op.

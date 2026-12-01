@@ -116,14 +116,16 @@ the application's. From top to bottom:
      (Claude Code, Codex, Grok), as the sidebar draws them. The menu cannot animate, so the hand does not wave;
      the hand and the speech bubble sit centred as the sidebar's do.
      The marks the sidebar draws in the text colour (Codex, Grok) are template images here, which macOS tints to suit a
-     light or dark menu. A status glyph is in the colour the sidebar gives that status in the window's current
-     appearance, drawn again in the new colours for the first menu that shows it after the appearance changes; the
+     light or dark menu. A status glyph is in the colour the sidebar gives that status in the appearance the menu is
+     drawn in — the system's, whatever any window is set to (see "Windows, menus and the system" in
+     `docs/product/appearance.md`) — drawn again in the new colours for the first menu that shows it after that
+     appearance changes; the
      other agent marks keep their own colours, chosen to read on both. The "N More…" line has none. Each quota
      submenu's opening line (below) carries the mark of its agent in the same way; the title is what is read, the
      mark adds nothing to it.
    - Within a group, sessions come in the order the sidebar lists them: console by console in the order the consoles
      were created, its console sessions before its projects' sessions, both in the sidebar's order, as the sort chosen
-     in Settings orders them (see "Choosing the sort" in `docs/product/order-of-projects-and-sessions.md`). Every
+     in that daemon's window orders them (see "Choosing the sort" in `docs/product/order-of-projects-and-sessions.md`). Every
      console is included, not only the one the sidebar shows.
    - Each session reads as its title and where it is — the project it runs in, or the console whose console session it
      is — worded as its system notification names it (see "The raised hand" in `docs/product/session-statuses.md`). A
@@ -344,8 +346,8 @@ error is announced as it appears, again on each further failure, and stays until
 keyboard the focus starts on the chosen tab (on the first line
 when there is only one daemon); Left and Right move between tabs, Down or Tab from a tab to the first line that can be
 chosen, Up from the first line back to the chosen tab, Up and Down between lines, Enter chooses, and Narrator reads each
-line by the name the macOS menu gives it. It follows Octoboard's appearance, which by default is Windows' light or dark
-app mode, and high contrast, including a change of either while it is open.
+line by the name the macOS menu gives it. It follows the main window's appearance, which by default is Windows' light
+or dark app mode, and high contrast, including a change of either while it is open.
 
 What differs from macOS, and why:
 

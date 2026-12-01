@@ -21,11 +21,14 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke: (...args: unknown[]) => invoke(
 const listeners = new Map<string, (event: { payload: unknown }) => void>();
 /** The window the adapter listens on: only its own events, never another window's. */
 const listenedOn = vi.fn();
+/** What the next registration of a listener rejects with, so the shell's events cannot be listened to. */
+let listenFailure: Error | undefined;
 vi.mock("@tauri-apps/api/webviewWindow", () => ({
   getCurrentWebviewWindow: () => {
     listenedOn();
     return {
       listen: async (name: string, handler: (event: { payload: unknown }) => void) => {
+        if (listenFailure) throw listenFailure;
         listeners.set(name, handler);
         return () => {
           if (listeners.get(name) === handler) listeners.delete(name);
@@ -69,6 +72,7 @@ afterEach(() => {
   shellOpen.mockReset();
   shellOpen.mockResolvedValue(undefined);
   listeners.clear();
+  listenFailure = undefined;
   dragDrop = undefined;
   unlistenDragDrop.mockReset();
   vi.unstubAllGlobals();
@@ -200,6 +204,65 @@ it("changes the settings the shell keeps one at a time, and reveals the window w
   expect(invoke).toHaveBeenLastCalledWith("set_app_settings", { settings: { show_menu_bar_icon: false } });
   await platform.nativeWindow!.reveal();
   expect(invoke).toHaveBeenLastCalledWith("reveal_main_window");
+});
+
+it("pins only its own window's theme through the shell", async () => {
+  invoke.mockResolvedValue(undefined);
+  const platform = tauriPlatform();
+  await platform.nativeWindow!.setTheme("dark");
+  expect(invoke).toHaveBeenLastCalledWith("set_window_theme", { theme: "dark" });
+  await platform.nativeWindow!.setTheme(undefined);
+  expect(invoke).toHaveBeenLastCalledWith("set_window_theme", { theme: null });
+});
+
+/** Subscribes to the menu's appearance with the shell answering `menu_appearance` with `answer`, once listening. */
+async function followAppearance(answer: Promise<"light" | "dark" | null>) {
+  invoke.mockImplementation((command: string) => (command === "menu_appearance" ? answer : Promise.resolve()));
+  const handler = vi.fn();
+  const undo = tauriPlatform().statusItem!.onMenuAppearance!(handler);
+  await vi.waitFor(() => expect(invoke).toHaveBeenCalledWith("menu_appearance"));
+  return { handler, undo, emit: (appearance: "light" | "dark") => listeners.get("menu-appearance-changed")?.({ payload: appearance }) };
+}
+
+it("reports the menu's appearance as the shell answers, listening before it asks, and then at each change", async () => {
+  const { handler, emit } = await followAppearance(Promise.resolve("light"));
+  await vi.waitFor(() => expect(handler.mock.calls).toEqual([["light"]]));
+  emit("dark");
+  expect(handler.mock.calls).toEqual([["light"], ["dark"]]);
+});
+
+it("drops the shell's answer when a change was heard before it", async () => {
+  let answer!: (appearance: "light" | "dark") => void;
+  const { handler, emit } = await followAppearance(new Promise((resolve) => (answer = resolve)));
+  emit("dark");
+  answer("light");
+  await afterQueuedWork();
+  expect(handler.mock.calls).toEqual([["dark"]]);
+});
+
+it("reports no appearance where the shell cannot tell, and nothing after the subscription was undone", async () => {
+  const none = await followAppearance(Promise.resolve(null));
+  await vi.waitFor(() => expect(none.handler.mock.calls).toEqual([[undefined]]));
+  let answer!: (appearance: "light" | "dark") => void;
+  const undone = await followAppearance(new Promise((resolve) => (answer = resolve)));
+  undone.undo();
+  answer("dark");
+  await afterQueuedWork();
+  expect(undone.handler).not.toHaveBeenCalled();
+});
+
+it("reports no appearance once where the menu's appearance cannot be listened to, and nothing if that was undone first", async () => {
+  invoke.mockResolvedValue(null);
+  listenFailure = new Error("no events");
+  const failed = vi.fn();
+  tauriPlatform().statusItem!.onMenuAppearance!(failed);
+  await vi.waitFor(() => expect(failed.mock.calls).toEqual([[undefined]]));
+  await afterQueuedWork();
+  expect(failed.mock.calls).toEqual([[undefined]]);
+  const undone = vi.fn();
+  tauriPlatform().statusItem!.onMenuAppearance!(undone)();
+  await afterQueuedWork();
+  expect(undone).not.toHaveBeenCalled();
 });
 
 it("turns a directory command failure into an Error for the shared error route", async () => {

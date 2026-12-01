@@ -238,7 +238,8 @@ width are broken onto the next line; its name alternates between "Wrap lines" an
 until it is turned on** in what the viewer shows as source text — prose as much as code. It is one choice for all of it,
 files and changes alike: code, a file shown as plain text, a Markdown file's source, a diff, a plain patch, and the
 file behind a path in conflict. The choice is remembered, like the unified-or-split choice: it holds for the next file
-and the next change, and after the application restarts.
+and the next change, and after the application restarts. It is kept by the client for itself, and in the desktop
+application by each window (see `docs/product/settings-the-client-keeps.md`).
 
 - The control is there only while the viewer shows source text whose lines could wrap. An image change whose sides fell
   back to their text has the one choice between them rather than one for each side. An image shown as an image, a binary

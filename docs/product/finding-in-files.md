@@ -149,7 +149,8 @@ file shows the new line at once.
 **The divider** between the list and the preview gives one the other's room: dragged, or from the keyboard with the
 arrow keys, Home and End; a double click puts back the even split. Each keeps at least 80 px. The split is kept as a
 share of the height, so it holds as the window is resized, and remembered per client, in that client's own browser
-storage, across searches and restarts.
+storage, across searches and restarts. In the desktop application it is part of each window's layout (see "One window
+per daemon" in `docs/product/remote-daemons.md`).
 
 ### Opening a result
 

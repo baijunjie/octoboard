@@ -230,7 +230,7 @@ it("pushes the menu again at each whole minute of a reading's age, so the age in
   expect(JSON.stringify(setMenu.mock.lastCall![0])).toContain("updated 2 minutes ago");
 });
 
-it("draws the pictures in the system's appearance, not the page's theme, and pushes the menu again when it changes", async () => {
+it("draws the pictures in the colour scheme the page sees, not the page's theme, where the shell reports no menu appearance, and pushes the menu again when it changes", async () => {
   let dark = false;
   const listeners = new Set<() => void>();
   vi.stubGlobal("matchMedia", (query: string) => ({
@@ -402,4 +402,79 @@ it("leaves the icon's bars and the submenus empty for a session of an agent whos
   select(claude.id, "console");
   await settle();
   expect(last().quota_remaining).toBe(80);
+});
+
+it("draws the pictures in the menu's appearance as the shell reports it, not the page's own, and again when it changes", async () => {
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: query.includes("dark"),
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
+  onTestFinished(() => void vi.unstubAllGlobals());
+  withIcons.mockClear();
+  let heard: (appearance: "light" | "dark" | undefined) => void = () => {};
+  const undo = vi.fn();
+  const setMenu = vi.fn<StatusItemCapability["setMenu"]>(() => Promise.resolve());
+  const statusItem: StatusItemCapability = {
+    setMenu,
+    setVisible: async () => {},
+    onSessionChosen: () => () => {},
+    onOpened: () => () => {},
+    onMenuAppearance: (handler) => {
+      heard = handler;
+      handler("light");
+      return undo;
+    },
+  };
+  mount(statusItem, vi.fn());
+  await act(async () => {});
+  // A window pinned to dark reads dark from the page, while the menu's appearance, as the shell reports it, is light.
+  expect(withIcons.mock.lastCall![1]).toBe("light");
+  expect(setMenu).toHaveBeenCalledTimes(1);
+  await act(async () => heard("dark"));
+  expect(withIcons.mock.lastCall![1]).toBe("dark");
+  expect(setMenu).toHaveBeenCalledTimes(2);
+});
+
+it("sends nothing before the shell has told the menu's appearance", async () => {
+  let answer: (appearance: "light" | "dark" | undefined) => void = () => {};
+  const setMenu = vi.fn<StatusItemCapability["setMenu"]>(() => Promise.resolve());
+  const statusItem: StatusItemCapability = {
+    setMenu,
+    setVisible: async () => {},
+    onSessionChosen: () => () => {},
+    onOpened: () => () => {},
+    onMenuAppearance: (handler) => {
+      answer = handler;
+      return () => {};
+    },
+  };
+  mount(statusItem, vi.fn());
+  await act(async () => {});
+  expect(setMenu).not.toHaveBeenCalled();
+  await act(async () => answer("dark"));
+  expect(setMenu).toHaveBeenCalledTimes(1);
+});
+
+it("falls back to the page's appearance where the shell does not tell the menu's", async () => {
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: query.includes("dark"),
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
+  onTestFinished(() => void vi.unstubAllGlobals());
+  withIcons.mockClear();
+  const statusItem: StatusItemCapability = {
+    setMenu: () => Promise.resolve(),
+    setVisible: async () => {},
+    onSessionChosen: () => () => {},
+    onOpened: () => () => {},
+    onMenuAppearance: (handler) => {
+      handler(undefined);
+      return () => {};
+    },
+  };
+  mount(statusItem, vi.fn());
+  await act(async () => {});
+  expect(withIcons.mock.lastCall![1]).toBe("dark");
 });

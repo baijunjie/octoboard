@@ -533,7 +533,7 @@ it("combining project sessions replaces the console summary with cards carrying 
   act(() => toggle.click());
   expect(text()).toContain("4 sessions in this project are under console sessions");
   expect(text()).toContain(archivedChild.title);
-  expect(localStorage.getItem(PREFERENCE_KEYS.projectFocusIncludeConsoleSessions)).toBe("false");
+  expect(localStorage.getItem(PREFERENCE_KEYS.projectFocusIncludeConsoleSessions)).toBeNull();
 });
 
 it.each(["project", "console"] as const)("%s focus previews ten archived parents, counts children and opens the full archive", (view) => {

@@ -10,9 +10,9 @@ client, how and when the daemon sends what is on it, and how its messages are ma
 
 **Message composer**, a switch in Settings' General section, in its Conversation group (see "Message composer" in
 `docs/product/general-settings.md`), is **off to begin with**. It is kept by each client for itself, never by the
-daemon: every window of the desktop application, its remote windows included, follows the application's choice, a
-change in one window taking effect in the others at once, while a browser keeps its own, so a phone can use the
-composer while the Mac uses the conversation view. A configuration export that includes the General section carries it (see
+daemon, so a phone can use the composer while the Mac uses the conversation view; in the desktop application each
+window keeps its own, a remote daemon's window starting from the main window's choice (see
+`docs/product/settings-the-client-keeps.md`). A configuration export that includes the General section carries it (see
 "The settings a client holds" in `docs/product/settings-in-a-configuration.md`).
 
 While it is on, the composer shows below the conversation view of the selected session, taking at most 60% of the column's

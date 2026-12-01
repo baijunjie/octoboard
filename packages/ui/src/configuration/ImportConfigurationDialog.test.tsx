@@ -19,6 +19,7 @@ import { composerSendKey, sessionComposerEnabled } from "../composer/composerSet
 import { runInBackground } from "../lifecycle/runInBackground";
 import { showMenuBarIcon } from "../lifecycle/showMenuBarIcon";
 import { ConfigurationFileError } from "../platform";
+import { themeChoice } from "../preferences/theme";
 import type { Event, GitWorkflowSettings, ClientRequestBody } from "../protocol";
 import { bindingFor, shortcutOverrides } from "../shortcuts/store";
 import { sessionOrderPreference } from "../store";
@@ -792,7 +793,7 @@ describe("the settings only this client holds, and the language", () => {
       showMenuBarIcon.set(true);
       sessionComposerEnabled.set(false);
       composerSendKey.set("enter");
-      localStorage.removeItem("heroui-theme");
+      themeChoice.set("system");
     });
 
   it("are reviewed against what this client has, and the one its platform lacks is left out", async () => {
@@ -822,7 +823,7 @@ describe("the settings only this client holds, and the language", () => {
     restoreOnFinish();
     await reviewingSettings({ text: carrying(FILE), reply: echoing() });
     await press("Import");
-    expect(localStorage.getItem("heroui-theme")).toBe("dark");
+    expect(themeChoice.get()).toBe("dark");
     expect(markdownStyle.get()).toBe("github");
     // The language is the daemon's to apply, which the window then follows (see `useInterfaceLanguage`): this client
     // leaves its own as it is.

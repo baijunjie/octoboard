@@ -240,6 +240,33 @@ function tauriStatusItem(local: boolean): StatusItemCapability {
     onOpened(handler) {
       return listenTo("tray-menu-opened", () => handler());
     },
+    onMenuAppearance(handler) {
+      const { track, undo } = unlistenTracker();
+      let ended = false;
+      let heard = false;
+      (async () => {
+        try {
+          const { invoke } = await import("@tauri-apps/api/core");
+          // Listening first, then asking, so a change cannot fall between the two: one heard meanwhile is newer than the
+          // answer, which is then dropped.
+          track(
+            await listenHere<"light" | "dark">("menu-appearance-changed", (appearance) => {
+              heard = true;
+              if (!ended) handler(appearance);
+            }),
+          );
+          const known = await invoke<"light" | "dark" | null>("menu_appearance").catch(() => null);
+          if (!heard && !ended) handler(known ?? undefined);
+        } catch {
+          // Not told: the page's own appearance stands in, so the menu is still sent.
+          if (!ended) handler(undefined);
+        }
+      })();
+      return () => {
+        ended = true;
+        undo();
+      };
+    },
   };
 }
 
@@ -777,12 +804,12 @@ function tauriBadge(): BadgeCapability {
 function tauriNativeWindow(): NativeWindowCapability {
   return {
     async setTheme(theme) {
-      const { getCurrentWindow } = await import("@tauri-apps/api/window");
-      // Passing no theme is what tells the window to resume following the OS appearance; on
-      // macOS this sets (or, with none, clears) the app-level `NSAppearance` (tao calls
-      // `NSApp setAppearance:`), so the web view's `prefers-color-scheme` and the native menu both
-      // follow it, rather than freezing at whatever the OS happened to be at the moment of the call.
-      await getCurrentWindow().setTheme(theme ?? null);
+      // The shell's own command rather than the window API: on macOS the API's `setTheme` sets the whole
+      // application's appearance (tao calls `NSApp setAppearance:`), so the last window to push would restyle every
+      // window and the menu bar icon's menu; the command pins this window's own `NSWindow.appearance`. Passing no
+      // theme resumes following the OS appearance rather than freezing at whatever it was at the moment of the call.
+      const { invoke } = await import("@tauri-apps/api/core");
+      await invoke("set_window_theme", { theme: theme ?? null });
     },
     async reveal() {
       // The shell's own command rather than the window API: it keeps the window hidden after a launch at login

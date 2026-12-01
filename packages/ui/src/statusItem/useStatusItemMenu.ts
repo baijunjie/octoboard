@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import { useLatest } from "../components/hooks/useLatest";
 import type { Appearance } from "../preferences/cssColour";
 import { localTranslator, useLocalLanguage } from "../i18n/language";
+import type { StatusItemCapability } from "../platform";
 import { usePlatform } from "../platform/react";
 import type { Session } from "../protocol";
 import { indexSessions } from "../sessions/sessionIndex";
@@ -18,16 +19,31 @@ const MAX_TIMER_MS = 2 ** 31 - 1;
 
 const DARK_QUERY = "(prefers-color-scheme: dark)";
 
-function subscribeSystemAppearance(notify: () => void): () => void {
+function subscribePageAppearance(notify: () => void): () => void {
   const query = window.matchMedia?.(DARK_QUERY);
   query?.addEventListener("change", notify);
   return () => query?.removeEventListener("change", notify);
 }
 
-/** The appearance the app sets, which the native menu follows: the app's `NSAppearance` is set from the
- * user's theme (`tauriNativeWindow().setTheme`), which is also what the page's `prefers-color-scheme`
- * reports, and with the theme following the OS it is the system's. */
-const systemAppearance = (): Appearance => (window.matchMedia?.(DARK_QUERY).matches ? "dark" : "light");
+/** The page's own `prefers-color-scheme`, which follows this window's appearance, and is the system's only while the
+ * window follows it. */
+const pageAppearance = (): Appearance => (window.matchMedia?.(DARK_QUERY).matches ? "dark" : "light");
+
+/** The appearance the native menu is drawn in, whatever each window is pinned to: the shell's, where it gives one
+ * (`onMenuAppearance`), else the page's. `undefined` until the shell has answered, which the menu waits for so it is
+ * not drawn twice. */
+function useMenuAppearance(statusItem: StatusItemCapability | undefined): Appearance | undefined {
+  const page = useSyncExternalStore(subscribePageAppearance, pageAppearance);
+  const [shell, setShell] = useState<{ appearance: Appearance | undefined } | undefined>(undefined);
+  useEffect(() => {
+    if (!statusItem?.onMenuAppearance) {
+      setShell({ appearance: undefined });
+      return;
+    }
+    return statusItem.onMenuAppearance((appearance) => setShell({ appearance }));
+  }, [statusItem]);
+  return shell && (shell.appearance ?? page);
+}
 
 interface UseStatusItemMenuOptions {
   /** Pass `hosts !== undefined`, as for `useWaitingNotifications`: nothing is sent before the first
@@ -54,8 +70,8 @@ interface UseStatusItemMenuOptions {
  * rebuilt on each change of the consoles, projects, sessions, accounts, added agents, the sidebar's
  * ordering setting, availability or quotas without rendering anything.
  *
- * The pictures beside the lines are drawn in the appearance the app sets (`prefers-color-scheme`, which the native
- * menu follows), so the menu is pushed again when the appearance changes.
+ * The pictures beside the lines are drawn in the appearance the native menu is drawn in (the system's on macOS,
+ * elsewhere the local window's), so the menu is pushed again when it changes.
  */
 export function useStatusItemMenu({ ready, selectedSessionId, currentConsoleId, updatesLabel, onSessionChosen }: UseStatusItemMenuOptions): void {
   const { statusItem, host } = usePlatform();
@@ -63,13 +79,13 @@ export function useStatusItemMenu({ ready, selectedSessionId, currentConsoleId, 
   // The menu is worded in the local windows' language, whichever daemon this window shows.
   const language = useLocalLanguage();
   const t = useMemo(() => localTranslator(language), [language]);
-  const appearance = useSyncExternalStore(subscribeSystemAppearance, systemAppearance);
+  const appearance = useMenuAppearance(statusItem);
   // Status flips are frequent and most change nothing the menu shows.
   const lastSentRef = useRef<string | undefined>(undefined);
   const pushSerially = useSerialPush();
 
   useEffect(() => {
-    if (!statusItem || !ready) return;
+    if (!statusItem || !ready || !appearance) return;
     let tickTimer: ReturnType<typeof setTimeout> | undefined;
     const push = () => {
       const { consoles, projects, sessions, settings, agentAvailability, accountQuotas, providers, queuedAccountSwitches } = store.getState();

@@ -350,6 +350,8 @@ mod tests {
             "set_keep_awake_shown",
             "bring_to_front",
             "set_badge_count",
+            "set_window_theme",
+            "menu_appearance",
             "show_notification",
             "set_menu_labels",
             "reveal_main_window",

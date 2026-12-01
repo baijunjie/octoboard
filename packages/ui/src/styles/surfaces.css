@@ -249,7 +249,9 @@
    (docs/conventions/ui-standard.md's "One definition per semantic colour"). `--app-muted` is HeroUI's `--muted`
    in dark and a step darker in light, where `--muted` is 3.70:1 on a selected sidebar row and this is
    4.62:1. `--help` is Tailwind's purple 500, the base of `--tint-help-*`. */
-:root {
+:root,
+.light,
+[data-theme="light"] {
   --app-muted: oklch(0.5 0.0138 285.94);
   --help: oklch(0.627 0.265 303.9);
 }

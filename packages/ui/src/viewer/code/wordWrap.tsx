@@ -3,7 +3,7 @@ import React, { useCallback, useContext, useEffect, useState } from "react";
 
 import { IconToggle } from "../../components/controls/IconToggle";
 import { useT } from "../../i18n/react";
-import { createPersistedPreference } from "../../preferences/persistedPreference";
+import { CLIENT_SETTING_SCOPE, createPersistedPreference } from "../../preferences/persistedPreference";
 import { PREFERENCE_KEYS } from "../../preferences/preferenceKeys";
 import { ControlsSlot } from "../controlsSlot";
 
@@ -12,7 +12,8 @@ import { ControlsSlot } from "../controlsSlot";
 export const wordWrap = createPersistedPreference<boolean>(
   PREFERENCE_KEYS.wordWrap,
   (raw) => raw === "true",
-  (value) => String(value),
+  (value) => (value ? "true" : null),
+  CLIENT_SETTING_SCOPE,
 );
 
 /** Keeps the header's wrap choice for as long as code that can wrap is on screen; it draws nothing

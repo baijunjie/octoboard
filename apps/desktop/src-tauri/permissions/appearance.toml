@@ -1,0 +1,8 @@
+# A custom permission for the app's own window-theme commands; see `exit-lifecycle.toml` for why an
+# app-defined command needs a file like this.
+"$schema" = "./schemas/schema.json"
+
+[[permission]]
+identifier = "allow-appearance"
+description = "Allows the frontend to pin its own window's appearance to light or dark, or hand it back to the system, and to read the system's appearance."
+commands.allow = ["set_window_theme", "menu_appearance"]

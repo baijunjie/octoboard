@@ -10,8 +10,7 @@ import type { StatusItemMenuDraft } from "./statusItemMenu";
  * glyph. A menu cannot animate, so each is drawn as a still picture. A mark the UI draws in the
  * text colour (Codex, Grok) is a template image, drawn in black for its alpha alone, which the
  * system tints to suit a light or dark menu; the others keep their own colours, a status glyph's those
- * of the appearance the app sets, which the menu follows (the app's `NSAppearance` is set from the user's
- * theme, `tauriNativeWindow().setTheme`, and the page's `prefers-color-scheme` follows it too). */
+ * of the appearance the native menu is drawn in: the system's on macOS, elsewhere the local window's. */
 
 /** The picture's size in the menu, and how much finer it is drawn so it stays sharp on a Retina
  * display. */
@@ -47,7 +46,7 @@ function stroked(paths: string[] | string, colour: string, shift?: OpticalShift)
 
 /** The glyph of a status the menu lists under a heading (`SUMMARY_STATUSES`). Its colours are the ones the session
  * list draws these statuses in (`StatusIcon`): HeroUI's soft foreground of the status's colour, read from the
- * stylesheet in the system's appearance rather than written down here; `undefined` stands for a colour the stylesheet
+ * stylesheet in the menu's appearance rather than written down here; `undefined` stands for a colour the stylesheet
  * cannot resolve. */
 export function statusGlyph(status: SummaryStatus, appearance: Appearance): string | undefined {
   const colour = (token: string) => resolveCssColour(`var(--${token}-soft-foreground)`, appearance);

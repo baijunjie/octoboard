@@ -58,7 +58,7 @@ export function writeStartingPreferences(
   storage: Pick<Storage, "setItem">,
   { language, theme, preferences = {} }: { language: Language; theme: "light" | "dark"; preferences?: Preferences },
 ): void {
-  storage.setItem("heroui-theme", theme);
+  storage.setItem(PREFERENCE_KEYS.theme, theme);
   storage.setItem(PREFERENCE_KEYS.language, language);
   for (const [name, value] of Object.entries(preferences)) {
     if (value !== undefined) storage.setItem(PREFERENCE_KEYS[name as keyof Preferences], storedPreference(value));

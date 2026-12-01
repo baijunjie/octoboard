@@ -1,4 +1,4 @@
-import { createPersistedPreference } from "../preferences/persistedPreference";
+import { CLIENT_SETTING_SCOPE, createPersistedPreference } from "../preferences/persistedPreference";
 import { PREFERENCE_KEYS } from "../preferences/preferenceKeys";
 
 export const MIN_TERMINAL_FONT_SIZE = 10;
@@ -19,11 +19,12 @@ export function parseTerminalFontSize(raw: string | null): number {
 }
 
 /** The terminals' font size in pixels: the user's choice in Settings (or the font size shortcuts), kept in this
- * client's `localStorage` and applied to every open terminal at once. */
+ * window's `localStorage`, under its daemon (`CLIENT_SETTING_SCOPE`), and applied to every open terminal at once. */
 export const terminalFontSize = createPersistedPreference<number>(
   PREFERENCE_KEYS.terminalFontSize,
   parseTerminalFontSize,
   (value) => (value === DEFAULT_TERMINAL_FONT_SIZE ? null : String(value)),
+  CLIENT_SETTING_SCOPE,
 );
 
 /** Moves the size by `delta` pixels, held within the range. */

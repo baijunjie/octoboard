@@ -76,6 +76,7 @@ fn picked_path(picked: FilePath) -> Result<PathBuf, FileError> {
 #[tauri::command]
 pub async fn save_configuration_file(
     app: AppHandle,
+    window: tauri::Window,
     suggested_name: String,
     text: String,
 ) -> Result<Option<String>, FileError> {
@@ -85,6 +86,7 @@ pub async fn save_configuration_file(
         let Some(picked) = app
             .dialog()
             .file()
+            .set_parent(&window)
             .set_file_name(suggested_file_name(&suggested_name))
             .add_filter("JSON", &["json"])
             .blocking_save_file()
@@ -102,11 +104,15 @@ pub async fn save_configuration_file(
 /// Asks the user for a file and reads it as UTF-8 text. Answers nothing when the user dismissed the
 /// dialog, and an error for a file that is too large or is not text.
 #[tauri::command]
-pub async fn open_configuration_file(app: AppHandle) -> Result<Option<OpenedFile>, FileError> {
+pub async fn open_configuration_file(
+    app: AppHandle,
+    window: tauri::Window,
+) -> Result<Option<OpenedFile>, FileError> {
     tauri::async_runtime::spawn_blocking(move || {
         let Some(picked) = app
             .dialog()
             .file()
+            .set_parent(&window)
             .add_filter("JSON", &["json"])
             .blocking_pick_file()
         else {

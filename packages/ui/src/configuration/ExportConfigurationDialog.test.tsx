@@ -12,6 +12,7 @@ import { setLanguage } from "../i18n/language";
 import { runInBackground } from "../lifecycle/runInBackground";
 import { showMenuBarIcon } from "../lifecycle/showMenuBarIcon";
 import type { SavedConfigurationFile } from "../platform";
+import { themeChoice } from "../preferences/theme";
 import type { ConfigurationDocument, Event, ClientRequestBody } from "../protocol";
 import { shortcutOverrides } from "../shortcuts/store";
 import type { State } from "../store";
@@ -320,11 +321,11 @@ it("adds the keyboard shortcuts, an empty set where none is changed, with the Ke
 it("adds the appearance and Markdown style this client has to a full export and leaves the language as the daemon holds it", async () => {
   markdownStyle.set("github");
   setLanguage("ja");
-  localStorage.setItem("heroui-theme", "dark");
+  themeChoice.set("dark");
   onTestFinished(() => {
     markdownStyle.set("tailwind");
     setLanguage("en");
-    localStorage.removeItem("heroui-theme");
+    themeChoice.set("system");
   });
   const { saved } = await savedSettings("de");
   expect(saved).toMatchObject({ appearance: "dark", markdown_style: "github", interface_language: "de" });

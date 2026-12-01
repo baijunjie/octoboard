@@ -26,9 +26,12 @@ dependency direction and the shared entry points are `docs/structure/ui.md`.
   `navigator.languages` for the browser's language, which is not an OS question. Desktop versus browser is not a
   local-versus-remote test either (a loopback address may be an SSH tunnel): copy that depends on where things run uses
   the adapter's capabilities, never a hostname or user-agent heuristic.
-- **A setting the desktop shell must know before the page loads is a `createShellPreference`, not a `localStorage`
-  preference.** The shell cannot read the page's storage before the page exists; the shell side is
-  `docs/conventions/desktop-shell.md`.
+- **A setting the desktop shell must know before the page loads is a `createShellPreference`; any other preference keeps its
+  key in `PREFERENCE_KEYS`, and a setting the client keeps for itself is a `createPersistedPreference` with
+  `CLIENT_SETTING_SCOPE` (a window's layout `LAYOUT_SCOPE`) unless the whole application shares it, as the update
+  channel.** The shell cannot read the page's storage before the page exists (the shell side is
+  `docs/conventions/desktop-shell.md`); each window of the desktop application keeps its own client settings, and a
+  module that reads its preference as it loads cannot be imported just to name its key.
 - **Absolute daemon-host paths are read and shown only through `format/hostPath`** (style from `useHostPaths()`);
   project-relative wire paths stay `/`-separated and never go through it. The daemon may be on another OS than the
   window.

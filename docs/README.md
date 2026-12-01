@@ -227,6 +227,9 @@ Where to start, by question:
 - [About Octoboard](product/about-octoboard.md) — the About section's rows and the third-party licenses dialog.
 - [Searching Settings](product/searching-settings.md) — the Settings search field: what a query matches, how sections,
   rows and groups are filtered, the empty state, and Find and Escape on the field.
+- [Settings the client keeps](product/settings-the-client-keeps.md) — which settings the client keeps for itself rather
+  than the daemon, the one copy each window keeps under its daemon, a remote window starting from the main window's,
+  and where they are stored.
 - [Appearance](product/appearance.md) — light, dark and follow-the-system, and what follows the choice.
 - [Language](product/language.md) — the offered languages, the one language each daemon holds and every window of it
   follows, how it is chosen and stored, and the windows that show no daemon.

@@ -43,15 +43,13 @@ the terminal passes such a wheel event on by its own handling, which the speed d
 
 ## Where the speed is kept
 
-The speed is kept **per client**, in that client's own browser storage, as the conversation view font size is: the
-daemon neither stores it nor carries it, so a desktop window and a browser tab, or two machines reaching the same daemon,
-each keep their own. It is the application's rather than a daemon's, so in the desktop application every window, a
-remote daemon's window included, shares it (see "One window per daemon" in `docs/product/remote-daemons.md`), and
-another page of the same client open at the same time, such as a second browser tab, takes up a change as it is made. A
-client whose storage has been cleared, or holds no speed or one that is not a number, is back to 100%; a stored speed
-outside the range or between two steps is held to the nearest step within the range. Where storage is unavailable, a
-change lasts for the current page load only.
+The speed is kept **per client**, in that client's own browser storage, and in the desktop application per window, as
+every setting the client keeps for itself is (see `docs/product/settings-the-client-keeps.md`): the daemon neither
+stores it nor carries it, so a desktop window and a browser tab, or two machines reaching the same daemon, each keep
+their own. A client whose storage has been cleared, or holds no speed or one that is not a number, is back to 100%; a
+stored speed outside the range or between two steps is held to the nearest step within the range. Where storage is
+unavailable, a change lasts for the current page load only.
 
-A configuration export that includes the Appearance section carries the exporting client's speed, and an import asked to
-apply that section sets it on the client that runs the import alone (see "The application settings an export carries"
-and "The settings a client holds" in `docs/product/settings-in-a-configuration.md`).
+A configuration export that includes the Appearance section carries the speed of the window or tab it is made from, and
+an import asked to apply that section sets it on the window or tab that runs the import alone (see "The application
+settings an export carries" and "The settings a client holds" in `docs/product/settings-in-a-configuration.md`).

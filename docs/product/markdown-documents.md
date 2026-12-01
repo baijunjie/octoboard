@@ -3,7 +3,8 @@
 A Markdown file — one whose name ends in `.md` or `.markdown`, in any case — opens as a **rendered document**, and the
 first of the header's view choices switches between the document and the source. The source is the code view every
 other text file gets. The choice is remembered, like the unified-or-split and wrap choices: it holds for the next
-Markdown file, and after the application restarts. A file opened at a line opens in its source instead (see "Opened from
+Markdown file, and after the application restarts. It is kept by the client for itself, and in the desktop application
+by each window (see `docs/product/settings-the-client-keeps.md`). A file opened at a line opens in its source instead (see "Opened from
 the terminal" in `docs/product/file-viewer.md`).
 
 **What the document shows.** Headings, paragraphs, lists — GFM task lists among them, whose boxes show the state the
@@ -40,11 +41,12 @@ links underlined, task boxes in the list's marker gutter, and the directions des
 formulas keep their own rendering under every style, and are never justified, hyphenated or styled as the document's
 text. Changing the choice restyles a document that is already open at once.
 
-The choice is remembered **per client**, in that client's own browser storage, under the same rules as the appearance
-choice (see "Where the choice is stored" in `docs/product/appearance.md`): the daemon neither stores it nor carries it,
-so it does not travel between clients. A configuration export that includes the Appearance section carries the
-exporting client's style, and an import asked to apply that section sets it on the client that runs the import alone (see "The
-settings a client holds" in `docs/product/settings-in-a-configuration.md`). Where nothing is stored, or what is stored
+The choice is remembered **per client**, in that client's own browser storage, and in the desktop application per
+window, as every setting the client keeps for itself is (see `docs/product/settings-the-client-keeps.md`): the daemon
+neither stores it nor carries it, so it does not travel between clients. A configuration export that includes the
+Appearance section carries the style of the window or tab it is made from, and an import asked to apply that section
+sets it on the window or tab that runs the import alone (see "The settings a client holds" in
+`docs/product/settings-in-a-configuration.md`). Where nothing is stored, or what is stored
 names no style, the style is Tailwind.
 
 **Which direction the document reads.** Every block — each heading, paragraph, list, quote and table — is laid out in

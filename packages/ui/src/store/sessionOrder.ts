@@ -1,4 +1,4 @@
-import { createPersistedPreference } from "../preferences/persistedPreference";
+import { CLIENT_SETTING_SCOPE, createPersistedPreference } from "../preferences/persistedPreference";
 import { PREFERENCE_KEYS } from "../preferences/preferenceKeys";
 import { ACTIVE_PROJECT_SORTS, DEFAULT_SESSION_ORDER, INACTIVE_PROJECT_SORTS, type SessionOrder, SESSION_SORTS } from "../sessions/order";
 
@@ -27,5 +27,11 @@ export function serializeSessionOrder(order: SessionOrder): string | null {
 
 /** How sessions and projects are ordered, shared by every console and every view: the console view,
  * project focus, a console session's focus, and what orders them outside the views themselves (the menu bar
- * menu, the jump to the next waiting session, the lists in the delete dialogs). Set in Settings. */
-export const sessionOrderPreference = createPersistedPreference(PREFERENCE_KEYS.sessionOrder, parseSessionOrder, serializeSessionOrder);
+ * menu, the jump to the next waiting session, the lists in the delete dialogs). Set in Settings, and kept by each
+ * window under its daemon (`CLIENT_SETTING_SCOPE`). */
+export const sessionOrderPreference = createPersistedPreference(
+  PREFERENCE_KEYS.sessionOrder,
+  parseSessionOrder,
+  serializeSessionOrder,
+  CLIENT_SETTING_SCOPE,
+);

@@ -187,7 +187,9 @@ holds:
 
 The theme, the Markdown style, the conversation view font size, the scroll speed, the sorting, the message composer and its send key, keeping running in the
 background, showing the menu bar icon and the keyboard shortcuts are each client's own, kept in that client rather than
-by the daemon. So the client adds them to the document it saves, for the sections chosen alone — for General the
+by the daemon, and in the desktop application all but keeping running in the background and showing the menu bar icon
+are each window's own (see `docs/product/settings-the-client-keeps.md`). So the client — the window or tab the export
+is made from — adds them to the document it saves, for the sections chosen alone — for General the
 sorting, whether the message composer shows, its send key and, where it has those settings, keeping running in the background and
 showing the menu bar icon; for Appearance the theme, the Markdown
 style, the conversation view font size and the scroll speed; for Keyboard shortcuts its changed shortcuts — and the daemon builds none of
@@ -197,10 +199,12 @@ the menu bar icon, which are the main window's (see "The remote window" in `docs
 language and Prevent sleep with When to prevent sleep are not among them: they are the daemon's, which builds them into
 the document and applies them on import.
 
-On import they are applied by the client that runs the import, to itself alone, and only once the daemon reports the
+On import they are applied by the client that runs the import — the window or tab it is run in — to itself alone, and only once the daemon reports the
 application settings applied, from what the daemon passes back as applied — the keys of the sections applied alone, as
 the document had them but for the conversation view font size, which comes back rounded as described above; when the
-settings could not be applied, neither are these. Other clients — another browser, or the desktop app — keep their own.
+settings could not be applied, neither are these. Other clients — another browser, or the desktop app — keep their own,
+and so do the desktop application's other windows: an import in a remote daemon's window leaves the main window's as
+they are.
 A value the importing client does not know, or a setting its platform does not have (keeping running in the background
 or showing the menu bar icon, in a browser), is ignored and leaves the client's own as it is.
 

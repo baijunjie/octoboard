@@ -17,11 +17,14 @@ notifications, and is independent of the others.
 
 What a window remembers of its daemon — the selected console, the sidebar's view, the file browsers' state, the right
 pane's panels, the shell terminals' tabs — is kept per daemon, under the SSH destination for a remote one, so one window
-neither changes nor removes another's. A remote daemon's window first opens with the layout the main window has, and
-keeps its own from then on. What is the application's is shared by every window, and a change in one reaches the others
-at once: the appearance, the conversation view font size, the terminals' scroll speed and the keyboard shortcuts. The language is the daemon's: each
-window shows the one its own daemon holds (see `docs/product/language.md`). Each window's size and position are
-remembered on their own (see "The window's size and position across launches" in
+neither changes nor removes another's. So is its layout — which panes show, their widths, the composer's height, the
+split of a content search: a remote daemon's window opens with the layout the main window has while it has none of its
+own, and keeps its own once it changes it. Every setting the client keeps for itself rather than the daemon — the
+appearance, the sorting, the conversation view font size, the terminals' scroll speed, the Markdown style, the message
+composer and its send key, the keyboard shortcuts, the file viewer's view choices — is each window's own too, a remote
+daemon's window starting from the main window's value once (see `docs/product/settings-the-client-keeps.md`). The
+language is the daemon's: each window shows the one its own daemon holds (see `docs/product/language.md`). Each
+window's size and position are remembered on their own (see "The window's size and position across launches" in
 `docs/product/window-size-and-position.md`).
 
 ## Where remote daemons are reached from
@@ -404,8 +407,10 @@ differences:
   background and Show menu bar icon in General (see `docs/product/general-settings.md`), the Permissions section, the
   Access section, and the application's updates (below). Cleanup's Clean up before uninstalling row has no action there
   and only says where the clean-up is done (see "Which installation it speaks for" in
-  `docs/product/clean-up-before-uninstalling.md`). Appearance, the conversation view font size, the terminals' scroll
-  speed and the keyboard shortcuts are the application's, shared with every window.
+  `docs/product/clean-up-before-uninstalling.md`). The settings the client keeps for itself — Appearance, Sorting, the
+  conversation view font size, the terminals' scroll speed, the message composer and its send key, the keyboard
+  shortcuts — are this window's own, and changing them here leaves the main window's as they are (see
+  `docs/product/settings-the-client-keeps.md`).
 - **Nothing is opened on the remote machine, and nothing of this computer is offered for the daemon's files**: no File
   manager, Default application or System terminal under Open in (see `docs/product/sidebar-project-rows.md` and "A row's
   actions" in `docs/product/project-pane.md`), no File manager or Default application in the file viewer's header, which
@@ -425,7 +430,9 @@ differences:
   waiting sessions count in the Dock badge (see "The raised hand" in `docs/product/session-statuses.md`). The menu bar
   icon's menu has a tab for its daemon (see `docs/product/menu-bar-icon.md`).
 - On macOS, Settings… and About in the application menu open in the window focused last, so in a remote window they
-  open that window's Settings.
+  open that window's Settings. The menu is the application's, so the Settings… item's key is the main window's binding
+  of Open settings, whatever this window binds it to (see "Where the shortcuts show" in
+  `docs/product/keyboard-shortcuts.md`).
 
 ### No updates in a remote window
 

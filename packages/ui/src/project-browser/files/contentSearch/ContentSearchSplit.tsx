@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 
 import { ResizeSeparator } from "../../../components/panel/ResizeSeparator";
 import { useT } from "../../../i18n/react";
-import { createPersistedPreference } from "../../../preferences/persistedPreference";
+import { createPersistedPreference, LAYOUT_SCOPE } from "../../../preferences/persistedPreference";
 import { PREFERENCE_KEYS } from "../../../preferences/preferenceKeys";
 
 /** The least height the list and the preview each keep as the divider between them moves. */
@@ -12,7 +12,7 @@ export const MIN_SPLIT_PART = 80;
 const EVEN = 0.5;
 
 /** The share of the height the result list takes above the preview, kept across searches and restarts in this
- * browser. Anything stored that is not a share strictly between 0 and 1 reads as the even split. */
+ * browser, each window under its daemon (`LAYOUT_SCOPE`). Anything stored that is not a share strictly between 0 and 1 reads as the even split. */
 export const contentSearchSplit = createPersistedPreference<number>(
   PREFERENCE_KEYS.contentSearchSplit,
   (raw) => {
@@ -20,6 +20,7 @@ export const contentSearchSplit = createPersistedPreference<number>(
     return share > 0 && share < 1 ? share : EVEN;
   },
   (share) => (share === EVEN ? null : String(share)),
+  LAYOUT_SCOPE,
 );
 
 /**

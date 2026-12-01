@@ -1,9 +1,8 @@
 import { useState, useSyncExternalStore } from "react";
 
 import { MIN_PANEL_COLUMN_WIDTH, MIN_SINGLE_COLUMN_ASIDE_WIDTH } from "./panelColumnWidth";
-import { createPersistedPreference } from "../preferences/persistedPreference";
+import { createPersistedPreference, LAYOUT_SCOPE } from "../preferences/persistedPreference";
 import { PREFERENCE_KEYS } from "../preferences/preferenceKeys";
-import { LAYOUT_SCOPE } from "./panelVisibility";
 import { useIsNarrow } from "../components/hooks/breakpoint";
 
 /** The two panes whose docked width the user can change. */

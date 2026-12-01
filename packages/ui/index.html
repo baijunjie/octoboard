@@ -78,13 +78,16 @@
     <title>%APP_NAME%</title>
     <script>
       // Avoids a light flash on load in dark mode. HeroUI's light variables are the `:root`
-      // default, and `useTheme` (src/preferences/theme.tsx) only applies the dark class from a React layout
+      // default, and `ThemeProvider` (src/preferences/theme.tsx) only applies the dark class from a React layout
       // effect, after the module script below has loaded and run — too late to stop the first
-      // paint from being light. This duplicates that hook's own resolution (same localStorage key,
-      // same `matchMedia` fallback, same class + `data-theme` pair) deliberately, so it can run
+      // paint from being light. This duplicates its own resolution (same localStorage key, kept
+      // under a remote window's daemon as `CLIENT_SETTING_SCOPE` keeps it and read from the bare key
+      // while that has none, same `matchMedia` fallback, same class + `data-theme` pair; the window
+      // kind as `src/platform/windowKind.ts` reads it; `OWN_DEFAULT`, a window's own "system", is
+      // neither light nor dark and stops the fallback) deliberately, so it can run
       // before any of that: a plain inline script is already in the parser's way by the time it
-      // reaches this point, with nothing to wait on. Keep this in sync with `useTheme`'s
-      // behaviour (`@heroui/react`) if that ever changes.
+      // reaches this point, with nothing to wait on. Keep this in sync with `ThemeProvider` and
+      // `storageKeyFor` (src/preferences/persistedPreference.ts) if either ever changes.
       //
       // Also records the unresolved choice, as `data-theme-choice`, not just the resolved theme:
       // `main.tsx` needs both before it has rendered anything to read them from — the resolved
@@ -96,7 +99,13 @@
       // re-derive it from `localStorage` itself, which would make this a third place doing the
       // same resolution rather than the one place the other two already defer to.
       (function () {
-        var stored = localStorage.getItem("heroui-theme");
+        var params = new URLSearchParams(window.location.search);
+        var identity =
+          "__TAURI_INTERNALS__" in window && params.get("flyout") !== "1" && params.get("remote")
+            ? params.get("daemon")
+            : null;
+        var stored = identity ? localStorage.getItem("heroui-theme@" + identity) : null;
+        if (stored === null) stored = localStorage.getItem("heroui-theme");
         var choice = stored === "light" || stored === "dark" ? stored : "system";
         var theme =
           choice === "system"

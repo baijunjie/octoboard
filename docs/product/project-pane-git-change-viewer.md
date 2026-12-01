@@ -61,7 +61,9 @@ the commit's first parent — the empty tree for a commit with none — and its 
 - **A text change** is a diff, drawn from the patch Git makes for it: unified at first, or split into its two sides
   side by side, chosen among the view controls in the viewer's header. The choice is offered only for a diff with
   lines on both sides: an added or a deleted file reads the same either way, so it has none. It is
-  remembered: later diffs open in the layout last chosen, across changes and after the app restarts. Only the patch's
+  remembered: later diffs open in the layout last chosen, across changes and after the app restarts, kept by the client
+  for itself, and in the desktop application by each window (see `docs/product/settings-the-client-keeps.md`). Only
+  the patch's
   hunks and the lines around them are shown, each run of unchanged lines between them collapsed into a separator that
   can be expanded (see "Expanding the collapsed lines" below). A change whose patch has no lines — an empty file added
   or removed, say — says it has no diff to show; one whose two sides hold the same content, under one name or two,

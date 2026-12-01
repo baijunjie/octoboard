@@ -24,7 +24,8 @@ own. **Updates** is there only where something updates itself: the desktop
 application's main window, a browser open on a daemon that updates itself, and a remote window whose daemon updates
 itself, there with that daemon's two settings alone (see `docs/product/update-settings.md`).
 
-In a remote window of the desktop application, every setting a daemon keeps is the remote daemon's, and what is the
+In a remote window of the desktop application, every setting a daemon keeps is the remote daemon's, every setting the
+client keeps for itself is that window's own (see `docs/product/settings-the-client-keeps.md`), and what is the
 application's own is left out (see "The remote window" in `docs/product/remote-daemons.md`). The search field narrows the sections and their rows to
 the settings that match what is typed (see `docs/product/searching-settings.md`).
 
@@ -89,8 +90,9 @@ already moved elsewhere in the dialog stays there.
 Settings opens from:
 
 - the **Settings** button at the bottom of the rail (see "The rail" in `docs/product/window-layout.md`);
-- in the macOS application, the application menu's **Settings…** item, whose shortcut is Open settings' — `Cmd+,`
-  unless the user has changed it (see `docs/product/keyboard-shortcuts.md`) — in the window the user focused last, a
+- in the macOS application, the application menu's **Settings…** item, whose shortcut is Open settings' as the main
+  window binds it — `Cmd+,` unless the user has changed it there (see "Where the shortcuts show" in
+  `docs/product/keyboard-shortcuts.md`) — in the window the user focused last, a
   remote window included (see `docs/product/remote-daemons.md`), else the main window. The menu item does nothing
   while the window has nothing to show yet (before the daemon's state has first arrived), while Settings is already
   open, and while another dialog or an action menu — a row's or a header's, its submenus included — is open;
@@ -326,7 +328,8 @@ three switches for which outcomes of a scheduled task's run raise one. What the 
 ## Keyboard shortcuts
 
 Every keyboard shortcut of the client, grouped, with a way to change the app's own commands' keys, reset one, or
-restore every default. The changes are this client's own, and a client lists only the commands it has. What the section
+restore every default. The changes are this client's own — in the desktop application, this window's — and a client
+lists only the commands it has. What the section
 lists and how a shortcut is changed are in `docs/product/keyboard-shortcuts.md`.
 
 ## Cleanup

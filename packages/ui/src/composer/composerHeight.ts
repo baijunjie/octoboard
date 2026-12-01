@@ -1,8 +1,7 @@
 import { useSyncExternalStore } from "react";
 
-import { createPersistedPreference } from "../preferences/persistedPreference";
+import { createPersistedPreference, LAYOUT_SCOPE } from "../preferences/persistedPreference";
 import { PREFERENCE_KEYS } from "../preferences/preferenceKeys";
-import { LAYOUT_SCOPE } from "../layout/panelVisibility";
 
 /** The editor's smallest height: one line of text in the field (20px a line, 8px of padding above and below). */
 export const COMPOSER_MIN_HEIGHT = 36;

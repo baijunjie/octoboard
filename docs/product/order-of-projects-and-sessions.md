@@ -91,12 +91,13 @@ The sort is chosen in the **Sorting** group at the end of Settings' General sect
 | **Inactive projects** | projects with no unarchived session | **Name** (the default), **Recently used** |
 
 A choice applies at once, to the rules above. The three choices make **one sort, shared by every console and every
-view**; neither the sidebar nor a focus mode has a sort control of its own. The sort is kept by this client and
-survives reloading; it is not shared with other clients and the daemon does not hold it. A configuration export that
-includes the General section carries this client's sort, and an import asked to apply that section sets it on the
-client that runs the import alone (see "The application settings an export carries" and "The settings a client holds"
-in `docs/product/settings-in-a-configuration.md`). Another page of the same
-client open at the same time, such as a second browser tab, picks up a change only once reloaded. If client storage is
+view**; neither the sidebar nor a focus mode has a sort control of its own. The sort is kept by this client for
+itself and survives reloading; it is not shared with other clients and the daemon does not hold it. In the desktop
+application each window keeps its own, so changing the sort in a remote daemon's window leaves the main window's as it
+is (see `docs/product/settings-the-client-keeps.md`, which also says which windows and tabs share one). A configuration
+export that includes the General section carries the sort of the window or tab it is made from, and an import asked to
+apply that section sets it on the window or tab that runs the import alone (see "The application settings an export
+carries" and "The settings a client holds" in `docs/product/settings-in-a-configuration.md`). If client storage is
 unavailable, a choice lasts for the current page load only.
 
 **What follows the sort**: in the full sidebar, the console sessions section, the project list and each project's

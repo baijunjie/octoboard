@@ -153,7 +153,8 @@ when, is in `docs/product/keeping-the-computer-awake.md`.
 A switch, **off to begin with**: whether the message composer shows below the conversation view, where a message is
 written in full, given files and sent or added to the session's queue (see `docs/product/message-composer.md`). The
 description says so, and that the choice applies to this device or browser only: it is kept by the client rather than
-the daemon, and takes effect as it is turned (see "Turning the composer on" in `docs/product/message-composer.md`). A
+the daemon — in the desktop application by each window (see `docs/product/settings-the-client-keeps.md`) — and takes
+effect as it is turned (see "Turning the composer on" in `docs/product/message-composer.md`). A
 configuration export that includes the General section carries it, from any platform (see "The settings a client
 holds" in `docs/product/settings-in-a-configuration.md`).
 
@@ -161,9 +162,10 @@ holds" in `docs/product/settings-in-a-configuration.md`).
 
 Under **Message composer**, a choice of the key that sends a message from the composer: **Enter**, the default, or
 **⌘ Enter** on macOS and **Ctrl Enter** elsewhere (see "Keys" in `docs/product/message-composer.md`). The description
-says which key sends and which starts a new line, and that the choice applies to this device or browser only. The row
-shows while the composer is off too, the choice being kept for when it is on. A configuration export that includes the
-General section carries it, from any platform, as it does the composer's switch.
+says which key sends and which starts a new line, and that the choice applies to this device or browser only; it is
+kept as the composer's switch is. The row shows while the composer is off too, the choice being kept for when it is on.
+A configuration export that includes the General section carries it, from any platform, as it does the composer's
+switch.
 
 ## Close idle terminals when closing the panel
 

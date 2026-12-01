@@ -51,7 +51,6 @@ export { Table, TableBody, TableCell, TableColumn, TableHeader, TableRow } from 
 export { Tab, TabList, TabListContainer, TabPanel, Tabs, useTabPanelLink } from "./Tabs";
 export { StaticTag, Tag, TagGroup, TagList, TagRemoveButton } from "./Tag";
 export { Input, SearchField, TextArea, TextField } from "./TextField";
-export { useTheme } from "./theme";
 export { TimeField, TimeInput } from "./TimeField";
 export { closeToast, showToast, Toast, ToastCloseButton, ToastContent, ToastDescription, type ToastEntry, ToastIndicator, ToastRegion, ToastTitle } from "./Toast";
 export { ToggleButton, ToggleButtonGroup } from "./ToggleButton";

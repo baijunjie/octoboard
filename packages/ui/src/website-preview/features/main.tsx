@@ -12,7 +12,7 @@ async function start(): Promise<void> {
   const requestedLanguage = params.get("lang");
   const language = isLanguage(requestedLanguage) ? requestedLanguage : "en";
   localStorage.setItem(PREFERENCE_KEYS.language, language);
-  localStorage.setItem("heroui-theme", "dark");
+  localStorage.setItem(PREFERENCE_KEYS.theme, "dark");
   const [{ createRoot }, { FeatureView }, { LanguageProvider }, { announceHost }, { browserHost }, { PlatformProvider }, { ThemeProvider }] = await Promise.all([
     import("react-dom/client"),
     import("./views"),
