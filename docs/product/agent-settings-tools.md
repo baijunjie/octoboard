@@ -262,8 +262,8 @@ Settings does, and every open window of that daemon switches to it.
 `git_workflow` is an object of any of the five git workflow settings, with the values `update_project`'s takes
 (`squash_before_delivery`, `rebase_before_delivery` and `delivery` apply only while `development` is not `in_place`, and
 keep their values while it is); an item left out, or given as `null`, stays as it is. A refused value leaves the others
-unapplied too. An `auto_approve_session_requests`, `auto_approve_resume_requests`, `auto_approve_account_switches`,
-`auto_approve_handoffs`, `auto_approve_scheduled_task_changes`,
+unapplied too. An `auto_approve_session_requests`, `auto_approve_resume_requests`, `auto_approve_branch_claims`,
+`auto_approve_account_switches`, `auto_approve_handoffs`, `auto_approve_scheduled_task_changes`,
 `auto_start_quota_windows`, `auto_switch_on_usage_limit`, `ask_questions_as_choices`,
 `keep_sessions_in_own_project`, `auto_select_account`, `provider_settings` or `agent_tags` argument is ignored,
 whatever its value — the setting stays as it is and the rest of the call applies as usual; `get_settings` lists only the last three, read-only. Turning

@@ -1,4 +1,5 @@
-//! The tools that ask the user for a session with no owner, new or resumed.
+//! The tools that ask the user for a session with no owner, new or resumed, and the one that asks
+//! for the responsibility for branches nobody has.
 
 use serde_json::{json, Value};
 
@@ -70,6 +71,59 @@ pub(super) const REQUEST_RESUME_SESSION: ToolDef = ToolDef {
                   unclear, ask before acting.",
     schema: request_resume_session_schema,
 };
+
+/// How a project session becomes responsible for branches no session is, through a confirmation the
+/// user gives; `transfer_branches` moves only the branches its giver already holds.
+pub(super) const CLAIM_BRANCHES: ToolDef = ToolDef {
+    name: "claim_branches",
+    description: "Ask the user to make you the session responsible for local branches that no \
+                  session is responsible for — a branch made in the user's own terminal, say, \
+                  which `transfer_branches` cannot move because nobody holds it. A branch is \
+                  claimable when it exists in your project's repository and either has no \
+                  responsible session or the session recorded for it no longer exists \
+                  (`origin.session_state` `gone` in `list_project_branches`); one held by any \
+                  session that exists, archived included, is refused, naming it, and the \
+                  refusal says who can move it to you with `transfer_branches` (its owner or \
+                  yours) or that the user decides. A \
+                  branch whose creation git's reflog does not record cannot be claimed either. \
+                  Everything is checked before the user is asked, and a refusal changes nothing. \
+                  The user is asked first, and the call waits for their answer, for several \
+                  minutes at most — unless the user has chosen to have such claims approved \
+                  automatically, in which case the result says so and the call does not wait. \
+                  On approval you are responsible for the branches, so archiving you cleans them \
+                  up like branches you created; nothing changes in git or on disk. The result \
+                  lists `claimed` (each branch with the worktree it is checked out in, \
+                  `worktree_status` and `uncommitted_changes`, as `transfer_branches` gives \
+                  them) and `not_claimed` (branches that had become held or were gone by then, or that are older \
+                  than every record Octoboard keeps for the repository, which cannot be claimed). \
+                  Use it only for branches you are to work on or answer for, and when the user \
+                  asked, or the work they gave you is on those branches. A refusal, or no answer \
+                  in time, comes back as an error and changes nothing. If their intent is \
+                  unclear, ask before acting.",
+    schema: claim_branches_schema,
+};
+
+/// The schema of `claim_branches`.
+fn claim_branches_schema() -> Value {
+    object_schema(
+        json!({
+            "branches": {
+                "type": "array",
+                "items": { "type": "string" },
+                "description": "Local branches of your project's repository, by name. Each \
+                                must be claimable: no session that exists is responsible for it.",
+            },
+            "target_branches": {
+                "type": "object",
+                "additionalProperties": { "type": "string" },
+                "description": "Optional: for a claimed branch, by name, the local branch it \
+                                will be merged into, which is recorded as its target branch. A \
+                                branch left out has none.",
+            },
+        }),
+        &["branches"],
+    )
+}
 
 /// The schema of `request_session`: `open_session`'s, and where the new session is to be.
 pub(super) fn request_session_schema() -> Value {

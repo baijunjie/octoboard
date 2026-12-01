@@ -209,6 +209,7 @@ const INDEX = {
   "agent-permissions": [
     daemonSwitch("auto_approve_session_requests"),
     daemonSwitch("auto_approve_resume_requests"),
+    daemonSwitch("auto_approve_branch_claims"),
     daemonSwitch("auto_approve_account_switches"),
     daemonSwitch("auto_approve_handoffs"),
     daemonSwitch("auto_approve_scheduled_task_changes"),

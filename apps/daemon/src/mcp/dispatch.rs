@@ -35,9 +35,9 @@ use super::tools::sessions::{
 };
 use super::tools::settings::add_project;
 use super::tools::{
-    account_switch, agents, bindings, handoff, history, memory, models, pages, project_branches,
-    project_changes, reads, resume_request, scheduled_tasks, session_branches, session_model,
-    settings, transfer,
+    account_switch, agents, bindings, claim_branches, handoff, history, memory, models, pages,
+    project_branches, project_changes, reads, resume_request, scheduled_tasks, session_branches,
+    session_model, settings, transfer,
 };
 
 /// Runs one tool call. The `Err` case is what the model is shown as the reason the call failed, so
@@ -174,6 +174,7 @@ async fn dispatch(
         "release_session" => bindings::release_session(state, &session, arguments).await,
         "bind_to_session" => bindings::bind_to_session(state, &session, arguments).await,
         "request_session" => request_session(state, &session, arguments).await,
+        "claim_branches" => claim_branches::claim_branches(state, &session, arguments).await,
         "request_resume_session" => {
             resume_request::request_resume_session(state, &session, arguments).await
         }

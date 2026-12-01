@@ -44,7 +44,9 @@ responsible session" in `docs/product/branch-responsible-session.md`), the same 
 - its **fork point**, the commit it was created at.
 
 Both follow the branch's record: a rename carries them to the new name, a transfer leaves them as they are, and they go
-when the record goes. A branch no session's git reported creating has neither recorded.
+when the record goes. A branch no session's git reported creating has neither recorded, until a project session claims
+it: the claim records as its target branch the one the claim names for it, if any, and as its fork point the commit of
+its birth as the claim takes it (see "On approval" in `docs/product/claiming-branches.md`).
 
 Where the gate needs the fork point of a branch that has none recorded, it takes instead the commit the branch's reflog
 records it being created at (the reflog's oldest entry, when that entry is the branch's creation: one with no value

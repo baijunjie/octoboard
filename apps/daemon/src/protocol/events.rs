@@ -458,7 +458,8 @@ pub enum Event {
         conversation: Option<String>,
         /// The branches an approval would hand to the new session, as wire paths below
         /// `refs/heads/`: ones the requesting session is responsible for, checked when it asked.
-        /// Empty when the request transfers none.
+        /// Empty when the request transfers none. For `claim_branches`, the branches an approval
+        /// makes the requesting session responsible for, which no session was.
         branches: Vec<String>,
         /// For `handoff`: the model and effort the call asked for, as `Session::model` states an
         /// override: absent when the call left it out, null for the agent's own default.
@@ -1102,6 +1103,9 @@ pub enum SessionRequestAction {
     /// Opens a new session, with no owner, on an agent's own record of a conversation that no
     /// session holds.
     ResumeRecord,
+    /// Makes the asking session the responsible session of the branches in `branches`, which have
+    /// none.
+    ClaimBranches,
     /// Moves the session `target`, which the asking session owns, to another account of its agent.
     Switch,
     /// Hands the session `target`, which the asking session owns, off to a new session of another

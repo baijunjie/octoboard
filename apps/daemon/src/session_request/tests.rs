@@ -2164,3 +2164,376 @@ async fn a_scheduled_task_request_is_replaced_only_by_the_same_tool_for_the_same
         call.abort();
     }
 }
+
+// -- claiming branches --------------------------------------------------------
+
+/// A repository with the local branches `branches`, which no session is responsible for, and the
+/// claim of them, with the target branches `targets` ((claimed branch, target)).
+fn claim_of(
+    branches: &[&str],
+    targets: &[(&str, &str)],
+) -> (crate::branch_origin::claim::BranchClaim, ScratchDir) {
+    let repo = repo_with("session-request-claim-repo", &[(b"a", b"a")]);
+    for branch in branches {
+        crate::test_support::git(&repo, &["branch", branch]);
+    }
+    let claim = crate::branch_origin::claim::BranchClaim {
+        repository: repository_of(&repo).unwrap(),
+        branches: branches.iter().map(|branch| branch.to_string()).collect(),
+        targets: targets
+            .iter()
+            .map(|(branch, target)| (branch.to_string(), target.to_string()))
+            .collect(),
+    };
+    (claim, repo)
+}
+
+/// Starts `caller`'s `claim_branches` call, which asks the user, and returns it once its request
+/// is waiting, with the request's event.
+async fn ask_to_claim(
+    state: &Arc<AppState>,
+    caller: &str,
+    claim: &crate::branch_origin::claim::BranchClaim,
+) -> (tokio::task::JoinHandle<Result<Value>>, Event) {
+    let caller = state.session_record(caller).unwrap();
+    let call = {
+        let (state, claim) = (state.clone(), claim.clone());
+        tokio::spawn(async move {
+            ask_to_approve(
+                &state,
+                &caller,
+                Action::ClaimBranches {
+                    claim: Box::new(claim),
+                },
+                false,
+                ANSWER_TIME_LIMIT,
+            )
+            .await
+        })
+    };
+    let event = event_of(state, "asker").await;
+    (call, event)
+}
+
+/// Who is responsible for each of the claim's repository's recorded branches, by branch.
+fn claimed_by(
+    state: &Arc<AppState>,
+    claim: &crate::branch_origin::claim::BranchClaim,
+) -> Vec<(String, String)> {
+    let mut rows: Vec<(String, String)> = state
+        .store
+        .branch_origins(&repo_key(&claim.repository))
+        .unwrap()
+        .into_iter()
+        .map(|row| (row.branch, row.responsible_session))
+        .collect();
+    rows.sort();
+    rows
+}
+
+fn claimed_names(result: &Value) -> Vec<String> {
+    result["claimed"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|entry| entry["branch"].as_str().unwrap().to_string())
+        .collect()
+}
+
+/// The dialog is told the branches and that a claim is asked; asking records nothing; an approval
+/// makes the caller the responsible session, with the target branches given, nothing starts, and
+/// the caller is told in the result and in the message.
+#[tokio::test]
+async fn an_approval_makes_the_caller_responsible_for_the_branches() {
+    let (state, _dir) = fixture("claim-approve");
+    let asker = running(&state, "asker");
+    let launcher = Launcher::new(&state);
+    let (claim, _repo) = claim_of(&["alpha", "beta"], &[("alpha", "main")]);
+    let (call, event) = ask_to_claim(&state, "asker", &claim).await;
+    assert!(matches!(
+        &event,
+        Event::SessionRequest { action: SessionRequestAction::ClaimBranches, branches, session, .. }
+            if branches == &["alpha", "beta"] && session == "asker"
+    ));
+    assert!(
+        claimed_by(&state, &claim).is_empty(),
+        "asking records nothing"
+    );
+
+    let started = answer_by(&launcher, &request_id_of(&event), true)
+        .await
+        .unwrap();
+
+    assert!(started.is_none(), "a claim starts no session");
+    assert_eq!(launcher.launched.load(Ordering::SeqCst), 0);
+    let result = outcome_of(call).await.unwrap();
+    assert_eq!(claimed_names(&result), ["alpha", "beta"]);
+    assert_eq!(result["not_claimed"], json!([]));
+    let note = result["note"].as_str().unwrap();
+    assert!(
+        note.contains("`alpha`") && note.contains("`beta`"),
+        "{note}"
+    );
+    assert!(note.contains("archiving you cleans them up"), "{note}");
+    assert!(!note.contains("Not claimed"), "{note}");
+    assert_eq!(
+        claimed_by(&state, &claim),
+        [
+            ("alpha".to_string(), "asker".to_string()),
+            ("beta".to_string(), "asker".to_string())
+        ]
+    );
+    let rows = state
+        .store
+        .branch_origins(&repo_key(&claim.repository))
+        .unwrap();
+    let target_of = |branch: &str| {
+        rows.iter()
+            .find(|row| row.branch == branch)
+            .unwrap()
+            .target_branch
+            .clone()
+    };
+    assert_eq!(target_of("alpha").as_deref(), Some("main"));
+    assert_eq!(target_of("beta"), None);
+    assert!(rows.iter().all(|row| row.responsible_title == "Work asker"));
+    let message = output_containing(&asker, "claim_branches");
+    assert!(
+        message.contains("`alpha`") && message.contains("`beta`") && message.contains("`main`"),
+        "{message}"
+    );
+}
+
+/// A refusal is a tool error and records nothing.
+#[tokio::test]
+async fn a_declined_claim_changes_nothing() {
+    let (state, _dir) = fixture("claim-decline");
+    let launcher = Launcher::new(&state);
+    let (claim, _repo) = claim_of(&["alpha"], &[]);
+    let (call, event) = ask_to_claim(&state, "asker", &claim).await;
+
+    answer_by(&launcher, &request_id_of(&event), false)
+        .await
+        .unwrap();
+
+    let err = outcome_of(call).await.expect_err("refused");
+    assert!(err.to_string().contains("the user refused"), "{err}");
+    assert!(err.to_string().contains("nothing was claimed"), "{err}");
+    assert!(claimed_by(&state, &claim).is_empty());
+    assert!(pending_events(&state).is_empty());
+}
+
+/// A branch taken by a session that exists, or deleted, while the user was deciding is not
+/// claimed, is listed and stays as it was; the others are claimed.
+#[tokio::test]
+async fn a_branch_that_changed_hands_or_went_meanwhile_is_not_claimed() {
+    let (state, _dir) = fixture("claim-partial");
+    state
+        .store
+        .insert_session(&project_session("other"))
+        .unwrap();
+    let _asker = running(&state, "asker");
+    let launcher = Launcher::new(&state);
+    let (claim, repo) = claim_of(&["kept", "taken", "vanished"], &[]);
+    let (call, event) = ask_to_claim(&state, "asker", &claim).await;
+    // Made again by the session that holds it now.
+    crate::test_support::git(&repo, &["branch", "-q", "-D", "taken"]);
+    crate::test_support::branch_made_by(&state, &repo, "taken", "other");
+    crate::test_support::git(&repo, &["branch", "-q", "-D", "vanished"]);
+
+    answer_by(&launcher, &request_id_of(&event), true)
+        .await
+        .unwrap();
+
+    let result = outcome_of(call).await.unwrap();
+    assert_eq!(claimed_names(&result), ["kept"]);
+    assert_eq!(result["not_claimed"], json!(["taken", "vanished"]));
+    let note = result["note"].as_str().unwrap();
+    assert!(
+        note.contains("`taken`") && note.contains("`vanished`"),
+        "{note}"
+    );
+    assert_eq!(
+        claimed_by(&state, &claim),
+        [
+            ("kept".to_string(), "asker".to_string()),
+            ("taken".to_string(), "other".to_string())
+        ]
+    );
+}
+
+/// A branch the repository's cap on records left without one is listed with the others not
+/// claimed, and the note says it is too old to claim rather than that a session took it.
+#[tokio::test]
+async fn a_branch_the_record_cap_dropped_is_told_apart_from_a_taken_one() {
+    let (state, _dir) = fixture("claim-dropped");
+    let (claim, _repo) = claim_of(&["kept", "taken", "old"], &[]);
+    let written = crate::store::BranchesClaimed {
+        claimed: Vec::new(),
+        unclaimed: vec!["taken".to_string()],
+        dropped: vec!["old".to_string()],
+    };
+
+    let (result, note) =
+        crate::session_request::outcome::claim_result(&state, &claim, &written, "Approved")
+            .await
+            .unwrap();
+
+    assert_eq!(result["not_claimed"], json!(["taken", "old"]));
+    let (taken, old) = note
+        .split_once("`old`")
+        .map_or((note.as_str(), ""), |(before, after)| (before, after));
+    assert!(
+        taken.contains("a session was responsible for it") && taken.contains("`taken`"),
+        "{note}"
+    );
+    assert!(
+        note.contains("most recently created") && note.contains("asking again will not change"),
+        "{note}"
+    );
+    assert!(!old.contains("a session was responsible"), "{note}");
+}
+
+/// Nothing claimed is an ordinary result, not an error.
+#[tokio::test]
+async fn a_claim_that_finds_nothing_claimable_is_a_result_not_an_error() {
+    let (state, _dir) = fixture("claim-nothing");
+    state
+        .store
+        .insert_session(&project_session("other"))
+        .unwrap();
+    let asker = running(&state, "asker");
+    let launcher = Launcher::new(&state);
+    let (claim, repo) = claim_of(&["taken"], &[]);
+    let (call, event) = ask_to_claim(&state, "asker", &claim).await;
+    crate::test_support::git(&repo, &["branch", "-q", "-D", "taken"]);
+    crate::test_support::branch_made_by(&state, &repo, "taken", "other");
+
+    answer_by(&launcher, &request_id_of(&event), true)
+        .await
+        .unwrap();
+
+    let result = outcome_of(call).await.unwrap();
+    assert_eq!(result["claimed"], json!([]));
+    assert_eq!(result["not_claimed"], json!(["taken"]));
+    assert!(!result["note"].as_str().unwrap().is_empty());
+    assert_eq!(
+        claimed_by(&state, &claim),
+        [("taken".to_string(), "other".to_string())]
+    );
+    output_containing(&asker, "claim_branches");
+}
+
+/// With the setting on, nothing is asked: no dialog, no hand up, the claim is made at once, and
+/// the note says Octoboard approved it.
+#[tokio::test]
+async fn an_automatic_claim_is_made_without_asking() {
+    let (state, _dir) = fixture("claim-automatic");
+    let _asker = running(&state, "asker");
+    let mut events = state.subscribe();
+    let (claim, _repo) = claim_of(&["alpha"], &[("alpha", "main")]);
+    let caller = state.session_record("asker").unwrap();
+
+    let result = tokio::time::timeout(
+        PATIENCE,
+        ask_to_approve(
+            &state,
+            &caller,
+            Action::ClaimBranches {
+                claim: Box::new(claim.clone()),
+            },
+            true,
+            ANSWER_TIME_LIMIT,
+        ),
+    )
+    .await
+    .expect("the call returns without an answer")
+    .unwrap();
+
+    assert_eq!(claimed_names(&result), ["alpha"]);
+    let note = result["note"].as_str().unwrap();
+    assert!(
+        note.starts_with("Octoboard approved the request automatically"),
+        "{note}"
+    );
+    assert_eq!(
+        claimed_by(&state, &claim),
+        [("alpha".to_string(), "asker".to_string())]
+    );
+    assert!(pending_events(&state).is_empty());
+    assert!(!state.session_requests.is_waiting_for("asker"));
+    while let Ok(event) = events.try_recv() {
+        assert!(
+            !matches!(
+                event,
+                Event::SessionRequest { .. } | Event::SessionRequestClosed { .. }
+            ),
+            "no dialog is opened or closed"
+        );
+    }
+}
+
+/// The claim shares the session's one request slot with the requests for a session: a new
+/// request of either kind takes the place of the claim waiting, which is withdrawn and records
+/// nothing, and answering it is late.
+#[tokio::test]
+async fn a_claim_shares_the_session_request_slot() {
+    let (state, _dir) = fixture("claim-slot");
+    let launcher = Launcher::new(&state);
+    let (claim, _repo) = claim_of(&["alpha"], &[]);
+    let (first, first_event) = ask_to_claim(&state, "asker", &claim).await;
+    let first_id = request_id_of(&first_event);
+    let caller = state.session_record("asker").unwrap();
+    let _second = {
+        let state = state.clone();
+        tokio::spawn(async move {
+            ask_for_session(
+                &state,
+                &caller,
+                asked(CONSOLE, None),
+                None,
+                "the brief".to_string(),
+                false,
+                ANSWER_TIME_LIMIT,
+            )
+            .await
+        })
+    };
+
+    let err = outcome_of(first).await.expect_err("withdrawn");
+    assert!(err.to_string().contains("withdrawn"), "{err}");
+    assert!(err.to_string().contains("nothing was claimed"), "{err}");
+    let late = answer_by(&launcher, &first_id, true).await.unwrap_err();
+    assert_eq!(code_of(&late), error_code::SESSION_REQUEST_NOT_WAITING);
+    assert!(claimed_by(&state, &claim).is_empty());
+}
+
+/// A claim nobody answers is dropped and records nothing.
+#[tokio::test]
+async fn a_claim_nobody_answers_times_out_without_claiming() {
+    let (state, _dir) = fixture("claim-timeout");
+    let (claim, _repo) = claim_of(&["alpha"], &[]);
+    let caller = state.session_record("asker").unwrap();
+    let call = {
+        let (state, claim) = (state.clone(), claim.clone());
+        tokio::spawn(async move {
+            ask_to_approve(
+                &state,
+                &caller,
+                Action::ClaimBranches {
+                    claim: Box::new(claim),
+                },
+                false,
+                Duration::from_millis(50),
+            )
+            .await
+        })
+    };
+
+    let err = outcome_of(call).await.expect_err("timed out");
+
+    assert!(err.to_string().contains("did not respond"), "{err}");
+    assert!(err.to_string().contains("nothing was claimed"), "{err}");
+    assert!(claimed_by(&state, &claim).is_empty());
+    assert!(pending_events(&state).is_empty());
+}

@@ -1984,6 +1984,7 @@ export type DocumentSettings = {
   git_workflow?: GitWorkflowSettings,
   auto_approve_session_requests?: boolean,
   auto_approve_resume_requests?: boolean,
+  auto_approve_branch_claims?: boolean,
   auto_approve_account_switches?: boolean,
   auto_approve_handoffs?: boolean,
   auto_approve_scheduled_task_changes?: boolean,
@@ -2405,7 +2406,8 @@ export type Event = {
   /**
    * The branches an approval would hand to the new session, as wire paths below
    * `refs/heads/`: ones the requesting session is responsible for, checked when it asked.
-   * Empty when the request transfers none.
+   * Empty when the request transfers none. For `claim_branches`, the branches an approval
+   * makes the requesting session responsible for, which no session was.
    */
   branches: Array<string>,
   /**
@@ -3420,6 +3422,8 @@ export type InspectedSettings = {
   current_auto_approve_session_requests: boolean,
   auto_approve_resume_requests: boolean,
   current_auto_approve_resume_requests: boolean,
+  auto_approve_branch_claims: boolean,
+  current_auto_approve_branch_claims: boolean,
   auto_approve_account_switches: boolean,
   current_auto_approve_account_switches: boolean,
   auto_approve_handoffs: boolean,
@@ -5516,6 +5520,7 @@ export type Request = {
   auto_delete_unresumable_archives?: boolean,
   auto_approve_session_requests?: boolean,
   auto_approve_resume_requests?: boolean,
+  auto_approve_branch_claims?: boolean,
   auto_approve_account_switches?: boolean,
   auto_approve_handoffs?: boolean,
   auto_approve_scheduled_task_changes?: boolean,
@@ -6759,6 +6764,7 @@ export type RequestBody = {
   auto_delete_unresumable_archives?: boolean,
   auto_approve_session_requests?: boolean,
   auto_approve_resume_requests?: boolean,
+  auto_approve_branch_claims?: boolean,
   auto_approve_account_switches?: boolean,
   auto_approve_handoffs?: boolean,
   auto_approve_scheduled_task_changes?: boolean,
@@ -7867,7 +7873,7 @@ export type SessionRecordPresence = "present" | "absent" | "unknown";
 /**
  * What approving a `session_request` does.
  */
-export type SessionRequestAction = "start" | "reopen" | "resume" | "resume_record" | "switch" | "handoff" | "create_scheduled_task" | "update_scheduled_task" | "set_scheduled_task_enabled" | "delete_scheduled_task" | "run_scheduled_task";
+export type SessionRequestAction = "start" | "reopen" | "resume" | "resume_record" | "claim_branches" | "switch" | "handoff" | "create_scheduled_task" | "update_scheduled_task" | "set_scheduled_task_enabled" | "delete_scheduled_task" | "run_scheduled_task";
 
 /**
  * Why a `session_request` stopped waiting.
@@ -7961,6 +7967,12 @@ export type Settings = {
    * the user turned it on; only the user's own client changes it.
    */
   auto_approve_resume_requests: boolean,
+  /**
+   * Whether a session's `claim_branches` call is approved without asking the user, as
+   * `auto_approve_session_requests` does for `request_session`, independently of the other
+   * approvals. Off unless the user turned it on; only the user's own client changes it.
+   */
+  auto_approve_branch_claims: boolean,
   /**
    * Whether an owner's `switch_session_account` calls run without asking the user, as
    * `auto_approve_session_requests` does for `request_session`, independently of the other

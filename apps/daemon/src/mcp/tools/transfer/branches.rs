@@ -9,13 +9,12 @@ use std::sync::Arc;
 use anyhow::{anyhow, bail, Result};
 use serde_json::{json, Map, Value};
 
-use crate::branch_origin::session_branches::{self, Worktree};
+use crate::branch_origin::session_branches::{self, branch_entry, Worktree};
 use crate::branch_origin::transfer::{
     branch_name, branch_noun_and_pronoun, move_branches, named_branches, BranchTransfer,
     TransferOutcome,
 };
 use crate::git::repo_files::repository_of;
-use crate::mcp::tools::session_branches::branch_entry;
 use crate::messaging::naming::named_session;
 use crate::messaging::texts::NOTICE_PREFIX;
 use crate::protocol::{Project, Session, SessionKind, SessionStatus};

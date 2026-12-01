@@ -2299,6 +2299,10 @@ export const zhCN: Translation<"other"> = {
   "dialog.sessionRequest.resume.confirm": "恢复会话",
   "dialog.sessionRequest.record.title": "恢复对话？",
   "dialog.sessionRequest.record.confirm": "恢复对话",
+  "dialog.sessionRequest.claim.title": "认领分支？",
+  "dialog.sessionRequest.claim.confirm": "认领分支",
+  "dialog.sessionRequest.question.claim": "{requester} 请求认领项目 {project} 中无会话处理的分支。",
+  "dialog.sessionRequest.claim.branches": { other: "认领后，由它处理分支 {branches}；该会话归档时，认领的分支会像它自己建的分支一样被清理。" },
   "dialog.sessionRequest.question.reopen":
     "{requester} 请求重新打开会话 {session}（{agent}，账户 {account}，位于控制台 {console} 的项目 {project}）。{reports}",
   "dialog.sessionRequest.question.resume":
@@ -2489,6 +2493,7 @@ export const zhCN: Translation<"other"> = {
   "configuration.import.settings.consequence.autoStartQuotaWindows": "之后尚未开始计时的用量窗口会通过一次很小的请求启动，该请求会消耗账户的少量用量。",
   "configuration.import.settings.consequence.autoApproveSession": "之后会话请求启动向你汇报的新会话时，将直接获批，不再先询问你。",
   "configuration.import.settings.consequence.autoApproveResume": "之后会话请求重新打开、恢复会话或在新会话中恢复对话时，将直接获批，不再先询问你。",
+  "configuration.import.settings.consequence.autoApproveClaims": "之后会话请求认领无会话处理的分支时，将直接获批，不再先询问你；该会话归档时，这些分支会随之被清理。",
   "configuration.import.settings.consequence.autoApproveAccountSwitches": "之后会话请求切换其名下某个会话的账户时，将直接获批，不再先询问你。",
   "configuration.import.settings.consequence.autoApproveHandoffs": "之后会话请求将其名下某个会话移交给另一个智能体时，将直接获批，不再先询问你。",
   "configuration.import.settings.consequence.autoApproveScheduledTaskChanges": "之后会话请求创建、修改、启用或停用、删除或运行定时任务时，将直接获批，不再先询问你。",
@@ -2749,6 +2754,9 @@ export const zhCN: Translation<"other"> = {
   "settings.autoApproveResume.label": "自动批准恢复会话请求",
   "settings.autoApproveResume.approvalDescription.off": "开启后，智能体无需你确认，即可重新打开已归档的会话，或恢复中断的会话及已有对话。",
   "settings.autoApproveResume.approvalDescription.on": "智能体无需你确认，即可重新打开已归档的会话，或恢复中断的会话及已有对话。",
+  "settings.autoApproveClaims.label": "自动批准分支认领",
+  "settings.autoApproveClaims.description.off": "开启后，会话无需你确认，即可认领无会话处理的分支；会话归档时，这些分支会随之被清理。",
+  "settings.autoApproveClaims.description.on": "会话无需你确认，即可认领无会话处理的分支；会话归档时，这些分支会随之被清理。",
   "settings.autoApproveAccountSwitches.label": "自动批准账户切换",
   "settings.autoApproveAccountSwitches.description.off":
     "开启后，智能体无需你确认，即可切换其名下会话的账户。",

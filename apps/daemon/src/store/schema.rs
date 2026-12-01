@@ -19,7 +19,7 @@ use rusqlite::Connection;
 /// result with a fresh one. A version is released once a `desktop-v*` tag is on a commit that carries
 /// it; prerelease tags count. The number is also stated in docs/product/files-octoboard-owns.md's
 /// "The database's schema version" section.
-pub(super) const SCHEMA_VERSION: i64 = 8;
+pub(super) const SCHEMA_VERSION: i64 = 9;
 
 /// The `application_id` of an Octoboard database, "OCTB" in ASCII, written into the file's header
 /// when it is created, so that a SQLite file of another program is told apart from one of ours.
@@ -209,6 +209,8 @@ pub(super) const MIGRATIONS: &[&str] = &[
      ALTER TABLE settings ADD COLUMN notify_scheduled_task_condition_not_met INTEGER NOT NULL DEFAULT 0;
      ALTER TABLE settings ADD COLUMN notify_scheduled_task_started INTEGER NOT NULL DEFAULT 0;
      ALTER TABLE settings ADD COLUMN notify_session_waiting INTEGER NOT NULL DEFAULT 1;",
+    // 8 to 9: the switch for approving a session's claim on unowned branches without asking.
+    "ALTER TABLE settings ADD COLUMN auto_approve_branch_claims INTEGER NOT NULL DEFAULT 0;",
 ];
 
 /// Every table, index and trigger of the current schema.
@@ -534,19 +536,20 @@ CREATE TABLE settings (
     squash_before_delivery INTEGER NOT NULL DEFAULT 0,
     rebase_before_delivery INTEGER NOT NULL DEFAULT 1,
     delivery            TEXT NOT NULL DEFAULT 'ask',
-    revert_gate         INTEGER NOT NULL DEFAULT 0 , resume_sessions_on_start INTEGER NOT NULL DEFAULT 0, keep_awake INTEGER NOT NULL DEFAULT 0, keep_awake_when TEXT NOT NULL DEFAULT 'working', keep_sessions_in_own_project INTEGER NOT NULL DEFAULT 0, daemon_update_check INTEGER NOT NULL DEFAULT 1, daemon_update_channel TEXT NOT NULL DEFAULT 'stable', allow_remote_access INTEGER NOT NULL DEFAULT 0, remote_access_port INTEGER, memory_enabled INTEGER NOT NULL DEFAULT 0, allow_browser_access INTEGER NOT NULL DEFAULT 0, auto_approve_scheduled_task_changes INTEGER NOT NULL DEFAULT 0, last_terminal_colors TEXT, notify_scheduled_task_failed INTEGER NOT NULL DEFAULT 1, notify_scheduled_task_condition_not_met INTEGER NOT NULL DEFAULT 0, notify_scheduled_task_started INTEGER NOT NULL DEFAULT 0, notify_session_waiting INTEGER NOT NULL DEFAULT 1);
+    revert_gate         INTEGER NOT NULL DEFAULT 0 , resume_sessions_on_start INTEGER NOT NULL DEFAULT 0, keep_awake INTEGER NOT NULL DEFAULT 0, keep_awake_when TEXT NOT NULL DEFAULT 'working', keep_sessions_in_own_project INTEGER NOT NULL DEFAULT 0, daemon_update_check INTEGER NOT NULL DEFAULT 1, daemon_update_channel TEXT NOT NULL DEFAULT 'stable', allow_remote_access INTEGER NOT NULL DEFAULT 0, remote_access_port INTEGER, memory_enabled INTEGER NOT NULL DEFAULT 0, allow_browser_access INTEGER NOT NULL DEFAULT 0, auto_approve_scheduled_task_changes INTEGER NOT NULL DEFAULT 0, last_terminal_colors TEXT, notify_scheduled_task_failed INTEGER NOT NULL DEFAULT 1, notify_scheduled_task_condition_not_met INTEGER NOT NULL DEFAULT 0, notify_scheduled_task_started INTEGER NOT NULL DEFAULT 0, notify_session_waiting INTEGER NOT NULL DEFAULT 1, auto_approve_branch_claims INTEGER NOT NULL DEFAULT 0);
 -- `resume_sessions_on_start`, `keep_awake`, `keep_awake_when`, `keep_sessions_in_own_project`,
 -- `daemon_update_check`, `daemon_update_channel`, `allow_remote_access`, `remote_access_port`,
 -- `memory_enabled`, `allow_browser_access`, `auto_approve_scheduled_task_changes`,
--- `last_terminal_colors`, the three `notify_scheduled_task_*` and `notify_session_waiting` are the
--- last columns, spelled as a migration leaves them; see
+-- `last_terminal_colors`, the three `notify_scheduled_task_*`, `notify_session_waiting` and
+-- `auto_approve_branch_claims` are the last columns, spelled as a migration leaves them; see
 -- `Store::resume_sessions_on_start`, `Store::keep_awake`,
 -- `Store::keep_sessions_in_own_project`, `Store::daemon_update_check`,
 -- `Store::allow_remote_access`, `Store::remote_access_port`, `Store::memory_enabled`,
 -- `Store::allow_browser_access`, `Store::auto_approve_scheduled_task_changes`,
 -- `Store::last_terminal_colors` (NULL until a client first reports a display) and
 -- `Store::notify_scheduled_task_failed`, `Store::notify_scheduled_task_condition_not_met` and
--- `Store::notify_scheduled_task_started` and `Store::notify_session_waiting`.
+-- `Store::notify_scheduled_task_started`, `Store::notify_session_waiting` and
+-- `Store::auto_approve_branch_claims`.
 -- The user's explicit choice for a setting of a provider, as JSON (`true`, `false` or a quoted
 -- choice); a setting with no row follows its default. Rows naming a provider or setting this
 -- build does not declare are kept and ignored. See `Store::provider_settings`.
@@ -1269,6 +1272,7 @@ mod tests {
         include_str!("schema/v5.sql"),
         include_str!("schema/v6.sql"),
         include_str!("schema/v7.sql"),
+        include_str!("schema/v8.sql"),
     ];
 
     /// The files next to `path` that are backups from before a migration.
@@ -1439,6 +1443,54 @@ mod tests {
         };
         store.insert_scheduled_task(&task).unwrap();
         assert_eq!(store.list_scheduled_tasks().unwrap(), [task]);
+    }
+
+    /// Migrating a version 8 database keeps its settings and branch records and gives the switch
+    /// for approving branch claims without asking its default, off, which can then be turned on.
+    #[test]
+    fn migrating_a_version_8_database_keeps_its_data_and_adds_the_branch_claim_switch_off() {
+        let path = temp_db("migrate-branch-claims-v8");
+        {
+            let conn = Connection::open(&path).expect("version 8 database");
+            conn.execute_batch(PAST_SCHEMAS[7])
+                .expect("version 8 schema");
+            conn.pragma_update(None, "user_version", 8)
+                .expect("version");
+            conn.pragma_update(None, "application_id", APPLICATION_ID)
+                .expect("application id");
+            conn.execute_batch(
+                "INSERT INTO settings (id, auto_pull_repositories, interface_language,
+                                       auto_approve_session_requests, auto_approve_resume_requests)
+                 VALUES ('singleton', 1, 'ja', 1, 1);
+                 INSERT INTO branch_origins
+                     (repository, branch, created_at, birth_commit, birth_time,
+                      responsible_session_id, responsible_since, responsible_title)
+                 VALUES ('/r/.git', 'topic', 7000, 'abc', 7, 'session-1', 7000, 'Title');",
+            )
+            .expect("data");
+        }
+
+        let store = Store::open(&path).expect("migrated");
+        assert_eq!(user_version(&store.lock()).unwrap(), SCHEMA_VERSION);
+        assert!(!store.auto_approve_branch_claims().unwrap());
+        let settings = store.get_settings().unwrap();
+        assert!(!settings.auto_approve_branch_claims);
+        assert!(settings.auto_pull_repositories);
+        assert!(settings.auto_approve_session_requests);
+        assert!(settings.auto_approve_resume_requests);
+        assert_eq!(settings.interface_language.as_deref(), Some("ja"));
+        let rows = store.branch_origins("/r/.git").unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].branch, "topic");
+        assert_eq!(rows[0].responsible_session, "session-1");
+        let backup = backups(&path);
+        assert_eq!(backup.len(), 1);
+        assert_eq!(
+            user_version(&Connection::open(&backup[0]).unwrap()).unwrap(),
+            8
+        );
+        assert!(store.set_auto_approve_branch_claims(true).unwrap());
+        assert!(store.auto_approve_branch_claims().unwrap());
     }
 
     /// Migrating a version 4 database keeps the language its daemon held, which is still the one

@@ -1,15 +1,15 @@
 # Agent behavior settings
 
 Settings' **Agent behavior** section (see "Agent behavior" in `docs/product/settings.md`): what a session may do
-without asking the user first, and how it asks the user. A paragraph under the heading says as much, above seven rows:
-**Automatically approve session requests**, **Automatically approve resume requests**, **Automatically approve account
-switches**, **Automatically approve handoffs**, **Automatically approve scheduled task changes**, **Ask questions as
-choices**, then **Keep sessions to their own project**. The section is the same in every
+without asking the user first, and how it asks the user. A paragraph under the heading says as much, above eight rows:
+**Automatically approve session requests**, **Automatically approve resume requests**, **Automatically approve branch
+claims**, **Automatically approve account switches**, **Automatically approve handoffs**, **Automatically approve
+scheduled task changes**, **Ask questions as choices**, then **Keep sessions to their own project**. The section is the same in every
 client. Each switch is kept by the daemon, so every window shows the same, and besides its row only an import asked to
 apply a configuration document's Agent behavior section changes it (see "The application settings an export carries"
 in `docs/product/settings-in-a-configuration.md`); turning one on or off leaves the others as they are. How the
 switches save is in "How switches save" in `docs/product/settings.md`. What an automatic approval does, what turning
-one of the five approval switches on changes, and why agents cannot change any of them are in "Approving requests
+one of the six approval switches on changes, and why agents cannot change any of them are in "Approving requests
 automatically" in `docs/product/session-requests.md`.
 
 ## Automatically approve session requests
@@ -24,6 +24,14 @@ A switch, **off to begin with**: whether a session's `request_resume_session` ca
 conversation, is approved without asking the user (see `docs/product/requests-to-resume-a-conversation.md`). While the
 switch is off the row's description says what turning it on will do, and while it is on it says what is happening now:
 a session can reopen archived sessions or resume interrupted sessions and existing conversations without asking first.
+
+## Automatically approve branch claims
+
+A switch, **off to begin with**: whether a project session's `claim_branches` call, its request to be made the session
+responsible for branches no session is working on, is approved without asking the user (see
+`docs/product/claiming-branches.md`). While the switch is off the row's description says that, once it is on, a session
+can claim such branches without asking first, and that archiving it then cleans them up like its own; while it is on,
+it says the same of what is happening now. The daemon stores it as `auto_approve_branch_claims`.
 
 ## Automatically approve account switches
 

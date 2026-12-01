@@ -4,7 +4,8 @@ Octoboard records, for a local branch of a project's repository, its **responsib
 it now (see "The responsible session" below). The project pane's Git mode marks the branches that have one, and
 follows in its branch selector the branch the selected session most recently became responsible for (see "Following the
 selected session" in `docs/product/project-pane-git-mode.md`). A branch gets a responsible session only when **a
-session's own git reported creating it**, and it moves only by an explicit transfer or a handoff; every other branch is
+session's own git reported creating it**, or when **the user approved a project session's claim** on it (see
+`docs/product/claiming-branches.md`), and it moves only by an explicit transfer or a handoff; every other branch is
 unmarked.
 Nothing is inferred from timing, from which session was busy or from where a session works, so a responsible session
 is never a guess, and a branch with none — most branches — is no failure.
@@ -33,7 +34,8 @@ has a responsible session — the **responsible-session badge** (see "The branch
   colour where every other badge is a hollow ring in a neutral one, and its wording says the session working on it is
   the selected session as well as naming it. The fill, not the colour, is what tells the two rings apart, so the state
   does not rest on colour. A selected session that no longer exists is named as gone instead, like any other.
-- **A branch transferred** carries the badge of the session it was handed to from the move on.
+- **A branch transferred** carries the badge of the session it was handed to from the move on, and **a branch
+  claimed** the badge of the session that claimed it from the claim on.
 - Beyond that the badge carries nothing its name does not: its presence says a session is working on the branch, the
   name says which.
 - **A chosen branch carries no badge**: the mark is on the rows of the list only, never on the selector once a
@@ -46,7 +48,9 @@ A branch has at most one responsible session at a time; a session can be respons
 
 - **It starts as the session whose own git reported creating the branch**, from the branch's creation on (see "When a
   branch gets a responsible session" below). A branch no session's git reported creating has none, and cannot be
-  transferred.
+  transferred, until a project session claims it with the user's approval (see `docs/product/claiming-branches.md`).
+  A claim also gives a branch whose recorded session no longer exists a new one; it never takes a branch from a session
+  that exists.
 - **It moves only by an explicit transfer** of the branch to another session, in one of four ways: the approval of a
   `request_session` call that names the branch, which makes the session the approval starts its responsible
   session (see "Transferring branches" in `docs/product/session-requests.md`); an `open_session` call that names the
@@ -59,7 +63,8 @@ A branch has at most one responsible session at a time; a session can be respons
   responsible for a branch before is not kept.
 - **The record holds the session's created name from when it became responsible**, to name a session that no longer
   exists: for the session whose git reported the branch, its created name when the report was taken; for a session a
-  transfer made responsible, its created name at the transfer. Either is cut to its first 80 characters. No task
+  transfer or a claim made responsible, its created name at the transfer or the claim. Each is cut to its first 80
+  characters. No task
   title is recorded.
 - **It is part of the branch's record** (see "What the record is" below) and follows it: it moves to the new name with
   a rename, goes when the branch is deleted, is not inherited by a branch deleted and created again under the same
@@ -108,7 +113,9 @@ the caller itself, and the two must differ. No approval is asked: the caller own
 - **What is checked.** The input is checked as for `request_session`: a list of strings with no blank name, each name
   trimmed and taken once. Each branch must have `from` as its responsible session in the repository, with the same
   refusal as `request_session` gives (naming `from` where it is not the caller). Both sessions' projects must be in the
-  repository the branches are in. A refusal changes nothing.
+  repository the branches are in. A refusal changes nothing. A branch no session is responsible for, or whose recorded
+  session no longer exists, cannot be transferred; a project session asks the user for it with `claim_branches` (see
+  `docs/product/claiming-branches.md`).
 - **A session at work cannot give branches up.** A `from` that is another session is refused while it is working,
   still starting or waiting for the user, because it would go on writing to the worktrees of branches that are no
   longer its own. Both its recorded status and what its agent is showing count, so a prompt the agent has put up is
@@ -163,7 +170,7 @@ session would try to remove (see `docs/product/branch-and-worktree-cleanup.md`).
     created from something that is no local branch — and `fork_point`, the commit it was created at (see "Target
     branches and fork points" in `docs/product/revert-gate.md`);
   - `responsible_since`, when the session became responsible for the branch, in milliseconds since the epoch: the
-    branch's creation by its git, or a transfer;
+    branch's creation by its git, a transfer or a claim;
   - `archive`, what archiving the session by an agent — `archive_session` without `keep`, or a `done` report with no
     open items — would do with the branch and the linked worktree that has it checked out, judged as that archive judges
     it (see "Where each item stands" and "Archives made by an agent" in `docs/product/branch-and-worktree-cleanup.md`):
@@ -326,12 +333,13 @@ written to a configuration file or a repository, and nothing reaches a process o
 - **What a record holds**: the branch's birth — the commit and the second it was created at, which recognise the same
   branch across a rename and tell one deleted and created again under the same name apart — and its responsible
   session, with the created name recorded for that session and when it became responsible; and, for the revert gate,
-  the branch it was created from, with the commit of its birth standing as its fork point (see "Target branches and
-  fork points" in `docs/product/revert-gate.md`). Nothing else about who created the branch is kept.
+  the branch it was created from (for a claimed branch, the target branch the claim gave, if any), with the commit of
+  its birth standing as its fork point (see "Target branches and fork points" in `docs/product/revert-gate.md`). Nothing else about who created the branch is kept.
 - **A record lives and dies with its branch.** Deleting the branch — after merging it, say — deletes its record, so
   a merged-and-deleted branch can no longer be traced. A branch deleted and created again under the same name is a new
   branch and does not inherit the old record.
-- **When records change.** A record is written when a session's report is taken. Whenever the branches are listed — by
+- **When records change.** A record is written when a session's report is taken, and when a claim is carried out (see
+  "On approval" in `docs/product/claiming-branches.md`). Whenever the branches are listed — by
   the Git mode, or by a session's `list_project_branches` — the records of the repository are brought up to date: the
   record of a branch that is gone is removed, one whose branch was deleted and made again is dropped, and a renamed
   branch's record moves to its new name. Nothing runs on a periodic timer.
@@ -343,8 +351,8 @@ written to a configuration file or a repository, and nothing reaches a process o
 
 ## Where a branch has no responsible session
 
-A branch no session's git reported creating has no responsible session; it never carries a wrong one in its place.
-That is the case for:
+A branch no session's git reported creating has no responsible session, unless a project session has claimed it (see
+`docs/product/claiming-branches.md`); it never carries a wrong one in its place. That is the case for:
 
 - **a branch made outside a session's agent**: in the user's own terminal, by another application, or by any process
   that is not a descendant of a session's agent;

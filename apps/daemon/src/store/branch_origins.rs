@@ -1,5 +1,7 @@
 //! The records of which session works on which branch, which outlive the session.
 
+use std::collections::HashSet;
+
 use super::Result;
 use rusqlite::{params, Connection};
 
@@ -33,6 +35,18 @@ pub struct BranchOrigin {
 pub struct BranchMove {
     pub moved: Vec<String>,
     pub unmoved: Vec<String>,
+}
+
+/// What [`Store::claim_branch_origins`] did, by branch name.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct BranchesClaimed {
+    pub claimed: Vec<String>,
+    /// Branches that were claimable no longer: a session that exists was responsible for them, or
+    /// `claim_records` found them gone or no longer recording their creation when it ran.
+    pub unclaimed: Vec<String>,
+    /// Branches whose new row the repository's cap dropped at once, because they were created
+    /// longer ago than every row it keeps.
+    pub dropped: Vec<String>,
 }
 
 impl Store {
@@ -146,6 +160,87 @@ impl Store {
         Ok(result)
     }
 
+    /// Writes each of `put` as the record of its branch, only where the branch is still
+    /// claimable, and says which were written and which were not: a branch with no row, one whose
+    /// responsible session is no longer in the store, or one named in `stale` (its row was made for
+    /// an earlier branch of the name, which the caller found out against the repository) is
+    /// claimable; a branch whose responsible session exists is not, and keeps its row. Trims the
+    /// repository to `keep` rows when anything was written, as [`Store::apply_branch_origins`]
+    /// does; a branch whose new row the trim drops is not claimed, and is reported as `dropped`. One transaction for the lot,
+    /// each branch compared and set in one statement, so of a claim and a transfer racing for a
+    /// branch only one lands.
+    pub fn claim_branch_origins(
+        &self,
+        repository: &str,
+        put: &[BranchOrigin],
+        stale: &[String],
+        keep: usize,
+    ) -> Result<BranchesClaimed> {
+        let mut conn = self.lock();
+        let tx = conn.transaction()?;
+        let mut result = BranchesClaimed::default();
+        {
+            let mut insert = tx.prepare(
+                "INSERT INTO branch_origins
+                     (repository, branch, created_at, birth_commit, birth_time,
+                      responsible_session_id, responsible_since, responsible_title,
+                      target_branch)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
+                 ON CONFLICT (repository, branch) DO UPDATE SET
+                     created_at = excluded.created_at, birth_commit = excluded.birth_commit,
+                     birth_time = excluded.birth_time,
+                     responsible_session_id = excluded.responsible_session_id,
+                     responsible_since = excluded.responsible_since,
+                     responsible_title = excluded.responsible_title,
+                     target_branch = excluded.target_branch
+                 WHERE ?10
+                     OR NOT EXISTS (SELECT 1 FROM sessions
+                                    WHERE id = branch_origins.responsible_session_id)",
+            )?;
+            for origin in put {
+                let written = insert.execute(params![
+                    repository,
+                    origin.branch,
+                    origin.created_at,
+                    origin.birth_commit,
+                    origin.birth_time,
+                    origin.responsible_session,
+                    origin.responsible_since,
+                    origin.responsible_title,
+                    origin.target_branch,
+                    stale.contains(&origin.branch),
+                ])?;
+                if written > 0 {
+                    result.claimed.push(origin.branch.clone());
+                } else {
+                    result.unclaimed.push(origin.branch.clone());
+                }
+            }
+        }
+        if !result.claimed.is_empty() {
+            tx.execute(
+                "DELETE FROM branch_origins WHERE repository = ?1 AND branch NOT IN (
+                     SELECT branch FROM branch_origins WHERE repository = ?1
+                     ORDER BY created_at DESC, branch LIMIT ?2)",
+                params![repository, keep as i64],
+            )?;
+            // A row claimed for a branch created longest ago can be the one the cap drops: it was
+            // not kept, so it is not claimed.
+            let kept: HashSet<String> = read_branch_origins(&tx, repository)?
+                .into_iter()
+                .map(|row| row.branch)
+                .collect();
+            let (claimed, dropped): (Vec<String>, Vec<String>) =
+                std::mem::take(&mut result.claimed)
+                    .into_iter()
+                    .partition(|branch| kept.contains(branch));
+            result.claimed = claimed;
+            result.dropped = dropped;
+        }
+        tx.commit()?;
+        Ok(result)
+    }
+
     /// Removes every origin recorded for the repository.
     pub fn delete_repository_branch_origins(&self, repository: &str) -> Result<()> {
         self.lock().execute(
@@ -185,6 +280,7 @@ fn read_branch_origins(conn: &Connection, repository: &str) -> Result<Vec<Branch
 mod tests {
     use super::*;
 
+    use crate::protocol::{Session, SessionKind};
     use crate::store::test_support::*;
 
     /// The branch records are not the sessions' rows: deleting the project takes the sessions with
@@ -260,5 +356,203 @@ mod tests {
             .move_branch_responsibility("/elsewhere/.git", &names(&["a"]), "s3", "s4", "Four", 10)
             .unwrap();
         assert!(other.moved.is_empty());
+    }
+
+    /// A store with a project and a project session for each of `sessions`.
+    fn store_with_sessions(
+        name: &str,
+        sessions: &[&str],
+    ) -> (Store, crate::test_support::ScratchFile) {
+        let path = temp_db(name);
+        let store = Store::open(&path).expect("store");
+        store
+            .insert_console(&console(None, None, None))
+            .expect("console");
+        store.insert_project(&project(false)).expect("project");
+        for id in sessions {
+            store
+                .insert_session(&Session {
+                    project_id: Some("project-1".to_string()),
+                    ..crate::test_support::bare_session(id, SessionKind::Project)
+                })
+                .expect("session");
+        }
+        (store, path)
+    }
+
+    fn claim_origin(branch: &str, session: &str, created_at: i64) -> BranchOrigin {
+        BranchOrigin {
+            repository: "/r/.git".to_string(),
+            branch: branch.to_string(),
+            created_at,
+            birth_commit: format!("commit-of-{branch}"),
+            birth_time: created_at,
+            responsible_session: session.to_string(),
+            responsible_since: 100 + created_at,
+            responsible_title: format!("Title of {session}"),
+            target_branch: None,
+        }
+    }
+
+    fn names(names: &[&str]) -> Vec<String> {
+        names.iter().map(|n| n.to_string()).collect()
+    }
+
+    /// A claim writes a branch that has no row, or whose row names a session that is no longer in
+    /// the store, whole; a branch a session that exists is responsible for is reported and keeps
+    /// its row.
+    #[test]
+    fn a_claim_writes_only_the_branches_no_existing_session_holds() {
+        let (store, _path) = store_with_sessions("claim-compare", &["s1", "s2"]);
+        store
+            .apply_branch_origins(
+                "/r/.git",
+                &[],
+                &[
+                    claim_origin("held", "s1", 1),
+                    claim_origin("orphan", "deleted", 2),
+                ],
+                10,
+            )
+            .unwrap();
+        let claiming = BranchOrigin {
+            target_branch: Some("main".to_string()),
+            ..claim_origin("orphan", "s2", 20)
+        };
+
+        let result = store
+            .claim_branch_origins(
+                "/r/.git",
+                &[
+                    claim_origin("free", "s2", 10),
+                    claim_origin("held", "s2", 11),
+                    claiming.clone(),
+                ],
+                &[],
+                10,
+            )
+            .unwrap();
+
+        assert_eq!(result.claimed, names(&["free", "orphan"]));
+        assert_eq!(result.unclaimed, names(&["held"]));
+        let rows = store.branch_origins("/r/.git").unwrap();
+        let row = |branch: &str| rows.iter().find(|row| row.branch == branch).unwrap();
+        assert_eq!(*row("held"), claim_origin("held", "s1", 1));
+        assert_eq!(*row("free"), claim_origin("free", "s2", 10));
+        assert_eq!(*row("orphan"), claiming);
+    }
+
+    /// A branch named in `stale`, whose row was made for an earlier branch of its name, is written
+    /// whoever the row names.
+    #[test]
+    fn a_claim_replaces_the_row_of_an_earlier_branch_of_the_name() {
+        let (store, _path) = store_with_sessions("claim-stale", &["s1", "s2"]);
+        store
+            .apply_branch_origins(
+                "/r/.git",
+                &[],
+                &[
+                    claim_origin("reborn", "s1", 1),
+                    claim_origin("held", "s1", 2),
+                ],
+                10,
+            )
+            .unwrap();
+
+        let result = store
+            .claim_branch_origins(
+                "/r/.git",
+                &[
+                    claim_origin("reborn", "s2", 5),
+                    claim_origin("held", "s2", 6),
+                ],
+                &names(&["reborn"]),
+                10,
+            )
+            .unwrap();
+
+        assert_eq!(result.claimed, names(&["reborn"]));
+        assert_eq!(result.unclaimed, names(&["held"]));
+        let rows = store.branch_origins("/r/.git").unwrap();
+        let row = |branch: &str| rows.iter().find(|row| row.branch == branch).unwrap();
+        assert_eq!(*row("reborn"), claim_origin("reborn", "s2", 5));
+        assert_eq!(row("held").responsible_session, "s1");
+    }
+
+    /// A claim that wrote something trims the repository to the rows it may keep, the newest
+    /// branches first; one that wrote nothing trims nothing, and no other repository is touched.
+    #[test]
+    fn a_claim_trims_the_repository_only_when_it_wrote() {
+        let (store, _path) = store_with_sessions("claim-trim", &["s1", "s2"]);
+        let older: Vec<BranchOrigin> = (0..4)
+            .map(|n| claim_origin(&format!("b{n}"), "s1", n))
+            .collect();
+        store
+            .apply_branch_origins("/r/.git", &[], &older, 10)
+            .unwrap();
+        let elsewhere = BranchOrigin {
+            repository: "/other/.git".to_string(),
+            ..claim_origin("b0", "s1", 0)
+        };
+        store
+            .apply_branch_origins("/other/.git", &[], std::slice::from_ref(&elsewhere), 10)
+            .unwrap();
+
+        let nothing = store
+            .claim_branch_origins("/r/.git", &[claim_origin("b0", "s2", 50)], &[], 2)
+            .unwrap();
+        assert!(nothing.claimed.is_empty());
+        assert_eq!(store.branch_origins("/r/.git").unwrap().len(), 4);
+
+        let written = store
+            .claim_branch_origins("/r/.git", &[claim_origin("fresh", "s2", 50)], &[], 2)
+            .unwrap();
+        assert_eq!(written.claimed, names(&["fresh"]));
+        let mut kept: Vec<String> = store
+            .branch_origins("/r/.git")
+            .unwrap()
+            .into_iter()
+            .map(|row| row.branch)
+            .collect();
+        kept.sort();
+        assert_eq!(kept, names(&["b3", "fresh"]));
+        assert_eq!(store.branch_origins("/other/.git").unwrap(), [elsewhere]);
+    }
+
+    /// A row the cap drops again straight away, because its branch was created longest ago, is
+    /// not claimed: it is reported as dropped, apart from the ones a session holds, and no row is left for it.
+    #[test]
+    fn a_claimed_row_the_cap_drops_is_not_reported_as_claimed() {
+        let (store, _path) = store_with_sessions("claim-trim-dropped", &["s1", "s2"]);
+        let held: Vec<BranchOrigin> = (10..12)
+            .map(|n| claim_origin(&format!("b{n}"), "s1", n))
+            .collect();
+        store
+            .apply_branch_origins("/r/.git", &[], &held, 10)
+            .unwrap();
+
+        let written = store
+            .claim_branch_origins(
+                "/r/.git",
+                &[
+                    claim_origin("old", "s2", 1),
+                    claim_origin("fresh", "s2", 50),
+                ],
+                &[],
+                2,
+            )
+            .unwrap();
+
+        assert_eq!(written.claimed, names(&["fresh"]));
+        assert!(written.unclaimed.is_empty());
+        assert_eq!(written.dropped, names(&["old"]));
+        let mut kept: Vec<String> = store
+            .branch_origins("/r/.git")
+            .unwrap()
+            .into_iter()
+            .map(|row| row.branch)
+            .collect();
+        kept.sort();
+        assert_eq!(kept, names(&["b11", "fresh"]));
     }
 }

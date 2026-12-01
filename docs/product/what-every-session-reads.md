@@ -220,8 +220,8 @@ Each branch is:
   - `title`, the created name recorded for it when it became responsible;
   - `session_state`: `live` (it has a process), `interrupted`, `archived`, or `gone` when no record of the session is
     left;
-  - `since`, when it became responsible, in milliseconds since the epoch — the branch's creation by its git, or a
-    transfer;
+  - `since`, when it became responsible, in milliseconds since the epoch — the branch's creation by its git, a
+    transfer or a claim;
   - `target_branch` and `fork_point`, the branch it was created from (`null` when it was created from something that is
     no local branch) and the commit it was created at (see "Target branches and fork points" in
     `docs/product/revert-gate.md`).
@@ -230,7 +230,9 @@ Listing the branches brings the repository's records up to date first, as the Gi
 record is" in `docs/product/branch-responsible-session.md`), so `origin` is as the records stand after that. A branch
 whose responsible session is `gone` cannot be transferred: `transfer_branches` takes branches only from the caller or
 a session it owns (see "Transferring branches between sessions of an owner" in
-`docs/product/branch-responsible-session.md`), and no session can be named for one that no longer exists.
+`docs/product/branch-responsible-session.md`), and no session can be named for one that no longer exists; a project
+session can instead claim it with the user's approval, as it can a branch with no `origin` (see
+`docs/product/claiming-branches.md`).
 
 ## Listing archived sessions
 

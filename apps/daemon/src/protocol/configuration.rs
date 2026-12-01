@@ -328,6 +328,9 @@ pub struct DocumentSettings {
     pub auto_approve_resume_requests: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(optional))]
+    pub auto_approve_branch_claims: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
     pub auto_approve_account_switches: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(optional))]
@@ -381,6 +384,7 @@ impl DocumentSettings {
             git_workflow,
             auto_approve_session_requests,
             auto_approve_resume_requests,
+            auto_approve_branch_claims,
             auto_approve_account_switches,
             auto_approve_handoffs,
             auto_approve_scheduled_task_changes,
@@ -416,6 +420,7 @@ impl DocumentSettings {
             SettingsSection::AgentBehavior => {
                 auto_approve_session_requests.is_some()
                     || auto_approve_resume_requests.is_some()
+                    || auto_approve_branch_claims.is_some()
                     || auto_approve_account_switches.is_some()
                     || auto_approve_handoffs.is_some()
                     || auto_approve_scheduled_task_changes.is_some()
@@ -465,6 +470,7 @@ impl DocumentSettings {
             git_workflow,
             auto_approve_session_requests,
             auto_approve_resume_requests,
+            auto_approve_branch_claims,
             auto_approve_account_switches,
             auto_approve_handoffs,
             auto_approve_scheduled_task_changes,
@@ -493,6 +499,7 @@ impl DocumentSettings {
             git_workflow: git_workflow.filter(|_| git),
             auto_approve_session_requests: auto_approve_session_requests.filter(|_| agent_behavior),
             auto_approve_resume_requests: auto_approve_resume_requests.filter(|_| agent_behavior),
+            auto_approve_branch_claims: auto_approve_branch_claims.filter(|_| agent_behavior),
             auto_approve_account_switches: auto_approve_account_switches.filter(|_| agent_behavior),
             auto_approve_handoffs: auto_approve_handoffs.filter(|_| agent_behavior),
             auto_approve_scheduled_task_changes: auto_approve_scheduled_task_changes
@@ -755,6 +762,8 @@ pub struct InspectedSettings {
     pub current_auto_approve_session_requests: bool,
     pub auto_approve_resume_requests: bool,
     pub current_auto_approve_resume_requests: bool,
+    pub auto_approve_branch_claims: bool,
+    pub current_auto_approve_branch_claims: bool,
     pub auto_approve_account_switches: bool,
     pub current_auto_approve_account_switches: bool,
     pub auto_approve_handoffs: bool,
@@ -1115,6 +1124,7 @@ mod tests {
             git_workflow: Some(GitWorkflowSettings::default()),
             auto_approve_session_requests: Some(true),
             auto_approve_resume_requests: Some(true),
+            auto_approve_branch_claims: Some(true),
             auto_approve_account_switches: Some(true),
             auto_approve_handoffs: Some(true),
             auto_approve_scheduled_task_changes: Some(true),

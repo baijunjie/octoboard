@@ -171,10 +171,10 @@ and only these eight.
 - A prompt Octoboard published from the agent's screen while the session waited for the user (see
   `docs/product/pending-interactions.md`) puts the session back to *working* once it is seen gone from the screen,
   whoever answered it, without waiting for the agent's next event; see "The raised hand" below.
-- A session request — a `request_session` or `request_resume_session` call, or an owner's `switch_session_account` or
-  `handoff_session` call the user is asked to approve — waiting for the user's answer holds its session at *waiting for
-  the user* for the whole wait, whatever the agent's own events say meanwhile; when the request ends the session goes
-  back to where its agent was last seen to be (see "Waiting for the answer" in `docs/product/session-requests.md`).
+- A session request — a `request_session`, `request_resume_session` or `claim_branches` call, or an owner's
+  `switch_session_account` or `handoff_session` call the user is asked to approve — waiting for the user's answer holds
+  its session at *waiting for the user* for the whole wait, whatever the agent's own events say meanwhile; when the
+  request ends the session goes back to where its agent was last seen to be (see "Waiting for the answer" in `docs/product/session-requests.md`).
 
 A session's end is not taken from a hook either: the process is observed directly.
 

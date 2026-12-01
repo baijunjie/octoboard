@@ -46,6 +46,7 @@ impl Store {
             )?,
             auto_approve_session_requests: read_setting(&conn, "auto_approve_session_requests")?,
             auto_approve_resume_requests: read_setting(&conn, "auto_approve_resume_requests")?,
+            auto_approve_branch_claims: read_setting(&conn, "auto_approve_branch_claims")?,
             auto_approve_account_switches: read_setting(&conn, "auto_approve_account_switches")?,
             auto_approve_handoffs: read_setting(&conn, "auto_approve_handoffs")?,
             auto_approve_scheduled_task_changes: read_setting(
@@ -371,6 +372,7 @@ bool_settings! {
     auto_delete_unresumable_archives, set_auto_delete_unresumable_archives;
     auto_approve_session_requests, set_auto_approve_session_requests;
     auto_approve_resume_requests, set_auto_approve_resume_requests;
+    auto_approve_branch_claims, set_auto_approve_branch_claims;
     auto_approve_account_switches, set_auto_approve_account_switches;
     auto_approve_handoffs, set_auto_approve_handoffs;
     auto_approve_scheduled_task_changes, set_auto_approve_scheduled_task_changes;
@@ -724,6 +726,13 @@ mod tests {
                 read: |settings| settings.auto_approve_resume_requests,
                 get: Store::auto_approve_resume_requests,
                 set: Store::set_auto_approve_resume_requests,
+            },
+            Setting {
+                column: "auto_approve_branch_claims",
+                default: false,
+                read: |settings| settings.auto_approve_branch_claims,
+                get: Store::auto_approve_branch_claims,
+                set: Store::set_auto_approve_branch_claims,
             },
             Setting {
                 column: "auto_approve_account_switches",

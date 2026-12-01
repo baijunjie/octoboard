@@ -462,8 +462,9 @@ fn session_choice_guidance(agent: AgentId) -> String {
 /// work goes to (for a session that can own some), the ones that move a session to another agent,
 /// another account or another owner, the one that moves branches between sessions, the one that
 /// binds this session to an owner, which one makes a session nobody's, the one that resumes a
-/// conversation on the user's approval, the read of the agents, their tags and quotas (for a
-/// session that owns none, which has no other line naming it), the reads every session has
+/// conversation on the user's approval, the one that claims unowned branches on the user's
+/// approval, the read of the agents, their tags and quotas (for a session that owns none, which
+/// has no other line naming it), the reads every session has
 /// (sessions, histories, consoles, projects, archives), the list of models, then information,
 /// which needs none.
 fn relationships(agent: AgentId, owns: bool) -> String {
@@ -486,8 +487,10 @@ fn relationships(agent: AgentId, owns: bool) -> String {
              session of yours, or from one session of yours to another — to take over a branch \
              one of them developed, or to give one to another. It replaces no session, and a \
              session of yours that is working or waiting for the user cannot give branches up. \
-             No approval is needed.",
+             It moves only branches a session is responsible for; one nobody is responsible for \
+             is taken with `{claim_branches}`, which asks the user. No approval is needed.",
             transfer_branches = tool("transfer_branches"),
+            claim_branches = tool("claim_branches"),
         ));
         lines.push(format!(
             "- `{transfer_processes}` moves process trees a session started (a dev server, say) \
@@ -598,6 +601,24 @@ fn relationships(agent: AgentId, owns: bool) -> String {
          it resumes is not yours to drive; the call waits for the user's answer, and nothing is \
          resumed without it.",
         request_resume_session = tool("request_resume_session"),
+    ));
+    let held_elsewhere = if owns {
+        format!(
+            "its owner transfers it with `{}`",
+            tool("transfer_branches")
+        )
+    } else {
+        "its owner has to transfer it".to_string()
+    };
+    lines.push(format!(
+        "- `{claim_branches}` asks the user to make you the session responsible for local \
+         branches no session is responsible for (a branch made in the user's own terminal, say), \
+         or whose recorded session no longer exists; `{list_project_branches}` shows who is \
+         responsible for each. A branch another session holds is not claimable: \
+         {held_elsewhere}. Archiving you cleans up what you claimed like your own branches; the \
+         call waits for the user's answer, and nothing is claimed without it.",
+        claim_branches = tool("claim_branches"),
+        list_project_branches = tool("list_project_branches"),
     ));
     if !owns {
         lines.push(format!(

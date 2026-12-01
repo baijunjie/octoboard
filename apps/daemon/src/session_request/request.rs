@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 
 use uuid::Uuid;
 
+use crate::branch_origin::claim::BranchClaim;
 use crate::branch_origin::transfer::BranchTransfer;
 use crate::coordinator::open::OpenRequest;
 use crate::protocol::{AgentId, Event, Session, SessionKind, SessionRequestAction};
@@ -20,7 +21,8 @@ const DO_NOT_ASK_AGAIN: &str = "Do not ask again unless the user tells you to. T
                                 direction on whether to continue your own work or leave notes for \
                                 the next session and end";
 
-/// [`DO_NOT_ASK_AGAIN`] for a switch or a handoff, which has no new session to want.
+/// [`DO_NOT_ASK_AGAIN`] for a switch, a handoff or a claim on branches, which has no new session to
+/// want.
 const DO_NOT_ASK_AGAIN_TO_CHANGE: &str = "Do not ask again unless the user tells you to. Tell the \
                                           user in this terminal why you wanted it, and follow \
                                           their direction on what to do instead";
@@ -54,6 +56,9 @@ pub(crate) enum Action {
         open: OpenRequest,
         conversation: String,
     },
+    /// Makes the requesting session the responsible session of `claim`'s branches, which no
+    /// session that exists was when the request was made.
+    ClaimBranches { claim: Box<BranchClaim> },
 }
 
 /// What a request asks the user to approve: a session to start or bring back, a change to a
@@ -119,6 +124,7 @@ impl Request {
             Ask::Session(Action::Resume { .. } | Action::ResumeRecord { .. }) => {
                 "request_resume_session"
             }
+            Ask::Session(Action::ClaimBranches { .. }) => "claim_branches",
             Ask::Change(change) => change.tool(),
             Ask::ScheduledTask(change) => change.tool,
         }
@@ -127,6 +133,7 @@ impl Request {
     /// What the request is called in what the call is told of how it ended.
     pub(super) fn what(&self) -> &'static str {
         match &self.ask {
+            Ask::Session(Action::ClaimBranches { .. }) => "claim on branches",
             Ask::Session(_) => "request for a session",
             Ask::Change(change) => change.what(),
             Ask::ScheduledTask(change) => change.what(),
@@ -136,8 +143,10 @@ impl Request {
     /// What a call that changed nothing is told to do next.
     pub(super) fn do_not_ask_again(&self) -> &'static str {
         match &self.ask {
+            Ask::Session(Action::ClaimBranches { .. }) | Ask::Change(_) | Ask::ScheduledTask(_) => {
+                DO_NOT_ASK_AGAIN_TO_CHANGE
+            }
             Ask::Session(_) => DO_NOT_ASK_AGAIN,
-            Ask::Change(_) | Ask::ScheduledTask(_) => DO_NOT_ASK_AGAIN_TO_CHANGE,
         }
     }
 
@@ -153,6 +162,7 @@ impl Request {
             Ask::Session(Action::Resume { .. } | Action::ResumeRecord { .. }) => {
                 "nothing was resumed"
             }
+            Ask::Session(Action::ClaimBranches { .. }) => "nothing was claimed",
             Ask::Change(_) => "nothing was changed",
             Ask::ScheduledTask(change) => change.untouched(),
         }
@@ -251,6 +261,10 @@ impl Request {
                 } else {
                     SessionRequestAction::Resume
                 }
+            }
+            Ask::Session(Action::ClaimBranches { claim }) => {
+                branches = claim.branches.clone();
+                SessionRequestAction::ClaimBranches
             }
             Ask::Session(Action::ResumeRecord {
                 open,

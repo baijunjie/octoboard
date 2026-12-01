@@ -86,9 +86,14 @@ Where to start, by question:
 
 - [Orchestration](product/hub-orchestration.md) — coordinator and worker capabilities, parent and child relationships,
   tools, briefs and routing.
-- [Session requests](product/session-requests.md) — a session asking the user to start an independent session.
+- [Session requests](product/session-requests.md) — the requests a session puts to the user (starting an independent
+  session, resuming a conversation, claiming branches): automatic approval, how a request ends, the outcome message and
+  the confirmation dialog.
 - [Requests to resume a conversation](product/requests-to-resume-a-conversation.md) — a session asking the user to
   resume a conversation by its ID.
+- [Claiming branches no session is working on](product/claiming-branches.md) — a project session asking the user to
+  make it the responsible session of unowned branches: which branches can be claimed, refusals, the record written and
+  the result.
 - [Reporting to a parent session](product/reporting-to-owners.md) — how a project session with a parent reports a round
   of work, when it archives itself, and what is kept for a parent that is interrupted.
 - [Message headers](product/message-headers.md) — how every text a session or Octoboard writes into a session is headed

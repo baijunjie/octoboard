@@ -13,8 +13,9 @@ Sessions store no branch or worktree of their own.
 
 - **A local branch is bound to a session** when its record names that session as the branch's responsible session
   (see "The responsible session" in `docs/product/branch-responsible-session.md`) and it is still the branch that
-  record was made for. A branch transferred is bound to the session it was handed to. A branch no session's git
-  reported creating has no responsible session, so it is never bound and never touched by this cleanup.
+  record was made for. A branch transferred is bound to the session it was handed to, and a branch claimed to the
+  session that claimed it (see `docs/product/claiming-branches.md`). A branch no session's git reported creating, and
+  that no session has claimed, has no responsible session, so it is never bound and never touched by this cleanup.
 - **A linked worktree is bound** when it has such a branch checked out.
 - Only the repository of the session's project is looked in. A console session has no project, so nothing is bound to
   it.

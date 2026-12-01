@@ -189,6 +189,7 @@ pub fn build(store: &Store, selection: &Selection) -> Result<ConfigurationDocume
                         Some(store.auto_approve_session_requests()?);
                     settings.auto_approve_resume_requests =
                         Some(store.auto_approve_resume_requests()?);
+                    settings.auto_approve_branch_claims = Some(store.auto_approve_branch_claims()?);
                     settings.auto_approve_account_switches =
                         Some(store.auto_approve_account_switches()?);
                     settings.auto_approve_handoffs = Some(store.auto_approve_handoffs()?);
@@ -674,6 +675,7 @@ mod tests {
                 auto_delete_unresumable_archives: Some(false),
                 auto_approve_session_requests: Some(false),
                 auto_approve_resume_requests: Some(false),
+                auto_approve_branch_claims: Some(false),
                 auto_approve_account_switches: Some(false),
                 auto_approve_handoffs: Some(false),
                 auto_approve_scheduled_task_changes: Some(false),
@@ -1140,6 +1142,7 @@ mod tests {
             [
                 "ask_questions_as_choices",
                 "auto_approve_account_switches",
+                "auto_approve_branch_claims",
                 "auto_approve_handoffs",
                 "auto_approve_resume_requests",
                 "auto_approve_scheduled_task_changes",

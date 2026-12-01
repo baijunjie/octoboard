@@ -65,6 +65,7 @@ pub struct SettingsChanges {
     pub auto_delete_unresumable_archives: Option<bool>,
     pub auto_approve_session_requests: Option<bool>,
     pub auto_approve_resume_requests: Option<bool>,
+    pub auto_approve_branch_claims: Option<bool>,
     pub auto_approve_account_switches: Option<bool>,
     pub auto_approve_handoffs: Option<bool>,
     pub auto_approve_scheduled_task_changes: Option<bool>,
@@ -109,6 +110,7 @@ impl SettingsChanges {
             self.auto_delete_unresumable_archives.is_some(),
             self.auto_approve_session_requests.is_some(),
             self.auto_approve_resume_requests.is_some(),
+            self.auto_approve_branch_claims.is_some(),
             self.auto_approve_account_switches.is_some(),
             self.auto_approve_handoffs.is_some(),
             self.auto_approve_scheduled_task_changes.is_some(),
@@ -198,6 +200,7 @@ pub(crate) fn update_settings(state: &Arc<AppState>, changes: SettingsChanges) -
         auto_delete_unresumable_archives,
         auto_approve_session_requests,
         auto_approve_resume_requests,
+        auto_approve_branch_claims,
         auto_approve_account_switches,
         auto_approve_handoffs,
         auto_approve_scheduled_task_changes,
@@ -270,6 +273,9 @@ pub(crate) fn update_settings(state: &Arc<AppState>, changes: SettingsChanges) -
     }
     if let Some(value) = auto_approve_resume_requests {
         changed |= state.store.set_auto_approve_resume_requests(value)?;
+    }
+    if let Some(value) = auto_approve_branch_claims {
+        changed |= state.store.set_auto_approve_branch_claims(value)?;
     }
     if let Some(value) = auto_approve_account_switches {
         changed |= state.store.set_auto_approve_account_switches(value)?;

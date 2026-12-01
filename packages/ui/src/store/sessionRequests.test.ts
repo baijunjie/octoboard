@@ -21,12 +21,18 @@ it("does not offer a request for a session kind this client does not know", () =
   expect(sessionRequestOf({ ...event, kind: "from_a_newer_daemon" })).toBeUndefined();
   expect(sessionRequestOf({ ...event, kind: "console" })).toMatchObject({ kind: "console" });
 });
-it.each(["resume", "reopen", "resume_record", "switch", "start"] as const)("retains the fields needed to approve %s", (action) => {
+it.each(["resume", "reopen", "resume_record", "switch", "start", "claim_branches"] as const)("retains the fields needed to approve %s", (action) => {
   const request = sessionRequestOf({ ...event, action, conversation: "conversation", owner: "owner", reopened_owners: ["ancestor"] });
   expect(request).toMatchObject({ action, requestId: "r", branches: ["feat/a"] });
   if (action === "resume" || action === "reopen") expect(request).toMatchObject({ target: "original", owner: "owner", reopenedOwners: ["ancestor"] });
   if (action === "resume_record") expect(request).toMatchObject({ conversation: "conversation", account: null });
   if (action === "switch") expect(request).toMatchObject({ target: "original", account: null });
+});
+// A claim is for branches nobody holds, so it names no target session, account or conversation.
+it("offers a branch claim with the branches and no target", () => {
+  expect(sessionRequestOf({ ...event, action: "claim_branches", target: null, conversation: null })).toEqual({
+    requestId: "r", session: "requester", action: "claim_branches", kind: "project", console: "c", project: "p", agent: "receiving", branches: ["feat/a"], requestedAt: 2,
+  });
 });
 it("orders requests by when they were made without modifying the original list", () => {
   const newer = sessionRequestOf(event)!; const older = { ...newer, requestId: "older", requestedAt: 1 };

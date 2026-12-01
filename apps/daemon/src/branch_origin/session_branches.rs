@@ -4,7 +4,9 @@
 //! fetched or written. The worktree of named branches can also be read alone ([`worktrees_of`]), as
 //! a branch transfer reports it, and the branches a session is responsible for can be read with
 //! their worktrees alone ([`responsible_for`]) or by name only ([`names_by_session`], which runs no
-//! process), as the MCP tools report them.
+//! process), as the MCP tools report them. The tips of named local branches are read with one
+//! `git for-each-ref` ([`tips_of`]), and one branch's entry in an answer (its worktree and its
+//! status) is [`branch_entry`].
 //!
 //! What a branch is compared with follows the project pane's Git mode ("Committed changes" in
 //! `docs/product/project-pane-git-change-list.md`): any branch but the main working copy's has the
@@ -19,6 +21,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 
 use anyhow::Result;
+use serde_json::{json, Value};
 
 use super::bound::bound_in;
 use super::transfer::branch_name;
@@ -55,6 +58,45 @@ pub enum Worktree {
         /// Whether it has modified or untracked files; `None` when that could not be read.
         uncommitted: Option<bool>,
     },
+}
+
+/// One branch and where it stands, as an answer lists it: `worktree` (its path when it has one),
+/// `worktree_status` and `uncommitted_changes`.
+pub fn branch_entry(branch: &str, worktree: &Worktree) -> Value {
+    json!({
+        "branch": branch,
+        "worktree": worktree_path(worktree),
+        "worktree_status": worktree_status(worktree),
+        "uncommitted_changes": uncommitted(worktree),
+    })
+}
+
+/// The worktree a branch is checked out in, when it has one.
+fn worktree_path(worktree: &Worktree) -> Option<&PathBuf> {
+    match worktree {
+        Worktree::CheckedOut { path, .. } | Worktree::Gone(path) => Some(path),
+        Worktree::NotCheckedOut | Worktree::Unknown(_) => None,
+    }
+}
+
+/// How the result says a branch stands: `checked_out`, `gone` (git's record of the worktree is
+/// left, the directory is not), `none` (no worktree has it) or `unknown` (it could not be read).
+fn worktree_status(worktree: &Worktree) -> &'static str {
+    match worktree {
+        Worktree::CheckedOut { .. } => "checked_out",
+        Worktree::Gone(_) => "gone",
+        Worktree::NotCheckedOut => "none",
+        Worktree::Unknown(_) => "unknown",
+    }
+}
+
+/// Whether the branch's worktree holds uncommitted changes; `None` with no worktree or when that
+/// could not be read.
+fn uncommitted(worktree: &Worktree) -> Option<bool> {
+    match worktree {
+        Worktree::CheckedOut { uncommitted, .. } => *uncommitted,
+        _ => None,
+    }
 }
 
 /// One branch a session is responsible for, as git has it now.
@@ -159,6 +201,44 @@ pub fn responsible_for(state: &AppState, session: &Session) -> Result<Vec<Respon
         ));
     }
     Ok(responsible)
+}
+
+/// The object id at the tip of each of `branches` (wire paths) that exists as a local branch of the
+/// repository `repo`, by branch; one that does not exist is left out. Read with one
+/// `git for-each-ref` of `refs/heads/` and matched on the exact reference name, so a revision
+/// expression (`main~1`, `main@{1}`) names no branch; asked of `git`, since a reftable repository
+/// keeps its references where no file can be read. Blocking.
+pub fn tips_of(
+    state: &AppState,
+    repo: &Path,
+    branches: &[String],
+) -> Result<HashMap<String, String>> {
+    let git = branch_git(state)?;
+    let stdout = git
+        .read(
+            repo,
+            [
+                OsStr::new("for-each-ref"),
+                OsStr::new("--format=%(refname) %(objectname)"),
+                OsStr::new("refs/heads/"),
+            ],
+        )
+        .map_err(|err| anyhow::Error::new(err).context("listing the local branches"))?;
+    let mut tips = HashMap::new();
+    // A reference name holds no space or newline, so each line is a name and an object id.
+    for line in stdout.split(|&b| b == b'\n') {
+        let Some(at) = line.iter().rposition(|&b| b == b' ') else {
+            continue;
+        };
+        let Some(name) = line[..at].strip_prefix(b"refs/heads/") else {
+            continue;
+        };
+        let wire = wire_path::encode(name);
+        if branches.contains(&wire) {
+            tips.insert(wire, String::from_utf8_lossy(&line[at + 1..]).into_owned());
+        }
+    }
+    Ok(tips)
 }
 
 /// Where each of `branches` (wire paths) of the repository `repo` is checked out, and whether that

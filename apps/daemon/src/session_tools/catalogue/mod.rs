@@ -47,7 +47,7 @@ use reads::{
 use repository::{
     LIST_PROJECT_BRANCHES, LIST_PROJECT_CHANGES, LIST_SESSION_BRANCHES, READ_PROJECT_DIFF,
 };
-use requests::{REQUEST_RESUME_SESSION, REQUEST_SESSION};
+use requests::{CLAIM_BRANCHES, REQUEST_RESUME_SESSION, REQUEST_SESSION};
 use scheduled_tasks::{
     CONSOLE_CREATE_SCHEDULED_TASK, CONSOLE_UPDATE_SCHEDULED_TASK, DELETE_SCHEDULED_TASK,
     LIST_SCHEDULED_TASKS, LIST_SCHEDULED_TASK_RUNS, PROJECT_CREATE_SCHEDULED_TASK,
@@ -61,13 +61,15 @@ use settings::{
     ADD_PROJECT, GET_CONSOLE, GET_SETTINGS, UPDATE_CONSOLE, UPDATE_PROJECT, UPDATE_SETTINGS,
 };
 
-/// The tools whose call the daemon has to learn the agent cancelled: a session request, or a switch,
-/// a handoff or a change to a scheduled task the user is asked to approve, waits in front of the
-/// user and is withdrawn when its call's connection to the daemon goes. One that runs without
-/// asking finishes on a task of its own, so the connection going leaves it alone.
+/// The tools whose call the daemon has to learn the agent cancelled: a session request, or a
+/// switch, a handoff, a claim on branches or a change to a scheduled task the user is asked to
+/// approve, waits in front of the user and is withdrawn when its call's connection to the daemon
+/// goes. One that runs without asking finishes on a task of its own, so the connection going
+/// leaves it alone.
 pub(crate) const WITHDRAWN_ON_CANCEL: &[&str] = &[
     "request_session",
     "request_resume_session",
+    "claim_branches",
     "switch_session_account",
     "handoff_session",
     "create_scheduled_task",
@@ -231,6 +233,7 @@ static WORKER_PROJECT_SESSION_TOOLS: LazyLock<Vec<ToolDef>> = LazyLock::new(|| {
         list_agents(),
         REQUEST_SESSION,
         REQUEST_RESUME_SESSION,
+        CLAIM_BRANCHES,
         PROJECT_SAVE_MEMORY,
         PROJECT_LIST_MEMORIES,
         PROJECT_READ_MEMORY,
@@ -263,6 +266,7 @@ static COORDINATOR_PROJECT_SESSION_TOOLS: LazyLock<Vec<ToolDef>> = LazyLock::new
         BIND_TO_SESSION,
         REQUEST_SESSION,
         REQUEST_RESUME_SESSION,
+        CLAIM_BRANCHES,
         LIST_SCHEDULED_TASKS,
         LIST_SCHEDULED_TASK_RUNS,
         PROJECT_CREATE_SCHEDULED_TASK,

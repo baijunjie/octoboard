@@ -2,6 +2,7 @@ use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 use std::time::Duration;
 
+mod claim;
 mod target_branch;
 
 use super::reconcile::reconcile;

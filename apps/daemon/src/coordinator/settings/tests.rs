@@ -145,6 +145,40 @@ fn update_settings_stores_prevent_sleep_and_when_it_holds() {
     assert!(events.try_recv().is_err(), "a repeat changes nothing");
 }
 
+/// Approving branch claims without asking is off until the user turns it on, and is changed
+/// through `update_settings` like the other switches: stored, broadcast once, readable in the
+/// settings, a repeat changing nothing and the other approvals left alone.
+#[test]
+fn update_settings_stores_the_automatic_approval_of_branch_claims() {
+    let (state, _dir) = crate::test_support::app_state("coordinator-branch-claims");
+    assert!(
+        !state
+            .store
+            .get_settings()
+            .unwrap()
+            .auto_approve_branch_claims
+    );
+
+    let mut events = state.subscribe();
+    let change = |value| SettingsChanges {
+        auto_approve_branch_claims: Some(value),
+        ..SettingsChanges::default()
+    };
+    update_settings(&state, change(true)).unwrap();
+    let settings = state.store.get_settings().unwrap();
+    assert!(settings.auto_approve_branch_claims);
+    assert!(!settings.auto_approve_session_requests);
+    assert!(!settings.auto_approve_resume_requests);
+    assert!(matches!(
+        events.try_recv(),
+        Ok(Event::SettingsUpdated { settings }) if settings.auto_approve_branch_claims
+    ));
+    update_settings(&state, change(true)).unwrap();
+    assert!(events.try_recv().is_err(), "a repeat changes nothing");
+    update_settings(&state, change(false)).unwrap();
+    assert!(!state.store.auto_approve_branch_claims().unwrap());
+}
+
 /// The daemon's update check is on and follows the stable channel until the user chooses otherwise;
 /// both are changed through `update_settings` like the other settings: stored, broadcast once, a
 /// repeat changing nothing.
@@ -731,6 +765,13 @@ fn each_settings_change_names_the_path_it_writes() {
             "auto_approve_resume_requests",
             SettingsChanges {
                 auto_approve_resume_requests: Some(true),
+                ..SettingsChanges::default()
+            },
+        ),
+        (
+            "auto_approve_branch_claims",
+            SettingsChanges {
+                auto_approve_branch_claims: Some(true),
                 ..SettingsChanges::default()
             },
         ),

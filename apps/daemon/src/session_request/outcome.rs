@@ -6,12 +6,20 @@ use std::sync::Arc;
 
 use serde_json::{json, Value};
 
-use crate::branch_origin::transfer::{branch_noun_and_pronoun, named_branches, TransferOutcome};
+use anyhow::Result;
+
+use crate::branch_origin::claim::BranchClaim;
+use crate::branch_origin::session_branches::{self, branch_entry};
+use crate::branch_origin::transfer::{
+    branch_name, branch_noun_and_pronoun, named_branches, named_branches_with_targets,
+    TransferOutcome,
+};
 use crate::coordinator;
 use crate::messaging::naming::{label, one_line, place_of, reports_to, ReportsTo};
 use crate::protocol::Session;
 use crate::session_tools::catalogue::{qualified_tool_name, tool_by_name};
 use crate::state::AppState;
+use crate::store::BranchesClaimed;
 
 use super::Action;
 
@@ -32,6 +40,10 @@ pub(super) fn approval_wording(automatic: bool, action: &Action) -> &'static str
         (true, Action::Resume { .. } | Action::ResumeRecord { .. }) => {
             "Octoboard approved the request automatically, as the user has chosen to have resume \
              requests approved without asking"
+        }
+        (true, Action::ClaimBranches { .. }) => {
+            "Octoboard approved the request automatically, as the user has chosen to have claims \
+             on branches approved without asking"
         }
     }
 }
@@ -173,6 +185,76 @@ pub(super) fn resume_outcome_note(
          end. {reach}",
         reach = reach_note(state, caller, session),
     )
+}
+
+/// The result and the note of an approved claim on branches, whatever it came to: `claimed` lists
+/// each branch with the worktree it is checked out in, `not_claimed` the ones that had become
+/// held (or gone) by the time the approval was carried out and the ones the repository's cap on
+/// records left without one, which the note words apart. Nothing claimed at all is a result too.
+pub(super) async fn claim_result(
+    state: &Arc<AppState>,
+    claim: &BranchClaim,
+    written: &BranchesClaimed,
+    approval: &str,
+) -> Result<(Value, String)> {
+    let standing = {
+        let (state, repository, claimed) = (
+            state.clone(),
+            claim.repository.clone(),
+            written.claimed.clone(),
+        );
+        tokio::task::spawn_blocking(move || {
+            session_branches::worktrees_of(&state, &repository, &claimed)
+        })
+        .await?
+    };
+    let mut result = json!({
+        "claimed": standing
+            .iter()
+            .map(|(_, branch, worktree)| branch_entry(branch, worktree))
+            .collect::<Vec<_>>(),
+        "not_claimed": written
+            .unclaimed
+            .iter()
+            .chain(&written.dropped)
+            .map(|branch| branch_name(branch))
+            .collect::<Vec<_>>(),
+    });
+    let mut note = format!("{approval}.");
+    if !written.claimed.is_empty() {
+        note.push_str(&format!(
+            " You are now the session responsible for {}. Nothing changed in git or on disk: a \
+             branch checked out in a worktree stays checked out there, with whatever uncommitted \
+             changes it holds, as `claimed` lists. They are your responsibility from now on, so \
+             archiving you cleans them up like branches you created yourself.",
+            named_branches_with_targets(&written.claimed, &claim.targets),
+        ));
+    }
+    if !written.unclaimed.is_empty() {
+        let (them, they, were, stay) = match written.unclaimed.as_slice() {
+            [_] => ("it", "It", "it was", "stays as it was"),
+            _ => ("them", "They", "they were", "stay as they were"),
+        };
+        note.push_str(&format!(
+            " Not claimed, because by then a session was responsible for {them} or {were} gone: \
+             {}. {they} {stay}.",
+            named_branches(&written.unclaimed)
+        ));
+    }
+    if !written.dropped.is_empty() {
+        let (it, this) = match written.dropped.as_slice() {
+            [_] => ("it is", "this one is"),
+            _ => ("they are", "these are"),
+        };
+        note.push_str(&format!(
+            " Not claimed, because Octoboard keeps records of only the most recently created \
+             branches of a repository and {this} older than all of them, so {it} not claimable \
+             and asking again will not change that: {}.",
+            named_branches(&written.dropped)
+        ));
+    }
+    result["note"] = json!(note);
+    Ok((result, note))
 }
 
 /// The result of a resuming request, the same whichever way it was carried out.

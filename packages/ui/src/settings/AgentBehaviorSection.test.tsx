@@ -12,9 +12,9 @@ import { AgentBehaviorSection } from "./AgentBehaviorSection";
 
 const request = vi.fn(() => Promise.resolve({}) as Promise<never>);
 
-const settings = { ...DEFAULT_SETTINGS, auto_approve_session_requests: true, auto_approve_resume_requests: false, auto_approve_account_switches: false, auto_approve_handoffs: true, auto_approve_scheduled_task_changes: true, ask_questions_as_choices: true, keep_sessions_in_own_project: false };
+const settings = { ...DEFAULT_SETTINGS, auto_approve_session_requests: true, auto_approve_resume_requests: false, auto_approve_branch_claims: false, auto_approve_account_switches: false, auto_approve_handoffs: true, auto_approve_scheduled_task_changes: true, ask_questions_as_choices: true, keep_sessions_in_own_project: false };
 
-it("shows the session-request, resume-request, account-switch, handoff, scheduled-task-change, question-asking and own-project switches in that order, each with its own value and setting", async () => {
+it("shows the session-request, resume-request, branch-claim, account-switch, handoff, scheduled-task-change, question-asking and own-project switches in that order, each with its own value and setting", async () => {
   const container = mountHost(
     <LanguageProvider>
       <AgentBehaviorSection />
@@ -22,11 +22,14 @@ it("shows the session-request, resume-request, account-switch, handoff, schedule
     { daemon: testDaemon({ state: { settings }, request }) },
   );
   expect(container.textContent).toContain("Choose what sessions may do without asking you first, and how they ask you.");
-  const [sessions, resumes, switches, handoffs, scheduledTasks, questions, ownProject] = [...container.querySelectorAll<HTMLInputElement>("input[type=checkbox]")];
+  const [sessions, resumes, claims, switches, handoffs, scheduledTasks, questions, ownProject] = [...container.querySelectorAll<HTMLInputElement>("input[type=checkbox]")];
   expect(container.textContent!.indexOf("Automatically approve session requests")).toBeLessThan(
     container.textContent!.indexOf("Automatically approve resume requests"),
   );
   expect(container.textContent!.indexOf("Automatically approve resume requests")).toBeLessThan(
+    container.textContent!.indexOf("Automatically approve branch claims"),
+  );
+  expect(container.textContent!.indexOf("Automatically approve branch claims")).toBeLessThan(
     container.textContent!.indexOf("Automatically approve account switches"),
   );
   expect(container.textContent!.indexOf("Automatically approve account switches")).toBeLessThan(
@@ -42,12 +45,16 @@ it("shows the session-request, resume-request, account-switch, handoff, schedule
   expect(container.textContent!.indexOf("Ask questions as choices")).toBeLessThan(
     container.textContent!.indexOf("Keep sessions to their own project"),
   );
-  expect([...container.querySelectorAll("input[type=checkbox]")]).toHaveLength(7);
-  expect([sessions.checked, resumes.checked, switches.checked, handoffs.checked, scheduledTasks.checked, questions.checked, ownProject.checked]).toEqual([true, false, false, true, true, true, false]);
+  expect([...container.querySelectorAll("input[type=checkbox]")]).toHaveLength(8);
+  expect([sessions.checked, resumes.checked, claims.checked, switches.checked, handoffs.checked, scheduledTasks.checked, questions.checked, ownProject.checked]).toEqual([true, false, false, false, true, true, true, false]);
   await act(async () => {
     resumes.click();
   });
   expect(request).toHaveBeenLastCalledWith({ type: "update_settings", auto_approve_resume_requests: true });
+  await act(async () => {
+    claims.click();
+  });
+  expect(request).toHaveBeenLastCalledWith({ type: "update_settings", auto_approve_branch_claims: true });
   await act(async () => {
     switches.click();
   });
@@ -68,7 +75,7 @@ it("shows the session-request, resume-request, account-switch, handoff, schedule
     ownProject.click();
   });
   expect(request).toHaveBeenLastCalledWith({ type: "update_settings", keep_sessions_in_own_project: true });
-  expect(request).toHaveBeenCalledTimes(6);
+  expect(request).toHaveBeenCalledTimes(7);
 });
 
 it("leaves the scheduled task changes switch off until the user turns it on", () => {
@@ -80,4 +87,15 @@ it("leaves the scheduled task changes switch off until the user turns it on", ()
   );
   expect(DEFAULT_SETTINGS.auto_approve_scheduled_task_changes).toBe(false);
   expect(container.querySelector<HTMLInputElement>('input[aria-label="Automatically approve scheduled task changes"]')!.checked).toBe(false);
+});
+
+it("leaves the branch claims switch off until the user turns it on", () => {
+  const container = mountHost(
+    <LanguageProvider>
+      <AgentBehaviorSection />
+    </LanguageProvider>,
+    { daemon: testDaemon({ state: { settings: DEFAULT_SETTINGS }, request }) },
+  );
+  expect(DEFAULT_SETTINGS.auto_approve_branch_claims).toBe(false);
+  expect(container.querySelector<HTMLInputElement>('input[aria-label="Automatically approve branch claims"]')!.checked).toBe(false);
 });

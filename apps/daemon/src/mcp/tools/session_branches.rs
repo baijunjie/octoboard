@@ -2,17 +2,17 @@
 //! `list_session_branches`, each with the worktree it stands in, where it came from (its target
 //! branch and fork point) and what archiving the session would do with it. It reads only: the
 //! responsibility is `transfer_branches`' to move, and the branch names alone are part of every
-//! session record. The worktree part of one branch's entry is shared with `transfer_branches`'
-//! answer.
+//! session record. The worktree part of one branch's entry is
+//! `branch_origin::session_branches::branch_entry`, which `transfer_branches` and `claim_branches`
+//! give in their answers too.
 
-use std::path::PathBuf;
 use std::sync::Arc;
 
 use anyhow::Result;
 use serde_json::{json, Map, Value};
 
 use crate::branch_cleanup;
-use crate::branch_origin::session_branches::{self, Worktree};
+use crate::branch_origin::session_branches::{self, branch_entry};
 use crate::protocol::Session;
 use crate::state::AppState;
 
@@ -64,45 +64,6 @@ pub(in crate::mcp) async fn list_session_branches(
         })
         .collect();
     Ok(json!({ "session": target.id, "branches": branches }))
-}
-
-/// One branch and where it stands, as an answer lists it: `worktree` (its path when it has one),
-/// `worktree_status` and `uncommitted_changes`.
-pub(super) fn branch_entry(branch: &str, worktree: &Worktree) -> Value {
-    json!({
-        "branch": branch,
-        "worktree": worktree_path(worktree),
-        "worktree_status": worktree_status(worktree),
-        "uncommitted_changes": uncommitted(worktree),
-    })
-}
-
-/// The worktree a branch is checked out in, when it has one.
-fn worktree_path(worktree: &Worktree) -> Option<&PathBuf> {
-    match worktree {
-        Worktree::CheckedOut { path, .. } | Worktree::Gone(path) => Some(path),
-        Worktree::NotCheckedOut | Worktree::Unknown(_) => None,
-    }
-}
-
-/// How the result says a branch stands: `checked_out`, `gone` (git's record of the worktree is
-/// left, the directory is not), `none` (no worktree has it) or `unknown` (it could not be read).
-fn worktree_status(worktree: &Worktree) -> &'static str {
-    match worktree {
-        Worktree::CheckedOut { .. } => "checked_out",
-        Worktree::Gone(_) => "gone",
-        Worktree::NotCheckedOut => "none",
-        Worktree::Unknown(_) => "unknown",
-    }
-}
-
-/// Whether the branch's worktree holds uncommitted changes; `None` with no worktree or when that
-/// could not be read.
-fn uncommitted(worktree: &Worktree) -> Option<bool> {
-    match worktree {
-        Worktree::CheckedOut { uncommitted, .. } => *uncommitted,
-        _ => None,
-    }
 }
 
 #[cfg(test)]

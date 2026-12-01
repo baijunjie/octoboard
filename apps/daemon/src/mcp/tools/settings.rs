@@ -293,6 +293,7 @@ pub(in crate::mcp) fn update_settings(
             // given, or decide which accounts and agents spend the user's quota and how.
             auto_approve_session_requests: None,
             auto_approve_resume_requests: None,
+            auto_approve_branch_claims: None,
             auto_approve_account_switches: None,
             auto_approve_handoffs: None,
             auto_approve_scheduled_task_changes: None,

@@ -5,7 +5,7 @@ import { DaemonSwitchSetting } from "./DaemonSwitchSetting";
 import { LeadRows, SettingsLead } from "./SettingsLead";
 
 /** How sessions behave towards the user: what they may do without asking first (whether their
- * requests to start a session and to resume a conversation, and their account switches and
+ * requests to start a session, to resume a conversation and to claim branches, and their account switches and
  * handoffs, and their changes to scheduled tasks, are approved on the spot, each by its own switch), how they ask (a question as
  * options to pick from) and whether they are kept to their own project. */
 export function AgentBehaviorSection(): React.ReactElement {
@@ -16,6 +16,7 @@ export function AgentBehaviorSection(): React.ReactElement {
       <LeadRows>
         <DaemonSwitchSetting field="auto_approve_session_requests" />
         <DaemonSwitchSetting field="auto_approve_resume_requests" />
+        <DaemonSwitchSetting field="auto_approve_branch_claims" />
         <DaemonSwitchSetting field="auto_approve_account_switches" />
         <DaemonSwitchSetting field="auto_approve_handoffs" />
         <DaemonSwitchSetting field="auto_approve_scheduled_task_changes" />

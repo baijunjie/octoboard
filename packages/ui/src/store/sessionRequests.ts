@@ -7,7 +7,7 @@ import { isKnownScriptCondition, isKnownScriptSourceKind } from "../values/scrip
 /** What approving a `session_request` does, every value this client knows. A request with a value it does not know is
  * not offered, and the daemon's timeout ends the call. */
 const isRequestAction = knownValues<SessionRequestAction>({
-  start: true, reopen: true, resume: true, resume_record: true, switch: true, handoff: true,
+  start: true, reopen: true, resume: true, resume_record: true, claim_branches: true, switch: true, handoff: true,
   create_scheduled_task: true, update_scheduled_task: true, set_scheduled_task_enabled: true, delete_scheduled_task: true, run_scheduled_task: true,
 });
 
@@ -39,6 +39,7 @@ interface SessionRequestBase {
  * does, which `action` tells. */
 export type SessionRequest = SessionRequestBase & (
   | { action: "start" }
+  | { action: "claim_branches" }
   | {
     action: "reopen" | "resume";
     /** The session an approval brings back. */

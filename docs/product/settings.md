@@ -259,7 +259,7 @@ The range, the steps, the default, what the speed applies to and where it is kep
 
 ## Agent behavior
 
-What a session may do without asking the user first, and how it asks the user: five switches that approve a session's
+What a session may do without asking the user first, and how it asks the user: six switches that approve a session's
 requests automatically, then **Ask questions as choices** and **Keep sessions to their own project**. The section and its rows are in
 `docs/product/agent-behavior-settings.md`.
 

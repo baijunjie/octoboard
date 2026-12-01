@@ -62,7 +62,7 @@ use schema::{settle_existing_file, user_version, APPLICATION_ID, SCHEMA, SCHEMA_
 
 pub use accounts::SharingStart;
 pub use agents::ReorderOutcome;
-pub use branch_origins::{BranchMove, BranchOrigin};
+pub use branch_origins::{BranchMove, BranchOrigin, BranchesClaimed};
 pub use failure::{Result, StoreError};
 pub use held_terminals::{HeldKind, HeldTerminalRecord};
 pub use memory::MemorySave;

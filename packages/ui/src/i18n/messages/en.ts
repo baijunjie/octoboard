@@ -2479,6 +2479,10 @@ export const en = {
   "dialog.sessionRequest.resume.confirm": "Resume session",
   "dialog.sessionRequest.record.title": "Resume a conversation?",
   "dialog.sessionRequest.record.confirm": "Resume conversation",
+  "dialog.sessionRequest.claim.title": "Claim branches?",
+  "dialog.sessionRequest.claim.confirm": "Claim branches",
+  "dialog.sessionRequest.question.claim": "{requester} asks to claim branches of the project {project} that no session is working on.",
+  "dialog.sessionRequest.claim.branches": { one: "It would then be working on the branch {branches}, and archiving it cleans the branch up like branches it created.", other: "It would then be working on the branches {branches}, and archiving it cleans them up like branches it created." },
   "dialog.sessionRequest.question.reopen":
     "{requester} asks to reopen the session {session}, a {agent} session on {account} in the project {project} of the console {console}. {reports}",
   "dialog.sessionRequest.question.resume":
@@ -2675,6 +2679,7 @@ export const en = {
   "configuration.import.settings.consequence.autoStartQuotaWindows": "A usage window that has not started counting is then started with one small request, which counts a little toward the account's usage limits.",
   "configuration.import.settings.consequence.autoApproveSession": "A session's request to start a session that reports to you is then approved without asking you first.",
   "configuration.import.settings.consequence.autoApproveResume": "A session's request to reopen or resume a session, or to resume a conversation in a new session, is then approved without asking you first.",
+  "configuration.import.settings.consequence.autoApproveClaims": "A session's request to claim branches that no session is working on is then approved without asking you first, and archiving that session cleans them up like its own.",
   "configuration.import.settings.consequence.autoApproveAccountSwitches": "A session's request to switch the account of one of its sessions is then approved without asking you first.",
   "configuration.import.settings.consequence.autoApproveHandoffs": "A session's request to hand one of its sessions off to another agent is then approved without asking you first.",
   "configuration.import.settings.consequence.autoApproveScheduledTaskChanges": "A session's request to create, change, enable or disable, delete or run a scheduled task is then approved without asking you first.",
@@ -2946,6 +2951,9 @@ export const en = {
   "settings.autoApproveResume.label": "Automatically approve resume requests",
   "settings.autoApproveResume.approvalDescription.off": "Once this is on, a session can reopen archived sessions or resume interrupted sessions and existing conversations without asking you first.",
   "settings.autoApproveResume.approvalDescription.on": "A session can reopen archived sessions or resume interrupted sessions and existing conversations without asking you first.",
+  "settings.autoApproveClaims.label": "Automatically approve branch claims",
+  "settings.autoApproveClaims.description.off": "Once this is on, a session can claim branches that no session is working on without asking you first, and archiving it cleans them up like its own.",
+  "settings.autoApproveClaims.description.on": "A session can claim branches that no session is working on without asking you first, and archiving it cleans them up like its own.",
   "settings.autoApproveAccountSwitches.label": "Automatically approve account switches",
   "settings.autoApproveAccountSwitches.description.off":
     "Once this is on, a session can switch the account of one of its own sessions without asking you first.",

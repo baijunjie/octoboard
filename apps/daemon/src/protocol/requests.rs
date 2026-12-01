@@ -1154,6 +1154,9 @@ pub enum RequestBody {
         auto_approve_resume_requests: Option<bool>,
         #[serde(default)]
         #[cfg_attr(test, ts(optional))]
+        auto_approve_branch_claims: Option<bool>,
+        #[serde(default)]
+        #[cfg_attr(test, ts(optional))]
         auto_approve_account_switches: Option<bool>,
         #[serde(default)]
         #[cfg_attr(test, ts(optional))]

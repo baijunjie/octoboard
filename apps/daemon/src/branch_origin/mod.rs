@@ -5,6 +5,9 @@
 //! of a session's branches, and what is bound to a session ([`bound`]). The reflog files they lean
 //! on are read by [`crate::git::reflog`].
 //!
+//! A branch no session's git reported creating can be claimed by a project session with the user's
+//! approval ([`claim`]).
+//!
 //! A branch is first attributed, to the session that made it, only when that session's own git says
 //! it created it: a project session's agent runs with `core.hooksPath` pointed at Octoboard's hook
 //! dispatchers ([`crate::session_git_hooks`]), and when a reference transaction of a git anywhere
@@ -27,7 +30,8 @@
 //! the target along and a transfer leaves it alone.
 //!
 //! A row's responsible session is the reporting session when the row is written, and another only
-//! through an explicit transfer ([`transfer::move_branch_records`]) — never inferred. The row keeps
+//! through an explicit transfer ([`transfer::move_branch_records`]) or a claim the user approved
+//! ([`claim::claim_records`]) — never inferred. The row keeps
 //! the title the session had then, to name it once it is gone; who reported the branch is not kept
 //! apart from it.
 //!
@@ -50,6 +54,7 @@
 //!   at the same commit inside one second has the same first entry and keeps the old row.
 
 pub(crate) mod bound;
+pub mod claim;
 mod forks;
 mod gate;
 mod reconcile;

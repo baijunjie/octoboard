@@ -145,6 +145,7 @@ function exportedSettings(state: State, sections: readonly SettingsSection[]): D
     ...(has("agent_behavior") && {
       auto_approve_session_requests: settings.auto_approve_session_requests,
       auto_approve_resume_requests: settings.auto_approve_resume_requests,
+      auto_approve_branch_claims: settings.auto_approve_branch_claims,
       auto_approve_account_switches: settings.auto_approve_account_switches,
       auto_approve_handoffs: settings.auto_approve_handoffs,
       auto_approve_scheduled_task_changes: settings.auto_approve_scheduled_task_changes,

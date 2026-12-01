@@ -230,7 +230,9 @@ the launch environment described below:
   choose the session a task goes to (see "Choosing the session a task goes to" in `docs/product/hub-orchestration.md`),
   `handoff_session`, `switch_session_account`, `transfer_session`, `release_session` and `bind_to_session` where it has
   them, `request_session` for a session that is nobody's, `request_resume_session` for resuming a conversation the user
-  asked for, `list_agents` for the agents a session could be opened on, with their tags, and what each account's quota
+  asked for, `claim_branches` for being made, with the user's approval, the session responsible for branches no session
+  is responsible for or whose recorded session no longer exists (see "Who is offered the tool" in
+  `docs/product/claiming-branches.md`), `list_agents` for the agents a session could be opened on, with their tags, and what each account's quota
   has left, the reads every session has whatever its kind — `get_session`, `read_session_history`, `list_consoles`,
   `list_projects` and `list_archived_sessions` — with the rule that a session not its own is to be left alone whatever
   it can read of it, `list_agent_models` to check before naming a model or effort, `list_sessions` and `inform_session`

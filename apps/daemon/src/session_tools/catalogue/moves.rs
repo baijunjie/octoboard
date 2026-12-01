@@ -30,6 +30,8 @@ pub(super) const TRANSFER_BRANCHES: ToolDef = ToolDef {
                   because by then `from` was no longer responsible for it, or it was gone. The \
                   sessions concerned other than this one are told. When a session is archived, \
                   the cleanup of its branches follows whoever is responsible for them by then. \
+                  A branch no session is responsible for cannot be moved; a project session \
+                  asks the user to be made responsible for it with `claim_branches`. \
                   `branches` in `get_session` and `list_sessions` names the branches a session is \
                   responsible for, and `list_session_branches` gives their worktrees, so read \
                   them first.",

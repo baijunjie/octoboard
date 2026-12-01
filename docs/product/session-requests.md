@@ -7,9 +7,11 @@ session. A session the caller wants to drive itself is one its `open_session` st
 request is for a session that should be nobody's, or for one in a place `open_session` does not reach.
 
 A session's `request_resume_session` call is a session request too, asking the user to resume a conversation by its id
-(see `docs/product/requests-to-resume-a-conversation.md`). The two share the approval, automatic approval (each under a
-setting of its own), the wait, the ways a request ends, the rule of one request per session and the outcome
-message, which this doc describes; the rest of it is `request_session`'s.
+(see `docs/product/requests-to-resume-a-conversation.md`), and so is a project session's `claim_branches` call, asking
+the user to make it the responsible session of branches no session is working on (see
+`docs/product/claiming-branches.md`). The three share the approval, automatic approval (each under a setting of its
+own), the wait, the ways a request ends, the rule of one request per session and the outcome message, which this doc
+describes; the rest of it is `request_session`'s.
 
 An owner's `switch_session_account` and `handoff_session` calls are session requests as well, while **Automatically
 approve account switches** and **Automatically approve handoffs** respectively are off: the switch or the handoff is
@@ -27,8 +29,8 @@ approves it, in a plain confirmation with nothing to change (see "The user's app
 the outcome message and how the dialog behaves, as this doc describes them; what it says of the session an approval
 starts, its brief and the branches it is handed does not apply to it.
 
-**The user's confirmation is enforced by Octoboard, not by a prompt.** Nothing is started, resumed, switched, handed
-off or changed on the call alone: the call waits while the user is asked, and only the user's approval acts — or the
+**The user's confirmation is enforced by Octoboard, not by a prompt.** Nothing is started, resumed, claimed, switched,
+handed off or changed on the call alone: the call waits while the user is asked, and only the user's approval acts — or the
 user's standing approval, where they have chosen to have requests of that kind approved automatically (see "Approving
 requests automatically" below).
 
@@ -84,13 +86,15 @@ transfer (see "Transferring branches" below).
 
 ## Approving requests automatically
 
-Each kind of request has an application setting of its own, all five **off by default** and independent of one
+Each kind of request has an application setting of its own, all six **off by default** and independent of one
 another: **Automatically approve session requests** for `request_session`, **Automatically approve resume requests**
-for `request_resume_session`, **Automatically approve account switches** for an owner's `switch_session_account`,
+for `request_resume_session`, **Automatically approve branch claims** for `claim_branches`, **Automatically approve
+account switches** for an owner's `switch_session_account`,
 **Automatically approve handoffs** for an owner's `handoff_session`, and **Automatically approve scheduled task
 changes** for the scheduled task tools that write (see the sections of the same names in
 `docs/product/agent-behavior-settings.md`).
-While a `request_session` or `request_resume_session` call's own setting is on, the call, once it passes every check
+While a `request_session`, `request_resume_session` or `claim_branches` call's own setting is on, the call, once it
+passes every check
 made before the user is asked, is **approved at once**, without asking:
 
 - **No one is asked.** No confirmation dialog is shown in any window, the session does not read *waiting for the user*
@@ -101,10 +105,13 @@ made before the user is asked, is **approved at once**, without asking:
   returns the same result and the same outcome message is written into the caller's session. The only difference in
   what is said is who approved: the paragraph opening the new session's prompt, and the result's note, say the request
   was approved automatically under the user's setting to approve session requests without asking, rather than by the
-  user; for a `request_resume_session` the note names the user's setting to approve resume requests without asking.
+  user; for a `request_resume_session` the note names the user's setting to approve resume requests without asking,
+  and for a `claim_branches` the user's setting to approve claims on branches without asking.
   An automatic approval that cannot be carried out fails as described in "When an approval cannot be carried out"
   below. A `request_resume_session` approved this way reopens, resumes or opens what its approval from the dialog
-  would, archived owners included (see "On approval" in `docs/product/requests-to-resume-a-conversation.md`).
+  would, archived owners included (see "On approval" in `docs/product/requests-to-resume-a-conversation.md`), and a
+  `claim_branches` claims what its approval from the dialog would (see "On approval" in
+  `docs/product/claiming-branches.md`).
 - **The call's setting is read once, when the call is made.** A request already waiting in its dialog when its setting
   is turned on stays there, waiting for the user's answer; turning the setting off does not stop an automatic approval
   already being carried out.
@@ -113,8 +120,8 @@ made before the user is asked, is **approved at once**, without asking:
   and a call made while an approval of the same session's earlier request is being carried out is refused.
 - **Carrying the approval out does not depend on the call.** Once the call is approved, cancelling it — the user
   pressing Escape in the agent mid-call, the agent cancelling the call over MCP, or the call's connection to the
-  daemon dropping — does not stop it: the session is still started or brought back, the branches still transferred,
-  and the outcome message still reaches the caller's session.
+  daemon dropping — does not stop it: the session is still started or brought back, the branches still transferred or
+  claimed, and the outcome message still reaches the caller's session.
 
 **A switch, a handoff or a scheduled task change under its setting is not a request at all.** While **Automatically
 approve account switches** is on, an owner's `switch_session_account` call makes the switch at once; while
@@ -131,10 +138,10 @@ or the change, cancelling the call does not stop it; when the call is gone by th
 could not be done, is written into the caller's session as the outcome message is (see "The outcome message" below).
 
 Each tool's description tells the agent that the call waits for the user's answer unless the user has chosen to have
-such requests approved automatically, in which case the call does not wait; for `request_session` and
-`request_resume_session` the result then says so.
+such requests approved automatically, in which case the call does not wait; for `request_session`,
+`request_resume_session` and `claim_branches` the result then says so.
 
-An agent can neither read nor change any of the five settings through the settings tools (see "Application settings:
+An agent can neither read nor change any of the six settings through the settings tools (see "Application settings:
 `get_settings` and `update_settings`" in `docs/product/agent-settings-tools.md`), so a session cannot approve its own
 requests. Besides Settings, the only other way any of them changes is an import of a configuration document that
 carries the Agent behavior section, when the user asks to apply that section, whose review says beforehand when the document
@@ -201,10 +208,10 @@ connected window.
 
 | Ending | What the call returns | What changes |
 |---|---|---|
-| The user approves | The result described under "On approval" below; for `request_resume_session`, under "On approval" in `docs/product/requests-to-resume-a-conversation.md`; for a switch, a handoff or a scheduled task change, the tool's own result (see "Switching from an owner's tool" in `docs/product/switching-session-accounts.md`, "Handing off from an owner's tool" in `docs/product/handing-off-sessions.md` and "Changing tasks from a session" in `docs/product/scheduled-tasks.md`). | The session is started, brought back, switched or handed off, or the task created, changed, turned on or off, deleted or run, as described there. |
-| The user refuses — the **Refuse** button, Escape or the dialog's close button | A tool error in fixed prose saying the user refused the request and nothing was started (for `request_resume_session`, nothing was resumed); it ends by telling the agent not to ask again unless the user tells it to, to tell the user in its terminal what it wanted the session for, and to follow the user's direction on continuing its own work or leaving notes for the next session and ending. For a switch, a handoff or a scheduled task change it says that nothing was changed (for `run_scheduled_task`, that the task was not run), and ends by telling the agent not to ask again unless the user tells it to, to tell the user in its terminal why it wanted the change, and to follow their direction on what to do instead. | Nothing. |
+| The user approves | The result described under "On approval" below; for `request_resume_session`, under "On approval" in `docs/product/requests-to-resume-a-conversation.md`; for `claim_branches`, under "On approval" in `docs/product/claiming-branches.md`; for a switch, a handoff or a scheduled task change, the tool's own result (see "Switching from an owner's tool" in `docs/product/switching-session-accounts.md`, "Handing off from an owner's tool" in `docs/product/handing-off-sessions.md` and "Changing tasks from a session" in `docs/product/scheduled-tasks.md`). | The session is started, brought back, switched or handed off, the branches claimed, or the task created, changed, turned on or off, deleted or run, as described there. |
+| The user refuses — the **Refuse** button, Escape or the dialog's close button | A tool error in fixed prose saying the user refused the request and nothing was started (for `request_resume_session`, nothing was resumed); it ends by telling the agent not to ask again unless the user tells it to, to tell the user in its terminal what it wanted the session for, and to follow the user's direction on continuing its own work or leaving notes for the next session and ending. For a switch, a handoff, a claim on branches or a scheduled task change it says that nothing was changed (for `claim_branches`, that nothing was claimed; for `run_scheduled_task`, that the task was not run), and ends by telling the agent not to ask again unless the user tells it to, to tell the user in its terminal why it wanted the change, and to follow their direction on what to do instead. | Nothing. |
 | Nobody answers within the time limit | A tool error of the same shape, saying the user did not respond within the limit. | Nothing. |
-| The request is withdrawn | A tool error saying the request was withdrawn before the user answered and nothing was started (nothing resumed, nothing changed, or the task not run, for the other tools), where the call is still there to receive it. | Nothing. |
+| The request is withdrawn | A tool error saying the request was withdrawn before the user answered and nothing was started (nothing resumed, nothing claimed, nothing changed, or the task not run, for the other tools), where the call is still there to receive it. | Nothing. |
 
 The user is not asked for a reason when refusing.
 
@@ -213,8 +220,8 @@ A request is **withdrawn** on the signals Octoboard sees for every agent alike:
 - the caller's process ends — it is interrupted, archived, deleted or exits;
 - the call's connection to the daemon is dropped;
 - the agent cancels the call over MCP, which gets it a tool error saying the call was cancelled. This holds for
-  `request_session`, `request_resume_session`, `switch_session_account`, `handoff_session` and the scheduled task tools
-  that write only. A switch, a handoff or a scheduled task change made without asking is left to finish (see
+  `request_session`, `request_resume_session`, `claim_branches`, `switch_session_account`, `handoff_session` and the
+  scheduled task tools that write only. A switch, a handoff or a scheduled task change made without asking is left to finish (see
   "Approving requests automatically" above), and so is a call of any
   other Octoboard tool, cancelled or not, even when its connection to the daemon goes part-way, as when the agent's
   process exits mid-call: an `open_session` that opened its session still transfers its branches, a `report` already
@@ -222,7 +229,8 @@ A request is **withdrawn** on the signals Octoboard sees for every agent alike:
   a session's model and effort" in `docs/product/model-and-reasoning-effort.md`);
 - the same session makes another request that takes its place (see below).
 
-**A session has at most one request for a session waiting**, of either `request_session` or `request_resume_session`.
+**A session has at most one request for a session waiting**, of any of `request_session`, `request_resume_session` and
+`claim_branches`.
 A new one takes the place of the one the session already has waiting, which is withdrawn; the hand stays up through the
 change. A request to switch a session's account takes the place only of the caller's waiting request to switch that same
 session, and a request to hand a session off only of its waiting request to hand that same session off: an owner can
@@ -341,8 +349,8 @@ the caller is still responsible for them.
 the delivery every message takes (see "Messages held until a session can take them" in
 `docs/product/message-delivery.md`). It opens as a notice from Octoboard ("Message from Octoboard:", see
 `docs/product/message-headers.md`) saying it concerns the caller's call that made the request, naming its tool —
-`request_session`, `request_resume_session`, `switch_session_account`, `handoff_session` or a scheduled task tool that
-writes — then carries the same note
+`request_session`, `request_resume_session`, `claim_branches`, `switch_session_account`, `handoff_session` or a
+scheduled task tool that writes — then carries the same note
 as the result, and says there is nothing more to do if the call already returned it. This is how a caller
 whose agent gave up on the call by a time limit of its own, without any signal reaching Octoboard, still learns what
 came of its request (see "Waiting for the answer" above).
@@ -370,7 +378,8 @@ so is a scheduled task change the user approved that cannot be carried out, whic
 the caller's process ended first, or because the change is refused when it is checked again (see "The user's approval
 of a session's task change" in `docs/product/scheduled-tasks.md`).
 For a `request_session` it is for one of these reasons (a `request_resume_session`'s, and the session its alert is
-about, are in "When an approval cannot be carried out" in `docs/product/requests-to-resume-a-conversation.md`):
+about, are in "When an approval cannot be carried out" in `docs/product/requests-to-resume-a-conversation.md`, and a
+`claim_branches`' in "When an approval cannot be carried out" in `docs/product/claiming-branches.md`):
 
 - the caller's process ended before the session could be started, which gives the same error as an approval after a
   withdrawal (see "The confirmation dialog" below);
@@ -383,7 +392,8 @@ about, are in "When an approval cannot be carried out" in `docs/product/requests
 
 For a `request_session`, a plain confirmation titled "Start a session?", with two buttons, **Refuse** and **Start
 session**; what a `request_resume_session`'s says is in "The confirmation dialog" in
-`docs/product/requests-to-resume-a-conversation.md`, what a switch's and a handoff's say and let the user change is
+`docs/product/requests-to-resume-a-conversation.md`, what a `claim_branches`' says is in "The confirmation dialog" in
+`docs/product/claiming-branches.md`, what a switch's and a handoff's say and let the user change is
 in "The user's approval of an owner's switch" in `docs/product/switching-session-accounts.md` and "The user's approval
 of an owner's handoff" in `docs/product/handing-off-sessions.md`, and what a scheduled task change's says is in "The
 confirmation of a task change" in `docs/product/scheduled-tasks.md`.
@@ -418,7 +428,7 @@ Every session request's dialog behaves as follows:
   `docs/product/scheduled-tasks.md`). Opened, it shows the text exactly as the agent wrote it, as plain text — never as
   Markdown, and with no links — keeping its whitespace and wrapping long lines anywhere, in a block at most 40% of the
   window's height that scrolls within itself, with a button that copies the whole text. A request without such text — to resume a
-  conversation or reopen a session, a switch, a handoff without a note, a request to turn a scheduled task on or off,
+  conversation or reopen a session, to claim branches, a switch, a handoff without a note, a request to turn a scheduled task on or off,
   delete it or run it — has no disclosure.
 - **Keyboard focus starts on the dialog itself** rather than on a button, for each request it shows, so Enter answers
   nothing until the user moves focus onto a control (see "Where keyboard focus starts in a confirmation" in

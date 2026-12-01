@@ -666,6 +666,7 @@ it("groups the application settings as the Settings dialog does, each group in t
   expect(groups[2].lines).toEqual([
     "Automatically approve session requests",
     "Automatically approve resume requests",
+    "Automatically approve branch claims",
     "Automatically approve account switches",
     "Automatically approve handoffs",
     "Automatically approve scheduled task changes",
@@ -1405,6 +1406,7 @@ it("states what turning on the automatic approvals lets agents do", async () => 
   expect(lines["Automatically approve session requests"]).toEqual({ badge: "Turns on", note: "A session's request to start a session that reports to you is then approved without asking you first." });
   expect(lines["Automatically approve resume requests"]?.badge).toBe("Turns on");
   expect(lines["Automatically approve resume requests"]?.note).toContain("request to reopen or resume a session");
+  expect(lines["Automatically approve branch claims"]).toEqual({ badge: "Turns on", note: "A session's request to claim branches that no session is working on is then approved without asking you first, and archiving that session cleans them up like its own." });
   expect(lines["Automatically approve account switches"]).toEqual({ badge: "Turns on", note: "A session's request to switch the account of one of its sessions is then approved without asking you first." });
   expect(lines["Automatically approve handoffs"]).toEqual({ badge: "Turns on", note: "A session's request to hand one of its sessions off to another agent is then approved without asking you first." });
   expect(lines["Automatically approve scheduled task changes"]).toEqual({ badge: "Turns on", note: "A session's request to create, change, enable or disable, delete or run a scheduled task is then approved without asking you first." });

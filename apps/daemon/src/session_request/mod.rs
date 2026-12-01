@@ -1,9 +1,10 @@
 //! A session's request for a session the user has to approve: the `request_session` call, which
 //! waits while the user is asked, the requests the daemon holds meanwhile, and what the user's
-//! answer does. `request_resume_session` is the same request with another thing to approve: the
-//! [`Action`] a request carries says whether an approval starts a new session, brings back the
-//! session that holds a conversation, or opens a session on an agent's own record of one, and
-//! everything else (the queue, the hand, the waiver, the withdrawal, the answer) is shared. So are
+//! answer does. `request_resume_session` and `claim_branches` are the same request with another
+//! thing to approve: the [`Action`] a request carries says whether an approval starts a new
+//! session, brings back the session that holds a conversation, opens a session on an agent's own
+//! record of one, or makes the caller responsible for branches no session holds, and everything
+//! else (the queue, the hand, the waiver, the withdrawal, the answer) is shared. So are
 //! an owner's `switch_session_account` and `handoff_session` calls while the user has not chosen
 //! to have them run without asking: their approval is a form, whose values the user may change
 //! (`Edits`), and what it runs is the tool's own operation, handed over as a [`Perform`]. So are
@@ -20,7 +21,8 @@
 //!
 //! **The user can waive the dialog.** While the application setting for the kind of request is on
 //! (`auto_approve_session_requests` for `request_session`, `auto_approve_resume_requests` for
-//! `request_resume_session`, independent of each other), a request that passed every pre-check
+//! `request_resume_session`, `auto_approve_branch_claims` for `claim_branches`, independent of
+//! one another), a request that passed every pre-check
 //! is approved at once, through the same [`fn@carry_out`] an approval from the dialog takes: nothing
 //! is broadcast, no hand goes up, and the session is started or brought back, the branches
 //! transferred and the outcome told exactly as for an approval. That runs in a task of its own, so
@@ -212,11 +214,12 @@ pub async fn ask_for_session(
     .await
 }
 
-/// The ask both `request_session` and `request_resume_session` come to: asks the user to approve
-/// `action` and waits up to `limit` for the answer, as [`ask_for_session`] does. What it could
-/// never be carried out for is refused before the user is asked: here for a session to start and
-/// for the session a record would open, and by the caller for a session that holds the
-/// conversation (`mcp::tools::resume_request` judges it).
+/// The ask `request_session`, `request_resume_session` and `claim_branches` come to: asks the user
+/// to approve `action` and waits up to `limit` for the answer, as [`ask_for_session`] does. What it
+/// could never be carried out for is refused before the user is asked: here for a session to start
+/// and for the session a record would open, and by the caller for a session that holds the
+/// conversation (`mcp::tools::resume_request` judges it) and for branches that cannot be claimed
+/// (`mcp::tools::claim_branches` judges it).
 pub(crate) async fn ask_to_approve(
     state: &Arc<AppState>,
     caller: &Session,
@@ -272,6 +275,12 @@ where
             let target = state.session_record(target)?;
             (target.agent, target.console_id, target.project_id)
         }
+        // Nothing is started or brought back: the request is the caller's own, where it is.
+        Action::ClaimBranches { .. } => (
+            caller.agent,
+            caller.console_id.clone(),
+            caller.project_id.clone(),
+        ),
     };
     let request = Request::new(
         caller,
@@ -308,14 +317,15 @@ where
     let (replaced, approving) = state.session_requests.approve_directly(state, &request)?;
     withdraw_replaced(state, replaced);
     let state = state.clone();
+    let what = request.what();
     let carrying_out = tokio::spawn(async move {
         let _approving = approving;
         let approved = carry_out(&state, &request, Edits::default(), launch, resume)
             .await
             .map_err(|err| {
                 anyhow!(
-                    "this request for a session was approved automatically, but it could not be \
-                     carried out: {err:#}"
+                    "this {what} was approved automatically, but it could not be carried out: \
+                     {err:#}"
                 )
             })?;
         tell_the_caller(&state, &approved.caller_id, approved.message).await;
@@ -323,8 +333,7 @@ where
     });
     carrying_out.await.unwrap_or_else(|err| {
         Err(anyhow!(
-            "this request for a session was approved automatically, but carrying it out did not \
-             finish: {err}"
+            "this {what} was approved automatically, but carrying it out did not finish: {err}"
         ))
     })
 }

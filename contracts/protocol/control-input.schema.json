@@ -3457,6 +3457,9 @@
             "auto_approve_resume_requests": {
               "type": "boolean"
             },
+            "auto_approve_branch_claims": {
+              "type": "boolean"
+            },
             "auto_approve_account_switches": {
               "type": "boolean"
             },

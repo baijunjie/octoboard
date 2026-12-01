@@ -313,6 +313,22 @@ export const noticeScenarios: Scenario[] = [
     })),
   },
   {
+    id: "session-request-claim-branches",
+    group: TRUST,
+    category: "normal",
+    title: "Request to claim branches no session is working on",
+    description: "A session in Website asks to claim three branches that no session is working on, the last with a name long enough to wrap inside its chip. The title reads Claim branches?, the sentence names the requesting session and the project Website as chips and then lists the branches as code chips joined as the language joins a list, the branches sentence ends by saying archiving the session cleans them up like branches it created, and the confirm button reads Claim branches beside Refuse. Nothing is started, so there is no agent, place or report line.",
+    state: resumeState("s-web-1", requestOf({
+      session: "s-web-1",
+      action: "claim_branches",
+      kind: "project",
+      console: console_.id,
+      project: web.id,
+      agent: "claude",
+      branches: ["refactor/shared-data-table-layout", "fix/coverage-at-100%25", "feature/rework-the-suggestion-index-so-that-prefixes-are-matched-before-fuzzy-candidates"],
+    })),
+  },
+  {
     id: "session-request-switch",
     group: TRUST,
     category: "normal",

@@ -7,13 +7,15 @@ use std::sync::Arc;
 use anyhow::Result;
 use serde_json::{json, Value};
 
+use crate::branch_origin::claim::claim_branches;
 use crate::branch_origin::transfer::move_branches;
 use crate::coordinator::{self, open::OpenRequest};
 use crate::protocol::{error_code, CodedError, Session, SessionStatus};
 use crate::state::AppState;
 
 use super::outcome::{
-    outcome_note, record_outcome_note, resume_outcome_note, resume_result, ResumeAction,
+    claim_result, outcome_note, record_outcome_note, resume_outcome_note, resume_result,
+    ResumeAction,
 };
 use super::request::{Action, Ask, Request};
 use super::{not_waiting, outcome_message, Edits, Performed};
@@ -33,7 +35,8 @@ pub(super) struct Approved {
 /// transfers the branches the request names to it. A resume brings back the session that holds the
 /// conversation, or opens one on the record of it. A switch or a handoff runs the operation of its
 /// tool with the values the user ended the dialog on, and a scheduled task change the operation of
-/// its tool. The caller keeps running, and does not own what it asked for, except for the session
+/// its tool. A claim makes the caller the responsible session of the branches still claimable.
+/// The caller keeps running, and does not own what it asked for, except for the session
 /// a switch or a handoff leaves in its care.
 pub(super) async fn carry_out<F, Fut, R, RFut>(
     state: &Arc<AppState>,
@@ -89,6 +92,12 @@ where
             let (started, result, note) =
                 bring_back(state, approval, &caller, target, rename.as_deref(), resume).await?;
             (Some(started), result, note)
+        }
+        Ask::Session(action @ Action::ClaimBranches { claim }) => {
+            let written = claim_branches(state, claim, &caller).await?;
+            let (result, note) =
+                claim_result(state, claim, &written, request.approval(action)).await?;
+            (None, result, note)
         }
         Ask::Change(change) => {
             let Performed { session, result } = change.perform().start(edits)?.await?;

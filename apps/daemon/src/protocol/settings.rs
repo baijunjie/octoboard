@@ -60,6 +60,10 @@ pub struct Settings {
     /// `auto_approve_session_requests` does for `request_session`, independently of it. Off unless
     /// the user turned it on; only the user's own client changes it.
     pub auto_approve_resume_requests: bool,
+    /// Whether a session's `claim_branches` call is approved without asking the user, as
+    /// `auto_approve_session_requests` does for `request_session`, independently of the other
+    /// approvals. Off unless the user turned it on; only the user's own client changes it.
+    pub auto_approve_branch_claims: bool,
     /// Whether an owner's `switch_session_account` calls run without asking the user, as
     /// `auto_approve_session_requests` does for `request_session`, independently of the other
     /// approvals. Off unless the user turned it on; only the user's own client changes it.
@@ -207,6 +211,7 @@ impl Default for Settings {
             auto_delete_unresumable_archives: true,
             auto_approve_session_requests: false,
             auto_approve_resume_requests: false,
+            auto_approve_branch_claims: false,
             auto_approve_account_switches: false,
             auto_approve_handoffs: false,
             auto_approve_scheduled_task_changes: false,

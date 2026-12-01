@@ -61,7 +61,9 @@ what it starts and drives (see "Project coordinators' tools" below); a worker ge
 child sessions.
 Every session also gets `inform_session`, for sharing information with every other running session (see
 `docs/product/information-between-sessions.md`), `request_session` and `request_resume_session`; every project session
-also gets `get_project`, a read-only view of its own project's settings (see `docs/product/agent-settings-tools.md`).
+also gets `get_project`, a read-only view of its own project's settings (see `docs/product/agent-settings-tools.md`),
+and `claim_branches`, which asks the user to make it responsible for branches no session is working on (see
+`docs/product/claiming-branches.md`).
 
 **Tools follow the current role and reporting relationship.** These can change while the session runs (see
 `docs/product/changing-session-owners.md`). A console session cannot report. The reporting hierarchy has at most two
@@ -206,6 +208,7 @@ a console session. Besides the reads in `docs/product/what-every-session-reads.m
 | `bind_to_session` | `owner`, `summary` | Binds the caller, while it is independent, to an owner, without the user. Refused for a coordinator with a parent, which is bound already. See "Setting a parent for an independent session" in `docs/product/changing-session-owners.md`. |
 | `request_session` | as the console session's | Asks the user to start a session that is nobody's. See `docs/product/session-requests.md`. |
 | `request_resume_session` | `conversation`, `project?`, `title?`, `model?`, `effort?`, `compatibility?` | As the console session's; `project` defaults to the caller's own. See `docs/product/requests-to-resume-a-conversation.md`. |
+| `claim_branches` | `branches`, `target_branches?` | Asks the user to make the caller the responsible session of local branches of its project's repository that no session that exists is responsible for. See `docs/product/claiming-branches.md`. |
 | `list_scheduled_tasks`, `list_scheduled_task_runs` | — / `task` | As the console session's, but only the tasks of its own project. |
 | `create_scheduled_task`, `update_scheduled_task`, `set_scheduled_task_enabled`, `delete_scheduled_task`, `run_scheduled_task` | as the console session's, without `project` | As the console session's, but only on the tasks of its own project: it cannot create a console task, name another project or move a task out of its project (see "The scheduled task tools" in `docs/product/scheduled-tasks.md`). |
 | `report` | as in `docs/product/reporting-to-owners.md` | Offered, but refused while the session is independent: it has nobody to report to. A coordinator with a parent can report to that console session (see "Coordinators with a parent session" below). |
@@ -227,7 +230,7 @@ session or to another project session, the caller itself, or a console session. 
 A child session that a project coordinator creates with `open_session` is a worker (one that a console session creates
 is a coordinator, see "Coordinators with a parent session" below): it is offered `report`, the reads in
 `docs/product/what-every-session-reads.md`, `inform_session`, `get_project`, `request_session`,
-`request_resume_session` and, while Octoboard's memory was on at its launch, the memory tools on its project's place's
+`request_resume_session`, `claim_branches` and, while Octoboard's memory was on at its launch, the memory tools on its project's place's
 memory, as a coordinator is, and cannot create or manage child sessions. It has no report panel tools. It reports to the
 session that started it; see `docs/product/reporting-to-owners.md`.
 

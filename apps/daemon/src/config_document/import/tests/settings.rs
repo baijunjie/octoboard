@@ -287,8 +287,8 @@ async fn a_document_without_the_resume_setting_leaves_it_as_this_machine_has_it(
     assert!(state.store.resume_sessions_on_start().unwrap());
 }
 
-/// The automatic approval of session requests and of resume requests travels in a full export
-/// and is applied on import, like the other portable settings.
+/// The automatic approval of session requests, of resume requests and of branch claims travels in a
+/// full export and is applied on import, like the other portable settings.
 #[tokio::test]
 async fn the_automatic_approvals_round_trip_in_a_full_export() {
     let (source, source_dir) = app_state("import-auto-approve-source");
@@ -297,6 +297,7 @@ async fn the_automatic_approvals_round_trip_in_a_full_export() {
         .set_auto_approve_session_requests(true)
         .unwrap();
     source.store.set_auto_approve_resume_requests(true).unwrap();
+    source.store.set_auto_approve_branch_claims(true).unwrap();
     source
         .store
         .set_auto_approve_account_switches(true)
@@ -317,6 +318,7 @@ async fn the_automatic_approvals_round_trip_in_a_full_export() {
     .unwrap();
     assert_eq!(full["settings"]["auto_approve_session_requests"], true);
     assert_eq!(full["settings"]["auto_approve_resume_requests"], true);
+    assert_eq!(full["settings"]["auto_approve_branch_claims"], true);
     assert_eq!(full["settings"]["auto_approve_account_switches"], true);
     assert_eq!(full["settings"]["auto_approve_handoffs"], true);
     assert_eq!(
@@ -331,6 +333,8 @@ async fn the_automatic_approvals_round_trip_in_a_full_export() {
     assert!(!settings.current_auto_approve_session_requests);
     assert!(settings.auto_approve_resume_requests);
     assert!(!settings.current_auto_approve_resume_requests);
+    assert!(settings.auto_approve_branch_claims);
+    assert!(!settings.current_auto_approve_branch_claims);
     assert!(settings.auto_approve_account_switches);
     assert!(!settings.current_auto_approve_account_switches);
     assert!(settings.auto_approve_handoffs);
@@ -354,6 +358,7 @@ async fn the_automatic_approvals_round_trip_in_a_full_export() {
     .unwrap();
     assert!(!target.store.auto_approve_session_requests().unwrap());
     assert!(!target.store.auto_approve_resume_requests().unwrap());
+    assert!(!target.store.auto_approve_branch_claims().unwrap());
     assert!(!target.store.auto_approve_account_switches().unwrap());
     assert!(!target.store.auto_approve_handoffs().unwrap());
     assert!(!target.store.auto_approve_scheduled_task_changes().unwrap());
@@ -373,6 +378,7 @@ async fn the_automatic_approvals_round_trip_in_a_full_export() {
     .unwrap();
     assert!(target.store.auto_approve_session_requests().unwrap());
     assert!(target.store.auto_approve_resume_requests().unwrap());
+    assert!(target.store.auto_approve_branch_claims().unwrap());
     assert!(target.store.auto_approve_account_switches().unwrap());
     assert!(target.store.auto_approve_handoffs().unwrap());
     assert!(target.store.auto_approve_scheduled_task_changes().unwrap());

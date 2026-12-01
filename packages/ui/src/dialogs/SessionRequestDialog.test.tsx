@@ -76,6 +76,41 @@ it.each([
   expect(codes).toEqual([request.session, request.project, request.console, ...branches.map((branch) => branch.replace("%25", "%"))]);
 });
 
+// A claim names the session that asks, the project the branches are in and the branches, each as code;
+// nothing starts, so there is no agent, console or report line, it says archiving the session cleans the
+// branches up, and the title and the button say what an approval does.
+it.each([
+  { branches: ["fix/refunds"], text: "asks to claim branches of the project p-1 that no session is working on. It would then be working on the branch fix/refunds, and archiving it cleans the branch up like branches it created." },
+  {
+    branches: ["fix/refunds", "100%25-done"],
+    text: "asks to claim branches of the project p-1 that no session is working on. It would then be working on the branches fix/refunds, 100%-done, and archiving it cleans them up like branches it created.",
+  },
+])("words a claim on branches and names them: $branches", async ({ branches, text }) => {
+  const dialog = mountPendingQuestionDialog({ sessionRequests: [{ ...request, action: "claim_branches", branches }] }, ack);
+  expect(document.body.querySelector("[role=alertdialog] [slot=title]")?.textContent).toBe("Claim branches?");
+  expect(dialogText()).toContain("The session s-1 " + text);
+  expect(dialogText()).not.toContain("report to you");
+  const codes = [...document.querySelectorAll("[data-inline-reference] code")].map((code) => code.textContent);
+  expect(codes).toEqual([request.session, request.project, ...branches.map((branch) => branch.replace("%25", "%"))]);
+  await pressButton("Claim branches");
+  expect(dialog.sent()).toEqual([{ type: "answer_session_request", request_id: "r-1", approve: true }]);
+});
+
+// The project is named by its name where the store knows it, as the other sentences name theirs.
+it("names the project a claim is in by its name", () => {
+  mountPendingQuestionDialog({
+    projects: new Map([["p-1", projectOf("p-1", "c-1", "Shop")]]),
+    sessionRequests: [{ ...request, action: "claim_branches", branches: ["fix/refunds"] }],
+  }, ack);
+  expect(dialogText()).toContain("asks to claim branches of the project Shop that no session is working on.");
+});
+
+it("refuses a claim on branches when the user presses Refuse", async () => {
+  const dialog = mountPendingQuestionDialog({ sessionRequests: [{ ...request, action: "claim_branches", branches: ["fix/refunds"] }] }, ack);
+  await pressButton("Refuse");
+  expect(dialog.sent()).toEqual([{ type: "answer_session_request", request_id: "r-1", approve: false }]);
+});
+
 it("puts no space between the question and the branches in a language with none after its full stop", () => {
   setLanguage("zh-CN");
   onTestFinished(() => setLanguage("en"));

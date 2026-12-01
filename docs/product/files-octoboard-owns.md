@@ -136,7 +136,7 @@ in "What Octoboard never modifies" in `docs/product/launching-agents.md`.
 
 ## The database's schema version
 
-The database records the version of its schema — this build's is **8** — and a mark in the file's header (its SQLite
+The database records the version of its schema — this build's is **9** — and a mark in the file's header (its SQLite
 application ID, `0x4F435442`, "OCTB") that identifies it as Octoboard's. On every start, before using an existing
 `~/.octoboard/octoboard.db`, the daemon decides what to do with it:
 

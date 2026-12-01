@@ -1113,6 +1113,33 @@ fn an_update_settings_may_name_the_scheduled_task_approval() {
     .is_err());
 }
 
+/// The automatic approval of branch claims is a field of `update_settings` of its own: read when
+/// given, absent otherwise, and a body that is no boolean is refused.
+#[test]
+fn an_update_settings_may_name_the_automatic_approval_of_branch_claims() {
+    let claims = |json: &str| match serde_json::from_str::<Request>(json).unwrap().body {
+        RequestBody::UpdateSettings {
+            auto_approve_branch_claims,
+            auto_approve_resume_requests,
+            ..
+        } => (auto_approve_branch_claims, auto_approve_resume_requests),
+        _ => panic!("parses as update_settings"),
+    };
+    assert_eq!(
+        claims(r#"{"type":"update_settings","auto_approve_branch_claims":true}"#),
+        (Some(true), None)
+    );
+    assert_eq!(
+        claims(r#"{"type":"update_settings","auto_approve_branch_claims":false}"#),
+        (Some(false), None)
+    );
+    assert_eq!(claims(r#"{"type":"update_settings"}"#), (None, None));
+    assert!(serde_json::from_str::<Request>(
+        r#"{"type":"update_settings","auto_approve_branch_claims":"yes"}"#
+    )
+    .is_err());
+}
+
 /// One field is enough: the others stay absent, and a body that names nothing leaves
 /// `auto_select_account` and `auto_start_quota_windows` absent too.
 #[test]
