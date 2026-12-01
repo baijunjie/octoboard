@@ -3621,6 +3621,11 @@
           "minimum": 0,
           "description": "The terminals' font size in pixels, carried like `appearance`. The importing client\nkeeps a value it knows within its own range. A fractional size reads rounded, and anything\nthat is not a non-negative number is left out rather than refusing the document."
         },
+        "terminal_scroll_speed": {
+          "type": "number",
+          "format": "double",
+          "description": "The multiplier of the terminals' wheel scroll speed, carried like `appearance`. The\nimporting client keeps a value it knows within its own range and steps. Anything that is\nnot a finite non-negative number is left out rather than refusing the document."
+        },
         "default_clone_dir": {
           "type": "string",
           "description": "The default clone directory as `~/<relative path>` under the exporting machine's home\ndirectory (also `~` for the home directory itself), otherwise the absolute path, whatever\nthe export's paths choice. An import applies it only when the user asks to, and it must be\nusable here (absolute, or starting with `~/`). Absent in a document upgraded from version\n1, which did not carry it: importing it leaves this machine's as it is."
@@ -3636,6 +3641,9 @@
           "type": "boolean"
         },
         "auto_approve_resume_requests": {
+          "type": "boolean"
+        },
+        "auto_approve_branch_claims": {
           "type": "boolean"
         },
         "auto_approve_account_switches": {
@@ -4961,7 +4969,7 @@
               "items": {
                 "type": "string"
               },
-              "description": "The branches an approval would hand to the new session, as wire paths below\n`refs/heads/`: ones the requesting session is responsible for, checked when it asked.\nEmpty when the request transfers none."
+              "description": "The branches an approval would hand to the new session, as wire paths below\n`refs/heads/`: ones the requesting session is responsible for, checked when it asked.\nEmpty when the request transfers none. For `claim_branches`, the branches an approval\nmakes the requesting session responsible for, which no session was."
             },
             "model": {
               "type": [
@@ -7439,6 +7447,10 @@
         "application": {
           "type": "boolean",
           "description": "Whether the daemon is a desktop application's own: one started it and it follows that\napplication, so that what is done to the installation on this host (uninstalling it, the\nclean-up before that) is done in that application. False for a daemon that runs on its own\n(the server form). A fact of the daemon on its host, which the snapshot fills in."
+        },
+        "export_projects": {
+          "type": "boolean",
+          "description": "Whether `export_configuration` reads `projects`: always true for this daemon. Absent from\na daemon that predates it, which exports every project of the console asked for whatever\nthe request lists, so a client offers the choice of projects only where this is true."
         }
       },
       "required": [
@@ -7448,9 +7460,10 @@
         "trash",
         "settings",
         "keep_awake",
-        "application"
+        "application",
+        "export_projects"
       ],
-      "description": "The daemon host's own facts, which a client takes from the host and never from its own\nplatform, since the two may be different machines."
+      "description": "The daemon host's own facts, which a client takes from the host and never from its own\nplatform, since the two may be different machines, and what a client gates on\n(`export_projects`)."
     },
     "HostKind": {
       "type": "string",
@@ -8298,6 +8311,12 @@
         "current_auto_approve_resume_requests": {
           "type": "boolean"
         },
+        "auto_approve_branch_claims": {
+          "type": "boolean"
+        },
+        "current_auto_approve_branch_claims": {
+          "type": "boolean"
+        },
         "auto_approve_account_switches": {
           "type": "boolean"
         },
@@ -8382,6 +8401,8 @@
         "current_auto_approve_session_requests",
         "auto_approve_resume_requests",
         "current_auto_approve_resume_requests",
+        "auto_approve_branch_claims",
+        "current_auto_approve_branch_claims",
         "auto_approve_account_switches",
         "current_auto_approve_account_switches",
         "auto_approve_handoffs",
@@ -11739,6 +11760,11 @@
         },
         {
           "type": "string",
+          "const": "claim_branches",
+          "description": "Makes the asking session the responsible session of the branches in `branches`, which have\nnone."
+        },
+        {
+          "type": "string",
           "const": "switch",
           "description": "Moves the session `target`, which the asking session owns, to another account of its agent."
         },
@@ -11967,6 +11993,10 @@
           "type": "boolean",
           "description": "Whether a session's `request_resume_session` call is approved without asking the user, as\n`auto_approve_session_requests` does for `request_session`, independently of it. Off unless\nthe user turned it on; only the user's own client changes it."
         },
+        "auto_approve_branch_claims": {
+          "type": "boolean",
+          "description": "Whether a session's `claim_branches` call is approved without asking the user, as\n`auto_approve_session_requests` does for `request_session`, independently of the other\napprovals. Off unless the user turned it on; only the user's own client changes it."
+        },
         "auto_approve_account_switches": {
           "type": "boolean",
           "description": "Whether an owner's `switch_session_account` calls run without asking the user, as\n`auto_approve_session_requests` does for `request_session`, independently of the other\napprovals. Off unless the user turned it on; only the user's own client changes it."
@@ -12142,6 +12172,7 @@
         "auto_delete_unresumable_archives",
         "auto_approve_session_requests",
         "auto_approve_resume_requests",
+        "auto_approve_branch_claims",
         "auto_approve_account_switches",
         "auto_approve_handoffs",
         "auto_approve_scheduled_task_changes",

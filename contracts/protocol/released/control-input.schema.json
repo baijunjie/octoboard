@@ -1858,6 +1858,12 @@
             "consoles": {
               "$ref": "#/$defs/ExportedConsoles"
             },
+            "projects": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
             "settings_sections": {
               "type": "array",
               "items": {
@@ -1878,7 +1884,7 @@
           "required": [
             "type"
           ],
-          "description": "The configuration document, answered with `configuration_exported`: the regions picked by\n`consoles` (`one`, the console `console`; `all`; or `none`), `settings_sections` (the\napplication settings of those sections of Settings, written in one `settings` region) and\n`include_accounts` (the account structure, never a credential). Absent fields keep their\nolder meaning: `consoles` is `one` when `console` is given and `all` otherwise,\n`settings_sections` is every section exactly when every console is exported (none\notherwise; an empty list writes no `settings` region), and `include_accounts` is false.\nA section is written with the keys the daemon holds, so General carries only\n`interface_language`, and only when the daemon holds one. A request that would export\nnothing is refused with `export_empty`, `consoles: \"one\"` without a `console` with\n`field_required`, and a console that does not exist with `unknown_console`. `console` is\nread only for `one`. Reads what is stored; touches no session, runs no `git`.\n`include_paths` says whether each project's absolute directory path is written; absent is\ntrue. False writes only the directory's name, and a remote that cannot be cloned from (a\nlocal path) is left out, so the file reveals no project path of this machine. An account\ndirectory is always written, whatever it says."
+          "description": "The configuration document, answered with `configuration_exported`: the regions picked by\n`consoles` (`one`, the console `console`; `all`; or `none`), `settings_sections` (the\napplication settings of those sections of Settings, written in one `settings` region) and\n`include_accounts` (the account structure, never a credential). Absent fields keep their\nolder meaning: `consoles` is `one` when `console` is given and `all` otherwise,\n`settings_sections` is every section exactly when every console is exported (none\notherwise; an empty list writes no `settings` region), and `include_accounts` is false.\nA section is written with the keys the daemon holds, so General carries only\n`interface_language`, and only when the daemon holds one. A request that would export\nnothing is refused with `export_empty`, `consoles: \"one\"` without a `console` with\n`field_required`, and a console that does not exist with `unknown_console`. `console` is\nread only for `one`. Reads what is stored; touches no session, runs no `git`.\n`projects`, read only for `one`, lists the ids of the console's projects to export; absent\nis every one of them, empty is none, and an id that is not a project of that console is\nrefused with `unknown_project`.\n`include_paths` says whether each project's absolute directory path is written; absent is\ntrue. False writes only the directory's name, and a remote that cannot be cloned from (a\nlocal path) is left out, so the file reveals no project path of this machine. An account\ndirectory is always written, whatever it says."
         },
         {
           "type": "object",
@@ -3455,6 +3461,9 @@
               "type": "boolean"
             },
             "auto_approve_resume_requests": {
+              "type": "boolean"
+            },
+            "auto_approve_branch_claims": {
               "type": "boolean"
             },
             "auto_approve_account_switches": {
