@@ -37,9 +37,10 @@ function FlatCardRoot({ children }: { children: React.ReactNode }): React.ReactE
 
 /** The card's header row. It holds the card's `Heading` (the heading itself, or a title with marks beside it, or a
  * checkbox, which keeps the default variant there: the secondary variant's box takes this same fill and would vanish on
- * it). `className` lays the content out in the row. */
+ * it), and may hold controls beside it, whose ghost hover takes a fill a step off the band (`.flat-header-fills`).
+ * `className` lays the content out in the row. */
 function Header({ className, children }: { className?: string; children: React.ReactNode }): React.ReactElement {
-  return <div className={`rounded-t-xl bg-(--control-fill) px-4 py-3 last:rounded-b-xl${className ? ` ${className}` : ""}`}>{children}</div>;
+  return <div className={`flat-header-fills rounded-t-xl bg-(--control-fill) px-4 py-3 last:rounded-b-xl${className ? ` ${className}` : ""}`}>{children}</div>;
 }
 
 /** The card's heading, the element that names the card. `className` sets what the caller needs of it (its own text

@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { act, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import { ProjectFilterButton, ProjectFilterSummary } from "./ProjectFilter";
+import { projectOf } from "../fixtures/builders";
+import { applyProjectFilter, NO_FILTER, ProjectFilterButton, ProjectFilterSummary } from "./ProjectFilter";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -55,4 +56,41 @@ it("shows the keyword and categories as static tags without individual clipping 
     act(() => root.unmount());
     host.remove();
   }
+});
+
+describe("applyProjectFilter", () => {
+  // Given out of name order: the projects shown keep the order they came in.
+  const web = projectOf("p-web", "c", "Website", { tags: ["web", "Rust"] });
+  const api = projectOf("p-api", "c", "API", { tags: ["rust"] });
+  const docs = projectOf("p-docs", "c", "Docs", { tags: [] });
+  const projects = [web, api, docs];
+
+  it("shows every project in the order given, and offers the tags in use once each, while nothing is filtered", () => {
+    const { vocabulary, filter, shown } = applyProjectFilter(projects, NO_FILTER);
+    expect(shown).toEqual([web, api, docs]);
+    expect(filter).toEqual(NO_FILTER);
+    // `Rust` and `rust` are one tag, in the spelling met first.
+    expect(vocabulary).toEqual(["Rust", "web"]);
+  });
+
+  it("keeps the projects whose name holds the keyword, in any letter case, in the order given", () => {
+    expect(applyProjectFilter(projects, { keyword: "I", tags: [] }).shown).toEqual([web, api]);
+    expect(applyProjectFilter(projects, { keyword: "  DOC ", tags: [] }).shown).toEqual([docs]);
+    expect(applyProjectFilter(projects, { keyword: "nothing", tags: [] }).shown).toEqual([]);
+  });
+
+  it("keeps the projects carrying every tag picked", () => {
+    expect(applyProjectFilter(projects, { keyword: "", tags: ["rust"] }).shown).toEqual([web, api]);
+    expect(applyProjectFilter(projects, { keyword: "", tags: ["rust", "web"] }).shown).toEqual([web]);
+    expect(applyProjectFilter(projects, { keyword: "api", tags: ["web"] }).shown).toEqual([]);
+  });
+
+  it("drops a picked tag no project carries from the filter instead of emptying the list, and leaves the stored filter alone", () => {
+    const stored = { keyword: "", tags: ["gone", "web"] };
+    const { filter, shown } = applyProjectFilter(projects, stored);
+    expect(filter).toEqual({ keyword: "", tags: ["web"] });
+    expect(shown).toEqual([web]);
+    expect(stored).toEqual({ keyword: "", tags: ["gone", "web"] });
+    expect(applyProjectFilter(projects, { keyword: "", tags: ["gone"] }).shown).toEqual([web, api, docs]);
+  });
 });

@@ -877,7 +877,7 @@ const DAEMON_CLEAR_FAILED = { kind: "daemon", detail: "the accounts could not be
  * (`host.application`). */
 const serverState: Scenario["state"] = {
   ...browserState,
-  host: { os: "linux", path_style: "unix", file_links: true, trash: "trash", settings: "settings", keep_awake: false, application: false },
+  host: { os: "linux", path_style: "unix", file_links: true, trash: "trash", settings: "settings", keep_awake: false, application: false, export_projects: true },
   homeDir: "/home/dev",
 };
 

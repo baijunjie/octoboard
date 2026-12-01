@@ -2930,6 +2930,24 @@ describe("the fixture daemon's configuration export", () => {
       await expect(exported({ console: "c-9" })).rejects.toMatchObject({ code: "unknown_console" });
     });
 
+    it("keeps only the listed projects of the one console exported, none for an empty list, and every project when none are listed", async () => {
+      const holding = createFixtureDaemon({
+        state: snapshotState({
+          consoles: [consoleOf("c-1", "Work"), consoleOf("c-2", "Home")],
+          projects: [projectOf("p-1", "c-1", "Website"), projectOf("p-2", "c-1", "Api"), projectOf("p-3", "c-2", "Garden")],
+        }),
+      });
+      const listed = async (request: Partial<Extract<ClientRequestBody, { type: "export_configuration" }>>) =>
+        ((await holding.request({ type: "export_configuration", ...request })) as { document: ReturnType<typeof exportedDocument> }).document.consoles.flatMap((console) => console.projects.map((project) => project.name));
+      expect(await listed({ console: "c-1" })).toEqual(["Api", "Website"]);
+      expect(await listed({ console: "c-1", projects: ["p-1"] })).toEqual(["Website"]);
+      expect(await listed({ consoles: "one", console: "c-1", projects: [] })).toEqual([]);
+      // Only the one console's export is narrowed.
+      expect(await listed({ consoles: "all", projects: ["p-1"] })).toEqual(await listed({ consoles: "all" }));
+      await expect(holding.request({ type: "export_configuration", console: "c-1", projects: ["p-1", "p-3"] })).rejects.toMatchObject({ code: "unknown_project", params: { project: "p-3" } });
+      await expect(holding.request({ type: "export_configuration", console: "c-1", projects: ["p-9"] })).rejects.toMatchObject({ code: "unknown_project" });
+    });
+
     it("exports the accounts in their display order with the default account's place, and no id", async () => {
       const { accounts } = await exported({ consoles: "none", include_accounts: true });
       expect(accounts).toEqual({

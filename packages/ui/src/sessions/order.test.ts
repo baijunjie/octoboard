@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { consoleOf, projectOf, sessionOf } from "../fixtures/builders";
 import type { Project, Received, Session, SessionStatus } from "../protocol";
-import { DEFAULT_SESSION_ORDER, type SessionOrder, archiveNeedsConfirmation, archivedDeletionScope, isUnusedSession, topStatus, INACTIVE_PROJECT_RANK, STATUS_RANK, archivePreviewSessions, projectRank, liveConsoleSessions, bindableOwners, type BindOwners, archivedSessionRows, boundArchivedSessions, boundElsewhere, boundSessionsArchivedWith, focusGroups, liveSessionRows, liveSessions, notUnderConsoleSession, sessionsInTreeOrder, sortProjects, switchStrip } from "./order";
+import { DEFAULT_SESSION_ORDER, type SessionOrder, archiveNeedsConfirmation, archivedDeletionScope, isUnusedSession, topStatus, INACTIVE_PROJECT_RANK, STATUS_RANK, archivePreviewSessions, projectRank, liveConsoleSessions, bindableOwners, type BindOwners, archivedSessionRows, boundArchivedSessions, boundElsewhere, boundSessionsArchivedWith, focusGroups, liveSessionRows, liveSessions, notUnderConsoleSession, sessionsInTreeOrder, sortProjects, switchStrip, compareProjectNames } from "./order";
 import { FOLLOWING_GIT_WORKFLOW } from "../git/gitWorkflow";
 import { delegatingSessionIds, type ShownStatusKind } from "./sessionStatus";
 
@@ -373,6 +373,20 @@ describe("archiveNeedsConfirmation", () => {
   it("asks for an idle session whose only task stands too, as archiving stops that server", () => {
     const serving = { ...session("serving", "idle", 1), background_tasks: [{ id: "srv", standing: true }] };
     expect(archiveNeedsConfirmation([serving].values(), serving)).toBe(true);
+  });
+});
+
+describe("compareProjectNames", () => {
+  it("orders numbers in a name by value and ignores case, as the project lists do", () => {
+    const names = ["Project 10", "project 2", "Project 1", "Alpha"];
+    expect([...names].sort((a, b) => compareProjectNames({ name: a }, { name: b }))).toEqual(["Alpha", "Project 1", "project 2", "Project 10"]);
+  });
+
+  it("treats names that differ only in case or accents as equal", () => {
+    expect(compareProjectNames({ name: "Cafe" }, { name: "café" })).toBe(0);
+    expect(compareProjectNames({ name: "ALPHA" }, { name: "alpha" })).toBe(0);
+    expect(compareProjectNames({ name: "a" }, { name: "b" })).toBeLessThan(0);
+    expect(compareProjectNames({ name: "b" }, { name: "a" })).toBeGreaterThan(0);
   });
 });
 

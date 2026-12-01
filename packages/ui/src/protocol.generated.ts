@@ -3104,7 +3104,8 @@ export type Host = {
 
 /**
  * The daemon host's own facts, which a client takes from the host and never from its own
- * platform, since the two may be different machines.
+ * platform, since the two may be different machines, and what a client gates on
+ * (`export_projects`).
  */
 export type HostInfo = {
   os: Received<HostOsName>,
@@ -3139,6 +3140,12 @@ export type HostInfo = {
    * (the server form). A fact of the daemon on its host, which the snapshot fills in.
    */
   application: boolean,
+  /**
+   * Whether `export_configuration` reads `projects`: always true for this daemon. Absent from
+   * a daemon that predates it, which exports every project of the console asked for whatever
+   * the request lists, so a client offers the choice of projects only where this is true.
+   */
+  export_projects: boolean,
 };
 
 export type HostKind = "local" | "ssh";
@@ -4914,6 +4921,7 @@ export type Request = {
   "type": "export_configuration",
   console?: string,
   consoles?: ExportedConsoles,
+  projects?: Array<string>,
   settings_sections?: Array<SettingsSection>,
   include_accounts?: boolean,
   include_paths?: boolean,
@@ -6158,6 +6166,7 @@ export type RequestBody = {
   "type": "export_configuration",
   console?: string,
   consoles?: ExportedConsoles,
+  projects?: Array<string>,
   settings_sections?: Array<SettingsSection>,
   include_accounts?: boolean,
   include_paths?: boolean,

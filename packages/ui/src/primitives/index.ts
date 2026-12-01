@@ -39,7 +39,7 @@ export { partSelector, segmentSelector, toastStateAttributes } from "./parts";
 export { FloatingPopover, type OverlayPlacement, Popover, PopoverContent, PopoverDialog } from "./Popover";
 export { ProgressBar, ProgressBarOutput, ProgressBarTrack } from "./ProgressBar";
 export { ProgressCircle } from "./ProgressCircle";
-export { Radio, RadioGroup } from "./Radio";
+export { Radio, RadioGroup, RadioNested } from "./Radio";
 export { mergeRefs } from "./refs";
 export { ScrollShadow, scrollShadowAutoProps, scrollShadowClassName, scrollShadowStripStyle, type ScrollShadowVisibility, useScrollShadow } from "./ScrollShadow";
 export { Select, SelectClearButton, SelectPopover, SelectTrigger } from "./Select";

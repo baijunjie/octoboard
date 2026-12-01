@@ -321,7 +321,7 @@ it.each([
   }));
   const container = mountRows(
     <RowPathScope.Provider value={{ project: "p", worktree }}><RowActions path="src/caf%C3%A9.ts" name="café.ts" /></RowPathScope.Provider>,
-    { request, clipboard: { writeText }, notifications, state: { host: { os: "windows", path_style: "windows", file_links: true, trash: "recycle_bin", settings: "settings", keep_awake: false, application: true } } },
+    { request, clipboard: { writeText }, notifications, state: { host: { os: "windows", path_style: "windows", file_links: true, trash: "recycle_bin", settings: "settings", keep_awake: false, application: true, export_projects: true } } },
   );
   act(() => actionsOf(container).click());
   await flush();

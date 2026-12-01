@@ -177,6 +177,17 @@
   --default-soft-hover: var(--control-fill-hover);
 }
 
+/* The fills of HeroUI's `--default` family on a flat card's header band (`FlatCard.Header`), which is itself
+   `--control-fill`: a ghost button's hover there would be the band's own colour and show nothing, so what draws from
+   `--default` on the band takes the hovered control fill, the step off the band. A pressed ghost button keeps that same
+   step, as no darker control fill exists. The default-variant checkbox a header may hold does not draw from these. */
+.flat-header-fills {
+  --default: var(--control-fill-hover);
+  --default-hover: var(--control-fill-hover);
+  --default-soft: var(--control-fill-hover);
+  --default-soft-hover: var(--control-fill-hover);
+}
+
 /* The fills of a card on the content panel (`FormCard`), in dark only: HeroUI's own secondary field and radio there are
    darker than the card, hardly a step off it, where the control fill is lighter than the card, as a field in a dialog
    is. Light keeps HeroUI's own fills, which the card's white already sets off. A field's `--danger` error text on these

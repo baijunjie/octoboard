@@ -10,7 +10,9 @@ import { usePointerFocusReturn } from "../components/menus/usePointerFocusReturn
 import { useScrollFade } from "../components/scroll/scrollFade";
 import { useTrimmedField } from "../components/form/useTrimmedField";
 import { useT } from "../i18n/react";
-import { withoutTags, withTag } from "../sessions/projectFiltering";
+import { effectiveTags, matchesFilter, withoutTags, withTag } from "../sessions/projectFiltering";
+import type { Project } from "../protocol";
+import { tagVocabulary } from "../components/form/tagVocabulary";
 import { Button, Popover, PopoverContent, SearchField, Tag as TagItem, TagGroup, TagList } from "../primitives";
 
 /** A console's project filter: the keyword a project's name must contain and the tags it must all
@@ -24,6 +26,15 @@ export interface ProjectFilter {
 export type FilterUpdate = (stored: ProjectFilter) => ProjectFilter;
 
 export const NO_FILTER: ProjectFilter = { keyword: "", tags: [] };
+
+/** `stored` over `projects`: the tags in use to pick from (`vocabulary`), the filter as it applies (`filter`, its tags
+ * narrowed to the vocabulary, so a picked tag no project carries any more neither filters nor shows while it stays
+ * stored, and every change is applied to the stored filter) and the projects it lists (`shown`, in the order given). */
+export function applyProjectFilter(projects: Project[], stored: ProjectFilter): { vocabulary: string[]; filter: ProjectFilter; shown: Project[] } {
+  const vocabulary = tagVocabulary(projects.map((p) => p.tags));
+  const filter = { keyword: stored.keyword, tags: effectiveTags(stored.tags, vocabulary) };
+  return { vocabulary, filter, shown: projects.filter((p) => matchesFilter(p, filter.keyword, filter.tags)) };
+}
 
 /** Whether `filter` is narrowing the list at all. */
 export function isFiltering(filter: ProjectFilter): boolean {

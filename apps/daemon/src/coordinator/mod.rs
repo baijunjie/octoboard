@@ -619,6 +619,7 @@ async fn handle_inner(
         RequestBody::ExportConfiguration {
             console,
             consoles,
+            projects,
             settings_sections,
             include_accounts,
             include_paths,
@@ -626,6 +627,7 @@ async fn handle_inner(
             let selection = export::Selection::from_request(
                 console,
                 consoles,
+                projects,
                 settings_sections,
                 include_accounts,
                 include_paths,

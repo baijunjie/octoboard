@@ -25,7 +25,7 @@ const WINDOWS_REMOTE_HOST = remoteWindowHost(WINDOWS_HOST);
 
 /** The host of a remote daemon: a Linux server, which cannot be held awake, with a daemon that runs on its own. */
 const LINUX_MACHINE = {
-  host: { os: "linux", path_style: "unix", file_links: true, trash: "trash", settings: "settings", keep_awake: false, application: false },
+  host: { os: "linux", path_style: "unix", file_links: true, trash: "trash", settings: "settings", keep_awake: false, application: false, export_projects: true },
   homeDir: "/home/deploy",
 } as const satisfies { host: HostInfo; homeDir: string };
 

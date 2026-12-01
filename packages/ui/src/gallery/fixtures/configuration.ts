@@ -13,7 +13,7 @@ import type { Ui, Step } from "../../fixtures/interact";
 import type { ConfigurationFixture, ImportProgressFixture } from "../../fixtures/fixture";
 import type { FixtureError } from "../../fixtures/sampleFiles";
 import type { Scenario } from "../scenario";
-import { accountOf, currentExportedProviderSettings, effectiveProviderSettings, SAMPLE, consoleOf, projectOf, snapshotState } from "../../fixtures/builders";
+import { MACOS_MACHINE, accountOf, currentExportedProviderSettings, effectiveProviderSettings, SAMPLE, consoleOf, projectOf, snapshotState } from "../../fixtures/builders";
 import { fallback, failure, imported, inspected, inspectedProject, MIXED_RESULT, REVIEW } from "../../fixtures/configurationReview";
 
 const GROUP = "Configuration";
@@ -44,13 +44,42 @@ const layout = {
   ],
   sessions,
 };
+/** The daemon's host: the Mac the scenarios assume, which says as a real daemon does that it exports only the projects a
+ * one-console export lists (`export_projects`); without it the export dialog offers no choice of projects. */
+const { host } = MACOS_MACHINE;
 const state = snapshotState({
   ...layout,
+  host,
   settings: { ...DEFAULT_SETTINGS, added_agents: [...FIXTURE_AGENTS], default_clone_dir: DEFAULT_CLONE_DIR, accounts },
 });
 const autoPulling = snapshotState({
   ...layout,
+  host,
   settings: { ...DEFAULT_SETTINGS, auto_pull_repositories: true, added_agents: [...FIXTURE_AGENTS], default_clone_dir: DEFAULT_CLONE_DIR, accounts },
+});
+// The sidebar's console with enough projects for the export's project list to scroll, a few tagged and two with names too
+// long for one line, one of them unbroken.
+const LONG_EXPORT_PROJECT = "Data warehouse nightly import pipeline with retry and backfill handling for every regional partner feed";
+const UNBROKEN_EXPORT_PROJECT = "orchestration-service-with-a-very-long-unbroken-name-that-has-to-break-inside-itself-to-fit";
+const EXPORT_PROJECT_TAGS: Array<[string, string[]]> = [
+  ["Billing Service", ["backend"]],
+  ["Design Tokens", ["frontend", "design"]],
+  ["Infrastructure", ["ops"]],
+  ["Mobile App", ["frontend", "mobile"]],
+  ["Notification Gateway", ["backend"]],
+  ["Release Notes", []],
+  ["Test Harness", ["ops"]],
+  [LONG_EXPORT_PROJECT, ["backend", "data"]],
+  [UNBROKEN_EXPORT_PROJECT, []],
+];
+const exportProjectsState = snapshotState({
+  ...layout,
+  projects: [
+    ...layout.projects,
+    ...EXPORT_PROJECT_TAGS.map(([name, tags], i) => projectOf(`p-export-${i}`, console_.id, name, { tags })),
+  ],
+  host,
+  settings: { ...DEFAULT_SETTINGS, added_agents: [...FIXTURE_AGENTS], default_clone_dir: DEFAULT_CLONE_DIR, accounts },
 });
 /** The agent tags this machine has: Claude Code and Grok Build tagged. */
 const MACHINE_AGENT_TAGS = { claude: ["personal"], grok: ["trial"] };
@@ -996,11 +1025,28 @@ export const configurationScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Export, from Settings with a console in the sidebar",
-    description: "The Consoles and projects radio has three options, each only a label with no description under it: \"Console Main and its projects\" (the sidebar's console, named), \"All consoles and their projects\" and \"Do not export consoles\", the first chosen. Under Include full project paths, a group headed Settings holds six checkboxes in the order the Settings page lists its sections: General, Appearance, Agent behavior, Git, Keyboard shortcuts and Cleanup. After it, a group headed Agent accounts holds one checkbox, Include agent accounts. All seven checkboxes are unchecked, each with a one-sentence note under it that begins \"Includes\". General's note, on this platform with the desktop app's background run and menu bar icon (named as the host names it: notification area icon on Windows and Linux), lists them all: \"Includes language, resuming sessions on start, running in the background, the menu bar icon, preventing sleep, the message composer and its send key, closing idle terminals and sorting.\" Appearance's note reads \"Includes the theme, Markdown style, conversation view font size and scroll speed.\" Check that the lists and their notes lay out evenly, with the notes wrapping under their labels, that the label of each group sits 16px above its first option as the Consoles and projects radio group does, with the same 16px between options, and that each group starts 24px after what stands above it. Include full project paths starts unchecked: its description says what checking it does (\"Once checked, the file records each project's full directory path, so an import can look for the project there first.\") and no alert stands beneath it. Export closes the dialog and raises a toast naming the saved file.",
-    state,
+    description: "The Consoles and projects radio has three options, each only a label with no description under it: \"Console Main and its projects\" (the sidebar's console, named), \"All consoles and their projects\" and \"Do not export consoles\", the first chosen. Under Include full project paths, a group headed Settings holds six checkboxes in the order the Settings page lists its sections: General, Appearance, Agent behavior, Git, Keyboard shortcuts and Cleanup. After it, a group headed Agent accounts holds one checkbox, Include agent accounts. All seven checkboxes are unchecked, each with a one-sentence note under it that begins \"Includes\". General's note, on this platform with the desktop app's background run and menu bar icon (named as the host names it: notification area icon on Windows and Linux), lists them all: \"Includes language, resuming sessions on start, running in the background, the menu bar icon, preventing sleep, the message composer and its send key, closing idle terminals and sorting.\" Appearance's note reads \"Includes the theme, Markdown style, conversation view font size and scroll speed.\" Check that the lists and their notes lay out evenly, with the notes wrapping under their labels, that the label of each group sits 16px above its first option as the Consoles and projects radio group does, with the same 16px between options, and that each group starts 24px after what stands above it. Include full project paths starts unchecked: its description says what checking it does (\"Once checked, the file records each project's full directory path, so an import can look for the project there first.\") and no alert stands beneath it. Export closes the dialog and raises a toast naming the saved file. Eight pixels under the first radio option (\"Console Main and its projects\"), a flat card holds the console's projects, set in so that the text inside it lines up with the option's label: a filled header band whose semibold heading reads \"11 of 11 selected\" and ends with a Deselect all ghost button and the project filter's funnel button on one line, and below it one checkbox per project, all checked, sorted by name, inset 16px. The list scrolls inside the card at about 240px with a fade at the edge it can still scroll to, so the options after the card stay near; the long name wraps and the unbroken one breaks inside itself.",
+    state: exportProjectsState,
     backgroundRun: true,
     menuBarIcon: true,
     steps: exportFromSettings,
+  },
+  {
+    id: "configuration-export-console-projects-filtered",
+    group: GROUP,
+    category: "normal",
+    title: "Export, project list narrowed by the filter",
+    description: "With the filter in force (the tag backend), its condition tag stands on the card's header band between the heading and the buttons (in a language with a longer count, or a narrow window, the strip of conditions clips with a fade at its end), and the list shows only the matching projects; the card shrinks to fit them. Projects the filter hides keep their checked state and the heading still counts every project of the console (\"10 of 11 selected\"); Select all and Deselect all act on the projects shown.",
+    state: exportProjectsState,
+    steps: [
+      ...exportFromSettings,
+      (ui) => ui.press("Mobile App"),
+      (ui) => ui.press(ui.t("sidebar.filter.open")),
+      (ui) => ui.press("backend"),
+      // A press leaves focus on the dialog behind the popover, and Escape goes to what has focus: it is moved to the tag first.
+      (ui) => ui.focusControl("backend"),
+      (ui) => ui.key("Escape"),
+    ],
   },
   {
     id: "configuration-export-with-paths",

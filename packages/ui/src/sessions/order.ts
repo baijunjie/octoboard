@@ -99,6 +99,11 @@ export interface ProjectStanding {
 
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
 
+/** Two projects by name as the project lists order them: numbers by value, case and accents alike. */
+export function compareProjectNames(a: Pick<Project, "name">, b: Pick<Project, "name">): number {
+  return collator.compare(a.name, b.name);
+}
+
 /** Projects with unarchived sessions first; within each segment, pinned, then by the segment's choice in
  * `order`: rank, nothing (name alone) or recency, then name. `sessionsOf` returns every session of a
  * project, archived ones included, as the inactive segment's recency reads them. */
@@ -125,7 +130,7 @@ export function sortProjectsByStanding(projects: Project[], standing: ReadonlyMa
     return 0;
   };
   return [...projects].sort(
-    (a, b) => Number(inactive(a)) - Number(inactive(b)) || Number(b.pinned) - Number(a.pinned) || byKey(a, b) || collator.compare(a.name, b.name),
+    (a, b) => Number(inactive(a)) - Number(inactive(b)) || Number(b.pinned) - Number(a.pinned) || byKey(a, b) || compareProjectNames(a, b),
   );
 }
 

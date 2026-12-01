@@ -41,6 +41,8 @@ use crate::store::Store;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ConsoleScope {
     One(String),
+    /// The console `0` with only those of its projects whose ids are `1`.
+    Projects(String, Vec<String>),
     All,
     None,
 }
@@ -83,25 +85,35 @@ impl Selection {
 
     /// The selection a request's fields make, with the absent ones as `export_configuration`
     /// documents them. A selection that holds nothing is refused with `export_empty`, and `one`
-    /// without a console with `field_required`.
+    /// without a console with `field_required`. `projects` is read only for `one`.
     pub fn from_request(
         console: Option<String>,
         consoles: Option<ExportedConsoles>,
+        projects: Option<Vec<String>>,
         settings_sections: Option<Vec<SettingsSection>>,
         include_accounts: Option<bool>,
         paths: bool,
     ) -> Result<Self> {
-        let consoles = match consoles {
-            Some(ExportedConsoles::None) => ConsoleScope::None,
-            Some(ExportedConsoles::All) => ConsoleScope::All,
-            Some(ExportedConsoles::One) => ConsoleScope::One(console.ok_or_else(|| {
+        // The one console exported, whether `consoles` says `one` or leaves it to `console`;
+        // `projects` narrows it the same way either way.
+        let one_console = match consoles {
+            Some(ExportedConsoles::None | ExportedConsoles::All) => None,
+            Some(ExportedConsoles::One) => Some(console.ok_or_else(|| {
                 CodedError::raised(
                     error_code::FIELD_REQUIRED,
                     "`console` is required when `consoles` is `one`",
                     &[("field", "console")],
                 )
             })?),
-            None => console.map_or(ConsoleScope::All, ConsoleScope::One),
+            None => console,
+        };
+        let consoles = match (consoles, one_console) {
+            (_, Some(console)) => match projects {
+                Some(projects) => ConsoleScope::Projects(console, projects),
+                None => ConsoleScope::One(console),
+            },
+            (Some(ExportedConsoles::None), None) => ConsoleScope::None,
+            (_, None) => ConsoleScope::All,
         };
         let selection = Self {
             settings: match settings_sections {
@@ -128,12 +140,12 @@ impl Selection {
 }
 
 /// The document `selection` asks for. A console that does not exist is refused rather than
-/// exported as an empty document. Without `paths` a project's `path` is only its last segment, so
+/// exported as an empty document, and so is a listed project that is not one of the console's. Without `paths` a project's `path` is only its last segment, so
 /// the document carries nothing of this machine's layout; an import takes such a name for what it
 /// is (see `config_document::import`).
 pub fn build(store: &Store, selection: &Selection) -> Result<ConfigurationDocument> {
     let mut consoles = match &selection.consoles {
-        ConsoleScope::One(id) => vec![store.require_console(id)?],
+        ConsoleScope::One(id) | ConsoleScope::Projects(id, _) => vec![store.require_console(id)?],
         ConsoleScope::All => store.list_consoles()?,
         ConsoleScope::None => Vec::new(),
     };
@@ -156,6 +168,16 @@ pub fn build(store: &Store, selection: &Selection) -> Result<ConfigurationDocume
         HashMap::new()
     };
     let mut projects = store.list_projects()?;
+    if let ConsoleScope::Projects(console, wanted) = &selection.consoles {
+        if let Some(stray) = wanted.iter().find(|id| {
+            !projects
+                .iter()
+                .any(|p| &p.id == *id && &p.console_id == console)
+        }) {
+            return Err(CodedError::unknown_project(stray));
+        }
+        projects.retain(|project| wanted.contains(&project.id));
+    }
     projects.sort_by(|a, b| (&a.name, &a.id).cmp(&(&b.name, &b.id)));
     let settings = if selection.settings.is_empty() {
         None
@@ -858,6 +880,183 @@ mod tests {
         assert_eq!(document.consoles[0].projects[0].name, "elsewhere");
     }
 
+    /// The selection of the one console `console` with `projects` as the request lists them.
+    fn one_console_with(console: &str, projects: Option<Vec<&str>>) -> Selection {
+        Selection::from_request(
+            Some(console.to_string()),
+            Some(ExportedConsoles::One),
+            projects.map(|ids| ids.into_iter().map(str::to_string).collect()),
+            None,
+            None,
+            true,
+        )
+        .unwrap()
+    }
+
+    fn project_names(document: &ConfigurationDocument) -> Vec<&str> {
+        document.consoles[0]
+            .projects
+            .iter()
+            .map(|p| p.name.as_str())
+            .collect()
+    }
+
+    #[test]
+    fn a_one_console_export_without_projects_holds_every_project_of_the_console() {
+        let (document, _) = exported_with(one_console_with("console-1", None));
+        assert_eq!(document.consoles.len(), 1);
+        assert_eq!(
+            project_names(&document),
+            ["cloned", "plain", "twin", "twin"]
+        );
+    }
+
+    #[test]
+    fn a_one_console_export_with_projects_holds_only_those_in_the_order_of_any_export() {
+        // Listed in the opposite order to the one they are exported in.
+        let (document, _) = exported_with(one_console_with(
+            "console-1",
+            Some(vec!["project-5", "project-1"]),
+        ));
+        assert_eq!(document.consoles.len(), 1);
+        assert_eq!(document.consoles[0].name, "Hub");
+        assert_eq!(project_names(&document), ["cloned", "twin"]);
+        assert_eq!(document.consoles[0].projects[1].path, "/work/twin-b");
+        // The projects chosen are the whole of what they are in a full export.
+        let cloned = &document.consoles[0].projects[0];
+        assert_eq!(cloned.tags, ["backend", "Rust"]);
+        assert!(cloned.pinned);
+    }
+
+    #[test]
+    fn a_one_console_export_with_no_projects_still_holds_the_console_and_what_belongs_to_it() {
+        let (document, _) = exported_with(one_console_with("console-1", Some(Vec::new())));
+        assert_eq!(document.consoles.len(), 1);
+        let hub = &document.consoles[0];
+        assert_eq!(hub.name, "Hub");
+        assert_eq!(hub.icon.as_deref(), Some("data:image/png;base64,AAAA"));
+        assert_eq!(hub.console_session_prompt.as_deref(), Some("Be brief."));
+        assert!(hub.projects.is_empty());
+    }
+
+    #[test]
+    fn a_project_that_is_not_one_of_the_consoles_is_refused_with_its_id_and_nothing_is_exported() {
+        let (state, _dir) = crate::test_support::app_state("config-export-stray-project");
+        populated(&state.store);
+        // `project-3` belongs to another console, the others to none at all; one stray id among
+        // valid ones refuses the whole export.
+        for stray in ["project-3", "no-such-project"] {
+            let selection = one_console_with("console-1", Some(vec!["project-1", stray]));
+            let err = build(&state.store, &selection).expect_err("not a project of the console");
+            let coded = err.downcast_ref::<CodedError>().expect("coded");
+            assert_eq!(coded.code, error_code::UNKNOWN_PROJECT);
+            assert_eq!(coded.params.get("project").map(String::as_str), Some(stray));
+        }
+    }
+
+    #[test]
+    fn projects_are_read_only_for_one_console() {
+        use ExportedConsoles::{All, None as NoConsoles, One};
+        let with_projects = |consoles| {
+            Selection::from_request(
+                Some("console-1".to_string()),
+                Some(consoles),
+                Some(vec!["no-such-project".to_string()]),
+                None,
+                Some(true),
+                true,
+            )
+            .unwrap()
+        };
+        assert_eq!(with_projects(All).consoles, ConsoleScope::All);
+        assert_eq!(with_projects(NoConsoles).consoles, ConsoleScope::None);
+        assert_eq!(
+            with_projects(One).consoles,
+            ConsoleScope::Projects("console-1".to_string(), vec!["no-such-project".to_string()])
+        );
+        // `one` is also what a `console` alone says, and the list narrows it the same way; with no console
+        // there is none to narrow, and the list is ignored.
+        let implied = |console: Option<&str>| {
+            Selection::from_request(
+                console.map(str::to_string),
+                None,
+                Some(vec!["project-1".to_string()]),
+                None,
+                None,
+                true,
+            )
+            .unwrap()
+            .consoles
+        };
+        assert_eq!(
+            implied(Some("console-1")),
+            ConsoleScope::Projects("console-1".to_string(), vec!["project-1".to_string()])
+        );
+        assert_eq!(implied(None), ConsoleScope::All);
+        // An export of every console ignores the list rather than refusing it.
+        let (state, _dir) = crate::test_support::app_state("config-export-ignored-projects");
+        populated(&state.store);
+        let document = build(&state.store, &with_projects(All)).unwrap();
+        assert_eq!(document.consoles.len(), 3);
+        assert_eq!(document.consoles[2].projects.len(), 4);
+    }
+
+    #[test]
+    fn the_request_reads_projects_as_a_list_of_ids() {
+        let parsed: crate::protocol::Request = serde_json::from_str(
+            r#"{"type":"export_configuration","console":"c","consoles":"one","projects":["a","b"]}"#,
+        )
+        .unwrap();
+        match parsed.body {
+            RequestBody::ExportConfiguration { projects, .. } => {
+                assert_eq!(projects, Some(vec!["a".to_string(), "b".to_string()]))
+            }
+            other => panic!("{other:?}"),
+        }
+        let empty: crate::protocol::Request = serde_json::from_str(
+            r#"{"type":"export_configuration","console":"c","consoles":"one","projects":[]}"#,
+        )
+        .unwrap();
+        match empty.body {
+            RequestBody::ExportConfiguration { projects, .. } => {
+                assert_eq!(projects, Some(Vec::new()), "empty is none, not absent")
+            }
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[tokio::test]
+    async fn the_coordinator_exports_the_projects_asked_for_and_refuses_a_stray_one() {
+        let (state, _dir) = crate::test_support::app_state("config-export-coordinator-projects");
+        populated(&state.store);
+        let request = |projects: Vec<&str>| RequestBody::ExportConfiguration {
+            console: Some("console-1".to_string()),
+            consoles: Some(ExportedConsoles::One),
+            projects: Some(projects.into_iter().map(str::to_string).collect()),
+            settings_sections: None,
+            include_accounts: None,
+            include_paths: true,
+        };
+
+        let reply =
+            crate::coordinator::handle(&state, Some("r1".to_string()), request(vec!["project-0"]))
+                .await
+                .expect("answered");
+        match reply {
+            Some(crate::protocol::Event::ConfigurationExported { document, .. }) => {
+                assert_eq!(project_names(&document), ["plain"]);
+            }
+            other => panic!("expected configuration_exported, got {other:?}"),
+        }
+
+        let refused =
+            crate::coordinator::handle(&state, Some("r2".to_string()), request(vec!["project-3"]))
+                .await
+                .expect_err("a project of another console");
+        let coded = refused.downcast_ref::<CodedError>().expect("coded");
+        assert_eq!(coded.code, error_code::UNKNOWN_PROJECT);
+    }
+
     #[test]
     fn an_account_travels_as_its_name_alone_and_a_reference_to_a_missing_account_is_dropped() {
         let (document, text) = exported_with(Selection {
@@ -1019,6 +1218,7 @@ mod tests {
         Selection::from_request(
             console.map(str::to_string),
             consoles,
+            None,
             settings_sections,
             include_accounts,
             true,
@@ -1037,6 +1237,7 @@ mod tests {
             RequestBody::ExportConfiguration {
                 console,
                 consoles,
+                projects,
                 settings_sections,
                 include_accounts,
                 include_paths,
@@ -1044,11 +1245,12 @@ mod tests {
                 (
                     console.as_deref(),
                     consoles,
+                    projects,
                     settings_sections,
                     include_accounts,
                     include_paths
                 ),
-                (Some("c"), None, None, None, true)
+                (Some("c"), None, None, None, None, true)
             ),
             other => panic!("{other:?}"),
         }
@@ -1465,6 +1667,7 @@ mod tests {
             RequestBody::ExportConfiguration {
                 console: Some("no-such-console".to_string()),
                 consoles: None,
+                projects: None,
                 settings_sections: None,
                 include_accounts: None,
                 include_paths: true,
@@ -1481,6 +1684,7 @@ mod tests {
             RequestBody::ExportConfiguration {
                 console: None,
                 consoles: None,
+                projects: None,
                 settings_sections: None,
                 include_accounts: None,
                 include_paths: true,

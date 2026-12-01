@@ -11,7 +11,7 @@ export { consolePreference, currentConsoleOf, useCurrentConsole } from "./curren
 export { sessionOrderPreference } from "./sessionOrder";
 export { DaemonHostAnnouncement } from "./daemonHost";
 export { DEFAULT_SETTINGS } from "./defaultSettings";
-export { offersCatchUp, offersScriptStep, offersSetting } from "./settingsOffered";
+export { offersCatchUp, offersExportProjects, offersScriptStep, offersSetting } from "./settingsOffered";
 export { DaemonProvider, useDaemon, useOptionalDaemon, useDaemonStore, useDaemonStoreEqual, useDaemonStoreOrEmpty, useProviders } from "./react";
 export { isScheduledTaskRequest } from "./sessionRequests";
 export type { ScheduledTaskRequest, SessionRequest } from "./sessionRequests";

@@ -27,8 +27,8 @@ nothing in it is rewritten or built by hand: an export produces it and an import
 
 A document holds the regions its export chose, and has the same shape whichever they are:
 
-- **consoles and projects** — one console, every console, or none, each with its projects; a document without them has
-  an empty list of consoles;
+- **consoles and projects** — one console, every console, or none, each with its projects (one console may carry only
+  the projects chosen of it); a document without them has an empty list of consoles;
 - **application settings** — present exactly when at least one of their sections was chosen, whichever consoles were,
   and then holding the settings of the sections chosen alone (see "Which settings travel" in
   `docs/product/settings-in-a-configuration.md`);
@@ -41,9 +41,15 @@ to the daemon that does not say which consoles exports the one it names, or ever
 does not say which sections of the application settings are included includes every section exactly when every
 console is exported, and none otherwise; and one that does not say whether the accounts are included leaves them out.
 
+An export of one console — whether the request says so or names a console without saying which consoles — may list
+which of that console's projects it holds (`projects`, by id; ignored for any other export). Without the list every
+project of the console is exported; an empty list exports the console with none of its projects, which still counts as
+exporting something; and a listed id that is not a project of that console refuses the whole export
+(`unknown_project`). A daemon that reads the list says so (`host.export_projects`); one that predates it exports every
+project of the console whatever the request lists.
+
 Within a document the consoles stand in the order they were created and each console's projects by name, so the same
-configuration exports the same way every time. Every project of a console travels, whether or not its directory is a
-git repository.
+configuration exports the same way every time. A project travels whether or not its directory is a git repository.
 
 ### What each console carries
 

@@ -57,3 +57,19 @@ export function Radio({ value, description, dir, children }: {
     </HeroRadio>
   );
 }
+
+/** Content that belongs to one choice of a `RadioGroup` and stands inside the group under it (the options that narrow
+ * that choice). The group moves its choice on arrow keys pressed anywhere inside it, so they stop here and keep to the
+ * content's own controls. `className` lays it out. */
+export function RadioNested({ className, children }: { className?: string; children: React.ReactNode }): React.ReactElement {
+  return (
+    <div
+      className={className}
+      onKeyDown={(e) => {
+        if (e.key.startsWith("Arrow")) e.stopPropagation();
+      }}
+    >
+      {children}
+    </div>
+  );
+}

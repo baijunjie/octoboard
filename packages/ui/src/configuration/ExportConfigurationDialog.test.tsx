@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { act } from "react";
 import { setInteractionModality } from "react-aria";
-import { expect, it, onTestFinished, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { AFTER_FOCUS_MOVE_DELAY_MS } from "../components/announce/StatusAnnouncer";
 import { errorDetails, errorDetailsTrigger, withoutErrorDetails } from "../components/alerts/detailsTestSupport";
-import { consoleOf } from "../fixtures/builders";
+import { consoleOf, MACOS_MACHINE, projectOf } from "../fixtures/builders";
 import { composerSendKey, sessionComposerEnabled } from "../composer/composerSetting";
 import { isolate } from "../i18n/isolate";
 import { setLanguage } from "../i18n/language";
@@ -14,12 +14,13 @@ import { showMenuBarIcon } from "../lifecycle/showMenuBarIcon";
 import type { SavedConfigurationFile } from "../platform";
 import type { ConfigurationDocument, Event, ClientRequestBody } from "../protocol";
 import { shortcutOverrides } from "../shortcuts/store";
+import type { State } from "../store";
 import { resetTerminalFontSize, terminalFontSize } from "../terminal/terminalFontSize";
 import { DEFAULT_TERMINAL_SCROLL_SPEED, terminalScrollSpeed } from "../terminal/terminalScrollSpeed";
 import { markdownStyle } from "../viewer/markdown/markdownStyle";
 import { ExportConfigurationDialog, exportFileName } from "./ExportConfigurationDialog";
 import { documentSettings, mountDialog, press } from "./testSupport";
-import { fakeTimers } from "../test/clock";
+import { fakeTimers, runOutTimers } from "../test/clock";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -34,11 +35,14 @@ const mount = (save = vi.fn<Save>(async (name) => ({ kind: "saved", name })), in
     (onClose) => <ExportConfigurationDialog console={inHand ?? undefined} onClose={onClose} />,
     exported,
     { save, open: vi.fn() },
-    {},
+    { host: OFFERS_PROJECTS },
     capabilities,
   );
   return { ...mounted, save };
 };
+
+/** A daemon that exports only the projects a request lists, as the daemon of this version says it does. */
+const OFFERS_PROJECTS = MACOS_MACHINE.host;
 
 const text = () => document.body.textContent ?? "";
 
@@ -112,11 +116,11 @@ it("asks for the paths only when the box is checked", async () => {
   const mounted = mount();
   await act(async () => pathsBox().click());
   await press("Export");
-  expect(mounted.sent()).toEqual([{ type: "export_configuration", console: "c-main", consoles: "one", settings_sections: [], include_accounts: false, include_paths: true }]);
+  expect(mounted.sent()).toEqual([{ type: "export_configuration", console: "c-main", consoles: "one", projects: [], settings_sections: [], include_accounts: false, include_paths: true }]);
 });
 
 it.each([
-  { scope: undefined, sent: { type: "export_configuration", console: "c-main", consoles: "one", settings_sections: [], include_accounts: false, include_paths: false } },
+  { scope: undefined, sent: { type: "export_configuration", console: "c-main", consoles: "one", projects: [], settings_sections: [], include_accounts: false, include_paths: false } },
   { scope: "All consoles and their projects", sent: { type: "export_configuration", consoles: "all", settings_sections: [], include_accounts: false, include_paths: false } },
   // With no console, something else must be chosen for there to be anything to export.
   { scope: "Do not export consoles", sent: { type: "export_configuration", consoles: "none", settings_sections: ["general"], include_accounts: false } },
@@ -187,7 +191,7 @@ it("sends the sections checked, in Settings order, and the accounts on their own
   await act(async () => box("Include agent accounts").click());
   await act(async () => box("General").click());
   await press("Export");
-  expect(mounted.sent()).toEqual([{ type: "export_configuration", console: "c-main", consoles: "one", settings_sections: ["general", "cleanup"], include_accounts: true, include_paths: false }]);
+  expect(mounted.sent()).toEqual([{ type: "export_configuration", console: "c-main", consoles: "one", projects: [], settings_sections: ["general", "cleanup"], include_accounts: true, include_paths: false }]);
 });
 
 it("keeps Export unavailable while no console is exported and no section is checked, whichever one it is", async () => {
@@ -427,4 +431,147 @@ it("shows why a file could not be written in its own words, the system's text be
 it("names the file for the application, or for the console with what a file name cannot hold taken out", () => {
   expect(exportFileName()).toBe("octoboard-configuration.json");
   expect(exportFileName({ name: "Work / Home: 2\u0007" })).toBe("octoboard-Work Home 2.json");
+});
+
+describe("choosing the projects of the console exported", () => {
+  // Named out of order, and one of another console, to show the list is the console's own and sorted by name.
+  const zeta = projectOf("p-zeta", "c-main", "Zeta", { tags: ["web"] });
+  const alpha = projectOf("p-alpha", "c-main", "Alpha", { tags: ["api"] });
+  const mid = projectOf("p-mid", "c-main", "Mid");
+  const elsewhere = projectOf("p-else", "c-other", "Elsewhere");
+
+  const mountWithProjects = (projects = [zeta, alpha, mid, elsewhere], host: State["host"] = OFFERS_PROJECTS) =>
+    mountDialog(
+      (onClose) => <ExportConfigurationDialog console={main} onClose={onClose} />,
+      exported,
+      { save: vi.fn<Save>(async (name) => ({ kind: "saved", name })), open: vi.fn() },
+      { projects: new Map(projects.map((p) => [p.id, p])), host },
+    );
+
+  /** The count that heads the picker, which is the heading its card is named by. */
+  const picker = () => Array.from(document.body.querySelectorAll<HTMLElement>("h3")).find((el) => /^\d+ of \d+ selected$/.test(el.textContent ?? ""));
+  const projectCard = () => document.body.querySelector<HTMLElement>(`section[aria-labelledby="${picker()?.id}"]`);
+  const projectBoxes = () => Array.from(projectCard()?.querySelectorAll<HTMLInputElement>("input[type=checkbox]") ?? []);
+  const projectBox = (name: string) => projectBoxes().find((b) => b.labels?.[0]?.textContent === name)!;
+  const projectsSent = (mounted: ReturnType<typeof mountWithProjects>) => {
+    const body = mounted.sent().at(-1);
+    return body?.type === "export_configuration" ? body.projects : "not an export";
+  };
+
+  it("offers the console's projects at once, under a count of them, only while that console is exported", async () => {
+    mountWithProjects();
+    expect(picker()!.textContent).toBe("3 of 3 selected");
+    expect(projectCard()).not.toBeNull();
+    expect(projectBoxes().map((b) => b.labels?.[0]?.textContent)).toEqual(["Alpha", "Mid", "Zeta"]);
+    expect(projectBoxes().every((b) => b.checked)).toBe(true);
+    for (const scope of ["All consoles and their projects", "Do not export consoles"]) {
+      await act(async () => radio(scope).click());
+      expect(picker(), scope).toBeUndefined();
+    }
+    await act(async () => radio("Console Main and its projects").click());
+    expect(picker()).toBeDefined();
+  });
+
+  it("sits right under the console's option, inside the radio group, before the other options", () => {
+    mountWithProjects();
+    const group = document.body.querySelector("[role=radiogroup]")!;
+    const frame = projectCard()!;
+    expect(group.contains(frame)).toBe(true);
+    const follows = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(follows(radio("Console Main and its projects"), frame)).toBe(true);
+    expect(follows(frame, radio("All consoles and their projects"))).toBe(true);
+  });
+
+  it("keeps arrow keys pressed in the picker to its own controls, leaving the console's option chosen", async () => {
+    mountWithProjects();
+    const arrow = (target: Element, key: string) =>
+      act(async () => void target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })));
+    for (const key of ["ArrowDown", "ArrowUp", "ArrowRight", "ArrowLeft"]) {
+      await arrow(projectBox("Mid"), key);
+      expect(radio("Console Main and its projects").checked, key).toBe(true);
+    }
+    // The radio group itself still moves on them, so the checks above are not vacuous.
+    radio("Console Main and its projects").focus();
+    await arrow(radio("Console Main and its projects"), "ArrowDown");
+    expect(radio("All consoles and their projects").checked).toBe(true);
+  });
+
+  // A daemon released before the choice exports every project whatever a request lists, and says nothing of it.
+  const { export_projects: _sent, ...hostWithoutField } = OFFERS_PROJECTS;
+  it.each([
+    { host: "no host yet", state: null },
+    { host: "a host that does not say", state: hostWithoutField as unknown as State["host"] },
+    { host: "a host that says it does not", state: { ...OFFERS_PROJECTS, export_projects: false } },
+  ])("offers no choice of projects and asks for none where the daemon has $host, though a console and projects are in hand", async ({ state }) => {
+    const mounted = mountWithProjects(undefined, state);
+    expect(picker()).toBeUndefined();
+    expect(radio("Console Main and its projects").checked).toBe(true);
+    await press("Export");
+    const [request] = mounted.sent();
+    expect(request).toEqual({ type: "export_configuration", console: "c-main", consoles: "one", settings_sections: [], include_accounts: false, include_paths: false });
+    expect(request).not.toHaveProperty("projects");
+  });
+
+  it("offers nothing to choose for a console with no projects, and asks for none", async () => {
+    const mounted = mountWithProjects([elsewhere]);
+    expect(picker()).toBeUndefined();
+    await press("Export");
+    expect(projectsSent(mounted)).toEqual([]);
+  });
+
+  it("asks for every project of the console by default, ids in the order of their names, and none of another console's", async () => {
+    const mounted = mountWithProjects();
+    await press("Export");
+    expect(projectsSent(mounted)).toEqual(["p-alpha", "p-mid", "p-zeta"]);
+  });
+
+  it("asks for the projects left checked, and for none once all are unchecked", async () => {
+    const mounted = mountWithProjects();
+    await act(async () => projectBox("Mid").click());
+    expect(picker()!.textContent).toBe("2 of 3 selected");
+    await press("Export");
+    expect(projectsSent(mounted)).toEqual(["p-alpha", "p-zeta"]);
+    await act(async () => projectBox("Alpha").click());
+    await act(async () => projectBox("Zeta").click());
+    await press("Export");
+    expect(projectsSent(mounted)).toEqual([]);
+  });
+
+  it("keeps what was left out while another scope is chosen in between", async () => {
+    const mounted = mountWithProjects();
+    await act(async () => projectBox("Alpha").click());
+    await act(async () => radio("All consoles and their projects").click());
+    await act(async () => radio("Console Main and its projects").click());
+    expect(picker()!.textContent).toBe("2 of 3 selected");
+    await press("Export");
+    expect(projectsSent(mounted)).toEqual(["p-mid", "p-zeta"]);
+  });
+
+  it("chooses a project added while the dialog is open, and keeps one left out left out", async () => {
+    const mounted = mountWithProjects();
+    await act(async () => projectBox("Mid").click());
+    const added = projectOf("p-beta", "c-main", "Beta");
+    await act(async () => mounted.store.setState((state) => ({ projects: new Map([...state.projects, [added.id, added]]) })));
+    expect(picker()!.textContent).toBe("3 of 4 selected");
+    expect(projectBox("Beta").checked).toBe(true);
+    await press("Export");
+    expect(projectsSent(mounted)).toEqual(["p-alpha", "p-beta", "p-zeta"]);
+  });
+
+  it("still exports a checked project the filter hides, and leaves out an unchecked one it hides", async () => {
+    fakeTimers();
+    const mounted = mountWithProjects();
+    await act(async () => projectBox("Zeta").click());
+    await act(async () => void document.body.querySelector<HTMLButtonElement>('button[aria-label="Filter projects"]')!.click());
+    const field = document.querySelector<HTMLInputElement>('input[aria-label="Project name contains"]')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, "mid");
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    runOutTimers();
+    expect(projectBoxes().map((b) => b.labels?.[0]?.textContent)).toEqual(["Mid"]);
+    expect(picker()!.textContent).toBe("2 of 3 selected");
+    await press("Export");
+    expect(projectsSent(mounted)).toEqual(["p-alpha", "p-mid"]);
+  });
 });

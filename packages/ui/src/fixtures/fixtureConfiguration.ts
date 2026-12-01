@@ -53,14 +53,17 @@ function exportedRegions(request: ExportRequest): { consoles: NonNullable<Export
   return { consoles, settings: request.settings_sections ?? (consoles === "all" ? SETTINGS_SECTIONS : []), accounts: request.include_accounts ?? false };
 }
 
-/** Why the daemon refuses an export request, before it reads anything: nothing selected, `one` with no console named, or a
- * console it does not have. `undefined` for one it answers. */
+/** Why the daemon refuses an export request, before it reads anything: nothing selected, `one` with no console named, a
+ * console it does not have, or (for the one console) a `projects` id that is none of that console's projects, which is
+ * `unknown_project` naming the first such id. `undefined` for one it answers. */
 export function exportRefusal(state: State, request: ExportRequest): FixtureError | undefined {
   const { consoles, settings, accounts } = exportedRegions(request);
   if (consoles === "none" && settings.length === 0 && !accounts) return { code: "export_empty", params: {}, message: "nothing is selected to export" };
   if (consoles !== "one") return undefined;
   if (request.console === undefined) return { code: "field_required", params: { field: "console" }, message: "console is required" };
   if (!state.consoles.has(request.console)) return { code: "unknown_console", params: { console: request.console }, message: `unknown console ${request.console}` };
+  const unknown = request.projects?.find((id) => state.projects.get(id)?.console_id !== request.console);
+  if (unknown !== undefined) return { code: "unknown_project", params: { project: unknown }, message: `unknown project ${unknown}` };
   return undefined;
 }
 
@@ -159,7 +162,8 @@ function exportedSettings(state: State, sections: readonly SettingsSection[]): D
 /** The document `export_configuration` answers: the regions the request chooses (see `exportedRegions`): the console
  * named or every console or none, the settings of the sections chosen, the accounts; consoles by creation time and a console's
  * projects by name, with no id and no console working directory in it, and an account carried by its name alone.
- * Without `include_paths` a project's path is only its last segment and a project's remote is kept only where it can
+ * Of the one console a request names, `projects` (when present) keeps only the projects with the ids it lists, none
+ * for an empty list; the other regions ignore it. Without `include_paths` a project's path is only its last segment and a project's remote is kept only where it can
  * be cloned from; an account directory is written whatever it says. Without the accounts region no account is named:
  * every console's reference is `null` and a project's reference to an account is `inherit`. A document with the
  * accounts carries the user's explicit provider setting `choices` of the settings that are exported (not the values
@@ -214,7 +218,7 @@ export function exportedDocument(
         // The fixture export leaves memory out: no scenario reads the memory of an exported document.
         memories: [],
         projects: Array.from(state.projects.values())
-          .filter((project) => project.console_id === console.id)
+          .filter((project) => project.console_id === console.id && (regions.consoles !== "one" || !request.projects || request.projects.includes(project.id)))
           .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : a.id < b.id ? -1 : 1))
           .map(documentProject),
       }),

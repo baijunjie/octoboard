@@ -271,7 +271,7 @@ which the Linux release archive ships and the website's `install.sh` installs wi
   which refuses an operation a provider does not offer as `provider_unsupported`), `version.rs` the protocol generation
   and the daemon's version the `hello` frame states, `daemon_update.rs` the daemon's own update status
   (`DaemonUpdateStatus`) and its channel, `host.rs` `HostInfo`, the snapshot's `host` (os, path style, file links,
-  whether the host can be held awake, and how the host names its Trash and settings app, built from
+  whether the host can be held awake, `export_projects`, the capability that `export_configuration` reads `projects`, and how the host names its Trash and settings app, built from
   `platform::HostFacts`, and `application`, whether the daemon is a desktop application's own, which the snapshot fills
   from `AppState::follows_application`), `bindings/` the test that renders the types (and the generation) into
   `packages/ui/src/protocol.generated.ts` (`mod.rs`), opening the string enums of every type the daemon sends as

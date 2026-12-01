@@ -1,4 +1,5 @@
 import React, { useId, useState } from "react";
+import { useShallow } from "zustand/react/shallow";
 
 import { appConfig } from "../appConfig";
 import { ChoiceWarning } from "../components/alerts/ChoiceWarning";
@@ -14,11 +15,14 @@ import { useOctoboardTheme } from "../preferences/theme";
 import type { Console, ExportedConsoles, SettingsSection } from "../protocol";
 import type { PlainMessageKey } from "../i18n/catalog";
 import { shortcutOverrides } from "../shortcuts/store";
-import { useDaemon } from "../store";
+import { offersExportProjects, useDaemon, useDaemonStore } from "../store";
+import { compareProjectNames } from "../sessions/order";
+import { NO_FILTER, type ProjectFilter } from "../sidebar/ProjectFilter";
 import { clientSettingsPlatform, heldClientSettings } from "./clientSettings";
 import { SECTION_LABEL, SETTINGS_SECTIONS } from "./settingsSections";
+import { ExportProjectPicker } from "./ExportProjectPicker";
 import { fileFailure } from "./failureText";
-import { Radio, RadioGroup } from "../primitives";
+import { Radio, RadioGroup, RadioNested } from "../primitives";
 
 /** The name the save dialog offers: the application's, and for one console that console's, with
  * what a file name cannot hold taken out. */
@@ -40,7 +44,8 @@ const SECTION_NOTE: Record<SettingsSection, PlainMessageKey> = {
 
 /**
  * Exports configuration to a file the user picks the place of. Its regions are chosen independently: the consoles and
- * projects (the console in hand, `console`, absent when there is none; every console; or none), under a Settings group
+ * projects (the console in hand, `console`, absent when there is none, with the projects of it chosen under it; every
+ * console; or none), under a Settings group
  * the settings of each Settings section that carries something, and, under an Agent accounts group of their own, the
  * agent accounts with their agent account settings, a set of records the import reviews one by one rather than
  * settings; none of the sections or the accounts by default. Full project paths of the daemon's host are left out
@@ -81,6 +86,21 @@ export function ExportConfigurationDialog({
     cleanup: false,
   });
   const [includePaths, setIncludePaths] = useState(false);
+  // The projects left out rather than the ones chosen, so one added while the dialog is open is chosen too.
+  const [excludedProjects, setExcludedProjects] = useState<Set<string>>(() => new Set());
+  const [projectFilter, setProjectFilter] = useState<ProjectFilter>(NO_FILTER);
+  // A daemon released before the choice of projects exports every one whatever the request lists, so there the
+  // choice is not offered and no list is sent.
+  const projectsOffered = useDaemonStore(offersExportProjects);
+  const inHandProjects = useDaemonStore(
+    useShallow((s) =>
+      inHand
+        ? [...s.projects.values()]
+          .filter((p) => p.console_id === inHand.id)
+          .sort((a, b) => compareProjectNames(a, b) || a.id.localeCompare(b.id))
+        : [],
+    ),
+  );
   const warningId = useId();
   const exported = consoles === "one" ? inHand : undefined;
   const sections = SETTINGS_SECTIONS.filter((section) => included[section]);
@@ -101,6 +121,7 @@ export function ExportConfigurationDialog({
         type: "export_configuration",
         console: exported?.id,
         consoles,
+        ...(exported && projectsOffered && { projects: inHandProjects.filter((p) => !excludedProjects.has(p.id)).map((p) => p.id) }),
         settings_sections: sections,
         include_accounts: includeAccounts,
         ...(pathsApply && { include_paths: pathsIncluded }),
@@ -147,6 +168,18 @@ export function ExportConfigurationDialog({
           <Radio value="one">
             <Message id="configuration.export.scope.console" params={{ name: <InlineReference dir="auto" wrap>{inHand.name}</InlineReference> }} />
           </Radio>
+        )}
+        {/* Under the option it narrows, the frame set in so the text inside it lines up with the option's label. */}
+        {exported && projectsOffered && inHandProjects.length > 0 && (
+          <RadioNested className="mt-2 ps-3">
+            <ExportProjectPicker
+              projects={inHandProjects}
+              excluded={excludedProjects}
+              onExcludedChange={setExcludedProjects}
+              filter={projectFilter}
+              onFilterChange={setProjectFilter}
+            />
+          </RadioNested>
         )}
         <Radio value="all">{t("configuration.export.scope.all")}</Radio>
         <Radio value="none">{t("configuration.export.scope.none")}</Radio>

@@ -33,7 +33,7 @@ const OTHER_SHARING: ShellSystemChange = { kind: "account_sharing", account: "ac
 /** This computer's daemon not answering, as the shell reports it. */
 const DAEMON_DOWN: ShellSystemChangesFailure = { kind: "daemon", detail: "The connection to the daemon was closed." };
 /** The daemon's host as its snapshot says it, but for whether the daemon is a desktop application's own. */
-const DAEMON_HOST = { os: "macos", path_style: "unix", file_links: true, trash: "trash", settings: "system_settings", keep_awake: false } as const;
+const DAEMON_HOST = { os: "macos", path_style: "unix", file_links: true, trash: "trash", settings: "system_settings", keep_awake: false, export_projects: true } as const;
 
 /** The shell's capability, listing `changes` (and `listFailed` as the parts that cannot tell) until cleared and then
  * what `results` left; `failed` are the parts it answers as failed whole. `add` lists one more, and `set` replaces
@@ -645,7 +645,7 @@ it("in a browser, shows nothing until the daemon has said what host it is on", a
   const { container, daemon } = mount({ connected: false });
   await settle();
   expect(container.textContent).toBe("");
-  await act(async () => daemon.store.setState({ host: { ...DAEMON_HOST, application: false } }));
+  await act(async () => daemon.store.setState({ host: { ...DAEMON_HOST, application: false, export_projects: true } }));
   expect(container.textContent).toContain("Clean up before uninstalling");
 });
 

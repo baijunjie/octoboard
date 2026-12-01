@@ -44,7 +44,8 @@ pub enum HostSettingsName {
 }
 
 /// The daemon host's own facts, which a client takes from the host and never from its own
-/// platform, since the two may be different machines.
+/// platform, since the two may be different machines, and what a client gates on
+/// (`export_projects`).
 #[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct HostInfo {
@@ -68,6 +69,10 @@ pub struct HostInfo {
     /// clean-up before that) is done in that application. False for a daemon that runs on its own
     /// (the server form). A fact of the daemon on its host, which the snapshot fills in.
     pub application: bool,
+    /// Whether `export_configuration` reads `projects`: always true for this daemon. Absent from
+    /// a daemon that predates it, which exports every project of the console asked for whatever
+    /// the request lists, so a client offers the choice of projects only where this is true.
+    pub export_projects: bool,
 }
 
 impl HostInfo {
@@ -95,6 +100,7 @@ impl HostInfo {
             },
             keep_awake: facts.keep_awake,
             application,
+            export_projects: true,
         }
     }
 }
@@ -127,6 +133,7 @@ mod tests {
                 "settings": "settings",
                 "keep_awake": false,
                 "application": false,
+                "export_projects": true,
             })
         );
         let linux = serde_json::to_value(HostInfo::of(

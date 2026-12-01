@@ -7447,6 +7447,10 @@
         "application": {
           "type": "boolean",
           "description": "Whether the daemon is a desktop application's own: one started it and it follows that\napplication, so that what is done to the installation on this host (uninstalling it, the\nclean-up before that) is done in that application. False for a daemon that runs on its own\n(the server form). A fact of the daemon on its host, which the snapshot fills in."
+        },
+        "export_projects": {
+          "type": "boolean",
+          "description": "Whether `export_configuration` reads `projects`: always true for this daemon. Absent from\na daemon that predates it, which exports every project of the console asked for whatever\nthe request lists, so a client offers the choice of projects only where this is true."
         }
       },
       "required": [
@@ -7456,9 +7460,10 @@
         "trash",
         "settings",
         "keep_awake",
-        "application"
+        "application",
+        "export_projects"
       ],
-      "description": "The daemon host's own facts, which a client takes from the host and never from its own\nplatform, since the two may be different machines."
+      "description": "The daemon host's own facts, which a client takes from the host and never from its own\nplatform, since the two may be different machines, and what a client gates on\n(`export_projects`)."
     },
     "HostKind": {
       "type": "string",

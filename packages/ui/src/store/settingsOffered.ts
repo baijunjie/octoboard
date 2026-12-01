@@ -33,3 +33,10 @@ export function offersScriptStep(state: Pick<State, "unsentSettings">): boolean 
 export function offersCatchUp(state: Pick<State, "unsentSettings">): boolean {
   return offersSetting(state, "notify_scheduled_task_condition_not_met");
 }
+
+/** Whether the daemon exports only the projects a one-console export lists (`export_configuration`'s `projects`), which
+ * it says by sending `host.export_projects` as true. A daemon released before it does not send it, and exports every
+ * project of the console whatever the request lists, so the choice of projects is not offered there. */
+export function offersExportProjects(state: Pick<State, "host">): boolean {
+  return state.host?.export_projects === true;
+}

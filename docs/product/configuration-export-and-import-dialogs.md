@@ -47,9 +47,11 @@ sentence.
 **Exporting** opens a dialog that chooses each region of the document on its own (see "Scope" in
 `docs/product/configuration-export-and-import.md`):
 
-- **Consoles and projects**, a choice of three, each a label with nothing under it: **Console** *name* **and its
+- **Consoles and projects**, a choice of three, each a label with no note under it: **Console** *name* **and its
   projects** — the console the sidebar shows, offered only while there is one —, **All consoles and their projects**,
-  and **Do not export consoles**. The first is chosen when it is offered, and All consoles otherwise.
+  and **Do not export consoles**. The first is chosen when it is offered, and All consoles otherwise. While the first
+  is chosen and its console has projects, the choice of its projects stands directly under it (see "Choosing the
+  console's projects" below).
 - **Include full project paths**, a checkbox, unchecked by default (see "Project paths" in
   `docs/product/configuration-export-and-import.md`). It is about project paths alone — the accounts' directories are
   written whatever it says — so it is not shown while Do not export consoles is chosen, and its note follows its own
@@ -80,7 +82,7 @@ sentence.
 Every checkbox of the two groups starts unchecked, and no note changes with the other choices.
 
 **Export** is unavailable while nothing is chosen — Do not export consoles with no checkbox checked — and nothing says
-why, since the boxes that left it so are in view. It asks the daemon for the document with the sections checked, adds
+why, since the boxes that left it so are in view; a console with none of its projects checked still counts as chosen. It asks the daemon for the document with the sections checked, adds
 the settings this client holds of those sections to it — for General its sorting, whether the message composer shows
 and its send key and, in the desktop application, keeping running in the background and showing the menu bar icon; for Appearance its theme, Markdown style, conversation
 view font size and scroll speed; for Keyboard shortcuts its changed shortcuts (see "The settings a client holds" in
@@ -91,6 +93,33 @@ downloaded and names no file. The save dialog is part of the export's request, s
 dialog is busy and cannot be left (see "A dialog cannot be left while its request runs" in `docs/product/dialogs.md`).
 Dismissing the desktop app's save dialog saves nothing and leaves the export dialog open; a file that could not be
 written is told as above.
+
+### Choosing the console's projects
+
+While **Console** *name* **and its projects** is chosen and that console has projects, a flat card stands directly
+under that option, inside the choice, set in so that its text lines up with the option's label. Choosing another option
+hides it; choosing the console again shows it as it was left.
+
+- Its filled header band is headed by the count, *count* **of** *total* **selected**, then shows the filter in force,
+  then a **Select all** or **Deselect all** button and the project filter button. The filter button, the filter it sets
+  (a keyword the name must contain, ignoring case; tags a project must all carry) and the strip showing the filter in
+  force are the sidebar's, as "Filtering the project list" in `docs/product/sidebar.md` describes them, but the filter is
+  the dialog's own: it starts empty each time the dialog opens, and neither reads nor changes the sidebar's.
+- Under the band is a checkbox for each of the console's projects, ordered by name as the project lists order names
+  (natural order, ignoring case and accents). Past about 240px the list scrolls inside the card, so the options after
+  it stay near.
+- Every project is checked when the dialog opens, and so is one added to the console while it is open.
+- The filter only narrows what is shown: a project it hides keeps its checked or unchecked state, and is exported if
+  checked. The count covers every project of the console, shown or not.
+- Select all and Deselect all act only on the projects shown: the button reads Deselect all while every shown project
+  is checked, and Select all otherwise. With a filter that matches nothing it is not there, and in place of the list a
+  compact empty panel says that no projects match, which is also announced to assistive technology.
+- Arrow keys pressed inside the card act on the card's own controls and do not move the Consoles and projects choice.
+
+The export then holds only the checked projects of the console; with none checked it still holds the console, with no
+projects (see "Scope" in `docs/product/configuration-export-and-import.md`). The choice is offered only by a daemon that
+says it reads it. Connected to a daemon of the same generation that predates it, such as a remote device not yet
+updated, the dialog shows no card and the export holds every project of the console.
 
 ## Choosing the file to import
 

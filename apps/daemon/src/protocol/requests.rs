@@ -317,6 +317,9 @@ pub enum RequestBody {
     /// nothing is refused with `export_empty`, `consoles: "one"` without a `console` with
     /// `field_required`, and a console that does not exist with `unknown_console`. `console` is
     /// read only for `one`. Reads what is stored; touches no session, runs no `git`.
+    /// `projects`, read only for `one`, lists the ids of the console's projects to export; absent
+    /// is every one of them, empty is none, and an id that is not a project of that console is
+    /// refused with `unknown_project`.
     /// `include_paths` says whether each project's absolute directory path is written; absent is
     /// true. False writes only the directory's name, and a remote that cannot be cloned from (a
     /// local path) is left out, so the file reveals no project path of this machine. An account
@@ -328,6 +331,9 @@ pub enum RequestBody {
         #[serde(default)]
         #[cfg_attr(test, ts(optional))]
         consoles: Option<ExportedConsoles>,
+        #[serde(default)]
+        #[cfg_attr(test, ts(optional))]
+        projects: Option<Vec<String>>,
         #[serde(default)]
         #[cfg_attr(test, ts(optional))]
         settings_sections: Option<Vec<SettingsSection>>,

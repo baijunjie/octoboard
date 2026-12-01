@@ -3,7 +3,6 @@ import React, { useRef } from "react";
 import { useShallow } from "zustand/react/shallow";
 
 import { noAgentState } from "../agents/agents";
-import { tagVocabulary } from "../components/form/tagVocabulary";
 import { ActionMenu } from "../components/menus/ActionMenu";
 import { EmptyPanel } from "../components/panel/EmptyPanel";
 import { PANE_HEADER_FRAME_CLASS } from "../components/panel/paneHeaderFrame";
@@ -19,14 +18,13 @@ import { INACTIVE_VEIL_CLASS } from "../components/status/inactiveVeil";
 import { useListMotion } from "../components/motion/useListMotion";
 import type { Console, Project } from "../protocol";
 import { INACTIVE_PROJECT_RANK, liveSessions, type ProjectStanding, projectRank, projectRecency, sortProjectsByStanding } from "../sessions/order";
-import { effectiveTags, matchesFilter } from "../sessions/projectFiltering";
 import { indexSessions, sessionsOf } from "../sessions/sessionIndex";
 import { listedAmongConsoleSessions } from "../sessions/sessionKind";
 import { sessionOrderPreference, useArchivedOwnerSessions, useDaemonStore, useDaemonStoreEqual, useProviders, useSessionProjectId } from "../store";
 import { consoleMenu } from "./menus";
 import { liveAnnouncerProps } from "../primitives";
 import { NewSessionButton } from "./NewSessionButton";
-import { type FilterUpdate, isFiltering, type ProjectFilter, ProjectFilterButton, ProjectFilterSummary } from "./ProjectFilter";
+import { applyProjectFilter, type FilterUpdate, isFiltering, type ProjectFilter, ProjectFilterButton, ProjectFilterSummary } from "./ProjectFilter";
 import type { ProjectFoldControl } from "./projectFold";
 import { ProjectNode } from "./ProjectNode";
 import { SessionRow } from "./SessionRow";
@@ -102,17 +100,9 @@ export function ConsoleBody({
   // between two sessions renders those projects alone.
   const selectedProjectId = useSessionProjectId(selectedSessionId);
   const foldButton = useRef<HTMLSpanElement>(null);
-  // The tags to pick from are the ones the console's projects carry now; a picked tag none of them
-  // carries any more is dropped here, so it neither filters nor shows, yet it stays in the stored
-  // selection, which every change to the filter is applied to.
-  const vocabulary = tagVocabulary(projects.map((p) => p.tags));
-  const filter = { keyword: stored.keyword, tags: effectiveTags(stored.tags, vocabulary) };
+  const { vocabulary, filter, shown } = applyProjectFilter(projects, stored);
   const standingOf = new Map(projects.map((p, i) => [p.id, standings[i]]));
-  const ordered = sortProjectsByStanding(
-    projects.filter((p) => matchesFilter(p, filter.keyword, filter.tags)),
-    standingOf,
-    order,
-  );
+  const ordered = sortProjectsByStanding(shown, standingOf, order);
   const foldIds = ordered
     .filter((p) => foldControl === "collapse" || standingOf.get(p.id)!.rank !== INACTIVE_PROJECT_RANK)
     .map((p) => p.id);
