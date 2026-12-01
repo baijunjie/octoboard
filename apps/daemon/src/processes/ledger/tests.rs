@@ -17,6 +17,8 @@ use super::stop::{self, follow_ups};
 use super::table::{self, Identity, Proc, Table};
 use super::trees::TreesStopped;
 #[cfg(unix)]
+use super::ServiceTasks;
+#[cfg(unix)]
 use super::SETTLED_OVERRIDE;
 use super::{boot_id, persist, ProcessLedger, BOOT_ID_OVERRIDE, TAG_VARIABLE};
 use crate::platform::proc::{ContainerId, ProcessId};
@@ -3490,26 +3492,29 @@ fn marked(tasks: &[(&str, &str)]) -> Vec<(String, String)> {
         .collect()
 }
 
-/// Waits up to [`PATIENCE`] for the tasks of `launch` found listening to be `expected`.
+/// Waits up to [`PATIENCE`] for the tasks of `launch` found listening to be `expected`, and gives
+/// back what it found, with each task's ports.
 #[cfg(unix)]
 fn listening_becomes(
     ledger: &ProcessLedger,
     launch: &str,
     tasks: &[(String, String)],
     expected: &[&str],
-) {
+) -> ServiceTasks {
     let expected: HashSet<String> = expected.iter().map(|id| (*id).to_string()).collect();
     let deadline = Instant::now() + PATIENCE;
     loop {
         let found = ledger
             .tasks_listening(&[(launch.to_string(), tasks.to_vec())])
             .remove(launch);
-        if found.as_ref() == Some(&expected) {
-            return;
+        if let Some(found) = found {
+            if found.keys().cloned().collect::<HashSet<_>>() == expected {
+                return found;
+            }
         }
         assert!(
             Instant::now() < deadline,
-            "the tasks found listening stayed {found:?}, not {expected:?}"
+            "the tasks found listening never became {expected:?}"
         );
         std::thread::sleep(Duration::from_millis(20));
     }
@@ -3547,7 +3552,15 @@ fn a_task_whose_program_listens_is_found_by_its_marker_and_not_once_it_stops() {
     ]);
 
     // Both programs run, only the first listens, and nothing carries the third's marker.
-    listening_becomes(ledger, &agent.launch_id, &tasks, &["serve"]);
+    let found = listening_becomes(ledger, &agent.launch_id, &tasks, &["serve"]);
+    assert!(
+        !found["serve"].ports.is_empty(),
+        "a task found listening comes with the port it holds"
+    );
+    assert!(
+        !found["serve"].processes.is_empty(),
+        "and the processes it is made of"
+    );
 
     // The listener ends: the task goes back to not listening.
     // SAFETY: signals a process of this test's own fixture.
@@ -3577,7 +3590,7 @@ fn what_cannot_be_told_of_the_tasks_listening_is_left_out() {
     assert!(ask(&agent.launch_id).is_empty());
     assert_eq!(
         ask(&agent.launch_id).get(&agent.launch_id),
-        Some(&HashSet::new()),
+        Some(&ServiceTasks::new()),
         "the next read of the table answers"
     );
 }
@@ -3622,13 +3635,16 @@ fn launches_asked_together_are_answered_each_for_its_own_agent_from_one_read() {
     let deadline = Instant::now() + PATIENCE;
     let answer = loop {
         let answer = ask();
-        if answer.get(&first.launch_id) == Some(&HashSet::from(["serve".to_string()])) {
+        if answer
+            .get(&first.launch_id)
+            .is_some_and(|tasks| tasks.keys().eq(["serve"]))
+        {
             break answer;
         }
         assert!(Instant::now() < deadline, "never answered: {answer:?}");
         std::thread::sleep(Duration::from_millis(20));
     };
-    assert_eq!(answer.get(&second.launch_id), Some(&HashSet::new()));
+    assert_eq!(answer.get(&second.launch_id), Some(&ServiceTasks::new()));
 
     ledger
         .failing_reads

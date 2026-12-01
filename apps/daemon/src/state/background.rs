@@ -8,7 +8,7 @@ use std::time::Duration;
 use super::background_store::{Current, SavedWork};
 use super::AppState;
 use crate::hooks::BackgroundTasksChange;
-use crate::processes::ledger::SCAN_INTERVAL;
+use crate::processes::ledger::{ServiceShape, ServiceTasks, SCAN_INTERVAL};
 use crate::protocol::{AgentId, BackgroundTask, SessionStatus};
 
 /// How long a subagent's stop that leaves no background work stands before the list is emptied.
@@ -16,9 +16,12 @@ use crate::protocol::{AgentId, BackgroundTask, SessionStatus};
 /// must not publish empty in between.
 pub(crate) const EMPTY_TASKS_DELAY: Duration = Duration::from_secs(2);
 
-/// How many looks in a row (one every [`SCAN_INTERVAL`], so about 6 s) must find a task's processes
-/// listening before it stands. A script someone awaits, a test suite say, may open a port briefly;
-/// a service keeps it. A task goes back at the first look that finds no listener.
+/// How many looks in a row (one every [`SCAN_INTERVAL`], so about 6 s) must find a task running a
+/// service ([`crate::processes::ledger::ProcessLedger::tasks_listening`]) in the same shape, the
+/// same ports held by the same processes, before it stands. A script someone awaits, a test suite
+/// say, opens ports and starts and ends processes as it goes; an idle service keeps its own. A task
+/// goes back at the first look that does not find it running a service in the shape it stood
+/// with.
 const STANDING_AFTER_LOOKS: u32 = 4;
 
 /// What marks a task's processes among its agent's children, as the agent's provider says
@@ -45,9 +48,9 @@ pub(super) struct BackgroundWork {
     /// Set while the work was loaded at start and its session's process has not been found yet;
     /// the work is hidden until then, see [`AppState::restore_background_work`].
     loaded: Option<Loaded>,
-    /// How many looks in a row found each task's processes listening, by task id
-    /// ([`STANDING_AFTER_LOOKS`]).
-    listening_looks: HashMap<String, u32>,
+    /// How many looks in a row found each task running a service in the same shape, with that
+    /// shape, by task id ([`STANDING_AFTER_LOOKS`]).
+    listening_looks: HashMap<String, (u32, ServiceShape)>,
 }
 
 /// How the work loaded at start stands, until its session's process is found.
@@ -156,26 +159,32 @@ impl BackgroundWork {
         }
     }
 
-    /// Counts a look at each of the tasks `looked_at`: one in `listening` adds to the looks in a
-    /// row that found it so, and stands once there are [`STANDING_AFTER_LOOKS`]; one that is not
-    /// starts again and does not stand. Whether any task changed.
-    fn settle_standing(&mut self, looked_at: &[String], listening: &HashSet<String>) -> bool {
+    /// Counts a look at each of the tasks `looked_at`: one in `listening` in the shape the previous
+    /// look found adds to the looks in a row that found it so, and stands once there are
+    /// [`STANDING_AFTER_LOOKS`]; one in another shape counts from one again, and one not in
+    /// `listening` from none, neither standing. Whether any task changed.
+    fn settle_standing(&mut self, looked_at: &[String], listening: &ServiceTasks) -> bool {
         let mut changed = false;
         for task in self
             .tasks
             .iter_mut()
             .filter(|task| looked_at.contains(&task.id))
         {
-            let looks = self.listening_looks.entry(task.id.clone()).or_default();
-            *looks = if listening.contains(&task.id) {
-                looks.saturating_add(1)
-            } else {
-                0
+            let entry = self.listening_looks.entry(task.id.clone());
+            let (looks, shape) = entry.or_default();
+            let found = listening.get(&task.id);
+            // No look since the count began (a restart lost it) has nothing to tell the shape by.
+            let same_shape = *looks == 0 || found == Some(&*shape);
+            *looks = match found {
+                Some(_) if same_shape => looks.saturating_add(1),
+                Some(_) => 1,
+                None => 0,
             };
+            *shape = found.cloned().unwrap_or_default();
             // Only the rise waits for the looks: a task already standing, restored after a restart
-            // that lost the count, stays while it is found listening.
+            // that lost the count, stays while it is found running a service in the same shape.
             let standing =
-                *looks >= STANDING_AFTER_LOOKS || (task.standing && listening.contains(&task.id));
+                *looks >= STANDING_AFTER_LOOKS || (task.standing && found.is_some() && same_shape);
             changed |= task.standing != standing;
             task.standing = standing;
         }
@@ -343,8 +352,9 @@ impl AppState {
             .collect()
     }
 
-    /// Looks for a listening port among the processes of every candidate's tasks, from one read
-    /// of the process table and of the sockets, counts the look for each task
+    /// Looks at which of every candidate's tasks run a service, and in which shape
+    /// ([`crate::processes::ledger::ProcessLedger::tasks_listening`]), from one read of the process
+    /// table and of the sockets, counts the look for each task
     /// ([`BackgroundWork::settle_standing`]), and publishes each session whose list changed. A
     /// session whose processes cannot be told is left as it was. **Blocks** on the process table
     /// and the file.
@@ -363,10 +373,10 @@ impl AppState {
         }
     }
 
-    /// Counts a look at the tasks of `id` among `looked_at`, those in `listening` found listening
-    /// ([`BackgroundWork::settle_standing`]), and saves and publishes the list if that changed it.
-    /// **Blocks** on the file.
-    fn set_listening(&self, id: &str, looked_at: &[String], listening: &HashSet<String>) {
+    /// Counts a look at the tasks of `id` among `looked_at`, those in `listening` found running a
+    /// service in the shape given ([`BackgroundWork::settle_standing`]), and saves and publishes
+    /// the list if that changed it. **Blocks** on the file.
+    fn set_listening(&self, id: &str, looked_at: &[String], listening: &ServiceTasks) {
         let changed = self
             .background_tasks
             .lock()
@@ -380,11 +390,12 @@ impl AppState {
     }
 
     /// Starts the task that looks, every [`SCAN_INTERVAL`], at the tasks of the sessions that have
-    /// one with a command, for a port its processes listen on: such a task is a service nobody
-    /// waits on, and stands (`BackgroundTask::standing`) once [`STANDING_AFTER_LOOKS`] looks in a
-    /// row have found it listening. Nothing is read while no session has such a task. It holds the
-    /// state weakly, so a test or a shutdown can release it. `marker_of` says what marks a task's
-    /// processes, from the task's agent.
+    /// one with a command, for one that runs a service
+    /// ([`crate::processes::ledger::ProcessLedger::tasks_listening`]): such a task is a service
+    /// nobody waits on, and stands (`BackgroundTask::standing`) once [`STANDING_AFTER_LOOKS`] looks
+    /// in a row have found it running one in the same shape. Nothing is read while no session has
+    /// such a task. It holds the state weakly, so a test or a shutdown can release it. `marker_of`
+    /// says what marks a task's processes, from the task's agent.
     pub fn spawn_service_check(self: &Arc<Self>, marker_of: TaskMarker) {
         let state: Weak<Self> = Arc::downgrade(self);
         tokio::spawn(async move {
@@ -830,14 +841,35 @@ mod tests {
         tasks.iter().map(|id| id.to_string()).collect()
     }
 
-    fn set_of(ids: &[&str]) -> HashSet<String> {
-        ids.iter().map(|id| id.to_string()).collect()
+    /// A service's shape: the `ports` it holds and its `processes` by pid and start time.
+    fn shape(ports: &[u16], processes: &[(u32, u64)]) -> ServiceShape {
+        ServiceShape {
+            ports: ports.iter().copied().collect(),
+            processes: processes.iter().copied().collect(),
+        }
     }
 
-    /// `looks` looks at the tasks `looked_at` of session `id`, each finding `listening` listening.
+    /// What a look finds when each of the tasks `ids` runs a service in `shape`.
+    fn service_in(ids: &[&str], shape: &ServiceShape) -> ServiceTasks {
+        ids.iter()
+            .map(|id| (id.to_string(), shape.clone()))
+            .collect()
+    }
+
+    /// What a look finds when the tasks `ids` each run a service on `ports`, made of the one
+    /// process the tests that do not vary the processes give it.
+    fn service(ids: &[&str], ports: &[u16]) -> ServiceTasks {
+        service_in(ids, &shape(ports, &[(10, 1)]))
+    }
+
+    /// The ports a service holds in the tests that do not vary them.
+    const PORT: u16 = 8080;
+
+    /// `looks` looks at the tasks `looked_at` of session `id`, each finding the tasks `listening`
+    /// running a service on [`PORT`].
     fn look(state: &AppState, id: &str, looked_at: &[&str], listening: &[&str], looks: u32) {
         for _ in 0..looks {
-            state.set_listening(id, &ids_of(looked_at), &set_of(listening));
+            state.set_listening(id, &ids_of(looked_at), &service(listening, &[PORT]));
         }
     }
 
@@ -863,26 +895,26 @@ mod tests {
             work.tasks.iter().map(|task| task.standing).collect()
         };
         for _ in 1..STANDING_AFTER_LOOKS {
-            assert!(!work.settle_standing(&looked_at, &set_of(&["server"])));
+            assert!(!work.settle_standing(&looked_at, &service(&["server"], &[PORT])));
         }
         assert_eq!(standing(&work), [false, false, true]);
-        assert!(work.settle_standing(&looked_at, &set_of(&["server"])));
+        assert!(work.settle_standing(&looked_at, &service(&["server"], &[PORT])));
         assert_eq!(standing(&work), [true, false, true]);
         // The same answer changes nothing.
-        assert!(!work.settle_standing(&looked_at, &set_of(&["server"])));
+        assert!(!work.settle_standing(&looked_at, &service(&["server"], &[PORT])));
         // The first look with no listener takes it off, and it counts from the start again.
-        assert!(work.settle_standing(&looked_at, &set_of(&[])));
+        assert!(work.settle_standing(&looked_at, &service(&[], &[])));
         assert_eq!(standing(&work), [false, false, true]);
         for _ in 1..STANDING_AFTER_LOOKS {
-            assert!(!work.settle_standing(&looked_at, &set_of(&["server"])));
+            assert!(!work.settle_standing(&looked_at, &service(&["server"], &[PORT])));
         }
         assert_eq!(standing(&work), [false, false, true]);
     }
 
     /// A task restored as standing, whose count of looks a restart lost, stays standing at the
-    /// first look that finds it listening, and goes back at the first that does not.
+    /// first look that finds it running a service, and goes back at the first that does not.
     #[test]
-    fn a_restored_standing_task_stays_while_it_is_found_listening() {
+    fn a_restored_standing_task_stays_while_it_is_found_running_a_service() {
         let mut work = BackgroundWork::default();
         let now = tokio::time::Instant::now();
         let mut server = commanded("server", "serve");
@@ -890,9 +922,9 @@ mod tests {
         work.apply(BackgroundTasksChange::Replace(vec![server]), now, 1);
         // Replace carries the standing a list gives it; the count of looks is none.
         assert!(work.listening_looks.is_empty());
-        assert!(!work.settle_standing(&ids_of(&["server"]), &set_of(&["server"])));
+        assert!(!work.settle_standing(&ids_of(&["server"]), &service(&["server"], &[PORT])));
         assert!(work.tasks[0].standing);
-        assert!(work.settle_standing(&ids_of(&["server"]), &set_of(&[])));
+        assert!(work.settle_standing(&ids_of(&["server"]), &service(&[], &[])));
         assert!(!work.tasks[0].standing);
     }
 
@@ -910,11 +942,138 @@ mod tests {
         let looked_at = ids_of(&["suite"]);
         for _ in 0..3 {
             for _ in 1..STANDING_AFTER_LOOKS {
-                work.settle_standing(&looked_at, &set_of(&["suite"]));
+                work.settle_standing(&looked_at, &service(&["suite"], &[PORT]));
             }
-            work.settle_standing(&looked_at, &set_of(&[]));
+            work.settle_standing(&looked_at, &service(&[], &[]));
         }
         assert!(!work.tasks[0].standing);
+    }
+
+    /// A work holding only `task`.
+    fn work_with(task: BackgroundTask) -> BackgroundWork {
+        let mut work = BackgroundWork::default();
+        work.apply(
+            BackgroundTasksChange::Replace(vec![task]),
+            tokio::time::Instant::now(),
+            1,
+        );
+        work
+    }
+
+    /// A long test run opens and closes ports as it goes, so the ports it holds are never the
+    /// same for [`STANDING_AFTER_LOOKS`] looks in a row, however long it runs: it never stands. A
+    /// look on other ports, a port more included, counts from one again, not from none.
+    #[test]
+    fn a_task_whose_ports_keep_changing_never_stands() {
+        let mut work = work_with(commanded("suite", "run tests"));
+        let looked_at = ids_of(&["suite"]);
+        for round in 0..3 * STANDING_AFTER_LOOKS as u16 {
+            work.settle_standing(&looked_at, &service(&["suite"], &[9000 + round]));
+            assert!(!work.tasks[0].standing, "round {round}");
+        }
+        // The same ports for one look fewer than it takes, then a port more.
+        for _ in 1..STANDING_AFTER_LOOKS {
+            work.settle_standing(&looked_at, &service(&["suite"], &[80]));
+        }
+        work.settle_standing(&looked_at, &service(&["suite"], &[80, 81]));
+        assert!(!work.tasks[0].standing);
+        // That look began a count of its own: it stands after as many more as the rest take.
+        for _ in 2..STANDING_AFTER_LOOKS {
+            work.settle_standing(&looked_at, &service(&["suite"], &[80, 81]));
+            assert!(!work.tasks[0].standing);
+        }
+        assert!(work.settle_standing(&looked_at, &service(&["suite"], &[80, 81])));
+        assert!(work.tasks[0].standing);
+    }
+
+    /// A long test run whose servers stay open still starts and ends processes as it goes (the
+    /// listener that keeps spawning short-lived children): with the same ports and a different set
+    /// of processes at every look, it never stands. A process that ended and one that started in
+    /// its place with the same pid count as a different one.
+    #[test]
+    fn a_task_whose_processes_keep_changing_never_stands() {
+        let mut work = work_with(commanded("suite", "run tests"));
+        let looked_at = ids_of(&["suite"]);
+        for round in 0..3 * STANDING_AFTER_LOOKS {
+            let child = (20 + round, 100 + u64::from(round));
+            let found = service_in(&["suite"], &shape(&[PORT], &[(10, 1), child]));
+            work.settle_standing(&looked_at, &found);
+            assert!(!work.tasks[0].standing, "round {round}");
+        }
+        // The same pid again, started later: not the process the look before saw.
+        let mut at = 1;
+        for _ in 0..STANDING_AFTER_LOOKS {
+            at += 1;
+            work.settle_standing(
+                &looked_at,
+                &service_in(&["suite"], &shape(&[PORT], &[(10, at)])),
+            );
+            assert!(!work.tasks[0].standing);
+        }
+    }
+
+    /// A standing task found in another shape, on other ports or made of other processes, goes
+    /// back at once, not at some later look, and stands again after the same number of looks in a
+    /// row in its new shape as any other.
+    #[test]
+    fn a_standing_task_whose_shape_changes_goes_back_at_once() {
+        let steady = shape(&[3000], &[(10, 1)]);
+        let changes = [
+            shape(&[3001], &[(10, 1)]),
+            shape(&[3000, 3001], &[(10, 1)]),
+            shape(&[3000], &[(10, 1), (11, 2)]),
+            shape(&[3000], &[(10, 2)]),
+        ];
+        let looked_at = ids_of(&["server"]);
+        for changed in changes {
+            let mut work = work_with(commanded("server", "serve"));
+            for _ in 0..STANDING_AFTER_LOOKS {
+                work.settle_standing(&looked_at, &service_in(&["server"], &steady));
+            }
+            assert!(work.tasks[0].standing);
+
+            let found = service_in(&["server"], &changed);
+            assert!(work.settle_standing(&looked_at, &found), "{changed:?}");
+            assert!(!work.tasks[0].standing, "{changed:?}");
+            for _ in 2..STANDING_AFTER_LOOKS {
+                assert!(!work.settle_standing(&looked_at, &found));
+            }
+            assert!(work.settle_standing(&looked_at, &found));
+            assert!(work.tasks[0].standing);
+        }
+    }
+
+    /// A task restored as standing, whose count and shape a restart lost, stays standing at the
+    /// first look that finds it running a service, in whatever shape; from then on it follows the
+    /// rule of any other task, so a look in another shape takes it off.
+    #[test]
+    fn a_restored_standing_task_stays_at_its_first_look_and_then_follows_its_shape() {
+        let restored = || {
+            let mut server = commanded("server", "serve");
+            server.standing = true;
+            work_with(server)
+        };
+        let looked_at = ids_of(&["server"]);
+        let first = service_in(&["server"], &shape(&[3000], &[(10, 1)]));
+
+        let mut work = restored();
+        assert!(!work.settle_standing(&looked_at, &first));
+        assert!(work.tasks[0].standing, "its first look, in any shape");
+        // The same shape keeps it, through and beyond the looks a rise takes.
+        for _ in 0..2 * STANDING_AFTER_LOOKS {
+            assert!(!work.settle_standing(&looked_at, &first));
+            assert!(work.tasks[0].standing);
+        }
+
+        for other in [
+            shape(&[3001], &[(10, 1)]),
+            shape(&[3000], &[(10, 1), (11, 2)]),
+        ] {
+            let mut work = restored();
+            work.settle_standing(&looked_at, &first);
+            assert!(work.settle_standing(&looked_at, &service_in(&["server"], &other)));
+            assert!(!work.tasks[0].standing, "its second look found {other:?}");
+        }
     }
 
     /// The `Stop` that lists a service again says nothing of ports, so the task keeps standing
@@ -929,7 +1088,7 @@ mod tests {
             1,
         );
         for _ in 0..STANDING_AFTER_LOOKS {
-            work.settle_standing(&ids_of(&["server"]), &set_of(&["server"]));
+            work.settle_standing(&ids_of(&["server"]), &service(&["server"], &[PORT]));
         }
         let relisted = BackgroundTasksChange::Replace(vec![
             commanded("server", "serve"),

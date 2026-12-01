@@ -83,6 +83,7 @@ pub use carry::HeldForLaunch;
 pub use keepable::Unkeepable;
 #[cfg(test)]
 pub(crate) use keepable::AGENT_CONSOLE_OVERRIDE;
+pub use listening::{ServiceShape, ServiceTasks};
 pub use trees::{MoveRefused, TreesStopped};
 
 /// How often the table is read while there is anything to follow.

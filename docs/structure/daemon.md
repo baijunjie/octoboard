@@ -443,7 +443,7 @@ which the Linux release archive ships and the website's `install.sh` installs wi
 - `src/state/` — `AppState` (`mod.rs`) with one file per concern of live state (whether the daemon was started for a
   clean-up run and what such a run leaves out, `clean_up_run.rs`; the scheduled tasks whose scripts are executing now, `scripts_running.rs` (`ScriptsRunning`, in memory, the data behind `ScheduledTask::script_running`); running sessions, claims, status,
   titles, turns, the tool calls a turn's hooks reported open or waiting on the user (`tool_calls.rs`, which also lowers a session's hand once the prompt it waited on has left the screen: `AppState::interaction_left`), the background
-  work each session's agent said it left running (`background.rs`, which also looks at the tasks with a listening port every scan interval and marks them `standing`) with its copy in the data directory that survives a
+  work each session's agent said it left running (`background.rs`, which also looks every scan interval at the tasks that run only a service on a listening port and marks them `standing` once their shape has stayed the same over several looks) with its copy in the data directory that survives a
   daemon restart (`background_store.rs`, `paths::background_tasks_path`), sharing status, git
   status, requests, availability, hooks to the automatic account switch, whether the host is held awake
   (`keep_awake.rs`), the standing notices of each session's running launch (`standing_notices.rs`: `AppState::raise_standing_notice` and `withdraw_standing_notice`, held in memory while their condition holds, served on the session's record, dropped with the launch's process, restored from the terminal's meta by a daemon that adopts the launch), forgetting a record (which also drops the session's followed conversation), the adoption gate a holder's relayed requests wait on, the sessions claimed
@@ -773,7 +773,7 @@ and deadline in `adapter/copilot/models.rs`.
   dialogs are kept as `DialogPattern` and `DialogKind`), and read it through the session's provider.
 - `src/titles/` — the title a session shows, from the agent's records, the terminal title and the first prompt.
 - [`src/processes/ledger/`](../../apps/daemon/src/processes/ledger/README.md) — attributing, listing, stopping, keeping
-  and carrying over the processes an agent launch started, and telling which of an agent's background tasks listen on a port.
+  and carrying over the processes an agent launch started, and telling which of an agent's background tasks run only a service on a listening port.
 - `src/processes/` — the rest: `subprocess.rs` (running a spawned process within bounds, including `subprocess/tailed.rs`'s `run_tailed`, for a program of the user's whose output may be long and of which only the end of each stream is kept (`Tail`, `Tailed`, `TailedEnd`), a timeout or a cancel ending its whole process group, and `run_conversation_traced`, the one multi-step exchange with the process's stdin (`Conversation`, `Framing`, `Heard`), of which `run_exchange_traced` is the one-step wrapper; what a stop reaches, the signals
   and the pipe readers are `platform::proc`'s), `web_ports.rs` (which of a listed tree's listening ports serve web
   pages, by a bounded `HEAD /` probe on loopback with the answers cached per tree and port; `coordinator::processes`

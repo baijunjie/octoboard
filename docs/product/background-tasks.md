@@ -93,15 +93,25 @@ On either agent:
   is recognised from Claude Code's own list: a task of type `monitor` with no command, MCP server or tool. It stands from
   the turn end that lists it. A monitor the agent starts with a command is a wait it asked for, and does not stand
   from the start.
-- **A service**: a task with a `command` whose processes have been found listening on a TCP port by **4** looks in a
-  row, about **6 seconds**. The daemon looks every **2 seconds**, only while some session lists a task with a command:
-  at the agent's direct child processes whose command line carries the task's command (the shell Claude Code runs it
-  in) and at what descends from them, so a server that begins listening some time after its turn ended is found too. A
-  port held only briefly, by a script that is waited on, does not make the task stand. A service stops standing at the
-  first look that finds no listener, and the count starts again. A later list from the agent, which says nothing of
-  ports, leaves a task found standing standing. The list is saved with its standing across Octoboard's restart (see
-  "The list across restarts and the end of the process" above), and a task restored as standing stays standing while
-  the next daemon's looks still find it listening.
+- **A service**: a task with a `command` that **4** looks in a row, about **6 seconds**, have found running a service
+  in the same shape. The daemon looks every **2 seconds**, only while some session lists a task with a command: at the
+  agent's direct child processes whose command line carries the task's command (the shell Claude Code runs it in) and
+  at what descends from them, so a server that begins listening some time after its turn ended is found too.
+  - A look finds the task running a service only when some of its processes listen on a TCP port and every other
+    process of it is an ancestor of a listener (the shell, a script runner waiting on it) or a descendant of one (a
+    helper it started). Any other process is work still going on, and the task then runs no service: a test run whose
+    servers listen while its other steps go on does not stand, nor does a dev server with a process beside it that does
+    not listen (such as `concurrently "vite" "tsc -w"`).
+  - The shape is the listening ports held and the set of the task's processes. A process started or ended changes it,
+    and so does a process ID reused by a new process. A server whose processes keep starting or ending therefore never
+    stands.
+  - A look that finds the task in another shape counts it from one again, and a standing task stops standing at once. A
+    look that does not find it running a service stops it standing, and the count starts again from none.
+
+  A later list from the agent, which says nothing of ports, leaves a task found standing standing. The list is saved
+  with its standing across Octoboard's restart (see "The list across restarts and the end of the process" above): a task
+  restored as standing stays standing at the next daemon's first look if that look finds it running a service, and the
+  same-shape rule applies from the look after.
 
 Only Claude Code gives what this needs, the task's command and how its processes are found among the agent's. The tasks
 of every other agent never stand.
