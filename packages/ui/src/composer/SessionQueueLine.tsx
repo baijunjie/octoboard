@@ -48,6 +48,7 @@ export function SessionQueueLine({ session, held, deferred = false }: {
   const { style } = useHostPaths();
   const editing = useComposerDraft(store, session).editing;
   const [open, setOpen] = useState(false);
+  const queueRegion = useRef<HTMLDivElement>(null);
   // The frames being waited out before the editor takes focus, cancelled if the line goes first.
   const cancelFocus = useRef<(() => void) | undefined>(undefined);
   useEffect(() => () => cancelFocus.current?.(), []);
@@ -70,7 +71,7 @@ export function SessionQueueLine({ session, held, deferred = false }: {
   return (
     <>
       {announcer}
-      <div data-region="queue" {...held} className="contents">
+      <div ref={queueRegion} data-region="queue" {...held} className="flex w-full justify-center">
         <TerminalNoticeBar
           compact
           sentence={<FadeOverflow as="span" titleWhenClipped={t("queue.count", { count })} className="min-w-0 flex-1">{t("queue.count", { count })}</FadeOverflow>}
@@ -80,9 +81,10 @@ export function SessionQueueLine({ session, held, deferred = false }: {
                 {t("queue.view")}
               </Button>
               <PopoverContent
-                placement="bottom end"
+                anchor={queueRegion}
+                placement="bottom"
                 label={t("queue.label")}
-                className="control-fills w-[min(28rem,calc(100vw-1.5rem))]"
+                className="control-fills w-[min(40rem,calc(var(--trigger-width)-1.5rem))]"
                 dialogClassName="p-1"
                 {...owner}
               >
