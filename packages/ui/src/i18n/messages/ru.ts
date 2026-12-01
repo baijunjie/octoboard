@@ -2191,6 +2191,7 @@ export const ru: Translation<"one" | "few" | "many" | "other"> = {
   "configuration.export.scope.all": "Все консоли и их проекты",
   "configuration.export.scope.none": "Не экспортировать консоли",
   "configuration.export.projects": { "one": "Выбрано: {count} из {total}", "few": "Выбрано: {count} из {total}", "many": "Выбрано: {count} из {total}", "other": "Выбрано: {count} из {total}" },
+  "configuration.export.projects.fraction": "{count}/{total}",
   "configuration.export.projects.selectAll": "Выбрать все",
   "configuration.export.projects.deselectAll": "Снять выбор",
   "configuration.export.paths.include": "Включить полные пути проектов",

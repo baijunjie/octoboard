@@ -2315,6 +2315,7 @@ export const th: Translation<"other"> = {
   "configuration.export.scope.all": "คอนโซลทั้งหมดและโปรเจ็กต์ที่อยู่ในนั้น",
   "configuration.export.scope.none": "ไม่ส่งออกคอนโซล",
   "configuration.export.projects": { "other": "เลือก {count} จาก {total}" },
+  "configuration.export.projects.fraction": "{count}/{total}",
   "configuration.export.projects.selectAll": "เลือกทั้งหมด",
   "configuration.export.projects.deselectAll": "ยกเลิกการเลือกทั้งหมด",
   "configuration.export.paths.include": "รวมพาธเต็มของโปรเจ็กต์",

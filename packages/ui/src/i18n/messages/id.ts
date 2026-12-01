@@ -2191,6 +2191,7 @@ export const id: Translation<"other"> = {
   "configuration.export.scope.all": "Semua konsol beserta proyeknya",
   "configuration.export.scope.none": "Jangan ekspor konsol",
   "configuration.export.projects": { "other": "{count} dari {total} dipilih" },
+  "configuration.export.projects.fraction": "{count}/{total}",
   "configuration.export.projects.selectAll": "Pilih semua",
   "configuration.export.projects.deselectAll": "Batalkan semua pilihan",
   "configuration.export.paths.include": "Sertakan jalur lengkap proyek",

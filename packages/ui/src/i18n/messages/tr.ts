@@ -2377,6 +2377,7 @@ export const tr: Translation<"one" | "other"> = {
   "configuration.export.scope.all": "Tüm konsollar ve projeleri",
   "configuration.export.scope.none": "Konsolları dışa aktarma",
   "configuration.export.projects": { "one": "{total} projeden {count} tanesi seçili", "other": "{total} projeden {count} tanesi seçili" },
+  "configuration.export.projects.fraction": "{count}/{total}",
   "configuration.export.projects.selectAll": "Tümünü seç",
   "configuration.export.projects.deselectAll": "Tüm seçimleri kaldır",
   "configuration.export.paths.include": "Tam proje yollarını dahil et",

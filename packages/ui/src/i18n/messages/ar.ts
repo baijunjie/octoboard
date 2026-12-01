@@ -2191,6 +2191,7 @@ export const ar: Translation<"zero" | "one" | "two" | "few" | "many" | "other"> 
   "configuration.export.scope.all": "جميع وحدات التحكم ومشاريعها",
   "configuration.export.scope.none": "عدم تصدير وحدات التحكم",
   "configuration.export.projects": { "zero": "تم تحديد {count} من {total}", "one": "تم تحديد {count} من {total}", "two": "تم تحديد {count} من {total}", "few": "تم تحديد {count} من {total}", "many": "تم تحديد {count} من {total}", "other": "تم تحديد {count} من {total}" },
+  "configuration.export.projects.fraction": "{count}/{total}",
   "configuration.export.projects.selectAll": "تحديد الكل",
   "configuration.export.projects.deselectAll": "إلغاء تحديد الكل",
   "configuration.export.paths.include": "تضمين مسارات المشاريع الكاملة",

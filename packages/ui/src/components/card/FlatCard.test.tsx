@@ -86,3 +86,57 @@ it("insets and divides its blocks without a second inset on a list among them, a
   expect(band.className).toContain("bg-(--control-fill)");
   expect(band.className).not.toMatch(/border|hairline|groove/);
 });
+
+it("gives the heading a card title's size and weight, and a quiet one the size of an option's label without the weight", () => {
+  const container = mount(
+    <>
+      <FlatCard>
+        <FlatCard.Header>
+          <FlatCard.Heading>Loud</FlatCard.Heading>
+        </FlatCard.Header>
+      </FlatCard>
+      <FlatCard>
+        <FlatCard.Header>
+          <FlatCard.Heading quiet className="shrink-0">Quiet</FlatCard.Heading>
+        </FlatCard.Header>
+      </FlatCard>
+    </>,
+  );
+  const [loud, quiet] = Array.from(container.querySelectorAll("h3"));
+  expect(loud.className).toContain("text-base");
+  expect(loud.className).toContain("font-semibold");
+  expect(quiet.className).toContain("text-sm");
+  expect(quiet.className).not.toContain("text-base");
+  expect(quiet.className).not.toContain("font-semibold");
+  // Still the heading that names its card, and still takes what the caller lays on it.
+  expect(quiet.className).toContain("shrink-0");
+  expect(quiet.closest("section")!.getAttribute("aria-labelledby")).toBe(quiet.id);
+});
+
+it("takes a compact header down to the height of its controls, and keeps the default band otherwise", () => {
+  const container = mount(
+    <>
+      <FlatCard>
+        <FlatCard.Header className="flex">
+          <FlatCard.Heading>Default</FlatCard.Heading>
+        </FlatCard.Header>
+      </FlatCard>
+      <FlatCard>
+        <FlatCard.Header compact className="flex items-center">
+          <FlatCard.Heading>Compact</FlatCard.Heading>
+        </FlatCard.Header>
+      </FlatCard>
+    </>,
+  );
+  const [roomy, compact] = Array.from(container.querySelectorAll("h3")).map((heading) => heading.parentElement!);
+  expect(roomy.className).toContain("py-3");
+  expect(roomy.className).not.toContain("py-1.5");
+  expect(compact.className).toContain("py-1.5");
+  expect(compact.className).not.toContain("py-3");
+  // The band, its fill and its caller's layout are the same.
+  for (const header of [roomy, compact]) {
+    expect(header.className).toContain("bg-(--control-fill)");
+    expect(header.className).toContain("px-4");
+  }
+  expect(compact.className).toContain("items-center");
+});

@@ -2551,6 +2551,7 @@ export const en = {
   "configuration.export.scope.all": "All consoles and their projects",
   "configuration.export.scope.none": "Do not export consoles",
   "configuration.export.projects": { "one": "{count} of {total} selected", "other": "{count} of {total} selected" },
+  "configuration.export.projects.fraction": "{count}/{total}",
   "configuration.export.projects.selectAll": "Select all",
   "configuration.export.projects.deselectAll": "Deselect all",
   "configuration.export.paths.include": "Include full project paths",

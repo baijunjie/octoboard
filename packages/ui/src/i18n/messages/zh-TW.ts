@@ -2317,6 +2317,7 @@ export const zhTW: Translation<"other"> = {
   "configuration.export.scope.all": "所有主控台及其專案",
   "configuration.export.scope.none": "不匯出主控台",
   "configuration.export.projects": { "other": "已選 {count} / 共 {total}" },
+  "configuration.export.projects.fraction": "{count}/{total}",
   "configuration.export.projects.selectAll": "全選",
   "configuration.export.projects.deselectAll": "全不選",
   "configuration.export.paths.include": "包含專案的完整路徑",

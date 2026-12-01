@@ -435,7 +435,8 @@ the project's name in a project's focus mode, the console's name alone in a cons
 heading and count, the model line on a focus mode card and on a full archive row, the owner link in a session history's
 header (see "The owner the session reports to" in `docs/product/session-history.md`), a process tree's command on a
 Processes panel card and in an archive's or a removal's confirmation, and a session group's heading in the Processes
-panel (see `docs/product/processes-panel.md`). A fixed session-owner label and a diff's collapsed-line label follow the
+panel (see `docs/product/processes-panel.md`), and a project's name in the export dialog's choice of the console's
+projects (see "Choosing the console's projects" in `docs/product/configuration-export-and-import-dialogs.md`). A fixed session-owner label and a diff's collapsed-line label follow the
 same fade and marquee rules.
 
 Except for the report timestamp, clipped text then has its full text as its tooltip — for the project filter's strip,

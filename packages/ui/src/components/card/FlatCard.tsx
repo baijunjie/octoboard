@@ -38,16 +38,19 @@ function FlatCardRoot({ children }: { children: React.ReactNode }): React.ReactE
 /** The card's header row. It holds the card's `Heading` (the heading itself, or a title with marks beside it, or a
  * checkbox, which keeps the default variant there: the secondary variant's box takes this same fill and would vanish on
  * it), and may hold controls beside it, whose ghost hover takes a fill a step off the band (`.flat-header-fills`).
+ * `compact` takes the band down to its controls' height, for a header of small controls under a quiet heading.
  * `className` lays the content out in the row. */
-function Header({ className, children }: { className?: string; children: React.ReactNode }): React.ReactElement {
-  return <div className={`flat-header-fills rounded-t-xl bg-(--control-fill) px-4 py-3 last:rounded-b-xl${className ? ` ${className}` : ""}`}>{children}</div>;
+function Header({ className, compact = false, children }: { className?: string; compact?: boolean; children: React.ReactNode }): React.ReactElement {
+  return <div className={`flat-header-fills rounded-t-xl bg-(--control-fill) px-4 ${compact ? "py-1.5" : "py-3"} last:rounded-b-xl${className ? ` ${className}` : ""}`}>{children}</div>;
 }
 
 /** The card's heading, the element that names the card. `className` sets what the caller needs of it (its own text
- * handling); it has the size and weight of a card title already. */
-function Heading({ className, dir, children }: { className?: string; dir?: "auto"; children: React.ReactNode }): React.ReactElement {
+ * handling); it has the size and weight of a card title already, or, `quiet`, of a dialog option's label, for a card
+ * that stands under an option as part of it rather than as a section of its own. */
+function Heading({ className, dir, quiet = false, children }: { className?: string; dir?: "auto"; quiet?: boolean; children: React.ReactNode }): React.ReactElement {
   const id = useContext(HeadingIdContext);
-  return <h3 id={id} dir={dir} className={`text-base font-semibold text-foreground${className ? ` ${className}` : ""}`}>{children}</h3>;
+  const type = quiet ? "text-sm" : "text-base font-semibold";
+  return <h3 id={id} dir={dir} className={`${type} text-foreground${className ? ` ${className}` : ""}`}>{children}</h3>;
 }
 
 /** A heading band within the card body, over what it introduces: the header's fill across the card's width. */

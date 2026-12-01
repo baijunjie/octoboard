@@ -2191,6 +2191,7 @@ export const es: Translation<"one" | "many" | "other"> = {
   "configuration.export.scope.all": "Todas las consolas y sus proyectos",
   "configuration.export.scope.none": "No exportar consolas",
   "configuration.export.projects": { "one": "{count} de {total} seleccionado", "many": "{count} de {total} seleccionados", "other": "{count} de {total} seleccionados" },
+  "configuration.export.projects.fraction": "{count}/{total}",
   "configuration.export.projects.selectAll": "Seleccionar todo",
   "configuration.export.projects.deselectAll": "Deseleccionar todo",
   "configuration.export.paths.include": "Incluir rutas completas de los proyectos",

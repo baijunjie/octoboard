@@ -2317,6 +2317,7 @@ export const ko: Translation<"other"> = {
   "configuration.export.scope.all": "모든 콘솔 및 해당 프로젝트",
   "configuration.export.scope.none": "콘솔 내보내지 않음",
   "configuration.export.projects": { "other": "{total}개 중 {count}개 선택됨" },
+  "configuration.export.projects.fraction": "{count}/{total}",
   "configuration.export.projects.selectAll": "모두 선택",
   "configuration.export.projects.deselectAll": "모두 선택 해제",
   "configuration.export.paths.include": "프로젝트 전체 경로 포함",

@@ -2190,6 +2190,7 @@ export const vi: Translation<"other"> = {
   "configuration.export.scope.all": "Mọi bảng điều khiển và các dự án",
   "configuration.export.scope.none": "Không xuất bảng điều khiển",
   "configuration.export.projects": { "other": "Đã chọn {count}/{total}" },
+  "configuration.export.projects.fraction": "{count}/{total}",
   "configuration.export.projects.selectAll": "Chọn tất cả",
   "configuration.export.projects.deselectAll": "Bỏ chọn tất cả",
   "configuration.export.paths.include": "Bao gồm đường dẫn dự án đầy đủ",

@@ -2221,6 +2221,7 @@ export const de: Translation<"one" | "other"> = {
   "configuration.export.scope.all": "Alle Konsolen und ihre Projekte",
   "configuration.export.scope.none": "Keine Konsolen exportieren",
   "configuration.export.projects": { "one": "{count} von {total} ausgewählt", "other": "{count} von {total} ausgewählt" },
+  "configuration.export.projects.fraction": "{count}/{total}",
   "configuration.export.projects.selectAll": "Alle auswählen",
   "configuration.export.projects.deselectAll": "Auswahl aufheben",
   "configuration.export.paths.include": "Vollständige Projektpfade einschließen",

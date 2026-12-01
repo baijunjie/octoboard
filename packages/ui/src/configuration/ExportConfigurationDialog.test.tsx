@@ -448,8 +448,10 @@ describe("choosing the projects of the console exported", () => {
       { projects: new Map(projects.map((p) => [p.id, p])), host },
     );
 
-  /** The count that heads the picker, which is the heading its card is named by. */
-  const picker = () => Array.from(document.body.querySelectorAll<HTMLElement>("h3")).find((el) => /^\d+ of \d+ selected$/.test(el.textContent ?? ""));
+  /** The count that heads the picker, which is the heading its card is named by: the fraction on screen and the sentence
+   * beside it for a screen reader. */
+  const picker = () => Array.from(document.body.querySelectorAll<HTMLElement>("h3")).find((el) => /^\d+ of \d+ selected$/.test(el.querySelector(".sr-only")?.textContent ?? ""));
+  const countText = () => picker()?.querySelector(".sr-only")?.textContent;
   const projectCard = () => document.body.querySelector<HTMLElement>(`section[aria-labelledby="${picker()?.id}"]`);
   const projectBoxes = () => Array.from(projectCard()?.querySelectorAll<HTMLInputElement>("input[type=checkbox]") ?? []);
   const projectBox = (name: string) => projectBoxes().find((b) => b.labels?.[0]?.textContent === name)!;
@@ -460,7 +462,7 @@ describe("choosing the projects of the console exported", () => {
 
   it("offers the console's projects at once, under a count of them, only while that console is exported", async () => {
     mountWithProjects();
-    expect(picker()!.textContent).toBe("3 of 3 selected");
+    expect(countText()).toBe("3 of 3 selected");
     expect(projectCard()).not.toBeNull();
     expect(projectBoxes().map((b) => b.labels?.[0]?.textContent)).toEqual(["Alpha", "Mid", "Zeta"]);
     expect(projectBoxes().every((b) => b.checked)).toBe(true);
@@ -528,7 +530,7 @@ describe("choosing the projects of the console exported", () => {
   it("asks for the projects left checked, and for none once all are unchecked", async () => {
     const mounted = mountWithProjects();
     await act(async () => projectBox("Mid").click());
-    expect(picker()!.textContent).toBe("2 of 3 selected");
+    expect(countText()).toBe("2 of 3 selected");
     await press("Export");
     expect(projectsSent(mounted)).toEqual(["p-alpha", "p-zeta"]);
     await act(async () => projectBox("Alpha").click());
@@ -542,7 +544,7 @@ describe("choosing the projects of the console exported", () => {
     await act(async () => projectBox("Alpha").click());
     await act(async () => radio("All consoles and their projects").click());
     await act(async () => radio("Console Main and its projects").click());
-    expect(picker()!.textContent).toBe("2 of 3 selected");
+    expect(countText()).toBe("2 of 3 selected");
     await press("Export");
     expect(projectsSent(mounted)).toEqual(["p-mid", "p-zeta"]);
   });
@@ -552,7 +554,7 @@ describe("choosing the projects of the console exported", () => {
     await act(async () => projectBox("Mid").click());
     const added = projectOf("p-beta", "c-main", "Beta");
     await act(async () => mounted.store.setState((state) => ({ projects: new Map([...state.projects, [added.id, added]]) })));
-    expect(picker()!.textContent).toBe("3 of 4 selected");
+    expect(countText()).toBe("3 of 4 selected");
     expect(projectBox("Beta").checked).toBe(true);
     await press("Export");
     expect(projectsSent(mounted)).toEqual(["p-alpha", "p-beta", "p-zeta"]);
@@ -570,7 +572,7 @@ describe("choosing the projects of the console exported", () => {
     });
     runOutTimers();
     expect(projectBoxes().map((b) => b.labels?.[0]?.textContent)).toEqual(["Mid"]);
-    expect(picker()!.textContent).toBe("2 of 3 selected");
+    expect(countText()).toBe("2 of 3 selected");
     await press("Export");
     expect(projectsSent(mounted)).toEqual(["p-alpha", "p-mid"]);
   });

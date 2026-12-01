@@ -2316,6 +2316,7 @@ export const ja: Translation<"other"> = {
   "configuration.export.scope.all": "すべてのコンソールとそのプロジェクト",
   "configuration.export.scope.none": "コンソールを書き出さない",
   "configuration.export.projects": { "other": "{total} 件中 {count} 件を選択" },
+  "configuration.export.projects.fraction": "{count}/{total}",
   "configuration.export.projects.selectAll": "すべて選択",
   "configuration.export.projects.deselectAll": "すべて選択解除",
   "configuration.export.paths.include": "プロジェクトの完全なパスを含める",

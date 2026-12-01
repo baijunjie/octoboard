@@ -2370,6 +2370,7 @@ export const zhCN: Translation<"other"> = {
   "configuration.export.scope.all": "所有控制台及其项目",
   "configuration.export.scope.none": "不导出控制台",
   "configuration.export.projects": { "other": "已选 {count} / 共 {total}" },
+  "configuration.export.projects.fraction": "{count}/{total}",
   "configuration.export.projects.selectAll": "全选",
   "configuration.export.projects.deselectAll": "全不选",
   "configuration.export.paths.include": "包含项目的完整路径",

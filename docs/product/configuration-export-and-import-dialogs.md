@@ -100,14 +100,19 @@ While **Console** *name* **and its projects** is chosen and that console has pro
 under that option, inside the choice, set in so that its text lines up with the option's label. Choosing another option
 hides it; choosing the console again shows it as it was left.
 
-- Its filled header band is headed by the count, *count* **of** *total* **selected**, then shows the filter in force,
-  then a **Select all** or **Deselect all** button and the project filter button. The filter button, the filter it sets
+- Its filled header band is compact, no taller than its small controls. It begins with a **Select all** or **Deselect
+  all** button, its label lined up over the checkboxes below, then the count, which is the card's heading: on screen a
+  bare fraction, *count*/*total* (such as 10/11), drawn left to right in every language; to assistive technology the
+  full sentence, *count* **of** *total* **selected**. Then comes the filter in force, and the project filter button at
+  the end. In a narrow window only the filter strip gives way, fading out where it is cut. The filter button, the filter it sets
   (a keyword the name must contain, ignoring case; tags a project must all carry) and the strip showing the filter in
   force are the sidebar's, as "Filtering the project list" in `docs/product/sidebar.md` describes them, but the filter is
   the dialog's own: it starts empty each time the dialog opens, and neither reads nor changes the sidebar's.
 - Under the band is a checkbox for each of the console's projects, ordered by name as the project lists order names
   (natural order, ignoring case and accents). Past about 240px the list scrolls inside the card, so the options after
-  it stay near.
+  it stay near. A project's name stays on one line; one too long fades out at the card's inner edge, as in "Names too
+  long for their space" in `docs/product/labels-and-tooltips.md`, running as a marquee and showing its whole name as a
+  tooltip while the pointer is on it. Pressing the name still checks or unchecks its box.
 - Every project is checked when the dialog opens, and so is one added to the console while it is open.
 - The filter only narrows what is shown: a project it hides keeps its checked or unchecked state, and is exported if
   checked. The count covers every project of the console, shown or not.

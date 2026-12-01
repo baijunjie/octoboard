@@ -2190,6 +2190,7 @@ export const hi: Translation<"one" | "other"> = {
   "configuration.export.scope.all": "सभी कंसोल और उनके प्रोजेक्ट",
   "configuration.export.scope.none": "कंसोल एक्सपोर्ट न करें",
   "configuration.export.projects": { "one": "{total} में से {count} चुना गया", "other": "{total} में से {count} चुने गए" },
+  "configuration.export.projects.fraction": "{count}/{total}",
   "configuration.export.projects.selectAll": "सभी चुनें",
   "configuration.export.projects.deselectAll": "सभी का चयन हटाएँ",
   "configuration.export.paths.include": "प्रोजेक्ट के पूरे पाथ शामिल करें",

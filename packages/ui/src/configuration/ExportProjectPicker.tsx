@@ -3,6 +3,7 @@ import React from "react";
 
 import { StatusAnnouncer } from "../components/announce/StatusAnnouncer";
 import { FlatCard } from "../components/card/FlatCard";
+import { FadeOverflow } from "../components/text/FadeOverflow";
 import { useListMotion } from "../components/motion/useListMotion";
 import { EmptyPanel } from "../components/panel/EmptyPanel";
 import { useScrollFade } from "../components/scroll/scrollFade";
@@ -52,21 +53,24 @@ export function ExportProjectPicker({
   };
 
   return (
-    // The header names the card with the count, then the filter in force, Select all and the filter button at the end.
-    // The buttons keep their width and the count wraps, so a long label in a narrow window never runs over them.
+    // The header holds Select all, the count, the filter in force and the filter button at the end; only the filter
+    // strip gives way in a narrow window, clipping with a fade.
     <FlatCard>
-      <FlatCard.Header className="flex items-center gap-2">
-        <FlatCard.Heading className="min-w-0 break-words">
-          {t("configuration.export.projects", { count: selected, total: projects.length })}
-        </FlatCard.Heading>
-        {isFiltering(filter) ? <ProjectFilterSummary filter={filter} /> : <span className="flex-1" />}
+      <FlatCard.Header compact className="flex items-center gap-2">
+        {/* Select all first, its label over the boxes it acts on (the button's own inset taken back), then the count as
+            the card's heading: the bare fraction on screen, drawn left to right as a count is, the full sentence to a screen reader. */}
         {shown.length > 0 && (
-          <span className="flex shrink-0">
+          <span className="-ms-2 flex shrink-0">
             <Button size="xs" variant="ghost" onPress={() => setChosen(shown.map((p) => p.id), !allShownChosen)}>
               {t(allShownChosen ? "configuration.export.projects.deselectAll" : "configuration.export.projects.selectAll")}
             </Button>
           </span>
         )}
+        <FlatCard.Heading quiet className="shrink-0 tabular-nums">
+          <span aria-hidden="true" dir="ltr">{t("configuration.export.projects.fraction", { count: selected, total: projects.length })}</span>
+          <span className="sr-only">{t("configuration.export.projects", { count: selected, total: projects.length })}</span>
+        </FlatCard.Heading>
+        {isFiltering(filter) ? <ProjectFilterSummary filter={filter} /> : <span className="flex-1" />}
         <span className="flex shrink-0">
           <ProjectFilterButton filter={filter} vocabulary={vocabulary} onChange={onFilterChange} />
         </span>
@@ -82,14 +86,17 @@ export function ExportProjectPicker({
         <div {...fade}>
           {shown.map((project) => (
             <div key={project.id} data-list-motion={project.id} className="flex">
+              {/* A name stays on one line and clips with a fade, as project names do elsewhere; the label takes the row's
+                  width so the clip lands at the card's edge. */}
               <Checkbox
                 variant="secondary"
-                className="w-fit min-w-0"
-                dir="auto"
+                className="min-w-0 flex-1"
+                contentClassName="w-full min-w-0"
+                labelClassName="flex min-w-0 flex-1"
                 selected={!excluded.has(project.id)}
                 onSelectedChange={(on) => setChosen([project.id], on)}
               >
-                {project.name}
+                <FadeOverflow dir="auto" className="min-w-0 flex-1" titleWhenClipped={project.name}>{project.name}</FadeOverflow>
               </Checkbox>
             </div>
           ))}

@@ -45,8 +45,9 @@ function mount(projects: Project[] = PROJECTS, initial: { excluded?: string[]; f
   return held;
 }
 
-/** The heading that holds the count and names the card. */
-const countLabel = () => Array.from(document.body.querySelectorAll<HTMLElement>("h3")).find((el) => /^\d+ of \d+ selected$/.test(el.textContent ?? ""));
+/** The heading that holds the count and names the card: the bare fraction on screen and the sentence beside it for a
+ * screen reader. */
+const countLabel = () => Array.from(document.body.querySelectorAll<HTMLElement>("h3")).find((el) => /^\d+ of \d+ selected$/.test(el.querySelector(".sr-only")?.textContent ?? ""));
 /** The card the count names. */
 const card = () => document.body.querySelector<HTMLElement>(`section[aria-labelledby="${countLabel()?.id}"]`);
 const button = (name: string) =>
@@ -57,7 +58,10 @@ const boxes = () => Array.from(card()?.querySelectorAll<HTMLInputElement>("input
 const shown = () => boxes().map((box) => box.labels?.[0]?.textContent);
 const checked = () => boxes().filter((box) => box.checked).map((box) => box.labels?.[0]?.textContent);
 const box = (name: string) => boxes().find((b) => b.labels?.[0]?.textContent === name)!;
-const label = () => countLabel()?.textContent;
+/** The count as a screen reader has it. */
+const label = () => countLabel()?.querySelector(".sr-only")?.textContent;
+/** The count as it shows. */
+const fraction = () => countLabel()?.querySelector("[aria-hidden=true]")?.textContent;
 
 /** Types `value` into the keyword field of the filter's popover, which is open already. */
 async function setKeyword(value: string) {
@@ -96,11 +100,12 @@ it("shows the projects at once, a checkbox for each in the order given and all c
   expect(checked()).toEqual(["Alpha site", "Beta API", "Gamma tools"]);
   // The count is the heading of the card the list is in, and there is nothing to unfold.
   expect(card()).not.toBeNull();
+  expect(fraction()).toBe("3/3");
   expect(card()!.contains(list())).toBe(true);
   expect(document.body.querySelector("[data-slot=disclosure]")).toBeNull();
 });
 
-it("lays its header out as the count, the filter in force, Select all and the filter button, over the list", () => {
+it("lays its header out as Select all, the count, the filter in force and the filter button, over the list", () => {
   mount(PROJECTS, { filter: { keyword: "Beta", tags: [] } });
   const before = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
   const count = countLabel()!;
@@ -108,7 +113,7 @@ it("lays its header out as the count, the filter in force, Select all and the fi
   const bulk = button("Deselect all")!;
   const filterButton = button("Clear filter")!;
   expect(summary.textContent).toBe("Beta");
-  expect([before(count, summary), before(summary, bulk), before(bulk, filterButton), before(filterButton, list()!)]).toEqual([true, true, true, true]);
+  expect([before(bulk, count), before(count, summary), before(summary, filterButton), before(filterButton, list()!)]).toEqual([true, true, true, true]);
   // The header is not inside the list it heads.
   expect(list()!.contains(count)).toBe(false);
 });
@@ -119,6 +124,7 @@ it("leaves a project out when its box is unchecked and takes it back when checke
   expect([...held.excluded]).toEqual(["p-beta"]);
   expect(checked()).toEqual(["Alpha site", "Gamma tools"]);
   expect(label()).toBe("2 of 3 selected");
+  expect(fraction()).toBe("2/3");
   await act(async () => box("Beta API").click());
   expect(held.excluded.size).toBe(0);
   expect(label()).toBe("3 of 3 selected");
@@ -224,6 +230,17 @@ it("announces that no project matches through a live region, once, and clears it
   expect(status().closest('[aria-hidden="true"]')).toBeNull();
   await setKeyword("Beta");
   expect(status().textContent).toBe("");
+});
+
+it("keeps each project's name on one line, clipped rather than wrapped, and reading in its own direction", () => {
+  const long = projectOf("p-long", "c", "A project name far too long to fit the width of the card it is listed in, whatever that is");
+  mount([long, ...PROJECTS]);
+  for (const input of boxes()) {
+    const name = input.labels?.[0]?.querySelector<HTMLElement>(".overflow-hidden.whitespace-nowrap");
+    expect(name, input.labels?.[0]?.textContent ?? "").not.toBeNull();
+    expect(name!.getAttribute("dir")).toBe("auto");
+  }
+  expect(shown()[0]).toBe(long.name);
 });
 
 it("marks each row with its project, for the list's motion", async () => {
