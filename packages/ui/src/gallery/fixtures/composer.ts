@@ -1,4 +1,4 @@
-import { accountOf, queuedMessage, SAMPLE, snapshotState } from "../../fixtures/builders";
+import { accountOf, minutesAgo, queuedMessage, SAMPLE, sessionOf, snapshotState } from "../../fixtures/builders";
 import { FIXTURE_AGENTS } from "../../fixtures/fixtureProviders";
 import { SAMPLE_FILES, sourceUnavailable } from "../../fixtures/sampleFiles";
 import { IMAGES } from "../../fixtures/viewerImages";
@@ -53,9 +53,29 @@ export const composerScenarios: Scenario[] = [
     ...base,
     id: "composer-queue",
     title: "Message composer with the queue list open",
-    description: "The session sends new messages once its agent is idle, so the selector reads When idle and the button Add to queue. The button before the send-mode selector counts the queued messages and opens the list above the toolbar. The list shows the messages in queue order: a message waiting for the agent to be idle, a manual one carrying a file and an image (the paperclip and 2 files), and a slash command shown monospace with its Command badge. Each row has its drag handle (drag a row to reorder; it lifts opaque, with a shadow), Send now, Withdraw and a menu (Edit, the two modes, Move earlier and Move later), the handle, the first line of text and the buttons on one centre line. Edit is offered because the composer is on in this window. The editor below holds a half-written message, which stays when you switch to another session and back.",
+    description: "The session sends new messages once its agent is idle, so the selector reads When idle and the button Add to queue. The button before the send-mode selector counts the queued messages and opens the list above the toolbar. The list shows the messages in queue order: a message waiting for the agent to be idle, a manual one carrying a file and an image (the paperclip and 2 files), and a slash command shown monospace with its Command badge. Each row has its drag handle (drag a row to reorder; it lifts opaque, with a shadow), Send now, Withdraw and a menu (Edit, the two modes, Transfer to, Move earlier and Move later), the handle, the first line of text and the buttons on one centre line. Edit is offered because the composer is on in this window. The editor below holds a half-written message, which stays when you switch to another session and back.",
     state: stateWith(QUEUE, { send_mode: "when_idle" }),
     steps: [openIdle, (ui) => ui.focus(ui.t("composer.label")), (ui) => ui.type("Also check whether the lint rules changed between the two versions"), (ui) => ui.press(ui.t("queue.count", { count: 3 }))],
+  },
+  {
+    ...base,
+    id: "composer-queue-transfer",
+    title: "Queued message's Transfer to submenu",
+    description: "The first message's menu in the queue popover is open on its Transfer to submenu (between the mode items and Move earlier, set apart by a separator on each side). It is one list, newest first, with no headings: the other sessions of Website, each with its agent's mark. This session itself, an archived session of the project, and the sessions of the console and of Search API are not listed, since a message goes only to a session of its own project. A title longer than the item fades out where it is clipped.",
+    state: snapshotState({
+      consoles: [console_],
+      projects: [web, api],
+      sessions: [
+        ...SAMPLE.sessions,
+        sessionOf("s-hub-2", console_.id, undefined, "Review the release notes", "working", { agent: "codex", started_at: minutesAgo(5) }),
+        sessionOf("s-web-3", console_.id, web.id, "Add the dark mode tokens", "waiting_user", { agent: "codex", started_at: minutesAgo(20) }),
+        sessionOf("s-web-4", console_.id, web.id, "Rework the whole onboarding flow so that a new visitor reaches the first project in two steps", "interrupted", { started_at: minutesAgo(120) }),
+        sessionOf("s-web-6", console_.id, web.id, "Check the image sizes", "idle", { agent: "grok", started_at: minutesAgo(180) }),
+        sessionOf("s-web-5", console_.id, web.id, "Port the CSV reader", "archived"),
+      ],
+      messageQueues: { "s-web-2": QUEUE },
+    }),
+    steps: [openIdle, (ui) => ui.press(ui.t("queue.count", { count: 3 })), (ui) => ui.press(ui.t("queue.actions")), (ui) => ui.press(ui.t("queue.transfer"))],
   },
   {
     ...base,
@@ -268,7 +288,7 @@ export const composerScenarios: Scenario[] = [
     ...base,
     id: "queue-line",
     title: "Queued messages with the composer off",
-    description: "A session with messages queued shows the compact line over the top of its conversation view even with the composer off in this window (the messages came from another window, say). View lists them, each with Send now, Withdraw, the drag handle and a menu of the two modes and Move earlier and later, but no Edit, since there is no composer here to edit into.",
+    description: "A session with messages queued shows the compact line over the top of its conversation view even with the composer off in this window (the messages came from another window, say). View lists them, each with Send now, Withdraw, the drag handle and a menu of the two modes, Transfer to, and Move earlier and later, but no Edit, since there is no composer here to edit into.",
     preferences: { ...preferences, sessionComposer: false },
     state: stateWith(QUEUE.slice(0, 2)),
     steps: [openIdle, (ui) => ui.press(ui.t("queue.view.label", { count: 2 }))],

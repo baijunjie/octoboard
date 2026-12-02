@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { KeyRound, Link, SquareActivity, SquareTerminal, Terminal } from "lucide-react";
+import { Inbox, KeyRound, Link, SquareActivity, SquareTerminal, Terminal } from "lucide-react";
 import React from "react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -805,6 +805,8 @@ describe("archive previews in menus", () => {
   ])("keeps navigation without a misleading empty message: %s", (_name, archived, labels) => {
     const items = archiveSubmenu(t, "Archive", archived as Session[], vi.fn(), vi.fn()).items;
     expect(items.map((item) => typeof item === "object" ? item.label : item)).toEqual(labels);
+    // The empty item is drawn under the empty-data glyph, not the parent's.
+    if (archived.length === 0) expect(items[0]).toMatchObject({ disabled: true, icon: Inbox });
   });
 });
 
@@ -947,7 +949,7 @@ describe("the Bind to entry", () => {
   it("is a submenu of a single disabled item when no session can own it", () => {
     const entry = bindOf(menuOf(free, { console: [], project: [] })) as ActionMenuSubmenu;
     expect(entry.items).toHaveLength(1);
-    expect(entry.items[0]).toMatchObject({ label: "No possible owners", disabled: true });
+    expect(entry.items[0]).toMatchObject({ label: "No possible owners", disabled: true, icon: Inbox });
   });
 
   it("is a disabled plain item, not a submenu, while the session is still starting", () => {

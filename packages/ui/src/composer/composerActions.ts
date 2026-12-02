@@ -387,6 +387,21 @@ export function withdrawQueued({ request, t }: ComposerContext, session: string,
   );
 }
 
+/** The refusals of a transfer that concern the target's queue, whose alert names the target, whatever `session` its params carry. */
+const TARGET_REFUSALS: ReadonlySet<string> = new Set([CODE.limit_exceeded, CODE.provider_unsupported]);
+
+/** Moves the queued `message` of `session` to the end of the queue of the session `to`. A refusal about the target (its
+ * archived state, its full queue, its agent not taking the message) names the target in the alert, any other the source. */
+export function transferQueued({ request, t }: ComposerContext, session: string, message: string, to: string): Promise<void> {
+  return request({ type: "transfer_queued_message", session, message, to }).then(
+    () => {},
+    (error: unknown) => {
+      const aboutTarget = error instanceof CodedError && (TARGET_REFUSALS.has(error.code) || error.params.session === to);
+      raiseError(error, { title: t("queue.transferFailedTitle"), session: aboutTarget ? to : session });
+    },
+  );
+}
+
 /** Sets the mode the queued `message` waits in. With `ignoreGone`, for an edit holding a message back or putting its mode
  * back, a message the daemon has sent or dropped meanwhile (the agent went idle just as the edit began) has no mode left
  * to change, so that refusal is not told; any other is. */

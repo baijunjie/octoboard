@@ -94,6 +94,7 @@ recipe for a role that has a token, or overrides a HeroUI component's semantic c
 | A refresh that re-fetches data (Git status, Files, MCP inventory), and reloading the page | Lucide `RefreshCw`, rotating `motion-safe:animate-spin-slow` |
 | A wait shown with a glyph (a session starting, switching account or reconnecting, a pane or list loading, a terminal's cover, signing in, loading menu items or a select's options, a device or the daemon reconnecting, the operation a `pending` button began) | The layer's HeroUI `Spinner`, muted grey; on a surface with a fill of its own (a button, a tinted badge, a status strip) it takes that surface's text colour (`color="current"`) |
 | A menu entry that opens a settings dialog | Lucide `Settings2` (the gear `Settings` is only the rail's Settings button) |
+| A submenu's disabled item saying it has nothing to list (no sessions to bind to or transfer to, no archived sessions, no branches) | Lucide `Inbox`, never the parent entry's glyph repeated |
 | Restart to apply an installed update | Lucide `Power` |
 
 Activity glyphs are 14px in compact markers, the device badge and the connection banner, 16px in regular status slots

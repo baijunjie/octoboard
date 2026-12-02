@@ -3925,4 +3925,7 @@ export const ko: Translation<"other"> = {
   "queue.failureReason": "보내지 않은 이유",
   "queue.changeFailedTitle": "대기 중인 메시지를 변경할 수 없음",
   "queue.withdrawFailedTitle": "메시지를 철회할 수 없음",
+  "queue.transfer": "전달 대상",
+  "queue.transferNone": "전달할 세션 없음",
+  "queue.transferFailedTitle": "메시지를 전달하지 못했습니다",
 };

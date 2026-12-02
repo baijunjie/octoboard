@@ -2839,6 +2839,31 @@
             "session": {
               "type": "string"
             },
+            "message": {
+              "type": "string"
+            },
+            "to": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "transfer_queued_message"
+            }
+          },
+          "required": [
+            "type",
+            "session",
+            "message",
+            "to"
+          ],
+          "description": "Moves a queued message to the end of another session's queue, as a new message: `to` must\nbe a different session that is not archived and of the same level as `session`: a project\nsession's message goes only to another session of the same project, a console session's\nonly to another console session of the same console. The new message keeps the mode, is\n`waiting` with no `failure`, and has an id of its own; the images and files it has in\n`session`'s composer directory are copied into\n`to`'s (the source's removed as `withdraw_queued_message` removes them, none for a message\nwritten already), any other path kept as it is. Answered with `queued_message_created`\n(`message` the new id); both queues are broadcast. Refused, with nothing changed, with\n`unknown_session` (for either), `session_archived`, `queued_message_not_found` (also for a\nmessage whose content changed while it was copied), `queued_message_sending`,\n`unreadable_request` (`field: to`) for `to` being `session`, of the other level or out of\nits project or console, (`field: images` or `files`) for a file gone meanwhile, `field_required`,\n`provider_unsupported` as `create_queued_message` is for the agent of `to`, and\n`limit_exceeded` (`queued_messages`) for a full queue of `to`."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "session": {
+              "type": "string"
+            },
             "mode": {
               "$ref": "#/$defs/SendMode"
             },

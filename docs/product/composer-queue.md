@@ -93,6 +93,38 @@ the composer directory, so a message can be put together and queued for an inter
   directory goes when the session is deleted (see `~/.octoboard/composer/<session id>/` in
   `docs/product/files-octoboard-owns.md`).
 
+## Transferring a queued message to another session
+
+**Transfer to**, in a queued message's **Message actions** menu, is a submenu of the sessions the message can move to;
+choosing one moves it there at once, with no confirmation. A message goes only to a session of its own level:
+
+- a project session's message to another session of the same project;
+- a console session's message to another console session of the same console.
+
+The submenu lists every such session that is not archived — starting, running or interrupted alike, since each has a
+queue — other than the message's own, in one list with no headings, the newest first by when it started. The list is
+read as the menu opens. Each item shows the session's displayed title, fading where it is clipped, with its agent's
+icon; its accessible name is the title followed by the agent with its account, so two sessions with the same title are
+told apart. With no session to list, the submenu holds a single disabled item saying there are no sessions to transfer
+to. While the message is being edited in this window's composer, **Transfer to** is a disabled item with no submenu.
+
+The message leaves its session's queue and joins the end of the target's as a new message, with an id of its own and
+the time of the transfer, keeping its text, command and mode (When idle or Manual), waiting and with no mark: a message
+back as Not delivered or Refused arrives unmarked. A When idle message goes at the target's idle, as one queued there
+does. Its content is checked against the target's agent as a message queued there is. A message can be transferred
+whenever it could be withdrawn (see "Sending a queued message now" above): one delivery holds queued and has not
+written is taken back from delivery first.
+
+Its images and files in the source session's composer directory are copied into the target's and belong to the new
+message, so withdrawing it there deletes them; a path outside the composer directory, such as a file named by a path of
+its own, is kept as it is and belongs to no message. The source's files are then removed as a withdrawal removes them,
+so those of a message written already (one back as Not delivered) stay with the source session, whose agent may still
+be reading them.
+
+A refused transfer changes nothing and raises an error alert saying the message could not be transferred. A refusal
+about the target — the target unknown or archived, its queue full, or its agent not taking the message — names the
+target session; any other names the message's own session. The refusals are listed in "Requests and events" below.
+
 ## Lifetime of the queue
 
 - **The queue and the default send mode are stored with the session**: they survive a daemon restart and the session's
@@ -129,8 +161,8 @@ the messages in queue order under **Queued messages**. Each row shows the follow
 
 Each row ends with **Send now** (unavailable while the message is being edited), **Withdraw**, and a **Message actions**
 menu holding **Edit**, only while the composer is on in the window (see "Editing a queued message" in
-`docs/product/message-composer.md`), the two modes **When idle** and **Manual** with the current one marked, and **Move
-earlier** and **Move later**. With more than one message, a row can also be dragged by its handle, with a mouse or a
+`docs/product/message-composer.md`), the two modes **When idle** and **Manual** with the current one marked, **Transfer
+to** (see "Transferring a queued message to another session" above), and **Move earlier** and **Move later**. With more than one message, a row can also be dragged by its handle, with a mouse or a
 pen, to another place, the row being dragged drawn lifted above the others; the menu's moves are the way for every
 input. While a message is being handed over, its row's Send now is busy, a wait indicator over its icon: pressing it
 does nothing, and it keeps keyboard focus. Its Message actions menu is unavailable and does not open, and its handle is
@@ -172,6 +204,7 @@ notice or refusal.
 | `move_queued_message` | `session`, `message`, `position` | Moves a message to `position`, counted from 0 among the other messages; past the end puts it last. Answered with `ack` |
 | `send_queued_message` | `session`, `message` | Sends a waiting message now (see "Sending a queued message now" above). Answered with `ack` once delivery has written or queued it, or the resume has started |
 | `withdraw_queued_message` | `session`, `message` | Takes a message off the queue, deleting the files it owns (see "Files of queued messages" above). Answered with `ack` |
+| `transfer_queued_message` | `session`, `message`, `to` | Moves a message to the end of the queue of the session `to` (see "Transferring a queued message to another session" above). Answered with `queued_message_created` (`id`, `message`, the new message's id); both queues are sent as `session_message_queue` |
 | `set_session_send_mode` | `session`, `mode` | Sets the session's default send mode, `now`, `when_idle` or `manual`. Answered with `ack`; every client is sent the session again (`session_upserted`) |
 
 Every change to a queue sends every client `session_message_queue` (`session`, `messages`), the session's whole queue
@@ -194,4 +227,11 @@ Refusals:
   `move_queued_message` is refused with `queued_message_not_found`, and a negative `position` with
   `unreadable_request`.
 - `send_queued_message` answers a refusal of delivery with that refusal's error, and sets it as the message's mark.
+- `transfer_queued_message`, with nothing changed: `unknown_session` and `session_archived` for either session;
+  `queued_message_not_found` for a message the queue no longer holds, or whose text, images, files or command changed
+  while it was being copied; `queued_message_sending` as for `withdraw_queued_message`; `unreadable_request` (`field`
+  `to`) for `to` being the session itself, of the other level, or outside its project or console, and (`field`
+  `images` or `files`) for a file gone meanwhile; and, judged against the target's agent and queue as for
+  `create_queued_message`, `field_required`, `provider_unsupported` and `limit_exceeded` (`limit` `queued_messages`,
+  `max` 100).
 - `set_session_send_mode`: `unknown_session`.

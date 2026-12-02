@@ -3744,4 +3744,7 @@ export const hi: Translation<"one" | "other"> = {
   "queue.failureReason": "क्यों नहीं भेजा गया",
   "queue.changeFailedTitle": "कतार का संदेश नहीं बदला जा सका",
   "queue.withdrawFailedTitle": "संदेश वापस नहीं लिया जा सका",
+  "queue.transfer": "सेशन में ट्रांसफ़र करें",
+  "queue.transferNone": "ट्रांसफ़र करने के लिए कोई सेशन नहीं",
+  "queue.transferFailedTitle": "संदेश ट्रांसफ़र नहीं किया जा सका",
 };

@@ -855,6 +855,26 @@ pub enum RequestBody {
         session: String,
         message: String,
     },
+    /// Moves a queued message to the end of another session's queue, as a new message: `to` must
+    /// be a different session that is not archived and of the same level as `session`: a project
+    /// session's message goes only to another session of the same project, a console session's
+    /// only to another console session of the same console. The new message keeps the mode, is
+    /// `waiting` with no `failure`, and has an id of its own; the images and files it has in
+    /// `session`'s composer directory are copied into
+    /// `to`'s (the source's removed as `withdraw_queued_message` removes them, none for a message
+    /// written already), any other path kept as it is. Answered with `queued_message_created`
+    /// (`message` the new id); both queues are broadcast. Refused, with nothing changed, with
+    /// `unknown_session` (for either), `session_archived`, `queued_message_not_found` (also for a
+    /// message whose content changed while it was copied), `queued_message_sending`,
+    /// `unreadable_request` (`field: to`) for `to` being `session`, of the other level or out of
+    /// its project or console, (`field: images` or `files`) for a file gone meanwhile, `field_required`,
+    /// `provider_unsupported` as `create_queued_message` is for the agent of `to`, and
+    /// `limit_exceeded` (`queued_messages`) for a full queue of `to`.
+    TransferQueuedMessage {
+        session: String,
+        message: String,
+        to: String,
+    },
     /// Sets the session's default send mode for new messages (`Session.send_mode`). Answered with
     /// `ack`; every client is sent `session_upserted`. Refused with `unknown_session`.
     SetSessionSendMode {
@@ -2014,6 +2034,7 @@ impl RequestBody {
             | Self::MoveQueuedMessage { .. }
             | Self::SendQueuedMessage { .. }
             | Self::WithdrawQueuedMessage { .. }
+            | Self::TransferQueuedMessage { .. }
             | Self::SetSessionSendMode { .. }
             | Self::AnswerInteraction { .. }
             | Self::InterruptSession { .. }

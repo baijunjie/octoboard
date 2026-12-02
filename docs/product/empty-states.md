@@ -3,7 +3,8 @@
 Wherever a view, a list or a panel has nothing to show — no rows to list, no session selected, nothing to compare,
 nothing left to draw — it puts an **empty state** in the content's place rather than leaving the area blank. Every one
 of them takes one of two forms, a full panel or a compact row, so the same kind of nothing reads the same wherever it
-turns up. A region that is still loading says so in a shape of its own instead, described where it appears. A whole
+turns up; a submenu with nothing to list says so with an item of its own (see "A submenu with nothing to list"
+below). A region that is still loading says so in a shape of its own instead, described where it appears. A whole
 subject that could not be loaded takes the full panel's shape too, as an empty-state failure (see "Failures shown on
 the screen" in `docs/product/error-alerts.md`).
 
@@ -66,6 +67,13 @@ A row with nothing to do about it is not a button and carries no tooltip.
 Where an empty sidebar list and the main pane are both visible, the sidebar keeps this compact form and the main
 pane carries the full panel with the next action for its current scope. A list inside the sidebar does not become a
 second full panel merely because focus mode gives it more room.
+
+## A submenu with nothing to list
+
+A submenu that has nothing to list — no sessions to transfer a queued message to, no possible owners under **Bind
+to**, no archived sessions under **View archive**, no local branches under **Switch branch** — holds a single disabled
+item saying so rather than being empty. The item carries the empty-data glyph, an inbox, rather than repeating the
+glyph of the entry that opened the submenu.
 
 ## A state another region already announces
 

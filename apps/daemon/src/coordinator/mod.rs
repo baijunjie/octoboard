@@ -1035,6 +1035,18 @@ async fn handle_inner(
             Ok(None)
         }
 
+        RequestBody::TransferQueuedMessage {
+            session,
+            message,
+            to,
+        } => {
+            let message = composer::transfer(state, &session, &message, &to).await?;
+            Ok(Some(Event::QueuedMessageCreated {
+                id: request_id,
+                message,
+            }))
+        }
+
         RequestBody::SetSessionSendMode { session, mode } => {
             composer::set_send_mode(state, &session, mode)?;
             Ok(None)

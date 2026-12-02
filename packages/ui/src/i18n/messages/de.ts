@@ -3781,4 +3781,7 @@ export const de: Translation<"one" | "other"> = {
   "queue.failureReason": "Warum sie nicht gesendet wurde",
   "queue.changeFailedTitle": "Nachricht in der Warteschlange konnte nicht geändert werden",
   "queue.withdrawFailedTitle": "Nachricht konnte nicht zurückgezogen werden",
+  "queue.transfer": "Übertragen an",
+  "queue.transferNone": "Keine Sitzungen zum Übertragen",
+  "queue.transferFailedTitle": "Nachricht konnte nicht übertragen werden",
 };

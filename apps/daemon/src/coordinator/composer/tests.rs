@@ -26,6 +26,18 @@ fn running(label: &str, status: SessionStatus) -> (Arc<AppState>, Agent, Scratch
     (state, agent, dir)
 }
 
+/// [`running`] with the session's watch, which a launch starts for every session
+/// (`crate::session::dialogs::watch`) and which writes out what a drain left queued every two
+/// seconds, for a test whose drain writes one message right behind another. The next write can
+/// read the box empty before the agent has drawn the message before it, and again showing that
+/// message once it has: it is refused, the message left queued for that retry, and without the
+/// watch nothing would write it.
+fn watched(label: &str, status: SessionStatus) -> (Arc<AppState>, Agent, ScratchDir) {
+    let (state, agent, dir) = running(label, status);
+    crate::session::dialogs::watch(&state, &agent.live);
+    (state, agent, dir)
+}
+
 fn set_status(state: &Arc<AppState>, status: SessionStatus) {
     let mut record = state.session_record("s").unwrap();
     record.status = status;
@@ -314,7 +326,7 @@ async fn a_when_idle_message_goes_at_once_to_an_idle_or_paused_session() {
 /// message queued in delivery are not idle for the composer: the message goes once none is true.
 #[tokio::test]
 async fn a_when_idle_message_waits_for_the_user_a_hold_and_delivery_to_be_done() {
-    let (state, agent, _dir) = running("composer-conditions", SessionStatus::WaitingUser);
+    let (state, agent, _dir) = watched("composer-conditions", SessionStatus::WaitingUser);
     queue(&state, text("patient"), SendMode::WhenIdle).await;
     flushed(&state, SessionStatus::WaitingUser).await;
     assert_eq!(
@@ -343,6 +355,47 @@ async fn a_when_idle_message_waits_for_the_user_a_hold_and_delivery_to_be_done()
     })
     .await;
     until("it leaves the queue", || texts(&state).is_empty()).await;
+}
+
+/// A hold released after composer messages were taken out of delivery (withdrawn, transferred)
+/// still drains what is left, in order: no ticket left behind stalls it.
+#[tokio::test]
+async fn a_released_hold_drains_the_rest_after_composer_messages_were_taken_out() {
+    let (state, agent, dir) = watched("composer-hold-taken-out", SessionStatus::Idle);
+    crate::test_support::insert_project(&state, &dir);
+    put_session(
+        &state,
+        &dir,
+        "s",
+        crate::protocol::SessionKind::Project,
+        true,
+    );
+    set_status(&state, SessionStatus::Idle);
+    put_session(
+        &state,
+        &dir,
+        "t",
+        crate::protocol::SessionKind::Project,
+        true,
+    );
+    let hold = state.hold_outbox("s");
+    state.queue_message("s", "first");
+    let withdrawn = queue(&state, text("withdrawn"), SendMode::Manual).await;
+    send(&state, "s", &withdrawn).await.unwrap();
+    state.queue_message("s", "second");
+    let moved = queue(&state, text("moved"), SendMode::Manual).await;
+    send(&state, "s", &moved).await.unwrap();
+    state.queue_message("s", "third");
+    assert_eq!(state.outbox.len("s"), 5);
+
+    withdraw(&state, "s", &withdrawn).unwrap();
+    transfer(&state, "s", &moved, "t").await.unwrap();
+    assert_eq!(state.outbox.len("s"), 3);
+    drop(hold);
+    until("the rest is sent, in order", || {
+        sent(&agent) == ["SENT first", "SENT second", "SENT third"]
+    })
+    .await;
 }
 
 /// Send now hands a manual message over at once, whatever its mode, and it leaves the queue.
@@ -1562,6 +1615,530 @@ async fn only_a_messages_own_files_are_removed_and_none_of_one_written() {
     );
     withdraw(&state, "s", &first).unwrap();
     assert!(std::path::Path::new(&moved).is_file(), "kept for the agent");
+}
+
+/// A session `id` of the test provider, `kind` and in project `p1` or none, replacing any record
+/// of that id.
+fn put_session(
+    state: &Arc<AppState>,
+    dir: &ScratchDir,
+    id: &str,
+    kind: crate::protocol::SessionKind,
+    project: bool,
+) {
+    let console = crate::test_support::console(dir);
+    if state.store.get_console(&console.id).unwrap().is_none() {
+        state.store.insert_console(&console).unwrap();
+    }
+    let _ = state.store.delete_session(id);
+    let mut record = crate::state::test_support::session_record(id, SessionStatus::Interrupted);
+    record.agent = AgentId::TEST;
+    record.kind = kind;
+    record.project_id = project.then(|| "p1".to_string());
+    state.store.insert_session(&record).unwrap();
+}
+
+/// [`bare`] with `s` and another project session `t` both in project `p1`.
+fn two_in_a_project(label: &str) -> (Arc<AppState>, ScratchDir) {
+    let (state, dir) = bare(label, SessionStatus::Interrupted);
+    crate::test_support::insert_project(&state, &dir);
+    put_session(
+        &state,
+        &dir,
+        "s",
+        crate::protocol::SessionKind::Project,
+        true,
+    );
+    put_session(
+        &state,
+        &dir,
+        "t",
+        crate::protocol::SessionKind::Project,
+        true,
+    );
+    (state, dir)
+}
+
+fn queued_in(state: &Arc<AppState>, session: &str) -> Vec<QueuedMessage> {
+    state.queued_messages(session).unwrap()
+}
+
+/// A transferred message leaves its queue and ends the target's as a new message in the mode it
+/// had, waiting with no failure, each queue broadcast; a console session is no target.
+#[tokio::test]
+async fn a_message_is_transferred_to_the_end_of_another_sessions_queue() {
+    let (state, dir) = two_in_a_project("composer-transfer");
+    put_session(
+        &state,
+        &dir,
+        "c",
+        crate::protocol::SessionKind::Console,
+        false,
+    );
+    let mut events = state.subscribe();
+    let kept = queue(&state, text("stays"), SendMode::Manual).await;
+    let idle = queue(&state, text("goes"), SendMode::WhenIdle).await;
+    let manual = queue(&state, text("goes too"), SendMode::Manual).await;
+    create(&state, "t", text("first there"), Some(SendMode::Manual))
+        .await
+        .unwrap();
+    let _ = last_messages(&mut events);
+
+    let new = transfer(&state, "s", &idle, "t").await.unwrap();
+    assert_ne!(new, idle);
+    assert_eq!(texts(&state), ["stays", "goes too"]);
+    let target = queued_in(&state, "t");
+    assert_eq!(target.len(), 2);
+    assert_eq!(target[1].id, new);
+    assert_eq!(target[1].text, "goes");
+    assert_eq!(target[1].mode, QueuedMode::WhenIdle);
+    assert_eq!(target[1].state, QueuedMessageState::Waiting);
+    assert!(target[1].failure.is_none());
+    let mut sessions = Vec::new();
+    while let Ok(event) = events.try_recv() {
+        if let Event::SessionMessageQueue { session, .. } = event {
+            sessions.push(session);
+        }
+    }
+    assert!(sessions.contains(&"s".to_string()) && sessions.contains(&"t".to_string()));
+
+    // Another level is no target: a project session's message goes to no console session.
+    let refused = transfer(&state, "s", &manual, "c").await.unwrap_err();
+    assert_eq!(code_of(&refused), error_code::UNREADABLE_REQUEST);
+    assert_eq!(param_of(&refused, "field"), "to");
+    assert!(queued_in(&state, "c").is_empty());
+    assert_eq!(texts(&state), ["stays", "goes too"]);
+    assert_eq!(message(&state, &kept).text, "stays");
+}
+
+/// An image the message holds in the source's composer directory is copied into the target's and
+/// owned there, the source's removed; one the source wrote already (back as not delivered) is
+/// left to its agent; a path outside the directory is kept as it is and never owned.
+#[tokio::test]
+async fn a_transferred_messages_files_are_moved_or_copied_by_the_rules() {
+    let (state, dir) = two_in_a_project("composer-transfer-files");
+    let saved = |bytes: &[u8]| {
+        crate::session::pasted_image::save_bytes(&state, "s", bytes)
+            .unwrap()
+            .to_string_lossy()
+            .into_owned()
+    };
+    let context = dir.join("context.txt");
+    std::fs::write(&context, "mine").unwrap();
+    let context = context.to_string_lossy().into_owned();
+    let image = saved(b"\x89PNG\r\n\x1a\nfirst");
+    // As if its own create had moved the image in: the message owns it.
+    let owning = |id: &str, image: &str, files: Vec<String>| {
+        let message = QueuedMessage {
+            id: id.to_string(),
+            text: "see".to_string(),
+            images: vec![image.to_string()],
+            files,
+            command: false,
+            mode: QueuedMode::Manual,
+            state: QueuedMessageState::Waiting,
+            failure: None,
+            created_at: 0,
+        };
+        state
+            .composer_add("s", message, vec![image.to_string()])
+            .unwrap();
+    };
+    let id = "owner".to_string();
+    owning(&id, &image, vec![context.clone()]);
+    let new = transfer(&state, "s", &id, "t").await.unwrap();
+    let moved = queued_in(&state, "t")[0].clone();
+    assert_eq!(moved.id, new);
+    assert!(moved.images[0].starts_with(&*state.composer_dir("t").to_string_lossy()));
+    assert_eq!(
+        std::fs::read(&moved.images[0]).unwrap(),
+        b"\x89PNG\r\n\x1a\nfirst"
+    );
+    assert!(
+        !std::path::Path::new(&image).exists(),
+        "removed from the source"
+    );
+    assert_eq!(moved.files, std::slice::from_ref(&context));
+    // The target owns its copy, not the file named by its own path.
+    withdraw(&state, "t", &new).unwrap();
+    assert!(!std::path::Path::new(&moved.images[0]).exists());
+    assert!(std::path::Path::new(&context).exists());
+
+    let image = saved(b"\x89PNG\r\n\x1a\nsecond");
+    let id = "written".to_string();
+    owning(&id, &image, Vec::new());
+    let kept = image.clone();
+    state
+        .composer_begin_send("s", &id, How::Now, false)
+        .unwrap();
+    state.composer_note_ticket(&id, 31);
+    state.composer_not_carried_out(
+        "s",
+        31,
+        crate::state::composer::failure_of_notice("message_not_taken", Default::default(), "x"),
+    );
+    let back = queued_in(&state, "s")[0].id.clone();
+    let new = transfer(&state, "s", &back, "t").await.unwrap();
+    let copy = queued_in(&state, "t")[0].images[0].clone();
+    assert!(queued_in(&state, "s").is_empty());
+    assert!(
+        queued_in(&state, "t")[0].failure.is_none(),
+        "the failure is cleared"
+    );
+    assert_ne!(copy, kept);
+    assert!(
+        std::path::Path::new(&kept).is_file(),
+        "the source's agent may read it"
+    );
+    assert!(std::path::Path::new(&copy).is_file());
+    withdraw(&state, "t", &new).unwrap();
+    assert!(!std::path::Path::new(&copy).exists());
+    assert!(std::path::Path::new(&kept).is_file());
+}
+
+/// A transfer to the session itself, to a session out of its project, to an archived or unknown
+/// one, of a message that is not there or is being sent, or to a full queue is refused with
+/// nothing changed and nothing left copied.
+#[tokio::test]
+async fn a_refused_transfer_changes_nothing() {
+    let (state, dir) = two_in_a_project("composer-transfer-refused");
+    put_session(
+        &state,
+        &dir,
+        "other",
+        crate::protocol::SessionKind::Project,
+        false,
+    );
+    put_session(
+        &state,
+        &dir,
+        "gone",
+        crate::protocol::SessionKind::Project,
+        true,
+    );
+    let mut record = state.session_record("gone").unwrap();
+    record.status = SessionStatus::Archived;
+    state.save_session(&record).unwrap();
+    let image = crate::session::pasted_image::save_bytes(&state, "s", b"\x89PNG\r\n\x1a\nimage")
+        .unwrap()
+        .to_string_lossy()
+        .into_owned();
+    let id = queue(
+        &state,
+        Content {
+            images: vec![image.clone()],
+            ..text("stay")
+        },
+        SendMode::Manual,
+    )
+    .await;
+    let before = queued_in(&state, "s");
+    let unchanged = |state: &Arc<AppState>| {
+        assert_eq!(queued_in(state, "s"), before);
+        assert!(queued_in(state, "t").is_empty());
+        assert!(std::path::Path::new(&image).is_file());
+        let target = state.composer_dir("t").join("pasted");
+        assert!(!target.exists() || std::fs::read_dir(target).unwrap().next().is_none());
+    };
+
+    for to in ["s", "other"] {
+        let refused = transfer(&state, "s", &id, to).await.unwrap_err();
+        assert_eq!(code_of(&refused), error_code::UNREADABLE_REQUEST, "{to}");
+        assert_eq!(param_of(&refused, "field"), "to");
+    }
+    let refused = transfer(&state, "s", &id, "gone").await.unwrap_err();
+    assert_eq!(code_of(&refused), error_code::SESSION_ARCHIVED);
+    let refused = transfer(&state, "s", &id, "nobody").await.unwrap_err();
+    assert_eq!(code_of(&refused), error_code::UNKNOWN_SESSION);
+    let refused = transfer(&state, "s", "missing", "t").await.unwrap_err();
+    assert_eq!(code_of(&refused), error_code::QUEUED_MESSAGE_NOT_FOUND);
+    let refused = transfer(&state, "nobody", &id, "t").await.unwrap_err();
+    assert_eq!(code_of(&refused), error_code::UNKNOWN_SESSION);
+    {
+        let _plain = crate::providers::test_provider::without_message_images();
+        let refused = transfer(&state, "s", &id, "t").await.unwrap_err();
+        assert_eq!(code_of(&refused), error_code::PROVIDER_UNSUPPORTED);
+    }
+    unchanged(&state);
+
+    state
+        .composer_begin_send("s", &id, How::Idle, false)
+        .unwrap();
+    let refused = transfer(&state, "s", &id, "t").await.unwrap_err();
+    assert_eq!(code_of(&refused), error_code::QUEUED_MESSAGE_SENDING);
+    state.composer_back("s", &id, None, None);
+    unchanged(&state);
+
+    for n in 0..crate::state::composer::MAX_QUEUED {
+        create(&state, "t", text(&n.to_string()), Some(SendMode::Manual))
+            .await
+            .unwrap();
+    }
+    let refused = transfer(&state, "s", &id, "t").await.unwrap_err();
+    assert_eq!(code_of(&refused), error_code::LIMIT_EXCEEDED);
+    assert_eq!(param_of(&refused, "limit"), "queued_messages");
+    assert_eq!(queued_in(&state, "s"), before);
+    assert_eq!(queued_in(&state, "t").len(), 100);
+    assert!(std::path::Path::new(&image).is_file());
+
+    // A message of a console session goes to no project session.
+    put_session(
+        &state,
+        &dir,
+        "s",
+        crate::protocol::SessionKind::Console,
+        false,
+    );
+    let refused = transfer(&state, "s", &id, "other").await.unwrap_err();
+    assert_eq!(param_of(&refused, "field"), "to");
+}
+
+/// A console session `id` of the console `console-2`, which is stored first.
+fn put_session_of_another_console(state: &Arc<AppState>, id: &str) {
+    let mut record = crate::state::test_support::session_record(id, SessionStatus::Interrupted);
+    record.agent = AgentId::TEST;
+    record.kind = crate::protocol::SessionKind::Console;
+    record.console_id = "console-2".to_string();
+    state.store.insert_session(&record).unwrap();
+}
+
+/// A message of an archived session is refused as that, as one for an archived target is.
+#[tokio::test]
+async fn a_message_of_an_archived_session_is_not_transferred() {
+    let (state, _dir) = two_in_a_project("composer-transfer-archived-source");
+    let id = queue(&state, text("stay"), SendMode::Manual).await;
+    set_status(&state, SessionStatus::Archived);
+    let refused = transfer(&state, "s", &id, "t").await.unwrap_err();
+    assert_eq!(code_of(&refused), error_code::SESSION_ARCHIVED);
+    assert!(queued_in(&state, "t").is_empty());
+}
+
+/// A console session's message goes to another console session of its console, to none of
+/// another console.
+#[tokio::test]
+async fn a_console_sessions_message_goes_only_to_console_sessions_of_its_console() {
+    let (state, dir) = bare("composer-transfer-console", SessionStatus::Interrupted);
+    put_session(
+        &state,
+        &dir,
+        "s",
+        crate::protocol::SessionKind::Console,
+        false,
+    );
+    put_session(
+        &state,
+        &dir,
+        "hub",
+        crate::protocol::SessionKind::Console,
+        false,
+    );
+    let mut elsewhere = crate::test_support::console(&dir);
+    elsewhere.id = "console-2".to_string();
+    state.store.insert_console(&elsewhere).unwrap();
+    put_session_of_another_console(&state, "far");
+    let id = queue(&state, text("hello"), SendMode::Manual).await;
+
+    let refused = transfer(&state, "s", &id, "far").await.unwrap_err();
+    assert_eq!(code_of(&refused), error_code::UNREADABLE_REQUEST);
+    assert_eq!(param_of(&refused, "field"), "to");
+    assert!(refused
+        .to_string()
+        .contains("only to another session of its own level"));
+    assert_eq!(texts(&state), ["hello"]);
+    assert!(queued_in(&state, "far").is_empty());
+
+    let new = transfer(&state, "s", &id, "hub").await.unwrap();
+    assert!(texts(&state).is_empty());
+    assert_eq!(queued_in(&state, "hub")[0].id, new);
+}
+
+/// A project session of the same project id in another console is out of scope: the console
+/// is checked, not only the project.
+#[tokio::test]
+async fn a_project_sessions_message_goes_to_no_session_of_another_console() {
+    let (state, dir) = two_in_a_project("composer-transfer-project-console");
+    let mut elsewhere = crate::test_support::console(&dir);
+    elsewhere.id = "console-2".to_string();
+    state.store.insert_console(&elsewhere).unwrap();
+    put_session_of_another_console(&state, "far");
+    let mut far = state.session_record("far").unwrap();
+    far.kind = crate::protocol::SessionKind::Project;
+    far.project_id = Some("p1".to_string());
+    state.save_session(&far).unwrap();
+    let id = queue(&state, text("stay"), SendMode::Manual).await;
+    let refused = transfer(&state, "s", &id, "far").await.unwrap_err();
+    assert_eq!(code_of(&refused), error_code::UNREADABLE_REQUEST);
+    assert_eq!(param_of(&refused, "field"), "to");
+    assert!(refused
+        .to_string()
+        .contains("only to another session of its own level"));
+    assert_eq!(texts(&state), ["stay"]);
+}
+
+/// The cases in `apps/daemon/testdata/transfer_scope_cases.json` pin the scope rule and the UI's
+/// `transferableBetween` to the same table.
+#[test]
+fn the_transfer_scope_follows_the_shared_cases() {
+    #[derive(serde::Deserialize)]
+    struct Where {
+        kind: String,
+        console_id: String,
+        project_id: Option<String>,
+    }
+    #[derive(serde::Deserialize)]
+    struct Case {
+        name: String,
+        from: Where,
+        to: Where,
+        allowed: bool,
+    }
+    #[derive(serde::Deserialize)]
+    struct Cases {
+        cases: Vec<Case>,
+    }
+    let cases: Cases =
+        serde_json::from_str(include_str!("../../../testdata/transfer_scope_cases.json")).unwrap();
+    assert!(!cases.cases.is_empty());
+    fn place(at: &Where) -> Place<'_> {
+        Place {
+            kind: match at.kind.as_str() {
+                "console" => Some(crate::protocol::SessionKind::Console),
+                "project" => Some(crate::protocol::SessionKind::Project),
+                "unknown" => None,
+                other => panic!("unknown kind word {other}"),
+            },
+            console: &at.console_id,
+            project: at.project_id.as_deref(),
+        }
+    }
+    for case in &cases.cases {
+        assert_eq!(
+            in_transfer_scope(&place(&case.from), &place(&case.to)),
+            case.allowed,
+            "{}",
+            case.name
+        );
+    }
+}
+
+/// A command message stays a command in the target's queue, with its text.
+#[tokio::test]
+async fn a_command_message_is_transferred_as_a_command() {
+    let (state, _dir) = two_in_a_project("composer-transfer-command");
+    let id = queue(
+        &state,
+        Content {
+            command: true,
+            ..text("/status")
+        },
+        SendMode::Manual,
+    )
+    .await;
+    transfer(&state, "s", &id, "t").await.unwrap();
+    let moved = &queued_in(&state, "t")[0];
+    assert!(moved.command);
+    assert_eq!(moved.text, "/status");
+}
+
+/// A refusal by the target's queue being full, after the files were copied, leaves nothing copied
+/// in the target's composer directory.
+#[tokio::test]
+async fn a_transfer_to_a_full_queue_leaves_no_copy_behind() {
+    let (state, _dir) = two_in_a_project("composer-transfer-full");
+    let image = crate::session::pasted_image::save_bytes(&state, "s", b"\x89PNG\r\n\x1a\nimage")
+        .unwrap()
+        .to_string_lossy()
+        .into_owned();
+    let id = queue(
+        &state,
+        Content {
+            images: vec![image],
+            ..text("stay")
+        },
+        SendMode::Manual,
+    )
+    .await;
+    for n in 0..crate::state::composer::MAX_QUEUED {
+        create(&state, "t", text(&n.to_string()), Some(SendMode::Manual))
+            .await
+            .unwrap();
+    }
+    let kept = queued_in(&state, "s")[0].images[0].clone();
+    let refused = transfer(&state, "s", &id, "t").await.unwrap_err();
+    assert_eq!(code_of(&refused), error_code::LIMIT_EXCEEDED);
+    let copies = state.composer_dir("t").join("pasted");
+    assert!(!copies.exists() || std::fs::read_dir(copies).unwrap().next().is_none());
+    assert!(std::path::Path::new(&kept).is_file());
+}
+
+/// Both queues, and the target message's ownership of its copies, survive a restart: withdrawing
+/// the transferred message afterwards still removes its copy.
+#[tokio::test]
+async fn a_transfer_survives_a_restart() {
+    let (state, mut dir) = two_in_a_project("composer-transfer-restart");
+    let image = crate::session::pasted_image::save_bytes(&state, "s", b"\x89PNG\r\n\x1a\nimage")
+        .unwrap()
+        .to_string_lossy()
+        .into_owned();
+    let id = queue(
+        &state,
+        Content {
+            images: vec![image],
+            ..text("moves")
+        },
+        SendMode::Manual,
+    )
+    .await;
+    queue(&state, text("stays"), SendMode::Manual).await;
+    let new = transfer(&state, "s", &id, "t").await.unwrap();
+    let copy = queued_in(&state, "t")[0].images[0].clone();
+
+    let again = app_state_again(&mut dir);
+    assert_eq!(texts(&again), ["stays"]);
+    assert_eq!(queued_in(&again, "t")[0].id, new);
+    withdraw(&again, "t", &new).unwrap();
+    assert!(!std::path::Path::new(&copy).exists());
+}
+
+/// A message held by delivery, unwritten, is taken out of delivery by a transfer as a withdrawal
+/// takes it, the messages of other senders around it staying queued; the target gets it waiting.
+#[tokio::test]
+async fn a_message_held_by_delivery_is_transferred_and_taken_out_of_delivery() {
+    let (state, _agent, dir) = running("composer-transfer-held", SessionStatus::Idle);
+    crate::test_support::insert_project(&state, &dir);
+    put_session(
+        &state,
+        &dir,
+        "s",
+        crate::protocol::SessionKind::Project,
+        true,
+    );
+    set_status(&state, SessionStatus::Idle);
+    put_session(
+        &state,
+        &dir,
+        "t",
+        crate::protocol::SessionKind::Project,
+        true,
+    );
+    let hold = state.hold_outbox("s");
+    state.queue_message("s", "before");
+    let id = queue(&state, text("held"), SendMode::Manual).await;
+    send(&state, "s", &id).await.unwrap();
+    state.queue_message("s", "after");
+    assert_eq!(state.outbox.len("s"), 3);
+
+    let new = transfer(&state, "s", &id, "t").await.unwrap();
+    assert!(texts(&state).is_empty());
+    assert_eq!(state.outbox.len("s"), 2);
+    let moved = &queued_in(&state, "t")[0];
+    assert_eq!(moved.id, new);
+    assert_eq!(moved.state, QueuedMessageState::Waiting);
+    // What delivery still holds, read while it is held: the other senders' messages in their
+    // order, the transferred one gone from between them. Not written by a drain, whose timing
+    // this test has no business with.
+    assert_eq!(state.take_queued("s"), ["before", "after"]);
+    drop(hold);
 }
 
 /// A file's path is quoted as the UI's `pastedPath` quotes a dropped one: an empty path, or one

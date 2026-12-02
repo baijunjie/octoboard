@@ -3745,4 +3745,7 @@ export const id: Translation<"other"> = {
   "queue.failureReason": "Mengapa tidak terkirim",
   "queue.changeFailedTitle": "Tidak dapat mengubah pesan dalam antrean",
   "queue.withdrawFailedTitle": "Tidak dapat menarik kembali pesan",
+  "queue.transfer": "Alihkan ke",
+  "queue.transferNone": "Tidak ada sesi tujuan pengalihan",
+  "queue.transferFailedTitle": "Tidak dapat mengalihkan pesan",
 };

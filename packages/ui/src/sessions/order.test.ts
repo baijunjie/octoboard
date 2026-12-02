@@ -1,8 +1,11 @@
+import { readFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+
 import { describe, expect, it } from "vitest";
 
 import { consoleOf, projectOf, sessionOf } from "../fixtures/builders";
 import type { Project, Received, Session, SessionStatus } from "../protocol";
-import { DEFAULT_SESSION_ORDER, type SessionOrder, archiveNeedsConfirmation, archivedDeletionScope, isUnusedSession, topStatus, INACTIVE_PROJECT_RANK, STATUS_RANK, archivePreviewSessions, projectRank, liveConsoleSessions, bindableOwners, type BindOwners, archivedSessionRows, boundArchivedSessions, boundElsewhere, boundSessionsArchivedWith, focusGroups, liveSessionRows, liveSessions, notUnderConsoleSession, sessionsInTreeOrder, sortProjects, switchStrip, compareProjectNames } from "./order";
+import { DEFAULT_SESSION_ORDER, type SessionOrder, archiveNeedsConfirmation, archivedDeletionScope, isUnusedSession, topStatus, INACTIVE_PROJECT_RANK, STATUS_RANK, archivePreviewSessions, projectRank, liveConsoleSessions, bindableOwners, type BindOwners, transferTargets, transferableBetween, archivedSessionRows, boundArchivedSessions, boundElsewhere, boundSessionsArchivedWith, focusGroups, liveSessionRows, liveSessions, notUnderConsoleSession, sessionsInTreeOrder, sortProjects, switchStrip, compareProjectNames } from "./order";
 import { FOLLOWING_GIT_WORKFLOW } from "../git/gitWorkflow";
 import { delegatingSessionIds, type ShownStatusKind } from "./sessionStatus";
 
@@ -833,5 +836,43 @@ describe("archivedDeletionScope", () => {
     const scope = archivedDeletionScope(all, { console: console_, consoleSession: hub });
     expect(scope.count).toBe(2);
     expect(scope.targetIds.sort()).toEqual(["s-coordinator", "s-worker"]);
+  });
+});
+
+describe("transferTargets", () => {
+  const source = sessionOf("source", "c", "p", "Source", "idle");
+  const hub = (id: string, status: Received<SessionStatus>, startedAt: number, extra: Partial<Session> = {}) => sessionOf(id, "c", undefined, id, status, { started_at: startedAt, ...extra });
+  const peer = (id: string, status: Received<SessionStatus>, startedAt: number, extra: Partial<Session> = {}) => sessionOf(id, "c", "p", id, status, { started_at: startedAt, ...extra });
+  const ids = (targets: Session[]) => targets.map((s) => s.id);
+
+  it("lists the sessions the scope allows, newest first, without the session itself and without those it does not", () => {
+    expect(ids(transferTargets([peer("old", "working", 2), source, hub("hub", "idle", 9), peer("new", "dormant", 6)], source))).toEqual(["new", "old"]);
+  });
+
+  it("keeps a session still starting or interrupted, and leaves out an archived one and one with a status it does not know", () => {
+    const sessions = ["starting", "interrupted", "archived", "at_noon"].map((status, i) => peer(status, status as SessionStatus, i));
+    expect(ids(transferTargets(sessions, source))).toEqual(["interrupted", "starting"]);
+  });
+});
+
+/** A case of `apps/daemon/testdata/transfer_scope_cases.json`, which the daemon's transfer scope check runs too. */
+interface ScopeSession {
+  kind: string;
+  console_id: string;
+  project_id: string | null;
+}
+
+describe("the transfer scope shared with the daemon's", () => {
+  const { cases } = JSON.parse(
+    readFileSync(new URL("../../../../apps/daemon/testdata/transfer_scope_cases.json", pathToFileURL(`${import.meta.dirname}/`)), "utf8"),
+  ) as { cases: { name: string; from: ScopeSession; to: ScopeSession; allowed: boolean }[] };
+  // The table names the levels it knows, and "unknown" for one this reader does not: that is passed on as a kind it does not recognise.
+  const sessionOfCase = ({ kind, ...rest }: ScopeSession) => {
+    if (kind !== "console" && kind !== "project" && kind !== "unknown") throw new Error(`the table has a kind this test does not read: ${kind}`);
+    return { ...rest, kind: (kind === "unknown" ? "from_a_newer_daemon" : kind) as Session["kind"] };
+  };
+
+  it.each(cases.map((testCase) => [testCase.name, testCase] as const))("%s", (_, { from, to, allowed }) => {
+    expect(transferableBetween(sessionOfCase(from), sessionOfCase(to))).toBe(allowed);
   });
 });

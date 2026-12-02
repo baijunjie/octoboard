@@ -96,35 +96,23 @@ impl Store {
     ) -> Result<()> {
         let mut conn = self.lock();
         let tx = conn.transaction()?;
-        tx.execute(
-            "DELETE FROM queued_messages WHERE session_id = ?1",
-            params![session_id],
-        )?;
-        for (position, message) in messages.iter().enumerate() {
-            tx.execute(
-                "INSERT INTO queued_messages
-                    (id, session_id, position, text, images, files, command, mode, failure,
-                     created_at, owned)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
-                params![
-                    message.id,
-                    session_id,
-                    position as i64,
-                    message.text,
-                    serde_json::to_string(&message.images)?,
-                    serde_json::to_string(&message.files)?,
-                    message.command,
-                    enum_to_text(&message.mode),
-                    message
-                        .failure
-                        .as_ref()
-                        .map(serde_json::to_string)
-                        .transpose()?,
-                    message.created_at,
-                    serde_json::to_string(owned.get(&message.id).map_or(&[][..], Vec::as_slice))?,
-                ],
-            )?;
-        }
+        write_queue(&tx, session_id, messages, owned)?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Writes two sessions' whole composer queues, each with the paths `owned` holds for its
+    /// messages, in one transaction: a transfer between them is stored whole or not at all.
+    pub fn replace_two_queues_owning(
+        &self,
+        first: (&str, &[QueuedMessage]),
+        second: (&str, &[QueuedMessage]),
+        owned: &HashMap<String, Vec<String>>,
+    ) -> Result<()> {
+        let mut conn = self.lock();
+        let tx = conn.transaction()?;
+        write_queue(&tx, first.0, first.1, owned)?;
+        write_queue(&tx, second.0, second.1, owned)?;
         tx.commit()?;
         Ok(())
     }
@@ -137,6 +125,45 @@ impl Store {
         )?;
         Ok(changed > 0)
     }
+}
+
+/// Replaces the session's rows of the queue with `messages`, in the transaction `tx`.
+fn write_queue(
+    tx: &rusqlite::Transaction<'_>,
+    session_id: &str,
+    messages: &[QueuedMessage],
+    owned: &HashMap<String, Vec<String>>,
+) -> Result<()> {
+    tx.execute(
+        "DELETE FROM queued_messages WHERE session_id = ?1",
+        params![session_id],
+    )?;
+    for (position, message) in messages.iter().enumerate() {
+        tx.execute(
+            "INSERT INTO queued_messages
+                (id, session_id, position, text, images, files, command, mode, failure,
+                 created_at, owned)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+            params![
+                message.id,
+                session_id,
+                position as i64,
+                message.text,
+                serde_json::to_string(&message.images)?,
+                serde_json::to_string(&message.files)?,
+                message.command,
+                enum_to_text(&message.mode),
+                message
+                    .failure
+                    .as_ref()
+                    .map(serde_json::to_string)
+                    .transpose()?,
+                message.created_at,
+                serde_json::to_string(owned.get(&message.id).map_or(&[][..], Vec::as_slice))?,
+            ],
+        )?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]

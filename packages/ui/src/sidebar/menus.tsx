@@ -2,20 +2,19 @@ import { AppWindow, Archive, Brain, ArrowLeftRight, Copy, Cpu, Download, Focus, 
 
 import { handoffBlock, switchEntries, switchEntryBlock } from "../accounts/switchEntries";
 import type { QuotaReadings } from "../accounts/choiceEntries";
-import type { ActionMenuEntry, ActionMenuItem, ActionMenuPanel, ActionMenuSubmenu } from "../components/menus/menuEntries";
+import { emptyMenuItem, type ActionMenuEntry, type ActionMenuItem, type ActionMenuPanel, type ActionMenuSubmenu } from "../components/menus/menuEntries";
 import { ExternalLinkIcon } from "../components/text/ExternalLinkIcon";
 import { RepositoryIcon } from "../components/icons/RepositoryIcon";
 import { repositoryLink } from "../git/repositoryLink";
 import { FadeOverflow } from "../components/text/FadeOverflow";
+import { sessionChoiceItem, sessionItem } from "../components/menus/sessionItem";
 import { SessionRelativeTime } from "../components/status/SessionMetadata";
-import { AgentIcon } from "../components/icons/AgentIcon";
 import { PathText } from "../components/text/PathText";
 import type { Translate } from "../i18n/catalog";
-import { isolate } from "../i18n/isolate";
 import type { Account, AccountSharing, Agent, Console, GitStatus, Project, ProviderInfo, Session, Settings } from "../protocol";
 import { PANEL_META } from "../panels/panelMeta";
 import { accountUsage } from "../quota/accountUsage";
-import { sessionAgentLabel, sessionChoiceTitle, sessionDisplayTitle } from "../sessions/sessionLabel";
+import { sessionAgentLabel } from "../sessions/sessionLabel";
 import { ShortcutKbd } from "../shortcuts/ShortcutKbd";
 import { ariaBinding, type ModifierHost } from "../shortcuts/binding";
 import { bindingFor, matchesCommand } from "../shortcuts/store";
@@ -29,16 +28,6 @@ import type { ArchiveScope, FocusTarget, ProjectPanelKind, SidebarHandlers } fro
  * panel is not among them: whether it exists depends on the selected session's pages, which the
  * menu cannot tell for a project that does not yet own the pane. */
 const PROJECT_PANELS: readonly ProjectPanelKind[] = ["terminal", "files", "processes"];
-
-/** A menu item naming `session` by its title, which fades where it is clipped, with its agent's mark. */
-function sessionItem(t: Translate, session: Session, onClick: () => void): ActionMenuItem {
-  return {
-    label: sessionChoiceTitle(t, session),
-    content: <FadeOverflow as="span" dir="auto" className="block" titleWhenClipped={sessionDisplayTitle(t, session)}>{sessionDisplayTitle(t, session)}</FadeOverflow>,
-    icon: <AgentIcon agent={session.agent} />,
-    onClick,
-  };
-}
 
 /** "View archive": the archive's preview (`archivePreviewSessions`), each item selecting its session
  * and showing its archive time, then "View all", which opens the full archive. */
@@ -55,7 +44,7 @@ export function archiveSubmenu(
     end: session.ended_at != null ? <SessionRelativeTime session={session} touchPopover={false} /> : undefined,
   }));
   if (archived.length === 0) {
-    items.push({ label: t("sidebar.archive.empty"), icon: Archive, onClick: () => {}, disabled: true });
+    items.push(emptyMenuItem(t("sidebar.archive.empty")));
   }
   return {
     label,
@@ -362,17 +351,13 @@ function colourSubmenu(t: Translate, handlers: SidebarHandlers, session: Session
 function bindEntry(t: Translate, handlers: SidebarHandlers, session: Session, owners: BindOwners, busy: boolean, agentOf: (owner: Session) => string): ActionMenuEntry {
   const label = t("sidebar.session.bind");
   if (busy) return { label, icon: Link, disabled: true, onClick: () => {} };
-  // Two owners can share a title, and the agent's mark tells them apart only to the eye, so the name says the agent.
-  const ownerItem = (owner: Session): ActionMenuItem => ({
-    ...sessionItem(t, owner, () => handlers.onBindSession(session, owner)),
-    ariaLabel: t("sidebar.session.bindOwnerName", { title: isolate(sessionDisplayTitle(t, owner)), agent: isolate(agentOf(owner)) }),
-  });
+  const ownerItem = (owner: Session): ActionMenuItem => sessionChoiceItem(t, owner, agentOf(owner), () => handlers.onBindSession(session, owner));
   const items: ActionMenuEntry[] = [
     ...(owners.console.length > 0 ? [{ label: t("sidebar.session.bindConsoleSessions"), heading: true as const }, ...owners.console.map(ownerItem)] : []),
     ...(owners.console.length > 0 && owners.project.length > 0 ? ["separator" as const] : []),
     ...(owners.project.length > 0 ? [{ label: t("sidebar.session.bindProjectSessions"), heading: true as const }, ...owners.project.map(ownerItem)] : []),
   ];
-  if (items.length === 0) items.push({ label: t("sidebar.session.bindNone"), icon: Link, disabled: true, onClick: () => {} });
+  if (items.length === 0) items.push(emptyMenuItem(t("sidebar.session.bindNone")));
   return { label, icon: Link, items };
 }
 

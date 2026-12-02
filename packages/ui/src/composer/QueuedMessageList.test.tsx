@@ -2,10 +2,12 @@
 import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { DEFAULT_ACCOUNT_NAME } from "../accounts/defaultAccount";
 import { errorAlerts } from "../components/alerts/errorAlerts";
-import { queuedMessage } from "../fixtures/builders";
+import { queuedMessage, sessionOf } from "../fixtures/builders";
+import { isolate } from "../i18n/isolate";
 import { t } from "../i18n/language";
-import type { ClientRequestBody, QueuedMessage } from "../protocol";
+import type { ClientRequestBody, QueuedMessage, Session } from "../protocol";
 import { acknowledgeAllAlerts } from "../test/alertQueue";
 import { daemonError } from "../test/daemonError";
 import { flushPromises } from "../test/clock";
@@ -31,14 +33,19 @@ const releaseHandle = (to: number) => document.dispatchEvent(new PointerEvent("p
 // Rows stand 40px apart, as jsdom has no layout for the drag to read.
 const place = (container: HTMLElement) => container.querySelectorAll<HTMLElement>("[data-queued]").forEach((row, i) => vi.spyOn(row, "getBoundingClientRect").mockReturnValue(new DOMRect(0, i * 40, 300, 40)));
 
-function setUp(messages: QueuedMessage[], { editing, refuseMove = false, editable = true }: { editing?: string; refuseMove?: boolean; editable?: boolean } = {}) {
+function setUp(messages: QueuedMessage[], { editing, refuseMove = false, refuseTransfer = false, editable = true, sessions = [] }: { editing?: string; refuseMove?: boolean; refuseTransfer?: boolean; editable?: boolean; sessions?: Session[] } = {}) {
   const sent: ClientRequestBody[] = [];
   const daemon = testDaemon({
     request: async (body) => {
       sent.push(body);
       if (refuseMove && body.type === "move_queued_message") throw daemonError("queued_message_not_found", { session: "s", message: body.message });
+      if (body.type === "transfer_queued_message") {
+        if (refuseTransfer) throw daemonError("queued_message_not_found", { session: "s", message: body.message });
+        return { type: "queued_message_created", id: null, message: "new" };
+      }
       return { type: "ack", id: null };
     },
+    state: { sessions: new Map(sessions.map((session) => [session.id, session])) },
   });
   const context = { store: daemon.store, request: daemon.request, t };
   const render = (shown: QueuedMessage[]) => (
@@ -364,5 +371,78 @@ describe("a message leaving the list", () => {
     rerender([queuedMessage({ id: "m1", text: "going", state: "sending" })]);
     await act(async () => {});
     expect(focused()).toEqual({ row: "m1", label: "Withdraw" });
+  });
+});
+
+describe("a message's Transfer to submenu", () => {
+  const source = sessionOf("s", "c", "p", "Source", "idle");
+  const sessions = [
+    source,
+    sessionOf("peer-new", "c", "p", "Newer peer", "working", { started_at: 5 }),
+    sessionOf("hub-old", "c", undefined, "Old hub", "idle", { started_at: 1 }),
+    sessionOf("hub-new", "c", undefined, "New hub", "working", { started_at: 5 }),
+    sessionOf("hub-archived", "c", undefined, "Archived hub", "archived", { started_at: 9 }),
+    sessionOf("hub-elsewhere", "other", undefined, "Elsewhere hub", "idle", { started_at: 9 }),
+    sessionOf("peer", "c", "p", "Peer", "interrupted", { started_at: 3, agent: "codex" }),
+    sessionOf("peer-archived", "c", "p", "Archived peer", "archived", { started_at: 4 }),
+    sessionOf("peer-elsewhere", "c", "q", "Other project peer", "idle", { started_at: 4 }),
+  ];
+  // The submenu is entered with the arrow key; its entries are those of the last menu open.
+  const openTransfer = async (setup: ReturnType<typeof setUp>, id = "m1") => {
+    await setup.openMenu(id);
+    const trigger = itemNamed(openMenuItems(), "Transfer to")!;
+    await act(async () => {
+      trigger.focus();
+      trigger.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    });
+    const menu = [...document.body.querySelectorAll('[role="menu"]')].at(-1)!;
+    return [...menu.querySelectorAll<HTMLElement>('[role="menuitem"], [role="separator"], [role="presentation"]')];
+  };
+  const shown = (entries: HTMLElement[]) => entries.map((entry) => entry.getAttribute("role") === "separator" ? "-" : entry.textContent);
+
+  it("lists the unarchived sessions of the source's project, newest first, and no console session", async () => {
+    const entries = await openTransfer(setUp([first], { sessions }));
+    expect(shown(entries)).toEqual(["Newer peer", "Peer"]);
+  });
+
+  it("names each item, for assistive technology, by its title then its agent and the account it runs under", async () => {
+    const items = await openTransfer(setUp([first], { sessions }));
+    const agent = t("session.agentAccount", { agent: isolate(t("provider.codex.label")), account: isolate(DEFAULT_ACCOUNT_NAME) });
+    expect(items.find((item) => item.textContent === "Peer")!.getAttribute("aria-label")).toBe(t("sidebar.session.bindOwnerName", { title: isolate("Peer"), agent: isolate(agent) }));
+  });
+
+  it("lists a console session's message only the other console sessions of its console, newest first", async () => {
+    const setup = setUp([first], { sessions: [sessionOf("s", "c", undefined, "Source", "idle"), ...sessions.slice(1)] });
+    expect(shown(await openTransfer(setup))).toEqual(["New hub", "Old hub"]);
+  });
+
+  it("says there is nobody to transfer to, in a disabled item", async () => {
+    const setup = setUp([first], { sessions: [source] });
+    const items = await openTransfer(setup);
+    expect(shown(items)).toEqual(["No sessions to transfer to"]);
+    expect(isDisabled(items[0])).toBe(true);
+    expect(items[0]!.querySelector("svg")?.classList.contains("lucide-inbox")).toBe(true);
+  });
+
+  it("is disabled while the message is edited in this window", async () => {
+    const setup = setUp([first], { sessions, editing: "m1" });
+    expect(isDisabled(itemNamed(await setup.openMenu("m1"), "Transfer to"))).toBe(true);
+    const other = setUp([second], { sessions, editing: "m1" });
+    expect(isDisabled(itemNamed(await other.openMenu("m2"), "Transfer to"))).toBe(false);
+  });
+
+  it("transfers the message to the chosen session at once", async () => {
+    const setup = setUp([first, second], { sessions });
+    const items = await openTransfer(setup, "m2");
+    await click(items.find((item) => item.textContent === "Peer"));
+    expect(setup.sent).toEqual([{ type: "transfer_queued_message", session: "s", message: "m2", to: "peer" }]);
+  });
+
+  it("raises an error alert titled for the transfer when it is refused", async () => {
+    const setup = setUp([first], { sessions, refuseTransfer: true });
+    const items = await openTransfer(setup);
+    await click(items.find((item) => item.textContent === "Newer peer"));
+    await flushPromises();
+    expect(errorAlerts.getSnapshot()[0]?.title).toBe(t("queue.transferFailedTitle"));
   });
 });

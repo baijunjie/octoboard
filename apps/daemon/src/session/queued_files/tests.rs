@@ -274,3 +274,135 @@ async fn an_undone_commit_puts_the_files_back() {
     assert!(saved.exists());
     assert!(!Path::new(&target).exists());
 }
+
+/// A file `name` in `directory` of the composer directory of `session`.
+fn in_composer(f: &Fixture, session: &str, directory: &str, name: &str, content: &str) -> String {
+    let directory = f.state.composer_dir(session).join(directory);
+    std::fs::create_dir_all(&directory).unwrap();
+    let path = directory.join(name);
+    std::fs::write(&path, content).unwrap();
+    path.to_string_lossy().into_owned()
+}
+
+/// Images and files in the source's composer directory are copied into the same kind of
+/// subdirectory of the target's, with their contents, the originals left where they are; the
+/// copies' paths are those the message names, and `paths` lists them.
+#[tokio::test]
+async fn files_in_the_composer_directory_are_copied_into_the_targets_by_kind() {
+    let f = fixture(false);
+    let image = in_composer(&f, &f.id, "pasted", "paste-1-1.png", "png");
+    let file = in_composer(&f, &f.id, "attachments", "report.pdf", "pdf");
+    let copied = copy_between(
+        &f.state,
+        &f.id,
+        "target",
+        std::slice::from_ref(&image),
+        std::slice::from_ref(&file),
+    )
+    .unwrap();
+    let target = f.state.composer_dir("target");
+    assert_eq!(
+        Path::new(&copied.images[0]).parent().unwrap(),
+        target.join("pasted")
+    );
+    assert_eq!(
+        Path::new(&copied.files[0]).parent().unwrap(),
+        target.join("attachments")
+    );
+    assert_eq!(text_of(&copied.images[0]), "png");
+    assert_eq!(text_of(&copied.files[0]), "pdf");
+    assert_eq!(text_of(&image), "png");
+    assert_eq!(text_of(&file), "pdf");
+    let mut paths = copied.paths();
+    paths.sort();
+    let mut expected = vec![copied.images[0].clone(), copied.files[0].clone()];
+    expected.sort();
+    assert_eq!(paths, expected);
+}
+
+/// A name the target's directory holds already is not overwritten: the copy is numbered.
+#[tokio::test]
+async fn a_copy_never_overwrites_a_file_the_target_has() {
+    let f = fixture(false);
+    let image = in_composer(&f, &f.id, "pasted", "paste-1-1.png", "new");
+    let taken = in_composer(&f, "target", "pasted", "paste-1-1.png", "old");
+    let copied = copy_between(&f.state, &f.id, "target", &[image], &[]).unwrap();
+    assert_ne!(copied.images[0], taken);
+    assert_eq!(text_of(&copied.images[0]), "new");
+    assert_eq!(text_of(&taken), "old");
+}
+
+/// A path outside the source's composer directory (or one climbing out of it) is a file the user
+/// named: kept as given, not copied, and not among the copies the message owns.
+#[tokio::test]
+async fn a_path_outside_the_composer_directory_is_kept_and_not_owned() {
+    let f = fixture(false);
+    let own = f.run.join("mine.txt");
+    std::fs::write(&own, "mine").unwrap();
+    let own = own.to_string_lossy().into_owned();
+    let other = in_composer(&f, "another", "attachments", "theirs.txt", "theirs");
+    let climbing = f
+        .state
+        .composer_dir(&f.id)
+        .join("..")
+        .join("another")
+        .join("attachments")
+        .join("theirs.txt")
+        .to_string_lossy()
+        .into_owned();
+    let given = vec![own, "src/main.rs".to_string(), other, climbing];
+    let copied = copy_between(&f.state, &f.id, "target", &[], &given).unwrap();
+    assert_eq!(copied.files, given);
+    assert!(copied.paths().is_empty());
+    assert!(
+        !f.state.composer_dir("target").join("attachments").exists()
+            || std::fs::read_dir(f.state.composer_dir("target").join("attachments"))
+                .unwrap()
+                .next()
+                .is_none()
+    );
+}
+
+/// A file gone meanwhile is refused as unreadable naming its field, and the copies made before it
+/// are removed: nothing is left in the target's directory.
+#[tokio::test]
+async fn a_file_gone_meanwhile_refuses_the_copy_and_leaves_nothing() {
+    let f = fixture(false);
+    let image = in_composer(&f, &f.id, "pasted", "paste-1-1.png", "png");
+    let gone = f
+        .state
+        .composer_dir(&f.id)
+        .join("attachments")
+        .join("gone.pdf");
+    std::fs::create_dir_all(gone.parent().unwrap()).unwrap();
+    std::fs::write(&gone, "pdf").unwrap();
+    let gone_path = gone.to_string_lossy().into_owned();
+    std::fs::remove_file(&gone).unwrap();
+    let Err(refused) = copy_between(&f.state, &f.id, "target", &[image], &[gone_path]) else {
+        panic!("a copy of a file gone is refused");
+    };
+    assert_eq!(code_of(&refused), error_code::UNREADABLE_REQUEST);
+    assert_eq!(param_of(&refused, "field"), "files");
+    let target = f.state.composer_dir("target");
+    for directory in ["pasted", "attachments"] {
+        let directory = target.join(directory);
+        assert!(
+            !directory.exists() || std::fs::read_dir(&directory).unwrap().next().is_none(),
+            "{directory:?}"
+        );
+    }
+}
+
+/// Discarding the copies removes them and only them.
+#[tokio::test]
+async fn discarding_removes_the_copies_and_not_the_originals() {
+    let f = fixture(false);
+    let image = in_composer(&f, &f.id, "pasted", "paste-1-1.png", "png");
+    let copied =
+        copy_between(&f.state, &f.id, "target", std::slice::from_ref(&image), &[]).unwrap();
+    let copy = copied.images[0].clone();
+    assert!(Path::new(&copy).is_file());
+    copied.discard();
+    assert!(!Path::new(&copy).exists());
+    assert!(Path::new(&image).is_file());
+}

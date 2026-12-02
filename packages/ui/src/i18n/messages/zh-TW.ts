@@ -3925,4 +3925,7 @@ export const zhTW: Translation<"other"> = {
   "queue.failureReason": "未傳送的原因",
   "queue.changeFailedTitle": "無法變更佇列中的訊息",
   "queue.withdrawFailedTitle": "無法撤回訊息",
+  "queue.transfer": "轉移到",
+  "queue.transferNone": "沒有可轉移到的工作階段",
+  "queue.transferFailedTitle": "無法轉移訊息",
 };

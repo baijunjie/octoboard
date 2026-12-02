@@ -1,14 +1,20 @@
 // What the fixture daemon answers for the composer queue: putting a message on a session's queue, editing, re-moding,
-// moving, sending and withdrawing one, and a session's default send mode, each change broadcast as the whole queue
-// (`session_message_queue`) as the daemon does; and the skills a session's agent offers the skill picker.
+// moving, sending, withdrawing and transferring one, and a session's default send mode, each change broadcast as the whole
+// queue (`session_message_queue`) as the daemon does; and the skills a session's agent offers the skill picker.
 import type { QueuedMessage } from "../protocol";
+import { transferableBetween } from "../sessions/order";
 import { applyDaemonEvent } from "../store";
 import { neverReplied, type FixtureContext, type Handlers } from "./fixtureContext";
 import { SAMPLE_SKILLS } from "./sampleSkills";
 
+/** What the daemon holds of a session's queue at most (`MAX_QUEUED` in `apps/daemon/src/state/composer.rs`). */
+const MAX_QUEUED = 100;
+
 /** The replies about the composer queue. Where it differs from the daemon: a message sent (now, or a waiting one sent
  * by hand) leaves the queue at once, as if delivery wrote it straight away, and a message set to go once the agent is
- * idle is never sent by itself, so a scenario's queue stays as it shows it. A scenario's `composerRefusal` refuses every
+ * idle is never sent by itself, so a scenario's queue stays as it shows it. For the same reason no message is ever held
+ * in delivery here, so a transfer never takes one out of it, as the daemon does for a message still unwritten, and a
+ * transfer does not copy files between the sessions' composer directories. A scenario's `composerRefusal` refuses every
  * request that puts or sends a message, for a refusal shown in place. */
 export function createComposerReplies({ scenario, store, fail }: FixtureContext): Handlers {
   let created = 0;
@@ -109,6 +115,26 @@ export function createComposerReplies({ scenario, store, fail }: FixtureContext)
       if (!Array.isArray(skills)) return fail(skills);
       // Sorted by name, as the daemon's listing is.
       return { type: "session_skills_listed", id: null, session: body.session, skills: [...skills].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)) };
+    },
+    transfer_queued_message: (body) => {
+      const from = sessionOf(body.session);
+      const target = sessionOf(body.to);
+      // As the daemon checks it before looking the message up: only another session of the message's own level, in its
+      // project (a project session) or console (a console session).
+      const sameLevel = from.id !== target.id && transferableBetween(from, target);
+      if (!sameLevel) return fail({ code: "unreadable_request", params: { field: "to" }, message: `a queued message of ${from.id} cannot be transferred to ${target.id}` });
+      const message = messageOf(body.session, body.message);
+      if (queueOf(body.to).length >= MAX_QUEUED) {
+        return fail({ code: "limit_exceeded", params: { limit: "queued_messages", max: String(MAX_QUEUED) }, message: `a session's composer queue holds at most ${MAX_QUEUED} messages` });
+      }
+      if (message.state === "sending") return fail({ code: "queued_message_sending", params: { session: body.session, message: body.message }, message: "the message is being sent" });
+      refuse();
+      created += 1;
+      const id = `queued-${created}`;
+      replace(body.session, body.message, () => undefined);
+      const { failure: _failure, ...kept } = message;
+      broadcast(body.to, [...queueOf(body.to), { ...kept, id, state: "waiting", created_at: Date.now() }]);
+      return { type: "queued_message_created", id: null, message: id };
     },
     set_session_send_mode: (body) => {
       const session = store.getState().sessions.get(body.session);

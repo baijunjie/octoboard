@@ -257,7 +257,7 @@ export const handoffScenarios: Scenario[] = [
     group: GROUP,
     category: "exceptional",
     title: "Bind to submenu with no session able to own it",
-    description: "The Bind to submenu is open on an independent project session that no running console session or coordinator could own, and holds one greyed-out item, No possible owners, with no headings.",
+    description: "The Bind to submenu is open on an independent project session that no running console session or coordinator could own, and holds one greyed-out item, No possible owners, with the empty-data (inbox) icon in place of the link icon and no headings.",
     state: bindNoneState,
     steps: [openMenu(bindable.title), (ui) => ui.press(ui.t("sidebar.session.bind"))],
   },

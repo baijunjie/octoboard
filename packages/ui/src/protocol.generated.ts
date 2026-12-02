@@ -5321,6 +5321,12 @@ export type Request = {
   message: string,
 }
   | {
+  "type": "transfer_queued_message",
+  session: string,
+  message: string,
+  to: string,
+}
+  | {
   "type": "set_session_send_mode",
   session: string,
   mode: SendMode,
@@ -6568,6 +6574,12 @@ export type RequestBody = {
   "type": "withdraw_queued_message",
   session: string,
   message: string,
+}
+| {
+  "type": "transfer_queued_message",
+  session: string,
+  message: string,
+  to: string,
 }
 | {
   "type": "set_session_send_mode",

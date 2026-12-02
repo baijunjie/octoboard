@@ -299,3 +299,223 @@ fn forgetting_a_session_drops_its_queue_and_its_directory() {
     // A session that never had a directory is forgotten all the same.
     state.composer_forget("s");
 }
+
+fn ids_of(state: &AppState, session: &str) -> Vec<String> {
+    state
+        .queued_messages(session)
+        .unwrap()
+        .into_iter()
+        .map(|message| message.id)
+        .collect()
+}
+
+/// A transfer takes the message off its queue and puts the new one at the end of the target's, in
+/// the mode the message has now, both queues stored and broadcast whole, the new message owning
+/// the copies it names and the source's own files answered for removal.
+#[test]
+fn a_transfer_moves_the_message_to_the_end_of_the_target_queue_storing_and_broadcasting_both() {
+    let (state, dir) = state_with_session("composer-state-transfer");
+    insert_record(&state, &dir, "t", SessionStatus::Interrupted);
+    let owned = "/composer/s/pasted/a.png".to_string();
+    let mut with_image = message("a", QueuedMode::Manual);
+    with_image.images = vec![owned.clone()];
+    state
+        .composer_add("s", with_image, vec![owned.clone()])
+        .unwrap();
+    add(&state, &["b"], QueuedMode::Manual);
+    state
+        .composer_add("t", message("there", QueuedMode::Manual), Vec::new())
+        .unwrap();
+    let read = state
+        .queued_messages("s")
+        .unwrap()
+        .into_iter()
+        .find(|message| message.id == "a")
+        .unwrap();
+    // The mode changed after the read is the mode the copy takes.
+    state
+        .composer_update("s", "a", |m| {
+            m.mode = QueuedMode::WhenIdle;
+            Ok(())
+        })
+        .unwrap();
+    let mut events = state.subscribe();
+    let copy = "/composer/t/pasted/a.png".to_string();
+    let mut sent = message("new", QueuedMode::Manual);
+    sent.images = vec![copy.clone()];
+
+    let removable = state
+        .composer_transfer("s", &read, "t", sent, vec![copy.clone()], |_| true)
+        .unwrap();
+    assert_eq!(removable, std::slice::from_ref(&owned));
+    assert_eq!(ids(&state), ["b"]);
+    assert_eq!(ids_of(&state, "t"), ["there", "new"]);
+    assert_eq!(
+        state.queued_messages("t").unwrap()[1].mode,
+        QueuedMode::WhenIdle
+    );
+
+    let mut broadcast = std::collections::HashMap::new();
+    while let Ok(event) = events.try_recv() {
+        if let Event::SessionMessageQueue { session, messages } = event {
+            broadcast.insert(
+                session,
+                messages.into_iter().map(|m| m.id).collect::<Vec<_>>(),
+            );
+        }
+    }
+    assert_eq!(broadcast["s"], ["b"]);
+    assert_eq!(broadcast["t"], ["there", "new"]);
+
+    let stored = state.store.load_queued_messages().unwrap();
+    let stored_ids = |session: &str| {
+        stored
+            .get(session)
+            .map(|queue| queue.iter().map(|m| m.id.clone()).collect::<Vec<_>>())
+            .unwrap_or_default()
+    };
+    assert_eq!(stored_ids("s"), ["b"]);
+    assert_eq!(stored_ids("t"), ["there", "new"]);
+
+    // The target's message owns its copy: withdrawing it there answers the copy for removal.
+    let (_, removable) = state.composer_withdraw("t", "new", |_| true).unwrap();
+    assert_eq!(removable, [copy]);
+}
+
+/// A message whose content changed since the caller read it is refused as not found, and a
+/// message being handed over as sending; nothing is changed for either.
+#[test]
+fn a_transfer_of_a_changed_or_sending_message_is_refused_and_changes_nothing() {
+    let (state, dir) = state_with_session("composer-state-transfer-refused");
+    insert_record(&state, &dir, "t", SessionStatus::Interrupted);
+    add(&state, &["a", "b"], QueuedMode::Manual);
+    let read = state.queued_messages("s").unwrap()[0].clone();
+    state
+        .composer_update("s", "a", |m| {
+            m.text = "edited".to_string();
+            Ok(())
+        })
+        .unwrap();
+    let refused = state
+        .composer_transfer(
+            "s",
+            &read,
+            "t",
+            message("new", QueuedMode::Manual),
+            Vec::new(),
+            |_| true,
+        )
+        .unwrap_err();
+    assert_eq!(code_of(&refused), error_code::QUEUED_MESSAGE_NOT_FOUND);
+    assert_eq!(ids(&state), ["a", "b"]);
+    assert!(ids_of(&state, "t").is_empty());
+
+    let read = state.queued_messages("s").unwrap()[1].clone();
+    state
+        .composer_begin_send("s", "b", How::Idle, false)
+        .unwrap();
+    let refused = state
+        .composer_transfer(
+            "s",
+            &read,
+            "t",
+            message("new", QueuedMode::Manual),
+            Vec::new(),
+            |_| true,
+        )
+        .unwrap_err();
+    assert_eq!(code_of(&refused), error_code::QUEUED_MESSAGE_SENDING);
+    assert_eq!(ids(&state), ["a", "b"]);
+    assert!(ids_of(&state, "t").is_empty());
+
+    let gone = message("gone", QueuedMode::Manual);
+    let refused = state
+        .composer_transfer(
+            "s",
+            &gone,
+            "t",
+            message("new", QueuedMode::Manual),
+            Vec::new(),
+            |_| true,
+        )
+        .unwrap_err();
+    assert_eq!(code_of(&refused), error_code::QUEUED_MESSAGE_NOT_FOUND);
+}
+
+/// A full target queue refuses the transfer: nothing moves, and the message keeps owning its
+/// files, which a later withdrawal still answers.
+#[test]
+fn a_transfer_to_a_full_queue_is_refused_and_the_message_keeps_its_files() {
+    let (state, dir) = state_with_session("composer-state-transfer-full");
+    insert_record(&state, &dir, "t", SessionStatus::Interrupted);
+    let owned = "/composer/s/pasted/a.png".to_string();
+    let mut with_image = message("a", QueuedMode::Manual);
+    with_image.images = vec![owned.clone()];
+    state
+        .composer_add("s", with_image.clone(), vec![owned.clone()])
+        .unwrap();
+    for n in 0..MAX_QUEUED {
+        state
+            .composer_add(
+                "t",
+                message(&format!("t{n}"), QueuedMode::Manual),
+                Vec::new(),
+            )
+            .unwrap();
+    }
+    let refused = state
+        .composer_transfer(
+            "s",
+            &with_image,
+            "t",
+            message("new", QueuedMode::Manual),
+            Vec::new(),
+            |_| true,
+        )
+        .unwrap_err();
+    assert_eq!(code_of(&refused), error_code::LIMIT_EXCEEDED);
+    assert_eq!(ids(&state), ["a"]);
+    assert_eq!(ids_of(&state, "t").len(), MAX_QUEUED);
+    let (_, removable) = state.composer_withdraw("s", "a", |_| true).unwrap();
+    assert_eq!(removable, [owned]);
+}
+
+/// Either session archived or deleted after the caller looked refuses the swap where it happens,
+/// with nothing changed in either queue.
+#[test]
+fn a_transfer_checks_both_sessions_again_where_it_swaps() {
+    let (state, dir) = state_with_session("composer-state-transfer-recheck");
+    insert_record(&state, &dir, "t", SessionStatus::Interrupted);
+    add(&state, &["a"], QueuedMode::Manual);
+    let read = state.queued_messages("s").unwrap()[0].clone();
+    let transfer = |state: &AppState| {
+        state
+            .composer_transfer(
+                "s",
+                &read,
+                "t",
+                message("new", QueuedMode::Manual),
+                Vec::new(),
+                |_| true,
+            )
+            .unwrap_err()
+    };
+    let mut target = state.session_record("t").unwrap();
+    target.status = SessionStatus::Archived;
+    state.save_session(&target).unwrap();
+    assert_eq!(code_of(&transfer(&state)), error_code::SESSION_ARCHIVED);
+    target.status = SessionStatus::Interrupted;
+    state.save_session(&target).unwrap();
+
+    state.store.delete_session("t").unwrap();
+    assert_eq!(code_of(&transfer(&state)), error_code::UNKNOWN_SESSION);
+    assert_eq!(ids(&state), ["a"]);
+    assert!(ids_of(&state, "t").is_empty());
+
+    // A source archived meanwhile is refused as that, whatever its queue held.
+    insert_record(&state, &dir, "t", SessionStatus::Interrupted);
+    let mut source = state.session_record("s").unwrap();
+    source.status = SessionStatus::Archived;
+    state.save_session(&source).unwrap();
+    assert_eq!(code_of(&transfer(&state)), error_code::SESSION_ARCHIVED);
+}

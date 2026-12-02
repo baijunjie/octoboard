@@ -4010,4 +4010,7 @@ export const zhCN: Translation<"other"> = {
   "queue.failureReason": "未发送的原因",
   "queue.changeFailedTitle": "无法更改排队消息",
   "queue.withdrawFailedTitle": "无法撤回消息",
+  "queue.transfer": "转移到",
+  "queue.transferNone": "没有可转移到的会话",
+  "queue.transferFailedTitle": "无法转移消息",
 };

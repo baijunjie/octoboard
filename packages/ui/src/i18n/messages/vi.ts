@@ -3744,4 +3744,7 @@ export const vi: Translation<"other"> = {
   "queue.failureReason": "Lý do không gửi được",
   "queue.changeFailedTitle": "Không thể thay đổi tin nhắn trong hàng đợi",
   "queue.withdrawFailedTitle": "Không thể rút lại tin nhắn",
+  "queue.transfer": "Chuyển cho",
+  "queue.transferNone": "Không có phiên nào để chuyển cho",
+  "queue.transferFailedTitle": "Không thể chuyển tin nhắn",
 };

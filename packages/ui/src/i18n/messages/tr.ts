@@ -4012,4 +4012,7 @@ export const tr: Translation<"one" | "other"> = {
   "queue.failureReason": "Neden gönderilmedi",
   "queue.changeFailedTitle": "Kuyruktaki mesaj değiştirilemedi",
   "queue.withdrawFailedTitle": "Mesaj geri çekilemedi",
+  "queue.transfer": "Şuraya aktar",
+  "queue.transferNone": "Aktarılacak oturum yok",
+  "queue.transferFailedTitle": "Mesaj aktarılamadı",
 };

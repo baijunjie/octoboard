@@ -4243,4 +4243,7 @@ export const en = {
   "queue.failureReason": "Why it was not sent",
   "queue.changeFailedTitle": "Could not change the queued message",
   "queue.withdrawFailedTitle": "Could not withdraw the message",
+  "queue.transfer": "Transfer to",
+  "queue.transferNone": "No sessions to transfer to",
+  "queue.transferFailedTitle": "Could not transfer the message",
 } as const;

@@ -3924,4 +3924,7 @@ export const ja: Translation<"other"> = {
   "queue.failureReason": "送信されなかった理由",
   "queue.changeFailedTitle": "送信待ちのメッセージを変更できませんでした",
   "queue.withdrawFailedTitle": "メッセージを取り消せませんでした",
+  "queue.transfer": "転送先",
+  "queue.transferNone": "転送できるセッションなし",
+  "queue.transferFailedTitle": "メッセージを転送できませんでした",
 };

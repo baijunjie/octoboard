@@ -3923,4 +3923,7 @@ export const th: Translation<"other"> = {
   "queue.failureReason": "เหตุผลที่ไม่ได้ส่ง",
   "queue.changeFailedTitle": "เปลี่ยนข้อความในคิวไม่ได้",
   "queue.withdrawFailedTitle": "ถอนคืนข้อความไม่ได้",
+  "queue.transfer": "โอนไปยัง",
+  "queue.transferNone": "ไม่มีเซสชันที่โอนไปได้",
+  "queue.transferFailedTitle": "โอนข้อความไม่ได้",
 };

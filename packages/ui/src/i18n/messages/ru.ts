@@ -3745,4 +3745,7 @@ export const ru: Translation<"one" | "few" | "many" | "other"> = {
   "queue.failureReason": "Почему не отправлено",
   "queue.changeFailedTitle": "Не удалось изменить сообщение в очереди",
   "queue.withdrawFailedTitle": "Не удалось отозвать сообщение",
+  "queue.transfer": "Передать в",
+  "queue.transferNone": "Нет сеансов для передачи",
+  "queue.transferFailedTitle": "Не удалось передать сообщение",
 };

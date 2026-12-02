@@ -291,7 +291,7 @@ export const archiveScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Console menu, no archived console sessions",
-    description: "The View archive submenu holds only a disabled empty entry, with no View all.",
+    description: "The View archive submenu holds one greyed-out item, No archived sessions, with the empty-data (inbox) icon in place of the archive icon, and no View all.",
     state: emptyConsoleArchiveState,
     steps: [
       (ui) => ui.press(ui.t("sidebar.console.actions", { name: console_.name })),

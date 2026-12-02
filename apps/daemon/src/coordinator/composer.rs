@@ -15,11 +15,11 @@ use super::messages::{checked_command, MAX_IMAGES};
 use crate::messaging::delivery;
 use crate::protocol::{
     error_code, CodedError, ProviderOperation, QueuedMessage, QueuedMessageFailureKind,
-    QueuedMessageState, QueuedMode, SendMode, SessionStatus,
+    QueuedMessageState, QueuedMode, SendMode, Session, SessionKind, SessionStatus,
 };
 use crate::session::queued_files;
 use crate::session::term::{self, Shape};
-use crate::state::composer::{failure_of, How};
+use crate::state::composer::{failure_of, refuse_archived, How};
 use crate::state::AppState;
 use crate::time::now_millis;
 
@@ -206,6 +206,133 @@ pub(super) fn withdraw(state: &Arc<AppState>, session: &str, id: &str) -> Result
     Ok(())
 }
 
+/// `transfer_queued_message`: moves the message to the end of the session `to`'s queue, as a new
+/// message in the mode it has, waiting, with no failure and the time of the transfer. The files it
+/// has in this session's composer directory are copied into `to`'s, and the source's removed as a
+/// withdrawal removes them (so a message written already leaves them to its agent). Answers the new
+/// message's id. Refused, with nothing changed, as a withdrawal is for the message, as
+/// `create_queued_message` is for `to` and its agent, with `unreadable_request` (`field: to`) for
+/// `to` being the session itself or not of the session's own level: a project session's message
+/// goes only to another session of its project, a console session's only to another console
+/// session of its console. Also refused with `queued_message_not_found` for a message whose
+/// content changed while it was copied.
+pub(super) async fn transfer(
+    state: &Arc<AppState>,
+    session: &str,
+    id: &str,
+    to: &str,
+) -> Result<String> {
+    let record = state.session_record(session)?;
+    refuse_archived(record.status, session)?;
+    let target = state.session_record(to)?;
+    refuse_archived(target.status, to)?;
+    refuse_out_of_scope(&record, &target)?;
+    let before = state
+        .queued_messages(session)?
+        .into_iter()
+        .find(|message| message.id == id)
+        .ok_or_else(|| crate::state::composer::not_found(session, id))?;
+    let content = checked_content(
+        state,
+        to,
+        Content {
+            text: before.text.clone(),
+            images: before.images.clone(),
+            files: before.files.clone(),
+            command: before.command,
+        },
+    )?;
+    let (copying, from, into) = (state.clone(), session.to_string(), to.to_string());
+    let (content, copied) = tokio::task::spawn_blocking(move || {
+        queued_files::copy_between(&copying, &from, &into, &content.images, &content.files)
+            .map(|copied| (content, copied))
+    })
+    .await??;
+    let message = QueuedMessage {
+        id: Uuid::new_v4().to_string(),
+        text: content.text,
+        images: copied.images.clone(),
+        files: copied.files.clone(),
+        command: content.command,
+        mode: before.mode,
+        state: QueuedMessageState::Waiting,
+        failure: None,
+        created_at: now_millis(),
+    };
+    let new_id = message.id.clone();
+    let swapped =
+        state.composer_transfer(session, &before, to, message, copied.paths(), |ticket| {
+            state.outbox.withdraw_queued(session, ticket)
+        });
+    let removable = match swapped {
+        Ok(removable) => removable,
+        Err(err) => {
+            let _ = tokio::task::spawn_blocking(move || copied.discard()).await;
+            // A target deleted meanwhile took its composer directory with it, but not the one the
+            // copy made after: forgotten only where the store says the row is gone, never on a
+            // failed read.
+            if matches!(state.store.get_session(to), Ok(None)) {
+                state.composer_forget(to);
+            }
+            return Err(err);
+        }
+    };
+    state.composer_remove_files(session, &removable);
+    look_at_queue(state, to);
+    Ok(new_id)
+}
+
+/// Where a session sits as far as a transfer's scope goes: its level, console and project.
+struct Place<'a> {
+    /// `None` for a level this daemon does not know.
+    kind: Option<SessionKind>,
+    console: &'a str,
+    project: Option<&'a str>,
+}
+
+impl<'a> Place<'a> {
+    fn of(session: &'a Session) -> Self {
+        Self {
+            kind: Some(session.kind),
+            console: &session.console_id,
+            project: session.project_id.as_deref(),
+        }
+    }
+}
+
+/// Whether a message may go from a session at `from` to one at `to`: the same level and console,
+/// and for project sessions the same project. The UI's `transferableBetween`
+/// (`packages/ui/src/sessions/order.ts`) is the same rule, and the cases in
+/// `apps/daemon/testdata/transfer_scope_cases.json` hold the two to it, run by a test on each side.
+fn in_transfer_scope(from: &Place, to: &Place) -> bool {
+    from.kind == to.kind
+        && from.console == to.console
+        && match from.kind {
+            Some(SessionKind::Console) => true,
+            Some(SessionKind::Project) => from.project.is_some() && from.project == to.project,
+            None => false,
+        }
+}
+
+/// Refuses a target `to` a message may not be transferred to: the session itself, or one of
+/// another level or place ([`in_transfer_scope`]): a project session's message goes only to
+/// another session of its project, a console session's only to another console session of its
+/// console.
+fn refuse_out_of_scope(from: &Session, to: &Session) -> Result<()> {
+    let allowed = from.id != to.id && in_transfer_scope(&Place::of(from), &Place::of(to));
+    if allowed {
+        return Ok(());
+    }
+    Err(CodedError::raised(
+        error_code::UNREADABLE_REQUEST,
+        format!(
+            "a queued message of `{}` cannot be transferred to `{}`: only to another session of its own level in its project or console",
+            from.id, to.id
+        ),
+        &[("field", "to")],
+    ))
+}
+
 /// `set_session_send_mode`.
 pub(super) fn set_send_mode(state: &Arc<AppState>, session: &str, mode: SendMode) -> Result<()> {
     if !state.store.set_session_send_mode(session, mode)? {
@@ -354,6 +481,32 @@ async fn checked(
     session: &str,
     content: Content,
 ) -> Result<(Content, queued_files::Planned)> {
+    let Content {
+        text,
+        images,
+        files,
+        command,
+    } = checked_content(state, session, content)?;
+    let (planning, id) = (state.clone(), session.to_string());
+    let (planned, images, files) = tokio::task::spawn_blocking(move || -> Result<_> {
+        let planned = queued_files::plan(&planning, &id, &images, &files)?;
+        Ok((planned, images, files))
+    })
+    .await??;
+    Ok((
+        Content {
+            text,
+            images,
+            files,
+            command,
+        },
+        planned,
+    ))
+}
+
+/// The content checked as a queued message of the session takes it, a command normalised for
+/// its agent. Refused as `create_queued_message` is.
+fn checked_content(state: &Arc<AppState>, session: &str, content: Content) -> Result<Content> {
     let agent = state.session_record(session)?.agent;
     let capabilities = agent.descriptor().capabilities;
     let Content {
@@ -389,32 +542,12 @@ async fn checked(
             &[("field", "images")],
         ));
     }
-    let (planning, id) = (state.clone(), session.to_string());
-    let (planned, images, files) = tokio::task::spawn_blocking(move || -> Result<_> {
-        let planned = queued_files::plan(&planning, &id, &images, &files)?;
-        Ok((planned, images, files))
+    Ok(Content {
+        text,
+        images,
+        files,
+        command,
     })
-    .await??;
-    Ok((
-        Content {
-            text,
-            images,
-            files,
-            command,
-        },
-        planned,
-    ))
-}
-
-fn refuse_archived(status: SessionStatus, session: &str) -> Result<()> {
-    if status == SessionStatus::Archived {
-        return Err(CodedError::raised(
-            error_code::SESSION_ARCHIVED,
-            "this session is archived",
-            &[("session", session)],
-        ));
-    }
-    Ok(())
 }
 
 /// Looks at the session's queue after a change to it, as a drain does: a message that can go now

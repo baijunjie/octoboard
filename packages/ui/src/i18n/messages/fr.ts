@@ -3745,4 +3745,7 @@ export const fr: Translation<"one" | "many" | "other"> = {
   "queue.failureReason": "Pourquoi il n’a pas été envoyé",
   "queue.changeFailedTitle": "Impossible de modifier le message en file d’attente",
   "queue.withdrawFailedTitle": "Impossible de retirer le message",
+  "queue.transfer": "Transférer vers",
+  "queue.transferNone": "Aucune session vers laquelle transférer",
+  "queue.transferFailedTitle": "Impossible de transférer le message",
 };

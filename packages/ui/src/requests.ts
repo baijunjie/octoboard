@@ -65,6 +65,7 @@ export const REPLY_TYPES = {
   move_queued_message: "ack",
   send_queued_message: "ack",
   withdraw_queued_message: "ack",
+  transfer_queued_message: "queued_message_created",
   set_session_send_mode: "ack",
   answer_interaction: "ack",
   save_pasted_image: "pasted_image_saved",

@@ -22,7 +22,7 @@ use super::AppState;
 use crate::messaging::outbox::Ticket;
 use crate::protocol::{
     error_code, notice_code, CodedError, Event, Notice, QueuedMessage, QueuedMessageFailure,
-    QueuedMessageFailureKind, QueuedMessageState, QueuedMode, SessionMessageQueue,
+    QueuedMessageFailureKind, QueuedMessageState, QueuedMode, SessionMessageQueue, SessionStatus,
 };
 
 /// The most messages one session's queue holds.
@@ -283,14 +283,7 @@ impl AppState {
     ) -> Result<()> {
         self.composer_edit(session, |queue, inner| {
             if queue.len() >= MAX_QUEUED {
-                return Err(CodedError::raised(
-                    error_code::LIMIT_EXCEEDED,
-                    format!("a session's composer queue holds at most {MAX_QUEUED} messages"),
-                    &[
-                        ("limit", "queued_messages"),
-                        ("max", &MAX_QUEUED.to_string()),
-                    ],
-                ));
+                return Err(queue_full());
             }
             if !owned.is_empty() {
                 inner.owned.insert(message.id.clone(), owned);
@@ -341,46 +334,82 @@ impl AppState {
         take_out: impl FnOnce(Ticket) -> bool,
     ) -> Result<(QueuedMessage, Vec<String>)> {
         self.composer_edit(session, |queue, inner| {
-            let index = index_of(queue, session, id)?;
-            let withdrawal = match inner.sending.get(id) {
-                None => Withdrawal::Free,
-                Some(sending) if sending.after_resume => Withdrawal::Free,
-                Some(Sending {
-                    ticket: Some(ticket),
-                    ..
-                }) => Withdrawal::Queued(*ticket),
-                Some(_) => Withdrawal::InFlight,
-            };
-            match withdrawal {
-                Withdrawal::Free => {}
-                Withdrawal::Queued(ticket) if take_out(ticket) => {}
-                Withdrawal::Queued(_) | Withdrawal::InFlight => return Err(sending(session, id)),
-            }
-            if let Some(sending) = inner.sending.remove(id) {
-                if let Some(ticket) = sending.ticket {
-                    inner.tickets.remove(&ticket);
-                }
-            }
-            let message = queue.remove(index);
-            let owned = inner.owned.remove(id).unwrap_or_default();
-            let written = message
-                .failure
-                .as_ref()
-                .is_some_and(|failure| failure.kind == QueuedMessageFailureKind::NotDelivered)
-                || inner
-                    .delivered
-                    .iter()
-                    .any(|delivered| delivered.message.id == id);
-            let removable = if written {
-                Vec::new()
-            } else {
-                owned
-                    .into_iter()
-                    .filter(|path| message.images.contains(path) || message.files.contains(path))
-                    .collect()
-            };
-            Ok((message, removable))
+            let taken = take_off(queue, inner, session, id, take_out)?;
+            inner.owned.remove(id);
+            Ok(taken)
         })
+    }
+
+    /// Moves the message `read` of `session` to the end of the queue of `to` as `message`, the
+    /// transferred copy under its new id, which owns `copied`, the files made for it in `to`'s
+    /// composer directory. The message leaves `session`'s queue as [`Self::composer_withdraw`]
+    /// takes one off, `take_out` as it says, and answers the files of the source its caller may
+    /// remove as that does. `read` is the message as the caller copied its content from: the
+    /// copy takes the mode the message has now, but a message whose text, images, files or
+    /// command changed since is refused with `queued_message_not_found`, since the copies are of
+    /// what it no longer holds. Either session unknown or archived by now is refused with
+    /// `unknown_session` or `session_archived`. Refused with `queued_message_not_found` and
+    /// `queued_message_sending` as a withdrawal is, and with `limit_exceeded` (`queued_messages`) for a full queue of `to`. Both queues
+    /// are changed and stored under the composer's lock, and both broadcast; nothing is changed
+    /// for a refusal.
+    pub fn composer_transfer(
+        &self,
+        session: &str,
+        read: &QueuedMessage,
+        to: &str,
+        mut message: QueuedMessage,
+        copied: Vec<String>,
+        take_out: impl FnOnce(Ticket) -> bool,
+    ) -> Result<Vec<String>> {
+        let id = read.id.as_str();
+        let (removable, source) = self.composer_change(|inner| {
+            // Made again here, where the queues change: either session may have been archived or
+            // deleted since the caller looked.
+            for open in [session, to] {
+                refuse_archived(self.session_record(open)?.status, open)?;
+            }
+            let mut from_queue = inner.queues.get(session).cloned().unwrap_or_default();
+            let mut to_queue = inner.queues.get(to).cloned().unwrap_or_default();
+            let current = &from_queue[index_of(&from_queue, session, id)?];
+            if (
+                &current.text,
+                &current.images,
+                &current.files,
+                current.command,
+            ) != (&read.text, &read.images, &read.files, read.command)
+            {
+                return Err(not_found(session, id));
+            }
+            message.mode = current.mode;
+            if to_queue.len() >= MAX_QUEUED {
+                return Err(queue_full());
+            }
+            let (_, removable) = take_off(&mut from_queue, inner, session, id, take_out)?;
+            let mut owned = inner.owned.clone();
+            owned.remove(id);
+            if !copied.is_empty() {
+                owned.insert(message.id.clone(), copied);
+            }
+            to_queue.push(message);
+            self.store.replace_two_queues_owning(
+                (session, &from_queue),
+                (to, &to_queue),
+                &owned,
+            )?;
+            inner.owned = owned;
+            if from_queue.is_empty() {
+                inner.queues.remove(session);
+            } else {
+                inner.queues.insert(session.to_string(), from_queue);
+            }
+            inner.queues.insert(to.to_string(), to_queue);
+            let source = Changed::of(session, inner);
+            Ok(((removable, source), Changed::of(to, inner)))
+        })?;
+        if let Some(event) = source.0 {
+            self.broadcast(event);
+        }
+        Ok(removable)
     }
 
     /// Changes the waiting message `id` with `change`, clearing its failure, and answers the
@@ -944,11 +973,7 @@ impl AppState {
         let directory = self.composer_dir(session);
         for path in paths {
             let path = Path::new(path);
-            if path.starts_with(&directory)
-                && !path
-                    .components()
-                    .any(|part| matches!(part, std::path::Component::ParentDir))
-            {
+            if in_composer_dir(&directory, path) {
                 if let Err(err) = std::fs::remove_file(path) {
                     if err.kind() != std::io::ErrorKind::NotFound {
                         tracing::warn!(session = %session, %err, "removing a withdrawn message's file failed");
@@ -1036,6 +1061,88 @@ fn place_of(queue: &[QueuedMessage], delivered: &Delivered) -> usize {
         return after;
     }
     delivered.index.min(queue.len())
+}
+
+/// Whether `path` is inside the composer directory `directory`, with no `..` to climb out of it.
+pub(crate) fn in_composer_dir(directory: &Path, path: &Path) -> bool {
+    path.starts_with(directory)
+        && !path
+            .components()
+            .any(|part| matches!(part, std::path::Component::ParentDir))
+}
+
+/// Takes the message `id` off `queue`, as [`AppState::composer_withdraw`] says, and answers it
+/// with the files its removal may remove. Its ownership entry is left for the caller to drop.
+fn take_off(
+    queue: &mut Vec<QueuedMessage>,
+    inner: &mut Inner,
+    session: &str,
+    id: &str,
+    take_out: impl FnOnce(Ticket) -> bool,
+) -> Result<(QueuedMessage, Vec<String>)> {
+    let index = index_of(queue, session, id)?;
+    let withdrawal = match inner.sending.get(id) {
+        None => Withdrawal::Free,
+        Some(sending) if sending.after_resume => Withdrawal::Free,
+        Some(Sending {
+            ticket: Some(ticket),
+            ..
+        }) => Withdrawal::Queued(*ticket),
+        Some(_) => Withdrawal::InFlight,
+    };
+    match withdrawal {
+        Withdrawal::Free => {}
+        Withdrawal::Queued(ticket) if take_out(ticket) => {}
+        Withdrawal::Queued(_) | Withdrawal::InFlight => return Err(sending(session, id)),
+    }
+    if let Some(sending) = inner.sending.remove(id) {
+        if let Some(ticket) = sending.ticket {
+            inner.tickets.remove(&ticket);
+        }
+    }
+    let message = queue.remove(index);
+    let owned = inner.owned.get(id).cloned().unwrap_or_default();
+    let written = message
+        .failure
+        .as_ref()
+        .is_some_and(|failure| failure.kind == QueuedMessageFailureKind::NotDelivered)
+        || inner
+            .delivered
+            .iter()
+            .any(|delivered| delivered.message.id == id);
+    let removable = if written {
+        Vec::new()
+    } else {
+        owned
+            .into_iter()
+            .filter(|path| message.images.contains(path) || message.files.contains(path))
+            .collect()
+    };
+    Ok((message, removable))
+}
+
+/// The refusal of a session that is archived.
+pub fn refuse_archived(status: SessionStatus, session: &str) -> Result<()> {
+    if status == SessionStatus::Archived {
+        return Err(CodedError::raised(
+            error_code::SESSION_ARCHIVED,
+            "this session is archived",
+            &[("session", session)],
+        ));
+    }
+    Ok(())
+}
+
+/// The refusal of a message for a queue that is full.
+fn queue_full() -> anyhow::Error {
+    CodedError::raised(
+        error_code::LIMIT_EXCEEDED,
+        format!("a session's composer queue holds at most {MAX_QUEUED} messages"),
+        &[
+            ("limit", "queued_messages"),
+            ("max", &MAX_QUEUED.to_string()),
+        ],
+    )
 }
 
 fn index_of(queue: &[QueuedMessage], session: &str, id: &str) -> Result<usize> {

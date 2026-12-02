@@ -26,6 +26,7 @@ import {
   setQueuedMode,
   sendModeForStatus,
   setSendMode,
+  transferQueued,
   withdrawQueued,
 } from "./composerActions";
 import { composerDraft, setComposerDraft, updateComposerDraft, type ComposerAttachment, type ComposerDraft } from "./composerDrafts";
@@ -356,6 +357,7 @@ describe("the requests on the queue", () => {
     ["sets the session's default mode", (c: ReturnType<typeof setUp>["context"]) => setSendMode(c, "s", "manual"), { type: "set_session_send_mode", session: "s", mode: "manual" }, "composer.modeFailedTitle"],
     ["sends a message now", (c: ReturnType<typeof setUp>["context"]) => sendQueuedNow(c, "s", "m1"), { type: "send_queued_message", session: "s", message: "m1" }, "composer.sendFailedTitle"],
     ["withdraws a message", (c: ReturnType<typeof setUp>["context"]) => withdrawQueued(c, "s", "m1"), { type: "withdraw_queued_message", session: "s", message: "m1" }, "queue.withdrawFailedTitle"],
+    ["transfers a message", (c: ReturnType<typeof setUp>["context"]) => transferQueued(c, "s", "m1", "t"), { type: "transfer_queued_message", session: "s", message: "m1", to: "t" }, "queue.transferFailedTitle"],
     ["sets a message's mode", (c: ReturnType<typeof setUp>["context"]) => setQueuedMode(c, "s", "m1", "when_idle"), { type: "set_queued_message_mode", session: "s", message: "m1", mode: "when_idle" }, "queue.changeFailedTitle"],
     ["moves a message", (c: ReturnType<typeof setUp>["context"]) => moveQueued(c, "s", "m1", 2), { type: "move_queued_message", session: "s", message: "m1", position: 2 }, "queue.changeFailedTitle"],
   ] as const)("%s, and raises an alert titled for it when refused", async (_name, run, body, title) => {
@@ -366,6 +368,28 @@ describe("the requests on the queue", () => {
     const failing = setUp(refusing);
     await run(failing.context);
     expect(errorAlerts.getSnapshot()[0]?.title).toBe(t(title));
+  });
+});
+
+describe("a refused transfer", () => {
+  const refusedWith = async (code: string, params: Record<string, string>) => {
+    const { context } = setUp(() => {
+      throw daemonError(code, params);
+    });
+    await transferQueued(context, "s", "m1", "t");
+    return errorAlerts.getSnapshot()[0]?.session;
+  };
+
+  it.each([
+    ["the target is archived", "session_archived", { session: "t" }],
+    ["the target's queue is full", "limit_exceeded", { limit: "queued_messages", max: "100" }],
+    ["the target's agent cannot take it", "provider_unsupported", { agent: "grok", operation: "other" }],
+  ])("names the target in the alert when %s", async (_name, code, params) => {
+    expect(await refusedWith(code, params)).toBe("t");
+  });
+
+  it("names the source in the alert for a refusal about the message", async () => {
+    expect(await refusedWith("queued_message_sending", { session: "s", message: "m1" })).toBe("s");
   });
 });
 

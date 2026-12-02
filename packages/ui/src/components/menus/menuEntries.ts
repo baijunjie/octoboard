@@ -1,4 +1,4 @@
-import type { LucideIcon } from "lucide-react";
+import { Inbox, type LucideIcon } from "lucide-react";
 import type React from "react";
 
 import type { Reason } from "../../format/reason";
@@ -93,3 +93,9 @@ export interface ActionMenuHeading {
 }
 
 export type ActionMenuEntry = ActionMenuItem | ActionMenuSubmenu | ActionMenuPanel | ActionMenuHeading | "separator";
+
+/** The disabled item a submenu shows when it has nothing to list, saying so with `label` under an empty-data glyph in
+ * place of the glyph of its parent item. */
+export function emptyMenuItem(label: string): ActionMenuItem {
+  return { label, icon: Inbox, disabled: true, onClick: () => {} };
+}

@@ -1,6 +1,6 @@
 import { type Console, type Project, type Session } from "../protocol";
-import { listedAmongConsoleSessions } from "./sessionKind";
-import { holdsPendingLink, isLive, hasBackgroundTasks, sessionShownStatusKind, sessionStatusKind, showsSwitching, type ShownStatusKind } from "./sessionStatus";
+import { isSessionKind, listedAmongConsoleSessions } from "./sessionKind";
+import { holdsPendingLink, isKnownSessionStatus, isLive, hasBackgroundTasks, sessionShownStatusKind, sessionStatusKind, showsSwitching, type ShownStatusKind } from "./sessionStatus";
 
 /** How soon a session wants a person: the ones that need someone to act or look come first (a raised
  * hand, a session that cannot take messages while its background agents are on view, a turn that ended
@@ -228,6 +228,23 @@ export function bindableOwners(sessions: Iterable<Session>, session: Session): B
     console: running.filter((s) => s.kind === "console" && s.console_id === session.console_id),
     project: hasBoundSessions(all, session.id) ? [] : running.filter((s) => s.kind === "project" && s.id !== session.id && s.project_id === session.project_id && s.role !== "worker"),
   };
+}
+
+/** Whether a queued message of `from` may be transferred to `to` by level, by the rule the daemon keeps
+ * (`in_transfer_scope` in `apps/daemon/src/coordinator/composer.rs`; `apps/daemon/testdata/transfer_scope_cases.json`
+ * is run by both): a known kind, the same kind and console, and for a project session the same non-null project. The
+ * session being its own target and a target's status are outside it. */
+export function transferableBetween(from: Pick<Session, "kind" | "console_id" | "project_id">, to: Pick<Session, "kind" | "console_id" | "project_id">): boolean {
+  return isSessionKind(from.kind) && from.kind === to.kind && from.console_id === to.console_id
+    && (from.kind === "console" || (!!from.project_id && from.project_id === to.project_id));
+}
+
+/** The sessions a queued message of `session` can be transferred to: those `transferableBetween` allows other than
+ * itself, whose status is known and not archived (a queue takes one still starting or interrupted too), newest first. */
+export function transferTargets(sessions: Iterable<Session>, session: Session): Session[] {
+  return Array.from(sessions)
+    .filter((s) => s.id !== session.id && isKnownSessionStatus(s.status) && s.status !== "archived" && transferableBetween(session, s))
+    .sort((a, b) => b.started_at - a.started_at);
 }
 
 /** The sessions bound to the session `ownerId` (a console session, or a project session that started

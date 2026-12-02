@@ -292,6 +292,7 @@ export const gitScenarios: Scenario[] = [
   {
     id: "git-switch-branch-empty", group: "Projects", category: "normal",
     title: "No local branches",
+    description: "The project's Switch branch submenu holds one greyed-out item, No local branches, with the empty-data (inbox) icon.",
     ...restoreFixture, git: { ...RESTORE_GIT, branches: [], worktrees: RESTORE_GIT.worktrees.map((worktree) => ({ ...worktree, head: null, branch: null })) },
     state: snapshotState({ consoles: [console_], projects: [restoreProject], gitStatuses: [gitStatusOf(restoreProject.id, { branch: null, upstream: null })] }),
     steps: openSwitch,

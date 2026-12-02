@@ -4,7 +4,7 @@ import { listLane } from "../browse/budget";
 import { useStableHandler } from "../components/hooks/useLatest";
 import { useResolveAbsolutePath } from "../components/host/useResolveAbsolutePath";
 import { useCopyWithNotice } from "../components/host/useCopyWithNotice";
-import type { ActionMenuItem, ActionMenuLoadResult } from "../components/menus/menuEntries";
+import { emptyMenuItem, type ActionMenuItem, type ActionMenuLoadResult } from "../components/menus/menuEntries";
 import { reportExternalLinkFailure } from "../components/text/ExternalLink";
 import { FadeOverflow } from "../components/text/FadeOverflow";
 import { useT } from "../i18n/react";
@@ -89,7 +89,7 @@ export function useRowRequests(openDialogWhenFree: (dialog: DialogRequest) => vo
         },
       };
     });
-    if (!items.length && reply.complete) items.push({ label: t("sidebar.project.noBranches"), icon: GitBranch, disabled: true, onClick: () => {} });
+    if (!items.length && reply.complete) items.push(emptyMenuItem(t("sidebar.project.noBranches")));
     return { items, warning: reply.complete ? undefined : t("sidebar.project.branchesBeyondList") };
   };
 

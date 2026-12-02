@@ -15,6 +15,7 @@ use super::attachment::name::numbered;
 use super::{attachment, pasted_image};
 use crate::platform::fs::create_private;
 use crate::protocol::{error_code, CodedError};
+use crate::state::composer::in_composer_dir;
 use crate::state::AppState;
 
 /// The most names tried for a moved file whose name the composer directory holds already.
@@ -73,18 +74,7 @@ impl Planned {
                     let _ = std::fs::remove_file(rest);
                 }
                 Moved { moves: done }.undo();
-                let gone = err
-                    .downcast_ref::<io::Error>()
-                    .is_some_and(|err| err.kind() == io::ErrorKind::NotFound);
-                return Err(if gone {
-                    CodedError::raised(
-                        error_code::UNREADABLE_REQUEST,
-                        format!("`{}` is no longer there", from.display()),
-                        &[("field", field)],
-                    )
-                } else {
-                    err
-                });
+                return Err(gone_or(err, &from, field));
             }
             done.push((from, to));
         }
@@ -204,6 +194,136 @@ pub(crate) fn plan(
         }
     }
     Ok(planned)
+}
+
+/// The images and files of a queued message copied into another session's composer directory:
+/// their paths in the message that is made, and the copies, which [`Self::discard`] removes where
+/// the queue refuses the message.
+#[must_use]
+pub(crate) struct Copied {
+    pub images: Vec<String>,
+    pub files: Vec<String>,
+    made: Vec<PathBuf>,
+}
+
+impl Copied {
+    /// The paths of the copies, which the message made from them owns.
+    pub fn paths(&self) -> Vec<String> {
+        self.made
+            .iter()
+            .map(|path| path.to_string_lossy().into_owned())
+            .collect()
+    }
+
+    /// Removes the copies, for a queue change that was refused. **Blocks.**
+    pub fn discard(self) {
+        for path in &self.made {
+            let _ = std::fs::remove_file(path);
+        }
+    }
+}
+
+/// Copies the images and files of a queued message of the session `from` that are in its
+/// composer directory into the session `to`'s, each into the subdirectory of its kind (images in
+/// `pasted`, files in `attachments`, whatever subdirectory it was in) under a name claimed there
+/// as [`plan`] claims one; any other path is kept as given. Refused with `unreadable_request`
+/// naming its field for a file gone meanwhile, with nothing left copied. **Blocks.**
+pub(crate) fn copy_between(
+    state: &AppState,
+    from: &str,
+    to: &str,
+    images: &[String],
+    files: &[String],
+) -> Result<Copied> {
+    let (source, target) = (state.composer_dir(from), state.composer_dir(to));
+    let mut made = Vec::new();
+    let copied = copy_kind(
+        &source,
+        &target.join(pasted_image::DIRECTORY),
+        images,
+        "images",
+        &mut made,
+    )
+    .and_then(|images| {
+        copy_kind(
+            &source,
+            &target.join(attachment::DIRECTORY),
+            files,
+            "files",
+            &mut made,
+        )
+        .map(|files| (images, files))
+    });
+    match copied {
+        Ok((images, files)) => Ok(Copied {
+            images,
+            files,
+            made,
+        }),
+        Err(err) => {
+            Copied {
+                images: Vec::new(),
+                files: Vec::new(),
+                made,
+            }
+            .discard();
+            Err(err)
+        }
+    }
+}
+
+/// The paths `paths` of the field `field` become in a copy: each one in the `source` composer
+/// directory copied into `directory`, its copy noted in `made`, any other kept as given.
+fn copy_kind(
+    source: &Path,
+    directory: &Path,
+    paths: &[String],
+    field: &'static str,
+    made: &mut Vec<PathBuf>,
+) -> Result<Vec<String>> {
+    let mut kept = Vec::new();
+    for path in paths {
+        let named = Path::new(path);
+        if !in_composer_dir(source, named) {
+            kept.push(path.clone());
+            continue;
+        }
+        let to = copy_file(named, directory).map_err(|err| gone_or(err, named, field))?;
+        kept.push(to.to_string_lossy().into_owned());
+        made.push(to);
+    }
+    Ok(kept)
+}
+
+/// The refusal of a file gone before it was moved or copied, `unreadable_request` naming its
+/// field, where `err` says so; any other failure as it is.
+fn gone_or(err: anyhow::Error, path: &Path, field: &'static str) -> anyhow::Error {
+    let gone = err
+        .downcast_ref::<io::Error>()
+        .is_some_and(|err| err.kind() == io::ErrorKind::NotFound);
+    if gone {
+        CodedError::raised(
+            error_code::UNREADABLE_REQUEST,
+            format!("`{}` is no longer there", path.display()),
+            &[("field", field)],
+        )
+    } else {
+        err
+    }
+}
+
+/// Copies `from` onto a name claimed for it in `directory`; the claim is removed again where the
+/// copy fails. A missing `from` is the `io::Error` itself.
+fn copy_file(from: &Path, directory: &Path) -> Result<PathBuf> {
+    let to = claim(from, directory)?;
+    if let Err(err) = std::fs::copy(from, &to) {
+        let _ = std::fs::remove_file(&to);
+        if err.kind() == io::ErrorKind::NotFound {
+            return Err(err.into());
+        }
+        return Err(err).with_context(|| format!("copying {} to {}", from.display(), to.display()));
+    }
+    Ok(to)
 }
 
 /// [`plan`] for images alone, committed at once.

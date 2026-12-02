@@ -159,8 +159,8 @@ Editing another message ends this edit first as Cancel does, the set-aside messa
 - **A message waiting to go When idle is held as Manual while it is edited**, so the daemon does not send it
   half-changed; its mode comes back when the edit ends. During the edit, When to send offers only **When idle** and
   **Manual** and shows the mode the message is to wait in once the edit ends, as the message's menu does; choosing one
-  in either is recorded, shown in both, and applied when the edit ends, by Save or Cancel. Send now is unavailable on
-  the message being edited.
+  in either is recorded, shown in both, and applied when the edit ends, by Save or Cancel. Send now and **Transfer to**
+  are unavailable on the message being edited.
 - **Save** stores the text and the attached files to the queued message, ends the edit and brings the set-aside message
   back, followed by anything added to the editor while the save was on its way. A refusal keeps the edit and raises an
   error alert saying the queued message could not be changed.

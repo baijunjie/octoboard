@@ -3745,4 +3745,7 @@ export const ar: Translation<"zero" | "one" | "two" | "few" | "many" | "other"> 
   "queue.failureReason": "سبب عدم إرسالها",
   "queue.changeFailedTitle": "تعذّر تغيير الرسالة في قائمة الانتظار",
   "queue.withdrawFailedTitle": "تعذّر سحب الرسالة",
+  "queue.transfer": "تحويل إلى",
+  "queue.transferNone": "لا توجد جلسات للتحويل إليها",
+  "queue.transferFailedTitle": "تعذّر تحويل الرسالة",
 };
