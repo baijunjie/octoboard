@@ -65,7 +65,7 @@ export function MenuTrigger({ ref, label, describedBy, hidden, disabled, focusOn
  * arrow keys scroll to; the usual few pixels would leave it under the row (see the scroll padding rule under "Focus" in
  * `docs/conventions/ui-accessibility.md`). Its content is an unfiltered menu unless it holds a `MenuFilter` itself, so
  * a submenu's popover is not narrowed by the filter of the menu it opens from. */
-export function MenuPopover({ at, filtered, className, children }: {
+export function MenuPopover({ at, filtered, className, children, ...data }: DataAttributes & {
   at?: { x: number; y: number };
   filtered?: boolean;
   className?: string;
@@ -74,6 +74,7 @@ export function MenuPopover({ at, filtered, className, children }: {
   const classes = joinClasses(filtered ? FILTER_SCROLL_PADDING_CLASS : undefined, className);
   return (
     <Dropdown.Popover
+      {...data}
       aria-labelledby=""
       {...definedProps({ className: classes, getTargetRect: at && (() => new DOMRect(at.x, at.y, 0, 0)) })}
     >

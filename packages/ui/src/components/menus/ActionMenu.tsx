@@ -47,6 +47,7 @@ export function ActionMenu({
   tooltip,
   badge,
   contextTargetRef,
+  popoverOwner,
   contextOnly = false,
   onContextOpen,
   leavesContextToBrowser,
@@ -75,6 +76,8 @@ export function ActionMenu({
    * The Menu key or Shift+F10 on the element, or on what has focus inside it, opens it as well,
    * anchored below the focused element; such a menu gives focus back to that element. */
   contextTargetRef?: React.RefObject<HTMLElement | null>;
+  /** Identifies the parent surface even when this menu is rendered in a separate portal. */
+  popoverOwner?: string;
   /** Opens only from the target's context menu gesture, without a visible or tabbable trigger. */
   contextOnly?: boolean;
   /** Refreshes actions before opening; runs before the target's own context menu handler. Told where the
@@ -326,7 +329,7 @@ export function ActionMenu({
         </BadgedControl>
         {/* Key caps spelled out (Ctrl Shift F, off an Apple keyboard) are wider than macOS's glyphs; a menu that has
             them is that much wider, so the label beside them keeps the room it has next to glyphs. */}
-        <MenuPopover className="min-w-48 max-w-72 has-[[data-kbd-spelled]]:max-w-82" at={pointerAt ?? undefined} filtered={filter !== undefined}>
+        <MenuPopover className="min-w-48 max-w-72 has-[[data-kbd-spelled]]:max-w-82" at={pointerAt ?? undefined} filtered={filter !== undefined} data-popover-owner={popoverOwner}>
           <MenuShortcutScope value={isOpen}>
             <ResolvedMenuItems key={openCount} source={items} onGone={onPopoverGone}>
               {(entries) => {

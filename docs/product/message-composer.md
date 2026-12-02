@@ -26,23 +26,23 @@ height, when:
 questions still happens there. While the archive view covers the conversation view, the composer is covered with it and takes
 nothing.
 
-The composer lists no queued messages itself: whether it is on or off, a session with queued messages shows a compact
-line over its conversation view, whose popover lists and manages them (see "The queue line" in
-`docs/product/composer-queue.md`). Turning the switch off ends every edit of a queued message under way in that window
-(see "Editing a queued message" below).
+Turning the switch off ends every edit of a queued message under way in that window (see "Editing a queued message"
+below).
 
 ## The editor
 
-From top to bottom the composer holds the text area and a toolbar. The toolbar is one row: **Attach files** alone at
-its start, the files attached to the message beside it, and **When to send** and the send button at its end, which never
-shrink. Where the row of attached files would be left narrower than about 64 px beside the other controls (a narrow
-window, or long labels in some languages), it moves onto a line of its own above the toolbar, still one row.
+From top to bottom the composer holds the text area and a toolbar. **Attach files** starts the toolbar, with attached
+files beside it. The queue button, **When to send** and the send button are at the end. Where the row of attached files
+would be left narrower than about 64 px beside the other controls (a narrow window or long labels in some languages),
+it moves onto a line of its own above the toolbar.
 
 - **The text area**, named **Message**, takes the message's text; its direction follows what is typed. Its height is
   the user's (see "The editor's height" below). It is where `F6` lands in the composer (see "Moving focus between
   regions with F6" in `docs/product/moving-focus-between-regions.md`).
 - **Attach files**, an icon button that opens the system's file picker, several files at once (see "Attaching files"
   below).
+- **The queue button**, present when the session has queued messages, opens the list for managing them (see "The queue
+  line" in `docs/product/composer-queue.md`).
 - **When to send**, a selector of the session's default send mode, drawn as a ghost button (no fill at rest) right
   before the send button: **Send now**, **When idle** or **Manual** (see "Send modes" in
   `docs/product/composer-queue.md`). It shows the mode the daemon holds for the session, and choosing another changes
@@ -148,7 +148,7 @@ How the images and files reach the agent when the message is sent is in "Sending
 
 ## Editing a queued message
 
-**Edit**, in a queued message's menu in the queue line's popover (see "The queue line" in
+**Edit**, in a queued message's menu in the queue popover (see "The queue line" in
 `docs/product/composer-queue.md`), offered while the composer is on in the window, puts the message's text and attached
 files in the editor, which is then named **Queued message**, closes the popover, moves keyboard focus to the text area
 and marks the message's row as being edited; the new message that was being written is set aside until the edit ends.

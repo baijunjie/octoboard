@@ -53,15 +53,15 @@ export const composerScenarios: Scenario[] = [
     ...base,
     id: "composer-queue",
     title: "Message composer with the queue list open",
-    description: "The session sends new messages once its agent is idle, so the selector reads When idle and the button Add to queue. The line over the top of the conversation view counts the queued messages, and its View button has opened the one list of the queue, in its order: a message waiting for the agent to be idle, a manual one carrying a file and an image (the paperclip and 2 files), and a slash command shown monospace with its Command badge. Each row has its drag handle (drag a row to reorder; it lifts opaque, with a shadow), Send now, Withdraw and a menu (Edit, the two modes, Move earlier and Move later), the handle, the first line of text and the buttons on one centre line. Edit is offered because the composer is on in this window. The editor below holds a half-written message, which stays when you switch to another session and back.",
+    description: "The session sends new messages once its agent is idle, so the selector reads When idle and the button Add to queue. The button before the send-mode selector counts the queued messages and opens the list above the toolbar. The list shows the messages in queue order: a message waiting for the agent to be idle, a manual one carrying a file and an image (the paperclip and 2 files), and a slash command shown monospace with its Command badge. Each row has its drag handle (drag a row to reorder; it lifts opaque, with a shadow), Send now, Withdraw and a menu (Edit, the two modes, Move earlier and Move later), the handle, the first line of text and the buttons on one centre line. Edit is offered because the composer is on in this window. The editor below holds a half-written message, which stays when you switch to another session and back.",
     state: stateWith(QUEUE, { send_mode: "when_idle" }),
-    steps: [openIdle, (ui) => ui.focus(ui.t("composer.label")), (ui) => ui.type("Also check whether the lint rules changed between the two versions"), (ui) => ui.press(ui.t("queue.view.label", { count: 3 }))],
+    steps: [openIdle, (ui) => ui.focus(ui.t("composer.label")), (ui) => ui.type("Also check whether the lint rules changed between the two versions"), (ui) => ui.press(ui.t("queue.count", { count: 3 }))],
   },
   {
     ...base,
     id: "composer-editing",
     title: "Message composer editing a queued message",
-    description: "Edit, in a queued message's menu in the queue line's list, took its text and its attachments into the editor and closed the list; the list is open again here to show its row tinted and marked Editing (its Edit entry and Send now disabled). In the editor the field is named Queued message, each attachment is a chip in the toolbar's row with its remove button (the image marked Image), and beside Cancel and Save stands the When to send selector offering only When idle and Manual, which is the mode the message waits in once the edit ends (the row's own mode menu shows the same choice). Pressing a chip opens the attachment in the file viewer (upgrade-notes.md as a rendered Markdown document, the image as a picture), and closing the viewer returns focus to the chip. Cancel brings back what was being written before.",
+    description: "Edit, in a queued message's menu in the queue popover, moved its text and attachments into the editor and closed the popover. It is open again here to show the row tinted and marked Editing, with Edit and Send now disabled. In the editor the field is named Queued message, each attachment is a chip in the toolbar's row with its remove button (the image marked Image), and beside Cancel and Save stands the When to send selector offering only When idle and Manual, which is the mode the message waits in once the edit ends (the row's own mode menu shows the same choice). Pressing a chip opens the attachment in the file viewer (upgrade-notes.md as a rendered Markdown document, the image as a picture), and closing the viewer returns focus to the chip. Cancel brings back what was being written before.",
     state: stateWith([QUEUE[1]!]),
     // What the daemon's host holds at the attachments' paths, which the viewer reads as it reads a terminal's path link.
     pathLinks: {
@@ -70,18 +70,18 @@ export const composerScenarios: Scenario[] = [
     },
     steps: [
       openIdle,
-      (ui) => ui.press(ui.t("queue.view.label", { count: 1 })),
+      (ui) => ui.press(ui.t("queue.count", { count: 1 })),
       (ui) => ui.press(ui.t("queue.actions")),
       (ui) => ui.pressMenuItem(ui.t("queue.edit")),
       // Edit closes the list; it is opened again for the row marked as being edited.
-      (ui) => ui.press(ui.t("queue.view.label", { count: 1 })),
+      (ui) => ui.press(ui.t("queue.count", { count: 1 })),
     ],
   },
   {
     ...base,
     id: "composer-no-process",
     title: "Message composer for a session with no process",
-    description: "An interrupted session keeps its composer, with no note above the editor: hover Send for its tooltip, which says the session is not running, that queued messages wait until it is resumed and that sending now resumes it. The line over the conversation view counts its one queued message, which waits; the terminal's own \"Not running\" bar offers Resume.",
+    description: "An interrupted session keeps its composer, with no note above the editor: hover Send for its tooltip, which says the session is not running, that queued messages wait until it is resumed and that sending now resumes it. The toolbar's queue button counts the one waiting message. The terminal's own \"Not running\" bar offers Resume.",
     state: snapshotState({
       consoles: [console_],
       projects: [web, api],
@@ -159,13 +159,13 @@ export const composerScenarios: Scenario[] = [
     id: "composer-failures",
     category: "exceptional",
     title: "Queued messages being sent, not delivered and refused",
-    description: "In the queue line's list, a message being handed over shows a spinner in place of its Send now icon, while its second line still shows its mode like the others'. Its menu button is disabled (the menu does not open), its drag handle is dimmed and cannot be dragged, and its Withdraw stays available. One that delivery reported not taken came back as manual with a Not delivered badge, and one whose send now was refused keeps its mode with a Refused badge; each badge has a mark whose popover says why in the user's language, the daemon's own text under it.",
+    description: "In the queue popover, a message being handed over shows a spinner in place of its Send now icon, while its second line still shows its mode like the others'. Its menu button is disabled (the menu does not open), its drag handle is dimmed and cannot be dragged, and its Withdraw stays available. One that delivery reported not taken came back as manual with a Not delivered badge, and one whose send now was refused keeps its mode with a Refused badge; each badge has a mark whose popover says why in the user's language, the daemon's own text under it.",
     state: stateWith([
       queuedMessage({ id: "q-sending", text: "Run the migration on the staging database.", state: "sending" }),
       queuedMessage({ id: "q-back", text: "Summarise what changed in the API since yesterday.", mode: "manual", failure: { kind: "not_delivered", code: "message_not_taken", params: { agent: "claude" }, message: "Claude Code did not take a message from Octoboard that was written while its turn ran" } }),
       queuedMessage({ id: "q-refused", text: "Ship it.", failure: { kind: "refused", code: "session_locked", params: { session: "s-web-2" }, message: "the session is locked" } }),
     ]),
-    steps: [openIdle, (ui) => ui.press(ui.t("queue.view.label", { count: 3 }))],
+    steps: [openIdle, (ui) => ui.press(ui.t("queue.count", { count: 3 }))],
   },
   {
     ...base,

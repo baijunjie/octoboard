@@ -1,6 +1,7 @@
 import { ArrowDown, ArrowUp, Clock, GripVertical, Hand, Paperclip, Pencil, Send, X } from "lucide-react";
-import React, { useRef, useState } from "react";
+import React, { useContext, useRef, useState } from "react";
 
+import { PopoverOwnerContext } from "../components/hint/popoverOwner";
 import { useHandoffAfterRemoval } from "../components/focus/HandoffOnUnmount";
 import { useStableHandler } from "../components/hooks/useLatest";
 import { ICON_TRIGGER_CLASS } from "../components/controls/iconTrigger";
@@ -128,6 +129,7 @@ function QueuedMessageRow({ session, message, context, editing, editedMode, onEd
   onDragStart?: (id: string, event: PointerEvent) => void;
 }): React.ReactElement {
   const t = useT();
+  const popoverOwner = useContext(PopoverOwnerContext);
   const sending = message.state === "sending";
   // While the message is edited its menu shows and records the mode it is to wait in afterwards, sending nothing: the
   // daemon holds it as manual until the edit ends.
@@ -197,7 +199,7 @@ function QueuedMessageRow({ session, message, context, editing, editedMode, onEd
         </Button>
         {/* Every entry is unavailable while it is handed over, so the menu does not open then. A trigger disabled while it
             holds focus loses it in WebKit; the user accepted that rather than an automatic focus move here. */}
-        <ActionMenu label={t("queue.actions")} items={items} disabled={sending} />
+        <ActionMenu label={t("queue.actions")} items={items} disabled={sending} popoverOwner={popoverOwner} />
       </div>
     </div>
   );

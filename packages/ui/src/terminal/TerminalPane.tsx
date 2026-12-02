@@ -91,6 +91,8 @@ interface TerminalPaneProps {
   noSelection?: boolean;
   /** The archive view is open over the pane: the whole pane is inert, so Tab from the view cannot reach it. */
   behindArchive?: boolean;
+  /** The composer shows the queue entry in its toolbar while it is on. */
+  composerOn?: boolean;
   ref?: React.Ref<TerminalPaneHandle>;
 }
 
@@ -143,6 +145,7 @@ export function TerminalPane({
   restoreFocus,
   noSelection = false,
   behindArchive = false,
+  composerOn = false,
   ref,
 }: TerminalPaneProps): React.ReactElement {
   const t = useT();
@@ -646,9 +649,7 @@ export function TerminalPane({
             />
           </div>
         )}
-        {/* The session's queued messages: a stop of the F6 cycle (`queue`)
-            while it shows, focus handed back to the terminal when it goes (`held`). */}
-        {session && !isArchived && <SessionQueueLine session={session.id} held={held} deferred={livePending || !exposed} />}
+        {session && !isArchived && <SessionQueueLine session={session.id} held={held} deferred={livePending || !exposed} composerOn={composerOn} />}
       </TerminalNoticeSlot>
     </TerminalSurface>
   );

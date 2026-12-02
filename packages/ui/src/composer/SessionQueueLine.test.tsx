@@ -1,25 +1,25 @@
 // @vitest-environment jsdom
 // First, as `windowAttention` asks: it recognises the window's own focus events.
 import "../input/focusGuard";
-import { act } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { act, createRef } from "react";
+import { describe, expect, it, vi } from "vitest";
 
 import { queuedMessage, sessionOf, snapshotState } from "../fixtures/builders";
 import type { ClientRequestBody, QueuedMessage } from "../protocol";
 import { applyDaemonEvent } from "../store";
-import { AFTER_FOCUS_MOVE_DELAY_MS } from "../components/announce/StatusAnnouncer";
+import { AFTER_FOCUS_MOVE_DELAY_MS, READ_TIME_MS } from "../components/announce/StatusAnnouncer";
 import { windowAttention } from "../components/announce/windowTestSupport";
 import { fakeTimers } from "../test/clock";
 import { click } from "../test/dom";
 import { mountHost } from "../test/mountHost";
 import { testDaemon } from "../test/testDaemon";
 import { composerDraft } from "./composerDrafts";
-import { sessionComposerEnabled } from "./composerSetting";
+import { SessionQueueButton } from "./SessionQueueButton";
 import { SessionQueueLine } from "./SessionQueueLine";
 
 const held = { onFocus: () => {}, onBlur: () => {} };
 
-function setUp(queue: QueuedMessage[], { offered = true } = {}) {
+function setUp(queue: QueuedMessage[], { offered = true, composerOn = false } = {}) {
   const sent: ClientRequestBody[] = [];
   const daemon = testDaemon({
     state: snapshotState({ sessions: [sessionOf("s", "c", "p", "Work", "idle")], messageQueues: offered ? { s: queue } : null }),
@@ -28,11 +28,15 @@ function setUp(queue: QueuedMessage[], { offered = true } = {}) {
       return { type: "ack", id: null };
     },
   });
-  const container = mountHost(<SessionQueueLine session="s" held={held} />, { daemon });
+  const anchor = createRef<HTMLDivElement>();
+  const container = mountHost(
+    composerOn && offered
+      ? <div ref={anchor}><SessionQueueButton session="s" messages={queue} anchor={anchor} inComposer /></div>
+      : <SessionQueueLine session="s" held={held} />,
+    { daemon },
+  );
   return { sent, container, daemon };
 }
-
-afterEach(() => sessionComposerEnabled.set(false));
 
 describe("SessionQueueLine", () => {
   const two = [queuedMessage({ id: "m1", text: "first" }), queuedMessage({ id: "m2", text: "second" })];
@@ -44,11 +48,9 @@ describe("SessionQueueLine", () => {
     expect(container.querySelector('button[aria-label="View 2 queued messages"]')?.textContent).toBe("View");
   });
 
-  it("shows nothing with nothing queued or for a daemon that keeps no queue, and shows with the composer on too", () => {
+  it("shows nothing with nothing queued or for a daemon that keeps no queue", () => {
     expect(setUp([]).container.textContent).toBe("");
     expect(setUp(two, { offered: false }).container.textContent).toBe("");
-    sessionComposerEnabled.set(true);
-    expect(setUp(two).container.textContent).toContain("2 messages queued");
   });
 
   it("follows the queue the daemon sends", () => {
@@ -113,30 +115,29 @@ describe("SessionQueueLine", () => {
   });
 
   it("loads a message into the composer's editor on Edit, closes the list, and marks the message while it is edited", async () => {
-    sessionComposerEnabled.set(true);
-    const { container, daemon } = setUp(two);
-    await open(container);
+    const { container, daemon } = setUp(two, { composerOn: true });
+    const openComposerQueue = () => click(container.querySelector('button[aria-label="2 messages queued"]'));
+    await openComposerQueue();
     await act(async () => (await menuItem("m1", "Edit"))!.click());
     expect(composerDraft(daemon.store, "s").editing?.message).toBe("m1");
     expect(composerDraft(daemon.store, "s").text).toBe("first");
     expect(document.body.querySelector("[data-queued]")).toBeNull();
-    await open(container);
+    await openComposerQueue();
     expect(row("m1").textContent).toContain("Editing");
     expect(row("m2").textContent).not.toContain("Editing");
   });
 });
 
-describe("the queue line's mode menu for a message being edited", () => {
+describe("the composer queue's mode menu for a message being edited", () => {
   const two = [queuedMessage({ id: "m1", text: "first", mode: "when_idle" }), queuedMessage({ id: "m2", text: "second" })];
-  const open = async (container: HTMLElement) => click(container.querySelector('button[aria-label="View 2 queued messages"]'));
+  const open = async (container: HTMLElement) => click(container.querySelector('button[aria-label="2 messages queued"]'));
   const checked = async (name: string) => {
     await click(document.body.querySelector('[data-queued="m1"] button[aria-label="Message actions"]'));
     return [...document.body.querySelectorAll<HTMLElement>('[role="menuitemradio"]')].find((el) => el.textContent?.includes(name))!;
   };
 
   it("shows the mode the edit will leave the message in, and records a pick on the edit, sending nothing", async () => {
-    sessionComposerEnabled.set(true);
-    const { container, daemon, sent } = setUp(two);
+    const { container, daemon, sent } = setUp(two, { composerOn: true });
     await open(container);
     await click(document.body.querySelector('[data-queued="m1"] button[aria-label="Message actions"]'));
     await act(async () => [...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((el) => el.textContent?.includes("Edit"))!.click());
@@ -162,7 +163,9 @@ describe("the queue line's announcement", () => {
     fakeTimers();
     const daemon = testDaemon({ state: snapshotState({ sessions: [sessionOf("s", "c", "p", "Work", "idle"), sessionOf("t", "c", "p", "Other", "idle")], messageQueues: { s: queue, t: two } }) });
     const container = mountHost(<SessionQueueLine session="s" held={held} deferred={startDeferred} />, { daemon });
-    return { daemon, container, setAttended, render: (session: string, deferred = startDeferred) => container.render(<SessionQueueLine session={session} held={held} deferred={deferred} />) };
+    const render = (session: string, deferred = startDeferred, composerOn = false) =>
+      container.render(<SessionQueueLine session={session} held={held} deferred={deferred} composerOn={composerOn} />);
+    return { daemon, container, setAttended, render };
   }
 
   it("says nothing of a queue already there when the session opens", () => {
@@ -177,6 +180,20 @@ describe("the queue line's announcement", () => {
     expect(spoken()).toBe("");
     wait();
     expect(spoken()).toBe("2 messages queued");
+  });
+
+  it("announces new messages with the composer on and stays silent when the entry moves above the terminal", () => {
+    const { daemon, render } = announcing([]);
+    render("s", false, true);
+    act(() => applyDaemonEvent(daemon.store, { type: "session_message_queue", session: "s", messages: two }));
+    wait();
+    expect(spoken()).toBe("2 messages queued");
+    act(() => vi.advanceTimersByTime(READ_TIME_MS));
+    expect(spoken()).toBe("");
+
+    render("s", false, false);
+    wait();
+    expect(spoken()).toBe("");
   });
 
   it("holds it while the terminal's announcements are held, and says it once they are not", () => {

@@ -27,6 +27,11 @@ export function useMessageQueue(session: string | undefined): readonly QueuedMes
   return useDaemonStore((s) => (session === undefined ? NO_MESSAGES : (s.messageQueues?.get(session) ?? NO_MESSAGES)));
 }
 
+/** Whether the daemon's queue for this session has any messages. */
+export function useHasQueuedMessages(session: string | undefined): boolean {
+  return useDaemonStore((s) => session !== undefined && (s.messageQueues?.get(session)?.length ?? 0) > 0);
+}
+
 /** Whether the daemon keeps a composer queue at all: one that predates it sends none, and the window then offers none. */
 export function useQueueOffered(): boolean {
   return useDaemonStore((s) => s.messageQueues !== null);

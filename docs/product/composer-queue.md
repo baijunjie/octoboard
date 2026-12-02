@@ -109,15 +109,16 @@ the composer directory, so a message can be put together and queued for an inter
 
 ## The queue line
 
-While the selected session — not archived — has queued messages, a compact line over the top of its conversation view
-says how many are queued, whether the composer is on or off in the window, so messages queued from another client never
-go out unseen. It comes after the banner of standing notices and the upload notice among the bars over the conversation
-view (see `docs/product/standing-session-notices.md` and "The upload notice" in
-`docs/product/dropping-files-onto-a-terminal.md`). Screen readers are told once, as the line appears under the open
-session, how many messages are queued.
+The queue entry appears when the selected, unarchived session has queued messages.
 
-Its **View** button opens a popover, the one place a window lists and manages the queue: the messages in queue order, as
-a list named **Queued messages**. Each message's row shows:
+- With the composer open, a button showing the queued message count sits in the toolbar below the editor, before
+  **When to send**. It opens the queue popover above the toolbar.
+- With the composer closed, a compact line at the top of the conversation view shows the count and a **View** button
+  that opens the queue popover. The line follows the standing notices banner and the upload notice (see
+  `docs/product/standing-session-notices.md` and "The upload notice" in `docs/product/dropping-files-onto-a-terminal.md`).
+
+Screen readers hear the count once when the queue first receives messages while the session is open. The popover lists
+the messages in queue order under **Queued messages**. Each row shows the following.
 
 - the start of its text on one line, in a monospaced face for a slash command;
 - its mode, **When idle** or **Manual**;
@@ -140,9 +141,10 @@ with keyboard focus in it, focus goes to the Withdraw of the row now in its plac
 Send now, where a repeated Enter would send it). A failure raises an error alert saying the message could not be sent,
 could not be withdrawn, or the queued message could not be changed.
 
-**Keyboard**: the line is a stop of its own in the `F6` cycle, just before the conversation view, while it shows (see "Moving
-focus between regions with F6" in `docs/product/moving-focus-between-regions.md`); `F6` lands on View. When the line
-goes while one of its controls holds keyboard focus, focus returns to the conversation view.
+With the composer open, `F6` lands in the editor and `Tab` reaches the queue button in the toolbar. While the top
+line is visible, it is a stop of its own in the `F6` cycle just before the conversation view, and focus lands on
+**View** (see "Moving focus between regions with F6" in `docs/product/moving-focus-between-regions.md`). When the
+line goes while one of its controls holds keyboard focus, focus returns to the conversation view.
 
 ## Requests and events
 

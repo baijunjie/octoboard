@@ -68,8 +68,8 @@ Where to start, by question:
   switch, writing and sending a message, the send key and the editor's height, attachments, editing a queued message,
   the `@` picker, and Quote and Add as context into it.
 - [Composer queue](product/composer-queue.md) — the daemon's queue of unsent messages shared by all clients: send modes,
-  when-idle sending, Send now, messages that come back, their files, the queue line where a window lists and manages
-  them, and the requests and refusals.
+  when-idle sending, Send now, messages that come back, their files, the queue controls and popover where a window lists and
+  manages them, and the requests and refusals.
 - [Slash commands and image messages](product/slash-commands-and-image-messages.md) — `send_command` and images on
   `send_message`: the completion check, writing images and text through the terminal or Codex's queue, and why neither
   is ever carried to another process as text.

@@ -3,6 +3,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { takesMessageImages, takesSlashCommands } from "../agents/providers";
 import { useFocusLeavingWhenDisabled } from "../components/dialog/dialogHooks";
+import { useHandoffAfterRemoval } from "../components/focus/HandoffOnUnmount";
 import { handFocusOff } from "../components/focus/handFocusOff";
 import { OptionSelect, type Option } from "../components/form/OptionSelect";
 import { ResizeSeparator } from "../components/panel/ResizeSeparator";
@@ -14,6 +15,7 @@ import { StatusAnnouncer } from "../components/announce/StatusAnnouncer";
 import { FadeOverflow } from "../components/text/FadeOverflow";
 import { StatusBadge } from "../components/status/StatusBadge";
 import { useT } from "../i18n/react";
+import { interactionIsTouch } from "../input/lastInput";
 import { usePlatform } from "../platform/react";
 import { useAnnouncedOnRise } from "../terminal/useAnnouncedOnRise";
 import { Button, liveAnnouncerProps, Spinner, Tag, TagGroup, TagList, TagRemoveButton, TextArea, TextField, Tooltip } from "../primitives";
@@ -48,6 +50,7 @@ import { useComposerHeight } from "./composerHeight";
 import { composerOffered, sendsMessage } from "./composerInput";
 import { MentionList, mentionOptionId } from "./MentionPicker";
 import { composerSendKey, SEND_KEY_BINDINGS, sessionComposerEnabled } from "./composerSetting";
+import { COMPOSER_QUEUE_CONTROLS, SessionQueueButton } from "./SessionQueueButton";
 import { SEND_MODES, sendModeOf, useMessageQueue, useQueueOffered } from "./messageQueue";
 import { useComposerMention } from "./useComposerMention";
 import { useStackedAttachments } from "./useStackedAttachments";
@@ -66,9 +69,9 @@ const EDITED_MODE_OPTIONS: readonly QueuedMode[] = ["when_idle", "manual"];
  * pasting and by dropping them on the composer: in the desktop application's own window a dropped file is given by its
  * own path (an image where the agent takes images is read and sent as one), elsewhere it is sent to the daemon, an image
  * as one where the agent takes images. The text being written
- * is this window's alone, kept per session as the user moves between sessions (`composerDrafts`). The queued messages are
- * listed by `SessionQueueLine`, not here; one is edited in the editor itself, the new message being written set aside
- * until the edit ends. The terminal still takes typing: the composer only adds a place to write.
+ * is this window's alone, kept per session as the user moves between sessions (`composerDrafts`). The toolbar opens
+ * the queue list, and the editor holds the queued message being edited, setting aside the new draft until the edit ends.
+ * The terminal still takes typing: the composer adds a place to write.
  */
 export function SessionComposer({ session, onViewFile, exposed = true }: {
   session: Session;
@@ -101,6 +104,7 @@ export function SessionComposer({ session, onViewFile, exposed = true }: {
   const [sending, setSending] = useState(false);
   const rootRef = useRef<HTMLElement>(null);
   const fieldRef = useRef<HTMLTextAreaElement>(null);
+  const attachRef = useRef<HTMLButtonElement>(null);
   const pickerRef = useRef<HTMLInputElement>(null);
   const sendRef = useRef<HTMLButtonElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
@@ -121,6 +125,7 @@ export function SessionComposer({ session, onViewFile, exposed = true }: {
   const tagsRef = useRef<HTMLDivElement>(null);
   const toolbarRef = useRef<HTMLDivElement>(null);
   const stacked = useStackedAttachments(toolbarRef, draft.attachments.length > 0);
+  const handOffQueue = useHandoffAfterRemoval(() => interactionIsTouch() ? attachRef.current : fieldRef.current);
 
   // A message being edited that left the queue (sent, withdrawn, dropped) leaves the editor as a new message.
   const editedGone = editing !== undefined && !messages.some((message) => message.id === editing.message);
@@ -308,7 +313,7 @@ export function SessionComposer({ session, onViewFile, exposed = true }: {
           </TextField>
         </div>
         <div ref={toolbarRef} className="flex flex-wrap items-center gap-2">
-          <Button size="sm" variant="tertiary" iconOnly label={t("composer.attach")} tooltip={t("composer.attach")} onPress={() => pickerRef.current?.click()}>
+          <Button ref={attachRef} size="sm" variant="tertiary" iconOnly label={t("composer.attach")} tooltip={t("composer.attach")} onPress={() => pickerRef.current?.click()}>
             <Paperclip className="size-4" />
           </Button>
           <input ref={pickerRef} type="file" multiple hidden tabIndex={-1} aria-hidden onChange={(event) => pick(event.target.files)} />
@@ -348,50 +353,58 @@ export function SessionComposer({ session, onViewFile, exposed = true }: {
               </TagGroup>
             </FadedScroller>
           )}
-          {/* The send mode sits with the send button it applies to, ending the row; the Attach button stays alone at its start. */}
-          <div className="ms-auto flex shrink-0 items-center gap-2">
-            {editing ? (
-              // Like the queue row's menu, it records the mode the edited message waits in once the edit ends.
-              <OptionSelect<QueuedMode>
-                ghost
-                label={t("composer.mode.label")}
-                options={EDITED_MODE_OPTIONS.map((value) => ({ value, label: t(`composer.mode.${value}`) }))}
-                value={editedModeOf(editing)}
-                onChange={(value) => {
-                  if (value !== null) chooseEditedMode(store, sessionId, value);
-                }}
-              />
-            ) : mode === undefined ? (
-              // A mode this client does not know shows as none chosen.
-              <OptionSelect<SendMode> ghost label={t("composer.mode.label")} placeholder={t("composer.mode.label")} options={modeOptions} value={null} onChange={changeMode} />
-            ) : (
-              <OptionSelect<SendMode> ghost label={t("composer.mode.label")} options={modeOptions} value={mode} onChange={changeMode} />
+          {/* Trailing controls can wrap when the pane is too narrow to fit them beside Attach. */}
+          <div className="ms-auto flex max-w-full shrink-0 flex-wrap items-center justify-end gap-2">
+            {messages.length > 0 && (
+              <div data-composer-queue="">
+                {handOffQueue(COMPOSER_QUEUE_CONTROLS)}
+                <SessionQueueButton session={sessionId} messages={messages} inComposer />
+              </div>
             )}
-            {editing && (
+            <div className="flex shrink-0 items-center gap-2">
+              {editing ? (
+                // Like the queue row's menu, it records the mode the edited message waits in once the edit ends.
+                <OptionSelect<QueuedMode>
+                  ghost
+                  label={t("composer.mode.label")}
+                  options={EDITED_MODE_OPTIONS.map((value) => ({ value, label: t(`composer.mode.${value}`) }))}
+                  value={editedModeOf(editing)}
+                  onChange={(value) => {
+                    if (value !== null) chooseEditedMode(store, sessionId, value);
+                  }}
+                />
+              ) : mode === undefined ? (
+                // A mode this client does not know shows as none chosen.
+                <OptionSelect<SendMode> ghost label={t("composer.mode.label")} placeholder={t("composer.mode.label")} options={modeOptions} value={null} onChange={changeMode} />
+              ) : (
+                <OptionSelect<SendMode> ghost label={t("composer.mode.label")} options={modeOptions} value={mode} onChange={changeMode} />
+              )}
+              {editing && (
+                <Button
+                  ref={cancelRef}
+                  size="sm"
+                  variant="secondary"
+                  onPress={() => {
+                    // The button goes with the edit: focus goes to the text area first.
+                    handFocusOff(cancelRef.current, fieldRef.current, true);
+                    endEdit(context, sessionId);
+                  }}
+                >
+                  {t("common.cancel")}
+                </Button>
+              )}
               <Button
-                ref={cancelRef}
+                ref={sendRef}
                 size="sm"
-                variant="secondary"
-                onPress={() => {
-                  // The button goes with the edit: focus goes to the text area first.
-                  handFocusOff(cancelRef.current, fieldRef.current, true);
-                  endEdit(context, sessionId);
-                }}
+                pending={sending}
+                disabled={sendDisabled}
+                unavailable={tooManyImages ? t("composer.tooManyImages", { count: MAX_MESSAGE_IMAGES }) : undefined}
+                tooltip={sendTooltip}
+                onPress={() => void submit()}
               >
-                {t("common.cancel")}
+                {sendLabel}
               </Button>
-            )}
-            <Button
-              ref={sendRef}
-              size="sm"
-              pending={sending}
-              disabled={sendDisabled}
-              unavailable={tooManyImages ? t("composer.tooManyImages", { count: MAX_MESSAGE_IMAGES }) : undefined}
-              tooltip={sendTooltip}
-              onPress={() => void submit()}
-            >
-              {sendLabel}
-            </Button>
+            </div>
           </div>
         </div>
       </div>

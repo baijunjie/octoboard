@@ -10,10 +10,11 @@ import { IncompatibleDaemonScreen } from "./shell/IncompatibleDaemonScreen";
 import { KeyRefusedScreen } from "./shell/KeyRefusedScreen";
 import { ContentMain } from "./components/panel/ContentMain";
 import { ContentPanel } from "./shell/ContentPanel";
+import { afterFrames } from "./components/focus/afterFrames";
 import { HandoffOnUnmount } from "./components/focus/HandoffOnUnmount";
 import { PaneResizeHandle } from "./layout/PaneResizeHandle";
 import { refocusIfLost } from "./components/focus/refocusIfLost";
-import { focusLanding, focusTopBar } from "./components/focus/regionFocus";
+import { focusFellToPage, focusLanding, focusTopBar } from "./components/focus/regionFocus";
 import { ringForAutomaticFocus } from "./input/lastInput";
 import { focusNewConsole, Rail } from "./shell/Rail";
 import { Scrim } from "./shell/Scrim";
@@ -92,7 +93,8 @@ import { useOpenSessionInApp } from "./components/host/useOpenSessionInApp";
 import { terminalEmptyState } from "./app/emptyState";
 import { TerminalPane } from "./terminal/TerminalPane";
 import { SessionComposer, useComposerShown } from "./composer/SessionComposer";
-import { useQueueLineShown } from "./composer/SessionQueueLine";
+import { useHasQueuedMessages } from "./composer/messageQueue";
+import { COMPOSER_QUEUE_POPOVERS } from "./composer/SessionQueueButton";
 import { useEndEditsWhenOff } from "./composer/useEndEditsWhenOff";
 import { useTerminalFontShortcuts } from "./terminal/terminalFontShortcut";
 import { useFindInFilesShortcut } from "./app/useFindInFilesShortcut";
@@ -348,10 +350,9 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
   const uploadsShown = useDropUploadsShown(selectedSession?.id) && !archiveOpen && !agentAreaInert && !pageShown;
   // So is the banner of the session's standing notices, for its Details and dismiss controls.
   const noticesShown = useShownStandingNotices(selectedSession).length > 0 && !archiveOpen && !agentAreaInert && !pageShown;
-  // And the compact line of the session's queued messages, which lists them.
-  const queueShown = useQueueLineShown(selectedSession?.id) && selectedSession?.status !== "archived" && !archiveOpen && !agentAreaInert && !pageShown;
-  // The message composer below the terminal, while it is on.
   const composerOn = useComposerShown(selectedSession);
+  // The queue entry is reached through the composer while it is open, and has its own stop over the terminal otherwise.
+  const queueShown = useHasQueuedMessages(selectedSession?.id) && !composerOn && selectedSession?.status !== "archived" && !archiveOpen && !agentAreaInert && !pageShown;
   // An edit of a queued message under way here ends as the composer goes off, in this window or another.
   useEndEditsWhenOff();
   const composerShown = composerOn && !archiveOpen && !agentAreaInert && !pageShown;
@@ -926,7 +927,7 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
                   terminal and the aside it may be in are still in the document: the last console
                   going (here or in another window) removes all of them at once. */}
               <HandoffOnUnmount
-                from="[data-region=sidebar], [data-region=archive], [data-region=terminal], [data-region=aside], [data-region^=panel-]"
+                from={`[data-region=sidebar], [data-region=archive], [data-region=terminal], [data-region=composer], ${COMPOSER_QUEUE_POPOVERS}, [data-region=aside], [data-region^=panel-]`}
                 to={focusNewConsole}
               />
               {/* A panel floating over the agent terminal is dismissed by a press beside it, as the
@@ -983,6 +984,7 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
                           onSelectSession={stableSelectSession}
                           restoreFocus={focusTerminal}
                           behindArchive={archiveOpen}
+                          composerOn={composerOn}
                           noSelection={selectedSessionId === undefined}
                           session={selectedSession}
                           onResume={resumeSession}
@@ -1005,8 +1007,25 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
                         />
                         {composerOn && selectedSession && (
                         // Inert behind the archive view, as the terminal is.
-                          <div inert={archiveOpen} className="flex max-h-[60%] min-h-0 shrink-0 flex-col">
-                            <SessionComposer key={selectedSession.id} session={selectedSession} onViewFile={viewLinkedFile} exposed={!agentAreaInert && !pageShown && !archiveOpen} />
+                          <div key={selectedSession.id} inert={archiveOpen} className="flex max-h-[60%] min-h-0 shrink-0 flex-col">
+                            <HandoffOnUnmount
+                              from={`[data-region=composer], ${COMPOSER_QUEUE_POPOVERS}`}
+                              ring={false}
+                              to={() => {
+                                if (!document.activeElement?.closest(COMPOSER_QUEUE_POPOVERS)) {
+                                  ringForAutomaticFocus();
+                                  handOffToTerminal();
+                                  return;
+                                }
+                                // React Aria's popover restores focus on the next frame.
+                                afterFrames(2, () => {
+                                  if (!focusFellToPage()) return;
+                                  ringForAutomaticFocus();
+                                  handOffToTerminal();
+                                });
+                              }}
+                            />
+                            <SessionComposer session={selectedSession} onViewFile={viewLinkedFile} exposed={!agentAreaInert && !pageShown && !archiveOpen} />
                           </div>
                         )}
                       </div>

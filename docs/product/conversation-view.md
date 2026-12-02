@@ -24,8 +24,8 @@ The rest of the conversation view is described in its own docs:
 - the banner over the top of the conversation view that says what a running session lacks of Octoboard's additions:
   `docs/product/standing-session-notices.md`;
 - the optional message composer below the conversation view, for writing a whole message and sending or queuing it:
-  `docs/product/message-composer.md`, and the session's queue of unsent messages, with the line over the conversation view
-  that shows and manages it: `docs/product/composer-queue.md`.
+  `docs/product/message-composer.md`. The session's queue of unsent messages and the controls for managing it are in
+  "The queue line" in `docs/product/composer-queue.md`.
 
 ## Typing and the mouse
 
