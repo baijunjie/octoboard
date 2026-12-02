@@ -265,7 +265,9 @@ their cascade order does not depend on which screen opened first.
   branch); at its root, the browser's per-project state (`browserState.ts` over saved preferences and window-lifetime
   selections) and the list helpers the two modes share; `IncludeIgnoredToggle.tsx`, the include-ignored toggle that the file filter and Find in files share; `useServedByDaemon.ts` tells whether this page is the browser build the daemon serves itself, which its lazy-load failures use to offer a reload.
 - `src/viewer/` — the read-only file viewer modal (the shell at its root), and the app's Markdown and code rendering
-  library, which `terminal/history/` uses too: `markdown/` (documents, sanitized HTML, images, Mermaid, formulas, fenced code), `code/` (the
+  library, which `terminal/history/` uses too: `markdown/` (documents, sanitized HTML, images, Mermaid, formulas, fenced code).
+  Its `EmbeddedImagePreview.tsx` opens report images in a dialog using `image/ImageSurface.tsx`, the zoomable surface
+  shared with `BodyView.tsx` for image files. The viewer also holds `code/` (the
   code and diff renderer and its budgets, and `lineMarks.ts`, the marks a file opened at a line shows on that line's text), `find/` (the find bar) and `image/` (the zoomable image of an image file or an image change:
   `ZoomableImage`, `ZoomBar`, the zoom arithmetic in `zoom.ts`, and `ZoomGroup` in `zoomGroup.ts`, which makes the two sides of an image change zoom and scroll as one; and an SVG shown as a whole file: `SvgSurface` draws it as its image or its source, `svgView.tsx` holds the `svgView` preference and the header's `SvgViewToggle`, and `SvgTextFallback` is the notice over the source that `SvgSurface` and `BodyView`'s image view show for an SVG whose image cannot be decoded); `download/` (Download and open, in a remote window of the desktop shell: a live file the viewer
   cannot show is read from its daemon in parts and copied to this computer, `useFileDownload.ts`, `downloadFile.ts` (whose `bytesOf`, the bytes of a base64 part, the composer's dropped-image read also uses), and its

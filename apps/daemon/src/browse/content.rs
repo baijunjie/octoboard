@@ -58,7 +58,7 @@ pub(crate) fn line_count(bytes: &[u8]) -> u64 {
 }
 
 /// The image type `bytes` starts like, by its magic number.
-fn sniff_image(bytes: &[u8]) -> Option<&'static str> {
+pub(super) fn sniff_image(bytes: &[u8]) -> Option<&'static str> {
     let starts = |magic: &[u8]| bytes.starts_with(magic);
     if starts(b"\x89PNG\r\n\x1a\n") {
         Some("image/png")

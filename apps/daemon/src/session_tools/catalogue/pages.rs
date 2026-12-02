@@ -13,8 +13,8 @@ pub(super) const LIST_PAGES: ToolDef = ToolDef {
                   oldest first, read-only: each one's id (`page`), `created_at` \
                   (milliseconds since the epoch), `content_bytes` (the size of its content as \
                   JSON) and `title` (null when it has none). Only this session's own pages are \
-                  listed. Name a `page` to read that one in full: its `content`, the component \
-                  tree as it was pushed, and its `submission`, what its form was submitted with \
+                  listed. Name a `page` to read that one in full: its `content`, the stored component \
+                  tree with local images embedded, and its `submission`, what its form was submitted with \
                   (null until it is). Use it to find the id of an earlier page, which tells a \
                   form submission apart from one of another page, or to build on what an earlier \
                   page showed.",
@@ -39,7 +39,7 @@ pub(super) const SHOW_PAGE: ToolDef = ToolDef {
                   set of choices, a question with a form. A page is a tree of components, \
                   `body`, with an optional `title`; the app draws it, so there is no HTML or \
                   styling to write. Read `page_guide` before the first use: it has the \
-                  components and their schemas. A page that does not match them is refused with \
+                  components, their schemas and how Markdown can attach local image files. A page that does not match them is refused with \
                   the location of the problem and stores nothing. Every page pushed is kept, and \
                   the user can page back through earlier ones, until this session is bound to a \
                   project session (`bind_to_session`, or handed to one with `transfer_session`): \

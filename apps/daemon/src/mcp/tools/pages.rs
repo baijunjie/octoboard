@@ -11,21 +11,21 @@ use serde_json::{json, Map, Value};
 use uuid::Uuid;
 
 use crate::coordinator::pages::announce_deleted;
-use crate::protocol::{Event, Page, PageContent, PageContentError, Session};
+use crate::protocol::{Event, Page, PageContentError, Session};
 use crate::session_tools::page_guide as guide;
 use crate::state::AppState;
 use crate::time::now_millis;
 
 use crate::mcp::lookup::{optional_bool, optional_string, optional_string_list, required_str};
 
-pub(in crate::mcp) fn show_page(
+mod images;
+
+pub(in crate::mcp) async fn show_page(
     state: &Arc<AppState>,
     session: &Session,
     arguments: &Map<String, Value>,
 ) -> Result<Value> {
-    // The arguments are the page: its `title` and its `body`. Nothing is stored or announced for a
-    // page that does not match the schemas of its kinds.
-    let content = PageContent::parse(&Value::Object(arguments.clone())).map_err(refused_page)?;
+    let content = images::content(state, session, arguments).await?;
     let page = Page {
         id: Uuid::new_v4().to_string(),
         session_id: session.id.clone(),
@@ -76,7 +76,10 @@ pub(in crate::mcp) fn show_page(
 /// The refusal of a page: where it is wrong, and the schema of the part that is, so that the agent
 /// can correct it without another call.
 fn refused_page(error: PageContentError) -> anyhow::Error {
-    let schema = serde_json::to_string_pretty(&error.schema()).unwrap_or_default();
+    let schema = serde_json::to_string_pretty(
+        &guide::input_schema(error.schema_name()).unwrap_or_else(|| error.schema()),
+    )
+    .unwrap_or_default();
     let of = match error.kind {
         Some(kind) => format!("the `{kind}` component"),
         None => "the page object".to_string(),
@@ -368,6 +371,13 @@ mod tests {
         assert!(forms["schemas"]["checkboxes"]["properties"]["options"].is_object());
         let pages = guide("pages").await.unwrap();
         assert!(pages["schemas"]["page"]["properties"]["body"].is_object());
+        let bindings = &pages["schemas"]["markdown"]["properties"]["image_files"];
+        assert_eq!(bindings["additionalProperties"]["type"], "string");
+        let blocks = guide("report-components").await.unwrap();
+        assert_eq!(
+            blocks["schemas"]["callout"]["properties"]["image_files"],
+            *bindings
+        );
         let charts = guide("charts").await.unwrap();
         assert!(charts["schemas"]["chart"]["properties"]["option"].is_object());
         let err = guide("maps").await.expect_err("no such topic");
@@ -561,8 +571,8 @@ mod tests {
     /// A push whose caller was read before the session was bound stores no page: the role is
     /// checked where the page is written, so a binding that lands between the dispatcher's check
     /// and the insert cannot leave a page behind it.
-    #[test]
-    fn a_push_racing_a_binding_leaves_no_page_behind() {
+    #[tokio::test]
+    async fn a_push_racing_a_binding_leaves_no_page_behind() {
         let (state, _dir) = peer_state("peer-push-race");
         let before_binding = state.session_record("other-project").unwrap();
         state
@@ -573,6 +583,7 @@ mod tests {
         let mut events = state.subscribe();
 
         let err = super::show_page(&state, &before_binding, &arguments(page("x")))
+            .await
             .expect_err("bound by now");
         assert!(err.to_string().contains("role of a worker"), "{err}");
         assert!(state.store.list_pages("other-project").unwrap().is_empty());
@@ -581,7 +592,9 @@ mod tests {
         // A coordinator with a parent is bound too, and keeps its pages.
         let (state, _dir) = bound_coordinator_state("peer-push-coordinator");
         let coordinator = state.session_record("starter").unwrap();
-        super::show_page(&state, &coordinator, &arguments(page("x"))).unwrap();
+        super::show_page(&state, &coordinator, &arguments(page("x")))
+            .await
+            .unwrap();
         assert_eq!(state.store.list_pages("starter").unwrap().len(), 1);
     }
 

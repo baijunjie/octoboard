@@ -165,8 +165,9 @@ pub enum Opens {
 /// outside `scope` through one. A link in `scope` itself is refused too, so the caller passes it
 /// canonical. An empty `below` opens `scope` itself. A file is opened without
 /// waiting for a writer, so a FIFO swapped in for it cannot block the open; the caller checks the
-/// type of what it got. Where the host cannot refuse a link in every component, it refuses one
-/// in the last.
+/// type of what it got. Windows checks an intermediate link by the opened handle's final path:
+/// an open may follow such a link before refusing the handle. A local report attachment, which
+/// must refuse a reparse point during lookup, uses `open_local_file`.
 pub fn open_without_links(scope: &Path, below: &Path, opens: Opens) -> io::Result<File> {
     host_open_without_links(scope, below, opens)
 }

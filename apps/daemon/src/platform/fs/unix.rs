@@ -113,11 +113,37 @@ pub(super) fn host_open_without_links(
     open_refusing_links(&path, flags)
 }
 
+/// The stored session working directory as a link-free report open may spell it. Only resolve
+/// fixed system aliases: resolving a user-writable link here could grant access to its new target.
+pub fn local_image_root(stored: &Path) -> io::Result<PathBuf> {
+    if !stored.is_absolute()
+        || crate::platform::names::reaches_network_or_device(stored)
+        || stored
+            .components()
+            .any(|part| part == std::path::Component::ParentDir)
+    {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "report images require a local session working directory",
+        ));
+    }
+    #[cfg(target_os = "macos")]
+    for alias in ["/tmp", "/var", "/etc"] {
+        if let Ok(below) = stored.strip_prefix(alias) {
+            return Ok(crate::platform::names::canonical(Path::new(alias))?.join(below));
+        }
+    }
+    Ok(stored.to_owned())
+}
+
+/// Opens a local attachment, refusing every symbolic link on the way to its bytes.
+pub fn open_local_file(scope: &Path, below: &Path) -> io::Result<File> {
+    host_open_without_links(scope, below, Opens::File)
+}
+
 /// Opens `path` for reading with `flags`, failing with `ELOOP` should any component of it be a
 /// symbolic link: `O_NOFOLLOW_ANY` on macOS, `openat2` with `RESOLVE_NO_SYMLINKS` on Linux. Where
-/// neither is available (another system, a Linux kernel before 5.6, a sandbox that refuses
-/// `openat2`) only the last component is held to that, and a link swapped into a directory above
-/// it is followed.
+/// neither is available, open each component relative to the previous directory handle.
 fn open_refusing_links(path: &Path, flags: libc::c_int) -> io::Result<File> {
     #[cfg(target_os = "macos")]
     {
@@ -152,22 +178,76 @@ fn open_refusing_links(path: &Path, flags: libc::c_int) -> io::Result<File> {
         }
         let err = io::Error::last_os_error();
         // `ENOSYS` from a kernel older than `openat2` (5.6), `EPERM` from a seccomp filter (older
-        // container runtimes) that does not know it: fall back, holding only the last component.
+        // container runtimes) that does not know it: walk directory handles instead.
         if !matches!(err.raw_os_error(), Some(libc::ENOSYS | libc::EPERM)) {
             return Err(err);
         }
-        OpenOptions::new()
-            .read(true)
-            .custom_flags(flags | libc::O_NOFOLLOW)
-            .open(path)
+        open_by_component(path, flags)
     }
     #[cfg(not(any(target_os = "macos", target_os = "linux")))]
     {
-        OpenOptions::new()
-            .read(true)
-            .custom_flags(flags | libc::O_NOFOLLOW)
-            .open(path)
+        open_by_component(path, flags)
     }
+}
+
+#[cfg(not(target_os = "macos"))]
+fn open_by_component(path: &Path, flags: libc::c_int) -> io::Result<File> {
+    use std::os::fd::{AsRawFd, FromRawFd};
+    use std::path::Component;
+
+    let mut names = path.components().peekable();
+    if names.next() != Some(Component::RootDir) {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "expected an absolute path",
+        ));
+    }
+    // O_PATH lets search permission suffice on intermediate directories.
+    #[cfg(target_os = "linux")]
+    let directory = libc::O_PATH;
+    #[cfg(not(target_os = "linux"))]
+    let directory = libc::O_RDONLY | libc::O_DIRECTORY;
+    let mut opened = OpenOptions::new()
+        .read(true)
+        .custom_flags(if names.peek().is_some() {
+            directory
+        } else {
+            flags
+        })
+        .open("/")?;
+    while let Some(name) = names.next() {
+        let Component::Normal(name) = name else {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "expected a resolved path",
+            ));
+        };
+        let name = std::ffi::CString::new(name.as_bytes())?;
+        let flags = if names.peek().is_some() {
+            directory
+        } else {
+            flags
+        };
+        // SAFETY: the name and parent handle outlive openat; a successful call returns an owned fd.
+        let fd = unsafe {
+            libc::openat(
+                opened.as_raw_fd(),
+                name.as_ptr(),
+                flags | libc::O_NOFOLLOW | libc::O_CLOEXEC,
+            )
+        };
+        if fd == -1 {
+            return Err(io::Error::last_os_error());
+        }
+        // SAFETY: fd is newly owned on the success path above.
+        opened = unsafe { File::from_raw_fd(fd) };
+        // With O_PATH, O_NOFOLLOW returns the symlink itself. Never use it for the next open.
+        #[cfg(target_os = "linux")]
+        if names.peek().is_some() && opened.metadata()?.file_type().is_symlink() {
+            return Err(io::Error::from_raw_os_error(libc::ELOOP));
+        }
+    }
+    Ok(opened)
 }
 
 /// Whether `err` is the refusal of a link on the way to a file: a path with a link where none may

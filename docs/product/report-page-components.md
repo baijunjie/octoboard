@@ -44,7 +44,7 @@ console session's tools" and "Project coordinators' tools" in `docs/product/hub-
 
 | Topic | Covers |
 |---|---|
-| `pages` | the page object, `section`, `markdown`, conditional display, and what is drawn how |
+| `pages` | the page object, `section`, `markdown`, conditional display, local image attachments, and what is drawn how |
 | `forms` | the input fields and their checks, `submit` and `choices`, the one-submission rule and what a submission message looks like |
 | `report-components` | `columns`, `tabs`, `divider`, `callout`, `key_values`, `stat`, `code`, `diff`, `copyable` and `table` |
 | `charts` | `chart` and the part of an ECharts option it takes |
@@ -120,7 +120,11 @@ page appears or disappears as the user picks, and a follow-up question is asked 
   `docs/product/markdown-documents.md`) in the Tailwind style whatever the Markdown style setting, with these rules for
   a page:
   - raw HTML is not rendered: it is shown as the plain text it was written as;
-  - an image is shown only from a `data:` URL; any other stays its description, and nothing is requested for it;
+  - images render from a typed URL such as `data:image/jpeg;base64,…`. An external address, a bare file path or a
+    `data:application/octet-stream` URL shows the description. To attach a file, see "Local image files" below.
+  - click an embedded image, or focus it and press Enter or Space, to open the same snapshot in an image dialog.
+    The image starts fitted to the view. Zoom and pan follow `docs/product/zooming-images-in-the-file-viewer.md`.
+    When the image is a web link, the image follows the link and an adjacent expand button opens the snapshot.
   - a link to an absolute web or mail address opens in the system browser when the user clicks it; a relative link or a
     link to a heading is plain text;
   - its headings start one level below the heading the block sits under.
@@ -145,6 +149,31 @@ which puts exactly the block's text on the clipboard (see "Copy buttons" in `doc
 Code, a diff and monospaced copyable text keep their lines whole and
 scroll sideways rather than wrapping, with the button fixed over the corner; prose copyable text wraps. Copying changes
 nothing on the page, so it works on a read-only page too.
+
+### Local image files
+
+A `markdown` or `callout` block can attach an image file by giving it a reference label in `image_files` and using
+that label in `text`. The label belongs to that block and can contain 1–64 lowercase ASCII letters, digits, hyphens
+or underscores.
+
+```json
+{
+  "type": "markdown",
+  "text": "![Build screenshot][shot]",
+  "image_files": { "shot": "screenshots/build.png" }
+}
+```
+
+Relative paths start at the session's registered working directory. For a project session this is the project
+directory, and for a console session it is the console's working directory. An absolute path must also lie inside
+that directory. This includes worktrees kept below it, such as `.worktrees/demo/screenshots/build.png`.
+Each attachment must be a regular local file reached without symbolic links. The supported formats are PNG, JPEG,
+GIF, WebP, BMP, ICO, AVIF and SVG, identified from their contents. SVG requires a root element in the SVG namespace
+and excludes documents with a DOCTYPE.
+
+A push accepts up to 30 file bindings across all blocks. The complete MCP request with images embedded must fit in
+2 MiB. The daemon stores the images as Markdown reference definitions with typed data URLs. The historical page
+continues to show the same image after the file changes or is deleted. A failed attachment refuses the whole page.
 
 ## Tables
 

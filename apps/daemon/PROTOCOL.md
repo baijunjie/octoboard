@@ -1127,14 +1127,14 @@ capability checks (the MCP tool catalogue, who may own a session) read this fiel
 `role`; their `owner` and `owner_kind` fields describe the parent, independently of the role. `Session.kind` is
 `console` or `project`.
 
-`Page.content` is the page as a session pushed it with `show_page`: `{ title?, body: Component[] }`, a tree of
+`Page.content` is the stored page after `show_page` embeds any attached files: `{ title?, body: Component[] }`, a tree of
 components that the panel renders itself. Every component is an object whose `type` names its kind, with that kind's
 properties beside it and an optional `visible_when: { field, equals }` that shows it only while the input field named
 `field` holds `equals` (a multiple choice: while its selection contains it; a toggle: the boolean). The kinds are:
 
 - layout: `section` (`heading?`, `children`), `columns` (`children`, one column each, 2 to 4), `tabs` (`tabs`, at
   least two `{ label, children }`, one shown at a time) and `divider` (`label?`);
-- content: `markdown` (`text`: GitHub-flavoured, raw HTML shown as plain text, an image only from a `data:` URL, an
+- content: `markdown` (`text`: GitHub-flavoured, raw HTML shown as plain text, an image only from a `data:image/…` URL, an
   external link opened in the system browser), `callout` (`text` as Markdown, `title?`, `tone?`: `info`, `success`, `warning`
   or `danger`), `key_values` (`items`, each `{ key, value }` with a string, number or boolean value), `stat` (`label`,
   `value` a string or a number, `change?`, `trend?`: `up`, `down` or `flat`, `sentiment?`: `positive`, `negative` or
@@ -6182,8 +6182,14 @@ directory.
   is chosen for it. See `docs/product/listing-agents-from-a-session.md`.
 - `show_page`, `page_guide`, `list_pages` and `delete_pages` are the report panel's tools, offered to a console session
   and to a project coordinator, with or without a parent; a project worker has none. Pages are kept per session.
-  `show_page` takes the page's two properties as its arguments, `title?` and `body` (see `Page.content`), validates the
-  page against the schema of each component's kind and the rules those cannot state, and stores and announces it
+  `show_page` takes `title?` and `body`.
+  A `markdown` or `callout` block can bind Markdown reference labels to file paths with
+  `"image_files": {"shot": "screenshots/build.png"}`, and refer to them in its text with `![Build screenshot][shot]`.
+  Bindings are local to the block. Relative and absolute paths must stay within the calling session's working
+  directory (its project directory or the console's own directory), including worktrees kept inside it.
+  The daemon embeds the file bytes as typed data URLs in reference definitions before storage. At most 30 files can
+  be attached, and the expanded page must fit in a 2 MiB MCP request. An unreadable file or invalid image binding refuses the
+  whole push. The daemon validates the page against the schema of each component's kind and the rules those cannot state, and stores and announces it
   (`page_created`) only when it passes; the answer is `{ "page": id }`. A page that fails is refused, nothing stored
   or announced, with an error naming the failing location as a JSON path (such as
   `body[2].children[0].options[1].value`), what is wrong, and the JSON Schema of the failing component kind, or of the

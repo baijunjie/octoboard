@@ -26,6 +26,7 @@ pub mod lane;
 pub mod line_counts;
 pub mod live;
 pub mod reply_parts;
+pub(crate) mod report_images;
 pub mod scope;
 pub mod source;
 pub mod tree_diff;

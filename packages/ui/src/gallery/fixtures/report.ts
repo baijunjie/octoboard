@@ -202,7 +202,7 @@ const delivery: PageContent = {
   ],
 };
 
-const inlineSketch = `data:image/svg+xml;base64,${btoa('<svg xmlns="http://www.w3.org/2000/svg" width="240" height="90" viewBox="0 0 240 90"><rect width="240" height="90" rx="8" fill="#4f7cff"/><circle cx="45" cy="45" r="24" fill="#ffd166"/><rect x="90" y="30" width="120" height="12" rx="6" fill="#fff"/><rect x="90" y="54" width="80" height="12" rx="6" fill="#fff" fill-opacity=".7"/></svg>')}`;
+const inlineSketch = `data:image/svg+xml;base64,${btoa('<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="450" viewBox="0 0 240 90"><rect width="240" height="90" rx="8" fill="#4f7cff"/><circle cx="45" cy="45" r="24" fill="#ffd166"/><rect x="90" y="30" width="120" height="12" rx="6" fill="#fff"/><rect x="90" y="54" width="80" height="12" rx="6" fill="#fff" fill-opacity=".7"/></svg>')}`;
 
 /** Markdown that tries to reach beyond the page: none of it does. */
 const untrustedMarkdown: PageContent = {
@@ -212,6 +212,7 @@ const untrustedMarkdown: PageContent = {
     text: "Raw HTML stays the text it was written as: <b>not bold</b> and <script>alert(1)</script>.\n\n"
       + '<img src="https://example.com/tracker.png" alt="tracker">\n\n'
       + `An image that carries its own bytes is drawn:\n\n![Inline sketch](${inlineSketch})\n\n`
+      + `[![Linked sketch](${inlineSketch})](https://example.com/sketch)\n\n`
       + "One that would be fetched stays its description: ![Build badge](https://example.com/badge.png)\n\n"
       + "Relative links, [the guide](./docs/guide.md) and [a heading](#notes), are plain text; [a web link](https://example.com/report) opens in the browser.",
   }],
@@ -363,8 +364,8 @@ export const reportScenarios: Scenario[] = [
     id: "report-markdown-untrusted",
     group: GROUP,
     category: "normal",
-    title: "Markdown in a page stays inert",
-    description: "The raw HTML is shown as text, the image that carries its own data is drawn, the remote image stays its description, and the relative links are plain text beside the web link.",
+    title: "Images and links in report Markdown",
+    description: "The first sketch opens in the image viewer. The second links to a web page and has a separate preview button. Raw HTML and relative links are plain text, and the remote image shows its description.",
     state: formPages,
     steps: [openForm(untrustedHub.title)],
   },

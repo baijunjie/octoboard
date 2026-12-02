@@ -149,7 +149,7 @@ async fn dispatch(
             )
             .await
         }
-        "show_page" => pages::show_page(state, &session, arguments),
+        "show_page" => pages::show_page(state, &session, arguments).await,
         "page_guide" => pages::page_guide(arguments),
         "list_pages" => pages::list_pages(state, &session, arguments),
         "delete_pages" => pages::delete_pages(state, &session, arguments),

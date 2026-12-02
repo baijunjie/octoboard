@@ -1,11 +1,15 @@
 // @vitest-environment jsdom
 import { act } from "react";
-import { expect, it, vi } from "vitest";
+import { expect, it, onTestFinished, vi } from "vitest";
 
+import { accessibleName, framesAsTimers, settleFrames } from "../../components/dialog/dialogTestSupport";
 import type { PageContent } from "../../protocol";
+import { fakeTimersKeepingFrames } from "../../test/clock";
 import { BROWSER_HOST } from "../../test/hosts";
 import { click, clearSegment, segmentOf, type, typeSegment } from "../../test/dom";
 import { LAZY_IMPORT_TIMEOUT_MS, settleLazyImport } from "../../test/lazyImport";
+import { testDaemon } from "../../test/testDaemon";
+import { load, stubScrollerLayout } from "../../viewer/image/zoomTestSupport";
 import { renderPage } from "./pageTestSupport";
 
 vi.mock("../../preferences/theme", () => ({ useOctoboardTheme: () => ({ resolved: "light" }) }));
@@ -392,6 +396,7 @@ it("still holds a typed out-of-range date and refuses it on submit with the form
 });
 
 const MARKDOWN_PAGE = (text: string): PageContent => ({ body: [{ type: "markdown", text }] });
+const dot = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
 
 it("does not render raw HTML in a Markdown block: it is shown as the text it was written as", async () => {
   const { host } = await render(MARKDOWN_PAGE('**Before** <img src="https://tracker.example/p.png" onerror="alert(1)"> <script>alert(2)</script> <b>bold</b> after\n\n<div>block</div>'));
@@ -402,14 +407,74 @@ it("does not render raw HTML in a Markdown block: it is shown as the text it was
 });
 
 it("draws a Markdown image only from a data: address, so nothing else is ever requested", async () => {
-  const dot = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
-  const { host } = await render(MARKDOWN_PAGE(`![inline dot](${dot})\n\n![remote pic](https://tracker.example/p.png)\n\n![relative pic](docs/p.png)\n\n![scheme-less](//tracker.example/p.png)\n\n![js](javascript:alert(1))`));
+  const { host } = await render(MARKDOWN_PAGE(`[shot]: ${dot}\n\n![stored image][shot]\n\n![inline dot](${dot})\n\n![generic data](data:application/octet-stream;base64,AA==)\n\n![remote pic](https://tracker.example/p.png)\n\n![relative pic](docs/p.png)\n\n![scheme-less](//tracker.example/p.png)\n\n![js](javascript:alert(1))`));
   await markdownDrawn(host, "img");
   const images = [...host.querySelectorAll("img")];
-  expect(images.map((image) => image.getAttribute("src"))).toEqual([dot]);
-  expect(images[0].alt).toBe("inline dot");
-  for (const alt of ["remote pic", "relative pic", "scheme-less", "js"]) expect(host.textContent).toContain(alt);
+  expect(images.map((image) => [image.alt, image.getAttribute("src")])).toEqual([["stored image", dot], ["inline dot", dot]]);
+  expect([...host.querySelectorAll("button")].map((trigger) => trigger.querySelector("img")?.alt)).toEqual(["stored image", "inline dot"]);
+  for (const alt of ["generic data", "remote pic", "relative pic", "scheme-less", "js"]) expect(host.textContent).toContain(alt);
   expect(host.innerHTML).not.toContain("tracker.example");
+});
+
+it("opens each stored snapshot in the zoomable viewer and keeps a linked thumbnail's navigation separate", async () => {
+  stubScrollerLayout();
+  framesAsTimers("keyboard");
+  vi.stubGlobal("matchMedia", (media: string) => ({ media, matches: false, addEventListener() {}, removeEventListener() {} }));
+  document.documentElement.style.setProperty("--breakpoint-tablet", "768px");
+  onTestFinished(() => { document.documentElement.style.removeProperty("--breakpoint-tablet"); });
+  const request = vi.fn().mockRejectedValue(new Error("unexpected daemon read"));
+  const fetch = vi.fn().mockRejectedValue(new Error("unexpected network read"));
+  vi.stubGlobal("fetch", fetch);
+  const open = vi.fn().mockResolvedValue(undefined);
+  const gif = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==";
+  const href = "https://example.com/details";
+  const { host } = await render(MARKDOWN_PAGE(`[first]: ${dot}\n\n![Overview][first]\n\n[![](${gif})](${href})`), {
+    daemon: testDaemon({ request }), platform: { kind: "browser", host: BROWSER_HOST, links: { open } },
+  });
+  await markdownDrawn(host, "img");
+  fakeTimersKeepingFrames();
+  const trigger = host.querySelector<HTMLButtonElement>('button[aria-label="Overview"]')!;
+  expect(trigger.tabIndex).toBe(0);
+  act(() => trigger.focus());
+  // jsdom dispatches the key but leaves its native default action (Enter clicks a focused button) to the test.
+  act(() => {
+    if (trigger.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }))) trigger.click();
+  });
+  await settleFrames();
+  const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
+  expect(accessibleName(dialog)).toBe("Overview");
+  expect(dialog.contains(document.activeElement)).toBe(true);
+  const image = dialog.querySelector("img")!;
+  expect(image.getAttribute("src")).toBe(dot);
+  load(image, 2000, 1000);
+  await click(dialog.querySelector('button[aria-label="Actual size"]'));
+  expect(image.style.width).toBe("2000px");
+  act(() => void document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })));
+  await settleFrames();
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
+  expect(document.activeElement).toBe(trigger);
+
+  const linkedImage = host.querySelector("a img")!;
+  expect(linkedImage.closest("a")?.getAttribute("href")).toBe(href);
+  expect(linkedImage.closest("a")?.textContent).toBe(href);
+  await click(linkedImage);
+  expect(open).toHaveBeenCalledExactlyOnceWith(href);
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
+  const preview = host.querySelector<HTMLButtonElement>('button[aria-label="Show image"]')!;
+  expect(preview).not.toBeNull();
+  expect(preview.closest("a")).toBeNull();
+  await click(preview);
+  const detail = document.querySelector<HTMLElement>('[role="dialog"]')!;
+  expect(accessibleName(detail)).toBe("Image");
+  expect(detail.querySelector("img")?.getAttribute("src")).toBe(gif);
+  await settleFrames();
+  await click(detail.querySelector('button[aria-label="Close"]'));
+  await settleFrames();
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
+  expect(document.activeElement).toBe(preview);
+  expect(open).toHaveBeenCalledTimes(1);
+  expect(request).not.toHaveBeenCalled();
+  expect(fetch).not.toHaveBeenCalled();
 });
 
 it("opens an absolute web link in the system browser and draws a relative, project or heading link as plain text", async () => {

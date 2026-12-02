@@ -395,9 +395,11 @@ export const MarkdownDocument = memo(function MarkdownDocument({
             </DocumentLink>
           );
         } else if (address.kind === "external" && onOpenLink) {
+          const image = isImageLink(node);
           link = (
-            <DocumentExternalLink href={address.href} image={isImageLink(node)} onOpen={onOpenLink}>
-              {unnamed ? address.href : children}
+            <DocumentExternalLink href={address.href} image={image} onOpen={onOpenLink}>
+              {(!unnamed || (untrusted && image)) && children}
+              {unnamed && address.href}
             </DocumentExternalLink>
           );
         } else if (address.kind === "file" && onOpenFile && !isDirectory?.(address.path)) {
@@ -408,7 +410,7 @@ export const MarkdownDocument = memo(function MarkdownDocument({
             </DocumentLink>
           );
         }
-        // A failed image or formula inside the link draws its mark after the anchor, not in it.
+        // Content inside the link places any preview or notice button after the anchor.
         return link ? <LinkWithMarks>{link}</LinkWithMarks> : <>{children}</>;
       },
     }),

@@ -64,7 +64,7 @@ readable to it than they are in that session's panel.
   `show_page` returned it), `created_at` (milliseconds since the epoch), `content_bytes` (the size of its content as
   JSON, in bytes) and `title` (the page's `title`; `null` when it has none). The content itself is left out.
 - With `page`, a page's id, it answers with that one page in full: `page`, `created_at`, `title`, `content` (the page
-  as it was pushed, its title and component tree) and `submission` (what its form was submitted with, `null` until it
+  as stored, including its title, component tree and embedded images) and `submission` (what its form was submitted with, `null` until it
   is; see "Submitting a form back to the session" below). An id that is not one of the caller's pages — another
   session's included — is refused, the same way as an id that names no page, so the answer does not reveal that the
   page exists.
@@ -189,7 +189,7 @@ Only a session's **newest** page can be submitted from. On every older page:
 - the "Read-only" badge is shown in the panel's header.
 
 What changes nothing on the page still works on a history page: copying a block's text, sorting and filtering a table,
-switching tabs and a chart's own interactions. The rule does not depend on the panel: the daemon refuses any submission
+switching tabs, opening an embedded image and a chart's own interactions. The rule does not depend on the panel: the daemon refuses any submission
 naming a page that is not its session's newest.
 
 ## What a page may contain, and what it cannot do
@@ -205,14 +205,15 @@ panel's (see "The window chrome and the content panel" in `docs/product/window-l
 
 **What a page can do is Octoboard's own interaction**, with no code of the page's involved: showing or hiding a part as
 the user picks (see "Conditional display" in `docs/product/report-page-components.md`), checking its fields before it
-is sent, locking its form once submitted, sorting and filtering a table, switching tabs, copying a block's text, and a
-chart's tooltip, legend and zoom. A page cannot submit by itself, nor send anything but the fields of its form.
+is sent, locking its form once submitted, sorting and filtering a table, switching tabs, copying a block's text, opening an
+embedded image, and a chart's tooltip, legend and zoom. A page cannot submit by itself, nor send anything but the fields of its form.
 
 **A page's content makes no network request**, so that a page written under prompt injection cannot carry what the
 user typed out in an address:
 
-- an image in its Markdown is shown only from a `data:` URL; any other stays its description and nothing is requested
-  for it;
+- Markdown draws images from embedded `data:image/…` URLs. A local image attached when the page was pushed is already
+  embedded. Opening the page reads no image file and requests no image address (see "Local image files" in
+  `docs/product/report-page-components.md`);
 - a link to an absolute web or mail address opens in the system browser only when the user clicks it, the user's own
   act; a relative link or a link to a heading is plain text;
 - a chart loads and opens nothing: the chart subset leaves out every option that would (see "Charts" in
@@ -222,7 +223,7 @@ The only way data leaves a page is a form the user submits (see "Submitting a fo
 
 In the desktop application the window adds a second barrier underneath: it blocks non-image `http` and `https`
 requests (on Windows by answering them with a 403). HTTP(S) images are allowed for Markdown documents elsewhere in the
-window, so it is the page's own drawing that keeps its images to `data:` URLs. Development builds also allow the local
+window, so it is the page's own drawing that keeps its images to `data:image/…` URLs. Development builds also allow the local
 development server's resources. If the window's block cannot be set up at launch, the window opens without it.
 
 ## Submitting a form back to the session

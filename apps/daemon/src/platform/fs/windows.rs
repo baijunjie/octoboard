@@ -276,6 +276,112 @@ pub(super) fn host_open_without_links(
     Ok(file)
 }
 
+/// The drive root when a path starts on a local disk. Querying the drive type before walking
+/// the path keeps a mapped share from being contacted through its drive letter.
+fn local_drive_root(path: &Path) -> Option<&Path> {
+    use windows_sys::Win32::Storage::FileSystem::GetDriveTypeW;
+    use windows_sys::Win32::System::WindowsProgramming::{
+        DRIVE_CDROM, DRIVE_FIXED, DRIVE_RAMDISK, DRIVE_REMOVABLE,
+    };
+
+    let root = path.ancestors().last()?;
+    if !matches!(root.components().next(), Some(Component::Prefix(prefix)) if matches!(prefix.kind(), Prefix::Disk(_)))
+    {
+        return None;
+    }
+    // SAFETY: the drive root is a NUL-terminated wide path alive for the call.
+    matches!(
+        unsafe { GetDriveTypeW(wide(root).as_ptr()) },
+        DRIVE_FIXED | DRIVE_RAMDISK | DRIVE_REMOVABLE | DRIVE_CDROM
+    )
+    .then_some(root)
+}
+
+/// The session working directory for a link-free report open, refused before looking at its
+/// entries if it names a mapped share or a device. The open also checks the drive at use.
+pub fn local_image_root(stored: &Path) -> io::Result<PathBuf> {
+    // Native object names use backslashes even when the project was registered with slashes.
+    let stored: PathBuf = names::plain_form(stored.to_owned()).components().collect();
+    if !stored.is_absolute()
+        || local_drive_root(&stored).is_none()
+        || stored.components().any(|part| part == Component::ParentDir)
+    {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "report images require a local session working directory",
+        ));
+    }
+    Ok(stored)
+}
+
+/// Opens a report attachment from a local drive root. Refuse reparse points during the kernel's
+/// path walk: verifying a handle after opening through a junction could already have connected to
+/// the junction's network destination or hydrated an online-only placeholder.
+pub fn open_local_file(scope: &Path, below: &Path) -> io::Result<File> {
+    use std::os::windows::io::FromRawHandle;
+    use windows_sys::Wdk::Foundation::OBJECT_ATTRIBUTES;
+    use windows_sys::Wdk::Storage::FileSystem::{
+        NtOpenFile, FILE_NON_DIRECTORY_FILE, FILE_SYNCHRONOUS_IO_NONALERT,
+    };
+    use windows_sys::Win32::Foundation::{
+        RtlNtStatusToDosError, OBJ_CASE_INSENSITIVE, OBJ_DONT_REPARSE, UNICODE_STRING,
+    };
+    use windows_sys::Win32::Storage::FileSystem::{
+        FILE_GENERIC_READ, FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE,
+    };
+    use windows_sys::Win32::System::IO::IO_STATUS_BLOCK;
+
+    let path = scope.join(below);
+    let root = local_drive_root(&path).ok_or_else(|| {
+        io::Error::new(io::ErrorKind::InvalidInput, "expected a local drive path")
+    })?;
+    let drive = open_for_attributes(root, Links::Keep)?;
+    let mut name: Vec<u16> = path
+        .strip_prefix(root)
+        .expect("the path starts at its drive root")
+        .as_os_str()
+        .encode_wide()
+        .collect();
+    let length = u16::try_from(name.len() * 2)
+        .map_err(|_| io::Error::from_raw_os_error(ERROR_FILENAME_EXCED_RANGE as i32))?;
+    let name = UNICODE_STRING {
+        Length: length,
+        MaximumLength: length,
+        Buffer: name.as_mut_ptr(),
+    };
+    let attributes = OBJECT_ATTRIBUTES {
+        Length: size_of::<OBJECT_ATTRIBUTES>() as u32,
+        RootDirectory: drive.as_raw_handle(),
+        ObjectName: &name,
+        Attributes: OBJ_CASE_INSENSITIVE | OBJ_DONT_REPARSE,
+        ..OBJECT_ATTRIBUTES::default()
+    };
+    let mut handle = std::ptr::null_mut();
+    // SAFETY: the drive handle, UTF-16 name, object attributes, status block and output handle
+    // stay live for the synchronous call. A successful call transfers ownership of the handle.
+    let status = unsafe {
+        NtOpenFile(
+            &mut handle,
+            FILE_GENERIC_READ,
+            &attributes,
+            &mut IO_STATUS_BLOCK::default(),
+            FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+            FILE_NON_DIRECTORY_FILE | FILE_SYNCHRONOUS_IO_NONALERT,
+        )
+    };
+    if status == windows_sys::Win32::Foundation::STATUS_REPARSE_POINT_ENCOUNTERED {
+        return Err(link_refused());
+    }
+    if status < 0 {
+        // SAFETY: RtlNtStatusToDosError accepts every NTSTATUS.
+        return Err(io::Error::from_raw_os_error(
+            unsafe { RtlNtStatusToDosError(status) } as i32,
+        ));
+    }
+    // SAFETY: NtOpenFile returned an owned file handle.
+    Ok(unsafe { File::from_raw_handle(handle) })
+}
+
 /// Whether `err` is the refusal of a link on the way to a file, or links that lead round in a loop.
 pub fn is_symlink_loop(err: &io::Error) -> bool {
     matches!(

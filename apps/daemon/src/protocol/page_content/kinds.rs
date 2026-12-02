@@ -303,7 +303,7 @@ fn markdown() -> Value {
     kind_schema(
         "markdown",
         "GitHub-flavoured Markdown text. Raw HTML is shown as plain text, an image shows only \
-         from a `data:` URL, and an external link opens in the system browser.",
+         from a `data:image/…` URL, and an external link opens in the system browser.",
         json!({ "text": non_blank("The Markdown source.") }),
         &["text"],
     )

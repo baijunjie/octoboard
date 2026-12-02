@@ -555,7 +555,9 @@ and deadline in `adapter/copilot/models.rs`.
   (the upstream-lookup budgets live in `git/remote_branches.rs`). `scope.rs` resolves the project, directory and
   worktree a request works in (and a path for a host action: `resolve_project_path`, `resolve_project_directory`,
   `project_live_roots`); `changes.rs` lists the worktree's changes and `change_read.rs` reads one change for them, for
-  `compare.rs` and for `commits.rs`; `content.rs` encodes a body for the wire; `content_search/` searches the files' contents for `search_project_content` (`mod.rs` the parallel walk with ripgrep's libraries (`ignore`, `globset`, `grep-searcher`, `grep-regex`) and the batches its matches are handed back in, `mask.rs` the file mask, `line.rs` a matching line's clipped text and UTF-16 ranges, `refusal.rs` why a pattern or a mask is refused), streamed through `lane.rs`'s `Lane::submit_stream` (an `ack`, then events carved out of the request's reservation) from `mod.rs`'s `search_content`; `live.rs` reads the live files under a scope: a whole regular file (`read_file`, and `read_resolved` for a path already resolved, which `path_links::read` uses too), a part of one (`read_range`, answering `read_file_range`, which a client copying a file reads it in parts with), and what a content search opens without following a link: a file (`open_searchable`) and the directory it is limited to (`directory_within`).
+  `compare.rs` and for `commits.rs`. `report_images.rs` uses the session’s registered working directory, reads report
+  attachments through `live::read_local_file` and identifies their image type from the bytes.
+  `content.rs` encodes a body for the wire; `content_search/` searches the files' contents for `search_project_content` (`mod.rs` the parallel walk with ripgrep's libraries (`ignore`, `globset`, `grep-searcher`, `grep-regex`) and the batches its matches are handed back in, `mask.rs` the file mask, `line.rs` a matching line's clipped text and UTF-16 ranges, `refusal.rs` why a pattern or a mask is refused), streamed through `lane.rs`'s `Lane::submit_stream` (an `ack`, then events carved out of the request's reservation) from `mod.rs`'s `search_content`; `live.rs` reads the live files under a scope: a whole regular file (`read_file`, and `read_resolved` for a path already resolved, which `path_links::read` uses too), a part of one (`read_range`, answering `read_file_range`, which a client copying a file reads it in parts with), and what a content search opens without following a link: a file (`open_searchable`) and the directory it is limited to (`directory_within`).
 - `src/hostfs/` — host filesystem work: bounded reads, regular-file reads and appends, device/inode identity, listing,
   whole-file replacement, `json_paths.rs` (rewriting only the string literals of another program's JSON file that hold a moved path, keeping every other byte, and not writing a file with nothing to move), Trash, small entry steps (`modified`, `remove_any`, `is_same_path`), `dir_key`, and the one
   place a path is resolved against the disk (`canonical`, over `platform::names::canonical`) and compared as written
@@ -1137,14 +1139,15 @@ another process, `/proc/<pid>/exe`, on Linux alone; `image_source`, for the
   project session's memory section), `console_instructions.rs` the console session's instruction text (written to the
   console's directory by `coordinator/console_workdir.rs`; with its memory section), `memory_index.rs` the index of a
   memory as a session is given it at launch, which both of those embed, `page_guide.rs` the
-  topics of the `page_guide` tool (the usage of report pages and the schemas of the component kinds, taken from
-  `protocol/page_content/`), and `Owner` and `CALL_TIMEOUT` in `mod.rs`.
+  topics of the `page_guide` tool (the component schemas from `protocol/page_content/` and the image file bindings
+  accepted when pushing a page), and `Owner` and `CALL_TIMEOUT` in `mod.rs`.
 - `src/mcp/` — the Octoboard MCP server a session drives Octoboard with, over the catalogue in `src/session_tools/`:
   - `dispatch.rs` checks and runs one call through the same coordinator and reporting functions the control socket uses.
   - `tools/` has one file per tool or small group of related tools, named for it — for example `sessions.rs`,
     `messaging.rs`, `archive.rs`, `bindings.rs`, `handoff.rs`, `transfer/` (branches and process trees), `settings.rs`,
     `claim_branches.rs` (a project session claiming branches no session is responsible for, through `session_request`
-    unless `auto_approve_branch_claims` is on), `pages.rs`, `memory.rs` (the memory tools, over `coordinator::memory`; the memory is resolved from the calling session),
+    unless `auto_approve_branch_claims` is on), `pages.rs` (report pages, with `pages/images.rs` resolving block-local
+    file bindings into self-contained Markdown before storage), `memory.rs` (the memory tools, over `coordinator::memory`; the memory is resolved from the calling session),
     `account_switch.rs`, `session_model.rs`, `history.rs`, `agents.rs`, `models.rs` and `scheduled_tasks.rs` (the seven
     scheduled task tools of a console session and a project coordinator, whose five writes go through
     `session_request` unless `auto_approve_scheduled_task_changes` is on), and the reads

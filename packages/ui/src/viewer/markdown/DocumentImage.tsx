@@ -6,6 +6,7 @@ import { RENDER_BUDGETS } from "../code/budgets";
 import { bodyFromFileContent } from "../content";
 import { readDocumentImage } from "./documentImageReads";
 import { SpotNotice } from "../notices";
+import { EmbeddedImagePreview } from "./EmbeddedImagePreview";
 import { isDataImage, resolveProjectAddress } from "./projectAddress";
 
 type Read = { path: string; url?: string; failed?: boolean; tooLarge?: boolean };
@@ -77,19 +78,22 @@ export function DocumentImage({
   const current = read?.path === path ? read : undefined;
   const remoteFailed = !!remote && failedRemote === remote;
   const url = !overBudget ? inline ?? current?.url ?? (remoteFailed ? undefined : remote) : undefined;
-  if (url) return (
-    <img
-      src={url}
-      alt={alt ?? ""}
-      width={width}
-      height={height}
-      referrerPolicy="no-referrer"
-      loading="lazy"
-      decoding="async"
-      onError={() => remote ? setFailedRemote(remote) : current && setRead({ path: current.path, failed: true })}
-      className="max-w-full h-auto"
-    />
-  );
+  if (url) {
+    const image = (
+      <img
+        src={url}
+        alt={alt ?? ""}
+        width={width}
+        height={height}
+        referrerPolicy="no-referrer"
+        loading="lazy"
+        decoding="async"
+        onError={() => remote ? setFailedRemote(remote) : current && setRead({ path: current.path, failed: true })}
+        className="max-w-full h-auto"
+      />
+    );
+    return inline ? <EmbeddedImagePreview key={inline} url={inline} alt={alt}>{image}</EmbeddedImagePreview> : image;
+  }
 
   const description = alt ? <span>{alt}</span> : null;
   // The count is known as the document is drawn, so that notice is part of the content. A read

@@ -4,6 +4,7 @@ import { onTestFinished, vi } from "vitest";
 
 import type { PlatformAdapter } from "../../platform";
 import type { PageContent, SubmittedValue } from "../../protocol";
+import type { Daemon } from "../../store";
 import { BROWSER_HOST } from "../../test/hosts";
 import { mountHost } from "../../test/mountHost";
 import { defaultValues, type FormValues } from "./formModel";
@@ -17,6 +18,7 @@ export interface PageOptions {
   history?: boolean;
   pending?: boolean;
   platform?: PlatformAdapter;
+  daemon?: Daemon;
 }
 
 /** Stands in for the pattern worker, which jsdom has no Workers to run: it answers from the same test (`testPattern`), a
@@ -68,13 +70,13 @@ function PageOwner({ content, onSubmit, ...state }: {
 }
 
 /** Renders `content` as a page, with the settled first render done; `rerender` changes the page's state in place. */
-export async function renderPage(content: PageContent, { submission = null, history = false, pending = false, platform }: PageOptions = {}) {
+export async function renderPage(content: PageContent, { submission = null, history = false, pending = false, platform, daemon }: PageOptions = {}) {
   installPatternWorker();
   const onSubmit = vi.fn<(data: Record<string, SubmittedValue>) => void>();
   const view = (next: Partial<PageOptions> = {}) => (
     <PageOwner content={content} submission={next.submission ?? submission} history={next.history ?? history} pending={next.pending ?? pending} onSubmit={onSubmit} />
   );
-  const host = mountHost(view(), { platform });
+  const host = mountHost(view(), { platform, daemon });
   await act(async () => {});
   return { host, onSubmit, rerender: (next: Partial<PageOptions>) => act(() => host.render(view(next))) };
 }

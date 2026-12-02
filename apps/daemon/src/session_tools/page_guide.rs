@@ -107,9 +107,24 @@ be a value the field can hold.
 
 The app draws the page with its own components, in the user's appearance and language, so there is \
 no styling to give and no HTML to write: raw HTML in Markdown is shown as plain text. Nothing is loaded \
-from the network: an image shows only from a `data:` URL, and a link opens in the user's system \
+from the network: an inline image must have an image MIME type, such as `data:image/jpeg;base64,…`. \
+An `application/octet-stream` URL shows only the description. A link opens in the user's system \
 browser. Keep a page to what is better shown than typed into the terminal: a table, a comparison, \
 a report, a set of choices, a question with a form.
+
+## Local images
+
+On a `markdown` or `callout` block, use a Markdown image reference and bind its label to a file, e.g.
+`{\"type\":\"markdown\",\"text\":\"![Build screenshot][shot]\",\"image_files\":{\"shot\":\"screenshots/build.png\"}}`.
+Each label is local to that block (1–64 lowercase ASCII letters, digits, hyphens or underscores).
+Use relative or absolute paths within this session's working directory: the project directory for a
+project session, or the console's own directory for a console session. A worktree kept inside the
+directory is reachable by its path, for example `.worktrees/demo/screenshots/build.png`.
+The daemon identifies PNG, JPEG, GIF, WebP, BMP, ICO, AVIF and SVG from the file contents and embeds
+a snapshot when the page is pushed.
+Use regular files, with no symbolic links in the path. A page can attach up to 30 files and the
+expanded page must fit in a 2 MiB MCP request. A failed attachment refuses the entire page. Reading the
+page back returns self-contained Markdown. A Markdown path alone loads nothing.
 
 ## Lifetime
 
@@ -205,7 +220,7 @@ shown on the rule.
 
 ## Content
 
-- `callout`: a highlighted note; `text` is Markdown, `title` an optional bold line above it, and \
+- `callout`: a highlighted note; `text` is Markdown (including local `image_files` as in the pages topic), `title` an optional bold line above it, and \
 `tone` one of `info` (the default), `success`, `warning`, `danger`, which sets its colour and icon.
 - `key_values`: `items`, a list of `{ \"key\", \"value\" }`, the value a string, number or boolean.
 - `stat`: one figure; `label`, `value` (a number, or a string carrying its unit, such as \
@@ -283,12 +298,28 @@ pub(crate) fn topic(name: &str) -> Option<&'static Topic> {
     TOPICS.iter().find(|topic| topic.name == name)
 }
 
+/// The input schema includes the file bindings that are consumed before a page is stored.
+pub(crate) fn input_schema(name: &str) -> Option<Value> {
+    let mut schema = schema_named(name)?;
+    if matches!(name, "markdown" | "callout") {
+        schema["properties"]["image_files"] = json!({
+                "type": "object",
+                "minProperties": 1,
+                "maxProperties": 30,
+                "propertyNames": { "pattern": "^[a-z0-9_-]{1,64}$" },
+                "additionalProperties": { "type": "string", "minLength": 1 },
+                "description": "Markdown image reference labels mapped to local image files. Use ![description][label] in this block's text; show_page embeds the file at publication.",
+        });
+    }
+    Some(schema)
+}
+
 /// What `page_guide` answers for `topic`: its prose and the schema of each kind it covers, by name.
 pub(crate) fn read(topic: &Topic) -> Value {
     let schemas: Map<String, Value> = topic
         .schemas
         .iter()
-        .filter_map(|name| schema_named(name).map(|schema| ((*name).to_string(), schema)))
+        .filter_map(|name| input_schema(name).map(|schema| ((*name).to_string(), schema)))
         .collect();
     json!({ "topic": topic.name, "guide": topic.guide, "schemas": schemas })
 }

@@ -6,11 +6,8 @@ type PlaceBesideLink = (key: string, mark: React.ReactNode) => () => void;
 const PlaceBesideLinkContext = createContext<PlaceBesideLink | null>(null);
 
 /**
- * A link of the document, with the marks of its failed content drawn right after it. A failed
- * image or formula in a link is a mark that opens a popover, a button, and a button inside an
- * anchor is interactive content nested in interactive content: a press on it would also be a press
- * on the link. So the content hands its mark to `useMarkBesideLink` and the link draws it outside
- * the anchor instead.
+ * A document link places its image preview buttons and failure notices after the anchor.
+ * Keeping each button outside the link lets the reader open its dialog or popover without following the link.
  */
 export function LinkWithMarks({ children }: { children: React.ReactNode }): React.ReactElement {
   const [marks, setMarks] = useState<ReadonlyMap<string, React.ReactNode>>(new Map());
