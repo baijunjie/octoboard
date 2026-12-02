@@ -10,7 +10,7 @@ import { FlushDisclosureContent } from "./FlushDisclosureContent";
  * `TextDisclosure`, and by a summary that lays out a row of its own (a list's row). */
 export function DisclosureTriangle({ className = "" }: { className?: string }): React.ReactElement {
   return (
-    <svg aria-hidden="true" viewBox="0 0 12 12" className={`size-3 shrink-0 fill-current rtl:-scale-x-100 ${className}`}>
+    <svg aria-hidden="true" viewBox="0 0 12 12" className={`size-(--disclosure-triangle-size) shrink-0 fill-current rtl:-scale-x-100 ${className}`}>
       <path d="M2.5 1.5 10 6l-7.5 4.5z" className="group-aria-expanded/disclosure:hidden group-open/disclosure:hidden" />
       <path d="M1.5 2.5h9L6 10z" className="hidden group-aria-expanded/disclosure:block group-open/disclosure:block" />
     </svg>
@@ -55,7 +55,7 @@ export function TextDisclosure({
     <DisclosureTrigger
       id={id}
       describedBy={describedBy}
-      className={`group/disclosure inline-flex max-w-full items-center gap-1 rounded-sm text-start text-sm text-foreground ${EXTENDED_TARGET}`}
+      className={`group/disclosure inline-flex max-w-full items-center gap-(--disclosure-triangle-gap) rounded-sm text-start text-sm text-foreground ${EXTENDED_TARGET}`}
     >
       <DisclosureTriangle />
       <span className="min-w-0">{label}</span>

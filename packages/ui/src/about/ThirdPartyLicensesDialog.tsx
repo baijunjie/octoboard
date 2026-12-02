@@ -26,7 +26,7 @@ function PackageRow({ entry, texts }: { entry: LicensedPackage; texts: readonly 
   return (
     <li className="hairline-b py-2 last:border-b-0">
       <details open={open} onToggle={(event) => setOpen(event.currentTarget.open)} className="group/disclosure min-w-0">
-        <summary className={`flex cursor-pointer items-baseline gap-1 text-sm [&::-webkit-details-marker]:hidden ${EXTENDED_TARGET}`}>
+        <summary className={`flex cursor-pointer items-baseline gap-(--disclosure-triangle-gap) text-sm [&::-webkit-details-marker]:hidden ${EXTENDED_TARGET}`}>
           <DisclosureTriangle className="mt-1 self-start" />
           <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3">
             <span dir="ltr" className="font-medium text-foreground [overflow-wrap:anywhere]">{entry.name} {entry.version}</span>
@@ -36,7 +36,7 @@ function PackageRow({ entry, texts }: { entry: LicensedPackage; texts: readonly 
         </summary>
         {open && (
           <div className="mt-2 flex min-w-0 flex-col gap-2">
-            {entry.texts.length === 0 && <p className="ps-4 text-sm text-app-muted">{t("settings.about.thirdParty.noText")}</p>}
+            {entry.texts.length === 0 && <p className="ps-(--disclosure-label-offset) text-sm text-app-muted">{t("settings.about.thirdParty.noText")}</p>}
             {entry.texts.map((index) => (
               <SurfaceCodeBlock key={index}>{texts[index] ?? ""}</SurfaceCodeBlock>
             ))}

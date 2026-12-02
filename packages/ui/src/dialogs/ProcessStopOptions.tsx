@@ -23,14 +23,13 @@ function StopOption({ tree, isSelected, onChange, unavailable }: {
   const t = useT();
   const optionId = useId();
   return (
-    <div className="flex flex-col gap-1">
-      <div id={optionId}>
-        <Checkbox variant="secondary" className="w-full min-w-0 max-w-full" contentClassName="min-h-6 w-full min-w-0" labelClassName="min-w-0 flex-1" selected={isSelected} onSelectedChange={onChange} unavailable={unavailable}>
+    <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
+      <div id={optionId} className="col-span-2 grid grid-cols-subgrid">
+        <Checkbox variant="secondary" className="col-span-2 grid min-w-0 grid-cols-subgrid gap-x-[normal]" contentClassName="col-span-2 grid min-h-6 min-w-0 grid-cols-subgrid gap-x-[normal]" labelClassName="min-w-0" selected={isSelected} onSelectedChange={onChange} unavailable={unavailable}>
           <ProcessCommand tree={tree} leading={isSelected ? <StopGlyph /> : undefined} />
         </Checkbox>
       </div>
-      {/* Under the command's text: the checkbox, its gap and the glyph come before it. */}
-      <div className="ps-12">
+      <div className="col-start-2 min-w-0">
         <OptionDetails describedBy={optionId} name={t("processes.details")}>
           <ProcessTreeDetails tree={tree} />
         </OptionDetails>
@@ -50,11 +49,9 @@ export function StoppedRow({ tree }: { tree: ProcessTree }): React.ReactElement 
       <div id={rowId} className="min-h-6">
         <ProcessCommand tree={tree} leading={<StopGlyph />} />
       </div>
-      <div className="ps-5">
-        <OptionDetails describedBy={rowId} name={t("processes.details")}>
-          <ProcessTreeDetails tree={tree} />
-        </OptionDetails>
-      </div>
+      <OptionDetails describedBy={rowId} name={t("processes.details")}>
+        <ProcessTreeDetails tree={tree} />
+      </OptionDetails>
     </div>
   );
 }

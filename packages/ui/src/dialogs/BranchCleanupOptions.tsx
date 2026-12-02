@@ -75,9 +75,7 @@ function BranchOption({
           <div id={optionId}>
             <ConfirmOption isSelected={isSelected} onChange={onChange} label={label} hint={hint} />
           </div>
-          <div className="ps-7">
-            <BranchDisclosure groups={groups} describedBy={optionId} name={t("branchCleanup.details")} />
-          </div>
+          <BranchDisclosure groups={groups} describedBy={optionId} name={t("branchCleanup.details")} />
         </div>
       )}
     </KeepFocusInDialog>
@@ -245,27 +243,23 @@ export function useProjectRemovalCleanup(projectId: string, trash: boolean, setT
           <DelayedAnnouncer text={unknownShown && !found.pending ? t("dialog.removeProject.alongUnknown") : undefined} />
           <KeepFocusInDialog>
             {trash && along.length > 0 && (
-              <div className="ps-7">
-                <BranchDisclosure
-                  groups={[
-                    { key: "trashed", lead: t("branchCleanup.group.trashed"), rows: rows(trashed) },
-                    { key: "deleted", lead: t("branchCleanup.group.deleted"), rows: rows(deleted) },
-                  ]}
-                  describedBy={trashId}
-                  name={t("branchCleanup.along", { count: along.length })}
-                />
-              </div>
+              <BranchDisclosure
+                groups={[
+                  { key: "trashed", lead: t("branchCleanup.group.trashed"), rows: rows(trashed) },
+                  { key: "deleted", lead: t("branchCleanup.group.deleted"), rows: rows(deleted) },
+                ]}
+                describedBy={trashId}
+                name={t("branchCleanup.along", { count: along.length })}
+              />
             )}
           </KeepFocusInDialog>
           <KeepFocusInDialog>
             {trash && staying.length > 0 && (
-              <div className="ps-7">
-                <BranchDisclosure
-                  groups={[{ key: "staysUnknown", lead: t("branchCleanup.group.staysUnknown", { count: staying.length }), rows: rows(staying) }]}
-                  describedBy={trashId}
-                  name={t("branchCleanup.stays", { count: staying.length })}
-                />
-              </div>
+              <BranchDisclosure
+                groups={[{ key: "staysUnknown", lead: t("branchCleanup.group.staysUnknown", { count: staying.length }), rows: rows(staying) }]}
+                describedBy={trashId}
+                name={t("branchCleanup.stays", { count: staying.length })}
+              />
             )}
           </KeepFocusInDialog>
         </div>

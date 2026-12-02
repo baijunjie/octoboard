@@ -146,9 +146,15 @@ reduced motion.
 - **Every other disclosure in a dialog's or a page's body is a `TextDisclosure`: its label as text after a
   `DisclosureTriangle`, never a button's look or a chevron**, whatever it folds away (error details, what an option
   covers, a text someone wrote); tree rows, a pane's collapsible section headings and menu items keep their chevrons.
-  What it folds away starts under the label, indented past the triangle, unless it is a code block (`DiagnosticBlock`,
-  `CodeBlock`, each possibly under a label of its own), which stands flush (`code`). A summary that lays out a row of
-  its own (a list's row) draws the same `DisclosureTriangle` and follows the same rule for its content.
+  A standalone disclosure starts with its triangle at the surrounding content edge. Its content starts under the
+  label, with code blocks (`DiagnosticBlock` or `CodeBlock`) at the surrounding content edge (`code`). A summary that
+  lays out a row of its own draws the same `DisclosureTriangle` and follows the same rule for its content.
+- **A disclosure attached to a row starts its triangle at the row's leading edge.** Place both in the same parent
+  layout column. When the subject has its own column beside a control, use the subject's column for the disclosure
+  too. In a process option, for example, the checkbox has its own column, and the process icon and the Details
+  triangle both start at the edge of the process column. The shared column is the sole source of that alignment.
+  Use `OptionDetails` below options. The disclosure sets the inset for its label and expanded body, so both start
+  at the same position after the triangle.
 
 ### A modal's title is a plain name
 
