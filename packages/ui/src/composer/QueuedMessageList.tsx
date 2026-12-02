@@ -146,7 +146,7 @@ function QueuedMessageRow({ session, message, context, editing, editedMode, onEd
     { label: t("queue.moveLater"), icon: ArrowDown, disabled: sending || index >= count - 1, onClick: () => void moveQueued(context, session, message.id, index + 1) },
   ];
   return (
-    <div className={`flex items-start gap-2 py-2 ps-1 pe-2 ${editing ? "rounded-lg bg-[var(--tint-accent-bg)]" : ""}`}>
+    <div className="flex items-start gap-2 py-2 ps-1 pe-2">
       {onDragStart ? (
         // A handle for a mouse or pen; the menu's Move earlier and Move later are the way for every input. A message
         // being handed over is already held by delivery, so where it stands no longer matters: its handle is drawn
@@ -183,7 +183,7 @@ function QueuedMessageRow({ session, message, context, editing, editedMode, onEd
               <FailureMark failure={message.failure} />
             </span>
           )}
-          {editing && <StatusBadge color="accent">{t("queue.editing")}</StatusBadge>}
+          {editing && <StatusBadge variant="soft" color="accent">{t("queue.editing")}</StatusBadge>}
         </div>
       </div>
       <div className="flex shrink-0 items-center gap-1">

@@ -125,7 +125,7 @@ the messages in queue order under **Queued messages**. Each row shows the follow
 - **Command** for a slash command, and how many files it carries;
 - **Not delivered** or **Refused**, with the reason, for a message that came back (see "Messages that come back"
   above);
-- **Editing** while it is being edited in this window's composer, the row tinted.
+- an **Editing** badge while the message is being edited in this window's composer.
 
 Each row ends with **Send now** (unavailable while the message is being edited), **Withdraw**, and a **Message actions**
 menu holding **Edit**, only while the composer is on in the window (see "Editing a queued message" in
