@@ -1,4 +1,4 @@
-import { Paperclip } from "lucide-react";
+import { File, Image, Paperclip } from "lucide-react";
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { takesMessageImages, takesSlashCommands } from "../agents/providers";
@@ -13,7 +13,6 @@ import { useHostPaths } from "../components/hooks/useHostPaths";
 import { useLatest } from "../components/hooks/useLatest";
 import { StatusAnnouncer } from "../components/announce/StatusAnnouncer";
 import { FadeOverflow } from "../components/text/FadeOverflow";
-import { StatusBadge } from "../components/status/StatusBadge";
 import { useT } from "../i18n/react";
 import { interactionIsTouch } from "../input/lastInput";
 import { usePlatform } from "../platform/react";
@@ -313,7 +312,8 @@ export function SessionComposer({ session, onViewFile, exposed = true }: {
           </TextField>
         </div>
         <div ref={toolbarRef} className="flex flex-wrap items-center gap-2">
-          <Button ref={attachRef} size="sm" variant="tertiary" iconOnly label={t("composer.attach")} tooltip={t("composer.attach")} onPress={() => pickerRef.current?.click()}>
+          {/* The attachment button uses the user-approved tint of the adjacent send-mode selector. */}
+          <Button ref={attachRef} size="sm" variant="ghost" iconOnly className="sidebar-fills" label={t("composer.attach")} tooltip={t("composer.attach")} onPress={() => pickerRef.current?.click()}>
             <Paperclip className="size-4" />
           </Button>
           <input ref={pickerRef} type="file" multiple hidden tabIndex={-1} aria-hidden onChange={(event) => pick(event.target.files)} />
@@ -324,25 +324,27 @@ export function SessionComposer({ session, onViewFile, exposed = true }: {
             // focused tag scrolls into view clear of the fade. The padding, taken back by the negative margin, leaves
             // room for the tag's focus ring, which the scroller would otherwise clip.
             <FadedScroller orientation="horizontal" data-attachments="" className={`-m-1 p-1 ${stacked ? "order-first w-[calc(100%+0.5rem)]" : "min-w-0 flex-1"}`}>
-              <TagGroup label={t("composer.attachments")} onRemove={removeAttachments}>
+              <TagGroup label={t("composer.attachments")} size="md" onRemove={removeAttachments}>
                 <TagList ref={tagsRef} className="flex w-max gap-1.5">
                   {draft.attachments.map((attachment) => {
                     const path = attachment.path;
                     const opens = path !== undefined && onViewFile !== undefined;
+                    const AttachmentIcon = attachment.image ? Image : File;
+                    const description = [attachment.image && t("composer.image"), opens && t("composer.attachmentOpens")].filter(Boolean).join(" ");
                     return (
                       <Tag
                         key={attachment.id}
                         id={attachment.id}
                         textValue={attachment.name}
                         data-attachment={attachment.id}
+                        // The user chose outlined pills for attachments in place of the default filled tags.
                         // A tag still being sent has no action yet, so it takes neither the pointer nor the hover tint.
-                        className={opens ? "max-w-48" : "max-w-48 cursor-default hover:bg-default ui-hovered:bg-default"}
+                        className={`max-w-48 rounded-full border border-separator bg-transparent ps-2 pe-1.5 font-normal ${opens ? "hover:bg-default ui-hovered:bg-default" : "cursor-default hover:bg-transparent ui-hovered:bg-transparent"}`}
                         onAction={opens ? () => viewAttachment(path, attachment.id) : undefined}
-                        description={opens ? t("composer.attachmentOpens") : undefined}
+                        description={description || undefined}
                       >
-                        {path === undefined ? <Spinner size="xs" label={t("composer.attaching", { name: attachment.name })} /> : <Paperclip className="size-3 shrink-0" />}
+                        {path === undefined ? <Spinner size="xs" label={t("composer.attaching", { name: attachment.name })} /> : <AttachmentIcon aria-hidden className="size-3.5 shrink-0 text-muted" />}
                         <FadeOverflow as="span" dir="auto" titleWhenClipped={attachment.name} className="min-w-0">{attachment.name}</FadeOverflow>
-                        {attachment.image && <StatusBadge variant="soft" size="sm">{t("composer.image")}</StatusBadge>}
                         <Tooltip content={t("composer.removeAttachmentTooltip")}>
                           <TagRemoveButton label={t("composer.removeAttachmentTooltip")} describedBy="" />
                         </Tooltip>

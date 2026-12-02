@@ -4,14 +4,15 @@ import React, { useId, useLayoutEffect, useRef } from "react";
 import { useDisabled } from "./busy";
 import { type DataAttributes, definedProps } from "./props";
 
-/** HeroUI's tag group, in its small size, the one the application uses: a set of `Tag`s in a `TagList`, named by
+/** HeroUI's tag group, small by default: a set of `Tag`s in a `TagList`, named by
  * `label`, one tab stop with the arrow keys moving between its tags. Its tags are toggles with
  * `selectionMode="multiple"`, the ones in `selectedKeys` picked, and each change of them reported to
  * `onSelectionChange` as whether a tag is now picked; or they are removable, with `onRemove` told of the tags
  * removed (by a tag's `TagRemoveButton`, or Delete or Backspace on a focused tag). Each tag may also carry an action
  * of its own (`Tag`'s `onAction`). The tags in `disabledKeys` can be neither. */
-export function TagGroup({ label, selectionMode, selectedKeys, onSelectionChange, disabledKeys, onRemove, className, children }: {
+export function TagGroup({ label, size = "sm", selectionMode, selectedKeys, onSelectionChange, disabledKeys, onRemove, className, children }: {
   label: string;
+  size?: "sm" | "md";
   selectionMode?: "multiple";
   selectedKeys?: string[];
   onSelectionChange?: (isSelected: (tag: string) => boolean) => void;
@@ -23,7 +24,7 @@ export function TagGroup({ label, selectionMode, selectedKeys, onSelectionChange
   return (
     <HeroTagGroup
       aria-label={label}
-      size="sm"
+      size={size}
       className={className}
       selectionMode={selectionMode}
       selectedKeys={selectedKeys}
@@ -48,8 +49,8 @@ export function TagList({ children, ...props }: Omit<React.HTMLAttributes<HTMLDi
 /** One tag of a `TagGroup`. `id` is its key, and its text unless `textValue` gives another. `children` is what it
  * shows, or a function of whether it is picked; a removable tag shows its own `TagRemoveButton` among them, as no other
  * is added. `onAction` is the tag's own action, run by a press on it or Enter while it has focus (opening what it stands
- * for), apart from a removable tag's remove button and its Delete or Backspace; `description` says what that action
- * does to assistive technology, read after the tag's own description (how to remove it). */
+ * for), apart from a removable tag's remove button and its Delete or Backspace. Assistive technology reads
+ * `description` after the tag's own description (how to remove it). */
 export function Tag({ id, textValue, dir, className, onAction, description, children, ...data }: DataAttributes & {
   id: string;
   textValue?: string;

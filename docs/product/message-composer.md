@@ -111,8 +111,8 @@ which shows the same drop target as a terminal while a drag over it would be tak
 - **A file dropped in the desktop application's main window**, whose daemon runs on this computer, is taken from where
   it is on this computer:
   - an image, by its name's extension a PNG, JPEG, GIF or WebP, for a session whose agent takes pasted images, is
-    attached as an image of the message, as one picked with Attach files is: its tag shows at once, with the Image badge
-    and a wait indicator, while the image is read from this computer through the daemon (one image at a time) and then
+    attached as an image of the message, as one picked with Attach files is: its tag shows at once with a wait
+    indicator while the image is read from this computer through the daemon (one image at a time) and then
     sent to the daemon as a picked file is (see below). An image that cannot be read, is empty or is larger than 10 MiB
     is attached by its own path instead, as any other file;
   - any other file, and an image for a session whose agent takes none, is attached by its own path on this computer, as
@@ -136,10 +136,11 @@ Each file shows at once in the composer's list of **attached files**, in the too
 order the files were picked, pasted or dropped, with a wait indicator until it has arrived; one refused or cancelled
 leaves the list, its failure told as a dropped file's is — several refused from one pick or drop in one error alert —
 and removing one still on its way stops the files after it. The list is one row that scrolls sideways, faded at an edge
-with more beyond it. Each file is a tag at most about 192 px wide, with its name, cut short where it is too long and
-shown in full on hover, an **Image** badge for an image the message carries as one, and a remove button whose tooltip
-says **Remove**. The list is one tab stop: the arrow keys move between the tags, Delete or Backspace removes the one
-focused, and Enter or a press opens it in the file viewer (see `docs/product/file-viewer.md`), read from the daemon's
+with more beyond it. Each file is a tag at most about 192 px wide, with its name shown in full on hover if clipped,
+and a remove button whose tooltip says **Remove**. The wait indicator gives way to an image icon for an image the
+message carries as one, or a file icon for any other attachment. The list is one tab stop: the arrow keys move between
+the tags, Delete or Backspace removes the one focused, and Enter or a press opens it in the file viewer (see
+`docs/product/file-viewer.md`), read from the daemon's
 host by its path as a path link in a terminal is, keyboard focus going back to the tag as the viewer closes (or to the
 text area where the tag has gone meanwhile). A tag still on its way opens nothing.
 

@@ -61,7 +61,7 @@ export const composerScenarios: Scenario[] = [
     ...base,
     id: "composer-editing",
     title: "Message composer editing a queued message",
-    description: "Edit, in a queued message's menu in the queue popover, moved its text and attachments into the editor and closed the popover. It is open again here to show the row tinted and marked Editing, with Edit and Send now disabled. In the editor the field is named Queued message, each attachment is a chip in the toolbar's row with its remove button (the image marked Image), and beside Cancel and Save stands the When to send selector offering only When idle and Manual, which is the mode the message waits in once the edit ends (the row's own mode menu shows the same choice). Pressing a chip opens the attachment in the file viewer (upgrade-notes.md as a rendered Markdown document, the image as a picture), and closing the viewer returns focus to the chip. Cancel brings back what was being written before.",
+    description: "Edit, in a queued message's menu in the queue popover, moved its text and attachments into the editor and closed the popover. It is open again here to show the row tinted and marked Editing, with Edit and Send now disabled. In the editor the field is named Queued message. Each attachment is an outlined tag in the toolbar, with a file or image icon, the file name and a remove button. Beside Cancel and Save, the When to send selector offers When idle and Manual, the modes the message can wait in once the edit ends (the row's own mode menu shows the same choices). Pressing a tag opens the attachment in the file viewer (upgrade-notes.md as a rendered Markdown document, the image as a picture), and closing the viewer returns focus to the tag. Cancel brings back what was being written before.",
     state: stateWith([QUEUE[1]!]),
     // What the daemon's host holds at the attachments' paths, which the viewer reads as it reads a terminal's path link.
     pathLinks: {
@@ -105,7 +105,7 @@ export const composerScenarios: Scenario[] = [
     ...base,
     id: "composer-attaching",
     title: "Message composer with dropped files being attached",
-    description: "A screenshot was dropped on the composer and the daemon has not taken it yet: its tag, in the toolbar right of the paperclip, shows a small spinner in place of the paperclip glyph, with the Image badge and the round remove button. The conversation view shows its upload notice with a Cancel button, and the editor stays usable.",
+    description: "A screenshot was dropped on the composer and the daemon has not taken it yet. Its tag next to the paperclip shows a small spinner in place of the image icon, alongside the file name and remove button. The conversation view shows its upload notice with a Cancel button, and the editor stays usable.",
     pastedImageSave: "pending",
     state: stateWith([]),
     steps: [

@@ -34,6 +34,10 @@ async function attached(store: Daemon["store"], count: number): Promise<void> {
   });
 }
 
+function attachmentDescription(tag: Element): string {
+  return (tag.getAttribute("aria-describedby") ?? "").split(/\s+/).map((id) => document.getElementById(id)?.textContent).join(" ");
+}
+
 function setUp({ platform, takesImages = true, refuseSave = false, onViewFile, localFiles = {}, readGate, refuseImages = false, queue = [] }: { queue?: ReturnType<typeof queuedMessage>[]; refuseImages?: boolean; readGate?: Promise<void>; localFiles?: Record<string, Uint8Array>; platform?: PlatformAdapter; takesImages?: boolean; refuseSave?: boolean; onViewFile?: (file: ViewedFile, returnFocus?: () => boolean) => void } = {}) {
   const sent: ClientRequestBody[] = [];
   const session = sessionOf("s", "c", "p", "Work", "idle");
@@ -192,11 +196,11 @@ describe("SessionComposer attachments", () => {
     const withClipboard = (readImage: (() => Promise<Blob | undefined>) | undefined, options: { queue?: ReturnType<typeof queuedMessage>[]; takesImages?: boolean; kind?: "tauri" | "browser" } = {}) =>
       setUp({ ...options, platform: { kind: options.kind ?? "tauri", host: MAC_HOST, clipboard: { writeText: async () => {}, readImage } } });
 
-    it("marks the clipboard image with the Image badge where the agent takes images", async () => {
+    it("describes a pasted clipboard image as an image where the agent takes images", async () => {
       const { daemon, field, container } = withClipboard(async () => png());
       paste(field(), []);
       await attached(daemon.store, 1);
-      expect(container.querySelector("[data-attachment]")!.textContent).toContain(t("composer.image"));
+      expect(attachmentDescription(container.querySelector("[data-attachment]")!)).toContain(t("composer.image"));
     });
 
     it("is left to the field, nothing read, where the agent takes no images or the window is a browser's", () => {
@@ -376,14 +380,14 @@ describe("SessionComposer attachments", () => {
       expect(composerDraft(daemon.store, "s").attachments.map(({ name, image }) => [name, image])).toEqual([["one.png", true], ["two.pdf", false], ["three.jpg", true], ["four.txt", false]]);
     });
 
-    it("shows the wait indicator named for the file in its tag while it is read, and the Image badge at once", async () => {
+    it("describes a dropped image as an image while showing the wait indicator named for the file", async () => {
       let release!: () => void;
       const gate = new Promise<void>((resolve) => (release = resolve));
       const path = "/Users/u/Desktop/shot.png";
       const { daemon, container } = await dropLocal([path], { [path]: PNG }, true, gate);
       const tag = container.querySelector("[data-attachment]")!;
       expect(tag.querySelector(`[aria-label="${t("composer.attaching", { name: "shot.png" })}"]`)).not.toBeNull();
-      expect(tag.textContent).toContain(t("composer.image"));
+      expect(attachmentDescription(tag)).toContain(t("composer.image"));
       release();
       await attached(daemon.store, 1);
       expect(container.querySelector("[data-attachment]")!.querySelector(`[aria-label="${t("composer.attaching", { name: "shot.png" })}"]`)).toBeNull();
@@ -519,7 +523,7 @@ describe("SessionComposer attachments", () => {
     // As a file dropped in the desktop window, or a message being edited, brings it: the path is there at once.
     act(() => setComposerDraft(daemon.store, "s", { text: "", attachments: [{ id: "a1", name: "report.pdf", image: false, path: "/Users/u/report.pdf" }] }));
     const row = () => container.querySelector<HTMLElement>('[data-attachment="a1"]')!.closest<HTMLElement>('[role="row"]') ?? container.querySelector<HTMLElement>('[data-attachment="a1"]')!;
-    const description = () => (row().getAttribute("aria-describedby") ?? "").split(" ").map((id) => document.getElementById(id)?.textContent ?? "").join(" ");
+    const description = () => attachmentDescription(row());
     expect(description()).toContain("Opens in the file viewer");
     // A key press puts React Aria in keyboard modality, where it writes the tag's own description (how to remove it).
     act(() => {
@@ -535,7 +539,7 @@ describe("SessionComposer attachments", () => {
     const { daemon, container, field } = setUp({ onViewFile: () => {} });
     paste(field(), [new File(["hello"], "notes.txt", { type: "text/plain" })]);
     const tag = () => container.querySelector<HTMLElement>("[data-attachment]")!;
-    const description = () => (tag().getAttribute("aria-describedby") ?? "").split(" ").map((id) => document.getElementById(id)?.textContent ?? "").join(" ");
+    const description = () => attachmentDescription(tag());
     // While it is being sent.
     expect(description()).not.toContain("Opens in the file viewer");
     expect(tag().className).toContain("cursor-default");
