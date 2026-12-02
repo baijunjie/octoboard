@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { FileContent } from "../protocol";
-import { bodiesFailure, bodyFromFileContent, ChangeBodiesError, changePresentation, changeStatus, imageMediaTypeOfName, tooLargeBody, type ViewerChange, type ViewerChangeSide } from "./content";
+import { bodiesFailure, bodyFromFileContent, ChangeBodiesError, changePresentation, changeStatus, imageMediaTypeOfName, textBody, tooLargeBody, type ViewerChange, type ViewerChangeSide } from "./content";
 
 const textFile = (text: string): FileContent => ({ size: text.length, kind: "text", media_type: null, text, data: null });
 const binaryFile = (media_type: string | null): FileContent => ({ size: 3, kind: "binary", media_type, text: null, data: "AAEC" });
@@ -31,6 +31,7 @@ const TYPE_CHANGE = "diff --git a/t b/t\ndeleted file mode 100644\n@@ -1 +0,0 @@
 const text = (path: string): ViewerChangeSide => ({ state: "present", path, kind: "file", body: { kind: "text", text: "x", size: 1 } });
 const image = (path: string): ViewerChangeSide => ({ state: "present", path, kind: "file", body: { kind: "image", mediaType: "image/png", url: "data:", size: 1 } });
 const binary = (path: string): ViewerChangeSide => ({ state: "present", path, kind: "file", body: { kind: "binary", size: 1 } });
+const svg = (path: string): ViewerChangeSide => ({ state: "present", path, kind: "file", body: textBody(path, "<svg/>") });
 const link = (path: string): ViewerChangeSide => ({ state: "present", path, kind: "symlink" });
 const absent: ViewerChangeSide = { state: "absent" };
 const outside: ViewerChangeSide = { state: "out_of_scope", repositoryPath: "lib/a.ts" };
@@ -52,11 +53,33 @@ it.each<[string, ViewerChange, string, string]>([
   ["a link without a patch", { old: link("a.ts"), new: link("a.ts") }, "modified", "unreadable"],
   ["a changed image", { old: image("a.png"), new: image("a.png") }, "modified", "image"],
   ["an added image", { old: absent, new: image("a.png") }, "added", "image"],
+  ["an added image with a patch", { old: absent, new: image("a.png"), patch: "Binary files differ" }, "added", "image"],
   ["a changed binary", { old: binary("a.bin"), new: binary("a.bin") }, "modified", "binary"],
+  ["an added binary with a patch", { old: absent, new: binary("a.bin"), patch: "Binary files differ" }, "added", "binary"],
+  ["an untracked SVG, alone", { old: absent, new: svg("a.svg") }, "added", "single"],
+  ["an untracked binary, alone", { old: absent, new: binary("a.bin") }, "added", "single"],
+  ["a deleted SVG, alone", { old: svg("a.svg"), new: absent }, "deleted", "single"],
+  ["an SVG added with a patch", { old: absent, new: svg("a.svg"), patch: "Binary files differ" }, "added", "image"],
   ["an image that became text", { old: image("a.svg"), new: text("a.svg") }, "modified", "binary"],
 ])("presents %s", (_, change, status, presentation) => {
   expect(changeStatus(change)).toBe(status);
   expect(changePresentation(change).kind).toBe(presentation);
+});
+
+// A file alone, with no patch to draw, is a whole file shown as a file read for itself is; the body it holds is what the
+// viewer then draws.
+it.each<[string, ViewerChangeSide]>([
+  ["a text file", text("a.ts")],
+  ["an SVG", svg("a.svg")],
+  ["a binary file", binary("a.bin")],
+])("shows %s that is untracked as its own body", (_, side) => {
+  const body = side.state === "present" ? side.body : undefined;
+  expect(changePresentation({ old: absent, new: side })).toEqual({ kind: "single", body });
+});
+
+it("keeps a raster image that is untracked an image change, so its absent side is said", () => {
+  expect(changePresentation({ old: absent, new: image("a.png") })).toEqual({ kind: "image" });
+  expect(changePresentation({ old: image("a.png"), new: absent })).toEqual({ kind: "image" });
 });
 
 // A side outside the project is never shown as empty or patched against: only the permitted side
@@ -74,6 +97,17 @@ it("carries the wording of a failed read apart from its error message, and none 
   expect(bodiesFailure(new ChangeBodiesError("failed", "It is gone.", "raw", failure))).toEqual({ message: "It is gone.", detail: "raw", failure });
   expect(bodiesFailure(new ChangeBodiesError("failed", undefined, "raw"))).toEqual({ message: undefined, detail: "raw", failure: undefined });
   expect(bodiesFailure(new TypeError("boom"))).toEqual({ detail: "boom" });
+});
+
+describe("textBody", () => {
+  it("classifies the text of an SVG path as an image that carries it, as a body the daemon read is", () => {
+    expect(textBody("art/logo.svg", "<svg/>")).toEqual(bodyFromFileContent("art/logo.svg", textFile("<svg/>")));
+    expect(textBody("art/LOGO.SVG", "<svg/>")).toMatchObject({ kind: "image", mediaType: "image/svg+xml", text: "<svg/>" });
+  });
+
+  it.each(["src/a.ts", "README.md", "logo.svg.txt", "svg"])("classifies the text of %s as text", (path) => {
+    expect(textBody(path, "x\ny")).toEqual({ kind: "text", text: "x\ny", size: 3 });
+  });
 });
 
 describe("tooLargeBody", () => {

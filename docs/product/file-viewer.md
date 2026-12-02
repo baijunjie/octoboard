@@ -244,10 +244,10 @@ so Find in file (see `docs/product/finding-in-the-file-viewer.md`) and the wrap 
 below) are offered on it, and not on the image.
 
 - **Where it is offered**: an SVG opened for itself — from Files, from the terminal or from a result of Find in files —
-  and, in the Git mode, the version inside the project of a rename across the project's boundary, which is shown whole
-  as such a file is (see "What it shows" in `docs/product/project-pane-git-change-viewer.md`). Nowhere else an SVG
-  appears offers it: not a side of a comparison, a diff, the file behind a path in conflict or the preview in Find in
-  files.
+  and, in the Git mode, every SVG shown whole as such a file is — an untracked SVG, the version inside the project of a
+  rename across the project's boundary, and a change with no lines to draw (see "What it shows" in
+  `docs/product/project-pane-git-change-viewer.md`). Nowhere else an SVG appears offers it: not a side of a comparison,
+  a diff, the file behind a path in conflict (shown as its source) or the preview in Find in files.
 - **The image is the default.** The choice is remembered, like the other view choices: it holds for the next SVG, and
   after the application restarts. It is kept apart from the Markdown file's document-or-source choice, so choosing one
   never changes the other. It is kept by the client for itself, and in the desktop application by each window (see

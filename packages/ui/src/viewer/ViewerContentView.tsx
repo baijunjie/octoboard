@@ -6,7 +6,7 @@ import { useT } from "../i18n/react";
 import { useOctoboardTheme } from "../preferences/theme";
 import { BodyView } from "./BodyView";
 import { ChangeView } from "./ChangeView";
-import type { ViewerContent, ViewerSubject } from "./content";
+import type { ViewerBody, ViewerContent, ViewerSubject } from "./content";
 import type { DiffLayout } from "./code/diffLayout";
 import type { LineRange } from "./code/lineMarks";
 import { FIRST_ANNOUNCEMENT_DELAY_MS } from "./notices";
@@ -77,7 +77,10 @@ function ViewerContentBody({
     case "conflict":
       // The conflict and its kind are the title's status badge; a conflicted file that could not be read
       // is that failure alone.
-      if (content.body) return <BodyView resetKey={key} name={name} body={content.body} theme={theme} />;
+      // A conflicted file is looked at for how it stands in the merge, which is its text, so an SVG is shown as that
+      // text whatever the conflict's kind; where markers are written into it they would keep it from being drawn
+      // anyway.
+      if (content.body) return <BodyView resetKey={key} name={name} body={conflictBody(content.body)} theme={theme} liveFile={subject.host !== undefined} />;
       return content.message !== undefined ? <Failure title={t("viewer.error")} message={content.message} path={subject.path} /> : <Loading />;
     case "change":
       return (
@@ -89,7 +92,12 @@ function ViewerContentBody({
           layout={layout}
           onLayoutChange={onLayoutChange}
           theme={theme}
+          liveFile={subject.host !== undefined}
         />
       );
   }
+}
+
+function conflictBody(body: ViewerBody): ViewerBody {
+  return body.kind === "image" && body.text !== undefined ? { kind: "text", text: body.text, size: body.size } : body;
 }

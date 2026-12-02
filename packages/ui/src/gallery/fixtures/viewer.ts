@@ -554,6 +554,17 @@ const SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="80" vie
 </svg>
 `;
 
+const CONFLICTED_SVG = `<<<<<<< ours
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="80" viewBox="0 0 120 80">
+  <rect x="4" y="4" width="112" height="72" rx="10" fill="#3884ff"/>
+=======
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="80" viewBox="0 0 120 80">
+  <rect x="4" y="4" width="112" height="72" rx="10" fill="#e5484d"/>
+>>>>>>> theirs
+  <circle cx="60" cy="40" r="22" fill="#ffffff"/>
+</svg>
+`;
+
 const BROKEN_SVG = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"10\" height=\"10\"><rect width=\"10\" height=\"10\"";
 
 const MIXED_DIRECTION = `// مرحبا — a comment in Arabic, and one in Japanese: こんにちは、世界
@@ -794,7 +805,8 @@ function change(t: Translate, path: string, oldSide: ViewerChangeSide, newSide: 
 
 // An untracked file is shown alone, with the Untracked chip and no stage tag.
 function untracked(path: string, body: ViewerBody): ViewerSubject {
-  const stats = body.kind === "text" ? { added: body.text === "" ? 0 : body.text.replace(/\n$/, "").split("\n").length, removed: 0 } : undefined;
+  const lines = body.kind === "text" ? body.text : body.kind === "image" ? body.text : undefined;
+  const stats = lines === undefined ? undefined : { added: lines === "" ? 0 : lines.replace(/\n$/, "").split("\n").length, removed: 0 };
   return { key: `Untracked:${path}`, path, host: hostOf(path), status: "untracked", stats, content: { state: "change", change: { old: { state: "absent" }, new: present(path, body) } } };
 }
 
@@ -831,6 +843,10 @@ async function allChanges(language: Language): Promise<ViewerSubject[]> {
     change(t, "src/moved-out.ts", present("src/moved-out.ts", oldSession), { state: "out_of_scope", repositoryPath: "packages/shared/src/moved-out.ts" }),
     untracked("src/scratch.ts", text("src/scratch.ts", NEW_SESSION)),
     untracked("docs/draft.md", text("docs/draft.md", MARKDOWN)),
+    // An untracked SVG is shown whole, with the image-or-source choice; a binary file that is no image has the
+    // stand-in with Open in default application.
+    untracked("assets/drawing.svg", text("assets/drawing.svg", SVG)),
+    untracked("data/cache.dat", binary("data/cache.dat", { mediaType: null, data: "AGFzbQEAAAABBAFgAAA=" })),
     untrackedNotFile("src/config.local.ts", "symlink"),
     untrackedNotFile("vendor/search-client", "submodule"),
     {
@@ -851,6 +867,17 @@ async function allChanges(language: Language): Promise<ViewerSubject[]> {
         state: "conflict",
         conflict: t("git.conflict.bothModified"),
         body: text("src/merge.ts", "<<<<<<< ours\nconst a = 1;\n=======\nconst a = 2;\n>>>>>>> theirs\n"),
+      },
+    },
+    // A conflicted SVG is its source with the markers, never drawn.
+    {
+      key: "Conflicted:assets/merge.svg",
+      path: "assets/merge.svg",
+      host: hostOf("assets/merge.svg"),
+      content: {
+        state: "conflict",
+        conflict: t("git.conflict.bothModified"),
+        body: text("assets/merge.svg", CONFLICTED_SVG),
       },
     },
     compared(parts, t),
@@ -934,6 +961,8 @@ async function allChanges(language: Language): Promise<ViewerSubject[]> {
     // with a note about it after the path. Under a rename it says so; where the read cannot be had,
     // the stand-in stays and the note says why.
     readable(change(t, "src/identical.ts", present("src/identical.ts", oldSession), present("src/identical.ts", oldSession), "", "staged"), async () => ({ old: OLD_SESSION, new: OLD_SESSION })),
+    // The same for an SVG: with nothing to draw as lines, its image is shown, with the image-or-source choice.
+    readable(change(t, "assets/identical.svg", present("assets/identical.svg"), present("assets/identical.svg"), "", "staged"), async () => ({ old: SVG, new: SVG })),
     readable(change(t, "src/kept-renamed.ts", present("src/previous-name.ts", oldSession), present("src/kept-renamed.ts", oldSession), "", "staged"), async () => ({ old: OLD_SESSION, new: OLD_SESSION })),
     readable(change(t, "src/unreadable.ts", present("src/unreadable.ts", oldSession), present("src/unreadable.ts", oldSession), "", "staged"), () => Promise.reject(new ChangeBodiesError("unavailable"))),
     // A change that arrived without a patch, which has no diff to draw.
@@ -957,7 +986,7 @@ function diagramPastBudget(): string {
 // One note that holds the document states that can be on screen together. The other file is only
 // there so a relative link has a subject to open, with lines above the heading the link names:
 // opening it on that heading is not the same as opening it at the top.
-const FAILED_CHANGE_KEYS = new Set(["Conflicted:docs/merge.md", "Conflicted:src/merge.ts", "unstaged:src/garbled.ts", "Unstaged:src/offline.ts", "staged:src/unreadable.ts", "unstaged:assets/sides.svg"]);
+const FAILED_CHANGE_KEYS = new Set(["Conflicted:docs/merge.md", "Conflicted:src/merge.ts", "Conflicted:assets/merge.svg", "unstaged:src/garbled.ts", "Unstaged:src/offline.ts", "staged:src/unreadable.ts", "unstaged:assets/sides.svg"]);
 async function changes(language: Language): Promise<ViewerSubject[]> {
   return (await allChanges(language)).filter(({ key }) => !FAILED_CHANGE_KEYS.has(key));
 }
@@ -1357,7 +1386,7 @@ export const viewerScenarios: Scenario[] = [
   {
     id: "viewer-changes-errors", group: GROUP, category: "exceptional",
     title: "Merge conflicts, malformed patches and disconnected changes",
-    description: "Starts on a merge conflict: the file on disk with its markers, and the title's Conflicted chip held hovered, its tooltip saying how the conflict arose (no mark in the header); Previous / Next stays within conflicts and deliberately failing change subjects: a patch that cannot be drawn (a danger mark, the patch shown as text), a compared SVG whose Before side cannot be drawn and is too long to highlight (a danger mark and a note beside the Before heading, none in the header; After is drawn), and an unchanged file whose content is not to be had (a note, with the stand-in under it).",
+    description: "Starts on a merge conflict: the file on disk with its markers, and the title's Conflicted chip held hovered, its tooltip saying how the conflict arose (no mark in the header); Previous / Next stays within conflicts (assets/merge.svg is a conflicted SVG: its source with the markers, as text, never drawn as an image and with no image-or-source choice) and deliberately failing change subjects: a patch that cannot be drawn (a danger mark, the patch shown as text), a compared SVG whose Before side cannot be drawn and is too long to highlight (a danger mark and a note beside the Before heading, none in the header; After is drawn), and an unchanged file whose content is not to be had (a note, with the stand-in under it).",
     viewer: { subjects: failedChanges },
     steps: [(ui) => ui.hoverTitleStatus("conflicted")],
   },
@@ -1485,7 +1514,7 @@ export const viewerScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Changes",
-    description: "Successful modified, added, deleted, renamed, type-changed, untracked and compared changes. Green additions and red removals follow the path: the opening file shows +6 and -3, added and untracked files show additions only, deleted files show removals only, and empty or unavailable counts and binary changes show no count. Includes binary notices, empty diffs, and the notes and warnings that stand as marks after the path: a patch too large to draw, a missing newline at the end of a file, a side outside the project (warning), and an unchanged file or rename shown in full. Previous / Next stays within normal subjects. Next opens the five-line src/describe.ts: in both split and unified layouts, the diff fills the available height with its rows at the top and horizontal scrollbars at the bottom of the window; the split sides scroll horizontally on their own. Toggle word wrap and compare data/rows.ts for vertical scrolling. Compare the soft status badges beside the title (untracked is neutral), long comparison subtitles and layout controls. The current path and addition/removal counts stay on the same row. The header icon controls end the details' last row, bottom-aligned: the current path and counts row, or the renamed-from line on a rename such as src/badgeLabel.ts. Narrow the window to see the controls wrap to a row of their own directly above the diff, only once that row no longer fits beside them. Check that long current and renamed-from paths stay on one line with a fade at the start; hover to compare their tooltips and scrolling text. On the src/badgeLabel.ts rename, the short renamed-from path uses the same compact line spacing as the current path. Committed changes' comparison subtitles use the available line width for long branch identifiers before breaking, without short hyphen-separated fragments. Below phone width, the viewer fills the window with square corners; wider windows retain the inset dialog. File manager and Default application end the header row of the working-copy changes (staged, unstaged, untracked and conflicted) but not of the ones whose file is gone from the working copy (src/legacy.ts, src/moved-out.ts) nor of the committed ones, which carry a comparison under the title.",
+    description: "Successful modified, added, deleted, renamed, type-changed, untracked and compared changes. Green additions and red removals follow the path: the opening file shows +6 and -3, added and untracked files show additions only, deleted files show removals only, and empty or unavailable counts and binary changes show no count. Includes binary notices, empty diffs, and the notes and warnings that stand as marks after the path: a patch too large to draw, a missing newline at the end of a file, a side outside the project (warning), and an unchanged file or rename shown in full. Untracked files are shown whole: assets/drawing.svg has the header's image-or-source choice, opening on the image (no empty Before side), and data/cache.dat, a binary file that is no image, stands in as a panel saying it cannot be displayed, with an Open in default application button. The staged assets/identical.svg, unchanged and read by the viewer, shows its image with the same image-or-source choice and a note after the path. Previous / Next stays within normal subjects. Next opens the five-line src/describe.ts: in both split and unified layouts, the diff fills the available height with its rows at the top and horizontal scrollbars at the bottom of the window; the split sides scroll horizontally on their own. Toggle word wrap and compare data/rows.ts for vertical scrolling. Compare the soft status badges beside the title (untracked is neutral), long comparison subtitles and layout controls. The current path and addition/removal counts stay on the same row. The header icon controls end the details' last row, bottom-aligned: the current path and counts row, or the renamed-from line on a rename such as src/badgeLabel.ts. Narrow the window to see the controls wrap to a row of their own directly above the diff, only once that row no longer fits beside them. Check that long current and renamed-from paths stay on one line with a fade at the start; hover to compare their tooltips and scrolling text. On the src/badgeLabel.ts rename, the short renamed-from path uses the same compact line spacing as the current path. Committed changes' comparison subtitles use the available line width for long branch identifiers before breaking, without short hyphen-separated fragments. Below phone width, the viewer fills the window with square corners; wider windows retain the inset dialog. File manager and Default application end the header row of the working-copy changes (staged, unstaged, untracked and conflicted) but not of the ones whose file is gone from the working copy (src/legacy.ts, src/moved-out.ts) nor of the committed ones, which carry a comparison under the title.",
     viewer: { subjects: changes },
   },
   {

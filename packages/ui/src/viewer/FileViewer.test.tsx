@@ -16,6 +16,7 @@ import { ChangeBodiesError, type ViewerChangeSide, type ViewerContent, type View
 import { RENDER_BUDGETS } from "./code/budgets";
 import { diffLayout } from "./code/diffLayout";
 import { FileViewer } from "./FileViewer";
+import { svgView } from "./image/svgView";
 import type { ViewerNavigation } from "./viewerNavigation";
 import { framesAsTimers, settleFrames } from "../components/dialog/dialogTestSupport";
 import { detailsButton } from "../components/alerts/detailsTestSupport";
@@ -106,6 +107,7 @@ beforeEach(() => {
   document.documentElement.style.setProperty("--breakpoint-phone", "390px");
   // The layout choice outlives a viewer, so a test that makes one must not leave it for the next.
   diffLayout.set("unified");
+  svgView.set("image");
   wordWrap.set(false);
   localStorage.clear();
   container = document.body.appendChild(document.createElement("div"));
@@ -1361,4 +1363,115 @@ it.each([
   const event = await rightClick(target);
   expect(event.defaultPrevented).toBe(false);
   expect(document.querySelector("[role=menu]")).toBeNull();
+});
+
+// ---- A whole file shown by its kind: an untracked file, a conflicted one, an unchanged one
+
+const WHOLE_SVG = "<svg xmlns='http://www.w3.org/2000/svg'/>";
+const wholeSvgBody = { kind: "image", mediaType: "image/svg+xml", url: `data:image/svg+xml,${encodeURIComponent(WHOLE_SVG)}`, size: WHOLE_SVG.length, text: WHOLE_SVG } as const;
+const svgImages = () => document.querySelectorAll('img[src^="data:image/svg+xml"]');
+
+it("offers an untracked SVG its image or its source, as an SVG read for itself is", async () => {
+  const content: ViewerContent = {
+    state: "change",
+    change: { old: { state: "absent" }, new: { state: "present", path: "art/logo.svg", kind: "file", body: wholeSvgBody } },
+  };
+  show({ key: "u", path: "art/logo.svg", status: "untracked", content });
+  await settleLazyImport();
+  expect(svgImages()).toHaveLength(1);
+  expect(button("Show source")).not.toBeNull();
+  // Nothing of an image change: no side headings, no note about a side with no file.
+  expect(dialog()!.textContent).not.toContain("Before");
+  expect(dialog()!.textContent).not.toContain("No file on this side.");
+
+  act(() => button("Show source").click());
+  await settleLazyImport();
+  expect(svgImages()).toHaveLength(0);
+  expect(document.querySelector("[data-renderer]")?.textContent).toBe(WHOLE_SVG);
+  expect(button("Show image")).not.toBeNull();
+});
+
+it("shows an untracked raster image as an image change with its absent side said", () => {
+  const png = { kind: "image", mediaType: "image/png", url: "data:image/png;base64,AAEC", size: 3 } as const;
+  const content: ViewerContent = {
+    state: "change",
+    change: { old: { state: "absent" }, new: { state: "present", path: "pic.png", kind: "file", body: png } },
+  };
+  show({ key: "p", path: "pic.png", status: "untracked", content });
+  expect(dialog()!.textContent).toContain("Before");
+  expect(dialog()!.textContent).toContain("After");
+  expect(dialog()!.textContent).toContain("No file on this side.");
+  expect(document.querySelectorAll("img")).toHaveLength(1);
+});
+
+it("shows an untracked text file whole, and an untracked Markdown file as a document with its source on offer", async () => {
+  const side = (path: string, text: string): ViewerContent => ({
+    state: "change",
+    change: { old: { state: "absent" }, new: { state: "present", path, kind: "file", body: { kind: "text", text, size: text.length } } },
+  });
+  show({ key: "t", path: "src/n.ts", status: "untracked", content: side("src/n.ts", "const a = 1;\n") });
+  await settleLazyImport();
+  expect(document.querySelector("[data-renderer]")?.textContent).toBe("const a = 1;\n");
+  expect(document.querySelector("[data-renderer]")?.closest("[data-expandable]")).toBeNull();
+  expect(button("Show source")).toBeNull();
+
+  show({ key: "m", path: "NOTES.md", status: "untracked", content: side("NOTES.md", "# Title\ntext") });
+  await settleLazyImport();
+  expect(document.querySelector("[data-renderer]")).toBeNull();
+  expect(button("Show source")).not.toBeNull();
+});
+
+// A conflict body is looked at for its markers, which an image cannot show and a choice between views would hide.
+it("shows a conflicted SVG as its text alone, with no image and no choice of view", async () => {
+  const text = "<svg>\n<<<<<<< ours\n<g/>\n=======\n<g id='b'/>\n>>>>>>> theirs\n</svg>\n";
+  const body = { ...wholeSvgBody, url: `data:image/svg+xml,${encodeURIComponent(text)}`, size: text.length, text };
+  show({ key: "c", path: "art/logo.svg", content: { state: "conflict", conflict: "Both sides modified this file.", body } });
+  await settleLazyImport();
+  expect(document.querySelector("img")).toBeNull();
+  expect(document.querySelector("[data-renderer]")?.textContent).toBe(text);
+  expect(button("Show source")).toBeNull();
+  expect(button("Show image")).toBeNull();
+  expect(wrapToggles()).toHaveLength(1);
+});
+
+it("shows a conflicted text file and Markdown file as source", async () => {
+  const body = (text: string) => ({ kind: "text", text, size: text.length }) as const;
+  show({ key: "c", path: "src/m.ts", content: { state: "conflict", conflict: "Both sides modified this file.", body: body("<<<<<<< ours\n") } });
+  await settleLazyImport();
+  expect(document.querySelector("[data-renderer]")?.textContent).toBe("<<<<<<< ours\n");
+  show({ key: "d", path: "README.md", content: { state: "conflict", conflict: "Both sides modified this file.", body: body("# a\n<<<<<<< ours\n") } });
+  await settleLazyImport();
+  expect(document.querySelector("[data-renderer]")?.textContent).toBe("# a\n<<<<<<< ours\n");
+  expect(button("Show source")).toBeNull();
+  expect(button("Show document")).toBeNull();
+});
+
+// What a change with nothing to draw reads from the daemon is text, classified by the name it is shown under.
+it.each([
+  ["identical", "logo.svg", "an image with its source on offer", WHOLE_SVG, "svg"],
+  ["renamedUnchanged", "logo.svg", "an image with its source on offer", WHOLE_SVG, "svg"],
+  ["identical", "README.md", "a document with its source on offer", "# Title\ntext", "document"],
+  ["identical", "src/a.ts", "code", "const a = 1;\n", "code"],
+] as const)("shows the text of an unchanged file (%s) by its name: %s as %s", async (state, path, _shown, text, expected) => {
+  const side = (name: string): ViewerChangeSide => ({ state: "present", path: name, kind: "file" });
+  const renamed = state === "renamedUnchanged";
+  const patch = renamed ? "diff --git a/old b/new\nsimilarity index 100%\nrename from old\nrename to new\n" : "";
+  const loadBodies = async () => ({ old: text, new: text });
+  show({ key: "n", path, content: { state: "change", change: { old: side(renamed ? "old" : path), new: side(path), patch, loadBodies } } });
+  await act(async () => {});
+  await settleLazyImport();
+  if (expected === "svg") {
+    await vi.waitFor(() => expect(svgImages()).toHaveLength(1));
+    expect(button("Show source")).not.toBeNull();
+    act(() => button("Show source").click());
+    await settleLazyImport();
+    expect(document.querySelector("[data-renderer]")?.textContent).toBe(text);
+  } else if (expected === "document") {
+    expect(button("Show source")).not.toBeNull();
+    expect(document.querySelector("[data-renderer]")).toBeNull();
+  } else {
+    await vi.waitFor(() => expect(document.querySelector("[data-renderer]")?.textContent).toBe(text));
+    expect(button("Show source")).toBeNull();
+    expect(svgImages()).toHaveLength(0);
+  }
 });

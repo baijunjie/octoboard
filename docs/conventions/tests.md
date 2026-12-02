@@ -159,8 +159,8 @@ collection say on their doc comments when a test needs them.
   together in one `act`, and assert after the unmount that `toast.getQueue().visibleToasts` is empty (that also covers
   the queue's own timers). Not `destroy()`, which leaves every toast in `visibleToasts`, and not a reduced-motion
   `matchMedia` stub, which stops exercising the path the app runs.
-- **A test that changes a `createPersistedPreference` value resets it in teardown, and a new window preference tests can
-  change is added to `resetAppPreferences`** (`packages/ui/src/appTestSupport.tsx`): `localStorage.clear()` does not
+- **A test that changes a `createPersistedPreference` value resets it in the file's setup (`beforeEach`) or in teardown,
+  and a new window preference tests can change is added to `resetAppPreferences`** (`packages/ui/src/appTestSupport.tsx`): `localStorage.clear()` does not
   reset module memory. The error-alert queue and the window preferences the shared setup resets are listed in
   `docs/structure/ui.md`, "Shared entry points".
 - **After `vi.resetModules()`, a module the test imported statically and the code under test must share is kept shared

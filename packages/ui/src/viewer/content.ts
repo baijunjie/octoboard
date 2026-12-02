@@ -215,6 +215,11 @@ export function bodyFromFileContent(path: string, file: FileContent): ViewerBody
   return { kind: "text", text, size: file.size };
 }
 
+/** A file's text the viewer already holds, classified as a body the daemon read is: an SVG is an image. */
+export function textBody(path: string, text: string): ViewerBody {
+  return bodyFromFileContent(path, { kind: "text", size: text.length, media_type: null, text, data: null });
+}
+
 /** How the viewer words a change: by which sides exist and whether their paths or kinds differ. */
 export type ChangeStatus = "added" | "deleted" | "renamed" | "typeChanged" | "modified";
 
@@ -242,7 +247,7 @@ export function changeStatus(change: { old: StatusSide; new: StatusSide }): Chan
  *   with the restriction named; no patch is made up for it and the other side is not treated as
  *   empty, which is what an absent side means.
  * - `single`: one side alone, with no patch: new content (an untracked file) shown as a file, not
- *   compared with anything.
+ *   compared with anything. A raster image alone is an `image` change instead, its absent side said.
  * - `notFile`: one side alone that is no file — a symbolic link, or a repository of its own — so
  *   there is no content to show, only what it is.
  * - `text`: a line diff, drawn from the patch; a type change's two sections are one diff of the
@@ -268,18 +273,26 @@ export type ChangePresentation =
   | { kind: "binary" }
   | { kind: "unreadable"; message?: ErrorPresentation };
 
+/** An image the viewer has only as an image, with no text of its own to show instead (anything but an SVG). */
+function isRasterImage(body: ViewerBody): boolean {
+  return body.kind === "image" && body.text === undefined;
+}
+
 export function changePresentation(change: ViewerChange): ChangePresentation {
   const { old: before, new: after } = change;
   if (change.unavailable !== undefined) return { kind: "unreadable", message: change.unavailable };
   if (before.state === "out_of_scope") return { kind: "restricted", hidden: "old", repositoryPath: before.repositoryPath, shown: after };
   if (after.state === "out_of_scope") return { kind: "restricted", hidden: "new", repositoryPath: after.repositoryPath, shown: before };
+  // One side alone with no patch is an untracked file.
+  const alone = change.patch !== undefined ? undefined : before.state === "absent" ? after : after.state === "absent" ? before : undefined;
+  // It is shown whole, as a file read for itself is, so an SVG offers its source and a binary file the stand-in that
+  // opens it elsewhere. A raster image is the exception: it is shown as an image change, its absent side said as such.
+  if (alone?.state === "present" && alone.body && !isRasterImage(alone.body)) return { kind: "single", body: alone.body };
   const bodies = [before, after].flatMap((side) => (side.state === "present" && side.body ? [side.body] : []));
   if (bodies.some((body) => body.kind === "image") && bodies.every((body) => body.kind === "image")) return { kind: "image" };
   // A binary side, or an image facing text, has no line diff to show.
   if (bodies.some((body) => body.kind !== "text")) return { kind: "binary" };
   if (change.patch === undefined) {
-    const alone = before.state === "absent" ? after : after.state === "absent" ? before : undefined;
-    if (alone?.state === "present" && alone.body) return { kind: "single", body: alone.body };
     if (alone?.state === "present" && alone.kind !== "file") return { kind: "notFile", sideKind: alone.kind };
     return { kind: "unreadable" };
   }

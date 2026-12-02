@@ -77,22 +77,29 @@ the commit's first parent — the empty tree for a commit with none — and its 
   one, or neither has one — rather than as a line of it. A symbolic link's change never says so, a link's target
   having no newline at its end anyway. A plain patch keeps Git's own marker lines.
 - **An image change** — of a binary image format the file viewer displays (see "What it shows" in
-  `docs/product/file-viewer.md`); an SVG, being text, is a text change — shows the two images, Before and After, side by
-  side where the viewer is wide enough (Before on the left, mirrored under a right-to-left language, see
-  `docs/product/right-to-left-layout.md`) and one above the other otherwise. Both sides use a checkerboard background,
-  including a side with no file or no content to show, whose explanation is centred on that background. Each side is
-  headed Before or After, and what is said about one side's own content stands beside its heading rather than in the
-  viewer's header (see "Notices and stand-ins" in `docs/product/file-viewer.md`). The two sides zoom and scroll as
-  one, with a single zoom bar over the After side, and the next change opens fitted (see "An image change's two sides"
-  in `docs/product/zooming-images-in-the-file-viewer.md`).
+  `docs/product/file-viewer.md`), an untracked file in such a format included (see the untracked file below); a change
+  to an SVG, being text, is a text change — shows the two images, Before and After, side by side where the viewer is
+  wide enough (Before on the left, mirrored under a right-to-left language, see `docs/product/right-to-left-layout.md`)
+  and one above the other otherwise. Both sides use a checkerboard background, including a side with no file or no
+  content to show, whose explanation is centred on that background. Each side is headed Before or After, and what is
+  said about one side's own content stands beside its heading rather than in the viewer's header (see "Notices and
+  stand-ins" in `docs/product/file-viewer.md`). The two sides zoom and scroll as one, with a single zoom bar over the
+  After side, and the next change opens fitted (see "An image change's two sides" in
+  `docs/product/zooming-images-in-the-file-viewer.md`).
 - **Any other binary change**, or an image changed to or from text, says it cannot be shown as a diff, with the size
   before and after.
-- **An untracked file** is shown as new content: the file itself, as the file viewer shows a file; its Untracked tag
-  says there is no earlier version to compare it with. An untracked symbolic link, or an untracked repository of its
-  own, says what it is, having no content to show.
-- **A rename across the project's boundary** shows only the version inside the project, as a file rather than a diff,
-  under a warning that the previous or the new version is outside the project, with its path from the repository's
-  root. Nothing of the version outside is read.
+- **An untracked file** is shown as new content, compared with nothing; its Untracked tag says there is no earlier
+  version to compare it with. It is shown whole, as the file viewer shows a file read for itself (see "What it shows"
+  in `docs/product/file-viewer.md`): a text file as code, a Markdown file as a document (see below), an SVG as its
+  image, and any other binary file as the stand-in saying it cannot be displayed, with its size and the button under it
+  that opens the file elsewhere. An image of a binary format is the exception: it is shown as an image change is (see
+  above), its Before side saying there is no file there and its After side showing the image. An untracked symbolic
+  link, or an untracked repository of its own, says what it is, having no content to show.
+- **A rename across the project's boundary** shows only the version inside the project, whole, as the file viewer
+  shows a file read for itself rather than as a diff, under a warning that the previous or the new version is outside
+  the project, with its path from the repository's root. Nothing of the version outside is read. Where that version is
+  a binary file the viewer cannot display, its stand-in has the button that opens the file elsewhere only when it is
+  the new version, the file in the worktree; the previous version has none.
 - **A type change** — a file that became a symbolic link, or the reverse — is one diff, with the choice of unified or
   split and the layout remembered, as a modified file's is. Git writes such a change as the old side's removal and the
   new side's addition, and the diff holds the two together: the whole old side as removed lines, then the whole new
@@ -120,37 +127,45 @@ the commit's first parent — the empty tree for a commit with none — and its 
   way: it says it has no diff to show, as any change with no lines does.
 - **No differences**, when the two sides of a change that is not a rename now hold the same content: the change was
   staged, committed or undone since it was listed. Its content is shown as below as well.
-- **A path in conflict** is not a two-sided change: it shows the file as it is on disk, with its conflict markers where
-  both sides modified or added it, and the kind of conflict — both modified, both added, both deleted, added by us,
-  added by them, deleted by us, deleted by them — is said by the title's Conflicted tag (see "Opening a change" above),
-  with no notice of its own. A file in conflict whose content cannot be read shows the viewer's error alone (see
-  "Notices and stand-ins" in `docs/product/file-viewer.md`). A path both sides deleted has no file to show and says it
-  does not exist.
+- **A path in conflict** is not a two-sided change: it shows the file as it is on disk — a text file with its conflict
+  markers where both sides modified or added it — by the rule for the file behind a path in conflict below, and the kind
+  of conflict — both modified, both added, both deleted, added by us, added by them, deleted by us, deleted by them — is
+  said by the title's Conflicted tag (see "Opening a change" above), with no notice of its own. A file in conflict whose
+  content cannot be read shows the viewer's error alone (see "Notices and stand-ins" in `docs/product/file-viewer.md`).
+  A path both sides deleted has no file to show and says it does not exist.
 
 **A change with no lines to draw shows the file itself.** For the two cases above — the same content under one name or
 two — there is nothing to compare, so the whole content is read instead, the read a diff's collapsed lines use (see
 "Expanding the collapsed lines" below), once as the change opens; while it is in flight the viewer shows its usual
-loading, announced as a file's read is (see "What it shows" in `docs/product/file-viewer.md`). It is then shown whole
-as a file rather than as a diff — so a Markdown file is offered as a document with its source a choice away, exactly as
-an untracked file is — with a note saying which of the two cases the change is, in one sentence. Where the
-content cannot be had after all, the change falls back to the centred stand-in and shows none of the file, saying there
-the same state the notice would have: as a heading, with the line under it where it has one, rather than as that one
-sentence (see "The same state said in one sentence" in `docs/product/empty-states.md`). Where the read itself failed —
-a lost connection to the daemon among the reasons — a warning notice, not a failure, since the stand-in is still true
-and only the content is lost, says the file's content could not be shown and goes on with why, in Octoboard's words;
-a failure that is unexpected gives no why at all. What the system or Git said is not in that sentence but under it,
-in the mark's popover. Where the content simply cannot be had — a side the daemon will not deliver
-whole, by the same rule as a diff's collapsed lines, or the change having moved on since it was read, or the two sides
-turning out to differ from what the change says they are — a note says which of those it was. Only a
-change with nothing to read the content from leaves the stand-in alone: one whose two sides are not both files whose
-content can be read, a rename between two symbolic links among them. Every one of these notices and the stand-in are as
-"Notices and stand-ins" in `docs/product/file-viewer.md` describes them.
+loading, announced as a file's read is (see "What it shows" in `docs/product/file-viewer.md`). It is then shown whole as
+a file rather than as a diff, the file's kind told by its name — so a Markdown file is offered as a document with its
+source a choice away and an SVG is shown as its image, exactly as when read for itself — with a note saying which of the
+two cases the change is, in one sentence. Where the content cannot be had after all, the change falls back to the
+centred stand-in and shows none of the file, saying there the same state the notice would have: as a heading, with the
+line under it where it has one, rather than as that one sentence (see "The same state said in one sentence" in
+`docs/product/empty-states.md`). Where the read itself failed — a lost connection to the daemon among the reasons — a
+warning notice, not a failure, since the stand-in is still true and only the content is lost, says the file's content
+could not be shown and goes on with why, in Octoboard's words; a failure that is unexpected gives no why at all. What
+the system or Git said is not in that sentence but under it, in the mark's popover. Where the content simply cannot be
+had — a side the daemon will not deliver whole, by the same rule as a diff's collapsed lines, or the change having moved
+on since it was read, or the two sides turning out to differ from what the change says they are — a note says which of
+those it was. Only a change with nothing to read the content from leaves the stand-in alone: one whose two sides are not
+both files whose content can be read, a rename between two symbolic links among them. Every one of these notices and the
+stand-in are as "Notices and stand-ins" in `docs/product/file-viewer.md` describes them.
 
-A whole file body shown here instead of a diff — an untracked file, one added with no patch, the version inside the
-project of a rename across the boundary, or a change with no lines to draw whose content was read — is a Markdown
+A whole file body shown here instead of a diff — an untracked file, one added with no patch, the version inside
+the project of a rename across the boundary, or a change with no lines to draw whose content was read — is a Markdown
 document when the file is Markdown, as it is for a file read for itself (see `docs/product/markdown-documents.md`).
-Following a link in that document to another project file leaves Git mode, as that section describes. A diff and the
-file behind a path in conflict are shown as source whatever the file is.
+Following a link in that document to another project file leaves Git mode, as that section describes. Which of the
+SVGs this doc describes offer the image-or-source choice is set out in "An SVG as an image or as its source" in
+`docs/product/file-viewer.md`. A diff is shown as source whatever the file is.
+
+**The file behind a path in conflict** is looked at for how it stands in the merge, so it is shown as its text wherever
+it has one: a text file, a Markdown one included, as its source, with its conflict markers, and an SVG as its source
+text too, whatever the kind of conflict, never as an image. An image of a binary format is shown as an image alone,
+zoomed as any image is, and any other binary file as the stand-in saying it cannot be displayed, with its size and the
+button under it that opens the file elsewhere, as for a file read for itself (see "What it shows" in
+`docs/product/file-viewer.md`).
 
 How a diff is coloured in each appearance is in "What follows the choice" in `docs/product/appearance.md`. A diff's
 code is focused, selected and copied as a file's is (see "Selecting and copying" in `docs/product/file-viewer.md`).

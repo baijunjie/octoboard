@@ -16,6 +16,7 @@ import {
   type ChangeBodies,
   type ViewerChange,
   type ViewerChangeSide,
+  textBody,
 } from "./content";
 import type { DiffLayout } from "./code/diffLayout";
 import { hasTwoSides } from "./code/patch";
@@ -30,6 +31,7 @@ export function ChangeView({
   change,
   layout,
   onLayoutChange,
+  liveFile = false,
   theme,
 }: {
   resetKey: string;
@@ -38,6 +40,8 @@ export function ChangeView({
   change: ViewerChange;
   layout: DiffLayout;
   onLayoutChange: (layout: DiffLayout) => void;
+  /** The change's file is on the daemon's disk, so a whole file the viewer cannot display offers to open it elsewhere. */
+  liveFile?: boolean;
   theme: "light" | "dark";
 }): React.ReactElement {
   const t = useT();
@@ -55,8 +59,9 @@ export function ChangeView({
           />
           {shown.state === "present" && shown.body ? (
             // The side is shown alone because the other one cannot be reached, not as a side of a
-            // comparison, so a Markdown one is offered as a document like any whole file.
-            <BodyView resetKey={resetKey} name={name} body={shown.body} theme={theme} asDocument />
+            // comparison, so a Markdown one is offered as a document like any whole file. Where it is the new side,
+            // it is the change's file, which the header opens elsewhere, and so does a stand-in for it.
+            <BodyView resetKey={resetKey} name={name} body={shown.body} theme={theme} asDocument liveFile={liveFile && presentation.hidden === "old"} />
           ) : (
             shown.state !== "out_of_scope" && <SideNote side={shown} />
           )}
@@ -67,7 +72,7 @@ export function ChangeView({
       // No note that there is nothing to compare it with: this relies on the caller marking an untracked
       // file's change `untracked` (`subject.status`), whose chip then says so.
       // A whole file body, so a Markdown one is offered as a document like a file read for itself.
-      return <BodyView resetKey={resetKey} name={name} body={presentation.body} theme={theme} asDocument />;
+      return <BodyView resetKey={resetKey} name={name} body={presentation.body} theme={theme} asDocument liveFile={liveFile} />;
     case "text": {
       const twoSides = hasTwoSides(presentation.patch);
       return (
@@ -185,8 +190,9 @@ function UnchangedView({
       ) : done.text !== undefined ? (
         <>
           <FileNotice sentence={said} />
-          {/* Nothing reads a text body's size; the daemon sends none for a change's side either. */}
-          <BodyView resetKey={resetKey} name={name} body={{ kind: "text", text: done.text, size: done.text.length }} theme={theme} asDocument />
+          {/* Classified by its name as a file read for itself is, so an SVG shows its image. Nothing reads a text
+              body's size; the daemon sends none for a change's side either. */}
+          <BodyView resetKey={resetKey} name={name} body={textBody(name, done.text)} theme={theme} asDocument />
         </>
       ) : (
         <>

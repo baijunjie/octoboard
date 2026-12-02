@@ -452,6 +452,93 @@ it("sends a browser on the daemon's own machine, which is local, the same action
   expect(headerButtons().slice(-2)).toEqual(["Open in file manager", "Open in default application"]);
 });
 
+// ---- A change's file that is shown whole: an untracked file, and a file in conflict
+
+const changeOf = (content: ViewerSubject["content"], over: Partial<ViewerSubject> = {}): ViewerSubject => ({
+  ...projectFile(undefined, over),
+  content,
+});
+const untrackedBinary = (over: Partial<ViewerSubject> = {}): ViewerSubject =>
+  changeOf(
+    { state: "change", change: { old: { state: "absent" }, new: { state: "present", path: "assets/a.dat", kind: "file", body: BIN } } },
+    { status: "untracked", ...over },
+  );
+const conflictedBinary = (over: Partial<ViewerSubject> = {}): ViewerSubject =>
+  changeOf({ state: "conflict", conflict: "Both sides modified this file.", body: BIN }, over);
+
+it.each([
+  ["an untracked binary file", untrackedBinary],
+  ["a conflicted binary file", conflictedBinary],
+])("says %s cannot be displayed, in place of a binary change's note, and offers Download and open in a remote window", (_name, subject) => {
+  const { files } = shell();
+  show(subject(), { remoteFiles: files });
+  expect(standIn().textContent).toContain("This file cannot be displayed");
+  expect(dialog().textContent).not.toContain("No diff for a binary file");
+  expect(standInButtons().map((b) => b.textContent)).toEqual(["Download and open"]);
+});
+
+it.each([
+  ["an untracked binary file", untrackedBinary],
+  ["a conflicted binary file", conflictedBinary],
+])("offers %s Open in default application under it locally, which opens the live file", async (_name, subject) => {
+  const request = vi.fn(async () => ({ type: "ack", id: null }));
+  show(subject(), { isLocal: true, request: request as never });
+  expect(dialog().textContent).not.toContain("No diff for a binary file");
+  expect(standInButtons().map((b) => b.textContent)).toEqual(["Open in default application"]);
+  act(() => standInButton("Open in default application")!.click());
+  await settle();
+  expect(request).toHaveBeenCalledExactlyOnceWith({ type: "open_project_path", project: "p", path: "assets/a.dat" });
+});
+
+it.each([
+  ["an untracked binary file", untrackedBinary],
+  ["a conflicted binary file", conflictedBinary],
+])("offers %s no button under its stand-in where the change is not of a live file", (_name, subject) => {
+  const { files } = shell();
+  for (const options of [{ remoteFiles: files }, { isLocal: true }]) {
+    show(subject({ host: undefined }), options);
+    expect(standIn().textContent).toContain("This file cannot be displayed");
+    expect(standInButtons()).toEqual([]);
+  }
+});
+
+// A rename across the project's boundary shows the side inside the project alone. The new side is the change's file,
+// which the header opens elsewhere, so its stand-in does too; the old side is not.
+const boundaryRename = (hidden: "old" | "new", over: Partial<ViewerSubject> = {}): ViewerSubject => {
+  const inside = { state: "present", path: "assets/a.dat", kind: "file", body: BIN } as const;
+  const outside = { state: "out_of_scope", repositoryPath: "lib/a.dat" } as const;
+  return changeOf({ state: "change", change: hidden === "old" ? { old: outside, new: inside } : { old: inside, new: outside } }, over);
+};
+
+it("offers the new side of a rename from outside the project that the viewer cannot show the actions of its live file", async () => {
+  const { files } = shell();
+  show(boundaryRename("old"), { remoteFiles: files });
+  expect(standIn().textContent).toContain("This file cannot be displayed");
+  expect(standInButtons().map((b) => b.textContent)).toEqual(["Download and open"]);
+
+  const request = vi.fn(async () => ({ type: "ack", id: null }));
+  show(boundaryRename("old"), { isLocal: true, request: request as never });
+  expect(standInButtons().map((b) => b.textContent)).toEqual(["Open in default application"]);
+  act(() => standInButton("Open in default application")!.click());
+  await settle();
+  expect(request).toHaveBeenCalledExactlyOnceWith({ type: "open_project_path", project: "p", path: "assets/a.dat" });
+});
+
+it("offers the old side of a rename to outside the project, which is not the change's file, no action", () => {
+  const { files } = shell();
+  for (const options of [{ remoteFiles: files }, { isLocal: true }]) {
+    show(boundaryRename("new"), options);
+    expect(standIn().textContent).toContain("This file cannot be displayed");
+    expect(standInButtons()).toEqual([]);
+  }
+});
+
+it("offers the new side of a boundary rename no action where the change is not of a live file", () => {
+  show(boundaryRename("old", { host: undefined }), { isLocal: true });
+  expect(standIn().textContent).toContain("This file cannot be displayed");
+  expect(standInButtons()).toEqual([]);
+});
+
 // ---- The header of a file only a path link names
 
 it("sends File manager as reveal_path_link and Default application as open_path_link for it, and Default application is left out for a file the system could launch", () => {

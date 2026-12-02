@@ -172,8 +172,9 @@ The budget is per document:
 **The document always wraps** and offers no wrap control (see "Wrapping long lines" in `docs/product/file-viewer.md`).
 
 **Where the document is offered.** A Markdown file opened for itself, and a whole Markdown file body the Git mode shows
-— an untracked file, one added with no patch, or a change with no lines to draw whose content was read (see "What it
-shows" in `docs/product/project-pane-git-change-viewer.md`). A diff and the file behind a path in conflict keep the
+— an untracked file, one added with no patch, the version inside the project of a rename across the project's
+boundary, or a change with no lines to draw whose content was read (see "What it shows" in
+`docs/product/project-pane-git-change-viewer.md`). A diff and the file behind a path in conflict keep the
 source view alone and show no document-or-source control; the conflict's markers are what it is looked at for. So does a
 Markdown file past the budget for highlighting (see "What it shows" in `docs/product/file-viewer.md`): it is shown as
 plain source, with no control either. Where the document cannot be drawn at all, the source is shown with a failure
