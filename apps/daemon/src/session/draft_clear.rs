@@ -263,11 +263,9 @@ impl LiveSession {
             let (composer, whole, _) = self.read_box();
             // The box holds nothing but the message Octoboard wrote last, with nothing typed
             // since.
-            let only_the_message = composer.as_deref().is_some_and(|text| {
-                !text.is_empty()
-                    && !draft.typed_since_message()
-                    && self.holds_only_the_message(text, draft.message_text())
-            });
+            let only_the_message = composer
+                .as_deref()
+                .is_some_and(|text| self.holds_only_the_message_written_last(text, &draft));
             // Or the very text of that message after keys typed since: a cancel the user typed
             // in the terminal is such a key, and what the agent then put back is the message, not
             // a draft. Told by its text alone, never by a placeholder a paste of the user's own

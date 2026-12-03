@@ -51,7 +51,12 @@ reading of what the composer holds — the checks for a draft, the stash, the cl
 input box afterwards" in `docs/product/interrupting-turns.md`) — reads it off the same screen. A message Octoboard has
 just written into an empty composer can still be drawn there for a moment before the agent takes it, so before the
 next message is checked for a draft, Octoboard waits up to 500 ms after that write for the composer to read empty; only
-text still there after that counts as a draft. Octoboard therefore does not stash a message of its own.
+text still there after that counts as a draft. The agent can also draw that message only after the composer has read
+empty: where the next message's write then finds the composer showing nothing but that message, with nothing typed
+since, the write is not refused at once but waits, within the same 500 ms after the earlier write, for the composer to read
+empty again, and then goes in. A composer that still shows the message when those 500 ms are over refuses the write
+as any composer showing text does, and the message stays queued to be tried again. Octoboard therefore does not stash
+a message of its own.
 
 During a native stash and restoration, the user's continued typing is temporarily retained and replayed in order after
 the draft's restoration is confirmed, released as described below if confirmation times out, or discarded if the message

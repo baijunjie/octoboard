@@ -970,21 +970,22 @@ impl LiveSession {
             } => (true, unsent, read_before),
             _ => (false, false, None),
         };
-        if self.checks_composer
-            && !past_grace
-            && !as_it_stands
-            && (self.stash_shown() || {
-                let (composer, _) = self.composer_for_draft(&mut draft);
-                draft.holds() || composer.as_deref() != Some("")
-            })
-        {
-            return Err(PartialWrite {
-                written: 0,
-                error: io::Error::new(
-                    io::ErrorKind::WouldBlock,
+        if self.checks_composer && !past_grace && !as_it_stands {
+            // A stash on show refuses the write whatever the box holds, so the box is not read then.
+            let shown = (!self.stash_shown()).then(|| self.composer_for_draft(&mut draft).0);
+            if draft.holds()
+                || shown
+                    .as_ref()
+                    .is_none_or(|box_text| box_text.as_deref() != Some(""))
+            {
+                let message_shown = shown.flatten().is_some_and(|text| {
+                    !draft.holds() && self.holds_only_the_message_written_last(&text, &draft)
+                });
+                return Err(swap::refused_over_box(
                     "the session's composer is not known to be empty",
-                ),
-            });
+                    message_shown,
+                ));
+            }
         }
         if self.checks_composer && past_grace && !as_it_stands {
             if let Some(refusal) = self.past_grace_refusal(&draft) {
@@ -998,7 +999,10 @@ impl LiveSession {
                     return Err(swap::blocked(refusal.reason));
                 }
                 if !refusal.unclearable || !self.unclearable_wait_over(prompt) {
-                    return Err(swap::blocked(refusal.reason));
+                    return Err(swap::refused_over_box(
+                        refusal.reason,
+                        refusal.message_shown,
+                    ));
                 }
                 if needs_empty_box {
                     tracing::warn!(session = %self.id, "a command was refused: the input box holds text that could not be cleared");
@@ -1050,13 +1054,12 @@ impl LiveSession {
                 emptied = read_before;
             } else {
                 let text = composer.filter(|text| !text.is_empty());
-                let typed = draft.typed_since_message();
                 let kind = match text.as_deref() {
                     // The message left unsent with what was typed after it.
-                    Some(_) if unsent && typed => draft_clear::Held::MessageAndDraft,
-                    Some(text)
-                        if !typed && self.holds_only_the_message(text, draft.message_text()) =>
-                    {
+                    Some(_) if unsent && draft.typed_since_message() => {
+                        draft_clear::Held::MessageAndDraft
+                    }
+                    Some(text) if self.holds_only_the_message_written_last(text, &draft) => {
                         draft_clear::Held::Message
                     }
                     _ => draft_clear::Held::Draft,
@@ -1140,6 +1143,14 @@ impl LiveSession {
             || crate::adapter::provider(self.agent)
                 .screen()
                 .collapsed_paste(text.trim())
+    }
+
+    /// Whether an input box that shows `text`, which is not empty, holds nothing but the message
+    /// Octoboard wrote last ([`Self::holds_only_the_message`]), with nothing typed since it went in.
+    fn holds_only_the_message_written_last(&self, text: &str, draft: &Draft) -> bool {
+        !text.is_empty()
+            && !draft.typed_since_message()
+            && self.holds_only_the_message(text, draft.message_text())
     }
 
     /// The launch queued its first task as the session's first message

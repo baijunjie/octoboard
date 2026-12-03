@@ -84,6 +84,10 @@ pub(super) struct PastGraceRefusal {
     /// the message's keys. The user is told once the wait has lasted
     /// [`super::draft_clear::UNCLEARABLE_DRAFT_WAIT`] (`LiveSession::waits_on_input_due`).
     pub(super) waits_on_user: bool,
+    /// Whether the box showed only the message Octoboard wrote last, with nothing typed since
+    /// and no key unconfirmed (`LiveSession::holds_only_the_message_written_last`), which the agent
+    /// may yet take.
+    pub(super) message_shown: bool,
 }
 
 impl PastGraceRefusal {
@@ -93,6 +97,7 @@ impl PastGraceRefusal {
             reason,
             unclearable: false,
             waits_on_user: false,
+            message_shown: false,
         }
     }
 }
@@ -286,6 +291,7 @@ impl LiveSession {
                          in it",
                 unclearable,
                 waits_on_user: !unclearable,
+                message_shown: false,
             });
         }
         if draft.text_may_be_undrawn(now) {
@@ -293,11 +299,15 @@ impl LiveSession {
                 "keys just typed into the session may not be drawn in its input box yet",
             ));
         }
-        if composer.as_ref().is_some_and(|text| !text.is_empty()) {
+        if let Some(text) = composer.as_deref().filter(|text| !text.is_empty()) {
             self.end_torn_run();
-            return Some(PastGraceRefusal::holding(
-                "the session's input box holds text, which a message is never written with",
-            ));
+            return Some(PastGraceRefusal {
+                message_shown: !draft.holds()
+                    && self.holds_only_the_message_written_last(text, draft),
+                ..PastGraceRefusal::holding(
+                    "the session's input box holds text, which a message is never written with",
+                )
+            });
         }
         if composer.is_none() || whole.is_some() {
             self.end_torn_run();
@@ -316,6 +326,7 @@ impl LiveSession {
                          while text typed into it is not known to have left it",
                 unclearable: true,
                 waits_on_user: false,
+                message_shown: false,
             });
         }
         // The run is kept when the wait is over, until a message is written
