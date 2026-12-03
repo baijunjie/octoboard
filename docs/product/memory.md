@@ -59,13 +59,7 @@ Each switch outranks the user's own setting for that agent's memory. It is part 
 written into the agent's or the user's configuration, and the memory files an agent wrote before are neither read, moved
 nor deleted. While Octoboard's memory is off, each agent's own memory is left as the agent and the user set it.
 
-An agent whose own memory no launch can turn off keeps it beside Octoboard's, as the agent and the user set it. The
-memory setting's description says which is which: under the sentence about Octoboard's memory, it names the agents whose
-own memory those sessions turn off and the agents whose own memory those sessions leave as it is set and cannot turn off,
-from the fact the daemon serves with each provider's information (`ProviderInfo.native_memory`); an agent with no memory
-of its own is not named, nor is an agent the user has not added (the added agents are named in the order Settings lists
-them, every served one while the daemon has not settled the list), and with a daemon that serves no such fact, no agent
-is named.
+An agent whose own memory no launch can turn off keeps it beside Octoboard's, as the agent and the user set it.
 
 ## Console memory
 
@@ -264,9 +258,11 @@ whatever the memory setting says:
 
 - **Let sessions share the app's memory**, the switch of "Turning the memory on and off" above. Off, its description
   says what turning it on will do; on, what is happening now: sessions launched from then on read and save Octoboard's
-  memory, which every agent shares. Each on a line of its own under that sentence, one names the agents whose own memory
-  those sessions turn off, the other the agents whose own memory they leave as it is set (see "The agents' own memory"
-  above); a line with no agent to name is left out. It saves as Settings' other switches do
+  memory, which every agent shares. Where an added agent supports turning off its own memory per session, a line explains
+  that these sessions turn it off where supported. Where an added agent has memory that cannot be turned off per session,
+  another line explains that its own settings apply (see "The agents' own memory" above). Each line appears once when
+  applicable. Until the daemon has settled the added list, the description considers all agents the daemon serves.
+  Only agents with a known memory capability contribute a line. The switch saves as Settings' other switches do
   (see "How switches save" in `docs/product/settings.md`).
 - **Memory of removed projects**, whose description says that a removed project's memory is kept and that adding a
   project at the same folder picks it up again. Its control is the number of folders whose memory is left behind, while

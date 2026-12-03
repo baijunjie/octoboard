@@ -28,7 +28,7 @@ import Screenshot from "../../../../components/Screenshot.astro";
 
 ## 为什么这样设计
 
-- <strong>智能体支持时，共享记忆会接管其记忆。</strong>启动 Claude Code、Codex、Grok Build 和 Qwen Code 会话时，{productName} 会关闭该会话的原生记忆。GitHub Copilot CLI 沿用自身设置。Antigravity CLI、OpenCode 和 Pi 没有自带的记忆。
+- <strong>开启共享记忆后，新会话会在智能体支持时关闭其自带记忆。</strong>如果自带记忆无法按会话关闭，就依照智能体自身的设置运行。
 - <strong>没人会覆盖自己没见过的修改。</strong>修改某个条目的保存，如果在读取之后条目已被别人保存过，就会被拒绝，不会丢失任何内容：会话或你的表单会拿到当前的条目，合并后再保存。
 - <strong>项目的记忆属于文件夹，而不是项目本身。</strong>同一台电脑上同一位置的所有项目共享它；移除项目会保留它的记忆，除非你在移除确认里勾选了<strong>同时删除此项目的记忆</strong>，所以在同一文件夹重新添加项目，就能再次找到它。
 

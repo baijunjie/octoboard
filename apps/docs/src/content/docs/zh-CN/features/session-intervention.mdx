@@ -13,7 +13,7 @@ import Screenshot from "../../../../components/Screenshot.astro";
 
 ## 功能说明
 
-- <strong>状态来自智能体自己的报告。</strong>{productName} 根据 Claude Code、Codex、Grok Build、Antigravity CLI、GitHub Copilot CLI、OpenCode、Qwen Code 和 Pi 的钩子与事件，判断轮次何时开始、何时等待输入、何时结束。有些情形智能体什么也不报告，{productName} 就读它的终端，比如 Codex 需要你时显示的标题。
+- <strong>状态来自智能体自己的报告。</strong>{productName} 根据会话中智能体的钩子与事件，判断轮次何时开始、何时等待输入、何时结束。有些情形智能体什么也不报告，{productName} 就读它的终端，比如 Codex 需要你时显示的标题。
 - <strong>颜色表示会话对你有什么要求。</strong>橙色表示它需要你（<strong>等你回应</strong>、<strong>已休眠</strong>）；绿色表示它停在提示符处，可以和它对话（<strong>已暂停</strong>、<strong>已完成</strong>、<strong>等待指示</strong>、<strong>子会话工作中</strong>、<strong>后台工作中</strong>）；蓝色表示它正忙（<strong>工作中</strong>）；灰色表示现在无法和它对话（<strong>启动中</strong>、<strong>账户切换中</strong>、<strong>正在重连</strong>、<strong>已中断</strong>）。<strong>状态未知</strong>是虚线空心圆，表示一个本窗口不认识的状态。
 - <strong>等待中的会话容易找到。</strong>它那一行会显示一只举起的手；它所在的项目折叠起来时也会显示，它所属控制台在左侧栏上的头像也会显示。会话开始等待时，{productName} 还会弹出一次系统通知，除非你关闭了<strong>会话等你回应时通知</strong>。
 - <strong>介入就是输入。</strong>会话的终端是实时的：按键直接发给智能体，和普通终端一样。你在提问的地方回答权限提示或问题，也可以通过给运行中的会话发一条消息来调整它的要求，无论这个会话是你启动的还是控制台会话启动的。

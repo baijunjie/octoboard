@@ -10,8 +10,9 @@ import { OrphanedMemoryDialog } from "./OrphanedMemoryDialog";
 import { SettingRow } from "./SettingRow";
 import { useOrphanedMemory } from "./useOrphanedMemory";
 
-/** Two rows: whether Octoboard's memory is on, its description naming the agents that keep a memory of their own
- * (`NativeMemoryNote`), shown only where the daemon sends the setting (`DaemonSwitchSetting`), and the memory removed projects left behind, with how many folders hold
+/** Two rows: whether Octoboard's memory is on, with a description of how it affects the agents’ own memory
+ * (`NativeMemoryNote`), shown only where the daemon sends the setting (`DaemonSwitchSetting`), and the memory removed
+ * projects left behind, with how many folders hold
  * some and a Manage button that lists them in a dialog. That row is there whatever the switch says, since turning memory
  * off deletes nothing; with nothing left behind its button is unavailable, saying so. Where the places could not be
  * listed, a mark before the button says why and offers to try again, and the button is unavailable for that reason. */

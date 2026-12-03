@@ -1360,7 +1360,7 @@ export const settingsScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Memory, off and nothing left behind",
-    description: "The section after Agent accounts: two rows with no group heading, one divider between them and none above the first or under the last. The switch, \"Let sessions share the app's memory\", is off, as it is by default, its description starting with \"Once this is on\": sessions launched afterwards read and save the app's memory, which every agent shares. On a line of its own under that sentence, \"These sessions turn off the memory built into\" names the two added agents, Claude Code and Codex, each as a reference; no line about memory left as it is set, since no added agent keeps one no launch can turn off. Under the row, \"Memory of removed projects\" says a removed project's memory is kept and adding a project at the same folder picks it up again; with nothing left behind no folder count is shown and its Manage button is faded, its tooltip saying \"No memory left behind\". Switch it on to read the other description.",
+    description: "The section after Agent accounts: two rows with no group heading, one divider between them and none above the first or under the last. The switch, \"Let sessions share the app's memory\", is off, as it is by default, its description starting with \"Once this is on\": sessions launched afterwards read and save the app's memory, which every agent shares. A line of its own under that sentence explains that these sessions turn off the agent’s built-in memory where supported. Under the row, \"Memory of removed projects\" says a removed project's memory is kept and adding a project at the same folder picks it up again; with nothing left behind no folder count is shown and its Manage button is faded, its tooltip saying \"No memory left behind\". Switch it on to read the other description.",
     state: browserState,
     steps: [
       (ui) => ui.press(ui.t("rail.settings")),
@@ -1372,7 +1372,7 @@ export const settingsScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Memory, on, with memory left behind",
-    description: "The switch is on. The first row identifies the agents whose own memory is turned off for new sessions and GitHub Copilot CLI, whose memory setting still applies. The second row, \"Memory of removed projects\", shows \"4 folders\" in muted text before its Manage button, which is available; the two rows are parted by one divider. The row is the same with the switch off. Manage opens the list (Memory of removed projects dialog).",
+    description: "The switch is on. The first row explains how new sessions handle built-in memory. They turn it off where supported. Where it cannot be turned off for a session, it follows the agent’s settings. The second row, \"Memory of removed projects\", shows \"4 folders\" in muted text before its Manage button, which is available; the two rows are parted by one divider. The row is the same with the switch off. Manage opens the list (Memory of removed projects dialog).",
     state: memoryOnState,
     memory: { entries: leftBehind },
     steps: [
