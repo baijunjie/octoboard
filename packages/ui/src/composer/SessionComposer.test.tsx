@@ -7,7 +7,7 @@ import { queuedMessage, sessionOf, snapshotState } from "../fixtures/builders";
 import type { ClientRequestBody, Event, QueuedMessage, Session } from "../protocol";
 import { applyDaemonEvent, type Daemon } from "../store";
 import { acknowledgeAllAlerts } from "../test/alertQueue";
-import { click, type } from "../test/dom";
+import { click, pickerNamed, type } from "../test/dom";
 import { MAC_HOST, WINDOWS_HOST } from "../test/hosts";
 import { mountHost } from "../test/mountHost";
 import { testDaemon } from "../test/testDaemon";
@@ -24,6 +24,12 @@ import { format } from "../i18n/catalog";
 import { setLanguage, t } from "../i18n/language";
 
 const MAC = { kind: "browser" as const, host: MAC_HOST };
+const modeButton = () => pickerNamed("When to send");
+const modeButtonName = () => (modeButton().getAttribute("aria-labelledby") ?? "").split(/\s+/)
+  .map((id) => document.getElementById(id)?.textContent ?? "").join(" ");
+const modeItems = () => [...document.body.querySelectorAll<HTMLElement>('[role="menuitemradio"]')];
+const pickMode = (name: string) => click(modeItems().find((item) => item.textContent === name));
+const modeChoices = () => modeItems().map((item) => [item.textContent, item.getAttribute("aria-checked")]);
 
 function sessionWith(extra: Partial<Session> = {}): Session {
   return sessionOf("s", "c", "p", "Work", "idle", extra);
@@ -184,11 +190,11 @@ describe("SessionComposer sending", () => {
     expect(errorAlerts.getSnapshot()[0]?.title).toBe("Could not send the message");
   });
 
-  it("sets the session's default mode from its selector", async () => {
-    const { sent, container } = setUp();
-    await act(async () => container.querySelector<HTMLElement>('[data-slot="select-trigger"]')!.click());
-    const option = [...document.body.querySelectorAll<HTMLElement>('[role="option"]')].find((item) => item.textContent?.startsWith("Manual"))!;
-    await act(async () => option.click());
+  it("marks the current mode in the menu and sets the session's default from the picked mode", async () => {
+    const { sent } = setUp();
+    await click(modeButton());
+    expect(modeChoices()).toEqual([["Send now", "true"], ["When idle", "false"], ["Manual", "false"]]);
+    await pickMode("Manual");
     expect(sent).toEqual([{ type: "set_session_send_mode", session: "s", mode: "manual" }]);
   });
 });
@@ -291,8 +297,13 @@ describe("SessionComposer state", () => {
   });
 
   it("leaves the mode to the daemon where the session's is one this client does not know", async () => {
-    const { sent, field, button, container } = setUp({ session: sessionWith({ send_mode: "at_noon" as never }) });
-    expect(container.querySelector('[data-slot="select-trigger"]')!.textContent).toContain("When to send");
+    const { sent, field, button } = setUp({ session: sessionWith({ send_mode: "at_noon" as never }) });
+    const trigger = modeButton();
+    expect(trigger.textContent).toBe("When to send");
+    expect(modeButtonName()).toBe("When to send");
+    await click(trigger);
+    expect(modeChoices()).toEqual([["Send now", "false"], ["When idle", "false"], ["Manual", "false"]]);
+    press(modeItems()[0]!, { key: "Escape" });
     type(field(), "hello");
     await click(button("Send"));
     expect(sent).toEqual([{ type: "create_queued_message", session: "s", text: "hello" }]);
@@ -310,8 +321,9 @@ describe("SessionComposer state", () => {
 describe("SessionComposer queue", () => {
   const queued = queuedMessage({ id: "m1", text: "draft text", mode: "manual", files: ["/home/u/a.txt"] });
 
-  it("shows no list of the queued messages, which the queue line over the conversation lists", () => {
-    const { container } = setUp({ queue: [queuedMessage({ id: "m1", text: "first" }), queuedMessage({ id: "m2", text: "second", mode: "manual" })] });
+  it("shows a secondary queue count button without listing the queued messages", () => {
+    const { button, container } = setUp({ queue: [queuedMessage({ id: "m1", text: "first" }), queuedMessage({ id: "m2", text: "second", mode: "manual" })] });
+    expect(button("2 messages queued")?.classList.contains("button--secondary")).toBe(true);
     expect(container.querySelector("[data-queued]")).toBeNull();
     expect(container.textContent).not.toContain("first");
   });
@@ -387,27 +399,27 @@ describe("SessionComposer sending by mode", () => {
     expect(sent).toEqual([{ type: "create_queued_message", session: "s", text: "do it", mode }]);
   });
 
-  it("puts the mode selector at the end of the bottom row, right before the send button, leaving Attach alone at the start", () => {
-    const { container, button } = setUp();
-    const select = container.querySelector<HTMLElement>('[data-slot="select-trigger"]')!;
+  it("puts the mode menu button right before the send button, leaving Attach alone at the start", () => {
+    const { button } = setUp();
+    const mode = modeButton();
     const attach = button("Attach files")!;
     const send = button("Send")!;
     const after = (a: Node, b: Node) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(after(attach, select)).toBe(true);
-    expect(after(select, send)).toBe(true);
-    // The trailing group holds the selector and the send button, and not the Attach button.
+    expect(after(attach, mode)).toBe(true);
+    expect(after(mode, send)).toBe(true);
+    // The trailing group holds the mode and send buttons, and not the Attach button.
     const group = send.parentElement!;
-    expect(group.contains(select)).toBe(true);
+    expect(group.contains(mode)).toBe(true);
     expect(group.contains(attach)).toBe(false);
-    expect(select.className).toContain("bg-transparent");
+    expect(attach.classList.contains("button--tertiary")).toBe(true);
+    expect(mode.classList.contains("button--tertiary")).toBe(true);
   });
 
-  it("shows the session's default mode in its selector", () => {
-    const { container, rerender } = setUp({ session: sessionWith({ send_mode: "manual" }) });
-    const trigger = () => container.querySelector<HTMLElement>('[data-slot="select-trigger"]')!.textContent;
-    expect(trigger()).toContain("Manual");
+  it("shows the session's default mode on its menu button", () => {
+    const { rerender } = setUp({ session: sessionWith({ send_mode: "manual" }) });
+    expect(modeButtonName()).toBe("Manual When to send");
     rerender(sessionWith({ send_mode: "when_idle" }));
-    expect(trigger()).toContain("When idle");
+    expect(modeButtonName()).toBe("When idle When to send");
   });
 
   it("sends once where the shortcut is pressed again while the message is still out", async () => {
@@ -494,46 +506,42 @@ describe("SessionComposer sending by mode", () => {
 });
 
 describe("SessionComposer mode while editing a queued message", () => {
-  const trigger = (container: HTMLElement) => container.querySelector<HTMLElement>('[data-slot="select-trigger"]')!;
-  const openList = (container: HTMLElement) => act(async () => trigger(container).click());
-  const optionNames = () => [...document.body.querySelectorAll<HTMLElement>('[role="option"]')].map((item) => item.textContent ?? "");
-  const pick = (name: string) => click([...document.body.querySelectorAll<HTMLElement>('[role="option"]')].find((item) => item.textContent?.startsWith(name)));
   const modes = (sent: ClientRequestBody[]) => sent.filter((body) => body.type === "set_queued_message_mode" || body.type === "set_session_send_mode");
   const queuedIn = (daemon: Daemon) => daemon.store.getState().messageQueues!.get("s")![0]!;
 
   it("offers only When idle and Manual while a message is edited, though the session's default is Send now", async () => {
-    const { container, daemon } = setUp({ session: sessionWith({ send_mode: "now" }), queue: [queuedMessage({ id: "m1", text: "q", mode: "manual" })] });
-    expect(trigger(container).textContent).toContain("Send now");
+    const { daemon } = setUp({ session: sessionWith({ send_mode: "now" }), queue: [queuedMessage({ id: "m1", text: "q", mode: "manual" })] });
+    expect(modeButtonName()).toBe("Send now When to send");
     startEdit(daemon, queuedIn(daemon));
-    await openList(container);
-    expect(optionNames().map((name) => name.split(/\s/)[0])).toEqual(["When", "Manual"]);
+    await click(modeButton());
+    expect(modeChoices()).toEqual([["When idle", "false"], ["Manual", "true"]]);
   });
 
   it.each([
     ["when_idle", "When idle"],
     ["manual", "Manual"],
   ] as const)("shows the edited message's own mode, %s, rather than the session's default", (mode, name) => {
-    const { container, daemon } = setUp({ session: sessionWith({ send_mode: "now" }), queue: [queuedMessage({ id: "m1", text: "q", mode })] });
+    const { daemon } = setUp({ session: sessionWith({ send_mode: "now" }), queue: [queuedMessage({ id: "m1", text: "q", mode })] });
     startEdit(daemon, queuedIn(daemon));
-    expect(trigger(container).textContent).toContain(name);
+    expect(modeButtonName()).toBe(`${name} When to send`);
   });
 
   it("goes back to the session's default mode once the edit ends", () => {
-    const { container, daemon, button } = setUp({ session: sessionWith({ send_mode: "now" }), queue: [queuedMessage({ id: "m1", text: "q", mode: "manual" })] });
+    const { daemon, button } = setUp({ session: sessionWith({ send_mode: "now" }), queue: [queuedMessage({ id: "m1", text: "q", mode: "manual" })] });
     startEdit(daemon, queuedIn(daemon));
-    expect(trigger(container).textContent).not.toContain("Send now");
+    expect(modeButtonName()).toBe("Manual When to send");
     act(() => button("Cancel")!.click());
-    expect(trigger(container).textContent).toContain("Send now");
+    expect(modeButtonName()).toBe("Send now When to send");
   });
 
   it("sends nothing and leaves the session's default alone when a mode is picked, applying it on Save", async () => {
-    const { sent, container, daemon, button, field } = setUp({ queue: [queuedMessage({ id: "m1", text: "q", mode: "manual" })] });
+    const { sent, daemon, button, field } = setUp({ queue: [queuedMessage({ id: "m1", text: "q", mode: "manual" })] });
     startEdit(daemon, queuedIn(daemon));
     sent.length = 0;
-    await openList(container);
-    await pick("When idle");
+    await click(modeButton());
+    await pickMode("When idle");
     expect(sent).toEqual([]);
-    expect(trigger(container).textContent).toContain("When idle");
+    expect(modeButtonName()).toBe("When idle When to send");
     type(field(), "q changed");
     await click(button("Save"));
     expect(sent).toEqual([
@@ -543,20 +551,20 @@ describe("SessionComposer mode while editing a queued message", () => {
   });
 
   it("applies the picked mode on Cancel as well", async () => {
-    const { sent, container, daemon, button } = setUp({ queue: [queuedMessage({ id: "m1", text: "q", mode: "manual" })] });
+    const { sent, daemon, button } = setUp({ queue: [queuedMessage({ id: "m1", text: "q", mode: "manual" })] });
     startEdit(daemon, queuedIn(daemon));
     sent.length = 0;
-    await openList(container);
-    await pick("When idle");
+    await click(modeButton());
+    await pickMode("When idle");
     await click(button("Cancel"));
     expect(modes(sent)).toEqual([{ type: "set_queued_message_mode", session: "s", message: "m1", mode: "when_idle" }]);
   });
 
   it("leaves a when-idle message as Manual once the edit ends where Manual was picked during it", async () => {
-    const { sent, container, daemon, button } = setUp({ queue: [queuedMessage({ id: "m1", text: "q", mode: "when_idle" })] });
+    const { sent, daemon, button } = setUp({ queue: [queuedMessage({ id: "m1", text: "q", mode: "when_idle" })] });
     startEdit(daemon, queuedIn(daemon));
-    await openList(container);
-    await pick("Manual");
+    await click(modeButton());
+    await pickMode("Manual");
     sent.length = 0;
     await click(button("Cancel"));
     expect(modes(sent)).toEqual([]);

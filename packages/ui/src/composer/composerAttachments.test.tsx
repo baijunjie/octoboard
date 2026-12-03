@@ -11,7 +11,7 @@ import { MAX_PASTED_IMAGE_BYTES } from "../terminal/pastedImage";
 import type { FileDragEvent, PlatformAdapter } from "../platform";
 import type { ClientRequestBody } from "../protocol";
 import type { Daemon } from "../store";
-import { click } from "../test/dom";
+import { click, pickerNamed } from "../test/dom";
 import { MAC_HOST } from "../test/hosts";
 import { mountHost } from "../test/mountHost";
 import { encodeBase64, fileRangeReply, sampleBytes } from "../test/fileRange";
@@ -459,21 +459,21 @@ describe("SessionComposer attachments", () => {
       element.dispatchEvent(new KeyboardEvent("keyup", { key: name, bubbles: true, cancelable: true }));
     });
 
-    it("sits in the one row of Attach, after it and before the mode selector and the send button, which keep their size", () => {
+    it("sits in the one row of Attach, after it and before the mode and send buttons, which keep their size", () => {
       const { daemon, container } = setUp();
       act(() => setComposerDraft(daemon.store, "s", { text: "x", attachments: three }));
       const row = attachButton(container).parentElement!;
-      const select = container.querySelector<HTMLElement>('[data-slot="select-trigger"]')!;
+      const mode = pickerNamed(t("composer.mode.label"));
       const send = [...container.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === "Send")!;
       for (const tag of tags(container)) expect(row.contains(tag)).toBe(true);
-      expect(row.contains(select)).toBe(true);
+      expect(row.contains(mode)).toBe(true);
       expect(row.contains(send)).toBe(true);
       const follows = (a: Node, b: Node) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
       expect(follows(attachButton(container), tags(container)[0]!)).toBe(true);
-      expect(follows(tags(container).at(-1)!, select)).toBe(true);
-      // The trailing group holds the selector and the send button and never shrinks.
+      expect(follows(tags(container).at(-1)!, mode)).toBe(true);
+      // The trailing group holds the mode and send buttons and never shrinks.
       const group = send.parentElement!;
-      expect(group.contains(select)).toBe(true);
+      expect(group.contains(mode)).toBe(true);
       expect(group.className.split(" ")).toContain("shrink-0");
     });
 

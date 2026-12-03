@@ -12,6 +12,7 @@ import { consoleOf, projectOf, queuedMessage, sessionOf, snapshotState } from ".
 import { isolate } from "./i18n/isolate";
 import type { ClientRequestBody, QueuedMessage } from "./protocol";
 import { fakeTimersKeepingFrames } from "./test/clock";
+import { pickerNamed } from "./test/dom";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 // Each test mounts the whole App, which a machine under load can take longer than the default 5s for.
@@ -67,12 +68,12 @@ it("puts the queue entry under the message field and before the send mode while 
   const shown = composer()!;
   const trigger = composerQueueButton();
   const field = shown.querySelector("textarea");
-  const mode = byLabel("When to send", shown);
+  const mode = pickerNamed("When to send");
   expect(trigger?.textContent).toBe("2 messages queued");
   expect(field).not.toBeNull();
-  expect(mode).not.toBeNull();
+  expect(shown.contains(mode)).toBe(true);
   expect(field!.compareDocumentPosition(trigger!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(trigger!.compareDocumentPosition(mode!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(trigger!.compareDocumentPosition(mode) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(terminal()!.compareDocumentPosition(shown) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(queueLine()).toBeNull();
 });

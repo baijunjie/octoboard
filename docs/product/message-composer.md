@@ -43,12 +43,12 @@ it moves onto a line of its own above the toolbar.
   below).
 - **The queue button**, present when the session has queued messages, opens the list for managing them (see "The queue
   line" in `docs/product/composer-queue.md`).
-- **When to send**, a selector of the session's default send mode, drawn as a ghost button (no fill at rest) right
-  before the send button: **Send now**, **When idle** or **Manual** (see "Send modes" in
-  `docs/product/composer-queue.md`). It shows the mode the daemon holds for the session, and choosing another changes
-  that default for every client; a failure raises an error alert saying when messages are sent could not be changed. A
-  mode this build does not know shows as none chosen, and a message sent meanwhile takes the daemon's default. While a
-  queued message is being edited it shows and sets that message's mode instead (see "Editing a queued message" below).
+- **When to send**, the gray button before the send button, displays the session's default send mode. It opens a menu
+  with **Send now**, **When idle** and **Manual**, with the current choice marked (see "Send modes" in
+  `docs/product/composer-queue.md`). Choosing another mode changes the default for every client. A failure raises an
+  error alert saying when messages are sent could not be changed. A mode this build does not know leaves all entries
+  unselected, and a message sent meanwhile takes the daemon's default. While a queued message is being edited the
+  button shows and sets that message's mode instead (see "Editing a queued message" below).
 - **The send button**, labelled for what it does: **Send** for Send now, **Add to queue** for When idle and Manual, and
   for Send now while the session waits for the user (see "Sending a message" below), and **Save** while a queued
   message is being edited, with **Cancel** before it. Its tooltip names the button and the key that sends, and, while

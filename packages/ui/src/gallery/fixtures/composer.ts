@@ -45,7 +45,7 @@ export const composerScenarios: Scenario[] = [
     ...base,
     id: "composer-empty",
     title: "Message composer, nothing queued",
-    description: "With the message composer switched on in Settings, an idle session's conversation view has the composer below it: an empty editor with its placeholder, and under it one toolbar row: the paperclip that attaches files alone at the left, the When to send selector (a plain text button, no field frame) on Send now at the right and Send, disabled while there is nothing to send, after it. Hover Send for its Enter key cap (⌘ Enter or Ctrl Enter once the send key is changed in Settings). The editor's top edge is a handle: hover it for the resize cursor and the accent line lying over the composer's border, drag it to change the editor's height, or double-click it to restore the default. The conversation view above still takes typing.",
+    description: "With the message composer switched on in Settings, an idle session's conversation view has the composer below it. Under the empty editor, the paperclip at the left and the When to send button at the right have matching gray fills. When to send displays Send now and opens the mode menu. Send follows it and is disabled while there is nothing to send. Hover Send for its Enter key cap (⌘ Enter or Ctrl Enter once the send key is changed in Settings). The editor's top edge is a handle: hover it for the resize cursor and the accent line lying over the composer's border, drag it to change the editor's height, or double-click it to restore the default. The conversation view above still takes typing.",
     state: stateWith([]),
     steps: [openIdle],
   },

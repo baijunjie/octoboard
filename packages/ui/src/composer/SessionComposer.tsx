@@ -1,11 +1,10 @@
-import { File, Image, Paperclip } from "lucide-react";
-import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ChevronDown, File, Image, Paperclip } from "lucide-react";
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
 import { skillMentionOf, takesMessageImages, takesSlashCommands } from "../agents/providers";
 import { useFocusLeavingWhenDisabled } from "../components/dialog/dialogHooks";
 import { useHandoffAfterRemoval } from "../components/focus/HandoffOnUnmount";
 import { handFocusOff } from "../components/focus/handFocusOff";
-import { OptionSelect, type Option } from "../components/form/OptionSelect";
 import { ResizeSeparator } from "../components/panel/ResizeSeparator";
 import { HeadedTooltip } from "../components/hint/HeadedTooltip";
 import { FadedScroller } from "../components/scroll/scrollFade";
@@ -17,7 +16,7 @@ import { useT } from "../i18n/react";
 import { interactionIsTouch } from "../input/lastInput";
 import { usePlatform } from "../platform/react";
 import { useAnnouncedOnRise } from "../terminal/useAnnouncedOnRise";
-import { Button, liveAnnouncerProps, Spinner, Tag, TagGroup, TagList, TagRemoveButton, TextArea, TextField, Tooltip } from "../primitives";
+import { Button, Label, liveAnnouncerProps, Menu, MenuChoices, MenuItem, MenuItemCheck, MenuList, MenuPopover, Spinner, Tag, TagGroup, TagList, TagRemoveButton, TextArea, TextField, Tooltip } from "../primitives";
 import type { QueuedMode, SendMode, Session } from "../protocol";
 import { hasNoProcess } from "../sessions/sessionStatus";
 import { BindingKbd } from "../shortcuts/ShortcutKbd";
@@ -54,7 +53,7 @@ import { SEND_MODES, sendModeOf, useMessageQueue, useQueueOffered } from "./mess
 import { useComposerMention } from "./useComposerMention";
 import { useStackedAttachments } from "./useStackedAttachments";
 
-// A queued message waits idle or manual; it is never sent at once, so the edit-time select leaves out Now.
+// A queued message waits for the agent to be idle or for manual sending, so the editing menu omits Send now.
 const EDITED_MODE_OPTIONS: readonly QueuedMode[] = ["when_idle", "manual"];
 
 /**
@@ -101,6 +100,8 @@ export function SessionComposer({ session, onViewFile, exposed = true }: {
   const slashCommands = takesSlashCommands(providers, session.agent);
   const editing = draft.editing;
   const [sending, setSending] = useState(false);
+  const [modeMenuOpen, setModeMenuOpen] = useState(false);
+  const modeValueId = useId();
   const rootRef = useRef<HTMLElement>(null);
   const fieldRef = useRef<HTMLTextAreaElement>(null);
   const attachRef = useRef<HTMLButtonElement>(null);
@@ -209,7 +210,10 @@ export function SessionComposer({ session, onViewFile, exposed = true }: {
     fieldRef.current?.setSelectionRange(caret, caret);
   }, [draft.text]);
 
-  const modeOptions: Option<SendMode>[] = SEND_MODES.map((value) => ({ value, label: t(`composer.mode.${value}`) }));
+  const selectedMode = editing ? editedModeOf(editing) : mode;
+  const modeChoices: readonly SendMode[] = editing ? EDITED_MODE_OPTIONS : SEND_MODES;
+  const modeLabel = t("composer.mode.label");
+  const modeValue = selectedMode === undefined ? modeLabel : t(`composer.mode.${selectedMode}`);
   // A mode this client does not know is the daemon's to apply: the message goes with none, and its button says Send.
   const queues = sendMode === "when_idle" || sendMode === "manual";
   const sendLabel = editing ? t("composer.save") : t(queues ? "composer.queue" : "composer.send");
@@ -217,8 +221,14 @@ export function SessionComposer({ session, onViewFile, exposed = true }: {
   const sendDisabled = !canSendDraft(draft) && !tooManyImages;
   // Sent, saved or emptied, the button disables while it may hold focus, which goes to the text area.
   useFocusLeavingWhenDisabled(sendRef, sendDisabled, fieldRef, () => rootRef.current);
-  const changeMode = (value: SendMode | null) => {
-    if (value !== null && value !== mode) void setSendMode(context, sessionId, value);
+  const changeMode = (id: string) => {
+    const value = modeChoices.find((choice) => choice === id);
+    if (value === undefined || value === selectedMode) return;
+    if (editing) {
+      if (value !== "now") chooseEditedMode(store, sessionId, value);
+    } else {
+      void setSendMode(context, sessionId, value);
+    }
   };
   const removeAttachments = (ids: string[]) => {
     // The last tag going takes the group with it, and focus with the group: it goes to the text area.
@@ -313,8 +323,7 @@ export function SessionComposer({ session, onViewFile, exposed = true }: {
           </TextField>
         </div>
         <div ref={toolbarRef} className="flex flex-wrap items-center gap-2">
-          {/* The attachment button uses the user-approved tint of the adjacent send-mode selector. */}
-          <Button ref={attachRef} size="sm" variant="ghost" iconOnly className="sidebar-fills" label={t("composer.attach")} tooltip={t("composer.attach")} onPress={() => pickerRef.current?.click()}>
+          <Button ref={attachRef} size="sm" variant="tertiary" iconOnly label={t("composer.attach")} tooltip={t("composer.attach")} onPress={() => pickerRef.current?.click()}>
             <Paperclip className="size-4" />
           </Button>
           <input ref={pickerRef} type="file" multiple hidden tabIndex={-1} aria-hidden onChange={(event) => pick(event.target.files)} />
@@ -365,23 +374,28 @@ export function SessionComposer({ session, onViewFile, exposed = true }: {
               </div>
             )}
             <div className="flex shrink-0 items-center gap-2">
-              {editing ? (
-                // Like the queue row's menu, it records the mode the edited message waits in once the edit ends.
-                <OptionSelect<QueuedMode>
-                  ghost
-                  label={t("composer.mode.label")}
-                  options={EDITED_MODE_OPTIONS.map((value) => ({ value, label: t(`composer.mode.${value}`) }))}
-                  value={editedModeOf(editing)}
-                  onChange={(value) => {
-                    if (value !== null) chooseEditedMode(store, sessionId, value);
-                  }}
-                />
-              ) : mode === undefined ? (
-                // A mode this client does not know shows as none chosen.
-                <OptionSelect<SendMode> ghost label={t("composer.mode.label")} placeholder={t("composer.mode.label")} options={modeOptions} value={null} onChange={changeMode} />
-              ) : (
-                <OptionSelect<SendMode> ghost label={t("composer.mode.label")} options={modeOptions} value={mode} onChange={changeMode} />
-              )}
+              {/* The current mode is a text button in the toolbar. ActionMenu sizes its trigger for an icon. */}
+              <Menu open={modeMenuOpen} onOpenChange={setModeMenuOpen}>
+                <Button
+                  size="sm"
+                  variant="tertiary"
+                  labelledBy={selectedMode === undefined ? modeValueId : `${modeValueId} ${modeValueId}-purpose`}
+                >
+                  <span id={modeValueId}>{modeValue}</span>
+                  {selectedMode !== undefined && <span id={`${modeValueId}-purpose`} className="sr-only">{modeLabel}</span>}
+                  <ChevronDown className="text-app-muted" />
+                </Button>
+                <MenuPopover className="min-w-40">
+                  <MenuList onAction={changeMode}>
+                    <MenuChoices selected={selectedMode === undefined ? [] : [selectedMode]}>
+                      {modeChoices.map((value) => {
+                        const label = t(`composer.mode.${value}`);
+                        return <MenuItem key={value} id={value} textValue={label}><Label>{label}</Label><MenuItemCheck /></MenuItem>;
+                      })}
+                    </MenuChoices>
+                  </MenuList>
+                </MenuPopover>
+              </Menu>
               {editing && (
                 <Button
                   ref={cancelRef}
