@@ -146,15 +146,21 @@ function diffCss(theme: "light" | "dark"): string {
        paint over the control. So the control is held to \`--whole-file-width\`, that next column ends
        that far short of the end of the visible bar, and the label fades within that column.
        \`[data-code]\` is made a size container so \`cqi\` is that visible width (it has a definite
-       width in both layouts), and the track is \`max(0px, calc(…))\` rather than the natural
-       \`minmax(0, calc(…))\`, which WebKit — the app's own engine — resolves to 0. The column is
-       measured from the gutter's physical left, as the library pins the gutter there; the code frame
-       is \`dir="ltr"\`, so the control is at the right.
+       width wherever it is a box), and the track is \`max(0px, calc(…))\` rather than the natural
+       \`minmax(0, calc(…))\`, which WebKit — the app's own engine — resolves to 0. A wrapped split
+       diff is the exception: the library lays both sides out in one grid and makes each side's
+       \`[data-code]\` \`display: contents\`, which cannot be a container, so \`cqi\` would fall back to
+       the viewport and the bar's label would widen the frame into a sideways scroll. There the grid
+       is the container and the deletions side half of it. The column is measured from the gutter's
+       physical left, as the library pins the gutter there; the code frame is \`dir="ltr"\`, so the
+       control is at the right.
        The additions side of a split diff shows no label and is left alone. */
-    [data-separator] { --whole-file-width: 9em; --diffs-fg-number: ${separator.text}; }
+    [data-separator] { --whole-file-width: 9em; --side-width: 100cqi; --diffs-fg-number: ${separator.text}; }
     [data-code] { container-type: inline-size; }
+    [data-diff-type="split"][data-overflow="wrap"] { container-type: inline-size; }
+    [data-diff-type="split"][data-overflow="wrap"] [data-separator] { --side-width: 50cqi; }
     [data-code]:not([data-additions]) [data-gutter] [data-separator-wrapper] {
-      grid-template-columns: 100% max(0px, calc(100cqi - 100% - var(--whole-file-width)));
+      grid-template-columns: 100% max(0px, calc(var(--side-width) - 100% - var(--whole-file-width)));
     }
     [data-gutter] [data-separator-content] { min-width: 0; }
     /* The native label retains the count the library supplied; its visible sibling is rendered
