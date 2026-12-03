@@ -246,5 +246,7 @@
   "nativeProjectSessionsFeatureTitle": "Mỗi dự án giữ thiết lập riêng.",
   "nativeProjectSessionsFeatureDescription": "Làm việc trong các phiên CLI gốc riêng biệt, mỗi phiên tải hướng dẫn, kỹ năng, hook và cấu hình MCP của dự án tương ứng.",
   "sessionInterventionFeatureTitle": "Xem phiên nào cần bạn để trực tiếp tham gia.",
-  "sessionInterventionFeatureDescription": "Xem phiên nào đang làm việc hoặc chờ bạn, rồi mở phiên dự án để trực tiếp trả lời câu hỏi hoặc điều chỉnh hướng dẫn."
+  "sessionInterventionFeatureDescription": "Xem phiên nào đang làm việc hoặc chờ bạn, rồi mở phiên dự án để trực tiếp trả lời câu hỏi hoặc điều chỉnh hướng dẫn.",
+  "messageComposerFeatureTitle": "Trình soạn tin nhắn",
+  "messageComposerFeatureDescription": "Chỉnh sửa chỉ dẫn nhiều dòng bên dưới terminal, đính kèm tệp và chọn thời điểm gửi."
 }

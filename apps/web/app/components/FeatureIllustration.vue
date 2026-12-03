@@ -28,6 +28,7 @@ const artwork: Record<Feature, string | null> = {
   usageMonitor: null,
   sharedMemory: null,
   sessionIntervention: null,
+  messageComposer: null,
   scheduledTasks: null,
   processMonitoring: null,
   reviewChanges: null,

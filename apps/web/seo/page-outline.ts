@@ -11,7 +11,7 @@ export const featureGroups = [
     "freshSession", "agentHandoff", "openAgentApp", "sharedMemory",
   ] },
   { id: "feature-collaboration", key: "featureCollaborationTitle", icon: "tree-structure", features: [
-    "crossProjectWork", "nativeProjectSessions", "sessionIntervention", "scheduledTasks", "processMonitoring", "keepAwake", "reviewChanges",
+    "crossProjectWork", "nativeProjectSessions", "sessionIntervention", "messageComposer", "scheduledTasks", "processMonitoring", "keepAwake", "reviewChanges",
   ] },
 ] as const;
 

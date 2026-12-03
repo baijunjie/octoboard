@@ -246,5 +246,7 @@
   "nativeProjectSessionsFeatureTitle": "Cada proyecto conserva su configuración.",
   "nativeProjectSessionsFeatureDescription": "Trabaja en sesiones nativas de CLI independientes que cargan las instrucciones, habilidades, hooks y configuración MCP de cada proyecto.",
   "sessionInterventionFeatureTitle": "Ve qué sesiones te necesitan e intervén directamente.",
-  "sessionInterventionFeatureDescription": "Ve cuáles trabajan o esperan y abre la sesión del proyecto para responder una pregunta o ajustar instrucciones."
+  "sessionInterventionFeatureDescription": "Ve cuáles trabajan o esperan y abre la sesión del proyecto para responder una pregunta o ajustar instrucciones.",
+  "messageComposerFeatureTitle": "Editor de mensajes",
+  "messageComposerFeatureDescription": "Edita instrucciones de varias líneas debajo del terminal, adjunta archivos y elige cuándo enviarlas."
 }

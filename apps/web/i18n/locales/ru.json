@@ -246,5 +246,7 @@
   "nativeProjectSessionsFeatureTitle": "У каждого проекта свои настройки.",
   "nativeProjectSessionsFeatureDescription": "Работайте в отдельных нативных сеансах CLI, которые загружают инструкции, навыки, хуки и настройки MCP каждого проекта.",
   "sessionInterventionFeatureTitle": "Узнайте, какой сеанс ждёт вас, и подключитесь.",
-  "sessionInterventionFeatureDescription": "Посмотрите, какие сеансы работают или ожидают, и откройте нужный сеанс проекта, чтобы ответить на вопрос или уточнить инструкции."
+  "sessionInterventionFeatureDescription": "Посмотрите, какие сеансы работают или ожидают, и откройте нужный сеанс проекта, чтобы ответить на вопрос или уточнить инструкции.",
+  "messageComposerFeatureTitle": "Редактор сообщений",
+  "messageComposerFeatureDescription": "Редактируйте многострочные инструкции под терминалом, прикрепляйте файлы и выбирайте время отправки."
 }

@@ -246,5 +246,7 @@
   "nativeProjectSessionsFeatureTitle": "لكل مشروع إعداداته الخاصة.",
   "nativeProjectSessionsFeatureDescription": "اعمل في جلسات منفصلة لواجهات سطر الأوامر الأصلية تحمّل تعليمات كل مشروع ومهاراته وخطافاته وإعدادات MCP الخاصة به.",
   "sessionInterventionFeatureTitle": "اعرف أي الجلسات تحتاجك وتدخّل مباشرة.",
-  "sessionInterventionFeatureDescription": "اعرف الجلسات التي تعمل أو تنتظر، ثم افتح جلسة المشروع للإجابة عن سؤال أو تعديل التعليمات مباشرة."
+  "sessionInterventionFeatureDescription": "اعرف الجلسات التي تعمل أو تنتظر، ثم افتح جلسة المشروع للإجابة عن سؤال أو تعديل التعليمات مباشرة.",
+  "messageComposerFeatureTitle": "محرر الرسائل",
+  "messageComposerFeatureDescription": "حرّر تعليمات من عدة أسطر أسفل الطرفية، وأرفق الملفات واختر وقت الإرسال."
 }

@@ -246,5 +246,7 @@
   "nativeProjectSessionsFeatureTitle": "แต่ละโปรเจกต์ใช้การตั้งค่าของตัวเอง",
   "nativeProjectSessionsFeatureDescription": "ทำงานในเซสชัน CLI ดั้งเดิมที่แยกจากกัน โดยโหลดคำสั่ง ทักษะ ฮุก และการตั้งค่า MCP ของแต่ละโปรเจกต์",
   "sessionInterventionFeatureTitle": "เห็นว่าเซสชันไหนต้องการคุณแล้วเข้าไปช่วยได้เลย",
-  "sessionInterventionFeatureDescription": "ดูว่าเซสชันใดกำลังทำงานหรือรอ แล้วเปิดเซสชันของโปรเจกต์เพื่อตอบคำถามหรือปรับคำสั่งโดยตรง"
+  "sessionInterventionFeatureDescription": "ดูว่าเซสชันใดกำลังทำงานหรือรอ แล้วเปิดเซสชันของโปรเจกต์เพื่อตอบคำถามหรือปรับคำสั่งโดยตรง",
+  "messageComposerFeatureTitle": "ช่องเขียนข้อความ",
+  "messageComposerFeatureDescription": "แก้ไขคำสั่งหลายบรรทัดใต้เทอร์มินัล แนบไฟล์ และเลือกเวลาส่งได้"
 }

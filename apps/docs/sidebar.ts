@@ -189,6 +189,7 @@ export const sidebar: NonNullable<StarlightUserConfig["sidebar"]> = [
           "features/cross-project-work",
           "features/native-project-sessions",
           "features/session-intervention",
+          "features/message-composer",
           "features/scheduled-tasks",
           "features/process-monitoring",
           "features/keep-awake",

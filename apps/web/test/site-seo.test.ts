@@ -64,7 +64,7 @@ test("the feature wall groups keep distinct capabilities in reading order", () =
   assert.deepEqual(featureGroups.map(({ features }) => features), [
     ["managedAccounts", "accountContinuity", "quotaScheduling", "usageMonitor", "startUsageWindows", "sharedConfiguration"],
     ["freshSession", "agentHandoff", "openAgentApp", "sharedMemory"],
-    ["crossProjectWork", "nativeProjectSessions", "sessionIntervention", "scheduledTasks", "processMonitoring", "keepAwake", "reviewChanges"],
+    ["crossProjectWork", "nativeProjectSessions", "sessionIntervention", "messageComposer", "scheduledTasks", "processMonitoring", "keepAwake", "reviewChanges"],
   ]);
 });
 

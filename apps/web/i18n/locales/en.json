@@ -246,5 +246,7 @@
   "nativeProjectSessionsFeatureTitle": "Each project keeps its own setup.",
   "nativeProjectSessionsFeatureDescription": "Work in separate native CLI sessions that load each project’s instructions, skills, hooks and MCP configuration.",
   "sessionInterventionFeatureTitle": "See which sessions need you. Step in directly.",
-  "sessionInterventionFeatureDescription": "See which sessions are working or waiting, then open the project session to answer a question or adjust instructions directly."
+  "sessionInterventionFeatureDescription": "See which sessions are working or waiting, then open the project session to answer a question or adjust instructions directly.",
+  "messageComposerFeatureTitle": "Message composer",
+  "messageComposerFeatureDescription": "Edit multiline instructions below the terminal, attach files, and choose when to send."
 }

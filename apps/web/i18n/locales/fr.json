@@ -246,5 +246,7 @@
   "nativeProjectSessionsFeatureTitle": "Chaque projet garde sa configuration.",
   "nativeProjectSessionsFeatureDescription": "Travaillez dans des sessions CLI natives distinctes qui chargent les instructions, compétences, hooks et paramètres MCP de chaque projet.",
   "sessionInterventionFeatureTitle": "Repérez les sessions qui ont besoin de vous et intervenez.",
-  "sessionInterventionFeatureDescription": "Voyez quelles sessions travaillent ou attendent, puis ouvrez la session du projet pour répondre à une question ou modifier les instructions."
+  "sessionInterventionFeatureDescription": "Voyez quelles sessions travaillent ou attendent, puis ouvrez la session du projet pour répondre à une question ou modifier les instructions.",
+  "messageComposerFeatureTitle": "Éditeur de message",
+  "messageComposerFeatureDescription": "Sous le terminal, modifiez vos consignes sur plusieurs lignes, joignez des fichiers et choisissez le moment de l’envoi."
 }

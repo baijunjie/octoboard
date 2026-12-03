@@ -1,0 +1,44 @@
+---
+title: "Message composer"
+description: "Draft and revise multiline instructions in a separate editor below the agent’s terminal, attach files, and choose when to send each message."
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import Screenshot from "../../../components/Screenshot.astro";
+
+The <strong>Message composer</strong> adds a separate editor below the agent’s terminal user interface (TUI). You can write instructions across several lines, revise earlier text, and attach a screenshot or file.
+
+<Screenshot id="message-composer" alt="The empty message composer with a paperclip, the “Send now” selector and the send button." />
+
+## What it does
+
+Use <strong>When to send</strong> to choose one of three default send modes for the session. The choice also applies to new messages from other clients connected to the same daemon.
+
+| Mode | When the message goes out |
+| --- | --- |
+| <strong>Send now</strong> | Press <strong>Send</strong> to deliver it immediately. If the agent is waiting for your answer, the button changes to <strong>Add to queue</strong>. Press it to send the message once you have answered in the terminal and the agent is idle. |
+| <strong>When idle</strong> | Press <strong>Add to queue</strong>. Each time the agent is idle, it receives the next message waiting in this mode. |
+| <strong>Manual</strong> | Press <strong>Add to queue</strong>. The message stays there until you choose <strong>Send now</strong> in the queue. |
+
+<strong>Limits.</strong> The composer appears for unarchived sessions when it is enabled in this client and the connected daemon supports message queues.
+
+## Why it works this way
+
+Suppose you are halfway through an instruction when another session sends a message to this one. If both use the same terminal input, the incoming message can get mixed up with your unfinished text. The composer keeps your draft outside the terminal. The other message can arrive while you keep editing, and you send your instruction as a whole when it is ready.
+
+This window keeps a separate draft for each session, so you can switch sessions and return to what you were writing. Reloading the window clears it. Once you add a message to the queue, the daemon keeps it for the session. You can manage it from another connected client, and automatic delivery continues after you close the window.
+
+## How to use it
+
+<Steps>
+
+1. In <strong>Settings › General › Conversation</strong>, turn on <strong>Message composer</strong>. It is off by default. Open a session to see the editor below the conversation.
+2. Write your instruction. By default, Shift+Enter starts a new line and Enter sends. To use Enter for a new line, change the <strong>Send key</strong> in the same settings.
+3. Choose <strong>Attach files</strong>, or paste or drop a file into the editor. To reference another session, type <code dir="ltr">@</code> at the start of the message or after whitespace and choose its title. In a project session you can also choose a file or folder to insert its path.
+4. Choose the send mode and press <strong>Send</strong> or <strong>Add to queue</strong>. Once there are queued messages, select the count beside the send controls to review them. You can edit, reorder, withdraw or send a queued message immediately.
+
+</Steps>
+
+## Next
+
+- [Session status and intervention](../session-intervention/): see which sessions need you and respond to questions and permission prompts in the terminal.

@@ -246,5 +246,7 @@
   "nativeProjectSessionsFeatureTitle": "Her proje kendi ayarlarını kullanır.",
   "nativeProjectSessionsFeatureDescription": "Her projenin yönergelerini, becerilerini, kancalarını ve MCP yapılandırmasını yükleyen ayrı yerel CLI oturumlarında çalışın.",
   "sessionInterventionFeatureTitle": "Sizi bekleyen oturumu görün ve doğrudan katılın.",
-  "sessionInterventionFeatureDescription": "Hangi oturumların çalıştığını veya beklediğini görün, ardından soruyu yanıtlamak ya da talimatları ayarlamak için proje oturumunu açın."
+  "sessionInterventionFeatureDescription": "Hangi oturumların çalıştığını veya beklediğini görün, ardından soruyu yanıtlamak ya da talimatları ayarlamak için proje oturumunu açın.",
+  "messageComposerFeatureTitle": "Mesaj düzenleyici",
+  "messageComposerFeatureDescription": "Terminalin altında çok satırlı talimatları düzenleyin, dosya ekleyin ve ne zaman göndereceğinizi seçin."
 }

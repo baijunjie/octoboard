@@ -246,5 +246,7 @@
   "nativeProjectSessionsFeatureTitle": "プロジェクトごとに自分の設定を使う。",
   "nativeProjectSessionsFeatureDescription": "互いに独立したネイティブ CLI セッションが、それぞれのプロジェクトの指示、スキル、フック、MCP 設定を読み込みます。",
   "sessionInterventionFeatureTitle": "対応が必要なセッションに直接入る。",
-  "sessionInterventionFeatureDescription": "作業中と待機中のセッションを確認し、対象のプロジェクトセッションを開いて質問に答えたり指示を調整したりできます。"
+  "sessionInterventionFeatureDescription": "作業中と待機中のセッションを確認し、対象のプロジェクトセッションを開いて質問に答えたり指示を調整したりできます。",
+  "messageComposerFeatureTitle": "メッセージ作成欄",
+  "messageComposerFeatureDescription": "ターミナルの下で複数行の指示を編集し、ファイルを添付して送信のタイミングを選べます。"
 }

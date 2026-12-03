@@ -8,6 +8,7 @@ export default [
   { id: "keep-to-own-project-setting", scenario: "settings-agent-permissions", width: 1100, height: 800 },
   { id: "session-status-glyphs", scenario: "session-status-glyphs", width: 1100, height: 760, clip: { selector: "[data-region=\"sidebar\"]:visible >> nth=0", padding: 0 } },
   { id: "focus-mode-sessions", scenario: "focus-project", width: 1100, height: 760, clip: { selector: "[data-region=\"sidebar\"]:visible >> nth=0", padding: 0 } },
+  { id: "message-composer", scenario: "composer-empty", width: 1100, height: 640, clip: { selector: "[data-region=composer]", padding: 0 } },
   { id: "scheduled-tasks-page", scenario: "scheduled-tasks-list-plain", width: 1280, height: 800 },
   { id: "scheduled-task-new", scenario: "scheduled-tasks-new-plain", width: 1280, height: 1100 },
   { id: "scheduled-task-runs", scenario: "scheduled-tasks-runs-plain", width: 1280, height: 800 },

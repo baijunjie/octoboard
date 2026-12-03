@@ -246,5 +246,7 @@
   "nativeProjectSessionsFeatureTitle": "每個專案，沿用自己的設定。",
   "nativeProjectSessionsFeatureDescription": "在各自的原生 CLI 工作階段中工作，載入每個專案的指示、技能、掛鉤和 MCP 設定。",
   "sessionInterventionFeatureTitle": "知道哪個工作階段需要你，直接介入。",
-  "sessionInterventionFeatureDescription": "查看各工作階段正在工作還是在等待，直接開啟對應的專案工作階段回答問題或調整指示。"
+  "sessionInterventionFeatureDescription": "查看各工作階段正在工作還是在等待，直接開啟對應的專案工作階段回答問題或調整指示。",
+  "messageComposerFeatureTitle": "訊息編輯框",
+  "messageComposerFeatureDescription": "在終端機下方編輯多行指示、附加檔案，並選擇傳送時機。"
 }

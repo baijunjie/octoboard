@@ -4,6 +4,7 @@ import React, { Suspense, useEffect } from "react";
 import { trackSuspenseFallback } from "../../components/hooks/lazyReadiness";
 import { AgentIcon } from "../../components/icons/AgentIcon";
 import { StatusIcon } from "../../components/status/StatusIcon";
+import { SessionComposer } from "../../composer/SessionComposer";
 import { createFixtureDaemon } from "../../fixtures/fixtureDaemon";
 import { consoleOf, minutesAgo, processTreeOf, projectOf, sessionOf, snapshotState } from "../../fixtures/builders";
 import { scheduledTaskOf } from "../../fixtures/scheduledTaskBuilders";
@@ -110,6 +111,9 @@ export function FeatureView({ feature }: { feature: string }): React.ReactElemen
           <div className="preview-identity"><strong dir="auto">{session.title}</strong><span>{t("session.status.working")}</span></div>
         </li>
       </ul>;
+      break;
+    case "messageComposer":
+      content = <div className="feature-surface overflow-hidden"><SessionComposer session={session} /></div>;
       break;
     case "processMonitoring":
       content = <section className="feature-surface process-view">

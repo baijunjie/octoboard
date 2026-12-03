@@ -246,5 +246,7 @@
   "nativeProjectSessionsFeatureTitle": "Setiap proyek memakai pengaturannya sendiri.",
   "nativeProjectSessionsFeatureDescription": "Bekerja dalam sesi CLI asli yang terpisah dan memuat instruksi, keahlian, hook, dan konfigurasi MCP proyek masing-masing.",
   "sessionInterventionFeatureTitle": "Lihat sesi yang membutuhkan Anda dan tangani langsung.",
-  "sessionInterventionFeatureDescription": "Lihat sesi yang sedang bekerja atau menunggu, lalu buka sesi proyek untuk menjawab pertanyaan atau menyesuaikan instruksi."
+  "sessionInterventionFeatureDescription": "Lihat sesi yang sedang bekerja atau menunggu, lalu buka sesi proyek untuk menjawab pertanyaan atau menyesuaikan instruksi.",
+  "messageComposerFeatureTitle": "Penyusun pesan",
+  "messageComposerFeatureDescription": "Edit instruksi beberapa baris di bawah terminal, lampirkan file, dan pilih waktu pengiriman."
 }

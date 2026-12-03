@@ -59,6 +59,7 @@ The sidebar has four groups, in this order. The Features group holds three subgr
 | Features › Agents and projects | Cross-project coordination | `features/cross-project-work/` |
 | Features › Agents and projects | Native project sessions | `features/native-project-sessions/` |
 | Features › Agents and projects | Session status and intervention | `features/session-intervention/` |
+| Features › Agents and projects | Message composer | `features/message-composer/` |
 | Features › Agents and projects | Scheduled tasks | `features/scheduled-tasks/` |
 | Features › Agents and projects | Process monitoring | `features/process-monitoring/` |
 | Features › Agents and projects | Prevent sleep | `features/keep-awake/` |
@@ -66,8 +67,8 @@ The sidebar has four groups, in this order. The Features group holds three subgr
 
 Group and subgroup labels are translated; each page's entry is its title in the language being read. The Features group
 and its three subgroups carry, in every language, the same words as the website's Features navigation label and the
-titles of its feature wall's three groups (see "Homepage and navigation" in `docs/product/website.md`), and its 17
-pages follow the feature wall's 17 cards in the same order. The website does not link to the Features pages. The pages
+titles of its feature wall's three groups (see "Homepage and navigation" in `docs/product/website.md`), and its 18
+pages follow the feature wall's 18 cards in the same order. The website does not link to the Features pages. The pages
 cover:
 
 - **Introduction**: what Octoboard is, that it runs the user's own coding agents rather than including one, that it
@@ -167,6 +168,10 @@ cover:
   - **Session status and intervention**: telling which sessions are working, waiting or at rest, being called to the
     ones waiting for the user, with the switch that turns the notification of a waiting session off, and typing
     straight into their conversation view.
+  - **Message composer**: editing multiline instructions below the terminal so a message from another session can arrive
+    without mixing with the user's unfinished text. The guide covers enabling the editor, keeping drafts while switching
+    sessions, attaching files and mentioning files or sessions with `@`. It explains the three send modes (immediate,
+    when idle and manual) and how to manage the session's shared queue. A screenshot shows the editor and its send controls.
   - **Scheduled tasks**: what a task holds and the schedules it can run on, the script a task can run first and the
     condition on its result that decides whether the session starts, automatic archiving of the sessions a run starts,
     times being read on the computer that runs the daemon, missed runs being caught up once, the run history and the
@@ -250,7 +255,7 @@ selectors.
 Each page names its own canonical address and has language alternates for all 17 languages plus an `x-default`
 alternate, the English page; the language values are the language tags. The docs publish their own sitemap index,
 `/docs/sitemap-index.xml`, listing every page in every language, including the pages shown in English as not
-translated yet (17 × 27 = 459 addresses), and none of the redirect pages; the website's `robots.txt` names it (see
+translated yet (17 × 28 = 476 addresses), and none of the redirect pages; the website's `robots.txt` names it (see
 "Search indexing and agent-readable copies" in `docs/product/website-search-indexing.md`). The docs have no Markdown
 copies or `llms.txt` of their own; the website's agent-readable files link to their pages.
 

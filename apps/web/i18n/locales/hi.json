@@ -246,5 +246,7 @@
   "nativeProjectSessionsFeatureTitle": "हर प्रोजेक्ट अपना सेटअप रखता है।",
   "nativeProjectSessionsFeatureDescription": "अलग-अलग मूल CLI सेशनों में काम करें जो हर प्रोजेक्ट के निर्देश, स्किल, हुक और MCP कॉन्फ़िगरेशन लोड करते हैं।",
   "sessionInterventionFeatureTitle": "देखें किस सेशन को आपकी ज़रूरत है और सीधे मदद करें।",
-  "sessionInterventionFeatureDescription": "देखें कौन से सेशन काम कर रहे हैं या इंतज़ार में हैं, फिर जवाब देने या निर्देश बदलने के लिए प्रोजेक्ट सेशन खोलें।"
+  "sessionInterventionFeatureDescription": "देखें कौन से सेशन काम कर रहे हैं या इंतज़ार में हैं, फिर जवाब देने या निर्देश बदलने के लिए प्रोजेक्ट सेशन खोलें।",
+  "messageComposerFeatureTitle": "संदेश संपादक",
+  "messageComposerFeatureDescription": "टर्मिनल के नीचे कई पंक्तियों के निर्देश संपादित करें, फ़ाइलें जोड़ें और चुनें कि संदेश कब भेजना है।"
 }

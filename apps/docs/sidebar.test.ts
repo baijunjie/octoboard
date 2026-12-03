@@ -38,6 +38,14 @@ test("the sidebar has a Features group of three subgroups, and no page appears i
   assert.equal(new Set(all).size, all.length, "a page is listed once in the whole sidebar");
 });
 
+test("the message composer has its own guide after session intervention in Agents and projects", () => {
+  const group = subgroups.find(({ label }) => label === "Agents and projects");
+  assert.ok(group);
+  const intervention = group.items.indexOf("features/session-intervention");
+  assert.ok(intervention >= 0);
+  assert.equal(group.items[intervention + 1], "features/message-composer");
+});
+
 test("every page the sidebar lists exists in English", () => {
   for (const slug of topGroups.flatMap(slugsOf)) assert.ok(pageExists("", slug), `${slug} has no English page`);
 });

@@ -246,5 +246,7 @@
   "nativeProjectSessionsFeatureTitle": "Jedes Projekt behält seine eigene Einrichtung.",
   "nativeProjectSessionsFeatureDescription": "Arbeite in getrennten nativen CLI-Sitzungen, die die Anweisungen, Skills, Hooks und MCP-Konfiguration des jeweiligen Projekts laden.",
   "sessionInterventionFeatureTitle": "Sieh, wo du gebraucht wirst, und greif direkt ein.",
-  "sessionInterventionFeatureDescription": "Sieh, welche Sitzungen arbeiten oder warten, und öffne die Projektsitzung, um direkt Fragen zu beantworten oder Anweisungen anzupassen."
+  "sessionInterventionFeatureDescription": "Sieh, welche Sitzungen arbeiten oder warten, und öffne die Projektsitzung, um direkt Fragen zu beantworten oder Anweisungen anzupassen.",
+  "messageComposerFeatureTitle": "Nachrichteneditor",
+  "messageComposerFeatureDescription": "Bearbeite mehrzeilige Anweisungen unter dem Terminal, hänge Dateien an und wähle, wann du sie sendest."
 }
