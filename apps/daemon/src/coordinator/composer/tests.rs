@@ -351,7 +351,8 @@ async fn send_now_hands_a_message_over_at_once() {
     let (state, agent, _dir) = running("composer-send-now", SessionStatus::Working);
     let id = queue(&state, text("now please"), SendMode::Manual).await;
     send(&state, "s", &id).await.unwrap();
-    assert_eq!(sent(&agent), ["SENT now please"]);
+    // Answered once delivery has written or queued it: another drain may be writing it still.
+    until("it is sent", || sent(&agent) == ["SENT now please"]).await;
     until("it leaves the queue", || texts(&state).is_empty()).await;
 }
 
@@ -666,7 +667,7 @@ async fn a_message_refused_once_queued_comes_back_as_manual() {
 /// their order.
 #[tokio::test]
 async fn a_message_held_by_delivery_cannot_be_edited_and_can_be_withdrawn_alone() {
-    let (state, agent, _dir) = running("composer-held", SessionStatus::Idle);
+    let (state, _agent, _dir) = running("composer-held", SessionStatus::Idle);
     let hold = state.hold_outbox("s");
     state.queue_message("s", "before");
     let id = queue(&state, text("held"), SendMode::Manual).await;
@@ -685,12 +686,11 @@ async fn a_message_held_by_delivery_cannot_be_edited_and_can_be_withdrawn_alone(
     withdraw(&state, "s", &id).unwrap();
     assert!(texts(&state).is_empty());
     assert_eq!(state.outbox.len("s"), 2);
+    // What delivery still holds, read while it is held: the withdrawn message would have gone
+    // between the two. Read from the queue, not written by a drain, whose timing this test has
+    // no business with.
+    assert_eq!(state.take_queued("s"), ["before", "after"]);
     drop(hold);
-    // The withdrawn message would have gone between the two.
-    until("the others are sent", || {
-        sent(&agent) == ["SENT before", "SENT after"]
-    })
-    .await;
 }
 
 /// A message already taken by delivery to be written cannot be withdrawn: it is refused as
@@ -1019,7 +1019,11 @@ async fn a_command_message_is_sent_as_a_command_and_takes_no_files() {
     .await;
     assert!(message(&state, &id).command);
     send(&state, "s", &id).await.unwrap();
-    assert_eq!(agent.logged(), ["PASTE /status", "SENT /status"]);
+    // Answered once delivery has written or queued it: another drain may be writing it still.
+    until("the command is sent", || {
+        agent.logged() == ["PASTE /status", "SENT /status"]
+    })
+    .await;
 }
 
 /// The files of a message that was sent are kept until the session is deleted, since the agent
