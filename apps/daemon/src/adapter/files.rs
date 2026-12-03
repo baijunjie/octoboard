@@ -98,9 +98,50 @@ pub(super) fn read_bounded_text(
     crate::hostfs::utf8_text(bytes)
 }
 
+/// The text of a file read within `limit` bytes by whoever owns it: with `project` (canonical),
+/// a file the project keeps, through [`read_bounded_text`]; with none, a file of the agent's own
+/// (its configuration directory, a plugin, the home), through `read_regular_text`.
+pub(super) fn read_text_of_owner(
+    path: &Path,
+    project: Option<&Path>,
+    limit: usize,
+) -> std::io::Result<String> {
+    match project {
+        Some(project) => read_bounded_text(path, project, limit),
+        None => read_regular_text(path, limit),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A file the project keeps is read inside the project, which refuses a link out of it, and the
+    /// agent's own file as the agent reads it, following links; one over the limit is refused by
+    /// both.
+    #[cfg(unix)]
+    #[test]
+    fn a_file_is_read_by_its_owner_and_one_over_the_limit_by_neither() {
+        let scratch = crate::test_support::ScratchDir::new("read-by-owner");
+        let project = canonical_project(&scratch).join("project");
+        std::fs::create_dir_all(&project).unwrap();
+        let outside = canonical_project(&scratch).join("outside.txt");
+        std::fs::write(&outside, "outside").unwrap();
+        let link = project.join("link.txt");
+        std::os::unix::fs::symlink(&outside, &link).unwrap();
+        let plain = project.join("plain.txt");
+        std::fs::write(&plain, "plain").unwrap();
+
+        assert_eq!(
+            read_text_of_owner(&plain, Some(&project), 100).unwrap(),
+            "plain"
+        );
+        assert_eq!(read_text_of_owner(&plain, None, 100).unwrap(), "plain");
+        assert!(read_text_of_owner(&link, Some(&project), 100).is_err());
+        assert_eq!(read_text_of_owner(&link, None, 100).unwrap(), "outside");
+        assert!(read_text_of_owner(&plain, Some(&project), 2).is_err());
+        assert!(read_text_of_owner(&plain, None, 2).is_err());
+    }
 
     /// The configuration directory is often spelt through a link above it (a temporary directory
     /// under `/var` on macOS, a home reached through a mount link), while the project is canonical.

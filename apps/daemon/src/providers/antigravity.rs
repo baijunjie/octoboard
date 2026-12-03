@@ -140,6 +140,7 @@ pub(super) const DESCRIPTOR: ProviderDescriptor = ProviderDescriptor {
         // Its slash commands run from the input box, with a completion that names the one an
         // Enter runs (1.5.14).
         slash_commands: true,
+        skill_mention: None,
         delivery: DeliveryQuirks {
             confirms_by_reported_prompt: false,
             holds_report_for_completion_notice: false,

@@ -46,6 +46,7 @@ use super::remote_access::RemoteAccess;
 use super::scheduled_tasks::{ScheduledTask, ScheduledTaskAsked, ScheduledTaskRun};
 use super::session_branches::SessionBranchItem;
 use super::settings::Settings;
+use super::skills::SessionSkill;
 
 #[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
 #[derive(Debug, Clone, Serialize)]
@@ -547,6 +548,13 @@ pub enum Event {
     ResetCreditUsed {
         id: Option<String>,
         outcome: ResetCreditOutcome,
+    },
+    /// The reply to `list_session_skills`: the skills the session's agent offers, sorted by name,
+    /// each name once.
+    SessionSkillsListed {
+        id: Option<String>,
+        session: String,
+        skills: Vec<SessionSkill>,
     },
     /// The reply to `read_account_mcp_inventory`: what the account's agent reports.
     AccountMcpInventoryRead {

@@ -184,6 +184,11 @@ pub(super) const DESCRIPTOR: ProviderDescriptor = ProviderDescriptor {
         interactions: InteractionKinds::ALL,
         message_images: true,
         slash_commands: true,
+        // Codex invokes a skill named as `$name` anywhere a word starts.
+        skill_mention: Some(super::SkillMention {
+            prefix: "$",
+            anywhere: true,
+        }),
     },
     quota_windows: QuotaWindowNaming {
         kinds: &[QuotaWindowKind::Session, QuotaWindowKind::Weekly],
@@ -316,6 +321,17 @@ mod tests {
                 SETTING_LEFT_OUT,
                 PERMISSIONS_LEFT_OUT
             ]
+        );
+    }
+
+    #[test]
+    fn a_skill_is_named_with_a_dollar_sign_anywhere_a_word_starts() {
+        assert_eq!(
+            AgentId::CODEX.descriptor().capabilities.skill_mention,
+            Some(super::super::SkillMention {
+                prefix: "$",
+                anywhere: true
+            })
         );
     }
 }

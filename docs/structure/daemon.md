@@ -270,7 +270,7 @@ which the Linux release archive ships and the website's `install.sh` installs wi
   its declaration), `errors.rs` the one mapping from a failure to an `error` reply (with `CodedError::require_offered`,
   which refuses an operation a provider does not offer as `provider_unsupported`), `version.rs` the protocol generation
   and the daemon's version the `hello` frame states, `daemon_update.rs` the daemon's own update status
-  (`DaemonUpdateStatus`) and its channel, `host.rs` `HostInfo`, the snapshot's `host` (os, path style, file links,
+  (`DaemonUpdateStatus`) and its channel, `skills.rs` `SessionSkill`, one entry of the `list_session_skills` reply, `host.rs` `HostInfo`, the snapshot's `host` (os, path style, file links,
   whether the host can be held awake, `export_projects`, the capability that `export_configuration` reads `projects`, and how the host names its Trash and settings app, built from
   `platform::HostFacts`, and `application`, whether the daemon is a desktop application's own, which the snapshot fills
   from `AppState::follows_application`), `bindings/` the test that renders the types (and the generation) into
@@ -337,7 +337,7 @@ which the Linux release archive ships and the website's `install.sh` installs wi
   memory, the one place its entry rules and operations live for every caller: the sessions' memory tools, the clients'
   requests of the same names (its `requests` submodule), a project's removal and the configuration import; a write goes
   through the `*_and_announce` functions, which tell every client), `processes`
-  (listing, stopping and keeping the process trees a client sees), `messages` (the user's own `send_message`, with its images, and `send_command`), `composer` (the session composer's queue: the requests that create, update, mode, move, withdraw and send a queued message and set a session's default send mode, and the sending itself, by the daemon once the session is idle or at once by the user, resuming a session that has no process; every message goes through `messaging::delivery` as the user's own, and `composer::after_drain` is what a drain of the session's delivery queue calls back; the queue's state is `state/composer.rs`), `interactions` (`answer_interaction`: the user's answer to a session's published prompt, pressed by `session/interaction/press.rs`), `auto_switch` (moving a session off an
+  (listing, stopping and keeping the process trees a client sees), `messages` (the user's own `send_message`, with its images, and `send_command`), `skills` (`list_session_skills`: the skills a session's agent offers the client's skill picker, listed through `AgentProvider::skills` from the session's working directory, account directory and compatibility sources, on a thread of its own and waited for within a deadline), `composer` (the session composer's queue: the requests that create, update, mode, move, withdraw and send a queued message and set a session's default send mode, and the sending itself, by the daemon once the session is idle or at once by the user, resuming a session that has no process; every message goes through `messaging::delivery` as the user's own, and `composer::after_drain` is what a drain of the session's delivery queue calls back; the queue's state is `state/composer.rs`), `interactions` (`answer_interaction`: the user's answer to a session's published prompt, pressed by `session/interaction/press.rs`), `auto_switch` (moving a session off an
   account whose usage limit stopped a turn; lower layers reach it through `AppState`'s hooks), `validate` for the checks
   of request text fields (`required_prompt` refuses a prompt that is blank once its control and invisible characters
   are stripped, as a launch reads it as none, `session::term::is_blank_once_stripped`; the UI's
@@ -936,7 +936,7 @@ another process, `/proc/<pid>/exe`, on Linux alone; `image_source`, for the
   in `src/accounts/ops.rs` holds it to the provider handing out a `LoginFlow`, and an empty `quota_windows.kinds`,
   which means no plan quota, to it handing out no quota source), the URL scheme of its desktop application
   `native_app_scheme`, whether it ends its running commands' process groups as it exits
-  `ends_command_groups_on_exit`, the delivery quirks, which prompts it publishes and answers `interactions`, `message_images`, `slash_commands`), `quota_windows` (`QuotaWindowNaming`, which windows the provider has and
+  `ends_command_groups_on_exit`, the delivery quirks, which prompts it publishes and answers `interactions`, `message_images`, `slash_commands`, `skill_mention` (`SkillMention`: the prefix with which a message names one of the agent's skills, and whether it may do so mid-message, which a client reads to offer the skills `list_session_skills` returns; none for an agent without any)), `quota_windows` (`QuotaWindowNaming`, which windows the provider has and
   what its own interface calls them), `model_display` (`ModelDisplay`, how its model ids are shown), whether other
   providers can be made compatible with it, its `settings` schema and its error and notice `codes`) and `descriptors()`
   in the registry's order. A `SettingDescriptor` declares one user setting of the provider: a choice (some choices
@@ -1061,14 +1061,18 @@ another process, `/proc/<pid>/exe`, on Linux alone; `image_source`, for the
   (`compatibility_source()`, `CompatibilitySource`, defined in `mod.rs`: the MCP servers, skill directories and prompt
   files it has and the instructions to read the rest of its configuration; `LaunchSpec::compatibility_sources` holds one
   source per compatibility switch that is on, looked up with `LaunchSpec::compatibility_source(agent)` and resolved by
-  `compatibility_sources_of`)), registered by `adapter::provider(agent)` and implemented by `ClaudeProvider`,
+  `compatibility_sources_of`; each skill directory it offers is a `SkillDir`, which says whether the project keeps it), and the skills its
+  agent offers a session, which a client's skill picker lists (`skills()`, empty for a provider that declares no
+  `Capabilities::skill_mention`, called off the async runtime with a `SkillScope`)), registered by `adapter::provider(agent)` and implemented by `ClaudeProvider`,
   `CodexProvider` and `GrokProvider` in `claude/`, `codex/` and `grok/`, followed in registry order by `AntigravityProvider`, `CopilotProvider`, `OpenCodeProvider`, `QwenProvider` and `PiProvider` in
   `antigravity/`, `copilot/`, `opencode/`, `qwen/` and `pi/` (each provider's `hooks.rs` there is its
   `HookInterpreter`, and `records.rs` its `RecordStore`, with `conversation.rs` and `switch_continue.rs` its readings of
   a conversation and of how its last turn ended, `feed.rs` its `FeedReader` for the live conversation feed (Grok's
   companion file is its `updates.jsonl`; its fixtures are `testdata/feed_*.jsonl`), and `screen.rs` its `ScreenReader`, and `interaction.rs` its `InteractionReader` (reading its permission prompts and ask-the-user questions off the screen, matched to the calls its hooks reported, and choosing the keys that answer them; `grok/interaction_tests.rs` are Grok's tests); `claude/stash.rs` is Claude Code's
   stash keybinding gate; `claude/compatibility.rs` and `codex/compatibility.rs` (each with `compatibility.md`, the
-  instruction text) are Claude Code's and Codex's `CompatibilitySource`; `claude/compatibility_consumer.rs` and
+  instruction text) are Claude Code's and Codex's `CompatibilitySource`; `claude/skills.rs` and `codex/skills.rs` are
+  their `skills()` listings (Claude Code's skills, custom commands and enabled plugins' as `/name`, Codex's skill
+  directories as `$name`; built-in commands and Codex's custom prompts are not listed); `claude/compatibility_consumer.rs` and
   `grok/compatibility_consumer.rs` are Claude Code and Grok Build taking a source's servers, skills and prompts into
   their own launch (Claude Code's through the launch's `--mcp-config` and a plugin directory, Grok's by editing its
   per-session copy of `config.toml`; `grok/compatibility_tests.rs` is the latter's tests); `compatibility_offer.rs` is
@@ -1119,8 +1123,13 @@ another process, `/proc/<pid>/exe`, on Linux alone; `image_source`, for the
   (running an agent CLI as an account, also one that leaves what it started running; a directory the agent's variable cannot
   name is the refusal `Unstartable::DirNotExportable`; `RunHome` holds an isolated run's directory, environment,
   cleanup and any lock; `RunHome::make_private_run_dir` creates one removed at drop. Short account queries and quota probes use the same
-  account command builder with the provider’s selected home), `files.rs` the bounded reads
-  of the files an adapter reads, with `project_dirs` (the directories whose project configuration is layered) and
+  account command builder with the provider’s selected home), `skills.rs` what every skills listing shares (`SkillScope`, the
+  working directory, shell environment and compatibility sources a listing is made for, which `coordinator/skills.rs`
+  builds; `read_front_matter`, the tolerant reading of a skill file's front matter; `children`, a directory's entries
+  within a bound; `Budget`, the entries and time one walk may spend; `Listing`, each name once at its first place, sorted;
+  `SKILL_FILE`), `files.rs` the bounded reads
+  of the files an adapter reads (`read_text_of_owner` reads one by who owns it: inside the project, refusing a link out of it, or as the agent
+  reads its own file), with `project_dirs` (the directories whose project configuration is layered) and
   `holds_a_program` (whether a file a package names as its program starts as a Windows program, not as the placeholder
   script an install step that did not run leaves; the Claude Code and OpenCode providers check it before starting that
   program in place of the package's shim),
@@ -1397,7 +1406,8 @@ helpers' doc comments.
 | Check a request's Origin and Host, compare a key, make a key | `src/request_guard.rs` (`headers_allowed`, `key_matches`, `same_secret`, `generate_key`); the daemon's guard is `src/server/access.rs`, and a holder's helper routes use it too |
 | Run an agent's CLI as an account for a short query | `src/adapter/account_cli.rs`: `query` (admits the run, held to `Bounds::agent_query`), `admitted_command_in` asks the provider for a background run home inside the admission. `admitted_command_in_home` uses the same command builder for a home the caller already holds, and always admits the account's own directory; `AdmittedCommand::run`, `run_leaving_descendants` for a CLI that hands its work to an application that must outlive it, and `run_query` only where the account's directory is already held (a sign-in); `failure_detail` words a failure |
 | An account's directory | `adapter::account_dir` (the pinned directory, else the agent's default; `src/adapter/account_cli.rs`) |
-| The variable a launch exports to run an agent's CLI on the session's pinned account | `adapter::pinned_config_dir_export` (`src/adapter/mod.rs`, beside `pinned_config_dir`): the name and value for `LaunchPlan::env`, nothing for the default account; refuses a pinned directory that has gone and one the agent's variable cannot name (`Unstartable::DirNotExportable`); not yet called by a provider |
+| The variable a launch exports to run an agent's CLI on the session's pinned account | `adapter::pinned_config_dir_export` (`src/adapter/mod.rs`, beside `pinned_config_dir`): the name and value for `LaunchPlan::env`, nothing for the default account; refuses a pinned directory that has gone and one the agent's variable cannot name (`Unstartable::DirNotExportable`); not yet called by a provider. For a directory already in hand, `adapter::config_dir_export_of` gives the same name and value and the same refusal (`coordinator/skills.rs` uses it) |
+| List the skills an agent offers a session | `AgentProvider::skills` over a `SkillScope` (`src/adapter/skills.rs`), reading shared parts (front matter, `Listing`, `Budget`, `children`) from there and a file's text through `read_text_of_owner` (`src/adapter/files.rs`); `coordinator::skills::list_session_skills` builds the scope and waits for the scan through `blocking_pass::within_deadline` under `AppState::skill_scans`; whether an agent has skills is `Capabilities::skill_mention` |
 | Read JSON a user wrote for an agent (a settings file, an inline configuration value) | `adapter::user_json` (`src/adapter/user_json.rs`): the provider states what its agent's CLI takes in `Takes` and calls `parse` (or `strict_text`, for the text with what is taken off blanked) rather than writing its own comment stripper; Qwen Code's `settings_file.rs`, OpenCode's `opencode/mod.rs`, Antigravity CLI's `antigravity/home.rs` and GitHub Copilot CLI's `copilot/accounts.rs` read through it |
 | A provider's fact (names, install page, binary, instruction file, tool-name prefix and separator, detection markers, declared capabilities) | its descriptor: `AgentId::descriptor` and `providers::descriptors` (`src/providers/mod.rs`) |
 | Where an agent keeps its files; the variable and value that point its CLI at a configuration directory, and the directory a variable's value stands for; its records directory | the descriptor's `layout` (`AgentLayout`, `src/providers/layout.rs`; each provider's value is its `LAYOUT` in `src/providers/<id>.rs`), read through `config_dir_export`, `config_dir_of_export` and `records` rather than `config_dir_var` and `records_dir` alone |

@@ -44,6 +44,17 @@ The injection is described in `docs/product/per-agent-launch-specifics.md`'s "Ho
 section; measured message-delivery constraints are in `docs/agent-cli-reference.md`'s "Writing into a running session"
 section.
 
+## Settle how a CLI finds and names its own files before writing code that mirrors it
+
+Before writing code that reproduces how an agent CLI finds, names or gates the files it reads (which directories it
+climbs, which field names an entry, which manifest field decides whether something loads), look the rule up in
+`docs/agent-cli-reference.md` and measure in an isolated run whatever it does not settle, for each agent separately.
+Never take it from the file format's description or from another agent that reads the same format: Claude Code and
+Codex both read `SKILL.md`, yet Claude Code (2.1.335) names a skill by its directory and ignores the front matter
+`name` that Codex (0.166) names it by, and Claude Code loads a plugin whatever the `projectPath` of its
+`installed_plugins.json` entry says. All three were first implemented as assumed, the Codex one against a measurement
+already in the reference, and corrected only after review.
+
 ## A reading of an account is done only once it has run against a real account
 
 Applies to any daemon reading that runs an agent's CLI or app server against an account (a quota, an MCP inventory).

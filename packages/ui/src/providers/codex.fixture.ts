@@ -25,6 +25,7 @@ export const served: ProviderInfo = {
     interactions: { permission: true, question: true },
     message_images: true,
     slash_commands: true,
+    skill_mention: { prefix: "$", anywhere: true },
     delivery: { confirms_by_reported_prompt: false, holds_report_for_completion_notice: false, resume_instruction_as_launch_prompt: false },
   },
   quota_windows: { kinds: ["session", "weekly"], session_window: "five_hour", weekly_all_models: false },

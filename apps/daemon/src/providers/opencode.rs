@@ -102,6 +102,7 @@ pub(super) const DESCRIPTOR: ProviderDescriptor = ProviderDescriptor {
         message_images: true,
         // A command pasted with `/` first and submitted runs as the command.
         slash_commands: true,
+        skill_mention: None,
         delivery: DeliveryQuirks {
             // Its plugin reports every prompt submitted at the idle prompt (`turn.started`, with
             // the prompt, 0.1 to 0.6 s after the Enter, measured), and a write can land in a dialog
@@ -252,6 +253,7 @@ mod tests {
                 interactions: InteractionKinds::ALL,
                 message_images: true,
                 slash_commands: true,
+                skill_mention: None,
                 delivery: DeliveryQuirks {
                     confirms_by_reported_prompt: true,
                     holds_report_for_completion_notice: false,

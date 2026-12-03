@@ -134,6 +134,11 @@ pub(super) const DESCRIPTOR: ProviderDescriptor = ProviderDescriptor {
         interactions: InteractionKinds::ALL,
         message_images: true,
         slash_commands: true,
+        // Claude Code runs a skill, or a custom command, typed as `/name` at the start of a message.
+        skill_mention: Some(super::SkillMention {
+            prefix: "/",
+            anywhere: false,
+        }),
     },
     quota_windows: QuotaWindowNaming {
         kinds: &[
@@ -265,5 +270,16 @@ mod tests {
             super::super::ProviderCodeKind::Notice
         );
         assert_eq!(DESCRIPTOR.codes, [WORKSPACE_UNTRUSTED]);
+    }
+
+    #[test]
+    fn a_skill_is_named_with_a_slash_at_the_start_of_the_message() {
+        assert_eq!(
+            AgentId::CLAUDE.descriptor().capabilities.skill_mention,
+            Some(super::super::SkillMention {
+                prefix: "/",
+                anywhere: false
+            })
+        );
     }
 }

@@ -34,6 +34,7 @@ mod requests;
 mod scheduled_tasks;
 mod session_branches;
 mod settings;
+mod skills;
 mod terminal;
 mod version;
 
@@ -68,6 +69,7 @@ pub use requests::*;
 pub use scheduled_tasks::*;
 pub use session_branches::*;
 pub use settings::*;
+pub use skills::*;
 pub use terminal::*;
 pub use version::{DAEMON_VERSION, GENERATION};
 

@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 
 import { DEFAULT_ACCOUNT_ONLY_PROVIDER, FIXTURE_PROVIDERS, NO_QUOTA_PROVIDER, UNPRESENTED_PROVIDER } from "../fixtures/fixtureProviders";
-import { choiceLoginQuestionKeys, hasPlanQuota, offersLoginFlow, offersOwnedAccounts, takesMessageImages, takesSlashCommands } from "./providers";
+import { choiceLoginQuestionKeys, hasPlanQuota, offersLoginFlow, offersOwnedAccounts, skillMentionOf, takesMessageImages, takesSlashCommands } from "./providers";
 
 it("offers owned accounts for a served provider that declares them, and not for one that declares it has the default account only", () => {
   const served = [...FIXTURE_PROVIDERS, DEFAULT_ACCOUNT_ONLY_PROVIDER];
@@ -90,6 +90,15 @@ it("takes slash commands only for a served provider that declares them", () => {
   expect(takesSlashCommands([refusing], first.id)).toBe(false);
   expect(takesSlashCommands([{ ...first, capabilities: older as typeof first.capabilities }], first.id)).toBe(false);
   expect(takesSlashCommands([taking], "not_served")).toBe(false);
+});
+
+it("reads how the provider names a skill from the served capability, none for a missing or null one", () => {
+  const [first] = FIXTURE_PROVIDERS;
+  const served = (skill_mention: unknown) => ({ ...first, capabilities: { ...first.capabilities, skill_mention } as typeof first.capabilities });
+  expect(skillMentionOf([served({ prefix: "$", anywhere: true })], first.id)).toEqual({ prefix: "$", anywhere: true });
+  expect(skillMentionOf([served(null)], first.id)).toBeUndefined();
+  expect(skillMentionOf([served(undefined)], first.id)).toBeUndefined();
+  expect(skillMentionOf([served({ prefix: "/", anywhere: false })], "not_served")).toBeUndefined();
 });
 
 it("words a choice login question from the provider's copy: the question, its send button, and a label and a description where it has one for each option, in the order given", () => {

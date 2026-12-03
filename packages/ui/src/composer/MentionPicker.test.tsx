@@ -3,11 +3,13 @@ import { act } from "react";
 import { flushSync } from "react-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { CodedError } from "../errors/codedError";
 import { consoleOf, projectOf, sessionOf, snapshotState } from "../fixtures/builders";
-import type { BrowseEntry, ClientRequestBody, Event, Session } from "../protocol";
+import type { BrowseEntry, ClientRequestBody, Event, ProviderInfo, Session, SessionSkill, SkillMention } from "../protocol";
 import type { Daemon } from "../store";
 import { fakeTimers } from "../test/clock";
 import { daemonError } from "../test/daemonError";
+import { TEST_AGENT_PROVIDER } from "../test/testProviders";
 import { MAC_HOST } from "../test/hosts";
 import { mountHost } from "../test/mountHost";
 import { testDaemon } from "../test/testDaemon";
@@ -30,15 +32,25 @@ const others = [
   sessionOf("gone", "c1", "p1", "Gone", "archived", { started_at: 99 }),
 ];
 
-function setUp({ session = me, failSearch = false, holdSearch = false, holdSend = false }: { session?: Session; failSearch?: boolean; holdSearch?: boolean; holdSend?: boolean } = {}) {
+const SKILLS: SessionSkill[] = [
+  { name: "build-deploy", description: "Build, then deploy" },
+  { name: "deploy", description: "Ship the current branch" },
+  { name: "review" },
+  { name: "plugin:redeploy", description: "Deploy again" },
+];
+
+function setUp({ session = me, failSearch = false, holdSearch = false, holdSend = false, skills = SKILLS, failSkills = false, holdSkills = false, providers }: { holdSkills?: boolean; providers?: ProviderInfo[]; session?: Session; failSearch?: boolean; holdSearch?: boolean; holdSend?: boolean; skills?: SessionSkill[]; failSkills?: boolean } = {}) {
   const sent: ClientRequestBody[] = [];
   const daemon: Daemon = testDaemon({
-    state: snapshotState({
-      consoles: [consoleOf("c1", "Main"), consoleOf("c2", "Second")],
-      projects: [projectOf("p1", "c1", "app"), projectOf("p9", "c2", "other")],
-      sessions: [me, ...others, ...(session === me ? [] : [session])],
-      messageQueues: {},
-    }),
+    state: {
+      ...snapshotState({
+        consoles: [consoleOf("c1", "Main"), consoleOf("c2", "Second")],
+        projects: [projectOf("p1", "c1", "app"), projectOf("p9", "c2", "other")],
+        sessions: [me, ...others, ...(session === me ? [] : [session])],
+        messageQueues: {},
+      }),
+      ...(providers && { providers }),
+    },
     request: async (body): Promise<Event> => {
       sent.push(body);
       if (body.type === "list_project_dir") {
@@ -48,6 +60,11 @@ function setUp({ session = me, failSearch = false, holdSearch = false, holdSend 
         if (failSearch) throw daemonError("unknown_project", { project: "p1" });
         if (holdSearch) return new Promise<Event>(() => {});
         return { type: "project_file_matches", id: null, project: body.project, query: body.query, paths: body.query === "app" ? ["src/app.ts", "src/apple.ts"] : [], complete: true };
+      }
+      if (body.type === "list_session_skills") {
+        if (holdSkills) return new Promise<Event>(() => {});
+        if (failSkills) throw daemonError("unknown_session", { session: body.session });
+        return { type: "session_skills_listed", id: null, session: body.session, skills: [...skills].sort((a, b) => (a.name < b.name ? -1 : 1)) };
       }
       if (holdSend && body.type === "create_queued_message") return new Promise<Event>(() => {});
       return { type: "ack", id: null };
@@ -446,5 +463,207 @@ describe("the composer's text around an @, as a keyboard edits it", () => {
     await edit(field, "@sr");
     expect(field.value).toBe("@sr");
     expect(composerDraft(daemon.store, "me").text).toBe("@sr");
+  });
+});
+
+describe("the composer's skill picker", () => {
+  // The test agent as the daemon would serve it with each way of naming a skill, not any real agent's declaration.
+  const FIRST: SkillMention = { prefix: "/", anywhere: false };
+  const ANYWHERE: SkillMention = { prefix: "$", anywhere: true };
+  const agentMe = sessionOf("me", "c1", "p1", "Me", "idle", { started_at: 50, agent: TEST_AGENT_PROVIDER.id });
+  const agentProviders = (mention: SkillMention | null): ProviderInfo[] => [{ ...TEST_AGENT_PROVIDER, capabilities: { ...TEST_AGENT_PROVIDER.capabilities, skill_mention: mention } }];
+  const skillSetUp = ({ mention = FIRST, ...rest }: { mention?: SkillMention | null; skills?: SessionSkill[]; failSkills?: boolean; holdSkills?: boolean } = {}) =>
+    setUp({ session: agentMe, providers: agentProviders(mention), ...rest });
+  const skillRequests = (sent: ClientRequestBody[]) => sent.filter((body) => body.type === "list_session_skills");
+
+  it("opens on the agent's prefix at the start of the text with its skills in name order, each with its description", async () => {
+    const { field, sent } = skillSetUp();
+    await typeText(field, "/");
+    expect(groups()).toEqual(["Skills"]);
+    expect(optionTexts()).toEqual(["/build-deployBuild, then deploy", "/deployShip the current branch", "/plugin:redeployDeploy again", "/review"]);
+    expect(skillRequests(sent)).toEqual([{ type: "list_session_skills", session: "me" }]);
+    expect(listbox()!.getAttribute("aria-label")).toBe("Skills");
+    expect(field.getAttribute("aria-controls")).toBe(listbox()!.id);
+    expect(field.getAttribute("aria-activedescendant")).toBe(options()[0].id);
+    // The @ picker's sources are not asked.
+    expect(sent.some((body) => body.type === "list_project_dir")).toBe(false);
+  });
+
+  it("filters by the query, names starting with it before names containing it, and asks the daemon once", async () => {
+    const { field, sent } = skillSetUp();
+    await typeText(field, "/");
+    await typeText(field, "/dep");
+    expect(optionTexts()).toEqual(["/deployShip the current branch", "/build-deployBuild, then deploy", "/plugin:redeployDeploy again"]);
+    await typeText(field, "/DEPLOY");
+    expect(optionTexts()).toHaveLength(3);
+    expect(skillRequests(sent)).toHaveLength(1);
+  });
+
+  it("asks again each time the picker opens", async () => {
+    const { field, sent } = skillSetUp();
+    await typeText(field, "/");
+    await typeText(field, "/ ");
+    expect(listbox()).toBeNull();
+    await typeText(field, "/");
+    expect(skillRequests(sent)).toHaveLength(2);
+  });
+
+  it("does not open for the prefix after other text where it must come first", async () => {
+    const { field, sent } = skillSetUp();
+    await typeText(field, "see /");
+    expect(listbox()).toBeNull();
+    expect(skillRequests(sent)).toHaveLength(0);
+  });
+
+  it("opens for a prefix after whitespace anywhere in the text where the agent allows it", async () => {
+    const { field } = skillSetUp({ mention: ANYWHERE });
+    await typeText(field, "run $dep");
+    expect(optionTexts()[0]).toBe("$deployShip the current branch");
+    await typeText(field, "run/dep");
+    expect(listbox()).toBeNull();
+  });
+
+  it("inserts the picked skill with the prefix and a space, with Enter and Tab alike", async () => {
+    const { field, daemon } = skillSetUp();
+    await typeText(field, "/dep");
+    press(field, { key: "ArrowDown" });
+    expect(options()[1].getAttribute("aria-selected")).toBe("true");
+    press(field, { key: "Enter" });
+    expect(composerDraft(daemon.store, "me").text).toBe("/build-deploy ");
+    expect(listbox()).toBeNull();
+    expect(field.selectionStart).toBe(14);
+    await typeText(field, "/rev");
+    press(field, { key: "Tab" });
+    expect(composerDraft(daemon.store, "me").text).toBe("/review ");
+    expect(listbox()).toBeNull();
+  });
+
+  it("replaces a token that runs past the caret, adding no space where whitespace follows", async () => {
+    const { field, daemon } = skillSetUp({ mention: ANYWHERE });
+    await typeText(field, "use $de and more");
+    act(() => field.setSelectionRange(7, 7));
+    await act(async () => {
+      field.dispatchEvent(new KeyboardEvent("keyup", { bubbles: true, key: "ArrowLeft" }));
+    });
+    expect(listbox()).not.toBeNull();
+    press(field, { key: "Tab" });
+    expect(composerDraft(daemon.store, "me").text).toBe("use $deploy and more");
+  });
+
+  it("picks a row pressed with the pointer, keeping focus in the field", async () => {
+    const { field, daemon } = skillSetUp();
+    await typeText(field, "/rev");
+    const mouseDown = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
+    act(() => {
+      options()[0].dispatchEvent(mouseDown);
+      options()[0].click();
+    });
+    expect(mouseDown.defaultPrevented).toBe(true);
+    expect(composerDraft(daemon.store, "me").text).toBe("/review ");
+    expect(document.activeElement).toBe(field);
+  });
+
+  it("closes with Escape until another prefix is begun, and when the field loses focus", async () => {
+    const { field, daemon } = skillSetUp();
+    await typeText(field, "/re");
+    expect(press(field, { key: "Escape" }).defaultPrevented).toBe(true);
+    expect(listbox()).toBeNull();
+    expect(composerDraft(daemon.store, "me").text).toBe("/re");
+    await typeText(field, "/rev");
+    expect(listbox()).toBeNull();
+    await typeText(field, "/");
+    expect(listbox()).toBeNull();
+    act(() => field.blur());
+    act(() => field.focus());
+    await typeText(field, "/");
+    expect(listbox()).not.toBeNull();
+    act(() => field.blur());
+    expect(listbox()).toBeNull();
+  });
+
+  it("says no skills match", async () => {
+    const { field } = skillSetUp();
+    await typeText(field, "/zzz");
+    expect(options()).toEqual([]);
+    expect(document.body.textContent).toContain("No matching skills");
+  });
+
+  it("says the skills could not be listed", async () => {
+    const { field } = skillSetUp({ failSkills: true });
+    await typeText(field, "/");
+    expect(document.body.textContent).toContain("Could not list skills");
+    await act(async () => {
+      vi.advanceTimersByTime(AFTER_FOCUS_MOVE_DELAY_MS);
+    });
+    expect(listbox()!.parentElement!.querySelector(":scope > [role=alert]")!.textContent).toBe("Could not list skills");
+  });
+
+  it("says the skills are loading while the request is out", async () => {
+    const { field } = skillSetUp({ holdSkills: true });
+    await typeText(field, "/");
+    expect(document.body.textContent).toContain("Loading skills");
+  });
+
+  it("leaves an @ mention to the @ picker, and a session whose agent names no skills to it alone", async () => {
+    const { field } = skillSetUp({ mention: null });
+    await typeText(field, "/");
+    expect(listbox()).toBeNull();
+    await typeText(field, "@");
+    expect(groups()).toEqual(["Files", "Sessions"]);
+  });
+
+  it("asks again once the connection is back after the request was lost with it", async () => {
+    const asked: ClientRequestBody[] = [];
+    const daemon = testDaemon({
+      state: { ...snapshotState({ sessions: [agentMe], messageQueues: {} }), providers: agentProviders(FIRST) },
+      request: async (body): Promise<Event> => {
+        if (body.type !== "list_session_skills") return { type: "ack", id: null };
+        asked.push(body);
+        if (asked.length === 1) throw new CodedError("The connection is closed.", "connection_closed", {});
+        return { type: "session_skills_listed", id: null, session: body.session, skills: [{ name: "review" }] };
+      },
+    });
+    const container = mountHost(<SessionComposer session={agentMe} />, { daemon, platform: { kind: "browser", host: MAC_HOST } });
+    const field = container.querySelector<HTMLTextAreaElement>("textarea")!;
+    act(() => field.focus());
+    await typeText(field, "/");
+    expect(asked).toHaveLength(1);
+    expect(options()).toEqual([]);
+    await act(async () => daemon.store.setState({ snapshotEpoch: daemon.store.getState().snapshotEpoch + 1 }));
+    expect(asked).toHaveLength(2);
+    expect(optionTexts()).toEqual(["/review"]);
+  });
+
+  it("says no skills match where the agent has none", async () => {
+    const { field } = skillSetUp({ skills: [] });
+    await typeText(field, "/");
+    expect(options()).toEqual([]);
+    expect(document.body.textContent).toContain("No matching skills");
+  });
+
+  it("offers an @ mention after a skill prefix to the @ picker, which asks for no skills", async () => {
+    const { field, sent } = skillSetUp();
+    await typeText(field, "/review @");
+    expect(groups()).toEqual(["Files", "Sessions"]);
+    expect(sent.filter((body) => body.type === "list_session_skills")).toEqual([]);
+  });
+
+  it("offers a skill prefix after an @ mention to the skill picker where the agent allows it, and an @ after the prefix to the @ picker", async () => {
+    const { field } = skillSetUp({ mention: ANYWHERE });
+    await typeText(field, "@src $");
+    expect(groups()).toEqual(["Skills"]);
+    expect(optionTexts()[0]).toBe("$build-deployBuild, then deploy");
+    await typeText(field, "$dep @");
+    expect(groups()).toEqual(["Files", "Sessions"]);
+  });
+
+  it("does not open already closed for a skill prefix that replaces a closed @ at the same place", async () => {
+    const { field } = skillSetUp({ mention: ANYWHERE });
+    await typeText(field, "@d");
+    expect(press(field, { key: "Escape" }).defaultPrevented).toBe(true);
+    expect(listbox()).toBeNull();
+    await typeText(field, "$d");
+    expect(listbox()).not.toBeNull();
+    expect(groups()).toEqual(["Skills"]);
   });
 });

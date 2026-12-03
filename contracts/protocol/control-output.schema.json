@@ -887,6 +887,17 @@
         "slash_commands": {
           "type": "boolean",
           "description": "Runs a slash command sent as one (`send_command`)."
+        },
+        "skill_mention": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SkillMention"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How the user names one of the agent's skills in a message, which a client offers the\nsession's skills for (`list_session_skills`); `None` for an agent with none."
         }
       },
       "required": [
@@ -904,7 +915,8 @@
         "delivery",
         "interactions",
         "message_images",
-        "slash_commands"
+        "slash_commands",
+        "skill_mention"
       ],
       "description": "What a provider can do that not every provider can, declared so that code and the UI branch\non it rather than on which provider it is."
     },
@@ -5242,6 +5254,37 @@
             "outcome"
           ],
           "description": "The reply to `use_reset_credit`: what the provider did with the request."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "session": {
+              "type": "string"
+            },
+            "skills": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/SessionSkill"
+              }
+            },
+            "type": {
+              "type": "string",
+              "const": "session_skills_listed"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "session",
+            "skills"
+          ],
+          "description": "The reply to `list_session_skills`: the skills the session's agent offers, sorted by name,\neach name once."
         },
         {
           "type": "object",
@@ -11827,6 +11870,23 @@
       ],
       "description": "Why a `session_request` stopped waiting."
     },
+    "SessionSkill": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "What the user types after the agent's skill prefix (`Capabilities::skill_mention`) to\ninvoke it: `review`, `plugin:skill`, or `dir:command` for a nested command."
+        },
+        "description": {
+          "type": "string",
+          "description": "What the skill says it is for; absent when its file gives none."
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "description": "A skill, or a command that acts as one, that a session's agent offers the user to invoke."
+    },
     "SessionStatus": {
       "oneOf": [
         {
@@ -12554,6 +12614,24 @@
         }
       ],
       "description": "One side of a change as `read_project_change` or `read_project_comparison_change` read it."
+    },
+    "SkillMention": {
+      "type": "object",
+      "properties": {
+        "prefix": {
+          "type": "string",
+          "description": "What goes before the name, such as `/` or `$`."
+        },
+        "anywhere": {
+          "type": "boolean",
+          "description": "Whether the prefix names a skill after whitespace anywhere in the message; otherwise only\nat the very start of it."
+        }
+      },
+      "required": [
+        "prefix",
+        "anywhere"
+      ],
+      "description": "How a message names a skill: `prefix` and then the skill's name."
     },
     "StandingNotice": {
       "type": "object",

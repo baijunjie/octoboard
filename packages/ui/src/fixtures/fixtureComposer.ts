@@ -1,9 +1,10 @@
 // What the fixture daemon answers for the composer queue: putting a message on a session's queue, editing, re-moding,
 // moving, sending and withdrawing one, and a session's default send mode, each change broadcast as the whole queue
-// (`session_message_queue`) as the daemon does.
+// (`session_message_queue`) as the daemon does; and the skills a session's agent offers the skill picker.
 import type { QueuedMessage } from "../protocol";
 import { applyDaemonEvent } from "../store";
-import type { FixtureContext, Handlers } from "./fixtureContext";
+import { neverReplied, type FixtureContext, type Handlers } from "./fixtureContext";
+import { SAMPLE_SKILLS } from "./sampleSkills";
 
 /** The replies about the composer queue. Where it differs from the daemon: a message sent (now, or a waiting one sent
  * by hand) leaves the queue at once, as if delivery wrote it straight away, and a message set to go once the agent is
@@ -99,6 +100,15 @@ export function createComposerReplies({ scenario, store, fail }: FixtureContext)
       messageOf(body.session, body.message);
       replace(body.session, body.message, () => undefined);
       return { type: "ack", id: null };
+    },
+    list_session_skills: (body) => {
+      // As the daemon answers: an archived session is listed like any other, and only one that is not there is refused.
+      if (!store.getState().sessions.has(body.session)) return fail({ code: "unknown_session", params: { session: body.session }, message: `unknown session ${body.session}` });
+      const skills = scenario.sessionSkills ?? SAMPLE_SKILLS;
+      if (skills === "pending") return neverReplied();
+      if (!Array.isArray(skills)) return fail(skills);
+      // Sorted by name, as the daemon's listing is.
+      return { type: "session_skills_listed", id: null, session: body.session, skills: [...skills].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)) };
     },
     set_session_send_mode: (body) => {
       const session = store.getState().sessions.get(body.session);

@@ -36,16 +36,15 @@ use serde_json::{json, Value};
 use super::config::{project_configs, read_config, ConfigFile};
 use crate::adapter::account_cli::snapshot_home;
 use crate::adapter::compatibility_offer::is_env_name;
-use crate::adapter::files::{canonical_project, project_dirs};
-use crate::adapter::CompatibilitySource;
+use crate::adapter::files::{canonical_project, is_agent_config_dir, project_dirs};
+use crate::adapter::skills::{children, SKILL_FILE};
+use crate::adapter::{CompatibilitySource, SkillDir};
+use crate::hostfs::identity::{DirectoryIdentities, Resolved};
 use crate::protocol::AgentId;
 
 /// The consumer's name goes where this has `{CONSUMER}`, and the Codex home where it has
 /// `{CODEX_HOME}`.
 const INSTRUCTIONS: &str = include_str!("compatibility.md");
-
-/// What names a skill's instructions inside its directory.
-const SKILL_FILE: &str = "SKILL.md";
 
 pub(super) struct CodexCompatibility;
 
@@ -78,40 +77,8 @@ impl CompatibilitySource for CodexCompatibility {
     /// name both; and it takes a skill's name from its front matter, where the directory's name
     /// stands here. The `[[skills.config]]` entries of a project's own `config.toml` are not read
     /// either.
-    fn skill_dirs(&self, shell_env: &HashMap<String, String>, cwd: &Path) -> Vec<PathBuf> {
-        let launch = Launch::read(shell_env, cwd);
-        if matches!(launch.config, ConfigFile::Unreadable) {
-            return Vec::new();
-        }
-        let disabled = launch.disabled_skills();
-        let mut roots = Vec::new();
-        // A project's skills are its own content, so like its configuration layers they count only
-        // for a directory Codex trusts.
-        for dir in project_dirs(&launch.project) {
-            if launch.trusted.iter().any(|trusted| trusted == dir) {
-                roots.push(dir.join(".codex/skills"));
-                roots.push(dir.join(".agents/skills"));
-            }
-        }
-        roots.push(launch.home.join("skills"));
-        roots.push(snapshot_home(shell_env).join(".agents/skills"));
-
-        let mut seen = BTreeSet::new();
-        let mut found = Vec::new();
-        for root in roots {
-            for (name, dir) in children(&root) {
-                let file = dir.join(SKILL_FILE);
-                if !file.metadata().is_ok_and(|meta| meta.is_file())
-                    || disabled.contains(&canonical_project(&file))
-                {
-                    continue;
-                }
-                if seen.insert(name) {
-                    found.push(dir);
-                }
-            }
-        }
-        found
+    fn skill_dirs(&self, shell_env: &HashMap<String, String>, cwd: &Path) -> Vec<SkillDir> {
+        Launch::read(shell_env, cwd).skill_dirs(shell_env)
     }
 
     /// The custom prompts, the Markdown files of the Codex home's `prompts`.
@@ -126,6 +93,13 @@ impl CompatibilitySource for CodexCompatibility {
             .map(|(_, path)| path)
             .collect()
     }
+}
+
+/// The skill directories a Codex session in `cwd` offers itself, nearest first and none left out
+/// for a name another already has: those of every project directory count, since Codex loads
+/// them with or without trust (see the module's text).
+pub(super) fn own_skill_dirs(shell_env: &HashMap<String, String>, cwd: &Path) -> Vec<SkillDir> {
+    Launch::read(shell_env, cwd).skill_candidates(shell_env, true)
 }
 
 /// What one reading of the Codex configuration for a launch is made from: the home in effect, its
@@ -154,6 +128,69 @@ impl Launch {
             config,
             trusted,
         }
+    }
+
+    /// The directories of the skills this launch offers, as [`CompatibilitySource::skill_dirs`]
+    /// finds them: nearest root first, each holding a `SKILL.md` and not disabled, a name once at
+    /// its nearest place.
+    fn skill_dirs(&self, shell_env: &HashMap<String, String>) -> Vec<SkillDir> {
+        let mut seen = BTreeSet::new();
+        self.skill_candidates(shell_env, false)
+            .into_iter()
+            .filter(|candidate| {
+                let name = candidate.dir.file_name().map(ToOwned::to_owned);
+                name.is_some_and(|name| seen.insert(name))
+            })
+            .collect()
+    }
+
+    /// Every skill directory under the roots of [`Self::skill_dirs`], whatever name another holds,
+    /// nearest root first; with `every_project` a project's skill roots count whether or not
+    /// Codex's trust covers the directory, as Codex itself loads them (what a session's own picker
+    /// lists). None while the home's `config.toml` cannot be read.
+    fn skill_candidates(
+        &self,
+        shell_env: &HashMap<String, String>,
+        every_project: bool,
+    ) -> Vec<SkillDir> {
+        if matches!(self.config, ConfigFile::Unreadable) {
+            return Vec::new();
+        }
+        let disabled = self.disabled_skills();
+        let mut roots = Vec::new();
+        let user_home = snapshot_home(shell_env);
+        let homes = DirectoryIdentities::from_paths([&*user_home.to_string_lossy()]);
+        // A project's skills are its own content, so for a consumer, like its configuration
+        // layers, they count only for a directory Codex trusts. A home opened as the project
+        // holds the Codex home's own skills, which are Codex's, not the project's.
+        for dir in project_dirs(&self.project) {
+            if every_project || self.trusted.iter().any(|trusted| trusted == dir) {
+                roots.push((
+                    dir.join(".codex/skills"),
+                    !is_agent_config_dir(&dir.join(".codex"), &self.home),
+                ));
+                // The user's home opened as the project holds the user's own `~/.agents`.
+                roots.push((
+                    dir.join(".agents/skills"),
+                    !homes.contains_resolved(&Resolved::of(dir)),
+                ));
+            }
+        }
+        roots.push((self.home.join("skills"), false));
+        roots.push((user_home.join(".agents/skills"), false));
+
+        let mut found = Vec::new();
+        for (root, project_owned) in roots {
+            for (_, dir) in children(&root) {
+                let file = dir.join(SKILL_FILE);
+                if file.metadata().is_ok_and(|meta| meta.is_file())
+                    && !disabled.contains(&canonical_project(&file))
+                {
+                    found.push(SkillDir { dir, project_owned });
+                }
+            }
+        }
+        found
     }
 
     /// The `SKILL.md` paths the `[[skills.config]]` entries of the home's `config.toml` turn off.
@@ -201,23 +238,6 @@ impl Launch {
 
 fn codex_home(shell_env: &HashMap<String, String>) -> PathBuf {
     crate::adapter::default_account_dir(AgentId::CODEX, shell_env)
-}
-
-/// The entries of the directory `dir` whose names do not start with a dot (`.system` among them),
-/// by name; none while it cannot be listed.
-fn children(dir: &Path) -> Vec<(String, PathBuf)> {
-    let Ok(entries) = std::fs::read_dir(dir) else {
-        return Vec::new();
-    };
-    let mut found: Vec<_> = entries
-        .filter_map(Result::ok)
-        .filter_map(|entry| {
-            let name = entry.file_name().to_string_lossy().into_owned();
-            (!name.starts_with('.')).then(|| (name, entry.path()))
-        })
-        .collect();
-    found.sort();
-    found
 }
 
 /// Merges `over` into `base`, a table at a time, the later value winning anywhere else.
@@ -364,6 +384,15 @@ mod tests {
     use super::*;
     use crate::adapter::codex::toml_string;
     use crate::test_support::ScratchDir;
+
+    /// The directories `CodexCompatibility::skill_dirs` offers, without who owns them.
+    fn skill_dirs(env: &HashMap<String, String>, cwd: &Path) -> Vec<PathBuf> {
+        CodexCompatibility
+            .skill_dirs(env, cwd)
+            .into_iter()
+            .map(|skill| skill.dir)
+            .collect()
+    }
 
     fn write(path: &Path, text: &str) {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -694,7 +723,7 @@ env_vars = ["NOT VALID"]
             let servers = load(&env, &cwd).unwrap_or_default();
             (
                 servers.keys().cloned().collect::<Vec<_>>(),
-                CodexCompatibility.skill_dirs(&env, &cwd),
+                skill_dirs(&env, &cwd),
             )
         };
         assert_eq!(state(&[]), (vec![], vec![]));
@@ -768,10 +797,7 @@ env_vars = ["NOT VALID"]
         let user = skill(&home_dir.join(".agents/skills"), "user");
         // A directory without a `SKILL.md` is no skill.
         std::fs::create_dir_all(cwd.join(".codex/skills/empty")).unwrap();
-        assert_eq!(
-            CodexCompatibility.skill_dirs(&env, &cwd),
-            [near, agents, global, user]
-        );
+        assert_eq!(skill_dirs(&env, &cwd), [near, agents, global, user]);
     }
 
     #[test]
@@ -784,19 +810,13 @@ env_vars = ["NOT VALID"]
         let user = skill(&canonical_project(&root).join(".agents/skills"), "user");
         // Without a home configuration, and with one that does not trust the project, only the
         // user-level roots are offered.
-        assert_eq!(
-            CodexCompatibility.skill_dirs(&env, &cwd),
-            [global.clone(), user.clone()]
-        );
+        assert_eq!(skill_dirs(&env, &cwd), [global.clone(), user.clone()]);
         let config = home(&root).join("config.toml");
         write(
             &config,
             "[projects.\"/elsewhere\"]\ntrust_level = \"trusted\"\n",
         );
-        assert_eq!(
-            CodexCompatibility.skill_dirs(&env, &cwd),
-            [global.clone(), user.clone()]
-        );
+        assert_eq!(skill_dirs(&env, &cwd), [global.clone(), user.clone()]);
         write(
             &config,
             &format!(
@@ -804,9 +824,9 @@ env_vars = ["NOT VALID"]
                 toml_string(&repo.to_string_lossy())
             ),
         );
-        assert_eq!(CodexCompatibility.skill_dirs(&env, &cwd), [global, user]);
+        assert_eq!(skill_dirs(&env, &cwd), [global, user]);
         write(&config, &trusted(&repo));
-        assert_eq!(CodexCompatibility.skill_dirs(&env, &cwd).len(), 4);
+        assert_eq!(skill_dirs(&env, &cwd).len(), 4);
     }
 
     #[test]
@@ -822,14 +842,13 @@ env_vars = ["NOT VALID"]
                 toml_string(&off.join(SKILL_FILE).to_string_lossy())
             ),
         );
-        let names: Vec<_> = CodexCompatibility
-            .skill_dirs(&env, &cwd)
+        let names: Vec<_> = skill_dirs(&env, &cwd)
             .iter()
             .map(|dir| dir.file_name().unwrap().to_string_lossy().into_owned())
             .collect();
         assert_eq!(names, ["on"]);
         write(&config, "not = [toml");
-        assert!(CodexCompatibility.skill_dirs(&env, &cwd).is_empty());
+        assert!(skill_dirs(&env, &cwd).is_empty());
     }
 
     #[test]
@@ -846,7 +865,7 @@ env_vars = ["NOT VALID"]
                 toml_string(&near.join(SKILL_FILE).to_string_lossy())
             ),
         );
-        assert_eq!(CodexCompatibility.skill_dirs(&env, &cwd), [far]);
+        assert_eq!(skill_dirs(&env, &cwd), [far]);
     }
 
     #[test]

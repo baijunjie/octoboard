@@ -44,8 +44,8 @@ It is excluded from the production type check and from release verification, and
   exactly what the real reply for that kind needs, so an unanswerable change cannot be written. Where a reply cannot be
   filled faithfully the fixture daemon refuses it with `FixtureUnfillableError` (`banner.ts`'s `refuseUnfillable`)
   rather than sending the field unset. `fullContextPatch` builds the whole-file patch of a display fixture.
-  `fixtureGit.ts` answers Git mode from them; `sampleGit.ts`, `sampleFiles.ts` and `viewerImages.ts` are the sample
-  repository and files; `invariants.ts` holds rules over a whole repository that no single change shows
+  `fixtureGit.ts` answers Git mode from them; `sampleGit.ts`, `sampleFiles.ts`, `sampleSkills.ts` and `viewerImages.ts` are
+  the sample repository, files and skills; `invariants.ts` holds rules over a whole repository that no single change shows
   (`objectIdCheck`), checked by a test.
 - `fakeTerminal.ts` answers terminal sockets in the page (output, a quiet screen of the agent's own CLI, mouse, full screen, cursor beside reversed text, shell,
   exited, refused). The cursor sample uses ANSI reverse video and positions the real terminal cursor on the next

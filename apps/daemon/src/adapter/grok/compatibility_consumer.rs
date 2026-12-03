@@ -336,6 +336,7 @@ fn skills_dir(source: &dyn CompatibilitySource, spec: &LaunchSpec<'_>) -> Option
     let skills = source
         .skill_dirs(spec.shell_env, spec.cwd)
         .into_iter()
+        .map(|skill| skill.dir)
         .filter(|skill| {
             !skill
                 .parent()

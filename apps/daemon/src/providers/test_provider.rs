@@ -341,6 +341,7 @@ const fn descriptor(
             interactions: InteractionKinds::ALL,
             message_images: true,
             slash_commands: true,
+            skill_mention: None,
         },
         quota_windows: QuotaWindowNaming {
             kinds: &[],

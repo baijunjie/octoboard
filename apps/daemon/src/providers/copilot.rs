@@ -83,6 +83,7 @@ pub(super) const DESCRIPTOR: ProviderDescriptor = ProviderDescriptor {
         interactions: InteractionKinds::ALL,
         message_images: true,
         slash_commands: true,
+        skill_mention: None,
         delivery: DeliveryQuirks {
             confirms_by_reported_prompt: false,
             holds_report_for_completion_notice: false,

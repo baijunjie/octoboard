@@ -95,6 +95,7 @@ mod rollout_files;
 pub(crate) mod rollout_watch;
 pub(crate) mod screen;
 mod shared_config;
+mod skills;
 mod switch_continue;
 #[cfg(test)]
 mod tests;
@@ -297,6 +298,10 @@ impl AgentProvider for CodexProvider {
 
     fn compatibility_source(&self) -> Option<&'static dyn super::CompatibilitySource> {
         Some(&compatibility::CodexCompatibility)
+    }
+
+    fn skills(&self, scope: &super::SkillScope<'_>) -> Vec<crate::protocol::SessionSkill> {
+        skills::list(scope)
     }
 
     fn records(&self) -> &'static dyn crate::records::RecordStore {

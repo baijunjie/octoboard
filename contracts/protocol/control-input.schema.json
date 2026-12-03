@@ -2650,6 +2650,23 @@
             "session": {
               "type": "string"
             },
+            "type": {
+              "type": "string",
+              "const": "list_session_skills"
+            }
+          },
+          "required": [
+            "type",
+            "session"
+          ],
+          "description": "Lists the skills the session's agent offers (and, for an agent whose custom commands act\nas skills, those commands), as its launch would find them: the session's own account and\nworking directory. Answered with `session_skills_listed`. An agent that declares no\n`skill_mention` answers an empty list. Read from the disk afresh each time. Refused with\n`unknown_session`, with `session_skills_timed_out` when the scan did not finish in time\n(nothing is then listed), and, as the session's launch would refuse it, for an account\ndirectory its agent's variable cannot name (an uncoded error, raised only for a layout whose\nvariable names the parent of the directory). See \"Session skills\" in\n`PROTOCOL.md`."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "session": {
+              "type": "string"
+            },
             "text": {
               "type": "string"
             },

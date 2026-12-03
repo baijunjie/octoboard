@@ -2,29 +2,34 @@ import { useId, useState, type RefObject } from "react";
 
 import { useLatest, useStableHandler } from "../components/hooks/useLatest";
 import { isImeKey } from "../input/imeKey";
-import type { Session } from "../protocol";
-import { useMentionOptions, type MentionOption } from "./MentionPicker";
-import type { MentionPaths } from "./useMentionPaths";
-import { applyMention, mentionAt, type MentionToken } from "./mentions";
+import type { Session, SkillMention } from "../protocol";
+import { useMentionOptions, type MentionOption, type MentionSource } from "./MentionPicker";
+import { applyMention, mentionAt, skillMentionAt, type MentionToken } from "./mentions";
 
-/** Where `token`'s `@` is, and what follows it; none for no mention. Kept outside the hook, whose compiler cannot lower
- * optional chaining in a logical test. */
+/** Where `token`'s `@` (or skill prefix) is, and what follows it; none for no mention. Kept outside the hook, whose
+ * compiler cannot lower optional chaining in a logical test. */
 const startOf = (token: MentionToken | undefined): number | undefined => token?.start;
 const queryOf = (token: MentionToken | undefined): string | undefined => token?.query;
+
+/** The skill prefix of `token`; none for no mention or an `@` mention. */
+const prefixOf = (token: MentionToken | undefined): string | undefined => token?.skillPrefix;
 
 /** Whether two mentions (or none) are the same. */
 function sameMention(a: MentionToken | undefined, b: MentionToken | undefined): boolean {
   if (a === undefined || b === undefined) return a === b;
-  return a.start === b.start && a.end === b.end && a.query === b.query;
+  return a.start === b.start && a.end === b.end && a.query === b.query && a.skillPrefix === b.skillPrefix;
 }
 
 export interface ComposerMention {
-  /** Whether the picker shows: a mention is being typed, Escape has not closed it, and nothing is being sent. */
+  /** Whether the picker shows: a mention (`@` or skill) is being typed, Escape has not closed it, and nothing is being
+   * sent. */
   pickerOpen: boolean;
   /** The id the picker's list takes, which the text area names while the picker shows. */
   listId: string;
   options: readonly MentionOption[];
-  files: MentionPaths["state"] | undefined;
+  /** What stands behind the options, which sets the picker's notes: the skills' state for a skill mention, the files'
+   * for an `@` mention. */
+  source: MentionSource;
   /** The option the keys or the pointer have moved to. */
   activeIndex: number;
   setActive: (index: number) => void;
@@ -43,12 +48,15 @@ export interface ComposerMention {
 }
 
 /**
- * The `@` mention being typed in `session`'s composer and its picker: the mention at the caret of the text area behind
- * `fieldRef`, the one Escape closed (by where its `@` is, until another is begun), the options offered for it and the
- * one moved to. A picked option goes through `apply`, with the text as it then reads and where the caret goes.
+ * The mention being typed in `session`'s composer and its picker: the `@` mention, or the agent's skill mention where it
+ * names skills (`skillMention`), at the caret of the text area behind `fieldRef`, the one Escape closed (by where its `@` or
+ * prefix is, until another is begun), the options offered for it and the one moved to. A picked option goes through
+ * `apply`, with the text as it then reads and where the caret goes.
  */
-export function useComposerMention({ session, fieldRef, sending, apply }: {
+export function useComposerMention({ session, skillMention, fieldRef, sending, apply }: {
   session: Session;
+  /** How the session's agent names a skill; none for an agent with no skills to offer. */
+  skillMention: SkillMention | undefined;
   fieldRef: RefObject<HTMLTextAreaElement | null>;
   sending: boolean;
   apply: (text: string, caret: number) => void;
@@ -57,7 +65,7 @@ export function useComposerMention({ session, fieldRef, sending, apply }: {
   const [dismissed, setDismissed] = useState<number | null>(null);
   const [activeOption, setActiveOption] = useState(0);
   const pickerOpen = mention !== undefined && mention.start !== dismissed && !sending;
-  const { options, files } = useMentionOptions(session, mention?.query ?? "", pickerOpen);
+  const { options, source } = useMentionOptions(session, mention, pickerOpen);
   const activeIndex = Math.min(activeOption, Math.max(0, options.length - 1));
   const listId = useId();
   const latest = useLatest({ mention, pickerOpen, options, activeIndex });
@@ -76,12 +84,13 @@ export function useComposerMention({ session, fieldRef, sending, apply }: {
     const field = fieldRef.current;
     if (!field) return;
     const caret = field.selectionStart;
-    const next = document.activeElement === field && caret === field.selectionEnd ? mentionAt(field.value, caret) : undefined;
+    const typing = document.activeElement === field && caret === field.selectionEnd;
+    const next = typing ? ((skillMention && skillMentionAt(field.value, caret, skillMention)) || mentionAt(field.value, caret)) : undefined;
     const current = latest.current.mention;
     if (queryOf(next) !== queryOf(current)) setActiveOption(0);
     if (!sameMention(next, current)) setMention(next);
     // A picker Escape closed stays closed only while its mention is being typed.
-    if (startOf(next) !== startOf(current)) setDismissed(null);
+    if (startOf(next) !== startOf(current) || prefixOf(next) !== prefixOf(current)) setDismissed(null);
   };
 
   const onKey = useStableHandler((event: KeyboardEvent): boolean => {
@@ -106,5 +115,5 @@ export function useComposerMention({ session, fieldRef, sending, apply }: {
 
   const close = useStableHandler(() => setMention(undefined));
 
-  return { pickerOpen, listId, options, files, activeIndex, setActive: setActiveOption, sync: useStableHandler(sync), onKey, pick, close };
+  return { pickerOpen, listId, options, source, activeIndex, setActive: setActiveOption, sync: useStableHandler(sync), onKey, pick, close };
 }

@@ -66,7 +66,9 @@ Where to start, by question:
   cannot take them.
 - [Message composer](product/message-composer.md) — the optional per-client editor below the conversation view: the
   switch, writing and sending a message, the send key and the editor's height, attachments, editing a queued message,
-  the `@` picker, and Quote and Add as context into it.
+  the `@` picker, the skill picker, and Quote and Add as context into it.
+- [A session's skills](product/session-skills.md) — which agents have skills (`skill_mention`), what
+  `list_session_skills` lists for Claude Code and Codex, and its limits and timeout.
 - [Composer queue](product/composer-queue.md) — the daemon's queue of unsent messages shared by all clients: send modes,
   when-idle sending, Send now, messages that come back, their files, the queue controls and popover where a window lists and
   manages them, and the requests and refusals.

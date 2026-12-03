@@ -64,7 +64,8 @@ The session starting to wait for the user under the open composer is also said o
 send button does: **Enter** to begin with, with Shift+Enter starting a new line, or **⌘ Enter** on macOS and **Ctrl
 Enter** elsewhere, with Enter starting a new line. ⌘ Enter (Ctrl+Enter) sends under either choice. Where Enter sends,
 an Enter that cannot (nothing written, or a send under way) does nothing, and starts no new line. While the `@` picker
-offers choices, Enter picks, whichever the choice; with none offered, Enter does what it does with the picker closed. A
+or the skill picker offers choices, Enter picks, whichever the choice; with none offered, Enter does what it does with
+the picker closed. A
 key pressed with Shift or Alt as well, or one an input method is composing with (the Enter that confirms a composition
 included), never sends.
 
@@ -195,6 +196,33 @@ with the caret after it:
   quotes it when it contains whitespace, so a session working in a worktree reads the same file on its own branch;
 - **a session** inserts `@「<title>」(session <id>)`, its title as shown and its full id, which a person can read and an
   agent can pass to Octoboard's session tools.
+
+## Picking one of the agent's skills
+
+Typing the skill prefix of the session's agent opens a picker of that agent's skills under the text area, in place of
+the `@` picker:
+
+| Agent | Prefix | Where it opens the picker |
+|---|---|---|
+| Claude Code | `/` | only as the first character of the text other than whitespace |
+| Codex | `$` | at the start of the text or after whitespace |
+
+Other agents have no skill prefix, and typing `/` or `$` in their sessions opens nothing. The text after the prefix up
+to the caret, which holds no whitespace, filters the list, ignoring case: the skills whose name starts with it first,
+then those whose name contains it, each group in name order. What is listed for each agent is in
+`docs/product/session-skills.md`.
+
+The picker shows the skills under one heading, **Skills**. Each row holds an icon, the prefix and the skill's name, and
+its description, where it has one, faded at the right. The skills are asked of the daemon once each time the picker
+opens, and again after a reconnect, not at each keystroke; while the answer is on its way what the previous opening
+listed stays. Where no skill is listed, a note says why: the skills are being loaded, no skill matches, or the skills
+could not be listed, the last for any failure, a timeout included. The note reaches screen readers as the `@` picker's
+does, a failure as an alert.
+
+Keys, the pointer, Escape and leaving the text area work as in the `@` picker (see "Mentioning a file or a session with
+@" above). A picked skill replaces what was typed from the prefix to the end of its word with the prefix and the
+skill's name, followed by a space unless whitespace follows already, with the caret after it. A message that is then a
+lone `/name` with optional arguments still goes as a slash command for Claude Code (see "Sending a message" above).
 
 ## Text from elsewhere: Quote and Add as context
 

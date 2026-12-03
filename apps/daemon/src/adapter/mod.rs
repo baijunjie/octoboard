@@ -53,6 +53,7 @@ pub mod opencode;
 mod patch;
 pub mod pi;
 pub mod qwen;
+mod skills;
 #[cfg(test)]
 pub(crate) mod test_provider;
 pub(crate) mod user_json;
@@ -68,6 +69,7 @@ pub use hooks::{
     write_hook_script, COMMAND_HOOK_TIMEOUT_SECS, GUARD_HOOK_TIMEOUT_SECS, HOOK_ROUND_TRIP_TIMEOUT,
     HTTP_HOOK_TIMEOUT_SECS,
 };
+pub use skills::SkillScope;
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
@@ -238,10 +240,7 @@ impl LaunchSpec<'_> {
     /// The compatibility source of `agent` this launch reads: `Some` while the switch naming it is
     /// on.
     pub fn compatibility_source(&self, agent: AgentId) -> Option<&'static dyn CompatibilitySource> {
-        self.compatibility_sources
-            .iter()
-            .find(|(source, _)| *source == agent)
-            .map(|(_, source)| *source)
+        compatibility_source_in(&self.compatibility_sources, agent)
     }
 
     /// What the launch adds to the role description beyond the role and owner.
@@ -345,15 +344,19 @@ pub fn pinned_config_dir_export(
     let Some(dir) = pinned_config_dir(spec, agent)? else {
         return Ok(None);
     };
+    config_dir_export_of(agent, dir).map(Some)
+}
+
+/// The variable and value that make `agent`'s CLI use the configuration directory `dir`, as
+/// `(name, value)`; refused as [`Unstartable::DirNotExportable`] where the agent's variable cannot
+/// name `dir`.
+pub fn config_dir_export_of(agent: AgentId, dir: &Path) -> Result<(String, String)> {
     let (var, value) = agent
         .descriptor()
         .layout
         .config_dir_export(dir)
         .ok_or_else(|| Unstartable::DirNotExportable(agent, dir.to_path_buf()).into_error())?;
-    Ok(Some((
-        var.to_string(),
-        value.to_string_lossy().into_owned(),
-    )))
+    Ok((var.to_string(), value.to_string_lossy().into_owned()))
 }
 
 /// Whether a launch can include a first task in `args` within the host's argument budget
@@ -555,6 +558,15 @@ pub fn is_spinner(text: &str) -> bool {
     glyphs.peek().is_some() && glyphs.all(crate::terminal::title::is_braille_spinner_glyph)
 }
 
+/// A skill directory of a [`CompatibilitySource`] or of an agent's own session, and whether the
+/// project keeps it (as opposed to the agent's home or the user's own directories): what decides
+/// whether a link out of it is the project's to follow or the agent's.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SkillDir {
+    pub dir: PathBuf,
+    pub project_owned: bool,
+}
+
 /// What a provider offers the providers made compatible with it (`ProviderDescriptor::
 /// compatibility_source`): its configuration, read the way it reads it. A consuming provider
 /// takes these through this interface and knows nothing of the source's files.
@@ -580,7 +592,7 @@ pub trait CompatibilitySource: Send + Sync {
     /// The directories of the source's skills in effect for `cwd`, each holding a `SKILL.md`, a
     /// skill named once at its nearest place. Empty for a source that leaves skills to the consumer
     /// to find (`instructions`).
-    fn skill_dirs(&self, _shell_env: &HashMap<String, String>, _cwd: &Path) -> Vec<PathBuf> {
+    fn skill_dirs(&self, _shell_env: &HashMap<String, String>, _cwd: &Path) -> Vec<SkillDir> {
         Vec::new()
     }
 
@@ -792,6 +804,14 @@ pub trait AgentProvider: Send + Sync {
     /// descriptor declares `compatibility_source`.
     fn compatibility_source(&self) -> Option<&'static dyn CompatibilitySource> {
         None
+    }
+
+    /// The skills (and custom commands that act as skills) this provider's agent offers a session
+    /// in `scope`, found as its launch finds them, each name once, sorted by name. Reads the disk,
+    /// so it is called off the async runtime. Empty for a provider that declares no
+    /// `Capabilities::skill_mention`.
+    fn skills(&self, _scope: &SkillScope<'_>) -> Vec<crate::protocol::SessionSkill> {
+        Vec::new()
     }
 
     /// What stops every launch of this session, a plain terminal's included: what the provider's
@@ -1054,6 +1074,17 @@ pub fn resolve_binary(
 /// native program is missing.
 pub(crate) fn starting_program(agent: AgentId, binary: ResolvedBinary) -> Result<ResolvedBinary> {
     Ok(provider(agent).native_binary(&binary)?.unwrap_or(binary))
+}
+
+/// The compatibility source of `agent` among `sources`, as [`compatibility_sources_of`] gives them.
+pub fn compatibility_source_in(
+    sources: &[(AgentId, &'static dyn CompatibilitySource)],
+    agent: AgentId,
+) -> Option<&'static dyn CompatibilitySource> {
+    sources
+        .iter()
+        .find(|(source, _)| *source == agent)
+        .map(|(_, source)| *source)
 }
 
 /// The compatibility sources `agent` reads under `settings`: one for each of its compatibility

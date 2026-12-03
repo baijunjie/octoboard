@@ -769,6 +769,18 @@ pub enum RequestBody {
         session: String,
         command: String,
     },
+    /// Lists the skills the session's agent offers (and, for an agent whose custom commands act
+    /// as skills, those commands), as its launch would find them: the session's own account and
+    /// working directory. Answered with `session_skills_listed`. An agent that declares no
+    /// `skill_mention` answers an empty list. Read from the disk afresh each time. Refused with
+    /// `unknown_session`, with `session_skills_timed_out` when the scan did not finish in time
+    /// (nothing is then listed), and, as the session's launch would refuse it, for an account
+    /// directory its agent's variable cannot name (an uncoded error, raised only for a layout whose
+    /// variable names the parent of the directory). See "Session skills" in
+    /// `PROTOCOL.md`.
+    ListSessionSkills {
+        session: String,
+    },
     /// Puts one of the user's messages at the end of the session's composer queue, for any
     /// session that is not archived. `mode` defaults to the session's `send_mode`; `now` hands it
     /// to delivery at once, as `send_queued_message` does. `images` (at most ten, each saved for
@@ -1995,6 +2007,7 @@ impl RequestBody {
             | Self::SetSessionColour { .. }
             | Self::SendMessage { .. }
             | Self::SendCommand { .. }
+            | Self::ListSessionSkills { .. }
             | Self::CreateQueuedMessage { .. }
             | Self::UpdateQueuedMessage { .. }
             | Self::SetQueuedMessageMode { .. }

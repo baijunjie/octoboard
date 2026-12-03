@@ -1,4 +1,4 @@
-import { CircleAlert, Folder, MessageSquare } from "lucide-react";
+import { CircleAlert, Folder, MessageSquare, Sparkles } from "lucide-react";
 import React, { useEffect } from "react";
 
 import { AFTER_FOCUS_MOVE_DELAY_MS, StatusAnnouncer } from "../components/announce/StatusAnnouncer";
@@ -14,8 +14,9 @@ import type { Session } from "../protocol";
 import { sessionChoiceTitle, sessionLocation } from "../sessions/sessionLabel";
 import { pastedPath } from "../terminal/pastedImage";
 import { useDaemonStore } from "../store";
-import { mentionSessions, sessionMention } from "./mentions";
+import { mentionSessions, mentionSkills, sessionMention, type MentionToken } from "./mentions";
 import { useMentionPaths, type MentionPaths } from "./useMentionPaths";
+import { useSessionSkills, type SessionSkills } from "./useSessionSkills";
 
 /** The most sessions the picker lists at once. */
 export const MENTION_SESSION_LIMIT = 30;
@@ -23,24 +24,44 @@ export const MENTION_SESSION_LIMIT = 30;
 /** One choice the picker offers: what picking it inserts, and what its row shows. */
 export interface MentionOption {
   key: string;
-  kind: "file" | "directory" | "session";
+  kind: "file" | "directory" | "session" | "skill";
   /** The text picking it puts in place of what was typed. */
   inserted: string;
   label: string;
   detail?: string;
 }
 
-/** What the picker offers for `query` in `session`'s composer while `active`: the files and directories of its project
- * (none for a console session), then the sessions `mentionSessions` offers. The sessions are read only while the
- * picker is open, so a closed one renders nothing as they change. */
-export function useMentionOptions(session: Session, query: string, active: boolean): { options: MentionOption[]; files: MentionPaths["state"] | undefined } {
+/** What stands behind the picker's options, which sets its notes: the state of the skills for a skill mention; for an
+ * `@` mention, the files' state, none for a console session, which lists no files. */
+export type MentionSource = { kind: "skills"; state: SessionSkills["state"] } | { kind: "at"; files: MentionPaths["state"] | undefined };
+
+/** What the picker offers for `mention` in `session`'s composer while `active`. For a skill mention, the skills of the
+ * session's agent that `mentionSkills` offers, written with the prefix the token carries. For an `@` mention, the files
+ * and directories of its project (none for a console session), then the sessions `mentionSessions` offers. The
+ * sessions are read only while the picker is open, so a closed one renders nothing as they change. */
+export function useMentionOptions(session: Session, mention: MentionToken | undefined, active: boolean): { options: MentionOption[]; source: MentionSource } {
   const t = useT();
   const project = session.project_id ?? undefined;
-  const paths = useMentionPaths(project, query, active);
-  const sessions = useDaemonStore((s) => (active ? s.sessions : undefined));
-  const consoles = useDaemonStore((s) => (active ? s.consoles : undefined));
-  const projects = useDaemonStore((s) => (active ? s.projects : undefined));
-  if (!active) return { options: [], files: undefined };
+  const query = mention?.query ?? "";
+  const skillPrefix = mention?.skillPrefix;
+  const skillsOpen = active && skillPrefix !== undefined;
+  const atOpen = active && !skillsOpen;
+  const paths = useMentionPaths(project, query, atOpen);
+  const listed = useSessionSkills(session.id, skillsOpen);
+  const sessions = useDaemonStore((s) => (atOpen ? s.sessions : undefined));
+  const consoles = useDaemonStore((s) => (atOpen ? s.consoles : undefined));
+  const projects = useDaemonStore((s) => (atOpen ? s.projects : undefined));
+  if (!active) return { options: [], source: { kind: "at", files: undefined } };
+  if (skillsOpen) {
+    const options: MentionOption[] = mentionSkills(listed.skills, query).map((entry) => ({
+      key: `skill:${entry.name}`,
+      kind: "skill",
+      inserted: `${skillPrefix}${entry.name}`,
+      label: `${skillPrefix}${entry.name}`,
+      detail: entry.description,
+    }));
+    return { options, source: { kind: "skills", state: listed.state } };
+  }
   const options: MentionOption[] = paths.paths.map((entry) => {
     const shown = displayWirePath(entry.path);
     // A path with whitespace goes in quoted, as a file dropped on the terminal does: an agent splits a bare one at the
@@ -58,7 +79,7 @@ export function useMentionOptions(session: Session, query: string, active: boole
       detail: consoles && projects ? sessionLocation(t, other, consoles, projects) : undefined,
     });
   }
-  return { options, files: project === undefined ? undefined : paths.state };
+  return { options, source: { kind: "at", files: project === undefined ? undefined : paths.state } };
 }
 
 /** The id of the option at `index` in the list `listId`. */
@@ -72,26 +93,32 @@ function filesNoteText(t: Translate, state: MentionPaths["state"]): string {
   return state === "error" ? t("composer.mention.filesFailed") : t("composer.mention.noFiles");
 }
 
-/** The glyph before the files note: the wait indicator while the files are looked for, the error glyph for a
+/** The note in the skills' place while there are no skills to list: being loaded, failed, or none matching. */
+function skillsNoteText(t: Translate, state: SessionSkills["state"]): string {
+  if (state === "loading") return t("composer.mention.skillsLoading");
+  return state === "error" ? t("composer.mention.skillsFailed") : t("composer.mention.noSkills");
+}
+
+/** The glyph before the files or skills note: the wait indicator while they are looked for, the error glyph for a
  * failure. */
-function filesNoteGlyph(state: MentionPaths["state"]): React.ReactNode {
+function noteGlyph(state: MentionPaths["state"] | SessionSkills["state"]): React.ReactNode {
   if (state === "loading") return <Spinner size="xs" />;
   return state === "error" ? <CircleAlert className="size-3.5 shrink-0 text-danger-soft-foreground" /> : null;
 }
 
 /**
  * The list `@` opens above the composer's text, of the files and directories of the session's project and the other
- * sessions, under a heading each. It is a hand-built listbox rather than HeroUI's `ListBox` or react-aria's
- * `Autocomplete`, which cannot meet the picker's need: focus stays in the multi-line text area, whose own Enter starts
- * a line and whose Escape must not clear what was written, while the arrow keys, Enter and Tab (taken by the composer
- * while the list is open) move through the options as the area's active descendant (`TextArea`'s `suggestions`). A
- * press on a row picks it without taking focus from the area; the pointer moves the highlight.
+ * sessions, under a heading each; or, for the agent's skill prefix, of its skills, under one. It is a hand-built
+ * listbox rather than HeroUI's `ListBox` or react-aria's `Autocomplete`, which cannot meet the picker's need: focus
+ * stays in the multi-line text area, whose own Enter starts a line and whose Escape must not clear what was written,
+ * while the arrow keys, Enter and Tab (taken by the composer while the list is open) move through the options as the
+ * area's active descendant (`TextArea`'s `suggestions`). A press on a row picks it without taking focus from the
+ * area; the pointer moves the highlight.
  */
-export function MentionList({ id, options, files, active, onActive, onPick }: {
+export function MentionList({ id, options, source, active, onActive, onPick }: {
   id: string;
   options: readonly MentionOption[];
-  /** The files' state, for a project session; none for a console session, which lists no files. */
-  files: MentionPaths["state"] | undefined;
+  source: MentionSource;
   active: number;
   onActive: (index: number) => void;
   onPick: (index: number) => void;
@@ -102,7 +129,9 @@ export function MentionList({ id, options, files, active, onActive, onPick }: {
   useEffect(() => {
     if (activeId) document.getElementById(activeId)?.scrollIntoView?.({ block: "nearest" });
   }, [activeId]);
-  const fileCount = options.filter((option) => option.kind !== "session").length;
+  const fileCount = options.filter((option) => option.kind === "file" || option.kind === "directory").length;
+  const skills = source.kind === "skills" ? source.state : undefined;
+  const files = source.kind === "at" ? source.files : undefined;
   const row = (option: MentionOption, index: number) => (
     <div
       key={option.key}
@@ -118,7 +147,9 @@ export function MentionList({ id, options, files, active, onActive, onPick }: {
       }}
       onClick={() => onPick(index)}
     >
-      {option.kind === "session" ? (
+      {option.kind === "skill" ? (
+        <Sparkles className="size-4 shrink-0 text-app-muted" />
+      ) : option.kind === "session" ? (
         <MessageSquare className="size-4 shrink-0 text-app-muted" />
       ) : option.kind === "directory" ? (
         <Folder className="size-4 shrink-0 text-app-muted" />
@@ -126,33 +157,41 @@ export function MentionList({ id, options, files, active, onActive, onPick }: {
         <FileTypeIcon path={option.label} />
       )}
       {/* A path that does not fit keeps its end, the name, in view. */}
-      <FadeOverflow as="span" dir="auto" clip={option.kind === "session" ? "end" : "start"} className="block min-w-0 flex-1">{option.label}</FadeOverflow>
+      <FadeOverflow as="span" dir={option.kind === "skill" ? "ltr" : "auto"} clip={option.kind === "file" || option.kind === "directory" ? "start" : "end"} className="block min-w-0 flex-1">{option.label}</FadeOverflow>
       {option.detail && <FadeOverflow as="span" dir="auto" className="block max-w-[40%] min-w-0 shrink-0 ps-2 text-xs text-app-muted">{option.detail}</FadeOverflow>}
     </div>
   );
   const heading = (headingId: string, text: string) => (
     <div id={headingId} role="presentation" className="px-2 pt-1.5 pb-1 text-xs font-medium text-app-muted">{text}</div>
   );
-  const sessions = options.slice(fileCount);
-  // A note stands outside the lists, which hold options only: in the files' place, the files being looked for or why
-  // none are listed; for a console session, which lists no files, that no session matches.
+  const sessions = options.filter((option) => option.kind === "session");
+  // A note stands outside the lists, which hold options only: in the files' (or, for a skill mention, the skills')
+  // place, those being looked for or why none are listed; for a console session, which lists no files, that no session
+  // matches.
   // Focus stays in the text area, so the note reaches a screen reader on its own: a status mounted with the picker
-  // (written after its first-write delay, and at once as it changes) for the files being looked for or none matching,
-  // an alert for a failed search. The visible note is hidden from it, so nothing is said twice.
+  // (written after its first-write delay, and at once as it changes) for the files or skills being looked for or none
+  // matching, an alert for a failure. The visible note is hidden from it, so nothing is said twice.
   const noteOf = (content: React.ReactNode) => <div aria-hidden className="flex items-center gap-2 px-2 py-1.5 text-xs text-app-muted">{content}</div>;
+  const skillsNoteShown = skills !== undefined && options.length === 0;
   const filesNoteShown = files !== undefined && fileCount === 0;
-  const sessionsNoteShown = files === undefined && sessions.length === 0;
-  const noteText = filesNoteShown ? filesNoteText(t, files) : sessionsNoteShown ? t("composer.mention.none") : undefined;
-  const failed = filesNoteShown && files === "error";
-  const listLabel = t("composer.mention.label");
+  const sessionsNoteShown = source.kind === "at" && files === undefined && sessions.length === 0;
+  const noteText = skillsNoteShown ? skillsNoteText(t, skills) : filesNoteShown ? filesNoteText(t, files) : sessionsNoteShown ? t("composer.mention.none") : undefined;
+  const failed = (skillsNoteShown && skills === "error") || (filesNoteShown && files === "error");
+  const listLabel = t(skills === undefined ? "composer.mention.label" : "composer.mention.skills");
   return (
     // A floating surface, as a menu's or a select's list is, so that in the dark theme it stands above the panel.
     <div className="floating-surface absolute inset-x-0 bottom-full z-20 mb-1 flex min-h-0 flex-col rounded-lg bg-overlay shadow-lg">
       <FadedScroller className="max-h-64 p-1">
         <StatusAnnouncer text={failed ? undefined : noteText} />
         {failed && <SearchFailureAnnouncement text={noteText} />}
-        {filesNoteShown && noteOf(<>{filesNoteGlyph(files)}{noteText}</>)}
+        {(skillsNoteShown || filesNoteShown) && noteOf(<>{noteGlyph(skills ?? files!)}{noteText}</>)}
         <div id={id} role="listbox" aria-label={listLabel}>
+          {skills !== undefined && options.length > 0 && (
+            <div role="group" aria-labelledby={`${id}-skills`}>
+              {heading(`${id}-skills`, t("composer.mention.skills"))}
+              {options.map(row)}
+            </div>
+          )}
           {fileCount > 0 && (
             <div role="group" aria-labelledby={`${id}-files`}>
               {heading(`${id}-files`, t("composer.mention.files"))}

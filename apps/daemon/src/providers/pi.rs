@@ -82,6 +82,7 @@ pub(super) const DESCRIPTOR: ProviderDescriptor = ProviderDescriptor {
         message_images: true,
         // A slash command pasted into the box runs on Enter, and draws no completion (1.5.2).
         slash_commands: true,
+        skill_mention: None,
         delivery: DeliveryQuirks {
             confirms_by_reported_prompt: false,
             holds_report_for_completion_notice: false,
@@ -187,6 +188,7 @@ mod tests {
                 interactions: InteractionKinds::NONE,
                 message_images: true,
                 slash_commands: true,
+                skill_mention: None,
                 delivery: DeliveryQuirks {
                     confirms_by_reported_prompt: false,
                     holds_report_for_completion_notice: false,

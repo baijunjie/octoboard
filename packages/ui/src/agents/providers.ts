@@ -1,5 +1,5 @@
 import { isMessageKey, type MessageKey, type PlainMessageKey, type Translate } from "../i18n/catalog";
-import type { Agent, AgentAvailability, ModelDisplay, ProviderInfo, SettingDescriptor } from "../protocol";
+import type { Agent, AgentAvailability, ModelDisplay, ProviderInfo, SettingDescriptor, SkillMention } from "../protocol";
 import type { ProviderMessageName } from "../providers/types";
 
 /** The UI's records of the codes the providers declare (`PROVIDER_CODES`, for the code registry) and their plan names
@@ -115,6 +115,14 @@ export function takesMessageImages(providers: readonly ProviderInfo[], id: strin
 export function takesSlashCommands(providers: readonly ProviderInfo[], id: string): boolean {
   // The generated type has the field required, but a released daemon's snapshot may not carry it.
   return (servedProvider(providers, id)?.capabilities.slash_commands as boolean | undefined) === true;
+}
+
+/** How a message names one of provider `id`'s skills (`capabilities.skill_mention`), which the composer offers the
+ * session's skills for; none for a provider with no skills, one the daemon does not serve, and a daemon that predates the
+ * capability. */
+export function skillMentionOf(providers: readonly ProviderInfo[], id: string): SkillMention | undefined {
+  // The generated type has the field required, but a released daemon's snapshot may not carry it.
+  return (servedProvider(providers, id)?.capabilities.skill_mention as SkillMention | null | undefined) ?? undefined;
 }
 
 /** The provider's usual config directory as the account form shows it, under the home directory (`~/.claude`). */

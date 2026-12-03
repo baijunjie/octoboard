@@ -34,7 +34,7 @@ const VALUE_ENV_PREFIX: &str = "OCTOBOARD_CODEX_MCP_";
 /// The name of the plugin the source's skills and prompts are offered as, so that they are invoked
 /// as `codex-compat:<name>`; Claude Code takes it from the directory's name. Not `codex`, the name
 /// of the plugin OpenAI ships for Claude Code.
-const PLUGIN_DIR: &str = "codex-compat";
+pub(super) const PLUGIN_DIR: &str = "codex-compat";
 
 /// What a Claude Code launch adds for the source's servers.
 #[derive(Debug, Default, PartialEq)]
@@ -91,7 +91,11 @@ pub(super) fn plugin_dir(
     source: &dyn CompatibilitySource,
     spec: &LaunchSpec<'_>,
 ) -> Option<PathBuf> {
-    let skills = source.skill_dirs(spec.shell_env, spec.cwd);
+    let skills: Vec<PathBuf> = source
+        .skill_dirs(spec.shell_env, spec.cwd)
+        .into_iter()
+        .map(|skill| skill.dir)
+        .collect();
     let commands = source.command_files(spec.shell_env);
     let dir = spec.scratch.join(PLUGIN_DIR);
     if let Err(err) = crate::hostfs::remove_any(&dir) {

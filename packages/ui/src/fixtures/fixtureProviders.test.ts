@@ -39,6 +39,13 @@ function kinds(constant: string): ProviderInfo["capabilities"]["interactions"] {
   return { permission: constant === "ALL", question: constant === "ALL" };
 }
 
+// How a descriptor names a skill: its `SkillMention`, or none.
+function skillMention(body: string): ProviderInfo["capabilities"]["skill_mention"] {
+  const declared = required(body, /\bskill_mention: (None|Some\(super::SkillMention \{[^}]*\}\))/, "skill_mention");
+  if (declared === "None") return null;
+  return { prefix: required(declared, /\bprefix: "([^"]+)"/, "prefix"), anywhere: required(declared, /\banywhere: (true|false)/, "anywhere") === "true" };
+}
+
 function capabilitiesOf(source: string): ProviderInfo["capabilities"] {
   const body = between(source, "capabilities: Capabilities {", "quota_windows:");
   const flag = (name: string) => required(body, new RegExp(`\\b${name}: (true|false)`), name) === "true";
@@ -57,6 +64,7 @@ function capabilitiesOf(source: string): ProviderInfo["capabilities"] {
     interactions: kinds(required(body, /\binteractions: InteractionKinds::([A-Z]+)/, "interactions")),
     message_images: flag("message_images"),
     slash_commands: flag("slash_commands"),
+    skill_mention: skillMention(body),
     delivery: {
       confirms_by_reported_prompt: flag("confirms_by_reported_prompt"),
       holds_report_for_completion_notice: flag("holds_report_for_completion_notice"),

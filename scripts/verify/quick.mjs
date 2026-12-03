@@ -108,7 +108,7 @@ const WIRE_TYPE_FILES = [
   "src/protocol/git_workflow.rs", "src/protocol/history.rs", "src/protocol/host.rs", "src/protocol/interaction.rs", "src/protocol/mcp_inventory.rs", "src/protocol/memory.rs", "src/protocol/models.rs", "src/protocol/page_content/chart.rs",
   "src/protocol/page_content/mod.rs", "src/protocol/path_links.rs", "src/protocol/processes.rs",
   "src/protocol/providers.rs", "src/protocol/quotas.rs", "src/protocol/records.rs", "src/protocol/remote_access.rs", "src/protocol/requests.rs", "src/protocol/scheduled_tasks.rs", "src/protocol/session_branches.rs", "src/protocol/settings.rs",
-  "src/protocol/terminal.rs", "src/providers/mod.rs",
+  "src/protocol/skills.rs", "src/protocol/terminal.rs", "src/providers/mod.rs",
 ];
 
 // Tests of one crate that check the whole crate, so a change to any module can fail them: they run

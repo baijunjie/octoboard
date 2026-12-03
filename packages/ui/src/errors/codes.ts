@@ -417,6 +417,7 @@ const CORE_CODES = {
   session_owner_changing: { origin: "daemon", recovery: "ownerChanging", recordIds: ["owner"], nameParams: ["owner"] },
   session_request_answered: { origin: "daemon", recovery: "session" },
   session_request_not_waiting: { origin: "daemon", recovery: "session", alertTitle: true },
+  session_skills_timed_out: { origin: "daemon", recovery: "none" },
   session_trust_pending: { origin: "daemon", recovery: "trust", recoveryLine: true },
   session_waiting_for_user: { origin: "daemon", recovery: "trust", recoveryLine: true },
   session_working: { origin: "daemon", recovery: "wait" },

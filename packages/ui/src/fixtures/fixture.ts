@@ -3,7 +3,7 @@ import type { Translate } from "../i18n/catalog";
 import type { ReplyOf } from "../requests";
 import type { Imported } from "../configuration/ImportResult";
 import type { Inspection } from "../configuration/importPlan";
-import type { AccountMcpInventory, AccountTrashOutcome, McpServerAuthOutcome, Agent, AgentModel, ConversationLocation, DirEntry, GitStatus, HistoryMessage, MemoryEntry, ImportFailure, ImportItem, ModelsUnavailable, PathLinkKind, PathLinkView, ProcessTree, PullOutcome, QuotaUnavailable, ResetCreditOutcome, ScheduledTask, ScheduledTaskRun, SessionBranchItem, SessionRecordPresence, UnstoppedReason } from "../protocol";
+import type { AccountMcpInventory, AccountTrashOutcome, McpServerAuthOutcome, Agent, AgentModel, ConversationLocation, DirEntry, GitStatus, HistoryMessage, MemoryEntry, ImportFailure, ImportItem, ModelsUnavailable, PathLinkKind, PathLinkView, ProcessTree, PullOutcome, QuotaUnavailable, ResetCreditOutcome, ScheduledTask, ScheduledTaskRun, SessionBranchItem, SessionRecordPresence, SessionSkill, UnstoppedReason } from "../protocol";
 import type { MessageParams } from "../errors/codedError";
 import type { PathLinkRefusedCause } from "../errors/causes";
 import type { State } from "../store";
@@ -266,6 +266,9 @@ export interface Fixture {
   /** A refusal of every request that puts a message on a session's composer queue or sends one from it
    * (`fixtureComposer.ts`), for a refusal shown in place. */
   composerRefusal?: FixtureError;
+  /** What `list_session_skills` answers for any session: the skills it lists, a refusal, or `"pending"` for a request
+   * that is never answered. Without it, `SAMPLE_SKILLS`. */
+  sessionSkills?: SessionSkill[] | FixtureError | "pending";
   /** A runtime refusal after the user confirms archiving; no session changes on failure. */
   sessionArchiveError?: FixtureError;
   /** A coded refusal of releasing a session from its owner after the user confirms; the session stays bound. */

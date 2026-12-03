@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { sessionOf } from "../fixtures/builders";
-import { applyMention, mentionAt, mentionPaths, mentionSessions, sessionMention, splitMentionPath } from "./mentions";
+import { applyMention, mentionAt, mentionPaths, mentionSessions, mentionSkills, sessionMention, skillMentionAt, splitMentionPath } from "./mentions";
 
 describe("mentionAt", () => {
   it("finds an @ at the start of the text or after whitespace, up to the caret", () => {
@@ -19,6 +19,62 @@ describe("mentionAt", () => {
     expect(mentionAt("@done and more", 14)).toBeUndefined();
     expect(mentionAt("@a@b", 4)).toBeUndefined();
     expect(mentionAt("no mention", 10)).toBeUndefined();
+  });
+});
+
+describe("skillMentionAt", () => {
+  const first = { prefix: "/", anywhere: false };
+  const anywhere = { prefix: "$", anywhere: true };
+
+  it("finds a prefix that is the first non-whitespace of the text, up to the caret", () => {
+    expect(skillMentionAt("/", 1, first)).toEqual({ start: 0, end: 1, query: "", skillPrefix: "/" });
+    expect(skillMentionAt("  /rev", 6, first)).toEqual({ start: 2, end: 6, query: "rev", skillPrefix: "/" });
+    expect(skillMentionAt("/plugin:skill", 13, first)).toEqual({ start: 0, end: 13, query: "plugin:skill", skillPrefix: "/" });
+  });
+
+  it("finds none for a prefix that is not first where it must be", () => {
+    expect(skillMentionAt("see /rev", 8, first)).toBeUndefined();
+    expect(skillMentionAt("/review now", 11, first)).toBeUndefined();
+    expect(skillMentionAt("no prefix", 9, first)).toBeUndefined();
+  });
+
+  it("finds a prefix after whitespace anywhere in the text where it may be", () => {
+    expect(skillMentionAt("run $dep", 8, anywhere)).toEqual({ start: 4, end: 8, query: "dep", skillPrefix: "$" });
+    expect(skillMentionAt("line\n$a", 7, anywhere)).toEqual({ start: 5, end: 7, query: "a", skillPrefix: "$" });
+    expect(skillMentionAt("cost$5", 6, anywhere)).toBeUndefined();
+    expect(skillMentionAt("$done and", 9, anywhere)).toBeUndefined();
+  });
+
+  it("runs the token on to the end of its word past the caret", () => {
+    expect(skillMentionAt("/review more", 3, first)).toEqual({ start: 0, end: 7, query: "re", skillPrefix: "/" });
+  });
+
+  it("finds none with the caret before the prefix or after whitespace that follows it, and after leading blank lines still finds the first prefix", () => {
+    expect(skillMentionAt("/review", 0, first)).toBeUndefined();
+    expect(skillMentionAt("/ ", 2, first)).toBeUndefined();
+    expect(skillMentionAt("\n\n/rev", 6, first)).toEqual({ start: 2, end: 6, query: "rev", skillPrefix: "/" });
+    expect(skillMentionAt("$ ", 2, anywhere)).toBeUndefined();
+  });
+
+  it("takes a prefix with a regular-expression meaning literally", () => {
+    expect(skillMentionAt("a.b", 3, { prefix: ".", anywhere: true })).toBeUndefined();
+    expect(skillMentionAt("a .b", 4, { prefix: ".", anywhere: true })).toEqual({ start: 2, end: 4, query: "b", skillPrefix: "." });
+  });
+});
+
+describe("mentionSkills", () => {
+  const skills = [{ name: "deploy" }, { name: "plugin:redeploy" }, { name: "Review" }, { name: "build-deploy" }, { name: "dep" }];
+
+  it("lists every skill, in name order, for an empty query", () => {
+    expect(mentionSkills(skills, "").map((skill) => skill.name)).toEqual(["Review", "build-deploy", "dep", "deploy", "plugin:redeploy"]);
+  });
+
+  it("puts names starting with the query first, then names containing it, ignoring case", () => {
+    expect(mentionSkills(skills, "DEP").map((skill) => skill.name)).toEqual(["dep", "deploy", "build-deploy", "plugin:redeploy"]);
+  });
+
+  it("offers none where nothing matches", () => {
+    expect(mentionSkills(skills, "zzz")).toEqual([]);
   });
 });
 

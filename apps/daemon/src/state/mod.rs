@@ -348,6 +348,9 @@ pub struct AppState {
     /// The projects whose roots a `probe_path_links` could not find in time, the lookup still
     /// running. Held in memory only.
     pub path_root_lookups: StalledPasses<String>,
+    /// The sessions whose skill listing (`list_session_skills`) outran its deadline and is still
+    /// running. Held in memory only.
+    pub skill_scans: StalledPasses<String>,
     /// For each session with a session request waiting, the status its agent's own events
     /// say it has, while the record shows `WaitingUser` for the request. Kept so that the daemon's
     /// decisions about the agent (can a message be written, did a turn end) keep reading the agent
@@ -582,6 +585,7 @@ impl AppState {
             path_link_roots: Default::default(),
             path_probes: Default::default(),
             path_root_lookups: Default::default(),
+            skill_scans: Default::default(),
             events,
             field_versions: FieldVersions::default(),
             checked_writes: tokio::sync::Mutex::new(()),

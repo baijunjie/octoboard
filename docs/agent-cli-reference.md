@@ -427,6 +427,20 @@ be passed on every launch, because after a compaction the snapshot is re-rendere
 Passing `--system-prompt-snapshot off` inverts this, at the price of the role vanishing from any launch that omits it
 and of prompt-cache replay.
 
+**Claude Code's skill and command discovery** (2.1.335, the `slash_commands` of its init message, measured in isolated
+configuration directories). A skill is named by its directory, not by its front matter `name`, and one with
+`user-invocable: false` is hidden. A command is named by its file's path below `commands` without `.md`, each
+subdirectory joined with `:` (`commands/frontend/component.md` is `frontend:component`); a plugin's command or skill is
+`plugin:name`, and a nested plugin command `plugin:dir:name`. A user skill and a user command each beat a project one of
+their name. Project `.claude` directories are gathered from the working directory up to the repository root and not
+above it; outside a repository, up to the home directory but not including it. For enabled plugins the project's
+`settings.json` `enabledPlugins` is read in the working directory only (not the repository root's), and
+`settings.local.json` in the working directory and at the repository root; a project setting beats the user's either way
+round. A plugin in `installed_plugins.json` is loaded from its `installPath` whatever the `projectPath` of its entry
+says, so that field does not gate loading. Not measured: that a climb stops at a home directory spelt through a link
+(Octoboard reads the directory by what it is on disk), and how a limit on the number of skills or on a very large tree
+behaves.
+
 ### Model and reasoning effort
 
 The model is passed as `--model <id>` and the effort as `--effort <level>`, both global flags, so they work alongside

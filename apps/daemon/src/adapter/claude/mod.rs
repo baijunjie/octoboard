@@ -60,6 +60,7 @@ pub(crate) mod records;
 pub(crate) mod screen;
 pub mod settings;
 mod shared_config;
+mod skills;
 mod stash;
 mod status_line;
 pub(crate) mod switch_continue;
@@ -348,6 +349,10 @@ impl AgentProvider for ClaudeProvider {
 
     fn compatibility_source(&self) -> Option<&'static dyn super::CompatibilitySource> {
         Some(&compatibility::ClaudeCompatibility)
+    }
+
+    fn skills(&self, scope: &super::SkillScope<'_>) -> Vec<crate::protocol::SessionSkill> {
+        skills::list(scope)
     }
 
     fn status_line(&self) -> Option<&'static dyn super::StatusLine> {

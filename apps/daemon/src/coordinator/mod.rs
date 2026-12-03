@@ -84,6 +84,7 @@ pub mod resume;
 pub mod resume_on_start;
 pub mod scheduled_tasks;
 pub mod settings;
+mod skills;
 pub mod stop_check;
 pub mod system_changes;
 #[cfg(test)]
@@ -1126,6 +1127,10 @@ async fn handle_inner(
         RequestBody::BindSession { session: id, owner } => {
             bind_requested(state, id, owner).await?;
             Ok(None)
+        }
+
+        RequestBody::ListSessionSkills { session } => {
+            skills::list_session_skills(state, request_id, session).await
         }
 
         RequestBody::ListPages { session } => list_pages(state, request_id, session),

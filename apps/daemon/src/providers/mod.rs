@@ -551,6 +551,20 @@ pub struct Capabilities {
     pub message_images: bool,
     /// Runs a slash command sent as one (`send_command`).
     pub slash_commands: bool,
+    /// How the user names one of the agent's skills in a message, which a client offers the
+    /// session's skills for (`list_session_skills`); `None` for an agent with none.
+    pub skill_mention: Option<SkillMention>,
+}
+
+/// How a message names a skill: `prefix` and then the skill's name.
+#[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct SkillMention {
+    /// What goes before the name, such as `/` or `$`.
+    pub prefix: &'static str,
+    /// Whether the prefix names a skill after whitespace anywhere in the message; otherwise only
+    /// at the very start of it.
+    pub anywhere: bool,
 }
 
 /// The kinds of prompt a provider's sessions publish and answer.

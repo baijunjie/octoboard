@@ -1,7 +1,7 @@
 import { File, Image, Paperclip } from "lucide-react";
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 
-import { takesMessageImages, takesSlashCommands } from "../agents/providers";
+import { skillMentionOf, takesMessageImages, takesSlashCommands } from "../agents/providers";
 import { useFocusLeavingWhenDisabled } from "../components/dialog/dialogHooks";
 import { useHandoffAfterRemoval } from "../components/focus/HandoffOnUnmount";
 import { handFocusOff } from "../components/focus/handFocusOff";
@@ -110,9 +110,10 @@ export function SessionComposer({ session, onViewFile, exposed = true }: {
   // Where the caret goes once text inserted at it is in the editor.
   const caretAfter = useRef<number | null>(null);
   const uploads: UploadContext = () => ({ t, request, attachmentLimits: store.getState().attachmentLimits, takesImages: () => takesImages });
-  // The `@` mention being typed and its picker; a picked option replaces it, the caret going after it.
+  // The `@` or skill mention being typed and its picker; a picked option replaces it, the caret going after it.
   const mention = useComposerMention({
     session,
+    skillMention: skillMentionOf(providers, session.agent),
     fieldRef,
     sending,
     apply: (text, caret) => {
@@ -281,7 +282,7 @@ export function SessionComposer({ session, onViewFile, exposed = true }: {
           <StatusAnnouncer text={waitingSaid} clearAfterRead />
         </div>
         <div className="relative">
-          {mention.pickerOpen && <MentionList id={mention.listId} options={mention.options} files={mention.files} active={mention.activeIndex} onActive={mention.setActive} onPick={mention.pick} />}
+          {mention.pickerOpen && <MentionList id={mention.listId} options={mention.options} source={mention.source} active={mention.activeIndex} onActive={mention.setActive} onPick={mention.pick} />}
           {/* The sunken (secondary) variant of the text area is the user's choice, an exception to the
               UI standard's default variant for a field on a pane background ("Fields and choices"): the default reads as
               a raised white field against the pane. */}

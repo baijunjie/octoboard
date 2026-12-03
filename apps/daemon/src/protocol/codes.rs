@@ -432,6 +432,10 @@ pub mod error_code {
     /// in time, and no counts had been noted to answer with. Nothing was counted; the next request
     /// asks again. No `params`.
     pub const PROCESS_COUNT_TIMED_OUT: Code = Code("process_count_timed_out");
+    /// A `list_session_skills` scan did not finish in time, or one for the session is still
+    /// stuck from an earlier request: the session's directories (its working directory, its
+    /// account's, a plugin's) did not answer. Nothing is listed. No `params`.
+    pub const SESSION_SKILLS_TIMED_OUT: Code = Code("session_skills_timed_out");
     /// A `keep_processes`, or an `archive_session` or `open_session_in_app` with
     /// `keep_process_ids`, named a tree with a process attached to its agent's own console, which
     /// ends with the session whatever keeps it (`ProcessTree.unkeepable_reason` `agent_console`).

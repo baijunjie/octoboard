@@ -785,6 +785,11 @@ export type Capabilities = {
    * Runs a slash command sent as one (`send_command`).
    */
   slash_commands: boolean,
+  /**
+   * How the user names one of the agent's skills in a message, which a client offers the
+   * session's skills for (`list_session_skills`); `None` for an agent with none.
+   */
+  skill_mention: SkillMention | null,
 };
 
 /**
@@ -2488,6 +2493,12 @@ export type Event = {
   "type": "reset_credit_used",
   id: string | null,
   outcome: Received<ResetCreditOutcome>,
+}
+| {
+  "type": "session_skills_listed",
+  id: string | null,
+  session: string,
+  skills: Array<SessionSkill>,
 }
 | {
   "type": "account_mcp_inventory_read",
@@ -5266,6 +5277,10 @@ export type Request = {
   command: string,
 }
   | {
+  "type": "list_session_skills",
+  session: string,
+}
+  | {
   "type": "create_queued_message",
   session: string,
   text: string,
@@ -6509,6 +6524,10 @@ export type RequestBody = {
   "type": "send_command",
   session: string,
   command: string,
+}
+| {
+  "type": "list_session_skills",
+  session: string,
 }
 | {
   "type": "create_queued_message",
@@ -7889,6 +7908,21 @@ export type SessionRequestAction = "start" | "reopen" | "resume" | "resume_recor
  */
 export type SessionRequestEnding = "approved" | "refused" | "timed_out" | "withdrawn";
 
+/**
+ * A skill, or a command that acts as one, that a session's agent offers the user to invoke.
+ */
+export type SessionSkill = {
+  /**
+   * What the user types after the agent's skill prefix (`Capabilities::skill_mention`) to
+   * invoke it: `review`, `plugin:skill`, or `dir:command` for a nested command.
+   */
+  name: string,
+  /**
+   * What the skill says it is for; absent when its file gives none.
+   */
+  description?: string,
+};
+
 export type SessionStatus = "starting" | "working" | "waiting_user" | "dormant" | "idle" | "interrupted" | "archived";
 
 /**
@@ -8361,6 +8395,21 @@ export type SideVersion = {
 }
 | {
   "state": "absent"
+};
+
+/**
+ * How a message names a skill: `prefix` and then the skill's name.
+ */
+export type SkillMention = {
+  /**
+   * What goes before the name, such as `/` or `$`.
+   */
+  prefix: string,
+  /**
+   * Whether the prefix names a skill after whitespace anywhere in the message; otherwise only
+   * at the very start of it.
+   */
+  anywhere: boolean,
 };
 
 /**
