@@ -2,7 +2,8 @@
 //! shows when the user types the agent's skill prefix. Which skills there are is the provider's to
 //! say (`AgentProvider::skills`); this gives it the launch's own view: the session's working
 //! directory, the shell environment with the session's account directory exported as a launch
-//! exports it, and the compatibility sources its launch settings turn on. The scan reads the
+//! exports it, the compatibility sources its launch settings turn on, and the extension library's
+//! packages its assignment rules resolve, as its provider takes them natively. The scan reads the
 //! disk, so it runs on a thread of its own and is waited for only until [`SCAN_DEADLINE`].
 
 use std::collections::HashMap;
@@ -14,6 +15,7 @@ use anyhow::Result;
 
 use super::launch::{launch_provider_settings, session_cwd};
 use crate::adapter::{compatibility_sources_of, config_dir_export_of, provider, SkillScope};
+use crate::extensions::launch::LaunchExtensions;
 use crate::protocol::{error_code, AgentId, CodedError, Event, SessionSkill};
 use crate::state::AppState;
 
@@ -33,6 +35,10 @@ pub(super) async fn list_session_skills(
         let cwd = session_cwd(state, &record)?;
         let settings = launch_provider_settings(state, &record)?;
         let pinned = record.config_dir.clone();
+        // What a launch now would be given; read only, so nothing is recorded as the session's.
+        let resolved = state
+            .store
+            .resolve_extensions(&record.console_id, record.kind, agent)?;
         let tools = state.host_tools.get();
         // The scheduled snapshot, which never forks a login shell; a failed one reads the agent's
         // default configuration directory.
@@ -48,7 +54,11 @@ pub(super) async fn list_session_skills(
                 SCAN_DEADLINE,
                 move |()| {
                     let sources = sources.clone();
-                    Some(provider(agent).skills(&SkillScope::new(&env, &scanned, &sources)))
+                    let (extensions, _) = LaunchExtensions::gather(&resolved)
+                        .for_provider(agent.descriptor().capabilities.extensions);
+                    let scope =
+                        SkillScope::new(&env, &scanned, &sources).with_extensions(&extensions);
+                    Some(provider(agent).skills(&scope))
                 },
             );
             Ok(pass.found.into_iter().next().map(|(_, skills)| skills))

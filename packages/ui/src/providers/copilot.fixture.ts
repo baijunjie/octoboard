@@ -28,11 +28,13 @@ export const served: ProviderInfo = {
     message_images: true,
     slash_commands: true,
     skill_mention: null,
+    extensions: { skills: "native", plugin_mcp_servers: "native", plugins: "native" },
     delivery: { confirms_by_reported_prompt: false, holds_report_for_completion_notice: false, resume_instruction_as_launch_prompt: false },
   },
   quota_windows: { kinds: ["session", "weekly", "credit_period"], session_window: "session", weekly_all_models: false, credit_period: "plan" },
   model_display: { family_version: false, id_prefix: null, aliases: [], retired: [] },
   native_memory: "unswitchable",
+  marketplace_format: false,
   settings: [
     { id: "approval_mode", kind: { type: "choice", choices: [{ value: "allow_all", confirm: true }] }, exported: true, shown_to_agents: false, compatibility_with: null },
   ],

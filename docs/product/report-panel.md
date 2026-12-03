@@ -106,8 +106,8 @@ session could no longer read the submission of. Nothing brings the pages back, a
 
 - **Keeping the coordinator role keeps its pages.** Setting a console session as parent, or transferring a
   coordinator to another console session, keeps the report panel tools and pages.
-- **The agent is told.** The descriptions of `show_page`, `bind_to_session` and `transfer_session`, and what a project
-  session's role description says of the latter two, say beforehand that such a binding withdraws the pages, and the
+- **The agent is told.** The descriptions of `show_page`, `bind_to_session` and `transfer_session`, and what `session_moves_guide` says of the
+  latter two, say beforehand that such a binding withdraws the pages, and the
   binding's own word to the session — the `bind_to_session` result, the message a transfer or the user's bind writes
   into it, or the notice at its next launch (see "A change of owner told at the next launch" in `docs/product/changing-session-owners.md`) —
   says afterwards that its pages were withdrawn with the tools for them.

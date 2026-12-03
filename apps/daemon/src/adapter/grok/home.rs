@@ -42,6 +42,9 @@ pub(super) struct GrokHome {
     /// Whether the copy holds Claude Code's MCP servers, so that Grok's own reading of them is to
     /// be turned off ([`super::compatibility_consumer::CLAUDE_MCPS_VAR`]).
     pub claude_mcps_supplied: bool,
+    /// The names of the extension library's plugins the launch added to `[plugins] enabled`
+    /// (`super::extensions`), which are never carried back to the user's file.
+    pub given_plugins: Vec<String>,
 }
 
 #[cfg(test)]
@@ -176,6 +179,7 @@ pub(super) fn build_grok_home(spec: &LaunchSpec<'_>, source_home: &Path) -> Resu
     copy_private_file(&source_home.join(GROK_CONFIG_FILE), &config)?;
     append_mcp_server(&config, spec)?;
     let added = super::compatibility_consumer::add_to_config(&config, source_home, spec);
+    let given_plugins = super::extensions::give(spec, &farm, &config);
     let mut env = added.env;
 
     copy_if_present(
@@ -195,6 +199,7 @@ pub(super) fn build_grok_home(spec: &LaunchSpec<'_>, source_home: &Path) -> Resu
         dir: farm,
         env,
         claude_mcps_supplied: added.claude_mcps_supplied,
+        given_plugins,
     })
 }
 

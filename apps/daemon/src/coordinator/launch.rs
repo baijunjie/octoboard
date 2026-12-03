@@ -539,6 +539,25 @@ fn launch_memory(
         .memory_index(&super::memory::place_of(&project))?)
 }
 
+/// What the extension library gives a launch of `session`: the packages its assignment rules
+/// resolve for its console, its kind and its agent, read out of their directories off the runtime.
+/// Resolved at every launch, so a change of rules reaches new and restarted sessions; the versions
+/// resolved are recorded as the session's with them (`extensions::resolve_for_launch`) before the
+/// agent starts.
+async fn launch_extensions(
+    state: &AppState,
+    session: &Session,
+) -> Result<crate::extensions::launch::LaunchExtensions> {
+    let resolved = super::extensions::resolve_for_launch(state, session)?;
+    if resolved.is_empty() {
+        return Ok(Default::default());
+    }
+    Ok(tokio::task::spawn_blocking(move || {
+        crate::extensions::launch::LaunchExtensions::gather(&resolved)
+    })
+    .await?)
+}
+
 /// The git workflow settings in force for a project session's project as this launch is assembled,
 /// which shape the rule its role text carries; none for a console session, which is given no rule.
 fn launch_git_workflow_settings(
@@ -639,6 +658,7 @@ pub(super) async fn start_process(
             None
         }
     };
+    let extensions = launch_extensions(state, session).await?;
     let request = term::LaunchRequest {
         session_id: session.id.clone(),
         agent: session.agent,
@@ -649,6 +669,7 @@ pub(super) async fn start_process(
         user_language: state.store.interface_language()?,
         memory: launch_memory(state, session, memory_enabled)?,
         memory_enabled,
+        extensions,
         cwd: cwd.to_path_buf(),
         task: task.map(str::to_string),
         resume_agent_session_id: resume_agent_session_id.map(str::to_string),

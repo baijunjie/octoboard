@@ -224,6 +224,11 @@ export interface Scenario extends Fixture {
    * console-session switch on any system, Back and Forward on macOS; `chrome=1` alone does not give those), and the
    * exit capability the shell always has (a quit confirms nothing and ends nothing; see `quitRequested`). */
   desktopApp?: boolean;
+  /** The window is the local daemon's in the desktop app, whose shell has the system's own dialogs for choosing a folder
+   * and a zip archive on this computer (the Import dialog's Browse is then a menu, `useDirectoryBrowse`'s native
+   * picker). Each dialog opens and is never closed: nothing is chosen, so what waits on it shows its pending state. Needs a
+   * `desktopApp`. */
+  systemPickers?: boolean;
   /** The platform offers the desktop app's run-in-background capability, so the Settings switch for
    * it is shown; the browser platform has none. */
   backgroundRun?: boolean;

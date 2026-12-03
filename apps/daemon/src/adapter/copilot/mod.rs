@@ -192,6 +192,18 @@ impl AgentProvider for CopilotProvider {
 
         args.push("--plugin-dir".to_string());
         args.push(path_text(&write_plugin(spec)?));
+        // The extension library's skills as one plugin, and each of its plugins loaded whole,
+        // its hooks and MCP servers with it, each with Claude Code's manifest, which Copilot
+        // reads besides its own root `plugin.json` and with which its loading of hooks and
+        // servers was measured (1.0.114): one with only Codex's manifest would not be loaded.
+        let manifest = crate::providers::claude::PLUGIN_FORMAT.manifest;
+        let extension_dirs = super::extension_dirs::skills_plugin(spec, manifest)
+            .into_iter()
+            .chain(super::extension_dirs::plugins_with_manifest(spec, manifest));
+        for dir in extension_dirs {
+            args.push("--plugin-dir".to_string());
+            args.push(path_text(&dir));
+        }
         args.push("--additional-mcp-config".to_string());
         args.push(format!("@{}", path_text(&write_mcp_config(spec)?)));
         // Octoboard's own tools are what the session was told to do, not a decision to put to
@@ -409,9 +421,10 @@ fn write_plugin(spec: &LaunchSpec<'_>) -> Result<PathBuf> {
     Ok(dir)
 }
 
-/// Writes the MCP configuration that adds Octoboard's server for this session, over the user's
-/// own servers, and returns its path. `timeout` is Copilot's limit on one call, in milliseconds;
-/// the reasoning for the value is at `MCP_TOOL_TIMEOUT_SECS`.
+/// Writes the MCP configuration that adds Octoboard's server for this session over the user's own
+/// servers, and returns its path; the extension library's plugins bring their servers with them
+/// (`--plugin-dir`). `timeout` is Copilot's limit on one call, in milliseconds; the reasoning for
+/// the value is at `MCP_TOOL_TIMEOUT_SECS`.
 fn write_mcp_config(spec: &LaunchSpec<'_>) -> Result<PathBuf> {
     let (command, args) = super::mcp_server_command(spec);
     let mut servers = serde_json::Map::new();

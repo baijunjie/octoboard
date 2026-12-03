@@ -294,6 +294,7 @@ pub(in crate::mcp) fn update_settings(
             auto_approve_session_requests: None,
             auto_approve_resume_requests: None,
             auto_approve_branch_claims: None,
+            auto_approve_extension_changes: None,
             auto_approve_account_switches: None,
             auto_approve_handoffs: None,
             auto_approve_scheduled_task_changes: None,

@@ -206,6 +206,9 @@ the launch environment described below:
   the agent, started fresh per session, and each session's tools are reachable only by that session. The agent's own and
   the project's own MCP servers keep working alongside it. Claude Code and Codex are told to run its tools without
   asking (see "Claude Code" and "Codex" in `docs/product/per-agent-launch-specifics.md`).
+- **The skills and plugins of Octoboard's library** that the session's rules give it, each in the way its agent takes
+  it (see "What each agent is given" in `docs/product/skills-and-plugins.md`), and the MCP servers those plugins declare
+  beside Octoboard's own.
 - **A role description** — whether this is a console or project session, and, for a project session, its coordinator or
   worker role and separate reporting relationship. Every project session's description opens with its responsibility for
   the current project's tasks under the project's own instructions, conventions and configuration. It then explains its
@@ -228,8 +231,10 @@ the launch environment described below:
   low (see `docs/product/listing-agents-from-a-session.md`). Every project session's text also sets out how it relates
   to other sessions: `open_session` for a session of its own where it has it, together with when to start one and how to
   choose the session a task goes to (see "Choosing the session a task goes to" in `docs/product/hub-orchestration.md`),
-  `handoff_session`, `switch_session_account`, `transfer_session`, `release_session` and `bind_to_session` where it has
-  them, `request_session` for a session that is nobody's, `request_resume_session` for resuming a conversation the user
+  `session_moves_guide` where it has it, to read before moving a session of its own or what it holds (to another
+  account or agent when its quota runs low, to another model or effort, its branches or processes to another session,
+  the session to another parent or to independence) or, while independent, setting its own parent, `request_session`
+  for a session that is nobody's, `request_resume_session` for resuming a conversation the user
   asked for, `claim_branches` for being made, with the user's approval, the session responsible for branches no session
   is responsible for or whose recorded session no longer exists (see "Who is offered the tool" in
   `docs/product/claiming-branches.md`), `list_agents` for the agents a session could be opened on, with their tags, and what each account's quota
@@ -241,9 +246,15 @@ the launch environment described below:
   each, and `list_project_changes` and `read_project_diff` for what has changed in a project of its console — to be
   used, rather than `git status` or `git diff`, for another session's worktree or branch and for the project's folder,
   which another session may be working in, while in its own worktree it runs `git` as usual (see "Reading a project's
-  changes" in `docs/product/what-every-session-reads.md`). While Octoboard's memory is on at the launch, it next carries
+  changes" in `docs/product/what-every-session-reads.md`). It names `scheduled_tasks_guide`, where it has it, to read
+  before working with scheduled tasks, `page_guide`, where it has the report panel tools, to read before its first page
+  (the guide also covers `list_pages` and `delete_pages`), and `extensions_guide`, to read before looking at the
+  library of skills and plugins: the tools of those families are named in their guides, not in the role description
+  (see "The guides of the tool families" in `docs/product/hub-orchestration.md`). While Octoboard's memory is on at the launch, it next carries
   a section on its project's memory, with that memory's index as it stands at the launch (see "The index a session
-  starts with" in `docs/product/memory.md`). Where its project's effective git workflow settings have
+  starts with" in `docs/product/memory.md`). Where its agent takes skills through the fallback and the session's rules
+  give it skills of Octoboard's library, it next carries the skill index (see "The skill index" in
+  `docs/product/skills-and-plugins.md`), as a console session's short description does too. Where its project's effective git workflow settings have
   sessions develop on a branch or in a worktree of their own at the launch, it also carries the development rule (see
   "The development rule" in `docs/product/git-workflow-settings.md`), where **Ask questions as choices** is on at the
   launch, the guidance on asking the user after it (see "The guidance on asking the user" below), and where the language
@@ -335,7 +346,8 @@ projects, and make no change to a project itself, reading one being how it check
 `list_project_changes` and `read_project_diff` rather than `git status` or `git diff` for what a session has changed —
 and a
 separate one on work that touches no project, which it carries out itself. The file also holds how to use the
-orchestration and settings tools, and, when **Ask questions as choices** is on as the file is written, the guidance on
+orchestration tools, naming for settings, moves of sessions, scheduled tasks and skills and plugins only each family's
+guide tool (see "The guides of the tool families" in `docs/product/hub-orchestration.md`), and, when **Ask questions as choices** is on as the file is written, the guidance on
 asking the user (see "The guidance on asking the user" below) after the rest of the built-in part, with one sentence
 more: a decision among a few options goes through that question tool rather than a page pushed with `show_page`, which
 is for a choice that needs a page — a rich comparison, many items, a form. When the language the daemon holds is not

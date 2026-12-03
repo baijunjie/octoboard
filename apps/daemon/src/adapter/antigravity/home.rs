@@ -157,6 +157,8 @@ const HOOK_NAME: &str = "octoboard-session";
 
 /// Entries of `config/` the CLI makes itself, beside the two files a launch writes.
 const PROJECTS_DIR: &str = "projects";
+/// The entry of the configuration directory holding a skill directory each.
+const SKILLS_ENTRY: &str = "skills";
 const MIGRATED_MARKER: &str = ".migrated";
 
 /// What the CLI's migration moves from its data directory into its configuration directory,
@@ -296,11 +298,24 @@ pub(super) fn build(spec: &LaunchSpec<'_>) -> Result<LaunchDir> {
     )?;
 
     link_entries(&account, &dir, &[CONFIG_DIR, GLOBAL_RULE_FILE])?;
-    link_entries(
-        &account.join(CONFIG_DIR),
-        &config,
-        &[HOOKS_FILE, MCP_CONFIG_FILE],
-    )?;
+    // With skills of the extension library to give, `skills` is the launch's own directory: a
+    // link to each of the user's skills and to each of the library's, which the CLI loads from
+    // `config/skills` (1.5.14). Without, it is the user's, linked as the other entries are. The
+    // trade-off: a skill the agent creates in `config/skills` during a session given library
+    // skills lands in the launch's directory, not the user's, and is gone when the next launch
+    // builds the directory afresh; a session given none writes into the user's own.
+    let skills = (!spec.extensions.skills.is_empty()).then(|| config.join(SKILLS_ENTRY));
+    let mut written = vec![HOOKS_FILE, MCP_CONFIG_FILE];
+    if skills.is_some() {
+        written.push(SKILLS_ENTRY);
+    }
+    link_entries(&account.join(CONFIG_DIR), &config, &written)?;
+    if let Some(skills) = &skills {
+        std::fs::create_dir_all(skills)
+            .with_context(|| format!("creating {}", skills.display()))?;
+        link_entries(&account.join(CONFIG_DIR).join(SKILLS_ENTRY), skills, &[])?;
+        crate::adapter::extension_dirs::add_skill_links(skills, &spec.extensions.skills);
+    }
     // Where the CLI would find no marker of a finished migration here, the launch gets one of
     // its own, so the CLI does not migrate through this directory (the module's notes say what
     // that moves). What the CLI finds is what counts, so links are followed: a marker of the
@@ -901,6 +916,21 @@ fn with_server(mut user: Map<String, Value>, path: &Path, spec: &LaunchSpec<'_>)
         None | Some(Value::Null) => Map::new(),
         Some(_) => return Err(unusable(path, "`mcpServers` is not an object")),
     };
+    // The extension library's plugin servers, after the user's, whose own of a name stays. Only a
+    // stdio server is given: the remote entry's field was seen listed as both `url` and
+    // `serverUrl` and neither was measured to connect, so a remote one is left out.
+    for (name, server) in crate::adapter::plugin_servers::plugin_servers(spec) {
+        match server {
+            crate::adapter::plugin_servers::PluginServer::Local { command, args, env } => {
+                servers
+                    .entry(name)
+                    .or_insert_with(|| json!({ "command": command, "args": args, "env": env }));
+            }
+            crate::adapter::plugin_servers::PluginServer::Remote { .. } => {
+                tracing::warn!(server = %name, "a plugin's remote MCP server is not given to Antigravity");
+            }
+        }
+    }
     servers.insert(
         session_tools::catalogue::SERVER_KEY.to_string(),
         json!({
@@ -1454,6 +1484,44 @@ mod tests {
             });
             assert!(runs_ours, "{event}: {list:?}");
         }
+    }
+
+    /// With skills of the extension library to give, `config/skills` is the launch's own
+    /// directory, a link to each of the user's skills and to each of the library's beside them
+    /// (the user's keeping a name both have), and the user's directory gets nothing; with none,
+    /// it is a link to the user's, as the other entries are.
+    #[test]
+    fn the_librarys_skills_join_the_users_in_a_skills_directory_of_the_launch() {
+        let mut fixture = isolated();
+        let config = user_config(&fixture);
+        user_file(&config.join("skills/theirs/SKILL.md"), "theirs");
+        user_file(&config.join("skills/lint/SKILL.md"), "their lint");
+        let library = fixture.scratch.join("library");
+        let skill = |name: &str| {
+            let dir = library.join(name).join("v-1");
+            user_file(&dir.join("SKILL.md"), name);
+            crate::extensions::launch::LaunchSkill {
+                name: name.to_string(),
+                description: None,
+                dir,
+            }
+        };
+        fixture.extensions.skills = vec![skill("lint"), skill("review")];
+
+        let launch = build(&fixture.spec()).expect("built");
+        let skills = launch.dir.join(CONFIG_DIR).join(SKILLS_ENTRY);
+        assert!(crate::platform::fs::read_alias(&skills).unwrap().is_none());
+        let read =
+            |name: &str| std::fs::read_to_string(skills.join(name).join("SKILL.md")).unwrap();
+        assert_eq!(read("theirs"), "theirs");
+        assert_eq!(read("lint"), "their lint");
+        assert_eq!(read("review"), "review");
+        assert!(!config.join("skills/review").exists());
+
+        fixture.extensions.skills.clear();
+        let launch = build(&fixture.spec()).expect("built");
+        let skills = launch.dir.join(CONFIG_DIR).join(SKILLS_ENTRY);
+        assert!(crate::hostfs::is_same_path(&skills, &config.join("skills")));
     }
 
     /// Every entry of the user's `.gemini` and of its `config` but the three files is a link, so

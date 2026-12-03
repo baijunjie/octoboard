@@ -46,6 +46,15 @@ function skillMention(body: string): ProviderInfo["capabilities"]["skill_mention
   return { prefix: required(declared, /\bprefix: "([^"]+)"/, "prefix"), anywhere: required(declared, /\banywhere: (true|false)/, "anywhere") === "true" };
 }
 
+// What a descriptor declares by its `ExtensionSupport` constant.
+function extensionSupport(constant: string): ProviderInfo["capabilities"]["extensions"] {
+  if (constant === "FALLBACK") return { skills: "fallback", plugin_mcp_servers: "native", plugins: "unsupported" };
+  if (constant === "NATIVE_SKILLS") return { skills: "native", plugin_mcp_servers: "native", plugins: "unsupported" };
+  if (constant === "NATIVE") return { skills: "native", plugin_mcp_servers: "native", plugins: "native" };
+  if (constant === "NONE") return { skills: "unsupported", plugin_mcp_servers: "unsupported", plugins: "unsupported" };
+  throw new Error(`unknown ExtensionSupport::${constant}`);
+}
+
 function capabilitiesOf(source: string): ProviderInfo["capabilities"] {
   const body = between(source, "capabilities: Capabilities {", "quota_windows:");
   const flag = (name: string) => required(body, new RegExp(`\\b${name}: (true|false)`), name) === "true";
@@ -65,6 +74,7 @@ function capabilitiesOf(source: string): ProviderInfo["capabilities"] {
     message_images: flag("message_images"),
     slash_commands: flag("slash_commands"),
     skill_mention: skillMention(body),
+    extensions: extensionSupport(required(body, /\bextensions: super::ExtensionSupport::([A-Z_]+)/, "extensions")),
     delivery: {
       confirms_by_reported_prompt: flag("confirms_by_reported_prompt"),
       holds_report_for_completion_notice: flag("holds_report_for_completion_notice"),

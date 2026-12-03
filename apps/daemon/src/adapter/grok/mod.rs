@@ -103,6 +103,7 @@ pub(crate) mod accounts;
 mod adoption;
 mod compatibility_consumer;
 mod conversation;
+mod extensions;
 mod feed;
 mod home;
 mod hooks;
@@ -404,6 +405,7 @@ fn plan_with(
         dir: grok_home,
         env: home_env,
         claude_mcps_supplied,
+        given_plugins,
     } = build_grok_home(spec, &source_home)?;
 
     // Grok's leader mode (`[cli] use_leader = true` in the user's configuration, which the farm
@@ -545,7 +547,7 @@ fn plan_with(
     if spec.native_memory_off {
         env.push((MEMORY_OFF.0.to_string(), MEMORY_OFF.1.to_string()));
     }
-    let writeback = shared_config_writeback(&source_home, &grok_home, spec.model);
+    let writeback = shared_config_writeback(&source_home, &grok_home, spec.model, given_plugins);
     // What an earlier process recorded in the user's plugin registry under a per-session home is
     // put right before this one starts, and this one's own is left for after its exit.
     let plugin_paths = plugin_paths::plugin_paths(&source_home, &grok_home);

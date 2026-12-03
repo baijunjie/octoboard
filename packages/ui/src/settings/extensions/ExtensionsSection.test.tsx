@@ -1,0 +1,507 @@
+// @vitest-environment jsdom
+import { act } from "react";
+import { afterAll, beforeAll, expect, it, vi } from "vitest";
+
+import { consoleOf, SAMPLE, snapshotState } from "../../fixtures/builders";
+import { createFixtureDaemon } from "../../fixtures/fixtureDaemon";
+import type { ExtensionsFixture } from "../../fixtures/fixtureExtensions";
+import type { ClientRequestBody, ExtensionPackage } from "../../protocol";
+import { DEFAULT_SETTINGS } from "../../store";
+import { click, type } from "../../test/dom";
+import { ThemeProvider } from "../../preferences/theme";
+import { mountHost } from "../../test/mountHost";
+import { ExtensionsSection } from "./ExtensionsSection";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const clients = consoleOf("c-clients", "Client work");
+
+function packageOf(id: string, name: string, fields: Partial<ExtensionPackage> = {}): ExtensionPackage {
+  return { id, kind: "skill", origin: "import", name, skills: [{ name, dir: "" }], auto_update: false, enabled: true, created_at: 1, current_version: `${id}-v1`, versions: [{ id: `${id}-v1`, path: `/lib/${id}/v1`, installed_at: 1 }], ...fields };
+}
+
+const builtIn = packageOf("ext-built-in", "octoboard-sessions", { origin: "built_in", version: "1.0.0" });
+const review = packageOf("ext-review", "code-review");
+const docs = packageOf("ext-docs", "docs-writer", {
+  kind: "plugin",
+  origin: "marketplace",
+  version: "2.1.0",
+  marketplace: "mkt-acme",
+  marketplace_name: "acme-plugins",
+  skills: [{ name: "doc-check", dir: "skills/doc-check", description: "Checks the docs." }, { name: "doc-draft", dir: "skills/doc-draft" }],
+});
+
+const library: ExtensionsFixture = {
+  packages: [builtIn, review, docs],
+  rules: { [docs.id]: [{ console_id: clients.id, session_kinds: "project", agents: ["claude"] }] },
+  marketplaces: [{ id: "mkt-acme", name: "acme-plugins", format: "claude", source: "acme/agent-plugins", refreshed_at: 1, created_at: 1 }],
+  plugins: { "mkt-acme": [{ name: "test-writer", version: "1.3.0", installable: true, installs: { kind: "plugin", name: "test-writer" } }] },
+  updates: [{ extension: docs.id, version: "2.1.0", latest_version: "2.2.0" }],
+  importable: { "/downloads/pr-summary.zip": { kind: "skill", name: "pr-summary" } },
+};
+
+// The files dialog's code surface has its own suite, and the theme asks the window for the system's.
+vi.mock("../../viewer/code/CodeSurface", () => ({
+  CodeSurface: (props: { text: string }) => <pre data-code-surface="">{props.text}</pre>,
+}));
+beforeAll(() => void vi.stubGlobal("matchMedia", (media: string) => ({ media, matches: false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} })));
+afterAll(() => void vi.unstubAllGlobals());
+
+async function mount(extensions: ExtensionsFixture = library) {
+  const daemon = createFixtureDaemon({
+    state: { ...snapshotState({ consoles: [SAMPLE.console, clients] }), settings: { ...DEFAULT_SETTINGS, added_agents: ["claude", "codex"] } },
+    extensions,
+  });
+  const container = mountHost(<ThemeProvider><ExtensionsSection /></ThemeProvider>, { daemon });
+  await settle();
+  return { container, daemon };
+}
+
+const settle = async () => {
+  for (let turn = 0; turn < 5; turn++) await act(async () => {});
+};
+const byLabel = (label: string) => document.body.querySelector<HTMLElement>(`[aria-label="${label}"]`);
+/** The button showing `text`, by its visible content alone. */
+const button = (root: ParentNode, text: string) =>
+  [...root.querySelectorAll<HTMLButtonElement>("button")].find((element) => (element.querySelector(".app-button__content") ?? element).textContent === text);
+/** The dialog on top: the last one opened. */
+const dialog = () => [...document.body.querySelectorAll<HTMLElement>('[role="dialog"], [role="alertdialog"]')].at(-1);
+const menuItems = () => [...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')].map((item) => item.textContent);
+/** The rows of the list shown, in order: skills, or plugins on the Plugins tab. */
+const packageRows = (container: HTMLElement) => [...container.querySelectorAll<HTMLElement>('[role="tabpanel"] [role="listitem"]')];
+const tab = (name: string) => [...document.body.querySelectorAll<HTMLElement>('[role="tab"]')].find((element) => element.textContent === name);
+const headings = (container: HTMLElement) => [...container.querySelectorAll("h3")].map((heading) => strip(heading.textContent));
+const strip = (text: string | null | undefined) => (text ?? "").replace(/[⁨⁩]/g, "");
+
+it("lists every skill grouped by where it came from, those of a plugin with its plugin named, and says a skill with no rules reaches no session", async () => {
+  const { container } = await mount();
+  expect(headings(container)).toEqual(["Built in1", "Imported1", "From marketplaces2"]);
+  const rows = packageRows(container).map((row) => strip(row.textContent));
+  expect(rows).toHaveLength(4);
+  expect(rows[0]).toContain("octoboard-sessions");
+  expect(rows[1]).toContain("code-review");
+  expect(rows[1]).toContain("No rules, so it reaches no session");
+  expect(rows[2]).toContain("doc-check");
+  expect(rows[2]).toContain("Plugin: docs-writer");
+  expect(rows[2]).toContain("From acme-plugins");
+  expect(rows[2]).toContain("Checks the docs.");
+  // The plugin's rules, automatic updates and menu stay on the plugin's row.
+  expect(rows[2]).not.toContain("Client work");
+  expect(rows[2]).not.toContain("Rules");
+  expect(rows[3]).toContain("doc-draft");
+});
+
+it("lists the plugins with the number of skills each holds, on their own tab", async () => {
+  const { container } = await mount();
+  await click(tab("Plugins"));
+  await settle();
+  const rows = packageRows(container).map((row) => strip(row.textContent));
+  expect(rows).toHaveLength(1);
+  expect(rows[0]).toContain("docs-writer");
+  expect(rows[0]).toContain("2 skills");
+  expect(rows[0]).toContain("2.1.0");
+  expect(headings(container)).toEqual(["From marketplaces1"]);
+});
+
+it("filters the list by name and description", async () => {
+  const { container } = await mount();
+  type(container.querySelector<HTMLInputElement>('input[type="search"]')!, "checks");
+  await settle();
+  expect(packageRows(container).map((row) => strip(row.textContent))).toEqual([expect.stringContaining("doc-check")]);
+  type(container.querySelector<HTMLInputElement>('input[type="search"]')!, "zzz");
+  await settle();
+  expect(packageRows(container)).toHaveLength(0);
+  expect(container.textContent).toContain("Nothing matches the search");
+});
+
+it("offers no Delete for a built-in skill, and for an imported one Rules and Delete only (it has one version)", async () => {
+  await mount();
+  await click(byLabel("More actions for ⁨octoboard-sessions⁩") ?? byLabel("More actions for octoboard-sessions"));
+  expect(menuItems()).toEqual(["Rules", "Versions"]);
+  await act(async () => void document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+  await settle();
+  await click(byLabel("More actions for ⁨code-review⁩") ?? byLabel("More actions for code-review"));
+  // The built-in skill's menu may still be leaving: the one just opened is the last.
+  const imported = [...document.body.querySelectorAll<HTMLElement>('[role="menu"]')].at(-1)!;
+  expect([...imported.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent)).toEqual(["Rules", "Delete"]);
+});
+
+it("gives a skill of a plugin no menu, and pressing its row opens that skill's files alone", async () => {
+  await mount();
+  expect(byLabel("More actions for ⁨doc-check⁩") ?? byLabel("More actions for doc-check")).toBeNull();
+  await click(byLabel("Files of ⁨doc-check⁩") ?? byLabel("Files of doc-check"));
+  await settle();
+  expect(strip(dialog()?.textContent)).toContain("The files of doc-check in the plugin docs-writer, read only.");
+  expect(dialog()?.textContent).toContain("Files of the skill");
+  expect([...dialog()!.querySelectorAll('[aria-label="Files"] [role="option"]')].map((option) => option.textContent)).toEqual(["SKILL.md"]);
+});
+
+it("says the library is empty when it holds nothing", async () => {
+  const { container } = await mount({});
+  expect(container.textContent).toContain("No skills yet");
+});
+
+it("shows a failure when the packages cannot be listed", async () => {
+  const { container } = await mount({ ...library, listing: { code: "store_write_failed", params: { cause: "other", detail: "disk I/O error" }, message: "disk I/O error" } });
+  expect(container.textContent).toContain("Could not load skills and plugins");
+  expect(packageRows(container)).toHaveLength(0);
+});
+
+it("imports a package from a typed path, says so, and shows its default rule", async () => {
+  const { container, daemon } = await mount();
+  const notice = vi.spyOn(daemon, "showNotice");
+  // The section reads `showNotice` when it renders: a tab change renders it again, with the spy.
+  await click(tab("Skills"));
+  await settle();
+  await click(byLabel("Add"));
+  await click([...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((item) => item.textContent === "Import a folder or zip archive"));
+  await settle();
+  const field = dialog()!.querySelector<HTMLInputElement>("input")!;
+  type(field, "/downloads/pr-summary.zip");
+  await click(button(dialog()!, "Import"));
+  await settle();
+  expect(dialog()).toBeUndefined();
+  expect(strip(notice.mock.calls[0]?.[0])).toBe("Imported pr-summary");
+  expect(packageRows(container).map((row) => strip(row.textContent)).some((text) => text.includes("pr-summary"))).toBe(true);
+});
+
+it("deletes a package once confirmed", async () => {
+  const { container } = await mount();
+  await click(byLabel("More actions for ⁨code-review⁩") ?? byLabel("More actions for code-review"));
+  await click([...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((item) => item.textContent === "Delete"));
+  await settle();
+  expect(strip(dialog()?.textContent)).toContain("code-review will be deleted, with every version it holds.");
+  await click(button(dialog()!, "Delete"));
+  await settle();
+  expect(packageRows(container).map((row) => strip(row.textContent)).some((text) => text.includes("code-review"))).toBe(false);
+});
+
+it("has no check on its own: no update badge, no per-row Update button, no count of updates found", async () => {
+  const { container } = await mount();
+  await click(tab("Plugins"));
+  await settle();
+  expect(packageRows(container)[0]!.textContent).not.toContain("Update available");
+  expect(button(container, "Update")).toBeUndefined();
+  expect(byLabel("Check for updates")).toBeNull();
+  expect(container.textContent).not.toContain("update available");
+});
+
+it("checks and installs what is newer with Update all, and says how many it updated", async () => {
+  const { container, daemon } = await mount();
+  const notice = vi.spyOn(daemon, "showNotice");
+  await click(tab("Plugins"));
+  await settle();
+  await click(byLabel("Update all")!);
+  await settle();
+  expect(notice).toHaveBeenCalledWith("Updated 1 skill or plugin");
+  expect(container.textContent).not.toContain("Updated 1 skill or plugin");
+  expect((await daemon.request({ type: "list_extensions" })).extensions.find((pkg) => pkg.id === docs.id)?.version).toBe("2.2.0");
+});
+
+it("says everything is up to date when Update all finds nothing newer", async () => {
+  const { daemon } = await mount({ ...library, updates: [] });
+  const notice = vi.spyOn(daemon, "showNotice");
+  // The section reads `showNotice` when it renders: a tab change renders it again, with the spy.
+  await click(tab("Plugins"));
+  await settle();
+  await click(byLabel("Update all")!);
+  await settle();
+  expect(notice).toHaveBeenCalledWith("All skills and plugins are up to date");
+});
+
+it("updates one package from its menu, installing what its marketplace offers and saying so", async () => {
+  const { container, daemon } = await mount();
+  const notice = vi.spyOn(daemon, "showNotice");
+  await click(tab("Plugins"));
+  await settle();
+  await click(byLabel("More actions for ⁨docs-writer⁩") ?? byLabel("More actions for docs-writer"));
+  expect(menuItems()).toEqual(["Rules", "Update", "Versions", "Delete"]);
+  await click([...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((item) => item.textContent === "Update"));
+  await settle();
+  expect(strip(notice.mock.calls[0]?.[0])).toBe("Updated docs-writer to 2.2.0");
+  expect((await daemon.request({ type: "list_extensions" })).extensions.find((pkg) => pkg.id === docs.id)?.version).toBe("2.2.0");
+  expect(packageRows(container)[0]!.textContent).toContain("2.2.0");
+  // Nothing newer is offered any more.
+  await click(byLabel("More actions for ⁨docs-writer⁩") ?? byLabel("More actions for docs-writer"));
+  await click([...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')].filter((item) => item.textContent === "Update").at(-1));
+  await settle();
+  expect(strip(notice.mock.calls[1]?.[0])).toBe("docs-writer is up to date");
+});
+
+it("shows a spinner after a package's badges while it is being updated from its menu", async () => {
+  const { container, daemon } = await mount();
+  const request = daemon.request.bind(daemon);
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  vi.spyOn(daemon, "request").mockImplementation((async (body: ClientRequestBody) => {
+    if (body.type === "install_extension_update") await gate;
+    return request(body);
+  }) as never);
+  // The section reads `request` when it renders: a tab change renders it again, with the spy.
+  await click(tab("Plugins"));
+  await settle();
+  const spinner = () => packageRows(container)[0]!.querySelector('[role="status"][aria-label="Updating"]');
+  expect(spinner()).toBeNull();
+  await click(byLabel("More actions for ⁨docs-writer⁩") ?? byLabel("More actions for docs-writer"));
+  await click([...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((item) => item.textContent === "Update"));
+  await settle();
+  expect(spinner()).not.toBeNull();
+  await act(async () => release());
+  await settle();
+  expect(spinner()).toBeNull();
+});
+
+it("offers Update only for a package a marketplace still added keeps up to date", async () => {
+  await mount();
+  await click(byLabel("More actions for ⁨code-review⁩") ?? byLabel("More actions for code-review"));
+  expect(menuItems()).not.toContain("Update");
+});
+
+const switchOf = (name: string) => document.body.querySelector<HTMLInputElement>(`input[role="switch"][aria-label="Enable ${name}"], input[role="switch"][aria-label="Enable ⁨${name}⁩"]`);
+
+it("opens a row's files from a click on its description text, which a clipped (masked) description must not swallow", async () => {
+  await mount();
+  const description = [...document.body.querySelectorAll<HTMLElement>('[role="listitem"] span')].find((element) => element.children.length === 0 && element.textContent === "Checks the docs.")!;
+  await click(description);
+  await settle();
+  expect(strip(dialog()?.textContent)).toContain("The files of doc-check in the plugin docs-writer");
+});
+
+it("turns a skill off and on with the switch at the end of its row, a disabled skill showing a Disabled badge", async () => {
+  const { container, daemon } = await mount();
+  expect(switchOf("code-review")!.checked).toBe(true);
+  expect(packageRows(container)[1]!.textContent).not.toContain("Disabled");
+  await click(switchOf("code-review"));
+  await settle();
+  expect((await daemon.request({ type: "list_extensions" })).extensions.find((pkg) => pkg.id === review.id)?.enabled).toBe(false);
+  expect(switchOf("code-review")!.checked).toBe(false);
+  expect(strip(packageRows(container)[1]!.textContent)).toContain("Disabled");
+  expect(packageRows(container)[0]!.textContent).not.toContain("Disabled");
+  await click(switchOf("code-review"));
+  await settle();
+  expect(switchOf("code-review")!.checked).toBe(true);
+});
+
+it("gives a built-in skill the switch too", async () => {
+  await mount();
+  expect(switchOf("octoboard-sessions")).not.toBeNull();
+});
+
+it("turns one skill of a plugin off and on with its own switch, which marks that skill alone Disabled and leaves the plugin on", async () => {
+  const { container, daemon } = await mount();
+  expect(switchOf("doc-check")!.checked).toBe(true);
+  await click(switchOf("doc-check"));
+  await settle();
+  const held = (await daemon.request({ type: "list_extensions" })).extensions.find((pkg) => pkg.id === docs.id)!;
+  expect(held.disabled_skills).toEqual(["doc-check"]);
+  expect(held.enabled).toBe(true);
+  expect(switchOf("doc-check")!.checked).toBe(false);
+  const rows = packageRows(container).map((row) => strip(row.textContent));
+  expect(rows[2]).toContain("Disabled");
+  expect(rows[3]).not.toContain("Disabled");
+  await click(switchOf("doc-check"));
+  await settle();
+  expect(switchOf("doc-check")!.checked).toBe(true);
+});
+
+it("shows a plugin's Disabled badge on its skill rows, whose switches cannot be changed and say why, and its switch on the Plugins tab", async () => {
+  const { container } = await mount({ ...library, packages: [builtIn, review, { ...docs, enabled: false }] });
+  const rows = packageRows(container).map((row) => strip(row.textContent));
+  expect(rows[2]).toContain("Disabled");
+  expect(rows[3]).toContain("Disabled");
+  expect(rows[1]).not.toContain("Disabled");
+  expect(switchOf("doc-check")!.getAttribute("aria-disabled")).toBe("true");
+  expect(switchOf("doc-check")!.checked).toBe(false);
+  expect(switchOf("doc-draft")!.getAttribute("aria-disabled")).toBe("true");
+  expect(switchOf("docs-writer")).toBeNull();
+  await click(tab("Plugins"));
+  await settle();
+  expect(switchOf("docs-writer")!.checked).toBe(false);
+  expect(strip(packageRows(container)[0]!.textContent)).toContain("Disabled");
+});
+
+it("offers Update all on the skills and plugins tabs, and Refresh all marketplaces on the Marketplace tab", async () => {
+  await mount();
+  expect(byLabel("Update all")).not.toBeNull();
+  expect(byLabel("Refresh all marketplaces")).toBeNull();
+  await click(tab("Marketplace"));
+  await settle();
+  expect(byLabel("Update all")).toBeNull();
+  expect(byLabel("Refresh all marketplaces")).not.toBeNull();
+});
+
+it("labels the search by what the tab lists: skills and plugins, or marketplaces", async () => {
+  const { container } = await mount();
+  const search = () => container.querySelector('input[type="search"]')!.getAttribute("aria-label") ?? container.querySelector("label")?.textContent;
+  expect(search()).toBe("Search skills and plugins");
+  await click(tab("Marketplace"));
+  await settle();
+  expect(search()).toBe("Search marketplaces");
+});
+
+it("follows a change another window makes to the library", async () => {
+  const { container, daemon } = await mount();
+  await act(async () => void (await daemon.request({ type: "delete_extension", extension: review.id })));
+  await settle();
+  expect(packageRows(container)).toHaveLength(3);
+});
+
+it("shows each added agent's support for skills, plugin MCP servers and whole plugins in the help dialog", async () => {
+  const { container } = await mount();
+  expect(container.querySelector("table")).toBeNull();
+  await click(byLabel("Support by agent"));
+  await settle();
+  const table = dialog()!.querySelector("table")!;
+  const text = strip(table.textContent);
+  expect(text).toContain("Claude Code");
+  expect(text).toContain("Codex");
+  expect(text).toContain("Fallback");
+  expect(text).toContain("Native");
+  expect(text).toContain("Not supported");
+});
+
+it("shows under Marketplace only the marketplaces, the plugins not installed counted on the row and not listed", async () => {
+  const { container } = await mount({ ...library, plugins: { "mkt-acme": [...library.plugins!["mkt-acme"]!, { name: "docs-writer", installable: true }] } });
+  await click(tab("Marketplace"));
+  await settle();
+  expect(headings(container)).toEqual(["Added marketplaces1"]);
+  const text = strip(container.textContent);
+  expect(text).toContain("1 not installed");
+  expect(text).not.toContain("docs-writer");
+});
+
+it("lists the added marketplaces first under Marketplace: their name, format and source", async () => {
+  const { container } = await mount();
+  await click(tab("Marketplace"));
+  await settle();
+  const text = strip(container.querySelector("section")!.textContent);
+  expect(text).toContain("acme-plugins");
+  expect(text).toContain("Claude Code");
+  expect(text).toContain("acme/agent-plugins");
+  expect(byLabel("Refresh acme-plugins") ?? byLabel("Refresh ⁨acme-plugins⁩")).not.toBeNull();
+  await click(byLabel("Add"));
+  expect(menuItems()).toEqual(["Import a folder or zip archive", "Add marketplace"]);
+});
+
+it("removes a marketplace once confirmed, keeping the plugins installed from it", async () => {
+  const { daemon } = await mount();
+  await click(tab("Marketplace"));
+  await settle();
+  await click(byLabel("More actions for ⁨acme-plugins⁩") ?? byLabel("More actions for acme-plugins"));
+  await click([...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((item) => item.textContent === "Remove"));
+  await settle();
+  expect(strip(dialog()?.textContent)).toContain("The plugins installed from it stay");
+  await click(button(dialog()!, "Remove"));
+  await settle();
+  expect((await daemon.request({ type: "list_extension_marketplaces" })).marketplaces).toEqual([]);
+  expect((await daemon.request({ type: "list_extensions" })).extensions).toHaveLength(3);
+});
+
+it("offers Import and Marketplace when nothing is installed, and Add marketplace under Marketplace when none is added", async () => {
+  const { container } = await mount({});
+  expect(button(container, "Import")).toBeDefined();
+  await click(button(container, "Marketplace"));
+  await settle();
+  expect(container.textContent).toContain("No marketplaces added");
+  await click(button(container, "Add marketplace"));
+  await settle();
+  expect(dialog()?.textContent).toContain("Folder or repository");
+});
+
+it("tells a search that matches nothing under Marketplace", async () => {
+  const { container } = await mount();
+  await click(tab("Marketplace"));
+  await settle();
+  type(container.querySelector<HTMLInputElement>('input[type="search"]')!, "zzz");
+  await settle();
+  expect(container.textContent).toContain("Nothing matches the search");
+  expect(headings(container)).toEqual([]);
+});
+
+// A package is updated by one run at a time, whichever of its menu, its Versions dialog and Update all asks.
+const lint = packageOf("ext-lint", "lint-rules", { ...docs, id: "ext-lint", name: "lint-rules", current_version: "ext-lint-v1", versions: [{ id: "ext-lint-v1", path: "/lib/ext-lint/v1", installed_at: 1 }] });
+const twoOffered: ExtensionsFixture = {
+  ...library,
+  packages: [docs, lint],
+  updates: [
+    { extension: docs.id, version: "2.1.0", latest_version: "2.2.0" },
+    { extension: lint.id, version: "2.1.0", latest_version: "2.2.0" },
+  ],
+};
+
+/** Holds every `install_extension_update` until `release()`, and records which packages were asked to install. */
+async function mountWithInstallsHeld() {
+  const { container, daemon } = await mount(twoOffered);
+  const request = daemon.request.bind(daemon);
+  const installs: string[] = [];
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  vi.spyOn(daemon, "request").mockImplementation((async (body: ClientRequestBody) => {
+    if (body.type === "install_extension_update") {
+      installs.push(body.extension);
+      await gate;
+    }
+    return request(body);
+  }) as never);
+  // The section reads `request` when it renders: a tab change renders it again, with the spy.
+  await click(tab("Plugins"));
+  await settle();
+  return { container, daemon, installs, release: () => act(async () => release()) };
+}
+
+const updatingSpinner = (row: HTMLElement | undefined) => row?.querySelector('[role="status"][aria-label="Updating"]') ?? null;
+const rowOf = (container: HTMLElement, name: string) => packageRows(container).find((row) => strip(row.textContent).includes(name));
+const pressInMenu = async (name: string, item: string) => {
+  await click(byLabel(`More actions for ⁨${name}⁩`) ?? byLabel(`More actions for ${name}`));
+  await click([...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')].filter((entry) => entry.textContent === item).at(-1));
+};
+
+it("marks each package Update all installs as updating while it runs, and holds that package's own Update, which then starts no second install", async () => {
+  const { container, installs, release } = await mountWithInstallsHeld();
+  await click(byLabel("Update all")!);
+  await settle();
+  expect([...installs].sort()).toEqual([docs.id, lint.id]);
+  expect(updatingSpinner(rowOf(container, "docs-writer"))).not.toBeNull();
+  expect(updatingSpinner(rowOf(container, "lint-rules"))).not.toBeNull();
+
+  await pressInMenu("docs-writer", "Update");
+  await settle();
+  expect(installs).toHaveLength(2);
+
+  await release();
+  await settle();
+  expect(updatingSpinner(rowOf(container, "docs-writer"))).toBeNull();
+  expect(updatingSpinner(rowOf(container, "lint-rules"))).toBeNull();
+});
+
+it("leaves out of Update all a package already being updated from its menu, and installs the others", async () => {
+  const { container, installs, release } = await mountWithInstallsHeld();
+  await pressInMenu("docs-writer", "Update");
+  await settle();
+  expect(installs).toEqual([docs.id]);
+
+  await click(byLabel("Update all")!);
+  await settle();
+  expect(installs.filter((id) => id === docs.id)).toHaveLength(1);
+  expect(installs.filter((id) => id === lint.id)).toHaveLength(1);
+
+  await release();
+  await settle();
+  expect(updatingSpinner(rowOf(container, "docs-writer"))).toBeNull();
+});
+
+it("holds a package's Update now in its Versions dialog only while that package is updated, not while another is", async () => {
+  const { installs, release } = await mountWithInstallsHeld();
+  await pressInMenu("docs-writer", "Update");
+  await settle();
+  expect(installs).toEqual([docs.id]);
+
+  await pressInMenu("lint-rules", "Versions");
+  await settle();
+  const updateNow = () => [...dialog()!.querySelectorAll<HTMLButtonElement>("button")].find((element) => (element.querySelector(".app-button__content") ?? element).textContent === "Update now");
+  expect(updateNow()).toBeDefined();
+  expect(updateNow()!.getAttribute("aria-busy")).not.toBe("true");
+
+  await release();
+  await settle();
+});

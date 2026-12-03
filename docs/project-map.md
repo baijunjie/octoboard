@@ -46,7 +46,7 @@ documentation index, `docs/README.md`, "Coding conventions", lists them. The str
 applies.
 
 - [Daemon](structure/daemon.md) — `apps/daemon/` ([README](../apps/daemon/README.md)): `octoboardd`, the core of the
-  system; owns every agent process and all of Octoboard's data. The provider map covers native record readers,
+  system; owns every agent process and all of Octoboard's data, the library of skills and plugins it hands to sessions included. The provider map covers native record readers,
   account operations and session delivery, including the [OpenCode adapter](../apps/daemon/src/adapter/opencode/README.md).
 - [UI](structure/ui.md) — `packages/ui/` ([README](../packages/ui/README.md)): the React UI of the desktop application,
   which reaches HeroUI and React Aria only through its wrapper layer (`src/primitives/`), with the dev-only state

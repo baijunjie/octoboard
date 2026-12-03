@@ -11,6 +11,7 @@ import type { NotifiedBroadcast } from "../store/notifications";
 import type { FixtureGit } from "./changeFixtures";
 import type { TerminalBehaviour } from "./fakeTerminal";
 import type { ContentSearchStaging } from "./fixtureContentSearch";
+import type { ExtensionsFixture } from "./fixtureExtensions";
 import type { FixtureError, FixtureFile, FixtureFiles } from "./sampleFiles";
 
 /** The daemon's scheduled tasks: what a window lists, and what the requests that create, change, run and delete them go
@@ -472,4 +473,6 @@ export interface Fixture {
   /** The memories (`list_memories`, `read_memory`, `save_memory`, `delete_memory`, `delete_memories`, and the places left
    * behind by removed projects); without it every memory is empty. */
   memory?: MemoryFixture;
+  /** The extension library and its plugin marketplaces (`fixtureExtensions.ts`); without it both are empty. */
+  extensions?: ExtensionsFixture;
 }

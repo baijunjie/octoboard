@@ -1,12 +1,12 @@
-import { ArrowUp, ArrowDown, Bot, Info, LogIn, Pencil, Plug, Settings2, Trash2, UserPlus, type LucideIcon } from "lucide-react";
+import { ArrowUp, ArrowDown, Bot, Info, LogIn, Pencil, Plug, Settings2, Trash2, UserPlus } from "lucide-react";
 import React, { useContext, useEffect, useRef, useState } from "react";
 
 import { defaultAccountName, isAgentUnavailable } from "../../agents/agents";
 import { defaultProviderAgent, offersLoginFlow, offersOwnedAccounts } from "../../agents/providers";
-import { ICON_TRIGGER_CLASS } from "../../components/controls/iconTrigger";
+import { IconAction } from "../../components/controls/IconAction";
 import { takeMenuFocusToRestore } from "../../components/focus/menuFocus";
 import type { ActionMenuEntry } from "../../components/menus/menuEntries";
-import { Button, TabPanel, Tabs } from "../../primitives";
+import { TabPanel, Tabs } from "../../primitives";
 import { AgentTabList, tabActionsTrigger } from "../../components/tabs/AgentTabList";
 import { EmptyPanel } from "../../components/panel/EmptyPanel";
 import { PATH_VAR_PARAMS } from "../../components/text/literalParams";
@@ -82,16 +82,6 @@ function handFocusOnceClosed(find: () => HTMLElement | null | undefined, { ring 
     }, 0);
     return true;
   }, MAX_FRAMES_TO_WAIT_FOR_CLOSE);
-}
-
-/** An icon-only button for the end of the agent strip, named by `label`, which is also its tooltip: the strip carries
- * no room for words. */
-function IconAction({ label, icon: Icon, onPress, buttonRef }: { label: string; icon: LucideIcon; onPress: () => void; buttonRef?: React.Ref<HTMLButtonElement> }): React.ReactElement {
-  return (
-    <Button tooltip={label} ref={buttonRef} variant="ghost" focusOnPress={false} label={label} className={ICON_TRIGGER_CLASS} onPress={onPress}>
-      <Icon className="size-4" />
-    </Button>
-  );
 }
 
 /** Every added agent's accounts, with one tab for each in the order of the list (the first agent's

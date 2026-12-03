@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
-import { takeMenuFocusToRestore } from "../focus/menuFocus";
+import { isInView, takeMenuFocusToRestore } from "../focus/menuFocus";
 import { ringForAutomaticFocus } from "../../input/lastInput";
 import { focusAfterModalCloses } from "../focus/modalFocus";
 import { FadedScroller, useFadeRegion } from "../scroll/scrollFade";
@@ -120,7 +120,10 @@ function DialogFrame({
   children: React.ReactNode;
   /** `wide` is `lg` widened for content laid out across it: a list of rows that each carry a path,
    * or groups of fields side by side; `viewer` is a frame for content rather than a form: it fills
-   * the window on phones, and otherwise keeps a margin and a maximum readable width. */
+   * the window on phones, and otherwise keeps a margin and a maximum readable width. A `viewer` has no body padding
+   * and a fixed height: its header is inset (`mx-6 mt-6`), so a line that belongs to the title goes in `subtitle`, and
+   * the content pads itself (`px-6`, `max-tablet:px-3`) or runs edge to edge, with `min-h-0 flex-1` panes that fill the
+   * height and scroll on their own (see `ContentSearchDialog`). */
   size?: "sm" | "md" | "lg" | "wide" | "viewer";
   /** Uses the modal's native full size, including its edge-to-edge transition. */
   fullScreen?: boolean;
@@ -193,7 +196,8 @@ function DialogFrame({
       setTimeout(() => {
         if (openDialogs > 0) return;
         const element = takeMenuFocusToRestore();
-        if (element?.isConnected) element.focus();
+        // Only to an element in view, and without scrolling, as the menu itself gives it back (`ActionMenu`).
+        if (element?.isConnected && isInView(element)) element.focus({ preventScroll: true });
       }, 0);
     };
   }, []);

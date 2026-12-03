@@ -32,6 +32,8 @@ pub(crate) fn unregister_live(state: &Arc<AppState>, live: &Arc<LiveSession>) {
         crate::session_request::withdraw_for_session(state, &live.id);
     }
     state.after_live_removed(&live.id, was_current);
+    // A version of a package this session was the last to use can go now.
+    super::extensions::release_after_exit(state);
 }
 
 /// Ends the session's process the way its exit watcher does: it leaves the live map and its

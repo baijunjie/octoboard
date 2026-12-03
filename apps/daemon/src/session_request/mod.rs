@@ -8,8 +8,8 @@
 //! an owner's `switch_session_account` and `handoff_session` calls while the user has not chosen
 //! to have them run without asking: their approval is a form, whose values the user may change
 //! (`Edits`), and what it runs is the tool's own operation, handed over as a [`Perform`]. So are
-//! the calls of the scheduled task tools that write (`scheduled_task`), whose approval has nothing
-//! to edit.
+//! the calls of the scheduled task tools that write (`scheduled_task`), and those of the extension
+//! library tools that write (`extension`), whose approval has nothing to edit.
 //!
 //! **The confirmation is the enforcement.** An approved request puts a session with no owner in
 //! any project, or a console session that dispatches into every project of its console, or a
@@ -30,8 +30,9 @@
 //! a request already waiting stays in its dialog. The settings of the switches
 //! (`auto_approve_account_switches`) and of the handoffs (`auto_approve_handoffs`) are read by the
 //! tools themselves, which run the operation outright rather than ask (`change::run_unasked`), and
-//! so is the setting of the scheduled task changes (`auto_approve_scheduled_task_changes`,
-//! `change::run_replacing`).
+//! so are the settings of the scheduled task changes (`auto_approve_scheduled_task_changes`) and of
+//! the extension library changes (`auto_approve_extension_changes`), both through
+//! `change::run_replacing`.
 //!
 //! **A request lives until it is answered, times out or is withdrawn.** It is held in memory only
 //! ([`SessionRequests`] on `AppState`) and sent again to a client after each `snapshot`, like a
@@ -58,6 +59,7 @@
 
 mod carry_out;
 mod change;
+mod extension;
 mod outcome;
 mod registry;
 mod request;
@@ -86,6 +88,7 @@ pub(crate) use change::{
     ask_to_change, run_replacing, run_to_the_end, run_unasked, Change, Edits, Perform, Performed,
     TaskPerform,
 };
+pub(crate) use extension::{ask_to_change_extension, ExtensionChange};
 pub(crate) use outcome::branch_outcome;
 pub use registry::SessionRequests;
 use registry::Waiting;

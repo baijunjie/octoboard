@@ -11,6 +11,7 @@ import { errorAlerts, type AcknowledgementView } from "../alerts/errorAlerts";
 import { errorDetailsTrigger } from "../alerts/detailsTestSupport";
 import { CodedError } from "../../errors/codedError";
 import { MODAL_CLOSE_SETTLE_MS, setFocusAfterModalLoss } from "../focus/modalFocus";
+import { keepMenuFocusToRestore, takeMenuFocusToRestore } from "../focus/menuFocus";
 import { Dialog } from "./Dialog";
 import { useDialogAction } from "./dialogHooks";
 import { failureOf, framesAsTimers, settleFrames, trackMountRefocus, withModality } from "./dialogTestSupport";
@@ -1649,5 +1650,43 @@ describe("a dialog's footerStart", () => {
   it("shows no status where the dialog has no footer", () => {
     const { status } = mountFooter({ footerStart: <span>3 of 200 entries</span>, footer: null });
     expect(status).toBeUndefined();
+  });
+});
+
+describe("giving focus back to the element a menu could not, once the dialog its item opened closes", () => {
+  /** Opens a dialog, then closes it, with `earlier` kept as the element the menu could not give focus back to. */
+  function closeAfterMenu(top: number): { earlier: HTMLButtonElement; focus: ReturnType<typeof vi.spyOn> } {
+    fakeTimers();
+    const earlier = document.body.appendChild(document.createElement("button"));
+    onTestFinished(() => earlier.remove());
+    // jsdom draws nothing, so where the element stands is stubbed.
+    vi.spyOn(earlier, "getBoundingClientRect").mockReturnValue({ top, left: 10, width: 100, height: 24, bottom: top + 24, right: 110, x: 10, y: top, toJSON: () => ({}) });
+    const focus = vi.spyOn(earlier, "focus");
+    const container = document.body.appendChild(document.createElement("div"));
+    const root = createRoot(container);
+    onTestFinished(() => {
+      act(() => root.unmount());
+      container.remove();
+    });
+    act(() => root.render(<DaemonProvider value={testDaemon()}><Dialog title="Rename" onClose={() => {}} footer={<span>own footer</span>}><span>body</span></Dialog></DaemonProvider>));
+    runOutTimers();
+    keepMenuFocusToRestore(earlier);
+    act(() => root.render(<DaemonProvider value={testDaemon()}>{null}</DaemonProvider>));
+    runOutTimers();
+    return { earlier, focus };
+  }
+
+  it("focuses it, without scrolling, when it is in view", () => {
+    const { earlier, focus } = closeAfterMenu(100);
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+    expect(document.activeElement).toBe(earlier);
+  });
+
+  it("leaves it alone when it is out of view, so the view is not moved to it", () => {
+    const { earlier, focus } = closeAfterMenu(5000);
+    expect(focus).not.toHaveBeenCalled();
+    expect(document.activeElement).not.toBe(earlier);
+    // It was taken and dropped, not kept for a later dialog.
+    expect(takeMenuFocusToRestore()).toBeNull();
   });
 });

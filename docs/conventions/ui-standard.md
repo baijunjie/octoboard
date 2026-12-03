@@ -91,7 +91,7 @@ recipe for a role that has a token, or overrides a HeroUI component's semantic c
 
 | Meaning | Glyph |
 | --- | --- |
-| A refresh that re-fetches data (Git status, Files, MCP inventory), and reloading the page | Lucide `RefreshCw`, rotating `motion-safe:animate-spin-slow` |
+| A refresh that re-fetches data (Git status, Files, MCP inventory, a marketplace's catalogue), reloading the page, and Update all, which checks and installs (Skills and plugins) | Lucide `RefreshCw`, rotating `motion-safe:animate-spin-slow` for at least `MIN_SPIN_MS` (`useMinimumSpin`) |
 | A wait shown with a glyph (a session starting, switching account or reconnecting, a pane or list loading, a terminal's cover, signing in, loading menu items or a select's options, a device or the daemon reconnecting, the operation a `pending` button began) | The layer's HeroUI `Spinner`, muted grey; on a surface with a fill of its own (a button, a tinted badge, a status strip) it takes that surface's text colour (`color="current"`) |
 | A menu entry that opens a settings dialog | Lucide `Settings2` (the gear `Settings` is only the rail's Settings button) |
 | A submenu's disabled item saying it has nothing to list (no sessions to bind to or transfer to, no archived sessions, no branches) | Lucide `Inbox`, never the parent entry's glyph repeated |
@@ -214,8 +214,10 @@ showing one piece of content in a modal layer (the file viewer) keeps that conte
 
 - **A Settings section of more than one block puts each in a `SettingsGroup` with its own heading**, spaced only by the
   group and its rows; groups are ordered by how often each is used, the section's ungrouped rows first.
-- **Within a Settings page, tabs are the underline strip** (`AgentTabList`, `TextTabStrip` with `underline="hairline"`); the filled
-  strip is the Settings dialog's own sections at narrow widths and tabs inside a dialog's frame.
+- **Within a Settings page, switching between views of the page is the underline tab strip** (`AgentTabList`,
+  `TextTabStrip` with `underline="hairline"`), never a segmented control, with the page's actions as icon buttons in the
+  strip's `trailing`; the filled strip is the Settings dialog's own sections at narrow widths and tabs inside a dialog's
+  frame.
 
 ### Menus
 
@@ -249,7 +251,9 @@ showing one piece of content in a modal layer (the file viewer) keeps that conte
 - **A whole page, pane or list whose subject could not be loaded is an `EmptyPanel` with the danger tone**: a heading
   saying what could not be loaded, the line saying why and how to recover, the further explanation and raw text on a
   surface under it, Try again in its row, and no status mark or Details. What the subject is (not a repository, a gone
-  worktree) is an empty state, since no retry would change it.
+  worktree) is an empty state, since no retry would change it. A state inside a dialog's running text, above its own
+  controls, is instead a line at that text's start edge: a spinner line, or the failure in the danger text colour with
+  Try again beside it.
 - **Where another region already speaks the state, the panel takes `silent`** (with no action), and that region says
   the whole state from a `.sentence` message.
 
@@ -283,7 +287,9 @@ Where an error or a warning is shown follows from how it arises, not from the sc
   since, the operation failing, or what only a slow check would find.
 - **A value changed elsewhere replaces the form's own**: as soon as the store shows a field at a newer version with a
   different value, the field shows it (`useCheckedEdit`), whether or not the user had edited it, and a replaced edit is
-  announced; only the race the window cannot foresee is refused at submit (`write_conflict`).
+  announced; only the race the window cannot foresee is refused at submit (`write_conflict`). A dialog that saves a
+  whole list in one write (a package's rules) instead keeps the edits, holds its submit, says so (announced) and offers
+  Reload.
 
 ### The error alert dialog
 

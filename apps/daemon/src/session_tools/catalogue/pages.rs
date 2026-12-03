@@ -70,7 +70,8 @@ pub(super) const SHOW_PAGE: ToolDef = ToolDef {
 pub(super) const PAGE_GUIDE: ToolDef = ToolDef {
     name: "page_guide",
     description: "How to build a page for `show_page`, by topic: `pages` (the page object, \
-                  sections, Markdown, conditional display, what renders how), `forms` \
+                  sections, Markdown, conditional display, what renders how, and reading pages \
+                  back with `list_pages` and withdrawing them with `delete_pages`), `forms` \
                   (input fields, validation, submit buttons, the one-submission rule and what a \
                   submission message looks like), `report-components` (columns, tabs, \
                   callouts, key-value lists, stats, code, diffs, copyable text, sortable \

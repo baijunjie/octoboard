@@ -27,8 +27,9 @@ gives none. The list is sorted by name and holds each name once, the first found
 agent below).
 
 The skills are read from the disk afresh on every request, as the session's launch would find them: from the session's
-own working directory, from its account's configuration directory, and with the compatibility sources its launch
-settings turn on. The request is refused with `unknown_session` for a session the daemon does not know, and with
+own working directory, from its account's configuration directory, with the compatibility sources its launch
+settings turn on, and with the skills and plugins of Octoboard's library its rules would give a launch now, as its
+agent takes them natively (see `docs/product/skills-and-plugins.md`). The request is refused with `unknown_session` for a session the daemon does not know, and with
 `session_skills_timed_out` when the scan does not finish in time (see "Limits" below). An account directory that the
 agent's variable cannot name is refused as the session's launch refuses it, never answered with the default account's
 skills.
@@ -50,7 +51,11 @@ Found in this order, which decides a name clash (the user level wins over the pr
    `.claude/settings.json`, the user's `settings.json`. Its directory is the `installPath` of its entry in the
    configuration directory's `plugins/installed_plugins.json`, an entry made for this project taken before a user-level
    one, whatever project an entry names; `<plugin>` is the plugin's key before its `@`.
-4. **Codex's skills and custom prompts**, while the session's Codex compatibility is on: those the launch gives as the
+4. **Octoboard's library**: its skills, which the launch gives as the plugin `octoboard-skills`, named
+   `octoboard-skills:<name>` by the skill's name; and the skills and commands of its plugins, named `<plugin>:<name>`
+   with `<plugin>` the name the plugin's manifest states, its skills turned off left out (see "What each agent is given"
+   in `docs/product/skills-and-plugins.md`).
+5. **Codex's skills and custom prompts**, while the session's Codex compatibility is on: those the launch gives as the
    plugin `codex-compat` (see "Codex compatibility for Claude Code" in `docs/product/compatibility-between-agents.md`),
    named `codex-compat:<name>`.
 
@@ -75,6 +80,8 @@ Codex trusts the project, as Codex itself loads them; then the `skills` of the C
 - **A skill the Codex home's `config.toml` turns off** (a `[[skills.config]]` entry with `enabled = false` naming its
   `SKILL.md`) is left out, and a farther skill of the same name is listed in its place. While that file cannot be read,
   no skill is listed. The `[[skills.config]]` entries of a project's own `config.toml` are not read.
+- **Octoboard's library's skills are not listed**: they reach a Codex session only through the skill index in its role
+  description (see "The skill index" in `docs/product/skills-and-plugins.md`).
 - **Codex 0.166 differs** in finding a `SKILL.md` at any depth under a root and in listing two skills of one name both.
 
 ## Limits

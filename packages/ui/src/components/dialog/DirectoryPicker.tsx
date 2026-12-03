@@ -307,6 +307,8 @@ export function useDirectoryBrowse(
   onPick: (path: string) => void,
 ): {
   browseButton: (options?: { disabled?: boolean; focusOnPress?: boolean }) => React.ReactElement;
+  /** Opens the picker as the Browse button does, for a field that offers it among other choices. */
+  open: () => void;
   picker: React.ReactElement | null;
   picking: boolean;
 } {
@@ -373,16 +375,18 @@ export function useDirectoryBrowse(
     setPending(undefined);
   };
   const picking = !!pending;
+  const open = () => {
+    if (busy.current) return;
+    busy.current = true;
+    setPending({ value, daemon, native, title: t("dialog.chooseDirectory"), failureTitle: t("directoryPicker.navigationFailedTitle"), focus: document.activeElement instanceof HTMLElement ? document.activeElement : null });
+  };
   return {
     browseButton: ({ disabled, focusOnPress } = {}) => (
-      <Button type="button" variant="secondary" besideField disabled={disabled} pending={picking} focusOnPress={focusOnPress} onPress={() => {
-        if (busy.current) return;
-        busy.current = true;
-        setPending({ value, daemon, native, title: t("dialog.chooseDirectory"), failureTitle: t("directoryPicker.navigationFailedTitle"), focus: document.activeElement instanceof HTMLElement ? document.activeElement : null });
-      }}>
+      <Button type="button" variant="secondary" besideField disabled={disabled} pending={picking} focusOnPress={focusOnPress} onPress={open}>
         {t("common.browse")}
       </Button>
     ),
+    open,
     picker: pending && !pending.native ? (
       <DirectoryPicker
         title={t("dialog.chooseDirectory")}

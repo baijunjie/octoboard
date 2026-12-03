@@ -157,6 +157,8 @@ Besides the reads in `docs/product/what-every-session-reads.md`:
 | `page_guide` | `topic` | The catalogue of a page's components, by topic, with each kind's JSON Schema; to be read before the first page. See "The page guide" in `docs/product/report-page-components.md`. |
 | `list_pages` | `page?` | Lists the pages the caller pushed, or reads one of them back in full. See "Reading back the pages pushed" in `docs/product/report-panel.md`. |
 | `delete_pages` | `pages?`, `all?` | Withdraws pages the caller pushed, for good: the ids named, or every one. Answers with the ids deleted. See "Withdrawing pages" in `docs/product/report-panel.md`. |
+| `settings_guide`, `session_moves_guide`, `scheduled_tasks_guide`, `extensions_guide` | — | The guides of the settings tools, the tools that move a session or what it holds, the scheduled task tools and the skill and plugin tools. See "The guides of the tool families" below. |
+| `refresh_extension_marketplace`, `check_extension_updates`, `add_extension_marketplace`, `remove_extension_marketplace`, `install_marketplace_plugin`, `import_extension`, `install_extension_update`, `set_extension_auto_update`, `set_extension_enabled`, `delete_extension`, `set_extension_rules` | see `docs/product/skill-and-plugin-tools.md` | Read a marketplace again or check for updates without asking, and change Octoboard's library of skills and plugins once the user approves, unless they have chosen to have such changes approved without asking. See "Changing the library" and "The user's approval of a change" in `docs/product/skill-and-plugin-tools.md`. |
 
 A project is named either by its id or by its name where that name is unambiguous within the
 console; an ambiguous name is refused and asks for the id. A project of another console is refused, except by
@@ -216,9 +218,11 @@ a console session. Besides the reads in `docs/product/what-every-session-reads.m
 | `get_project` | `refresh?` | Its own project's settings, read-only, as for every project session (see "A project's settings" in `docs/product/agent-settings-tools.md`), optionally with its git status checked first (see "Reading the status from a session" in `docs/product/project-git-status.md`). |
 | `show_page`, `page_guide`, `list_pages`, `delete_pages` | as the console session's | As the console session's: it is the project session that faces the user, and its pages show in its own report panel in its project's right pane (see `docs/product/report-panel.md`). |
 | `save_memory`, `list_memories`, `read_memory`, `delete_memory` | see `docs/product/memory.md` | As the console session's, but on the memory of its project's place, without `local` (see "Project memory" in `docs/product/memory.md`). |
+| `session_moves_guide`, `scheduled_tasks_guide` | — | As the console session's, for what the coordinator is offered. See "The guides of the tool families" below. |
 
 It has no `add_project`, and none of the tools that change a setting: `update_project`, `get_console`,
-`update_console`, `get_settings` and `update_settings` are the console session's alone.
+`update_console`, `get_settings`, `update_settings` and `settings_guide` are the console session's alone, and so are the
+skill and plugin tools beyond the reads every session has (see `docs/product/skill-and-plugin-tools.md`).
 
 **Writes are the caller's own** — the console session's rule. `instruct_session`, `interrupt_session`, `rename_session`,
 `set_session_pinned`, `archive_session`, `resume_session`, `handoff_session`, `switch_session_account`,
@@ -233,6 +237,31 @@ is a coordinator, see "Coordinators with a parent session" below): it is offered
 `request_resume_session`, `claim_branches` and, while Octoboard's memory was on at its launch, the memory tools on its project's place's
 memory, as a coordinator is, and cannot create or manage child sessions. It has no report panel tools. It reports to the
 session that started it; see `docs/product/reporting-to-owners.md`.
+
+## The guides of the tool families
+
+Four tools, each taking no arguments, guide a family of tools serving one feature: `settings_guide` (the settings
+tools, console session only), `session_moves_guide` (`switch_session_account`, `handoff_session`, `set_session_model`,
+`transfer_branches`, `transfer_processes`, `transfer_session`, `release_session`, and `bind_to_session` for an
+independent coordinator only), `scheduled_tasks_guide` (the scheduled task tools; console session and project
+coordinator) and `extensions_guide` (the skill and plugin tools; every session, see `docs/product/skill-and-plugin-tools.md`).
+Each answers `guide`, the family's rules for the caller's kind of session, and `tools`, each `{tool, when}`, the
+family's tools the caller is offered:
+
+- `settings_guide` says that projects, the console and the application settings belong to the user, to be changed only
+  when asked, and that accounts and trusted folders are read-only to the caller.
+- `session_moves_guide` says when to move a session whose quota runs low (`switch_session_account`, else
+  `handoff_session`), which moves the user approves first unless they chose to approve them without asking, what a
+  handoff carries, that a session restarted by a move comes back awaiting its next step unless the result's note says it
+  was sent a prompt to continue, and how branches, processes and owners move; to an independent coordinator, what
+  binding to a parent changes.
+- `scheduled_tasks_guide` says that tasks belong to the user, which tasks the caller reaches, whose the sessions a task
+  starts are, and that the writes ask the user first unless they chose to approve them without asking.
+
+The role descriptions and the console session's instruction file name only these guides, and `page_guide` for the
+report panel's tools, with the situations that call for each, and leave the families' tools to them, which keeps that
+always-present text short (see "What is injected on every launch" in `docs/product/launching-agents.md`). A worker is
+offered only `extensions_guide`.
 
 ## Coordinators with a parent session
 

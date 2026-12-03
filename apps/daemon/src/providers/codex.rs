@@ -189,6 +189,7 @@ pub(super) const DESCRIPTOR: ProviderDescriptor = ProviderDescriptor {
             prefix: "$",
             anywhere: true,
         }),
+        extensions: super::ExtensionSupport::FALLBACK,
     },
     quota_windows: QuotaWindowNaming {
         kinds: &[QuotaWindowKind::Session, QuotaWindowKind::Weekly],
@@ -245,6 +246,16 @@ pub(super) const DESCRIPTOR: ProviderDescriptor = ProviderDescriptor {
         SETTING_LEFT_OUT,
         PERMISSIONS_LEFT_OUT,
     ],
+    // `docs/agent-cli-reference.md`, "Plugin marketplaces".
+    extension_formats: super::ExtensionFormats {
+        plugin: Some(super::PluginFormat {
+            manifest: ".codex-plugin/plugin.json",
+        }),
+        marketplace: Some(super::MarketplaceFormat {
+            catalogue: ".agents/plugins/marketplace.json",
+            plugin_root: false,
+        }),
+    },
 };
 
 #[cfg(test)]

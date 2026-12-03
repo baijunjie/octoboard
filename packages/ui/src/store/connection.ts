@@ -10,6 +10,7 @@ import { currentLanguage, t } from "../i18n/language";
 import type { Event, ClientRequestBody, ScheduledTaskRun } from "../protocol";
 import { createContentSearchListeners, isContentSearchEvent, type ContentSearchEvent } from "./contentSearchListeners";
 import { createImportProgressListeners, type ImportProgressEvent } from "./importProgressListeners";
+import { createExtensionListeners, isExtensionChangeEvent, type ExtensionChangeEvent } from "./extensionListeners";
 import { createMemoryListeners, isMemoryChangeEvent, type MemoryChangeEvent } from "./memoryListeners";
 import { createOwnTrustNotices } from "./ownTrustNotices";
 import { reducer, type Action } from "./reducer";
@@ -48,6 +49,10 @@ export interface Daemon {
    * with memory no project is at, from now on, in the order the daemon wrote them, until the returned unsubscribe is called. Memory is not in the store: what shows it lists it with `list_memories`, again
    * after every `snapshot`, and keeps it by these. */
   onMemoryChange: (listener: (event: MemoryChangeEvent) => void) => () => void;
+  /** Calls `listener` for every change to the extension library broadcast from now on (its packages, its marketplaces, or
+   * one package's assignment rules), until the returned unsubscribe is called. The library is not in the store: what
+   * shows it lists it, again after every `snapshot`, and keeps it by these. */
+  onExtensionChange: (listener: (event: ExtensionChangeEvent) => void) => () => void;
   /** Calls `listener` with each run of a scheduled task the daemon records from now on (`scheduled_task_run_added`,
    * which every window is sent), after the store has taken it, until the returned unsubscribe is called. */
   onScheduledTaskRun: (listener: (run: ScheduledTaskRun) => void) => () => void;
@@ -95,6 +100,7 @@ export function createDaemon(
   const importProgress = createImportProgressListeners();
   const contentSearches = createContentSearchListeners();
   const memoryListeners = createMemoryListeners();
+  const extensionListeners = createExtensionListeners();
   const notificationListeners = new Set<(notification: WindowNotification) => void>();
   const runListeners = new Set<(run: ScheduledTaskRun) => void>();
   const pendingNotifications: WindowNotification[] = [];
@@ -122,6 +128,10 @@ export function createDaemon(
     }
     if (isMemoryChangeEvent(event)) {
       memoryListeners.deliver(event);
+      return;
+    }
+    if (isExtensionChangeEvent(event)) {
+      extensionListeners.deliver(event);
       return;
     }
     if (event.type === "scheduled_task_run_added") {
@@ -177,6 +187,7 @@ export function createDaemon(
     onImportProgress: importProgress.subscribe,
     onContentSearch: contentSearches.subscribe,
     onMemoryChange: memoryListeners.subscribe,
+    onExtensionChange: extensionListeners.subscribe,
     onScheduledTaskRun: (listener) => {
       runListeners.add(listener);
       return () => void runListeners.delete(listener);
@@ -205,6 +216,7 @@ export function createInertDaemon(): Daemon {
     onImportProgress: () => () => {},
     onContentSearch: () => () => {},
     onMemoryChange: () => () => {},
+    onExtensionChange: () => () => {},
     onScheduledTaskRun: () => () => {},
     dismissTrustPrompt: () => {},
     reconnect: () => {},

@@ -543,13 +543,23 @@ fn write_injection(
         "user_claude_env": user_claude_env,
         "default_action": default_action,
         "tools_rule": tools_rule,
+        // The extension library's skills, whose directories the plugin adds to `skills.paths` in
+        // the configuration OpenCode merged (1.19.6): a list in the inline value would take the
+        // place of the user's own list, where the plugin adds to it.
+        "skill_paths": skill_paths(spec, generation),
     });
     write(PLUGIN_DATA_FILE, data.to_string().as_bytes())?;
+    let mut role_options = spec.role_options();
+    // OpenCode 2's plugin gives no skills (not measured), so its sessions are given an index of
+    // them in the role description instead, as a provider taking skills through the fallback is.
+    if generation == Generation::V2 {
+        role_options.skills = &spec.extensions.skills;
+    }
     let role = session_tools::role::role_description(
         spec.kind,
         spec.owner.as_ref(),
         AgentId::OPENCODE,
-        &spec.role_options(),
+        &role_options,
     );
     let plugin = write(PLUGIN_FILE, PLUGIN_SOURCE.as_bytes())?;
     let attachment = if generation == Generation::V2 {
@@ -600,6 +610,20 @@ fn write_injection(
     })
 }
 
+/// The directories of the launch's skills for the plugin to add to `skills.paths`: none for
+/// OpenCode 2, whose sessions get the skills in their role description ([`write_injection`]).
+fn skill_paths(spec: &LaunchSpec<'_>, generation: Generation) -> Vec<String> {
+    match generation {
+        Generation::V1 => spec
+            .extensions
+            .skills
+            .iter()
+            .map(|skill| path_text(&skill.dir))
+            .collect(),
+        Generation::V2 => Vec::new(),
+    }
+}
+
 /// The value of `OPENCODE_CONFIG_CONTENT` for this launch: Octoboard's configuration, merged over
 /// the user's own value of the variable ([`user_config`]). It carries no permission rule of the
 /// launch's: the plugin writes those ([`write_injection`]), and a `permission` of the user's own
@@ -615,7 +639,7 @@ fn config_content(
     server_command.extend(args);
     let key = session_tools::catalogue::SERVER_KEY;
     let timeout = MCP_TOOL_TIMEOUT_SECS * 1000;
-    let mcp = match generation {
+    let mut mcp = match generation {
         Generation::V1 => json!({ key: {
             "type": "local",
             "command": server_command,
@@ -631,6 +655,33 @@ fn config_content(
             "timeout": { "startup": timeout, "catalog": timeout, "execution": timeout },
         }}}),
     };
+    // The extension library's plugin servers, beside Octoboard's own: a local server as its
+    // command line and `environment`, a remote one as its `url` and `headers`.
+    let servers = match generation {
+        Generation::V1 => mcp.as_object_mut(),
+        Generation::V2 => mcp["servers"].as_object_mut(),
+    }
+    .expect("the MCP configuration is an object");
+    for (name, server) in super::plugin_servers::plugin_servers(spec) {
+        if name == key {
+            continue;
+        }
+        let mut entry = match server {
+            super::plugin_servers::PluginServer::Local { command, args, env } => {
+                let mut line = vec![command];
+                line.extend(args);
+                json!({ "type": "local", "command": line, "environment": env })
+            }
+            super::plugin_servers::PluginServer::Remote { url, headers, .. } => {
+                json!({ "type": "remote", "url": url, "headers": headers })
+            }
+        };
+        match generation {
+            Generation::V1 => entry["enabled"] = json!(true),
+            Generation::V2 => entry["disabled"] = json!(false),
+        }
+        servers.insert(name, entry);
+    }
     let mut ours = json!({
         "mcp": mcp,
         "instructions": [path_text(&injection.role)],

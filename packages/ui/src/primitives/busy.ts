@@ -1,4 +1,7 @@
-import { createContext, useContext } from "react";
+import type React from "react";
+import { createContext, useContext, useEffect, useId } from "react";
+
+import { useObjectRef } from "./focus";
 
 /** Whether the modal around a control is busy: a request it started is out and cannot be taken back, so every control
  * in it is disabled, except the action that is pending. `Modal` provides it (its `busy` prop). */
@@ -16,4 +19,20 @@ export function useBusy(): boolean {
 export function useDisabled(disabled?: boolean, exempt = false): boolean | undefined {
   const busy = useBusy();
   return busy && !exempt ? true : disabled;
+}
+
+/** What a pending button shares, `Button` and `MenuTrigger` alike: the ref to its element, kept in step with `ref`, and
+ * the id for the element holding its content, which names it while it is pending (the indicator that covers the content
+ * is hidden from assistive technology). While `pending` the element reports itself busy (`aria-busy`), which React Aria's
+ * button drops from props. */
+export function usePendingButton<T extends HTMLElement>(pending: boolean | undefined, forwarded?: React.Ref<T>): { ref: React.RefObject<T | null>; contentId: string } {
+  const ref = useObjectRef(forwarded);
+  const contentId = useId();
+  useEffect(() => {
+    if (!pending) return;
+    const element = ref.current;
+    element?.setAttribute("aria-busy", "true");
+    return () => element?.removeAttribute("aria-busy");
+  }, [pending, ref]);
+  return { ref, contentId };
 }

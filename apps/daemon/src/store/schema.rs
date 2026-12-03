@@ -109,6 +109,99 @@ macro_rules! step_5_to_6 {
     };
 }
 
+/// The tables of the extension library (see `crate::extensions`), created alike by `SCHEMA` and by
+/// the step from 9 to 10. A macro, so that `concat!` can take it.
+///
+/// `extension_packages` holds one row per package: `kind` and `origin` are the wire names of
+/// `ExtensionKind` and `ExtensionOrigin`; a name is unique within its origin and, for a
+/// marketplace's package, within its marketplace (`marketplace_name`, kept after the marketplace
+/// is removed, when `marketplace_id` is cleared), without regard to case, as the library's
+/// directories are named after both on file systems that fold case; `enabled` is 0 for a package
+/// that is turned off, which reaches no session whatever its rules say; `disabled_skills` is a JSON
+/// list of the names of the plugin's skills turned off one by one (a name no skill of the current
+/// version bears is ignored); `current_version` is the id
+/// of the `extension_versions` row new sessions are given (no `REFERENCES`, the two rows being
+/// written in one transaction). `extension_versions` holds each stored version, its directory's
+/// absolute path, the version its manifest states (NULL for none) and the skills it holds (`skills`, a
+/// JSON list of `ExtensionSkill`, read when it was stored); deleting the package takes
+/// them; `rules_revision` counts the changes of the package's rules (`extension_rules`): a
+/// replacement, or a console deletion taking a rule naming it; a replacement names it as its
+/// base. `extension_marketplaces` holds the plugin marketplaces (`format` the id of the provider
+/// whose format the catalogue is read in, `source` as added, `revision` the git commit last read).
+/// `extension_version_uses` records which stored versions each session's launch was given, so
+/// that a version no running session uses can be removed; a session's rows are replaced at each
+/// launch and go with its record.
+macro_rules! extension_tables {
+    () => {
+        "CREATE TABLE extension_packages (
+    id              TEXT PRIMARY KEY,
+    kind            TEXT NOT NULL CHECK (kind IN ('skill', 'plugin')),
+    origin          TEXT NOT NULL CHECK (origin IN ('marketplace', 'import', 'built_in')),
+    name            TEXT NOT NULL,
+    description     TEXT,
+    auto_update     INTEGER NOT NULL DEFAULT 0,
+    enabled         INTEGER NOT NULL DEFAULT 1,
+    disabled_skills TEXT NOT NULL DEFAULT '[]',
+    current_version TEXT NOT NULL,
+    created_at      INTEGER NOT NULL,
+    marketplace_id   TEXT,
+    marketplace_name TEXT,
+    rules_revision   INTEGER NOT NULL DEFAULT 0
+);
+CREATE UNIQUE INDEX extension_packages_origin_name_unique
+    ON extension_packages (origin, LOWER(COALESCE(marketplace_name, '')), LOWER(name));
+CREATE TABLE extension_versions (
+    id           TEXT PRIMARY KEY,
+    package_id   TEXT NOT NULL REFERENCES extension_packages(id) ON DELETE CASCADE,
+    version      TEXT,
+    path         TEXT NOT NULL,
+    installed_at INTEGER NOT NULL,
+    skills       TEXT NOT NULL DEFAULT '[]'
+);
+CREATE INDEX extension_versions_package_id ON extension_versions (package_id);
+CREATE TABLE extension_marketplaces (
+    id           TEXT PRIMARY KEY,
+    name         TEXT NOT NULL,
+    format       TEXT NOT NULL,
+    source       TEXT NOT NULL,
+    revision     TEXT,
+    refreshed_at INTEGER NOT NULL,
+    created_at   INTEGER NOT NULL
+);
+CREATE UNIQUE INDEX extension_marketplaces_name_unique ON extension_marketplaces (LOWER(name));
+CREATE TABLE extension_version_uses (
+    session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+    version_id TEXT NOT NULL,
+    PRIMARY KEY (session_id, version_id)
+);
+CREATE INDEX extension_version_uses_version_id ON extension_version_uses (version_id);
+"
+    };
+}
+
+/// The assignment rules of the extension library's packages (see
+/// `crate::protocol::ExtensionRule`), created alike by `SCHEMA` and by the step from 9 to 10, after
+/// `extension_tables`. A macro, so that `concat!` can take it.
+///
+/// One row per rule, in the package's order (`position`): `console_id` is the one console the rule
+/// matches, NULL for every console; `session_kinds` the wire name of `ExtensionSessionKinds`;
+/// `agents` a JSON array of agent ids, NULL for every agent. A rule goes with its package, and a
+/// single-console rule with its console.
+macro_rules! extension_rule_tables {
+    () => {
+        "CREATE TABLE extension_rules (
+    package_id    TEXT NOT NULL REFERENCES extension_packages(id) ON DELETE CASCADE,
+    position      INTEGER NOT NULL,
+    console_id    TEXT REFERENCES consoles(id) ON DELETE CASCADE,
+    session_kinds TEXT NOT NULL CHECK (session_kinds IN ('console', 'project', 'both')),
+    agents        TEXT,
+    PRIMARY KEY (package_id, position)
+);
+CREATE INDEX extension_rules_console_id ON extension_rules (console_id);
+"
+    };
+}
+
 /// The steps that bring a database up to [`SCHEMA_VERSION`]: `MIGRATIONS[n - 1]` takes a database
 /// at version `n` to version `n + 1`. Each is a batch of SQL that runs in the one transaction of
 /// the whole migration, with foreign keys off, and leaves exactly the shape `SCHEMA` creates (a
@@ -214,8 +307,11 @@ pub(super) const MIGRATIONS: &[&str] = &[
     // 9 to 10: a queued message is stored as its ordered segments (`MessageSegment`) alone, in
     // place of its text, images and files; a message queued before is ordered as it would have
     // been sent then: its images first, then its text, then its files on a line of their own,
-    // apart from one another by a space.
-    "DROP INDEX queued_messages_session_id;
+    // apart from one another by a space. And the extension library's tables (see
+    // `extension_tables` and `extension_rule_tables`), and the switch for approving an agent's
+    // change to it without asking.
+    concat!(
+        "DROP INDEX queued_messages_session_id;
      ALTER TABLE queued_messages RENAME TO queued_messages_v9;
      CREATE TABLE queued_messages (
          id         TEXT PRIMARY KEY,
@@ -248,11 +344,16 @@ pub(super) const MIGRATIONS: &[&str] = &[
                  FROM json_each(old.files))),
             command, mode, failure, created_at, owned
      FROM queued_messages_v9 AS old;
-     DROP TABLE queued_messages_v9;",
+     DROP TABLE queued_messages_v9;\n",
+        "ALTER TABLE settings ADD COLUMN auto_approve_extension_changes INTEGER NOT NULL DEFAULT 0;\n",
+        extension_tables!(),
+        extension_rule_tables!()
+    ),
 ];
 
 /// Every table, index and trigger of the current schema.
-pub(super) const SCHEMA: &str = r#"
+pub(super) const SCHEMA: &str = concat!(
+    r#"
 CREATE TABLE hosts (
     id          TEXT PRIMARY KEY,
     name        TEXT NOT NULL,
@@ -572,20 +673,21 @@ CREATE TABLE settings (
     squash_before_delivery INTEGER NOT NULL DEFAULT 0,
     rebase_before_delivery INTEGER NOT NULL DEFAULT 1,
     delivery            TEXT NOT NULL DEFAULT 'ask',
-    revert_gate         INTEGER NOT NULL DEFAULT 0 , resume_sessions_on_start INTEGER NOT NULL DEFAULT 0, keep_awake INTEGER NOT NULL DEFAULT 0, keep_awake_when TEXT NOT NULL DEFAULT 'working', keep_sessions_in_own_project INTEGER NOT NULL DEFAULT 0, daemon_update_check INTEGER NOT NULL DEFAULT 1, daemon_update_channel TEXT NOT NULL DEFAULT 'stable', allow_remote_access INTEGER NOT NULL DEFAULT 0, remote_access_port INTEGER, memory_enabled INTEGER NOT NULL DEFAULT 0, allow_browser_access INTEGER NOT NULL DEFAULT 0, auto_approve_scheduled_task_changes INTEGER NOT NULL DEFAULT 0, last_terminal_colors TEXT, notify_scheduled_task_failed INTEGER NOT NULL DEFAULT 1, notify_scheduled_task_condition_not_met INTEGER NOT NULL DEFAULT 0, notify_scheduled_task_started INTEGER NOT NULL DEFAULT 0, notify_session_waiting INTEGER NOT NULL DEFAULT 1, auto_approve_branch_claims INTEGER NOT NULL DEFAULT 0);
+    revert_gate         INTEGER NOT NULL DEFAULT 0 , resume_sessions_on_start INTEGER NOT NULL DEFAULT 0, keep_awake INTEGER NOT NULL DEFAULT 0, keep_awake_when TEXT NOT NULL DEFAULT 'working', keep_sessions_in_own_project INTEGER NOT NULL DEFAULT 0, daemon_update_check INTEGER NOT NULL DEFAULT 1, daemon_update_channel TEXT NOT NULL DEFAULT 'stable', allow_remote_access INTEGER NOT NULL DEFAULT 0, remote_access_port INTEGER, memory_enabled INTEGER NOT NULL DEFAULT 0, allow_browser_access INTEGER NOT NULL DEFAULT 0, auto_approve_scheduled_task_changes INTEGER NOT NULL DEFAULT 0, last_terminal_colors TEXT, notify_scheduled_task_failed INTEGER NOT NULL DEFAULT 1, notify_scheduled_task_condition_not_met INTEGER NOT NULL DEFAULT 0, notify_scheduled_task_started INTEGER NOT NULL DEFAULT 0, notify_session_waiting INTEGER NOT NULL DEFAULT 1, auto_approve_branch_claims INTEGER NOT NULL DEFAULT 0, auto_approve_extension_changes INTEGER NOT NULL DEFAULT 0);
 -- `resume_sessions_on_start`, `keep_awake`, `keep_awake_when`, `keep_sessions_in_own_project`,
 -- `daemon_update_check`, `daemon_update_channel`, `allow_remote_access`, `remote_access_port`,
 -- `memory_enabled`, `allow_browser_access`, `auto_approve_scheduled_task_changes`,
--- `last_terminal_colors`, the three `notify_scheduled_task_*`, `notify_session_waiting` and
--- `auto_approve_branch_claims` are the last columns, spelled as a migration leaves them; see
+-- `last_terminal_colors`, the three `notify_scheduled_task_*`, `notify_session_waiting`,
+-- `auto_approve_branch_claims` and `auto_approve_extension_changes` are the last columns, spelled
+-- as a migration leaves them; see
 -- `Store::resume_sessions_on_start`, `Store::keep_awake`,
 -- `Store::keep_sessions_in_own_project`, `Store::daemon_update_check`,
 -- `Store::allow_remote_access`, `Store::remote_access_port`, `Store::memory_enabled`,
 -- `Store::allow_browser_access`, `Store::auto_approve_scheduled_task_changes`,
 -- `Store::last_terminal_colors` (NULL until a client first reports a display) and
 -- `Store::notify_scheduled_task_failed`, `Store::notify_scheduled_task_condition_not_met` and
--- `Store::notify_scheduled_task_started`, `Store::notify_session_waiting` and
--- `Store::auto_approve_branch_claims`.
+-- `Store::notify_scheduled_task_started`, `Store::notify_session_waiting`,
+-- `Store::auto_approve_branch_claims` and `Store::auto_approve_extension_changes`.
 -- The user's explicit choice for a setting of a provider, as JSON (`true`, `false` or a quoted
 -- choice); a setting with no row follows its default. Rows naming a provider or setting this
 -- build does not declare are kept and ignored. See `Store::provider_settings`.
@@ -719,7 +821,10 @@ CREATE TABLE shell_terminal_titles (
     id    TEXT PRIMARY KEY,
     title TEXT NOT NULL
 );
-"#;
+"#,
+    extension_tables!(),
+    extension_rule_tables!()
+);
 
 /// The schema version the file at `conn` is at; 0 for a file never given a schema.
 pub(super) fn user_version(conn: &Connection) -> Result<i64> {

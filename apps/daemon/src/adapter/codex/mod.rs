@@ -596,10 +596,21 @@ fn planned(spec: &LaunchSpec<'_>, left_out: Option<&LeftOut>) -> anyhow::Result<
     // of the MCP servers below, which must not ask for another value of it.
     env.push((HERDR_MARKER.0.to_string(), HERDR_MARKER.1.to_string()));
     // The compatibility source's MCP servers (Claude Code's), for the session's working
-    // directory. A server of the same name in the account's own `config.toml` or the project's
-    // `.codex/config.toml` stays as it is, and an unreadable one leaves nothing to compare
-    // with, so then none is added.
-    if let Some(source) = spec.compatibility_source(AgentId::CLAUDE) {
+    // directory, and the servers the extension library's plugins declare, which are in the same
+    // format; a source's server wins over a plugin's of the same name. A server of the same name
+    // in the account's own `config.toml` or the project's `.codex/config.toml` stays as it is,
+    // and an unreadable one leaves nothing to compare with, so then none is added. One call for
+    // both, so that the variables carrying their values are numbered once.
+    let source = spec.compatibility_source(AgentId::CLAUDE);
+    if source.is_some() || !spec.extensions.mcp_servers.is_empty() {
+        let mut offered = source
+            .map(|source| source.mcp_servers(spec.shell_env, spec.cwd))
+            .unwrap_or_default();
+        for (name, server) in &spec.extensions.mcp_servers {
+            offered
+                .entry(name.clone())
+                .or_insert_with(|| server.clone());
+        }
         let project_names = project_server_names(&canonical_project(spec.cwd), &home);
         let taken = |name: &str| {
             project_names
@@ -611,13 +622,8 @@ fn planned(spec: &LaunchSpec<'_>, left_out: Option<&LeftOut>) -> anyhow::Result<
                     ConfigFile::Parsed(parsed) => server_names(parsed).contains(name),
                 }
         };
-        let servers = claude_mcp::codex_servers(
-            source.mcp_servers(spec.shell_env, spec.cwd),
-            spec.shell_env,
-            &env,
-            &reserved_env,
-            &taken,
-        );
+        let servers =
+            claude_mcp::codex_servers(offered, spec.shell_env, &env, &reserved_env, &taken);
         for server_override in servers.overrides {
             args.push("-c".to_string());
             args.push(server_override);

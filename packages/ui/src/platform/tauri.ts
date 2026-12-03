@@ -7,6 +7,7 @@ import type {
   BadgeCapability,
   ClipboardCapability,
   ConfigurationFileCapability,
+  ArchivePickerCapability,
   DirectoryPickerCapability,
   ExitCapability,
   FileDropCapability,
@@ -77,6 +78,7 @@ export function tauriPlatform(): PlatformAdapter {
     fileDrop: local ? tauriFileDrop(host) : undefined,
     configurationFile: tauriConfigurationFile(),
     directoryPicker: local ? tauriDirectoryPicker() : undefined,
+    archivePicker: local ? tauriArchivePicker() : undefined,
     links: tauriLinks(kind === "remote"),
     macosPermissions: local ? tauriMacosPermissions() : undefined,
     // This computer's own SSH server, which only the local daemon's window is about.
@@ -504,6 +506,18 @@ function tauriDirectoryPicker(): DirectoryPickerCapability {
     async pick({ title, initialPath }) {
       const { invoke } = await import("@tauri-apps/api/core");
       const picked = await invoke<string | null>("pick_directory", { title, initialPath }).catch((err: unknown) => {
+        throw new Error(shellFailure(err).detail ?? (err instanceof Error ? err.message : String(err)));
+      });
+      return picked ?? undefined;
+    },
+  };
+}
+
+function tauriArchivePicker(): ArchivePickerCapability {
+  return {
+    async pick({ title, filterName, initialPath }) {
+      const { invoke } = await import("@tauri-apps/api/core");
+      const picked = await invoke<string | null>("pick_zip_archive", { title, filterName, initialPath }).catch((err: unknown) => {
         throw new Error(shellFailure(err).detail ?? (err instanceof Error ? err.message : String(err)));
       });
       return picked ?? undefined;

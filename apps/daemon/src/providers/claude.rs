@@ -19,6 +19,13 @@ impl AgentId {
 /// The instruction file Claude Code reads from the working directory.
 pub(crate) const CLAUDE_INSTRUCTION_FILE: &str = "CLAUDE.md";
 
+/// Claude Code's plugin format: the manifest `.claude-plugin/plugin.json`, which names the plugin
+/// (one without it is named after its directory), and which GitHub Copilot CLI reads too
+/// (`docs/agent-cli-reference.md`, "Skills and plugins per launch").
+pub(crate) const PLUGIN_FORMAT: super::PluginFormat = super::PluginFormat {
+    manifest: ".claude-plugin/plugin.json",
+};
+
 /// Where Claude Code keeps its transcripts, one directory per working directory.
 pub(crate) const CLAUDE_RECORDS_DIR: &str = "projects";
 
@@ -139,6 +146,7 @@ pub(super) const DESCRIPTOR: ProviderDescriptor = ProviderDescriptor {
             prefix: "/",
             anywhere: false,
         }),
+        extensions: super::ExtensionSupport::NATIVE,
     },
     quota_windows: QuotaWindowNaming {
         kinds: &[
@@ -214,6 +222,14 @@ pub(super) const DESCRIPTOR: ProviderDescriptor = ProviderDescriptor {
         },
     ],
     codes: &[WORKSPACE_UNTRUSTED],
+    extension_formats: super::ExtensionFormats {
+        plugin: Some(PLUGIN_FORMAT),
+        // `docs/agent-cli-reference.md`, "Plugin marketplaces".
+        marketplace: Some(super::MarketplaceFormat {
+            catalogue: ".claude-plugin/marketplace.json",
+            plugin_root: true,
+        }),
+    },
 };
 
 #[cfg(test)]

@@ -152,6 +152,8 @@ function galleryPlatform(): ReturnType<typeof selectPlatform> {
     ...(scenario?.forwardFailure !== undefined && {
       links: { open: async (url: string) => { throw new LinkForwardError(scenario.forwardFailure!, Number(new URL(url).port)); } },
     }),
+    // The shell's system dialogs, opened and never answered.
+    ...(scenario?.systemPickers && { directoryPicker: { pick: () => new Promise<never>(() => {}) }, archivePicker: { pick: () => new Promise<never>(() => {}) } }),
     ...(scenario?.remoteDaemons && { remoteDaemons: fixtureRemoteDaemons(scenario.remoteDaemons) }),
     ...(scenario?.remoteForwards && { remoteForwards: fixtureRemoteForwards(scenario.remoteForwards) }),
     ...(scenario?.remoteFiles && { remoteFiles: fixtureRemoteFiles() }),
@@ -353,7 +355,7 @@ ReactDOM.createRoot(document.getElementById("root")!, {
   <React.StrictMode>
     <AppRoot
       platform={platformOfWindow}
-      daemon={daemon && scenario?.remoteWindow ? { ...daemon, isLocal: false, retriesUntilConnected: true } : daemon}
+      daemon={daemon && scenario?.remoteWindow ? { ...daemon, isLocal: false, retriesUntilConnected: true } : daemon && scenario?.systemPickers ? { ...daemon, isLocal: true } : daemon}
       nativeSync={false}
       firstCheckDelayMs={null}
       insideUpdates={scenario?.updater?.checked && <CheckedOnOpen />}

@@ -112,7 +112,13 @@ fn the_tools_offered_follow_from_kind_and_binding() {
             "save_memory",
             "list_memories",
             "read_memory",
-            "delete_memory"
+            "delete_memory",
+            "extensions_guide",
+            "list_extensions",
+            "list_extension_files",
+            "read_extension_file",
+            "list_extension_marketplaces",
+            "list_marketplace_plugins"
         ]
     );
     assert_eq!(
@@ -128,6 +134,7 @@ fn the_tools_offered_follow_from_kind_and_binding() {
             "resume_session",
             "rename_session",
             "set_session_pinned",
+            "session_moves_guide",
             "handoff_session",
             "transfer_branches",
             "transfer_processes",
@@ -139,6 +146,7 @@ fn the_tools_offered_follow_from_kind_and_binding() {
             "request_session",
             "request_resume_session",
             "claim_branches",
+            "scheduled_tasks_guide",
             "list_scheduled_tasks",
             "list_scheduled_task_runs",
             "create_scheduled_task",
@@ -166,13 +174,20 @@ fn the_tools_offered_follow_from_kind_and_binding() {
             "save_memory",
             "list_memories",
             "read_memory",
-            "delete_memory"
+            "delete_memory",
+            "extensions_guide",
+            "list_extensions",
+            "list_extension_files",
+            "read_extension_file",
+            "list_extension_marketplaces",
+            "list_marketplace_plugins"
         ]
     );
     assert_eq!(
         names(SessionKind::Console, false),
         [
             "list_projects",
+            "settings_guide",
             "add_project",
             "update_project",
             "get_console",
@@ -193,6 +208,7 @@ fn the_tools_offered_follow_from_kind_and_binding() {
             "archive_self",
             "list_archived_sessions",
             "resume_session",
+            "session_moves_guide",
             "handoff_session",
             "transfer_branches",
             "transfer_processes",
@@ -202,6 +218,7 @@ fn the_tools_offered_follow_from_kind_and_binding() {
             "release_session",
             "request_session",
             "request_resume_session",
+            "scheduled_tasks_guide",
             "list_scheduled_tasks",
             "list_scheduled_task_runs",
             "create_scheduled_task",
@@ -222,7 +239,24 @@ fn the_tools_offered_follow_from_kind_and_binding() {
             "list_pages",
             "show_page",
             "page_guide",
-            "delete_pages"
+            "delete_pages",
+            "extensions_guide",
+            "list_extensions",
+            "list_extension_files",
+            "read_extension_file",
+            "list_extension_marketplaces",
+            "list_marketplace_plugins",
+            "refresh_extension_marketplace",
+            "check_extension_updates",
+            "add_extension_marketplace",
+            "remove_extension_marketplace",
+            "install_marketplace_plugin",
+            "import_extension",
+            "install_extension_update",
+            "set_extension_auto_update",
+            "set_extension_enabled",
+            "delete_extension",
+            "set_extension_rules"
         ]
     );
     // The reads every role has, with one definition each, so that their descriptions cannot
@@ -240,6 +274,12 @@ fn the_tools_offered_follow_from_kind_and_binding() {
         "list_projects",
         "list_archived_sessions",
         "list_agents",
+        "extensions_guide",
+        "list_extensions",
+        "list_extension_files",
+        "read_extension_file",
+        "list_extension_marketplaces",
+        "list_marketplace_plugins",
     ] {
         let described = |kind, worker| {
             let tool = tool_by_name(kind, worker, read).unwrap_or_else(|| panic!("{read}"));
@@ -714,7 +754,11 @@ fn the_settings_tools_offer_no_remote_access() {
 /// chose automatic approval.
 #[test]
 fn the_scheduled_task_tools_are_for_console_sessions_and_coordinators() {
-    let reads = ["list_scheduled_tasks", "list_scheduled_task_runs"];
+    let reads = [
+        "scheduled_tasks_guide",
+        "list_scheduled_tasks",
+        "list_scheduled_task_runs",
+    ];
     let writes = [
         "create_scheduled_task",
         "update_scheduled_task",

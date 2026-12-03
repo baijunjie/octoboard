@@ -20,6 +20,7 @@ export function testDaemon({ state, request = () => Promise.reject(new Error("no
     onImportProgress: () => () => {},
     onContentSearch: () => () => {},
     onMemoryChange: () => () => {},
+    onExtensionChange: () => () => {},
     onScheduledTaskRun: () => () => {},
     dismissTrustPrompt: () => {},
     reconnect: () => {},

@@ -39,6 +39,10 @@ pub struct ProviderInfo {
     /// The settings the user can make for the provider, in the order a client lists them. Their
     /// values in effect are `Settings::provider_settings`.
     pub settings: &'static [SettingDescriptor],
+    /// Whether the agent defines a plugin marketplace format, which `add_extension_marketplace`
+    /// reads a catalogue in when its `format` is this provider's id. A client offers the formats
+    /// of the providers that set it, named by the provider's label.
+    pub marketplace_format: bool,
 }
 
 impl ProviderInfo {
@@ -61,6 +65,7 @@ impl ProviderInfo {
             model_display: descriptor.model_display,
             native_memory: descriptor.native_memory,
             settings: descriptor.settings,
+            marketplace_format: descriptor.extension_formats.marketplace.is_some(),
         }
     }
 }

@@ -314,6 +314,15 @@ fn settings_json(spec: &LaunchSpec<'_>, mut replaced: Map<String, Value>) -> Val
     if spec.settings.switch(qwen::CLAUDE_INSTRUCTIONS) {
         add_claude_instructions(spec, &mut replaced);
     }
+    // The extension library's skills, a link to each in a directory of the scratch space, added
+    // to `skills.directories`, which Qwen Code scans one level deep and merges across the layers
+    // as a union, so the user's own directories stand (0.28.3).
+    if let Some(dir) = crate::adapter::extension_dirs::skill_links(
+        spec,
+        crate::adapter::extension_dirs::SKILLS_DIR,
+    ) {
+        add_skill_directory(&mut replaced, &dir);
+    }
     let ui = object_entry(&mut replaced, "ui");
     // The status glyph the title starts with is what a wait on the user, a running turn and its
     // return to the prompt are read from where Qwen Code makes no status report
@@ -331,6 +340,21 @@ fn settings_json(spec: &LaunchSpec<'_>, mut replaced: Map<String, Value>) -> Val
     // it off a row (`super::interaction`), for a Qwen Code that does not know the setting.
     ui.insert("showScrollbar".to_string(), json!(false));
     Value::Object(replaced)
+}
+
+/// Appends `dir` to `skills.directories`, in place of anything there that is not a list.
+fn add_skill_directory(settings: &mut Map<String, Value>, dir: &Path) {
+    let skills = object_entry(settings, "skills");
+    let entry = skills
+        .entry("directories".to_string())
+        .or_insert_with(|| json!([]));
+    if !entry.is_array() {
+        *entry = json!([]);
+    }
+    entry
+        .as_array_mut()
+        .expect("just made a list")
+        .push(json!(dir.to_string_lossy()));
 }
 
 /// Adds `group` to the groups of `event` in `hooks`, in place of anything there that is not a list
@@ -471,6 +495,37 @@ mod tests {
     fn written(fixture: &SpecFixture) -> Value {
         let file = write(&fixture.spec()).expect("settings file");
         serde_json::from_str(&std::fs::read_to_string(file).expect("read back")).expect("JSON")
+    }
+
+    /// The extension library's skills reach Qwen Code natively: a directory of links to them is
+    /// added to the system layer's `skills.directories`, after an administrator's own, which the
+    /// layers merge as a union; with no skill nothing is added.
+    #[test]
+    fn the_launchs_skills_are_added_to_the_skill_directories() {
+        let (mut fixture, _) =
+            fixture_with_system_file(Some(r#"{"skills":{"directories":["/admin/skills"]}}"#));
+        let skill = fixture.scratch.join("library/lint/v-1");
+        std::fs::create_dir_all(&skill).expect("skill");
+        std::fs::write(skill.join("SKILL.md"), "---\nname: lint\n---\n").expect("SKILL.md");
+        fixture.extensions.skills = vec![crate::extensions::launch::LaunchSkill {
+            name: "lint".to_string(),
+            description: None,
+            dir: skill,
+        }];
+        let links = fixture
+            .scratch
+            .join(crate::adapter::extension_dirs::SKILLS_DIR);
+        assert_eq!(
+            written(&fixture)["skills"]["directories"],
+            json!(["/admin/skills", links.to_string_lossy()])
+        );
+        assert!(links.join("lint/SKILL.md").is_file());
+
+        fixture.extensions.skills.clear();
+        assert_eq!(
+            written(&fixture)["skills"]["directories"],
+            json!(["/admin/skills"])
+        );
     }
 
     /// The commands of the hook groups registered for `event`.

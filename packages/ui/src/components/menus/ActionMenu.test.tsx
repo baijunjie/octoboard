@@ -1673,3 +1673,55 @@ describe("disabled", () => {
     expect(document.querySelector("[role=menu]")).not.toBeNull();
   });
 });
+
+describe("giving focus back after a menu a pointer press opened closes", () => {
+  /** An element that holds focus (`previous`) beside a menu's trigger; the clock is faked first, as the hand-back waits a task. */
+  function mountBeside(): { previous: HTMLElement; trigger: HTMLElement } {
+    fakeTimers();
+    const container = document.body.appendChild(document.createElement("div"));
+    const root = createRoot(container);
+    unmount = () => {
+      act(() => root.unmount());
+      container.remove();
+    };
+    act(() => root.render(<><input aria-label="Earlier" /><ActionMenu label="Actions of X" items={[{ label: "Delete", icon: Trash2, onClick: () => {} }]} /></>));
+    return { previous: container.querySelector("input")!, trigger: container.querySelector("button")! };
+  }
+
+  /** jsdom draws nothing, so where `element` stands is stubbed: inside the window or far below it. */
+  const standAt = (element: HTMLElement, top: number) =>
+    vi.spyOn(element, "getBoundingClientRect").mockReturnValue({ top, left: 10, width: 100, height: 24, bottom: top + 24, right: 110, x: 10, y: top, toJSON: () => ({}) });
+
+  async function closeByEscape() {
+    const item = document.querySelector<HTMLElement>("[role=menuitem]")!;
+    await act(async () => void item.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })));
+    runOutTimers();
+  }
+
+  it("goes to the element that had focus when the press came, when it is in view, without scrolling", async () => {
+    const { previous, trigger } = mountBeside();
+    standAt(previous, 100);
+    const focus = vi.spyOn(previous, "focus");
+    act(() => previous.focus());
+    focus.mockClear();
+    await openBy(trigger, "pointer");
+    expect(document.querySelector("[role=menu]")).not.toBeNull();
+    await closeByEscape();
+    expect(document.querySelector("[role=menu]")).toBeNull();
+    expect(document.activeElement).toBe(previous);
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+  });
+
+  it("is not given to an element scrolled out of view, which stays unfocused so the view is not moved to it", async () => {
+    const { previous, trigger } = mountBeside();
+    standAt(previous, 5000);
+    const focus = vi.spyOn(previous, "focus");
+    act(() => previous.focus());
+    focus.mockClear();
+    await openBy(trigger, "pointer");
+    await closeByEscape();
+    expect(document.querySelector("[role=menu]")).toBeNull();
+    expect(focus).not.toHaveBeenCalled();
+    expect(document.activeElement).not.toBe(previous);
+  });
+});

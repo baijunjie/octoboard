@@ -11,6 +11,7 @@ import {
   claimHandedFocus,
   countOpenMenu,
   isActionMenuOpen,
+  isInView,
   keepMenuFocusToRestore,
   offerHandedFocus,
   takeHandedFocus,
@@ -55,6 +56,7 @@ export function ActionMenu({
   onOpened,
   filter,
   disabled,
+  placement,
 }: {
   label: string;
   /** The entries, or a function that makes them when the menu opens. */
@@ -107,6 +109,9 @@ export function ActionMenu({
    * mounted in its place. A trigger disabled while it holds focus loses it in WebKit, so a caller that can disable it
    * under focus hands focus on itself. It disables the trigger only: a `contextTargetRef` still opens the menu. */
   disabled?: boolean;
+  /** `"bottom end"` opens the menu with its end edge flush with the trigger's, for a trigger at the end of a container
+   * (a toolbar's icon actions) that a menu opening from the trigger's start edge would hang out of. */
+  placement?: "bottom end";
 }): React.ReactElement {
   const t = useT();
   const host = useHost();
@@ -215,7 +220,10 @@ export function ActionMenu({
       if (!previous?.isConnected) return;
       // Another menu is open, or took the element over: focusing now would pull focus out from under it.
       if (isActionMenuOpen() || !claimHandedFocus(previous)) return;
-      previous.focus();
+      // Not to an element out of view (a tab the list was scrolled away from): focus stays on the
+      // trigger, where react-aria put it, and the list stays where it was scrolled to.
+      if (!isInView(previous)) return;
+      previous.focus({ preventScroll: true });
       // A dialog the item opened keeps focus inside itself and refuses this.
       if (document.activeElement !== previous) keepMenuFocusToRestore(previous);
     }, 0);
@@ -329,7 +337,7 @@ export function ActionMenu({
         </BadgedControl>
         {/* Key caps spelled out (Ctrl Shift F, off an Apple keyboard) are wider than macOS's glyphs; a menu that has
             them is that much wider, so the label beside them keeps the room it has next to glyphs. */}
-        <MenuPopover className="min-w-48 max-w-72 has-[[data-kbd-spelled]]:max-w-82" at={pointerAt ?? undefined} filtered={filter !== undefined} data-popover-owner={popoverOwner}>
+        <MenuPopover placement={placement} className="min-w-48 max-w-72 has-[[data-kbd-spelled]]:max-w-82" at={pointerAt ?? undefined} filtered={filter !== undefined} data-popover-owner={popoverOwner}>
           <MenuShortcutScope value={isOpen}>
             <ResolvedMenuItems key={openCount} source={items} onGone={onPopoverGone}>
               {(entries) => {

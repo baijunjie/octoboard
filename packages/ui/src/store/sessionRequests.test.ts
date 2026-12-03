@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 
 import type { Event } from "../protocol";
 import { SCHEDULE_KINDS } from "../values/scheduleKind";
-import { isScheduledTaskRequest, sessionRequestOf, withRequest } from "./sessionRequests";
+import { isExtensionRequest, isScheduledTaskRequest, sessionRequestOf, withRequest } from "./sessionRequests";
 
 const event: Extract<Event, { type: "session_request" }> = {
   type: "session_request", request_id: "r", session: "requester", action: "handoff", kind: "project", console: "c", project: "p", agent: "receiving", target: "original", owner: null, reopened_owners: [], account: null, conversation: null, branches: ["feat/a"], model: "model", effort: "high", compatibility: { first: false, second: true }, requested_at: 2,
@@ -144,4 +144,52 @@ it("offers a create or an update of a yearly schedule", () => {
   const schedule = { kind: "yearly", month: 3, day: 15, time: { hour: 9, minute: 0 } } as const;
   expect(sessionRequestOf(taskEvent({ action: "create_scheduled_task", prompt: "Do it", scheduled_task: { launch: { compatibility: {} }, schedule, enabled: true } }))).toMatchObject({ action: "create_scheduled_task", schedule });
   expect(sessionRequestOf(taskEvent({ scheduled_task: { task: "t", schedule } }))).toMatchObject({ action: "update_scheduled_task", schedule });
+});
+
+// A request to change the extension library is offered with what it acts on, and not without it.
+const extensionEvent = (action: string, extension: object | undefined): typeof event => ({ ...event, action: action as never, target: null, branches: [], compatibility: {}, ...(extension && { extension }) });
+const rules = [{ session_kinds: "project" as const, agents: ["claude"] }];
+it.each([
+  { action: "add_extension_marketplace", asked: { source: "acme/plugins", format: "codex" }, expected: { source: "acme/plugins", format: "codex" } },
+  { action: "remove_extension_marketplace", asked: { marketplace: "m-1", marketplace_name: "acme", source: "acme/plugins" }, expected: { marketplace: "m-1", marketplaceName: "acme", source: "acme/plugins" } },
+  { action: "install_marketplace_plugin", asked: { marketplace: "m-1", marketplace_name: "acme", plugin: "lint", name: "Lint", rules }, expected: { marketplace: "m-1", marketplaceName: "acme", plugin: "lint", name: "Lint", rules } },
+  { action: "import_extension", asked: { source: "/tmp/skill.zip", rules }, expected: { source: "/tmp/skill.zip", rules } },
+  { action: "install_extension_update", asked: { extension: "e-1", name: "lint", kind: "plugin", marketplace: "m-1", marketplace_name: "acme" }, expected: { extension: "e-1", name: "lint", packageKind: "plugin", marketplaceName: "acme" } },
+  { action: "delete_extension", asked: { extension: "e-1", kind: "skill" }, expected: { extension: "e-1", packageKind: "skill" } },
+  { action: "set_extension_auto_update", asked: { extension: "e-1", auto_update: false }, expected: { extension: "e-1", autoUpdate: false } },
+  { action: "set_extension_enabled", asked: { extension: "e-1", kind: "plugin", skill: "doc-check", enabled: false }, expected: { extension: "e-1", packageKind: "plugin", skill: "doc-check", enabled: false } },
+  { action: "set_extension_enabled", asked: { extension: "e-1", kind: "plugin", enabled: false }, expected: { extension: "e-1", packageKind: "plugin", enabled: false } },
+  { action: "set_extension_rules", asked: { extension: "e-1", rules: [] }, expected: { extension: "e-1", rules: [] } },
+])("offers $action with what it acts on", ({ action, asked, expected }) => {
+  const request = sessionRequestOf(extensionEvent(action, asked));
+  expect(request).toMatchObject({ action, requestId: "r", session: "requester", ...expected });
+  expect(request && isExtensionRequest(request)).toBe(true);
+  expect(request && isScheduledTaskRequest(request)).toBe(false);
+});
+it("leaves the format of a marketplace whose catalogue is detected out, and the session kind alone", () => {
+  const request = sessionRequestOf(extensionEvent("add_extension_marketplace", { source: "acme/plugins", format: null }));
+  expect(request).not.toHaveProperty("format");
+  expect(request).toMatchObject({ kind: "project" });
+});
+it("does not name a package kind this client does not word", () => {
+  expect(sessionRequestOf(extensionEvent("delete_extension", { extension: "e-1", kind: "theme" }))).toMatchObject({ packageKind: undefined });
+});
+it.each([
+  { name: "an added marketplace without its source", action: "add_extension_marketplace", asked: {} },
+  { name: "an install without the rules it gives", action: "install_marketplace_plugin", asked: { marketplace: "m-1", plugin: "lint" } },
+  { name: "an import without the rules it gives", action: "import_extension", asked: { source: "/tmp/a" } },
+  { name: "a removal without its marketplace", action: "remove_extension_marketplace", asked: { marketplace_name: "acme" } },
+  { name: "an install without its plugin", action: "install_marketplace_plugin", asked: { marketplace: "m-1" } },
+  { name: "an install without its marketplace", action: "install_marketplace_plugin", asked: { plugin: "lint" } },
+  { name: "an import without its source", action: "import_extension", asked: { rules } },
+  { name: "an import whose rules match a session kind not known", action: "import_extension", asked: { source: "/tmp/a", rules: [{ session_kinds: "remote" }] } },
+  { name: "an update without its package", action: "install_extension_update", asked: { name: "lint" } },
+  { name: "a delete without its package", action: "delete_extension", asked: {} },
+  { name: "an automatic-update change without its value", action: "set_extension_auto_update", asked: { extension: "e-1" } },
+  { name: "an on or off change without its value", action: "set_extension_enabled", asked: { extension: "e-1" } },
+  { name: "a rules change without its rules", action: "set_extension_rules", asked: { extension: "e-1" } },
+  { name: "a rules change whose rules match a session kind not known", action: "set_extension_rules", asked: { extension: "e-1", rules: [{ session_kinds: "remote" }] } },
+  { name: "an extension request without what it asks", action: "delete_extension", asked: undefined },
+])("does not offer $name", ({ action, asked }) => {
+  expect(sessionRequestOf(extensionEvent(action, asked))).toBeUndefined();
 });

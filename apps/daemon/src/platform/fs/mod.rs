@@ -172,6 +172,12 @@ pub fn open_without_links(scope: &Path, below: &Path, opens: Opens) -> io::Resul
     host_open_without_links(scope, below, opens)
 }
 
+/// Whether Unix permission bits `mode`, as an archive entry records them whatever host made it,
+/// let anyone run the file.
+pub fn mode_lets_run(mode: u32) -> bool {
+    mode & 0o111 != 0
+}
+
 /// Opens `path` for reading, following links, without blocking, and refuses anything but a regular
 /// file: a FIFO's open would otherwise wait for a writer, and a device reads forever.
 pub fn open_regular(path: &Path) -> io::Result<File> {

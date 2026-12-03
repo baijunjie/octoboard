@@ -61,6 +61,12 @@ pub enum StartWork {
     Quotas,
     /// Deleting the archived sessions that came due.
     ArchiveCleanup,
+    /// The automatic updates of the extension library's marketplace packages, and the removal of
+    /// the versions no running session uses.
+    ExtensionUpdates,
+    /// Installing or upgrading the extension library's built-in packages to the application's
+    /// version: a daemon there for a moment launches no session that would be given them.
+    BuiltInExtensions,
     /// Resuming the interrupted sessions at start, and the sessions the sharing switch ended
     /// around its change: an agent launched to be ended by the stop.
     ResumingSessions,

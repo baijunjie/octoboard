@@ -17,6 +17,7 @@ export function AgentBehaviorSection(): React.ReactElement {
         <DaemonSwitchSetting field="auto_approve_session_requests" />
         <DaemonSwitchSetting field="auto_approve_resume_requests" />
         <DaemonSwitchSetting field="auto_approve_branch_claims" />
+        <DaemonSwitchSetting field="auto_approve_extension_changes" />
         <DaemonSwitchSetting field="auto_approve_account_switches" />
         <DaemonSwitchSetting field="auto_approve_handoffs" />
         <DaemonSwitchSetting field="auto_approve_scheduled_task_changes" />

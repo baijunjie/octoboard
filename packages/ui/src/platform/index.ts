@@ -69,6 +69,9 @@ export interface PlatformAdapter {
   readonly configurationFile?: ConfigurationFileCapability;
   /** Choosing a directory on the machine running the shell, through the system's own dialog. */
   readonly directoryPicker?: DirectoryPickerCapability;
+  /** Choosing a zip archive on the machine running the shell, through the system's own open dialog; present only in
+   * the local daemon's window, whose daemon reads the same files. */
+  readonly archivePicker?: ArchivePickerCapability;
   /** Opening an address in the user's own browser (or mail client), for a link the UI shows but
    * must not navigate its own window to. */
   readonly links?: LinkCapability;
@@ -656,6 +659,13 @@ export interface DirectoryPickerCapability {
   /** Opens at `initialPath` (absolute, `~` or beneath it), or its nearest existing ancestor. Resolves with the
    * chosen absolute path, or `undefined` when dismissed; rejects when the shell cannot open the picker. */
   pick(options: { title: string; initialPath: string }): Promise<string | undefined>;
+}
+
+export interface ArchivePickerCapability {
+  /** Opens at `initialPath` (a directory, or a file whose directory it opens at, absolute, `~` or beneath it), or its
+   * nearest existing ancestor, listing only `.zip` files under `filterName`. Resolves with the chosen absolute path, or
+   * `undefined` when dismissed; rejects when the shell cannot open the dialog. */
+  pick(options: { title: string; filterName: string; initialPath: string }): Promise<string | undefined>;
 }
 
 export interface LinkCapability {

@@ -510,8 +510,8 @@ one of another schema version is said to be unreadable that way. Nothing is clea
   idle sessions a sharing change ends are not started again, nor is what their processes had started kept running,
   no session is switched to another account when its own runs out, no agent's command line is run in the
   background, no archived session is deleted, no project's repository is fetched or pulled, no queued message is
-  delivered, and the file of queued messages a planned stop left is neither read nor replaced, no browser is served
-  and no update is checked for). It answers every request a daemon answers on its loopback port, since the agents it
+  delivered, and the file of queued messages a planned stop left is neither read nor replaced, no skill or plugin is
+  installed or updated nor a stored version of one removed, no browser is served and no update is checked for). It answers every request a daemon answers on its loopback port, since the agents it
   took over still report to it, but **launches no agent**, whoever asks (a session's tool, a hook, a scheduled
   task). The request is answered with the error `daemon_shutting_down`, as a stopping daemon answers it, saying that
   this daemon runs only to clear before an uninstall, and it is refused before anything is done for it: opening a

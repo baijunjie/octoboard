@@ -8,9 +8,12 @@
 
 pub mod catalogue;
 pub mod console_instructions;
+pub(crate) mod extensions_guide;
 mod memory_index;
 pub mod page_guide;
 pub mod role;
+mod skill_index;
+pub(crate) mod tool_guides;
 
 use std::time::Duration;
 

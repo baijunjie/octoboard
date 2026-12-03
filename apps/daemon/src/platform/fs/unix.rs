@@ -456,6 +456,14 @@ pub fn temp_roots() -> Vec<PathBuf> {
     ]
 }
 
+/// Lets the file at `path` be run by whoever may read it, as an archive entry stored with an
+/// executable bit asks.
+pub fn mark_executable(path: &Path) -> io::Result<()> {
+    let mode = std::fs::metadata(path)?.permissions().mode();
+    let mode = mode | ((mode & 0o444) >> 2);
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode))
+}
+
 /// Whether `path` leads to a file git would run as a hook: a regular file it may execute.
 pub fn is_hook_script(path: &Path) -> bool {
     is_executable(path)

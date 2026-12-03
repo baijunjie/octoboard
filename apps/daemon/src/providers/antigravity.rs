@@ -141,6 +141,7 @@ pub(super) const DESCRIPTOR: ProviderDescriptor = ProviderDescriptor {
         // Enter runs (1.5.14).
         slash_commands: true,
         skill_mention: None,
+        extensions: super::ExtensionSupport::NATIVE_SKILLS,
         delivery: DeliveryQuirks {
             confirms_by_reported_prompt: false,
             holds_report_for_completion_notice: false,
@@ -199,6 +200,7 @@ pub(super) const DESCRIPTOR: ProviderDescriptor = ProviderDescriptor {
         EARLIER_LAYOUT_LEFTOVERS_NOT_READ,
         LAUNCH_SETTING_NOT_TAKEN,
     ],
+    extension_formats: super::ExtensionFormats::NONE,
 };
 
 #[cfg(test)]

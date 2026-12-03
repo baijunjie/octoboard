@@ -3,11 +3,12 @@ import { dropdownVariants } from "@heroui/styles";
 import React, { useContext, useEffect, useId, useRef } from "react";
 import { Header, MenuContext, OverlayTriggerStateContext, useSlottedContext } from "react-aria-components";
 
-import { useDisabled } from "./busy";
+import { useDisabled, usePendingButton } from "./busy";
 import { setKeyboardModality } from "./focus";
 import { FILTER_SCROLL_PADDING_CLASS, FILTERED_ITEM_CLASS, UnfilteredMenu, useMenuFiltered } from "./MenuFilter";
 import { type DataAttributes, definedProps } from "./props";
 import { mergeRefs } from "./refs";
+import { Spinner } from "./Spinner";
 
 /** The class names given, space-separated, or `undefined` where there is none. */
 function joinClasses(...names: (string | undefined)[]): string | undefined {
@@ -30,30 +31,45 @@ export function Menu({ open, onOpenChange, children }: {
 /** HeroUI's dropdown trigger, the button that opens its `Menu`. Its name and description are `label` and `describedBy`,
  * as a `Button`'s; `focusOnPress={false}` leaves focus where it was (the menu takes it once it opens), and `hidden` keeps
  * it out of sight and out of the tab order, for a menu opened some other way (a context menu). `disabled` keeps it from
- * opening, for a menu none of whose entries can act. */
-export function MenuTrigger({ ref, label, describedBy, hidden, disabled, focusOnPress, className, children }: {
+ * opening, for a menu none of whose entries can act. `pending` is a `Button`'s: while it is true a spinner covers the
+ * content, which keeps its layout space and names the trigger (unless `label` does), the trigger reports itself busy and
+ * does not open. */
+export function MenuTrigger({ ref, label, describedBy, hidden, disabled, pending, focusOnPress, className, children }: {
   ref?: React.Ref<HTMLButtonElement>;
   label?: string;
   describedBy?: string;
   hidden?: boolean;
   disabled?: boolean;
+  pending?: boolean;
   focusOnPress?: boolean;
   className?: string;
   children: React.ReactNode;
 }): React.ReactElement {
+  const { ref: own, contentId } = usePendingButton(pending, ref);
   return (
     <Dropdown.Trigger
-      ref={ref}
-      {...definedProps({ "aria-label": label, "aria-describedby": describedBy, hidden, excludeFromTabOrder: hidden, isDisabled: useDisabled(disabled), className })}
+      ref={own}
+      {...definedProps({
+        "aria-label": label,
+        "aria-labelledby": pending && label === undefined ? contentId : undefined,
+        "aria-describedby": describedBy,
+        hidden,
+        excludeFromTabOrder: hidden,
+        isDisabled: useDisabled(disabled, pending),
+        isPending: pending,
+        className: joinClasses(pending ? "app-button--pending relative" : undefined, className),
+      })}
       preventFocusOnPress={focusOnPress === false || undefined}
     >
-      {children}
+      {pending === undefined ? children : <span id={contentId} className="app-button__content">{children}</span>}
+      {pending && <span className="app-button__indicator" aria-hidden="true"><Spinner color="current" size="sm" /></span>}
     </Dropdown.Trigger>
   );
 }
 
-/** HeroUI's dropdown popover, holding a `MenuList` or a panel of its own (`useSubmenuPanel`): under its trigger, or with
- * `at` at that point of the window (a context menu at the pointer).
+/** HeroUI's dropdown popover, holding a `MenuList` or a panel of its own (`useSubmenuPanel`): under its trigger (its start edge
+ * flush with the trigger's, or with `placement` `"bottom end"` its end edge, for a trigger at the end of a container the
+ * menu would otherwise hang out of), or with `at` at that point of the window (a context menu at the pointer).
  *
  * react-aria names the popover's dialog role after the trigger, as it does the menu inside it, so a screen reader would
  * speak the name twice. The dialog goes without one, a deliberate departure from the ARIA rule that a dialog has a
@@ -65,8 +81,9 @@ export function MenuTrigger({ ref, label, describedBy, hidden, disabled, focusOn
  * arrow keys scroll to; the usual few pixels would leave it under the row (see the scroll padding rule under "Focus" in
  * `docs/conventions/ui-accessibility.md`). Its content is an unfiltered menu unless it holds a `MenuFilter` itself, so
  * a submenu's popover is not narrowed by the filter of the menu it opens from. */
-export function MenuPopover({ at, filtered, className, children, ...data }: DataAttributes & {
+export function MenuPopover({ at, placement, filtered, className, children, ...data }: DataAttributes & {
   at?: { x: number; y: number };
+  placement?: "bottom end";
   filtered?: boolean;
   className?: string;
   children: React.ReactNode;
@@ -76,7 +93,7 @@ export function MenuPopover({ at, filtered, className, children, ...data }: Data
     <Dropdown.Popover
       {...data}
       aria-labelledby=""
-      {...definedProps({ className: classes, getTargetRect: at && (() => new DOMRect(at.x, at.y, 0, 0)) })}
+      {...definedProps({ className: classes, placement, getTargetRect: at && (() => new DOMRect(at.x, at.y, 0, 0)) })}
     >
       <UnfilteredMenu>{children}</UnfilteredMenu>
     </Dropdown.Popover>

@@ -26,11 +26,13 @@ export const served: ProviderInfo = {
     message_images: true,
     slash_commands: true,
     skill_mention: { prefix: "/", anywhere: false },
+    extensions: { skills: "native", plugin_mcp_servers: "native", plugins: "native" },
     delivery: { confirms_by_reported_prompt: true, holds_report_for_completion_notice: true, resume_instruction_as_launch_prompt: true },
   },
   quota_windows: { kinds: ["session", "weekly", "weekly_model"], session_window: "session", weekly_all_models: true },
   model_display: { family_version: true, id_prefix: "claude-", aliases: ["fable", "opus", "sonnet", "haiku"], retired: ["best"] },
   native_memory: "switchable",
+  marketplace_format: true,
   settings: [
     { id: "approval_mode", kind: { type: "choice", choices: [{ value: "auto", confirm: false }, { value: "manual", confirm: false }, { value: "accept_edits", confirm: false }, { value: "plan", confirm: false }, { value: "bypass", confirm: true }] }, exported: true, shown_to_agents: false, compatibility_with: null },
     { id: "codex_compatibility", kind: { type: "switch", default: "off" }, exported: true, shown_to_agents: true, compatibility_with: "codex" },

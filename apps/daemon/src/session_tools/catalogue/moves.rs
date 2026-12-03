@@ -402,3 +402,17 @@ pub(super) const BIND_TO_SESSION: ToolDef = ToolDef {
         )
     },
 };
+
+/// The guide to the tools above ([`crate::session_tools::tool_guides`]), which the role
+/// descriptions and the console instructions name in their place.
+pub(super) const SESSION_MOVES_GUIDE: ToolDef = ToolDef {
+    name: "session_moves_guide",
+    description: "Read before you move a session of yours or what it holds: to another account or \
+                  agent when its quota runs low, to another model or effort, its branches or \
+                  running processes to another session, or the session to another parent or to \
+                  independence (and, for an independent coordinator, before setting its own \
+                  parent). It lists the tools for these you are offered, each with when to use \
+                  it, and their rules: which moves the user approves, and what to send a session \
+                  after it is restarted. Returns `{guide, tools}`, each tool `{tool, when}`.",
+    schema: || object_schema(json!({}), &[]),
+};

@@ -1454,6 +1454,7 @@ mod tests {
             directory.join("handoff"),
             directory.join("composer"),
             directory.join("agent-query-homes"),
+            directory.join("extensions"),
             crate::processes::ledger::ProcessLedger::new(&directory),
         ));
         state.process_ledger.without_scanner();

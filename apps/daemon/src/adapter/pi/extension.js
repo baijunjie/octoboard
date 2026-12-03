@@ -2,6 +2,7 @@
 // Written by the daemon into the session's scratch directory beside `octoboard-pi.json`, which
 // holds what differs per session; the daemon's Pi adapter (`mod.rs` beside this file) says what.
 //
+// It registers the MCP servers of the plugins Octoboard gives the session with Pi.
 // It gives the session its Octoboard MCP server's tools, declared to the model as
 // `mcp__octoboard__<tool>`: by registering the server with Pi, or, where the user's own `mcp.json`
 // names a server that would take the registered one's place, by speaking to the server itself and
@@ -715,6 +716,16 @@ function install(pi) {
     }
   } catch {
     // Pi refuses an invalid registration by throwing; the session runs without the tools then.
+  }
+  // The MCP servers of the plugins Octoboard gives the session, each registered on its own, so that
+  // one Pi refuses leaves the others. A server of the same name in the user's `mcp.json` takes its
+  // place, as it would of any registered one.
+  for (const server of data.plugin_mcp ?? []) {
+    try {
+      pi.registerMcpServer(server.name, { ...server.config, exposure: "direct" });
+    } catch {
+      // Refused by Pi; the session runs without this server.
+    }
   }
   // The id last given to the daemon, which records it as the conversation a resume opens.
   let named;

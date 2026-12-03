@@ -540,6 +540,19 @@ impl AgentProvider for ClaudeProvider {
             args.push("--plugin-dir".to_string());
             args.push(dir.to_string_lossy().into_owned());
         }
+        // The extension library's skills as one plugin, and each of its plugins loaded whole,
+        // its hooks, agents, commands and MCP servers with it: `--plugin-dir` is taken once per
+        // directory (Claude Code 2.1.335).
+        let manifest = crate::providers::claude::PLUGIN_FORMAT.manifest;
+        let extension_dirs = crate::adapter::extension_dirs::skills_plugin(spec, manifest)
+            .into_iter()
+            .chain(crate::adapter::extension_dirs::plugins_with_manifest(
+                spec, manifest,
+            ));
+        for dir in extension_dirs {
+            args.push("--plugin-dir".to_string());
+            args.push(dir.to_string_lossy().into_owned());
+        }
         let mut role = session_tools::role::role_description(
             spec.kind,
             spec.owner.as_ref(),

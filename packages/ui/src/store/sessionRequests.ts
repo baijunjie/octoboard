@@ -1,14 +1,21 @@
-import type { Agent, Event, Schedule, ScheduledTaskLaunch, ScheduledTaskScript, ScriptCondition, SessionKind, SessionRequestAction } from "../protocol";
+import type { Agent, Event, ExtensionKind, ExtensionRule, Schedule, ScheduledTaskLaunch, ScheduledTaskScript, ScriptCondition, SessionKind, SessionRequestAction } from "../protocol";
 import { isSessionKind } from "../sessions/sessionKind";
 import { knownValues } from "../values/knownValue";
 import { isKnownScheduleKind } from "../values/scheduleKind";
 import { isKnownScriptCondition, isKnownScriptSourceKind } from "../values/scriptCondition";
+
+/** The package kinds this client words. */
+const isExtensionKind = knownValues<ExtensionKind>({ skill: true, plugin: true });
+/** The session kinds a rule may match that this client words. */
+const isRuleSessionKinds = knownValues<ExtensionRule["session_kinds"] & string>({ console: true, project: true, both: true });
 
 /** What approving a `session_request` does, every value this client knows. A request with a value it does not know is
  * not offered, and the daemon's timeout ends the call. */
 const isRequestAction = knownValues<SessionRequestAction>({
   start: true, reopen: true, resume: true, resume_record: true, claim_branches: true, switch: true, handoff: true,
   create_scheduled_task: true, update_scheduled_task: true, set_scheduled_task_enabled: true, delete_scheduled_task: true, run_scheduled_task: true,
+  add_extension_marketplace: true, remove_extension_marketplace: true, install_marketplace_plugin: true, import_extension: true,
+  install_extension_update: true, set_extension_auto_update: true, set_extension_enabled: true, delete_extension: true, set_extension_rules: true,
 });
 
 /** What every session request says, whatever an approval does. */
@@ -107,7 +114,60 @@ export type SessionRequest = SessionRequestBase & (
   }
   | { action: "set_scheduled_task_enabled"; task: string; enabled: boolean }
   | { action: "delete_scheduled_task" | "run_scheduled_task"; task: string }
+  | {
+    action: "add_extension_marketplace";
+    /** The marketplace's source as the call gave it: a folder, a git URL or a GitHub repository. */
+    source: string;
+    /** The provider whose format the call asked the catalogue to be read in; absent where it is detected. */
+    format?: Agent;
+  }
+  | {
+    action: "remove_extension_marketplace";
+    /** The marketplace an approval removes, its name (absent where the daemon has none to give) and its source. */
+    marketplace: string;
+    marketplaceName?: string;
+    source?: string;
+  }
+  | {
+    action: "install_marketplace_plugin";
+    /** The marketplace the plugin is installed from, and its name. */
+    marketplace: string;
+    marketplaceName?: string;
+    /** The plugin by its name in the catalogue, and the name the catalogue gives it. */
+    plugin: string;
+    name?: string;
+    /** The rules the installed package is given in the same approval: those the call named, else the daemon's default. */
+    rules: ExtensionRule[];
+  }
+  | {
+    action: "import_extension";
+    /** The folder or zip archive to import, as the call gave it. */
+    source: string;
+    /** The rules the imported package is given in the same approval: those the call named, else the daemon's default. */
+    rules: ExtensionRule[];
+  }
+  | (AskedPackage & { action: "install_extension_update" | "delete_extension" })
+  | (AskedPackage & { action: "set_extension_auto_update"; autoUpdate: boolean })
+  | (AskedPackage & { action: "set_extension_enabled"; enabled: boolean; /** The one skill of the plugin it turns on or off; absent for the package. */ skill?: string })
+  | (AskedPackage & {
+    action: "set_extension_rules";
+    /** The rules that would replace the package's, in order; empty leaves it reaching no session. */
+    rules: ExtensionRule[];
+  })
 );
+
+/** What a request about one package of the extension library says of it. */
+export interface AskedPackage {
+  /** The package's id. */
+  extension: string;
+  /** Its name; absent where the daemon has none to give. */
+  name?: string;
+  /** Its kind; absent where the daemon does not say, or names one this client does not word. Not `kind`, which every
+   * request has for the session kind. */
+  packageKind?: ExtensionKind;
+  /** The marketplace it came from, by name, while that marketplace is recorded. */
+  marketplaceName?: string;
+}
 
 /** A script step a task request carries, of a source kind and a condition this client knows: a request with any other is
  * not offered (`sessionRequestOf`). */
@@ -122,6 +182,26 @@ function scriptKnown(script: ScheduledTaskScript | null | undefined): script is 
 /** The actions that act on a scheduled task. */
 const TASK_ACTIONS = ["create_scheduled_task", "update_scheduled_task", "set_scheduled_task_enabled", "delete_scheduled_task", "run_scheduled_task"] as const satisfies readonly SessionRequestAction[];
 
+/** The actions that change the extension library. */
+const EXTENSION_ACTIONS = [
+  "add_extension_marketplace", "remove_extension_marketplace", "install_marketplace_plugin", "import_extension",
+  "install_extension_update", "set_extension_auto_update", "set_extension_enabled", "delete_extension", "set_extension_rules",
+] as const satisfies readonly SessionRequestAction[];
+
+/** The requests that change the extension library. */
+export type ExtensionRequest = Extract<SessionRequest, { action: (typeof EXTENSION_ACTIONS)[number] }>;
+
+/** Whether the request is to change the extension library: its marketplaces, its packages or their rules. */
+export function isExtensionRequest(request: SessionRequest): request is ExtensionRequest {
+  return (EXTENSION_ACTIONS as readonly string[]).includes(request.action);
+}
+
+/** Whether every rule of `rules` matches a session kind this client words, or there are none: a rule of a newer kind
+ * cannot be shown for what it is. */
+function rulesKnown(rules: ExtensionRule[] | undefined): boolean {
+  return !rules || rules.every((rule) => isRuleSessionKinds(rule.session_kinds));
+}
+
 /** The requests that act on a scheduled task, whose `kind`, `console` and `project` are the task's target after the change. */
 export type ScheduledTaskRequest = Extract<SessionRequest, { action: (typeof TASK_ACTIONS)[number] }>;
 
@@ -134,7 +214,10 @@ export function isScheduledTaskRequest(request: SessionRequest): request is Sche
  * its action needs (a reopen, resume, switch or handoff without a target, a record without its conversation, a task
  * request without its task or what it creates or changes, or a schedule of a kind this client does not word) or
  * has an action or a session kind this client does not know: the dialog is the one place an approval is enforced, so
- * a request it cannot describe is not offered at all, and the daemon's own timeout ends the call. */
+ * a request it cannot describe is not offered at all, and the daemon's own timeout ends the call. An extension library
+ * request is offered with what it acts on (a marketplace's source or id, a plugin and its marketplace, an import's
+ * source, a package's id, an automatic-update value or a package's new rules), and not with a marketplace format or a
+ * rule's session kind this client does not word. */
 export function sessionRequestOf(event: Extract<Event, { type: "session_request" }>): SessionRequest | undefined {
   // The wire carries what a newer daemon may add, which the type does not know.
   const { action, kind } = event;
@@ -151,6 +234,7 @@ export function sessionRequestOf(event: Extract<Event, { type: "session_request"
     requestedAt: event.requested_at,
   };
   const asked = event.scheduled_task;
+  const extension = event.extension;
   switch (action) {
     case "reopen":
     case "resume":
@@ -181,6 +265,35 @@ export function sessionRequestOf(event: Extract<Event, { type: "session_request"
     case "run_scheduled_task":
       if (!asked?.task) return undefined;
       return { ...base, action, task: asked.task };
+    case "add_extension_marketplace":
+      if (!extension?.source) return undefined;
+      return { ...base, action, source: extension.source, ...(extension.format && { format: extension.format }) };
+    case "remove_extension_marketplace":
+      if (!extension?.marketplace) return undefined;
+      return { ...base, action, marketplace: extension.marketplace, marketplaceName: extension.marketplace_name, source: extension.source };
+    case "install_marketplace_plugin":
+      if (!extension?.marketplace || !extension.plugin || !extension.rules || !rulesKnown(extension.rules)) return undefined;
+      return { ...base, action, marketplace: extension.marketplace, marketplaceName: extension.marketplace_name, plugin: extension.plugin, name: extension.name, rules: extension.rules };
+    case "import_extension":
+      if (!extension?.source || !extension.rules || !rulesKnown(extension.rules)) return undefined;
+      return { ...base, action, source: extension.source, rules: extension.rules };
+    case "install_extension_update":
+    case "delete_extension":
+    case "set_extension_auto_update":
+    case "set_extension_enabled":
+    case "set_extension_rules": {
+      if (!extension?.extension) return undefined;
+      const pkg: AskedPackage = {
+        extension: extension.extension,
+        name: extension.name,
+        packageKind: isExtensionKind(extension.kind) ? extension.kind : undefined,
+        marketplaceName: extension.marketplace_name,
+      };
+      if (action === "set_extension_auto_update") return extension.auto_update === undefined ? undefined : { ...base, ...pkg, action, autoUpdate: extension.auto_update };
+      if (action === "set_extension_enabled") return extension.enabled === undefined ? undefined : { ...base, ...pkg, action, enabled: extension.enabled, skill: extension.skill };
+      if (action === "set_extension_rules") return !extension.rules || !rulesKnown(extension.rules) ? undefined : { ...base, ...pkg, action, rules: extension.rules };
+      return { ...base, ...pkg, action };
+    }
     default:
       return { ...base, action };
   }

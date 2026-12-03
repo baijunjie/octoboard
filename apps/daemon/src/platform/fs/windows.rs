@@ -645,6 +645,11 @@ pub fn temp_roots() -> Vec<PathBuf> {
     vec![std::env::temp_dir()]
 }
 
+/// Nothing to do: Windows runs a file by its extension, not by a permission.
+pub fn mark_executable(_path: &Path) -> io::Result<()> {
+    Ok(())
+}
+
 /// Whether `path` leads to a file git would run as a hook: any regular file, since Git for Windows
 /// runs a hook by the interpreter its first line names, whatever its name or attributes.
 pub fn is_hook_script(path: &Path) -> bool {

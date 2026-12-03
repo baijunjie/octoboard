@@ -90,7 +90,7 @@ export interface CodeRecord extends MessageFacets {
 }
 
 /** The operations `provider_unsupported` is worded under, as its variants. */
-const UNSUPPORTED_OPERATIONS: Record<string, MessageFacets> = { sign_in: {}, kick: {}, reset_credit: {}, config_sharing: {}, cli_update: {}, mcp_sign_in: {}, owned_accounts: {}, interactions: {}, message_images: {}, slash_commands: {}, mcp_inventory: {}, native_app: {} };
+const UNSUPPORTED_OPERATIONS: Record<string, MessageFacets> = { sign_in: {}, kick: {}, reset_credit: {}, config_sharing: {}, cli_update: {}, mcp_sign_in: {}, owned_accounts: {}, interactions: {}, message_images: {}, slash_commands: {}, mcp_inventory: {}, native_app: {}, marketplace_format: {} };
 
 /** The variant of a message about a directory the daemon cannot read or reach, on a host that is not a Mac: the
  * per-volume file access prompts its own wording explains are macOS's, and elsewhere the daemon reads with the
@@ -207,6 +207,24 @@ const CORE_CODES = {
   // The export dialog keeps Export unavailable while nothing is chosen, so only a client that does not guard it
   // meets this.
   export_empty: { origin: "daemon", recovery: "exportSelection" },
+  // The extension library's refusals: each sentence says what the package lacks or breaks, which only the package's
+  // author or another source can change.
+  extension_archive_unreadable: { origin: "daemon", recovery: "none", codeParams: ["path"] },
+  extension_built_in: { origin: "daemon", recovery: "none", codeParams: ["name"] },
+  extension_file_not_found: { origin: "daemon", recovery: "none", codeParams: ["path"] },
+  extension_manifest_invalid: { origin: "daemon", recovery: "none", codeParams: ["manifest"] },
+  extension_name_taken: { origin: "daemon", recovery: "none", codeParams: ["name"] },
+  extension_not_recognised: { origin: "daemon", recovery: "none", codeParams: ["path", "pluginManifest", "skillManifest"], uiParams: { pluginManifest: "plugin.json", skillManifest: "SKILL.md" } },
+  // The rules were changed since the dialog read them; the Rules dialog catches it and offers to reload.
+  extension_rules_changed: { origin: "daemon", recovery: "none" },
+  extension_package_unsafe: { origin: "daemon", recovery: "none", codeParams: ["entry"] },
+  extension_too_large: { origin: "daemon", recovery: "none" },
+  // A marketplace's refusals: the source or its catalogue is what has to change, which the sentence names.
+  extension_marketplace_fetch_failed: { origin: "daemon", recovery: "gitFailure", detailBlock: true, codeParams: ["source"], uiParams: { git: "Git" } },
+  extension_marketplace_manifest_invalid: { origin: "daemon", recovery: "none", codeParams: ["manifest"] },
+  extension_marketplace_name_taken: { origin: "daemon", recovery: "none", codeParams: ["name"] },
+  extension_marketplace_not_recognised: { origin: "daemon", recovery: "none", codeParams: ["source"] },
+  extension_not_updatable: { origin: "daemon", recovery: "none" },
   field_required: { origin: "daemon", unexpected: "the window always sends the fields a request needs", codeParams: ["field"] },
   field_too_long: { origin: "daemon", unexpected: "the forms that send a project's name and description hold them to the daemon's limits", codeParams: ["field"], variantOf: (params) => params.field === "name" || params.field === "description" ? params.field : undefined },
   file_not_found: { origin: "daemon", recovery: "path", hostPathGone: true, codeParams: ["path"] },
@@ -285,6 +303,7 @@ const CORE_CODES = {
   login_question_not_open: { origin: "daemon", recovery: "none" },
   mcp_server_auth_busy: { origin: "daemon", recovery: "none" },
   mcp_sign_in_not_running: { origin: "daemon", recovery: "none" },
+  marketplace_plugin_source_unsupported: { origin: "daemon", recovery: "none", codeParams: ["plugin", "kind"] },
   memory_changed: { origin: "daemon", recovery: "none", nameParams: ["summary"] },
   memory_content_empty: { origin: "daemon", recovery: "none" },
   memory_content_too_long: { origin: "daemon", recovery: "none" },
@@ -460,6 +479,9 @@ const CORE_CODES = {
   unknown_branch: { origin: "daemon", recovery: "branch", codeParams: ["branch"] },
   unknown_commit: { origin: "daemon", recovery: "refresh", codeParams: ["commit"] },
   unknown_console: { origin: "daemon", recovery: "refresh", recordIds: ["console"], nameParams: ["console"] },
+  unknown_extension: { origin: "daemon", recovery: "none" },
+  unknown_extension_marketplace: { origin: "daemon", recovery: "none" },
+  unknown_marketplace_plugin: { origin: "daemon", recovery: "none", codeParams: ["plugin"] },
   unknown_memory: { origin: "daemon", recovery: "none" },
   unknown_page: { origin: "daemon", recovery: "refresh", recordIds: ["page"], nameParams: ["page"] },
   unknown_scheduled_task: { origin: "daemon", recovery: "refresh" },

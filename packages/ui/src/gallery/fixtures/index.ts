@@ -35,6 +35,7 @@ import { reportChartScenarios } from "./reportCharts";
 import { sessionHistoryScenarios } from "./sessionHistory";
 import { sessionModelScenarios } from "./sessionModel";
 import { settingsScenarios } from "./settings";
+import { extensionsScenarios } from "./extensions";
 import { shortcutsScenarios } from "./shortcuts";
 import { structuredErrorScenarios } from "./structuredErrors";
 import { updateScenarios } from "./updates";
@@ -77,6 +78,7 @@ export const SCENARIOS: Scenario[] = [
   ...projectContentSearchScenarios,
   ...projectGitScenarios,
   ...settingsScenarios,
+  ...extensionsScenarios,
   ...remoteAccessScenarios,
   ...aboutScenarios,
   ...shortcutsScenarios,

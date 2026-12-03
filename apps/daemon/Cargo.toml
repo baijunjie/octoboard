@@ -95,6 +95,10 @@ ureq = { version = "3", default-features = false, features = ["rustls", "platfor
 flate2 = "1"
 tar = { version = "0.4", default-features = false }
 minisign-verify = "0.3"
+# Unpacks a skill or plugin package imported from a zip archive (`crate::extensions`); stored and
+# deflated entries only, with flate2's zlib-rs backend, which the lockfile already resolves; the
+# version the lockfile already resolves for other dependencies.
+zip = { version = "4.6.1", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 # Compiles a report page's text field `pattern` with ECMAScript's syntax, which the panel tests it
 # with as a JavaScript regular expression, to refuse one that does not compile when the page is
 # pushed (`crate::protocol::page_content`). The `regex` crate's syntax differs from JavaScript's.

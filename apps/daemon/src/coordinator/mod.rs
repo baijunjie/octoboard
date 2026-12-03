@@ -62,6 +62,8 @@ pub mod consoles;
 pub mod conversation_feed;
 pub(crate) mod early_exit;
 pub mod exit_watch;
+pub mod extension_rules;
+pub mod extensions;
 pub mod handoff;
 pub mod handover_check;
 mod interactions;
@@ -1140,6 +1142,82 @@ async fn handle_inner(
 
         RequestBody::ListPages { session } => list_pages(state, request_id, session),
 
+        RequestBody::ListExtensions => extensions::list(state, request_id),
+
+        RequestBody::ImportExtension { path } => extensions::import(state, request_id, path).await,
+
+        RequestBody::ListExtensionFiles { extension } => {
+            extensions::list_files(state, request_id, extension).await
+        }
+
+        RequestBody::ReadExtensionFile { extension, path } => {
+            extensions::read_file(state, request_id, extension, path).await
+        }
+
+        RequestBody::DeleteExtension { extension } => {
+            extensions::delete(state, extension).await?;
+            Ok(None)
+        }
+
+        RequestBody::ListExtensionMarketplaces => extensions::list_marketplaces(state, request_id),
+
+        RequestBody::AddExtensionMarketplace { source, format } => {
+            extensions::add_marketplace(state, request_id, source, format, Pace::Person).await
+        }
+
+        RequestBody::RefreshExtensionMarketplace { marketplace } => {
+            extensions::refresh_marketplace(state, request_id, marketplace, Pace::Person).await
+        }
+
+        RequestBody::RemoveExtensionMarketplace { marketplace } => {
+            extensions::remove_marketplace(state, marketplace).await?;
+            Ok(None)
+        }
+
+        RequestBody::ListMarketplacePlugins { marketplace } => {
+            extensions::list_plugins(state, request_id, marketplace).await
+        }
+
+        RequestBody::InstallMarketplacePlugin {
+            marketplace,
+            plugin,
+        } => extensions::install_plugin(state, request_id, marketplace, plugin, Pace::Person).await,
+
+        RequestBody::CheckExtensionUpdates => {
+            extensions::check_updates(state, request_id, Pace::Person).await
+        }
+
+        RequestBody::InstallExtensionUpdate { extension } => {
+            extensions::install_update(state, request_id, extension, Pace::Person).await
+        }
+
+        RequestBody::SetExtensionAutoUpdate {
+            extension,
+            auto_update,
+        } => {
+            extensions::set_auto_update(state, extension, auto_update).await?;
+            Ok(None)
+        }
+
+        RequestBody::SetExtensionEnabled {
+            extension,
+            skill,
+            enabled,
+        } => {
+            extensions::set_enabled(state, extension, skill, enabled).await?;
+            Ok(None)
+        }
+
+        RequestBody::GetExtensionRules { extension } => {
+            extension_rules::get(state, request_id, extension)
+        }
+
+        RequestBody::SetExtensionRules {
+            extension,
+            rules,
+            base_revision,
+        } => extension_rules::set(state, request_id, extension, rules, base_revision).await,
+
         RequestBody::ListMemories { console, project } => {
             let scope = memory::requests::scope(state, console, project)?;
             memory::requests::list(state, request_id, scope)
@@ -1335,6 +1413,7 @@ async fn handle_inner(
             auto_approve_session_requests,
             auto_approve_resume_requests,
             auto_approve_branch_claims,
+            auto_approve_extension_changes,
             auto_approve_account_switches,
             auto_approve_handoffs,
             auto_approve_scheduled_task_changes,
@@ -1368,6 +1447,7 @@ async fn handle_inner(
                     auto_approve_session_requests,
                     auto_approve_resume_requests,
                     auto_approve_branch_claims,
+                    auto_approve_extension_changes,
                     auto_approve_account_switches,
                     auto_approve_handoffs,
                     auto_approve_scheduled_task_changes,

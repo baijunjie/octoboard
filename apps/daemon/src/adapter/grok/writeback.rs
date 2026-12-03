@@ -38,6 +38,10 @@ pub struct SharedConfigWriteback {
     shared_target: PathBuf,
     baseline: ConfigSlice,
     launch_model: Option<String>,
+    /// The plugins the launch added to `[plugins] enabled` (`super::extensions`): the session's
+    /// own, left out of a list carried back.
+    #[serde(default)]
+    given_plugins: Vec<String>,
 }
 
 /// The keys [`SharedConfigWriteback`] compares. `None` means the key is absent. An empty plugin
@@ -65,6 +69,7 @@ pub(super) fn shared_config_writeback(
     source_home: &Path,
     grok_home: &Path,
     launch_model: Option<&str>,
+    given_plugins: Vec<String>,
 ) -> Option<SharedConfigWriteback> {
     let account_config = source_home.join(GROK_CONFIG_FILE);
     let meta = std::fs::symlink_metadata(&account_config).ok()?;
@@ -81,6 +86,7 @@ pub(super) fn shared_config_writeback(
         shared_target,
         baseline: ConfigSlice::from_table(&table),
         launch_model: launch_model.map(str::to_owned),
+        given_plugins,
     })
 }
 
@@ -134,6 +140,9 @@ impl SharedConfigWriteback {
             // it would be left in the shared file for a plugin that no longer exists.
             changes.enabled = None;
             changes.disabled = None;
+        }
+        if let Some(enabled) = &mut changes.enabled {
+            enabled.retain(|name| !self.given_plugins.contains(name));
         }
         if changes.is_empty() {
             return Ok(());

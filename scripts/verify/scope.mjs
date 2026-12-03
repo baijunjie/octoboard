@@ -91,10 +91,15 @@ export const WIRE_PROTOCOL = ["apps/daemon/src/protocol/", "packages/ui/src/prot
 export const PROTOCOL_SCHEMA = ["contracts/"];
 
 // Markdown the daemon reads with `include_str!`, which the daemon rule's Markdown exclusion would otherwise leave
-// unchecked: the agent instructions compiled into the compatibility sources, and the protocol document, whose table of
-// each role's tools a test (`session_tools/catalogue/tests.rs`) compares with the catalogues. `scope.test.mjs` fails
-// when a Markdown file a package reads that way is not named.
-export const DAEMON_READS_MARKDOWN = ["apps/daemon/PROTOCOL.md", "apps/daemon/src/adapter/claude/compatibility.md", "apps/daemon/src/adapter/codex/compatibility.md"];
+// unchecked: the agent instructions compiled into the compatibility sources, the built-in orchestration plugin's skill,
+// and the protocol document, whose table of each role's tools a test (`session_tools/catalogue/tests.rs`) compares with
+// the catalogues. `scope.test.mjs` fails when a Markdown file a package reads that way is not named.
+export const DAEMON_READS_MARKDOWN = [
+  "apps/daemon/PROTOCOL.md",
+  "apps/daemon/src/adapter/claude/compatibility.md",
+  "apps/daemon/src/adapter/codex/compatibility.md",
+  "apps/daemon/src/extensions/built_in/orchestration/skills/orchestrate-child-sessions/SKILL.md",
+];
 
 // Files another package reads: from disk in a test, or through its bundler's imports. Found by searching for
 // `include_str!`, `readFileSync(new URL(...))`, relative imports and relative paths that leave a package root;

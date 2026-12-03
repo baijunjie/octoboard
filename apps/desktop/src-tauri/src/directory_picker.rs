@@ -1,5 +1,5 @@
-//! Choosing a local directory in the system's dialog. The suggested path only sets where the
-//! dialog opens; the returned path is always one the user chose.
+//! Choosing a local directory, or a zip archive, in the system's dialog. The suggested path only
+//! sets where the dialog opens; the returned path is always one the user chose.
 
 use std::fs;
 use std::io;
@@ -81,6 +81,52 @@ pub async fn pick_directory(
     .map_err(FileError::io)?
 }
 
+/// Where the archive dialog opens for `initial`: the directory it names, or the one holding the
+/// file it names (an archive picked before), or their nearest existing ancestor.
+fn archive_starting_directory(initial: &str, home: &Path) -> io::Result<PathBuf> {
+    match starting_directory(initial, home) {
+        Err(error) if error.kind() == io::ErrorKind::NotADirectory => {
+            let parent = Path::new(initial.trim())
+                .parent()
+                .map(|parent| parent.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            starting_directory(&parent, home)
+        }
+        other => other,
+    }
+}
+
+/// Asks for a zip archive in the system's open dialog, which lists only `.zip` files under
+/// `filter_name`. Resolves with the chosen absolute path, or `None` when the user dismissed it.
+#[tauri::command]
+pub async fn pick_zip_archive(
+    app: AppHandle,
+    window: tauri::Window,
+    title: String,
+    filter_name: String,
+    initial_path: String,
+) -> Result<Option<String>, FileError> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let home = app.path().home_dir().map_err(FileError::io)?;
+        let initial = archive_starting_directory(&initial_path, &home).map_err(FileError::io)?;
+        let Some(picked) = app
+            .dialog()
+            .file()
+            .set_parent(&window)
+            .set_title(title)
+            .set_directory(initial)
+            .add_filter(filter_name, &["zip"])
+            .blocking_pick_file()
+        else {
+            return Ok(None);
+        };
+        let path = picked.into_path().map_err(FileError::io)?;
+        Ok(Some(path.to_string_lossy().into_owned()))
+    })
+    .await
+    .map_err(FileError::io)?
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -119,6 +165,28 @@ mod tests {
             assert_eq!(
                 starting_directory("~/dangling", &home).unwrap_err().kind(),
                 io::ErrorKind::NotFound
+            );
+        }
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn opens_the_archive_dialog_beside_an_archive_picked_before() {
+        let root =
+            std::env::temp_dir().join(format!("octoboard-archive-picker-{}", std::process::id()));
+        let home = root.join("home");
+        fs::create_dir_all(home.join("downloads")).unwrap();
+        fs::write(home.join("downloads/skill.zip"), "zip").unwrap();
+        for (initial, expected) in [
+            ("~/downloads/skill.zip", home.join("downloads")),
+            ("~/downloads/missing.zip", home.join("downloads")),
+            ("~/downloads", home.join("downloads")),
+            ("", home.clone()),
+        ] {
+            assert_eq!(
+                archive_starting_directory(initial, &home).unwrap(),
+                expected,
+                "{initial}"
             );
         }
         fs::remove_dir_all(root).unwrap();

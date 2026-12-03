@@ -85,6 +85,7 @@ const LAYERS: &[(&str, &[&str])] = &[
             "branch_cleanup",
             "branch_origin",
             "browse",
+            "extensions",
             "host_tools",
             "path_links",
             "project_git",

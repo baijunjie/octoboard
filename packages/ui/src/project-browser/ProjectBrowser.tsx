@@ -7,6 +7,7 @@ import { HandoffOnUnmount } from "../components/focus/HandoffOnUnmount";
 import { handFocusToRegionStart } from "../components/focus/modalFocus";
 import { Button, Tab, TabList, TabListContainer, TabPanel, Tabs } from "../primitives";
 import { ROW_ICON_BUTTON_CLASS } from "../components/controls/RowControls";
+import { useMinimumSpin } from "../components/controls/useMinimumSpin";
 import { useFocusHandoff } from "../components/focus/useFocusHandoff";
 import { useT } from "../i18n/react";
 import { PanelHeader } from "../components/panel/PanelHeader";
@@ -27,11 +28,6 @@ import { useGitReview } from "./git/useGitReview";
 import { ContentSearchDialog } from "./files/contentSearch/ContentSearchDialog";
 import { findInFilesLauncher } from "./files/contentSearch/findInFilesLauncher";
 import { useContentSearchState } from "./files/contentSearch/useContentSearchState";
-
-/** How long the header's Refresh icon spins at least, so a refresh that settles at once still reads
- * as having happened: half a turn of the slow spin (2 s per turn). The icon looks the same every
- * half turn, so stopping there does not visibly jump. */
-export const MIN_SPIN_MS = 1000;
 
 /**
  * A project's browser, the content of the Files panel (`panels/panelRegistry.tsx`) in the right pane
@@ -124,14 +120,9 @@ export function ProjectBrowser({
     refresh();
   }, [active, branch, mode]);
 
-  // The Refresh icon spins while a refresh the button started is out, and for at least
-  // `MIN_SPIN_MS`. Only the button's own refreshes count: the periodic ones would keep it turning.
-  // Pressing again while it spins starts another refresh, and the icon spins until the last settles.
-  const [spinning, setSpinning] = useState(0);
-  const pressRefresh = () => {
-    setSpinning((n) => n + 1);
-    void Promise.all([refresh(true), new Promise((resolve) => setTimeout(resolve, MIN_SPIN_MS))]).finally(() => setSpinning((n) => n - 1));
-  };
+  // Only the button's own refreshes spin its icon (`useMinimumSpin`): the periodic ones would keep it turning.
+  const { spinning, spin } = useMinimumSpin();
+  const pressRefresh = () => spin(refresh(true));
 
   return (
     <>
@@ -162,7 +153,7 @@ export function ProjectBrowser({
                   layout={mode === "git" ? { value: browser.layout, onChange: browser.setLayout } : undefined}
                 />
                 <Button tooltip={t("browser.refresh")} ref={refreshRef} iconOnly size="xs" variant="ghost" className={ROW_ICON_BUTTON_CLASS} label={t("browser.refresh")} focusOnPress={false} onPress={pressRefresh}>
-                  <RefreshCw className={spinning > 0 ? "size-4 motion-safe:animate-spin-slow" : "size-4"} />
+                  <RefreshCw className={spinning ? "size-4 motion-safe:animate-spin-slow" : "size-4"} />
                 </Button>
               </div>
             }

@@ -27,18 +27,21 @@ export const READ_TIME_MS = 5000;
  * `div` there is not valid HTML, and the announcement is the same either way. `clearAfterRead` empties
  * the region again `READ_TIME_MS` after its text was written, for a sentence that is also on the
  * screen, so a screen reader reading line by line does not meet it a second time; a changed text is
- * written and cleared afresh, including one that returns to a text emptied before.
+ * written and cleared afresh, including one that returns to a text emptied before. `role` is `"alert"` for a failure
+ * on the screen, which is spoken at once.
  */
 export function StatusAnnouncer({
   text,
   firstWriteDelayMs = FIRST_WRITE_DELAY_MS,
   element: Element = "div",
   clearAfterRead = false,
+  role = "status",
 }: {
   text: string | undefined;
   firstWriteDelayMs?: number;
   element?: "div" | "span";
   clearAfterRead?: boolean;
+  role?: "status" | "alert";
 }): React.ReactElement {
   const [ready, setReady] = useState(false);
   // Read once: the delay only applies to the first write.
@@ -60,7 +63,7 @@ export function StatusAnnouncer({
     return () => clearTimeout(timer);
   }, [clearAfterRead, ready, text]);
   return (
-    <Element role="status" className="sr-only">
+    <Element role={role} className="sr-only">
       {ready && !cleared ? text : undefined}
     </Element>
   );

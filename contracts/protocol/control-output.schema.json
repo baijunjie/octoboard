@@ -898,6 +898,10 @@
             }
           ],
           "description": "How the user names one of the agent's skills in a message, which a client offers the\nsession's skills for (`list_session_skills`); `None` for an agent with none."
+        },
+        "extensions": {
+          "$ref": "#/$defs/ExtensionSupport",
+          "description": "How the provider takes the packages of the extension library a launch resolves for its\nsession, per content kind."
         }
       },
       "required": [
@@ -916,7 +920,8 @@
         "interactions",
         "message_images",
         "slash_commands",
-        "skill_mention"
+        "skill_mention",
+        "extensions"
       ],
       "description": "What a provider can do that not every provider can, declared so that code and the UI branch\non it rather than on which provider it is."
     },
@@ -3658,6 +3663,9 @@
         "auto_approve_branch_claims": {
           "type": "boolean"
         },
+        "auto_approve_extension_changes": {
+          "type": "boolean"
+        },
         "auto_approve_account_switches": {
           "type": "boolean"
         },
@@ -5007,6 +5015,10 @@
               "description": "For the scheduled task actions: what the call asks for (see `ScheduledTaskAsked`).\nLeft out for every other action.",
               "$ref": "#/$defs/ScheduledTaskAsked"
             },
+            "extension": {
+              "description": "For the extension library actions: what the call asks for (see `ExtensionAsked`).\nLeft out for every other action.",
+              "$ref": "#/$defs/ExtensionAsked"
+            },
             "prompt": {
               "type": "string",
               "description": "The text the requesting agent wrote for the request, verbatim: for `start`, its brief\nas handed to the new session; for `handoff`, its note to the receiving session; for\n`create_scheduled_task`, the task's prompt; for `update_scheduled_task`, the new\nprompt when the call changes it. Left out where there is none (the other actions, and\na tool call that carries no such text)."
@@ -5887,6 +5899,315 @@
             "places"
           ],
           "description": "The places whose memory no project is at any more, the most recently updated first: the\nreply to `list_orphaned_memories`, and broadcast (with no `id`) whenever that may have changed: a project added or removed, a\nplace's memory deleted."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "extensions": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ExtensionPackage"
+              }
+            },
+            "type": {
+              "type": "string",
+              "const": "extension_list"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "extensions"
+          ],
+          "description": "The extension library: the reply to `list_extensions`, and broadcast (with no `id`) whenever\na package is imported or deleted. Packages are sorted by origin, then by name."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "extension": {
+              "$ref": "#/$defs/ExtensionPackage"
+            },
+            "type": {
+              "type": "string",
+              "const": "extension_imported"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "extension"
+          ],
+          "description": "The reply to `import_extension`: the package as it was recorded."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "extension": {
+              "type": "string"
+            },
+            "files": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ExtensionFile"
+              }
+            },
+            "type": {
+              "type": "string",
+              "const": "extension_files"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "extension",
+            "files"
+          ],
+          "description": "The reply to `list_extension_files`: every file and directory of the current version of\nthe package `extension`, sorted by path, a directory before what it holds."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "extension": {
+              "type": "string"
+            },
+            "file": {
+              "$ref": "#/$defs/ExtensionFileContent"
+            },
+            "type": {
+              "type": "string",
+              "const": "extension_file_read"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "extension",
+            "file"
+          ],
+          "description": "The reply to `read_extension_file`: one file of the current version of the package\n`extension`."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "marketplaces": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ExtensionMarketplace"
+              }
+            },
+            "type": {
+              "type": "string",
+              "const": "extension_marketplace_list"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "marketplaces"
+          ],
+          "description": "The plugin marketplaces recorded, by name: the reply to `list_extension_marketplaces`, and\nbroadcast (with no `id`) whenever one is added, refreshed or removed."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "marketplace": {
+              "$ref": "#/$defs/ExtensionMarketplace"
+            },
+            "type": {
+              "type": "string",
+              "const": "extension_marketplace_added"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "marketplace"
+          ],
+          "description": "The reply to `add_extension_marketplace`: the marketplace as recorded."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "marketplace": {
+              "$ref": "#/$defs/ExtensionMarketplace"
+            },
+            "type": {
+              "type": "string",
+              "const": "extension_marketplace_refreshed"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "marketplace"
+          ],
+          "description": "The reply to `refresh_extension_marketplace`: the marketplace as now recorded."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "marketplace": {
+              "type": "string"
+            },
+            "plugins": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/MarketplacePlugin"
+              }
+            },
+            "type": {
+              "type": "string",
+              "const": "marketplace_plugins_listed"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "marketplace",
+            "plugins"
+          ],
+          "description": "The reply to `list_marketplace_plugins`: the plugins of the marketplace `marketplace`, in\nits catalogue's order."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "extension": {
+              "$ref": "#/$defs/ExtensionPackage"
+            },
+            "type": {
+              "type": "string",
+              "const": "extension_installed"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "extension"
+          ],
+          "description": "The reply to `install_marketplace_plugin` and `install_extension_update`: the package as\nnow recorded."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "updates": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ExtensionUpdate"
+              }
+            },
+            "type": {
+              "type": "string",
+              "const": "extension_updates_checked"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "updates"
+          ],
+          "description": "The reply to `check_extension_updates`: each marketplace package whose marketplace offers\nanother version."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "extension": {
+              "type": "string"
+            },
+            "rules": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ExtensionRule"
+              }
+            },
+            "revision": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "max_rules": {
+              "type": "integer",
+              "format": "uint",
+              "minimum": 0
+            },
+            "type": {
+              "type": "string",
+              "const": "extension_rules"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "extension",
+            "rules",
+            "revision",
+            "max_rules"
+          ],
+          "description": "The assignment rules of the package `extension`, in order: the reply to\n`get_extension_rules` and `set_extension_rules`, and broadcast (with no `id`) whenever a\npackage's rules change: a replacement, or a console deletion taking a rule naming that\nconsole (a package's own deletion is not announced here). `revision` moves on at every such\nchange: a `set_extension_rules` naming it as its `base_revision` replaces these rules and\nno later ones, and of two announcements a client keeps the one with the higher revision.\n`max_rules` is the most rules a package has; `set_extension_rules` refuses more."
         },
         {
           "type": "object",
@@ -7091,6 +7412,449 @@
           "description": "A failure, with a stable `code` and the `params` that fill it. A client words the failure from\nthem in its own language and branches on the code where it has to act rather than just show;\n`message` is the English text, for a client that does not know the code."
         }
       ]
+    },
+    "ExtensionAsked": {
+      "type": "object",
+      "properties": {
+        "extension": {
+          "type": "string",
+          "description": "The package an approval updates, turns automatic updates or the package itself on or off,\ndeletes or gives new rules; left out for a marketplace change, an install and an import."
+        },
+        "name": {
+          "type": "string",
+          "description": "The name of the package `extension`, or of the plugin `install_marketplace_plugin`\ninstalls, as the library or the catalogue gives it."
+        },
+        "kind": {
+          "description": "The kind of the package `extension`.",
+          "$ref": "#/$defs/ExtensionKind"
+        },
+        "marketplace": {
+          "type": "string",
+          "description": "The marketplace a plugin is installed from, or that is removed; for a package `extension`\ninstalled from a marketplace, that marketplace while it is recorded."
+        },
+        "marketplace_name": {
+          "type": "string",
+          "description": "The name of the marketplace `marketplace`, or of the one the package `extension` came from."
+        },
+        "plugin": {
+          "type": "string",
+          "description": "The plugin to install, by its name in the marketplace's catalogue."
+        },
+        "source": {
+          "type": "string",
+          "description": "For a marketplace to add, its source as the call gave it; for an import, the folder or zip\narchive to import, as the call gave it."
+        },
+        "format": {
+          "description": "For a marketplace to add, the format the call asked its catalogue to be read in, named by\nthe provider whose agent defines it; left out where it asked for none.",
+          "$ref": "#/$defs/Agent"
+        },
+        "auto_update": {
+          "type": "boolean",
+          "description": "For `set_extension_auto_update`, whether automatic updates are turned on."
+        },
+        "skill": {
+          "type": "string",
+          "description": "For `set_extension_enabled`, the name of the one skill of the plugin it turns on or off;\nabsent for the package as a whole."
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "For `set_extension_enabled`, whether the package, or its skill `skill`, is turned on."
+        },
+        "rules": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ExtensionRule"
+          },
+          "description": "For `set_extension_rules`, the rules that would replace the package's, in order; empty\nleaves the package reaching no session. For an install or an import, the rules the new\npackage will be given: those the call named, else the default ones (every console's\nconsole and project sessions, of every agent)."
+        }
+      },
+      "description": "What a `session_request` for a change to the extension library asks for, in the event's\n`extension` field. Every field is left out where the request does not carry it, so a client\nreads only what is there."
+    },
+    "ExtensionDelivery": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "native",
+          "description": "The agent takes it by a way in of its own, per launch."
+        },
+        {
+          "type": "string",
+          "const": "fallback",
+          "description": "The agent takes it through Octoboard's generic fallback (for skills, the skill index)."
+        },
+        {
+          "type": "string",
+          "const": "unsupported",
+          "description": "The agent does not take it; a session of it goes without."
+        }
+      ],
+      "description": "How a provider takes one kind of the extension library's content."
+    },
+    "ExtensionFile": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "The entry's path below the package's directory, `/`-separated, in the wire form of paths."
+        },
+        "kind": {
+          "$ref": "#/$defs/ExtensionFileKind"
+        },
+        "size": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "description": "The file's size in bytes; absent for a directory."
+        }
+      },
+      "required": [
+        "path",
+        "kind"
+      ],
+      "description": "One entry of a package's file tree."
+    },
+    "ExtensionFileContent": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "The file's path below the package's directory, as the request named it."
+        },
+        "truncated": {
+          "type": "boolean",
+          "description": "Whether `text` stops short of the file's end, at [`EXTENSION_MAX_READ_BYTES`]."
+        },
+        "size": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "kind": {
+          "$ref": "#/$defs/ContentKind"
+        },
+        "media_type": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The image type the bytes start like (`image/png`, …), a hint only; `null` when none."
+        },
+        "text": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "data": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "path",
+        "truncated",
+        "size",
+        "kind",
+        "media_type",
+        "text",
+        "data"
+      ],
+      "description": "The content of one file of a package, as `read_extension_file` answers it: the file's body as a\nproject file's is read (`FileContent`: its `kind`, `size`, an image's `media_type`, and its `text`\nor base64 `data`) with the file's `path`. A file over [`EXTENSION_MAX_READ_BYTES`] is read in part:\nits start as `text` where that is text (`truncated` is set, and `size` is still the file's), and\nwithout `data` where it is not."
+    },
+    "ExtensionFileKind": {
+      "type": "string",
+      "enum": [
+        "file",
+        "directory"
+      ],
+      "description": "What an entry of a package's file tree is."
+    },
+    "ExtensionKind": {
+      "type": "string",
+      "enum": [
+        "skill",
+        "plugin"
+      ],
+      "description": "What a package is: a skill (a directory with a `SKILL.md`) or a plugin (a directory with a\n`plugin.json` manifest, which may hold skills, MCP servers, hooks, agents and commands)."
+    },
+    "ExtensionMarketplace": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The id the daemon gave the marketplace."
+        },
+        "name": {
+          "type": "string",
+          "description": "The name its catalogue states; unique among the marketplaces, compared without regard to\ncase."
+        },
+        "format": {
+          "$ref": "#/$defs/Agent",
+          "description": "The id of the provider whose agent defines the format its catalogue is read in, one whose\n`ProviderInfo::marketplace_format` is set."
+        },
+        "source": {
+          "type": "string",
+          "description": "Where it is read from, as it was added: an absolute folder on the daemon's host, or a git\nrepository's URL (a GitHub `owner/repo` written out as its `https://github.com/` URL)."
+        },
+        "revision": {
+          "type": "string",
+          "description": "The git commit of the catalogue as last read; absent for a folder that is no git\nrepository."
+        },
+        "refreshed_at": {
+          "type": "integer",
+          "format": "int64",
+          "description": "When the catalogue was last read, in milliseconds since the epoch."
+        },
+        "created_at": {
+          "type": "integer",
+          "format": "int64",
+          "description": "Milliseconds since the epoch."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "format",
+        "source",
+        "refreshed_at",
+        "created_at"
+      ],
+      "description": "A plugin marketplace Octoboard installs packages from: a catalogue of plugins in a local\nfolder or a git repository, read in the format an agent defines."
+    },
+    "ExtensionOrigin": {
+      "type": "string",
+      "enum": [
+        "marketplace",
+        "import",
+        "built_in"
+      ],
+      "description": "Where a package came from: installed from a marketplace, imported by the user from a folder\nor an archive, or shipped with Octoboard. A package's name is unique within its origin."
+    },
+    "ExtensionPackage": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The id the daemon gave the package."
+        },
+        "kind": {
+          "$ref": "#/$defs/ExtensionKind"
+        },
+        "origin": {
+          "$ref": "#/$defs/ExtensionOrigin"
+        },
+        "name": {
+          "type": "string",
+          "description": "The name its manifest states, else the name of the folder or archive it came from;\nunique within its origin, compared without regard to case."
+        },
+        "description": {
+          "type": "string",
+          "description": "The description its manifest states; absent where it states none."
+        },
+        "skills": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ExtensionSkill"
+          },
+          "description": "The skills the current version holds, recorded when it was stored: a skill package's one\nskill, or those of a plugin's `skills/` directory; empty for a plugin with none."
+        },
+        "version": {
+          "type": "string",
+          "description": "The version of the current stored version, as in [`ExtensionVersion::version`]; absent\nwhere it states none."
+        },
+        "auto_update": {
+          "type": "boolean",
+          "description": "Whether the package is brought up to date by itself. Only a marketplace's package is ever\nupdated; an imported one keeps the version it was imported with."
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "Whether the package is turned on. A package that is turned off reaches no session, whatever\nits rules say, and keeps its rules for when it is turned on again; a change reaches new and\nrestarted sessions only. Every package, a built-in one included, can be turned off."
+        },
+        "disabled_skills": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The names of a plugin's skills turned off on their own, sorted. A skill listed here reaches\nno session while the plugin is on; a name no skill of the current version bears is kept\n(it applies again to a later version that has one) and does nothing. A plugin's update\nkeeps the list. Absent where none is off, always for a skill package, which is turned off as\na whole."
+        },
+        "created_at": {
+          "type": "integer",
+          "format": "int64",
+          "description": "Milliseconds since the epoch."
+        },
+        "current_version": {
+          "type": "string",
+          "description": "The id of the version new sessions are given, one of `versions`."
+        },
+        "versions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ExtensionVersion"
+          },
+          "description": "Every stored version, the oldest first. A version older than the current one is kept only\nwhile a session its launch was given to is not archived."
+        },
+        "marketplace": {
+          "type": "string",
+          "description": "The id of the marketplace a marketplace's package was installed from, while that\nmarketplace is recorded; absent for any other package, and once the marketplace is\nremoved, which leaves the package in place but no longer updatable."
+        },
+        "marketplace_name": {
+          "type": "string",
+          "description": "The name of the marketplace a marketplace's package was installed from, kept after the\nmarketplace is removed; absent for any other package. A marketplace's package is named\nuniquely within its marketplace, so two marketplaces may each hold a package of one name."
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "origin",
+        "name",
+        "skills",
+        "auto_update",
+        "enabled",
+        "created_at",
+        "current_version",
+        "versions"
+      ],
+      "description": "A package of the library, with every version it has stored."
+    },
+    "ExtensionRule": {
+      "type": "object",
+      "properties": {
+        "console_id": {
+          "type": "string",
+          "description": "The one console whose sessions the rule matches, so that the package stays invisible to\nevery other console; absent for every console. The rule goes with the console when it is\ndeleted."
+        },
+        "session_kinds": {
+          "$ref": "#/$defs/ExtensionSessionKinds",
+          "description": "The kind of session the rule matches."
+        },
+        "agents": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Agent"
+          },
+          "description": "The agents whose sessions the rule matches; absent for every agent. An empty list matches\nnone."
+        }
+      },
+      "required": [
+        "session_kinds"
+      ],
+      "description": "One assignment rule of a package: the sessions it reaches, in three dimensions."
+    },
+    "ExtensionSessionKinds": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "console",
+          "description": "Console sessions only."
+        },
+        {
+          "type": "string",
+          "const": "project",
+          "description": "Project sessions only."
+        },
+        {
+          "type": "string",
+          "const": "both",
+          "description": "Console and project sessions."
+        }
+      ],
+      "description": "Which kind of session a rule matches."
+    },
+    "ExtensionSkill": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The name its `SKILL.md` states, else its directory's name for a plugin's skill and the\npackage's for a skill package's."
+        },
+        "dir": {
+          "type": "string",
+          "description": "The skill's directory, which holds its `SKILL.md` and the files it keeps beside it: its path\nbelow the package's directory, `/`-separated in the wire form of paths\n(`list_extension_files` lists them under it); empty for a skill package's skill, whose\ndirectory is the package's."
+        },
+        "description": {
+          "type": "string",
+          "description": "The description its `SKILL.md` states; absent where it states none."
+        }
+      },
+      "required": [
+        "name",
+        "dir"
+      ],
+      "description": "One skill a package holds: the skill of a skill package, or one of the skills a plugin keeps in\nits `skills/` directory."
+    },
+    "ExtensionSupport": {
+      "type": "object",
+      "properties": {
+        "skills": {
+          "$ref": "#/$defs/ExtensionDelivery",
+          "description": "Skills, a skill package's or those a plugin holds: natively, as skill directories the\nprovider hands its agent per launch (`LaunchSpec::extensions`), or through the fallback, an\nindex of the skills in the session's role description that the agent reads a `SKILL.md`\nfrom when a skill fits its task."
+        },
+        "plugin_mcp_servers": {
+          "$ref": "#/$defs/ExtensionDelivery",
+          "description": "The MCP servers a plugin declares, merged into the MCP configuration the launch injects."
+        },
+        "plugins": {
+          "$ref": "#/$defs/ExtensionDelivery",
+          "description": "A plugin as a whole, its hooks, agents and commands included, loaded by the agent per\nlaunch. There is no fallback for it."
+        }
+      },
+      "required": [
+        "skills",
+        "plugin_mcp_servers",
+        "plugins"
+      ],
+      "description": "How a provider takes each kind of content of the extension library's packages\n(`crate::extensions`) that a launch resolves for its session."
+    },
+    "ExtensionUpdate": {
+      "type": "object",
+      "properties": {
+        "extension": {
+          "type": "string",
+          "description": "The package's id."
+        },
+        "version": {
+          "type": "string",
+          "description": "The version installed now; absent where it states none."
+        },
+        "latest_version": {
+          "type": "string",
+          "description": "The version the marketplace offers."
+        }
+      },
+      "required": [
+        "extension"
+      ],
+      "description": "A marketplace's package whose marketplace offers a version other than the one installed."
+    },
+    "ExtensionVersion": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The id the daemon gave this stored version."
+        },
+        "version": {
+          "type": "string",
+          "description": "The version its manifest states; absent where it states none."
+        },
+        "path": {
+          "type": "string",
+          "description": "The absolute path of the version's directory on the daemon's host."
+        },
+        "installed_at": {
+          "type": "integer",
+          "format": "int64",
+          "description": "Milliseconds since the epoch."
+        }
+      },
+      "required": [
+        "id",
+        "path",
+        "installed_at"
+      ],
+      "description": "One stored version of a package: a directory of the library, never edited."
     },
     "FileContent": {
       "type": "object",
@@ -8360,6 +9124,12 @@
         "current_auto_approve_branch_claims": {
           "type": "boolean"
         },
+        "auto_approve_extension_changes": {
+          "type": "boolean"
+        },
+        "current_auto_approve_extension_changes": {
+          "type": "boolean"
+        },
         "auto_approve_account_switches": {
           "type": "boolean"
         },
@@ -8446,6 +9216,8 @@
         "current_auto_approve_resume_requests",
         "auto_approve_branch_claims",
         "current_auto_approve_branch_claims",
+        "auto_approve_extension_changes",
+        "current_auto_approve_extension_changes",
         "auto_approve_account_switches",
         "current_auto_approve_account_switches",
         "auto_approve_handoffs",
@@ -8785,6 +9557,35 @@
         }
       ],
       "description": "Where an account's login is."
+    },
+    "MarketplacePlugin": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The name the catalogue gives it, which the installed package takes."
+        },
+        "description": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string",
+          "description": "The version the catalogue states, else the one the plugin's own manifest states where the\nplugin lies in the marketplace's folder; absent where neither is known without fetching it."
+        },
+        "installable": {
+          "type": "boolean",
+          "description": "Whether Octoboard can install it: its source is a path inside the marketplace, a GitHub\nrepository or a git URL (an npm package, say, is not)."
+        },
+        "extension": {
+          "type": "string",
+          "description": "The id of the library's package installed from this entry, if there is one."
+        }
+      },
+      "required": [
+        "name",
+        "installable"
+      ],
+      "description": "One plugin a marketplace's catalogue offers."
     },
     "MatchRange": {
       "type": "object",
@@ -10033,6 +10834,10 @@
             "$ref": "#/$defs/SettingDescriptor"
           },
           "description": "The settings the user can make for the provider, in the order a client lists them. Their\nvalues in effect are `Settings::provider_settings`."
+        },
+        "marketplace_format": {
+          "type": "boolean",
+          "description": "Whether the agent defines a plugin marketplace format, which `add_extension_marketplace`\nreads a catalogue in when its `format` is this provider's id. A client offers the formats\nof the providers that set it, named by the provider's label."
         }
       },
       "required": [
@@ -10046,7 +10851,8 @@
         "quota_windows",
         "model_display",
         "native_memory",
-        "settings"
+        "settings",
+        "marketplace_format"
       ],
       "description": "One registered provider, as `snapshot` carries it."
     },
@@ -11913,6 +12719,51 @@
           "type": "string",
           "const": "run_scheduled_task",
           "description": "Runs the scheduled task `scheduled_task.task` once now."
+        },
+        {
+          "type": "string",
+          "const": "add_extension_marketplace",
+          "description": "Records the plugin marketplace at `extension.source`."
+        },
+        {
+          "type": "string",
+          "const": "remove_extension_marketplace",
+          "description": "Removes the plugin marketplace `extension.marketplace`."
+        },
+        {
+          "type": "string",
+          "const": "install_marketplace_plugin",
+          "description": "Installs the plugin `extension.plugin` of the marketplace `extension.marketplace` into the\nextension library."
+        },
+        {
+          "type": "string",
+          "const": "import_extension",
+          "description": "Imports the folder or zip archive at `extension.source` into the extension library."
+        },
+        {
+          "type": "string",
+          "const": "install_extension_update",
+          "description": "Installs the version the marketplace now offers of the package `extension.extension`."
+        },
+        {
+          "type": "string",
+          "const": "set_extension_auto_update",
+          "description": "Turns the automatic updates of the package `extension.extension` on or off, as\n`extension.auto_update` says."
+        },
+        {
+          "type": "string",
+          "const": "set_extension_enabled",
+          "description": "Turns the package `extension.extension` on or off, as `extension.enabled` says."
+        },
+        {
+          "type": "string",
+          "const": "delete_extension",
+          "description": "Deletes the package `extension.extension` as a whole."
+        },
+        {
+          "type": "string",
+          "const": "set_extension_rules",
+          "description": "Replaces the assignment rules of the package `extension.extension` with\n`extension.rules`."
         }
       ],
       "description": "What approving a `session_request` does."
@@ -12130,6 +12981,10 @@
           "type": "boolean",
           "description": "Whether a session's `claim_branches` call is approved without asking the user, as\n`auto_approve_session_requests` does for `request_session`, independently of the other\napprovals. Off unless the user turned it on; only the user's own client changes it."
         },
+        "auto_approve_extension_changes": {
+          "type": "boolean",
+          "description": "Whether a console session's calls of the extension library tools that write (adding or\nremoving a marketplace, installing, importing, updating or deleting a package, turning it,\none of its skills or its automatic updates on or off, setting its rules) run without asking\nthe user, independently\nof the other approvals. Off unless the user turned it on; only the user's own client\nchanges it."
+        },
         "auto_approve_account_switches": {
           "type": "boolean",
           "description": "Whether an owner's `switch_session_account` calls run without asking the user, as\n`auto_approve_session_requests` does for `request_session`, independently of the other\napprovals. Off unless the user turned it on; only the user's own client changes it."
@@ -12306,6 +13161,7 @@
         "auto_approve_session_requests",
         "auto_approve_resume_requests",
         "auto_approve_branch_claims",
+        "auto_approve_extension_changes",
         "auto_approve_account_switches",
         "auto_approve_handoffs",
         "auto_approve_scheduled_task_changes",

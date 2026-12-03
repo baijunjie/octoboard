@@ -63,6 +63,11 @@ pub struct RoleOptions<'a> {
     /// The application setting `memory_enabled`: while it is off, neither the instruction file
     /// nor the role description says anything of a memory, and `memory` is ignored.
     pub memory_enabled: bool,
+    /// The skills of the extension library given to the session through the skill index
+    /// (`super::skill_index`), which the role description lists, a console session's included:
+    /// its console's instruction file serves every agent's console sessions alike, while the
+    /// skills a session is given depend on its agent. Empty for a session given none that way.
+    pub skills: &'a [crate::extensions::launch::LaunchSkill],
 }
 
 /// The role description injected at launch.
@@ -85,10 +90,12 @@ pub fn role_description(
 ) -> String {
     let mut text = match (kind, owner) {
         (SessionKind::Console, _) => {
-            return format!(
-                "{}\n\n{HOST_INSTRUCTION_SCOPE}",
-                console_session_pointer(agent)
-            );
+            let mut text = console_session_pointer(agent);
+            if let Some(skills) = super::skill_index::skill_section(options.skills) {
+                text.push_str("\n\n");
+                text.push_str(&skills);
+            }
+            return format!("{text}\n\n{HOST_INSTRUCTION_SCOPE}");
         }
         (SessionKind::Project, Some(Owner::ConsoleOfCoordinator)) => {
             coordinator_project_session_description(agent, true)
@@ -101,6 +108,10 @@ pub fn role_description(
     if options.memory_enabled {
         text.push_str("\n\n");
         text.push_str(&project_memory_section(agent, options.memory));
+    }
+    if let Some(skills) = super::skill_index::skill_section(options.skills) {
+        text.push_str("\n\n");
+        text.push_str(&skills);
     }
     if let Some(rule) = options
         .git_workflow
@@ -194,10 +205,10 @@ fn development_rule(settings: &GitWorkflowSettings, bound: bool) -> Option<Strin
         GitDevelopment::InPlace => return None,
         GitDevelopment::Branch => (
             "Developing on a branch",
-            "create a new branch from the current branch, which becomes its target branch, with \
-             `git switch -c <name>` in the project directory you were started in; work and \
-             commit there. Read-only work, such as investigating or answering questions, needs \
-             none.",
+            "create a new branch from the current branch, or from the branch {namer} names, \
+             which becomes its target branch, with `git switch -c <name> [<start branch>]` in the \
+             project directory you were started in; work and commit there. Read-only work, such \
+             as investigating or answering questions, needs none.",
             "If a branch transferred to you already has a worktree, work in that worktree. \
                      Otherwise, switch to it in the project directory. Run git in a worktree as \
                      `git -C <worktree>` rather than after a `cd`.",
@@ -211,8 +222,8 @@ fn development_rule(settings: &GitWorkflowSettings, bound: bool) -> Option<Strin
         ),
         GitDevelopment::Worktree => (
             "Developing in a worktree",
-            "create a new branch from the current branch, which becomes its target branch, with \
-             its own worktree at `.worktrees/<short-name>` in the project directory you were \
+            "create a new branch from the current branch, or from the branch {namer} names, \
+             which becomes its target branch, with its own worktree at `.worktrees/<short-name>` in the project directory you were \
              started in, adding `.worktrees/` to `.git/info/exclude` so no tracked file changes; \
              work and commit there, running git in it as `git -C <worktree>` rather than after a \
              `cd`. Read-only work, such as investigating or answering questions, needs none.",
@@ -231,11 +242,15 @@ fn development_rule(settings: &GitWorkflowSettings, bound: bool) -> Option<Strin
                say); never discard or force-remove anything on the user's behalf.",
         ),
     };
-    let who = if bound {
-        "the user or your parent session says"
+    let (who, namer) = if bound {
+        (
+            "the user or your parent session says",
+            "the user or your parent session",
+        )
     } else {
-        "the user says"
+        ("the user says", "the user")
     };
+    let own_branch = own_branch.replace("{namer}", namer);
     let otherwise = match settings.delivery {
         GitDelivery::Ask => "ask the user which",
         GitDelivery::Merge => "merge it into its target branch locally",
@@ -459,9 +474,8 @@ fn session_choice_guidance(agent: AgentId) -> String {
 
 /// The ways a session relates to another, in the words every project session's role text gives
 /// them: which tool makes a session one's own, whether to start sessions and which one a piece of
-/// work goes to (for a session that can own some), the ones that move a session to another agent,
-/// another account or another owner, the one that moves branches between sessions, the one that
-/// binds this session to an owner, which one makes a session nobody's, the one that resumes a
+/// work goes to, and the guides to the tools that move sessions and what they hold and to the
+/// scheduled task tools (for a session that can own some), the one that resumes a
 /// conversation on the user's approval, the one that claims unowned branches on the user's
 /// approval, the read of the agents, their tags and quotas (for a session that owns none, which
 /// has no other line naming it), the reads every session has
@@ -483,100 +497,17 @@ fn relationships(agent: AgentId, owns: bool) -> String {
         ));
         lines.push(session_choice_guidance(agent));
         lines.push(format!(
-            "- `{transfer_branches}` moves the responsibility for git branches between you and a \
-             session of yours, or from one session of yours to another — to take over a branch \
-             one of them developed, or to give one to another. It replaces no session, and a \
-             session of yours that is working or waiting for the user cannot give branches up. \
-             It moves only branches a session is responsible for; one nobody is responsible for \
-             is taken with `{claim_branches}`, which asks the user. No approval is needed.",
-            transfer_branches = tool("transfer_branches"),
-            claim_branches = tool("claim_branches"),
+            "- `{session_moves_guide}` — read it before moving a session of yours or what it \
+             holds: to another agent or account when its quota runs low, to another model or \
+             effort, its branches or running processes to another session, or the session to \
+             another parent or to independence; or setting your own parent while independent.",
+            session_moves_guide = tool("session_moves_guide"),
         ));
         lines.push(format!(
-            "- `{transfer_processes}` moves process trees a session started (a dev server, say) \
-             between you and a session of yours, or from one session of yours to another, so \
-             that they keep running until the receiving session's process ends instead of the \
-             giving one's. `processes` in `{get_session}` names them. No approval is needed.",
-            transfer_processes = tool("transfer_processes"),
-            get_session = tool("get_session"),
-        ));
-        lines.push(format!(
-            "- `{handoff_session}` hands a session of yours off to a new session of another agent \
-             — when its account has run out of quota, say; `{list_agents}` shows what each account \
-             has left. The new session takes its place and stays yours, and the original is \
-             archived. The user approves it first, and may change the agent, account, model and \
-             effort, unless they have chosen to have handoffs approved without asking.",
-            handoff_session = tool("handoff_session"),
-            list_agents = tool("list_agents"),
-        ));
-        lines.push(format!(
-            "- `{switch_session_account}` moves a session of yours to another account of its own \
-             agent — when its account has run out of quota, say; `{list_agents}` shows what each \
-             account has left. It keeps its conversation and comes back awaiting instructions (a \
-             turn in progress is cut off), so send it the next step with `{instruct_session}` — \
-             unless the result's `note` says it was sent a prompt to continue, which you must not \
-             repeat. The user approves it first, and may change the account, model and effort, \
-             unless they have chosen to have account switches approved without asking.",
-            switch_session_account = tool("switch_session_account"),
-            list_agents = tool("list_agents"),
-            instruct_session = tool("instruct_session"),
-        ));
-        lines.push(format!(
-            "- `{set_session_model}` changes the model or reasoning effort of a session of yours, \
-             on its own agent and account, so no approval is needed. A running one is restarted, \
-             keeping its conversation, and comes back awaiting instructions (a turn in progress \
-             is cut off), so send it the next step with `{instruct_session}` — unless the \
-             result's `note` says it was sent a prompt to continue, which you must not repeat. A \
-             session waiting for the user is refused, unless all it waits on is a usage-limit \
-             dialog.",
-            set_session_model = tool("set_session_model"),
-            instruct_session = tool("instruct_session"),
-        ));
-        lines.push(format!(
-            "- `{transfer_session}` hands a session of yours to another parent session — a \
-             console session of this console, or a coordinator of this project — to pass its \
-             task over. A coordinator transferred to a project session becomes a worker and \
-             loses its report panel pages and the tools for them. No approval is needed.",
-            transfer_session = tool("transfer_session"),
-        ));
-        lines.push(format!(
-            "- `{release_session}` lets a session of yours go: it becomes an independent \
-             coordinator, answering directly to the user, and you no longer drive it. It is \
-             told so. No approval is needed.",
-            release_session = tool("release_session"),
-        ));
-        lines.push(format!(
-            "- While you are independent, `{bind_to_session}` sets your parent session — a \
-             console session of this console, or a coordinator of this project — and you report \
-             to it. A console parent preserves your coordinator role. Only a session with no \
-             child sessions, archived ones included, can report to a project parent; it becomes \
-             a worker and loses `{open_session}` and the other tools that drive sessions, and \
-             every page it pushed to the report panel is withdrawn with `{show_page}` and the \
-             tools for them. No approval is needed.",
-            bind_to_session = tool("bind_to_session"),
-            open_session = tool("open_session"),
-            show_page = tool("show_page"),
-        ));
-        lines.push(format!(
-            "- `{list_scheduled_tasks}` shows the scheduled tasks of your project, and \
-             `{list_scheduled_task_runs}` what a task's runs came to. A scheduled task starts a \
-             session of this project on a schedule and hands it the task's `prompt`; tasks \
-             belong to the user, so `{create_scheduled_task}`, `{update_scheduled_task}`, \
-             `{set_scheduled_task_enabled}`, `{delete_scheduled_task}` and `{run_scheduled_task}` \
-             are for when they asked you to. You reach only your own project's tasks: a task \
-             you create is a task of this project, and no task can be moved out of it. The \
-             sessions a task starts are the user's own, not yours: they report to the user, and \
-             you can only share information with them — unless the task's `launch.bound_to` \
-             names a console session, which then owns them. The writes ask the user first and \
-             wait for their answer, unless they have chosen to have scheduled task changes \
-             approved without asking; the reads need no approval.",
-            list_scheduled_tasks = tool("list_scheduled_tasks"),
-            list_scheduled_task_runs = tool("list_scheduled_task_runs"),
-            create_scheduled_task = tool("create_scheduled_task"),
-            update_scheduled_task = tool("update_scheduled_task"),
-            set_scheduled_task_enabled = tool("set_scheduled_task_enabled"),
-            delete_scheduled_task = tool("delete_scheduled_task"),
-            run_scheduled_task = tool("run_scheduled_task"),
+            "- `{scheduled_tasks_guide}` — read it before listing, creating, changing, running or \
+             deleting scheduled tasks (sessions started on a schedule); they are the user's: \
+             change one only when asked.",
+            scheduled_tasks_guide = tool("scheduled_tasks_guide"),
         ));
     }
     lines.push(format!(
@@ -601,6 +532,11 @@ fn relationships(agent: AgentId, owns: bool) -> String {
          it resumes is not yours to drive; the call waits for the user's answer, and nothing is \
          resumed without it.",
         request_resume_session = tool("request_resume_session"),
+    ));
+    lines.push(format!(
+        "- `{extensions_guide}` — read it before you look at the user's skill and plugin \
+         library: it lists the tools for it.",
+        extensions_guide = tool("extensions_guide"),
     ));
     let held_elsewhere = if owns {
         format!(
@@ -937,11 +873,8 @@ fn coordinator_project_session_description(agent: AgentId, parent: bool) -> Stri
            checks its git status first.\n\
          {quota}\
          - `{show_page}` pushes a page to a report panel the user sees beside you, for \
-           anything better shown than typed: a table, a comparison, a form. A page is a tree of \
-           components the app draws itself, not an HTML document; read `{page_guide}` before your \
-           first one. A submitted form comes back to you as a message. `{list_pages}` lists the \
-           pages you pushed and reads one back in full, and `{delete_pages}` withdraws pages you \
-           pushed.\n\
+           anything better shown than typed (a table, a comparison, a form); read `{page_guide}` \
+           first; it also covers `{list_pages}` and `{delete_pages}`.\n\
          \n\
          How you relate to other sessions:\n\
          \n\
@@ -972,6 +905,19 @@ mod tests {
     /// A role description that names a tool with the wrong prefix or separator points the model at
     /// something it cannot see, and both differ between the agents; every tool each kind is
     /// offered is named in it by that name.
+    /// The tools the role text names through a guide rather than tool by tool, each group
+    /// declared here: the guides' own tests hold their lists to the catalogue.
+    fn named_through_a_guide(tool: &str) -> bool {
+        use crate::session_tools::{extensions_guide, tool_guides};
+        [
+            extensions_guide::GUIDED_TOOLS,
+            tool_guides::SESSION_MOVES_TOOLS,
+            tool_guides::SCHEDULED_TASKS_TOOLS,
+        ]
+        .iter()
+        .any(|tools| tools.iter().any(|guided| guided.name == tool))
+    }
+
     #[test]
     fn tool_names_in_the_role_text_carry_that_agents_prefix_and_separator() {
         // With Octoboard's memory on, so the memory tools are offered and named too.
@@ -1003,6 +949,11 @@ mod tests {
                 for tool in crate::session_tools::catalogue::tools_for(SessionKind::Project, worker)
                 {
                     if tool.name == "archive_self" && text == &parented_session {
+                        continue;
+                    }
+                    // The library's tools are named through `extensions_guide`, and the moves and
+                    // the scheduled task tools through their guides, which are.
+                    if named_through_a_guide(tool.name) {
                         continue;
                     }
                     assert!(
@@ -1097,47 +1048,38 @@ mod tests {
     }
 
     /// The scheduled task tools are a coordinator's, bound to a parent or not, never a worker's:
-    /// its text names none of them, and a coordinator's names every one, by that agent's name for
-    /// it, in a bullet written as prose (no run of spaces left where a line was joined).
+    /// a worker's text names neither them nor their guide, and a coordinator's names the guide, by
+    /// that agent's name for it, in a bullet written as prose (no run of spaces left where a line
+    /// was joined), and leaves the tools themselves to it. The moves guide likewise.
     #[test]
-    fn only_a_coordinators_text_names_the_scheduled_task_tools() {
-        const TOOLS: [&str; 7] = [
-            "list_scheduled_tasks",
-            "list_scheduled_task_runs",
-            "create_scheduled_task",
-            "update_scheduled_task",
-            "set_scheduled_task_enabled",
-            "delete_scheduled_task",
-            "run_scheduled_task",
-        ];
+    fn only_a_coordinators_text_names_the_scheduled_task_and_moves_guides() {
         for agent in AgentId::ALL {
             let options = RoleOptions::default();
             let worker =
                 role_description(SessionKind::Project, Some(&Owner::Console), agent, &options);
-            for tool in TOOLS {
+            for guide in ["scheduled_tasks_guide", "session_moves_guide"] {
+                assert!(!worker.contains(guide), "a worker's text names `{guide}`");
+            }
+            for tool in crate::session_tools::tool_guides::SCHEDULED_TASKS_TOOLS {
                 assert!(
-                    !worker.contains(tool),
-                    "a worker's text names `{tool}` ({agent})"
+                    !worker.contains(tool.name),
+                    "a worker's text names `{}`",
+                    tool.name
                 );
             }
             for owner in [None, Some(&Owner::ConsoleOfCoordinator)] {
                 let text = role_description(SessionKind::Project, owner, agent, &options);
-                for tool in TOOLS {
-                    assert!(
-                        text.contains(&format!("`{}`", qualified_tool_name(agent, tool))),
-                        "a coordinator's text leaves out `{tool}` ({agent})"
-                    );
+                for guide in ["scheduled_tasks_guide", "session_moves_guide"] {
+                    let bullet = text
+                        .lines()
+                        .find(|line| {
+                            line.starts_with(&format!("- `{}`", qualified_tool_name(agent, guide)))
+                        })
+                        .unwrap_or_else(|| panic!("the bullet naming `{guide}` ({agent})"));
+                    assert!(!bullet.contains("  "), "a run of spaces in: {bullet}");
                 }
-                let bullet = text
-                    .lines()
-                    .find(|line| {
-                        line.starts_with(&format!(
-                            "- `{}`",
-                            qualified_tool_name(agent, "list_scheduled_tasks")
-                        ))
-                    })
-                    .expect("the bullet naming the scheduled task tools");
-                assert!(!bullet.contains("  "), "a run of spaces in: {bullet}");
+                assert!(text.contains("when its quota runs low"));
+                assert!(!text.contains(&qualified_tool_name(agent, "create_scheduled_task")));
             }
         }
     }
@@ -1526,7 +1468,8 @@ mod tests {
                     "## Developing on a branch\n\nWhere this project's own instructions set out \
                      how to use worktrees or branches, follow them instead of this section."
                 ));
-                assert!(rule.contains("`git switch -c <name>` in the project directory"));
+                assert!(rule
+                    .contains("`git switch -c <name> [<start branch>]` in the project directory"));
                 assert!(rule.contains(
                     "If a branch transferred to you already has a worktree, work in that worktree. \
                      Otherwise, switch to it in the project directory. Run git in a worktree as \
@@ -1554,6 +1497,30 @@ mod tests {
                 );
                 assert_eq!(shared(&rule).len(), 2);
             }
+        }
+    }
+
+    /// A session branches from its current branch unless told another to start from: by the user,
+    /// or by its parent session where it has one, as a coordinator does to have its children
+    /// branch from an integration branch.
+    #[test]
+    fn a_project_session_branches_from_the_branch_it_is_given() {
+        for development in [GitDevelopment::Branch, GitDevelopment::Worktree] {
+            let settings = GitWorkflowSettings {
+                development,
+                ..GitWorkflowSettings::default()
+            };
+            let bound = development_rule(&settings, true).unwrap();
+            assert!(bound.contains(
+                "create a new branch from the current branch, or from the branch the user or your \
+                 parent session names, which becomes its target branch"
+            ));
+            let independent = development_rule(&settings, false).unwrap();
+            assert!(independent.contains(
+                "create a new branch from the current branch, or from the branch the user names, \
+                 which becomes its target branch"
+            ));
+            assert!(!bound.contains("{namer}") && !independent.contains("{namer}"));
         }
     }
 
@@ -2039,5 +2006,80 @@ mod tests {
             "{} older entries are not listed here, to keep this description short",
             entries.len() - listed
         )));
+    }
+
+    fn index_skill(name: &str) -> crate::extensions::launch::LaunchSkill {
+        crate::extensions::launch::LaunchSkill {
+            name: name.to_string(),
+            description: Some(format!("Does {name}.")),
+            dir: std::path::PathBuf::from(format!("/library/{name}/v-1")),
+        }
+    }
+
+    /// A session given skills through the index has them listed in its role description, a
+    /// console session's and every kind of project session's alike, each with the path of its
+    /// `SKILL.md`; one given none is told nothing of skills.
+    #[test]
+    fn the_skills_given_through_the_index_are_in_every_sessions_role_description() {
+        let skills = [index_skill("lint"), index_skill("review")];
+        let owners = [
+            None,
+            Some(Owner::Console),
+            Some(Owner::ConsoleOfCoordinator),
+        ];
+        for agent in AgentId::ALL {
+            let mut texts = vec![(
+                "console".to_string(),
+                role_description(
+                    SessionKind::Console,
+                    None,
+                    agent,
+                    &RoleOptions {
+                        skills: &skills,
+                        ..RoleOptions::default()
+                    },
+                ),
+                role_description(SessionKind::Console, None, agent, &RoleOptions::default()),
+            )];
+            for owner in &owners {
+                texts.push((
+                    format!("project {owner:?}"),
+                    role_description(
+                        SessionKind::Project,
+                        owner.as_ref(),
+                        agent,
+                        &RoleOptions {
+                            skills: &skills,
+                            ..RoleOptions::default()
+                        },
+                    ),
+                    role_description(
+                        SessionKind::Project,
+                        owner.as_ref(),
+                        agent,
+                        &RoleOptions::default(),
+                    ),
+                ));
+            }
+            for (what, with, without) in texts {
+                for skill in &skills {
+                    let file = skill.dir.join("SKILL.md");
+                    assert!(
+                        with.contains(&format!(
+                            "- {}: Does {}. (`{}`)",
+                            skill.name,
+                            skill.name,
+                            file.display()
+                        )),
+                        "{agent:?} {what}: {skill:?}"
+                    );
+                    assert!(
+                        !without.contains(&file.display().to_string()),
+                        "{agent:?} {what}: nothing given, nothing listed"
+                    );
+                }
+                assert!(!without.contains("SKILL.md"), "{agent:?} {what}");
+            }
+        }
     }
 }

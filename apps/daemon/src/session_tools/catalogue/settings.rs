@@ -545,3 +545,14 @@ fn git_workflow_schema(whose: GitWorkflowFor) -> Value {
         "additionalProperties": false,
     })
 }
+
+/// The guide to the tools above ([`crate::session_tools::tool_guides`]), which the console
+/// instructions name in their place.
+pub(super) const SETTINGS_GUIDE: ToolDef = ToolDef {
+    name: "settings_guide",
+    description: "Read before you add a project or read or change a project's, this console's or \
+                  the application's settings: it says that they are the user's and change only \
+                  when asked, and lists the settings tools, each with when to use it. Returns \
+                  `{guide, tools}`, each tool `{tool, when}`.",
+    schema: || object_schema(json!({}), &[]),
+};

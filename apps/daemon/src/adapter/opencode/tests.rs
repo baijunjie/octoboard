@@ -1843,3 +1843,40 @@ fn an_option_it_does_not_know_is_named_nowhere_so_an_early_exit_goes_bare() {
         .reduced_plan(&fixture.spec(), &exit)
         .is_none());
 }
+
+/// On OpenCode 1 the launch's skill directories go to the plugin's data, which adds them to the
+/// merged `skills.paths`, and the role carries no skill index; OpenCode 2, whose plugin gives no
+/// skills, gets the index in the role description instead.
+#[test]
+fn skills_reach_opencode_1_through_the_plugin_and_opencode_2_through_the_index() {
+    let mut fixture = spec_fixture();
+    let skill = crate::extensions::launch::LaunchSkill {
+        name: "lint".to_string(),
+        description: Some("Lints.".to_string()),
+        dir: std::path::PathBuf::from("/library/lint/v-1"),
+    };
+    fixture.extensions.skills = vec![skill];
+    OpenCodeProvider.plan(&fixture.spec()).expect("plan");
+    let data: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(injection_dir(&fixture).join("octoboard.json")).expect("data"),
+    )
+    .expect("JSON");
+    assert_eq!(
+        data["skill_paths"],
+        serde_json::json!(["/library/lint/v-1"])
+    );
+    let role =
+        std::fs::read_to_string(injection_dir(&fixture).join("octoboard-role.md")).expect("role");
+    assert!(!role.contains("/library/lint/v-1/SKILL.md"));
+
+    fixture.agent_version = Some((2, 4, 1));
+    OpenCodeProvider.plan(&fixture.spec()).expect("plan");
+    let data: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(injection_dir(&fixture).join("octoboard.json")).expect("data"),
+    )
+    .expect("JSON");
+    assert_eq!(data["skill_paths"], serde_json::json!([]));
+    let role =
+        std::fs::read_to_string(injection_dir(&fixture).join("octoboard-role.md")).expect("role");
+    assert!(role.contains("/library/lint/v-1/SKILL.md"));
+}

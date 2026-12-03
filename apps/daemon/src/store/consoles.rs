@@ -81,10 +81,32 @@ impl Store {
         Ok(())
     }
 
-    pub fn delete_console(&self, id: &str) -> Result<()> {
-        self.lock()
-            .execute("DELETE FROM consoles WHERE id = ?1", params![id])?;
-        Ok(())
+    /// Deletes the console `id`, with what cascades from it, and answers the ids of the extension
+    /// packages that lost a rule naming it: their rules revision is moved on in the same
+    /// transaction, as a replacement of their rules would, so that a client holding the earlier
+    /// rules cannot write them back over the change.
+    pub fn delete_console(&self, id: &str) -> Result<Vec<String>> {
+        let mut conn = self.lock();
+        let tx = conn.transaction()?;
+        let ruled = {
+            let mut statement = tx.prepare(
+                "SELECT DISTINCT package_id FROM extension_rules WHERE console_id = ?1
+                 ORDER BY package_id",
+            )?;
+            let ids = statement
+                .query_map(params![id], |row| row.get::<_, String>(0))?
+                .collect::<rusqlite::Result<Vec<_>>>()?;
+            ids
+        };
+        for package in &ruled {
+            tx.execute(
+                "UPDATE extension_packages SET rules_revision = rules_revision + 1 WHERE id = ?1",
+                params![package],
+            )?;
+        }
+        tx.execute("DELETE FROM consoles WHERE id = ?1", params![id])?;
+        tx.commit()?;
+        Ok(ruled)
     }
 
     pub fn get_console(&self, id: &str) -> Result<Option<Console>> {

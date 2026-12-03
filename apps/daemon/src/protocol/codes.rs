@@ -385,6 +385,61 @@ pub mod error_code {
     /// A request to delete a place's memory while a project other than the one being removed is
     /// at the place, which still reads it. `params` names the project there as `project`.
     pub const MEMORY_PLACE_IN_USE: Code = Code("memory_place_in_use");
+    /// The extension library has no package of that id. `params` names it as `extension`.
+    pub const UNKNOWN_EXTENSION: Code = Code("unknown_extension");
+    /// A folder or archive to import holds neither a `plugin.json` manifest nor a `SKILL.md`, so
+    /// it is no package. `params` names it as `path`.
+    pub const EXTENSION_NOT_RECOGNISED: Code = Code("extension_not_recognised");
+    /// A package's manifest (`manifest`, its path below the package) could not be read, or a field
+    /// of it (`field`: `name` or `version`) breaks the library's rules: a name of 1 to 64 letters,
+    /// digits, `.`, `_` and `-` starting with a letter or digit, a version of the same characters
+    /// and `+`. `field` is absent where the manifest itself is unreadable.
+    pub const EXTENSION_MANIFEST_INVALID: Code = Code("extension_manifest_invalid");
+    /// A file to import is no zip archive that can be read. `params` names it as `path`.
+    pub const EXTENSION_ARCHIVE_UNREADABLE: Code = Code("extension_archive_unreadable");
+    /// A package to import has an entry (`entry`, as the package names it) that would land outside
+    /// the package: an absolute path, a `..`, a link leading out, or something other than a file,
+    /// a directory or a link to a file inside the package.
+    pub const EXTENSION_PACKAGE_UNSAFE: Code = Code("extension_package_unsafe");
+    /// A package to import holds more than `limit` bytes, or more than `entries` files and
+    /// directories, unpacked.
+    pub const EXTENSION_TOO_LARGE: Code = Code("extension_too_large");
+    /// The library already holds a package of the same origin named `name`, compared without
+    /// regard to case; it is not overwritten.
+    pub const EXTENSION_NAME_TAKEN: Code = Code("extension_name_taken");
+    /// The package `name` is built into Octoboard and cannot be deleted; turning it off
+    /// (`set_extension_enabled`) stops it reaching sessions instead.
+    pub const EXTENSION_BUILT_IN: Code = Code("extension_built_in");
+    /// A replacement of the package `extension`'s rules names a revision other than the one they
+    /// are at: they were changed since the client read them, and are left as they are.
+    pub const EXTENSION_RULES_CHANGED: Code = Code("extension_rules_changed");
+    /// A package has no regular file at `path`, as the request named it.
+    pub const EXTENSION_FILE_NOT_FOUND: Code = Code("extension_file_not_found");
+    /// No plugin marketplace of that id is recorded. `params` names it as `marketplace`.
+    pub const UNKNOWN_EXTENSION_MARKETPLACE: Code = Code("unknown_extension_marketplace");
+    /// A marketplace's source (`source`, as given) holds no catalogue of the format asked for, or
+    /// of any format Octoboard reads, or is no folder, git URL or GitHub `owner/repo`.
+    pub const EXTENSION_MARKETPLACE_NOT_RECOGNISED: Code =
+        Code("extension_marketplace_not_recognised");
+    /// A marketplace's catalogue (`manifest`, its path below the marketplace) cannot be read, or
+    /// its `name` breaks the rules of a package's name.
+    pub const EXTENSION_MARKETPLACE_MANIFEST_INVALID: Code =
+        Code("extension_marketplace_manifest_invalid");
+    /// A marketplace named `name` (without regard to case) is recorded already.
+    pub const EXTENSION_MARKETPLACE_NAME_TAKEN: Code = Code("extension_marketplace_name_taken");
+    /// A git repository (`source`, its URL) could not be cloned: `git` failed, or is not
+    /// installed. Its message is in the error's English text.
+    pub const EXTENSION_MARKETPLACE_FETCH_FAILED: Code = Code("extension_marketplace_fetch_failed");
+    /// The marketplace `marketplace`'s catalogue offers no plugin named `plugin`.
+    pub const UNKNOWN_MARKETPLACE_PLUGIN: Code = Code("unknown_marketplace_plugin");
+    /// The plugin `plugin`'s source in its catalogue is of a kind Octoboard does not install
+    /// (`kind`, the catalogue's word for it, such as `npm`), or a path leading out of the
+    /// marketplace.
+    pub const MARKETPLACE_PLUGIN_SOURCE_UNSUPPORTED: Code =
+        Code("marketplace_plugin_source_unsupported");
+    /// The package `extension` was not installed from a marketplace that is still recorded, so
+    /// it cannot be updated.
+    pub const EXTENSION_NOT_UPDATABLE: Code = Code("extension_not_updatable");
     pub const BINARY_NOT_FOUND: Code = Code("binary_not_found");
     pub const SHELL_ENVIRONMENT_TIMEOUT: Code = Code("shell_environment_timeout");
     /// A session's resolved agent has been determined unavailable (its binary does not resolve on

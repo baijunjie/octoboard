@@ -51,3 +51,21 @@ export function claimHandedFocus(element: HTMLElement): boolean {
   handedFocus = null;
   return true;
 }
+
+/** Whether `element` can be seen where it stands: inside the window and inside every element that
+ * clips it. Focus a menu or dialog gives back goes only to an element in view: focusing one out of
+ * view moves the view to it (the browser does, and a react-aria collection focused from the keyboard
+ * scrolls itself into view whatever `preventScroll` says), throwing away where the user had
+ * scrolled to. */
+export function isInView(element: HTMLElement): boolean {
+  const rect = element.getBoundingClientRect();
+  if (rect.width === 0 && rect.height === 0) return false;
+  if (rect.bottom <= 0 || rect.right <= 0 || rect.top >= window.innerHeight || rect.left >= window.innerWidth) return false;
+  for (let parent = element.parentElement; parent; parent = parent.parentElement) {
+    const style = getComputedStyle(parent);
+    if (style.overflowX === "visible" && style.overflowY === "visible") continue;
+    const clip = parent.getBoundingClientRect();
+    if (rect.bottom <= clip.top || rect.top >= clip.bottom || rect.right <= clip.left || rect.left >= clip.right) return false;
+  }
+  return true;
+}

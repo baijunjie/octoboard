@@ -5,6 +5,7 @@ export const SETTINGS_SECTION_IDS = [
   "agent-permissions",
   "accounts",
   "memory",
+  "extensions",
   "git",
   "trusted-folders",
   "permissions",

@@ -236,6 +236,9 @@ pub struct ProviderDescriptor {
     /// The codes the provider's own failures and notices carry, each namespaced
     /// `provider.<id>.<code>`. Each is a `pub const` of the provider's file.
     pub codes: &'static [ProviderCode],
+    /// The plugin and marketplace formats the provider's agent defines, which the extension
+    /// library reads whichever agent a package or a marketplace is given to.
+    pub extension_formats: ExtensionFormats,
 }
 
 /// Whether a provider code names a failure of a request or a notice of a session.
@@ -554,6 +557,137 @@ pub struct Capabilities {
     /// How the user names one of the agent's skills in a message, which a client offers the
     /// session's skills for (`list_session_skills`); `None` for an agent with none.
     pub skill_mention: Option<SkillMention>,
+    /// How the provider takes the packages of the extension library a launch resolves for its
+    /// session, per content kind.
+    pub extensions: ExtensionSupport,
+}
+
+/// How a provider takes each kind of content of the extension library's packages
+/// (`crate::extensions`) that a launch resolves for its session.
+#[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct ExtensionSupport {
+    /// Skills, a skill package's or those a plugin holds: natively, as skill directories the
+    /// provider hands its agent per launch (`LaunchSpec::extensions`), or through the fallback, an
+    /// index of the skills in the session's role description that the agent reads a `SKILL.md`
+    /// from when a skill fits its task.
+    pub skills: ExtensionDelivery,
+    /// The MCP servers a plugin declares, merged into the MCP configuration the launch injects.
+    pub plugin_mcp_servers: ExtensionDelivery,
+    /// A plugin as a whole, its hooks, agents and commands included, loaded by the agent per
+    /// launch. There is no fallback for it.
+    pub plugins: ExtensionDelivery,
+}
+
+/// How a provider takes one kind of the extension library's content.
+#[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ExtensionDelivery {
+    /// The agent takes it by a way in of its own, per launch.
+    Native,
+    /// The agent takes it through Octoboard's generic fallback (for skills, the skill index).
+    Fallback,
+    /// The agent does not take it; a session of it goes without.
+    Unsupported,
+}
+
+impl ExtensionSupport {
+    /// Skills through the index, plugin MCP servers merged into the launch's MCP configuration, and
+    /// no whole plugin: what a provider with no per-launch way in for skills or plugins takes.
+    pub const FALLBACK: Self = Self {
+        skills: ExtensionDelivery::Fallback,
+        plugin_mcp_servers: ExtensionDelivery::Native,
+        plugins: ExtensionDelivery::Unsupported,
+    };
+    /// Skills through the agent's own per-launch way in and plugin MCP servers merged into the
+    /// launch's MCP configuration, and no whole plugin: what a provider whose agent can be given
+    /// skill directories per launch but loads no plugin of the library's format takes.
+    pub const NATIVE_SKILLS: Self = Self {
+        skills: ExtensionDelivery::Native,
+        plugin_mcp_servers: ExtensionDelivery::Native,
+        plugins: ExtensionDelivery::Unsupported,
+    };
+    /// Everything through the agent's own per-launch ways in: skill directories, and each plugin
+    /// loaded whole, its MCP servers with it.
+    pub const NATIVE: Self = Self {
+        skills: ExtensionDelivery::Native,
+        plugin_mcp_servers: ExtensionDelivery::Native,
+        plugins: ExtensionDelivery::Native,
+    };
+    /// Nothing at all.
+    pub const NONE: Self = Self {
+        skills: ExtensionDelivery::Unsupported,
+        plugin_mcp_servers: ExtensionDelivery::Unsupported,
+        plugins: ExtensionDelivery::Unsupported,
+    };
+}
+
+/// The plugin and marketplace formats a provider's agent defines, which the extension library
+/// (`crate::extensions`) reads whoever's they are: a package is a plugin when it has the manifest
+/// of any registered provider's plugin format, and a marketplace is read in the format of the
+/// provider it names (`ExtensionMarketplace::format`). Not sent to a client: what a client needs
+/// of it is `ProviderInfo::marketplace_format`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ExtensionFormats {
+    /// The plugin format the agent defines; `None` for an agent with none of its own.
+    pub plugin: Option<PluginFormat>,
+    /// The plugin marketplace format the agent defines; `None` for an agent with none.
+    pub marketplace: Option<MarketplaceFormat>,
+}
+
+impl ExtensionFormats {
+    /// No format of its own.
+    pub const NONE: Self = Self {
+        plugin: None,
+        marketplace: None,
+    };
+}
+
+/// A plugin format: a directory holding the plugin, told by its manifest, a `plugin.json` JSON
+/// object stating the plugin's `name`, `version`, `description` and `mcpServers`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PluginFormat {
+    /// The manifest's path below the plugin's top, `/`-separated.
+    pub manifest: &'static str,
+}
+
+/// A plugin marketplace format: a catalogue, a JSON object with a `name` and a `plugins` list of
+/// entries with a `name` and a `source` (`crate::extensions::marketplace`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MarketplaceFormat {
+    /// The catalogue's path below the marketplace's top, `/`-separated.
+    pub catalogue: &'static str,
+    /// Whether an entry's source written as a plain name, not `./…`, is taken below the
+    /// catalogue's `metadata.pluginRoot` where it sets one; otherwise such a source is no path
+    /// the marketplace holds.
+    pub plugin_root: bool,
+}
+
+/// Every registered provider whose agent defines a plugin marketplace format, with it, in the
+/// registry's order: the order a marketplace's format is detected in where it has several.
+pub fn marketplace_formats() -> impl Iterator<Item = (AgentId, MarketplaceFormat)> {
+    AgentId::ALL.into_iter().filter_map(|agent| {
+        agent
+            .descriptor()
+            .extension_formats
+            .marketplace
+            .map(|format| (agent, format))
+    })
+}
+
+/// The manifest of every registered provider's plugin format, each once, in the registry's order:
+/// the order a package's manifest is looked for in.
+pub fn plugin_manifests() -> Vec<&'static str> {
+    let mut manifests = Vec::new();
+    for agent in AgentId::ALL {
+        if let Some(format) = agent.descriptor().extension_formats.plugin {
+            if !manifests.contains(&format.manifest) {
+                manifests.push(format.manifest);
+            }
+        }
+    }
+    manifests
 }
 
 /// How a message names a skill: `prefix` and then the skill's name.
@@ -1094,5 +1228,55 @@ mod tests {
             }
             assert!(!descriptor.is_overridable("unknown_switch"));
         }
+    }
+
+    /// The plugin manifests a package is looked for by are those the providers declare, each once, in
+    /// the registry's order; a format two providers share is listed at its first provider.
+    #[test]
+    fn the_plugin_manifests_are_the_providers_declared_ones_each_once_in_registry_order() {
+        let mut expected: Vec<&str> = Vec::new();
+        for agent in AgentId::ALL {
+            if let Some(format) = agent.descriptor().extension_formats.plugin {
+                if !expected.contains(&format.manifest) {
+                    expected.push(format.manifest);
+                }
+            }
+        }
+        let listed = plugin_manifests();
+        assert_eq!(listed, expected);
+        assert_eq!(
+            listed.iter().collect::<HashSet<_>>().len(),
+            listed.len(),
+            "each manifest once"
+        );
+        for manifest in &listed {
+            assert!(
+                !manifest.starts_with('/') && !manifest.contains('\\'),
+                "{manifest}"
+            );
+        }
+    }
+
+    /// The marketplace formats are those the providers declare, in the registry's order, and the
+    /// catalogue of each is a `/`-separated path below the marketplace.
+    #[test]
+    fn the_marketplace_formats_are_the_providers_declared_ones_in_registry_order() {
+        let declared: Vec<AgentId> = AgentId::ALL
+            .into_iter()
+            .filter(|agent| agent.descriptor().extension_formats.marketplace.is_some())
+            .collect();
+        let listed: Vec<AgentId> = marketplace_formats().map(|(agent, _)| agent).collect();
+        assert_eq!(listed, declared);
+        for (agent, format) in marketplace_formats() {
+            assert!(
+                !format.catalogue.is_empty()
+                    && !format.catalogue.starts_with('/')
+                    && !format.catalogue.contains('\\'),
+                "{}",
+                agent.wire_name()
+            );
+        }
+        // A test provider defines none, so it is never offered as a format.
+        assert!(!listed.contains(&AgentId::TEST));
     }
 }

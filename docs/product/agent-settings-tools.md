@@ -81,8 +81,10 @@ a window keeps for itself rather than the daemon, such as the theme, Markdown st
 window's own language, keyboard shortcuts, keeping running in the background, showing the menu bar icon and the desktop
 application's own update channel and automatic update check, nor what the system keeps, such as Launch at login.
 
-The console session's instructions tell it that projects, its console and the application settings belong to the
-user: it changes one only when asked to, says what it changed, and treats accounts and trusted folders as read-only.
+`settings_guide`, which the console session's instructions point it to before it adds a project or changes a setting,
+tells it that projects, its console and the application settings belong to the user: it changes one only when asked
+to, says what it changed, and treats accounts and trusted folders as read-only. The guide lists the settings tools, each
+with when to use it (see "The guides of the tool families" in `docs/product/hub-orchestration.md`).
 
 ## Accounts and launch settings in arguments and results
 
@@ -263,7 +265,7 @@ Settings does, and every open window of that daemon switches to it.
 (`squash_before_delivery`, `rebase_before_delivery` and `delivery` apply only while `development` is not `in_place`, and
 keep their values while it is); an item left out, or given as `null`, stays as it is. A refused value leaves the others
 unapplied too. An `auto_approve_session_requests`, `auto_approve_resume_requests`, `auto_approve_branch_claims`,
-`auto_approve_account_switches`, `auto_approve_handoffs`, `auto_approve_scheduled_task_changes`,
+`auto_approve_extension_changes`, `auto_approve_account_switches`, `auto_approve_handoffs`, `auto_approve_scheduled_task_changes`,
 `auto_start_quota_windows`, `auto_switch_on_usage_limit`, `ask_questions_as_choices`,
 `keep_sessions_in_own_project`, `auto_select_account`, `provider_settings` or `agent_tags` argument is ignored,
 whatever its value — the setting stays as it is and the rest of the call applies as usual; `get_settings` lists only the last three, read-only. Turning

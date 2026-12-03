@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { act } from "react";
 import { expect, it, onTestFinished } from "vitest";
 
 import { Menu, MenuChoices, MenuItem, MenuItemCheck, MenuList, MenuPopover, MenuTrigger, Submenu, SubmenuIndicator } from "./Menu";
@@ -106,4 +107,43 @@ it("leaves the chevron of a submenu item where HeroUI puts it", () => {
   expect(chevron!.classList.contains("menu-item__indicator")).toBe(true);
   expect(getComputedStyle(chevron!).position).toBe("absolute");
   expect(indicatorsOf(item)).toHaveLength(0);
+});
+
+it("names a pending trigger by its hidden content, reports it busy and does not open it", () => {
+  const opened: boolean[] = [];
+  const { container } = mount(
+    <Menu open={false} onOpenChange={(next) => opened.push(next)}>
+      <MenuTrigger pending>Browse</MenuTrigger>
+      <MenuPopover><MenuList onAction={() => {}}><MenuItem id="a" textValue="Alpha"><span>Alpha</span></MenuItem></MenuList></MenuPopover>
+    </Menu>,
+  );
+  const trigger = container.querySelector("button")!;
+  expect(trigger.getAttribute("aria-busy")).toBe("true");
+  expect(document.getElementById(trigger.getAttribute("aria-labelledby")!.split(" ")[0]!)!.textContent).toBe("Browse");
+  expect(trigger.querySelector("[data-slot=spinner]")!.parentElement!.getAttribute("aria-hidden")).toBe("true");
+  act(() => trigger.click());
+  expect(opened).not.toContain(true);
+});
+
+it("positions a pending trigger so its spinner covers the content, and gives one that is not pending neither spinner nor busy mark", () => {
+  const pending = mount(
+    <Menu open={false} onOpenChange={() => {}}>
+      <MenuTrigger pending>Browse</MenuTrigger>
+      <MenuPopover><MenuList onAction={() => {}}><MenuItem id="a" textValue="Alpha"><span>Alpha</span></MenuItem></MenuList></MenuPopover>
+    </Menu>,
+  );
+  const trigger = pending.container.querySelector("button")!;
+  expect(trigger.classList.contains("relative")).toBe(true);
+  expect(trigger.classList.contains("app-button--pending")).toBe(true);
+
+  const idle = mount(
+    <Menu open={false} onOpenChange={() => {}}>
+      <MenuTrigger pending={false}>Browse</MenuTrigger>
+      <MenuPopover><MenuList onAction={() => {}}><MenuItem id="a" textValue="Alpha"><span>Alpha</span></MenuItem></MenuList></MenuPopover>
+    </Menu>,
+  );
+  const settled = idle.container.querySelector("button")!;
+  expect(settled.hasAttribute("aria-busy")).toBe(false);
+  expect(settled.querySelector("[data-slot=spinner]")).toBeNull();
+  expect(settled.classList.contains("app-button--pending")).toBe(false);
 });

@@ -87,9 +87,16 @@ function ReadsProbe({ onReads }: { onReads: (reads: SettingsReads) => void }): n
 
 async function mountSection(section: SettingsSectionId, platform: PlatformAdapter, state: Partial<State>): Promise<{ panel: Element; reads: SettingsSearchContext["reads"] }> {
   let dialogReads!: SettingsReads;
-  // A listing is answered as the daemon answers it (the memory section lists what removed projects left behind); every
-  // other request is acknowledged.
-  const request = async (body: ClientRequestBody): Promise<Event> => (body.type === "list_orphaned_memories" ? { type: "orphaned_memory_list", id: null, places: [] } : { type: "ack", id: null });
+  // A listing is answered as the daemon answers it (the memory section lists what removed projects left behind, the
+  // extensions section the library and its marketplaces); every other request is acknowledged.
+  const request = async (body: ClientRequestBody): Promise<Event> =>
+    body.type === "list_orphaned_memories"
+      ? { type: "orphaned_memory_list", id: null, places: [] }
+      : body.type === "list_extensions"
+        ? { type: "extension_list", id: null, extensions: [] }
+        : body.type === "list_extension_marketplaces"
+          ? { type: "extension_marketplace_list", id: null, marketplaces: [] }
+          : { type: "ack", id: null };
   const daemon = testDaemon({ state: { connectionState: "open", ...state }, request: request as never });
   mountHost(
     <LanguageProvider>

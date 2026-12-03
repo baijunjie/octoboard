@@ -64,6 +64,13 @@ pub struct Settings {
     /// `auto_approve_session_requests` does for `request_session`, independently of the other
     /// approvals. Off unless the user turned it on; only the user's own client changes it.
     pub auto_approve_branch_claims: bool,
+    /// Whether a console session's calls of the extension library tools that write (adding or
+    /// removing a marketplace, installing, importing, updating or deleting a package, turning it,
+    /// one of its skills or its automatic updates on or off, setting its rules) run without asking
+    /// the user, independently
+    /// of the other approvals. Off unless the user turned it on; only the user's own client
+    /// changes it.
+    pub auto_approve_extension_changes: bool,
     /// Whether an owner's `switch_session_account` calls run without asking the user, as
     /// `auto_approve_session_requests` does for `request_session`, independently of the other
     /// approvals. Off unless the user turned it on; only the user's own client changes it.
@@ -212,6 +219,7 @@ impl Default for Settings {
             auto_approve_session_requests: false,
             auto_approve_resume_requests: false,
             auto_approve_branch_claims: false,
+            auto_approve_extension_changes: false,
             auto_approve_account_switches: false,
             auto_approve_handoffs: false,
             auto_approve_scheduled_task_changes: false,

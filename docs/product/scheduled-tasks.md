@@ -327,15 +327,16 @@ A task outside the caller's reach is refused as one that is not among its tasks 
 whether or not it exists, pointing to `list_scheduled_tasks`. A `project` argument names a project of the caller's
 console by its id, or by its name where that is unambiguous in the console.
 
-**Tasks belong to the user.** Each tool's description, a coordinator's role description and the console session's
-instruction file tell the agent so: it creates, changes, turns on or off, deletes or runs a task only when the user
+**Tasks belong to the user.** Each tool's description and `scheduled_tasks_guide`, the guide a coordinator's role
+description and the console session's instruction file name in place of the tools (see "The guides of the tool
+families" in `docs/product/hub-orchestration.md`), tell the agent so: it creates, changes, turns on or off, deletes or runs a task only when the user
 asked it to (the `script` argument's description adds that it gives a task a script step only when the user asked for
 one, and the `catch_up_hours` argument's that it sets a catch-up window only when the user asked for missed runs to be
 made up). They also tell it that the sessions a task starts are the user's own — they report to the user, and the
 caller can only share information with them (see `docs/product/information-between-sessions.md`) — unless the task's
 `launch.bound_to` names a console session, which then owns them; and that the writes ask the user first, unless the
-user has chosen to have scheduled task changes approved without asking. A worker's role description names none of the
-tools.
+user has chosen to have scheduled task changes approved without asking. A worker's role description names neither the guide
+nor the tools.
 
 ## Reading tasks from a session
 

@@ -789,3 +789,30 @@ test("the TUI plugins turn themselves off where the route cannot be read, and le
   // A timer left running would keep this test's process alive past the suite.
   assert.ok(!fs.existsSync(join(dir, "attached-session")));
 });
+
+test("the launch's skill directories are added after the user's own skill paths", async () => {
+  const { hooks } = await load({ ...launch(false), skill_paths: ["/library/lint", "/their/skills"] });
+  const config = { skills: { paths: ["/their/skills"], urls: ["https://example.test/skills/"] } };
+  await hooks.config(config);
+  assert.deepEqual(config.skills, {
+    paths: ["/their/skills", "/library/lint"],
+    urls: ["https://example.test/skills/"],
+  });
+});
+
+test("skill paths are made where the configuration has none, and left alone where they are no list", async () => {
+  const { hooks } = await load({ ...launch(false), skill_paths: ["/library/lint"] });
+  const bare = {};
+  await hooks.config(bare);
+  assert.deepEqual(bare.skills, { paths: ["/library/lint"] });
+  const odd = { skills: { paths: "/their/skills" } };
+  await hooks.config(odd);
+  assert.deepEqual(odd.skills, { paths: "/their/skills" });
+});
+
+test("a launch with no skills leaves the skill paths alone", async () => {
+  const { hooks } = await load(launch(false));
+  const config = { skills: { paths: ["/their/skills"] } };
+  await hooks.config(config);
+  assert.deepEqual(config.skills, { paths: ["/their/skills"] });
+});

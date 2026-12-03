@@ -178,6 +178,21 @@ function withAfterDefault(rules, pattern, action) {
   return written;
 }
 
+// Adds the directories of the skills the launch gives to `skills.paths` in the configuration
+// OpenCode has merged, after the user's own, in memory only. OpenCode replaces a list of one layer
+// by a later layer's, so the inline configuration cannot add to the user's list; here it is added
+// to, and OpenCode reads the skills from the merged configuration after this hook (1.19.6).
+function addSkillPaths(config, data) {
+  const paths = Array.isArray(data.skill_paths) ? data.skill_paths.filter((path) => typeof path === "string") : [];
+  if (!paths.length) return;
+  if (config.skills !== undefined && (config.skills === null || typeof config.skills !== "object")) return;
+  const skills = config.skills || {};
+  const own = skills.paths === undefined ? [] : skills.paths;
+  if (!Array.isArray(own)) return;
+  skills.paths = [...own, ...paths.filter((path) => !own.includes(path))];
+  config.skills = skills;
+}
+
 // Writes the launch's permission rules into the configuration OpenCode has merged, in memory
 // only: under the `ask` approval mode asking as the default beneath the user's rules, and the
 // rule that allows Octoboard's own tools right after the default, so that the default does not
@@ -684,6 +699,9 @@ const setUp = async (context, v2) => {
     config: async (config) => {
       try {
         writeRules(config, data);
+      } catch {}
+      try {
+        addSkillPaths(config, data);
       } catch {}
     },
     "shell.env": async (_input, output) => {

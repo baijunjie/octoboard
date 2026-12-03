@@ -1,6 +1,6 @@
 import { ListBox as HeroListBox } from "@heroui/react";
 import React, { useCallback } from "react";
-import { ListLayout, Text, Virtualizer } from "react-aria-components";
+import { Header, ListLayout, Text, Virtualizer } from "react-aria-components";
 
 import { useDisabled } from "./busy";
 import { type DataAttributes, definedProps } from "./props";
@@ -103,4 +103,20 @@ export function ListBoxItem({ id, textValue, label, disabled: ownDisabled, indic
  * the rest is then left out of the name. */
 export function ListBoxItemLabel({ className, children }: { className?: string; children: React.ReactNode }): React.ReactElement {
   return <Text slot="label" className={className}>{children}</Text>;
+}
+
+/** A run of a `ListBox`'s items under `heading`, which names the group for assistive technology and is drawn as given
+ * (`headingClassName`); the heading is not an item and takes no focus. Only for a list built from static children, not
+ * from `items`. */
+export function ListBoxSection({ heading, headingClassName, children }: {
+  heading: React.ReactNode;
+  headingClassName?: string;
+  children: React.ReactNode;
+}): React.ReactElement {
+  return (
+    <HeroListBox.Section>
+      <Header {...definedProps({ className: headingClassName })}>{heading}</Header>
+      {children as React.ReactElement}
+    </HeroListBox.Section>
+  );
 }

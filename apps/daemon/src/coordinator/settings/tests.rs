@@ -776,6 +776,13 @@ fn each_settings_change_names_the_path_it_writes() {
             },
         ),
         (
+            "auto_approve_extension_changes",
+            SettingsChanges {
+                auto_approve_extension_changes: Some(true),
+                ..SettingsChanges::default()
+            },
+        ),
+        (
             "auto_approve_account_switches",
             SettingsChanges {
                 auto_approve_account_switches: Some(true),

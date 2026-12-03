@@ -10,6 +10,7 @@
 //! Each tool family's definitions sit in a file of their own; which tools a session is offered,
 //! and in what order, is set here.
 
+mod extensions;
 mod memory;
 mod messages;
 mod moves;
@@ -30,14 +31,21 @@ use serde_json::Value;
 
 use crate::protocol::{AgentId, SessionKind};
 
+use extensions::{
+    ADD_EXTENSION_MARKETPLACE, CHECK_EXTENSION_UPDATES, DELETE_EXTENSION, EXTENSIONS_GUIDE,
+    IMPORT_EXTENSION, INSTALL_EXTENSION_UPDATE, INSTALL_MARKETPLACE_PLUGIN, LIST_EXTENSIONS,
+    LIST_EXTENSION_FILES, LIST_EXTENSION_MARKETPLACES, LIST_MARKETPLACE_PLUGINS,
+    READ_EXTENSION_FILE, REFRESH_EXTENSION_MARKETPLACE, REMOVE_EXTENSION_MARKETPLACE,
+    SET_EXTENSION_AUTO_UPDATE, SET_EXTENSION_ENABLED, SET_EXTENSION_RULES,
+};
 use memory::{
     CONSOLE_DELETE_MEMORY, CONSOLE_LIST_MEMORIES, CONSOLE_READ_MEMORY, CONSOLE_SAVE_MEMORY,
     PROJECT_DELETE_MEMORY, PROJECT_LIST_MEMORIES, PROJECT_READ_MEMORY, PROJECT_SAVE_MEMORY,
 };
 use messages::{INFORM_SESSION, REPORT};
 use moves::{
-    BIND_TO_SESSION, HANDOFF_SESSION, RELEASE_SESSION, SET_SESSION_MODEL, SWITCH_SESSION_ACCOUNT,
-    TRANSFER_BRANCHES, TRANSFER_PROCESSES, TRANSFER_SESSION,
+    BIND_TO_SESSION, HANDOFF_SESSION, RELEASE_SESSION, SESSION_MOVES_GUIDE, SET_SESSION_MODEL,
+    SWITCH_SESSION_ACCOUNT, TRANSFER_BRANCHES, TRANSFER_PROCESSES, TRANSFER_SESSION,
 };
 use pages::{DELETE_PAGES, LIST_PAGES, PAGE_GUIDE, SHOW_PAGE};
 use reads::{
@@ -51,19 +59,21 @@ use requests::{CLAIM_BRANCHES, REQUEST_RESUME_SESSION, REQUEST_SESSION};
 use scheduled_tasks::{
     CONSOLE_CREATE_SCHEDULED_TASK, CONSOLE_UPDATE_SCHEDULED_TASK, DELETE_SCHEDULED_TASK,
     LIST_SCHEDULED_TASKS, LIST_SCHEDULED_TASK_RUNS, PROJECT_CREATE_SCHEDULED_TASK,
-    PROJECT_UPDATE_SCHEDULED_TASK, RUN_SCHEDULED_TASK, SET_SCHEDULED_TASK_ENABLED,
+    PROJECT_UPDATE_SCHEDULED_TASK, RUN_SCHEDULED_TASK, SCHEDULED_TASKS_GUIDE,
+    SET_SCHEDULED_TASK_ENABLED,
 };
 use sessions::{
     ARCHIVE_SELF, ARCHIVE_SESSION, CONSOLE_OPEN_SESSION, INSTRUCT_SESSION, INTERRUPT_SESSION,
     PROJECT_OPEN_SESSION, RENAME_SESSION, RESUME_SESSION, SET_SESSION_PINNED,
 };
 use settings::{
-    ADD_PROJECT, GET_CONSOLE, GET_SETTINGS, UPDATE_CONSOLE, UPDATE_PROJECT, UPDATE_SETTINGS,
+    ADD_PROJECT, GET_CONSOLE, GET_SETTINGS, SETTINGS_GUIDE, UPDATE_CONSOLE, UPDATE_PROJECT,
+    UPDATE_SETTINGS,
 };
 
 /// The tools whose call the daemon has to learn the agent cancelled: a session request, or a
-/// switch, a handoff, a claim on branches or a change to a scheduled task the user is asked to
-/// approve, waits in front of the user and is withdrawn when its call's connection to the daemon
+/// switch, a handoff, a claim on branches, a change to a scheduled task or a change to the
+/// extension library the user is asked to approve, waits in front of the user and is withdrawn when its call's connection to the daemon
 /// goes. One that runs without asking finishes on a task of its own, so the connection going
 /// leaves it alone.
 pub(crate) const WITHDRAWN_ON_CANCEL: &[&str] = &[
@@ -77,6 +87,25 @@ pub(crate) const WITHDRAWN_ON_CANCEL: &[&str] = &[
     "set_scheduled_task_enabled",
     "delete_scheduled_task",
     "run_scheduled_task",
+    "add_extension_marketplace",
+    "remove_extension_marketplace",
+    "install_marketplace_plugin",
+    "import_extension",
+    "install_extension_update",
+    "set_extension_auto_update",
+    "set_extension_enabled",
+    "delete_extension",
+    "set_extension_rules",
+];
+
+/// The extension library tools that read, which every session is offered.
+const EXTENSION_READS: [ToolDef; 6] = [
+    EXTENSIONS_GUIDE,
+    LIST_EXTENSIONS,
+    LIST_EXTENSION_FILES,
+    READ_EXTENSION_FILE,
+    LIST_EXTENSION_MARKETPLACES,
+    LIST_MARKETPLACE_PLUGINS,
 ];
 
 /// Whether `tool`'s call runs on the task serving its connection, and so stops wherever it is when
@@ -159,6 +188,7 @@ pub fn qualified_tool_name(agent: AgentId, tool: &str) -> String {
 static CONSOLE_SESSION_TOOLS: LazyLock<Vec<ToolDef>> = LazyLock::new(|| {
     vec![
         LIST_PROJECTS,
+        SETTINGS_GUIDE,
         ADD_PROJECT,
         UPDATE_PROJECT,
         GET_CONSOLE,
@@ -179,6 +209,7 @@ static CONSOLE_SESSION_TOOLS: LazyLock<Vec<ToolDef>> = LazyLock::new(|| {
         ARCHIVE_SELF,
         LIST_ARCHIVED_SESSIONS,
         RESUME_SESSION,
+        SESSION_MOVES_GUIDE,
         HANDOFF_SESSION,
         TRANSFER_BRANCHES,
         TRANSFER_PROCESSES,
@@ -188,6 +219,7 @@ static CONSOLE_SESSION_TOOLS: LazyLock<Vec<ToolDef>> = LazyLock::new(|| {
         RELEASE_SESSION,
         REQUEST_SESSION,
         REQUEST_RESUME_SESSION,
+        SCHEDULED_TASKS_GUIDE,
         LIST_SCHEDULED_TASKS,
         LIST_SCHEDULED_TASK_RUNS,
         CONSOLE_CREATE_SCHEDULED_TASK,
@@ -210,6 +242,22 @@ static CONSOLE_SESSION_TOOLS: LazyLock<Vec<ToolDef>> = LazyLock::new(|| {
         PAGE_GUIDE,
         DELETE_PAGES,
     ]
+    .into_iter()
+    .chain(EXTENSION_READS)
+    .chain([
+        REFRESH_EXTENSION_MARKETPLACE,
+        CHECK_EXTENSION_UPDATES,
+        ADD_EXTENSION_MARKETPLACE,
+        REMOVE_EXTENSION_MARKETPLACE,
+        INSTALL_MARKETPLACE_PLUGIN,
+        IMPORT_EXTENSION,
+        INSTALL_EXTENSION_UPDATE,
+        SET_EXTENSION_AUTO_UPDATE,
+        SET_EXTENSION_ENABLED,
+        DELETE_EXTENSION,
+        SET_EXTENSION_RULES,
+    ])
+    .collect()
 });
 
 /// Workers report to a parent and cannot manage child sessions. They keep the shared reads,
@@ -239,6 +287,9 @@ static WORKER_PROJECT_SESSION_TOOLS: LazyLock<Vec<ToolDef>> = LazyLock::new(|| {
         PROJECT_READ_MEMORY,
         PROJECT_DELETE_MEMORY,
     ]
+    .into_iter()
+    .chain(EXTENSION_READS)
+    .collect()
 });
 
 /// Project coordinators manage child sessions in their own project and have report-panel tools.
@@ -256,6 +307,7 @@ static COORDINATOR_PROJECT_SESSION_TOOLS: LazyLock<Vec<ToolDef>> = LazyLock::new
         RESUME_SESSION,
         RENAME_SESSION,
         SET_SESSION_PINNED,
+        SESSION_MOVES_GUIDE,
         HANDOFF_SESSION,
         TRANSFER_BRANCHES,
         TRANSFER_PROCESSES,
@@ -267,6 +319,7 @@ static COORDINATOR_PROJECT_SESSION_TOOLS: LazyLock<Vec<ToolDef>> = LazyLock::new
         REQUEST_SESSION,
         REQUEST_RESUME_SESSION,
         CLAIM_BRANCHES,
+        SCHEDULED_TASKS_GUIDE,
         LIST_SCHEDULED_TASKS,
         LIST_SCHEDULED_TASK_RUNS,
         PROJECT_CREATE_SCHEDULED_TASK,
@@ -296,4 +349,7 @@ static COORDINATOR_PROJECT_SESSION_TOOLS: LazyLock<Vec<ToolDef>> = LazyLock::new
         PROJECT_READ_MEMORY,
         PROJECT_DELETE_MEMORY,
     ]
+    .into_iter()
+    .chain(EXTENSION_READS)
+    .collect()
 });

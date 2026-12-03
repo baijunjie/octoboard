@@ -9,6 +9,7 @@ export const DEFAULT_SETTINGS: Settings = {
   auto_approve_session_requests: false,
   auto_approve_resume_requests: false,
   auto_approve_branch_claims: false,
+  auto_approve_extension_changes: false,
   auto_approve_account_switches: false,
   auto_approve_handoffs: false,
   auto_approve_scheduled_task_changes: false,

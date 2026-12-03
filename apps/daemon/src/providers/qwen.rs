@@ -106,6 +106,7 @@ pub(super) const DESCRIPTOR: ProviderDescriptor = ProviderDescriptor {
         message_images: true,
         slash_commands: true,
         skill_mention: None,
+        extensions: super::ExtensionSupport::NATIVE_SKILLS,
         delivery: DeliveryQuirks {
             confirms_by_reported_prompt: false,
             holds_report_for_completion_notice: false,
@@ -167,6 +168,7 @@ pub(super) const DESCRIPTOR: ProviderDescriptor = ProviderDescriptor {
         },
     ],
     codes: &[SYSTEM_SETTINGS_UNUSABLE, HOOKS_OFF, HOOKS_OFF_BY_SETTING],
+    extension_formats: super::ExtensionFormats::NONE,
 };
 
 #[cfg(test)]

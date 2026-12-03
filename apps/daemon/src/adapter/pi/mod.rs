@@ -244,6 +244,12 @@ impl AgentProvider for PiProvider {
         let extension = write_extension(spec)?;
         args.push("--extension".to_string());
         args.push(extension.to_string_lossy().into_owned());
+        // The extension library's skills, one `--skill` each, which Pi loads beside the skills it
+        // discovers itself (1.5.2).
+        for skill in &spec.extensions.skills {
+            args.push("--skill".to_string());
+            args.push(skill.dir.to_string_lossy().into_owned());
+        }
 
         let first_message = place_task(&mut args, spec);
 
@@ -386,7 +392,25 @@ fn write_extension(spec: &LaunchSpec<'_>) -> Result<std::path::PathBuf> {
         .iter()
         .map(|format| (format.extension.to_owned(), format.media_type.into()))
         .collect();
+    // The extension library's plugin servers, which the extension registers with Pi beside
+    // Octoboard's own, as Pi's own configuration declares a server (1.5.2's `McpServerConfig`).
+    let plugin_mcp: Vec<serde_json::Value> = super::plugin_servers::plugin_servers(spec)
+        .into_iter()
+        .filter(|(name, _)| name != MCP_SERVER_NAME)
+        .map(|(name, server)| {
+            let config = match server {
+                super::plugin_servers::PluginServer::Local { command, args, env } => {
+                    json!({ "command": command, "args": args, "env": env })
+                }
+                super::plugin_servers::PluginServer::Remote { url, headers, .. } => {
+                    json!({ "url": url, "headers": headers })
+                }
+            };
+            json!({ "name": name, "config": config })
+        })
+        .collect();
     let data = json!({
+        "plugin_mcp": plugin_mcp,
         // This script carries the launch ID on every event the extension forwards.
         "hook": spec.hook_script.to_string_lossy(),
         "report_turn_status": crate::platform::term::facts().host_renders,

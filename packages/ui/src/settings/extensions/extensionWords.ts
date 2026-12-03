@@ -1,0 +1,51 @@
+// How the Skills and plugins section words a package, its rules and an agent's support, from what the daemon sends.
+import { providerLabel } from "../../agents/providers";
+import type { PlainMessageKey, Translate } from "../../i18n/catalog";
+import type { Console, ExtensionDelivery, ExtensionPackage, ExtensionRule, ExtensionSessionKinds, ProviderInfo } from "../../protocol";
+
+/** The words of a package's kind; a kind this build does not know is named by its id. */
+export function kindWords(t: Translate, kind: ExtensionPackage["kind"]): string {
+  if (kind === "skill") return t("settings.extensions.kind.skill");
+  if (kind === "plugin") return t("settings.extensions.kind.plugin");
+  return kind;
+}
+
+/** The words of where a package came from: shipped with the app, imported, or the marketplace it was installed from.
+ * An origin this build does not know is named by its id. */
+export function originWords(t: Translate, pkg: Pick<ExtensionPackage, "origin" | "marketplace_name">): string {
+  if (pkg.origin === "built_in") return t("settings.extensions.origin.builtIn");
+  if (pkg.origin === "import") return t("settings.extensions.origin.import");
+  if (pkg.origin === "marketplace") return pkg.marketplace_name ? t("settings.extensions.origin.marketplace", { marketplace: pkg.marketplace_name }) : t("settings.extensions.origin.marketplaceGone");
+  return pkg.origin;
+}
+
+/** The session kinds a rule matches, as the rules editor offers them, in its order. */
+export const SESSION_KINDS: readonly ExtensionSessionKinds[] = ["both", "console", "project"];
+
+/** The words of the sessions a rule matches. */
+export function sessionKindWords(t: Translate, kinds: ExtensionRule["session_kinds"]): string {
+  if (kinds === "console") return t("settings.extensions.rule.sessions.console");
+  if (kinds === "project") return t("settings.extensions.rule.sessions.project");
+  return t("settings.extensions.rule.sessions.both");
+}
+
+/** One rule in a line: the sessions, the console and the agents it matches, as a run joined by `·`. A console the window
+ * does not hold any more is named as gone; an agent by its provider's label. */
+export function ruleWords(t: Translate, rule: ExtensionRule, consoles: ReadonlyMap<string, Console>, providers: readonly ProviderInfo[]): string {
+  const console_ = rule.console_id === undefined
+    ? t("settings.extensions.rule.console.every")
+    : consoles.get(rule.console_id)?.name ?? t("settings.extensions.rule.console.gone");
+  const agents = rule.agents === undefined
+    ? t("settings.extensions.rule.agents.every")
+    : rule.agents.length === 0
+      ? t("settings.extensions.rule.agents.none")
+      : rule.agents.map((agent) => providerLabel(t, providers, agent)).join(t("settings.extensions.rule.agents.separator"));
+  return [sessionKindWords(t, rule.session_kinds), console_, agents].join(" · ");
+}
+
+/** The message key of how an agent takes one kind of content; a delivery this build does not know reads as unsupported. */
+export function deliveryKey(delivery: ExtensionDelivery | (string & {})): PlainMessageKey {
+  if (delivery === "native") return "settings.extensions.support.native";
+  if (delivery === "fallback") return "settings.extensions.support.fallback";
+  return "settings.extensions.support.unsupported";
+}

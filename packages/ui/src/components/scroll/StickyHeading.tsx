@@ -5,7 +5,8 @@ import { useStickyHeadingFocus } from "./stickyHeadingFocus";
 
 /** How a sticky heading looks, by where it sits:
  * - `list`: a label over a group of sidebar rows, muted and small, with `action` and `inline` beside it.
- * - `group`: the title of a group of rows in a Settings section, with a divider under it.
+ * - `group`: the title of a group of rows in a Settings section, with a divider under it; the title is the children, a
+ *   catalog string or a name with its count and badge beside it.
  * - `category`: the title of a side pane's category, with a `note` under it, bleeding to the pane's edges.
  * - `subcategory`: a heading within a category, pinned below it at the measured `offset`. */
 export type StickyHeadingVariant = StickyHeadingProps["variant"];
@@ -67,7 +68,7 @@ export function StickyHeading(props: StickyHeadingProps): React.ReactElement {
       ) : variant === "subcategory" ? (
         <h4 id={id}>{children}</h4>
       ) : (
-        <h3 id={id} className={variant === "category" ? "text-sm font-semibold" : undefined}>{children}</h3>
+        <h3 id={id} className={variant === "category" ? "text-sm font-semibold" : variant === "group" ? "min-w-0" : undefined}>{children}</h3>
       )}
       {note && <p className="text-xs text-app-muted">{note}</p>}
     </div>

@@ -34,6 +34,8 @@ mod accounts;
 mod agents;
 mod branch_origins;
 mod consoles;
+mod extension_rules;
+mod extensions;
 mod failure;
 mod held_terminals;
 mod hosts;
@@ -63,6 +65,8 @@ use schema::{settle_existing_file, user_version, APPLICATION_ID, SCHEMA, SCHEMA_
 pub use accounts::SharingStart;
 pub use agents::ReorderOutcome;
 pub use branch_origins::{BranchMove, BranchOrigin, BranchesClaimed};
+pub use extension_rules::{PackageRules, ResolvedExtension};
+pub use extensions::unknown_extension;
 pub use failure::{Result, StoreError};
 pub use held_terminals::{HeldKind, HeldTerminalRecord};
 pub use memory::MemorySave;

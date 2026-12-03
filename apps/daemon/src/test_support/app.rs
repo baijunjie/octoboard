@@ -63,6 +63,7 @@ fn state_in(dir: &mut ScratchDir, key: &str) -> Arc<AppState> {
         dir.join("handoff"),
         dir.join("composer"),
         dir.join("agent-query-homes"),
+        dir.join("extensions"),
         crate::processes::ledger::ProcessLedger::new(dir),
     ));
     state.install_auto_switch(crate::coordinator::auto_switch::hooks());

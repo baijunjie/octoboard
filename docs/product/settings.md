@@ -13,7 +13,7 @@ account details dialog, and on the sharing row of an account's settings dialog (
 `docs/product/per-agent-settings.md`, "The accounts table", "The account details dialog" and "Sharing the default
 configuration" in `docs/product/agent-accounts.md`, and "Explanations in help tips" in
 `docs/product/labels-and-tooltips.md`). The sections, in order, are **General**, **Appearance**, **Agent
-behavior**, **Agent accounts**, **Memory**, **Git**, **Trusted folders**, **Permissions**, **Access**, **Notifications**,
+behavior**, **Agent accounts**, **Memory**, **Skills and plugins**, **Git**, **Trusted folders**, **Permissions**, **Access**, **Notifications**,
 **Keyboard shortcuts**, **Cleanup**, **Configuration**, **Updates** and **About**; the dialog opens on General unless it
 was asked to open on another section. **Permissions** is there in the macOS application's main window and in a browser
 running on a Mac, an iPhone or an iPad — judged from the platform the browser reports, not from the system the daemon
@@ -180,7 +180,7 @@ A row's switch whose value the daemon holds saves when it is turned, on its own:
 start**, **Prevent sleep** and **Close idle terminals when closing the panel**; in Git, **Automatically pull
 repositories**, **Squash commits before delivery**, **Rebase before delivery** and **Revert gate**; in Agent accounts,
 **Automatically select an account**, **Automatically switch accounts at the usage limit** and **Start usage windows
-automatically**; the seven of Agent behavior; in Memory, **Let sessions share the app's memory**; the four of Notifications' Sessions and Scheduled tasks groups; in Cleanup, **Automatically delete archived sessions whose conversation
+automatically**; the nine of Agent behavior; in Memory, **Let sessions share the app's memory**; the four of Notifications' Sessions and Scheduled tasks groups; in Cleanup, **Automatically delete archived sessions whose conversation
 is gone**; and, in a browser open on a daemon that updates itself, Updates' **Check for updates automatically**. The
 switch always shows the value the daemon has stored, which every window shares: it moves when that value changes, not
 on the press itself. Once a press has sent a save, further presses are ignored until the stored value shows
@@ -261,7 +261,7 @@ The range, the steps, the default, what the speed applies to and where it is kep
 
 ## Agent behavior
 
-What a session may do without asking the user first, and how it asks the user: six switches that approve a session's
+What a session may do without asking the user first, and how it asks the user: seven switches that approve a session's
 requests automatically, then **Ask questions as choices** and **Keep sessions to their own project**. The section and its rows are in
 `docs/product/agent-behavior-settings.md`.
 
@@ -287,6 +287,15 @@ for sessions launched afterwards, and **Memory of removed projects**, with the n
 behind and a **Manage** button that lists them for deletion. The rows and the Manage dialog are in "The Memory section
 of Settings" in `docs/product/memory.md`. A console session can read and change the switch; nothing of the section
 travels in a configuration export.
+
+## Skills and plugins
+
+Octoboard's library of skills and plugins and the plugin marketplaces it installs from, under a tab strip of
+**Skills**, **Plugins** and **Marketplace** with the section's actions at its end. The section, its dialogs and what
+updating does there are in `docs/product/skills-and-plugins-settings.md`; what the library is and how its skills and
+plugins reach sessions are in `docs/product/skills-and-plugins.md`. A console session can read the library and, with
+the user's approval, change it (see `docs/product/skill-and-plugin-tools.md`); nothing of the section travels in a
+configuration export.
 
 ## Git
 

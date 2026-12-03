@@ -147,6 +147,7 @@ pub(super) const DESCRIPTOR: ProviderDescriptor = ProviderDescriptor {
         message_images: true,
         slash_commands: true,
         skill_mention: None,
+        extensions: super::ExtensionSupport::NATIVE,
     },
     quota_windows: QuotaWindowNaming {
         kinds: &[QuotaWindowKind::CreditPeriod],
@@ -205,6 +206,7 @@ pub(super) const DESCRIPTOR: ProviderDescriptor = ProviderDescriptor {
         SANDBOX_UNSUPPORTED,
         LEADER_NOT_OVERRIDDEN,
     ],
+    extension_formats: super::ExtensionFormats::NONE,
 };
 
 #[cfg(test)]

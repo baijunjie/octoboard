@@ -20,7 +20,8 @@ pub(crate) struct Topic {
 pub(crate) const TOPICS: &[Topic] = &[
     Topic {
         name: "pages",
-        summary: "the page object, sections, Markdown, conditional display and what renders how",
+        summary: "the page object, sections, Markdown, conditional display, what renders how, \
+                  and reading pages back (`list_pages`) and withdrawing them (`delete_pages`)",
         guide: PAGES,
         schemas: &["page", "section", "markdown"],
     },
@@ -126,11 +127,17 @@ Use regular files, with no symbolic links in the path. A page can attach up to 3
 expanded page must fit in a 2 MiB MCP request. A failed attachment refuses the entire page. Reading the
 page back returns self-contained Markdown. A Markdown path alone loads nothing.
 
-## Lifetime
+## Lifetime, reading back and withdrawing
 
 Every page is kept, and the user can page back through earlier ones, until this session is bound to \
-a project session or handed to one, which withdraws them all (`delete_pages` withdraws them on \
-request, `list_pages` reads them back). Only the newest page accepts a submission, and only once.";
+a project session or handed to one, which withdraws them all. Only the newest page accepts a \
+submission, and only once; a submitted form comes back to you as a message.
+
+`list_pages` lists the pages you pushed, oldest first, with their ids; name a `page` to read that \
+one back in full, its content and its `submission`. Use it to find the id of an earlier page, which \
+tells a submission apart from one of another page, or to build on what an earlier page showed. \
+`delete_pages` withdraws pages you pushed, named by id or `all: true`, from the user's panel for \
+good; deleting the newest makes the one before it the page that accepts a submission.";
 
 const FORMS: &str = "\
 # Forms
@@ -394,6 +401,16 @@ mod tests {
                 .collect::<Vec<_>>(),
             ["chart"]
         );
+    }
+
+    /// The `pages` topic covers the report panel's other tools, which the role descriptions and
+    /// the console instructions name only alongside `page_guide`.
+    #[test]
+    fn the_pages_topic_covers_reading_back_and_withdrawing() {
+        let guide = topic("pages").unwrap().guide;
+        assert!(guide.contains("`list_pages` lists the pages you pushed"));
+        assert!(guide.contains("`delete_pages` withdraws pages you pushed"));
+        assert!(guide.contains("comes back to you as a message"));
     }
 
     /// The tool's description and its `topic` argument name every topic.

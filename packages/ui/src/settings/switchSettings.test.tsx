@@ -34,6 +34,7 @@ const switches: { key: string; label: string; help?: string; onText: string; off
   { key: "auto_delete_unresumable_archives", label: "Automatically delete archived sessions whose conversation is gone", onText: "is deleted automatically" },
   { key: "auto_approve_resume_requests", label: "Automatically approve resume requests", onText: "without asking you first" },
   { key: "auto_approve_branch_claims", label: "Automatically approve branch claims", onText: "without asking you first" },
+  { key: "auto_approve_extension_changes", label: "Automatically approve skill and plugin changes", onText: "without asking you first" },
   { key: "auto_approve_account_switches", label: "Automatically approve account switches", onText: "without asking you first" },
   { key: "auto_approve_handoffs", label: "Automatically approve handoffs", onText: "without asking you first" },
   { key: "auto_approve_scheduled_task_changes", label: "Automatically approve scheduled task changes", onText: "without asking you first" },

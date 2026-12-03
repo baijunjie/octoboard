@@ -306,7 +306,7 @@ pub(super) async fn delete_console(state: &Arc<AppState>, id: String) -> Result<
         .collect();
     // Its sessions cascade the same way, and their saved output is Octoboard's own.
     let session_ids = session_ids_where(state, |session| session.console_id == id)?;
-    state.store.delete_console(&id)?;
+    let ruled_packages = state.store.delete_console(&id)?;
     let project_ids: Vec<&str> = projects.iter().map(|project| project.id.as_str()).collect();
     state.forget_deleted_projects(&project_ids);
     state.forget_cascaded_sessions(&session_ids);
@@ -331,6 +331,9 @@ pub(super) async fn delete_console(state: &Arc<AppState>, id: String) -> Result<
         }
     }
     state.broadcast(Event::ConsoleDeleted { console: id });
+    // The rules naming the console went with it: an open rules dialog hears of each package's
+    // rules as they now stand, at their new revision.
+    super::extension_rules::announce(state, &ruled_packages);
     // Its projects went with it, so their places' memory may now be left behind.
     if !projects.is_empty() {
         super::memory::announce_orphaned(state);

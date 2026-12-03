@@ -9,7 +9,8 @@
 //! and trust carrying included.
 //!
 //! Three things are injected into every agent: the status hooks, the Octoboard MCP server, and a
-//! role description, plus a status line for a provider that declares one
+//! role description, plus the library's skills and plugins the session's rules select, and a status
+//! line for a provider that declares one
 //! (`Capabilities::status_line`; "What is injected on every launch" in
 //! `docs/product/launching-agents.md`). The mechanism for each differs per agent and is the
 //! adapter's own business; the conditions the shared ones meet are below.
@@ -45,6 +46,7 @@ pub mod claude;
 pub mod codex;
 mod compatibility_offer;
 pub mod copilot;
+mod extension_dirs;
 pub(crate) mod files;
 pub mod grok;
 pub(crate) mod helper;
@@ -52,6 +54,7 @@ mod hooks;
 pub mod opencode;
 mod patch;
 pub mod pi;
+mod plugin_servers;
 pub mod qwen;
 mod skills;
 #[cfg(test)]
@@ -63,6 +66,7 @@ pub(crate) use account_cli::snapshot_home;
 pub use account_cli::{
     account_command_of, account_dir, default_account_dir, resolve_account_binary, Unstartable,
 };
+pub(crate) use extension_dirs::trim_plugins;
 pub use helper::helper_command;
 pub use hooks::{
     add_guard_group, guard_command, hook_command, hook_script_path, hook_url, write_guard_script,
@@ -211,6 +215,17 @@ pub struct LaunchSpec<'a> {
     /// (`protocol::Session::record_roots`), in the order first seen: where a provider whose
     /// records move with the environment finds the conversation a resume names.
     pub record_roots: &'a [PathBuf],
+    /// What the extension library gives this launch, as the session's assignment rules resolve
+    /// it, less what the provider does not take natively (`Capabilities::extensions`): the
+    /// skill directories it hands its agent itself, the plugin directories its agent loads whole,
+    /// and the MCP servers the plugins declare, in the common MCP format
+    /// (`crate::extensions::launch`), which the provider merges into the MCP configuration it
+    /// injects beside Octoboard's own server, a server of Octoboard's name never among them. Set by
+    /// generic code (`LaunchExtensions::for_provider`).
+    pub extensions: &'a crate::extensions::launch::LaunchExtensions,
+    /// The skills given through the skill index, for a provider that takes skills through the
+    /// fallback: the role description lists them ([`LaunchSpec::role_options`]).
+    pub skill_index: &'a [crate::extensions::launch::LaunchSkill],
 }
 
 /// Whether a launch for a provider described by `descriptor` turns the agent's own memory across
@@ -251,6 +266,7 @@ impl LaunchSpec<'_> {
             user_language: self.user_language,
             memory: self.memory,
             memory_enabled: self.memory_enabled,
+            skills: self.skill_index,
         }
     }
 }
@@ -1407,6 +1423,8 @@ pub mod tests {
         pub agent_version: Option<super::AgentVersion>,
         pub self_exe: String,
         pub mcp_token: String,
+        pub extensions: crate::extensions::launch::LaunchExtensions,
+        pub skill_index: Vec<crate::extensions::launch::LaunchSkill>,
     }
 
     impl SpecFixture {
@@ -1445,6 +1463,8 @@ pub mod tests {
                 memory: &[],
                 memory_enabled: false,
                 record_roots: &[],
+                extensions: &self.extensions,
+                skill_index: &self.skill_index,
             }
         }
     }
@@ -1507,6 +1527,8 @@ pub mod tests {
             agent_version: None,
             self_exe: "/opt/octoboard/octoboardd".to_string(),
             mcp_token: "token-1".to_string(),
+            extensions: Default::default(),
+            skill_index: Vec::new(),
         }
     }
 
@@ -1990,7 +2012,7 @@ pub mod tests {
 
     /// A launch fixture for `agent`'s plan whose home, and the default account's directory its
     /// layout exports, are scratch directories, so that no plan reads the user's own.
-    fn fixture_with_home(agent: crate::protocol::AgentId) -> SpecFixture {
+    pub(crate) fn fixture_with_home(agent: crate::protocol::AgentId) -> SpecFixture {
         let mut fixture = spec_fixture();
         fixture.agent_version = super::provider(agent).launch_fixture_version();
         let home = fixture.scratch.join("home");
@@ -2012,6 +2034,146 @@ pub mod tests {
         fixture
     }
 
+    /// Whether `needle` is anywhere a plan puts what it gives the agent: its arguments, its
+    /// environment, or a file it wrote under the fixture's scratch directory (where its home is).
+    fn plan_gives(plan: &super::LaunchPlan, scratch: &Path, needle: &str) -> bool {
+        fn in_files(dir: &Path, needle: &str) -> bool {
+            let Ok(entries) = std::fs::read_dir(dir) else {
+                return false;
+            };
+            entries.filter_map(Result::ok).any(|entry| {
+                let path = entry.path();
+                match std::fs::symlink_metadata(&path) {
+                    Ok(meta) if meta.is_dir() => in_files(&path, needle),
+                    Ok(meta) if meta.is_file() => std::fs::read(&path)
+                        .is_ok_and(|bytes| String::from_utf8_lossy(&bytes).contains(needle)),
+                    _ => false,
+                }
+            })
+        }
+        plan.args.iter().any(|arg| arg.contains(needle))
+            || plan.env.iter().any(|(_, value)| value.contains(needle))
+            || in_files(scratch, needle)
+    }
+
+    /// Whether a link under `dir` leads to `target`.
+    fn links_to(dir: &Path, target: &Path) -> bool {
+        let Ok(entries) = std::fs::read_dir(dir) else {
+            return false;
+        };
+        entries.filter_map(Result::ok).any(|entry| {
+            let path = entry.path();
+            match std::fs::symlink_metadata(&path) {
+                Ok(meta) if meta.file_type().is_symlink() => {
+                    crate::hostfs::is_same_path(&path, target)
+                }
+                Ok(meta) if meta.is_dir() => links_to(&path, target),
+                _ => false,
+            }
+        })
+    }
+
+    /// Every registered provider takes skills, plugins and plugin MCP servers as its descriptor
+    /// declares, given what generic code hands it (`LaunchExtensions::for_provider`): a session of
+    /// a provider that takes skills through the fallback has the skill index in its role
+    /// description, a console session as well as a project session, and one that takes them
+    /// natively is given the skill's directory instead; one that loads plugins whole is given the
+    /// plugin, and otherwise the plugin's MCP servers are in the MCP configuration its launch
+    /// injects.
+    #[test]
+    fn every_providers_launch_gives_the_skills_plugins_and_servers_it_declares() {
+        use crate::providers::ExtensionDelivery;
+        let library = crate::test_support::ScratchDir::new("adapter-extensions-every-provider");
+        let skill_dir = library.join("probe-skill");
+        std::fs::create_dir_all(&skill_dir).unwrap();
+        std::fs::write(
+            skill_dir.join("SKILL.md"),
+            "---\nname: probe-skill\ndescription: Probes the launch.\n---\n",
+        )
+        .unwrap();
+        let plugin_dir = library.join("probe-plugin");
+        std::fs::create_dir_all(plugin_dir.join(".claude-plugin")).unwrap();
+        std::fs::write(
+            plugin_dir.join(".claude-plugin/plugin.json"),
+            r#"{"name": "probe-plugin"}"#,
+        )
+        .unwrap();
+        let skill_file = skill_dir.join("SKILL.md");
+        let gathered = crate::extensions::launch::LaunchExtensions {
+            skills: vec![crate::extensions::launch::LaunchSkill {
+                name: "probe-skill".to_string(),
+                description: Some("Probes the launch.".to_string()),
+                dir: skill_dir.clone(),
+            }],
+            plugins: vec![crate::extensions::launch::LaunchPlugin {
+                name: "probe-plugin".to_string(),
+                plugin_name: "probe-plugin".to_string(),
+                dir: plugin_dir.clone(),
+                omitted_skills: Vec::new(),
+            }],
+            mcp_servers: std::collections::BTreeMap::from([(
+                "plugin-probe".to_string(),
+                serde_json::json!({"type": "stdio", "command": "probe-server-command", "args": ["--probe"]}),
+            )]),
+        };
+        let mut checked = 0;
+        for (agent, provider) in super::PROVIDERS.iter() {
+            let support = agent.descriptor().capabilities.extensions;
+            let (extensions, index) = gathered.clone().for_provider(support);
+            for kind in [
+                crate::protocol::SessionKind::Project,
+                crate::protocol::SessionKind::Console,
+            ] {
+                let mut fixture = fixture_with_home(*agent);
+                fixture.kind = kind;
+                fixture.skill_index = index.clone();
+                fixture.extensions = extensions.clone();
+                let plan = provider
+                    .plan(&fixture.spec())
+                    .unwrap_or_else(|err| panic!("{agent:?}: {err:#}"));
+                let indexed =
+                    plan_gives(&plan, &fixture.scratch, &skill_file.display().to_string());
+                match support.skills {
+                    ExtensionDelivery::Fallback => {
+                        assert!(indexed, "{agent:?} {kind:?}: the skill index");
+                    }
+                    // A provider taking skills natively may still index them itself for an
+                    // agent version that has no way in (OpenCode 2).
+                    ExtensionDelivery::Native => assert!(
+                        indexed
+                            || plan_gives(
+                                &plan,
+                                &fixture.scratch,
+                                &skill_dir.display().to_string()
+                            )
+                            || links_to(&fixture.scratch, &skill_dir),
+                        "{agent:?} {kind:?}: the skill's directory"
+                    ),
+                    ExtensionDelivery::Unsupported => {
+                        assert!(!indexed, "{agent:?} {kind:?}: no skill index");
+                    }
+                }
+                let plugin_given = plan_gives(&plan, &fixture.scratch, "probe-plugin")
+                    || links_to(&fixture.scratch, &plugin_dir);
+                assert_eq!(
+                    plugin_given,
+                    support.plugins == ExtensionDelivery::Native,
+                    "{agent:?} {kind:?}: the plugin"
+                );
+                let server_given = plan_gives(&plan, &fixture.scratch, "probe-server-command")
+                    && plan_gives(&plan, &fixture.scratch, "plugin-probe");
+                assert_eq!(
+                    server_given,
+                    support.plugin_mcp_servers != ExtensionDelivery::Unsupported
+                        && support.plugins != ExtensionDelivery::Native,
+                    "{agent:?} {kind:?}: the plugin's MCP server beside the plugin"
+                );
+                checked += usize::from(indexed || plugin_given);
+            }
+        }
+        assert!(checked > 0, "no provider was shown to take any");
+    }
+
     /// The plan `agent`'s provider makes of a new session given `task`, with a role text as long
     /// as a launch makes it: every owner tried, under the development rule, with the sections on
     /// asking and on the user's language, and the memory index filled to its limit; the plan whose
@@ -2029,6 +2191,14 @@ pub mod tests {
                 updated_at: 0,
                 updated_by: crate::protocol::MemoryWriter::User,
                 version: 1,
+            })
+            .collect();
+        // The skill index filled past its limit too.
+        let skills: Vec<crate::extensions::launch::LaunchSkill> = (0..200)
+            .map(|at| crate::extensions::launch::LaunchSkill {
+                name: format!("skill-{at:04}"),
+                description: Some("s".repeat(400)),
+                dir: PathBuf::from(format!("/library/skill-{at:04}")),
             })
             .collect();
         let owners = [
@@ -2050,6 +2220,7 @@ pub mod tests {
                 spec.task = Some(task);
                 spec.memory = &memory;
                 spec.memory_enabled = true;
+                spec.skill_index = &skills;
                 super::provider(agent)
                     .plan(&spec)
                     .unwrap_or_else(|err| panic!("{agent:?}: {err:#}"))

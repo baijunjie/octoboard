@@ -303,7 +303,9 @@ terminals of projects no longer on record.
 
 When it goes through, deleting a console also deletes every project association under it, every session record belonging
 to it, archived sessions included, with the last output Octoboard kept for each, every page its sessions pushed to
-the report panel, and its scheduled tasks with their runs (see `docs/product/scheduled-tasks.md`), ends every shell
+the report panel, its scheduled tasks with their runs (see `docs/product/scheduled-tasks.md`), and every rule of a
+skill or plugin that names the console, which may leave a package with no rule, reaching no session (see "Assignment
+rules" in `docs/product/skills-and-plugins.md`), ends every shell
 terminal of its projects (see "Closing a shell terminal" in
 `docs/product/shell-terminals.md`), stops each project's processes (see "Removing a project" in
 `docs/product/background-processes.md`), and removes the console's own working directory under `~/.octoboard`. It

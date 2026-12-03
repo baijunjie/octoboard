@@ -486,3 +486,16 @@ pub(super) const RUN_SCHEDULED_TASK: ToolDef = ToolDef {
     ),
     schema: || object_schema(json!({ "task": task_schema() }), &["task"]),
 };
+
+/// The guide to the tools above ([`crate::session_tools::tool_guides`]), which the role
+/// descriptions and the console instructions name in their place.
+pub(super) const SCHEDULED_TASKS_GUIDE: ToolDef = ToolDef {
+    name: "scheduled_tasks_guide",
+    description: "Read before you list, create, change, turn on or off, run or delete scheduled \
+                  tasks (sessions started on a schedule): it says which tasks you reach, that \
+                  they are the user's and change only when asked, how the changes wait for the \
+                  user's approval and whose the sessions a task starts are, and lists the \
+                  scheduled task tools, each with when to use it. Returns `{guide, tools}`, each \
+                  tool `{tool, when}`.",
+    schema: || object_schema(json!({}), &[]),
+};

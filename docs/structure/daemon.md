@@ -297,7 +297,9 @@ which the Linux release archive ships and the website's `install.sh` installs wi
   `QueuedMessageState`, `QueuedMessageFailure`, `SessionMessageQueue`) and of a message's content, its ordered
   `MessageSegment`s (text, mention, image, file), with the helpers every reader of segments uses (`normalised_segments`,
   `segments_text`, `segments_images`, `segments_files`, `segments_with_paths`, `quoted_path`); the rules are "The composer queue" in
-  `apps/daemon/PROTOCOL.md`.
+  `apps/daemon/PROTOCOL.md`. `extensions.rs` the wire types of the extension library (a package with its stored versions,
+  the marketplaces, a marketplace's plugins, a file tree and a file, the update check; the `extension_list` broadcast)
+  and `extension_rules.rs` those of a package's assignment rules (`ExtensionRule`, the `extension_rules` broadcast).
 - `src/cli/` — the command line and the modes above; `hook.rs` is the `hook` mode, `channel.rs` the `channel` mode
   (the helper a provider's extension starts from the session's channel script: it long-polls `POST /channel/<session>`,
   prints one JSON line per message and posts the outcome lines it reads), `background.rs` the user's `start`,
@@ -368,7 +370,15 @@ which the Linux release archive ships and the website's `install.sh` installs wi
   for `POST /restart-check`), `archive_cleanup.rs` (a daemon task) and `resume_on_start.rs` (a
   daemon task: at start, resumes the interrupted sessions when the `resume_sessions_on_start` setting is on, through the
   same path as resuming an interrupted session; the store lists them, `Store::list_interrupted_sessions`, and the
-  adopted ones are not among them, as they never stopped), `scheduled_tasks.rs` with `scheduled_tasks/` (the
+  adopted ones are not among them, as they never stopped), `extensions.rs` with `extensions/` (the requests on the extension
+  library: import, list, read a package's files, turn a package or one skill of a plugin on or off, delete; `marketplaces.rs`
+  the plugin marketplaces and what is installed from them: add, refresh and remove a marketplace, list its plugins, install
+  one, check for and install updates, and the removal of a version no unarchived session was launched with, with every fetch
+  on a thread of its own that a stop does not wait for; `spawn_automatic_updates` is the daemon task `main.rs` starts for
+  the packages set to update by themselves; `built_in.rs` installs the built-in packages at start;
+  `resolve_for_launch` is what a launch asks, and records the versions the session was given, before the agent starts),
+  `extension_rules.rs` (a package's assignment rules: read and replace, with a revision that refuses a stale replacement),
+  `scheduled_tasks.rs` with `scheduled_tasks/` (the
   requests of the scheduled tasks, whose launch settings are checked through `open.rs`'s `check_saved_open`, a task
   being refused for what would refuse the session it opens, and the check-only `check_new_scheduled_task`,
   `check_scheduled_task_changes` and `check_run_scheduled_task`, which the MCP tools call to refuse before asking the
@@ -390,10 +400,11 @@ which the Linux release archive ships and the website's `install.sh` installs wi
   record's `owner-key` and `browser-port=` tokens again and broadcasts `remote_access_updated`, all under one `changing`
   lock that a rotation of the owner key, `rotate_key`, takes too; `ways.rs`: the `Way` and its listeners, and how the owner socket, the owner pipe and the browser port are opened and the failure each says; its tests sit in topic files beside them, with `test_support.rs` holding what they share).
 - `src/session_request/` — a session asking the user to approve something (`request_session`, `request_resume_session`,
-  account switch, handoff, a change to a scheduled task, a claim on branches no session is responsible for): `mod.rs` the wait, `registry.rs` the requests the daemon
+  account switch, handoff, a change to a scheduled task, a change to the extension library, a claim on branches no session is responsible for): `mod.rs` the wait, `registry.rs` the requests the daemon
   holds, `request.rs` what a request is, `change.rs` the account switch and handoff variant, which also holds the
   once-only `Perform` an approval runs and `run_replacing`, the unasked run the three kinds of change share,
-  `scheduled_task.rs` the scheduled task variant (`ask_to_change_task`, with nothing for the user to edit),
+  `scheduled_task.rs` the scheduled task variant (`ask_to_change_task`, with nothing for the user to edit), `extension.rs` the
+  extension library variant (the write tools' operation run once on an approval, unless `auto_approve_extension_changes` is on),
   `carry_out.rs` what an approval does (for a claim, the write `branch_origin::claim` makes), `outcome.rs` the wording of the outcome.
 - `src/messaging/` — every message Octoboard writes into sessions: `delivery.rs` (gates, queueing, what became of each
   message), `outbox/` (`mod.rs` the per-session ordered queue, which also keeps how a message of images or a slash command is to be written (`session::term::Shape`) and drops such a message at a handover instead of carrying it as text, sealed at a planned stop's handover, which also keeps the tickets a refusal failed, and whose holds include the one a restart puts on the queue so it is carried into the relaunched process; a daemon's tickets start from the clock, `Outbox::seeded_from_clock`, because an agent's own queue keeps a message's id across runs; it keeps the session that sent each message a session sent, by ticket, past the write and through a write again (`note_sender`, `sender_of`, bounded); it marks the tickets of messages handed over from a session's composer queue (`push_composer`, `mark_composer`), tells the composer queue what a drain made of each (`ComposerLeft`) and never carries one elsewhere as text, since the queue still holds it; `redelivery.rs` the latest sixteen messages written into each session's terminal and writing one again once the agent gave it back at a cancel and it was cleared from the input box unsent, at once (`redeliver`) or held until another message is taken for the session (`redeliver_held`), or once the agent dropped it at a cancel (`redeliver_dropped`, which the agent reporting its text sent takes off the queue again while it is held, `withdraw_dropped`), and the messages a session's own server or channel took, one of which is queued again, held, when that server or channel says the agent gave it back (`note_taken_by_transport`, `redeliver_returned`), `MAX_REDELIVERIES` times at most, a give-back that comes while the drain is still writing the message being kept until the write is over (`begin_write`, `Returned::Writing`, `PromptSignal::given_back_while_written`); `tests.rs`, with the test-only `Outbox::queue_held` and `Outbox::drains_started` that other modules' tests use), `cleared_messages.rs` (`AppState::write_dropped_messages_again`, called where a hook, the status reports or the cancel a provider declares its reports carry beside its hooks say a turn was cancelled, for a provider whose cancel drops the messages it held, `ScreenReader::cancel_drops_held_messages`; `AppState::redeliver_cleared_message`, which `session/draft_clear.rs` calls to queue such a message again, and `AppState::message_returned`, which a session's own server or channel calls through `session::term::MessageTransport::on_returned` for a message it took and the agent gave back, and which sends the `message_given_back_unsent` notice where the message cannot be written again; `AppState::tell_sender`, which tells the session that sent a message that may not have been carried out, through `delivery::write_or_keep` on a thread of its own), `untaken_messages.rs` (`AppState::watch_untaken_messages`, called where a turn closes by its end, and `AppState::tell_untaken_messages`: for an agent that confirms writes by reported prompt, the messages written during the turn and not reported taken by its end and a grace after it, told by `message_not_taken` and to their senders), `write_queue.rs`
@@ -439,7 +450,7 @@ which the Linux release archive ships and the website's `install.sh` installs wi
   schema for the migration tests once there is one), `rows.rs`, one file per table family (`settings.rs` the application
   settings, `memory.rs` the entries of each console's memory and of each place's (a host and a directory), `provider_settings.rs` the user's explicit choices of each provider's settings and the value in effect of
   every one, `held_terminals.rs` which holder runs each session's launch and each shell terminal, and the names users
-  gave shell terminals, `scheduled_tasks.rs` the scheduled tasks and the last runs kept of each, `queued_messages.rs` the session composer's queue of unsent messages, `queued_messages`, each message's content stored as its `segments` alone, written a session's whole queue at a time, or two sessions' together for a transfer (`replace_two_queues_owning`), and each session's default send mode, `sessions.send_mode`), and `failure.rs`, the store's own `Result` and `StoreError`, which codes the SQLite failures to read or
+  gave shell terminals, `scheduled_tasks.rs` the scheduled tasks and the last runs kept of each, `extensions.rs` the extension library's records (packages and their stored versions, marketplaces, and which versions each session's launch was given) and `extension_rules.rs` the assignment rules and their resolution for a launch (`resolve_extensions`), `queued_messages.rs` the session composer's queue of unsent messages, `queued_messages`, each message's content stored as its `segments` alone, written a session's whole queue at a time, or two sessions' together for a transfer (`replace_two_queues_owning`), and each session's default send mode, `sessions.send_mode`), and `failure.rs`, the store's own `Result` and `StoreError`, which codes the SQLite failures to read or
   write Octoboard's database the user can fix (read-only data folder, full disk, a file that cannot be opened or read)
   as `store_write_failed`.
 - `src/state/` — `AppState` (`mod.rs`) with one file per concern of live state (whether the daemon was started for a
@@ -560,6 +571,17 @@ and deadline in `adapter/copilot/models.rs`.
   `compare.rs` and for `commits.rs`. `report_images.rs` uses the session’s registered working directory, reads report
   attachments through `live::read_local_file` and identifies their image type from the bytes.
   `content.rs` encodes a body for the wire; `content_search/` searches the files' contents for `search_project_content` (`mod.rs` the parallel walk with ripgrep's libraries (`ignore`, `globset`, `grep-searcher`, `grep-regex`) and the batches its matches are handed back in, `mask.rs` the file mask, `line.rs` a matching line's clipped text and UTF-16 ranges, `refusal.rs` why a pattern or a mask is refused), streamed through `lane.rs`'s `Lane::submit_stream` (an `ack`, then events carved out of the request's reservation) from `mod.rs`'s `search_content`; `live.rs` reads the live files under a scope: a whole regular file (`read_file`, and `read_resolved` for a path already resolved, which `path_links::read` uses too), a part of one (`read_range`, answering `read_file_range`, which a client copying a file reads it in parts with), and what a content search opens without following a link: a file (`open_searchable`) and the directory it is limited to (`directory_within`).
+- `src/extensions/` — the extension library on disk, the skill and plugin packages Octoboard owns under `~/.octoboard/extensions/`
+  (`paths::extensions_dir`; `AppState::extensions` is its `Library`) and hands to the sessions it launches without copying them
+  into a project or an account's configuration: `mod.rs` the `Library` (one directory per package per version, never edited
+  once stored; staging and set-aside directories cleared at start), `stage.rs` the unpacking of an import from a folder or a zip
+  into a staging directory under the size and path rules, `fetch.rs` the clone of a marketplace or a plugin by the user's `git`,
+  `manifest.rs` what a package says of itself (kind, name, description, version), `marketplace.rs` a marketplace's catalogue and
+  where each plugin is fetched from, `files.rs` the read-only file tree and file reads, `launch.rs` what a launch is given of
+  the library (`LaunchExtensions::gather` reads the resolved packages; `for_provider` keeps what a provider's
+  `Capabilities::extensions` takes and moves the skills it takes by the fallback into the skill index), and `built_in/` the packages shipped with the
+  application (the orchestration plugin), installed at start by `coordinator/extensions/built_in.rs`. Plugin and marketplace
+  formats come from the providers' `ExtensionFormats`, never from a name in this module.
 - `src/hostfs/` — host filesystem work: bounded reads, regular-file reads and appends, device/inode identity, listing,
   whole-file replacement, `json_paths.rs` (rewriting only the string literals of another program's JSON file that hold a moved path, keeping every other byte, and not writing a file with nothing to move), Trash, small entry steps (`modified`, `remove_any`, `is_same_path`), `dir_key`, and the one
   place a path is resolved against the disk (`canonical`, over `platform::names::canonical`) and compared as written
@@ -938,9 +960,9 @@ another process, `/proc/<pid>/exe`, on Linux alone; `image_source`, for the
   in `src/accounts/ops.rs` holds it to the provider handing out a `LoginFlow`, and an empty `quota_windows.kinds`,
   which means no plan quota, to it handing out no quota source), the URL scheme of its desktop application
   `native_app_scheme`, whether it ends its running commands' process groups as it exits
-  `ends_command_groups_on_exit`, the delivery quirks, which prompts it publishes and answers `interactions`, `message_images`, `slash_commands`, `skill_mention` (`SkillMention`: the prefix with which a message names one of the agent's skills, and whether it may do so mid-message, which a client reads to offer the skills `list_session_skills` returns; none for an agent without any)), `quota_windows` (`QuotaWindowNaming`, which windows the provider has and
+  `ends_command_groups_on_exit`, the delivery quirks, which prompts it publishes and answers `interactions`, `message_images`, `slash_commands`, `extensions` (`ExtensionSupport`: per content kind, skills, a plugin's MCP servers and whole plugins, whether the provider takes it natively per launch, through the fallback (for skills, the skill index in the role description) or not at all), `skill_mention` (`SkillMention`: the prefix with which a message names one of the agent's skills, and whether it may do so mid-message, which a client reads to offer the skills `list_session_skills` returns; none for an agent without any)), `quota_windows` (`QuotaWindowNaming`, which windows the provider has and
   what its own interface calls them), `model_display` (`ModelDisplay`, how its model ids are shown), whether other
-  providers can be made compatible with it, its `settings` schema and its error and notice `codes`) and `descriptors()`
+  providers can be made compatible with it, its `settings` schema and its error and notice `codes`, and `extension_formats`: `ExtensionFormats`, the plugin manifest path and the marketplace catalogue path its agent defines, which the extension library reads whichever agent a package or marketplace is given to; `plugin_manifests()` and `marketplace_formats()` list them) and `descriptors()`
   in the registry's order. A `SettingDescriptor` declares one user setting of the provider: a choice (some choices
   needing confirmation; unset follows the account's own configuration) or a switch (on or off by default), whether a
   configuration export carries it (`exported`), whether the agents' `get_settings` shows it (`shown_to_agents`), and
@@ -1129,7 +1151,7 @@ another process, `/proc/<pid>/exe`, on Linux alone; `image_source`, for the
   working directory, shell environment and compatibility sources a listing is made for, which `coordinator/skills.rs`
   builds; `read_front_matter`, the tolerant reading of a skill file's front matter; `children`, a directory's entries
   within a bound; `Budget`, the entries and time one walk may spend; `Listing`, each name once at its first place, sorted;
-  `SKILL_FILE`), `files.rs` the bounded reads
+  `SKILL_FILE`), `extension_dirs.rs` what the providers that take the extension library's skills and plugins natively share (`skill_links`, a directory of links to the skills; `skills_plugin`, those as the `skills/` of a plugin whose manifest lies where the provider's agent reads one; `plugins_with_manifest`; `trim_plugins`, a copy of a plugin with some skills turned off), built afresh in the session's scratch space for every launch and never in the library, `plugin_servers.rs` the settling of the plugins' MCP servers (variable references expanded against the launch's environment) for a provider that writes them into a configuration of its own, `grok/extensions.rs` Grok Build's way in (its per-session home), `files.rs` the bounded reads
   of the files an adapter reads (`read_text_of_owner` reads one by who owns it: inside the project, refusing a link out of it, or as the agent
   reads its own file), with `project_dirs` (the directories whose project configuration is layered) and
   `holds_a_program` (whether a file a package names as its program starts as a Windows program, not as the placeholder
@@ -1146,8 +1168,11 @@ another process, `/proc/<pid>/exe`, on Linux alone; `image_source`, for the
   `catalogue/` the tool catalogue (`mod.rs` which tools a role sees, `tools_offered`, which also withholds the memory
   tools while memory is off, and `qualified_tool_name`, the one place that assembles a tool's name as a provider
   presents it, from the prefix, server, separator and tool; then one file per tool family, `memory.rs` among them with
-  its console and project wording, and `schemas.rs` the shared schema builders), `role.rs` the role description (with a
-  project session's memory section), `console_instructions.rs` the console session's instruction text (written to the
+  its console and project wording, and `schemas.rs` the shared schema builders; `extensions.rs` the extension library's tools), `role.rs` the role description (with a
+  project session's memory section and the skill index), `skill_index.rs` the skill index, the fallback that lists the library's
+  skills for an agent that takes none per launch, `extensions_guide.rs` and `tool_guides.rs` the guides a session reads before
+  it uses a family of tools (the extension library; moving sessions, scheduled tasks and settings), which the console
+  instruction file and the role descriptions name instead of listing the tools, held to the catalogue by tests, `console_instructions.rs` the console session's instruction text (written to the
   console's directory by `coordinator/console_workdir.rs`; with its memory section), `memory_index.rs` the index of a
   memory as a session is given it at launch, which both of those embed, `page_guide.rs` the
   topics of the `page_guide` tool (the component schemas from `protocol/page_content/` and the image file bindings
@@ -1158,7 +1183,7 @@ another process, `/proc/<pid>/exe`, on Linux alone; `image_source`, for the
     `messaging.rs`, `archive.rs`, `bindings.rs`, `handoff.rs`, `transfer/` (branches and process trees), `settings.rs`,
     `claim_branches.rs` (a project session claiming branches no session is responsible for, through `session_request`
     unless `auto_approve_branch_claims` is on), `pages.rs` (report pages, with `pages/images.rs` resolving block-local
-    file bindings into self-contained Markdown before storage), `memory.rs` (the memory tools, over `coordinator::memory`; the memory is resolved from the calling session),
+    file bindings into self-contained Markdown before storage), `memory.rs` (the memory tools, over `coordinator::memory`; the memory is resolved from the calling session), `extensions.rs` (the extension library's tools: reads for every session, writes for console sessions, through `session_request` unless `auto_approve_extension_changes` is on),
     `account_switch.rs`, `session_model.rs`, `history.rs`, `agents.rs`, `models.rs` and `scheduled_tasks.rs` (the seven
     scheduled task tools of a console session and a project coordinator, whose five writes go through
     `session_request` unless `auto_approve_scheduled_task_changes` is on), and the reads
@@ -1215,7 +1240,7 @@ same scan.
 | host | `browser`, `connection_details`, `env_shell`, `git`, `holder`, `host_open`, `hostfs`, `http_client`, `instance_lock`, `key_file`, `log_file`, `owner_key`, `owner_record`, `paths`, `processes` |
 | storage | `git_workflow`, `store` |
 | state | `state` |
-| workspace | `branch_cleanup`, `branch_origin`, `browse`, `host_tools`, `path_links`, `project_git`, `removal_safety`, `revert_gate`, `self_update`, `terminal` |
+| workspace | `branch_cleanup`, `branch_origin`, `browse`, `extensions`, `host_tools`, `path_links`, `project_git`, `removal_safety`, `revert_gate`, `self_update`, `terminal` |
 | agent sessions | `accounts`, `adapter`, `agents`, `cross_project_guard`, `handoff`, `hooks`, `keep_awake`, `messaging`, `records`, `session`, `session_git_hooks`, `session_tools`, `titles` |
 | control | `config_document`, `coordinator`, `mcp`, `session_request` |
 | entry | `cli`, `server` |
@@ -1326,6 +1351,14 @@ them is `docs/README.md`, "Coding conventions".
   operations every caller shares), its rows in `src/store/memory.rs` and its wire types in `src/protocol/memory.rs`; the
   sessions' tools are `src/mcp/tools/memory.rs` over the catalogue's `memory.rs`, and the text a session is told is
   `src/session_tools/console_instructions.rs`, `role.rs` and `memory_index.rs`.
+- A change to the extension library or to what a launch is given of it: the files and records are `src/extensions/` and
+  `src/store/extensions.rs`, the requests `src/coordinator/extensions.rs` (marketplaces in `extensions/marketplaces.rs`) and
+  `extension_rules.rs`, the tools `src/mcp/tools/extensions.rs` over the catalogue's `extensions.rs`, with the guide
+  `src/session_tools/extensions_guide.rs`. How an agent receives the packages is the provider's: its
+  `Capabilities::extensions` and `extension_formats` in `src/providers/<id>.rs`, and its way in in `src/adapter/<id>/`, over the
+  helpers `src/adapter/extension_dirs.rs` and `plugin_servers.rs`; generic code hands every provider the same
+  `LaunchSpec::extensions` and branches on the declared support, never on which agent it is. A new file the library or an
+  adapter writes is listed in `src/registered_writes.json`.
 - A new MCP tool: the catalogue in `src/session_tools/catalogue/`, its dispatch in `src/mcp/dispatch.rs` and the tool in
   a file of `src/mcp/tools/` (the rules: `docs/conventions/protocol-and-contracts.md`, "MCP tools and the MCP
   contract").
@@ -1409,6 +1442,10 @@ helpers' doc comments.
 | Run an agent's CLI as an account for a short query | `src/adapter/account_cli.rs`: `query` (admits the run, held to `Bounds::agent_query`), `admitted_command_in` asks the provider for a background run home inside the admission. `admitted_command_in_home` uses the same command builder for a home the caller already holds, and always admits the account's own directory; `AdmittedCommand::run`, `run_leaving_descendants` for a CLI that hands its work to an application that must outlive it, and `run_query` only where the account's directory is already held (a sign-in); `failure_detail` words a failure |
 | An account's directory | `adapter::account_dir` (the pinned directory, else the agent's default; `src/adapter/account_cli.rs`) |
 | The variable a launch exports to run an agent's CLI on the session's pinned account | `adapter::pinned_config_dir_export` (`src/adapter/mod.rs`, beside `pinned_config_dir`): the name and value for `LaunchPlan::env`, nothing for the default account; refuses a pinned directory that has gone and one the agent's variable cannot name (`Unstartable::DirNotExportable`); not yet called by a provider. For a directory already in hand, `adapter::config_dir_export_of` gives the same name and value and the same refusal (`coordinator/skills.rs` uses it) |
+| Add, update or remove a package or a marketplace of the extension library; read or write its files | `coordinator::extensions` and `extensions::Library` (`src/coordinator/extensions.rs`, `src/extensions/mod.rs`): the one place that stages, installs and removes a package's versions; never write under `paths::extensions_dir()` elsewhere |
+| Fetch a marketplace or plugin from a git repository | `extensions::fetch` (`src/extensions/fetch.rs`), with the user's `git`; never an agent's plugin command |
+| Which skills, plugins and MCP servers a session's launch is given from the library, and in what way | `coordinator::extensions::resolve_for_launch` (rules, versions recorded), `LaunchExtensions::gather` and `for_provider` (`src/extensions/launch.rs`); a provider declares how it takes them in `Capabilities::extensions` and builds them with `src/adapter/extension_dirs.rs` and `plugin_servers.rs` |
+| Whether a file is a plugin's manifest, or a marketplace's catalogue, and where | `providers::plugin_manifests`, `providers::marketplace_formats` and each descriptor's `extension_formats` (`src/providers/mod.rs`) |
 | List the skills an agent offers a session | `AgentProvider::skills` over a `SkillScope` (`src/adapter/skills.rs`), reading shared parts (front matter, `Listing`, `Budget`, `children`) from there and a file's text through `read_text_of_owner` (`src/adapter/files.rs`); `coordinator::skills::list_session_skills` builds the scope and waits for the scan through `blocking_pass::within_deadline` under `AppState::skill_scans`; whether an agent has skills is `Capabilities::skill_mention` |
 | Read JSON a user wrote for an agent (a settings file, an inline configuration value) | `adapter::user_json` (`src/adapter/user_json.rs`): the provider states what its agent's CLI takes in `Takes` and calls `parse` (or `strict_text`, for the text with what is taken off blanked) rather than writing its own comment stripper; Qwen Code's `settings_file.rs`, OpenCode's `opencode/mod.rs`, Antigravity CLI's `antigravity/home.rs` and GitHub Copilot CLI's `copilot/accounts.rs` read through it |
 | A provider's fact (names, install page, binary, instruction file, tool-name prefix and separator, detection markers, declared capabilities) | its descriptor: `AgentId::descriptor` and `providers::descriptors` (`src/providers/mod.rs`) |

@@ -289,6 +289,8 @@ pub(super) fn archive_record(state: &Arc<AppState>, id: &str) -> Result<()> {
             "dropping the messages kept for an archived session failed"
         );
     }
+    // A version of a package this session was the last unarchived one to use can go now.
+    super::extensions::release_after_exit(state);
     Ok(())
 }
 

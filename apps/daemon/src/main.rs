@@ -17,6 +17,7 @@ mod connection_details;
 mod coordinator;
 mod cross_project_guard;
 mod env_shell;
+mod extensions;
 mod git;
 mod git_workflow;
 mod handoff;
@@ -300,13 +301,24 @@ async fn run_daemon(
         paths::handoff_dir(),
         paths::composer_dir(),
         paths::agent_query_homes_dir(),
+        paths::extensions_dir(),
         processes::ledger::ProcessLedger::new(&paths::data_dir()),
     ));
     let _ = state_out.set(state.clone());
+    // Before any import can stage a package: what a crashed daemon left half imported or half
+    // deleted. Off the runtime, as it removes directories, and awaited.
+    let library = state.extensions.clone();
+    if let Err(err) = tokio::task::spawn_blocking(move || library.clear_leftovers()).await {
+        tracing::warn!("clearing the extension library's leftovers did not finish: {err}");
+    }
     // Before anything starts or adopts a terminal, which may be asked its colours at once.
     let display_writer = state.restore_display_fallback();
     if started_as.clean_up_run {
         state.set_clean_up_run();
+    }
+    // The built-in packages at the application's version, before any launch resolves packages.
+    if state.does(StartWork::BuiltInExtensions) {
+        coordinator::extensions::built_in::install_at_start(&state).await;
     }
     // The browser's own socket, where this daemon serves the browser: it runs without the desktop
     // application and embeds the UI, on a host with such sockets. Bound under the instance lock,
@@ -578,6 +590,9 @@ async fn run_daemon(
     }
     if state.does(StartWork::ArchiveCleanup) {
         coordinator::archive_cleanup::spawn(&state);
+    }
+    if state.does(StartWork::ExtensionUpdates) {
+        coordinator::extensions::spawn_automatic_updates(&state);
     }
     // Resuming the interrupted sessions and stopping what the previous run's agents left, unless
     // a holder that could not be linked to may run a session no record places: then both wait

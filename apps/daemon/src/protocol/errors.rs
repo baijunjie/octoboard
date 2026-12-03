@@ -196,6 +196,9 @@ pub enum ProviderOperation {
     McpInventory,
     /// Opening a conversation in the agent's desktop application (`open_session_in_app`).
     NativeApp,
+    /// A plugin marketplace format to read a catalogue in (`add_extension_marketplace`'s
+    /// `format`).
+    MarketplaceFormat,
 }
 
 impl ProviderOperation {
@@ -214,6 +217,7 @@ impl ProviderOperation {
             ProviderOperation::SlashCommands => "slash_commands",
             ProviderOperation::McpInventory => "mcp_inventory",
             ProviderOperation::NativeApp => "native_app",
+            ProviderOperation::MarketplaceFormat => "marketplace_format",
         }
     }
 
@@ -233,6 +237,7 @@ impl ProviderOperation {
             ProviderOperation::SlashCommands => "slash commands sent as commands",
             ProviderOperation::McpInventory => "a list of its MCP servers and connectors",
             ProviderOperation::NativeApp => "a desktop application to open a conversation in",
+            ProviderOperation::MarketplaceFormat => "a plugin marketplace format",
         }
     }
 }

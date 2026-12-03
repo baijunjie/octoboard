@@ -61,15 +61,9 @@ const CONSOLE_SESSION_INSTRUCTIONS_BEFORE_MEMORY_TOOLS: &str = "# Octoboard cons
            the id and name that `console` takes.\n\
          - `list_agent_models` — the models an agent offers and the reasoning efforts of each; \
            check it before naming a `model` or `effort` anywhere.\n\
-         - `add_project` — associate a directory, or clone a repository and associate it.\n\
-         - `update_project` — change a project's name, description, tags, pin, default agent, \
-           accounts, model and effort, or git workflow settings. `get_settings` lists the \
-           accounts to choose from.\n\
-         - `get_console` / `update_console` — read or change this console's own name, default \
-           agents (for console sessions and for project sessions), accounts, or model and \
-           effort (for console sessions and for project sessions). A change to your own model or \
-           effort takes effect when this session is next launched. `get_settings` / \
-           `update_settings` — read or change the application-wide settings.\n";
+         - `settings_guide` — read it before adding a project or changing a project's, this \
+           console's or the application's settings; they are the user's: change one only when \
+           asked.\n";
 
 /// The bullet of the tool list that names the memory tools, between
 /// [`CONSOLE_SESSION_INSTRUCTIONS_BEFORE_MEMORY_TOOLS`] and
@@ -132,46 +126,26 @@ const CONSOLE_SESSION_INSTRUCTIONS_AFTER_MEMORY_TOOLS: &str =
            percentages; check it before choosing an agent or an account or when one may be \
            running out. Readings are taken about every five minutes; `refresh` takes a new \
            one, at most once a minute per account, and only when that matters.\n\
-         - `handoff_session` — move a session of yours to a new session of another agent, for \
-           instance when its account has run out of quota; the new session takes its place.\n\
-         - `transfer_branches` — move the responsibility for git branches from one session of \
-           yours to another, naming both as `from` and `to`; no session is replaced.\n\
-         - `transfer_processes` — move process trees (a dev server, say) from one session of \
-           yours to another, so they are stopped when the receiving session ends.\n\
-         - `switch_session_account` — move a session of yours to another account of its own \
-           agent, keeping its conversation.\n\
-         - `set_session_model` — change the model or reasoning effort of a session of yours, \
-           keeping its conversation and its account.\n\
-         - `transfer_session` — hand a session of yours to another parent session, with a note \
-         on where it stands.\n\
-         - `release_session` — let a session of yours go: it becomes an independent \
-         coordinator, answering directly to the user.\n\
+         - `session_moves_guide` — read it before moving a session of yours or what it holds: \
+           to another agent or account when its quota runs low, to another model or effort, its \
+           branches or running processes to another session, or the session to another parent \
+           or to independence.\n\
          - `request_session` — ask the user to start an independent session: in any project, or \
          a console session.\n\
          - `request_resume_session` — ask the user to resume a conversation by its agent \
          conversation id: the session that holds it comes back, or an independent session is \
          opened on the agent's own record of it.\n\
-         - `list_scheduled_tasks` / `list_scheduled_task_runs` / `create_scheduled_task` / \
-           `update_scheduled_task` / `set_scheduled_task_enabled` / `delete_scheduled_task` / \
-           `run_scheduled_task` — this console's scheduled tasks, the user's: change only \
-           when asked. Writes need their approval unless they chose automatic approval. A task's \
-           sessions are the user's unless `launch.bound_to` names a console session.\n\
+         - `scheduled_tasks_guide` — read it before listing, creating, changing, running or \
+           deleting scheduled tasks (sessions started on a schedule); they are the user's: change \
+           one only when asked.\n\
+         - `extensions_guide` — before managing skills and plugins.\n\
          - `list_sessions` / `inform_session` — the running sessions everywhere (narrow them with \
            `console`, `project`, `owner`, `yours`, `kind` or `branch`; `status` is `live` \
            (the running ones) by default, `interrupted` for the interrupted ones, or `any` for \
            both), and telling one of them something.\n\
          - `show_page` — push a page to the report panel beside you, for anything better \
-           shown than typed: a table, a rich comparison, many items, a form. A page is a tree of \
-           components the app draws itself, not an HTML document; read `page_guide` before your \
-           first one. A submitted form comes back to you as a message. `list_pages` lists the \
-           pages you pushed, and reads one back in full; `delete_pages` withdraws pages you \
-           pushed.\n\
-         \n\
-         ## Settings\n\
-         \n\
-         Projects, this console and the application settings belong to the user. Change one only \
-         when they asked you to, and say what you changed. Accounts and trusted directories are \
-         read-only to you.\n\
+           shown than typed (a table, a comparison, a form); read `page_guide` first; it also \
+           covers `list_pages` and `delete_pages`.\n\
          \n\
          ## Working with sessions\n\
          \n\
@@ -228,52 +202,6 @@ const CONSOLE_SESSION_INSTRUCTIONS_AFTER_MEMORY_TOOLS: &str =
            (`resume_session` is for yours, and needs no approval). What it resumes keeps its \
            owner, or reports to the user, and is not yours to drive. The user approves it first; \
            the call waits for their answer.\n\
-         - `handoff_session` moves a session of yours to a new session of another agent. The \
-           user approves it first and may change the agent, account, model and effort; the call \
-           waits for their answer, unless they have chosen to approve handoffs \
-           without asking. The conversation does not move: the new session reads a package built \
-           from the original's record, and takes over its branches and the sessions it owns. It \
-           is yours like the original was, and the original is archived. Only a session that is \
-           not in the middle of a turn can be handed off; moving to another account of the same \
-           agent is not a handoff.\n\
-         - `transfer_branches` moves the responsibility for git branches from one session of yours \
-           to another, without asking the user — to give a branch a session developed to a \
-           different session, say. A branch's responsible session is the one working on it and the \
-           one whose archiving cleans it up. You are responsible for none yourself, so name both \
-           `from` and `to`. `from` may be archived, to recover the branches it left behind; \
-           `to` may not. Nothing changes in git: the answer lists each branch's worktree and \
-           whether it holds uncommitted changes. A session that is working or waiting for the \
-           user cannot give branches up.\n\
-         - `transfer_processes` moves process trees a session of yours started (a dev server, a \
-           preview, a watcher) to another session of yours, without asking the user, so they keep \
-           running until the receiving session's process ends instead of the giving one's. \
-           `from` and `to` are each you or a session of yours, and each must have a process \
-           running; name the trees by the ids `get_session` lists in `processes`. A session that \
-           is working, starting or waiting for the user cannot give processes up.\n\
-         - `switch_session_account` moves a session of yours to another account of its own agent. \
-           The user approves it first and may change the account, model and effort; the call \
-           waits for their answer, unless they have chosen to approve account \
-           switches without asking. The session keeps its conversation: its process is ended and \
-           relaunched resuming it on the new account, and it is sent no message for it. It \
-           comes back awaiting instructions and a turn in progress is cut off, so send it the \
-           next step with `instruct_session` — unless the result's `note` says it was sent a \
-           prompt to continue, which you must not repeat.\n\
-         - `set_session_model` changes the model or reasoning effort of a session of yours, on \
-           its own agent and account, without asking the user. A running session is restarted to \
-           take them, exactly as for `switch_session_account`: send it the next step with \
-           `instruct_session` unless the result's `note` says it was sent a prompt to continue. \
-           An interrupted \
-           session takes them when it is next resumed. A session waiting for the user is \
-           refused: the restart would end the prompt only they can answer. A usage-limit dialog \
-           alone does not count: the restart ends it and continues the turn it stopped.\n\
-         - `transfer_session` passes a session of yours to another parent session — another \
-         console session of this console, or a project session of that session's project that \
-         can own sessions — without asking the user. A coordinator with child sessions, \
-         archived ones included, can only go to a console session. It is no longer yours \
-         afterwards.\n\
-         - `release_session` makes a child session independent without asking the user: it is \
-         told it has no parent session and becomes an independent coordinator, answering to the \
-         user, and it is no longer yours afterwards.\n\
          - An independent project coordinator can set you as its parent session. Its first \
          report says so; it stays a coordinator, even with no children. Drive it like any child \
          session of yours. A session that comes with sessions of its own keeps them and drives \
@@ -817,12 +745,11 @@ mod tests {
         // Every console tool's name holds an underscore, and so do the few field names and values
         // the file puts in backticks; listing them keeps those from being taken for tools missing
         // from the catalogue.
-        const NON_TOOL_NAMES: [&str; 5] = [
+        const NON_TOOL_NAMES: [&str; 4] = [
             "owner_kind",
             "needs_decision",
             "idle_after_report: true",
             "console_memory",
-            "launch.bound_to",
         ];
         let named: Vec<&str> = text
             .split('`')
@@ -842,12 +769,52 @@ mod tests {
         }
     }
 
-    /// The other direction: a console tool the file never names is one the model is not told it
-    /// has.
+    /// The tool groups the instructions name through a guide rather than tool by tool: the guide
+    /// tool, which the instructions name, and the tools it lists. The guides' own tests hold their
+    /// lists to the catalogue. A group is declared here one by one; no other tool is let off.
+    const GUIDED_GROUPS: &[(&str, &[crate::session_tools::extensions_guide::GuidedTool])] = &[
+        (
+            "extensions_guide",
+            crate::session_tools::extensions_guide::GUIDED_TOOLS,
+        ),
+        (
+            "session_moves_guide",
+            crate::session_tools::tool_guides::SESSION_MOVES_TOOLS,
+        ),
+        (
+            "scheduled_tasks_guide",
+            crate::session_tools::tool_guides::SCHEDULED_TASKS_TOOLS,
+        ),
+        (
+            "settings_guide",
+            crate::session_tools::tool_guides::SETTINGS_TOOLS,
+        ),
+    ];
+
+    fn named_through_a_guide(tool: &str) -> bool {
+        GUIDED_GROUPS
+            .iter()
+            .any(|(_, tools)| tools.iter().any(|guided| guided.name == tool))
+    }
+
+    /// Each guide that names a group of tools for the instructions is itself named in them.
+    #[test]
+    fn every_guide_of_a_tool_group_is_named_in_the_instructions() {
+        let text = console_session_instructions(None, &memory_on());
+        for (guide, _) in GUIDED_GROUPS {
+            assert!(text.contains(&format!("`{guide}`")), "{guide}");
+        }
+    }
+
+    /// The other direction: a console tool the file never names, by itself or through a guide it
+    /// names, is one the model is not told it has.
     #[test]
     fn every_console_tool_is_named_in_the_instructions() {
         let text = console_session_instructions(None, &memory_on());
         for tool in crate::session_tools::catalogue::tools_for(SessionKind::Console, false) {
+            if named_through_a_guide(tool.name) {
+                continue;
+            }
             assert!(
                 text.contains(&format!("`{}`", tool.name)),
                 "`{}` is not named in the console instructions",
@@ -883,6 +850,9 @@ mod tests {
         for tool in
             crate::session_tools::catalogue::tools_offered(SessionKind::Console, false, false)
         {
+            if named_through_a_guide(tool.name) {
+                continue;
+            }
             assert!(text.contains(&format!("`{}`", tool.name)), "{}", tool.name);
         }
         assert!(text.ends_with("Be brief.\n</user_instructions>\n"));

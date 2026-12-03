@@ -195,6 +195,15 @@ it("returns the system directory choice and sends the starting path and localize
   await expect(tauriPlatform().directoryPicker!.pick(options)).resolves.toBeUndefined();
 });
 
+it("returns the zip archive chosen in the system's open dialog, sending its title, filter name and starting path", async () => {
+  invoke.mockResolvedValue("/Users/me/Downloads/skill.zip");
+  const options = { title: "Choose a zip archive", filterName: "Zip archives", initialPath: "~/Downloads" };
+  await expect(tauriPlatform().archivePicker!.pick(options)).resolves.toBe("/Users/me/Downloads/skill.zip");
+  expect(invoke).toHaveBeenCalledWith("pick_zip_archive", options);
+  invoke.mockResolvedValue(null);
+  await expect(tauriPlatform().archivePicker!.pick(options)).resolves.toBeUndefined();
+});
+
 it("changes the settings the shell keeps one at a time, and reveals the window with no argument", async () => {
   invoke.mockResolvedValue(undefined);
   const platform = tauriPlatform();
@@ -488,11 +497,12 @@ describe("the window of a daemon elsewhere", () => {
     window.history.replaceState(null, "", `/?host=${encodeURIComponent(JSON.stringify(MAC_HOST))}&daemon=me%40host&remote=host`);
   }
 
-  it("has no exit flow, directory picker or privacy grants, all of which are this machine's", () => {
+  it("has no exit flow, directory or archive picker or privacy grants, all of which are this machine's", () => {
     openRemote();
     const platform = tauriPlatform();
     expect(platform.exit).toBeUndefined();
     expect(platform.directoryPicker).toBeUndefined();
+    expect(platform.archivePicker).toBeUndefined();
     expect(platform.macosPermissions).toBeUndefined();
     expect(platform.appMenu).toBeDefined();
   });
@@ -502,6 +512,7 @@ describe("the window of a daemon elsewhere", () => {
     const platform = tauriPlatform();
     expect(platform.exit).toBeDefined();
     expect(platform.directoryPicker).toBeDefined();
+    expect(platform.archivePicker).toBeDefined();
     expect(platform.macosPermissions).toBeDefined();
     expect(platform.statusItem?.setVisible).toBeDefined();
   });
@@ -586,6 +597,7 @@ describe("what each kind of window of the application has", () => {
     expect(flyout.trayFlyout).toBeDefined();
     expect(flyout.exit).toBeUndefined();
     expect(flyout.directoryPicker).toBeUndefined();
+    expect(flyout.archivePicker).toBeUndefined();
     expect(flyout.macosPermissions).toBeUndefined();
     expect(flyout.remoteLogin).toBeUndefined();
     openAs("");

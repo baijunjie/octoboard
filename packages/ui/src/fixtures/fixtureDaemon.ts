@@ -4,7 +4,7 @@ import { daemonMessage } from "../errors/daemonMessage";
 import type { Translate } from "../i18n/catalog";
 import { currentLanguage, t } from "../i18n/language";
 import type { Event, ClientRequestBody, Session, StandingNotice } from "../protocol";
-import { createContentSearchListeners, createImportProgressListeners, createMemoryListeners, type Daemon, type MemoryChangeEvent, type WindowNotification } from "../store";
+import { createContentSearchListeners, createExtensionListeners, createImportProgressListeners, createMemoryListeners, type Daemon, type MemoryChangeEvent, type WindowNotification } from "../store";
 import { broadcastNotification, errorNotification } from "../store/notifications";
 import type { Fixture, NotificationFixture } from "./fixture";
 import { terminalFixtureUrl } from "./fakeTerminal";
@@ -17,6 +17,7 @@ import { createConsoleReplies } from "./fixtureConsoles";
 import { createFixtureContext, mergeHandlers, neverReplied } from "./fixtureContext";
 import { createFileReplies, FILE_REQUESTS } from "./fixtureFiles";
 import { createLifecycleReplies } from "./fixtureLifecycle";
+import { createExtensionReplies } from "./fixtureExtensions";
 import { createMemoryReplies } from "./fixtureMemory";
 import { createProcessLedger, createProcessReplies } from "./fixtureProcesses";
 import { createProjectReplies } from "./fixtureProjects";
@@ -108,6 +109,7 @@ export function createFixtureDaemon(scenario: Fixture): FixtureDaemon {
   const importProgress = createImportProgressListeners();
   const contentSearches = createContentSearchListeners();
   const memoryListeners = createMemoryListeners();
+  const extensionListeners = createExtensionListeners();
   const configurationReply = createConfigurationReplies(scenario.configuration, store.getState, fail, () => providerSettingChoices.current, importProgress.deliver, (tag) => store.setState((current) => ({ settings: { ...current.settings, interface_language: tag } })));
   const memory = createMemoryReplies(context, memoryListeners.deliver);
   const guards = createAccountGuards(context);
@@ -126,6 +128,7 @@ export function createFixtureDaemon(scenario: Fixture): FixtureDaemon {
     createLifecycleReplies(context),
     createComposerReplies(context),
     memory.replies,
+    createExtensionReplies(context, extensionListeners.deliver),
     createScheduledTaskReplies(context, sessionReplies.open_session!, scheduledRuns.deliver),
   );
 
@@ -165,6 +168,7 @@ export function createFixtureDaemon(scenario: Fixture): FixtureDaemon {
     onImportProgress: importProgress.subscribe,
     onContentSearch: contentSearches.subscribe,
     onMemoryChange: memoryListeners.subscribe,
+    onExtensionChange: extensionListeners.subscribe,
     onScheduledTaskRun: scheduledRuns.subscribe,
     dismissTrustPrompt: (session) =>
       store.setState((state) => ({ trustPrompts: state.trustPrompts.filter((p) => p.session !== session) })),

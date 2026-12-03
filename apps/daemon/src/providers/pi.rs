@@ -83,6 +83,7 @@ pub(super) const DESCRIPTOR: ProviderDescriptor = ProviderDescriptor {
         // A slash command pasted into the box runs on Enter, and draws no completion (1.5.2).
         slash_commands: true,
         skill_mention: None,
+        extensions: super::ExtensionSupport::NATIVE_SKILLS,
         delivery: DeliveryQuirks {
             confirms_by_reported_prompt: false,
             holds_report_for_completion_notice: false,
@@ -102,6 +103,7 @@ pub(super) const DESCRIPTOR: ProviderDescriptor = ProviderDescriptor {
     native_memory: NativeMemory::Absent,
     settings: &[],
     codes: &[],
+    extension_formats: super::ExtensionFormats::NONE,
 };
 
 #[cfg(test)]
@@ -189,6 +191,7 @@ mod tests {
                 message_images: true,
                 slash_commands: true,
                 skill_mention: None,
+                extensions: super::super::ExtensionSupport::NATIVE_SKILLS,
                 delivery: DeliveryQuirks {
                     confirms_by_reported_prompt: false,
                     holds_report_for_completion_notice: false,

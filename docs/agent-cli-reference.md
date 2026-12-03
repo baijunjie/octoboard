@@ -6037,6 +6037,139 @@ agent is given the images first, then the text.
   handed the message's text and its images apart (see "Prompts, the cross-project guard, images and slash commands"),
   and Qwen Code and Antigravity CLI list pasted images in an attachments row above the box rather than in its text.
 
+## Plugin marketplaces
+
+What Octoboard's extension library reads of a marketplace (`apps/daemon/src/extensions/marketplace.rs`). Octoboard
+fetches and installs from a marketplace itself; it never runs `claude plugin` or `codex plugin`, which install into one
+account's configuration directory.
+
+**Codex** (measured on 2026-12-03 on **Codex 0.167.1**, in a scratch `CODEX_HOME` with `codex plugin marketplace add
+<folder>`, `codex plugin list` and `codex plugin add <plugin>@<marketplace>`, and from the catalogues Codex keeps under
+`~/.codex/.tmp/`):
+
+- A marketplace's catalogue is `.agents/plugins/marketplace.json` at its top. The executable also looks for
+  `.agents/plugins/api_marketplace.json`, `.claude-plugin/marketplace.json` and `.cursor-plugin/marketplace.json`
+  (strings of `core-plugins/src/marketplace.rs`), so Codex reads a Claude Code marketplace too. A plugin's manifest is
+  `.codex-plugin/plugin.json`, else `.claude-plugin/plugin.json` or `.cursor-plugin/plugin.json`.
+- The catalogue is `{"name", "interface": {"displayName"}, "plugins": [...]}`; each entry has `name`, `source`, and
+  optionally `policy` (`{"installation": "AVAILABLE", "authentication": "ON_INSTALL"}`) and `category`. No entry seen
+  carried `description` or `version`: those come from the plugin's own `plugin.json` (`name`, `version`,
+  `description`, an `interface` object with display fields, `skills`, and `mcpServers` or a `.mcp.json`).
+- `source` is either a string, a path written `./…` relative to the marketplace's top, or an object tagged by its
+  `source` field (`RawMarketplaceManifestPluginSourceObject`): `local` with `path` (`./…`), `url` with a git `url` and
+  optional `ref` and `sha`, `git-subdir` with a git `url`, the `path` of the plugin inside it and optional `ref`, and
+  `npm`. The OpenAI curated catalogue held 62 `local`, 2 `url` and 1 `git-subdir` entries.
+- An entry whose local path does not start with `./` (`"path": "plugins/gamma"`) is skipped without an error: `codex
+  plugin list` leaves it out. `url` and `git-subdir` entries are listed with their URL, `ref` and `path` as given.
+- `codex plugin marketplace add <folder>` records `[marketplaces.<name>] source_type = "local", source = "<folder>"`
+  in `config.toml` and reads the folder in place. A git marketplace is recorded as `source_type = "git"` and
+  materialised under `~/.codex/.tmp/marketplaces/<name>/`, with a `.codex-marketplace-install.json` naming
+  `source_type`, `source`, `ref_name`, `sparse_paths` and the `revision` (commit) checked out; `codex plugin marketplace
+  upgrade` refreshes it.
+- `codex plugin add` copies a plugin to `plugins/cache/<marketplace>/<plugin>/<version>/` of the Codex home, the
+  version being its `plugin.json`'s `version`; versions sit side by side per marketplace, so two marketplaces may each
+  offer a plugin of one name. The listing shows no version before a plugin is installed.
+
+**Claude Code** (not probed in this round; from the catalogue's published schema,
+`https://anthropic.com/claude-code/marketplace.schema.json`, and catalogues on disk): the catalogue is
+`.claude-plugin/marketplace.json`, `{"name", "owner", "metadata"?, "plugins": [...]}`; each entry has `name`,
+`source` and optionally `description`, `version`, `author`, `category` and `strict`. `source` is a string path
+(`./…`, or a bare name below `metadata.pluginRoot`), or an object tagged by `source`: `github` with `repo`
+(`owner/repo`) and `url` with a git `url`, each with an optional `ref` and `sha`; `npm` and `pip` exist too.
+Octoboard also accepts Codex's `git-subdir` object in this format; whether Claude Code does was not checked. A plugin's manifest is `.claude-plugin/plugin.json`. Octoboard installs the path, `github`, `url` and `git-subdir`
+sources, and lists the others as not installable. An entry with `"strict": false` whose plugin has no `plugin.json` of
+its own is refused by Octoboard's install as no package.
+
+## Skills and plugins per launch
+
+How each agent takes the extension library's skills and plugins for one launch without an install step or a change to
+the user's configuration, measured on 2026-12-03 in scratch directories (a scratch `HOME`, `COPILOT_HOME`,
+`CODEX_HOME`, `GROK_HOME`, Antigravity directory or XDG directories, as "Isolating agent CLI probes" in
+`docs/memory/` sets out), with a probe library of two plugins of Claude Code's format (a skill, a command, an agent,
+a `SessionStart` hook in `hooks/hooks.json` and a stdio MCP server in `.mcp.json` each, every hook and server writing
+a marker file), a plugin with only Codex's manifest (`.codex-plugin/plugin.json`) in a directory named after its
+version, and a standalone skill. Each agent's providers declare what follows as `Capabilities::extensions`;
+`apps/daemon/src/adapter/extension_dirs.rs` builds the directories several of them share.
+
+| Agent (version) | Skills | Whole plugins | Octoboard delivers |
+|---|---|---|---|
+| Claude Code (2.1.335) | Through a plugin | `--plugin-dir`, repeatable | Skills as one plugin, each plugin whole |
+| Copilot CLI (1.0.114) | Through a plugin | `--plugin-dir`, repeatable | Skills as one plugin, each plugin whole |
+| Grok Build (1.0.97) | `[skills] paths` | A link in the session home's `plugins/` | Both, through the per-session `GROK_HOME` |
+| Qwen Code (0.28.3) | `skills.directories` | No | Skills; plugin servers in the MCP configuration |
+| Pi (1.5.2) | `--skill`, repeatable | No | Skills; plugin servers in the MCP configuration |
+| OpenCode (1.19.6) | `skills.paths`, added by Octoboard's plugin | No | Skills; on OpenCode 2 the skill index |
+| Antigravity CLI (1.5.14) | `config/skills` of the launch directory | Its own format only | Skills; plugin servers in the MCP configuration |
+| Codex (0.167.1) | No per-launch way | No | The skill index; plugin servers in the MCP configuration |
+
+**Claude Code** (`claude -p --output-format stream-json --verbose` under a scratch `HOME` whose `Library/Keychains`
+links the real one; the `system`/`init` event lists what loaded). `--plugin-dir` given twice loaded both plugins: their
+skills and commands (as `<plugin>:<name>`), agents (`<plugin>:<agent>`), and MCP servers, registered as
+`plugin:<plugin>:<server>`; both `SessionStart` hooks ran and both servers started. Since the name differs from the
+server's own, the same server also given in `--mcp-config` would run twice, so a launch that loads plugins whole gives
+their servers only through the plugin. A plugin with no `.claude-plugin/plugin.json` (Codex's manifest only) loaded
+too, its skills and server, but named after its directory (`v-0.0.3:octo-delta`); a directory of links to its entries
+with a `.claude-plugin/plugin.json` naming it loaded under that name. A manifest-less directory whose `skills/` holds
+links to skill directories loads them, so the library's skills go as one plugin, `octoboard-skills`.
+
+**GitHub Copilot CLI** (`copilot --plugin-dir … plugin list`, `skill list`, and `-p --output-format json` with a
+scratch `COPILOT_HOME`; the account's login is in the keychain). `--plugin-dir` given twice loaded both plugins; the
+model called both skills through its `skill` tool and answered with their words. Commands are listed as skills. Both
+Claude-format `hooks/hooks.json` `SessionStart` hooks ran, and both servers started, under their own names
+(`configSource: plugin`), so the same server in `--additional-mcp-config` would be a second one of one name. A
+directory with no manifest, or with Codex's alone, is not loaded at all (`plugin list` does not show it); one with a
+root `plugin.json` or a `.claude-plugin/plugin.json` naming it is, and its linked skill directories load. Agents were
+not checked.
+
+**Grok Build** (`grok inspect --json` in a scratch `GROK_HOME` with `GROK_CODE_XAI_API_KEY` set to a fake key, so no
+account is reached). `[skills] paths` loads `<path>/<name>/SKILL.md` through links (`source.type: configToml`). A
+plugin in `[plugins] paths` is listed `enabled` but `trusted: false`, and an untrusted plugin loads nothing;
+`--plugin-dir` is a flag of `grok agent … stdio` only, not of the TUI (`~/.grok/docs/user-guide/09-plugins.md`). A
+link in `$GROK_HOME/plugins/` to the plugin is trusted (`scope: user`), and once named in `[plugins] enabled` the
+plugin loads whole: its skill, its command (as a skill), its agent (`<plugin>:<agent>`), its hooks and its MCP server.
+Grok names a plugin after its manifest, else after its directory (the link's name): a link named otherwise than the
+manifest's name was enabled only by the manifest's name, and the Codex-format plugin by the link's. The session's
+home therefore gets a `plugins/` of its own, a link to each of the user's entries and to each library plugin under the
+name its manifest states (else its package's), and those names are added to `[plugins] enabled` of the session's
+`config.toml` copy and left out of what the copy writes back.
+
+**Qwen Code** (`qwen -p --output-format stream-json` with a fake OpenAI key and an unreachable base URL, so the turn
+fails after the `init` event, under a scratch `HOME`). The settings key `skills.directories` (its schema: "Additional
+directories to scan for skills … scanned one level deep", merged as a union across layers) in the file
+`QWEN_CODE_SYSTEM_SETTINGS_PATH` names loaded the skills of a directory of links (they appear in `slash_commands`), and
+the user layer's own directories still loaded beside it. Skills from these directories load at the user level, so a
+`skills.disabledLevels` holding `user` turns them off. Qwen Code's own extensions (`qwen extensions`) install into the
+user's home and are no per-launch way in.
+
+**Pi** (`pi --mode rpc --offline --no-session` and its `get_commands` request, under a scratch `HOME`). `--skill
+<skill directory>`, repeated, adds each skill (`skill:<name>`, `scope: temporary`) beside the skills Pi discovers in
+the home; a skill given twice is loaded once. Pi's extensions are its own JavaScript modules, not plugins of the
+library's formats.
+
+**OpenCode** (`opencode debug skill` and `debug config` with scratch XDG directories). The configuration key
+`skills.paths` takes skill directories and directories of them, scanned for `**/SKILL.md`. Given in
+`OPENCODE_CONFIG_CONTENT` it takes the place of the user's own `skills.paths` (lists other than `instructions` and
+`plugin` are replaced between layers, so the user's global path was gone from `debug config`). A plugin's `config` hook
+is handed the merged configuration before the skills are read: one that appended a path there loaded both the
+user's skills and the appended ones. Octoboard's plugin does that with the skill directories its data file lists.
+OpenCode 2 was not measured: its sessions get the skill index in their role description.
+
+**Antigravity CLI** (`agy --gemini_dir=<scratch> -p --output-format stream-json`, a real turn on the user's keychain
+login, the directory holding no link into the user's home). A skill linked as `config/skills/<name>` of the directory
+was listed by the model among its skills, and so was the skill of a plugin linked as `config/plugins/<name>` (`agy
+plugin list --json` showed it enabled). Its plugins are a format of its own: `agy plugin validate` on a Claude Code
+plugin warned that `.mcp.json`, `commands/` and `hooks/hooks.json` are never loaded (its plugins keep hooks in a root
+`hooks.json` and servers in `mcp_config.json`), and loaded only its skills and agents, so the library's plugins are
+not loaded whole; their servers go into the launch's `mcp_config.json`. A launch with skills to give makes the
+directory's `config/skills` its own, a link to each of the user's skills and to each library skill, the user's keeping
+a name both have; a skill the user creates during such a session lands in the launch's directory and is gone with it.
+
+**Codex** (a `codex app-server` in a scratch `CODEX_HOME`, asked `skills/list`). `-c 'skills.config=[{path=…,
+enabled=true}]'` added no skill: the key switches skills Codex already found. The app server has a
+`skills/extraRoots/set` request, which the TUI a session runs offers no way to send, and no configuration key or
+variable for extra skill roots was found in the 0.167.1 executable. A plugin is enabled only once installed into the
+Codex home (`plugins/cache/`), and the plan keeps per-session Codex homes out. Codex stays on the skill index.
+
 ## Linux release verification
 
 Focused Linux Rust tests for the five providers (credential-store, account, settings layering and OpenCode paths)

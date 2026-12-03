@@ -14,6 +14,7 @@ use super::configuration::{
     AccountResolution, ExportedConsoles, ProjectResolution, SettingsSection,
 };
 use super::daemon_update::DaemonUpdateChannel;
+use super::extension_rules::ExtensionRule;
 use super::fields::{default_true, present_option};
 use super::git_workflow::{
     GitWorkflowOverride, GitWorkflowOverrideChanges, GitWorkflowSettingsChanges,
@@ -768,7 +769,8 @@ pub enum RequestBody {
     },
     /// Lists the skills the session's agent offers (and, for an agent whose custom commands act
     /// as skills, those commands), as its launch would find them: the session's own account and
-    /// working directory. Answered with `session_skills_listed`. An agent that declares no
+    /// working directory, and the skills of the extension library's packages its rules give the
+    /// launch, where its agent takes them natively. Answered with `session_skills_listed`. An agent that declares no
     /// `skill_mention` answers an empty list. Read from the disk afresh each time. Refused with
     /// `unknown_session`, with `session_skills_timed_out` when the scan did not finish in time
     /// (nothing is then listed), and, as the session's launch would refuse it, for an account
@@ -1105,6 +1107,140 @@ pub enum RequestBody {
     /// deleted from `memories_deleted`, one per place, and of what is left behind from one
     /// `orphaned_memory_list`.
     DeleteOrphanedMemories,
+    /// The extension library, every package with its versions. Answered with `extension_list`.
+    ListExtensions,
+    /// Imports a skill or plugin package into the extension library from `path`, a folder or a
+    /// zip archive on the daemon's host (absolute, or starting with `~`). A folder or archive
+    /// holding a `plugin.json` manifest (at its top, or in `.claude-plugin/` or `.codex-plugin/`)
+    /// is a plugin, one holding a `SKILL.md` is a skill; an archive whose top is a single folder is
+    /// read from that folder. The package is copied into the library and never changed there.
+    /// Refused with `path_not_absolute`, `path_not_found`, `extension_not_recognised`,
+    /// `extension_manifest_invalid`, `extension_archive_unreadable`, `extension_package_unsafe`,
+    /// `extension_too_large`, or `extension_name_taken` when an imported package of the same name
+    /// is in the library; nothing is left behind by a refused import. Answered with
+    /// `extension_imported`; every client hears of the library from `extension_list`.
+    ImportExtension {
+        path: String,
+    },
+    /// The file tree of the current version of the package `extension`. Answered with
+    /// `extension_files`; refused with `unknown_extension`.
+    ListExtensionFiles {
+        extension: String,
+    },
+    /// One file of the current version of the package `extension`, read only: `path` below the
+    /// package's directory, in the wire form of paths. Answered with `extension_file_read`;
+    /// refused with `unknown_extension`, or with `extension_file_not_found` for a path that is no
+    /// regular file of the package.
+    ReadExtensionFile {
+        extension: String,
+        path: String,
+    },
+    /// Deletes the package `extension` as a whole, its record and every stored version. Answered
+    /// with `ack`; refused with `unknown_extension`. Every client hears of the library from
+    /// `extension_list`.
+    DeleteExtension {
+        extension: String,
+    },
+    /// The plugin marketplaces recorded. Answered with `extension_marketplace_list`.
+    ListExtensionMarketplaces,
+    /// Records the plugin marketplace at `source`: an absolute folder on the daemon's host (or
+    /// one starting with `~`), a git repository's URL, or a GitHub repository as `owner/repo`. Its
+    /// catalogue is read in `format`, the id of a provider whose `marketplace_format` is set, or,
+    /// where `format` is absent, in the one it has (the first such provider's, in the order of
+    /// `providers`, where it has several). A git repository is cloned into the library's own
+    /// directory. Refused with `provider_unsupported` (`operation` `marketplace_format`) for a
+    /// `format` whose provider defines none, `path_not_found`, `path_not_a_directory` and
+    /// `directory_unreadable` for a folder source that is none or cannot be read,
+    /// `extension_marketplace_not_recognised` for a source with no catalogue of the format,
+    /// `extension_marketplace_manifest_invalid`, `extension_marketplace_fetch_failed` for a
+    /// repository that cannot be cloned, or `extension_marketplace_name_taken`. Answered with `extension_marketplace_added`; every
+    /// client hears of the marketplaces from `extension_marketplace_list`.
+    AddExtensionMarketplace {
+        source: String,
+        #[serde(default)]
+        #[cfg_attr(test, ts(optional))]
+        format: Option<super::AgentId>,
+    },
+    /// Reads the marketplace `marketplace`'s catalogue again (a git repository fetched afresh).
+    /// Answered with `extension_marketplace_refreshed`; refused with
+    /// `unknown_extension_marketplace` and as `add_extension_marketplace` is for a catalogue
+    /// that cannot be read.
+    RefreshExtensionMarketplace {
+        marketplace: String,
+    },
+    /// Removes the marketplace `marketplace`. The packages installed from it stay in the library,
+    /// no longer updatable. Answered with `ack`; refused with `unknown_extension_marketplace`.
+    RemoveExtensionMarketplace {
+        marketplace: String,
+    },
+    /// The plugins the marketplace `marketplace`'s catalogue offers, as last read. Answered with
+    /// `marketplace_plugins_listed`; refused with `unknown_extension_marketplace`.
+    ListMarketplacePlugins {
+        marketplace: String,
+    },
+    /// Installs the plugin `plugin` (its name in the catalogue) of the marketplace `marketplace`
+    /// into the library, fetched by the daemon itself. Answered with `extension_installed`;
+    /// refused with `unknown_extension_marketplace`, `unknown_marketplace_plugin`,
+    /// `marketplace_plugin_source_unsupported`, `extension_marketplace_fetch_failed`,
+    /// `extension_name_taken` when the library holds that marketplace's package of the name, and
+    /// the refusals of `import_extension` for what was fetched.
+    InstallMarketplacePlugin {
+        marketplace: String,
+        plugin: String,
+    },
+    /// Reads every marketplace's catalogue again and tells which marketplace packages it offers
+    /// another version of. Installs nothing. Answered with `extension_updates_checked`.
+    CheckExtensionUpdates,
+    /// Installs the version the marketplace now offers of the package `extension` beside the
+    /// versions it holds and makes it current: sessions started from then on are given it, and
+    /// running sessions keep the one they were given. A package that is up to date is left as it
+    /// is. Answered with `extension_installed`; refused with `unknown_extension`,
+    /// `extension_not_updatable` for a package of no recorded marketplace, and as
+    /// `install_marketplace_plugin` is.
+    InstallExtensionUpdate {
+        extension: String,
+    },
+    /// Turns the automatic updates of the package `extension` on or off. Answered with `ack`;
+    /// refused with `unknown_extension`, or `extension_not_updatable` for turning them on for a
+    /// package of no recorded marketplace.
+    SetExtensionAutoUpdate {
+        extension: String,
+        auto_update: bool,
+    },
+    /// Turns the package `extension` on or off, whatever its origin. A package that is off reaches
+    /// no session and keeps its rules; the change reaches new and restarted sessions only. With
+    /// `skill`, turns on or off that one skill of the plugin instead (the package's
+    /// `disabled_skills`). Answered with `ack`; refused with `unknown_extension`, which also
+    /// answers a `skill` the package's current version does not hold, or a package that is no
+    /// plugin. Every client hears of the library from `extension_list`.
+    SetExtensionEnabled {
+        extension: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        skill: Option<String>,
+        enabled: bool,
+    },
+    /// The assignment rules of the package `extension`, which say which sessions it reaches.
+    /// Answered with `extension_rules`; refused with `unknown_extension`.
+    GetExtensionRules {
+        extension: String,
+    },
+    /// Replaces the assignment rules of the package `extension` with `rules`, in order; an empty
+    /// list leaves the package reaching no session. Reaches new and restarted sessions only.
+    /// Refused with `unknown_extension`, `unknown_console` for a rule naming a console there is
+    /// none of, `limit_exceeded` (`limit` `extension_rules`) past `max_rules` (of the
+    /// `extension_rules` event) rules, and `extension_rules_changed` when `base_revision` is given
+    /// and the rules are no longer at it. Answered with `extension_rules`; every client hears of
+    /// the change from an `extension_rules` broadcast.
+    SetExtensionRules {
+        extension: String,
+        rules: Vec<ExtensionRule>,
+        /// The `revision` of the rules this replaces, as an `extension_rules` event gave it; absent
+        /// replaces them whatever revision they are at.
+        #[serde(default)]
+        #[cfg_attr(test, ts(optional))]
+        base_revision: Option<i64>,
+    },
     /// What a report panel form was submitted with. The page it came from is named rather than the
     /// console session, because that is what the panel knows and it is also what decides whether the
     /// submission is allowed at all: only its console session's newest page is live. The page also
@@ -1182,6 +1318,9 @@ pub enum RequestBody {
         #[serde(default)]
         #[cfg_attr(test, ts(optional))]
         auto_approve_branch_claims: Option<bool>,
+        #[serde(default)]
+        #[cfg_attr(test, ts(optional))]
+        auto_approve_extension_changes: Option<bool>,
         #[serde(default)]
         #[cfg_attr(test, ts(optional))]
         auto_approve_account_switches: Option<bool>,
@@ -2031,6 +2170,23 @@ impl RequestBody {
             | Self::ReleaseSession { .. }
             | Self::BindSession { .. }
             | Self::ListPages { .. }
+            | Self::ListExtensions
+            | Self::ImportExtension { .. }
+            | Self::ListExtensionFiles { .. }
+            | Self::ReadExtensionFile { .. }
+            | Self::DeleteExtension { .. }
+            | Self::ListExtensionMarketplaces
+            | Self::AddExtensionMarketplace { .. }
+            | Self::RefreshExtensionMarketplace { .. }
+            | Self::RemoveExtensionMarketplace { .. }
+            | Self::ListMarketplacePlugins { .. }
+            | Self::InstallMarketplacePlugin { .. }
+            | Self::CheckExtensionUpdates
+            | Self::InstallExtensionUpdate { .. }
+            | Self::SetExtensionAutoUpdate { .. }
+            | Self::SetExtensionEnabled { .. }
+            | Self::GetExtensionRules { .. }
+            | Self::SetExtensionRules { .. }
             | Self::ListMemories { .. }
             | Self::ReadMemory { .. }
             | Self::SaveMemory { .. }

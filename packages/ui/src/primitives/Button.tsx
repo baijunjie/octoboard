@@ -1,11 +1,11 @@
 import { Button as HeroButton } from "@heroui/react";
 import { Button as AriaButton } from "react-aria-components";
 import { buttonVariants } from "@heroui/styles";
-import React, { useEffect, useId } from "react";
+import React from "react";
 
-import { useDisabled } from "./busy";
+import { useDisabled, usePendingButton } from "./busy";
 import { useFieldClear } from "./Field";
-import { openingFocus, useObjectRef } from "./focus";
+import { openingFocus } from "./focus";
 import { Spinner } from "./Spinner";
 import type { DataAttributes } from "./props";
 import { type ControlTooltipPlacement, Tooltip, useOwnTooltipGuard } from "./Tooltip";
@@ -166,16 +166,8 @@ export function Button(props: ButtonBaseProps & {
   // Placed as a field's clear button (`SearchField`, `SelectClearButton`), it takes what makes it the field's.
   const { className: placement, ...fieldClear } = useFieldClear() ?? {};
   const disabled = useDisabled(rest.disabled, pending);
-  const ref = useObjectRef(forwarded);
-  // React Aria's button drops `aria-busy` from props and exposes a pending button only as disabled.
-  useEffect(() => {
-    if (!pending) return;
-    const element = ref.current;
-    element?.setAttribute("aria-busy", "true");
-    return () => element?.removeAttribute("aria-busy");
-  }, [pending, ref]);
+  const { ref, contentId } = usePendingButton(pending, forwarded);
   const indicator = pending && (pendingIndicator ?? <Spinner color="current" size={size === "lg" ? "md" : size === "xs" ? "xs" : "sm"} />);
-  const contentId = useId();
   const why = useUnavailable(unavailable);
   useOwnTooltipGuard("Button");
   const text = why.reason ?? tooltip;

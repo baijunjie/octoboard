@@ -84,6 +84,7 @@ pub(super) const DESCRIPTOR: ProviderDescriptor = ProviderDescriptor {
         message_images: true,
         slash_commands: true,
         skill_mention: None,
+        extensions: super::ExtensionSupport::NATIVE,
         delivery: DeliveryQuirks {
             confirms_by_reported_prompt: false,
             holds_report_for_completion_notice: false,
@@ -123,6 +124,14 @@ pub(super) const DESCRIPTOR: ProviderDescriptor = ProviderDescriptor {
         compatibility_with: None,
     }],
     codes: &[TOKEN_NOT_KEPT],
+    // A root `plugin.json` naming the plugin is loaded (`docs/agent-cli-reference.md`, "Skills and
+    // plugins per launch"); Claude Code's manifest is read too.
+    extension_formats: super::ExtensionFormats {
+        plugin: Some(super::PluginFormat {
+            manifest: "plugin.json",
+        }),
+        marketplace: None,
+    },
 };
 
 #[cfg(test)]

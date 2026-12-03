@@ -101,6 +101,10 @@ language only when the daemon holds one; every other one is in every document wh
 - **Automatically approve branch claims** (see the same section), under `auto_approve_branch_claims`. The review's line
   for turning it on says that a session's request to claim branches no session is working on is then approved without
   asking first, and that archiving that session cleans them up like its own.
+- **Automatically approve skill and plugin changes** (see the same section), under `auto_approve_extension_changes`.
+  The review's line for turning it on says that a console session's request to add or remove a marketplace, or to
+  install, import, update or delete a skill or plugin or change which sessions get it, is then approved without asking
+  first.
 - **Automatically approve account switches** (see the same section), under `auto_approve_account_switches`. The review's
   line for turning it on says that a session's request to switch the account of one of its sessions is then approved
   without asking first.
@@ -214,8 +218,8 @@ A document's application settings are applied **only when the import is explicit
 section, and are not applied by default, since applying them changes how the daemon's host behaves rather than only adding to what it
 holds: automatically pulling repositories makes the daemon fast-forward the user's own repositories by itself,
 automatically deleting archived sessions makes it delete sessions by itself, resuming sessions on start makes it
-relaunch agents by itself whenever it starts, the six automatic approvals let agents'
-requests, claims on branches, account switches, handoffs and scheduled task changes through without asking the user, asking questions as
+relaunch agents by itself whenever it starts, the seven automatic approvals let agents'
+requests, claims on branches, skill and plugin changes, account switches, handoffs and scheduled task changes through without asking the user, asking questions as
 choices changes what sessions are told at launch, and the default clone directory decides where later clones go. The inspection says both
 what the document sets and what is set now — for a setting of the daemon's the document does not carry, what is set now
 in both places, so it reads as no change — and which sections the document carries, so what applying would change can

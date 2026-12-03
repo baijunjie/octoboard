@@ -12,7 +12,7 @@ use crate::protocol::{AgentId, Event, Session, SessionKind, SessionRequestAction
 use crate::time::now_millis;
 
 use super::outcome::approval_wording;
-use super::{Change, TaskChange};
+use super::{Change, ExtensionChange, TaskChange};
 
 /// What a call that changed nothing tells the model to do next: stopping there is the expected
 /// outcome, and asking again would put the same question in front of the user straight away.
@@ -62,11 +62,13 @@ pub(crate) enum Action {
 }
 
 /// What a request asks the user to approve: a session to start or bring back, a change to a
-/// session the requester owns (`change`), or a change to a scheduled task.
+/// session the requester owns (`change`), a change to a scheduled task, or a change to the
+/// extension library.
 pub(crate) enum Ask {
     Session(Action),
     Change(Change),
     ScheduledTask(TaskChange),
+    Extension(ExtensionChange),
 }
 
 /// One request: what the dialog is told of it, and what an approval does.
@@ -127,6 +129,7 @@ impl Request {
             Ask::Session(Action::ClaimBranches { .. }) => "claim_branches",
             Ask::Change(change) => change.tool(),
             Ask::ScheduledTask(change) => change.tool,
+            Ask::Extension(change) => change.tool,
         }
     }
 
@@ -137,15 +140,17 @@ impl Request {
             Ask::Session(_) => "request for a session",
             Ask::Change(change) => change.what(),
             Ask::ScheduledTask(change) => change.what(),
+            Ask::Extension(change) => change.what(),
         }
     }
 
     /// What a call that changed nothing is told to do next.
     pub(super) fn do_not_ask_again(&self) -> &'static str {
         match &self.ask {
-            Ask::Session(Action::ClaimBranches { .. }) | Ask::Change(_) | Ask::ScheduledTask(_) => {
-                DO_NOT_ASK_AGAIN_TO_CHANGE
-            }
+            Ask::Session(Action::ClaimBranches { .. })
+            | Ask::Change(_)
+            | Ask::ScheduledTask(_)
+            | Ask::Extension(_) => DO_NOT_ASK_AGAIN_TO_CHANGE,
             Ask::Session(_) => DO_NOT_ASK_AGAIN,
         }
     }
@@ -165,6 +170,7 @@ impl Request {
             Ask::Session(Action::ClaimBranches { .. }) => "nothing was claimed",
             Ask::Change(_) => "nothing was changed",
             Ask::ScheduledTask(change) => change.untouched(),
+            Ask::Extension(_) => "nothing was changed",
         }
     }
 
@@ -180,6 +186,9 @@ impl Request {
                 (Ask::ScheduledTask(this), Ask::ScheduledTask(that)) => {
                     this.slot().is_some() && this.slot() == that.slot()
                 }
+                (Ask::Extension(this), Ask::Extension(that)) => {
+                    this.slot().is_some() && this.slot() == that.slot()
+                }
                 _ => false,
             }
     }
@@ -193,6 +202,11 @@ impl Request {
             Ask::Change(change) => Self::approval_slot_of(&self.session, &change.slot()),
             // A create has no slot of its own: each is carried out apart from the others.
             Ask::ScheduledTask(change) => Self::approval_slot_of(
+                &self.session,
+                &change.slot().unwrap_or_else(|| self.id.clone()),
+            ),
+            // Likewise for a change that adds to the library.
+            Ask::Extension(change) => Self::approval_slot_of(
                 &self.session,
                 &change.slot().unwrap_or_else(|| self.id.clone()),
             ),
@@ -215,6 +229,7 @@ impl Request {
         let mut effort = None;
         let mut compatibility = BTreeMap::new();
         let mut scheduled_task = None;
+        let mut extension = None;
         let mut prompt = None;
         let action = match &self.ask {
             Ask::Change(change) => {
@@ -234,6 +249,10 @@ impl Request {
             Ask::ScheduledTask(change) => {
                 scheduled_task = Some(change.asked.clone());
                 prompt = change.prompt.clone();
+                change.action
+            }
+            Ask::Extension(change) => {
+                extension = Some(change.asked.clone());
                 change.action
             }
             Ask::Session(Action::Start {
@@ -293,6 +312,7 @@ impl Request {
             effort,
             compatibility,
             scheduled_task,
+            extension,
             prompt,
             requested_at: self.requested_at,
         }

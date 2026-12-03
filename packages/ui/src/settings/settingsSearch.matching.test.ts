@@ -33,6 +33,7 @@ const SECTION_LABELS: Record<SettingsSectionId, Parameters<typeof sectionMatches
   accounts: "settings.section.accounts",
   "agent-permissions": "settings.section.agentPermissions",
   memory: "settings.section.memory",
+  extensions: "settings.section.extensions",
   "trusted-folders": "settings.section.trustedFolders",
   permissions: "settings.section.permissions",
   "remote-access": "settings.section.access",

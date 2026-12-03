@@ -307,11 +307,12 @@ mod tests {
             "permissions_status",
             "request_permission",
             "open_privacy_settings",
-            // The updater, the directory picker (the daemon does not share this machine's files)
+            // The updater, the directory and archive pickers (the daemon does not share this machine's files)
             // and the SSH server of this computer (the Access section is the local one's).
             "check_for_update",
             "install_update",
             "pick_directory",
+            "pick_zip_archive",
             "remote_login_status",
             "open_remote_login_settings",
             // The command-line tool of this computer (the General section is the local one's).

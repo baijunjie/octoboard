@@ -342,6 +342,7 @@ const fn descriptor(
             message_images: true,
             slash_commands: true,
             skill_mention: None,
+            extensions: super::ExtensionSupport::NONE,
         },
         quota_windows: QuotaWindowNaming {
             kinds: &[],
@@ -371,5 +372,6 @@ const fn descriptor(
             compatibility_with: None,
         }],
         codes: &[],
+        extension_formats: super::ExtensionFormats::NONE,
     }
 }

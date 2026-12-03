@@ -12,6 +12,9 @@
 //!   `settings.local.json`, the working directory's `settings.json` and the user's `settings.json`
 //!   that names it, `true` enabling, and its directory is the `installPath` of its entry in
 //!   `plugins/installed_plugins.json`;
+//! - the extension library's skills, which the launch passes as the plugin `octoboard-skills`, and
+//!   its plugins, under the name each plugin's manifest gives it, less their skills turned off
+//!   (`SkillScope::extensions`, `crate::adapter::extension_dirs`);
 //! - when the launch reads Codex as a compatibility source, the skills and prompts it passes as the
 //!   plugin `codex-compat`.
 //!
@@ -45,6 +48,7 @@ use std::time::Duration;
 use serde_json::Value;
 
 use super::compatibility_consumer::PLUGIN_DIR;
+use crate::adapter::extension_dirs::{name_with_manifest, SKILLS_PLUGIN_NAME};
 use crate::adapter::files::{is_agent_config_dir, read_text_of_owner, SMALL_FILE_LIMIT};
 use crate::adapter::skills::{children, read_front_matter, Budget, Listing, SKILL_FILE};
 use crate::adapter::{snapshot_home, SkillScope};
@@ -106,6 +110,7 @@ pub(super) fn list(scope: &SkillScope<'_>) -> Vec<SessionSkill> {
     {
         walk.root(&root, &format!("{plugin}:"), None);
     }
+    library(&mut walk, scope);
     if let Some(source) = scope.compatibility_source(AgentId::CODEX) {
         let prefix = format!("{PLUGIN_DIR}:");
         // The source says which of its skills the project keeps (a trusted project directory's
@@ -132,6 +137,33 @@ pub(super) fn list(scope: &SkillScope<'_>) -> Vec<SessionSkill> {
         tracing::warn!(cwd = %scope.cwd.display(), "listing Claude Code skills stopped at its limit");
     }
     walk.listing.finish()
+}
+
+/// The extension library's skills and plugins the launch gives (`SkillScope::extensions`), named as
+/// Claude Code names them in the directories the launch builds for them: a skill after its name, the
+/// link's, in the plugin [`SKILLS_PLUGIN_NAME`]; a plugin's skills and commands after the name its
+/// manifest gives it where Claude Code reads one, its skills turned off left out.
+fn library(walk: &mut Walk, scope: &SkillScope<'_>) {
+    let skills_prefix = format!("{SKILLS_PLUGIN_NAME}:");
+    for skill in &scope.extensions.skills {
+        if !walk.budget.visit() {
+            return;
+        }
+        walk.named_skill(&skill.dir, &skill.name, &skills_prefix, None);
+    }
+    let manifest = crate::providers::claude::PLUGIN_FORMAT.manifest;
+    for plugin in &scope.extensions.plugins {
+        let prefix = format!("{}:", name_with_manifest(plugin, manifest));
+        for (_, dir) in children(&plugin.dir.join("skills")) {
+            if !walk.budget.visit() {
+                return;
+            }
+            if !plugin.omitted_skills.contains(&dir) {
+                walk.skill(&dir, &prefix, None);
+            }
+        }
+        walk.commands(&plugin.dir.join("commands"), &prefix, "", 0, None);
+    }
 }
 
 /// The directories whose `.claude` the session loads skills and commands from, nearest first, and
@@ -172,12 +204,16 @@ impl Walk {
         self.commands(&root.join("commands"), prefix, "", 0, owner);
     }
 
-    /// The skill in `dir` if it holds a `SKILL.md` and is user-invocable.
+    /// The skill in `dir` if it holds a `SKILL.md` and is user-invocable, named after `dir`.
     fn skill(&mut self, dir: &Path, prefix: &str, owner: Option<&Path>) {
+        if let Some(name) = dir.file_name().map(|name| name.to_string_lossy()) {
+            self.named_skill(dir, &name, prefix, owner);
+        }
+    }
+
+    /// The skill in `dir`, named `name`, if it holds a `SKILL.md` and is user-invocable.
+    fn named_skill(&mut self, dir: &Path, name: &str, prefix: &str, owner: Option<&Path>) {
         let file = dir.join(SKILL_FILE);
-        let Some(name) = dir.file_name().map(|name| name.to_string_lossy()) else {
-            return;
-        };
         if !file.metadata().is_ok_and(|meta| meta.is_file()) {
             return;
         }
@@ -402,6 +438,60 @@ mod tests {
                 ("frontend:component", Some("Makes one")),
                 ("review", Some("Reviews")),
                 ("top", None),
+            ]
+        );
+    }
+
+    /// The library's skills are listed in the plugin the launch passes them as, by their names, not
+    /// their version directories'; a plugin's skills and commands under the name its manifest
+    /// gives it, its skills turned off and those not user-invocable left out.
+    #[test]
+    fn the_libraries_skills_and_plugins_are_listed_as_the_launch_names_them() {
+        use crate::extensions::launch::{LaunchExtensions, LaunchPlugin, LaunchSkill};
+        let w = world();
+        let library = w.config.join("library");
+        let skill = library.join("lint/v-1.2");
+        write(
+            &skill.join("SKILL.md"),
+            "---\nname: lint\ndescription: Lints\n---\n",
+        );
+        let plugin = library.join("tools/v-1");
+        write(
+            &plugin.join(".claude-plugin/plugin.json"),
+            r#"{"name": "tool-kit"}"#,
+        );
+        write(&plugin.join("skills/review/SKILL.md"), "review");
+        write(&plugin.join("skills/off/SKILL.md"), "off");
+        write(
+            &plugin.join("skills/hidden/SKILL.md"),
+            "---\nuser-invocable: false\n---\n",
+        );
+        write(&plugin.join("commands/run.md"), "run");
+        let extensions = LaunchExtensions {
+            skills: vec![LaunchSkill {
+                name: "lint".to_string(),
+                description: Some("Lints".to_string()),
+                dir: skill,
+            }],
+            plugins: vec![LaunchPlugin {
+                name: "tools".to_string(),
+                plugin_name: "tool-kit".to_string(),
+                dir: plugin.clone(),
+                omitted_skills: vec![plugin.join("skills/off")],
+            }],
+            ..Default::default()
+        };
+        let skills = list(&SkillScope::new(&w.env, &w.cwd, &[]).with_extensions(&extensions));
+        let seen: Vec<_> = skills
+            .iter()
+            .map(|skill| (skill.name.as_str(), skill.description.as_deref()))
+            .collect();
+        assert_eq!(
+            seen,
+            [
+                ("octoboard-skills:lint", Some("Lints")),
+                ("tool-kit:review", None),
+                ("tool-kit:run", None),
             ]
         );
     }

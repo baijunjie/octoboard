@@ -56,8 +56,8 @@ topics it has. Like every text aimed at the agents, the guide is English whateve
 `show_page`'s own description stays short — what a page is for, that every page is kept until a binding withdraws them,
 that only the newest page takes a submission and only once, and to read `page_guide` before the first page — so an
 ordinary task carries only the two short descriptions and the catalogue is read when a page is wanted. The console
-session's instructions and a coordinator's role description say the same: a page is a tree of components the app draws,
-not an HTML document. The guide is a tool of Octoboard's own MCP server, so every agent a session can run reads the same
+session's instructions and a coordinator's role description only say what a page is for and to read `page_guide`
+first, which also covers `list_pages` and `delete_pages`. The guide is a tool of Octoboard's own MCP server, so every agent a session can run reads the same
 catalogue.
 
 ## Checking a page when it is pushed

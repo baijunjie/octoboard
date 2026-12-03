@@ -9,6 +9,7 @@ pub(super) mod agents;
 pub(super) mod archive;
 pub(super) mod bindings;
 pub(super) mod claim_branches;
+pub(super) mod extensions;
 pub(super) mod handoff;
 pub(super) mod history;
 pub(super) mod memory;

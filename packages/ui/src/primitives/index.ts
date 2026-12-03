@@ -11,6 +11,7 @@ export {
   type ButtonPress,
   type ButtonProps,
   buttonClassName,
+  FIELD_CONTROL_CLASS,
   FIXED_SMALL_ICON_BUTTONS_CLASS,
 } from "./Button";
 export { Card } from "./Card";
@@ -28,7 +29,7 @@ export { type FocusVisibleProps, hasKeyboardFocus, onFocusScopeRestore, openingF
 export { clearTopLayer, closestTopLayer, liveAnnouncerProps, topLayerProps } from "./hideOutside";
 export { Kbd, KbdAbbr, KbdContent, type KbdKey } from "./Kbd";
 export { type PrimitiveLabels, PrimitiveLabelsProvider } from "./labels";
-export { ListBox, ListBoxItem, ListBoxItemLabel } from "./ListBox";
+export { ListBox, ListBoxItem, ListBoxItemLabel, ListBoxSection } from "./ListBox";
 export { LocaleProvider } from "./locale";
 export { activateMenuItem, Menu, MenuChoices, MenuItem, MenuItemCheck, MenuList, menuListClassName, menuOfTrigger, MenuPopover, MenuSection, MenuSeparator, MenuTrigger, Submenu, SubmenuIndicator, useCloseSubmenu, useSubmenuPanel } from "./Menu";
 export { containsText, MenuFilter, useMenuFiltered } from "./MenuFilter";

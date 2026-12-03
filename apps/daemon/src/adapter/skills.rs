@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 
 use super::files::{canonical_project, read_text_of_owner};
 use super::CompatibilitySource;
+use crate::extensions::launch::LaunchExtensions;
 use crate::protocol::{AgentId, SessionSkill};
 
 /// What names a skill's instructions inside its directory.
@@ -32,7 +33,17 @@ pub struct SkillScope<'a> {
     pub project: PathBuf,
     /// The compatibility sources the launch reads (`LaunchSpec::compatibility_sources`).
     pub compatibility_sources: &'a [(AgentId, &'static dyn CompatibilitySource)],
+    /// What the extension library would give a launch of the session, as the provider takes it
+    /// natively (`LaunchSpec::extensions`); empty unless [`Self::with_extensions`] says otherwise.
+    pub extensions: &'a LaunchExtensions,
 }
+
+/// The extension library's content of a scope given none.
+static NO_EXTENSIONS: LaunchExtensions = LaunchExtensions {
+    skills: Vec::new(),
+    plugins: Vec::new(),
+    mcp_servers: std::collections::BTreeMap::new(),
+};
 
 impl<'a> SkillScope<'a> {
     pub fn new(
@@ -45,7 +56,13 @@ impl<'a> SkillScope<'a> {
             cwd,
             project: canonical_project(cwd),
             compatibility_sources,
+            extensions: &NO_EXTENSIONS,
         }
+    }
+
+    /// The scope with the extension library's content a launch would be given, `extensions`.
+    pub fn with_extensions(self, extensions: &'a LaunchExtensions) -> Self {
+        Self { extensions, ..self }
     }
 
     /// The compatibility source of `agent` the launch reads, as `LaunchSpec::compatibility_source`.

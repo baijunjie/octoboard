@@ -467,6 +467,8 @@ pub struct AppState {
     pub process_ledger: Arc<crate::processes::ledger::ProcessLedger>,
     /// The daemon-owned directory for persistent background query homes.
     pub agent_query_homes: std::path::PathBuf,
+    /// The extension library (`~/.octoboard/extensions`); see `crate::extensions`.
+    pub extensions: crate::extensions::Library,
     /// The colours last reported by any client, which a terminal answers its program's colour
     /// queries with when no client of its own has reported and its launch appearance is not newer
     /// (`crate::terminal::display`). Seeded from the store at start and stored on each change
@@ -487,6 +489,7 @@ impl AppState {
         handoff_dir: std::path::PathBuf,
         composer_dir: std::path::PathBuf,
         agent_query_homes: std::path::PathBuf,
+        extensions_dir: std::path::PathBuf,
         process_ledger: Arc<crate::processes::ledger::ProcessLedger>,
     ) -> Self {
         let (events, _) = broadcast::channel(1024);
@@ -564,6 +567,7 @@ impl AppState {
             composer_dir,
             composer: Default::default(),
             agent_query_homes,
+            extensions: crate::extensions::Library::new(extensions_dir),
             browse_gate: Arc::new(crate::browse::lane::Gate::with_budget()),
             pasted_image_uploads: crate::session::upload::UploadBudget::images(),
             attachment_uploads: crate::session::upload::UploadBudget::attachments(),

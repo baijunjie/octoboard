@@ -77,17 +77,34 @@ impl QwenProvider {
     /// The MCP configuration that registers Octoboard's server: trusted, so that its tools raise no
     /// permission prompt, and with Qwen Code's own time limit on a call (in milliseconds) above
     /// Octoboard's forwarding limit (`crate::adapter::MCP_TOOL_TIMEOUT_SECS`).
+    ///
+    /// The extension library's plugin servers go beside it, untrusted, so that their tools ask as
+    /// any server's of the user's would: a stdio server by `command`, `args` and `env`, a
+    /// streamable HTTP one by `httpUrl` and an SSE one by `url`, each with its `headers`.
     fn mcp_config_json(spec: &LaunchSpec<'_>) -> String {
         let (command, args) = super::mcp_server_command(spec);
-        json!({ "mcpServers": {
-            session_tools::catalogue::SERVER_KEY: {
+        let mut servers = serde_json::Map::new();
+        for (name, server) in super::plugin_servers::plugin_servers(spec) {
+            let entry = match server {
+                super::plugin_servers::PluginServer::Local { command, args, env } => {
+                    json!({ "command": command, "args": args, "env": env })
+                }
+                super::plugin_servers::PluginServer::Remote { url, headers, sse } => {
+                    json!({ (if sse { "url" } else { "httpUrl" }): url, "headers": headers })
+                }
+            };
+            servers.insert(name, entry);
+        }
+        servers.insert(
+            session_tools::catalogue::SERVER_KEY.to_string(),
+            json!({
                 "command": command,
                 "args": args,
                 "trust": true,
                 "timeout": super::MCP_TOOL_TIMEOUT_SECS * 1000,
-            },
-        }})
-        .to_string()
+            }),
+        );
+        json!({ "mcpServers": servers }).to_string()
     }
 }
 

@@ -210,6 +210,7 @@ const INDEX = {
     daemonSwitch("auto_approve_session_requests"),
     daemonSwitch("auto_approve_resume_requests"),
     daemonSwitch("auto_approve_branch_claims"),
+    daemonSwitch("auto_approve_extension_changes"),
     daemonSwitch("auto_approve_account_switches"),
     daemonSwitch("auto_approve_handoffs"),
     daemonSwitch("auto_approve_scheduled_task_changes"),
@@ -387,6 +388,11 @@ const INDEX = {
   memory: [
     daemonSwitch("memory_enabled"),
     { id: "memory.leftBehind", label: "settings.memory.leftBehind.title", description: ["settings.memory.leftBehind.description"] },
+  ],
+  // The tab strip with its actions (adding, Update all, the help on what each agent supports) and the lists
+  // under it, of the user's own skills, plugins and marketplaces, are found as one block by what they hold.
+  extensions: [
+    { id: "extensions.library", label: "settings.extensions.packages.list", description: ["settings.extensions.tab.skills", "settings.extensions.tab.plugins", "settings.extensions.tab.marketplace", "settings.extensions.add.import", "settings.extensions.marketplace.add.title", "settings.extensions.group.addedMarketplaces", "settings.extensions.updates.all", "settings.extensions.group.support", "settings.extensions.support.skills", "settings.extensions.support.mcpServers", "settings.extensions.support.plugins", "settings.extensions.support.note", "settings.extensions.rules.button", "settings.extensions.autoUpdate.label"] },
   ],
   configuration: [
     {

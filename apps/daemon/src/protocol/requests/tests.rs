@@ -1140,6 +1140,33 @@ fn an_update_settings_may_name_the_automatic_approval_of_branch_claims() {
     .is_err());
 }
 
+/// The automatic approval of extension changes is a field of `update_settings` of its own: read when
+/// given, absent otherwise, and a body that is no boolean is refused.
+#[test]
+fn an_update_settings_may_name_the_automatic_approval_of_extension_changes() {
+    let changes = |json: &str| match serde_json::from_str::<Request>(json).unwrap().body {
+        RequestBody::UpdateSettings {
+            auto_approve_extension_changes,
+            auto_approve_branch_claims,
+            ..
+        } => (auto_approve_extension_changes, auto_approve_branch_claims),
+        _ => panic!("parses as update_settings"),
+    };
+    assert_eq!(
+        changes(r#"{"type":"update_settings","auto_approve_extension_changes":true}"#),
+        (Some(true), None)
+    );
+    assert_eq!(
+        changes(r#"{"type":"update_settings","auto_approve_extension_changes":false}"#),
+        (Some(false), None)
+    );
+    assert_eq!(changes(r#"{"type":"update_settings"}"#), (None, None));
+    assert!(serde_json::from_str::<Request>(
+        r#"{"type":"update_settings","auto_approve_extension_changes":"yes"}"#
+    )
+    .is_err());
+}
+
 /// One field is enough: the others stay absent, and a body that names nothing leaves
 /// `auto_select_account` and `auto_start_quota_windows` absent too.
 #[test]

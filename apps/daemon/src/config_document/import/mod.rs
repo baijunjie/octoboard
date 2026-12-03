@@ -358,6 +358,7 @@ fn application_settings_changes(settings: &DocumentSettings) -> SettingsChanges 
         auto_approve_session_requests: settings.auto_approve_session_requests,
         auto_approve_resume_requests: settings.auto_approve_resume_requests,
         auto_approve_branch_claims: settings.auto_approve_branch_claims,
+        auto_approve_extension_changes: settings.auto_approve_extension_changes,
         auto_approve_account_switches: settings.auto_approve_account_switches,
         auto_approve_handoffs: settings.auto_approve_handoffs,
         auto_approve_scheduled_task_changes: settings.auto_approve_scheduled_task_changes,
@@ -460,6 +461,7 @@ pub async fn inspect(state: &Arc<AppState>, document: &serde_json::Value) -> Res
             let auto_approve_session_requests = state.store.auto_approve_session_requests()?;
             let auto_approve_resume_requests = state.store.auto_approve_resume_requests()?;
             let auto_approve_branch_claims = state.store.auto_approve_branch_claims()?;
+            let auto_approve_extension_changes = state.store.auto_approve_extension_changes()?;
             let auto_approve_account_switches = state.store.auto_approve_account_switches()?;
             let auto_approve_handoffs = state.store.auto_approve_handoffs()?;
             let auto_approve_scheduled_task_changes =
@@ -492,6 +494,10 @@ pub async fn inspect(state: &Arc<AppState>, document: &serde_json::Value) -> Res
                     .auto_approve_branch_claims
                     .unwrap_or(auto_approve_branch_claims),
                 current_auto_approve_branch_claims: auto_approve_branch_claims,
+                auto_approve_extension_changes: settings
+                    .auto_approve_extension_changes
+                    .unwrap_or(auto_approve_extension_changes),
+                current_auto_approve_extension_changes: auto_approve_extension_changes,
                 auto_approve_account_switches: settings
                     .auto_approve_account_switches
                     .unwrap_or(auto_approve_account_switches),

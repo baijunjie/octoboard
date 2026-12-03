@@ -1,0 +1,230 @@
+use super::*;
+use crate::adapter::tests::fixture_with_home;
+use crate::protocol::AgentId;
+use crate::test_support::ScratchDir;
+
+/// The manifest path a caller passes: Claude Code's, which Claude Code and Copilot CLI read.
+const MANIFEST: &str = crate::providers::claude::PLUGIN_FORMAT.manifest;
+
+fn write(path: &Path, text: &str) {
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(path, text).unwrap();
+}
+
+fn skill(library: &Path, dir: &str, name: &str) -> LaunchSkill {
+    let dir = library.join(dir);
+    write(&dir.join("SKILL.md"), &format!("---\nname: {name}\n---\n"));
+    LaunchSkill {
+        name: name.to_string(),
+        description: None,
+        dir,
+    }
+}
+
+/// The skill links are named after the skills, not after their directories (a version's), lead
+/// to the skills' directories, and keep the first of two skills of one name; a name that cannot
+/// name a directory is left out, and with no skill there is no directory.
+#[test]
+fn skills_are_linked_by_name_into_a_directory_rebuilt_per_launch() {
+    let library = ScratchDir::new("extension-dirs-skill-links");
+    let mut fixture = fixture_with_home(AgentId::GROK);
+    fixture.extensions.skills = vec![
+        skill(&library, "lint/v-1", "lint"),
+        skill(&library, "other/v-2", "lint"),
+        skill(&library, "review/unversioned", "review"),
+        skill(&library, "odd", "../escape"),
+    ];
+    let dir = skill_links(&fixture.spec(), SKILLS_DIR).expect("a directory");
+    assert_eq!(dir, fixture.scratch.join(SKILLS_DIR));
+    let mut names: Vec<_> = std::fs::read_dir(&dir)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    assert_eq!(names, ["lint", "review"]);
+    assert!(crate::hostfs::is_same_path(
+        &dir.join("lint"),
+        &library.join("lint/v-1")
+    ));
+    assert!(dir.join("review/SKILL.md").is_file());
+
+    fixture.extensions.skills.clear();
+    assert!(skill_links(&fixture.spec(), SKILLS_DIR).is_none());
+    assert!(!dir.exists());
+}
+
+/// An agent loading a plugin directory per launch loads the skills as one plugin: its manifest, at
+/// the path the caller names, names it, and its `skills/` holds the links.
+#[test]
+fn the_skills_plugin_holds_the_skills_under_a_manifest_naming_it() {
+    let library = ScratchDir::new("extension-dirs-skills-plugin");
+    let mut fixture = fixture_with_home(AgentId::CLAUDE);
+    fixture.extensions.skills = vec![skill(&library, "lint/v-1", "lint")];
+    let dir = skills_plugin(&fixture.spec(), MANIFEST).expect("a plugin");
+    let manifest: Value =
+        serde_json::from_str(&std::fs::read_to_string(dir.join(MANIFEST)).unwrap()).unwrap();
+    assert_eq!(manifest, json!({"name": SKILLS_PLUGIN_NAME}));
+    assert!(dir.join("skills/lint/SKILL.md").is_file());
+
+    fixture.extensions.skills.clear();
+    assert!(skills_plugin(&fixture.spec(), MANIFEST).is_none());
+}
+
+/// A plugin with a manifest naming it at the path the caller names is given as it is; one with
+/// another (Codex's) is given as a directory bearing its name, linking each of its entries but its
+/// manifests, with a manifest at that path carrying its name, version, description and servers.
+/// It lies in a directory of its place among the launch's plugins, so that a second plugin of one
+/// name gets a directory of its own.
+#[test]
+fn a_plugin_is_given_with_a_manifest_where_the_agent_reads_one() {
+    let library = ScratchDir::new("extension-dirs-with-manifest");
+    let claude = library.join("claude/v-1");
+    write(&claude.join(MANIFEST), r#"{"name": "claude-made"}"#);
+    let codex = library.join("codex/v-2");
+    write(
+        &codex.join(".codex-plugin/plugin.json"),
+        r#"{"name": "codex-made", "version": "2.0.0", "description": "From Codex.", "mcpServers": "./.mcp.json", "interface": {"displayName": "X"}}"#,
+    );
+    write(
+        &codex.join("skills/review/SKILL.md"),
+        "---\nname: review\n---\n",
+    );
+    write(&codex.join(".mcp.json"), r#"{"mcpServers": {}}"#);
+    let other_codex = library.join("other-codex/v-1");
+    write(
+        &other_codex.join(".codex-plugin/plugin.json"),
+        r#"{"name": "codex-made"}"#,
+    );
+    let mut fixture = fixture_with_home(AgentId::COPILOT);
+    fixture.extensions.plugins = vec![
+        LaunchPlugin {
+            name: "claude-made".to_string(),
+            plugin_name: "claude-made".to_string(),
+            dir: claude.clone(),
+            omitted_skills: Vec::new(),
+        },
+        LaunchPlugin {
+            name: "codex-made".to_string(),
+            plugin_name: "codex-made".to_string(),
+            dir: codex.clone(),
+            omitted_skills: Vec::new(),
+        },
+        LaunchPlugin {
+            name: "codex-made-2".to_string(),
+            plugin_name: "codex-made".to_string(),
+            dir: other_codex.clone(),
+            omitted_skills: Vec::new(),
+        },
+    ];
+    let dirs = plugins_with_manifest(&fixture.spec(), MANIFEST);
+    let shim = fixture.scratch.join(PLUGINS_DIR).join("2/codex-made");
+    let other_shim = fixture.scratch.join(PLUGINS_DIR).join("3/codex-made");
+    assert_eq!(dirs, vec![claude.clone(), shim.clone(), other_shim.clone()]);
+    let manifest: Value =
+        serde_json::from_str(&std::fs::read_to_string(shim.join(MANIFEST)).unwrap()).unwrap();
+    assert_eq!(
+        manifest,
+        json!({"name": "codex-made", "version": "2.0.0", "description": "From Codex.", "mcpServers": "./.mcp.json"})
+    );
+    assert!(shim.join("skills/review/SKILL.md").is_file());
+    assert!(shim.join(".mcp.json").is_file());
+    assert!(!shim.join(".codex-plugin").exists());
+    assert!(other_shim.join(MANIFEST).is_file());
+    // Nothing is written into the library.
+    assert!(!codex.join(".claude-plugin").exists());
+    // The agent names each after the manifest it reads.
+    assert_eq!(
+        name_with_manifest(&fixture.extensions.plugins[0], MANIFEST),
+        "claude-made"
+    );
+    assert_eq!(
+        name_with_manifest(&fixture.extensions.plugins[2], MANIFEST),
+        "codex-made"
+    );
+}
+
+/// Links added beside a directory's own entries never replace one.
+#[test]
+fn added_links_keep_the_entries_already_there() {
+    let library = ScratchDir::new("extension-dirs-add");
+    let dir = library.join("skills");
+    write(&dir.join("lint/SKILL.md"), "theirs");
+    let ours = skill(&library, "lint/v-1", "lint");
+    let other = skill(&library, "review/v-1", "review");
+    assert_eq!(add_skill_links(&dir, &[ours, other]), 1);
+    assert_eq!(
+        std::fs::read_to_string(dir.join("lint/SKILL.md")).unwrap(),
+        "theirs"
+    );
+    assert!(dir.join("review/SKILL.md").is_file());
+}
+
+/// A plugin with skills turned off is given as a copy in the scratch space: its entries linked but
+/// the omitted skills, which the library's own directory still holds; a plugin with none is left as
+/// it is, and the copy is built afresh at each launch, so a skill turned back on returns.
+#[test]
+fn a_plugin_with_skills_turned_off_is_given_as_a_copy_without_them() {
+    let library = ScratchDir::new("extension-dirs-trimmed");
+    let plugin = library.join("kit/v-1");
+    write(&plugin.join(".claude-plugin/plugin.json"), "{}");
+    write(&plugin.join("hooks/run.sh"), "echo run\n");
+    write(&plugin.join("skills/keep/SKILL.md"), "keep");
+    write(&plugin.join("skills/drop/SKILL.md"), "drop");
+    let whole = LaunchPlugin {
+        name: "kit".to_string(),
+        plugin_name: "kit".to_string(),
+        dir: plugin.clone(),
+        omitted_skills: Vec::new(),
+    };
+    let untouched = LaunchPlugin {
+        name: "other".to_string(),
+        plugin_name: "other".to_string(),
+        dir: library.join("other/v-1"),
+        omitted_skills: Vec::new(),
+    };
+    let scratch = ScratchDir::new("extension-dirs-trimmed-scratch");
+    let mut extensions = LaunchExtensions {
+        plugins: vec![
+            LaunchPlugin {
+                omitted_skills: vec![plugin.join("skills/drop")],
+                ..whole.clone()
+            },
+            untouched.clone(),
+        ],
+        ..Default::default()
+    };
+    trim_plugins(&mut extensions, &scratch);
+    let copy = scratch.join("octoboard-trimmed-plugins/1/kit");
+    assert_eq!(extensions.plugins[0].dir, copy);
+    assert!(extensions.plugins[0].omitted_skills.is_empty());
+    assert_eq!(extensions.plugins[1], untouched);
+    assert!(copy.join(".claude-plugin/plugin.json").is_file());
+    assert!(copy.join("hooks/run.sh").is_file());
+    assert!(copy.join("skills/keep/SKILL.md").is_file());
+    assert!(!copy.join("skills/drop").exists());
+    assert!(
+        plugin.join("skills/drop/SKILL.md").is_file(),
+        "the library is untouched"
+    );
+
+    // Built afresh: with nothing omitted any longer there is nothing to copy, and a launch that
+    // omits another skill leaves no trace of the earlier copy.
+    let mut again = LaunchExtensions {
+        plugins: vec![LaunchPlugin {
+            omitted_skills: vec![plugin.join("skills/keep")],
+            ..whole
+        }],
+        ..Default::default()
+    };
+    trim_plugins(&mut again, &scratch);
+    assert!(copy.join("skills/drop/SKILL.md").is_file());
+    assert!(!copy.join("skills/keep").exists());
+
+    // A launch omitting nothing clears the copies an earlier one left.
+    let mut whole_again = LaunchExtensions {
+        plugins: vec![untouched],
+        ..Default::default()
+    };
+    trim_plugins(&mut whole_again, &scratch);
+    assert!(!scratch.join("octoboard-trimmed-plugins").exists());
+}

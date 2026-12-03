@@ -9,7 +9,8 @@ What "What is injected on every launch" in `docs/product/launching-agents.md` li
 it, reaches each agent through that agent's own launch arguments, the environment, or, for Grok Build, files in the
 per-session Grok home; never through the project's or the user's own files. All of it is passed again on every launch,
 a resume and an account switch included. Octoboard's MCP server is registered under the name `octoboard` with every
-agent.
+agent. How each agent is given the skills and plugins of Octoboard's library is in "Support by agent" in
+`docs/product/skills-and-plugins.md`.
 
 | What | Claude Code | Codex | Grok Build |
 |---|---|---|---|
@@ -699,7 +700,8 @@ A launch found with Qwen Code's hooks switched off by the user says so from its 
 A launch uses its own copy of the hooks, MCP server configuration and global rule file. Changes a session makes
 to those copies or to its enabled plugins end with the launch. To keep these changes, make them in `agy` run
 directly. A launch can create the native `antigravity-cli` and `config/projects` directories under `~/.gemini`
-when they are missing. Model listing runs in a private directory and leaves the user's home as it was.
+when they are missing. A launch given skills of Octoboard's library has a skills directory of its own too, so a skill
+the agent creates during it ends with the launch (see "Support by agent" in `docs/product/skills-and-plugins.md`). Model listing runs in a private directory and leaves the user's home as it was.
 
 When Octoboard cannot prepare its additions, the session still starts, as `agy` does in a plain terminal, and the
 banner over its conversation view says why: this version of `agy` does not take the option that names the launch's directory, a

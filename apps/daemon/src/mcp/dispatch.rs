@@ -35,9 +35,9 @@ use super::tools::sessions::{
 };
 use super::tools::settings::add_project;
 use super::tools::{
-    account_switch, agents, bindings, claim_branches, handoff, history, memory, models, pages,
-    project_branches, project_changes, reads, resume_request, scheduled_tasks, session_branches,
-    session_model, settings, transfer,
+    account_switch, agents, bindings, claim_branches, extensions, handoff, history, memory, models,
+    pages, project_branches, project_changes, reads, resume_request, scheduled_tasks,
+    session_branches, session_model, settings, transfer,
 };
 
 /// Runs one tool call. The `Err` case is what the model is shown as the reason the call failed, so
@@ -197,6 +197,52 @@ async fn dispatch(
         "run_scheduled_task" => {
             scheduled_tasks::run_scheduled_task(state, &session, arguments).await
         }
+        "session_moves_guide" | "scheduled_tasks_guide" | "settings_guide" => {
+            use crate::session_tools::tool_guides;
+            let guide = tool_guides::guide(tool).expect("a guide tool has its guide");
+            Ok(tool_guides::read(
+                guide,
+                tool_guides::Reader {
+                    kind: session.kind,
+                    worker: session.is_worker(),
+                    has_parent: session.bound_to.is_some(),
+                },
+            ))
+        }
+        "extensions_guide" => Ok(crate::session_tools::extensions_guide::read(
+            session.kind,
+            session.is_worker(),
+        )),
+        "list_extensions" => extensions::list_extensions(state),
+        "list_extension_files" => extensions::list_extension_files(state, arguments).await,
+        "read_extension_file" => extensions::read_extension_file(state, arguments).await,
+        "list_extension_marketplaces" => extensions::list_extension_marketplaces(state),
+        "list_marketplace_plugins" => extensions::list_marketplace_plugins(state, arguments).await,
+        "refresh_extension_marketplace" => {
+            extensions::refresh_extension_marketplace(state, arguments).await
+        }
+        "check_extension_updates" => extensions::check_extension_updates(state).await,
+        "add_extension_marketplace" => {
+            extensions::add_extension_marketplace(state, &session, arguments).await
+        }
+        "remove_extension_marketplace" => {
+            extensions::remove_extension_marketplace(state, &session, arguments).await
+        }
+        "install_marketplace_plugin" => {
+            extensions::install_marketplace_plugin(state, &session, arguments).await
+        }
+        "import_extension" => extensions::import_extension(state, &session, arguments).await,
+        "install_extension_update" => {
+            extensions::install_extension_update(state, &session, arguments).await
+        }
+        "set_extension_auto_update" => {
+            extensions::set_extension_auto_update(state, &session, arguments).await
+        }
+        "delete_extension" => extensions::delete_extension(state, &session, arguments).await,
+        "set_extension_enabled" => {
+            extensions::set_extension_enabled(state, &session, arguments).await
+        }
+        "set_extension_rules" => extensions::set_extension_rules(state, &session, arguments).await,
         // Unreachable while the catalogue and this dispatch agree; a tool added to one and not the
         // other should say so rather than look like a refusal.
         _ => bail!("`{tool}` is announced but not implemented"),

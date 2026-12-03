@@ -3,6 +3,7 @@ import { act, useEffect } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import { MIN_SPIN_MS } from "../components/controls/useMinimumSpin";
 import { FIRST_WRITE_DELAY_MS } from "../components/announce/StatusAnnouncer";
 import { press as pressMark } from "../components/alerts/detailsTestSupport";
 import { isolate } from "../i18n/isolate";
@@ -13,7 +14,7 @@ import { DaemonProvider } from "../store";
 import { testDaemon } from "../test/testDaemon";
 import { AUTO_REFRESH_MS } from "./autoRefresh";
 import { useProjectBrowserState } from "./browserState";
-import { MIN_SPIN_MS, ProjectBrowser } from "./ProjectBrowser";
+import { ProjectBrowser } from "./ProjectBrowser";
 import { SEARCH_DEBOUNCE_MS } from "./files/useFileSearch";
 import { BROWSER_HOST } from "../test/hosts";
 import { fakeTimers } from "../test/clock";

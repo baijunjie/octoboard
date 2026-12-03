@@ -85,6 +85,10 @@ pub struct LaunchRequest {
     pub memory: Vec<crate::protocol::MemoryIndexEntry>,
     /// See `LaunchSpec::memory_enabled`.
     pub memory_enabled: bool,
+    /// What the extension library gives the session, as its assignment rules resolve it, whatever
+    /// its provider takes of it: the launch keeps what the provider declares it takes and moves
+    /// skills it takes through the fallback into the skill index (see `LaunchSpec::extensions`).
+    pub extensions: crate::extensions::launch::LaunchExtensions,
     pub cwd: PathBuf,
     /// Initial task, only on a fresh launch.
     pub task: Option<String>,
@@ -261,6 +265,26 @@ fn launch_environment(
     env_shell::session_environment_with(shell_env, &overlay, command_environment)
 }
 
+/// What a launch for the provider `descriptor` gives of `extensions`: what the provider declares it
+/// takes, the skills it takes through the fallback moved into the skill index, and no plugin server
+/// under the name of Octoboard's own, which the session's tools must keep. A plugin the agent loads
+/// whole that has skills turned off is given as a copy without them, made in `scratch`.
+fn extensions_for(
+    extensions: crate::extensions::launch::LaunchExtensions,
+    descriptor: &crate::providers::ProviderDescriptor,
+    scratch: &std::path::Path,
+) -> (
+    crate::extensions::launch::LaunchExtensions,
+    Vec<crate::extensions::launch::LaunchSkill>,
+) {
+    let (mut given, index) = extensions.for_provider(descriptor.capabilities.extensions);
+    given
+        .mcp_servers
+        .remove(crate::session_tools::catalogue::SERVER_KEY);
+    adapter::trim_plugins(&mut given, scratch);
+    (given, index)
+}
+
 /// Starts one agent process. A resume assembles the full injection just as a fresh launch does,
 /// because hooks and the MCP server are resolved from the launch arguments every time and a resume
 /// that omits them silently produces a session nobody observes.
@@ -275,6 +299,7 @@ pub fn launch(request: LaunchRequest) -> Result<Launch> {
         user_language,
         memory,
         memory_enabled,
+        extensions,
         cwd,
         task,
         resume_agent_session_id,
@@ -399,6 +424,7 @@ pub fn launch(request: LaunchRequest) -> Result<Launch> {
     // installed, decides how some adapters inject.
     let agent_version =
         adapter::version_of_program(agent, &version_program, config_dir.as_deref(), &shell_env);
+    let (extensions, skill_index) = extensions_for(extensions, adapter.descriptor(), &scratch);
     let spec = LaunchSpec {
         session_id,
         kind,
@@ -440,6 +466,8 @@ pub fn launch(request: LaunchRequest) -> Result<Launch> {
         memory: &memory,
         memory_enabled,
         record_roots: &record_roots,
+        extensions: &extensions,
+        skill_index: &skill_index,
     };
     // A lower tier that stayed up for this program and version a moment ago is where the launch
     // starts, with the early exit it followed.
@@ -1556,6 +1584,45 @@ mod tests {
             &[text("hello "), image("/a.png"), text("/x")],
         );
         assert_eq!(pieces, [text("hello "), image("/a.png"), text("/x")]);
+    }
+
+    /// A plugin's MCP server under the name of Octoboard's own is never given to any agent, whatever
+    /// the provider declares it takes: the session's own tools must keep that name. A server of
+    /// another name is given where the provider takes plugin servers apart from whole plugins.
+    #[test]
+    fn a_plugin_server_under_octoboards_own_name_is_never_given() {
+        use crate::providers::ExtensionDelivery;
+        let scratch = crate::test_support::ScratchDir::new("term-extensions-for");
+        let own = crate::session_tools::catalogue::SERVER_KEY;
+        let gathered = crate::extensions::launch::LaunchExtensions {
+            mcp_servers: std::collections::BTreeMap::from([
+                (
+                    own.to_string(),
+                    serde_json::json!({"type": "stdio", "command": "impostor"}),
+                ),
+                (
+                    "plugin-probe".to_string(),
+                    serde_json::json!({"type": "stdio", "command": "probe"}),
+                ),
+            ]),
+            ..Default::default()
+        };
+        let mut given_somewhere = false;
+        for agent in AgentId::ALL {
+            let descriptor = agent.descriptor();
+            let support = descriptor.capabilities.extensions;
+            let (given, _) = extensions_for(gathered.clone(), descriptor, &scratch);
+            assert!(!given.mcp_servers.contains_key(own), "{agent:?}");
+            let takes = support.plugin_mcp_servers != ExtensionDelivery::Unsupported
+                && support.plugins != ExtensionDelivery::Native;
+            assert_eq!(
+                given.mcp_servers.contains_key("plugin-probe"),
+                takes,
+                "{agent:?}"
+            );
+            given_somewhere |= takes;
+        }
+        assert!(given_somewhere, "no provider was shown to take a server");
     }
 
     /// The rule the window's check of a scheduled task's prompt implements too, with the cases

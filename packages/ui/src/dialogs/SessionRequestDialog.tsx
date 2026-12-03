@@ -9,16 +9,17 @@ import { joinNodes } from "../i18n/joinPhrases";
 import type { Language } from "../i18n/languages";
 import { Message, useCurrentLanguage, useT } from "../i18n/react";
 import type { PlainMessageKey } from "../i18n/catalog";
-import { type Account, type SessionRequestAction } from "../protocol";
+import { type Account } from "../protocol";
 import { CODE } from "../errors/codes";
 import { sessionAccount, sessionDisplayTitle } from "../sessions/sessionLabel";
-import { isScheduledTaskRequest, useDaemon, useDaemonStore, type ScheduledTaskRequest, type SessionRequest } from "../store";
+import { isExtensionRequest, isScheduledTaskRequest, useDaemon, useDaemonStore, type ExtensionRequest, type ScheduledTaskRequest, type SessionRequest } from "../store";
 import { ProviderName } from "../components/text/ProviderName";
 import { raiseError } from "../components/alerts/raiseError";
 import { displayWirePath } from "../format/wirePath";
 import type { ConfirmDialogProps } from "../components/dialog/ConfirmDialog";
 import { dialogAround } from "../components/dialog/dialogElement";
 import { useFailureWhenBlocked } from "../components/dialog/useFailureWhenBlocked";
+import { ExtensionRequestMessage } from "./ExtensionRequestMessage";
 import { RequestPrompt } from "./RequestPrompt";
 import { RequestScript } from "./RequestScript";
 import { ScheduledTaskRequestMessage } from "./ScheduledTaskRequestMessage";
@@ -67,7 +68,7 @@ function failureSubject(request: SessionRequest, err: unknown): string {
  * not finish (`incompleteAccount`), a warning mark in the sentence follows the account; a switch or
  * a handoff has it in its form instead, unless the form is not drawn (the window does not know the
  * session, or the console), when the sentence has it. */
-function SessionRequestMessage({ request }: { request: Exclude<SessionRequest, ScheduledTaskRequest> }): React.ReactElement {
+function SessionRequestMessage({ request }: { request: Exclude<SessionRequest, ScheduledTaskRequest | ExtensionRequest> }): React.ReactElement {
   const accounts = useDaemonStore((s) => s.settings.accounts);
   const sharing = useDaemonStore((s) => s.accountSharing);
   // The account the sentence marks, kept here with the announcer so that a mark which appears after the
@@ -191,8 +192,8 @@ function SessionRequestSentence({ request, incomplete }: { request: SessionReque
   );
 }
 
-/** The title and the confirm button for what an approval does. */
-const ACTION_TEXT: Record<Exclude<SessionRequestAction, "set_scheduled_task_enabled">, { title: PlainMessageKey; confirm: PlainMessageKey }> = {
+/** The title and the confirm button for what an approval does, of every request the dialog is offered. */
+const ACTION_TEXT: Record<Exclude<SessionRequest["action"], "set_scheduled_task_enabled" | "set_extension_auto_update" | "set_extension_enabled">, { title: PlainMessageKey; confirm: PlainMessageKey }> = {
   start: { title: "dialog.sessionRequest.title", confirm: "dialog.sessionRequest.confirm" },
   reopen: { title: "dialog.sessionRequest.reopen.title", confirm: "dialog.sessionRequest.reopen.confirm" },
   resume: { title: "dialog.sessionRequest.resume.title", confirm: "dialog.sessionRequest.resume.confirm" },
@@ -204,11 +205,31 @@ const ACTION_TEXT: Record<Exclude<SessionRequestAction, "set_scheduled_task_enab
   update_scheduled_task: { title: "dialog.sessionRequest.updateTask.title", confirm: "dialog.sessionRequest.updateTask.confirm" },
   delete_scheduled_task: { title: "dialog.sessionRequest.deleteTask.title", confirm: "dialog.sessionRequest.deleteTask.confirm" },
   run_scheduled_task: { title: "dialog.sessionRequest.runTask.title", confirm: "dialog.sessionRequest.runTask.confirm" },
+  add_extension_marketplace: { title: "dialog.sessionRequest.addMarketplace.title", confirm: "dialog.sessionRequest.addMarketplace.confirm" },
+  remove_extension_marketplace: { title: "dialog.sessionRequest.removeMarketplace.title", confirm: "dialog.sessionRequest.removeMarketplace.confirm" },
+  install_marketplace_plugin: { title: "dialog.sessionRequest.installPlugin.title", confirm: "dialog.sessionRequest.installPlugin.confirm" },
+  import_extension: { title: "dialog.sessionRequest.importExtension.title", confirm: "dialog.sessionRequest.importExtension.confirm" },
+  install_extension_update: { title: "dialog.sessionRequest.updateExtension.title", confirm: "dialog.sessionRequest.updateExtension.confirm" },
+  delete_extension: { title: "dialog.sessionRequest.deleteExtension.title", confirm: "dialog.sessionRequest.deleteExtension.confirm" },
+  set_extension_rules: { title: "dialog.sessionRequest.extensionRules.title", confirm: "dialog.sessionRequest.extensionRules.confirm" },
 };
 
-/** The title and the confirm button of the dialog for `request`; a request to turn a task on or off words itself by
- * which. */
+/** The title and the confirm button of the dialog for `request`; a request to turn a task, a package or a package's automatic
+ * updates on or off words itself by which, and one to delete a package by its kind, where the request says it. */
 function actionText(request: SessionRequest): { title: PlainMessageKey; confirm: PlainMessageKey } {
+  if (request.action === "set_extension_auto_update") {
+    return request.autoUpdate
+      ? { title: "dialog.sessionRequest.enableAutoUpdate.title", confirm: "dialog.sessionRequest.enableAutoUpdate.confirm" }
+      : { title: "dialog.sessionRequest.disableAutoUpdate.title", confirm: "dialog.sessionRequest.disableAutoUpdate.confirm" };
+  }
+  if (request.action === "set_extension_enabled") {
+    return request.enabled
+      ? { title: "dialog.sessionRequest.enableExtension.title", confirm: "dialog.sessionRequest.enableExtension.confirm" }
+      : { title: "dialog.sessionRequest.disableExtension.title", confirm: "dialog.sessionRequest.disableExtension.confirm" };
+  }
+  if (request.action === "delete_extension" && request.packageKind) {
+    return { title: request.packageKind === "plugin" ? "dialog.sessionRequest.deleteExtension.title.plugin" : "dialog.sessionRequest.deleteExtension.title.skill", confirm: ACTION_TEXT.delete_extension.confirm };
+  }
   if (request.action !== "set_scheduled_task_enabled") return ACTION_TEXT[request.action];
   return request.enabled
     ? { title: "dialog.sessionRequest.enableTask.title", confirm: "dialog.sessionRequest.enableTask.confirm" }
@@ -220,7 +241,7 @@ function actionText(request: SessionRequest): { title: PlainMessageKey; confirm:
  * sentence names, as the cleanup it warns of follows the requester's archive), to switch the account of
  * a session the requester owns or hand it off (each a form the user may change before confirming,
  * which an approval carries to the daemon), or to create, change, turn on or off, delete or run a
- * scheduled task (a plain confirmation) — for the request `PendingQuestionDialog` puts forward, or
+ * scheduled task, or to change the extension library (each a plain confirmation) — for the request `PendingQuestionDialog` puts forward, or
  * nothing without one. A request that would launch on an account whose last sharing change did not
  * finish says so in a warning mark at the account, where the user's own resume asks again
  * (`useConfirmIncompleteLaunch`): the dialog is already the confirmation; for a switch or a handoff
@@ -267,10 +288,13 @@ export function useSessionRequestDialogProps(request: SessionRequest | undefined
     resetKey: `request:${request.requestId}`,
     failure,
     title: t(text.title),
-    // A request for a scheduled task has a sentence and list of its own, which reads none of what a session request's does.
+    // A request for a scheduled task or the extension library has a sentence and list of its own, which reads none of
+    // what a session request's does.
     message: isScheduledTaskRequest(request)
       ? <ScheduledTaskRequestMessage key={request.requestId} request={request} />
-      : <SessionRequestMessage key={request.requestId} request={request} />,
+      : isExtensionRequest(request)
+        ? <ExtensionRequestMessage key={request.requestId} request={request} />
+        : <SessionRequestMessage key={request.requestId} request={request} />,
     extraControl: isChangeRequest(request) || request.prompt || scriptText !== undefined
       ? (
         <div key={request.requestId} className="flex flex-col gap-4">
@@ -284,7 +308,7 @@ export function useSessionRequestDialogProps(request: SessionRequest | undefined
       : undefined,
     confirmDisabled: form?.unavailable === true,
     confirmLabel: t(text.confirm),
-    destructive: request.action === "delete_scheduled_task",
+    destructive: request.action === "delete_scheduled_task" || request.action === "delete_extension" || request.action === "remove_extension_marketplace",
     cancelLabel: t("dialog.sessionRequest.refuse"),
     errorTitle: t("dialog.sessionRequest.approveFailedTitle"),
     onCancel: () => void answer(false),

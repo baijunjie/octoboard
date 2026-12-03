@@ -1117,3 +1117,108 @@ it("an update that clears the prompt says so in its changes and shows the prompt
   expect(dialogText()).toContain("PromptRemoved");
   expect(findButton("Prompt written by the session")).toBeUndefined();
 });
+
+// A request to change the extension library is a plain confirmation: the title and button say what it does, the sentence
+// names what it acts on, and the list under it what more the call asks; an approval carries nothing of a form.
+const extensionRequest = (extra: object): SessionRequest => ({ ...request, requestId: "r-ext", ...extra }) as SessionRequest;
+const currentRules = [{ session_kinds: "both" as const }];
+/** Answers `get_extension_rules` with `currentRules` (or with `rulesReply`), and every other request with `ack`. */
+const extensionReply = (rulesReply: () => Promise<unknown> = () => Promise.resolve({ type: "extension_rules", id: null, extension: "e-1", rules: currentRules })) =>
+  ((body: { type: string }) => (body.type === "get_extension_rules" ? rulesReply() : ack())) as () => Promise<unknown>;
+const mountExtension = (asked: SessionRequest, reply = extensionReply()) => mountPendingQuestionDialog({ ...snapshotState({}), ...names, sessionRequests: [asked] }, reply);
+const answers = (dialog: ReturnType<typeof mountExtension>) => dialog.sent().filter((body) => (body as { type: string }).type === "answer_session_request");
+
+it.each([
+  { asked: { action: "add_extension_marketplace", source: "acme/agent-plugins" }, title: "Add a marketplace?", confirm: "Add marketplace", texts: ["asks to add a plugin marketplace.", "acme/agent-plugins", "Detect automatically"] },
+  { asked: { action: "add_extension_marketplace", source: "acme/agent-plugins", format: "codex" }, title: "Add a marketplace?", confirm: "Add marketplace", texts: ["acme/agent-plugins", "Codex"] },
+  { asked: { action: "remove_extension_marketplace", marketplace: "m-1", marketplaceName: "acme-plugins", source: "acme/agent-plugins" }, title: "Remove a marketplace?", confirm: "Remove marketplace", texts: ["asks to remove the marketplace acme-plugins.", "can no longer be updated", "acme/agent-plugins"] },
+  { asked: { action: "install_marketplace_plugin", marketplace: "m-1", marketplaceName: "acme-plugins", plugin: "test-writer", rules: [{ session_kinds: "both" }] }, title: "Install a plugin?", confirm: "Install plugin", texts: ["asks to install the plugin test-writer from the marketplace acme-plugins.", "Console and project sessions · Every console · Every agent", "Changes reach new and restarted sessions."] },
+  { asked: { action: "import_extension", source: "/Users/dev/Downloads/pr-summary.zip", rules: [{ console_id: "c-1", session_kinds: "project" }] }, title: "Import a skill or plugin?", confirm: "Import", texts: ["asks to import a skill or a plugin.", "/Users/dev/Downloads/pr-summary.zip", "Project sessions · Main · Every agent"] },
+  { asked: { action: "install_extension_update", extension: "e-1", name: "docs-writer", packageKind: "plugin", marketplaceName: "acme-plugins" }, title: "Update a plugin?", confirm: "Update", texts: ["asks to update the plugin docs-writer to the version its marketplace offers.", "Plugin", "acme-plugins"] },
+  { asked: { action: "set_extension_auto_update", extension: "e-1", name: "docs-writer", autoUpdate: true }, title: "Enable automatic updates?", confirm: "Enable updates", texts: ["asks to enable automatic updates of the plugin docs-writer.", "installed at daemon start and once a day"] },
+  { asked: { action: "set_extension_auto_update", extension: "e-1", name: "docs-writer", autoUpdate: false }, title: "Disable automatic updates?", confirm: "Disable updates", texts: ["asks to disable automatic updates of the plugin docs-writer.", "only when you update the plugin yourself"] },
+  { asked: { action: "set_extension_enabled", extension: "e-1", name: "docs-writer", packageKind: "plugin", enabled: false }, title: "Disable a skill or plugin?", confirm: "Disable", texts: ["asks to disable the plugin docs-writer, so it is given to no session. Its rules are kept.", "Plugin", "Changes reach new and restarted sessions."] },
+  { asked: { action: "set_extension_enabled", extension: "e-1", name: "docs-writer", packageKind: "plugin", skill: "doc-check", enabled: false }, title: "Disable a skill or plugin?", confirm: "Disable", texts: ["asks to disable the skill doc-check of the plugin docs-writer, so it is given to no session. The plugin's rules are kept.", "Plugin"] },
+  { asked: { action: "set_extension_enabled", extension: "e-1", name: "code-review", packageKind: "skill", enabled: true }, title: "Enable a skill or plugin?", confirm: "Enable", texts: ["asks to enable the skill code-review, so it is given to the sessions its rules match.", "Skill"] },
+  { asked: { action: "delete_extension", extension: "e-1", name: "code-review", packageKind: "skill" }, title: "Delete skill?", confirm: "Delete", texts: ["asks to delete the skill code-review, with every version it holds.", "Skill"] },
+  { asked: { action: "delete_extension", extension: "e-2", name: "docs-writer", packageKind: "plugin" }, title: "Delete plugin?", confirm: "Delete", texts: ["asks to delete the plugin docs-writer, with every version it holds.", "Plugin"] },
+])("a request to $asked.action says what it asks, and approves with no edits", async ({ asked, title, confirm, texts }) => {
+  const dialog = mountExtension(extensionRequest(asked));
+  expect(document.body.querySelector("[role=alertdialog] [slot=title]")?.textContent).toBe(title);
+  for (const text of texts) expect(dialogText()).toContain(text);
+  expect(dialogText()).not.toContain("would report to you");
+  await pressButton(confirm);
+  expect(answers(dialog)).toEqual([{ type: "answer_session_request", request_id: "r-ext", approve: true }]);
+  expect(dialog.alerts()).toEqual([]);
+});
+
+it.each([
+  { action: "delete_extension", confirm: "Delete", destructive: true },
+  { action: "remove_extension_marketplace", confirm: "Remove marketplace", destructive: true },
+  { action: "install_extension_update", confirm: "Update", destructive: false },
+  { action: "set_extension_rules", confirm: "Change rules", destructive: false },
+])("a $action is marked as destructive: $destructive", ({ action, confirm, destructive }) => {
+  mountExtension(extensionRequest({ action, extension: "e-1", marketplace: "m-1", rules: [] }));
+  expect(/danger/.test(findButton(confirm)!.className)).toBe(destructive);
+});
+
+it("a package the daemon gives no name or kind for is named by its id, as a skill or plugin", () => {
+  mountExtension(extensionRequest({ action: "delete_extension", extension: "e-gone" }));
+  expect(document.body.querySelector("[role=alertdialog] [slot=title]")?.textContent).toBe("Delete a skill or plugin?");
+  expect(dialogText()).toContain("asks to delete the skill or plugin e-gone");
+});
+
+it("a rules change shows the package's current rules, read from the library, beside the new ones", async () => {
+  const dialog = mountExtension(extensionRequest({ action: "set_extension_rules", extension: "e-1", name: "docs-writer", rules: [{ console_id: "c-1", session_kinds: "console" }] }));
+  await act(async () => {});
+  expect(dialog.sent()).toContainEqual({ type: "get_extension_rules", extension: "e-1" });
+  const rows = [...document.body.querySelectorAll("[role=alertdialog] dt")].map((dt) => [dt.textContent, dt.nextElementSibling?.textContent]);
+  expect(rows).toEqual([["Current rules", "Console and project sessions · Every console · Every agent"], ["New rules", "Console sessions · Main · Every agent"]]);
+  expect(dialogText()).toContain("asks to replace the rules of the skill or plugin docs-writer");
+  expect(dialogText()).toContain("Changes reach new and restarted sessions.");
+  await pressButton("Change rules");
+  expect(answers(dialog)).toEqual([{ type: "answer_session_request", request_id: "r-ext", approve: true }]);
+});
+
+it("a rules change that leaves no rule says the package would reach no session", async () => {
+  mountExtension(extensionRequest({ action: "set_extension_rules", extension: "e-1", rules: [] }));
+  await act(async () => {});
+  const newRules = [...document.body.querySelectorAll("[role=alertdialog] dt")].find((dt) => dt.textContent === "New rules");
+  expect(newRules?.nextElementSibling?.textContent).toBe("No rules, so it reaches no session");
+});
+
+it("a rules change whose current rules cannot be read says so, and can still be answered", async () => {
+  const dialog = mountExtension(
+    extensionRequest({ action: "set_extension_rules", extension: "e-1", rules: [] }),
+    extensionReply(() => Promise.reject(new CodedError("gone", "extension_not_found", {}))),
+  );
+  expect(dialogText()).toContain("Loading the current rules");
+  await act(async () => {});
+  expect(dialogText()).toContain("Could not load the current rules");
+  await pressButton("Refuse");
+  expect(answers(dialog)).toEqual([{ type: "answer_session_request", request_id: "r-ext", approve: false }]);
+});
+
+it("an extension request withdrawn or timed out while on screen closes without a message", async () => {
+  const dialog = mountExtension(extensionRequest({ action: "delete_extension", extension: "e-1" }));
+  expect(dialog.onScreen()).toBe(true);
+  await act(async () => dialog.store.setState({ sessionRequests: [] }));
+  expect(dialog.onScreen()).toBe(false);
+  expect(dialog.alerts()).toEqual([]);
+});
+
+it("an approval of an extension request that is no longer waiting raises the notification other requests raise", async () => {
+  const failure = new CodedError("no longer waiting", CODE.session_request_not_waiting, { session: "s-1" });
+  const dialog = mountExtension(
+    extensionRequest({ action: "install_extension_update", extension: "e-1" }),
+    ((body: { type: string }) => (body.type === "answer_session_request" ? Promise.reject(failure) : ack())) as () => Promise<unknown>,
+  );
+  await pressButton("Update");
+  expect(dialog.alerts()).toEqual([{ error: failure, title: "Could not approve the request", session: "s-1" }]);
+});
+
+it("a rules change names the kind the request carries", async () => {
+  mountExtension(extensionRequest({ action: "set_extension_rules", extension: "e-1", name: "docs-writer", packageKind: "plugin", rules: [] }));
+  await act(async () => {});
+  expect(dialogText()).toContain("asks to replace the rules of the plugin docs-writer");
+});

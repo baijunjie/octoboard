@@ -2,7 +2,7 @@
 import { act } from "react";
 import { expect, it, onTestFinished, vi } from "vitest";
 
-import { ListBox, ListBoxItem, ListBoxItemLabel } from "./ListBox";
+import { ListBox, ListBoxItem, ListBoxItemLabel, ListBoxSection } from "./ListBox";
 import { mount, pressWithMouse } from "./testSupport";
 
 it.each([undefined, 36])("preserves item actions and disabled state with row height %s", (rowHeight) => {
@@ -98,4 +98,26 @@ it("moves the selection with the arrow keys and activates the selected item on E
   expect(action).not.toHaveBeenCalled();
   key(document.activeElement!, "Enter");
   expect(action).toHaveBeenCalledTimes(1);
+});
+
+it("names a run of items by its heading, which is not an item and takes no press", () => {
+  const action = vi.fn();
+  const { container } = mount(
+    <ListBox label="Files" onAction={action}>
+      <ListBoxSection heading="Skill: lint">
+        <ListBoxItem id="lint/SKILL.md" textValue="SKILL.md">SKILL.md</ListBoxItem>
+      </ListBoxSection>
+      <ListBoxSection heading="Skill: format">
+        <ListBoxItem id="format/SKILL.md" textValue="SKILL.md">SKILL.md</ListBoxItem>
+      </ListBoxSection>
+    </ListBox>,
+  );
+  const groups = [...container.querySelectorAll<HTMLElement>('[role="group"]')];
+  expect(groups.map((group) => group.getAttribute("aria-labelledby") && document.getElementById(group.getAttribute("aria-labelledby")!)?.textContent)).toEqual(["Skill: lint", "Skill: format"]);
+  expect(container.querySelectorAll('[role="option"]')).toHaveLength(2);
+  const heading = [...container.querySelectorAll<HTMLElement>("header, [role=presentation]")].find((element) => element.textContent === "Skill: lint")!;
+  pressWithMouse(heading);
+  expect(action).not.toHaveBeenCalled();
+  pressWithMouse(groups[1]!.querySelector<HTMLElement>('[role="option"]')!);
+  expect(action).toHaveBeenCalledExactlyOnceWith("format/SKILL.md");
 });

@@ -19,13 +19,14 @@ use crate::providers::AgentId;
 pub(crate) type Paths = BTreeMap<String, Value>;
 
 /// The settings fields `update_settings` takes as a path of their own.
-pub(crate) const SETTINGS_FIELDS: [&str; 26] = [
+pub(crate) const SETTINGS_FIELDS: [&str; 27] = [
     "auto_close_idle_shell_terminals",
     "auto_pull_repositories",
     "auto_delete_unresumable_archives",
     "auto_approve_session_requests",
     "auto_approve_resume_requests",
     "auto_approve_branch_claims",
+    "auto_approve_extension_changes",
     "auto_approve_account_switches",
     "auto_approve_handoffs",
     "auto_approve_scheduled_task_changes",

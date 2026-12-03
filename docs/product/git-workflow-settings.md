@@ -74,10 +74,13 @@ instruction files, by keyword or otherwise, and gives the rule whatever they say
 judges what they set out better than a keyword match would, and this works alike for every agent. Otherwise:
 
 1. **A branch of its own before changing files.** Before changing files in a git repository, the session creates a new
-   branch from the current branch, which becomes the new branch's target branch, and works and commits there.
-   Read-only work, such as investigating or answering questions, needs none.
-   - On a branch of its own, it creates the branch with `git switch -c <name>` in the project directory it was started
-     in.
+   branch from the current branch, or from the branch the user names (for a session with a parent, the user or its
+   parent session), which becomes the new branch's target branch, and works and commits there. Read-only work, such as
+   investigating or answering questions, needs none. A coordinator gathering its children's work on an integration
+   branch names that branch to them this way (see "The built-in orchestration plugin" in
+   `docs/product/skills-and-plugins.md`).
+   - On a branch of its own, it creates the branch with `git switch -c <name> [<start branch>]` in the project
+     directory it was started in.
    - In a worktree of its own, it gives the branch its own worktree at `.worktrees/<short-name>` in the project
      directory it was started in, and adds `.worktrees/` to `.git/info/exclude` so no tracked file changes.
 2. **A transferred branch.**

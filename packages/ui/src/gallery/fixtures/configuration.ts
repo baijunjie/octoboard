@@ -183,6 +183,7 @@ const SETTING_KEYS = [
   "auto_approve_session_requests",
   "auto_approve_resume_requests",
   "auto_approve_branch_claims",
+  "auto_approve_extension_changes",
   "auto_approve_account_switches",
   "auto_approve_handoffs",
   "auto_approve_scheduled_task_changes",

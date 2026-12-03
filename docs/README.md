@@ -72,6 +72,11 @@ Where to start, by question:
   directories, whole-path fuzzy matching, which picks insert chips) and the agent skill picker.
 - [A session's skills](product/session-skills.md) — which agents have skills (`skill_mention`), what
   `list_session_skills` lists for Claude Code and Codex, and its limits and timeout.
+- [Skills and plugins](product/skills-and-plugins.md) — the application's library of skills and plugins: origins,
+  importing, deleting, turning packages and single plugin skills on and off, assignment rules, when a change takes
+  effect, support by agent, the skill index, plugin MCP servers and the built-in orchestration plugin.
+- [Plugin marketplaces and updates](product/plugin-marketplaces-and-updates.md) — marketplace formats, adding,
+  refreshing and removing a marketplace, installing its plugins, versions, Update, and automatic updates.
 - [Composer queue](product/composer-queue.md) — the daemon's queue of unsent messages shared by all clients: send modes,
   when-idle sending, Send now, messages that come back, their files, the queue controls and popover where a window lists and
   manages them, and the requests and refusals.
@@ -109,6 +114,8 @@ Where to start, by question:
 - [What every session reads](product/what-every-session-reads.md) — the read-only MCP tools open to all sessions.
 - [Settings tools for agents](product/agent-settings-tools.md) — the MCP tools that read and change projects, consoles
   and application settings.
+- [Skill and plugin tools](product/skill-and-plugin-tools.md) — the extension library's MCP tools: which sessions get
+  them, `extensions_guide`, the reads and writes, approval and auto-approval, and the refusals.
 - [Which session is working on a branch](product/branch-responsible-session.md) — the responsible-session record for a
   branch and its transfer.
 
@@ -226,6 +233,9 @@ Where to start, by question:
   Development and Protection.
 - [Agent behavior settings](product/agent-behavior-settings.md) — the auto-approval switches and Ask questions as
   choices.
+- [Skills and plugins settings](product/skills-and-plugins-settings.md) — the Skills and plugins section: its tabs
+  (Skills · Plugins · Marketplace) and actions, the rows, Update all, and its dialogs (Import, Add marketplace, Files,
+  Rules, Versions, Support by agent, the confirmations).
 - [Notification settings](product/notification-settings.md) — the System notifications row per client, asking a
   browser, opening the system's notification settings, and the Sessions and Scheduled tasks groups of switches for
   which events notify.

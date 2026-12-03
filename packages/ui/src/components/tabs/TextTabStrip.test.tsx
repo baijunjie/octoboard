@@ -55,3 +55,29 @@ it("draws no divider and no row height without an underline", () => {
   expect(filled.querySelector("[class*='hairline-b']")).toBeNull();
   expect(rowOf(filled)).toBeNull();
 });
+
+it("holds a trailing control at the end of the strip's row, marking the strip and telling the room the control takes", () => {
+  const container = mountHost(
+    <Tabs variant="underline" defaultSelectedKey="a">
+      <TextTabStrip label="Ways in" tabs={TABS} underline="hairline" trailing={<button type="button" aria-label="Update all" />} trailingWidth="72px" />
+      <TabPanel id="a">panel a</TabPanel>
+    </Tabs>,
+  );
+  const strip = container.querySelector<HTMLElement>("[data-trailing-control]")!;
+  expect(strip).not.toBeNull();
+  expect(strip.style.getPropertyValue("--tab-trailing-width")).toBe("72px");
+  expect(strip.contains(container.querySelector('[aria-label="Update all"]'))).toBe(true);
+  expect(strip.contains(container.querySelector('[role="tablist"]'))).toBe(true);
+});
+
+it("takes the room of one row control for the trailing control by default, and marks nothing without one", () => {
+  const container = mountHost(
+    <Tabs variant="underline" defaultSelectedKey="a">
+      <TextTabStrip label="Ways in" tabs={TABS} underline="hairline" trailing={<span />} />
+      <TabPanel id="a">panel a</TabPanel>
+    </Tabs>,
+  );
+  expect(container.querySelector<HTMLElement>("[data-trailing-control]")!.style.getPropertyValue("--tab-trailing-width")).toBe("var(--row-control-size)");
+  const plain = mount("hairline");
+  expect(plain.querySelector("[data-trailing-control]")).toBeNull();
+});

@@ -850,6 +850,50 @@
       ],
       "description": "Which consoles an export holds. On the wire it is the request's `consoles` field."
     },
+    "ExtensionRule": {
+      "type": "object",
+      "properties": {
+        "console_id": {
+          "type": "string",
+          "description": "The one console whose sessions the rule matches, so that the package stays invisible to\nevery other console; absent for every console. The rule goes with the console when it is\ndeleted."
+        },
+        "session_kinds": {
+          "$ref": "#/$defs/ExtensionSessionKinds",
+          "description": "The kind of session the rule matches."
+        },
+        "agents": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Agent"
+          },
+          "description": "The agents whose sessions the rule matches; absent for every agent. An empty list matches\nnone."
+        }
+      },
+      "required": [
+        "session_kinds"
+      ],
+      "description": "One assignment rule of a package: the sessions it reaches, in three dimensions."
+    },
+    "ExtensionSessionKinds": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "console",
+          "description": "Console sessions only."
+        },
+        {
+          "type": "string",
+          "const": "project",
+          "description": "Project sessions only."
+        },
+        {
+          "type": "string",
+          "const": "both",
+          "description": "Console and project sessions."
+        }
+      ],
+      "description": "Which kind of session a rule matches."
+    },
     "GitDelivery": {
       "oneOf": [
         {
@@ -2742,7 +2786,7 @@
             "type",
             "session"
           ],
-          "description": "Lists the skills the session's agent offers (and, for an agent whose custom commands act\nas skills, those commands), as its launch would find them: the session's own account and\nworking directory. Answered with `session_skills_listed`. An agent that declares no\n`skill_mention` answers an empty list. Read from the disk afresh each time. Refused with\n`unknown_session`, with `session_skills_timed_out` when the scan did not finish in time\n(nothing is then listed), and, as the session's launch would refuse it, for an account\ndirectory its agent's variable cannot name (an uncoded error, raised only for a layout whose\nvariable names the parent of the directory). See \"Session skills\" in\n`PROTOCOL.md`."
+          "description": "Lists the skills the session's agent offers (and, for an agent whose custom commands act\nas skills, those commands), as its launch would find them: the session's own account and\nworking directory, and the skills of the extension library's packages its rules give the\nlaunch, where its agent takes them natively. Answered with `session_skills_listed`. An agent that declares no\n`skill_mention` answers an empty list. Read from the disk afresh each time. Refused with\n`unknown_session`, with `session_skills_timed_out` when the scan did not finish in time\n(nothing is then listed), and, as the session's launch would refuse it, for an account\ndirectory its agent's variable cannot name (an uncoded error, raised only for a layout whose\nvariable names the parent of the directory). See \"Session skills\" in\n`PROTOCOL.md`."
         },
         {
           "type": "object",
@@ -3443,6 +3487,317 @@
         {
           "type": "object",
           "properties": {
+            "type": {
+              "type": "string",
+              "const": "list_extensions"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "description": "The extension library, every package with its versions. Answered with `extension_list`."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "import_extension"
+            }
+          },
+          "required": [
+            "type",
+            "path"
+          ],
+          "description": "Imports a skill or plugin package into the extension library from `path`, a folder or a\nzip archive on the daemon's host (absolute, or starting with `~`). A folder or archive\nholding a `plugin.json` manifest (at its top, or in `.claude-plugin/` or `.codex-plugin/`)\nis a plugin, one holding a `SKILL.md` is a skill; an archive whose top is a single folder is\nread from that folder. The package is copied into the library and never changed there.\nRefused with `path_not_absolute`, `path_not_found`, `extension_not_recognised`,\n`extension_manifest_invalid`, `extension_archive_unreadable`, `extension_package_unsafe`,\n`extension_too_large`, or `extension_name_taken` when an imported package of the same name\nis in the library; nothing is left behind by a refused import. Answered with\n`extension_imported`; every client hears of the library from `extension_list`."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "extension": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "list_extension_files"
+            }
+          },
+          "required": [
+            "type",
+            "extension"
+          ],
+          "description": "The file tree of the current version of the package `extension`. Answered with\n`extension_files`; refused with `unknown_extension`."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "extension": {
+              "type": "string"
+            },
+            "path": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "read_extension_file"
+            }
+          },
+          "required": [
+            "type",
+            "extension",
+            "path"
+          ],
+          "description": "One file of the current version of the package `extension`, read only: `path` below the\npackage's directory, in the wire form of paths. Answered with `extension_file_read`;\nrefused with `unknown_extension`, or with `extension_file_not_found` for a path that is no\nregular file of the package."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "extension": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "delete_extension"
+            }
+          },
+          "required": [
+            "type",
+            "extension"
+          ],
+          "description": "Deletes the package `extension` as a whole, its record and every stored version. Answered\nwith `ack`; refused with `unknown_extension`. Every client hears of the library from\n`extension_list`."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "list_extension_marketplaces"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "description": "The plugin marketplaces recorded. Answered with `extension_marketplace_list`."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "source": {
+              "type": "string"
+            },
+            "format": {
+              "$ref": "#/$defs/Agent"
+            },
+            "type": {
+              "type": "string",
+              "const": "add_extension_marketplace"
+            }
+          },
+          "required": [
+            "type",
+            "source"
+          ],
+          "description": "Records the plugin marketplace at `source`: an absolute folder on the daemon's host (or\none starting with `~`), a git repository's URL, or a GitHub repository as `owner/repo`. Its\ncatalogue is read in `format`, the id of a provider whose `marketplace_format` is set, or,\nwhere `format` is absent, in the one it has (the first such provider's, in the order of\n`providers`, where it has several). A git repository is cloned into the library's own\ndirectory. Refused with `provider_unsupported` (`operation` `marketplace_format`) for a\n`format` whose provider defines none, `path_not_found`, `path_not_a_directory` and\n`directory_unreadable` for a folder source that is none or cannot be read,\n`extension_marketplace_not_recognised` for a source with no catalogue of the format,\n`extension_marketplace_manifest_invalid`, `extension_marketplace_fetch_failed` for a\nrepository that cannot be cloned, or `extension_marketplace_name_taken`. Answered with `extension_marketplace_added`; every\nclient hears of the marketplaces from `extension_marketplace_list`."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "marketplace": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "refresh_extension_marketplace"
+            }
+          },
+          "required": [
+            "type",
+            "marketplace"
+          ],
+          "description": "Reads the marketplace `marketplace`'s catalogue again (a git repository fetched afresh).\nAnswered with `extension_marketplace_refreshed`; refused with\n`unknown_extension_marketplace` and as `add_extension_marketplace` is for a catalogue\nthat cannot be read."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "marketplace": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "remove_extension_marketplace"
+            }
+          },
+          "required": [
+            "type",
+            "marketplace"
+          ],
+          "description": "Removes the marketplace `marketplace`. The packages installed from it stay in the library,\nno longer updatable. Answered with `ack`; refused with `unknown_extension_marketplace`."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "marketplace": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "list_marketplace_plugins"
+            }
+          },
+          "required": [
+            "type",
+            "marketplace"
+          ],
+          "description": "The plugins the marketplace `marketplace`'s catalogue offers, as last read. Answered with\n`marketplace_plugins_listed`; refused with `unknown_extension_marketplace`."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "marketplace": {
+              "type": "string"
+            },
+            "plugin": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "install_marketplace_plugin"
+            }
+          },
+          "required": [
+            "type",
+            "marketplace",
+            "plugin"
+          ],
+          "description": "Installs the plugin `plugin` (its name in the catalogue) of the marketplace `marketplace`\ninto the library, fetched by the daemon itself. Answered with `extension_installed`;\nrefused with `unknown_extension_marketplace`, `unknown_marketplace_plugin`,\n`marketplace_plugin_source_unsupported`, `extension_marketplace_fetch_failed`,\n`extension_name_taken` when the library holds that marketplace's package of the name, and\nthe refusals of `import_extension` for what was fetched."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "check_extension_updates"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "description": "Reads every marketplace's catalogue again and tells which marketplace packages it offers\nanother version of. Installs nothing. Answered with `extension_updates_checked`."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "extension": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "install_extension_update"
+            }
+          },
+          "required": [
+            "type",
+            "extension"
+          ],
+          "description": "Installs the version the marketplace now offers of the package `extension` beside the\nversions it holds and makes it current: sessions started from then on are given it, and\nrunning sessions keep the one they were given. A package that is up to date is left as it\nis. Answered with `extension_installed`; refused with `unknown_extension`,\n`extension_not_updatable` for a package of no recorded marketplace, and as\n`install_marketplace_plugin` is."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "extension": {
+              "type": "string"
+            },
+            "auto_update": {
+              "type": "boolean"
+            },
+            "type": {
+              "type": "string",
+              "const": "set_extension_auto_update"
+            }
+          },
+          "required": [
+            "type",
+            "extension",
+            "auto_update"
+          ],
+          "description": "Turns the automatic updates of the package `extension` on or off. Answered with `ack`;\nrefused with `unknown_extension`, or `extension_not_updatable` for turning them on for a\npackage of no recorded marketplace."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "extension": {
+              "type": "string"
+            },
+            "skill": {
+              "type": "string"
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "type": {
+              "type": "string",
+              "const": "set_extension_enabled"
+            }
+          },
+          "required": [
+            "type",
+            "extension",
+            "enabled"
+          ],
+          "description": "Turns the package `extension` on or off, whatever its origin. A package that is off reaches\nno session and keeps its rules; the change reaches new and restarted sessions only. With\n`skill`, turns on or off that one skill of the plugin instead (the package's\n`disabled_skills`). Answered with `ack`; refused with `unknown_extension`, which also\nanswers a `skill` the package's current version does not hold, or a package that is no\nplugin. Every client hears of the library from `extension_list`."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "extension": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "get_extension_rules"
+            }
+          },
+          "required": [
+            "type",
+            "extension"
+          ],
+          "description": "The assignment rules of the package `extension`, which say which sessions it reaches.\nAnswered with `extension_rules`; refused with `unknown_extension`."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "extension": {
+              "type": "string"
+            },
+            "rules": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ExtensionRule"
+              }
+            },
+            "base_revision": {
+              "type": "integer",
+              "format": "int64",
+              "description": "The `revision` of the rules this replaces, as an `extension_rules` event gave it; absent\nreplaces them whatever revision they are at."
+            },
+            "type": {
+              "type": "string",
+              "const": "set_extension_rules"
+            }
+          },
+          "required": [
+            "type",
+            "extension",
+            "rules"
+          ],
+          "description": "Replaces the assignment rules of the package `extension` with `rules`, in order; an empty\nlist leaves the package reaching no session. Reaches new and restarted sessions only.\nRefused with `unknown_extension`, `unknown_console` for a rule naming a console there is\nnone of, `limit_exceeded` (`limit` `extension_rules`) past `max_rules` (of the\n`extension_rules` event) rules, and `extension_rules_changed` when `base_revision` is given\nand the rules are no longer at it. Answered with `extension_rules`; every client hears of\nthe change from an `extension_rules` broadcast."
+        },
+        {
+          "type": "object",
+          "properties": {
             "page": {
               "type": "string"
             },
@@ -3571,6 +3926,9 @@
               "type": "boolean"
             },
             "auto_approve_branch_claims": {
+              "type": "boolean"
+            },
+            "auto_approve_extension_changes": {
               "type": "boolean"
             },
             "auto_approve_account_switches": {

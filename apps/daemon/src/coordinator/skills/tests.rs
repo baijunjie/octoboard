@@ -177,3 +177,43 @@ async fn a_scan_that_is_still_stuck_refuses_with_its_own_code() {
     .expect_err("a stuck scan");
     assert_eq!(code_of(&refused), error_code::SESSION_SKILLS_TIMED_OUT);
 }
+
+/// The extension library's skills a session's rules give it are listed as its agent names them
+/// where the agent takes them natively (Claude Code, through the plugin `octoboard-skills`); an
+/// agent given them only through the skill index (Codex) lists none of them.
+#[tokio::test]
+async fn the_libraries_skills_are_listed_where_the_agent_takes_them_natively() {
+    let (state, dir) = crate::test_support::app_state("coordinator-list-session-skills-library");
+    let workdir = console_workdir_in(&dir);
+    // A repository, so that the walk stops here and reads no `.claude` above it.
+    std::fs::create_dir_all(workdir.join(".git")).unwrap();
+    state
+        .store
+        .insert_console(&console(AgentId::CLAUDE, &workdir))
+        .unwrap();
+    let skill = dir.join("src/lint");
+    write(&skill.join("SKILL.md"), "---\nname: lint\n---\nLint.\n");
+    // An import gives the package the default rule, which matches every session.
+    handle(
+        &state,
+        None,
+        RequestBody::ImportExtension {
+            path: skill.to_string_lossy().into_owned(),
+        },
+    )
+    .await
+    .unwrap();
+
+    let mut claude = bare_session("claude", SessionKind::Console);
+    claude.agent = AgentId::CLAUDE;
+    state.store.insert_session(&claude).unwrap();
+    assert_eq!(listed(&state, "claude").await, ["octoboard-skills:lint"]);
+
+    let mut codex = bare_session("codex", SessionKind::Console);
+    codex.agent = AgentId::CODEX;
+    state.store.insert_session(&codex).unwrap();
+    assert!(!listed(&state, "codex")
+        .await
+        .iter()
+        .any(|name| name.contains("lint")));
+}

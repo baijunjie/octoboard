@@ -115,6 +115,10 @@ interaction conventions are `docs/conventions/ui-standard.md`; what each view do
   rather than a fallback of its own; code focusing into such a modal by hand uses `useFocusWhenShown`, and a caller
   that focuses the modal itself passes `focusesItselfOnOpen`. A restore after a press decides by whether the pressed
   control had focus, never by whether the press was a key, since VoiceOver presses with a click.
+- **Focus given back as a menu, popover or dialog closes goes only to an element still in view (`isInView`), focused
+  with `preventScroll`**; otherwise it is not moved there. Focusing an element scrolled out of its scroller moves the
+  view to it, and a react-aria collection item focused under keyboard modality (Escape included) scrolls itself into
+  view whatever `preventScroll` says.
 - **A rule of the shape "hide, close or hand focus once focus leaves" gates on the window having focus before it answers
   a `focusout` without `relatedTarget`**, and follows window focus only through `components/hooks/windowFocus.ts`, not
   `visibilitychange` or `focusin`/`focusout`.

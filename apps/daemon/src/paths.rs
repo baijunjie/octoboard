@@ -149,6 +149,12 @@ pub fn agent_query_homes_dir() -> PathBuf {
     data_dir().join("agent-query-homes")
 }
 
+/// The extension library: the skill and plugin packages Octoboard keeps, one directory per package
+/// per version; see `crate::extensions`.
+pub fn extensions_dir() -> PathBuf {
+    data_dir().join("extensions")
+}
+
 #[cfg(test)]
 mod tests {
     use super::home_from;

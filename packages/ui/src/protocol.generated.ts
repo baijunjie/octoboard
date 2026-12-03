@@ -790,6 +790,11 @@ export type Capabilities = {
    * session's skills for (`list_session_skills`); `None` for an agent with none.
    */
   skill_mention: SkillMention | null,
+  /**
+   * How the provider takes the packages of the extension library a launch resolves for its
+   * session, per content kind.
+   */
+  extensions: ExtensionSupport,
 };
 
 /**
@@ -1990,6 +1995,7 @@ export type DocumentSettings = {
   auto_approve_session_requests?: boolean,
   auto_approve_resume_requests?: boolean,
   auto_approve_branch_claims?: boolean,
+  auto_approve_extension_changes?: boolean,
   auto_approve_account_switches?: boolean,
   auto_approve_handoffs?: boolean,
   auto_approve_scheduled_task_changes?: boolean,
@@ -2434,6 +2440,11 @@ export type Event = {
    */
   scheduled_task?: ScheduledTaskAsked,
   /**
+   * For the extension library actions: what the call asks for (see `ExtensionAsked`).
+   * Left out for every other action.
+   */
+  extension?: ExtensionAsked,
+  /**
    * The text the requesting agent wrote for the request, verbatim: for `start`, its brief
    * as handed to the new session; for `handoff`, its note to the receiving session; for
    * `create_scheduled_task`, the task's prompt; for `update_scheduled_task`, the new
@@ -2653,6 +2664,67 @@ export type Event = {
   "type": "orphaned_memory_list",
   id: string | null,
   places: Array<OrphanedMemory>,
+}
+| {
+  "type": "extension_list",
+  id: string | null,
+  extensions: Array<ExtensionPackage>,
+}
+| {
+  "type": "extension_imported",
+  id: string | null,
+  extension: ExtensionPackage,
+}
+| {
+  "type": "extension_files",
+  id: string | null,
+  extension: string,
+  files: Array<ExtensionFile>,
+}
+| {
+  "type": "extension_file_read",
+  id: string | null,
+  extension: string,
+  file: ExtensionFileContent,
+}
+| {
+  "type": "extension_marketplace_list",
+  id: string | null,
+  marketplaces: Array<ExtensionMarketplace>,
+}
+| {
+  "type": "extension_marketplace_added",
+  id: string | null,
+  marketplace: ExtensionMarketplace,
+}
+| {
+  "type": "extension_marketplace_refreshed",
+  id: string | null,
+  marketplace: ExtensionMarketplace,
+}
+| {
+  "type": "marketplace_plugins_listed",
+  id: string | null,
+  marketplace: string,
+  plugins: Array<MarketplacePlugin>,
+}
+| {
+  "type": "extension_installed",
+  id: string | null,
+  extension: ExtensionPackage,
+}
+| {
+  "type": "extension_updates_checked",
+  id: string | null,
+  updates: Array<ExtensionUpdate>,
+}
+| {
+  "type": "extension_rules",
+  id: string | null,
+  extension: string,
+  rules: Array<ExtensionRule>,
+  revision: number,
+  max_rules: number,
 }
 | {
   "type": "pasted_image_saved",
@@ -2924,6 +2996,360 @@ export type Event = {
  * Which consoles an export holds. On the wire it is the request's `consoles` field.
  */
 export type ExportedConsoles = "one" | "all" | "none";
+
+/**
+ * What a `session_request` for a change to the extension library asks for, in the event's
+ * `extension` field. Every field is left out where the request does not carry it, so a client
+ * reads only what is there.
+ */
+export type ExtensionAsked = {
+  /**
+   * The package an approval updates, turns automatic updates or the package itself on or off,
+   * deletes or gives new rules; left out for a marketplace change, an install and an import.
+   */
+  extension?: string,
+  /**
+   * The name of the package `extension`, or of the plugin `install_marketplace_plugin`
+   * installs, as the library or the catalogue gives it.
+   */
+  name?: string,
+  /**
+   * The kind of the package `extension`.
+   */
+  kind?: Received<ExtensionKind>,
+  /**
+   * The marketplace a plugin is installed from, or that is removed; for a package `extension`
+   * installed from a marketplace, that marketplace while it is recorded.
+   */
+  marketplace?: string,
+  /**
+   * The name of the marketplace `marketplace`, or of the one the package `extension` came from.
+   */
+  marketplace_name?: string,
+  /**
+   * The plugin to install, by its name in the marketplace's catalogue.
+   */
+  plugin?: string,
+  /**
+   * For a marketplace to add, its source as the call gave it; for an import, the folder or zip
+   * archive to import, as the call gave it.
+   */
+  source?: string,
+  /**
+   * For a marketplace to add, the format the call asked its catalogue to be read in, named by
+   * the provider whose agent defines it; left out where it asked for none.
+   */
+  format?: Agent,
+  /**
+   * For `set_extension_auto_update`, whether automatic updates are turned on.
+   */
+  auto_update?: boolean,
+  /**
+   * For `set_extension_enabled`, the name of the one skill of the plugin it turns on or off;
+   * absent for the package as a whole.
+   */
+  skill?: string,
+  /**
+   * For `set_extension_enabled`, whether the package, or its skill `skill`, is turned on.
+   */
+  enabled?: boolean,
+  /**
+   * For `set_extension_rules`, the rules that would replace the package's, in order; empty
+   * leaves the package reaching no session. For an install or an import, the rules the new
+   * package will be given: those the call named, else the default ones (every console's
+   * console and project sessions, of every agent).
+   */
+  rules?: Array<ExtensionRule>,
+};
+
+/**
+ * How a provider takes one kind of the extension library's content.
+ */
+export type ExtensionDelivery = "native" | "fallback" | "unsupported";
+
+/**
+ * One entry of a package's file tree.
+ */
+export type ExtensionFile = {
+  /**
+   * The entry's path below the package's directory, `/`-separated, in the wire form of paths.
+   */
+  path: string,
+  kind: Received<ExtensionFileKind>,
+  /**
+   * The file's size in bytes; absent for a directory.
+   */
+  size?: number,
+};
+
+/**
+ * The content of one file of a package, as `read_extension_file` answers it: the file's body as a
+ * project file's is read (`FileContent`: its `kind`, `size`, an image's `media_type`, and its `text`
+ * or base64 `data`) with the file's `path`. A file over [`EXTENSION_MAX_READ_BYTES`] is read in part:
+ * its start as `text` where that is text (`truncated` is set, and `size` is still the file's), and
+ * without `data` where it is not.
+ */
+export type ExtensionFileContent = {
+  /**
+   * The file's path below the package's directory, as the request named it.
+   */
+  path: string,
+  /**
+   * Whether `text` stops short of the file's end, at [`EXTENSION_MAX_READ_BYTES`].
+   */
+  truncated: boolean,
+  size: number,
+  kind: Received<ContentKind>,
+  /**
+   * The image type the bytes start like (`image/png`, …), a hint only; `null` when none.
+   */
+  media_type: string | null,
+  text: string | null,
+  data: string | null,
+};
+
+/**
+ * What an entry of a package's file tree is.
+ */
+export type ExtensionFileKind = "file" | "directory";
+
+/**
+ * What a package is: a skill (a directory with a `SKILL.md`) or a plugin (a directory with a
+ * `plugin.json` manifest, which may hold skills, MCP servers, hooks, agents and commands).
+ */
+export type ExtensionKind = "skill" | "plugin";
+
+/**
+ * A plugin marketplace Octoboard installs packages from: a catalogue of plugins in a local
+ * folder or a git repository, read in the format an agent defines.
+ */
+export type ExtensionMarketplace = {
+  /**
+   * The id the daemon gave the marketplace.
+   */
+  id: string,
+  /**
+   * The name its catalogue states; unique among the marketplaces, compared without regard to
+   * case.
+   */
+  name: string,
+  /**
+   * The id of the provider whose agent defines the format its catalogue is read in, one whose
+   * `ProviderInfo::marketplace_format` is set.
+   */
+  format: Agent,
+  /**
+   * Where it is read from, as it was added: an absolute folder on the daemon's host, or a git
+   * repository's URL (a GitHub `owner/repo` written out as its `https://github.com/` URL).
+   */
+  source: string,
+  /**
+   * The git commit of the catalogue as last read; absent for a folder that is no git
+   * repository.
+   */
+  revision?: string,
+  /**
+   * When the catalogue was last read, in milliseconds since the epoch.
+   */
+  refreshed_at: number,
+  /**
+   * Milliseconds since the epoch.
+   */
+  created_at: number,
+};
+
+/**
+ * Where a package came from: installed from a marketplace, imported by the user from a folder
+ * or an archive, or shipped with Octoboard. A package's name is unique within its origin.
+ */
+export type ExtensionOrigin = "marketplace" | "import" | "built_in";
+
+/**
+ * A package of the library, with every version it has stored.
+ */
+export type ExtensionPackage = {
+  /**
+   * The id the daemon gave the package.
+   */
+  id: string,
+  kind: Received<ExtensionKind>,
+  origin: Received<ExtensionOrigin>,
+  /**
+   * The name its manifest states, else the name of the folder or archive it came from;
+   * unique within its origin, compared without regard to case.
+   */
+  name: string,
+  /**
+   * The description its manifest states; absent where it states none.
+   */
+  description?: string,
+  /**
+   * The skills the current version holds, recorded when it was stored: a skill package's one
+   * skill, or those of a plugin's `skills/` directory; empty for a plugin with none.
+   */
+  skills: Array<ExtensionSkill>,
+  /**
+   * The version of the current stored version, as in [`ExtensionVersion::version`]; absent
+   * where it states none.
+   */
+  version?: string,
+  /**
+   * Whether the package is brought up to date by itself. Only a marketplace's package is ever
+   * updated; an imported one keeps the version it was imported with.
+   */
+  auto_update: boolean,
+  /**
+   * Whether the package is turned on. A package that is turned off reaches no session, whatever
+   * its rules say, and keeps its rules for when it is turned on again; a change reaches new and
+   * restarted sessions only. Every package, a built-in one included, can be turned off.
+   */
+  enabled: boolean,
+  /**
+   * The names of a plugin's skills turned off on their own, sorted. A skill listed here reaches
+   * no session while the plugin is on; a name no skill of the current version bears is kept
+   * (it applies again to a later version that has one) and does nothing. A plugin's update
+   * keeps the list. Absent where none is off, always for a skill package, which is turned off as
+   * a whole.
+   */
+  disabled_skills?: Array<string>,
+  /**
+   * Milliseconds since the epoch.
+   */
+  created_at: number,
+  /**
+   * The id of the version new sessions are given, one of `versions`.
+   */
+  current_version: string,
+  /**
+   * Every stored version, the oldest first. A version older than the current one is kept only
+   * while a session its launch was given to is not archived.
+   */
+  versions: Array<ExtensionVersion>,
+  /**
+   * The id of the marketplace a marketplace's package was installed from, while that
+   * marketplace is recorded; absent for any other package, and once the marketplace is
+   * removed, which leaves the package in place but no longer updatable.
+   */
+  marketplace?: string,
+  /**
+   * The name of the marketplace a marketplace's package was installed from, kept after the
+   * marketplace is removed; absent for any other package. A marketplace's package is named
+   * uniquely within its marketplace, so two marketplaces may each hold a package of one name.
+   */
+  marketplace_name?: string,
+};
+
+/**
+ * One assignment rule of a package: the sessions it reaches, in three dimensions.
+ */
+export type ExtensionRule = {
+  /**
+   * The one console whose sessions the rule matches, so that the package stays invisible to
+   * every other console; absent for every console. The rule goes with the console when it is
+   * deleted.
+   */
+  console_id?: string,
+  /**
+   * The kind of session the rule matches.
+   */
+  session_kinds: Received<ExtensionSessionKinds>,
+  /**
+   * The agents whose sessions the rule matches; absent for every agent. An empty list matches
+   * none.
+   */
+  agents?: Array<Agent>,
+};
+
+/**
+ * Which kind of session a rule matches.
+ */
+export type ExtensionSessionKinds = "console" | "project" | "both";
+
+/**
+ * One skill a package holds: the skill of a skill package, or one of the skills a plugin keeps in
+ * its `skills/` directory.
+ */
+export type ExtensionSkill = {
+  /**
+   * The name its `SKILL.md` states, else its directory's name for a plugin's skill and the
+   * package's for a skill package's.
+   */
+  name: string,
+  /**
+   * The skill's directory, which holds its `SKILL.md` and the files it keeps beside it: its path
+   * below the package's directory, `/`-separated in the wire form of paths
+   * (`list_extension_files` lists them under it); empty for a skill package's skill, whose
+   * directory is the package's.
+   */
+  dir: string,
+  /**
+   * The description its `SKILL.md` states; absent where it states none.
+   */
+  description?: string,
+};
+
+/**
+ * How a provider takes each kind of content of the extension library's packages
+ * (`crate::extensions`) that a launch resolves for its session.
+ */
+export type ExtensionSupport = {
+  /**
+   * Skills, a skill package's or those a plugin holds: natively, as skill directories the
+   * provider hands its agent per launch (`LaunchSpec::extensions`), or through the fallback, an
+   * index of the skills in the session's role description that the agent reads a `SKILL.md`
+   * from when a skill fits its task.
+   */
+  skills: Received<ExtensionDelivery>,
+  /**
+   * The MCP servers a plugin declares, merged into the MCP configuration the launch injects.
+   */
+  plugin_mcp_servers: Received<ExtensionDelivery>,
+  /**
+   * A plugin as a whole, its hooks, agents and commands included, loaded by the agent per
+   * launch. There is no fallback for it.
+   */
+  plugins: Received<ExtensionDelivery>,
+};
+
+/**
+ * A marketplace's package whose marketplace offers a version other than the one installed.
+ */
+export type ExtensionUpdate = {
+  /**
+   * The package's id.
+   */
+  extension: string,
+  /**
+   * The version installed now; absent where it states none.
+   */
+  version?: string,
+  /**
+   * The version the marketplace offers.
+   */
+  latest_version?: string,
+};
+
+/**
+ * One stored version of a package: a directory of the library, never edited.
+ */
+export type ExtensionVersion = {
+  /**
+   * The id the daemon gave this stored version.
+   */
+  id: string,
+  /**
+   * The version its manifest states; absent where it states none.
+   */
+  version?: string,
+  /**
+   * The absolute path of the version's directory on the daemon's host.
+   */
+  path: string,
+  /**
+   * Milliseconds since the epoch.
+   */
+  installed_at: number,
+};
 
 /**
  * A file body. Exactly one of `text` and `data` is set, by `kind`.
@@ -3442,6 +3868,8 @@ export type InspectedSettings = {
   current_auto_approve_resume_requests: boolean,
   auto_approve_branch_claims: boolean,
   current_auto_approve_branch_claims: boolean,
+  auto_approve_extension_changes: boolean,
+  current_auto_approve_extension_changes: boolean,
   auto_approve_account_switches: boolean,
   current_auto_approve_account_switches: boolean,
   auto_approve_handoffs: boolean,
@@ -3654,6 +4082,31 @@ export type LoginQuestion = {
  * Where an account's login is.
  */
 export type LoginStatus = "starting" | "waiting" | "succeeded" | "failed" | "cancelled" | "timed_out";
+
+/**
+ * One plugin a marketplace's catalogue offers.
+ */
+export type MarketplacePlugin = {
+  /**
+   * The name the catalogue gives it, which the installed package takes.
+   */
+  name: string,
+  description?: string,
+  /**
+   * The version the catalogue states, else the one the plugin's own manifest states where the
+   * plugin lies in the marketplace's folder; absent where neither is known without fetching it.
+   */
+  version?: string,
+  /**
+   * Whether Octoboard can install it: its source is a path inside the marketplace, a GitHub
+   * repository or a git URL (an npm package, say, is not).
+   */
+  installable: boolean,
+  /**
+   * The id of the library's package installed from this entry, if there is one.
+   */
+  extension?: string,
+};
 
 /**
  * A match within a [`ContentMatch`]'s line: `start` to `end` (exclusive), in UTF-16 code units of
@@ -4364,6 +4817,12 @@ export type ProviderInfo = {
    * values in effect are `Settings::provider_settings`.
    */
   settings: Array<SettingDescriptor>,
+  /**
+   * Whether the agent defines a plugin marketplace format, which `add_extension_marketplace`
+   * reads a catalogue in when its `format` is this provider's id. A client offers the formats
+   * of the providers that set it, named by the provider's label.
+   */
+  marketplace_format: boolean,
 };
 
 /**
@@ -5532,6 +5991,83 @@ export type Request = {
   "type": "delete_orphaned_memories"
 }
   | {
+  "type": "list_extensions"
+}
+  | {
+  "type": "import_extension",
+  path: string,
+}
+  | {
+  "type": "list_extension_files",
+  extension: string,
+}
+  | {
+  "type": "read_extension_file",
+  extension: string,
+  path: string,
+}
+  | {
+  "type": "delete_extension",
+  extension: string,
+}
+  | {
+  "type": "list_extension_marketplaces"
+}
+  | {
+  "type": "add_extension_marketplace",
+  source: string,
+  format?: Agent,
+}
+  | {
+  "type": "refresh_extension_marketplace",
+  marketplace: string,
+}
+  | {
+  "type": "remove_extension_marketplace",
+  marketplace: string,
+}
+  | {
+  "type": "list_marketplace_plugins",
+  marketplace: string,
+}
+  | {
+  "type": "install_marketplace_plugin",
+  marketplace: string,
+  plugin: string,
+}
+  | {
+  "type": "check_extension_updates"
+}
+  | {
+  "type": "install_extension_update",
+  extension: string,
+}
+  | {
+  "type": "set_extension_auto_update",
+  extension: string,
+  auto_update: boolean,
+}
+  | {
+  "type": "set_extension_enabled",
+  extension: string,
+  skill?: string,
+  enabled: boolean,
+}
+  | {
+  "type": "get_extension_rules",
+  extension: string,
+}
+  | {
+  "type": "set_extension_rules",
+  extension: string,
+  rules: Array<ExtensionRule>,
+  /**
+   * The `revision` of the rules this replaces, as an `extension_rules` event gave it; absent
+   * replaces them whatever revision they are at.
+   */
+  base_revision?: number,
+}
+  | {
   "type": "submit_page",
   page: string,
   data: unknown,
@@ -5573,6 +6109,7 @@ export type Request = {
   auto_approve_session_requests?: boolean,
   auto_approve_resume_requests?: boolean,
   auto_approve_branch_claims?: boolean,
+  auto_approve_extension_changes?: boolean,
   auto_approve_account_switches?: boolean,
   auto_approve_handoffs?: boolean,
   auto_approve_scheduled_task_changes?: boolean,
@@ -6782,6 +7319,83 @@ export type RequestBody = {
   "type": "delete_orphaned_memories"
 }
 | {
+  "type": "list_extensions"
+}
+| {
+  "type": "import_extension",
+  path: string,
+}
+| {
+  "type": "list_extension_files",
+  extension: string,
+}
+| {
+  "type": "read_extension_file",
+  extension: string,
+  path: string,
+}
+| {
+  "type": "delete_extension",
+  extension: string,
+}
+| {
+  "type": "list_extension_marketplaces"
+}
+| {
+  "type": "add_extension_marketplace",
+  source: string,
+  format?: Agent,
+}
+| {
+  "type": "refresh_extension_marketplace",
+  marketplace: string,
+}
+| {
+  "type": "remove_extension_marketplace",
+  marketplace: string,
+}
+| {
+  "type": "list_marketplace_plugins",
+  marketplace: string,
+}
+| {
+  "type": "install_marketplace_plugin",
+  marketplace: string,
+  plugin: string,
+}
+| {
+  "type": "check_extension_updates"
+}
+| {
+  "type": "install_extension_update",
+  extension: string,
+}
+| {
+  "type": "set_extension_auto_update",
+  extension: string,
+  auto_update: boolean,
+}
+| {
+  "type": "set_extension_enabled",
+  extension: string,
+  skill?: string,
+  enabled: boolean,
+}
+| {
+  "type": "get_extension_rules",
+  extension: string,
+}
+| {
+  "type": "set_extension_rules",
+  extension: string,
+  rules: Array<ExtensionRule>,
+  /**
+   * The `revision` of the rules this replaces, as an `extension_rules` event gave it; absent
+   * replaces them whatever revision they are at.
+   */
+  base_revision?: number,
+}
+| {
   "type": "submit_page",
   page: string,
   data: unknown,
@@ -6823,6 +7437,7 @@ export type RequestBody = {
   auto_approve_session_requests?: boolean,
   auto_approve_resume_requests?: boolean,
   auto_approve_branch_claims?: boolean,
+  auto_approve_extension_changes?: boolean,
   auto_approve_account_switches?: boolean,
   auto_approve_handoffs?: boolean,
   auto_approve_scheduled_task_changes?: boolean,
@@ -7931,7 +8546,7 @@ export type SessionRecordPresence = "present" | "absent" | "unknown";
 /**
  * What approving a `session_request` does.
  */
-export type SessionRequestAction = "start" | "reopen" | "resume" | "resume_record" | "claim_branches" | "switch" | "handoff" | "create_scheduled_task" | "update_scheduled_task" | "set_scheduled_task_enabled" | "delete_scheduled_task" | "run_scheduled_task";
+export type SessionRequestAction = "start" | "reopen" | "resume" | "resume_record" | "claim_branches" | "switch" | "handoff" | "create_scheduled_task" | "update_scheduled_task" | "set_scheduled_task_enabled" | "delete_scheduled_task" | "run_scheduled_task" | "add_extension_marketplace" | "remove_extension_marketplace" | "install_marketplace_plugin" | "import_extension" | "install_extension_update" | "set_extension_auto_update" | "set_extension_enabled" | "delete_extension" | "set_extension_rules";
 
 /**
  * Why a `session_request` stopped waiting.
@@ -8046,6 +8661,15 @@ export type Settings = {
    * approvals. Off unless the user turned it on; only the user's own client changes it.
    */
   auto_approve_branch_claims: boolean,
+  /**
+   * Whether a console session's calls of the extension library tools that write (adding or
+   * removing a marketplace, installing, importing, updating or deleting a package, turning it,
+   * one of its skills or its automatic updates on or off, setting its rules) run without asking
+   * the user, independently
+   * of the other approvals. Off unless the user turned it on; only the user's own client
+   * changes it.
+   */
+  auto_approve_extension_changes: boolean,
   /**
    * Whether an owner's `switch_session_account` calls run without asking the user, as
    * `auto_approve_session_requests` does for `request_session`, independently of the other

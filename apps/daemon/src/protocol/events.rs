@@ -24,6 +24,11 @@ use super::configuration::{
 use super::conversation::{ConversationEntry, PendingEntry};
 use super::daemon_update::DaemonUpdateStatus;
 use super::errors::{params, Params};
+use super::extension_rules::ExtensionRule;
+use super::extensions::{
+    ExtensionFile, ExtensionFileContent, ExtensionMarketplace, ExtensionPackage, ExtensionUpdate,
+    MarketplacePlugin,
+};
 use super::fields::is_true;
 use super::history::{ConversationLocation, HistoryMessage, SessionRecordPresence};
 use super::host::HostInfo;
@@ -479,6 +484,11 @@ pub enum Event {
         #[serde(skip_serializing_if = "Option::is_none")]
         #[cfg_attr(test, ts(optional))]
         scheduled_task: Option<ScheduledTaskAsked>,
+        /// For the extension library actions: what the call asks for (see `ExtensionAsked`).
+        /// Left out for every other action.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        extension: Option<super::extensions::ExtensionAsked>,
         /// The text the requesting agent wrote for the request, verbatim: for `start`, its brief
         /// as handed to the new session; for `handoff`, its note to the receiving session; for
         /// `create_scheduled_task`, the task's prompt; for `update_scheduled_task`, the new
@@ -732,6 +742,80 @@ pub enum Event {
     OrphanedMemoryList {
         id: Option<String>,
         places: Vec<OrphanedMemory>,
+    },
+    /// The extension library: the reply to `list_extensions`, and broadcast (with no `id`) whenever
+    /// a package is imported or deleted. Packages are sorted by origin, then by name.
+    ExtensionList {
+        id: Option<String>,
+        extensions: Vec<ExtensionPackage>,
+    },
+    /// The reply to `import_extension`: the package as it was recorded.
+    ExtensionImported {
+        id: Option<String>,
+        extension: ExtensionPackage,
+    },
+    /// The reply to `list_extension_files`: every file and directory of the current version of
+    /// the package `extension`, sorted by path, a directory before what it holds.
+    ExtensionFiles {
+        id: Option<String>,
+        extension: String,
+        files: Vec<ExtensionFile>,
+    },
+    /// The reply to `read_extension_file`: one file of the current version of the package
+    /// `extension`.
+    ExtensionFileRead {
+        id: Option<String>,
+        extension: String,
+        file: ExtensionFileContent,
+    },
+    /// The plugin marketplaces recorded, by name: the reply to `list_extension_marketplaces`, and
+    /// broadcast (with no `id`) whenever one is added, refreshed or removed.
+    ExtensionMarketplaceList {
+        id: Option<String>,
+        marketplaces: Vec<ExtensionMarketplace>,
+    },
+    /// The reply to `add_extension_marketplace`: the marketplace as recorded.
+    ExtensionMarketplaceAdded {
+        id: Option<String>,
+        marketplace: ExtensionMarketplace,
+    },
+    /// The reply to `refresh_extension_marketplace`: the marketplace as now recorded.
+    ExtensionMarketplaceRefreshed {
+        id: Option<String>,
+        marketplace: ExtensionMarketplace,
+    },
+    /// The reply to `list_marketplace_plugins`: the plugins of the marketplace `marketplace`, in
+    /// its catalogue's order.
+    MarketplacePluginsListed {
+        id: Option<String>,
+        marketplace: String,
+        plugins: Vec<MarketplacePlugin>,
+    },
+    /// The reply to `install_marketplace_plugin` and `install_extension_update`: the package as
+    /// now recorded.
+    ExtensionInstalled {
+        id: Option<String>,
+        extension: ExtensionPackage,
+    },
+    /// The reply to `check_extension_updates`: each marketplace package whose marketplace offers
+    /// another version.
+    ExtensionUpdatesChecked {
+        id: Option<String>,
+        updates: Vec<ExtensionUpdate>,
+    },
+    /// The assignment rules of the package `extension`, in order: the reply to
+    /// `get_extension_rules` and `set_extension_rules`, and broadcast (with no `id`) whenever a
+    /// package's rules change: a replacement, or a console deletion taking a rule naming that
+    /// console (a package's own deletion is not announced here). `revision` moves on at every such
+    /// change: a `set_extension_rules` naming it as its `base_revision` replaces these rules and
+    /// no later ones, and of two announcements a client keeps the one with the higher revision.
+    /// `max_rules` is the most rules a package has; `set_extension_rules` refuses more.
+    ExtensionRules {
+        id: Option<String>,
+        extension: String,
+        rules: Vec<ExtensionRule>,
+        revision: i64,
+        max_rules: usize,
     },
     /// The reply to `save_pasted_image`: the absolute path, on the daemon host, of the file the image
     /// was saved as.
@@ -1130,6 +1214,27 @@ pub enum SessionRequestAction {
     DeleteScheduledTask,
     /// Runs the scheduled task `scheduled_task.task` once now.
     RunScheduledTask,
+    /// Records the plugin marketplace at `extension.source`.
+    AddExtensionMarketplace,
+    /// Removes the plugin marketplace `extension.marketplace`.
+    RemoveExtensionMarketplace,
+    /// Installs the plugin `extension.plugin` of the marketplace `extension.marketplace` into the
+    /// extension library.
+    InstallMarketplacePlugin,
+    /// Imports the folder or zip archive at `extension.source` into the extension library.
+    ImportExtension,
+    /// Installs the version the marketplace now offers of the package `extension.extension`.
+    InstallExtensionUpdate,
+    /// Turns the automatic updates of the package `extension.extension` on or off, as
+    /// `extension.auto_update` says.
+    SetExtensionAutoUpdate,
+    /// Turns the package `extension.extension` on or off, as `extension.enabled` says.
+    SetExtensionEnabled,
+    /// Deletes the package `extension.extension` as a whole.
+    DeleteExtension,
+    /// Replaces the assignment rules of the package `extension.extension` with
+    /// `extension.rules`.
+    SetExtensionRules,
 }
 
 /// Why a `session_request` stopped waiting.
@@ -1178,6 +1283,7 @@ mod tests {
             effort: None,
             compatibility: Default::default(),
             scheduled_task,
+            extension: None,
             prompt: prompt.map(str::to_owned),
             requested_at: 7,
         })
