@@ -3904,7 +3904,7 @@ export const ko: Translation<"other"> = {
   "composer.mention.noFiles": "일치하는 파일이 없습니다",
   "composer.mention.none": "일치하는 세션이 없습니다",
   "composer.mention.skills": "스킬",
-  "composer.mention.skillsLoading": "스킬을 불러오는 중…",
+  "composer.mention.skillsLoading": "스킬 로드 중…",
   "composer.mention.skillsFailed": "스킬 목록을 가져오지 못했습니다",
   "composer.mention.noSkills": "일치하는 스킬이 없습니다",
   "queue.label": "대기 중인 메시지",

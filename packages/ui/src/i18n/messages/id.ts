@@ -557,7 +557,7 @@ export const id: Translation<"other"> = {
   "daemon.reset_credit_in_progress": "Reset sedang ditukarkan pada akun ini.",
   "daemon.reset_credit_timed_out": "{agent} tidak menjawab tepat waktu. Reset mungkin sudah digunakan, jadi periksa penggunaan akun setelah diperbarui.",
   "daemon.process_count_timed_out": "Penghitungan proses terlalu lama.",
-  "daemon.session_skills_timed_out": "Pencantuman skill sesi terlalu lama.",
+  "daemon.session_skills_timed_out": "Mencantumkan skill sesi terlalu lama.",
   "daemon.reset_credit_not_signed_in": "{account} ({agent}) belum login, sehingga reset tidak dapat ditukarkan padanya.",
   "daemon.provider_unsupported": "{agent} tidak mendukung ini.",
   "daemon.provider_unsupported.sign_in": "{agent} tidak memiliki alur login, sehingga akun tidak dapat login dari aplikasi.",

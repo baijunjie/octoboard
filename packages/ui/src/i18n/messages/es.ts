@@ -557,7 +557,7 @@ export const es: Translation<"one" | "many" | "other"> = {
   "daemon.reset_credit_in_progress": "Ya se está canjeando un restablecimiento en esta cuenta.",
   "daemon.reset_credit_timed_out": "{agent} no respondió a tiempo. Puede que se haya usado el restablecimiento. Comprueba el uso de la cuenta cuando se actualice.",
   "daemon.process_count_timed_out": "El recuento de procesos tardó demasiado.",
-  "daemon.session_skills_timed_out": "El listado de las skills de la sesión tardó demasiado.",
+  "daemon.session_skills_timed_out": "La enumeración de las skills de la sesión tardó demasiado.",
   "daemon.reset_credit_not_signed_in": "{account} ({agent}) no ha iniciado sesión, por lo que no se puede canjear un restablecimiento.",
   "daemon.provider_unsupported": "{agent} no admite esta función.",
   "daemon.provider_unsupported.sign_in": "{agent} no tiene un proceso de inicio de sesión, por lo que no se puede iniciar sesión en una cuenta desde la app.",

@@ -557,7 +557,7 @@ export const it: Translation<"one" | "many" | "other"> = {
   "daemon.reset_credit_in_progress": "È già in corso il riscatto di un ripristino per questo account.",
   "daemon.reset_credit_timed_out": "{agent} non ha risposto in tempo. Il ripristino potrebbe essere stato usato: controlla l’utilizzo dell’account dopo l’aggiornamento.",
   "daemon.process_count_timed_out": "Il conteggio dei processi ha impiegato troppo tempo.",
-  "daemon.session_skills_timed_out": "Elencare le skill della sessione ha richiesto troppo tempo.",
+  "daemon.session_skills_timed_out": "Elencare le skill della sessione ha impiegato troppo tempo.",
   "daemon.reset_credit_not_signed_in": "{account} ({agent}) non ha effettuato l’accesso, quindi non è possibile riscattare un ripristino.",
   "daemon.provider_unsupported": "{agent} non supporta questa funzione.",
   "daemon.provider_unsupported.sign_in": "{agent} non ha una procedura di accesso, quindi non è possibile accedere a un account dall’app.",

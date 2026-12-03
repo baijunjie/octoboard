@@ -556,7 +556,7 @@ export const hi: Translation<"one" | "other"> = {
   "daemon.reset_credit_in_progress": "इस अकाउंट पर रीसेट पहले से रिडीम किया जा रहा है।",
   "daemon.reset_credit_timed_out": "{agent} ने समय पर जवाब नहीं दिया। रीसेट इस्तेमाल हो गया हो सकता है, इसलिए अकाउंट का इस्तेमाल अपडेट होने पर उसे जाँचें।",
   "daemon.process_count_timed_out": "प्रोसेस गिनने में बहुत समय लगा।",
-  "daemon.session_skills_timed_out": "सेशन की स्किल की सूची बनाने में बहुत समय लगा।",
+  "daemon.session_skills_timed_out": "सेशन के स्किल की सूची बनाने में बहुत समय लगा।",
   "daemon.reset_credit_not_signed_in": "{account} ({agent}) लॉगिन नहीं है, इसलिए इस पर रीसेट रिडीम नहीं कर सकते।",
   "daemon.provider_unsupported": "{agent} इसे सपोर्ट नहीं करता।",
   "daemon.provider_unsupported.sign_in": "{agent} में लॉगिन की प्रक्रिया नहीं है, इसलिए ऐप से अकाउंट में लॉगिन नहीं कर सकते।",
