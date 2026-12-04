@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 
-import { isLoneSlashCommand, messageExcerpt, queuedMode, SEND_MODES, sendModeOf } from "./messageQueue";
+import { excerptAsShown, excerptSegments, isLoneSlashCommand, queuedMode, SEND_MODES, sendModeOf } from "./messageQueue";
 
 describe("the send modes", () => {
   it("lists now, when idle and manual", () => {
@@ -43,9 +43,40 @@ describe("isLoneSlashCommand", () => {
   });
 });
 
-describe("messageExcerpt", () => {
+describe("excerptAsShown", () => {
+  const show = { title: (chip: { label: string }) => `title of ${chip.label}`, path: (path: string) => path.replace("/home/me", "~") };
+
   it("is the text on one line, with runs of whitespace as one space", () => {
-    expect(messageExcerpt({ text: "  first\n\n  second\tthird  " })).toBe("first second third");
-    expect(messageExcerpt({ text: "" })).toBe("");
+    expect(excerptAsShown([{ kind: "text", text: "  first\n\n  second\tthird  " }], show)).toBe("first second third");
+    expect(excerptAsShown([], show)).toBe("");
+  });
+
+  it("writes its chips as they show: a session by its title, a mentioned path unquoted, an image or a file by its path as shown", () => {
+    expect(
+      excerptAsShown(
+        [
+          { kind: "image", path: "/home/me/a.png" },
+          { kind: "text", text: " then " },
+          { kind: "file", path: "/my docs/b.md" },
+          { kind: "text", text: " ask " },
+          { kind: "mention", mention: "session", label: "Fix", content: "s2" },
+          { kind: "text", text: " see " },
+          { kind: "mention", mention: "file", label: "c d.ts", content: "'src/c d.ts'" },
+        ],
+        show,
+      ),
+    ).toBe("~/a.png then /my docs/b.md ask title of Fix see src/c d.ts");
+  });
+});
+
+describe("excerptSegments", () => {
+  it("makes a message's segments one line, keeping its chips", () => {
+    const chip = { kind: "mention", mention: "file", label: "a.ts", content: "a.ts" } as const;
+    expect(excerptSegments([{ kind: "text", text: "  see\n\n " }, chip, { kind: "text", text: "  now \n" }])).toEqual([
+      { kind: "text", text: "see " },
+      chip,
+      { kind: "text", text: " now" },
+    ]);
+    expect(excerptSegments([chip, { kind: "text", text: "  \n" }])).toEqual([chip]);
   });
 });

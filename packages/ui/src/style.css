@@ -99,6 +99,7 @@
 @import "./viewer/markdown/markdown-newsprint.css";
 @import "./viewer/markdown/markdown-latex.css";
 @import "./terminal/history/sessionHistory.css";
+@import "./composer/editor/composerEditor.css";
 
 @import "./primitives/Field.css";
 @import "./primitives/DatePicker.css";

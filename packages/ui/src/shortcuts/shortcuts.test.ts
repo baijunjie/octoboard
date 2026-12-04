@@ -6,7 +6,7 @@ import { PREFERENCE_KEYS } from "../preferences/preferenceKeys";
 import type { HostFacts } from "../platform/host";
 import { MAC_HOST, WINDOWS_HOST } from "../test/hosts";
 import { ariaBinding, bindingOf, bindingParts as bindingPartsFor, describeBinding as describeBindingFor, eventKey as eventKeyFor, matches as matchesFor, onHost, parseBinding, sameKeys, toAccelerator as toAcceleratorFor, type Binding } from "./binding";
-import { clientCapabilities, defaultBinding, isAvailable, REBINDABLE_COMMANDS } from "./commands";
+import { clientCapabilities, defaultBinding, FIXED_COMMANDS, isAvailable, OPEN_ATTACHMENT_BINDING, REBINDABLE_COMMANDS } from "./commands";
 import { bindingFor, effectiveBindings, matchesCommand as matchesCommandFor, replaceOverrides as replaceOverridesFor, restoreAllBindings, restoreBinding as restoreBindingFor, sanitizeOverrides as sanitizeOverridesFor, setBinding as setBindingFor, shortcutOverrides } from "./store";
 import { validateBinding as validateBindingFor } from "./validate";
 
@@ -294,6 +294,16 @@ describe.each<[string, HostFacts]>([["a macOS host", MAC_HOST], ["a Windows host
       expect(check({ code: "KeyH", primary: true, alt: true })).toEqual({ reason: "conflict", with: "hideOthers" });
       // Find is the file viewer's and the Settings dialog's own, so no command can take the key their dialogs listen for.
       expect(check({ code: "KeyF", primary: true })).toEqual({ reason: "conflict", with: "find" });
+    });
+
+    it("keeps the key that opens the attachment at the caret to the composer: a fixed command in Editing, taken by no other, written ⌘⇧O or Ctrl+Shift+O", () => {
+      const command = FIXED_COMMANDS.find((fixed) => fixed.id === "openAttachment");
+      expect(command).toMatchObject({ group: "editing", rebindable: false, availability: "always", binding: OPEN_ATTACHMENT_BINDING });
+      expect(matches(OPEN_ATTACHMENT_BINDING, press({ code: "KeyO", primary: true, shift: true }))).toBe(true);
+      expect(matches(OPEN_ATTACHMENT_BINDING, press({ code: "KeyO", primary: true }))).toBe(false);
+      expect(describeBinding(OPEN_ATTACHMENT_BINDING, say("en"))).toBe(apple ? "Shift+Command+O" : "Ctrl+Shift+O");
+      expect(check({ code: "KeyO", primary: true, shift: true })).toEqual({ reason: "conflict", with: "openAttachment" });
+      for (const rebindable of REBINDABLE_COMMANDS) expect(sameKeys(defaultBinding(rebindable.id), OPEN_ATTACHMENT_BINDING, host), rebindable.id).toBe(false);
     });
 
     it("looks at the bindings as they stand, so a freed combination can be taken", () => {

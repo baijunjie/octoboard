@@ -9,7 +9,8 @@ import type { RequestSender } from "../requests";
 import { dropUploads } from "./dropUploads";
 import type { DroppedFile } from "./fileDrag";
 import type { TerminalControllerHandlers } from "./TerminalController";
-import { base64Of, isSavedAsIs, MAX_PASTED_IMAGE_BYTES, pastedPath, savePastedImagePath } from "./pastedImage";
+import { base64Of, isSavedAsIs, MAX_PASTED_IMAGE_BYTES, savePastedImagePath } from "./pastedImage";
+import { pastedPath } from "./pastedPath";
 
 /** The failures that concern the session and not the file, which end the drop's remaining uploads: they would fail the
  * same way, and one alert tells it. */

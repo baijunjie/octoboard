@@ -153,6 +153,26 @@ export async function launchBrowser(chromium, executablePath, ownPlaywright, tim
   }
 }
 
+/** Playwright's own WebKit, for a check of layout as the desktop app's engine draws it, from this package's
+ * Playwright. */
+export async function launchWebkit() {
+  let webkit;
+  try {
+    const mod = await import(pathToFileURL(createRequire(import.meta.url).resolve("playwright")).href);
+    webkit = mod.webkit ?? mod.default?.webkit;
+  } catch (error) {
+    throw new SetupError(`No Playwright resolved here, though this package depends on it (${firstLine(error)}). Install the workspace: pnpm install`);
+  }
+  try {
+    return await webkit.launch(LAUNCH_OPTIONS);
+  } catch (error) {
+    const missing = /Executable doesn't exist/.test(String(error.message));
+    throw new SetupError(
+      [`Could not launch WebKit: ${firstLine(error)}`, missing ? "Fetch it with `pnpm exec playwright install webkit`, run from this package." : "A WebKit that is there and still will not start usually wants `playwright install --with-deps webkit`."].join("\n"),
+    );
+  }
+}
+
 
 /** Starts this checkout's Vite dev server on a free port. File watching and HMR are off: nothing edits the
  * tree during a sweep or a capture, and a change landing mid-run would reload pages under it; the browser's

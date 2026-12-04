@@ -12,6 +12,7 @@ import type { Event, HistoryMessage, Session, SessionContext } from "../../proto
 import type { RequestHandler } from "../../requests";
 import type { Daemon, State } from "../../store";
 import { TestHost } from "../../test/TestHost";
+import { sessionOf } from "../../fixtures/builders";
 import { settleLazyImport } from "../../test/lazyImport";
 import { testDaemon } from "../../test/testDaemon";
 import { SessionHistoryView } from "./SessionHistoryView";
@@ -374,4 +375,20 @@ it("shows no owner line for an unbound session or an owner the client does not k
 it("shows no owner line when nothing can show the owner", async () => {
   setState({ sessions: new Map([[owner.id, owner]]) });
   expect((await mountChild("owner-1", null)).querySelector("header p")).toBeNull();
+});
+
+it("shows a session the user sent by its id as the session's chip, and leaves an id nothing knows, and an agent's words, as text", async () => {
+  setState({ sessions: new Map([["s-2", sessionOf("s-2", "c", "p", "Fix the build", "idle")]]) });
+  const messages: HistoryMessage[] = [
+    { speaker: "user", text: "ask s-2 to look, not s-9", turn: 1 },
+    { speaker: "agent", text: "s-2 is done", turn: 1 },
+  ];
+  const container = await mount({ type: "session_history", id: null, session: "s-1", messages });
+  const [user, agent] = [...container.querySelectorAll("article")];
+  const chips = user.querySelectorAll("[data-mention=session]");
+  expect(chips).toHaveLength(1);
+  expect(chips[0].textContent).toBe("Fix the build");
+  expect(user.textContent).toContain("ask Fix the build to look, not s-9");
+  expect(agent.querySelector("[data-mention]")).toBeNull();
+  expect(agent.textContent).toContain("s-2 is done");
 });

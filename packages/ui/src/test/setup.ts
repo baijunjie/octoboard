@@ -30,6 +30,12 @@ if (typeof Element !== "undefined") {
   };
 }
 
+// jsdom's ranges have no layout either, which CodeMirror (the composer's editor) measures text by.
+if (typeof Range !== "undefined") {
+  Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
+  Range.prototype.getBoundingClientRect ??= () => new DOMRect();
+}
+
 // Register first so this runs after every afterEach and every later onTestFinished, including unmount and timer drain.
 // The drain empties the queue only once the file itself has loaded it, and never loads it: in this hook its hundred-odd
 // modules would be the first test's cost in every file, counted against that test's timeout; at the top of this file

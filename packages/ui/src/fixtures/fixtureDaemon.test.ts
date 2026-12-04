@@ -688,6 +688,17 @@ describe("the fixture daemon's pasted images", () => {
     await expect(daemon.request({ type: "save_pasted_image", session: "missing", data: "aGVsbG8=" })).rejects.toMatchObject({ code: "unknown_session" });
   });
 
+  it("reads back what it saved through a path link, a picture for a pasted image and a line of text for a dropped file", async () => {
+    const daemon = createFixtureDaemon(scenario);
+    const pasted = await daemon.request({ type: "save_pasted_image", session: hub.id, data: "aGVsbG8=" });
+    await expect(daemon.request({ type: "read_path_link", path: pasted.path })).resolves.toMatchObject({ file: { kind: "binary", media_type: "image/png" } });
+    const { upload } = await daemon.request({ type: "create_attachment_upload", session: hub.id, name: "notes.md", size: 5 });
+    await daemon.request({ type: "write_attachment_part", upload, offset: 0, data: "aGVsbG8=" });
+    const dropped = await daemon.request({ type: "save_attachment", session: hub.id, upload });
+    await expect(daemon.request({ type: "read_path_link", path: dropped.path })).resolves.toMatchObject({ file: { kind: "text", text: "notes.md\n" } });
+    await expect(daemon.request({ type: "read_path_link", path: "/Users/dev/.octoboard/run/hub/pasted/never-saved.png" })).rejects.toMatchObject({ code: "file_not_found" });
+  });
+
   it("never answers an image while the scenario holds its saving", async () => {
     const daemon = createFixtureDaemon({ ...scenario, pastedImageSave: "pending" });
     let settled = false;

@@ -12,7 +12,9 @@ import { releaseListMotion, useListMotion } from "../components/motion/useListMo
 import { StatusBadge } from "../components/status/StatusBadge";
 import { StatusMark } from "../components/status/StatusMark";
 import { daemonMessage } from "../errors/daemonMessage";
-import { sessionAgentLabel } from "../sessions/sessionLabel";
+import { display } from "../format/hostPath";
+import { useHostPaths } from "../components/hooks/useHostPaths";
+import { sessionAgentLabel, sessionChoiceTitle } from "../sessions/sessionLabel";
 import { transferTargets } from "../sessions/order";
 import { FadeOverflow } from "../components/text/FadeOverflow";
 import { useCurrentLanguage, useT } from "../i18n/react";
@@ -20,8 +22,10 @@ import { Button } from "../primitives";
 import type { QueuedMessage, QueuedMessageFailure, QueuedMode } from "../protocol";
 import { useDaemonStore } from "../store";
 import type { ComposerContext } from "./composerActions";
+import { readsEverySegment, segmentsOfMessage } from "./draftSegments";
+import { SegmentsText } from "./SegmentsText";
 import { moveQueued, sendQueuedNow, setQueuedMode, transferQueued, withdrawQueued } from "./composerActions";
-import { messageExcerpt, queuedMode } from "./messageQueue";
+import { excerptAsShown, excerptSegments, messageAttachmentCount, queuedMode } from "./messageQueue";
 import { beginRowDrag } from "./rowDrag";
 
 /** Why a queued message came back, in the user's language: the daemon's notice or refusal as a line of its own. */
@@ -137,8 +141,19 @@ function QueuedMessageRow({ session, message, context, editing, editedMode, onEd
   // daemon holds it as manual until the edit ends.
   const mode = editing && editedMode ? editedMode : queuedMode(message);
   const pickMode = (picked: QueuedMode) => (editing && onEditedMode ? onEditedMode(picked) : void setQueuedMode(context, session, message.id, picked));
-  const excerpt = messageExcerpt(message);
-  const attachments = message.images.length + message.files.length;
+  // Its text as its chips show it, for the tooltip of a clipped excerpt: a session by its title, a path as the window
+  // shows the daemon's.
+  const hostPaths = useHostPaths();
+  const excerpt = useDaemonStore((state) =>
+    excerptAsShown(segmentsOfMessage(message), {
+      title: (chip) => {
+        const named = state.sessions.get(chip.content);
+        return named ? sessionChoiceTitle(t, named) : chip.label;
+      },
+      path: (path) => display(path, hostPaths),
+    }),
+  );
+  const attachments = messageAttachmentCount(message);
   // The sessions it can be transferred to are read as the menu opens, so one started or archived since is not stale.
   const transferEntry = (): ActionMenuEntry => {
     // Not while the message is being edited, as Send now is not: what would go is not what the editor holds.
@@ -150,8 +165,18 @@ function QueuedMessageRow({ session, message, context, editing, editedMode, onEd
     if (entries.length === 0) entries.push(emptyMenuItem(t("queue.transferNone")));
     return { label: t("queue.transfer"), icon: Share, items: entries };
   };
+  // A message holding a segment this client cannot read is not edited here: a save would write it back without it.
+  const readable = readsEverySegment(message);
   const items = (): ActionMenuEntry[] => [
-    ...(onEdit ? [{ label: t("queue.edit"), icon: Pencil, disabled: sending || editing, onClick: () => onEdit(message) }, "separator" as const] : []),
+    ...(onEdit
+      ? [{
+        label: t("queue.edit"),
+        icon: Pencil,
+        disabled: sending || editing || !readable,
+        ...(!readable && { description: t("queue.editUnreadable"), reason: { state: t("queue.editUnreadable.reason") } }),
+        onClick: () => onEdit(message),
+      }, "separator" as const]
+      : []),
     { label: t("composer.mode.when_idle"), icon: Clock, selected: mode === "when_idle", disabled: sending, onClick: () => pickMode("when_idle") },
     { label: t("composer.mode.manual"), icon: Hand, selected: mode === "manual", disabled: sending, onClick: () => pickMode("manual") },
     "separator",
@@ -180,7 +205,7 @@ function QueuedMessageRow({ session, message, context, editing, editedMode, onEd
         {/* The first line is as tall as the row's icon buttons, so it, the handle and the buttons share one centre line. */}
         {excerpt !== "" && (
           <div className="flex min-h-(--row-control-size) items-center">
-            <FadeOverflow dir="auto" titleWhenClipped={excerpt} className={`min-w-0 flex-1 text-sm ${message.command ? "font-mono" : ""}`}>{excerpt}</FadeOverflow>
+            <FadeOverflow dir="auto" titleWhenClipped={excerpt} className={`min-w-0 flex-1 text-sm ${message.command ? "font-mono" : ""}`}><SegmentsText segments={excerptSegments(segmentsOfMessage(message))} /></FadeOverflow>
           </div>
         )}
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-app-muted">

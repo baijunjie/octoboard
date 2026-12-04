@@ -83,6 +83,12 @@ export type CommandId = (typeof REBINDABLE)[number]["id"];
  * `viewer/find/useFind.ts`), held to this entry by a test; the Settings dialog matches it from here. */
 export const FIND_BINDING: Binding = primary("KeyF");
 
+/** Opening the image or file whose chip the composer's caret sits next to, in the file viewer, as a press on the chip
+ * does: the composer matches it in its editor (`composer/SessionComposer.tsx`). ⌘⇧O (Ctrl+Shift+O elsewhere) is taken by
+ * no send key the composer offers (Enter, ⌘ Enter, Shift Enter for a new line), by no other key listed here, and by no
+ * key the editor binds itself. */
+export const OPEN_ATTACHMENT_BINDING: Binding = primary("KeyO", { shift: true });
+
 /** The keys the window, the native menu or one view owns, listed but not changeable. Every other key is matched through
  * `matchesCommand`; only a key here that a view outside `shortcuts/` owns is compared by hand (Find in `viewer/`, F6 in
  * `layout/`, which may not import `shortcuts/`), and its test builds the key press from this entry so the two cannot
@@ -97,6 +103,7 @@ const FIXED = [
   { id: "paste", label: "settings.shortcuts.command.paste", group: "editing", binding: primary("KeyV"), availability: "nativeMenu" },
   { id: "selectAll", label: "settings.shortcuts.command.selectAll", group: "editing", binding: primary("KeyA"), availability: "nativeMenu" },
   { id: "find", label: "settings.shortcuts.command.findAnywhere", group: "editing", binding: FIND_BINDING, availability: "always" },
+  { id: "openAttachment", label: "settings.shortcuts.command.openAttachment", group: "editing", binding: OPEN_ATTACHMENT_BINDING, availability: "always" },
   { id: "hide", label: "settings.shortcuts.command.hide", group: "window", binding: primary("KeyH"), availability: "nativeMenu" },
   { id: "hideOthers", label: "settings.shortcuts.command.hideOthers", group: "window", binding: primary("KeyH", { alt: true }), availability: "nativeMenu" },
   { id: "fullScreen", label: "settings.shortcuts.command.fullScreen", group: "window", binding: primary("KeyF", { other: true }), availability: "nativeMenu" },

@@ -30,9 +30,8 @@ const MAX_NAME_TRIES: u32 = 1000;
 pub(crate) struct Planned {
     pub images: Vec<String>,
     pub files: Vec<String>,
-    /// Each file to move, the empty file claiming its name in the composer directory, and the
-    /// field the path came in, for a refusal naming it.
-    moves: Vec<(PathBuf, PathBuf, &'static str)>,
+    /// Each file to move, and the empty file claiming its name in the composer directory.
+    moves: Vec<(PathBuf, PathBuf)>,
 }
 
 /// The files a committed plan moved, which [`Self::undo`] moves back.
@@ -62,19 +61,19 @@ impl Moved {
 
 impl Planned {
     /// Moves every file onto its claimed name. A file gone meanwhile (another request moved it
-    /// first) is refused with `unreadable_request` naming its field, and the files moved before it
+    /// first) is refused with `unreadable_request` (`field: segments`), and the files moved before it
     /// are moved back, the other claims given back: then nothing is moved. **Blocks.**
     pub fn commit(self) -> Result<Moved> {
         let mut done = Vec::new();
         let mut moves = self.moves.into_iter();
-        while let Some((from, to, field)) = moves.next() {
+        while let Some((from, to)) = moves.next() {
             if let Err(err) = move_onto_claim(&from, &to) {
                 let _ = std::fs::remove_file(&to);
-                for (_, rest, _) in moves {
+                for (_, rest) in moves {
                     let _ = std::fs::remove_file(rest);
                 }
                 Moved { moves: done }.undo();
-                return Err(gone_or(err, &from, field));
+                return Err(gone_or(err, &from));
             }
             done.push((from, to));
         }
@@ -83,7 +82,7 @@ impl Planned {
 
     /// Gives the claimed names back, moving nothing. **Blocks.**
     pub fn abandon(self) {
-        for (_, to, _) in &self.moves {
+        for (_, to) in &self.moves {
             let _ = std::fs::remove_file(to);
         }
     }
@@ -94,8 +93,8 @@ impl Planned {
 /// composer directory's `pasted` directory: one in the scratch directory is to be moved into the
 /// composer directory, one there already keeps its path. A file that is an attachment saved in
 /// the session's scratch directory is to be moved likewise; any other path is kept as given.
-/// Refused with `unreadable_request` (`field: images`) for an image that is none of the session's,
-/// with nothing claimed. **Blocks.**
+/// Refused with `unreadable_request` (`field: segments`) for an image that is none of the
+/// session's, or a path named more than once, with nothing claimed. **Blocks.**
 pub(crate) fn plan(
     state: &AppState,
     session_id: &str,
@@ -108,16 +107,12 @@ pub(crate) fn plan(
     let scratch_files = scratch_subdirectory(state, session_id, attachment::DIRECTORY);
     // A path named twice would be claimed twice and moved once, its second move finding it gone.
     let mut named = std::collections::HashSet::new();
-    for (path, field) in images
-        .iter()
-        .map(|image| (image, "images"))
-        .chain(files.iter().map(|file| (file, "files")))
-    {
+    for path in images.iter().chain(files) {
         if !named.insert(path) {
             return Err(CodedError::raised(
                 error_code::UNREADABLE_REQUEST,
                 format!("`{path}` is named more than once"),
-                &[("field", field)],
+                &[("field", "segments")],
             ));
         }
     }
@@ -137,7 +132,7 @@ pub(crate) fn plan(
             return Err(CodedError::raised(
                 error_code::UNREADABLE_REQUEST,
                 format!("`{image}` is not an image saved for this session"),
-                &[("field", "images")],
+                &[("field", "segments")],
             ));
         }
         sources.push(in_scratch);
@@ -152,7 +147,7 @@ pub(crate) fn plan(
             match claim(Path::new(image), &queued_images) {
                 Ok(to) => {
                     planned.images.push(to.to_string_lossy().into_owned());
-                    planned.moves.push((PathBuf::from(image), to, "images"));
+                    planned.moves.push((PathBuf::from(image), to));
                 }
                 Err(err) => {
                     planned.abandon();
@@ -185,7 +180,7 @@ pub(crate) fn plan(
         match claim(path, &queued_files) {
             Ok(to) => {
                 planned.files.push(to.to_string_lossy().into_owned());
-                planned.moves.push((path.to_path_buf(), to, "files"));
+                planned.moves.push((path.to_path_buf(), to));
             }
             Err(err) => {
                 planned.abandon();
@@ -227,7 +222,7 @@ impl Copied {
 /// composer directory into the session `to`'s, each into the subdirectory of its kind (images in
 /// `pasted`, files in `attachments`, whatever subdirectory it was in) under a name claimed there
 /// as [`plan`] claims one; any other path is kept as given. Refused with `unreadable_request`
-/// naming its field for a file gone meanwhile, with nothing left copied. **Blocks.**
+/// (`field: segments`) for a file gone meanwhile, with nothing left copied. **Blocks.**
 pub(crate) fn copy_between(
     state: &AppState,
     from: &str,
@@ -241,7 +236,6 @@ pub(crate) fn copy_between(
         &source,
         &target.join(pasted_image::DIRECTORY),
         images,
-        "images",
         &mut made,
     )
     .and_then(|images| {
@@ -249,7 +243,6 @@ pub(crate) fn copy_between(
             &source,
             &target.join(attachment::DIRECTORY),
             files,
-            "files",
             &mut made,
         )
         .map(|files| (images, files))
@@ -272,13 +265,12 @@ pub(crate) fn copy_between(
     }
 }
 
-/// The paths `paths` of the field `field` become in a copy: each one in the `source` composer
+/// The paths `paths` become in a copy: each one in the `source` composer
 /// directory copied into `directory`, its copy noted in `made`, any other kept as given.
 fn copy_kind(
     source: &Path,
     directory: &Path,
     paths: &[String],
-    field: &'static str,
     made: &mut Vec<PathBuf>,
 ) -> Result<Vec<String>> {
     let mut kept = Vec::new();
@@ -288,16 +280,16 @@ fn copy_kind(
             kept.push(path.clone());
             continue;
         }
-        let to = copy_file(named, directory).map_err(|err| gone_or(err, named, field))?;
+        let to = copy_file(named, directory).map_err(|err| gone_or(err, named))?;
         kept.push(to.to_string_lossy().into_owned());
         made.push(to);
     }
     Ok(kept)
 }
 
-/// The refusal of a file gone before it was moved or copied, `unreadable_request` naming its
-/// field, where `err` says so; any other failure as it is.
-fn gone_or(err: anyhow::Error, path: &Path, field: &'static str) -> anyhow::Error {
+/// The refusal of a file gone before it was moved or copied, `unreadable_request`
+/// (`field: segments`), where `err` says so; any other failure as it is.
+fn gone_or(err: anyhow::Error, path: &Path) -> anyhow::Error {
     let gone = err
         .downcast_ref::<io::Error>()
         .is_some_and(|err| err.kind() == io::ErrorKind::NotFound);
@@ -305,7 +297,7 @@ fn gone_or(err: anyhow::Error, path: &Path, field: &'static str) -> anyhow::Erro
         CodedError::raised(
             error_code::UNREADABLE_REQUEST,
             format!("`{}` is no longer there", path.display()),
-            &[("field", field)],
+            &[("field", "segments")],
         )
     } else {
         err

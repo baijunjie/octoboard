@@ -1,13 +1,15 @@
 # Slash commands and image messages
 
 Besides a message of text, a client of the daemon can send a running session one of its agent's own slash commands to
-run (`send_command`), and a message with images attached (`send_message` with `images`). Both are the user's own
+run (`send_command`), and a message with images placed in its text (`send_message` with image segments). Both are the
+user's own
 writes, held to the rules of a client's `send_message` (see "Messages held until a session can take them" in
 `docs/product/message-delivery.md`): refused while the session waits for the user (`session_waiting_for_user`) or while
 its trust confirmation is, or may still be, up (`session_trust_pending`); written past a hold after a usage limit; and
 otherwise queued behind what is queued for the session and written under the same holds and the same draft
-preservation as any message (see `docs/product/draft-preservation.md`). Octoboard's own window sends neither today; it
-shows the failure notices below.
+preservation as any message (see `docs/product/draft-preservation.md`). Octoboard's own window sends neither request
+itself: its message composer puts commands and messages with images on the session's composer queue, which hands them
+to delivery as these requests do (see `docs/product/composer-queue.md`). It shows the failure notices below.
 
 ## Which agents take them
 
@@ -59,24 +61,48 @@ with `ack` once the command is written.
 
 ## Sending images with a message
 
-`send_message`'s `images` lists at most ten images, each a path `save_pasted_image` answered for this session: a file
-saved in the session's own pasted images directory that still exists (see "Where the image is kept" in
-`docs/product/pasting-images.md`). More than ten, or any other path, is refused with `unreadable_request` (`field`:
-`images`). With images, `text` may be empty; it is reshaped as any message's.
+`send_message`'s `segments` are the message in order (see "Requests and events" in `docs/product/composer-queue.md`
+for the segments): its image segments are at most ten images, each a path `save_pasted_image` answered for this
+session: a file saved in the session's own pasted images directory that still exists (see "Where the image is kept"
+in `docs/product/pasting-images.md`). More than ten, or any other path, is refused with `unreadable_request`
+(`field`: `segments`). With images, the text may be empty; each text is reshaped as a message's is, and only the
+message's first text gets the guard that keeps a leading `/` from running as a command. Delivery hands the texts and
+images in their order to the session's provider, which decides how they reach its agent:
 
 - **Through Codex's own queue.** On a Codex session whose messages go into Codex's own queue (see "Messages through
-  Codex's own queue" in `docs/product/message-delivery.md`), the images go into the queue with the text, as local
-  images Codex reads when it takes the message, and that queue's rules apply.
-- **Through the terminal**, for every other session: each image's path is pasted on its own, and the next paste waits
-  until the agent's input box shows one more image placeholder (`[Image #n]`); then the text, if there is any, and the
-  Enter, as for any message. A placeholder that does not show in time leaves the message in the input box, a message
-  left unsent as above; nothing more of it is pasted.
+  Codex's own queue" in `docs/product/message-delivery.md`), the message goes into the queue as Codex's input items in
+  the message's order, its images as local images Codex reads when it takes the message, and that queue's rules apply.
+- **Through the terminal**, for every other session. Where the agent keeps an image pasted between pieces of text where
+  it was pasted — Claude Code, GitHub Copilot CLI and Grok Build — the texts and the images' paths are pasted in their
+  order. Every other agent, Codex on its terminal included, is given the images first, then the text in one piece. Each
+  image's path is pasted on its own, and the next paste waits until the agent's input box shows one more image
+  placeholder (`[Image #n]`); then the last text, if there is any, and the Enter, as for any message. A placeholder that
+  does not show within 15 seconds leaves the message in the input box, a message left unsent as above; nothing more of
+  it is pasted.
+- **A text an image follows**, pasted in place, is waited on before the next paste, until the input box shows it put in,
+  at one place, into what the box held just before it — a draft beside the message, with the cursor inside it, can take
+  it mid-box — and settled. A long text the agent folds into a placeholder of its own (Claude Code's `[Pasted text #n +m
+  lines]`) counts as shown only where the box adds that placeholder alone, at one place. A text of whitespace alone shows
+  nothing to look for and is given the box's settle window instead. A text not shown so within 15 seconds leaves the
+  message in the input box unsent (`message_not_sent`), and so does a box that scrolls its start out of view, or draws
+  again what it held before the paste, while the message is written, since the text is then not seen put into what it
+  held.
+- **A text an image follows needs the input box recognised before it.** A box not recognised says nothing of what it
+  held, so it is not taken for an empty one. Before a later such text, the daemon waits up to 15 seconds for a box to
+  be recognised, and leaves the message unsent (`message_not_sent`) where none is. A message whose first piece is such
+  a text is not written at all while no box is recognised, however the box would otherwise be handled (taken read
+  empty, cleared, stashed or as it stands): it waits in delivery's queue with no bound and is tried again, every client
+  being sent the `message_waits_on_input` notice once it has waited 30 seconds (see "The draft grace period" in
+  `docs/product/draft-preservation.md`). Images, and the last text, are written without this check.
 - **Inside one draft-preservation step.** The first paste goes in through the same check of an empty input box, stash
   or clearing as any message, and the rest of the message within that same step, so a draft the agent stashed around
   the message comes back only after the Enter. Unlike a command, a message with images goes in beside text that could
   not be cleared once its wait is over, as any message does.
 - Grok Build drops an image it finds too small when the message is sent, with a notice on its own screen; the size it
   draws the line at is not known.
+
+A message's mentions and files are written as text where they stand (see "Requests and events" in
+`docs/product/composer-queue.md`); only its images are pasted apart.
 
 ## Queued commands and image messages
 

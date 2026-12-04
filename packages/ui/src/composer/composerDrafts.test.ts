@@ -8,6 +8,7 @@ import {
   composerDraft,
   EMPTY_DRAFT,
   focusComposer,
+  placeInComposer,
   quoteIntoComposer,
   registerComposerEditor,
   setComposerDraft,
@@ -66,7 +67,7 @@ describe("text put into the composer from elsewhere", () => {
     appendToComposer(store, "a", "README.md");
     expect(composerDraft(store, "a").text).toBe("src/app.ts\nREADME.md");
     setComposerDraft(store, "a", { text: "ends a line\n", attachments: [] });
-    const editor = { focus: vi.fn() };
+    const editor = { focus: vi.fn(), place: vi.fn() };
     registerComposerEditor(store, "a", editor);
     appendToComposer(store, "a", "next");
     expect(composerDraft(store, "a").text).toBe("ends a line\nnext");
@@ -75,8 +76,8 @@ describe("text put into the composer from elsewhere", () => {
 
   it("reaches the composer on screen again only once the one that left lets go, and not after a newer one took its place", () => {
     const store = storeWith("a");
-    const first = { focus: vi.fn() };
-    const second = { focus: vi.fn() };
+    const first = { focus: vi.fn(), place: vi.fn() };
+    const second = { focus: vi.fn(), place: vi.fn() };
     const letGoFirst = registerComposerEditor(store, "a", first);
     registerComposerEditor(store, "a", second);
     letGoFirst();
@@ -108,11 +109,25 @@ describe("text put into an empty-looking composer", () => {
   });
 });
 
+describe("placeInComposer", () => {
+  it("places the text at the caret of the composer on screen, and at the end of the draft with none", () => {
+    const store = storeWith("a");
+    setComposerDraft(store, "a", { text: "see ", attachments: [] });
+    placeInComposer(store, "a", "X");
+    expect(composerDraft(store, "a").text).toBe("see X");
+    const editor = { focus: vi.fn(), place: vi.fn() };
+    registerComposerEditor(store, "a", editor);
+    placeInComposer(store, "a", "Y");
+    expect(editor.place).toHaveBeenCalledWith("Y");
+    expect(composerDraft(store, "a").text).toBe("see X");
+  });
+});
+
 describe("focusComposer", () => {
   it("says whether a composer was on screen to take focus", () => {
     const store = storeWith("a");
     expect(focusComposer(store, "a")).toBe(false);
-    const editor = { focus: vi.fn() };
+    const editor = { focus: vi.fn(), place: vi.fn() };
     const letGo = registerComposerEditor(store, "a", editor);
     expect(focusComposer(store, "a")).toBe(true);
     letGo();

@@ -43,7 +43,7 @@ use serde_json::{json, Value};
 use super::private_server::PrivateServerPlan;
 use crate::platform::shell::ResolvedBinary;
 use crate::platform::term::PartialWrite;
-use crate::session::term::{self, MessageTransport, QueueStart, Sent, TransportEvents};
+use crate::session::term::{self, MessageTransport, Piece, QueueStart, Sent, TransportEvents};
 use crate::terminal::server_host::{RunningServer, ServerEndpoint, ServerHost};
 use rpc::{Endpoint, Rpc, RpcFailure};
 use server::{launch_server, watch_for_exit};
@@ -777,15 +777,11 @@ impl MessageTransport for CodexTransport {
         self.send_input(json!([text_item(text)]), logical_id)
     }
 
-    /// The images as `localImage` items ahead of the text, which Codex reads when the message is
+    /// The pieces as `localImage` and `text` items in their order, which Codex keeps as the
+    /// content of the user's message in that order; it reads the images when the message is
     /// queued (0.167.1), so the files need to exist then and no longer.
-    fn send_with_images(
-        &self,
-        text: &str,
-        images: &[String],
-        logical_id: &str,
-    ) -> Result<Sent, PartialWrite> {
-        self.send_input(input_with_images(text, images), logical_id)
+    fn send_with_images(&self, pieces: &[Piece], logical_id: &str) -> Result<Sent, PartialWrite> {
+        self.send_input(input_of_pieces(pieces), logical_id)
     }
 }
 
@@ -794,17 +790,18 @@ fn text_item(text: &str) -> Value {
     json!({"type":"text","text":text,"text_elements":[]})
 }
 
-/// The items of a queued message with `images` attached (paths of local files) and `text`, which
-/// is left out where blank.
-fn input_with_images(text: &str, images: &[String]) -> Value {
-    let mut items: Vec<Value> = images
-        .iter()
-        .map(|path| json!({"type":"localImage","path":path}))
-        .collect();
-    if !text.trim().is_empty() {
-        items.push(text_item(text));
-    }
-    Value::Array(items)
+/// The items of a queued message of `pieces` in their order: each image a `localImage` (the path
+/// of a local file), each text a `text` item.
+fn input_of_pieces(pieces: &[Piece]) -> Value {
+    Value::Array(
+        pieces
+            .iter()
+            .map(|piece| match piece {
+                Piece::Image(path) => json!({"type":"localImage","path":path}),
+                Piece::Text(text) => text_item(text),
+            })
+            .collect(),
+    )
 }
 
 impl CodexTransport {

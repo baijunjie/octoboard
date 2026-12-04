@@ -14,8 +14,10 @@ use uuid::Uuid;
 use super::messages::{checked_command, MAX_IMAGES};
 use crate::messaging::delivery;
 use crate::protocol::{
-    error_code, CodedError, ProviderOperation, QueuedMessage, QueuedMessageFailureKind,
-    QueuedMessageState, QueuedMode, SendMode, Session, SessionKind, SessionStatus,
+    error_code, normalised_segments, segments_files, segments_images, segments_text,
+    segments_with_paths, CodedError, MessageSegment, ProviderOperation, QueuedMessage,
+    QueuedMessageFailureKind, QueuedMessageState, QueuedMode, SendMode, Session, SessionKind,
+    SessionStatus,
 };
 use crate::session::queued_files;
 use crate::session::term::{self, Shape};
@@ -25,9 +27,7 @@ use crate::time::now_millis;
 
 /// What a message holds, as a client gives it.
 pub(super) struct Content {
-    pub text: String,
-    pub images: Vec<String>,
-    pub files: Vec<String>,
+    pub segments: Vec<MessageSegment>,
     pub command: bool,
 }
 
@@ -45,9 +45,7 @@ pub(super) async fn create(
     let mode = mode.unwrap_or(record.send_mode);
     let message = QueuedMessage {
         id: Uuid::new_v4().to_string(),
-        text: content.text,
-        images: planned.images.clone(),
-        files: planned.files.clone(),
+        segments: content.segments,
         command: content.command,
         // A message sent now that is refused waits for the user, never going by itself later.
         mode: match mode {
@@ -78,6 +76,12 @@ pub(super) async fn create(
     Ok(id)
 }
 
+/// What `update_queued_message` changes: each field given replaces its own.
+pub(super) struct Change {
+    pub segments: Option<Vec<MessageSegment>>,
+    pub command: Option<bool>,
+}
+
 /// `update_queued_message`: changes the waiting message, each field given replacing its own.
 /// Files its own create or update moved in that it no longer names are removed; new ones are
 /// moved in only once the change is made.
@@ -85,11 +89,9 @@ pub(super) async fn update(
     state: &Arc<AppState>,
     session: &str,
     id: &str,
-    text: Option<String>,
-    images: Option<Vec<String>>,
-    files: Option<Vec<String>>,
-    command: Option<bool>,
+    change: Change,
 ) -> Result<()> {
+    let Change { segments, command } = change;
     let record = state.session_record(session)?;
     refuse_archived(record.status, session)?;
     let before = state
@@ -101,32 +103,21 @@ pub(super) async fn update(
         return Err(crate::state::composer::sending(session, id));
     }
     // Only what is given is written: a field left out keeps what a concurrent edit gave it.
-    let given_text = text.is_some();
+    let given_segments = segments.is_some();
     let given_command = command.is_some();
-    let given_images = images.is_some();
-    let given_files = files.is_some();
     let (content, planned) = checked(
         state,
         session,
         Content {
-            text: text.unwrap_or_else(|| before.text.clone()),
-            images: images.unwrap_or_else(|| before.images.clone()),
-            files: files.unwrap_or_else(|| before.files.clone()),
+            segments: segments.unwrap_or_else(|| before.segments.clone()),
             command: command.unwrap_or(before.command),
         },
     )
     .await?;
-    let (images, files) = (planned.images.clone(), planned.files.clone());
     let moved = commit(planned).await?;
     let changed = state.composer_update_files(session, id, moved.paths(), |message| {
-        if given_text {
-            message.text = content.text;
-        }
-        if given_images {
-            message.images = images;
-        }
-        if given_files {
-            message.files = files;
+        if given_segments {
+            message.segments = content.segments;
         }
         if given_command {
             message.command = content.command;
@@ -135,10 +126,7 @@ pub(super) async fn update(
         // changed what this one leaves alone, so what a command must be is checked again on the
         // message as it now stands, and a command's text written normalised.
         if message.command {
-            if !message.images.is_empty() || !message.files.is_empty() {
-                return Err(command_not_alone());
-            }
-            message.text = checked_command(state, session, &message.text)?;
+            message.segments = command_segments(state, session, &message.segments)?;
         }
         Ok(())
     });
@@ -153,12 +141,32 @@ pub(super) async fn update(
     Ok(())
 }
 
+/// A command's segments as it is kept: its one text, normalised for the session's agent.
+/// Refused for a command with images or files, which is sent alone, and as `send_command`
+/// refuses its text.
+fn command_segments(
+    state: &Arc<AppState>,
+    session: &str,
+    segments: &[MessageSegment],
+) -> Result<Vec<MessageSegment>> {
+    if segments.iter().any(|segment| {
+        matches!(
+            segment,
+            MessageSegment::Image { .. } | MessageSegment::File { .. }
+        )
+    }) {
+        return Err(command_not_alone());
+    }
+    let text = checked_command(state, session, &segments_text(segments))?;
+    Ok(vec![MessageSegment::Text { text }])
+}
+
 /// The refusal of a slash command given images or files: it is sent alone.
 fn command_not_alone() -> anyhow::Error {
     CodedError::raised(
         error_code::FIELD_REQUIRED,
         "a slash command is sent alone, with no images or files",
-        &[("field", "text")],
+        &[("field", "segments")],
     )
 }
 
@@ -236,23 +244,22 @@ pub(super) async fn transfer(
         state,
         to,
         Content {
-            text: before.text.clone(),
-            images: before.images.clone(),
-            files: before.files.clone(),
+            segments: before.segments.clone(),
             command: before.command,
         },
     )?;
     let (copying, from, into) = (state.clone(), session.to_string(), to.to_string());
-    let (content, copied) = tokio::task::spawn_blocking(move || {
-        queued_files::copy_between(&copying, &from, &into, &content.images, &content.files)
-            .map(|copied| (content, copied))
+    let (images, files) = (
+        segments_images(&content.segments),
+        segments_files(&content.segments),
+    );
+    let copied = tokio::task::spawn_blocking(move || {
+        queued_files::copy_between(&copying, &from, &into, &images, &files)
     })
     .await??;
     let message = QueuedMessage {
         id: Uuid::new_v4().to_string(),
-        text: content.text,
-        images: copied.images.clone(),
-        files: copied.files.clone(),
+        segments: segments_with_paths(&content.segments, &copied.images, &copied.files),
         command: content.command,
         mode: before.mode,
         state: QueuedMessageState::Waiting,
@@ -442,36 +449,13 @@ fn put_back(state: &Arc<AppState>, session: &str, id: &str, how: How, err: &anyh
     }
 }
 
-/// The text a message is written as, its files after it on a line of their own, each bare or
-/// quoted as a POSIX shell quotes it, and how it is written besides its text.
+/// The text a message is written as, and how it is written besides its text: a command as one,
+/// any other as `send_message` writes its segments ([`super::messages::shaped_message`]).
 fn written(message: &QueuedMessage) -> (String, Option<Shape>) {
     if message.command {
-        return (message.text.clone(), Some(Shape::Command));
+        return (segments_text(&message.segments), Some(Shape::Command));
     }
-    let paths = message
-        .files
-        .iter()
-        .map(|path| quoted(path))
-        .collect::<Vec<_>>()
-        .join(" ");
-    let text = match (message.text.is_empty(), paths.is_empty()) {
-        (_, true) => message.text.clone(),
-        (true, false) => paths,
-        (false, false) => format!("{}\n{paths}", message.text),
-    };
-    let shape = (!message.images.is_empty()).then(|| Shape::Images(message.images.clone()));
-    (text, shape)
-}
-
-/// `path` bare, or in single quotes where it holds whitespace, a single quote inside written
-/// `'\''`, as a dropped file's path is pasted (the UI's `pastedPath`, which an empty path
-/// passes bare too).
-fn quoted(path: &str) -> String {
-    if path.chars().any(char::is_whitespace) {
-        format!("'{}'", path.replace('\'', "'\\''"))
-    } else {
-        path.to_string()
-    }
+    super::messages::shaped_message(&message.segments)
 }
 
 /// The content checked as a queued message of the session takes it, with the plan of its files'
@@ -481,53 +465,37 @@ async fn checked(
     session: &str,
     content: Content,
 ) -> Result<(Content, queued_files::Planned)> {
-    let Content {
-        text,
-        images,
-        files,
-        command,
-    } = checked_content(state, session, content)?;
+    let Content { segments, command } = checked_content(state, session, content)?;
     let (planning, id) = (state.clone(), session.to_string());
-    let (planned, images, files) = tokio::task::spawn_blocking(move || -> Result<_> {
-        let planned = queued_files::plan(&planning, &id, &images, &files)?;
-        Ok((planned, images, files))
-    })
-    .await??;
-    Ok((
-        Content {
-            text,
-            images,
-            files,
-            command,
-        },
-        planned,
-    ))
+    let (images, files) = (segments_images(&segments), segments_files(&segments));
+    let planned =
+        tokio::task::spawn_blocking(move || queued_files::plan(&planning, &id, &images, &files))
+            .await??;
+    let segments = segments_with_paths(&segments, &planned.images, &planned.files);
+    Ok((Content { segments, command }, planned))
 }
 
-/// The content checked as a queued message of the session takes it, a command normalised for
-/// its agent. Refused as `create_queued_message` is.
+/// The content checked as a queued message of the session takes it, its segments normalised
+/// (`normalised_segments`) and a command's for its agent. Refused as `create_queued_message` is.
 fn checked_content(state: &Arc<AppState>, session: &str, content: Content) -> Result<Content> {
     let agent = state.session_record(session)?.agent;
     let capabilities = agent.descriptor().capabilities;
-    let Content {
-        mut text,
-        images,
-        files,
-        command,
-    } = content;
+    let Content { segments, command } = content;
+    let mut segments = normalised_segments(segments);
+    let images = segments_images(&segments);
     if command {
-        if !images.is_empty() || !files.is_empty() {
-            return Err(command_not_alone());
-        }
         if !capabilities.slash_commands {
             return Err(CodedError::provider_unsupported(
                 agent,
                 ProviderOperation::SlashCommands,
             ));
         }
-        text = checked_command(state, session, &text)?;
-    } else if term::is_blank_once_stripped(&text) && images.is_empty() && files.is_empty() {
-        return Err(delivery::blank_text());
+        segments = command_segments(state, session, &segments)?;
+    } else if term::is_blank_once_stripped(&segments_text(&segments))
+        && images.is_empty()
+        && segments_files(&segments).is_empty()
+    {
+        return Err(delivery::blank_text("segments"));
     }
     if !images.is_empty() && !capabilities.message_images {
         return Err(CodedError::provider_unsupported(
@@ -539,15 +507,10 @@ fn checked_content(state: &Arc<AppState>, session: &str, content: Content) -> Re
         return Err(CodedError::raised(
             error_code::UNREADABLE_REQUEST,
             format!("a message takes at most {MAX_IMAGES} images"),
-            &[("field", "images")],
+            &[("field", "segments")],
         ));
     }
-    Ok(Content {
-        text,
-        images,
-        files,
-        command,
-    })
+    Ok(Content { segments, command })
 }
 
 /// Looks at the session's queue after a change to it, as a drain does: a message that can go now

@@ -306,12 +306,13 @@ fn outbox_saved() -> anyhow::Error {
 }
 
 /// The refusal of a message with nothing left in it once its control and invisible characters
-/// are removed.
-pub(crate) fn blank_text() -> anyhow::Error {
+/// are removed, naming the request's `field` that carried it (`text` for a tool's message,
+/// `segments` for a composer's).
+pub(crate) fn blank_text(field: &str) -> anyhow::Error {
     CodedError::raised(
         error_code::FIELD_REQUIRED,
         "the message is empty once its control and invisible characters are removed",
-        &[("field", "text")],
+        &[("field", field)],
     )
 }
 
@@ -357,7 +358,7 @@ fn write_message_inner(
     // Written, it would be an empty prompt the agent does not send, and nobody would learn why.
     // Images are a message of their own without text.
     if term::is_blank_once_stripped(text) && !matches!(shape, Some(Shape::Images(_))) {
-        return Err(blank_text());
+        return Err(blank_text("text"));
     }
     let session = state.session_record(id)?;
     // Held from the claim on until the resume, so queued rather than refused whatever state its

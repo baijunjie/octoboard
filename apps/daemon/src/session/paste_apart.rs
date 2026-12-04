@@ -278,6 +278,126 @@ pub(super) fn submit_checked(
     }
 }
 
+/// Waits, up to its caps in `timing`, for the box to show `text`, one paste among several of a
+/// message written as the box stands, settled; says whether it did. `before` is what the box
+/// showed just before the paste: the paste is shown once the box holds that with the text
+/// (whitespace aside) put in at one place, or with a placeholder the agent draws for a long paste
+/// put in there ([`ScreenReader::collapsed_paste`]), so neither the same text elsewhere in the box
+/// nor an earlier placeholder counts. The place may be anywhere, a draft beside the message with
+/// the cursor inside it taking the paste mid-box; a box that changed anywhere else, its start
+/// scrolled out of view or earlier content redrawn, does not show the paste. A text of whitespace
+/// alone shows nothing to look for, and is given the box's settle window instead.
+pub(super) fn paste_shown(
+    target: &impl Target,
+    timing: Timing,
+    text: &str,
+    before: &[String],
+) -> bool {
+    let started = Instant::now();
+    let deadline = started + timing.paste_taken;
+    let squeezed = bare(text);
+    if squeezed.is_empty() {
+        return box_settled(target, timing.settle, deadline).0;
+    }
+    let before: Vec<char> = bare(&before.concat()).chars().collect();
+    let squeezed: Vec<char> = squeezed.chars().collect();
+    let agent = target.agent();
+    let grown = |rows: &[String]| {
+        let now: Vec<char> = bare(&rows.concat()).chars().collect();
+        inserted(&before, &now).into_iter().any(|(at, count)| {
+            now[at..at + count] == squeezed[..]
+                || agent.is_some_and(|agent| {
+                    crate::adapter::provider(agent)
+                        .screen()
+                        .collapsed_paste(&span_of(rows, at, count))
+                })
+        })
+    };
+    loop {
+        if target.box_rows().is_some_and(|rows| grown(&rows)) {
+            let (settled, rows) = box_settled(target, timing.settle, deadline);
+            if settled && rows.is_some_and(|rows| grown(&rows)) {
+                return true;
+            }
+        }
+        if target.gone() || Instant::now() >= deadline {
+            tracing::info!(
+                session = target.session(),
+                elapsed_ms = millis(started),
+                message_len = squeezed.len(),
+                "pasted piece of a message: never shown put into what the box held"
+            );
+            return false;
+        }
+        std::thread::sleep(wait::POLL);
+    }
+}
+
+/// The rows of the input box, polled up to `wait` for a box to be recognised; `None` where none
+/// was in that time or the session is gone. A box not recognised says nothing of what it holds, so
+/// it is not read as an empty one.
+pub(super) fn box_read(target: &impl Target, wait: Duration) -> Option<Vec<String>> {
+    let deadline = Instant::now() + wait;
+    loop {
+        if let Some(rows) = target.box_rows() {
+            return Some(rows);
+        }
+        if target.gone() || Instant::now() >= deadline {
+            return None;
+        }
+        std::thread::sleep(wait::POLL);
+    }
+}
+
+/// Each place characters can have been put into `before` to make `now`, as the place and how
+/// many: every place where what is before it in `now` is `before`'s start and what is after the
+/// characters put in is `before`'s end. None where `now` is no longer than `before`, or does not
+/// hold it so.
+fn inserted(before: &[char], now: &[char]) -> Vec<(usize, usize)> {
+    let Some(count) = now
+        .len()
+        .checked_sub(before.len())
+        .filter(|count| *count > 0)
+    else {
+        return Vec::new();
+    };
+    let prefix = before
+        .iter()
+        .zip(now)
+        .take_while(|(was, is)| was == is)
+        .count();
+    let suffix = before
+        .iter()
+        .rev()
+        .zip(now.iter().rev())
+        .take_while(|(was, is)| was == is)
+        .count();
+    // The place `at` works where `before[..at]` is the box's start and `before[at..]` its end.
+    (before.len() - suffix..=prefix)
+        .map(|at| (at, count))
+        .collect()
+}
+
+/// What the box `rows` show from their `at`th character other than whitespace, for `count` such
+/// characters, its rows joined by spaces.
+fn span_of(rows: &[String], at: usize, count: usize) -> String {
+    let joined = rows.join(" ");
+    let mut shown = joined
+        .char_indices()
+        .filter(|(_, c)| !c.is_whitespace())
+        .skip(at);
+    let Some(first) = shown.next() else {
+        return String::new();
+    };
+    let (last, c) = match count {
+        0 | 1 => first,
+        _ => shown.nth(count - 2).unwrap_or(first),
+    };
+    let end = last + c.len_utf8();
+    let start = first.0;
+    joined[start..end].to_string()
+}
+
 pub(super) fn not_submitted(written: usize) -> PartialWrite {
     PartialWrite {
         written,
@@ -1043,5 +1163,137 @@ mod tests {
             .screen()
             .joins_enter_to_key_paste());
         assert_eq!(term::facts().paste_as_keys, cfg!(windows));
+    }
+
+    /// A box that holds what it is set to, as the agent `agent` draws it.
+    struct StillBox {
+        rows: Vec<String>,
+        agent: Option<crate::protocol::AgentId>,
+    }
+
+    impl Target for StillBox {
+        fn session(&self) -> &str {
+            "test"
+        }
+
+        fn box_rows(&self) -> Option<Vec<String>> {
+            Some(self.rows.clone())
+        }
+
+        fn agent(&self) -> Option<crate::protocol::AgentId> {
+            self.agent
+        }
+
+        fn gone(&self) -> bool {
+            false
+        }
+
+        fn press(&self, _keys: &[Input]) -> Result<bool, PartialWrite> {
+            Ok(false)
+        }
+    }
+
+    fn shown(before: &[&str], now: &[&str], text: &str) -> bool {
+        let target = StillBox {
+            rows: now.iter().map(|row| row.to_string()).collect(),
+            agent: Some(crate::protocol::AgentId::CLAUDE),
+        };
+        let before: Vec<String> = before.iter().map(|row| row.to_string()).collect();
+        paste_shown(&target, QUICK, text, &before)
+    }
+
+    /// A paste that lands mid-box, a draft beside the message with the cursor inside it, is shown
+    /// by the box holding what it held with the text put in there, rows and whitespace aside.
+    #[test]
+    fn a_paste_put_in_mid_box_is_shown() {
+        assert!(shown(
+            &["draft one", "two"],
+            &["draft look at", "this one two"],
+            "look at this"
+        ));
+        assert!(shown(&["ab"], &["abab"], "ba"));
+        assert!(shown(&["ab"], &["look ab"], "look"));
+    }
+
+    /// A long paste the agent folds is shown by its placeholder put in mid-box, and not by one the
+    /// box held already.
+    #[test]
+    fn a_placeholder_put_in_mid_box_shows_a_folded_paste() {
+        assert!(shown(
+            &["draft [Pasted text #1 +2 lines] end"],
+            &["draft [Pasted text #1 +2 lines] [Pasted text #2 +3 lines] end"],
+            "a\nb\nc"
+        ));
+        assert!(!shown(
+            &["draft [Pasted text #1 +2 lines] end"],
+            &["draft [Pasted text #1 +2 lines] end"],
+            "a\nb\nc"
+        ));
+    }
+
+    /// A box that changed anywhere but at one place, its start scrolled away or earlier content
+    /// redrawn, or that grew by other text, does not show the paste.
+    #[test]
+    fn a_box_changed_elsewhere_does_not_show_the_paste() {
+        assert!(!shown(&["draft one two"], &["raft one two look"], "look"));
+        assert!(!shown(&["draft one two"], &["draft look one tw0"], "look"));
+        assert!(!shown(&["draft"], &["draft lock"], "look"));
+        assert!(!shown(&["draft"], &["draft look look"], "look"));
+    }
+
+    /// `span_of` answers the shown characters it counts, spaces inside them kept.
+    #[test]
+    fn a_span_of_the_box_keeps_its_inner_spaces() {
+        let rows = ["ab [Pasted".to_string(), "text #2]  cd".to_string()];
+        assert_eq!(span_of(&rows, 2, 14), "[Pasted text #2]");
+        assert_eq!(span_of(&rows, 0, 1), "a");
+        assert_eq!(span_of(&rows, 20, 1), "");
+    }
+
+    /// A box recognised only after `after`, or never.
+    struct LateBox {
+        since: Instant,
+        after: Option<Duration>,
+    }
+
+    impl Target for LateBox {
+        fn session(&self) -> &str {
+            "test"
+        }
+
+        fn box_rows(&self) -> Option<Vec<String>> {
+            self.after
+                .filter(|after| self.since.elapsed() >= *after)
+                .map(|_| vec!["held".to_string()])
+        }
+
+        fn gone(&self) -> bool {
+            false
+        }
+
+        fn press(&self, _keys: &[Input]) -> Result<bool, PartialWrite> {
+            Ok(false)
+        }
+    }
+
+    /// A box not recognised for a while is waited for, and read once it is; one never recognised
+    /// within the wait is not read, rather than read as empty.
+    #[test]
+    fn a_box_is_read_once_it_is_recognised_and_never_as_empty() {
+        let late = LateBox {
+            since: Instant::now(),
+            after: Some(Duration::from_millis(150)),
+        };
+        assert_eq!(
+            box_read(&late, Duration::from_millis(600)),
+            Some(vec!["held".to_string()])
+        );
+        assert!(late.since.elapsed() >= Duration::from_millis(150));
+        let never = LateBox {
+            since: Instant::now(),
+            after: None,
+        };
+        assert_eq!(box_read(&never, Duration::from_millis(200)), None);
+        assert!(never.since.elapsed() >= Duration::from_millis(200));
     }
 }

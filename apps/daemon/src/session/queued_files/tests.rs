@@ -68,7 +68,7 @@ async fn an_image_already_in_the_composer_directory_keeps_its_path() {
 
 /// Only an image saved for this session is one: a path anywhere else, one that climbs out of the
 /// directory, one of another session's composer directory, a name a saved image never has, and
-/// a file that is gone are all unreadable, `field: images`.
+/// a file that is gone are all unreadable, `field: segments`.
 #[tokio::test]
 async fn a_path_that_is_no_saved_image_of_the_session_is_unreadable() {
     let f = fixture(true);
@@ -91,7 +91,7 @@ async fn a_path_that_is_no_saved_image_of_the_session_is_unreadable() {
     ] {
         let refused = take_images(&f.state, &f.id, std::slice::from_ref(&path)).unwrap_err();
         assert_eq!(code_of(&refused), error_code::UNREADABLE_REQUEST, "{path}");
-        assert_eq!(param_of(&refused, "field"), "images", "{path}");
+        assert_eq!(param_of(&refused, "field"), "segments", "{path}");
     }
     assert!(Path::new(&not_named_so).exists(), "and nothing is moved");
 }
@@ -184,7 +184,7 @@ async fn a_path_named_twice_is_refused_and_moves_nothing() {
         .err()
         .expect("refused");
     assert_eq!(code_of(&refused), error_code::UNREADABLE_REQUEST);
-    assert_eq!(param_of(&refused, "field"), "images");
+    assert_eq!(param_of(&refused, "field"), "segments");
     assert!(refused.to_string().contains("more than once"));
     let refused = plan(
         &f.state,
@@ -194,7 +194,7 @@ async fn a_path_named_twice_is_refused_and_moves_nothing() {
     )
     .err()
     .expect("refused");
-    assert_eq!(param_of(&refused, "field"), "files");
+    assert_eq!(param_of(&refused, "field"), "segments");
     assert!(saved.exists());
     assert!(
         !composer_pasted(&f).exists()
@@ -247,7 +247,7 @@ async fn a_commit_whose_file_is_gone_moves_everything_back() {
         panic!("a commit of a file gone is refused");
     };
     assert_eq!(code_of(&refused), error_code::UNREADABLE_REQUEST);
-    assert_eq!(param_of(&refused, "field"), "files");
+    assert_eq!(param_of(&refused, "field"), "segments");
     assert!(first.exists(), "the image is back");
     for claim in claims {
         assert!(!Path::new(&claim).exists(), "{claim}");
@@ -382,7 +382,7 @@ async fn a_file_gone_meanwhile_refuses_the_copy_and_leaves_nothing() {
         panic!("a copy of a file gone is refused");
     };
     assert_eq!(code_of(&refused), error_code::UNREADABLE_REQUEST);
-    assert_eq!(param_of(&refused, "field"), "files");
+    assert_eq!(param_of(&refused, "field"), "segments");
     let target = f.state.composer_dir("target");
     for directory in ["pasted", "attachments"] {
         let directory = target.join(directory);

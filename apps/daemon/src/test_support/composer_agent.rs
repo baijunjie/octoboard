@@ -12,17 +12,19 @@ use crate::session::term::MessageTransport;
 /// The stand-in agent, configured by the environment: shows `INPUT> <box>`, takes what is typed
 /// into the box, turns a pasted `.png` path into an `[Image #n]` placeholder after `DELAY`
 /// seconds when `IMAGES` is `yes` (and shows the path as text otherwise), draws a multi-line
-/// paste as `[Pasted text #n +m lines]` when `COLLAPSE` is `yes`, offers the completion
+/// paste as `[Pasted text #n +m lines]` when `COLLAPSE` is `yes`, draws any other text paste only
+/// `TEXT_DELAY` seconds after it when that is given, offers the completion
 /// `COMPLETE` for a pasted slash command when it is given (closed by a space typed after it, as
 /// OpenCode's list is), empties its box at Ctrl-U, empties it of its own accord `FORGET` seconds
 /// after the last key typed into it when `FORGET` is given (logging `FORGOT`), stashes the box at
 /// Ctrl-S when `STASH` is `yes` (a `STASH` line is drawn while it is) and puts it back
 /// once a prompt is sent, as Claude Code and Grok Build do, and logs what happened to `LOG`, one
-/// line each. It notes `EARLY` when another paste is already waiting as it shows a placeholder.
+/// line each. It notes `EARLY` when another paste is already waiting as it shows a placeholder, or
+/// a text it held back.
 const AGENT: &str = r#"
 use strict; use warnings; use Time::HiRes qw(sleep);
-my ($log, $images, $delay, $complete, $collapse, $can_stash, $forget) =
-  @ENV{qw(LOG IMAGES DELAY COMPLETE COLLAPSE STASH FORGET)};
+my ($log, $images, $delay, $complete, $collapse, $can_stash, $forget, $text_delay) =
+  @ENV{qw(LOG IMAGES DELAY COMPLETE COLLAPSE STASH FORGET TEXT_DELAY)};
 system('stty raw -echo');
 $| = 1;
 my ($box, $n, $pastes, $acc, $in, $comp, $stash) = ('', 0, 0, '', 0, '', undef);
@@ -72,6 +74,11 @@ while (1) {
       $pastes++; my $lines = () = $text =~ /\n/g;
       $box .= "[Pasted text #$pastes +" . ($lines + 1) . " lines]";
     } else {
+      if ($text_delay ne '') {
+        sleep($text_delay);
+        my $rin = ''; vec($rin, 0, 1) = 1;
+        note('EARLY') if select($rin, undef, undef, 0) > 0;
+      }
       $box .= $text;
       $comp = $complete if $text =~ m{^/} && $complete ne '';
     }
@@ -97,6 +104,8 @@ pub(crate) struct AgentOptions<'a> {
     /// Seconds after the last key typed into a box that holds text before the agent empties it of
     /// its own accord, if ever.
     pub forget: &'a str,
+    /// Seconds before a text paste that is neither an image's path nor collapsed shows, if any.
+    pub text_delay: &'a str,
     pub transport: Option<Arc<dyn MessageTransport>>,
 }
 
@@ -109,6 +118,7 @@ impl Default for AgentOptions<'_> {
             collapse: false,
             stash: false,
             forget: "",
+            text_delay: "",
             transport: None,
         }
     }
@@ -156,7 +166,7 @@ pub(crate) fn agent_with(name: &str, options: AgentOptions<'_>) -> Agent {
     let yes = |on: bool| if on { "yes" } else { "no" };
     let script = format!(
         "LOG='{}' IMAGES={} DELAY={} COMPLETE='{}' COLLAPSE={} STASH={} FORGET='{}' \
-         exec /usr/bin/perl '{}'",
+         TEXT_DELAY='{}' exec /usr/bin/perl '{}'",
         log.display(),
         options.images,
         options.delay,
@@ -164,6 +174,7 @@ pub(crate) fn agent_with(name: &str, options: AgentOptions<'_>) -> Agent {
         yes(options.collapse),
         yes(options.stash),
         options.forget,
+        options.text_delay,
         program.display(),
     );
     let scratch = dir.join("scratch");

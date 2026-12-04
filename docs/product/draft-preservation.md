@@ -118,7 +118,7 @@ naming the session and where it is: a known failure with no remedy beyond its ow
 | `message_sent_with_draft` with neither `detail` nor `held` | "Message sent with the input box's content" | Octoboard could not clear the input box, so its message was sent together with whatever the box held; the user is to check the session. |
 | `message_sent_with_draft` with `held: "message"` | "Message sent with the previous one" | The input box still held Octoboard's previous message, unsent, so the new message was sent together with it; the user is to check the session. |
 | `message_sent_with_draft` with `held: "message_and_draft"` | "Message sent with the previous one and the draft" | The input box still held Octoboard's previous message, unsent, with text typed after it, so the new message was sent together with both; the user is to check the session, and can copy what the box held from the block below the text. |
-| `message_waits_on_input` | "Message waiting to go in" | A message from Octoboard is waiting because the session's input box cannot be read, and a list or another view may be covering it; the user is to close the list or view, or send or clear what the input box holds, so the message can go in. |
+| `message_waits_on_input` | "Message waiting to go in" | A message from Octoboard is waiting because the session's input box cannot be read, and a list or another view may be covering it; the user is to close the list or view, or send or clear what the input box holds, so the message can go in. Sent with the same wording for a message that waits because no input box is recognised before a text an image follows (see "The draft grace period" below). |
 | `draft_restore_unconfirmed` | "Draft restore not confirmed" | The agent did not confirm putting the draft back after the message was sent; the user is to check the input box before sending what it holds. Its details add that what was typed while the draft was set aside goes into the input box as it is now, and that the message is not sent again. |
 | `typing_held` | "Typing held back" | Some of what was typed while Octoboard wrote a message has not reached the agent yet; the user is to answer any dialog the session shows. Its details add that the agent is showing a dialog or not taking input, and that what was held back is typed in, in order, once it takes input again. |
 | `typing_blocked` | "Message partly written" | Only part of a message Octoboard wrote reached the input box, and it will not be sent again; the user is to check the input box and remove what is left of the message before sending a prompt. Its details add that what was typed while the message was written is discarded on the next key, that typing goes straight to the agent from then on, and that Octoboard's other messages wait for a prompt to be sent, each for about a minute at most, after which each is written into the input box together with what the box holds. |
@@ -191,7 +191,11 @@ Draft protection therefore does not wait indefinitely for an ordinary prompt or 
 composer that cannot be cleared: past 30 seconds of that the message goes in with the text (see "When the composer cannot
 be cleared" below). Delivery still waits, with no bound, on an unreadable composer after a key that can put unknown text
 into it, since a view such as a picker may be hiding the composer and would take the message's keys; once a message has
-waited so for 30 seconds, every client is sent the `message_waits_on_input` notice, once for that message.
+waited so for 30 seconds, every client is sent the `message_waits_on_input` notice, once for that message. Delivery
+also waits, with no bound, while no composer is recognised for a message whose first text has an image placed after
+it, since what the composer held before that text is what tells the text apart (see "Sending images with a message" in
+`docs/product/slash-commands-and-image-messages.md`); once it has waited 30 seconds, every client is sent the same
+`message_waits_on_input` notice, once for that message.
 
 **What still goes in with text the screen does not show.** Besides the end of the wait in "When the composer cannot be
 cleared" below, past the grace period a composer that cannot be read while every key typed into it is confirmed takes

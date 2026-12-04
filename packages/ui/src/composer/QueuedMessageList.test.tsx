@@ -54,9 +54,13 @@ function setUp(messages: QueuedMessage[], { editing, refuseMove = false, refuseT
   const container = mountHost(render(messages), { daemon });
   const row = (id: string) => container.querySelector<HTMLElement>(`[data-queued="${id}"]`)!;
   const order = () => [...container.querySelectorAll("[data-queued]")].map((element) => element.getAttribute("data-queued"));
+  // The items of the menu just opened, not of every menu in the page: one opened before may still be closing.
   const openMenu = async (id: string) => {
-    await click(row(id).querySelector('button[aria-label="Message actions"]'));
-    return openMenuItems();
+    const trigger = row(id).querySelector<HTMLElement>('button[aria-label="Message actions"]')!;
+    await click(trigger);
+    const menu = document.getElementById(trigger.getAttribute("aria-controls") ?? "");
+    if (!menu) throw new Error(`the menu of ${id} did not open`);
+    return [...menu.querySelectorAll<HTMLElement>('[role="menuitem"], [role="menuitemradio"]')];
   };
   return { sent, container, row, order, openMenu, rerender: (shown: QueuedMessage[]) => container.render(render(shown)) };
 }
@@ -71,7 +75,7 @@ const itemNamed = (items: HTMLElement[], name: string) => items.find((item) => i
 describe("a queued message's row", () => {
   it("shows its text on one line, its mode, a command mark, and how many files it carries", () => {
     const { row } = setUp([
-      queuedMessage({ id: "m1", text: "first\nline", mode: "manual", images: ["/a.png"], files: ["/b.txt", "/c.txt"] }),
+      queuedMessage({ id: "m1", segments: [{ kind: "image", path: "/a.png" }, { kind: "text", text: "first\nline" }, { kind: "file", path: "/b.txt" }, { kind: "file", path: "/c.txt" }], mode: "manual" }),
       queuedMessage({ id: "m2", text: "/compact", command: true }),
     ]);
     expect(row("m1").textContent).toContain("first line");
@@ -80,6 +84,28 @@ describe("a queued message's row", () => {
     expect(row("m2").textContent).toContain("When idle");
     expect(row("m2").textContent).toContain("Command");
     expect(row("m2").textContent).not.toContain("files");
+  });
+
+  it("shows its mentions, images and files as chips where they stand, a session's by its title as it now reads", () => {
+    const { row } = setUp(
+      [
+        queuedMessage({
+          id: "m1",
+          segments: [
+            { kind: "text", text: "see " },
+            { kind: "mention", mention: "file", label: "app.ts", content: "src/app.ts" },
+            { kind: "text", text: " by " },
+            { kind: "mention", mention: "session", label: "Old title", content: "s2" },
+            { kind: "image", path: "/run/s/pasted/shot.png" },
+            { kind: "file", path: "/run/s/attachments/notes.md" },
+          ],
+        }),
+      ],
+      { sessions: [sessionOf("s2", "c", "p", "Fix the build", "idle")] },
+    );
+    const chips = [...row("m1").querySelectorAll<HTMLElement>("[data-mention], [data-attachment-chip]")];
+    expect(chips.map((chip) => chip.dataset.mention ?? `attachment:${chip.dataset.attachmentChip}`)).toEqual(["file", "session", "attachment:image", "attachment:file"]);
+    expect(chips.map((chip) => chip.textContent)).toEqual(["app.ts", "Fix the build", "shot.png", "notes.md"]);
   });
 
   it("reads a mode this client does not know as manual", () => {
@@ -132,6 +158,18 @@ describe("a queued message's row", () => {
     expect(itemNamed(await openMenu("m1"), "Edit")).toBeDefined();
   });
 
+  it("cannot be edited while it holds a segment this client cannot read, which a save would drop, and says why", async () => {
+    const newer = queuedMessage({ id: "m3", text: "x" });
+    const unread = { ...newer, segments: [...newer.segments, { kind: "video", path: "/a.mp4" }] as unknown as typeof newer.segments };
+    const { openMenu } = setUp([first, unread]);
+    const edit = itemNamed(await openMenu("m3"), "Edit");
+    expect(isDisabled(edit)).toBe(true);
+    expect(edit?.textContent).toContain(t("queue.editUnreadable.reason"));
+    const readable = itemNamed(await openMenu("m1"), "Edit");
+    expect(isDisabled(readable)).toBe(false);
+    expect(readable?.textContent).not.toContain(t("queue.editUnreadable.reason"));
+  });
+
   it("offers no Edit where none can start", async () => {
     const { openMenu } = setUp([first, second], { editable: false });
     expect(itemNamed(await openMenu("m1"), "Edit")).toBeUndefined();
@@ -165,7 +203,7 @@ describe("a message being handed over", () => {
   });
 
   it("shows what else the message carries beside its mode", () => {
-    const { row } = setUp([queuedMessage({ id: "m1", text: "a", state: "sending", command: true, files: ["/b.txt", "/c.txt"] }), second]);
+    const { row } = setUp([queuedMessage({ id: "m1", segments: [{ kind: "text", text: "a" }, { kind: "file", path: "/b.txt" }, { kind: "file", path: "/c.txt" }], state: "sending", command: true }), second]);
     const line = detailLine(row("m1"))!;
     expect(line.textContent).toContain("When idle");
     expect(line.textContent).toContain("Command");
@@ -276,11 +314,12 @@ describe("a message being handed over", () => {
 describe("moving a message from its menu", () => {
   it("cannot move the first earlier or the last later", async () => {
     const { openMenu } = setUp([first, second, third]);
-    expect(isDisabled(itemNamed(await openMenu("m1"), "Move earlier"))).toBe(true);
-    expect(isDisabled(itemNamed(await openMenu("m1"), "Move later"))).toBe(false);
-    await act(async () => document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
-    expect(isDisabled(itemNamed(await openMenu("m3"), "Move later"))).toBe(true);
-    expect(isDisabled(itemNamed(await openMenu("m3"), "Move earlier"))).toBe(false);
+    const firstItems = await openMenu("m1");
+    expect(isDisabled(itemNamed(firstItems, "Move earlier"))).toBe(true);
+    expect(isDisabled(itemNamed(firstItems, "Move later"))).toBe(false);
+    const lastItems = await openMenu("m3");
+    expect(isDisabled(itemNamed(lastItems, "Move later"))).toBe(true);
+    expect(isDisabled(itemNamed(lastItems, "Move earlier"))).toBe(false);
   });
 
   it("marks the mode the message waits in", async () => {

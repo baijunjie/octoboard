@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
-import { useAttendedDelivery } from "./useAttendedDelivery";
+import { useAttendedDelivery } from "../components/announce/useAttendedDelivery";
 
 /**
  * The sentence for a view's `StatusAnnouncer` when a flag turns on while the view is open, and

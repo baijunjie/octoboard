@@ -80,10 +80,9 @@ The images and files a message names that were saved for the session — pasted 
 the session's composer directory, `~/.octoboard/composer/<session id>/` on the daemon's host, readable by its owner
 alone, and the message carries their new paths; so they outlive the session's process, whose scratch directory goes
 when it ends. The files are in place before the queue shows the message, and are moved back where they were when the
-request is refused. A file another request has moved already, or a path named more than once within or across a
-request's `images` and `files`, refuses the request (`unreadable_request`, `field` `images` or `files`, the list
-where the path is found again). A file named by a path of its own, such as one dropped in the desktop application's
-main window, is not moved. For a session with no process, a pasted image or an uploaded file is saved straight into
+request is refused. A file another request has moved already, or a path named more than once among a request's
+images and files, refuses the request (`unreadable_request`, `field` `segments`). A file named by a path of its own,
+such as one dropped in the desktop application's main window, is not moved. For a session with no process, a pasted image or an uploaded file is saved straight into
 the composer directory, so a message can be put together and queued for an interrupted session.
 
 - **Withdrawing a message, or an edit that drops a file from it**, deletes only the files that message's own queueing
@@ -109,7 +108,7 @@ told apart. With no session to list, the submenu holds a single disabled item sa
 to. While the message is being edited in this window's composer, **Transfer to** is a disabled item with no submenu.
 
 The message leaves its session's queue and joins the end of the target's as a new message, with an id of its own and
-the time of the transfer, keeping its text, command and mode (When idle or Manual), waiting and with no mark: a message
+the time of the transfer, keeping its segments, command and mode (When idle or Manual), waiting and with no mark: a message
 back as Not delivered or Refused arrives unmarked. A When idle message goes at the target's idle, as one queued there
 does. Its content is checked against the target's agent as a message queued there is. A message can be transferred
 whenever it could be withdrawn (see "Sending a queued message now" above): one delivery holds queued and has not
@@ -133,8 +132,14 @@ target session; any other names the message's own session. The refusals are list
   than being carried to the next daemon as text.
 - **Archiving the session drops its queue**, and hands each message's content back in a notice of its own
   (`queued_message_discarded`), shown as an error alert titled that a queued message was dropped, saying it was dropped
-  because the session was archived, with the message's text, followed by the paths of its images and files one to a
-  line, under it to copy.
+  because the session was archived, with the message's content under it to copy: its text in order, each mention as
+  what it sends, and each image and file as its path where it stood, an image's set apart by a space from text it would
+  touch.
+- **A queued message this build cannot read** — one a newer build stored with a kind of segment this build does not
+  know — is left out of the queue the daemon loads, so no client sees it and nothing sends it, but it is kept in the
+  database, after the session's other messages, whenever the daemon writes that queue, for the build that wrote it to
+  read again. Archiving the session discards it with the rest of the queue, with no notice, as there is nothing of it
+  to hand back.
 - **Deleting the session** removes its queue and its composer directory.
 - **A session's queue holds at most 100 messages**; one more is refused with `limit_exceeded` (`limit`
   `queued_messages`, `max` 100).
@@ -152,15 +157,18 @@ The queue entry appears when the selected, unarchived session has queued message
 Screen readers hear the count once when the queue first receives messages while the session is open. The popover lists
 the messages in queue order under **Queued messages**. Each row shows the following.
 
-- the start of its text on one line, in a monospaced face for a slash command;
+- the start of the message on one line, its mentions, images and files as the chips the editor shows (see "Chips" in
+  `docs/product/message-composer.md`), display only: a chip here opens nothing. A slash command is in a monospaced
+  face. Where the line is clipped, its tooltip gives it as text, each session by its title and each path in full;
 - its mode, **When idle** or **Manual**;
-- **Command** for a slash command, and how many files it carries;
+- **Command** for a slash command, and how many images and files it carries, counted together as files;
 - **Not delivered** or **Refused**, with the reason, for a message that came back (see "Messages that come back"
   above);
 - an **Editing** badge while the message is being edited in this window's composer.
 
 Each row ends with **Send now** (unavailable while the message is being edited), **Withdraw**, and a **Message actions**
-menu holding **Edit**, only while the composer is on in the window (see "Editing a queued message" in
+menu holding **Edit**, only while the composer is on in the window and unavailable for a message holding content this
+client cannot read (see "Editing a queued message" in
 `docs/product/message-composer.md`), the two modes **When idle** and **Manual** with the current one marked, **Transfer
 to** (see "Transferring a queued message to another session" above), and **Move earlier** and **Move later**. With more than one message, a row can also be dragged by its handle, with a mouse or a
 pen, to another place, the row being dragged drawn lifted above the others; the menu's moves are the way for every
@@ -183,23 +191,38 @@ line goes while one of its controls holds keyboard focus, focus returns to the c
 A queued message as the daemon sends it:
 
 ```
-QueuedMessage { id, text, images: string[], files: string[], command, mode: "when_idle"|"manual",
+QueuedMessage { id, segments: MessageSegment[], command,
+                mode: "when_idle"|"manual",
                 state: "waiting"|"sending",
                 failure?: { kind: "not_delivered"|"refused", code, params, message },
                 created_at }
+MessageSegment { kind: "text", text }
+             | { kind: "mention", mention: "file"|"directory"|"session", label, content }
+             | { kind: "image", path }
+             | { kind: "file", path }
 ```
 
-`images` are attached as the message's images; `files` are written after the text, on a line of their own, each bare
-or in single quotes as a POSIX shell quotes it, joined by spaces; `command` marks `text` as a slash command, sent as
-`send_command` sends one. A command's text is stored as it will be sent, with its control characters removed and its
-surrounding whitespace trimmed, by `create_queued_message` and by an `update_queued_message` that gives `text` or
-`command`. `failure` is the mark of a message that came back, with the code and parameters of the
-notice or refusal.
+`segments` are the message in the order the user wrote it, never empty, neighbouring texts joined and no text empty:
+
+- `text`, written as it is;
+- `mention`, a chip that shows `label` (a file's or directory's name, a session's title) and is written as `content`
+  (the full path relative to the project's root, in single quotes where it holds whitespace; a session's id);
+- `image`, an image by its path, at most ten in a message, each one saved for this session, given to the agent as an
+  attached image in its place among the rest where the agent can take it there (see "Sending images with a message" in
+  `docs/product/slash-commands-and-image-messages.md`);
+- `file`, written as its path, bare or in single quotes as a POSIX shell quotes it, where it stands.
+
+`command` marks the message as a slash command, sent as `send_command` sends one; a command holds one text, the
+command, stored as it will be sent, with its control characters removed and its surrounding whitespace trimmed, by
+`create_queued_message` and by an `update_queued_message` that gives `segments` or `command`. `failure` is the mark of a
+message that came back, with the code and parameters of the notice or refusal. A message stored by a build that kept
+a message's text, images and files apart is read with its images first, then its text, then its files on a line of
+their own, set apart by spaces, as it was sent then. The window shows nothing of a segment of a kind it does not know.
 
 | Request | Fields | What it does |
 |---|---|---|
-| `create_queued_message` | `session`, `text`, `images?`, `files?`, `command?`, `mode?` | Puts a message at the end of the queue of a session that is not archived, running or not. `mode` is `now`, `when_idle` or `manual`, defaulting to the session's default; `now` sends it at once, as `send_queued_message` does. `images` are at most ten paths `save_pasted_image` answered for this session. Answered with `queued_message_created` (`id`, `message`, the new message's id) |
-| `update_queued_message` | `session`, `message`, `text?`, `images?`, `files?`, `command?` | Changes a waiting message: a field left out stays, a list given replaces the message's whole list. Answered with `ack` |
+| `create_queued_message` | `session`, `segments`, `command?`, `mode?` | Puts a message at the end of the queue of a session that is not archived, running or not. `mode` is `now`, `when_idle` or `manual`, defaulting to the session's default; `now` sends it at once, as `send_queued_message` does. Its image segments are at most ten paths `save_pasted_image` answered for this session. Answered with `queued_message_created` (`id`, `message`, the new message's id) |
+| `update_queued_message` | `session`, `message`, `segments?`, `command?` | Changes a waiting message: a field left out stays, `segments` given replace the message's whole. Answered with `ack` |
 | `set_queued_message_mode` | `session`, `message`, `mode` | Sets the mode a message waits in, `when_idle` or `manual`. Answered with `ack` |
 | `move_queued_message` | `session`, `message`, `position` | Moves a message to `position`, counted from 0 among the other messages; past the end puts it last. Answered with `ack` |
 | `send_queued_message` | `session`, `message` | Sends a waiting message now (see "Sending a queued message now" above). Answered with `ack` once delivery has written or queued it, or the resume has started |
@@ -214,10 +237,11 @@ the queue of every session that has queued messages. The session's default send 
 Refusals:
 
 - `create_queued_message` and `update_queued_message`: `unknown_session`; `session_archived`; `field_required` (`field`
-  `text`) for a message with neither text nor an image, or a command with images or files (for
-  `update_queued_message`, judged on the message as the edit leaves it, fields left out included); `unreadable_request`
-  (`field` `images` or `files`) for an image that is not one of this session's, more than ten images, a path named more
-  than once, or a file another request has moved already, and (`field` `command`) for a command that is not one line
+  `segments`) for a message with no image and no file whose text is blank once its control and invisible characters
+  are removed, or a command with images or files (for `update_queued_message`, judged on the message as the edit leaves
+  it, fields left out included); `unreadable_request` (`field` `segments`) for an image that is not one of this
+  session's, more than ten images, a path named more than once, or a file another request has moved already, and
+  (`field` `command`) for a command that is not one line
   beginning with `/` and its name; `provider_unsupported` for images to an agent that takes none, or a command to one
   that takes no slash commands; and, for `create_queued_message`, `limit_exceeded` past 100 messages. A refused request
   moves no file.
@@ -228,10 +252,10 @@ Refusals:
   `unreadable_request`.
 - `send_queued_message` answers a refusal of delivery with that refusal's error, and sets it as the message's mark.
 - `transfer_queued_message`, with nothing changed: `unknown_session` and `session_archived` for either session;
-  `queued_message_not_found` for a message the queue no longer holds, or whose text, images, files or command changed
-  while it was being copied; `queued_message_sending` as for `withdraw_queued_message`; `unreadable_request` (`field`
-  `to`) for `to` being the session itself, of the other level, or outside its project or console, and (`field`
-  `images` or `files`) for a file gone meanwhile; and, judged against the target's agent and queue as for
+  `queued_message_not_found` for a message the queue no longer holds, or whose segments or command changed while it
+  was being copied; `queued_message_sending` as for `withdraw_queued_message`; `unreadable_request` (`field` `to`) for
+  `to` being the session itself, of the other level, or outside its project or console, and (`field` `segments`) for a
+  file gone meanwhile; and, judged against the target's agent and queue as for
   `create_queued_message`, `field_required`, `provider_unsupported` and `limit_exceeded` (`limit` `queued_messages`,
   `max` 100).
 - `set_session_send_mode`: `unknown_session`.

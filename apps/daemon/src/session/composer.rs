@@ -1,17 +1,28 @@
 //! The user's composer requests that are more than a paste and an Enter, written into the agent's
-//! terminal: a message with images (`send_message`'s `images`) and a slash command
-//! (`send_command`).
+//! terminal: a message with images (image segments of `send_message` or a queued message) and a
+//! slash command (`send_command`).
 //!
-//! **Images.** Each image path is pasted alone as its own bracketed paste, and the next paste
-//! waits until the agent's input box shows one more image placeholder
-//! ([`crate::session::screen::ScreenReader::image_placeholders`]): Claude Code loses the Enter
-//! that follows a path it has not finished reading as an image, and Codex and Grok Build do not
-//! need the wait, which costs them nothing. Then the message's text is pasted, if there is any,
-//! and its Enter pressed as a pasted message's is ([`super::paste_apart::submit`]). Every wait is
-//! bounded by the agent's pace on the slowest host, and a placeholder that is never drawn (a
-//! provider that declares images and counts none) ends the message as one written and left in the
-//! input box ([`super::paste_apart::NotSubmitted`]): its first paste is in, so it is told to the
-//! user as a message not sent, which is the truth of it, and nothing is pressed blind.
+//! **Images.** A message with images is written as its pieces in turn
+//! ([`super::term::terminal_pieces`]): in the order the user placed them where the provider keeps
+//! an image where it was pasted, else its images first, then its text. Each image path is pasted
+//! alone as its own bracketed paste, and the next paste waits until the agent's input box shows one
+//! more image placeholder ([`crate::session::screen::ScreenReader::image_placeholders`]): Claude
+//! Code loses the Enter that follows a path it has not finished reading as an image, and Codex and
+//! Grok Build do not need the wait, which costs them nothing. Each text is pasted as a message's
+//! is; one an image follows is waited on until the box shows it put whole into what the box held
+//! just before its paste, and settled ([`super::paste_apart::paste_shown`]), before the image's
+//! path is pasted; a box not recognised before such a paste says nothing of what it held, so the
+//! text is pasted only once one is, and a message whose first piece is such a text is not written
+//! at all while none is (`super::Tail::needs_box_before`), and is tried again. That wait is there
+//! as the in-place route was measured with each paste taken before the next
+//! (`docs/agent-cli-reference.md`, "Images in the order they were placed"), and a path that arrives
+//! among keys a terminal handing pastes over as keys has not finished delivering would be read as
+//! part of the text. The last text gets the Enter as a pasted message's does
+//! ([`super::paste_apart::submit`]). Every wait is bounded by the agent's pace on the slowest host,
+//! and a placeholder that is never drawn (a provider that declares images and counts none) ends the
+//! message as one written and left in the input box ([`super::paste_apart::NotSubmitted`]): its
+//! first paste is in, so it is told to the user as a message not sent, which is the truth of it,
+//! and nothing is pressed blind.
 //!
 //! **Commands.** The command line is pasted alone and looked at before its Enter. An agent's
 //! slash-command completion runs the highlighted command on an Enter, not what was written: Claude
@@ -49,6 +60,7 @@ use std::time::Duration;
 
 use super::input_box_clear::{clear_allowance, clear_input_box_in, press_timeout, Cleared};
 use super::paste_apart::{self, not_submitted, Target, Timing};
+use super::term::Piece;
 use super::{wait, LiveSession, Tail, Written};
 use crate::platform::term::{self, Input, PartialWrite};
 
@@ -117,6 +129,13 @@ impl Target for Gated<'_> {
     }
 }
 
+/// The paste of `piece`: its text, or its image's path alone.
+fn paste_of(piece: &Piece) -> Input {
+    match piece {
+        Piece::Text(text) | Piece::Image(text) => Input::Paste(text.clone()),
+    }
+}
+
 /// Writes `input`, a later key or paste of a message already begun, through `gated`; `written`
 /// counts what of the message is in, and takes `input`'s bytes once it is. One not written leaves
 /// the message in the box, as it stands.
@@ -147,45 +166,57 @@ fn write_later(gated: &Gated<'_>, input: &Input, written: &mut usize) -> Result<
 }
 
 impl LiveSession {
-    /// Writes a message with `images` (paths of files that exist, at least one) and the paste of
-    /// its `text`, if it has any; see the module header. `id` is the message's id in the queue.
-    /// A failure is as a message's: nothing written at all, or [`paste_apart::NotSubmitted`] for
-    /// one left in the input box. **Blocks.**
+    /// Writes a message with images, `pieces` in the order they are pasted (each text framed as a
+    /// paste of the message, each image the path of a file that exists, at least one image); see
+    /// the module header. `id` is the message's id in the queue. A failure is as a message's:
+    /// nothing written at all, or [`paste_apart::NotSubmitted`] for one left in the input box.
+    /// **Blocks.**
     pub(crate) fn write_images_message(
         &self,
         id: &str,
-        images: &[String],
-        text: Option<Input>,
+        pieces: &[Piece],
         past_grace: bool,
     ) -> Result<(), PartialWrite> {
-        self.write_images_with(id, images, text, past_grace, paste_apart::timing())
+        self.write_images_with(id, pieces, past_grace, paste_apart::timing())
     }
 
     fn write_images_with(
         &self,
         id: &str,
-        images: &[String],
-        text: Option<Input>,
+        pieces: &[Piece],
         past_grace: bool,
         timing: Timing,
     ) -> Result<(), PartialWrite> {
-        let first = Input::Paste(images[0].clone());
-        // The prompt the agent is expected to report is the text alone; an images-only message
-        // records none.
-        let prompt = match &text {
-            Some(Input::Paste(text)) => text.as_str(),
+        let first = paste_of(&pieces[0]);
+        // The prompt the agent is expected to report is the text alone where it follows every
+        // image, which is what the agent reports of it; a message with text before an image, or
+        // of images alone, records none. The prompt an agent reports for text with its images'
+        // placeholders among it was never measured (only the box and the model's request were,
+        // `docs/agent-cli-reference.md`, "Images in the order they were placed"), and each agent
+        // draws its own placeholder (Grok Build a space after it, GitHub Copilot CLI the file's
+        // name), so no expected prompt can be built for it: such a message written mid-turn and
+        // never taken is not told as `message_not_taken`, as one of images alone is not.
+        let prompt = match pieces {
+            [images @ .., Piece::Text(text)]
+                if images.iter().all(|piece| matches!(piece, Piece::Image(_))) =>
+            {
+                text.as_str()
+            }
             _ => "",
         };
         let tail = Tail {
-            then: &|written| self.finish_images(&written, images, text.as_ref(), timing),
-            records_prompt: text.is_some(),
+            then: &|written| self.finish_images(&written, pieces, timing),
+            records_prompt: !prompt.is_empty(),
             needs_empty_box: false,
-            images: images.len(),
-            bytes: images
+            // A first text an image follows is told from what the box held before it.
+            needs_box_before: matches!(pieces, [Piece::Text(_), _, ..]),
+            images: pieces
                 .iter()
-                .map(|path| Input::Paste(path.clone()))
-                .chain(text.clone())
-                .map(|paste| term::encode(&[paste]).len())
+                .filter(|piece| matches!(piece, Piece::Image(_)))
+                .count(),
+            bytes: pieces
+                .iter()
+                .map(|piece| term::encode(&[paste_of(piece)]).len())
                 .sum(),
         };
         self.write_message_input_finishing(
@@ -197,17 +228,15 @@ impl LiveSession {
         )
     }
 
-    /// What follows the first image's paste: the wait for its placeholder, the other images and
-    /// the text, each after the placeholder of the one before, and the Enter.
+    /// What follows the first piece's paste: each later piece pasted after the placeholder of
+    /// every image before it is seen, and after every text before it is shown, and the Enter.
     fn finish_images(
         &self,
         written: &Written,
-        images: &[String],
-        text: Option<&Input>,
+        pieces: &[Piece],
         timing: Timing,
     ) -> Result<(), PartialWrite> {
-        let first = Input::Paste(images[0].clone());
-        let mut sent = term::encode(std::slice::from_ref(&first)).len();
+        let mut sent = term::encode(&[paste_of(&pieces[0])]).len();
         // What the box showed just before the first paste, so that a placeholder it held already
         // (a draft written as the box stands) is not taken for the image's.
         let baseline = written.box_before.as_deref().map_or(0, |text| {
@@ -215,27 +244,68 @@ impl LiveSession {
                 .screen()
                 .image_placeholders(text)
         });
+        let images = pieces
+            .iter()
+            .filter(|piece| matches!(piece, Piece::Image(_)))
+            .count();
         let gated = Gated::after(self, written.writes, None);
-        for (shown, path) in images.iter().enumerate() {
-            if shown > 0 {
-                write_later(&gated, &Input::Paste(path.clone()), &mut sent)?;
+        let mut shown = 0;
+        // What the box showed before the paste of a text an image follows, for the text to be told
+        // from it; `None` where no box was recognised, which says nothing of what it held. The
+        // first piece's is read with its write, which a tail that needs it refuses without one
+        // (`Tail::needs_box_before`).
+        let mut before: Option<Vec<String>> = written.box_before.clone().map(|text| vec![text]);
+        for (at, piece) in pieces.iter().enumerate() {
+            let waited_on = matches!(piece, Piece::Text(_)) && at + 1 < pieces.len();
+            if at > 0 {
+                if waited_on {
+                    before = paste_apart::box_read(&gated, timing.paste_taken);
+                    if before.is_none() {
+                        tracing::warn!(
+                            session = %self.id,
+                            agent = %self.agent.label(),
+                            "the input box was not recognised before a text of a message with \
+                             images placed in it; the message is left in it unsent"
+                        );
+                        return Err(not_submitted(sent));
+                    }
+                }
+                write_later(&gated, &paste_of(piece), &mut sent)?;
+            }
+            if let Piece::Text(text) = piece {
+                let shown = !waited_on
+                    || before.as_deref().is_some_and(|before| {
+                        paste_apart::paste_shown(&gated, timing, text, before)
+                    });
+                if !shown {
+                    tracing::warn!(
+                        session = %self.id,
+                        agent = %self.agent.label(),
+                        "a text of a message with images placed in it was not seen whole in the \
+                         input box after what it held; the message is left in it unsent"
+                    );
+                    return Err(not_submitted(sent));
+                }
+                continue;
             }
             if !self.wait_for_placeholders(baseline + shown + 1, timing.paste_taken) {
                 tracing::warn!(
                     session = %self.id,
                     agent = %self.agent.label(),
                     shown,
-                    of = images.len(),
+                    of = images,
                     "an attached image was not seen as a placeholder in the input box; the message \
                      is left in it unsent"
                 );
                 return Err(not_submitted(sent));
             }
+            shown += 1;
         }
-        let now: Vec<Input> = text.into_iter().cloned().collect();
-        if let Some(paste) = text {
-            write_later(&gated, paste, &mut sent)?;
-        }
+        // A message that ends in text is submitted as a pasted message is.
+        let now: Vec<Input> = match pieces.last() {
+            Some(last @ Piece::Text(_)) => vec![paste_of(last)],
+            _ => Vec::new(),
+        };
         paste_apart::submit_checked(
             &gated,
             timing,
@@ -298,6 +368,7 @@ impl LiveSession {
             then: &|written| self.finish_command(&written, command, past_grace, timing),
             records_prompt: false,
             needs_empty_box: true,
+            needs_box_before: false,
             images: 0,
             bytes: term::encode(&paste).len(),
         };

@@ -960,32 +960,21 @@ async fn handle_inner(
             Ok(None)
         }
 
-        RequestBody::SendMessage {
-            session,
-            text,
-            images,
-        } => {
-            send_message(state, &session, text, images).await?;
+        RequestBody::SendMessage { session, segments } => {
+            send_message(state, &session, segments).await?;
             Ok(None)
         }
 
         RequestBody::CreateQueuedMessage {
             session,
-            text,
-            images,
-            files,
+            segments,
             command,
             mode,
         } => {
             let message = composer::create(
                 state,
                 &session,
-                composer::Content {
-                    text,
-                    images,
-                    files,
-                    command,
-                },
+                composer::Content { segments, command },
                 mode,
             )
             .await?;
@@ -998,12 +987,16 @@ async fn handle_inner(
         RequestBody::UpdateQueuedMessage {
             session,
             message,
-            text,
-            images,
-            files,
+            segments,
             command,
         } => {
-            composer::update(state, &session, &message, text, images, files, command).await?;
+            composer::update(
+                state,
+                &session,
+                &message,
+                composer::Change { segments, command },
+            )
+            .await?;
             Ok(None)
         }
 

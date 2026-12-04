@@ -1728,8 +1728,7 @@ async fn an_adopted_codex_session_accepts_messages_after_its_startup_title_is_re
         crate::coordinator::messages::send_message(
             &state,
             "s1",
-            "hello again".to_string(),
-            Vec::new(),
+            crate::protocol::text_segments("hello again"),
         )
         .await
         .expect("the adopted session is past its startup screens");
@@ -1786,8 +1785,7 @@ async fn an_adopted_codex_session_without_its_own_startup_title_still_refuses_me
         let refused = crate::coordinator::messages::send_message(
             &state,
             "s1",
-            "do not type this".to_string(),
-            Vec::new(),
+            crate::protocol::text_segments("do not type this"),
         )
         .await
         .expect_err("the current terminal has not shown Codex's startup signal");
@@ -1850,8 +1848,7 @@ async fn an_adopted_idle_claude_session_takes_messages_and_one_at_its_trust_scre
         let sent = crate::coordinator::messages::send_message(
             &state,
             "s1",
-            "hello again".to_string(),
-            Vec::new(),
+            crate::protocol::text_segments("hello again"),
         )
         .await;
         let trust_pending = sent.as_ref().err().is_some_and(|err| {
@@ -1893,8 +1890,7 @@ async fn an_adopted_host_rendered_codex_terminal_does_not_start_at_its_title() {
     let refused = crate::coordinator::messages::send_message(
         &state,
         "s1",
-        "do not type this".to_string(),
-        Vec::new(),
+        crate::protocol::text_segments("do not type this"),
     )
     .await
     .expect_err("the host title does not say Codex is ready");

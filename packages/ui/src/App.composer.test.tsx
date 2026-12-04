@@ -12,6 +12,7 @@ import { consoleOf, projectOf, queuedMessage, sessionOf, snapshotState } from ".
 import { isolate } from "./i18n/isolate";
 import type { ClientRequestBody, QueuedMessage } from "./protocol";
 import { fakeTimersKeepingFrames } from "./test/clock";
+import { editorField, editorValue, typeInEditor } from "./test/composerEditor";
 import { pickerNamed } from "./test/dom";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -67,7 +68,7 @@ it("puts the queue entry under the message field and before the send mode while 
   await mount({ composerOn: true });
   const shown = composer()!;
   const trigger = composerQueueButton();
-  const field = shown.querySelector("textarea");
+  const field = shown.querySelector(".cm-content");
   const mode = pickerNamed("When to send");
   expect(trigger?.textContent).toBe("2 messages queued");
   expect(field).not.toBeNull();
@@ -145,7 +146,7 @@ it("shows the entry when messages arrive and removes it when the queue empties",
   await deliver(daemon, { type: "session_message_queue", session: live.id, messages: [] });
   expect(trigger!.isConnected).toBe(false);
   expect(document.querySelector("[data-queued]")).toBeNull();
-  expect(document.activeElement).toBe(composer()!.querySelector("textarea"));
+  expect(document.activeElement).toBe(editorField(composer()!));
   act(() => sessionComposerEnabled.set(false));
   expect(queueLine()).toBeNull();
 });
@@ -168,21 +169,17 @@ it("returns focus from the queued message's actions menu to the input when the l
   await settleFrames();
 
   expect(edit!.isConnected).toBe(false);
-  expect(document.activeElement).toBe(composer()!.querySelector("textarea"));
+  expect(document.activeElement).toBe(editorField(composer()!));
 });
 
 it("keeps a draft per session, so the text written is still there once the composer is shown again", async () => {
   const { daemon } = await mount({ composerOn: true });
-  const field = () => composer()!.querySelector<HTMLTextAreaElement>("textarea")!;
-  const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!;
-  act(() => {
-    set.call(field(), "half a message");
-    field().dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  const field = () => editorField(composer()!);
+  typeInEditor(field(), "half a message");
   expect(composerDraft(daemon.store, live.id).text).toBe("half a message");
   act(() => sessionComposerEnabled.set(false));
   act(() => sessionComposerEnabled.set(true));
-  expect(field().value).toBe("half a message");
+  expect(editorValue(field())).toBe("half a message");
 });
 
 it("takes F6 to the composer while open and Shift+F6 to the top queue line only while closed", async () => {
@@ -191,7 +188,7 @@ it("takes F6 to the composer while open and Shift+F6 to the top queue line only 
   const input = terminal()!.querySelector<HTMLElement>("textarea")!;
   act(() => input.focus());
   f6();
-  expect(document.activeElement).toBe(composer()!.querySelector("textarea"));
+  expect(document.activeElement).toBe(editorField(composer()!));
   f6(true);
   expect(terminal()!.contains(document.activeElement)).toBe(true);
   f6(true);
@@ -228,7 +225,7 @@ it("loads a queued message into the composer from the composer toolbar, closing 
   expect(draft.editing?.message).toBe("m1");
   expect(draft.text).toBe("first");
   expect(document.querySelector("[data-queued]")).toBeNull();
-  await vi.waitFor(() => expect(document.activeElement).toBe(composer()!.querySelector("textarea")));
+  await vi.waitFor(() => expect(document.activeElement).toBe(editorField(composer()!)));
   await pressElement(composerQueueButton());
   expect(document.querySelector('[data-queued="m1"]')!.textContent).toContain("Editing");
 });

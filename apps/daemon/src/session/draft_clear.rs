@@ -56,13 +56,16 @@ pub(super) const UNCLEARABLE_DRAFT_WAIT: Duration = Duration::from_secs(30);
 
 /// What a message's wait on the box is for, as its log names it ([`LiveSession::wait_on_box`]).
 #[derive(Debug, Clone, Copy)]
-enum WaitCause {
+pub(super) enum WaitCause {
     /// Text in the box that cannot be got out of the message's way.
     Text,
     /// A hold on the session's input.
     InputHold,
     /// A box that may be hidden behind a view only the user can close.
     HiddenBox,
+    /// No box recognised where the message is told apart by what the box holds before it
+    /// (`Tail::needs_box_before`).
+    BoxBefore,
 }
 
 /// What the input box held when a message went in with it ([`LiveSession::report_sent_with_draft`]).
@@ -801,17 +804,43 @@ impl LiveSession {
                         "the session's input box cannot be read after keys that may have brought \
                          text into it; the message waits, and the user is told after a while"
                     ),
+                    WaitCause::BoxBefore => tracing::warn!(
+                        session = %self.id,
+                        wait_secs = UNCLEARABLE_DRAFT_WAIT.as_secs(),
+                        "the session's input box is not recognised, and the message's later \
+                         pieces are told apart by what it holds; the message waits, and the user \
+                         is told after a while"
+                    ),
                 }
                 (false, false)
             }
         }
     }
 
-    /// Notes that the message `prompt` waits on a box that may be hidden behind a view only the
-    /// user can close (`PastGraceRefusal::waits_on_user`), and says whether the user is now to be
-    /// told: once its wait has lasted [`UNCLEARABLE_DRAFT_WAIT`], once for that message.
-    pub(super) fn waits_on_input_due(&self, prompt: &str) -> bool {
-        let (over, told) = self.wait_on_box(prompt, WaitCause::HiddenBox);
+    /// Refuses the message `prompt`, which waits on a box it cannot go by, for `cause` (a box that
+    /// may be hidden behind a view only the user can close, or no box recognised where the
+    /// message needs one): nothing is written, `release` lets go of the locks the write holds,
+    /// and the user is told once the wait has lasted ([`Self::waits_on_input_due`]).
+    pub(super) fn refuse_waiting_on_box(
+        &self,
+        prompt: &str,
+        cause: WaitCause,
+        reason: &'static str,
+        release: impl FnOnce(),
+    ) -> PartialWrite {
+        let tell = self.waits_on_input_due(prompt, cause);
+        release();
+        if tell {
+            self.tell_waits_on_input(cause);
+        }
+        blocked(reason)
+    }
+
+    /// Notes that the message `prompt` waits on a box only the user can bring into view, for
+    /// `cause` ([`WaitCause::HiddenBox`], [`WaitCause::BoxBefore`]), and says whether the user is
+    /// now to be told: once its wait has lasted [`UNCLEARABLE_DRAFT_WAIT`], once for that message.
+    pub(super) fn waits_on_input_due(&self, prompt: &str, cause: WaitCause) -> bool {
+        let (over, told) = self.wait_on_box(prompt, cause);
         if !over || told {
             return false;
         }
@@ -829,13 +858,21 @@ impl LiveSession {
     /// Tells every client about the session that a message waits on its input box, which may be
     /// hidden behind a list or another view, until the user closes it or sends or clears what the
     /// box holds: `message_waits_on_input`.
-    pub(super) fn tell_waits_on_input(&self) {
-        tracing::warn!(
-            session = %self.id,
-            agent = %self.agent.label(),
-            "a message has waited on an input box that cannot be read after keys that may have \
-             brought text into it; the user is told"
-        );
+    pub(super) fn tell_waits_on_input(&self, cause: WaitCause) {
+        match cause {
+            WaitCause::BoxBefore => tracing::warn!(
+                session = %self.id,
+                agent = %self.agent.label(),
+                "a message has waited on an input box that is not recognised, which it is told \
+                 apart by; the user is told"
+            ),
+            _ => tracing::warn!(
+                session = %self.id,
+                agent = %self.agent.label(),
+                "a message has waited on an input box that cannot be read after keys that may \
+                 have brought text into it; the user is told"
+            ),
+        }
         self.broadcast_notice(Notice::new(
             notice_code::MESSAGE_WAITS_ON_INPUT,
             "A message waits on the session's input box, which cannot be read and may be hidden \

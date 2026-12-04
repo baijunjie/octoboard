@@ -1,5 +1,5 @@
-import { ChevronDown, File, Image, Paperclip } from "lucide-react";
-import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { ChevronDown, Paperclip } from "lucide-react";
+import React, { useEffect, useId, useRef, useState } from "react";
 
 import { skillMentionOf, takesMessageImages, takesSlashCommands } from "../agents/providers";
 import { useFocusLeavingWhenDisabled } from "../components/dialog/dialogHooks";
@@ -7,18 +7,22 @@ import { useHandoffAfterRemoval } from "../components/focus/HandoffOnUnmount";
 import { handFocusOff } from "../components/focus/handFocusOff";
 import { ResizeSeparator } from "../components/panel/ResizeSeparator";
 import { HeadedTooltip } from "../components/hint/HeadedTooltip";
-import { FadedScroller } from "../components/scroll/scrollFade";
 import { useHostPaths } from "../components/hooks/useHostPaths";
 import { useLatest } from "../components/hooks/useLatest";
-import { StatusAnnouncer } from "../components/announce/StatusAnnouncer";
-import { FadeOverflow } from "../components/text/FadeOverflow";
+import { AFTER_FOCUS_MOVE_DELAY_MS, StatusAnnouncer } from "../components/announce/StatusAnnouncer";
+import { isolate } from "../i18n/isolate";
 import { useT } from "../i18n/react";
 import { interactionIsTouch } from "../input/lastInput";
+import { daemonIdentity } from "../platform";
 import { usePlatform } from "../platform/react";
 import { useAnnouncedOnRise } from "../terminal/useAnnouncedOnRise";
-import { Button, Label, liveAnnouncerProps, Menu, MenuChoices, MenuItem, MenuItemCheck, MenuList, MenuPopover, Spinner, Tag, TagGroup, TagList, TagRemoveButton, TextArea, TextField, Tooltip } from "../primitives";
+import { useAttendedDelivery } from "../components/announce/useAttendedDelivery";
+import { Button, Label, liveAnnouncerProps, Menu, MenuChoices, MenuItem, MenuItemCheck, MenuList, MenuPopover } from "../primitives";
 import type { QueuedMode, SendMode, Session } from "../protocol";
+import { sessionChoiceTitle } from "../sessions/sessionLabel";
 import { hasNoProcess } from "../sessions/sessionStatus";
+import { describeBinding, matches } from "../shortcuts/binding";
+import { OPEN_ATTACHMENT_BINDING } from "../shortcuts/commands";
 import { BindingKbd } from "../shortcuts/ShortcutKbd";
 import { useDaemon, useProviders } from "../store";
 import type { DroppedFile } from "../terminal/fileDrag";
@@ -27,6 +31,7 @@ import { FILE_DROP_TARGET_CLASS, watchFileDrops } from "../terminal/watchFileDro
 import type { ViewedFile } from "../viewer/viewedFile";
 import {
   attachClipboardImage,
+  attachCopiedPaths,
   attachFiles,
   attachLocalPaths,
   canSendDraft,
@@ -36,35 +41,50 @@ import {
   MAX_MESSAGE_IMAGES,
   endEdit,
   keepEditAsNew,
-  removeAttachment,
+  keepUnreadableEditAsNew,
   saveEdit,
   sendDraft,
   sendModeForStatus,
   setSendMode,
   type ComposerContext,
 } from "./composerActions";
-import { registerComposerEditor, updateComposerDraft, useComposerDraft } from "./composerDrafts";
+import { type ComposerToken, type MentionChip, readsEverySegment, tokenAtCaret } from "./draftSegments";
+import { markEditKeptTold, registerComposerEditor, updateComposerDraft, useComposerDraft, useEditKeptUntold } from "./composerDrafts";
 import { useComposerHeight } from "./composerHeight";
 import { composerOffered, sendsMessage } from "./composerInput";
+import { ComposerEditor, type ComposerEditorHandle } from "./editor/ComposerEditor";
 import { MentionList, mentionOptionId } from "./MentionPicker";
 import { composerSendKey, SEND_KEY_BINDINGS, sessionComposerEnabled } from "./composerSetting";
 import { COMPOSER_QUEUE_CONTROLS, SessionQueueButton } from "./SessionQueueButton";
 import { SEND_MODES, sendModeOf, useMessageQueue, useQueueOffered } from "./messageQueue";
 import { useComposerMention } from "./useComposerMention";
-import { useStackedAttachments } from "./useStackedAttachments";
 
 // A queued message waits for the agent to be idle or for manual sending, so the editing menu omits Send now.
 const EDITED_MODE_OPTIONS: readonly QueuedMode[] = ["when_idle", "manual"];
 
+/** This window's part of where a composer's chips hold (`clipboardOrigin`): the page's origin, which differs between tabs
+ * on different daemons, and the daemon of a remote window (the local one's has no identity). Constant for the window,
+ * so read once. Windows that reach the same daemon from different origins (the desktop application's window and a
+ * browser tab, or `localhost` and `127.0.0.1`) do not share chips either: a paste between them comes in as its plain
+ * text, the safe direction, as no paste ever places an attachment whose path does not hold. */
+const WINDOW_ORIGIN = [window.location.origin, daemonIdentity() ?? null] as const;
+
+/** Where the attachments' paths and the mentions of `session`'s composer hold, for its chips' clipboard: this window's
+ * daemon (`WINDOW_ORIGIN`) and the host the session runs on. */
+function clipboardOrigin(session: Session): string {
+  return JSON.stringify([...WINDOW_ORIGIN, session.host_id]);
+}
+
 /**
  * The message composer below the selected session's terminal (while `sessionComposerEnabled` is on): the session's
- * multi-line editor, whose top edge is a handle that resizes it, the files attached to the message in the toolbar under
+ * multi-line editor (`ComposerEditor`: a picked file, directory or session shows as a chip, Markdown is rendered as it
+ * is typed, an attached image or file shows as a chip where it was placed), whose top edge is a handle that resizes
  * it, and its controls. The send key the user chose (`composerSendKey`) sends: Enter (Shift Enter starting a new line),
  * or ⌘ Enter (Ctrl Enter elsewhere) with Enter starting a new line; ⌘ Enter sends either way, and a key an input method
  * is composing with never sends. The mode selector shows and sets the session's default send mode (`Session.send_mode`);
  * the send button sends the message by it, at once or onto the queue, a Send now being queued When idle while the
  * session waits for the user's answer. A lone slash command goes as a command. Files are attached by the button, by
- * pasting and by dropping them on the composer: in the desktop application's own window a dropped file is given by its
+ * pasting and by dropping them on the composer, each placed at the caret: in the desktop application's own window a dropped file is given by its
  * own path (an image where the agent takes images is read and sent as one), elsewhere it is sent to the daemon, an image
  * as one where the agent takes images. The text being written
  * is this window's alone, kept per session as the user moves between sessions (`composerDrafts`). The toolbar opens
@@ -82,7 +102,7 @@ export function SessionComposer({ session, onViewFile, exposed = true }: {
 }): React.ReactElement {
   const t = useT();
   const daemon = useDaemon();
-  const { store, request } = daemon;
+  const { store, request, showNotice } = daemon;
   const context: ComposerContext = { store, request, t };
   const platform = usePlatform();
   const { host, fileDrop } = platform;
@@ -103,36 +123,58 @@ export function SessionComposer({ session, onViewFile, exposed = true }: {
   const [modeMenuOpen, setModeMenuOpen] = useState(false);
   const modeValueId = useId();
   const rootRef = useRef<HTMLElement>(null);
-  const fieldRef = useRef<HTMLTextAreaElement>(null);
+  // The editor, and the element its text is typed in, which takes focus.
+  const editorRef = useRef<ComposerEditorHandle>(null);
+  const fieldRef = useRef<HTMLElement>(null);
   const attachRef = useRef<HTMLButtonElement>(null);
   const pickerRef = useRef<HTMLInputElement>(null);
   const sendRef = useRef<HTMLButtonElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
-  // Where the caret goes once text inserted at it is in the editor.
-  const caretAfter = useRef<number | null>(null);
   const uploads: UploadContext = () => ({ t, request, attachmentLimits: store.getState().attachmentLimits, takesImages: () => takesImages });
-  // The `@` or skill mention being typed and its picker; a picked option replaces it, the caret going after it.
+  // The `@` or skill mention being typed and its picker; a picked option replaces it as an edit of the user's (undone
+  // in one step), the caret going after it.
   const mention = useComposerMention({
     session,
     skillMention: skillMentionOf(providers, session.agent),
-    fieldRef,
+    fieldRef: editorRef,
     sending,
-    apply: (text, caret) => {
-      caretAfter.current = caret;
-      updateComposerDraft(store, sessionId, (current) => ({ ...current, text }));
-    },
+    apply: (text, caret) => editorRef.current?.edit(text, caret),
   });
   const latest = useLatest({ sendKey, context, slashCommands, draft, mode: sendMode, sending, uploads, style, sessionId, clipboard: platform.clipboard, desktop: platform.kind === "tauri" });
-  const tagsRef = useRef<HTMLDivElement>(null);
-  const toolbarRef = useRef<HTMLDivElement>(null);
-  const stacked = useStackedAttachments(toolbarRef, draft.attachments.length > 0);
   const handOffQueue = useHandoffAfterRemoval(() => interactionIsTouch() ? attachRef.current : fieldRef.current);
 
-  // A message being edited that left the queue (sent, withdrawn, dropped) leaves the editor as a new message.
-  const editedGone = editing !== undefined && !messages.some((message) => message.id === editing.message);
+  // A message being edited that left the queue (sent, withdrawn, dropped) leaves the editor as a new message; so does one
+  // another client or a newer daemon changed to hold a segment this client cannot read, which a save would drop. That
+  // one is still queued: it gets back the mode the edit held back, and the user is told, as nothing they did ended the
+  // edit. Not while a save is out: its reply ends the edit itself, taking out what it sent, whichever of the reply and
+  // the broadcast comes first (`saveEdit`); a refused save leaves the edit to end here.
+  const edited = editing === undefined ? undefined : messages.find((message) => message.id === editing.message);
+  const editedUnreadable = edited !== undefined && !readsEverySegment(edited);
+  const editEnds = editing !== undefined && (edited === undefined || editedUnreadable);
   useEffect(() => {
-    if (editedGone) keepEditAsNew(store, sessionId);
-  }, [editedGone, sessionId]);
+    if (!editEnds || sending) return;
+    if (!editedUnreadable) {
+      keepEditAsNew(store, sessionId);
+      return;
+    }
+    keepUnreadableEditAsNew(context, sessionId);
+  }, [editEnds, sending, sessionId]);
+  // The change usually comes from another window the user is in, so the notice waits for this window to be attended,
+  // the wait of a focus move after each return (`useAttendedDelivery`): a toast shown meanwhile would time out unseen,
+  // and one shown with the focus move would be cut off. It is held per session beside the drafts, so it is told only
+  // here, even after a switch away and back, the composer going and coming back, or a new edit started meanwhile. A
+  // toast, whose own alert role has it announced: nothing else says it, so it is read once.
+  const editKeptUntold = useEditKeptUntold(store, sessionId);
+  const editKeptSaid = useAttendedDelivery(editKeptUntold ? sessionId : undefined, t("composer.editKeptAsNew"));
+  useEffect(() => {
+    if (editKeptSaid === undefined) return;
+    markEditKeptTold(store, sessionId);
+    showNotice(editKeptSaid);
+  }, [editKeptSaid]);
+
+  // Messages sent or saved here: the text left after each is written with a history of its own (the editor's
+  // `historyKey`), so an undo never brings back a piece of what went.
+  const [finished, setFinished] = useState(0);
 
   // Read through `latest`: the field's key listener is set up once, and would otherwise word a failure in the language the
   // window had then.
@@ -140,54 +182,105 @@ export function SessionComposer({ session, onViewFile, exposed = true }: {
     const { context: current, slashCommands: commands, draft: now, mode: chosen, sending: busy, sessionId: id } = latest.current;
     if (busy || !canSendDraft(now)) return;
     setSending(true);
-    if (now.editing) await saveEdit(current, id, commands);
-    else await sendDraft(current, id, chosen, commands);
+    const done = now.editing ? await saveEdit(current, id, commands) : await sendDraft(current, id, chosen, commands);
+    if (done) setFinished((count) => count + 1);
     setSending(false);
   };
 
-  // Keys and pastes are taken on the text area itself, which react-aria's handling would otherwise stop.
-  useEffect(() => {
-    const field = fieldRef.current;
-    if (!field) return;
-    const keydown = (event: KeyboardEvent) => {
-      if (mention.onKey(event)) {
-        event.preventDefault();
-        return;
-      }
-      if (!sendsMessage(event, latest.current.sendKey, host)) return;
-      // Where Enter sends, one that cannot (nothing written, or a send under way) does nothing, as in a chat, rather
-      // than starting a new line.
+  // The token whose chip the caret sits next to, with nothing selected.
+  const tokenNextToCaret = (): ComposerToken | undefined => {
+    const editor = editorRef.current;
+    if (!editor) return undefined;
+    const { from, to } = editor.selection();
+    return from === to ? tokenAtCaret(editor.value(), from) : undefined;
+  };
+  const attachmentNextToCaret = (): string | undefined => {
+    const token = tokenNextToCaret();
+    return token?.kind === "attachment" ? token.id : undefined;
+  };
+  // That token as it is said, none while the editor has no focus. Where the caret came to it with focus coming to the
+  // editor, it is said once that focus move has been (`AFTER_FOCUS_MOVE_DELAY_MS`), which would otherwise replace it; a
+  // newer one replaces one still waiting. A token is one object per marker, so the same chip compares equal. A mention's
+  // name is taken as the caret reaches its chip, so a session renamed while the caret rests there is not said again.
+  const [caretChip, setCaretChip] = useState<{ token: ComposerToken; mentionName?: string } | undefined>();
+  const caretChipRef = useRef<ComposerToken | undefined>(undefined);
+  const focusedAt = useRef<number | undefined>(undefined);
+  const caretChipPending = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(caretChipPending.current), []);
+  // `now` is the clock as the selection changed, read in the editor's handler.
+  const syncCaretChip = (now: number) => {
+    const focused = editorRef.current?.hasFocus() ?? false;
+    if (!focused) focusedAt.current = undefined;
+    else if (focusedAt.current === undefined) focusedAt.current = now;
+    const next = focused ? tokenNextToCaret() : undefined;
+    clearTimeout(caretChipPending.current);
+    if (next === caretChipRef.current) return;
+    const show = () => {
+      caretChipRef.current = next;
+      setCaretChip(next && { token: next, ...(next.kind === "mention" && { mentionName: mentionName(next) }) });
+    };
+    const wait = next === undefined || focusedAt.current === undefined ? 0 : focusedAt.current + AFTER_FOCUS_MOVE_DELAY_MS - now;
+    if (wait > 0) caretChipPending.current = setTimeout(show, wait);
+    else show();
+  };
+  // A mention's chip by its name; a session's by the session's title while the session is known, as the chip shows it.
+  const mentionName = (mention: MentionChip): string => {
+    const session = mention.mention === "session" ? store.getState().sessions.get(mention.content) : undefined;
+    return session ? sessionChoiceTitle(t, session) : mention.label;
+  };
+  const caretToken = caretChip?.token;
+  const caretAttachment = caretToken?.kind === "attachment" ? draft.attachments.find((attachment) => attachment.id === caretToken.id) : undefined;
+  // Said as the caret reaches a chip, which a screen reader does not read out from the editor's text: its name, and for
+  // an attachment the key that opens it once it can be opened.
+  const caretChipSaid =
+    caretChip?.mentionName !== undefined
+      ? caretChip.mentionName
+      : caretAttachment === undefined
+        ? undefined
+        : caretAttachment.path === undefined
+          ? t("composer.attaching", { name: isolate(caretAttachment.name) })
+          : onViewFile
+            ? t("composer.attachmentAtCaret", { name: isolate(caretAttachment.name), shortcut: describeBinding(OPEN_ATTACHMENT_BINDING, t, host) })
+            : caretAttachment.name;
+
+  // Keys taken before the editor's own: the picker's, the one that opens the chip at the caret, then the send key.
+  const keyDown = (event: KeyboardEvent): boolean => {
+    if (mention.onKey(event)) {
       event.preventDefault();
-      void submit();
-    };
-    const paste = (event: ClipboardEvent) => {
-      const files = Array.from(event.clipboardData?.files ?? []);
-      if (files.length === 0) {
-        // The desktop webview gives a copied image (a screenshot) no file on the paste, so the platform's clipboard is
-        // read for it, as the terminal's paste does; only for a session whose agent takes images, and not in a browser,
-        // where reading the clipboard asks for permission. A paste with text is left to the field.
-        const { clipboard, desktop, uploads: upload, sessionId: id } = latest.current;
-        if (!clipboard?.readImage || !desktop || !upload().takesImages(id) || event.clipboardData?.getData("text/plain")) return;
-        event.preventDefault();
-        attachClipboardImage(store, id, () => clipboard.readImage!(), upload);
-        return;
-      }
+      return true;
+    }
+    if (matches(OPEN_ATTACHMENT_BINDING, event, host)) {
+      // Taken whether or not a chip opens, so the browser's own use of the key does not act from the editor.
       event.preventDefault();
-      attachFiles(store, latest.current.sessionId, files.map((file): DroppedFile => ({ file, folder: false })), latest.current.uploads);
-    };
-    const { sync, close } = mention;
-    field.addEventListener("keydown", keydown);
-    field.addEventListener("paste", paste);
-    // Moves of the caret alone; an edit is taken in `onChange`.
-    for (const type of ["keyup", "mouseup", "focus"]) field.addEventListener(type, sync);
-    field.addEventListener("blur", close);
-    return () => {
-      field.removeEventListener("keydown", keydown);
-      field.removeEventListener("paste", paste);
-      for (const type of ["keyup", "mouseup", "focus"]) field.removeEventListener(type, sync);
-      field.removeEventListener("blur", close);
-    };
-  }, []);
+      const id = attachmentNextToCaret();
+      const path = latest.current.draft.attachments.find((attachment) => attachment.id === id)?.path;
+      if (path !== undefined) viewAttachment(path);
+      return true;
+    }
+    if (!sendsMessage(event, latest.current.sendKey, host)) return false;
+    // Where Enter sends, one that cannot (nothing written, or a send under way) does nothing, as in a chat, rather
+    // than starting a new line.
+    event.preventDefault();
+    void submit();
+    return true;
+  };
+  // A paste of files attaches them; one with text is left to the editor.
+  const paste = (event: ClipboardEvent): boolean => {
+    const files = Array.from(event.clipboardData?.files ?? []);
+    if (files.length === 0) {
+      // The desktop webview gives a copied image (a screenshot) no file on the paste, so the platform's clipboard is
+      // read for it, as the terminal's paste does; only for a session whose agent takes images, and not in a browser,
+      // where reading the clipboard asks for permission. A paste with text is left to the editor.
+      const { clipboard, desktop, uploads: upload, sessionId: id } = latest.current;
+      if (!clipboard?.readImage || !desktop || !upload().takesImages(id) || event.clipboardData?.getData("text/plain")) return false;
+      event.preventDefault();
+      attachClipboardImage(store, id, () => clipboard.readImage!(), upload);
+      return true;
+    }
+    event.preventDefault();
+    attachFiles(store, latest.current.sessionId, files.map((file): DroppedFile => ({ file, folder: false })), latest.current.uploads);
+    return true;
+  };
 
   // Files dropped on the composer: by their own paths where the platform reports them, else as the page's drop.
   useEffect(() => {
@@ -202,13 +295,10 @@ export function SessionComposer({ session, onViewFile, exposed = true }: {
   }, []);
 
   // The editor on screen is where focus goes for this session's composer (`focusComposer`).
-  useEffect(() => registerComposerEditor(store, sessionId, { focus: () => fieldRef.current?.focus() }), [sessionId]);
-  useLayoutEffect(() => {
-    const caret = caretAfter.current;
-    if (caret === null) return;
-    caretAfter.current = null;
-    fieldRef.current?.setSelectionRange(caret, caret);
-  }, [draft.text]);
+  useEffect(() => registerComposerEditor(store, sessionId, {
+    focus: () => editorRef.current?.focus(),
+    place: (text) => editorRef.current?.place(text),
+  }), [sessionId]);
 
   const selectedMode = editing ? editedModeOf(editing) : mode;
   const modeChoices: readonly SendMode[] = editing ? EDITED_MODE_OPTIONS : SEND_MODES;
@@ -219,7 +309,7 @@ export function SessionComposer({ session, onViewFile, exposed = true }: {
   const sendLabel = editing ? t("composer.save") : t(queues ? "composer.queue" : "composer.send");
   const tooManyImages = draftImageCount(draft) > MAX_MESSAGE_IMAGES;
   const sendDisabled = !canSendDraft(draft) && !tooManyImages;
-  // Sent, saved or emptied, the button disables while it may hold focus, which goes to the text area.
+  // Sent, saved or emptied, the button disables while it may hold focus, which goes to the editor.
   useFocusLeavingWhenDisabled(sendRef, sendDisabled, fieldRef, () => rootRef.current);
   const changeMode = (id: string) => {
     const value = modeChoices.find((choice) => choice === id);
@@ -230,18 +320,13 @@ export function SessionComposer({ session, onViewFile, exposed = true }: {
       void setSendMode(context, sessionId, value);
     }
   };
-  const removeAttachments = (ids: string[]) => {
-    // The last tag going takes the group with it, and focus with the group: it goes to the text area.
-    if (draft.attachments.every((attachment) => ids.includes(attachment.id))) handFocusOff(tagsRef.current, fieldRef.current, true);
-    for (const id of ids) removeAttachment(store, sessionId, id);
-  };
   // An attachment opens in the file viewer, read from the daemon's host by its path as a terminal's path link is; focus
-  // comes back to its tag as the viewer closes, or to the text area where the tag has gone meanwhile.
-  const viewAttachment = (path: string, tag: string) => {
+  // comes back to the editor as the viewer closes.
+  const viewAttachment = (path: string) => {
     const returnFocus = () => {
-      const target = rootRef.current?.querySelector<HTMLElement>(`[data-attachment="${CSS.escape(tag)}"]`) ?? fieldRef.current;
+      const target = fieldRef.current;
       target?.focus();
-      return target !== null && target !== undefined;
+      return target !== null;
     };
     onViewFile?.({ link: path, ...(session.project_id !== null && { project: session.project_id }) }, returnFocus);
   };
@@ -290,81 +375,44 @@ export function SessionComposer({ session, onViewFile, exposed = true }: {
             open. It takes no layout box, so it adds no gap to the column. */}
         <div {...liveAnnouncerProps()} className="contents">
           <StatusAnnouncer text={waitingSaid} clearAfterRead />
+          <StatusAnnouncer text={caretChipSaid} firstWriteDelayMs={0} clearAfterRead />
         </div>
         <div className="relative">
           {mention.pickerOpen && <MentionList id={mention.listId} options={mention.options} source={mention.source} active={mention.activeIndex} onActive={mention.setActive} onPick={mention.pick} />}
-          {/* The sunken (secondary) variant of the text area is the user's choice, an exception to the
-              UI standard's default variant for a field on a pane background ("Fields and choices"): the default reads as
-              a raised white field against the pane. */}
-          <TextField
-            fullWidth
-            variant="secondary"
+          <ComposerEditor
+            ref={editorRef}
+            contentRef={fieldRef}
             value={draft.text}
-            onChange={(text) => {
-              updateComposerDraft(store, sessionId, (current) => ({ ...current, text }));
+            historyKey={`${editing ? `${sessionId} ${editing.message}` : sessionId} ${finished}`}
+            attachments={draft.attachments}
+            {...(onViewFile && { onOpenAttachment: (attachment: { path: string }) => viewAttachment(attachment.path) })}
+            onAttachPaths={(paths) => attachCopiedPaths(store, sessionId, paths, style, takesImages)}
+            clipboardOrigin={clipboardOrigin(session)}
+            onChange={(text) => updateComposerDraft(store, sessionId, (current) => ({ ...current, text }))}
+            onSelectionChange={() => {
               mention.sync();
+              syncCaretChip(Date.now());
             }}
+            onKeyDown={keyDown}
+            onPaste={paste}
+            onBlur={mention.close}
             readOnly={sending}
             label={editing ? t("composer.editLabel") : t("composer.label")}
-          >
-            <TextArea
-              ref={fieldRef}
-              landing
-              height={editorHeight.height}
-              resizable={false}
-              dir="auto"
-              placeholder={t("composer.placeholder")}
-              suggestions={{
-                list: mention.listId,
-                expanded: mention.pickerOpen,
-                active: mention.options.length > 0 ? mentionOptionId(mention.listId, mention.activeIndex) : undefined,
-              }}
-            />
-          </TextField>
+            placeholder={t("composer.placeholder")}
+            height={editorHeight.height}
+            landing
+            suggestions={{
+              list: mention.listId,
+              expanded: mention.pickerOpen,
+              active: mention.options.length > 0 ? mentionOptionId(mention.listId, mention.activeIndex) : undefined,
+            }}
+          />
         </div>
-        <div ref={toolbarRef} className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button ref={attachRef} size="sm" variant="tertiary" iconOnly label={t("composer.attach")} tooltip={t("composer.attach")} onPress={() => pickerRef.current?.click()}>
             <Paperclip className="size-4" />
           </Button>
           <input ref={pickerRef} type="file" multiple hidden tabIndex={-1} aria-hidden onChange={(event) => pick(event.target.files)} />
-          {draft.attachments.length > 0 && (
-            // One tab stop: the arrow keys move between the files, Enter (or a press) opens one in the file viewer, Delete or
-            // Backspace (or its remove button) takes it off. One scrolling row between Attach and the send controls, which
-            // never shrink, or on a line of its own above them where it would get too narrow (`useStackedAttachments`); the
-            // focused tag scrolls into view clear of the fade. The padding, taken back by the negative margin, leaves
-            // room for the tag's focus ring, which the scroller would otherwise clip.
-            <FadedScroller orientation="horizontal" data-attachments="" className={`-m-1 p-1 ${stacked ? "order-first w-[calc(100%+0.5rem)]" : "min-w-0 flex-1"}`}>
-              <TagGroup label={t("composer.attachments")} size="md" onRemove={removeAttachments}>
-                <TagList ref={tagsRef} className="flex w-max gap-1.5">
-                  {draft.attachments.map((attachment) => {
-                    const path = attachment.path;
-                    const opens = path !== undefined && onViewFile !== undefined;
-                    const AttachmentIcon = attachment.image ? Image : File;
-                    const description = [attachment.image && t("composer.image"), opens && t("composer.attachmentOpens")].filter(Boolean).join(" ");
-                    return (
-                      <Tag
-                        key={attachment.id}
-                        id={attachment.id}
-                        textValue={attachment.name}
-                        data-attachment={attachment.id}
-                        // The user chose outlined pills for attachments in place of the default filled tags.
-                        // A tag still being sent has no action yet, so it takes neither the pointer nor the hover tint.
-                        className={`max-w-48 rounded-full border border-separator bg-transparent ps-2 pe-1.5 font-normal ${opens ? "hover:bg-default ui-hovered:bg-default" : "cursor-default hover:bg-transparent ui-hovered:bg-transparent"}`}
-                        onAction={opens ? () => viewAttachment(path, attachment.id) : undefined}
-                        description={description || undefined}
-                      >
-                        {path === undefined ? <Spinner size="xs" label={t("composer.attaching", { name: attachment.name })} /> : <AttachmentIcon aria-hidden className="size-3.5 shrink-0 text-muted" />}
-                        <FadeOverflow as="span" dir="auto" titleWhenClipped={attachment.name} className="min-w-0">{attachment.name}</FadeOverflow>
-                        <Tooltip content={t("composer.removeAttachmentTooltip")}>
-                          <TagRemoveButton label={t("composer.removeAttachmentTooltip")} describedBy="" />
-                        </Tooltip>
-                      </Tag>
-                    );
-                  })}
-                </TagList>
-              </TagGroup>
-            </FadedScroller>
-          )}
           {/* Trailing controls can wrap when the pane is too narrow to fit them beside Attach. */}
           <div className="ms-auto flex max-w-full shrink-0 flex-wrap items-center justify-end gap-2">
             {messages.length > 0 && (
@@ -402,7 +450,7 @@ export function SessionComposer({ session, onViewFile, exposed = true }: {
                   size="sm"
                   variant="secondary"
                   onPress={() => {
-                    // The button goes with the edit: focus goes to the text area first.
+                    // The button goes with the edit: focus goes to the editor first.
                     handFocusOff(cancelRef.current, fieldRef.current, true);
                     endEdit(context, sessionId);
                   }}

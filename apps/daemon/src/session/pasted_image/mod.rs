@@ -175,7 +175,7 @@ pub fn save_bytes(state: &AppState, session_id: &str, bytes: &[u8]) -> Result<Pa
 /// `session_id`: directly in its scratch directory's or its composer directory's `pasted`
 /// directory, a file that exists. A
 /// path anywhere else, one with `..` in it or one of another session's would have the agent read
-/// any file the daemon can. Refused with `unreadable_request` (`field: images`), or as
+/// any file the daemon can. Refused with `unreadable_request` (`field: segments`), or as
 /// [`scratch_of`] refuses.
 pub(crate) fn require_saved_for(
     state: &AppState,
@@ -199,7 +199,7 @@ pub(crate) fn require_saved_for(
                     "`{}` is not an image saved for this session",
                     path.display()
                 ),
-                &[("field", "images")],
+                &[("field", "segments")],
             ));
         }
     }
@@ -286,7 +286,7 @@ mod tests {
             let refused = super::require_saved_for(&f.state, &f.id, &[path.clone(), other.clone()])
                 .unwrap_err();
             assert_eq!(code_of(&refused), error_code::UNREADABLE_REQUEST, "{other}");
-            assert_eq!(crate::test_support::param_of(&refused, "field"), "images");
+            assert_eq!(crate::test_support::param_of(&refused, "field"), "segments");
         }
         std::fs::remove_file(&saved).unwrap();
         let refused =

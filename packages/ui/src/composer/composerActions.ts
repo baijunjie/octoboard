@@ -5,14 +5,15 @@ import { CodedError } from "../errors/codedError";
 import { CODE } from "../errors/codes";
 import { basename, type PathStyle } from "../format/hostPath";
 import type { Translate } from "../i18n/catalog";
-import type { QueuedMessage, QueuedMode, SendMode } from "../protocol";
+import type { MessageSegment, QueuedMessage, QueuedMode, SendMode } from "../protocol";
 import type { RequestSender } from "../requests";
 import type { Daemon } from "../store";
 import { isSavedAsIs, MAX_PASTED_IMAGE_BYTES, pastedImageFile, savedImageTypeOfName } from "../terminal/pastedImage";
 import type { DroppedFile } from "../terminal/fileDrag";
 import { uploadFiles, type UploadContext } from "../terminal/droppedFiles";
 import { bytesOf } from "../viewer/download/downloadFile";
-import { composerDraft, setComposerDraft, updateComposerDraft, type ComposerAttachment, type ComposerDraft } from "./composerDrafts";
+import { draftOfShown, expandSegments, placedAttachmentIds, segmentsOfMessage, segmentsOfText, tokenMarker, wireSegments, type PlacedPath } from "./draftSegments";
+import { composerDraft, markEditKeptUntold, placeInComposer, setComposerDraft, updateComposerDraft, type ComposerAttachment, type ComposerDraft } from "./composerDrafts";
 import { isLoneSlashCommand, queuedMode } from "./messageQueue";
 
 /** What the composer's actions need of the window: the daemon's store and requests, and the language to word a
@@ -30,7 +31,8 @@ function nextAttachmentId(): string {
   return `attachment-${attachmentCount}`;
 }
 
-/** The text a draft's message carries: leading blank lines and trailing whitespace dropped, indentation kept. */
+/** The text a draft's message carries: leading blank lines and trailing whitespace dropped, indentation kept. Its tokens'
+ * markers (`draftSegments`) are neither, so this trims a draft's text as it trims what it sends. */
 export function messageText(text: string): string {
   return text.replace(/^(?:[^\S\n]*\n)+/, "").trimEnd();
 }
@@ -39,28 +41,38 @@ export function messageText(text: string): string {
  * `apps/daemon/src/coordinator/messages.rs`), and the composer holds a message with more back from being sent. */
 export const MAX_MESSAGE_IMAGES = 10;
 
+/** The attachments `draft`'s message carries: those whose token is in its text, in the order they stand there. One whose
+ * token was deleted stays with the draft, for an undo to bring back, but is not sent. */
+export function placedAttachments(draft: { text: string; attachments: readonly ComposerAttachment[] }): ComposerAttachment[] {
+  const byId = new Map(draft.attachments.map((attachment) => [attachment.id, attachment]));
+  return placedAttachmentIds(draft.text).flatMap((id) => {
+    const attachment = byId.get(id);
+    return attachment ? [attachment] : [];
+  });
+}
+
 /** How many images `draft`'s message would carry. */
 export function draftImageCount(draft: ComposerDraft): number {
-  return draft.attachments.filter((attachment) => attachment.image).length;
+  return placedAttachments(draft).filter((attachment) => attachment.image).length;
 }
 
-/** Whether `draft` holds anything to send, nothing still being sent to the daemon, and no more images than a message
- * takes. */
+/** Whether `draft` holds anything to send, none of its placed attachments still being sent to the daemon, and no more
+ * images than a message takes. */
 export function canSendDraft(draft: ComposerDraft): boolean {
-  if (draft.attachments.some((attachment) => attachment.path === undefined)) return false;
-  if (draftImageCount(draft) > MAX_MESSAGE_IMAGES) return false;
-  return messageText(draft.text) !== "" || draft.attachments.length > 0;
+  const placed = placedAttachments(draft);
+  if (placed.some((attachment) => attachment.path === undefined)) return false;
+  if (placed.filter((attachment) => attachment.image).length > MAX_MESSAGE_IMAGES) return false;
+  return placed.length > 0 || messageText(expandSegments(segmentsOfText(draft.text))) !== "";
 }
 
-/** The fields of the queued message `draft` stands for: its images and files apart, and whether it is a lone slash
- * command, which goes as a command where the session's agent takes slash commands (`slashCommands`) and as text
- * otherwise. */
-export function messageOfDraft(draft: ComposerDraft, slashCommands: boolean): { text: string; images: string[]; files: string[]; command: boolean } {
-  const images = draft.attachments.filter((attachment) => attachment.image).map((attachment) => attachment.path!);
-  const files = draft.attachments.filter((attachment) => !attachment.image).map((attachment) => attachment.path!);
-  const text = messageText(draft.text);
-  const command = slashCommands && images.length === 0 && files.length === 0 && isLoneSlashCommand(text);
-  return { text: command ? text.trim() : text, images, files, command };
+/** The queued message `draft` stands for: its segments in order (text, mentions, and each placed attachment an image or
+ * a file by its path), and whether it is a lone slash command, which goes as a command where the session's agent takes
+ * slash commands (`slashCommands`) and as text otherwise. */
+export function messageOfDraft(draft: ComposerDraft, slashCommands: boolean): { segments: MessageSegment[]; command: boolean } {
+  const placed = placedAttachments(draft);
+  const trimmed = messageText(draft.text);
+  const command = slashCommands && placed.length === 0 && isLoneSlashCommand(expandSegments(segmentsOfText(trimmed)));
+  return { segments: wireSegments(segmentsOfText(command ? trimmed.trim() : trimmed), placed), command };
 }
 
 /** The text left once `sent` has gone out of `current`: none where it is unchanged; what was added after it where it
@@ -97,14 +109,12 @@ export function sendModeForStatus(mode: SendMode | undefined, status: string): S
 export async function sendDraft({ store, request, t }: ComposerContext, session: string, mode: SendMode | undefined, slashCommands: boolean): Promise<boolean> {
   const draft = composerDraft(store, session);
   if (!canSendDraft(draft) || draft.editing) return false;
-  const { text, images, files, command } = messageOfDraft(draft, slashCommands);
+  const { segments, command } = messageOfDraft(draft, slashCommands);
   try {
     await request({
       type: "create_queued_message",
       session,
-      text,
-      ...(images.length > 0 && { images }),
-      ...(files.length > 0 && { files }),
+      segments,
       ...(command && { command }),
       ...(mode !== undefined && { mode }),
     });
@@ -120,10 +130,10 @@ export async function sendDraft({ store, request, t }: ComposerContext, session:
   return true;
 }
 
-/** Starts editing the queued `message` in `session`'s composer: its text and attachments take the editor's place, and the
- * new message being written there is kept aside until the edit ends. A message waiting to go once the agent is idle is
- * held back as manual while it is edited, so the daemon does not send it half-changed; its mode comes back when the edit
- * ends (`endEdit`, `saveEdit`). */
+/** Starts editing the queued `message` in `session`'s composer: its text, with its mentions back as chips and its images
+ * and files as attachments where they stood, takes the editor's place, and the new message being written there is kept aside until the edit ends. A
+ * message waiting to go once the agent is idle is held back as manual while it is edited, so the daemon does not send it
+ * half-changed; its mode comes back when the edit ends (`endEdit`, `saveEdit`). */
 export function editQueuedMessage(context: ComposerContext, session: string, message: QueuedMessage, style: PathStyle): void {
   const { store } = context;
   const current = composerDraft(store, session);
@@ -133,9 +143,8 @@ export function editQueuedMessage(context: ComposerContext, session: string, mes
   const attachment = (path: string, image: boolean): ComposerAttachment => ({ id: nextAttachmentId(), name: basename(path, style), image, path });
   const holdBack = queuedMode(message) === "when_idle";
   setComposerDraft(store, session, {
-    text: message.text,
-    attachments: [...message.images.map((path) => attachment(path, true)), ...message.files.map((path) => attachment(path, false))],
-    editing: { message: message.id, images: message.images, files: message.files, set, ...(holdBack && { restoreMode: "when_idle" as const }) },
+    ...draftOfShown(segmentsOfMessage(message), attachment),
+    editing: { message: message.id, set, ...(holdBack && { restoreMode: "when_idle" as const }) },
   });
   if (holdBack) void setQueuedMode(context, session, message.id, "manual", { ignoreGone: true });
 }
@@ -179,9 +188,9 @@ export function endEdit(context: ComposerContext, session: string): void {
   setComposerDraft(context.store, session, { text: draft.editing.set.text, attachments: draft.editing.set.attachments });
 }
 
-/** Leaves the edit of a queued message that has left the queue (sent, withdrawn or dropped meanwhile): what the editor
- * holds stays, as a new message the user can still send, and the message set aside before the edit is dropped only
- * where it held nothing. */
+/** Leaves the edit of a queued message that has left the queue (sent, withdrawn or dropped meanwhile), or that now holds
+ * a segment this client cannot read, which a save would drop: what the editor holds stays, as a new message the user can
+ * still send, and the message set aside before the edit is dropped only where it held nothing. */
 export function keepEditAsNew(store: Daemon["store"], session: string): void {
   updateComposerDraft(store, session, (draft) => {
     if (!draft.editing) return draft;
@@ -191,26 +200,27 @@ export function keepEditAsNew(store: Daemon["store"], session: string): void {
   });
 }
 
-/** Saves the edit under way in `session`'s composer to its queued message, sending the lists only where they changed,
- * and ends the edit once the daemon has taken it, putting back the message's mode where the edit held it back; resolves
+/** Leaves the edit of a queued message another client or a newer daemon changed to hold a segment this client cannot
+ * read, which a save would drop: the message, still queued, gets back the mode the edit held back, what the editor
+ * holds stays as a new message (`keepEditAsNew`), and the user is still to be told (`markEditKeptUntold`). */
+export function keepUnreadableEditAsNew(context: ComposerContext, session: string): void {
+  const draft = composerDraft(context.store, session);
+  if (!draft.editing) return;
+  restoreMode(context, session, draft);
+  keepEditAsNew(context.store, session);
+  markEditKeptUntold(context.store, session);
+}
+
+/** Saves the edit under way in `session`'s composer to its queued message, and ends the edit once the daemon has taken it, putting back the message's mode where the edit held it back; resolves
  * to whether it did. What was typed or attached while the save was out stays in the editor, after the message set aside
  * before the edit. A refusal keeps the edit and raises its alert. */
 export async function saveEdit(context: ComposerContext, session: string, slashCommands: boolean): Promise<boolean> {
   const { store, request, t } = context;
   const draft = composerDraft(store, session);
   if (!draft.editing || !canSendDraft(draft)) return false;
-  const { text, images, files, command } = messageOfDraft(draft, slashCommands);
-  const same = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((path, i) => path === b[i]);
+  const { segments, command } = messageOfDraft(draft, slashCommands);
   try {
-    await request({
-      type: "update_queued_message",
-      session,
-      message: draft.editing.message,
-      text,
-      command,
-      ...(!same(images, draft.editing.images) && { images }),
-      ...(!same(files, draft.editing.files) && { files }),
-    });
+    await request({ type: "update_queued_message", session, message: draft.editing.message, segments, command });
   } catch (error) {
     raiseError(error, { title: t("queue.changeFailedTitle"), session });
     return false;
@@ -271,7 +281,7 @@ export function attachLocalPaths(store: Daemon["store"], session: string, paths:
     }
     return { id: nextAttachmentId(), name, image: false, path };
   });
-  updateComposerDraft(store, session, (draft) => ({ ...draft, attachments: [...draft.attachments, ...attachments] }));
+  place(store, session, attachments);
   if (reading.length === 0) return;
   void (async () => {
     // Every image is read before any is sent, so those the daemon refuses are told in one alert, as a picked set's are.
@@ -286,6 +296,15 @@ export function attachLocalPaths(store: Daemon["store"], session: string, paths:
   })();
 }
 
+/** Adds the images and files a paste of chips copied out of a composer brings, by their paths on the daemon's host, to
+ * `session`'s composer, and answers with them in order for the editor to place: an image as an image only for a session
+ * whose agent takes images, else as a file the message names. */
+export function attachCopiedPaths(store: Daemon["store"], session: string, paths: readonly PlacedPath[], style: PathStyle, takesImages: boolean): ComposerAttachment[] {
+  const attachments = paths.map((placed): ComposerAttachment => ({ id: nextAttachmentId(), name: basename(placed.path, style), image: takesImages && placed.kind === "image", path: placed.path }));
+  updateComposerDraft(store, session, (draft) => ({ ...draft, attachments: [...draft.attachments, ...attachments] }));
+  return attachments;
+}
+
 /** Adds the image `read` finds on the platform's clipboard to `session`'s composer, for a paste that carried no file (a
  * desktop webview gives none for a copied image). Its tag shows at once, waiting for its path, and is sent as
  * `attachFiles` sends a pasted image; a clipboard holding no image takes the tag back, and one that could not be read
@@ -293,8 +312,8 @@ export function attachLocalPaths(store: Daemon["store"], session: string, paths:
 export function attachClipboardImage(store: Daemon["store"], session: string, read: () => Promise<Blob | undefined>, latest: UploadContext): void {
   const { t, takesImages } = latest();
   const attachment: ComposerAttachment = { id: nextAttachmentId(), name: "image.png", image: takesImages(session) };
-  updateComposerDraft(store, session, (draft) => ({ ...draft, attachments: [...draft.attachments, attachment] }));
-  const drop = () => updateComposerDraft(store, session, (draft) => mapAttachments(draft, (list) => list.filter((one) => one.id !== attachment.id)));
+  place(store, session, [attachment]);
+  const drop = () => updateComposerDraft(store, session, (draft) => withoutAttachments(draft, new Set([attachment.id])));
   void new Promise<Blob | undefined>((resolve) => resolve(read())).then(
     (blob) => {
       if (!blob || !holdsAttachment(composerDraft(store, session), attachment.id)) return drop();
@@ -319,7 +338,7 @@ export function attachFiles(store: Daemon["store"], session: string, files: Drop
   const { takesImages } = latest();
   const takes = takesImages(session);
   const placed = new Map(files.map((dropped) => [dropped, { id: nextAttachmentId(), name: dropped.file.name, image: takes && isSavedAsIs(dropped.file) }] as const));
-  updateComposerDraft(store, session, (draft) => ({ ...draft, attachments: [...draft.attachments, ...placed.values()] }));
+  place(store, session, [...placed.values()]);
   sendPlaced(store, session, files, latest, placed);
 }
 
@@ -335,11 +354,12 @@ function sendPlaced(store: Daemon["store"], session: string, files: DroppedFile[
       updateComposerDraft(store, session, (draft) => mapAttachments(draft, (list) => list.map((attachment) => (attachment.id === id ? { ...attachment, path, image } : attachment))));
     },
   }).finally(() => {
-    // What did not arrive (refused, cancelled, or no longer wanted) leaves the composer.
-    updateComposerDraft(store, session, (draft) => mapAttachments(draft, (list) => {
-      const kept = list.filter((attachment) => !ids.has(attachment.id) || attachment.path !== undefined);
-      return kept.length === list.length ? list : kept;
-    }));
+    // What did not arrive (refused, cancelled, or no longer wanted) leaves the composer, its token with it.
+    updateComposerDraft(store, session, (draft) => {
+      const all = [...draft.attachments, ...(draft.editing?.set.attachments ?? [])];
+      const gone = new Set(all.filter((attachment) => ids.has(attachment.id) && attachment.path === undefined).map((attachment) => attachment.id));
+      return gone.size === 0 ? draft : withoutAttachments(draft, gone);
+    });
   });
 }
 
@@ -358,9 +378,29 @@ function holdsAttachment(draft: ComposerDraft, id: string): boolean {
   return draft.attachments.some((attachment) => attachment.id === id) || (draft.editing?.set.attachments.some((attachment) => attachment.id === id) ?? false);
 }
 
-/** Takes the attachment `id` off `session`'s composer. */
-export function removeAttachment(store: Daemon["store"], session: string, id: string): void {
-  updateComposerDraft(store, session, (draft) => ({ ...draft, attachments: draft.attachments.filter((attachment) => attachment.id !== id) }));
+/** Adds `attachments` to `session`'s composer and places their tokens at its caret, one after another. */
+function place(store: Daemon["store"], session: string, attachments: readonly ComposerAttachment[]): void {
+  updateComposerDraft(store, session, (draft) => ({ ...draft, attachments: [...draft.attachments, ...attachments] }));
+  placeInComposer(store, session, attachments.map((attachment) => tokenMarker({ kind: "attachment", id: attachment.id })).join(""));
+}
+
+/** `text` with the tokens of the attachments `ids` taken out. */
+function withoutTokens(text: string, ids: ReadonlySet<string>): string {
+  let left = text;
+  for (const id of ids) left = left.replaceAll(tokenMarker({ kind: "attachment", id }), "");
+  return left;
+}
+
+/** `draft` with the attachments `ids` and their tokens taken out, from the editor and from the message set aside by an
+ * edit. */
+function withoutAttachments(draft: ComposerDraft, ids: ReadonlySet<string>): ComposerDraft {
+  const keep = (list: readonly ComposerAttachment[]) => list.filter((attachment) => !ids.has(attachment.id));
+  return {
+    ...draft,
+    text: withoutTokens(draft.text, ids),
+    attachments: keep(draft.attachments),
+    ...(draft.editing && { editing: { ...draft.editing, set: { text: withoutTokens(draft.editing.set.text, ids), attachments: keep(draft.editing.set.attachments) } } }),
+  };
 }
 
 /** Sets `session`'s default send mode, which the composer's selector shows. */

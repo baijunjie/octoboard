@@ -41,6 +41,8 @@ export interface Preferences {
   updateAutoCheck?: boolean;
   /** The message composer below the terminal is shown; off, the app's default, when unset. */
   sessionComposer?: boolean;
+  /** The height in pixels the user dragged the message composer's editor to; three lines when unset. */
+  composerHeight?: number;
   /** The keyboard shortcuts the user has changed, by command; the others keep their defaults. */
   keyboardShortcuts?: Overrides;
 }

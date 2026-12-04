@@ -136,7 +136,9 @@ written while a turn ran that the agent has not reported taking when the turn en
 within 10 seconds after, was not sent: every client is sent a `message_not_taken` notice with its text, shown as an
 error alert titled "Message not taken", and the session that sent it, where a session did, is told the same as above.
 It is not written again: it may still be in the input box. A message the agent reported taking, at any time before
-that, is never told so, nor is a slash command or a message of images alone, for which the agent reports no prompt; a
+that, is never told so, nor is a slash command or a message of images alone, for which the agent reports no prompt,
+nor a message whose images are pasted among its text rather than all before it (see "Sending images with a message" in
+`docs/product/slash-commands-and-image-messages.md`), for which Octoboard has no prompt to match what the agent reports; a
 prompt that looks like one the agent sends itself (a task notification it quotes, say) but is a message Octoboard wrote
 counts as that message taken. Where the agent reports taking it later after all, within 10 minutes of the notice, the
 notice about that message is withdrawn (`session_notice_withdrawn` naming its text) and its sender told that it ran,

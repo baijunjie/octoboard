@@ -1,3 +1,4 @@
+import { EditorView } from "@codemirror/view";
 import { CalendarDate, createCalendar, DateFormatter, toCalendar, type CalendarIdentifier } from "@internationalized/date";
 
 import { FIXTURE_AGENTS } from "./fixtureProviders";
@@ -5,6 +6,7 @@ import { gitBadgeAriaLabel, gitFailureLabel, gitFailureShown } from "../git/gitS
 import { translatorFor, type MessageArgs, type MessageKey } from "../i18n/catalog";
 import type { Language } from "../i18n/languages";
 import { maxWidthQuery } from "../components/hooks/breakpoint";
+import { tokenMarker, type MentionChip } from "../composer/draftSegments";
 import { panelId } from "../panels/stackState";
 import type { PanelKind } from "../layout/panelKind";
 import type { AccountQuota, Agent, AgentAvailability, Event as DaemonEvent, GitStatus } from "../protocol";
@@ -322,9 +324,14 @@ export interface Ui {
    * terminal afterwards. */
   dropFilesOnTerminal: (files: Array<{ name: string; bytes?: number }>) => Promise<void>;
   /** Drops files on the message composer, as a drop from the system's file manager does in a browser: each is a file of
-   * `bytes` (1 by default) of the media type `type` (none by default), which the composer takes as a tag waiting for the
-   * file to be sent to the daemon. Waits for the composer to be there and leaves no drag over it afterwards. */
+   * `bytes` (1 by default) of the media type `type` (none by default), which the composer places at its caret as chips
+   * that wait for the file to be sent to the daemon. Waits for the composer to be there and leaves no drag over it
+   * afterwards. */
   dropFilesOnComposer: (files: Array<{ name: string; bytes?: number; type?: string }>) => Promise<void>;
+  /** Writes a message into the message composer's editor, as a paste of the user's does, in place of what it holds and
+   * with the caret at its end: a string is text, a mention (as a `MessageSegment` carries it) a chip. Waits for the
+   * composer's editor to be there. */
+  writeInComposer: (parts: ReadonlyArray<string | MentionChip>) => Promise<void>;
   /** Waits until the program in the agent terminal has switched mouse reporting on, which lands a moment after its
    * output is first drawn. Put it before a step that reads the mode once, such as the edit menu opening. */
   terminalMouseReporting: () => Promise<void>;
@@ -554,13 +561,14 @@ export interface Ui {
    * platform (⌘ for `primary` on an Apple keyboard, Ctrl elsewhere), for a shortcut the page records or matches. */
   chord: (binding: Binding) => Promise<void>;
   /** Focuses the text field named `label` (its `aria-label`, or its label's text as assistive technology
-   * reads it), waiting for it to appear, so `type` has one to fill. */
+   * reads it; the message composer's editor is one), waiting for it to appear, so `type` has one to fill. */
   focus: (label: string) => Promise<void>;
   /** Moves the pointer onto the text field named `label` (found as `focus` finds it) and leaves it there, for a
    * tooltip the field shows while hovered, anchored to it and portalled out as in `hoverAnchored`. It fails unless
    * the tooltip that opens reads `tooltip`, which also catches a field drawn without one. */
   hoverField: (label: string, tooltip: string) => Promise<void>;
-  /** Types `text` into the focused field, waiting for a field to take focus, and replaces what it holds. */
+  /** Types `text` into the focused field, waiting for a field to take focus, and replaces what it holds (in the message
+   * composer's editor, as typing does, the caret at its end). */
   type: (text: string) => Promise<void>;
   /** Sets the date, time or date and time field named `label` (its visible label, or the `aria-label` of its group) to
    * `value`, as `YYYY-MM-DD`, `HH:MM` or `YYYY-MM-DDTHH:MM`, waiting for the field to appear. A segmented field is not a
@@ -742,13 +750,22 @@ export function createUi(doc: Document, language: Language, daemon?: Daemon | Fi
     await wait(150);
   };
 
-  /** The text field named `label`: its `aria-label`, or the text of its label as assistive technology reads it. */
-  const findTextField = (label: string): HTMLInputElement | HTMLTextAreaElement | undefined =>
-    Array.from(doc.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input, textarea")).find((input) =>
-      [input.getAttribute("aria-label"), input.labels?.[0] ? accessibleText(input.labels[0]) : null].some(
-        (name) => name != null && withoutFormatting(name).trim() === label,
-      ),
+  /** The text field named `label`: its `aria-label`, or the text of its label as assistive technology reads it. The
+   * message composer's editor (CodeMirror's content element) is one, named by its `aria-label`. */
+  const findTextField = (label: string): HTMLInputElement | HTMLTextAreaElement | HTMLElement | undefined => {
+    const named = (name: string | null | undefined) => name != null && withoutFormatting(name).trim() === label;
+    const input = Array.from(doc.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input, textarea")).find((input) =>
+      named(input.getAttribute("aria-label")) || named(input.labels?.[0] ? accessibleText(input.labels[0]) : null),
     );
+    return input ?? Array.from(doc.querySelectorAll<HTMLElement>(".cm-content[aria-label]")).find((editor) => named(editor.getAttribute("aria-label")));
+  };
+
+  /** The editor view of the element CodeMirror draws the message composer's text in. */
+  const editorViewOf = (element: Element | null): EditorView | undefined => (element instanceof HTMLElement && element.matches(".cm-content") ? EditorView.findFromDOM(element) ?? undefined : undefined);
+  /** Replaces the whole text of `view` with `text`, the caret at its end, as typing or a paste does. */
+  const replaceEditorText = (view: EditorView, text: string, userEvent: "input.type" | "input.paste") => {
+    view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text }, selection: { anchor: text.length }, userEvent });
+  };
 
   /** The date or time field named `label` (the element round its label and segments), by its visible label or the
    * `aria-label` of the group holding its segments. */
@@ -1168,9 +1185,18 @@ export function createUi(doc: Document, language: Language, daemon?: Daemon | Fi
     },
     async type(text) {
       const field = await waitFor(
-        () => (doc.activeElement instanceof HTMLInputElement || doc.activeElement instanceof HTMLTextAreaElement ? doc.activeElement : undefined),
+        () => {
+          const active = doc.activeElement;
+          return active && (active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement || editorViewOf(active)) ? active : undefined;
+        },
         "No text field took focus to type into",
       );
+      const editor = editorViewOf(field);
+      if (editor) {
+        replaceEditorText(editor, text, "input.type");
+        await wait(150);
+        return;
+      }
       // React tracks the value through the element's own setter, so it is set through the prototype's.
       const prototype = field instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
       Object.getOwnPropertyDescriptor(prototype, "value")?.set?.call(field, text);
@@ -1598,6 +1624,11 @@ export function createUi(doc: Document, language: Language, daemon?: Daemon | Fi
       const composer = await waitFor(() => doc.querySelector<HTMLElement>("[data-region=composer]") ?? undefined, "No message composer to drop files on");
       composer.dispatchEvent(new DragEvent("dragenter", { bubbles: true, cancelable: true, dataTransfer: dragged }));
       composer.dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: dragged }));
+    },
+    async writeInComposer(parts) {
+      const view = await waitFor(() => editorViewOf(doc.querySelector<HTMLElement>("[data-region=composer] .cm-content")), "No message composer's editor to write in");
+      replaceEditorText(view, parts.map((part) => (typeof part === "string" ? part : tokenMarker(part))).join(""), "input.paste");
+      await wait(150);
     },
     async terminalMouseReporting() {
       // xterm marks the element while the program's mouse tracking mode is on, and only then does it keep a plain

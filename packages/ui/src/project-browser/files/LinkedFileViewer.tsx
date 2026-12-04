@@ -28,7 +28,9 @@ export function LinkedFileViewer({
 
 function ProjectFileViewer({ file, onClose, onOpenFile }: { file: ViewedProjectFile; onClose: () => void; onOpenFile: (file: ViewedFile) => void }): React.ReactElement | null {
   const reader = useFileReader(file.project, file.worktree);
-  useEffect(() => reader.open(file.path, file.read), [file]);
+  useEffect(() => {
+    reader.open(file.path, file.read);
+  }, [file]);
   if (!reader.subject) return null;
   const subject = file.launchable ? { ...reader.subject, launchable: true } : reader.subject;
   return (

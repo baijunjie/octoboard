@@ -38,6 +38,7 @@ export const UI_DISK_TESTS = [
   "src/primitives/Menu.test.tsx",
   "src/components/text/InlineReference.test.tsx",
   "src/components/form/AdvancedSection.test.tsx",
+  "src/composer/editor/ComposerEditor.test.tsx",
   "scripts/gallery-sweep.test.mjs",
   "scripts/gallery-compare.test.mjs",
 ];

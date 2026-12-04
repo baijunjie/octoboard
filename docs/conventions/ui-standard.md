@@ -30,7 +30,7 @@ view shows and does is in `docs/product/`; a component's own design is in its do
   foreground and shadow of the variant or status chosen. Layout and sizing adaptations do not license replacing its
   visual treatment. The approved departures are marked at their code (an Alert's status fill and shadow, the dark
   floating surfaces, a modal body's foreground text, a disabled menu item's or option's dimming, the Settings section
-  menu, the Terminal panel's tabs, the menu filter row, compact key caps, a ghost select's trigger, among them).
+  menu, the Terminal panel's tabs, the menu filter row, compact key caps, a ghost select's trigger, the composer editor's white bordered field, among them).
 
 ## Colour
 

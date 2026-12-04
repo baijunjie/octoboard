@@ -1,6 +1,8 @@
 import type { QueuedMessage, QueuedMode, SendMode } from "../protocol";
 import { useDaemonStore } from "../store";
 import { knownValues } from "../values/knownValue";
+import { unquotedPath } from "../terminal/pastedPath";
+import { segmentsOfMessage, type MentionChip, type ShownSegment } from "./draftSegments";
 
 const NO_MESSAGES: readonly QueuedMessage[] = [];
 
@@ -44,7 +46,31 @@ export function isLoneSlashCommand(text: string): boolean {
   return /^\/[^\s/]+(?:[^\S\n][^\n]*)?$/.test(text.trim());
 }
 
-/** A queued message's text as one line, for a row or a list that shows only its start. */
-export function messageExcerpt(message: Pick<QueuedMessage, "text">): string {
-  return message.text.replace(/\s+/g, " ").trim();
+/** How many images and files a queued message carries. */
+export function messageAttachmentCount(message: Pick<QueuedMessage, "segments">): number {
+  return segmentsOfMessage(message).filter((segment) => segment.kind === "image" || segment.kind === "file").length;
+}
+
+/** A queued message's segments as one line, for a row that shows only its start: each run of whitespace one space,
+ * none at either end; its chips as they are. */
+export function excerptSegments(segments: readonly ShownSegment[]): ShownSegment[] {
+  const line = segments.map((segment) => (segment.kind === "text" ? { ...segment, text: segment.text.replace(/\s+/g, " ") } : segment));
+  const first = line[0];
+  if (first?.kind === "text") line[0] = { ...first, text: first.text.trimStart() };
+  const last = line.at(-1);
+  if (last?.kind === "text") line[line.length - 1] = { ...last, text: last.text.trimEnd() };
+  return line.filter((segment) => segment.kind !== "text" || segment.text !== "");
+}
+
+/** A queued message's segments as one line of text written as their chips show them, for the row's tooltip: a file's
+ * or directory's mention by its path (unquoted), a session's by `title`, an image or a file by its path as `path` shows
+ * it; each run of whitespace one space, as `excerptSegments` makes it. */
+export function excerptAsShown(segments: readonly ShownSegment[], { title, path }: { title: (chip: MentionChip) => string; path: (path: string) => string }): string {
+  return excerptSegments(segments)
+    .map((segment) => {
+      if (segment.kind === "text") return segment.text;
+      if (segment.kind === "mention") return segment.mention === "session" ? title(segment) : unquotedPath(segment.content);
+      return path(segment.path);
+    })
+    .join("");
 }

@@ -11,7 +11,7 @@ import type { Fixture } from "./fixture";
 import { createGitReplies } from "./fixtureGit";
 import { defaultAgentCliStatuses } from "./fixtureAgentClis";
 import { FIXTURE_AGENTS, FIXTURE_PROVIDERS, availabilityOf } from "./fixtureProviders";
-import type { FixtureError, FixtureFiles } from "./sampleFiles";
+import type { FixtureError, FixtureFile, FixtureFiles } from "./sampleFiles";
 import { SAMPLE_GIT } from "./sampleGit";
 import type { FixtureGit } from "./changeFixtures";
 
@@ -97,6 +97,9 @@ export interface FixtureContext {
   restored: { files: Map<string, FixtureFiles>; git: Map<string, ReturnType<typeof createGitReplies>> };
   /** The shell terminals this window started, which draw a fresh prompt instead of the sample of a used shell. */
   startedShellTerminals: Set<string>;
+  /** What the daemon wrote for the images and files the composer saved (pasted or dropped), by the path it answered: a
+   * path link to one reads these, as the real daemon reads them back from its scratch directory. */
+  savedFiles: Map<string, FixtureFile>;
 }
 
 export function createFixtureContext(scenario: Fixture): FixtureContext {
@@ -121,6 +124,7 @@ export function createFixtureContext(scenario: Fixture): FixtureContext {
     providerSettingChoices: { current: scenario.state?.settings?.provider_settings ?? {} },
     restored: { files: new Map(), git: new Map() },
     startedShellTerminals: new Set(),
+    savedFiles: new Map(),
   };
 }
 

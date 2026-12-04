@@ -65,6 +65,14 @@ impl ScreenReader for CopilotScreen {
         footer(screen).map(|row| row.trim().to_string())
     }
 
+    /// Measured on 1.0.119 against a stand-in model: text and image paths pasted in turn left each
+    /// `[image: <file name>]` where its path was pasted, and the prompt read them in that order, the
+    /// images attached "in the order they were mentioned" (`docs/agent-cli-reference.md`, "Images
+    /// in the order they were placed").
+    fn keeps_pasted_images_in_place(&self) -> bool {
+        true
+    }
+
     /// An image file's path pasted alone shows as `[image: <file name>]`, the placeholders of
     /// several images side by side with nothing between, and the message is sent with each image
     /// attached (`testdata/copilot-captures.md`, "Images").
@@ -388,6 +396,13 @@ mod tests {
     #[test]
     fn the_input_box_is_read_wherever_the_agent_is_at_its_prompt() {
         assert!(CopilotScreen.reads_input_box());
+    }
+
+    /// GitHub Copilot CLI keeps an image path pasted between texts where it was pasted (measured), so
+    /// a message with images is written in its order.
+    #[test]
+    fn an_image_pasted_between_texts_is_kept_where_it_was_pasted() {
+        assert!(CopilotScreen.keeps_pasted_images_in_place());
     }
 
     fn composer_of(screen: &str) -> Option<Vec<String>> {

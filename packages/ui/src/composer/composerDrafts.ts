@@ -3,9 +3,11 @@ import { useSyncExternalStore } from "react";
 import type { Daemon } from "../store";
 import { quotedText } from "../terminal/quotedText";
 
-/** A file attached to the message being written. `path` is where the daemon holds it (or, for a file dropped in the
- * desktop application's own window, its own path on this computer), absent while it is still being sent; `image` puts
- * it in the message's `images`, for an agent that takes images, and anything else in its `files`. */
+/** A file attached to the message being written, placed in its text by an attachment token (`draftSegments`). `path` is
+ * where the daemon holds it (or, for a file dropped in the desktop application's own window, its own path on this
+ * computer), absent while it is still being sent; `image` sends it as an image, for an agent that takes images, and
+ * anything else as a file, by its path. An attachment whose token is no longer in the text (deleted, perhaps to be
+ * brought back by an undo) is kept with the draft but not sent. */
 export interface ComposerAttachment {
   id: string;
   name: string;
@@ -13,18 +15,16 @@ export interface ComposerAttachment {
   path?: string;
 }
 
-/** What the composer holds for one session: the text and attachments being written, and, while a queued message is
- * being edited in it, that message's id and what it held when the edit began (to send only what changed), with the
- * new message that was being written before, which comes back once the edit ends, and `restoreMode`, the mode the
- * message waited in before the edit held it back as manual (`when_idle`, so the daemon does not send it mid-edit), put
- * back when the edit ends. */
+/** What the composer holds for one session: the text and attachments being written (the text holding each token, a
+ * mention's or an attachment's chip, as its marker: `draftSegments`), and, while a queued message is being edited in it,
+ * that message's id, with the new message that was being written before, which comes back once the edit ends, and
+ * `restoreMode`, the mode the message waited in before the edit held it back as manual (`when_idle`, so the daemon does
+ * not send it mid-edit), put back when the edit ends. */
 export interface ComposerDraft {
   text: string;
   attachments: readonly ComposerAttachment[];
   editing?: {
     message: string;
-    images: readonly string[];
-    files: readonly string[];
     set: { text: string; attachments: readonly ComposerAttachment[] };
     restoreMode?: "when_idle";
   };
@@ -32,13 +32,19 @@ export interface ComposerDraft {
 
 export const EMPTY_DRAFT: ComposerDraft = { text: "", attachments: [] };
 
-/** A composer on screen for a session, which focus can be put in. */
+/** A composer on screen for a session, which focus can be put in and text placed in at its caret. */
 export interface ComposerEditor {
   focus: () => void;
+  /** Puts `text` in place of the selection, as an edit of the user's, the caret after it. */
+  place: (text: string) => void;
 }
 
 interface DraftStore {
   drafts: Map<string, ComposerDraft>;
+  /** The sessions whose edit ended because another client or a newer daemon changed its message to hold content this
+   * client cannot read, the user not told yet (`markEditKeptUntold`). Beside the drafts rather than in one, so a draft
+   * written afresh (a new edit, a save, an end of edit) does not lose it. */
+  editsKeptUntold: Set<string>;
   listeners: Set<() => void>;
   editors: Map<string, ComposerEditor>;
 }
@@ -51,7 +57,7 @@ const held = new WeakMap<Daemon["store"], DraftStore>();
 function storeOf(store: Daemon["store"]): DraftStore {
   let drafts = held.get(store);
   if (drafts === undefined) {
-    drafts = { drafts: new Map(), listeners: new Set(), editors: new Map() };
+    drafts = { drafts: new Map(), editsKeptUntold: new Set(), listeners: new Set(), editors: new Map() };
     held.set(store, drafts);
   }
   return drafts;
@@ -68,11 +74,47 @@ export function setComposerDraft(store: Daemon["store"], session: string, draft:
   if (drafts.drafts.get(session) === draft) return;
   if (draft.text === "" && draft.attachments.length === 0 && draft.editing === undefined) drafts.drafts.delete(session);
   else drafts.drafts.set(session, draft);
+  pruneAndTell(store, drafts);
+}
+
+/** Drops what is held for sessions the store no longer has, and tells every composer of a change. */
+function pruneAndTell(store: Daemon["store"], drafts: DraftStore): void {
   const known = store.getState().sessions;
   for (const id of drafts.drafts.keys()) {
     if (!known.has(id)) drafts.drafts.delete(id);
   }
+  for (const id of drafts.editsKeptUntold) {
+    if (!known.has(id)) drafts.editsKeptUntold.delete(id);
+  }
   for (const listener of drafts.listeners) listener();
+}
+
+/** Records that `session`'s edit was kept as a new message because its queued message came to hold content this client
+ * cannot read, so that session's composer tells the user once the window is attended. */
+export function markEditKeptUntold(store: Daemon["store"], session: string): void {
+  const drafts = storeOf(store);
+  if (drafts.editsKeptUntold.has(session)) return;
+  drafts.editsKeptUntold.add(session);
+  pruneAndTell(store, drafts);
+}
+
+/** Records that the user has been told of `session`'s edit kept as a new message (`markEditKeptUntold`). */
+export function markEditKeptTold(store: Daemon["store"], session: string): void {
+  const drafts = held.get(store);
+  if (!drafts?.editsKeptUntold.delete(session)) return;
+  for (const listener of drafts.listeners) listener();
+}
+
+/** Whether `session`'s user is still to be told of an edit kept as a new message, re-rendering the caller on a change. */
+export function useEditKeptUntold(store: Daemon["store"], session: string): boolean {
+  return useSyncExternalStore(
+    (listener) => {
+      const drafts = storeOf(store);
+      drafts.listeners.add(listener);
+      return () => drafts.listeners.delete(listener);
+    },
+    () => held.get(store)?.editsKeptUntold.has(session) ?? false,
+  );
 }
 
 /** Changes `session`'s draft by `change`, given the draft as it stands. */
@@ -122,6 +164,14 @@ export function appendToComposer(store: Daemon["store"], session: string, text: 
 export function quoteIntoComposer(store: Daemon["store"], session: string, text: string): void {
   const quoted = quotedText(text);
   if (quoted !== "") appendToComposer(store, session, quoted);
+}
+
+/** Puts `text` in `session`'s composer at its caret where it is on screen (one undo step of the user's, as a pick from
+ * the mention list is), else at the end of its draft: where a pasted, dropped or attached file's token goes. */
+export function placeInComposer(store: Daemon["store"], session: string, text: string): void {
+  const editor = held.get(store)?.editors.get(session);
+  if (editor) editor.place(text);
+  else updateComposerDraft(store, session, (draft) => ({ ...draft, text: draft.text + text }));
 }
 
 /** Puts keyboard focus in `session`'s composer where it is on screen; returns whether it was. */

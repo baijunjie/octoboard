@@ -1800,7 +1800,7 @@ proxy and VoiceOver were stopped afterwards; `cleanup.json` records the exact ow
   `holder_link: pending`, then returns with `screen_inexact: true`. The process remains alive. Agent recovery passes
   through its loading/first-paint cover; the shell uncovers directly.
 - **Mechanism.** `terminal/TerminalPane.tsx` (`recoveredSaid`) and `terminal/shell/ShellTerminalView.tsx`, through
-  `terminal/useAnnouncedOnRise.ts` and `terminal/useAttendedDelivery.ts`, feed a `StatusAnnouncer` with
+  `terminal/useAnnouncedOnRise.ts` and `components/announce/useAttendedDelivery.ts`, feed a `StatusAnnouncer` with
   `clearAfterRead`. The sentence waits `AFTER_FOCUS_MOVE_DELAY_MS` (1500 ms) of attended, uncovered time. Its
   `liveAnnouncerProps` wrapper keeps it exposed beside an unrelated modal, but not inside an inert area. While the agent
   area is inert, E15 defers the sentence: `App`'s `agentAreaInert = covered || floatingShown` is passed to
@@ -2652,6 +2652,80 @@ tree equal to main `505f1c2fc`, with the holder-runtime repair `30eb3e434`) and 
   pending.
 - **Reuse scope.** None until confirmed.
 
+### OPEN-9 Composer chip beside the caret
+
+- **Location and state change.** The message composer below a session's terminal, its editor holding an attachment's
+  chip (a pasted or dropped file) and a mention's chip (a file, directory or session picked after `@`). The caret comes
+  to rest next to a chip with nothing selected: as focus comes to the editor (Tab into it, the caret where it was left
+  beside a chip), or as an arrow key moves the caret beside one while the editor has focus.
+- **Mechanism.** A `StatusAnnouncer` with `firstWriteDelayMs={0}` and `clearAfterRead`, mounted for the life of the
+  composer inside a `liveAnnouncerProps` wrapper (`packages/ui/src/composer/SessionComposer.tsx`, `caretChipSaid`). The
+  chip is found from the caret (`tokenAtCaret` in `composer/draftSegments.ts`: the chip that ends at the caret, else the
+  one that starts there). When the caret reached the chip as focus came to the editor, the text is written
+  `AFTER_FOCUS_MOVE_DELAY_MS` after that focus move, so the editor's own focus reading is not replaced; once focus has
+  rested that long, a caret move writes at once, and a newer chip replaces one still waiting. Moving off every chip, or
+  focus leaving the editor, clears it. Focus stays in the editor (CodeMirror's `contenteditable`) throughout. The text:
+  for an attachment, `{name}. ⌘⇧O opens it` once its file is held and a viewer can open it, `Attaching {name}` while it
+  is still being sent, its name alone where nothing can view it; for a mention, its name alone (a session by its
+  current title while the session is known, else the name the chip was given), since only an attachment opens with
+  ⌘⇧O.
+- **Matching.** No complete match. It shares the region's mounting and live wrapper with OPEN-7, but its write delay is a
+  caller wait from the editor's focus move rather than attended time, and its writes follow caret moves inside a focused
+  editable area, whose own reading of the caret move (the chip's text or nothing) speaks at the same time.
+- **Steps.**
+  1. In a project session's composer, paste a file (wait until it has been sent), type a space, then pick a file after
+     `@`, so the text holds an attachment's chip and a mention's chip.
+  2. Click in the terminal, then Tab into the composer's editor with the caret just after the mention's chip.
+  3. Press Left Arrow until the caret is just after the attachment's chip, then Left Arrow past it.
+  4. Press Right Arrow back beside the attachment's chip, then on beside the mention's chip.
+  5. Repeat step 2 with the caret just after the attachment's chip, and with a session picked after `@` in place of
+     the file.
+- **Expected listening result.** Step 2: the editor's focus reading first, then about 1.5 s later the mention's name
+  alone (`app.ts`), once. Step 3: the attachment's `notes.txt. ⌘⇧O opens it` (the shortcut as VoiceOver reads it) at
+  once as the caret reaches it, and nothing of it after the caret moves past. Step 4: each chip's text at once as the
+  caret reaches it. Step 5: the focus reading, then the attachment's text about 1.5 s later; for a session, its current
+  title. No chip's text cut off by or cutting off the focus reading, and none said twice for one caret move.
+- **Native ARIA, capture, environment, date and result.** Unconfirmed; to be verified on a real VoiceOver run in the
+  packaged macOS application. DOM tests cover the wait after a focus move, the immediate write on a later caret move,
+  the clear on moving off, the attachment's three wordings and the mention's name (file, directory, session by title or
+  by its given name).
+- **Reuse scope.** None until confirmed.
+
+### OPEN-10 Composer's kept-edit toast on returning to the window
+
+- **Location and state change.** A queued message is being edited in one window's composer when another client or
+  window changes it so it holds content this client cannot read (a segment or mention of a kind a newer daemon or
+  client wrote). The edit ends, what the editor holds stays as a new message, and the window tells the user so. The
+  change usually comes while the user is in the other window, so this one is not attended.
+- **Mechanism.** No `StatusAnnouncer`: the notice is a timed toast (`showNotice`, `composer.editKeptAsNew`), whose
+  content has `role="alert"` (react-aria's toast) and is announced by that alone. The pending notice is held per session
+  beside the drafts (`markEditKeptUntold` in `packages/ui/src/composer/composerDrafts.ts`) and shown only by that
+  session's composer, through `useAttendedDelivery`: once the window has been attended (`useWindowAttended`: document
+  visible and window focused) for `AFTER_FOCUS_MOVE_DELAY_MS` (1.5 s), the wait started over on each return and
+  cancelled when the window loses focus, so the toast comes after VoiceOver's reading of the focus move back to the
+  window (`packages/ui/src/composer/SessionComposer.tsx`, `editKeptSaid`). A save refused meanwhile raises its own error
+  alert, which may show at the same time.
+- **Matching.** No complete match: no recorded case covers a toast held for attention and shown as focus comes back to
+  the window, where VoiceOver also reads the window's focused control.
+- **Steps.**
+  1. In window A, open a session's composer and Edit a queued message; type a few words.
+  2. From window B (another Octoboard window or client, on a version that writes a segment this one cannot read), change
+     that queued message so it holds such content.
+  3. Return to window A (⌘` or a click on it).
+  4. Repeat, this time pressing Save in window A just before step 2, with the save refused (the message changed or gone
+     meanwhile), so the save's error alert comes up as well.
+- **Expected listening result.** Step 3: the window's focused control as focus comes back, then about 1.5 s later the
+  toast's sentence ("This message was changed elsewhere. Your edit is kept as a new message.") once, neither cutting
+  the other off;
+  nothing of it while window A was not attended. Step 4: the error alert and the toast each read once, the toast not
+  lost behind the alert.
+- **Native ARIA, capture, environment, date and result.** Unconfirmed; to be verified on a real VoiceOver run in the
+  packaged macOS application. DOM tests cover the hold while the window is not attended, the wait after each return and
+  its restart, a single notice, the notice held for its own session across a switch and an unmount of the composer, a
+  new edit started before it is due, an emptied editor, and the notice after a refused save; none checks what VoiceOver
+  says.
+- **Reuse scope.** None until confirmed.
+
 ## Existing `StatusAnnouncer` callers and the case each matches
 
 Compared strictly against the rules above, from the code and the recordings. Paths are relative to `packages/ui/src`.
@@ -2705,6 +2779,7 @@ items, and was not itself heard. A candidate still has to pass the checks under 
 | `terminal/shell/ShellTerminalView.tsx`, through `useAttendedDelivery` | "Recovered terminal display" when `screen_inexact` rises while the tab is shown; the pending cover's sentence when a tab is shown already pending | RCV-1 and RCV-3 for their listed shell relations | Heard for listed variants | Listed for `useAttendedDelivery`, as the pane's: the attended wait after a focus move that delivers these sentences (RCV-1, RCV-3). The regions are mounted with each showing of the tab, at the default first delay, which the attended wait outlasts; hiding the tab drops a queued sentence. A rise under the pending cover is queued as the cover lifts (no loading cover follows); RCV-1 and RCV-3 keep the pointer and keyboard destinations separate. |
 | `composer/MentionPicker.tsx`, `MentionList` | the mention picker's note (`Searching project files`, `No matching files`, `Could not search project files`, `No matching sessions`) while `@` is typed in the composer | SA-M for an opening's first write, SA-A for a change while it stays open; see OPEN-6 | Candidate | Region mounted with each opening of the picker, given the note from the first render, changed in place; focus stays in the text area, whose echo of typing speaks at the same time, and an option may become its active descendant in the same commit. Not heard. |
 | `composer/SessionComposer.tsx`, through `useAttendedDelivery` | "The agent is waiting for your answer in the terminal." when the session turns to wait under the open composer (`useAnnouncedOnRise`, `clearAfterRead`) | RCV-1's attended rise is the nearest; see OPEN-7 | Candidate | Region mounted for the life of the composer, inside a `liveAnnouncerProps` wrapper; held while the composer is not exposed, dropped on a session change; a session opened already waiting is not announced. Not heard. |
+| `composer/SessionComposer.tsx`, `caretChipSaid` | the chip beside the caret: an attachment's `{name}. {shortcut} opens it`, `Attaching {name}` or its name; a mention's name alone (`firstWriteDelayMs={0}`, `clearAfterRead`) | none; see OPEN-9 | No complete match | Region mounted for the life of the composer, inside a `liveAnnouncerProps` wrapper; written `AFTER_FOCUS_MOVE_DELAY_MS` after a focus move into the editor, at once on a later caret move, cleared on moving off or on focus leaving. Counted in the totals with `SessionComposer`'s waiting note, as one caller. Not heard. |
 | `composer/SessionQueueLine.tsx`, through `useAttendedDelivery` | the compact queue line's count when the line comes up over the terminal with the composer off (`useAnnouncedOnRise`, `clearAfterRead`) | RCV-1's attended rise is the nearest; see OPEN-8 | Candidate | Region mounted with the terminal's top bars whether or not the line shows, inside a `liveAnnouncerProps` wrapper; the sentence keeps the count as it stood when it came due; held with the pane's announcements, dropped on a session change; a later count change is not announced. Not heard. |
 
 Totals: of 45 callers (the three dialogs of one row count as three, and the terminal views' attended regions count apart from their other regions), 22 were heard for the writes named (`Sidebar`, `ConnectionBanner`, `AccountLoginDialog`,
@@ -2731,6 +2806,10 @@ Hand-built `role="status"` elements, which are not `StatusAnnouncer`:
 ## Open items
 
 - The composer's mention picker note (OPEN-6) needs a listening pass while the text area keeps focus and echoes typing.
+- The composer's chip beside the caret (OPEN-9) needs a listening pass for an attachment's and a mention's chip,
+  reached by Tab into the editor and by arrow keys.
+- The composer's kept-edit toast (OPEN-10) needs a listening pass on returning to the window, alone and with a refused
+  save's error alert.
 - The composer's waiting note (OPEN-7) and the compact queue line (OPEN-8) need a listening pass for the attended rise,
   the hold while out of reach and the session switch.
 - In-place Alert control changes in Connectors and MCP need a listening pass for retained Try again focus and for

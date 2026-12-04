@@ -3,9 +3,9 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, onTestFinished, vi } from "vitest";
 
-import { AFTER_FOCUS_MOVE_DELAY_MS } from "../components/announce/StatusAnnouncer";
-import { windowAttention } from "../components/announce/windowTestSupport";
-import { fakeTimers } from "../test/clock";
+import { AFTER_FOCUS_MOVE_DELAY_MS } from "./StatusAnnouncer";
+import { windowAttention } from "./windowTestSupport";
+import { fakeTimers } from "../../test/clock";
 import { useAttendedDelivery } from "./useAttendedDelivery";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

@@ -17,12 +17,15 @@ import { isolate } from "../../i18n/isolate";
 import { Message as CatalogMessage, useCurrentLanguage, useT } from "../../i18n/react";
 import { usePlatform } from "../../platform/react";
 import type { HistoryMessage, Session } from "../../protocol";
-import { useSession } from "../../store";
+import { useDaemonStoreOrEmpty, useSession } from "../../store";
 import { useOctoboardTheme } from "../../preferences/theme";
 import { RendererBoundary } from "../../viewer/code/codeRenderer";
 import { FencedCode } from "../../viewer/markdown/FencedCode";
 import { useHeldWhileHidden } from "../useHeldWhileHidden";
 import { useSessionHistory } from "./useSessionHistory";
+import { sessionIdSegments } from "../../composer/draftSegments";
+import { SegmentsText } from "../../composer/SegmentsText";
+import { sessionChoiceTitle } from "../../sessions/sessionLabel";
 import { useFocusVisibleProps } from "../../primitives";
 import { knownValues } from "../../values/knownValue";
 
@@ -185,6 +188,24 @@ function MessageList({ messages }: { messages: ConversationMessage[] }): React.R
   );
 }
 
+/** What the user sent, which names a session it mentioned by its id alone: one the window knows shows as its chip. Only
+ * the sessions its words name are read from the store, as their ids and titles, so another session changing does not
+ * render it again. */
+function UserText({ text }: { text: string }): React.ReactElement {
+  const t = useT();
+  // As a string, which compares equal while those sessions read the same.
+  const named = useDaemonStoreOrEmpty((state) => {
+    const found: Array<[string, string]> = [];
+    for (const [word] of text.matchAll(/[\w-]+/gu)) {
+      const session = state.sessions.get(word);
+      if (session) found.push([word, sessionChoiceTitle(t, session)]);
+    }
+    return JSON.stringify(found);
+  });
+  const titles = new Map(JSON.parse(named) as Array<[string, string]>);
+  return <SegmentsText segments={sessionIdSegments(text, (id) => titles.get(id))} />;
+}
+
 function Message({ message }: { message: ConversationMessage }): React.ReactElement {
   const t = useT();
   const language = useCurrentLanguage();
@@ -200,6 +221,7 @@ function Message({ message }: { message: ConversationMessage }): React.ReactElem
   const speaker = message.speaker && t(`history.speaker.${message.speaker}`);
   const speakerId = useId();
   const plain = <p dir="auto" className="break-words whitespace-pre-wrap">{message.text}</p>;
+  const userText = <p dir="auto" className="break-words whitespace-pre-wrap"><UserText text={message.text} /></p>;
   return (
     <article aria-labelledby={speaker ? speakerId : undefined} className="flex flex-col gap-1">
       {(speaker || message.at !== undefined) && (
@@ -221,7 +243,7 @@ function Message({ message }: { message: ConversationMessage }): React.ReactElem
               <MarkdownDocument embedded text={message.text} path="" theme={theme} renderCode={renderCode} onOpenLink={links && onOpenLink} />
             </Suspense>
           </RendererBoundary>
-        ) : plain}
+        ) : message.speaker === "user" ? userText : plain}
       </div>
     </article>
   );

@@ -3,6 +3,7 @@ import { ActionableError } from "../errors/actionableError";
 import type { Translate } from "../i18n/catalog";
 import type { RequestSender } from "../requests";
 import { imageMediaTypeOfName } from "../viewer/content";
+import { pastedPath } from "./pastedPath";
 import type { TerminalControllerHandlers } from "./TerminalController";
 
 /** The largest image sent, in bytes: what the daemon takes (`MAX_BYTES` in `apps/daemon/src/session/pasted_image.rs`). */
@@ -31,12 +32,6 @@ export function imageInPaste(data: DataTransfer | null): File | undefined {
 export function pastedImageFile(image: Blob): File {
   const type = image.type || "image/png";
   return new File([image], `image.${type === "image/jpeg" ? "jpg" : type.slice(type.indexOf("/") + 1)}`, { type });
-}
-
-/** `path` as it is pasted: a path with whitespace is quoted as a POSIX shell does, as a terminal quotes a file dropped
- * on it, since an agent splits an unquoted one at the space. */
-export function pastedPath(path: string): string {
-  return /\s/.test(path) ? `'${path.replaceAll("'", "'\\''")}'` : path;
 }
 
 /** `image` as one of the formats the daemon saves: itself, or a PNG drawn from it. */

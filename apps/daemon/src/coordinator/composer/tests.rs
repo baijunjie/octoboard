@@ -44,13 +44,75 @@ fn set_status(state: &Arc<AppState>, status: SessionStatus) {
     state.save_session(&record).unwrap();
 }
 
-fn text(text: &str) -> Content {
-    Content {
+/// A text segment.
+fn say(text: &str) -> MessageSegment {
+    MessageSegment::Text {
         text: text.to_string(),
-        images: Vec::new(),
-        files: Vec::new(),
+    }
+}
+
+/// An image segment of each of `paths`, in their order.
+fn pictures(paths: Vec<String>) -> Vec<MessageSegment> {
+    paths
+        .into_iter()
+        .map(|path| MessageSegment::Image { path })
+        .collect()
+}
+
+/// A file segment.
+fn file(path: &str) -> MessageSegment {
+    MessageSegment::File {
+        path: path.to_string(),
+    }
+}
+
+/// A message of `segments`, in their order.
+fn segments(segments: Vec<MessageSegment>) -> Content {
+    Content {
+        segments,
         command: false,
     }
+}
+
+/// A message of the one text `text`.
+fn text(text: &str) -> Content {
+    segments(vec![say(text)])
+}
+
+/// The slash command `text`.
+fn command(text: &str) -> Content {
+    Content {
+        segments: vec![say(text)],
+        command: true,
+    }
+}
+
+/// The paths of `message`'s image segments, in their order.
+fn images_of(message: &QueuedMessage) -> Vec<String> {
+    message
+        .segments
+        .iter()
+        .filter_map(|segment| match segment {
+            MessageSegment::Image { path } => Some(path.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+/// The text `message` is sent as.
+fn text_of(message: &QueuedMessage) -> String {
+    segments_text(&message.segments)
+}
+
+/// `update_queued_message` as a test writes it: `segments` given replace the message's whole.
+async fn update(
+    state: &Arc<AppState>,
+    session: &str,
+    id: &str,
+    segments: Option<Vec<MessageSegment>>,
+    command: Option<bool>,
+) -> Result<()> {
+    super::update(state, session, id, Change { segments, command }).await
 }
 
 async fn queue(state: &Arc<AppState>, content: Content, mode: SendMode) -> String {
@@ -62,7 +124,7 @@ fn texts(state: &Arc<AppState>) -> Vec<String> {
         .queued_messages("s")
         .unwrap()
         .into_iter()
-        .map(|message| message.text)
+        .map(|message| text_of(&message))
         .collect()
 }
 
@@ -119,7 +181,12 @@ fn last_messages(
 
 /// The texts of [`last_messages`].
 fn last_queue(events: &mut tokio::sync::broadcast::Receiver<Event>) -> Option<Vec<String>> {
-    last_messages(events).map(|messages| messages.into_iter().map(|message| message.text).collect())
+    last_messages(events).map(|messages| {
+        messages
+            .into_iter()
+            .map(|message| text_of(&message))
+            .collect()
+    })
 }
 
 /// Adding, editing, moving, changing the mode of and withdrawing queued messages, each change
@@ -134,7 +201,7 @@ async fn messages_are_added_edited_moved_re_moded_and_withdrawn_with_each_change
     assert_eq!(last_queue(&mut events).unwrap(), ["a", "b", "c"]);
     assert_eq!(message(&state, &b).mode, QueuedMode::WhenIdle);
 
-    update(&state, "s", &a, Some("a2".to_string()), None, None, None)
+    update(&state, "s", &a, Some(vec![say("a2")]), None)
         .await
         .unwrap();
     assert_eq!(last_queue(&mut events).unwrap(), ["a2", "b", "c"]);
@@ -169,7 +236,7 @@ async fn blank_messages_archived_sessions_and_a_full_queue_are_refused() {
         .await
         .unwrap_err();
     assert_eq!(code_of(&refused), error_code::FIELD_REQUIRED);
-    assert_eq!(param_of(&refused, "field"), "text");
+    assert_eq!(param_of(&refused, "field"), "segments");
     for n in 0..crate::state::composer::MAX_QUEUED {
         queue(&state, text(&n.to_string()), SendMode::Manual).await;
     }
@@ -184,7 +251,7 @@ async fn blank_messages_archived_sessions_and_a_full_queue_are_refused() {
     let (state, _dir) = bare("composer-archived", SessionStatus::Archived);
     let refused = create(&state, "s", text("x"), None).await.unwrap_err();
     assert_eq!(code_of(&refused), error_code::SESSION_ARCHIVED);
-    let refused = update(&state, "s", "m", Some("x".to_string()), None, None, None)
+    let refused = update(&state, "s", "m", Some(vec![say("x")]), None)
         .await
         .unwrap_err();
     assert_eq!(code_of(&refused), error_code::SESSION_ARCHIVED);
@@ -198,7 +265,7 @@ async fn blank_messages_archived_sessions_and_a_full_queue_are_refused() {
 async fn unknown_messages_and_sessions_are_refused_as_such() {
     let (state, _dir) = bare("composer-unknown", SessionStatus::Interrupted);
     let refusals = [
-        update(&state, "s", "nope", Some("x".to_string()), None, None, None)
+        update(&state, "s", "nope", Some(vec![say("x")]), None)
             .await
             .unwrap_err(),
         set_message_mode(&state, "s", "nope", QueuedMode::Manual).unwrap_err(),
@@ -297,7 +364,7 @@ fn message_texts_waiting(state: &Arc<AppState>) -> Vec<String> {
         .unwrap()
         .into_iter()
         .inspect(|message| assert_eq!(message.state, QueuedMessageState::Waiting))
-        .map(|message| message.text)
+        .map(|message| text_of(&message))
         .collect()
 }
 
@@ -413,10 +480,12 @@ async fn send_now_hands_a_message_over_at_once() {
 #[tokio::test]
 async fn a_message_queued_now_goes_at_once_with_its_files_after_its_text() {
     let (state, agent, _dir) = running("composer-create-now", SessionStatus::Idle);
-    let content = Content {
-        files: vec!["src/main.rs".to_string(), "docs/a b.md".to_string()],
-        ..text("look")
-    };
+    let content = segments(vec![
+        say("look\n"),
+        file("src/main.rs"),
+        say(" "),
+        file("docs/a b.md"),
+    ]);
     queue(&state, content, SendMode::Now).await;
     until("it is sent", || {
         sent(&agent) == ["SENT look\\nsrc/main.rs 'docs/a b.md'"]
@@ -442,17 +511,9 @@ async fn a_refused_send_now_puts_the_message_back_with_its_failure() {
     assert!(sent(&agent).is_empty());
 
     // Editing clears the failure.
-    update(
-        &state,
-        "s",
-        &id,
-        Some("edited".to_string()),
-        None,
-        None,
-        None,
-    )
-    .await
-    .unwrap();
+    update(&state, "s", &id, Some(vec![say("edited")]), None)
+        .await
+        .unwrap();
     assert_eq!(message(&state, &id).failure, None);
 }
 
@@ -506,7 +567,7 @@ async fn a_refused_idle_dispatch_waits_where_it_may_pass_and_goes_manual_where_i
 
     // A message with nothing to write is refused for good, wherever it was queued from.
     let hollow = QueuedMessage {
-        text: String::new(),
+        segments: Vec::new(),
         id: "hollow".to_string(),
         ..message(&state, &id)
     };
@@ -661,7 +722,7 @@ async fn every_report_of_a_message_not_carried_out_puts_it_back() {
         assert_eq!(failure.code, code);
         // The one it returned does not go again; the one behind it may, in the same idle.
         let after = state.composer_take_idle("s").expect("the next may go");
-        assert_eq!(after.text, "next");
+        assert_eq!(text_of(&after), "next");
         state.composer_back("s", &after.id, None, None);
         withdraw(&state, "s", &after.id).unwrap();
         state.composer_idle_over("s");
@@ -679,17 +740,9 @@ async fn every_report_of_a_message_not_carried_out_puts_it_back() {
     state.composer_outcome("s", 200, Outcome::Written);
     let logical = vec![(Some("launch:200".to_string()), "edited".to_string())];
     state.tell_senders_of("s", AgentId::TEST, SenderNote::NotTaken, &logical);
-    update(
-        &state,
-        "s",
-        &id,
-        Some("edited again".to_string()),
-        None,
-        None,
-        None,
-    )
-    .await
-    .unwrap();
+    update(&state, "s", &id, Some(vec![say("edited again")]), None)
+        .await
+        .unwrap();
     state.tell_senders_of("s", AgentId::TEST, SenderNote::RanAfterAll, &logical);
     assert_eq!(texts(&state), ["edited again"]);
 }
@@ -729,7 +782,7 @@ async fn a_message_held_by_delivery_cannot_be_edited_and_can_be_withdrawn_alone(
     assert_eq!(message(&state, &id).state, QueuedMessageState::Sending);
     assert_eq!(state.outbox.len("s"), 3);
 
-    let refused = update(&state, "s", &id, Some("x".to_string()), None, None, None)
+    let refused = update(&state, "s", &id, Some(vec![say("x")]), None)
         .await
         .unwrap_err();
     assert_eq!(code_of(&refused), error_code::QUEUED_MESSAGE_SENDING);
@@ -826,8 +879,8 @@ async fn a_planned_stop_leaves_the_composers_messages_in_the_composer_queue() {
     assert_eq!(message(&again, &id).failure, None);
 }
 
-/// Archiving drops the queue and hands each message's content back in a notice of its own,
-/// its text followed by the paths of its images and files, one to a line.
+/// Archiving drops the queue and hands each message's content back in a notice of its own: its
+/// text in order, each image and file as its path where it stands.
 #[tokio::test]
 async fn archiving_drops_the_queue_and_hands_each_message_back() {
     let (state, _dir) = bare("composer-archive", SessionStatus::Interrupted);
@@ -837,23 +890,19 @@ async fn archiving_drops_the_queue_and_hands_each_message_back() {
         .into_owned();
     queue(
         &state,
-        Content {
-            files: vec!["notes.md".to_string(), "docs/b.md".to_string()],
-            images: vec![image.clone()],
-            ..text("keep me")
-        },
+        segments(vec![
+            MessageSegment::Image {
+                path: image.clone(),
+            },
+            say("keep me\n"),
+            file("notes.md"),
+            say(" "),
+            file("docs/b.md"),
+        ]),
         SendMode::Manual,
     )
     .await;
-    queue(
-        &state,
-        Content {
-            files: vec!["only.md".to_string()],
-            ..text("")
-        },
-        SendMode::WhenIdle,
-    )
-    .await;
+    queue(&state, segments(vec![file("only.md")]), SendMode::WhenIdle).await;
     queue(&state, text("third"), SendMode::Manual).await;
     let mut events = state.subscribe();
     state.archive_session_record("s").unwrap();
@@ -877,7 +926,7 @@ async fn archiving_drops_the_queue_and_hands_each_message_back() {
     assert_eq!(
         handed_back,
         [
-            format!("keep me\n{image}\nnotes.md\ndocs/b.md"),
+            format!("{image} keep me\nnotes.md docs/b.md"),
             "only.md".to_string(),
             "third".to_string()
         ]
@@ -902,14 +951,11 @@ async fn images_are_kept_in_the_composer_directory_and_removed_on_withdrawal() {
         .into_owned();
     let id = queue(
         &state,
-        Content {
-            images: vec![saved.clone()],
-            ..text("see")
-        },
+        segments([pictures(vec![saved.clone()]), vec![say("see")]].concat()),
         SendMode::Manual,
     )
     .await;
-    let kept = message(&state, &id).images[0].clone();
+    let kept = images_of(&message(&state, &id))[0].clone();
     assert!(
         kept.starts_with(&*state.composer_dir("s").to_string_lossy()),
         "{kept}"
@@ -920,16 +966,13 @@ async fn images_are_kept_in_the_composer_directory_and_removed_on_withdrawal() {
     let refused = create(
         &state,
         "s",
-        Content {
-            images: vec!["/etc/passwd".to_string()],
-            ..text("no")
-        },
+        segments([pictures(vec!["/etc/passwd".to_string()]), vec![say("no")]].concat()),
         None,
     )
     .await
     .unwrap_err();
     assert_eq!(code_of(&refused), error_code::UNREADABLE_REQUEST);
-    assert_eq!(param_of(&refused, "field"), "images");
+    assert_eq!(param_of(&refused, "field"), "segments");
 
     withdraw(&state, "s", &id).unwrap();
     assert!(!std::path::Path::new(&kept).exists());
@@ -961,47 +1004,45 @@ async fn at_most_ten_images_a_message_and_a_kept_image_keeps_its_path_when_edite
     let refused = create(
         &state,
         "s",
-        Content {
-            images: saved.clone(),
-            ..text("too many")
-        },
+        segments([pictures(saved.clone()), vec![say("too many")]].concat()),
         None,
     )
     .await
     .unwrap_err();
     assert_eq!(code_of(&refused), error_code::UNREADABLE_REQUEST);
-    assert_eq!(param_of(&refused, "field"), "images");
+    assert_eq!(param_of(&refused, "field"), "segments");
 
     let id = create(
         &state,
         "s",
-        Content {
-            images: saved[..2].to_vec(),
-            ..text("two")
-        },
+        segments([pictures(saved[..2].to_vec()), vec![say("two")]].concat()),
         Some(SendMode::Manual),
     )
     .await
     .unwrap();
-    let kept = message(&state, &id).images;
+    let kept = images_of(&message(&state, &id));
     assert_eq!(kept, saved[..2]);
     update(
         &state,
         "s",
         &id,
-        Some("edited".to_string()),
-        None,
-        None,
+        Some([pictures(kept.clone()), vec![say("edited")]].concat()),
         None,
     )
     .await
     .unwrap();
-    update(&state, "s", &id, None, Some(kept[..1].to_vec()), None, None)
-        .await
-        .unwrap();
+    update(
+        &state,
+        "s",
+        &id,
+        Some([pictures(kept[..1].to_vec()), vec![say("edited")]].concat()),
+        None,
+    )
+    .await
+    .unwrap();
     let after = message(&state, &id);
-    assert_eq!(after.images, kept[..1]);
-    assert_eq!(after.text, "edited");
+    assert_eq!(images_of(&after), kept[..1]);
+    assert_eq!(text_of(&after), "edited");
     assert!(std::path::Path::new(&kept[0]).is_file());
 }
 
@@ -1011,17 +1052,19 @@ async fn at_most_ten_images_a_message_and_a_kept_image_keeps_its_path_when_edite
 #[tokio::test]
 async fn files_are_written_after_the_text_quoted_as_dropped_paths_are() {
     let (state, agent, _dir) = running("composer-files", SessionStatus::Idle);
-    let cases: [(&str, &[&str], &str); 3] = [
-        ("see", &["a.rs"], "SENT see\\na.rs"),
-        ("", &["a.rs", "b c.md"], "SENT a.rs 'b c.md'"),
-        ("quote", &["it's a.md"], "SENT quote\\n'it'\\''s a.md'"),
+    let cases: [(Vec<MessageSegment>, &str); 3] = [
+        (vec![say("see\n"), file("a.rs")], "SENT see\\na.rs"),
+        (
+            vec![file("a.rs"), say(" "), file("b c.md")],
+            "SENT a.rs 'b c.md'",
+        ),
+        (
+            vec![say("quote\n"), file("it's a.md")],
+            "SENT quote\\n'it'\\''s a.md'",
+        ),
     ];
-    for (n, (body, files, expected)) in cases.into_iter().enumerate() {
-        let content = Content {
-            files: files.iter().map(|file| file.to_string()).collect(),
-            ..text(body)
-        };
-        queue(&state, content, SendMode::Now).await;
+    for (n, (given, expected)) in cases.into_iter().enumerate() {
+        queue(&state, segments(given), SendMode::Now).await;
         until("it is sent", || sent(&agent).len() == n + 1).await;
         assert_eq!(sent(&agent)[n], expected);
     }
@@ -1036,40 +1079,23 @@ async fn a_command_message_is_sent_as_a_command_and_takes_no_files() {
         &state,
         "s",
         Content {
+            segments: vec![say("/status\n"), file("a.md")],
             command: true,
-            files: vec!["a.md".to_string()],
-            ..text("/status")
         },
         None,
     )
     .await
     .unwrap_err();
     assert_eq!(code_of(&refused), error_code::FIELD_REQUIRED);
-    assert_eq!(param_of(&refused, "field"), "text");
+    assert_eq!(param_of(&refused, "field"), "segments");
 
-    let refused = create(
-        &state,
-        "s",
-        Content {
-            command: true,
-            ..text("status")
-        },
-        None,
-    )
-    .await
-    .unwrap_err();
+    let refused = create(&state, "s", command("status"), None)
+        .await
+        .unwrap_err();
     assert_eq!(code_of(&refused), error_code::UNREADABLE_REQUEST);
     assert!(texts(&state).is_empty());
 
-    let id = queue(
-        &state,
-        Content {
-            command: true,
-            ..text("/status")
-        },
-        SendMode::Manual,
-    )
-    .await;
+    let id = queue(&state, command("/status"), SendMode::Manual).await;
     assert!(message(&state, &id).command);
     send(&state, "s", &id).await.unwrap();
     // Answered once delivery has written or queued it: another drain may be writing it still.
@@ -1090,14 +1116,11 @@ async fn the_images_of_a_sent_message_are_kept_until_the_session_is_deleted() {
         .into_owned();
     let id = queue(
         &state,
-        Content {
-            images: vec![image],
-            ..text("look")
-        },
+        segments([pictures(vec![image]), vec![say("look")]].concat()),
         SendMode::Manual,
     )
     .await;
-    let kept = message(&state, &id).images[0].clone();
+    let kept = images_of(&message(&state, &id))[0].clone();
     send(&state, "s", &id).await.unwrap();
     until("it is sent and leaves the queue", || {
         sent(&agent).len() == 1 && texts(&state).is_empty()
@@ -1120,10 +1143,7 @@ async fn withdrawing_removes_only_files_in_the_composer_directory() {
     std::fs::write(&context, "mine").unwrap();
     let id = queue(
         &state,
-        Content {
-            files: vec![context.to_string_lossy().into_owned()],
-            ..text("see")
-        },
+        segments(vec![say("see\n"), file(&context.to_string_lossy())]),
         SendMode::Manual,
     )
     .await;
@@ -1135,10 +1155,7 @@ async fn withdrawing_removes_only_files_in_the_composer_directory() {
     std::fs::create_dir_all(state.composer_dir("s")).unwrap();
     let id = queue(
         &state,
-        Content {
-            files: vec![sneaky],
-            ..text("sneaky")
-        },
+        segments(vec![say("sneaky\n"), file(&sneaky)]),
         SendMode::Manual,
     )
     .await;
@@ -1294,7 +1311,7 @@ async fn a_command_sent_at_an_idle_lets_the_next_message_go() {
     let next = state
         .composer_take_idle("s")
         .expect("the next goes once settled");
-    assert_eq!(next.text, "then this");
+    assert_eq!(text_of(&next), "then this");
 }
 
 /// A slash command sent now holds a waiting `when_idle` message back as one sent at an idle does:
@@ -1322,7 +1339,7 @@ async fn a_command_sent_now_holds_back_the_next_idle_message() {
     );
     assert!(!state.composer_could_dispatch("s", true));
     tokio::time::advance(COMMAND_SETTLE).await;
-    assert_eq!(state.composer_take_idle("s").unwrap().text, "do X");
+    assert_eq!(text_of(&state.composer_take_idle("s").unwrap()), "do X");
 }
 
 /// A turn showing after a command ends its idle as it ends any other: the next idle may have the
@@ -1343,7 +1360,7 @@ async fn a_turn_after_a_command_lets_the_next_message_go_at_the_next_idle() {
     state.composer_outcome("s", 12, Outcome::Written);
     assert!(state.composer_take_idle("s").is_none());
     state.composer_idle_over("s");
-    assert_eq!(state.composer_take_idle("s").unwrap().text, "do X");
+    assert_eq!(text_of(&state.composer_take_idle("s").unwrap()), "do X");
 }
 
 /// A retry drains a session for the composer queue only where a message could go now: not while
@@ -1388,14 +1405,11 @@ async fn a_messages_own_files_are_removed_on_withdrawal_after_a_restart() {
         .into_owned();
     let id = queue(
         &state,
-        Content {
-            images: vec![saved],
-            ..text("mine")
-        },
+        segments([pictures(vec![saved]), vec![say("mine")]].concat()),
         SendMode::Manual,
     )
     .await;
-    let moved = message(&state, &id).images[0].clone();
+    let moved = images_of(&message(&state, &id))[0].clone();
     assert!(
         std::path::Path::new(&moved).is_file(),
         "in place as the queue shows it"
@@ -1419,10 +1433,7 @@ async fn a_create_the_queue_refuses_moves_its_files_back() {
     let refused = create(
         &state,
         "s",
-        Content {
-            images: vec![saved.clone()],
-            ..text("one too many")
-        },
+        segments([pictures(vec![saved.clone()]), vec![say("one too many")]].concat()),
         None,
     )
     .await
@@ -1436,26 +1447,18 @@ async fn a_create_the_queue_refuses_moves_its_files_back() {
     );
 }
 
-/// An edit writes only the fields it gives: one giving only files keeps the text and the command
-/// flag the message has.
+/// An edit writes only the fields it gives: one giving only segments keeps the message's command
+/// flag.
 #[tokio::test]
 async fn an_edit_writes_only_the_fields_it_gives() {
     let (state, _dir) = bare("composer-edit-given", SessionStatus::Interrupted);
     let id = queue(&state, text("first text"), SendMode::Manual).await;
-    update(
-        &state,
-        "s",
-        &id,
-        None,
-        None,
-        Some(vec!["a.md".to_string()]),
-        None,
-    )
-    .await
-    .unwrap();
+    let given = vec![say("first text\n"), file("a.md")];
+    update(&state, "s", &id, Some(given.clone()), None)
+        .await
+        .unwrap();
     let edited = message(&state, &id);
-    assert_eq!(edited.text, "first text");
-    assert_eq!(edited.files, ["a.md"]);
+    assert_eq!(edited.segments, given);
     assert!(!edited.command);
 }
 
@@ -1465,12 +1468,10 @@ async fn an_edit_writes_only_the_fields_it_gives() {
 async fn an_edit_making_a_message_a_command_writes_its_text_normalised() {
     let (state, _agent, _dir) = running("composer-edit-command", SessionStatus::Idle);
     let id = queue(&state, text("  /review this\u{7} "), SendMode::Manual).await;
-    update(&state, "s", &id, None, None, None, Some(true))
-        .await
-        .unwrap();
+    update(&state, "s", &id, None, Some(true)).await.unwrap();
     let edited = message(&state, &id);
     assert!(edited.command);
-    assert_eq!(edited.text, "/review this");
+    assert_eq!(text_of(&edited), "/review this");
 }
 
 /// A message told as not carried out comes back with the very text of the notice the user is
@@ -1529,10 +1530,13 @@ async fn a_refused_create_or_update_moves_no_file() {
     let refused = create(
         &state,
         "s",
-        Content {
-            images: vec![valid.clone(), "/etc/passwd".to_string()],
-            ..text("mixed")
-        },
+        segments(
+            [
+                pictures(vec![valid.clone(), "/etc/passwd".to_string()]),
+                vec![say("mixed")],
+            ]
+            .concat(),
+        ),
         None,
     )
     .await
@@ -1545,17 +1549,9 @@ async fn a_refused_create_or_update_moves_no_file() {
 
     let id = queue(&state, text("held"), SendMode::Manual).await;
     state.composer_begin_send("s", &id, How::Now, true).unwrap();
-    let refused = update(
-        &state,
-        "s",
-        &id,
-        None,
-        Some(vec![valid.clone()]),
-        None,
-        None,
-    )
-    .await
-    .unwrap_err();
+    let refused = update(&state, "s", &id, Some(pictures(vec![valid.clone()])), None)
+        .await
+        .unwrap_err();
     assert_eq!(code_of(&refused), error_code::QUEUED_MESSAGE_SENDING);
     assert!(std::path::Path::new(&valid).is_file());
     assert!(
@@ -1579,21 +1575,15 @@ async fn only_a_messages_own_files_are_removed_and_none_of_one_written() {
         .into_owned();
     let first = queue(
         &state,
-        Content {
-            images: vec![saved],
-            ..text("first")
-        },
+        segments([pictures(vec![saved]), vec![say("first")]].concat()),
         SendMode::Manual,
     )
     .await;
-    let moved = message(&state, &first).images[0].clone();
+    let moved = images_of(&message(&state, &first))[0].clone();
     // A second message naming the same file, as a client copying the path would.
     let second = queue(
         &state,
-        Content {
-            images: vec![moved.clone()],
-            ..text("second")
-        },
+        segments([pictures(vec![moved.clone()]), vec![say("second")]].concat()),
         SendMode::Manual,
     )
     .await;
@@ -1690,7 +1680,7 @@ async fn a_message_is_transferred_to_the_end_of_another_sessions_queue() {
     let target = queued_in(&state, "t");
     assert_eq!(target.len(), 2);
     assert_eq!(target[1].id, new);
-    assert_eq!(target[1].text, "goes");
+    assert_eq!(text_of(&target[1]), "goes");
     assert_eq!(target[1].mode, QueuedMode::WhenIdle);
     assert_eq!(target[1].state, QueuedMessageState::Waiting);
     assert!(target[1].failure.is_none());
@@ -1708,7 +1698,7 @@ async fn a_message_is_transferred_to_the_end_of_another_sessions_queue() {
     assert_eq!(param_of(&refused, "field"), "to");
     assert!(queued_in(&state, "c").is_empty());
     assert_eq!(texts(&state), ["stays", "goes too"]);
-    assert_eq!(message(&state, &kept).text, "stays");
+    assert_eq!(text_of(&message(&state, &kept)), "stays");
 }
 
 /// An image the message holds in the source's composer directory is copied into the target's and
@@ -1731,9 +1721,15 @@ async fn a_transferred_messages_files_are_moved_or_copied_by_the_rules() {
     let owning = |id: &str, image: &str, files: Vec<String>| {
         let message = QueuedMessage {
             id: id.to_string(),
-            text: "see".to_string(),
-            images: vec![image.to_string()],
-            files,
+            segments: [
+                pictures(vec![image.to_string()]),
+                vec![say("see")],
+                files
+                    .iter()
+                    .flat_map(|path| [say("\n"), file(path)])
+                    .collect(),
+            ]
+            .concat(),
             command: false,
             mode: QueuedMode::Manual,
             state: QueuedMessageState::Waiting,
@@ -1749,19 +1745,19 @@ async fn a_transferred_messages_files_are_moved_or_copied_by_the_rules() {
     let new = transfer(&state, "s", &id, "t").await.unwrap();
     let moved = queued_in(&state, "t")[0].clone();
     assert_eq!(moved.id, new);
-    assert!(moved.images[0].starts_with(&*state.composer_dir("t").to_string_lossy()));
+    assert!(images_of(&moved)[0].starts_with(&*state.composer_dir("t").to_string_lossy()));
     assert_eq!(
-        std::fs::read(&moved.images[0]).unwrap(),
+        std::fs::read(&images_of(&moved)[0]).unwrap(),
         b"\x89PNG\r\n\x1a\nfirst"
     );
     assert!(
         !std::path::Path::new(&image).exists(),
         "removed from the source"
     );
-    assert_eq!(moved.files, std::slice::from_ref(&context));
+    assert_eq!(moved.segments.last(), Some(&file(&context)));
     // The target owns its copy, not the file named by its own path.
     withdraw(&state, "t", &new).unwrap();
-    assert!(!std::path::Path::new(&moved.images[0]).exists());
+    assert!(!std::path::Path::new(&images_of(&moved)[0]).exists());
     assert!(std::path::Path::new(&context).exists());
 
     let image = saved(b"\x89PNG\r\n\x1a\nsecond");
@@ -1779,7 +1775,7 @@ async fn a_transferred_messages_files_are_moved_or_copied_by_the_rules() {
     );
     let back = queued_in(&state, "s")[0].id.clone();
     let new = transfer(&state, "s", &back, "t").await.unwrap();
-    let copy = queued_in(&state, "t")[0].images[0].clone();
+    let copy = images_of(&queued_in(&state, "t")[0])[0].clone();
     assert!(queued_in(&state, "s").is_empty());
     assert!(
         queued_in(&state, "t")[0].failure.is_none(),
@@ -1825,10 +1821,7 @@ async fn a_refused_transfer_changes_nothing() {
         .into_owned();
     let id = queue(
         &state,
-        Content {
-            images: vec![image.clone()],
-            ..text("stay")
-        },
+        segments([pictures(vec![image.clone()]), vec![say("stay")]].concat()),
         SendMode::Manual,
     )
     .await;
@@ -2025,19 +2018,11 @@ fn the_transfer_scope_follows_the_shared_cases() {
 #[tokio::test]
 async fn a_command_message_is_transferred_as_a_command() {
     let (state, _dir) = two_in_a_project("composer-transfer-command");
-    let id = queue(
-        &state,
-        Content {
-            command: true,
-            ..text("/status")
-        },
-        SendMode::Manual,
-    )
-    .await;
+    let id = queue(&state, command("/status"), SendMode::Manual).await;
     transfer(&state, "s", &id, "t").await.unwrap();
     let moved = &queued_in(&state, "t")[0];
     assert!(moved.command);
-    assert_eq!(moved.text, "/status");
+    assert_eq!(text_of(moved), "/status");
 }
 
 /// A refusal by the target's queue being full, after the files were copied, leaves nothing copied
@@ -2051,10 +2036,7 @@ async fn a_transfer_to_a_full_queue_leaves_no_copy_behind() {
         .into_owned();
     let id = queue(
         &state,
-        Content {
-            images: vec![image],
-            ..text("stay")
-        },
+        segments([pictures(vec![image]), vec![say("stay")]].concat()),
         SendMode::Manual,
     )
     .await;
@@ -2063,7 +2045,7 @@ async fn a_transfer_to_a_full_queue_leaves_no_copy_behind() {
             .await
             .unwrap();
     }
-    let kept = queued_in(&state, "s")[0].images[0].clone();
+    let kept = images_of(&queued_in(&state, "s")[0])[0].clone();
     let refused = transfer(&state, "s", &id, "t").await.unwrap_err();
     assert_eq!(code_of(&refused), error_code::LIMIT_EXCEEDED);
     let copies = state.composer_dir("t").join("pasted");
@@ -2082,16 +2064,13 @@ async fn a_transfer_survives_a_restart() {
         .into_owned();
     let id = queue(
         &state,
-        Content {
-            images: vec![image],
-            ..text("moves")
-        },
+        segments([pictures(vec![image]), vec![say("moves")]].concat()),
         SendMode::Manual,
     )
     .await;
     queue(&state, text("stays"), SendMode::Manual).await;
     let new = transfer(&state, "s", &id, "t").await.unwrap();
-    let copy = queued_in(&state, "t")[0].images[0].clone();
+    let copy = images_of(&queued_in(&state, "t")[0])[0].clone();
 
     let again = app_state_again(&mut dir);
     assert_eq!(texts(&again), ["stays"]);
@@ -2153,6 +2132,191 @@ fn paths_are_quoted_as_the_ui_pastes_them() {
         ("tab\there", "'tab\there'"),
         ("it's", "it's"),
     ] {
-        assert_eq!(quoted(path), expected, "{path:?}");
+        assert_eq!(crate::protocol::quoted_path(path), expected, "{path:?}");
+    }
+}
+
+/// "see <a b.md> now", the mention adding its quoted path, with `image` after it.
+fn placed_segments(image: &str) -> Vec<MessageSegment> {
+    vec![
+        MessageSegment::Text {
+            text: "see ".to_string(),
+        },
+        MessageSegment::Mention {
+            mention: crate::protocol::MentionKind::File,
+            label: "a b.md".to_string(),
+            content: "'docs/a b.md'".to_string(),
+        },
+        MessageSegment::Text {
+            text: " now ".to_string(),
+        },
+        MessageSegment::Image {
+            path: image.to_string(),
+        },
+        MessageSegment::Text {
+            text: " and ".to_string(),
+        },
+        MessageSegment::File {
+            path: "notes.md".to_string(),
+        },
+    ]
+}
+
+/// A message keeps its segments in their order, empty texts dropped and neighbouring texts
+/// joined, its image moved into the composer directory where it stood.
+#[tokio::test]
+async fn a_message_keeps_its_segments_in_order() {
+    let (state, _dir) = bare("composer-segments", SessionStatus::Interrupted);
+    let image = crate::session::pasted_image::save_bytes(&state, "s", b"\x89PNG\r\n\x1a\nimage")
+        .unwrap()
+        .to_string_lossy()
+        .into_owned();
+    let mut given = placed_segments(&image);
+    given.insert(
+        3,
+        MessageSegment::Text {
+            text: String::new(),
+        },
+    );
+    given.insert(
+        1,
+        MessageSegment::Text {
+            text: "really ".to_string(),
+        },
+    );
+    let id = queue(&state, segments(given), SendMode::Manual).await;
+    let kept = message(&state, &id);
+    let moved = images_of(&kept)[0].clone();
+    assert!(moved.starts_with(&*state.composer_dir("s").to_string_lossy()));
+    let mut expected = placed_segments(&moved);
+    expected[0] = MessageSegment::Text {
+        text: "see really ".to_string(),
+    };
+    assert_eq!(kept.segments, expected);
+    assert_eq!(text_of(&kept), "see really 'docs/a b.md' now  and notes.md");
+}
+
+/// A command keeps one text, its command's, and is refused an image or a file.
+#[tokio::test]
+async fn a_command_keeps_one_text_and_takes_no_image_or_file() {
+    let (state, _dir) = bare("composer-segments-command", SessionStatus::Interrupted);
+    let id = queue(
+        &state,
+        Content {
+            segments: vec![
+                MessageSegment::Text {
+                    text: "  /status".to_string(),
+                },
+                MessageSegment::Text {
+                    text: " ".to_string(),
+                },
+            ],
+            command: true,
+        },
+        SendMode::Manual,
+    )
+    .await;
+    assert_eq!(
+        message(&state, &id).segments,
+        crate::protocol::text_segments("/status")
+    );
+    let refused = create(
+        &state,
+        "s",
+        Content {
+            segments: placed_segments("/a.png")[3..].to_vec(),
+            command: true,
+        },
+        None,
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(code_of(&refused), error_code::FIELD_REQUIRED);
+}
+
+/// An edit given segments replaces the message's whole.
+#[tokio::test]
+async fn an_edit_replaces_the_segments() {
+    let (state, _dir) = bare("composer-segments-edit", SessionStatus::Interrupted);
+    let id = queue(&state, text("plain"), SendMode::Manual).await;
+    let mut placed = placed_segments("");
+    placed.retain(|segment| !matches!(segment, MessageSegment::Image { .. }));
+    let placed = crate::protocol::normalised_segments(placed);
+    super::update(
+        &state,
+        "s",
+        &id,
+        Change {
+            segments: Some(placed.clone()),
+            command: None,
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(message(&state, &id).segments, placed);
+}
+
+/// A message with an image placed in its text is handed to delivery in its order; the stand-in
+/// agent's provider keeps no image in place, so the terminal takes the image first, then the text.
+#[tokio::test]
+async fn a_message_with_an_image_in_its_text_is_delivered_by_its_provider() {
+    let (state, agent, _dir) = running("composer-segments-send", SessionStatus::Idle);
+    let image = crate::session::pasted_image::save_bytes(&state, "s", b"\x89PNG\r\n\x1a\nimage")
+        .unwrap()
+        .to_string_lossy()
+        .into_owned();
+    queue(&state, segments(placed_segments(&image)), SendMode::Now).await;
+    until("it is sent", || !sent(&agent).is_empty()).await;
+    let logged = agent.logged();
+    assert!(
+        logged[0].starts_with("PASTE ") && logged[0].ends_with(".png"),
+        "{logged:?}"
+    );
+    assert_eq!(logged[1], "PASTE see 'docs/a b.md' now  and notes.md");
+    assert!(sent(&agent)[0].ends_with("]see 'docs/a b.md' now  and notes.md"));
+}
+
+/// A transferred message keeps its segments in their order, its image copied where it stood.
+#[tokio::test]
+async fn a_transferred_message_keeps_its_segments() {
+    let (state, _dir) = two_in_a_project("composer-transfer-segments");
+    let image = crate::session::pasted_image::save_bytes(&state, "s", b"\x89PNG\r\n\x1a\nimage")
+        .unwrap()
+        .to_string_lossy()
+        .into_owned();
+    let id = queue(&state, segments(placed_segments(&image)), SendMode::Manual).await;
+    let new = transfer(&state, "s", &id, "t").await.unwrap();
+    let target = queued_in(&state, "t");
+    assert_eq!(target[0].id, new);
+    let copy = images_of(&target[0])[0].clone();
+    assert!(std::path::Path::new(&copy).is_file());
+    assert_eq!(target[0].segments, placed_segments(&copy));
+}
+
+/// A pasted image opens in the file viewer: the chip hands the viewer the image's path as a path
+/// link, and `read_path_link` reads it where it was saved (a running session's scratch directory,
+/// an interrupted one's composer directory) and sends it as an image.
+#[tokio::test]
+async fn a_pasted_image_is_read_through_a_path_link_as_an_image() {
+    let png = b"\x89PNG\r\n\x1a\nimage";
+    let (running_state, _agent, _running_dir) =
+        running("composer-image-link-running", SessionStatus::Working);
+    let (resting_state, _resting_dir) =
+        bare("composer-image-link-resting", SessionStatus::Interrupted);
+    for state in [&running_state, &resting_state] {
+        let saved = crate::session::pasted_image::save_bytes(state, "s", png).unwrap();
+        let path = saved.to_string_lossy().into_owned();
+        let read = crate::path_links::read(
+            state,
+            None,
+            &path,
+            1 << 20,
+            &std::sync::atomic::AtomicBool::new(false),
+        )
+        .unwrap();
+        assert_eq!(read.bytes, png, "{path}");
+        let file = crate::browse::content::file_content(read.bytes);
+        assert_eq!(file.media_type, Some("image/png"), "{path}");
+        assert!(file.data.is_some(), "{path}");
     }
 }

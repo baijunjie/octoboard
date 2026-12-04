@@ -1013,9 +1013,14 @@ mod tests {
                 "s",
                 QueuedMessage {
                     id: "m1".to_string(),
-                    text: "hello".to_string(),
-                    images: Vec::new(),
-                    files: vec!["a.md".to_string()],
+                    segments: vec![
+                        crate::protocol::MessageSegment::Text {
+                            text: "hello ".to_string(),
+                        },
+                        crate::protocol::MessageSegment::File {
+                            path: "a.md".to_string(),
+                        },
+                    ],
                     command: false,
                     mode: QueuedMode::Manual,
                     state: QueuedMessageState::Waiting,
@@ -1030,7 +1035,11 @@ mod tests {
             serde_json::json!([{
                 "session": "s",
                 "messages": [{
-                    "id": "m1", "text": "hello", "images": [], "files": ["a.md"],
+                    "id": "m1",
+                    "segments": [
+                        {"kind": "text", "text": "hello "},
+                        {"kind": "file", "path": "a.md"},
+                    ],
                     "command": false, "mode": "manual", "state": "waiting",
                     "created_at": 5
                 }]
@@ -1064,7 +1073,7 @@ mod tests {
         let a = asked(
             &state,
             json!({"type": "create_queued_message", "id": "r1", "session": "s",
-                   "text": "a", "mode": "manual"}),
+                   "segments": [{"kind": "text", "text": "a"}], "mode": "manual"}),
         )
         .await;
         assert_eq!(
@@ -1077,7 +1086,8 @@ mod tests {
             .to_string();
         let b = asked(
             &state,
-            json!({"type": "create_queued_message", "session": "s", "text": "b", "mode": "manual"}),
+            json!({"type": "create_queued_message", "session": "s",
+                   "segments": [{"kind": "text", "text": "b"}], "mode": "manual"}),
         )
         .await["message"]
             .as_str()
@@ -1088,7 +1098,7 @@ mod tests {
                 .queued_messages("s")
                 .unwrap()
                 .into_iter()
-                .map(|message| message.text)
+                .map(|message| crate::protocol::segments_text(&message.segments))
                 .collect()
         };
         assert_eq!(order(&state), ["a", "b"]);
@@ -1125,7 +1135,7 @@ mod tests {
             ),
             (
                 json!({"type": "create_queued_message", "session": "s"}),
-                "no text field",
+                "no segments field",
             ),
         ] {
             let reply = asked(&state, request).await;
@@ -1150,16 +1160,18 @@ mod tests {
 
         let blank = asked(
             &state,
-            json!({"type": "create_queued_message", "session": "s", "text": ""}),
+            json!({"type": "create_queued_message", "session": "s",
+                   "segments": [{"kind": "text", "text": ""}]}),
         )
         .await;
         assert_eq!(
             (blank["code"].as_str(), blank["params"]["field"].as_str()),
-            (Some("field_required"), Some("text"))
+            (Some("field_required"), Some("segments"))
         );
         let gone = asked(
             &state,
-            json!({"type": "create_queued_message", "session": "gone", "text": "x"}),
+            json!({"type": "create_queued_message", "session": "gone",
+                   "segments": [{"kind": "text", "text": "x"}]}),
         )
         .await;
         assert_eq!(gone["code"], "unknown_session");

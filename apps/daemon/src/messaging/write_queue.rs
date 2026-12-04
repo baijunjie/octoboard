@@ -2059,9 +2059,7 @@ mod tests {
                     "s",
                     QueuedMessage {
                         id: id.clone(),
-                        text: id.clone(),
-                        images: Vec::new(),
-                        files: Vec::new(),
+                        segments: crate::protocol::text_segments(&id),
                         command: false,
                         mode: QueuedMode::WhenIdle,
                         state: QueuedMessageState::Waiting,

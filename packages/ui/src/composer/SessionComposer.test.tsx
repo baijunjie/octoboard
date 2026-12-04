@@ -10,6 +10,7 @@ import { acknowledgeAllAlerts } from "../test/alertQueue";
 import { click, pickerNamed, type } from "../test/dom";
 import { MAC_HOST, WINDOWS_HOST } from "../test/hosts";
 import { mountHost } from "../test/mountHost";
+import { editorField, editorValue } from "../test/composerEditor";
 import { testDaemon } from "../test/testDaemon";
 import { editQueuedMessage } from "./composerActions";
 import { appendToComposer, composerDraft, setComposerDraft } from "./composerDrafts";
@@ -19,9 +20,10 @@ import { SessionComposer, useComposerShown } from "./SessionComposer";
 import { daemonError } from "../test/daemonError";
 import { AFTER_FOCUS_MOVE_DELAY_MS } from "../components/announce/StatusAnnouncer";
 import { windowAttention } from "../components/announce/windowTestSupport";
-import { fakeTimers } from "../test/clock";
+import { fakeTimers, runOutTimers } from "../test/clock";
 import { format } from "../i18n/catalog";
 import { setLanguage, t } from "../i18n/language";
+import { tokenMarker } from "./draftSegments";
 
 const MAC = { kind: "browser" as const, host: MAC_HOST };
 const modeButton = () => pickerNamed("When to send");
@@ -35,10 +37,12 @@ function sessionWith(extra: Partial<Session> = {}): Session {
   return sessionOf("s", "c", "p", "Work", "idle", extra);
 }
 
-function setUp({ session = sessionWith(), queue = [], reply }: { session?: Session; queue?: QueuedMessage[]; reply?: (body: ClientRequestBody) => Event | Promise<Event> } = {}) {
+function setUp({ session = sessionWith(), others = [], queue = [], reply }: { session?: Session; others?: Session[]; queue?: QueuedMessage[]; reply?: (body: ClientRequestBody) => Event | Promise<Event> } = {}) {
   const sent: ClientRequestBody[] = [];
+  const notices: string[] = [];
   const daemon: Daemon = testDaemon({
-    state: snapshotState({ sessions: [session], messageQueues: { s: queue } }),
+    state: snapshotState({ sessions: [session, ...others], messageQueues: { s: queue } }),
+    showNotice: (message) => void notices.push(message),
     request: async (body) => {
       sent.push(body);
       if (reply) return reply(body);
@@ -48,9 +52,9 @@ function setUp({ session = sessionWith(), queue = [], reply }: { session?: Sessi
   });
   const render = (current: Session) => <SessionComposer session={current} />;
   const container = mountHost(render(session), { daemon, platform: MAC });
-  const field = () => container.querySelector<HTMLTextAreaElement>("textarea")!;
+  const field = () => editorField(container);
   const button = (name: string) => [...container.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === name || b.getAttribute("aria-label") === name);
-  return { daemon, sent, container, field, button, rerender: (current: Session) => container.render(render(current)) };
+  return { daemon, sent, notices, container, field, button, rerender: (current: Session) => container.render(render(current)), unmount: () => container.render(null) };
 }
 
 // The queue line's Edit does this: the message's text and files take the editor's place.
@@ -82,7 +86,7 @@ describe("SessionComposer sending", () => {
     await act(async () => {
       press(field(), { key: "Enter", metaKey: true });
     });
-    expect(sent).toEqual([{ type: "create_queued_message", session: "s", text: "first line\nsecond line", mode: "when_idle" }]);
+    expect(sent).toEqual([{ type: "create_queued_message", session: "s", segments: [{ kind: "text", text: "first line\nsecond line" }], mode: "when_idle" }]);
     expect(composerDraft(daemon.store, "s").text).toBe("");
   });
 
@@ -96,7 +100,7 @@ describe("SessionComposer sending", () => {
       },
     });
     const container = mountHost(<SessionComposer session={sessionWith()} />, { daemon, platform: { kind: "browser", host: WINDOWS_HOST } });
-    const field = container.querySelector<HTMLTextAreaElement>("textarea")!;
+    const field = editorField(container);
     type(field, "hello");
     await act(async () => {
       press(field, { key: "Enter", metaKey: true });
@@ -105,16 +109,16 @@ describe("SessionComposer sending", () => {
     await act(async () => {
       press(field, { key: "Enter", ctrlKey: true });
     });
-    expect(sent).toEqual([{ type: "create_queued_message", session: "s", text: "hello", mode: "now" }]);
+    expect(sent).toEqual([{ type: "create_queued_message", session: "s", segments: [{ kind: "text", text: "hello" }], mode: "now" }]);
   });
 
   it("never sends on a plain Enter, or on a key an input method is composing with, where the send key is Command-Enter", async () => {
     composerSendKey.set("primary_enter");
     const { sent, field } = setUp();
     type(field(), "こんにちは");
-    expect(press(field(), { key: "Enter" }).defaultPrevented).toBe(false);
-    expect(press(field(), { key: "Enter", metaKey: true, isComposing: true }).defaultPrevented).toBe(false);
-    expect(press(field(), { key: "Enter", metaKey: true, keyCode: 229 } as KeyboardEventInit).defaultPrevented).toBe(false);
+    press(field(), { key: "Enter" });
+    press(field(), { key: "Enter", metaKey: true, isComposing: true });
+    press(field(), { key: "Enter", metaKey: true, keyCode: 229 } as KeyboardEventInit);
     await act(async () => {});
     expect(sent).toEqual([]);
   });
@@ -122,14 +126,14 @@ describe("SessionComposer sending", () => {
   it("sends on Enter, the default send key, and on Command-Enter too; Shift-Enter and Alt-Enter start no send", async () => {
     const { sent, field, daemon } = setUp({ session: sessionWith({ send_mode: "when_idle" }) });
     type(field(), "hello");
-    expect(press(field(), { key: "Enter", shiftKey: true }).defaultPrevented).toBe(false);
-    expect(press(field(), { key: "Enter", altKey: true }).defaultPrevented).toBe(false);
-    expect(press(field(), { key: "Enter", ctrlKey: true }).defaultPrevented).toBe(false);
+    press(field(), { key: "Enter", shiftKey: true });
+    press(field(), { key: "Enter", altKey: true });
+    press(field(), { key: "Enter", ctrlKey: true });
     await act(async () => {});
     expect(sent).toEqual([]);
     expect(press(field(), { key: "Enter" }).defaultPrevented).toBe(true);
     await act(async () => {});
-    expect(sent).toEqual([{ type: "create_queued_message", session: "s", text: "hello", mode: "when_idle" }]);
+    expect(sent).toEqual([{ type: "create_queued_message", session: "s", segments: [{ kind: "text", text: "hello" }], mode: "when_idle" }]);
     expect(composerDraft(daemon.store, "s").text).toBe("");
     type(field(), "again");
     await act(async () => {
@@ -141,8 +145,8 @@ describe("SessionComposer sending", () => {
   it("does not send on an Enter that confirms an input method's composition, though Enter is the send key", async () => {
     const { sent, field } = setUp();
     type(field(), "こんにちは");
-    expect(press(field(), { key: "Enter", isComposing: true }).defaultPrevented).toBe(false);
-    expect(press(field(), { key: "Enter", keyCode: 229 } as KeyboardEventInit).defaultPrevented).toBe(false);
+    press(field(), { key: "Enter", isComposing: true });
+    press(field(), { key: "Enter", keyCode: 229 } as KeyboardEventInit);
     await act(async () => {});
     expect(sent).toEqual([]);
   });
@@ -167,14 +171,14 @@ describe("SessionComposer sending", () => {
     const { sent, field, button } = setUp();
     type(field(), "  /compact keep the plan  ");
     await click(button("Send"));
-    expect(sent).toEqual([{ type: "create_queued_message", session: "s", text: "/compact keep the plan", command: true, mode: "now" }]);
+    expect(sent).toEqual([{ type: "create_queued_message", session: "s", segments: [{ kind: "text", text: "/compact keep the plan" }], command: true, mode: "now" }]);
   });
 
   it("sends text with a slash on several lines as a message", async () => {
     const { sent, field, button } = setUp();
     type(field(), "/compact\nand more");
     await click(button("Send"));
-    expect(sent[0]).toEqual({ type: "create_queued_message", session: "s", text: "/compact\nand more", mode: "now" });
+    expect(sent[0]).toEqual({ type: "create_queued_message", session: "s", segments: [{ kind: "text", text: "/compact\nand more" }], mode: "now" });
   });
 
   it("keeps the text and raises the refusal when the daemon refuses the message", async () => {
@@ -206,7 +210,7 @@ describe("SessionComposer state", () => {
     container.render(null);
     expect(composerDraft(daemon.store, "s").text).toBe("half written");
     container.render(<SessionComposer session={sessionWith()} />);
-    expect(container.querySelector("textarea")!.value).toBe("half written");
+    expect(editorValue(editorField(container))).toBe("half written");
   });
 
   // The Send button's tooltip, shown on keyboard focus.
@@ -235,14 +239,14 @@ describe("SessionComposer state", () => {
     type(field(), "my answer");
     expect(await sendTooltip(container)).toContain("The message goes out after you answer.");
     await click(button("Add to queue"));
-    expect(sent).toEqual([{ type: "create_queued_message", session: "s", text: "my answer", mode: "when_idle" }]);
+    expect(sent).toEqual([{ type: "create_queued_message", session: "s", segments: [{ kind: "text", text: "my answer" }], mode: "when_idle" }]);
   });
 
   it("keeps a queueing mode as it is while the agent waits on the user", async () => {
     const { button, field, sent } = setUp({ session: sessionWith({ status: "waiting_user", send_mode: "manual" }) });
     type(field(), "later");
     await click(button("Add to queue"));
-    expect(sent).toEqual([{ type: "create_queued_message", session: "s", text: "later", mode: "manual" }]);
+    expect(sent).toEqual([{ type: "create_queued_message", session: "s", segments: [{ kind: "text", text: "later" }], mode: "manual" }]);
   });
 
   it("says a message goes out after the answer only where it is queued When idle", async () => {
@@ -263,7 +267,7 @@ describe("SessionComposer state", () => {
     const { field, daemon, container } = setUp();
     type(field(), "see");
     act(() => appendToComposer(daemon.store, "s", "this"));
-    expect(field().value).toBe("see\nthis");
+    expect(editorValue(field())).toBe("see\nthis");
     container.render(null);
     appendToComposer(daemon.store, "s", "src/app.ts");
     expect(composerDraft(daemon.store, "s").text).toBe("see\nthis\nsrc/app.ts");
@@ -274,7 +278,7 @@ describe("SessionComposer state", () => {
     const labelledBy = field().getAttribute("aria-labelledby");
     const name = field().getAttribute("aria-label") ?? labelledBy?.split(" ").map((id) => document.getElementById(id)?.textContent).join(" ");
     expect(name).toBe("Message");
-    expect(field().placeholder).toBe("Write a message for the agent");
+    expect(field().querySelector(".cm-placeholder")?.textContent).toBe("Write a message for the agent");
   });
 
   it("puts focus in the text area once the message it sent leaves the button with nothing to send", async () => {
@@ -288,7 +292,7 @@ describe("SessionComposer state", () => {
   it("holds back a message with more images than one message takes, saying why on the button", () => {
     const images = Array.from({ length: 11 }, (_, i) => ({ id: `i${i}`, name: `${i}.png`, image: true, path: `/p/${i}.png` }));
     const { daemon } = setUp();
-    act(() => setComposerDraft(daemon.store, "s", { text: "look", attachments: images }));
+    act(() => setComposerDraft(daemon.store, "s", { text: `look ${images.map(({ id }) => tokenMarker({ kind: "attachment", id })).join("")}`, attachments: images }));
     // Its name is still Send; the reason is its description, inside it.
     const send = [...document.body.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent?.endsWith("Send"))!;
     expect(send.getAttribute("aria-disabled")).toBe("true");
@@ -306,7 +310,7 @@ describe("SessionComposer state", () => {
     press(modeItems()[0]!, { key: "Escape" });
     type(field(), "hello");
     await click(button("Send"));
-    expect(sent).toEqual([{ type: "create_queued_message", session: "s", text: "hello" }]);
+    expect(sent).toEqual([{ type: "create_queued_message", session: "s", segments: [{ kind: "text", text: "hello" }] }]);
   });
 
   it("sends a lone slash command as text to an agent that takes no slash commands", async () => {
@@ -314,12 +318,12 @@ describe("SessionComposer state", () => {
     act(() => daemon.store.setState((state) => ({ providers: state.providers.map((provider) => ({ ...provider, capabilities: { ...provider.capabilities, slash_commands: false } })) })));
     type(field(), "/compact");
     await click(button("Send"));
-    expect(sent).toEqual([{ type: "create_queued_message", session: "s", text: "/compact", mode: "now" }]);
+    expect(sent).toEqual([{ type: "create_queued_message", session: "s", segments: [{ kind: "text", text: "/compact" }], mode: "now" }]);
   });
 });
 
 describe("SessionComposer queue", () => {
-  const queued = queuedMessage({ id: "m1", text: "draft text", mode: "manual", files: ["/home/u/a.txt"] });
+  const queued = queuedMessage({ id: "m1", segments: [{ kind: "text", text: "draft text" }, { kind: "file", path: "/home/u/a.txt" }], mode: "manual" });
 
   it("shows a secondary queue count button without listing the queued messages", () => {
     const { button, container } = setUp({ queue: [queuedMessage({ id: "m1", text: "first" }), queuedMessage({ id: "m2", text: "second", mode: "manual" })] });
@@ -328,15 +332,15 @@ describe("SessionComposer queue", () => {
     expect(container.textContent).not.toContain("first");
   });
 
-  it("edits a queued message in the editor and saves only what changed, bringing the new message back", async () => {
+  it("edits a queued message in the editor, its file a chip where it stood, and saves it, bringing the new message back", async () => {
     const { sent, container, field, button, daemon } = setUp({ queue: [queued] });
     type(field(), "my new message");
     startEdit(daemon, queued);
-    expect(field().value).toBe("draft text");
+    expect(editorValue(field())).toMatch(/^draft text￹\d+￻$/u);
     expect(container.textContent).toContain("a.txt");
     type(field(), "better text");
     await click(button("Save"));
-    expect(sent).toEqual([{ type: "update_queued_message", session: "s", message: "m1", text: "better text", command: false }]);
+    expect(sent).toEqual([{ type: "update_queued_message", session: "s", message: "m1", segments: [{ kind: "text", text: "better text" }], command: false }]);
     expect(composerDraft(daemon.store, "s").text).toBe("my new message");
   });
 
@@ -348,6 +352,179 @@ describe("SessionComposer queue", () => {
     const draft = composerDraft(daemon.store, "s");
     expect(draft.editing).toBeUndefined();
     expect(draft.text).toBe("queued, edited");
+  });
+
+  // The queued message as another client or a newer daemon writes it, holding a segment this client cannot read.
+  const unreadable = (message: QueuedMessage) => ({ ...message, segments: [...message.segments, { kind: "video", path: "/a.mp4" }] }) as unknown as QueuedMessage;
+  const turnUnreadable = (daemon: Daemon, message: QueuedMessage) =>
+    act(() => applyDaemonEvent(daemon.store, { type: "session_message_queue", session: "s", messages: [unreadable(message)] }));
+
+  // The wait of a focus move in attended time, after which the kept-edit notice is shown.
+  const attendedWait = (ms = AFTER_FOCUS_MOVE_DELAY_MS) => act(() => void vi.advanceTimersByTime(ms));
+
+  it("keeps an edit as a new message when its queued message comes to hold a segment this client cannot read, and says so in a toast alone", () => {
+    windowAttention()(true);
+    fakeTimers();
+    const { field, daemon, notices, container } = setUp({ queue: [queued] });
+    startEdit(daemon, queued);
+    type(field(), "queued, edited");
+    turnUnreadable(daemon, queued);
+    const draft = composerDraft(daemon.store, "s");
+    expect(draft.editing).toBeUndefined();
+    expect(draft.text).toBe("queued, edited");
+    expect(notices).toEqual([]);
+    attendedWait();
+    expect(notices).toEqual([t("composer.editKeptAsNew")]);
+    act(() => runOutTimers());
+    expect(notices).toEqual([t("composer.editKeptAsNew")]);
+    expect(container.textContent).not.toContain(t("composer.editKeptAsNew"));
+  });
+
+  it("holds that notice while the window is not attended, and shows it once after the wait of a focus move on coming back", () => {
+    const attend = windowAttention();
+    fakeTimers();
+    const { daemon, notices } = setUp({ queue: [queued] });
+    startEdit(daemon, queued);
+    attend(false);
+    turnUnreadable(daemon, queued);
+    expect(composerDraft(daemon.store, "s").editing).toBeUndefined();
+    attendedWait(AFTER_FOCUS_MOVE_DELAY_MS * 2);
+    expect(notices).toEqual([]);
+    attend(true);
+    attendedWait(AFTER_FOCUS_MOVE_DELAY_MS - 100);
+    expect(notices).toEqual([]);
+    // Leaving again before the wait is out cancels it, and the next return starts it over.
+    attend(false);
+    attend(true);
+    attendedWait(AFTER_FOCUS_MOVE_DELAY_MS - 100);
+    expect(notices).toEqual([]);
+    attendedWait(100);
+    expect(notices).toEqual([t("composer.editKeptAsNew")]);
+    attend(false);
+    attend(true);
+    attendedWait();
+    expect(notices).toEqual([t("composer.editKeptAsNew")]);
+  });
+
+  it("tells it only from that session's composer, after a switch away and back", () => {
+    const attend = windowAttention();
+    fakeTimers();
+    const other = sessionOf("t", "c", "p", "Other", "idle");
+    const { daemon, notices, rerender } = setUp({ queue: [queued], others: [other] });
+    startEdit(daemon, queued);
+    attend(false);
+    turnUnreadable(daemon, queued);
+    rerender(other);
+    attend(true);
+    attendedWait(AFTER_FOCUS_MOVE_DELAY_MS * 2);
+    expect(notices).toEqual([]);
+    rerender(sessionWith());
+    attendedWait();
+    expect(notices).toEqual([t("composer.editKeptAsNew")]);
+  });
+
+  it("keeps it for when the composer comes back, where it went before the notice was due", () => {
+    const attend = windowAttention();
+    fakeTimers();
+    const { daemon, notices, rerender, unmount } = setUp({ queue: [queued] });
+    startEdit(daemon, queued);
+    attend(false);
+    turnUnreadable(daemon, queued);
+    unmount();
+    attend(true);
+    attendedWait(AFTER_FOCUS_MOVE_DELAY_MS * 2);
+    expect(notices).toEqual([]);
+    rerender(sessionWith());
+    attendedWait();
+    expect(notices).toEqual([t("composer.editKeptAsNew")]);
+  });
+
+  it("still tells it once where another queued message is edited before the notice is due", () => {
+    const attend = windowAttention();
+    fakeTimers();
+    const second = queuedMessage({ id: "m2", text: "second", mode: "manual" });
+    const { daemon, notices } = setUp({ queue: [queued, second] });
+    startEdit(daemon, queued);
+    attend(false);
+    act(() => applyDaemonEvent(daemon.store, { type: "session_message_queue", session: "s", messages: [unreadable(queued), second] }));
+    attend(true);
+    attendedWait(AFTER_FOCUS_MOVE_DELAY_MS - 100);
+    startEdit(daemon, second);
+    expect(composerDraft(daemon.store, "s").editing?.message).toBe("m2");
+    attendedWait(100);
+    expect(notices).toEqual([t("composer.editKeptAsNew")]);
+    attendedWait(AFTER_FOCUS_MOVE_DELAY_MS * 2);
+    expect(notices).toEqual([t("composer.editKeptAsNew")]);
+  });
+
+  it("tells it where the kept edit's editor had been emptied, leaving no draft", () => {
+    windowAttention()(true);
+    fakeTimers();
+    const plain = queuedMessage({ id: "m1", text: "q", mode: "manual" });
+    const { field, daemon, notices } = setUp({ queue: [plain] });
+    startEdit(daemon, plain);
+    type(field(), "");
+    turnUnreadable(daemon, plain);
+    const draft = composerDraft(daemon.store, "s");
+    expect(draft.editing).toBeUndefined();
+    expect(draft.text).toBe("");
+    attendedWait();
+    expect(notices).toEqual([t("composer.editKeptAsNew")]);
+  });
+
+  it("ends the edit, keeping its text, when a save is refused for a message that came to hold such a segment", async () => {
+    windowAttention()(true);
+    fakeTimers();
+    let refuse: (error: unknown) => void = () => {};
+    const { field, daemon, button, notices } = setUp({
+      queue: [queued],
+      reply: (body) => body.type === "update_queued_message" ? new Promise<Event>((_, reject) => { refuse = reject; }) : { type: "ack", id: null },
+    });
+    startEdit(daemon, queued);
+    type(field(), "better text");
+    await click(button("Save"));
+    turnUnreadable(daemon, queued);
+    await act(async () => refuse(daemonError("queued_message_not_found", { session: "s", message: "m1" })));
+    const draft = composerDraft(daemon.store, "s");
+    expect(draft.editing).toBeUndefined();
+    expect(draft.text).toBe("better text");
+    attendedWait();
+    expect(notices).toEqual([t("composer.editKeptAsNew")]);
+  });
+
+  it("says nothing when the edited message only leaves the queue", () => {
+    const { daemon, notices } = setUp({ queue: [queued] });
+    startEdit(daemon, queued);
+    act(() => applyDaemonEvent(daemon.store, { type: "session_message_queue", session: "s", messages: [] }));
+    expect(notices).toEqual([]);
+  });
+
+  it("puts back the When idle the edit held back when the message comes to hold a segment this client cannot read", () => {
+    const idle = queuedMessage({ id: "m1", text: "q", mode: "when_idle" });
+    const { daemon, sent } = setUp({ queue: [idle] });
+    startEdit(daemon, idle);
+    sent.length = 0;
+    act(() => applyDaemonEvent(daemon.store, { type: "session_message_queue", session: "s", messages: [{ ...unreadable(idle), mode: "manual" }] }));
+    expect(sent).toEqual([{ type: "set_queued_message_mode", session: "s", message: "m1", mode: "when_idle" }]);
+  });
+
+  it("takes out what a save sent when the message comes to hold such a segment while the save is out, keeping nothing twice", async () => {
+    let answer: (event: Event) => void = () => {};
+    const { field, daemon, button, notices } = setUp({
+      queue: [queued],
+      reply: (body) => body.type === "update_queued_message" ? new Promise<Event>((resolve) => { answer = resolve; }) : { type: "ack", id: null },
+    });
+    type(field(), "my new message");
+    startEdit(daemon, queued);
+    type(field(), "better text");
+    await click(button("Save"));
+    turnUnreadable(daemon, queued);
+    expect(composerDraft(daemon.store, "s").editing).toBeDefined();
+    await act(async () => answer({ type: "ack", id: null }));
+    const draft = composerDraft(daemon.store, "s");
+    expect(draft.editing).toBeUndefined();
+    expect(draft.text).toBe("my new message");
+    expect(notices).toEqual([]);
   });
 });
 
@@ -363,22 +540,22 @@ describe("SessionComposer editor height", () => {
     expect(separator.getAttribute("aria-valuenow")).toBe(String(COMPOSER_DEFAULT_HEIGHT));
     expect(separator.getAttribute("aria-valuemin")).toBe(String(COMPOSER_MIN_HEIGHT));
     expect(Number(separator.getAttribute("aria-valuemax"))).toBe(Math.floor(window.innerHeight / 2));
-    expect(field().style.height).toBe(`${COMPOSER_DEFAULT_HEIGHT}px`);
+    expect(field().closest<HTMLElement>(".composer-editor")!.style.height).toBe(`${COMPOSER_DEFAULT_HEIGHT}px`);
   });
 
   it("grows the editor with Up, shrinks it with Down, and goes to the bounds with Home and End", () => {
     const { container, field } = setUp();
     const separator = handle(container);
     key(separator, { key: "ArrowUp" });
-    expect(field().style.height).toBe(`${COMPOSER_DEFAULT_HEIGHT + 16}px`);
+    expect(field().closest<HTMLElement>(".composer-editor")!.style.height).toBe(`${COMPOSER_DEFAULT_HEIGHT + 16}px`);
     key(separator, { key: "ArrowUp", shiftKey: true });
-    expect(field().style.height).toBe(`${COMPOSER_DEFAULT_HEIGHT + 16 + 64}px`);
+    expect(field().closest<HTMLElement>(".composer-editor")!.style.height).toBe(`${COMPOSER_DEFAULT_HEIGHT + 16 + 64}px`);
     key(separator, { key: "ArrowDown" });
-    expect(field().style.height).toBe(`${COMPOSER_DEFAULT_HEIGHT + 64}px`);
+    expect(field().closest<HTMLElement>(".composer-editor")!.style.height).toBe(`${COMPOSER_DEFAULT_HEIGHT + 64}px`);
     key(separator, { key: "Home" });
-    expect(field().style.height).toBe(`${COMPOSER_MIN_HEIGHT}px`);
+    expect(field().closest<HTMLElement>(".composer-editor")!.style.height).toBe(`${COMPOSER_MIN_HEIGHT}px`);
     key(separator, { key: "End" });
-    expect(field().style.height).toBe(`${Math.floor(window.innerHeight / 2)}px`);
+    expect(field().closest<HTMLElement>(".composer-editor")!.style.height).toBe(`${Math.floor(window.innerHeight / 2)}px`);
   });
 
   it("returns to three lines on a double-click", () => {
@@ -387,7 +564,7 @@ describe("SessionComposer editor height", () => {
     act(() => {
       handle(container).dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
     });
-    expect(field().style.height).toBe(`${COMPOSER_DEFAULT_HEIGHT}px`);
+    expect(field().closest<HTMLElement>(".composer-editor")!.style.height).toBe(`${COMPOSER_DEFAULT_HEIGHT}px`);
   });
 });
 
@@ -396,7 +573,7 @@ describe("SessionComposer sending by mode", () => {
     const { sent, field, button } = setUp({ session: sessionWith({ send_mode: mode }) });
     type(field(), "do it");
     await click(button(mode === "now" ? "Send" : "Add to queue"));
-    expect(sent).toEqual([{ type: "create_queued_message", session: "s", text: "do it", mode }]);
+    expect(sent).toEqual([{ type: "create_queued_message", session: "s", segments: [{ kind: "text", text: "do it" }], mode }]);
   });
 
   it("puts the mode menu button right before the send button, leaving Attach alone at the start", () => {
@@ -460,7 +637,7 @@ describe("SessionComposer sending by mode", () => {
     startEdit(daemon, daemon.store.getState().messageQueues!.get("s")![0]!);
     type(field(), "/compact");
     await click(button("Save"));
-    expect(sent).toEqual([{ type: "update_queued_message", session: "s", message: "m1", text: "/compact", command: true }]);
+    expect(sent).toEqual([{ type: "update_queued_message", session: "s", message: "m1", segments: [{ kind: "text", text: "/compact" }], command: true }]);
     expect(composerDraft(daemon.store, "s").editing).toBeUndefined();
   });
 
@@ -495,10 +672,10 @@ describe("SessionComposer sending by mode", () => {
     const { field, button, daemon } = setUp({ queue: [queuedMessage({ id: "m1", text: "queued" })] });
     type(field(), "my new message");
     startEdit(daemon, daemon.store.getState().messageQueues!.get("s")![0]!);
-    expect(field().value).toBe("queued");
+    expect(editorValue(field())).toBe("queued");
     act(() => button("Cancel")!.focus());
     await click(button("Cancel"));
-    expect(field().value).toBe("my new message");
+    expect(editorValue(field())).toBe("my new message");
     // The button went with the edit: focus is in the text area, not on the page.
     expect(document.activeElement).toBe(field());
     expect(composerDraft(daemon.store, "s").editing).toBeUndefined();
@@ -545,7 +722,7 @@ describe("SessionComposer mode while editing a queued message", () => {
     type(field(), "q changed");
     await click(button("Save"));
     expect(sent).toEqual([
-      { type: "update_queued_message", session: "s", message: "m1", text: "q changed", command: false },
+      { type: "update_queued_message", session: "s", message: "m1", segments: [{ kind: "text", text: "q changed" }], command: false },
       { type: "set_queued_message_mode", session: "s", message: "m1", mode: "when_idle" },
     ]);
   });
@@ -578,15 +755,15 @@ describe("SessionComposer drafts", () => {
     const daemon = testDaemon({ state: snapshotState({ sessions: [first, second], messageQueues: {} }) });
     const render = (session: Session) => <SessionComposer key={session.id} session={session} />;
     const container = mountHost(render(first), { daemon, platform: MAC });
-    const field = () => container.querySelector<HTMLTextAreaElement>("textarea")!;
+    const field = () => editorField(container);
     type(field(), "for the first");
     container.render(render(second));
-    expect(field().value).toBe("");
+    expect(editorValue(field())).toBe("");
     type(field(), "for the second");
     container.render(render(first));
-    expect(field().value).toBe("for the first");
+    expect(editorValue(field())).toBe("for the first");
     container.render(render(second));
-    expect(field().value).toBe("for the second");
+    expect(editorValue(field())).toBe("for the second");
   });
 
   it("keeps the draft where the composer is turned off and on again", () => {
@@ -596,7 +773,7 @@ describe("SessionComposer drafts", () => {
     container.render(null);
     act(() => sessionComposerEnabled.set(true));
     container.render(<SessionComposer session={sessionWith()} />);
-    expect(container.querySelector("textarea")!.value).toBe("survives");
+    expect(editorValue(editorField(container))).toBe("survives");
     expect(composerDraft(daemon.store, "s").text).toBe("survives");
   });
 });

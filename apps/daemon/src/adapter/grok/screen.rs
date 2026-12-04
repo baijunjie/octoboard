@@ -36,6 +36,14 @@ impl ScreenReader for GrokScreen {
         SLASH_GUARD
     }
 
+    /// Measured on 1.0.100 against a stand-in for the Messages API: text and image paths pasted in
+    /// turn left each `[Image #N]` where its path was pasted, and the request's `<user_query>` read
+    /// them in that order, the images following as blocks of their own (`docs/agent-cli-reference.md`,
+    /// "Images in the order they were placed").
+    fn keeps_pasted_images_in_place(&self) -> bool {
+        true
+    }
+
     /// The `[Image #N]` Grok Build 1.0.89 draws in its composer for each image path pasted on its
     /// own (`testdata/grok-interaction-captures.md`).
     fn image_placeholders(&self, text: &str) -> usize {
@@ -212,6 +220,13 @@ mod tests {
     #[test]
     fn the_input_box_is_read_wherever_the_agent_is_at_its_prompt() {
         assert!(super::GrokScreen.reads_input_box());
+    }
+
+    /// Grok Build keeps an image path pasted between texts where it was pasted (measured), so a message
+    /// with images is written in its order.
+    #[test]
+    fn an_image_pasted_between_texts_is_kept_where_it_was_pasted() {
+        assert!(super::GrokScreen.keeps_pasted_images_in_place());
     }
 
     /// What a 120x40 terminal shows after `bytes`, a capture of Grok's output from its launch.

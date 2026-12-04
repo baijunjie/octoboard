@@ -46,6 +46,19 @@ thread_local! {
     static REDUCED_PLAN: Cell<Option<()>> = const { Cell::new(None) };
     static FIRST_HOOK: Cell<Option<crate::adapter::FirstHook>> = const { Cell::new(None) };
     static LAUNCH_VERSION: Cell<Option<crate::adapter::AgentVersion>> = const { Cell::new(None) };
+    static IMAGES_IN_PLACE: Cell<Option<()>> = const { Cell::new(None) };
+}
+
+/// Has the test-only provider keep an image pasted between texts where it was pasted
+/// (`ScreenReader::keeps_pasted_images_in_place`), on this thread while the guard lives.
+pub(crate) fn declaring_images_in_place() -> Declared<()> {
+    Declared::new(&IMAGES_IN_PLACE, ())
+}
+
+/// Whether a test has the test-only provider keep images in place on this thread
+/// ([`declaring_images_in_place`]).
+pub(crate) fn declares_images_in_place() -> bool {
+    IMAGES_IN_PLACE.with(Cell::get).is_some()
 }
 
 /// What each `declaring_*` switch of this module returns; what the thread declared before

@@ -653,7 +653,9 @@ fn a_message_whose_images_are_gone_is_refused_and_the_queue_goes_on() {
         .push_shaped(
             "outbox-images-gone",
             "look",
-            Shape::Images(vec!["/no/such/dir/paste-1.png".to_string()]),
+            Shape::Images(vec![crate::session::term::Piece::Image(
+                "/no/such/dir/paste-1.png".to_string(),
+            )]),
             true,
         )
         .expect("accepted");
@@ -677,7 +679,12 @@ fn sealing_drops_the_messages_that_are_more_than_text() {
         .push_shaped("s", "/status", Shape::Command, true)
         .expect("accepted");
     outbox
-        .push_shaped("s", "", Shape::Images(vec!["/a.png".into()]), false)
+        .push_shaped(
+            "s",
+            "",
+            Shape::Images(vec![crate::session::term::Piece::Image("/a.png".into())]),
+            false,
+        )
         .expect("accepted");
     outbox.push("s", "two").expect("accepted");
     let sealed = outbox.seal(Duration::ZERO);

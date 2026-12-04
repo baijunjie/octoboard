@@ -5,8 +5,11 @@ use std::sync::Arc;
 use anyhow::Result;
 
 use crate::messaging::delivery;
-use crate::protocol::{error_code, CodedError, ProviderOperation};
-use crate::session::term::{self, Shape};
+use crate::protocol::{
+    error_code, normalised_segments, segments_images, segments_text, CodedError, MessageSegment,
+    ProviderOperation,
+};
+use crate::session::term::{self, Piece, Shape};
 use crate::state::AppState;
 
 /// The most images one message takes.
@@ -17,18 +20,26 @@ pub(super) const MAX_IMAGES: usize = 10;
 /// Not held back by a hold for the account's usage limit, which keeps only Octoboard's own writes.
 /// Off the runtime, because the write blocks on the PTY and on the wait for the agent to send it.
 ///
-/// With `images`, each the path of an image saved for this session (`save_pasted_image`), the text
-/// may be empty; a provider that declares no `message_images` refuses them.
+/// `segments` are the message in order. With images, each the path of an image saved for this
+/// session (`save_pasted_image`), the text may be empty; a provider that declares no
+/// `message_images` refuses them. Every refusal of what the segments hold names the field
+/// `segments`.
 pub(super) async fn send_message(
     state: &Arc<AppState>,
     id: &str,
-    text: String,
-    images: Vec<String>,
+    segments: Vec<MessageSegment>,
 ) -> Result<()> {
-    if images.is_empty() {
+    let segments = normalised_segments(segments);
+    let images = segments_images(&segments);
+    let (text, shape) = shaped_message(&segments);
+    let Some(shape) = shape else {
+        // Refused here, naming the request's own field, before delivery refuses it as a tool's.
+        if term::is_blank_once_stripped(&text) {
+            return Err(delivery::blank_text("segments"));
+        }
         delivery::write_users_message_off_runtime(state, id, text).await?;
         return Ok(());
-    }
+    };
     let agent = state.session_record(id)?.agent;
     if !agent.descriptor().capabilities.message_images {
         return Err(CodedError::provider_unsupported(
@@ -40,18 +51,39 @@ pub(super) async fn send_message(
         return Err(CodedError::raised(
             error_code::UNREADABLE_REQUEST,
             format!("a message takes at most {MAX_IMAGES} images"),
-            &[("field", "images")],
+            &[("field", "segments")],
         ));
     }
-    let checked = images.clone();
     let checking = state.clone();
     let session = id.to_string();
     tokio::task::spawn_blocking(move || {
-        crate::session::pasted_image::require_saved_for(&checking, &session, &checked)
+        crate::session::pasted_image::require_saved_for(&checking, &session, &images)
     })
     .await??;
-    delivery::write_users_shaped_off_runtime(state, id, text, Shape::Images(images)).await?;
+    delivery::write_users_shaped_off_runtime(state, id, text, shape).await?;
     Ok(())
+}
+
+/// The text a message of `segments` is written as, each file as its path where it stands, and,
+/// for a message with images, its pieces in order ([`Shape::Images`]); generic delivery hands
+/// them to the session's provider, which decides how they reach its agent.
+pub(super) fn shaped_message(segments: &[MessageSegment]) -> (String, Option<Shape>) {
+    let text = segments_text(segments);
+    if segments_images(segments).is_empty() {
+        return (text, None);
+    }
+    let mut pieces: Vec<Piece> = Vec::new();
+    for segment in segments {
+        match segment {
+            MessageSegment::Image { path } => pieces.push(Piece::Image(path.clone())),
+            other => match pieces.last_mut() {
+                Some(Piece::Text(piece)) => piece.push_str(&other.sent()),
+                _ => pieces.push(Piece::Text(other.sent().into_owned())),
+            },
+        }
+    }
+    pieces.retain(|piece| !matches!(piece, Piece::Text(text) if text.is_empty()));
+    (text, Some(Shape::Images(pieces)))
 }
 
 /// The user's slash command, written for the session's agent to run as one of its own: one line
@@ -127,6 +159,86 @@ mod tests {
         (state, agent, dir)
     }
 
+    fn text(text: &str) -> MessageSegment {
+        MessageSegment::Text {
+            text: text.to_string(),
+        }
+    }
+
+    fn image(path: &str) -> MessageSegment {
+        MessageSegment::Image {
+            path: path.to_string(),
+        }
+    }
+
+    /// A message with no image is written as text, with no shape of its own to be delivered in.
+    #[test]
+    fn a_message_without_images_is_written_as_its_text_alone() {
+        let segments = [
+            text("see "),
+            MessageSegment::Mention {
+                mention: crate::protocol::MentionKind::File,
+                label: "a.rs".to_string(),
+                content: "'src/my dir/a.rs'".to_string(),
+            },
+            text(" and "),
+            MessageSegment::File {
+                path: "/run/n b.md".to_string(),
+            },
+        ];
+        let (written, shape) = shaped_message(&segments);
+        assert_eq!(written, "see 'src/my dir/a.rs' and '/run/n b.md'");
+        assert_eq!(shape, None);
+    }
+
+    /// With images, the pieces keep the order the user placed them in, each file and mention
+    /// written where it stands among the text around it, and the text is still the whole of it.
+    #[test]
+    fn a_message_with_images_has_its_pieces_in_the_order_they_were_placed() {
+        let segments = [
+            text("look at "),
+            image("/run/1.png"),
+            MessageSegment::Mention {
+                mention: crate::protocol::MentionKind::Session,
+                label: "Title".to_string(),
+                content: "s-9".to_string(),
+            },
+            text(" and "),
+            MessageSegment::File {
+                path: "/run/f.md".to_string(),
+            },
+            image("/run/2.png"),
+            text(" done"),
+        ];
+        let (written, shape) = shaped_message(&segments);
+        assert_eq!(written, "look at s-9 and /run/f.md done");
+        assert_eq!(
+            shape,
+            Some(Shape::Images(vec![
+                Piece::Text("look at ".to_string()),
+                Piece::Image("/run/1.png".to_string()),
+                Piece::Text("s-9 and /run/f.md".to_string()),
+                Piece::Image("/run/2.png".to_string()),
+                Piece::Text(" done".to_string()),
+            ]))
+        );
+    }
+
+    /// Images next to each other have no text piece between them, and one at either end none
+    /// before or after it.
+    #[test]
+    fn a_message_of_images_alone_has_no_text_piece() {
+        let (written, shape) = shaped_message(&[image("/run/1.png"), image("/run/2.png")]);
+        assert_eq!(written, "");
+        assert_eq!(
+            shape,
+            Some(Shape::Images(vec![
+                Piece::Image("/run/1.png".to_string()),
+                Piece::Image("/run/2.png".to_string()),
+            ]))
+        );
+    }
+
     /// A command is one line that begins with a slash and names a command.
     #[tokio::test]
     async fn a_command_that_is_not_one_line_beginning_with_a_slash_is_unreadable() {
@@ -155,7 +267,7 @@ mod tests {
             .unwrap_err();
         assert_eq!(code_of(&refused), error_code::SESSION_WAITING_FOR_USER);
         let image = saved_image(&state);
-        let refused = send_message(&state, "s", String::new(), vec![image])
+        let refused = send_message(&state, "s", vec![MessageSegment::Image { path: image }])
             .await
             .unwrap_err();
         assert_eq!(code_of(&refused), error_code::SESSION_WAITING_FOR_USER);
@@ -176,16 +288,33 @@ mod tests {
     async fn a_message_of_saved_images_is_sent_with_or_without_text() {
         let (state, agent, _dir) = session("messages-images", SessionStatus::Idle, "");
         let image = saved_image(&state);
-        send_message(&state, "s", String::new(), vec![image.clone()])
-            .await
-            .unwrap();
+        send_message(
+            &state,
+            "s",
+            vec![MessageSegment::Image {
+                path: image.clone(),
+            }],
+        )
+        .await
+        .unwrap();
         assert_eq!(
             agent.logged(),
             [format!("PASTE {image}"), "SENT [Image #1]".to_string()]
         );
-        send_message(&state, "s", "look".to_string(), vec![image.clone()])
-            .await
-            .unwrap();
+        send_message(
+            &state,
+            "s",
+            vec![
+                MessageSegment::Image {
+                    path: image.clone(),
+                },
+                MessageSegment::Text {
+                    text: "look".to_string(),
+                },
+            ],
+        )
+        .await
+        .unwrap();
         let logged = agent.logged();
         assert_eq!(
             logged[2..4],
@@ -208,7 +337,9 @@ mod tests {
             &state,
             "s",
             "look".to_string(),
-            Shape::Images(vec!["/no/such/directory/paste-1.png".to_string()]),
+            Shape::Images(vec![Piece::Image(
+                "/no/such/directory/paste-1.png".to_string(),
+            )]),
         )
         .await
         .unwrap_err();
@@ -217,16 +348,31 @@ mod tests {
         assert_eq!(state.outbox.len("s"), 0);
     }
 
+    /// A message with nothing but whitespace and invisible characters is refused naming its
+    /// `segments`, with nothing written.
+    #[tokio::test]
+    async fn a_blank_message_is_refused_naming_its_segments() {
+        let (state, agent, _dir) = session("messages-blank", SessionStatus::Idle, "");
+        let blank = vec![MessageSegment::Text {
+            text: " \u{200B} ".to_string(),
+        }];
+        let refused = send_message(&state, "s", blank).await.unwrap_err();
+        assert_eq!(code_of(&refused), error_code::FIELD_REQUIRED);
+        assert_eq!(param_of(&refused, "field"), "segments");
+        assert!(agent.logged().is_empty());
+    }
+
     /// An image path that is not one saved for the session is unreadable, however it is spelt.
     #[tokio::test]
     async fn an_image_that_was_not_saved_for_the_session_is_unreadable() {
         let (state, _agent, _dir) = session("messages-foreign-image", SessionStatus::Idle, "");
         for path in ["/etc/passwd", "relative.png", "/tmp/pasted/../paste-1.png"] {
-            let refused = send_message(&state, "s", String::new(), vec![path.to_string()])
-                .await
-                .unwrap_err();
+            let image = vec![MessageSegment::Image {
+                path: path.to_string(),
+            }];
+            let refused = send_message(&state, "s", image).await.unwrap_err();
             assert_eq!(code_of(&refused), error_code::UNREADABLE_REQUEST, "{path}");
-            assert_eq!(param_of(&refused, "field"), "images");
+            assert_eq!(param_of(&refused, "field"), "segments");
         }
     }
 
@@ -272,10 +418,14 @@ mod tests {
     #[tokio::test]
     async fn more_than_ten_images_are_unreadable() {
         let (state, _agent, _dir) = session("messages-many-images", SessionStatus::Idle, "");
-        let refused = send_message(&state, "s", String::new(), vec!["/a.png".to_string(); 11])
-            .await
-            .unwrap_err();
+        let images = vec![
+            MessageSegment::Image {
+                path: "/a.png".to_string()
+            };
+            11
+        ];
+        let refused = send_message(&state, "s", images).await.unwrap_err();
         assert_eq!(code_of(&refused), error_code::UNREADABLE_REQUEST);
-        assert_eq!(param_of(&refused, "field"), "images");
+        assert_eq!(param_of(&refused, "field"), "segments");
     }
 }

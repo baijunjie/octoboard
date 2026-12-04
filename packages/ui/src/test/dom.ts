@@ -2,13 +2,16 @@
 import { act } from "react";
 
 import { partSelector, segmentSelector } from "../primitives";
+import { typeInEditor } from "./composerEditor";
 
 export const buttons = () => Array.from(document.body.querySelectorAll<HTMLButtonElement>("button"));
 export const optionElements = () => Array.from(document.body.querySelectorAll<HTMLElement>('[role="option"]'));
 export const click = (el: Element | null | undefined) => act(async () => (el as HTMLElement | undefined)?.click());
 
 /** Sets `el`'s value the way the platform does, so React sees the input event, and fires it. */
-export function type(el: HTMLInputElement | HTMLTextAreaElement, value: string) {
+export function type(el: HTMLInputElement | HTMLTextAreaElement | HTMLElement, value: string) {
+  // The composer's editor takes its text through CodeMirror, not a value.
+  if (!(el instanceof HTMLInputElement) && !(el instanceof HTMLTextAreaElement)) return typeInEditor(el, value);
   act(() => {
     Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), "value")!.set!.call(el, value);
     el.dispatchEvent(new Event("input", { bubbles: true }));

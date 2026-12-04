@@ -899,10 +899,21 @@ impl LiveSession {
             // Read before the typing record is locked, as a key's is.
             let mid_turn = self.turn_reading().escape_mid_turn();
             let mut draft = self.draft.lock().expect("draft lock poisoned");
+            let Ok(box_before) = Tail::box_before(finish, || self.input_box(&self.box_screen()))
+            else {
+                return Err(self.refuse_waiting_on_box(
+                    prompt,
+                    super::draft_clear::WaitCause::BoxBefore,
+                    Tail::UNREAD_BOX_BEFORE,
+                    || {
+                        drop(draft);
+                        drop(input);
+                    },
+                ));
+            };
             if finish.is_none_or(|tail| tail.records_prompt) {
                 draft.submission(None, prompt.to_string());
             }
-            let box_before = finish.map(|_| self.input_box(&self.box_screen()));
             self.input_writes.fetch_add(1, Ordering::AcqRel);
             self.pty.write_input_locked(&input, now)?;
             // A prompt has gone in: a hook that comes with the first turn is due.
@@ -2590,6 +2601,95 @@ mod tests {
         // The user sends the message, and the agent puts the draft back.
         live.on_output(&draw("draft", false, AgentId::CLAUDE));
         wait_until(|| !live.input_swap_active());
+    }
+
+    /// A message whose first piece is a text an image follows is not written over a stashed draft
+    /// once no input box is recognised: what the box held before that text is what tells the text
+    /// apart. Nothing is written, the stash is restored as for a payload refused whole, and the
+    /// message waits with no bound; once it has waited the unclearable wait, every client is told
+    /// once, however often it is tried again.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_first_text_is_not_written_over_a_stash_while_no_box_is_recognised() {
+        let id = "stash-no-box-before";
+        let (state, dir) = crate::test_support::app_state(id);
+        insert_session_record(&state, &dir, id);
+        let live = crate::test_support::fake_live_session(id, AgentId::CLAUDE, 120, 40, "sleep 30")
+            .with_composer();
+        state.register_live(live.clone());
+        let mut events = state.subscribe();
+        live.enable_native_stash(true);
+        let tail = crate::session::Tail {
+            then: &|_| unreachable!("nothing was written"),
+            records_prompt: false,
+            needs_empty_box: false,
+            needs_box_before: true,
+            images: 1,
+            bytes: 0,
+        };
+        let waits_told = |events: &mut tokio::sync::broadcast::Receiver<crate::protocol::Event>| {
+            let mut told = 0;
+            while let Ok(event) = events.try_recv() {
+                if let crate::protocol::Event::SessionNotice { code, .. } = event {
+                    if code == notice_code::MESSAGE_WAITS_ON_INPUT {
+                        told += 1;
+                    }
+                }
+            }
+            told
+        };
+        // The draft is stashed, then a list the agent drew over the box takes the box from view.
+        let attempt = || {
+            live.on_output(&draw("", true, AgentId::CLAUDE));
+            live.set_swap_phase(RecoveryPhase::Stashed);
+            live.on_output(b"\x1b[2J\x1b[H  a list of earlier prompts");
+            let writes = live.input_writes();
+            let result = live.write_swap_payload_or_hold(
+                &[Input::Paste("look".into())],
+                "look",
+                Some(&tail),
+            );
+            assert_eq!(live.input_writes(), writes, "no payload was written");
+            let refused = result.as_ref().unwrap_err();
+            assert_eq!(refused.written, 0);
+            assert_eq!(refused.error.kind(), io::ErrorKind::WouldBlock);
+            assert_eq!(
+                refused.error.to_string(),
+                crate::session::Tail::UNREAD_BOX_BEFORE
+            );
+            assert!(
+                live.settle_stashed_payload(&result),
+                "the stash comes back, and its restore is waited for"
+            );
+            assert_eq!(
+                live.swap.lock().unwrap().phase,
+                Some(RecoveryPhase::RestoreRequested),
+                "the stash is restored with a key, as for a payload refused whole"
+            );
+            assert_eq!(
+                live.input_writes(),
+                writes + 1,
+                "the stash key, and nothing of the message"
+            );
+            live.swap.lock().unwrap().leave();
+        };
+        attempt();
+        assert_eq!(waits_told(&mut events), 0, "within the wait");
+        {
+            let mut since = live.unclearable_since.lock().unwrap();
+            let (waiting, at, _) = since.as_mut().expect("the message waits on the box");
+            assert_eq!(waiting, "look");
+            *at = at
+                .checked_sub(super::super::draft_clear::UNCLEARABLE_DRAFT_WAIT)
+                .expect("a clock that reaches back that far");
+        }
+        for _ in 0..3 {
+            attempt();
+        }
+        assert_eq!(
+            waits_told(&mut events),
+            1,
+            "told once the wait is over, not once per try"
+        );
     }
 
     #[test]

@@ -736,15 +736,13 @@ pub trait MessageTransport: Send + Sync {
     /// Delivers `text` as the message `logical_id`. An error whose `written` is 0 took nothing in;
     /// one carrying [`UncertainSubmission`] may have.
     fn send(&self, text: &str, logical_id: &str) -> Result<Sent, PartialWrite>;
-    /// [`Self::send`] with the images at `images` (absolute paths of files that exist) attached,
-    /// `text` possibly empty. A server that takes no images declines, and the terminal takes the
-    /// message instead.
-    fn send_with_images(
-        &self,
-        _text: &str,
-        _images: &[String],
-        _logical_id: &str,
-    ) -> Result<Sent, PartialWrite> {
+    /// [`Self::send`] for a message with images: `pieces` in the order the user placed them, each
+    /// image the absolute path of a file that exists, each text shaped as `send`'s is (only the
+    /// first text carries the leading-slash guard), with no empty text among them. A server
+    /// builds its input in that order where its agent keeps images in place, and otherwise puts
+    /// the images first, then the text. A server that takes no images declines, and the terminal
+    /// takes the message instead.
+    fn send_with_images(&self, _pieces: &[Piece], _logical_id: &str) -> Result<Sent, PartialWrite> {
         Ok(Sent::Declined("the server takes no images".to_string()))
     }
     /// Connects the server's events to the running session, once it is registered; an event that
@@ -1122,17 +1120,120 @@ fn through_transport(
 /// reach the model.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Shape {
-    /// With these images attached, by the paths `save_pasted_image` answered for this session.
-    Images(Vec<String>),
+    /// With images: the message's pieces in the order the user placed them, its texts adding up
+    /// to the message's text (each file's path written where it stands), its images by the paths
+    /// `save_pasted_image` answered for this session.
+    Images(Vec<Piece>),
     /// As a slash command of the agent's own: the text is the command line, written without the
     /// guard a message's leading slash gets, and always through the terminal.
     Command,
 }
 
+/// One piece of a message with images ([`Shape::Images`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Piece {
+    Text(String),
+    /// An image, by its absolute path.
+    Image(String),
+}
+
+impl Piece {
+    /// `images`, then `text` where it is not empty: a message with its images first, as every
+    /// message with images was written before they took a place in its text.
+    fn images_then_text(images: &[String], text: &str) -> Vec<Piece> {
+        let mut pieces: Vec<Piece> = images.iter().cloned().map(Piece::Image).collect();
+        if !text.is_empty() {
+            pieces.push(Piece::Text(text.to_string()));
+        }
+        pieces
+    }
+}
+
+/// `pieces` with each text stripped as [`shaped`] strips a message, and the first text guarded
+/// by `guard` as a message's leading slash is (an agent that shows its images apart from its box
+/// would otherwise find the text at the start of the box); a text left empty, or blank at either
+/// end, is dropped.
+fn shaped_pieces(pieces: &[Piece], guard: impl Fn(&str) -> String) -> Vec<Piece> {
+    let mut shaped: Vec<Piece> = Vec::with_capacity(pieces.len());
+    for piece in pieces {
+        match piece {
+            Piece::Image(path) => shaped.push(Piece::Image(path.clone())),
+            Piece::Text(text) => {
+                let text = stripped(text);
+                if !text.is_empty() {
+                    shaped.push(Piece::Text(text));
+                }
+            }
+        }
+    }
+    let blank =
+        |piece: Option<&Piece>| matches!(piece, Some(Piece::Text(text)) if text.trim().is_empty());
+    if blank(shaped.last()) {
+        shaped.pop();
+    }
+    if blank(shaped.first()) {
+        shaped.remove(0);
+    }
+    if let Some(Piece::Text(text)) = shaped
+        .iter_mut()
+        .find(|piece| matches!(piece, Piece::Text(_)))
+    {
+        *text = guard(text);
+    }
+    shaped
+}
+
+/// `pieces` with the images first, then the texts joined into one, blank once trimmed left out:
+/// how a provider that cannot keep an image in place in its agent's input receives them.
+pub fn images_first(pieces: &[Piece]) -> Vec<Piece> {
+    let images: Vec<String> = pieces
+        .iter()
+        .filter_map(|piece| match piece {
+            Piece::Image(path) => Some(path.clone()),
+            Piece::Text(_) => None,
+        })
+        .collect();
+    let text: String = pieces
+        .iter()
+        .filter_map(|piece| match piece {
+            Piece::Text(text) => Some(text.as_str()),
+            Piece::Image(_) => None,
+        })
+        .collect();
+    Piece::images_then_text(&images, if text.trim().is_empty() { "" } else { &text })
+}
+
+/// The pastes a message with images is written into the terminal as, in order, each text framed
+/// as [`frame_message`] frames a message (the leading-slash guard only for the first text), each
+/// image its path pasted alone: in place where the session's provider keeps an image where it was
+/// pasted ([`crate::session::screen::ScreenReader::keeps_pasted_images_in_place`]), else the
+/// images first, then the text.
+pub(crate) fn terminal_pieces(agent: AgentId, pieces: &[Piece]) -> Vec<Piece> {
+    let screen = crate::adapter::provider(agent).screen();
+    let pieces = shaped_pieces(pieces, |text| text.to_string());
+    let pieces = if screen.keeps_pasted_images_in_place() {
+        pieces
+    } else {
+        images_first(&pieces)
+    };
+    let mut first = true;
+    pieces
+        .into_iter()
+        .map(|piece| match piece {
+            Piece::Text(text) => {
+                let leads = std::mem::replace(&mut first, false);
+                Piece::Text(frame_text(agent, &text, leads))
+            }
+            image => image,
+        })
+        .collect()
+}
+
 /// [`send_message_with_id`] for a message of the given `shape`.
 ///
 /// Images go through the session's own server where it takes them, and otherwise into the
-/// terminal, each path pasted alone (`LiveSession::write_images_message`). A command goes into the
+/// terminal, each path pasted alone, in place or first as the provider says ([`terminal_pieces`],
+/// `LiveSession::write_images_message`). A command goes into the
 /// terminal only: a server's queue would hand it to the model as text. A message whose images are
 /// gone (the session's scratch directory is removed with its process) is refused as
 /// [`Unwritable`], so its sender is told and the queue goes on.
@@ -1145,8 +1246,11 @@ pub fn send_shaped_with_id(
     writes_stopped: &dyn Fn() -> bool,
 ) -> Result<Route, PartialWrite> {
     match shape {
-        Shape::Images(images) => {
-            if images.iter().any(|path| !Path::new(path).is_file()) {
+        Shape::Images(pieces) => {
+            let gone = pieces
+                .iter()
+                .any(|piece| matches!(piece, Piece::Image(path) if !Path::new(path).is_file()));
+            if gone {
                 return Err(PartialWrite {
                     written: 0,
                     error: std::io::Error::other(Unwritable(
@@ -1156,18 +1260,18 @@ pub fn send_shaped_with_id(
                     )),
                 });
             }
+            let served = shaped_pieces(pieces, |text| guarded(text, " "));
             if let Some(route) = through_transport(session, writes_stopped, |transport| {
-                transport.send_with_images(&shaped(text), images, logical_id)
+                transport.send_with_images(&served, logical_id)
             })? {
                 return Ok(route);
             }
-            let text = stripped(text);
-            let text = (!text.trim().is_empty()).then(|| {
-                let [paste, _] = frame_message(session.agent, &text);
-                paste
-            });
             session
-                .write_images_message(logical_id, images, text, past_grace)
+                .write_images_message(
+                    logical_id,
+                    &terminal_pieces(session.agent, pieces),
+                    past_grace,
+                )
                 .map(|()| Route::Terminal)
         }
         Shape::Command => {
@@ -1201,23 +1305,36 @@ fn kept_for_next_daemon() -> PartialWrite {
 /// directly, rather than re-deriving it from a copy of this logic; the send path itself needs a
 /// `LiveSession` and a PTY, which is why it is not tested directly.
 pub(crate) fn frame_message(agent: AgentId, text: &str) -> [Input; 2] {
-    let text = guarded(
-        &stripped(text),
-        crate::adapter::provider(agent)
-            .screen()
-            .leading_slash_guard(),
-    );
+    [
+        Input::Paste(frame_text(agent, &stripped(text), true)),
+        Input::Enter,
+    ]
+}
+
+/// `text`, already stripped, as [`frame_message`] pastes it: its leading slash guarded as the
+/// provider says where it `leads` the message, and its image paths guarded where the provider
+/// needs that.
+fn frame_text(agent: AgentId, text: &str, leads: bool) -> String {
+    let text = if leads {
+        guarded(
+            text,
+            crate::adapter::provider(agent)
+                .screen()
+                .leading_slash_guard(),
+        )
+    } else {
+        text.to_string()
+    };
     // An agent that reads a pasted piece ending in an image extension as an image loses the Enter
     // that follows (see `image_path`).
-    let text = if crate::adapter::provider(agent)
+    if crate::adapter::provider(agent)
         .screen()
         .pasted_image_path_loses_enter()
     {
         image_path::guard_image_paths(&text)
     } else {
         text
-    };
-    [Input::Paste(text), Input::Enter]
+    }
 }
 
 /// A message as the agent should read it: control and invisible characters stripped, then a
@@ -1306,6 +1423,140 @@ fn strip_control_chars(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn text(text: &str) -> Piece {
+        Piece::Text(text.to_string())
+    }
+
+    fn image(path: &str) -> Piece {
+        Piece::Image(path.to_string())
+    }
+
+    #[test]
+    fn a_message_with_its_images_first_has_no_text_piece_for_empty_text() {
+        let images = vec!["/a.png".to_string(), "/b.png".to_string()];
+        assert_eq!(
+            Piece::images_then_text(&images, "look"),
+            [image("/a.png"), image("/b.png"), text("look")]
+        );
+        assert_eq!(
+            Piece::images_then_text(&images, ""),
+            [image("/a.png"), image("/b.png")]
+        );
+        assert!(Piece::images_then_text(&[], "").is_empty());
+    }
+
+    #[test]
+    fn images_come_first_and_the_texts_are_joined_after_them() {
+        assert_eq!(
+            images_first(&[
+                text("look at "),
+                image("/a.png"),
+                text(" and "),
+                image("/b.png"),
+                text(" done"),
+            ]),
+            [image("/a.png"), image("/b.png"), text("look at  and  done")]
+        );
+    }
+
+    #[test]
+    fn texts_that_are_blank_together_are_left_out_when_the_images_come_first() {
+        assert_eq!(
+            images_first(&[text(" "), image("/a.png"), text("\n")]),
+            [image("/a.png")]
+        );
+        assert!(images_first(&[text("  ")]).is_empty());
+    }
+
+    #[test]
+    fn shaped_pieces_strip_each_text_and_drop_the_blank_ones_at_either_end() {
+        let shaped = shaped_pieces(
+            &[
+                text("  "),
+                image("/a.png"),
+                text("a\u{1}b"),
+                image("/b.png"),
+                text("\n "),
+            ],
+            |text| text.to_string(),
+        );
+        assert_eq!(shaped, [image("/a.png"), text("ab"), image("/b.png")]);
+    }
+
+    #[test]
+    fn shaped_pieces_keep_a_text_left_between_images_and_guard_only_the_first_text() {
+        let shaped = shaped_pieces(
+            &[
+                image("/a.png"),
+                text("/one"),
+                image("/b.png"),
+                text("/two"),
+                text(""),
+            ],
+            |text| format!("<{text}>"),
+        );
+        assert_eq!(
+            shaped,
+            [
+                image("/a.png"),
+                text("</one>"),
+                image("/b.png"),
+                text("/two")
+            ]
+        );
+    }
+
+    #[test]
+    fn a_provider_that_keeps_images_in_place_has_its_pieces_pasted_in_order_with_only_the_first_text_guarded(
+    ) {
+        let _in_place = crate::test_support::test_provider::declaring_images_in_place();
+        let pieces = terminal_pieces(
+            AgentId::TEST,
+            &[
+                image("/a.png"),
+                text("/status "),
+                image("/b.png"),
+                text("/other"),
+            ],
+        );
+        assert_eq!(
+            pieces,
+            [
+                image("/a.png"),
+                text(" /status "),
+                image("/b.png"),
+                text("/other"),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_provider_that_does_not_has_its_images_pasted_first_then_the_text_guarded_once() {
+        let pieces = terminal_pieces(
+            AgentId::TEST,
+            &[
+                text("/status "),
+                image("/a.png"),
+                text("/other"),
+                image("/b.png"),
+            ],
+        );
+        assert_eq!(
+            pieces,
+            [image("/a.png"), image("/b.png"), text(" /status /other")]
+        );
+    }
+
+    #[test]
+    fn a_text_not_leading_the_message_gets_no_slash_guard() {
+        let _in_place = crate::test_support::test_provider::declaring_images_in_place();
+        let pieces = terminal_pieces(
+            AgentId::TEST,
+            &[text("hello "), image("/a.png"), text("/x")],
+        );
+        assert_eq!(pieces, [text("hello "), image("/a.png"), text("/x")]);
+    }
 
     /// The rule the window's check of a scheduled task's prompt implements too, with the cases
     /// both run.

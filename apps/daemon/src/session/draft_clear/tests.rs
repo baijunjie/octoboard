@@ -1612,6 +1612,74 @@ async fn each_message_waiting_on_a_hidden_box_has_the_user_told_once() {
     );
 }
 
+/// A message told apart by what the input box holds before it (a first text an image follows,
+/// `Tail::needs_box_before`) that finds no box recognised waits for the box, with nothing written,
+/// however long it has waited, and the user is told once it has waited the wait; no key is pressed
+/// meanwhile. So on the ordinary route past the grace, whose reading of a whole frame ends other
+/// waits on the box, as for a message going in as the box stands.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_message_told_by_the_box_before_it_waits_on_a_box_not_recognised() {
+    for (name, box_is) in [
+        ("read", BoxIs::Read),
+        (
+            "as-it-stands",
+            BoxIs::Unclearable {
+                unsent: false,
+                read_before: None,
+            },
+        ),
+    ] {
+        let fixture = Fixture::new(&format!("hidden-box-before-{name}"), AgentId::CLAUDE);
+        let live = fixture.live();
+        let mut events = fixture.state.subscribe();
+        live.on_output(NO_BOX);
+        live.settle_input();
+        let tail = crate::session::Tail {
+            then: &|_| unreachable!("nothing was written"),
+            records_prompt: false,
+            needs_empty_box: false,
+            needs_box_before: true,
+            images: 1,
+            bytes: 0,
+        };
+        let attempt = || {
+            live.write_message_into_box(
+                &[crate::platform::term::Input::Paste("look".into())],
+                "look",
+                true,
+                box_is,
+                Some(&tail),
+            )
+            .unwrap_err()
+        };
+        let refused_waiting = |refused: crate::platform::term::PartialWrite| {
+            assert_eq!(refused.written, 0, "{name}");
+            assert_eq!(
+                refused.error.kind(),
+                std::io::ErrorKind::WouldBlock,
+                "{name}"
+            );
+            assert_eq!(
+                refused.error.to_string(),
+                crate::session::Tail::UNREAD_BOX_BEFORE,
+                "{name}"
+            );
+        };
+        refused_waiting(attempt());
+        assert!(notices_of(&mut events, notice_code::MESSAGE_WAITS_ON_INPUT).is_empty());
+        age_unclearable_wait(&live, "look");
+        for _ in 0..3 {
+            refused_waiting(attempt());
+        }
+        assert_eq!(
+            notices_of(&mut events, notice_code::MESSAGE_WAITS_ON_INPUT).len(),
+            1,
+            "{name}"
+        );
+        assert!(fixture.keys().is_empty(), "{name}: no key was pressed");
+    }
+}
+
 /// A message left unsent alone in the box holds the next one only for the wait after its submit
 /// key is no longer retried: then the next goes in after it, to be sent with it, and every client
 /// is told the box held the message written before.

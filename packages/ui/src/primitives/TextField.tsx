@@ -5,6 +5,7 @@ import {
   TextArea as HeroTextArea,
   TextField as HeroTextField,
 } from "@heroui/react";
+import { textAreaVariants } from "@heroui/styles";
 import React from "react";
 
 import { useDisabled } from "./busy";
@@ -143,6 +144,10 @@ export function Input({
     </HeroInputGroup>
   );
 }
+
+/** The frame of a `TextArea` in its default variant, as a field on a pane's own background takes, filling its width:
+ * for a multi-line editor of another kind drawn as a text area (the composer's). */
+export const textAreaFrameClassName = textAreaVariants({ variant: "primary", fullWidth: true });
 
 /** HeroUI's text area, the multi-line input of a `TextField`; Enter adds a line rather than submitting. `ref` holds the
  * element, for a caller that handles its keys or pastes on the element itself; `resizable` false keeps the user from

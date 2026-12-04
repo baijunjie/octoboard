@@ -45,8 +45,9 @@ export function createComposerReplies({ scenario, store, fail }: FixtureContext)
     create_queued_message: (body) => {
       sessionOf(body.session);
       refuse();
-      if (body.text.trim() === "" && (body.images ?? []).length === 0 && (body.files ?? []).length === 0) {
-        return fail({ code: "field_required", params: { field: "text" }, message: "a message needs text, an image or a file" });
+      const blank = body.segments.every((segment) => (segment.kind === "text" ? segment.text.trim() === "" : segment.kind === "mention" ? segment.content.trim() === "" : false));
+      if (blank) {
+        return fail({ code: "field_required", params: { field: "segments" }, message: "a message needs text, an image or a file" });
       }
       created += 1;
       const id = `queued-${created}`;
@@ -55,9 +56,7 @@ export function createComposerReplies({ scenario, store, fail }: FixtureContext)
       if (mode !== "now") {
         broadcast(body.session, [...queueOf(body.session), {
           id,
-          text: body.text,
-          images: body.images ?? [],
-          files: body.files ?? [],
+          segments: body.segments,
           command: body.command ?? false,
           mode: mode === "manual" ? "manual" : "when_idle",
           state: "waiting",
@@ -72,9 +71,7 @@ export function createComposerReplies({ scenario, store, fail }: FixtureContext)
       replace(body.session, body.message, (current) => {
         const next: QueuedMessage = {
           ...current,
-          text: body.text ?? current.text,
-          images: body.images ?? current.images,
-          files: body.files ?? current.files,
+          segments: body.segments ?? current.segments,
           command: body.command ?? current.command,
         };
         delete next.failure;

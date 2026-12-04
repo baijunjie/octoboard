@@ -1,5 +1,5 @@
 import type React from "react";
-import { useEffect, useLayoutEffect, useMemo, useState, type CSSProperties, type Ref, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type Ref, type RefObject } from "react";
 
 import { type FocusVisibleProps, hasKeyboardFocus, ScrollShadow, scrollShadowAutoProps, scrollShadowClassName, scrollShadowStripStyle, type ScrollShadowVisibility, useFocusVisibleProps, useObjectRef, useScrollShadow } from "../../primitives";
 
@@ -491,16 +491,88 @@ export function useScrollFade<T extends HTMLElement = HTMLDivElement>({
 } & Omit<ReturnType<typeof scrollShadowAutoProps>, "style"> &
   RegionProps {
   const ref = useObjectRef(forwarded);
-  const rest = useFadeAtRest(ref as RefObject<HTMLElement | null>, region?.onVisibilityChange);
+  return { ...useFadeProps(ref as RefObject<HTMLElement | null>, { orientation, region, fade, style, className }), ref };
+}
+
+/** What `useScrollFade` puts on its element, the element's ref aside: the classes, the style and the attributes. */
+function useFadeProps(
+  ref: RefObject<HTMLElement | null>,
+  { orientation, region, fade, style, className }: { orientation: Orientation; region?: FadeRegion; fade: boolean; style?: CSSProperties; className?: string },
+): { className: string; style: CSSProperties; "data-scrolls-sideways"?: true } & Omit<ReturnType<typeof scrollShadowAutoProps>, "style"> & RegionProps {
+  const rest = useFadeAtRest(ref, region?.onVisibilityChange);
   useScrollShadow({ ref: rest.watchRef, orientation, onVisibilityChange: rest.onVisibilityChange });
   const strips = useScrollbarStrips(ref, orientation);
   const { style: autoStyle, ...autoAttributes } = scrollShadowAutoProps(FADE_SIZE);
   return {
     ...region?.props,
     ...strips.marker,
-    ref,
     className: joinClasses(scrollShadowClassName(orientation), fade ? MASKED_FADE_CLASS : undefined, className, region?.className),
     style: { ...autoStyle, ...scrollPadding(orientation), ...style, ...strips.style, ...rest.style, ...(fade ? {} : NO_FADE) } as CSSProperties,
     ...autoAttributes,
   };
+}
+
+/** A style property as the element's `style.setProperty` takes it: a custom property as it is, any other from React's
+ * camel case (`WebkitMaskImage` to `-webkit-mask-image`); a number is pixels, as every one the fade sets is. */
+function cssProperty(name: string, value: unknown): [string, string] {
+  const property = name.startsWith("--") ? name : name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
+  return [property, typeof value === "number" ? `${value}px` : String(value)];
+}
+
+/**
+ * The same fade on a scroll container a library renders and owns, such as CodeMirror's `.cm-scroller`, which no
+ * props can reach: what `useScrollFade` would have the caller spread is set on the element directly, after every
+ * commit, and only where it changed, so nothing the fade already set is taken off and put back, which would restart
+ * its animation. What the library itself writes on the element is left alone, and what this set is taken off again
+ * when the element changes or the caller unmounts.
+ *
+ * `element` is the scroller once the library has made it, as state (`null` before), so the watch and the
+ * measurements attach to it on the commit it arrives on. The caller spells out the overflow in `className`, as
+ * with `useScrollFade`. A library that scrolls its own scroller by script ignores the scroll padding that keeps what
+ * is scrolled to clear of the fade, so the caller gives it the same margins, `FADE_SIZE` at each edge, through the
+ * library's own API.
+ */
+export function useForeignScrollFade(element: HTMLElement | null, { orientation = "vertical", className }: { orientation?: Orientation; className?: string } = {}): void {
+  const ref = useMemo(() => ({ current: element }), [element]);
+  const props = useFadeProps(ref, { orientation, fade: true, className });
+  const applied = useRef<Applied | null>(null);
+  useLayoutEffect(() => {
+    if (applied.current?.element !== element) {
+      undo(applied.current);
+      applied.current = element ? { element, classes: new Set(), style: new Map(), attributes: new Map() } : null;
+    }
+    const target = applied.current;
+    if (!target) return;
+    const { className: classes, style, ...attributes } = props;
+    const nextClasses = new Set(classes.split(/\s+/).filter(Boolean));
+    for (const name of target.classes) if (!nextClasses.has(name)) target.element.classList.remove(name);
+    for (const name of nextClasses) if (!target.classes.has(name)) target.element.classList.add(name);
+    target.classes = nextClasses;
+    const nextStyle = new Map(Object.entries(style).map(([name, value]) => cssProperty(name, value)));
+    for (const name of target.style.keys()) if (!nextStyle.has(name)) target.element.style.removeProperty(name);
+    for (const [name, value] of nextStyle) if (target.style.get(name) !== value) target.element.style.setProperty(name, value);
+    target.style = nextStyle;
+    const nextAttributes = new Map(Object.entries(attributes).filter(([, value]) => value !== undefined && value !== false).map(([name, value]): [string, string] => [name, value === true ? "true" : String(value)]));
+    for (const name of target.attributes.keys()) if (!nextAttributes.has(name)) target.element.removeAttribute(name);
+    for (const [name, value] of nextAttributes) if (target.attributes.get(name) !== value) target.element.setAttribute(name, value);
+    target.attributes = nextAttributes;
+  });
+  // Undone and forgotten, so a run again on the same element (StrictMode's) applies the fade afresh.
+  useEffect(() => {
+    const current = applied;
+    return () => {
+      undo(current.current);
+      current.current = null;
+    };
+  }, []);
+}
+
+/** What `useForeignScrollFade` has set on an element, to change only what differs and take it all off again. */
+type Applied = { element: HTMLElement; classes: Set<string>; style: Map<string, string>; attributes: Map<string, string> };
+
+function undo(applied: Applied | null): void {
+  if (!applied) return;
+  for (const name of applied.classes) applied.element.classList.remove(name);
+  for (const name of applied.style.keys()) applied.element.style.removeProperty(name);
+  for (const name of applied.attributes.keys()) applied.element.removeAttribute(name);
 }

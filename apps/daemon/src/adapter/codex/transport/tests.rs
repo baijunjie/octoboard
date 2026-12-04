@@ -271,22 +271,31 @@ fn queues_text_for_the_user_thread_and_ignores_the_ephemeral_title_thread() {
     assert_eq!(transport.shared.thread().as_deref(), Some("main"));
 }
 
-/// A message with images is queued as `localImage` items ahead of its text; with no text there is
-/// no text item. Codex reads the files when the message is queued (0.167.1).
+/// A message with images is queued as `localImage` and `text` items in the order of its pieces;
+/// a message of images alone has no text item. Codex reads the files when the message is queued
+/// (0.167.1).
 #[test]
-fn a_message_with_images_is_queued_as_local_image_items_ahead_of_its_text() {
-    let images = vec!["/s/pasted/a.png".to_string(), "/s/pasted/b.jpg".to_string()];
-    for (text, items) in [
+fn a_message_with_images_is_queued_as_items_in_the_order_of_its_pieces() {
+    let (a, b) = ("/s/pasted/a.png".to_string(), "/s/pasted/b.jpg".to_string());
+    for (pieces, items) in [
         (
-            "look",
+            vec![
+                Piece::Text("before ".to_string()),
+                Piece::Image(a.clone()),
+                Piece::Text(" between ".to_string()),
+                Piece::Image(b.clone()),
+                Piece::Text(" after".to_string()),
+            ],
             json!([
+                {"type":"text","text":"before ","text_elements":[]},
                 {"type":"localImage","path":"/s/pasted/a.png"},
+                {"type":"text","text":" between ","text_elements":[]},
                 {"type":"localImage","path":"/s/pasted/b.jpg"},
-                {"type":"text","text":"look","text_elements":[]},
+                {"type":"text","text":" after","text_elements":[]},
             ]),
         ),
         (
-            "",
+            vec![Piece::Image(a.clone()), Piece::Image(b.clone())],
             json!([
                 {"type":"localImage","path":"/s/pasted/a.png"},
                 {"type":"localImage","path":"/s/pasted/b.jpg"},
@@ -297,9 +306,7 @@ fn a_message_with_images_is_queued_as_local_image_items_ahead_of_its_text() {
         transport.shared.identify("main");
         let server = serve(listener, token, idle_main);
         assert_eq!(
-            transport
-                .send_with_images(text, &images, "launch:7")
-                .unwrap(),
+            transport.send_with_images(&pieces, "launch:7").unwrap(),
             Sent::Queued
         );
         drop(transport);

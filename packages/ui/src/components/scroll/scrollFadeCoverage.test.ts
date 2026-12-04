@@ -149,8 +149,8 @@ function withoutFadedRegions(src: string): string {
       out = out.slice(0, start) + blank(out.slice(start, end)) + out.slice(end);
     }
   };
-  // `useScrollFade(...)` or `useStickyScrollFade(...)`: up to the parenthesis that closes the call.
-  blankRegions(/\buse(?:Sticky)?ScrollFade\s*(?:<[^>(]*>)?\(/g, (char, depth) => char === ")" && depth === 0);
+  // `useScrollFade(...)`, `useStickyScrollFade(...)` or `useForeignScrollFade(...)`: up to the parenthesis that closes the call.
+  blankRegions(/\buse(?:Sticky|Foreign)?ScrollFade\s*(?:<[^>(]*>)?\(/g, (char, depth) => char === ")" && depth === 0);
   // `<FadedScroller ...>`: up to the `>` that closes the opening tag, not one inside a `{}` attribute.
   blankRegions(/<FadedScroller(?=[\s/>])/g, (char, depth) => char === ">" && depth === 0);
   return out;

@@ -744,20 +744,17 @@ pub enum RequestBody {
         session: String,
         colour: ConsoleSessionColour,
     },
-    /// The user's own message into a running session. `images` are images to attach, each a path
-    /// `save_pasted_image` answered for this session, for a provider that declares
-    /// `message_images`, at most ten; with images, `text` may be empty. Refused with
-    /// `session_waiting_for_user` while the session waits on the user, `session_trust_pending`
-    /// while its folder-trust confirmation may be up, `unreadable_request` (`field: images`) for an
-    /// image path that is not one of this session's or for more than ten images,
-    /// `field_required` (`field: text`) for nothing
-    /// to send, and `provider_unsupported` for images to a provider that takes none.
+    /// The user's own message into a running session, `segments` in order
+    /// ([`super::MessageSegment`]): each image a path `save_pasted_image` answered for this session,
+    /// for a provider that declares `message_images`, at most ten; each file written as its path.
+    /// Refused with `session_waiting_for_user` while the session waits on the user,
+    /// `session_trust_pending` while its folder-trust confirmation may be up,
+    /// `unreadable_request` (`field: segments`) for an image path that is not one of this
+    /// session's or for more than ten images, `field_required` (`field: segments`) for nothing to
+    /// send, and `provider_unsupported` for images to a provider that takes none.
     SendMessage {
         session: String,
-        text: String,
-        #[serde(default, skip_serializing_if = "Vec::is_empty")]
-        #[cfg_attr(test, ts(optional = nullable))]
-        images: Vec<String>,
+        segments: Vec<super::MessageSegment>,
     },
     /// Writes a slash command, `command`, one line beginning with `/` and its arguments, into a
     /// running session for its agent to run as one of its own commands, for a provider that
@@ -781,25 +778,21 @@ pub enum RequestBody {
     ListSessionSkills {
         session: String,
     },
-    /// Puts one of the user's messages at the end of the session's composer queue, for any
-    /// session that is not archived. `mode` defaults to the session's `send_mode`; `now` hands it
-    /// to delivery at once, as `send_queued_message` does. `images` (at most ten, each saved for
-    /// this session by `save_pasted_image`) and `files` (paths, an attachment saved for this
-    /// session among them) are moved into the session's composer directory. Answered with
-    /// `queued_message_created`. Refused, with nothing moved, with `unknown_session`,
-    /// `session_archived`, `field_required` (`field: text`) for nothing to send or a command with
-    /// images or files, `unreadable_request` (`field: images`), `provider_unsupported` for images
+    /// Puts one of the user's messages at the end of the session's composer queue, for any session
+    /// that is not archived. `mode` defaults to the session's `send_mode`; `now` hands it to
+    /// delivery at once, as `send_queued_message` does. `segments` are the message in order
+    /// ([`super::MessageSegment`]); its images (at most ten, each saved for this session by
+    /// `save_pasted_image`) and files (paths, an attachment saved for this session among them) are
+    /// moved into the session's composer directory. A `command` is one text, the command's.
+    /// Answered with `queued_message_created`. Refused, with nothing moved, with `unknown_session`,
+    /// `session_archived`, `field_required` (`field: segments`) for nothing to send or a command
+    /// with images or files, `unreadable_request` (`field: segments`) for an image that is not this
+    /// session's, more than ten, or a path named twice or gone, `provider_unsupported` for images
     /// to a provider that takes none or a command to one that runs none, and `limit_exceeded`
     /// (`queued_messages`).
     CreateQueuedMessage {
         session: String,
-        text: String,
-        #[serde(default)]
-        #[cfg_attr(test, ts(optional = nullable))]
-        images: Vec<String>,
-        #[serde(default)]
-        #[cfg_attr(test, ts(optional = nullable))]
-        files: Vec<String>,
+        segments: Vec<super::MessageSegment>,
         #[serde(default)]
         #[cfg_attr(test, ts(optional = nullable))]
         command: bool,
@@ -807,18 +800,14 @@ pub enum RequestBody {
         #[cfg_attr(test, ts(optional))]
         mode: Option<super::SendMode>,
     },
-    /// Changes a waiting queued message: a field left out is left alone, a present list replaces
-    /// the message's whole. Clears its `failure`. Answered with `ack`. Refused as
+    /// Changes a waiting queued message: a field left out is left alone, `segments` given
+    /// replaces the message's whole. Clears its `failure`. Answered with `ack`. Refused as
     /// `create_queued_message` is, with `queued_message_not_found` and `queued_message_sending`.
     UpdateQueuedMessage {
         session: String,
         message: String,
         #[cfg_attr(test, ts(optional))]
-        text: Option<String>,
-        #[cfg_attr(test, ts(optional))]
-        images: Option<Vec<String>>,
-        #[cfg_attr(test, ts(optional))]
-        files: Option<Vec<String>>,
+        segments: Option<Vec<super::MessageSegment>>,
         #[cfg_attr(test, ts(optional))]
         command: Option<bool>,
     },
@@ -867,7 +856,7 @@ pub enum RequestBody {
     /// `unknown_session` (for either), `session_archived`, `queued_message_not_found` (also for a
     /// message whose content changed while it was copied), `queued_message_sending`,
     /// `unreadable_request` (`field: to`) for `to` being `session`, of the other level or out of
-    /// its project or console, (`field: images` or `files`) for a file gone meanwhile, `field_required`,
+    /// its project or console, (`field: segments`) for a file gone meanwhile, `field_required`,
     /// `provider_unsupported` as `create_queued_message` is for the agent of `to`, and
     /// `limit_exceeded` (`queued_messages`) for a full queue of `to`.
     TransferQueuedMessage {

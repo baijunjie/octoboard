@@ -26,8 +26,18 @@ fn images(names: &[&str]) -> Vec<String> {
         .collect()
 }
 
-fn paste(text: &str) -> Option<Input> {
-    Some(Input::Paste(text.to_string()))
+/// `images`, then `text` where it is not empty: a message with its images first.
+fn images_then_text(images: &[String], text: &str) -> Vec<term::Piece> {
+    let mut pieces: Vec<term::Piece> = images.iter().cloned().map(term::Piece::Image).collect();
+    if !text.is_empty() {
+        pieces.push(term::Piece::Text(text.to_string()));
+    }
+    pieces
+}
+
+/// The images named, then `text` where given: a message with its images first.
+fn pieces(names: &[&str], text: Option<&str>) -> Vec<term::Piece> {
+    images_then_text(&images(names), text.unwrap_or(""))
 }
 
 /// Each image is pasted alone and the next paste waits for its placeholder to show; the text comes
@@ -37,7 +47,7 @@ fn images_are_pasted_apart_each_after_the_one_before_shows_then_the_text_then_en
     let agent = agent("composer-sequence", "yes", "0.4", "");
     agent
         .live
-        .write_images_message("m", &images(&["a", "b"]), paste("describe"), false)
+        .write_images_message("m", &pieces(&["a", "b"], Some("describe")), false)
         .unwrap();
     let started = Instant::now();
     while !agent.logged().iter().any(|line| line.starts_with("SENT")) {
@@ -62,7 +72,7 @@ fn a_message_of_images_alone_is_sent_without_a_text_paste() {
     let agent = agent("composer-images-only", "yes", "0.1", "");
     agent
         .live
-        .write_images_message("m", &images(&["a"]), None, false)
+        .write_images_message("m", &pieces(&["a"], None), false)
         .unwrap();
     assert_eq!(agent.logged(), ["PASTE /pasted/a.png", "SENT [Image #1]"]);
 }
@@ -75,7 +85,7 @@ fn placeholders_that_never_show_end_the_message_as_one_left_in_the_box() {
     let started = Instant::now();
     let failure = agent
         .live
-        .write_images_with("m", &images(&["a", "b"]), paste("hi"), false, QUICK)
+        .write_images_with("m", &pieces(&["a", "b"], Some("hi")), false, QUICK)
         .unwrap_err();
     assert!(failure
         .error
@@ -101,7 +111,7 @@ fn a_later_paste_is_refused_once_someone_else_has_written() {
     });
     let failure = agent
         .live
-        .write_images_message("m", &images(&["a", "b"]), None, false)
+        .write_images_message("m", &pieces(&["a", "b"], None), false)
         .unwrap_err();
     typist.join().unwrap();
     assert!(failure
@@ -304,7 +314,7 @@ fn a_lone_command_whose_completion_is_another_is_refused_before_its_space() {
 
 /// A server of the session's own that takes images, and keeps what it was offered with them.
 struct ImagesServer {
-    offered: std::sync::Mutex<Vec<(String, Vec<String>)>>,
+    offered: std::sync::Mutex<Vec<Vec<term::Piece>>>,
 }
 
 impl term::MessageTransport for ImagesServer {
@@ -313,14 +323,10 @@ impl term::MessageTransport for ImagesServer {
     }
     fn send_with_images(
         &self,
-        text: &str,
-        images: &[String],
+        pieces: &[term::Piece],
         _: &str,
     ) -> Result<term::Sent, PartialWrite> {
-        self.offered
-            .lock()
-            .unwrap()
-            .push((text.to_string(), images.to_vec()));
+        self.offered.lock().unwrap().push(pieces.to_vec());
         Ok(term::Sent::Queued)
     }
     fn attach(&self, _: term::TransportEvents) {}
@@ -383,7 +389,7 @@ fn a_message_with_images_goes_to_a_server_that_takes_them() {
         let route = term::send_shaped_with_id(
             &agent.live,
             text,
-            &Shape::Images(files.clone()),
+            &Shape::Images(images_then_text(&files, text)),
             "m",
             false,
             &|| false,
@@ -394,8 +400,8 @@ fn a_message_with_images_goes_to_a_server_that_takes_them() {
     assert_eq!(
         *server.offered.lock().unwrap(),
         [
-            ("look".to_string(), files.clone()),
-            (String::new(), files.clone())
+            images_then_text(&files, "look"),
+            images_then_text(&files, ""),
         ]
     );
     assert!(
@@ -419,7 +425,7 @@ fn a_message_with_images_a_server_declines_is_written_into_the_terminal() {
     let route = term::send_shaped_with_id(
         &agent.live,
         "look",
-        &Shape::Images(files.clone()),
+        &Shape::Images(images_then_text(&files, "look")),
         "m",
         false,
         &|| false,
@@ -437,6 +443,257 @@ fn a_message_with_images_a_server_declines_is_written_into_the_terminal() {
     );
 }
 
+/// A message with images placed in its text, as `look at <a> and <b> done`.
+fn placed(files: &[String]) -> Vec<term::Piece> {
+    vec![
+        term::Piece::Text("look at ".to_string()),
+        term::Piece::Image(files[0].clone()),
+        term::Piece::Text(" and ".to_string()),
+        term::Piece::Image(files[1].clone()),
+        term::Piece::Text(" done".to_string()),
+    ]
+}
+
+/// Where the provider keeps an image where it was pasted, the terminal takes the message in its
+/// order: each text and each image path pasted in turn, each later paste after the placeholders
+/// before it show, then the Enter.
+#[test]
+fn a_provider_that_keeps_images_in_place_takes_the_pieces_in_their_order() {
+    let _in_place = crate::test_support::test_provider::declaring_images_in_place();
+    let agent = agent("composer-images-in-place", "yes", "0.2", "");
+    let files = image_files(&agent, &["a", "b"]);
+    let route = term::send_shaped_with_id(
+        &agent.live,
+        "look at  and  done",
+        &Shape::Images(placed(&files)),
+        "m",
+        false,
+        &|| false,
+    )
+    .unwrap();
+    assert_eq!(route, term::Route::Terminal);
+    assert_eq!(
+        agent.logged(),
+        [
+            "PASTE look at ".to_string(),
+            format!("PASTE {}", files[0]),
+            "PASTE  and ".to_string(),
+            format!("PASTE {}", files[1]),
+            "PASTE  done".to_string(),
+            "SENT look at [Image #1] and [Image #2] done".to_string(),
+        ]
+    );
+}
+
+/// An image's path placed after a text is pasted only once the box shows that text, even where the
+/// agent is slow to draw it: a path pasted among keys it has not taken yet would join the text.
+#[test]
+fn an_image_placed_after_a_text_waits_for_the_text_to_show() {
+    let _in_place = crate::test_support::test_provider::declaring_images_in_place();
+    let agent = agent_with(
+        "composer-images-after-text",
+        AgentOptions {
+            text_delay: "0.3",
+            ..AgentOptions::default()
+        },
+    );
+    let files = image_files(&agent, &["a", "b"]);
+    term::send_shaped_with_id(
+        &agent.live,
+        "look at  and  done",
+        &Shape::Images(placed(&files)),
+        "m",
+        false,
+        &|| false,
+    )
+    .unwrap();
+    let logged = agent.logged();
+    assert!(!logged.iter().any(|line| line == "EARLY"), "{logged:?}");
+    assert_eq!(
+        logged.last().map(String::as_str),
+        Some("SENT look at [Image #1] and [Image #2] done")
+    );
+}
+
+/// A text the box held already earlier in the message is not taken for the one just pasted: the
+/// image after it waits for the box to grow by it.
+#[test]
+fn a_text_the_box_holds_already_is_still_waited_for() {
+    let _in_place = crate::test_support::test_provider::declaring_images_in_place();
+    let agent = agent_with(
+        "composer-images-repeated-text",
+        AgentOptions {
+            text_delay: "0.3",
+            ..AgentOptions::default()
+        },
+    );
+    let files = image_files(&agent, &["a", "b"]);
+    let pieces = vec![
+        term::Piece::Text("look".to_string()),
+        term::Piece::Image(files[0].clone()),
+        term::Piece::Text("look".to_string()),
+        term::Piece::Image(files[1].clone()),
+    ];
+    term::send_shaped_with_id(
+        &agent.live,
+        "looklook",
+        &Shape::Images(pieces),
+        "m",
+        false,
+        &|| false,
+    )
+    .unwrap();
+    let logged = agent.logged();
+    assert!(!logged.iter().any(|line| line == "EARLY"), "{logged:?}");
+    assert_eq!(
+        logged.last().map(String::as_str),
+        Some("SENT look[Image #1]look[Image #2]")
+    );
+}
+
+/// A space between two images, which shows nothing to look for, is pasted between them and the
+/// message sent in its order.
+#[test]
+fn a_space_between_two_images_is_pasted_between_them() {
+    let _in_place = crate::test_support::test_provider::declaring_images_in_place();
+    let agent = agent("composer-images-space", "yes", "0", "");
+    let files = image_files(&agent, &["a", "b"]);
+    let pieces = vec![
+        term::Piece::Image(files[0].clone()),
+        term::Piece::Text(" ".to_string()),
+        term::Piece::Image(files[1].clone()),
+    ];
+    term::send_shaped_with_id(
+        &agent.live,
+        " ",
+        &Shape::Images(pieces),
+        "m",
+        false,
+        &|| false,
+    )
+    .unwrap();
+    assert_eq!(
+        agent.logged(),
+        [
+            format!("PASTE {}", files[0]),
+            "PASTE  ".to_string(),
+            format!("PASTE {}", files[1]),
+            "SENT [Image #1] [Image #2]".to_string(),
+        ]
+    );
+}
+
+/// Sends `pieces` to a stand-in agent that draws a multi-line paste as its own placeholder, and
+/// answers what it logged.
+fn send_collapsed(name: &str, pieces: impl FnOnce(&[String]) -> Vec<term::Piece>) -> Vec<String> {
+    let _in_place = crate::test_support::test_provider::declaring_images_in_place();
+    let agent = agent_with(
+        name,
+        AgentOptions {
+            collapse: true,
+            ..AgentOptions::default()
+        },
+    );
+    let files = image_files(&agent, &["a", "b"]);
+    term::send_shaped_with_id(
+        &agent.live,
+        "message",
+        &Shape::Images(pieces(&files)),
+        "m",
+        false,
+        &|| false,
+    )
+    .unwrap();
+    agent.logged()
+}
+
+/// A long text the agent folds into its placeholder is shown by the placeholder the box adds, and
+/// the image after it is pasted then.
+#[test]
+fn a_folded_text_an_image_follows_is_seen_by_its_placeholder() {
+    let logged = send_collapsed("composer-images-folded", |files| {
+        vec![
+            term::Piece::Text("one\ntwo".to_string()),
+            term::Piece::Image(files[0].clone()),
+        ]
+    });
+    assert_eq!(
+        logged.last().map(String::as_str),
+        Some("SENT [Pasted text #1 +2 lines][Image #1]")
+    );
+}
+
+/// A placeholder the box held already from an earlier fold is not taken for the next one: the
+/// second text is seen by the placeholder it adds.
+#[test]
+fn a_second_folded_text_is_seen_by_its_own_placeholder() {
+    let logged = send_collapsed("composer-images-folded-twice", |files| {
+        vec![
+            term::Piece::Text("one\ntwo".to_string()),
+            term::Piece::Image(files[0].clone()),
+            term::Piece::Text("three\nfour\nfive".to_string()),
+            term::Piece::Image(files[1].clone()),
+        ]
+    });
+    assert_eq!(
+        logged.last().map(String::as_str),
+        Some("SENT [Pasted text #1 +2 lines][Image #1][Pasted text #2 +3 lines][Image #2]")
+    );
+}
+
+/// Where the provider does not, the same message goes as one with its images first, then its
+/// text joined.
+#[test]
+fn a_provider_that_does_not_keep_images_in_place_takes_them_first_then_the_text() {
+    let agent = agent("composer-images-first", "yes", "0", "");
+    let files = image_files(&agent, &["a", "b"]);
+    term::send_shaped_with_id(
+        &agent.live,
+        "look at  and  done",
+        &Shape::Images(placed(&files)),
+        "m",
+        false,
+        &|| false,
+    )
+    .unwrap();
+    assert_eq!(
+        agent.logged(),
+        [
+            format!("PASTE {}", files[0]),
+            format!("PASTE {}", files[1]),
+            "PASTE look at  and  done".to_string(),
+            "SENT [Image #1][Image #2]look at  and  done".to_string(),
+        ]
+    );
+}
+
+/// A server of the session's own is offered the pieces in their order, whatever the terminal
+/// would do with them: its own provider builds its input from them.
+#[test]
+fn a_server_is_offered_the_pieces_in_their_order() {
+    let server = std::sync::Arc::new(ImagesServer {
+        offered: Default::default(),
+    });
+    let agent = agent_with(
+        "composer-images-server-order",
+        AgentOptions {
+            transport: Some(server.clone()),
+            ..AgentOptions::default()
+        },
+    );
+    let files = image_files(&agent, &["a", "b"]);
+    term::send_shaped_with_id(
+        &agent.live,
+        "look at  and  done",
+        &Shape::Images(placed(&files)),
+        "m",
+        false,
+        &|| false,
+    )
+    .unwrap();
+    assert_eq!(*server.offered.lock().unwrap(), [placed(&files)]);
+}
+
 /// The text of a message with images is a message's: stripped, and a leading slash guarded so it
 /// reaches the model as text rather than runs as a command.
 #[test]
@@ -446,7 +703,7 @@ fn the_text_of_a_message_with_images_has_its_leading_slash_guarded() {
     term::send_shaped_with_id(
         &agent.live,
         "\u{1}/status",
-        &Shape::Images(files),
+        &Shape::Images(images_then_text(&files, "\u{1}/status")),
         "m",
         false,
         &|| false,
@@ -478,7 +735,7 @@ fn a_message_whose_image_file_is_gone_is_refused_before_anything_is_written() {
     let failure = term::send_shaped_with_id(
         &agent.live,
         "look",
-        &Shape::Images(files),
+        &Shape::Images(images_then_text(&files, "look")),
         "m",
         false,
         &|| false,
@@ -524,7 +781,7 @@ fn a_message_with_images_over_a_stashed_draft_is_submitted_before_the_restore_is
     draft(&agent, "hello");
     agent
         .live
-        .write_images_message("m", &images(&["a"]), paste("describe"), false)
+        .write_images_message("m", &pieces(&["a"], Some("describe")), false)
         .unwrap();
     assert_eq!(
         agent.logged(),
@@ -582,7 +839,7 @@ fn a_long_text_the_agent_collapses_is_taken_as_shown_after_the_image_placeholder
     );
     agent
         .live
-        .write_images_message("m", &images(&["a"]), paste("one\ntwo\nthree"), false)
+        .write_images_message("m", &pieces(&["a"], Some("one\ntwo\nthree")), false)
         .unwrap();
     assert_eq!(
         agent.logged().last().map(String::as_str),
@@ -607,7 +864,7 @@ fn a_placeholder_the_box_held_already_is_not_taken_for_an_image_s() {
     };
     let failure = agent
         .live
-        .finish_images(&held, &images(&["a"]), None, QUICK)
+        .finish_images(&held, &pieces(&["a"], None), QUICK)
         .unwrap_err();
     assert!(failure
         .error
@@ -619,7 +876,7 @@ fn a_placeholder_the_box_held_already_is_not_taken_for_an_image_s() {
     };
     agent
         .live
-        .finish_images(&empty, &images(&["a"]), None, QUICK)
+        .finish_images(&empty, &pieces(&["a"], None), QUICK)
         .unwrap();
 }
 
@@ -654,6 +911,7 @@ fn a_command_is_never_written_into_a_box_as_it_stands() {
         then: &|_| unreachable!("nothing was written"),
         records_prompt: false,
         needs_empty_box: true,
+        needs_box_before: false,
         images: 0,
         bytes: 0,
     };
@@ -676,6 +934,40 @@ fn a_command_is_never_written_into_a_box_as_it_stands() {
         .error
         .get_ref()
         .is_some_and(|error| error.is::<term::Unwritable>()));
+    assert_eq!(agent.live.input_writes(), writes);
+    assert!(agent.logged().is_empty());
+}
+
+/// A message whose first piece is a text an image follows is not written while no input box is
+/// recognised, on the ordinary route past the grace with nothing typed: what the box held before
+/// it is what the text is told from. Nothing is written, and the refusal is one to try again
+/// later.
+#[test]
+fn a_first_text_is_not_written_while_no_box_is_recognised() {
+    let agent = agent("composer-images-no-box", "yes", "0", "");
+    agent.live.on_output(b"\x1b[2J\x1b[H\r\nBUSY\r\n");
+    let tail = Tail {
+        then: &|_| unreachable!("nothing was written"),
+        records_prompt: false,
+        needs_empty_box: false,
+        needs_box_before: true,
+        images: 1,
+        bytes: 0,
+    };
+    let writes = agent.live.input_writes();
+    let failure = agent
+        .live
+        .write_message_into_box(
+            &[Input::Paste("look".into())],
+            "",
+            true,
+            BoxIs::Read,
+            Some(&tail),
+        )
+        .unwrap_err();
+    assert_eq!(failure.written, 0);
+    assert_eq!(failure.error.kind(), std::io::ErrorKind::WouldBlock);
+    assert_eq!(failure.error.to_string(), Tail::UNREAD_BOX_BEFORE);
     assert_eq!(agent.live.input_writes(), writes);
     assert!(agent.logged().is_empty());
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { sessionOf } from "../fixtures/builders";
-import { applyMention, mentionAt, mentionPaths, mentionSessions, mentionSkills, sessionMention, skillMentionAt, splitMentionPath } from "./mentions";
+import { applyMention, directoryMention, mentionAt, mentionPaths, mentionSessions, mentionSkills, skillMentionAt, pathMatchScore, splitMentionPath } from "./mentions";
 
 describe("mentionAt", () => {
   it("finds an @ at the start of the text or after whitespace, up to the caret", () => {
@@ -83,13 +83,19 @@ describe("applyMention", () => {
     expect(applyMention("see @sr", { start: 4, end: 7, query: "sr" }, "src/app.ts")).toEqual({ text: "see src/app.ts ", caret: 15 });
   });
 
+  it("adds no space after a directory's slash, where the mention goes on", () => {
+    expect(applyMention("see @sr", { start: 4, end: 7, query: "sr" }, "@src/")).toEqual({ text: "see @src/", caret: 9 });
+  });
+
   it("adds no space where whitespace follows already", () => {
     expect(applyMention("@sr next", { start: 0, end: 3, query: "sr" }, "src")).toEqual({ text: "src next", caret: 3 });
   });
 });
 
-it("words a session mention as its title and full id", () => {
-  expect(sessionMention("Fix the build", "0b1c-22")).toBe("@「Fix the build」(session 0b1c-22)");
+it("writes a directory as the mention of its entries, unless its path would not read back as one", () => {
+  expect(directoryMention("src/ui")).toBe("@src/ui/");
+  expect(directoryMention("my notes")).toBeUndefined();
+  expect(directoryMention("a@b")).toBeUndefined();
 });
 
 describe("mentionSessions", () => {
@@ -118,6 +124,28 @@ describe("mentionSessions", () => {
   });
 });
 
+describe("pathMatchScore", () => {
+  it("matches the query's characters in order across the path's segments, ignoring case", () => {
+    expect(pathMatchScore("packages/ui/src/composer/MentionPicker.tsx", "cmp/menpk")).toBeDefined();
+    expect(pathMatchScore("composer/MentionPicker.tsx", "MENTIONPICKER")).toBeDefined();
+    expect(pathMatchScore("composer/MentionPicker.tsx", "pkm")).toBeUndefined();
+    expect(pathMatchScore("composer/MentionPicker.tsx", "x/")).toBeUndefined();
+  });
+
+  it("scores a match in the file name above one spread over the directories", () => {
+    expect(pathMatchScore("src/button.ts", "but")!).toBeGreaterThan(pathMatchScore("bin/utils/tools.ts", "but")!);
+  });
+
+  it("scores a match at segment and word starts above one inside words", () => {
+    expect(pathMatchScore("src/MentionPicker.tsx", "mp")!).toBeGreaterThan(pathMatchScore("src/campaign.tsx", "mp")!);
+    expect(pathMatchScore("src/mention-picker.tsx", "mp")!).toBeGreaterThan(pathMatchScore("src/campaign.tsx", "mp")!);
+  });
+
+  it("scores a run of characters above the same characters apart", () => {
+    expect(pathMatchScore("lib/apple.ts", "app")!).toBeGreaterThan(pathMatchScore("lib/a-pip.ts", "app")!);
+  });
+});
+
 describe("mentionPaths", () => {
   const listed = [
     { path: "README.md", directory: false },
@@ -125,28 +153,34 @@ describe("mentionPaths", () => {
     { path: "docs", directory: true },
   ];
 
-  it("lists the named directory's matching entries, directories first", () => {
-    expect(mentionPaths("", listed, [], 10)).toEqual([
+  it("lists only the project's top entries for an empty query, directories first", () => {
+    expect(mentionPaths("", { listed, files: ["src/main.ts"] }, 10)).toEqual([
       { path: "src", directory: true },
       { path: "docs", directory: true },
       { path: "README.md", directory: false },
     ]);
+    expect(mentionPaths("", { listed }, 2)).toHaveLength(2);
   });
 
-  it("adds the files a name search found and the directories above them whose name matches, each once", () => {
-    expect(mentionPaths("s", listed, ["src/app/settings.ts", "docs/sessions.md", "src/main.ts"], 10)).toEqual([
-      { path: "src", directory: true },
-      { path: "docs", directory: true },
-      { path: "src/app/settings.ts", directory: false },
-      { path: "docs/sessions.md", directory: false },
-      { path: "src/main.ts", directory: false },
-    ]);
+  it("lists a named directory's entries, directories first, for a query that ends at its slash", () => {
+    const inSrc = [{ path: "src/zoo.ts", directory: false }, { path: "src/app", directory: true }];
+    expect(mentionPaths("src/", { listed: inSrc, files: ["other/src/x.ts"] }, 10)).toEqual([{ path: "src/app", directory: true }, { path: "src/zoo.ts", directory: false }]);
   });
 
-  it("takes only the listing for a query with a slash, and stops at the limit", () => {
-    const inSrc = [{ path: "src/app", directory: true }, { path: "src/apple.ts", directory: false }, { path: "src/zoo.ts", directory: false }];
-    expect(mentionPaths("src/ap", inSrc, ["ignored.ts"], 10)).toEqual([{ path: "src/app", directory: true }, { path: "src/apple.ts", directory: false }]);
-    expect(mentionPaths("src/", inSrc, [], 2)).toHaveLength(2);
+  it("matches the whole relative path of the entries listed, the files found and the directories above them, the best first", () => {
+    const files = ["packages/ui/src/composer/MentionPicker.tsx", "packages/ui/src/composer/mentions.ts", "docs/campaign.md"];
+    expect(mentionPaths("cmp/menpk", { listed, files }, 10)).toEqual([{ path: "packages/ui/src/composer/MentionPicker.tsx", directory: false }]);
+    expect(mentionPaths("composer", { listed, files }, 10)[0]).toEqual({ path: "packages/ui/src/composer", directory: true });
+    expect(mentionPaths("s", { listed, files: ["src/app/settings.ts"] }, 10).map((entry) => entry.path)).toEqual(["src", "src/app/settings.ts", "src/app", "docs"]);
+  });
+
+  it("puts a match in the name before one in the directories above it, and the shorter path first on a tie", () => {
+    const files = ["lib/app/index.ts", "src/apple.ts", "src/app.ts"];
+    expect(mentionPaths("app", { listed: [], files }, 10).map((entry) => entry.path)).toEqual(["lib/app", "src/app.ts", "src/apple.ts", "lib/app/index.ts"]);
+  });
+
+  it("stops at the limit", () => {
+    expect(mentionPaths("a", { listed: [], files: ["a1", "a2", "a3"] }, 2)).toHaveLength(2);
   });
 
   it("splits a typed path into its directory and name parts", () => {

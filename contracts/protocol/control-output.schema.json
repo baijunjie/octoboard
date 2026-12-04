@@ -4,7 +4,7 @@
   "title": "Octoboard control socket: daemon to client",
   "description": "One text frame the daemon sends on `/ws/control`. See `apps/daemon/PROTOCOL.md`.",
   "x-octoboard-protocol": {
-    "generation": 5,
+    "generation": 6,
     "channel": "control",
     "direction": "output"
   },
@@ -9087,6 +9087,92 @@
       ],
       "description": "Who wrote an entry last: the user, in a window, or an agent, through a session's memory tools.\nAn agent's writer names the agent of the session that saved it, its id as data; `agent` is left\nout only for an entry whose agent no registered provider has any more."
     },
+    "MentionKind": {
+      "type": "string",
+      "enum": [
+        "file",
+        "directory",
+        "session"
+      ],
+      "description": "What a mention in a message's composer names."
+    },
+    "MessageSegment": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "text"
+            }
+          },
+          "required": [
+            "kind",
+            "text"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "mention": {
+              "$ref": "#/$defs/MentionKind"
+            },
+            "label": {
+              "type": "string"
+            },
+            "content": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "mention"
+            }
+          },
+          "required": [
+            "kind",
+            "mention",
+            "label",
+            "content"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "image"
+            }
+          },
+          "required": [
+            "kind",
+            "path"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "file"
+            }
+          },
+          "required": [
+            "kind",
+            "path"
+          ]
+        }
+      ],
+      "description": "One piece of a message, in the order the user wrote it: text; a mention, shown as a chip by its\n`label` (a file's name, a session's title) and sent as its `content` (the full path, quoted\nwhere it holds whitespace; a session's id); an image placed in the text, by the path\n`save_pasted_image` answered for the session (in its composer directory once queued), for a\nprovider that declares `message_images`; or a file placed in the text, sent as its path, bare\nor quoted as a POSIX shell quotes it."
+    },
     "ModelChangeOutcome": {
       "oneOf": [
         {
@@ -10106,27 +10192,16 @@
         "id": {
           "type": "string"
         },
-        "text": {
-          "type": "string",
-          "description": "The message's text; empty only for a message of images."
-        },
-        "images": {
+        "segments": {
           "type": "array",
           "items": {
-            "type": "string"
+            "$ref": "#/$defs/MessageSegment"
           },
-          "description": "The images to attach, each an absolute path in the session's composer directory, for a\nprovider that declares `message_images`."
-        },
-        "files": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "description": "Files given to the agent as paths, written after the text when the message is sent."
+          "description": "The message in order ([`MessageSegment`]), never empty: its images and files each an\nabsolute path in the session's composer directory (a file attached from elsewhere keeps\nits own path). Neighbouring texts are joined, and an empty one is left out. A message an\nearlier daemon stored with its images apart from its text was given segments by the\nstore's migration: its images first, then its text, then its files on a line of their own,\nas it would have been sent."
         },
         "command": {
           "type": "boolean",
-          "description": "Whether `text` is a slash command for the session's agent to run as one of its own,\nsent as `send_command` sends one."
+          "description": "Whether the message is a slash command for the session's agent to run as one of its own,\nsent as `send_command` sends one: then its one segment is the command's text."
         },
         "mode": {
           "$ref": "#/$defs/QueuedMode"
@@ -10144,9 +10219,7 @@
       },
       "required": [
         "id",
-        "text",
-        "images",
-        "files",
+        "segments",
         "command",
         "mode",
         "state",

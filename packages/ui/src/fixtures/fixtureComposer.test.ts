@@ -24,23 +24,23 @@ describe("the fixture daemon's composer queue", () => {
   it("queues a message created without a mode in the session's default mode", async () => {
     for (const [sendMode, queued] of [["when_idle", "when_idle"], ["manual", "manual"]] as const) {
       const daemon = daemonWith(sendMode);
-      await daemon.request({ type: "create_queued_message", session: SESSION, text: "Run the tests" });
+      await daemon.request({ type: "create_queued_message", session: SESSION, segments: [{ kind: "text", text: "Run the tests" }] });
       expect(queueOf(daemon).map((message) => message.mode)).toEqual([queued]);
     }
   });
 
   it("sends at once, queueing nothing, a message created in the mode now, set or defaulted", async () => {
     const asked = daemonWith("when_idle");
-    await asked.request({ type: "create_queued_message", session: SESSION, text: "Run the tests", mode: "now" });
+    await asked.request({ type: "create_queued_message", session: SESSION, segments: [{ kind: "text", text: "Run the tests" }], mode: "now" });
     expect(queueOf(asked)).toEqual([]);
     const defaulted = daemonWith("now");
-    await defaulted.request({ type: "create_queued_message", session: SESSION, text: "Run the tests" });
+    await defaulted.request({ type: "create_queued_message", session: SESSION, segments: [{ kind: "text", text: "Run the tests" }] });
     expect(queueOf(defaulted)).toEqual([]);
   });
 
   it("queues a message created in an explicit mode whatever the session's default", async () => {
     const daemon = daemonWith("now");
-    await daemon.request({ type: "create_queued_message", session: SESSION, text: "Run the tests", mode: "manual" });
+    await daemon.request({ type: "create_queued_message", session: SESSION, segments: [{ kind: "text", text: "Run the tests" }], mode: "manual" });
     expect(queueOf(daemon).map((message) => message.mode)).toEqual(["manual"]);
   });
 });
@@ -105,7 +105,7 @@ describe("the fixture daemon's transfer of a queued message", () => {
     const target = queueOf(daemon, "to");
     expect(target.map((message) => message.id)).toEqual(["there", id]);
     expect(id).not.toBe("a");
-    expect(target[1]).toMatchObject({ text: "a", mode: "manual", state: "waiting" });
+    expect(target[1]).toMatchObject({ segments: [{ kind: "text", text: "a" }], mode: "manual", state: "waiting" });
     expect(target[1]!.failure).toBeUndefined();
   });
 
@@ -135,7 +135,7 @@ describe("the fixture daemon's transfer of a queued message", () => {
     // Another console session goes through.
     await daemon.request({ type: "transfer_queued_message", session: "hub", message: "c", to: "hub-2" });
     expect(queueOf(daemon, "hub")).toEqual([]);
-    expect(queueOf(daemon, "hub-2").map((message) => message.text)).toEqual(["c"]);
+    expect(queueOf(daemon, "hub-2").map((message) => message.segments)).toEqual([[{ kind: "text", text: "c" }]]);
   });
 
   it("refuses a transfer to a session whose queue holds 100 messages with limit_exceeded, changing nothing", async () => {

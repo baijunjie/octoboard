@@ -65,6 +65,14 @@ Playwright setup are in [`src/gallery/README.md`](src/gallery/README.md), sectio
 manual command, excluded from automatic checks; see "Comparing gallery screenshots" in
 [`src/gallery/README.md`](src/gallery/README.md) for setup and usage.
 
+`pnpm gallery:caret` checks, in Playwright's WebKit (the desktop app's engine; `pnpm exec playwright install webkit`
+fetches it), that the composer's editor draws its caret beside every widget it shows in place of text (chips, list
+marks, task boxes, inline code's edges, the lines beside hidden fences, underlines and rules) as tall as, and level with,
+the caret beside plain text, and on the right side of inline code's tint. It loads the `composer-attachments-overflow`
+scenario on a dev server of its own (or `--url`), writes each case into the editor and exits 1 naming each mismatch. Run
+it after changing a widget or decoration of the editor (`src/composer/editor/`); it is manual, excluded from automatic
+checks.
+
 ## Read next
 
 - [The UI's structure: directories, the lint-enforced import layering, where new code goes and the shared entry

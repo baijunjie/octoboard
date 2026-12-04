@@ -105,7 +105,7 @@ type FileRequest = (typeof FILE_REQUESTS)[number];
 
 /** The replies about files and folders: a project's own, the folders the add-project dialog lists, and the paths the
  * terminal shows as links. */
-export function createFileReplies({ scenario, store, fail, restored }: FixtureContext, deliverContentSearch: (event: ContentSearchEvent) => void): Handlers {
+export function createFileReplies({ scenario, store, fail, restored, savedFiles }: FixtureContext, deliverContentSearch: (event: ContentSearchEvent) => void): Handlers {
   const projectFiles = (project: string) => restored.files.get(project) ?? scenario.filesByProject?.[project] ?? scenario.files ?? SAMPLE_FILES;
   /** The absolute spelling of a path the terminal showed: as given when absolute or home-relative, else under the asking project's folder. */
   const absoluteLinkPath = (project: string | undefined, path: string) => {
@@ -183,6 +183,9 @@ export function createFileReplies({ scenario, store, fail, restored }: FixtureCo
     const found = pathLinkFound(body.project, body.path);
     refuseUnreachableLink(body, found, "read");
     if (found === undefined) {
+      // A file the composer saved (a pasted image, a dropped file) is the daemon's own, held at the path it answered.
+      const saved = savedFiles.get(normalizedPath(absoluteLinkPath(body.project, body.path)));
+      if (saved) return saved;
       return fail({ code: "file_not_found", params: { path: body.path, root: whereabouts(body.project, body.path) }, message: `\`${body.path}\` does not exist` });
     }
     if (found === "directory" || (typeof found === "object" && "kind" in found && found.kind === "directory")) {

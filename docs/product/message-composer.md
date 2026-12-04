@@ -1,10 +1,11 @@
 # The message composer
 
-An optional editor below the conversation view, where the user writes a whole message to the session's agent, attaches
-images and files to it, and sends it in one piece, at once or onto the session's queue, without what Octoboard or
-another session writes into the conversation view meanwhile getting in the way. The queue a message goes onto, shared by every
-client, how and when the daemon sends what is on it, and how its messages are managed, are in
-`docs/product/composer-queue.md`.
+An optional editor below the conversation view, where the user writes a whole message to the session's agent, places
+images, files and mentions in it, and sends it in one piece, at once or onto the session's queue, without what
+Octoboard or another session writes into the conversation view meanwhile getting in the way. The queue a message goes
+onto, shared by every client, how and when the daemon sends what is on it, and how its messages are managed, are in
+`docs/product/composer-queue.md`. The `@` picker and the skill picker are in
+`docs/product/composer-mentions-and-skills.md`.
 
 ## Turning the composer on
 
@@ -31,14 +32,15 @@ below).
 
 ## The editor
 
-From top to bottom the composer holds the text area and a toolbar. **Attach files** starts the toolbar, with attached
-files beside it. The queue button, **When to send** and the send button are at the end. Where the row of attached files
-would be left narrower than about 64 px beside the other controls (a narrow window or long labels in some languages),
-it moves onto a line of its own above the toolbar.
+From top to bottom the composer holds the editor and a toolbar. **Attach files** starts the toolbar. The queue button,
+**When to send** and the send button are at the end, and wrap onto a line of their own where the composer is too narrow
+for them beside Attach files.
 
-- **The text area**, named **Message**, takes the message's text; its direction follows what is typed. Its height is
-  the user's (see "The editor's height" below). It is where `F6` lands in the composer (see "Moving focus between
-  regions with F6" in `docs/product/moving-focus-between-regions.md`).
+- **The editor**, named **Message**, takes the message's text, with a chip for each mention, image and file placed in
+  it (see "Chips" below), and shows its Markdown as it reads (see "Markdown as it is typed" below); each line's
+  direction follows its own text, code reading left to right. Its height is the user's (see "The editor's height" below). It is where `F6` lands in
+  the composer (see "Moving focus between regions with F6" in `docs/product/moving-focus-between-regions.md`), and it is
+  one tab stop, the chips in it included.
 - **Attach files**, an icon button that opens the system's file picker, several files at once (see "Attaching files"
   below).
 - **The queue button**, present when the session has queued messages, opens the list for managing them (see "The queue
@@ -69,6 +71,24 @@ the picker closed. A
 key pressed with Shift or Alt as well, or one an input method is composing with (the Enter that confirms a composition
 included), never sends.
 
+**Lists and quotes continue on a new line**: the key that starts a new line, in a Markdown list item or quote, starts
+the next one: the same bullet, the next number (the items after it renumbered), `- [ ] ` after a task, `> ` in a quote.
+On an empty item it takes the item's mark away instead, ending the list or quote there. A Backspace right after an
+empty item's marks takes them all away at once, leaving the line at the item's own indentation. Each is one undo step;
+none applies to a key an input method is composing with.
+
+**Tab** in a list item moves it a level in, under the item before it (its mark under that item's text, its own lines
+and nested items with it), and **Shift+Tab** a level out; with a selection, every item it touches moves, and numbered
+lists are renumbered (a nested one from 1). Each move is one undo step. Outside a list item Tab and Shift+Tab move focus
+on, as in any text field; in a list item, **Escape** then Tab does. While the `@` picker or the skill picker offers
+choices, Tab picks; a Tab an input method is composing with is the method's.
+
+**Undo** takes back the user's own edits, a chip counting as one character and a picked mention as one step. What the
+composer puts in or takes out itself — what was sent leaving the editor, a queued message loaded for editing, a Quote
+appended — is not undone. The undo history starts afresh for each session's text as the user moves between sessions,
+as an edit of a queued message begins or ends, and once a message is sent or saved, so an undo never brings back what
+went.
+
 **The editor's height** is set by dragging the handle on the composer's top edge (a thin accent line shows on hover and
 while dragging), as the sidebar's width is: dragging up grows the editor. The smallest height is one line and the
 largest half of the window's height, held as the window is resized; three lines to begin with, and a double-click on the
@@ -77,27 +97,86 @@ steps, Home and End for the bounds). The height is kept by each client for itsel
 
 **The text being written is the window's own.** It is kept per session while the user moves between sessions, and
 while the composer is turned off and on again; it is not on the queue, no other window or client sees it, and reloading
-the window loses it.
+the window loses it, chips and all.
+
+## Markdown as it is typed
+
+The editor shows Markdown as a reader sees it, as it is typed: headings larger, bold, italic and struck text, inline
+and fenced code on a code background, list items with their bullet, number or task box (ticked or not) in one column
+and nested items indented by level, quotes behind a rule, links by their text. A task box is named as done or not done
+for screen readers; it is drawn, not pressed.
+
+Where the caret is not, the marks are hidden. While the editor has focus they show to be edited, element by element:
+
+- an inline element's marks (`*`, `_`, `**`, `__`, `~~`, backticks, a link's brackets and its target, an escape's
+  backslash) while the caret or a selection is in the element or at its edge, so a space typed after a closing `**`
+  hides both;
+- a block's marks (a heading's `#` or its underline, `>`, a rule) on the lines the selection touches, and a fenced code
+  block's fences while the selection is in the block;
+- a list item's mark is drawn always, from the moment the space after it is typed; the caret never rests inside it.
+
+While the editor has no focus, every line reads rendered. Images (their source shows), tables and HTML are not rendered.
+The rendering holds still while an input method composes. It changes only how the text looks: the text, what is copied
+and the message sent are the Markdown source, and nothing inside a chip is styled by the Markdown around it.
+
+## Chips
+
+A mention, and an image or a file placed in the message, stand in the editor's text as **chips**: each is one unit for
+the caret, selection, deletion, copying and undo. A chip is at most about 192 px wide, its glyph and its name in the
+accent tint, the name faded where it is clipped, and its tooltip gives what it stands for in full:
+
+| Chip | Shows | Tooltip | Sent to the agent as |
+|---|---|---|---|
+| A file mention | the file's type icon and its name | its path relative to the project's root | that path, bare, or in single quotes as a POSIX shell quotes it where it holds whitespace, so a session working in a worktree reads the same file on its own branch |
+| A directory mention | a folder and the directory's name | its path relative to the project's root | that path, quoted as a file's is |
+| A session mention | a message glyph and the session's title as it now reads (the title it had when picked, for a session the window no longer knows) | the full title | the session's id alone, which an agent can pass to Octoboard's session tools |
+| An image | an image glyph and its name | its path on the daemon's host | an attached image, at its place among the text where the agent can take it there, otherwise before the text (see "Sending images with a message" in `docs/product/slash-commands-and-image-messages.md`) |
+| A file | the file's type icon and its name | its path on the daemon's host | its path, bare or quoted as a mention's is, where it stands |
+
+An image or file chip shows a spinner in place of its glyph while its file is still being sent to the daemon. **A press
+on an image or file chip opens it in the file viewer** (see `docs/product/file-viewer.md`), read from the daemon's host
+by its path as a path link in a terminal is, keyboard focus going back to the editor as the viewer closes; with the caret
+beside the chip, **⌘⇧O** on macOS (**Ctrl+Shift+O** elsewhere) does the same. A chip whose file is still on its way
+opens nothing. A press on a mention's chip places the caret beside it.
+
+**Screen readers are told the chip beside the caret**, since the editor's own reading of a caret move does not name it:
+as the caret comes to rest next to a chip with nothing selected, an image's or file's name and that ⌘⇧O opens it (that
+it is being attached while it is still on its way; its name alone where the window cannot view it), and a mention's
+name alone (a session's current title). Where the caret reached the chip as focus came to the editor, it is said once
+the editor's own focus reading has had its time, about 1.5 seconds later; a later caret move is said at once, a newer
+chip replaces one still waiting, and nothing is said twice for one caret move.
+
+**Copying and pasting chips.** A copy or cut of a selection holding chips puts its plain text on the clipboard with each
+chip as what it sends (an image or file by its path; one still being sent by its name), and the chips besides. A paste
+into the composer of a window on the same daemon, at the same address, for a session on the same host, brings the same
+chips back, in any session there and after a reload: mentions as they were, images and files as chips of the same files
+(an image as a file chip for a session whose agent takes no images); an image or file still being sent when it was
+copied is left out. Anywhere else — another application, a session on another host, or a window that reaches the
+daemon at another address, such as the desktop application's window and a browser tab — the paste takes the plain
+text.
+
+Queued messages and the message history show the same chips, display only: there a chip opens nothing (see "The queue
+line" in `docs/product/composer-queue.md` and "What the history lists" in `docs/product/session-history.md`).
 
 ## Sending a message
 
-The message sent is the text with its leading blank lines and its trailing whitespace dropped, indentation kept,
-together with the attached files. The send button and its key do nothing, the button being unavailable, while there is
-neither text nor an attached file, and while an attached file is still on its way to the daemon. A message carries at
-most **10 images**: with more attached, the button is unavailable, saying under its name that a message carries at most
+The message sent is what the editor holds, in order, with its leading blank lines and its trailing whitespace dropped,
+indentation kept. The send button and its key do nothing, the button being unavailable, while there is neither text nor
+an image or file chip, and while a placed image or file is still on its way to the daemon. A message carries at most
+**10 images**: with more placed in it, the button is unavailable, saying under its name that a message carries at most
 10 images and to remove some.
 
 **A lone slash command goes as a command**: text that is one line starting with `/` and a name that holds no second
-`/`, optionally followed by arguments, with nothing attached, goes as a slash command for the agent to run where its
-agent takes slash commands (see "Sending a slash command" in `docs/product/slash-commands-and-image-messages.md`), and
-as text otherwise.
+`/`, optionally followed by arguments, with no image or file placed in it, goes as a slash command for the agent to run
+where its agent takes slash commands (see "Sending a slash command" in
+`docs/product/slash-commands-and-image-messages.md`), and as text otherwise.
 
 Sending hands the message to the session's queue with the chosen mode: with Send now it goes to the session's message
 delivery at once; with When idle or Manual it joins the end of the queue (see "Sending a queued message now" and "Send
 modes" in `docs/product/composer-queue.md`). This works for a session with no process too: a queued message waits for
 it to be resumed, and Send now resumes it. While the session waits for the user, whose delivery would refuse a message
 sent now, Send now queues the message When idle instead, so it goes out once the user has answered and the session is
-idle; the session's default mode stays Send now. While the message is on its way the text area is read-only. Once the daemon
+idle; the session's default mode stays Send now. While the message is on its way the editor is read-only. Once the daemon
 has taken it, what was sent leaves the editor; text that Quote or Add as context added meanwhile (see "Text from
 elsewhere: Quote and Add as context" below) stays. A refusal leaves everything in the editor, so nothing typed is lost,
 and raises an error alert saying the message could not be sent, with the reason (see "The error alert" in
@@ -105,124 +184,83 @@ and raises an error alert saying the message could not be sent, with the reason 
 
 ## Attaching files
 
-Files are attached with **Attach files**, by pasting files into the text area, or by dropping them onto the composer,
-which shows the same drop target as a terminal while a drag over it would be taken (see "The drop target" in
-`docs/product/dropping-files-onto-a-terminal.md`); a composer covered by the archive view takes no drop.
+Images and files go into the message where the user puts them: picked with **Attach files**, pasted into the editor, or
+dropped onto the composer, which shows the same drop target as a terminal while a drag over it would be taken (see "The
+drop target" in `docs/product/dropping-files-onto-a-terminal.md`); a composer covered by the archive view takes no drop.
+Each becomes a chip at the caret, in place of any selection, those of one pick, paste or drop one after another in that
+order, and is sent at that place among the text, an image wherever the agent can take it there (see "Chips" above).
 
 - **A file dropped in the desktop application's main window**, whose daemon runs on this computer, is taken from where
   it is on this computer:
   - an image, by its name's extension a PNG, JPEG, GIF or WebP, for a session whose agent takes pasted images, is
-    attached as an image of the message, as one picked with Attach files is: its tag shows at once with a wait
-    indicator while the image is read from this computer through the daemon (one image at a time) and then
-    sent to the daemon as a picked file is (see below). An image that cannot be read, is empty or is larger than 10 MiB
-    is attached by its own path instead, as any other file;
-  - any other file, and an image for a session whose agent takes none, is attached by its own path on this computer, as
+    placed as an image of the message, as one picked with Attach files is: its chip shows at once with a spinner while
+    the image is read from this computer through the daemon (one image at a time) and then sent to the daemon as a
+    picked file is (see below). An image that cannot be read, is empty or is larger than 10 MiB is placed by its own
+    path instead, as any other file;
+  - any other file, and an image for a session whose agent takes none, is placed by its own path on this computer, as
     a file the message names; nothing is uploaded.
 - **Every other file** — a file picked or pasted in any window, or dropped in a remote window or a browser — is sent to
   the daemon as a file dropped onto a terminal in a remote window is, one at a time in the window's queue of uploads
   (see "How each file is sent", "Files refused" and "One file at a time" in
   `docs/product/dropping-files-onto-a-terminal.md`): a PNG, JPEG, GIF or WebP image of up to 10 MiB, for a session
   whose agent takes pasted images, is saved as an image of the message, which the agent takes as an attached image;
-  any other file is attached and named by its path. A session with no process takes them too (see "Files of queued
+  any other file is placed and named by its path. A session with no process takes them too (see "Files of queued
   messages" in `docs/product/composer-queue.md`).
 
-In the desktop application, a paste into the text area that carries neither a file nor text (a screenshot copied to the
-clipboard) attaches the image the system clipboard holds, for a session whose agent takes pasted images, and is then
-sent as a pasted image file is: its tag shows at once; a clipboard holding no image takes the tag away again without a
+In the desktop application, a paste into the editor that carries neither a file nor text (a screenshot copied to the
+clipboard) places the image the system clipboard holds, for a session whose agent takes pasted images, and is then
+sent as a pasted image file is: its chip shows at once; a clipboard holding no image takes the chip away again without a
 word, and a clipboard that could not be read takes it away and raises the same error alert as a failed paste into a
 terminal. A browser never reads the clipboard this way, and a session whose agent takes no images leaves such a paste
-to the text area.
+to the editor.
 
-Each file shows at once in the composer's list of **attached files**, in the toolbar (see "The editor" above), in the
-order the files were picked, pasted or dropped, with a wait indicator until it has arrived; one refused or cancelled
-leaves the list, its failure told as a dropped file's is — several refused from one pick or drop in one error alert —
-and removing one still on its way stops the files after it. The list is one row that scrolls sideways, faded at an edge
-with more beyond it. Each file is a tag at most about 192 px wide, with its name shown in full on hover if clipped,
-and a remove button whose tooltip says **Remove**. The wait indicator gives way to an image icon for an image the
-message carries as one, or a file icon for any other attachment. The list is one tab stop: the arrow keys move between
-the tags, Delete or Backspace removes the one focused, and Enter or a press opens it in the file viewer (see
-`docs/product/file-viewer.md`), read from the daemon's
-host by its path as a path link in a terminal is, keyboard focus going back to the tag as the viewer closes (or to the
-text area where the tag has gone meanwhile). A tag still on its way opens nothing.
+A file refused or cancelled on its way leaves the editor with its chip, its failure told as a dropped file's is —
+several refused from one pick or drop in one error alert. An image or file whose chip the user deletes stays with what
+is being written, so an undo brings its chip back, but while its chip is not in the text it is neither sent nor waited
+for, and does not count toward the 10 images.
 
-How the images and files reach the agent when the message is sent is in "Sending" in
-`docs/product/composer-queue.md`.
+How the message's segments are stored with it is in "Requests and events" in `docs/product/composer-queue.md`, and how
+its images reach the agent in "Sending images with a message" in `docs/product/slash-commands-and-image-messages.md`.
 
 ## Editing a queued message
 
 **Edit**, in a queued message's menu in the queue popover (see "The queue line" in
-`docs/product/composer-queue.md`), offered while the composer is on in the window, puts the message's text and attached
-files in the editor, which is then named **Queued message**, closes the popover, moves keyboard focus to the text area
-and marks the message's row as being edited; the new message that was being written is set aside until the edit ends.
-Editing another message ends this edit first as Cancel does, the set-aside message staying aside.
+`docs/product/composer-queue.md`), offered while the composer is on in the window, puts the message in the editor as
+it was written — its text, its mentions as chips and its images and files as chips where they stood — names the editor
+**Queued message**, closes the popover, moves keyboard focus to the editor and marks the message's row as being edited;
+the new message that was being written is set aside until the edit ends. Editing another message ends this edit first
+as Cancel does, the set-aside message staying aside.
 
 - **A message waiting to go When idle is held as Manual while it is edited**, so the daemon does not send it
   half-changed; its mode comes back when the edit ends. During the edit, When to send offers only **When idle** and
   **Manual** and shows the mode the message is to wait in once the edit ends, as the message's menu does; choosing one
   in either is recorded, shown in both, and applied when the edit ends, by Save or Cancel. Send now and **Transfer to**
   are unavailable on the message being edited.
-- **Save** stores the text and the attached files to the queued message, ends the edit and brings the set-aside message
-  back, followed by anything added to the editor while the save was on its way. A refusal keeps the edit and raises an
-  error alert saying the queued message could not be changed.
+- **Save** stores what the editor holds to the queued message, ends the edit and brings the set-aside message back,
+  followed by anything added to the editor while the save was on its way. A refusal keeps the edit and raises an error
+  alert saying the queued message could not be changed.
 - **Cancel** ends the edit without saving and brings the set-aside message back.
 - **A message that leaves the queue during the edit** — sent, withdrawn from another client, or dropped — ends the edit:
-  what the editor holds stays, as a new message after the set-aside text.
+  what the editor holds stays, as a new message after the set-aside text. While a save is on its way the edit does not
+  end this way: the save's answer ends it, taking out what it sent, and only a refused save leaves the edit to end as
+  here.
+- **A message holding content this client cannot read** — a segment of a kind, or a mention of a kind, that a newer
+  daemon or client wrote, or a segment that is not whole — cannot be edited, since a save writes the message back from
+  what the editor holds and would drop that content. Its Edit is unavailable, with the reason that it holds unsupported
+  content under its name and, as its description, that the message holds content this version of the app cannot show,
+  which an edit would lose (see "How such a control behaves" in
+  `docs/product/controls-unavailable-for-a-reason.md`). Send now, Withdraw, Transfer to, the moves and the two modes,
+  which do not rewrite the message, stay as for any other message. Where such content comes into a message while it is
+  being edited — another client or a newer daemon changed it — the edit ends as it does for a message that leaves the
+  queue, including waiting for a save on its way to be answered: what the editor holds stays, as a new message after
+  the set-aside text, and the queued message is left as it now is, apart from its mode: the one the edit held back, or
+  the one chosen during it, comes back as on Cancel. The user is told in a toast, which assistive technology reads
+  once, that the message was changed elsewhere and the edit is kept as a new message. The change usually comes from
+  another window the user is in, so the toast waits until this window has been in front and focused for about 1.5
+  seconds, starting over each time the user comes back, rather than timing out unseen; it is told only in that
+  session's composer, so after a switch to another session it waits for the user to come back to this one.
 - **Turning the composer off** ends every edit under way in that window as Cancel does, so a message held as Manual gets
   its mode back rather than waiting unseen.
-
-## Mentioning a file or a session with @
-
-Typing `@` at the start of the text or after whitespace opens a picker under the text area, filtered by what follows
-the `@` up to the caret; an `@` inside a word, as in an email address, opens none. The picker lists, under a heading
-each, the files and directories of the session's project (none for a console session), then sessions.
-
-- **Files and directories** are asked of the daemon 150 ms after the last keystroke. For text with no `/`, the picker
-  offers the entries of the project's top directory whose name contains it, directories first, then the files a
-  project-wide file-name search finds (the one Find in files' file-name filter runs, see `docs/product/finding-in-files.md`)
-  and the directories above them whose name contains the text. For text with a `/`, it offers the entries of the
-  directory named before the last `/` whose name contains what follows it. At most 30 are listed. While a search is
-  under way the last results stay, with a note that files are being searched; a failed search says that project files
-  could not be searched, and none found that there are no matching files.
-- **Sessions** are every unarchived session other than this one whose title as shown contains the text, ignoring
-  case: those of the same project first, then those of the same console, then those of other consoles, the most
-  recently started first within each, at most 30, each with where it is. None matching says so.
-
-The Up and Down arrows move through the choices, Enter or Tab picks the one moved to, and Escape closes the picker
-until another `@` is begun; a press picks a choice too, and leaving the text area closes the picker. A picked choice
-replaces what was typed from the `@` to the end of its word, followed by a space unless whitespace follows already,
-with the caret after it:
-
-- **a file or directory** inserts its path relative to the project's root, bare, or in single quotes as a POSIX shell
-  quotes it when it contains whitespace, so a session working in a worktree reads the same file on its own branch;
-- **a session** inserts `@「<title>」(session <id>)`, its title as shown and its full id, which a person can read and an
-  agent can pass to Octoboard's session tools.
-
-## Picking one of the agent's skills
-
-Typing the skill prefix of the session's agent opens a picker of that agent's skills under the text area, in place of
-the `@` picker:
-
-| Agent | Prefix | Where it opens the picker |
-|---|---|---|
-| Claude Code | `/` | only as the first character of the text other than whitespace |
-| Codex | `$` | at the start of the text or after whitespace |
-
-Other agents have no skill prefix, and typing `/` or `$` in their sessions opens nothing. The text after the prefix up
-to the caret, which holds no whitespace, filters the list, ignoring case: the skills whose name starts with it first,
-then those whose name contains it, each group in name order. What is listed for each agent is in
-`docs/product/session-skills.md`.
-
-The picker shows the skills under one heading, **Skills**. Each row holds an icon, the prefix and the skill's name, and
-its description, where it has one, faded at the right. The skills are asked of the daemon once each time the picker
-opens, and again after a reconnect, not at each keystroke; while the answer is on its way what the previous opening
-listed stays. Where no skill is listed, a note says why: the skills are being loaded, no skill matches, or the skills
-could not be listed, the last for any failure, a timeout included. The note reaches screen readers as the `@` picker's
-does, a failure as an alert.
-
-Keys, the pointer, Escape and leaving the text area work as in the `@` picker (see "Mentioning a file or a session with
-@" above). A picked skill replaces what was typed from the prefix to the end of its word with the prefix and the
-skill's name, followed by a space unless whitespace follows already, with the caret after it. A message that is then a
-lone `/name` with optional arguments still goes as a slash command for Claude Code (see "Sending a message" above).
 
 ## Text from elsewhere: Quote and Add as context
 
@@ -234,10 +272,10 @@ the composer instead of the conversation view, without sending anything:
   where the menu leaves it. It is offered whenever there is text to quote, whatever the conversation view could take.
 - **Quote** in the file viewer's text menu and the Find in files preview (see "Selecting and copying" in
   `docs/product/file-viewer.md`) writes its block quote into the composer of the session the window shows; once the
-  dialog has closed and the conversation view is uncovered, keyboard focus goes to the composer's text area. It is offered
+  dialog has closed and the conversation view is uncovered, keyboard focus goes to the composer's editor. It is offered
   whenever text is selected.
 - **Add as context** on a file or folder of the Files mode (see "A row's actions" in `docs/product/project-pane.md`)
-  writes the entry's path, relative to the project's root and quoted as a picked file's is.
+  writes the entry's path as text, relative to the project's root and quoted as a file mention's path is sent.
 
 The quote is built as everywhere (see "What Quote writes" in `docs/product/terminal-copy-paste-and-selection.md`), but
 the rules that read the conversation view's screen and its bracketed paste mode do not apply. What is written goes at the end of

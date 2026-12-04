@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-import { act, useState } from "react";
+import { act, StrictMode, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
 
-import { FADE_SIZE, FadedScroller, useScrollFade, useStickyScrollFade } from "./scrollFade";
+import { FADE_SIZE, FadedScroller, useForeignScrollFade, useScrollFade, useStickyScrollFade } from "./scrollFade";
 import { FAKE_FRAME_MS, fakeTimers, runOutTimers } from "../../test/clock";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -28,9 +28,32 @@ function Hooked({ wrapped }: { wrapped?: boolean }): React.ReactElement {
   return <pre className={className} data-testid="scroller" {...props} />;
 }
 
+function ForeignFade({ element }: { element: HTMLElement | null }): null {
+  useForeignScrollFade(element, { className: "overflow-y-auto" });
+  return null;
+}
+
+/** A scroller a library makes and owns inside the element this renders, as CodeMirror makes its `.cm-scroller`, with
+ * a class and a style of its own; the fade is put on it from outside while `faded`. */
+function Foreign({ faded = true }: { faded?: boolean }): React.ReactElement {
+  const host = useRef<HTMLDivElement>(null);
+  const [scroller, setScroller] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    const element = document.createElement("div");
+    element.className = "library-scroller";
+    element.dataset.testid = "scroller";
+    element.style.lineHeight = "28px";
+    host.current!.append(element);
+    setScroller(element);
+    return () => element.remove();
+  }, []);
+  return <div ref={host}>{faded && <ForeignFade element={scroller} />}</div>;
+}
+
 const scrollers = {
   FadedScroller: () => <FadedScroller data-testid="scroller" />,
   useScrollFade: () => <Hooked />,
+  useForeignScrollFade: () => <Foreign />,
 };
 
 const ORIGINALS = Object.fromEntries((["scrollWidth", "scrollHeight", "clientWidth", "clientHeight", "offsetWidth", "offsetHeight"] as const)
@@ -227,6 +250,50 @@ it("follows a change that no observer reports, such as the word-wrap choice", ()
   contentWidth = 500;
   rerender(<Hooked />);
   expect(marked(scroller())).toBe(true);
+});
+
+// The library's own class and style stay on its scroller, and what the fade set comes off with the fade.
+it("puts the fade on a scroller a library owns, and takes only that off again", () => {
+  contentWidth = 500;
+  const { scroller, rerender } = mount(<Foreign />);
+  const element = scroller();
+  expect(element.classList).toContain("library-scroller");
+  expect(element.classList).toContain("overflow-y-auto");
+  expect(element.classList).toContain("scroll-shadow");
+  expect(element.getAttribute("data-scroll-shadow-mode")).toBe("auto");
+  expect(element.style.getPropertyValue("--scroll-shadow-size")).toBe(`${FADE_SIZE}px`);
+  expect(element.style.getPropertyValue("scroll-padding-block")).toBe(`${FADE_SIZE}px`);
+  expect(marked(element)).toBe(true);
+  expect(element.style.lineHeight).toBe("28px");
+
+  rerender(<Foreign faded={false} />);
+  expect(scroller()).toBe(element);
+  expect(element.className).toBe("library-scroller");
+  expect([...element.attributes].map((attribute) => attribute.name).sort()).toEqual(["class", "data-testid", "style"]);
+  expect(element.getAttribute("style")).toBe("line-height: 28px;");
+});
+
+/** A library scroller that already exists when the fade first mounts, so StrictMode's second run meets the same one. */
+function ForeignAtMount(): React.ReactElement {
+  const host = useRef<HTMLDivElement>(null);
+  const [scroller] = useState(() => {
+    const element = Object.assign(document.createElement("div"), { className: "library-scroller" });
+    element.dataset.testid = "scroller";
+    return element;
+  });
+  useLayoutEffect(() => {
+    host.current!.append(scroller);
+    return () => scroller.remove();
+  }, [scroller]);
+  return <div ref={host}><ForeignFade element={scroller} /></div>;
+}
+
+// StrictMode runs the effects a second time on the same element: what the first run's cleanup took off is put back.
+it("puts the fade back on a library's scroller when its effects run again", () => {
+  const { scroller } = mount(<StrictMode><ForeignAtMount /></StrictMode>);
+  expect(scroller().classList).toContain("scroll-shadow");
+  expect(scroller().getAttribute("data-scroll-shadow-mode")).toBe("auto");
+  expect(scroller().style.getPropertyValue("--scroll-shadow-size")).toBe(`${FADE_SIZE}px`);
 });
 
 /** A surface whose scrolling element React replaces in place, as the viewer's document does on a new

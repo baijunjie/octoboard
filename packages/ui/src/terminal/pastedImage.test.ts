@@ -4,7 +4,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { errorAlerts } from "../components/alerts/errorAlerts";
 import { translatorFor } from "../i18n/catalog";
 import { looseRequestSender, type RequestHandler } from "../requests";
-import { base64Of, imageInPaste, isSavedAsIs, MAX_PASTED_IMAGE_BYTES, pasteImageHandlers, pastedImageFile, pastedPath, savedImageTypeOfName, savePastedImagePath } from "./pastedImage";
+import { base64Of, imageInPaste, isSavedAsIs, MAX_PASTED_IMAGE_BYTES, pasteImageHandlers, pastedImageFile, savedImageTypeOfName, savePastedImagePath } from "./pastedImage";
+import { pastedPath, unquotedPath } from "./pastedPath";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -45,6 +46,17 @@ describe("the path as pasted", () => {
 
   it.each(["/Users/some one/run/paste.png", "/tmp/a\tb.png", "/tmp/a\nb.png"])("is wrapped in single quotes when it has whitespace (%j)", (path) => {
     expect(pastedPath(path)).toBe(`'${path}'`);
+  });
+});
+
+describe("the path a pasted path stands for", () => {
+  it.each([
+    ["src/app.ts", "src/app.ts"],
+    ["'my docs/a.md'", "my docs/a.md"],
+    ["'/a'\\''b c/x'", "/a'b c/x"],
+    ["'unclosed", "'unclosed"],
+  ])("reads %s as %s, out of the quotes a path with whitespace is pasted in", (pasted, path) => {
+    expect(unquotedPath(pasted)).toBe(path);
   });
 });
 

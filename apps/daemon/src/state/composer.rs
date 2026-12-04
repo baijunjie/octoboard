@@ -21,8 +21,9 @@ use anyhow::Result;
 use super::AppState;
 use crate::messaging::outbox::Ticket;
 use crate::protocol::{
-    error_code, notice_code, CodedError, Event, Notice, QueuedMessage, QueuedMessageFailure,
-    QueuedMessageFailureKind, QueuedMessageState, QueuedMode, SessionMessageQueue, SessionStatus,
+    error_code, notice_code, segments_files, segments_images, CodedError, Event, MessageSegment,
+    Notice, QueuedMessage, QueuedMessageFailure, QueuedMessageFailureKind, QueuedMessageState,
+    QueuedMode, SessionMessageQueue, SessionStatus,
 };
 
 /// The most messages one session's queue holds.
@@ -185,19 +186,21 @@ impl AppState {
     fn composer_load(&self, inner: &mut Inner) -> Result<()> {
         if !inner.loaded {
             inner.queues = self.store.load_queued_messages()?;
-            inner.owned = self.store.load_queued_owned()?;
+            inner.owned = HashMap::new();
+            // A row the store left out (`Store::load_queued_messages`) keeps its files: its
+            // queue's writes keep the row, with the paths it owns.
+            for (id, (session, paths)) in self.store.load_queued_owned()? {
+                let loaded = inner
+                    .queues
+                    .get(&session)
+                    .is_some_and(|queue| queue.iter().any(|message| message.id == id));
+                if loaded {
+                    inner.owned.insert(id, paths);
+                }
+            }
             inner.loaded = true;
         }
         Ok(())
-    }
-
-    /// Writes the session's queue as the mirror now holds it.
-    fn composer_store(&self, inner: &Inner, session: &str) -> Result<()> {
-        let empty = Vec::new();
-        let queue = inner.queues.get(session).unwrap_or(&empty);
-        Ok(self
-            .store
-            .replace_queued_messages_owning(session, queue, &inner.owned)?)
     }
 
     /// Changes the session's queue with `edit`, on a copy that replaces the mirror only once the
@@ -371,13 +374,7 @@ impl AppState {
             let mut from_queue = inner.queues.get(session).cloned().unwrap_or_default();
             let mut to_queue = inner.queues.get(to).cloned().unwrap_or_default();
             let current = &from_queue[index_of(&from_queue, session, id)?];
-            if (
-                &current.text,
-                &current.images,
-                &current.files,
-                current.command,
-            ) != (&read.text, &read.images, &read.files, read.command)
-            {
+            if (&current.segments, current.command) != (&read.segments, read.command) {
                 return Err(not_found(session, id));
             }
             message.mode = current.mode;
@@ -436,10 +433,13 @@ impl AppState {
                     .any(|delivered| delivered.message.id == id);
             change(message)?;
             message.failure = None;
-            let named: Vec<&String> = message.images.iter().chain(&message.files).collect();
+            let named: Vec<String> = segments_images(&message.segments)
+                .into_iter()
+                .chain(segments_files(&message.segments))
+                .collect();
             let owned = inner.owned.entry(id.to_string()).or_default();
             let (mut kept, dropped): (Vec<String>, Vec<String>) =
-                owned.drain(..).partition(|path| named.contains(&path));
+                owned.drain(..).partition(|path| named.contains(path));
             kept.extend(moved);
             if kept.is_empty() {
                 inner.owned.remove(id);
@@ -935,15 +935,17 @@ impl AppState {
     pub(crate) fn composer_discard(&self, session: &str) {
         let dropped = self.composer_change(|inner| {
             let dropped = inner.queues.remove(session).unwrap_or_default();
-            if dropped.is_empty() {
-                return Ok((dropped, Changed(None)));
-            }
-            forget_session(inner, session);
-            if let Err(err) = self.composer_store(inner, session) {
+            // Rows the store left out at load (`Store::load_queued_messages`) go too, with a queue
+            // of none of this build's messages.
+            if let Err(err) = self.store.discard_queued_messages(session) {
                 // Kept in memory as gone: the rows go with the session's record when it is
                 // deleted, and a resume reads the queue from memory until the daemon restarts.
                 tracing::warn!(session = %session, %err, "dropping an archived session's composer queue from the store failed");
             }
+            if dropped.is_empty() {
+                return Ok((dropped, Changed(None)));
+            }
+            forget_session(inner, session);
             Ok((dropped, Changed::of(session, inner)))
         });
         for message in dropped.unwrap_or_default() {
@@ -1113,9 +1115,13 @@ fn take_off(
     let removable = if written {
         Vec::new()
     } else {
+        let named: Vec<String> = segments_images(&message.segments)
+            .into_iter()
+            .chain(segments_files(&message.segments))
+            .collect();
         owned
             .into_iter()
-            .filter(|path| message.images.contains(path) || message.files.contains(path))
+            .filter(|path| named.contains(path))
             .collect()
     };
     Ok((message, removable))
@@ -1207,15 +1213,27 @@ pub fn failure_of_notice(
     }
 }
 
-/// What a queued message dropped at an archive hands back: its text, then the paths of its
-/// images and files, one to a line.
+/// What a queued message dropped at an archive hands back: its text in order, each image as its
+/// path where it stands, set apart by a space from text it would otherwise touch, each file as it
+/// is written.
 pub fn content_of(message: &QueuedMessage) -> String {
-    std::iter::once(message.text.as_str())
-        .filter(|text| !text.is_empty())
-        .chain(message.images.iter().map(String::as_str))
-        .chain(message.files.iter().map(String::as_str))
-        .collect::<Vec<_>>()
-        .join("\n")
+    let mut content = String::new();
+    let mut after_image = false;
+    for segment in &message.segments {
+        let (piece, image) = match segment {
+            MessageSegment::Image { path } => (std::borrow::Cow::Borrowed(path.as_str()), true),
+            other => (other.sent(), false),
+        };
+        let touches = !content.is_empty()
+            && !content.ends_with(char::is_whitespace)
+            && !piece.starts_with(char::is_whitespace);
+        if touches && (image || after_image) {
+            content.push(' ');
+        }
+        content.push_str(&piece);
+        after_image = image;
+    }
+    content
 }
 
 fn discarded_notice(message: &QueuedMessage) -> Notice {

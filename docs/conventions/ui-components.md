@@ -166,6 +166,7 @@ The helper for each need is in `docs/structure/ui.md`, "Shared entry points"; th
   ancestor (put it on the inner list or panel, never on a `Popover` or `Tabs.Panel`: the fade's animation never finishes
   and the surface never unmounts). `useStickyScrollFade` or `FadedScroller` with `stickyHeadingHeight` where something
   is pinned above the fade (pass 0 while the pinned element is absent; `stickySurface` off the side-pane colour).
+  `useForeignScrollFade` where a library makes and owns the scroller (CodeMirror's `.cm-scroller`).
 - **On a masked scroller, focus-ring room goes on the scroller itself; a frame, border or background goes on an element
   around it** (`flex min-h-0 flex-col` in a flex column, or the scroller is cut off in a short window). A focusable fade
   region draws `ring-2 ring-app-focus` on the wrapper from `useFadeRegion`'s `focused`, with clear space around it and

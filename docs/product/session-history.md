@@ -31,7 +31,11 @@ The history lists the conversation in order, each message under the name of who 
 record dated it, the date and time, written for the app's language:
 
 - **You** — a message the user typed or pasted. A slash command the user invoked reads as typed, `/name args`, not as
-  what it expanded to. A paste reads as its text, without the wrapper the agent records around it.
+  what it expanded to. A paste reads as its text, without the wrapper the agent records around it. The agent records
+  only the text sent, so a session mentioned from the message composer, which is sent as its id alone, is recognised
+  again by that id: each word that is the id of a session the window knows shows as that session's chip, with its
+  current title, as the composer shows it (see "Chips" in `docs/product/message-composer.md`), display only; file paths
+  and every other word stay text.
 - **Agent** — the agent's final reply to a turn, always shown. A turn the agent did not answer has none. A reply is
   rendered as Markdown, its headings ranking below the history's own title; a web address in it opens in the user's own
   browser (in a remote window, one on the remote machine's own loopback through a forwarded port; see "Loopback

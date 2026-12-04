@@ -3,7 +3,7 @@
 // The UI imports it only through `protocol.ts`, which re-exports it.
 
 /** The protocol generation this file describes; see `hello`. */
-export const PROTOCOL_GENERATION = 5;
+export const PROTOCOL_GENERATION = 6;
 
 /**
  * A value of a string enum as the daemon sends it: one of the values of `T`, or one a newer daemon
@@ -3781,6 +3781,38 @@ export type MemoryWriter = {
 };
 
 /**
+ * What a mention in a message's composer names.
+ */
+export type MentionKind = "file" | "directory" | "session";
+
+/**
+ * One piece of a message, in the order the user wrote it: text; a mention, shown as a chip by its
+ * `label` (a file's name, a session's title) and sent as its `content` (the full path, quoted
+ * where it holds whitespace; a session's id); an image placed in the text, by the path
+ * `save_pasted_image` answered for the session (in its composer directory once queued), for a
+ * provider that declares `message_images`; or a file placed in the text, sent as its path, bare
+ * or quoted as a POSIX shell quotes it.
+ */
+export type MessageSegment = {
+  "kind": "text",
+  text: string,
+}
+| {
+  "kind": "mention",
+  mention: Received<MentionKind>,
+  label: string,
+  content: string,
+}
+| {
+  "kind": "image",
+  path: string,
+}
+| {
+  "kind": "file",
+  path: string,
+};
+
+/**
  * What a `set_session_model` did (`Event::SessionModelSet`).
  */
 export type ModelChangeOutcome = "unchanged" | "recorded" | "restarted";
@@ -4413,21 +4445,17 @@ export type QuestionPrompt = {
 export type QueuedMessage = {
   id: string,
   /**
-   * The message's text; empty only for a message of images.
+   * The message in order ([`MessageSegment`]), never empty: its images and files each an
+   * absolute path in the session's composer directory (a file attached from elsewhere keeps
+   * its own path). Neighbouring texts are joined, and an empty one is left out. A message an
+   * earlier daemon stored with its images apart from its text was given segments by the
+   * store's migration: its images first, then its text, then its files on a line of their own,
+   * as it would have been sent.
    */
-  text: string,
+  segments: Array<MessageSegment>,
   /**
-   * The images to attach, each an absolute path in the session's composer directory, for a
-   * provider that declares `message_images`.
-   */
-  images: Array<string>,
-  /**
-   * Files given to the agent as paths, written after the text when the message is sent.
-   */
-  files: Array<string>,
-  /**
-   * Whether `text` is a slash command for the session's agent to run as one of its own,
-   * sent as `send_command` sends one.
+   * Whether the message is a slash command for the session's agent to run as one of its own,
+   * sent as `send_command` sends one: then its one segment is the command's text.
    */
   command: boolean,
   mode: Received<QueuedMode>,
@@ -5268,8 +5296,7 @@ export type Request = {
   | {
   "type": "send_message",
   session: string,
-  text: string,
-  images?: Array<string>,
+  segments: Array<MessageSegment>,
 }
   | {
   "type": "send_command",
@@ -5283,9 +5310,7 @@ export type Request = {
   | {
   "type": "create_queued_message",
   session: string,
-  text: string,
-  images?: Array<string>,
-  files?: Array<string>,
+  segments: Array<MessageSegment>,
   command?: boolean,
   mode?: SendMode,
 }
@@ -5293,9 +5318,7 @@ export type Request = {
   "type": "update_queued_message",
   session: string,
   message: string,
-  text?: string,
-  images?: Array<string>,
-  files?: Array<string>,
+  segments?: Array<MessageSegment>,
   command?: boolean,
 }
   | {
@@ -6523,8 +6546,7 @@ export type RequestBody = {
 | {
   "type": "send_message",
   session: string,
-  text: string,
-  images?: Array<string>,
+  segments: Array<MessageSegment>,
 }
 | {
   "type": "send_command",
@@ -6538,9 +6560,7 @@ export type RequestBody = {
 | {
   "type": "create_queued_message",
   session: string,
-  text: string,
-  images?: Array<string>,
-  files?: Array<string>,
+  segments: Array<MessageSegment>,
   command?: boolean,
   mode?: SendMode,
 }
@@ -6548,9 +6568,7 @@ export type RequestBody = {
   "type": "update_queued_message",
   session: string,
   message: string,
-  text?: string,
-  images?: Array<string>,
-  files?: Array<string>,
+  segments?: Array<MessageSegment>,
   command?: boolean,
 }
 | {

@@ -19,7 +19,7 @@ use rusqlite::Connection;
 /// result with a fresh one. A version is released once a `desktop-v*` tag is on a commit that carries
 /// it; prerelease tags count. The number is also stated in docs/product/files-octoboard-owns.md's
 /// "The database's schema version" section.
-pub(super) const SCHEMA_VERSION: i64 = 9;
+pub(super) const SCHEMA_VERSION: i64 = 10;
 
 /// The `application_id` of an Octoboard database, "OCTB" in ASCII, written into the file's header
 /// when it is created, so that a SQLite file of another program is told apart from one of ours.
@@ -211,6 +211,44 @@ pub(super) const MIGRATIONS: &[&str] = &[
      ALTER TABLE settings ADD COLUMN notify_session_waiting INTEGER NOT NULL DEFAULT 1;",
     // 8 to 9: the switch for approving a session's claim on unowned branches without asking.
     "ALTER TABLE settings ADD COLUMN auto_approve_branch_claims INTEGER NOT NULL DEFAULT 0;",
+    // 9 to 10: a queued message is stored as its ordered segments (`MessageSegment`) alone, in
+    // place of its text, images and files; a message queued before is ordered as it would have
+    // been sent then: its images first, then its text, then its files on a line of their own,
+    // apart from one another by a space.
+    "DROP INDEX queued_messages_session_id;
+     ALTER TABLE queued_messages RENAME TO queued_messages_v9;
+     CREATE TABLE queued_messages (
+         id         TEXT PRIMARY KEY,
+         session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+         position   INTEGER NOT NULL,
+         segments   TEXT NOT NULL,
+         command    INTEGER NOT NULL,
+         mode       TEXT NOT NULL,
+         failure    TEXT,
+         created_at INTEGER NOT NULL,
+         owned      TEXT NOT NULL DEFAULT '[]'
+     );
+     CREATE INDEX queued_messages_session_id ON queued_messages (session_id, position);
+     INSERT INTO queued_messages
+         (id, session_id, position, segments, command, mode, failure, created_at, owned)
+     SELECT id, session_id, position,
+            (SELECT json_group_array(json(segment) ORDER BY part, at) FROM (
+                 SELECT 0 AS part, key AS at,
+                        json_object('kind', 'image', 'path', value) AS segment
+                 FROM json_each(old.images)
+                 UNION ALL
+                 SELECT 1, 0, json_object('kind', 'text', 'text', old.text
+                     || CASE WHEN json_array_length(old.files) > 0 THEN char(10) ELSE '' END)
+                 WHERE old.text <> ''
+                 UNION ALL
+                 SELECT 2, key * 2, json_object('kind', 'text', 'text', ' ')
+                 FROM json_each(old.files) WHERE key > 0
+                 UNION ALL
+                 SELECT 2, key * 2 + 1, json_object('kind', 'file', 'path', value)
+                 FROM json_each(old.files))),
+            command, mode, failure, created_at, owned
+     FROM queued_messages_v9 AS old;
+     DROP TABLE queued_messages_v9;",
 ];
 
 /// Every table, index and trigger of the current schema.
@@ -458,19 +496,17 @@ CREATE TABLE kept_messages (
 );
 CREATE INDEX kept_messages_session_id ON kept_messages (session_id);
 -- The session composer's queue of the user's unsent messages, in `position` order from 0
--- (`Store::replace_queued_messages_owning`). `images` and `files` are JSON arrays of paths, `mode`
--- `when_idle` or `manual`, and `failure` the JSON of what became of the last attempt to send the
--- message (`QueuedMessageFailure`), NULL for none. `owned` is a JSON array of the paths the
--- message's own create or update moved into the session's composer directory, the only files
--- withdrawing or editing it may remove; it is not sent to clients. Deleting the session takes its
--- rows.
+-- (`Store::replace_queued_messages_owning`). `segments` is the JSON array of the message's
+-- ordered segments (`MessageSegment`), `mode` `when_idle` or `manual`, and `failure` the JSON of
+-- what became of the last attempt to send the message (`QueuedMessageFailure`), NULL for none.
+-- `owned` is a JSON array of the paths the message's own create or update moved into the
+-- session's composer directory, the only files withdrawing or editing it may remove; it is not
+-- sent to clients. Deleting the session takes its rows.
 CREATE TABLE queued_messages (
     id         TEXT PRIMARY KEY,
     session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
     position   INTEGER NOT NULL,
-    text       TEXT NOT NULL,
-    images     TEXT NOT NULL,
-    files      TEXT NOT NULL,
+    segments   TEXT NOT NULL,
     command    INTEGER NOT NULL,
     mode       TEXT NOT NULL,
     failure    TEXT,
@@ -1273,6 +1309,7 @@ mod tests {
         include_str!("schema/v6.sql"),
         include_str!("schema/v7.sql"),
         include_str!("schema/v8.sql"),
+        include_str!("schema/v9.sql"),
     ];
 
     /// The files next to `path` that are backups from before a migration.
@@ -1491,6 +1528,82 @@ mod tests {
         );
         assert!(store.set_auto_approve_branch_claims(true).unwrap());
         assert!(store.auto_approve_branch_claims().unwrap());
+    }
+
+    /// Migrating a version 9 database stores each queued message as its segments, ordered as it
+    /// would have been sent then: its images first, then its text, then its files on a line of
+    /// their own, apart from one another by a space; the rest of the row stays.
+    #[test]
+    fn migrating_a_version_9_database_orders_queued_messages_images_text_then_files() {
+        use crate::protocol::{MessageSegment, QueuedMode};
+        let path = temp_db("migrate-queued-segments-v9");
+        {
+            let conn = Connection::open(&path).expect("version 9 database");
+            conn.execute_batch(PAST_SCHEMAS[8])
+                .expect("version 9 schema");
+            conn.pragma_update(None, "user_version", 9)
+                .expect("version");
+            conn.pragma_update(None, "application_id", APPLICATION_ID)
+                .expect("application id");
+            conn.execute_batch(
+                r#"INSERT INTO consoles (id, name, workdir, default_agent, created_at)
+                   VALUES ('console-1', 'Console', '/work', 'claude', 0);
+                   INSERT INTO sessions (id, agent, console_id, host_id, kind, origin, title,
+                                         status, role, started_at)
+                   VALUES ('s', 'claude', 'console-1', 'local', 'console', 'user', 't', 'idle',
+                           'coordinator', 0);
+                   INSERT INTO queued_messages
+                       (id, session_id, position, text, images, files, command, mode, failure,
+                        created_at, owned)
+                   VALUES
+                       ('a', 's', 0, 'look', '["/a.png","/b.png"]', '["x.md","my y.md"]', 0,
+                        'when_idle', NULL, 5, '["/a.png"]'),
+                       ('b', 's', 1, '', '[]', '["x.md"]', 0, 'manual', NULL, 6, '[]'),
+                       ('c', 's', 2, '/compact', '[]', '[]', 1, 'manual', NULL, 7, '[]');"#,
+            )
+            .expect("rows");
+        }
+
+        let store = Store::open(&path).expect("migrated");
+        assert_eq!(user_version(&store.lock()).unwrap(), SCHEMA_VERSION);
+        let image = |path: &str| MessageSegment::Image {
+            path: path.to_string(),
+        };
+        let text = |text: &str| MessageSegment::Text {
+            text: text.to_string(),
+        };
+        let file = |path: &str| MessageSegment::File {
+            path: path.to_string(),
+        };
+        let queue = &store.load_queued_messages().unwrap()["s"];
+        let ids: Vec<&str> = queue.iter().map(|message| message.id.as_str()).collect();
+        assert_eq!(ids, ["a", "b", "c"]);
+        assert_eq!(
+            queue[0].segments,
+            [
+                image("/a.png"),
+                image("/b.png"),
+                text("look\n"),
+                file("x.md"),
+                text(" "),
+                file("my y.md"),
+            ]
+        );
+        assert_eq!(
+            (queue[0].mode, queue[0].created_at),
+            (QueuedMode::WhenIdle, 5)
+        );
+        assert_eq!(queue[1].segments, [file("x.md")]);
+        assert_eq!(queue[2].segments, [text("/compact")]);
+        assert!(queue[2].command);
+        assert_eq!(
+            store
+                .load_queued_owned()
+                .unwrap()
+                .get("a")
+                .map(|(session, paths)| (session.as_str(), paths.as_slice())),
+            Some(("s", &["/a.png".to_string()][..]))
+        );
     }
 
     /// Migrating a version 4 database keeps the language its daemon held, which is still the one

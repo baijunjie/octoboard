@@ -12,9 +12,10 @@ import { useT } from "../i18n/react";
 import { Spinner } from "../primitives";
 import type { Session } from "../protocol";
 import { sessionChoiceTitle, sessionLocation } from "../sessions/sessionLabel";
-import { pastedPath } from "../terminal/pastedImage";
+import { pastedPath } from "../terminal/pastedPath";
 import { useDaemonStore } from "../store";
-import { mentionSessions, mentionSkills, sessionMention, type MentionToken } from "./mentions";
+import { tokenMarker, type MentionChip } from "./draftSegments";
+import { baseName, directoryMention, mentionSessions, mentionSkills, type MentionToken } from "./mentions";
 import { useMentionPaths, type MentionPaths } from "./useMentionPaths";
 import { useSessionSkills, type SessionSkills } from "./useSessionSkills";
 
@@ -25,7 +26,9 @@ export const MENTION_SESSION_LIMIT = 30;
 export interface MentionOption {
   key: string;
   kind: "file" | "directory" | "session" | "skill";
-  /** The text picking it puts in place of what was typed. */
+  /** The text picking it puts in place of what was typed: a chip's marker (`draftSegments`) for a file, a session, or a
+   * directory the picker cannot go on into; text for a skill and for a directory, whose `@` path ending in `/` keeps the
+   * mention going. */
   inserted: string;
   label: string;
   detail?: string;
@@ -64,9 +67,12 @@ export function useMentionOptions(session: Session, mention: MentionToken | unde
   }
   const options: MentionOption[] = paths.paths.map((entry) => {
     const shown = displayWirePath(entry.path);
-    // A path with whitespace goes in quoted, as a file dropped on the terminal does: an agent splits a bare one at the
-    // space.
-    return { key: `path:${entry.path}`, kind: entry.directory ? "directory" : "file", inserted: pastedPath(shown), label: shown };
+    // A directory goes in as the mention of its entries, so the picker goes on into it, where its path reads back as
+    // the one the daemon lists. Otherwise a path with whitespace goes in quoted, as a file dropped on the terminal does:
+    // an agent splits a bare one at the space.
+    const into = entry.directory && shown === entry.path ? directoryMention(shown) : undefined;
+    const chip: MentionChip = { kind: "mention", mention: entry.directory ? "directory" : "file", label: baseName(shown), content: pastedPath(shown) };
+    return { key: `path:${entry.path}`, kind: entry.directory ? "directory" : "file", inserted: into ?? tokenMarker(chip), label: shown };
   });
   const title = (other: Session) => sessionChoiceTitle(t, other);
   const offered = sessions ? mentionSessions(sessions.values(), session, query, title).slice(0, MENTION_SESSION_LIMIT) : [];
@@ -74,7 +80,8 @@ export function useMentionOptions(session: Session, mention: MentionToken | unde
     options.push({
       key: `session:${other.id}`,
       kind: "session",
-      inserted: sessionMention(title(other), other.id),
+      // The chip shows the title; the agent is sent the id alone, which Octoboard's session tools take.
+      inserted: tokenMarker({ kind: "mention", mention: "session", label: title(other), content: other.id }),
       label: title(other),
       detail: consoles && projects ? sessionLocation(t, other, consoles, projects) : undefined,
     });
@@ -110,10 +117,10 @@ function noteGlyph(state: MentionPaths["state"] | SessionSkills["state"]): React
  * The list `@` opens above the composer's text, of the files and directories of the session's project and the other
  * sessions, under a heading each; or, for the agent's skill prefix, of its skills, under one. It is a hand-built
  * listbox rather than HeroUI's `ListBox` or react-aria's `Autocomplete`, which cannot meet the picker's need: focus
- * stays in the multi-line text area, whose own Enter starts a line and whose Escape must not clear what was written,
+ * stays in the composer's editor, whose own Enter starts a line and whose Escape must not clear what was written,
  * while the arrow keys, Enter and Tab (taken by the composer while the list is open) move through the options as the
- * area's active descendant (`TextArea`'s `suggestions`). A press on a row picks it without taking focus from the
- * area; the pointer moves the highlight.
+ * editor's active descendant (`ComposerEditor`'s `suggestions`). A press on a row picks it without taking focus from
+ * the editor; the pointer moves the highlight.
  */
 export function MentionList({ id, options, source, active, onActive, onPick }: {
   id: string;
@@ -140,7 +147,7 @@ export function MentionList({ id, options, source, active, onActive, onPick }: {
       aria-selected={index === active}
       data-current={index === active || undefined}
       className="flex min-w-0 cursor-default items-center gap-2 rounded-md px-2 py-1.5 text-sm data-[current]:bg-(--default)"
-      // The text area keeps focus: a press picks the row without moving it.
+      // The editor keeps focus: a press picks the row without moving it.
       onMouseDown={(event) => event.preventDefault()}
       onPointerMove={() => {
         if (index !== active) onActive(index);
@@ -168,7 +175,7 @@ export function MentionList({ id, options, source, active, onActive, onPick }: {
   // A note stands outside the lists, which hold options only: in the files' (or, for a skill mention, the skills')
   // place, those being looked for or why none are listed; for a console session, which lists no files, that no session
   // matches.
-  // Focus stays in the text area, so the note reaches a screen reader on its own: a status mounted with the picker
+  // Focus stays in the editor, so the note reaches a screen reader on its own: a status mounted with the picker
   // (written after its first-write delay, and at once as it changes) for the files or skills being looked for or none
   // matching, an alert for a failure. The visible note is hidden from it, so nothing is said twice.
   const noteOf = (content: React.ReactNode) => <div aria-hidden className="flex items-center gap-2 px-2 py-1.5 text-xs text-app-muted">{content}</div>;

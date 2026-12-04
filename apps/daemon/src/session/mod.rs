@@ -920,8 +920,9 @@ impl LiveSession {
     /// still waits for a dialog, a key not yet complete and a key that may not be drawn yet, and
     /// every client is told what the box held ([`Self::report_sent_with_draft`]). A box that
     /// cannot be read after keys whose text is not all known keeps the message waiting, a view
-    /// such as a picker perhaps hiding it, and has the user told once it has waited as long
-    /// ([`Self::waits_on_input_due`]).
+    /// such as a picker perhaps hiding it, as does a box not recognised for a message told apart
+    /// by what the box holds before it ([`Tail::needs_box_before`]), whatever the grace; either
+    /// has the user told once it has waited as long ([`Self::waits_on_input_due`]).
     fn write_message_into_box(
         &self,
         message: &[Input],
@@ -931,6 +932,7 @@ impl LiveSession {
         finish: Finish<'_>,
     ) -> Result<(), PartialWrite> {
         let needs_empty_box = finish.is_some_and(|tail| tail.needs_empty_box);
+        let needs_box_before = finish.is_some_and(|tail| tail.needs_box_before);
         let input = self.pty.lock_input();
         if self.pty.is_frozen() {
             return Err(swap::archived_refusal());
@@ -988,15 +990,30 @@ impl LiveSession {
             }
         }
         if self.checks_composer && past_grace && !as_it_stands {
+            // Looked at before the reading past the grace, which ends a wait on the box once it
+            // reads a whole frame, and would start this one afresh at every attempt.
+            if needs_box_before && self.read_box().0.is_none() {
+                return Err(self.refuse_waiting_on_box(
+                    prompt,
+                    draft_clear::WaitCause::BoxBefore,
+                    Tail::UNREAD_BOX_BEFORE,
+                    || {
+                        drop(draft);
+                        drop(input);
+                    },
+                ));
+            }
             if let Some(refusal) = self.past_grace_refusal(&draft) {
                 if refusal.waits_on_user {
-                    let tell = self.waits_on_input_due(prompt);
-                    drop(draft);
-                    drop(input);
-                    if tell {
-                        self.tell_waits_on_input();
-                    }
-                    return Err(swap::blocked(refusal.reason));
+                    return Err(self.refuse_waiting_on_box(
+                        prompt,
+                        draft_clear::WaitCause::HiddenBox,
+                        refusal.reason,
+                        || {
+                            drop(draft);
+                            drop(input);
+                        },
+                    ));
                 }
                 if !refusal.unclearable || !self.unclearable_wait_over(prompt) {
                     return Err(swap::refused_over_box(
@@ -1030,18 +1047,24 @@ impl LiveSession {
             let (composer, whole, _) = self.read_box();
             // A box that cannot be read after a key that may have brought in text the typing
             // record cannot know may be hidden by a view such as a picker, which would take the
-            // message's keys: the message waits for the user, who is told after a while.
-            if composer.is_none() && draft.may_hold_unknown_text() {
-                let tell = self.waits_on_input_due(prompt);
-                drop(draft);
-                drop(input);
-                if tell {
-                    self.tell_waits_on_input();
-                }
-                return Err(swap::blocked(
-                    "the session's input box cannot be read after keys that may have put text in \
-                     it",
-                ));
+            // message's keys; and a message told apart by what the box holds before it
+            // (`Tail::needs_box_before`) has nothing to go by. Either waits for the box, the user
+            // told after a while.
+            let unknown_text = draft.may_hold_unknown_text();
+            if composer.is_none() && (unknown_text || needs_box_before) {
+                let (cause, reason) = if unknown_text {
+                    (
+                        draft_clear::WaitCause::HiddenBox,
+                        "the session's input box cannot be read after keys that may have put text \
+                         in it",
+                    )
+                } else {
+                    (draft_clear::WaitCause::BoxBefore, Tail::UNREAD_BOX_BEFORE)
+                };
+                return Err(self.refuse_waiting_on_box(prompt, cause, reason, || {
+                    drop(draft);
+                    drop(input);
+                }));
             }
             // A box seen empty off a whole frame holds nothing the message could go in with,
             // whatever the typing record still holds: it is written as into any empty box, and the
@@ -1070,11 +1093,21 @@ impl LiveSession {
                 held = Some((text, kind));
             }
         }
+        let Ok(box_before) = Tail::box_before(finish, || self.input_box(&self.box_screen())) else {
+            return Err(self.refuse_waiting_on_box(
+                prompt,
+                draft_clear::WaitCause::BoxBefore,
+                Tail::UNREAD_BOX_BEFORE,
+                || {
+                    drop(draft);
+                    drop(input);
+                },
+            ));
+        };
         let (now, rest) = paste_apart::split(message, self.submits_paste_apart());
         if finish.is_none_or(|tail| tail.records_prompt) {
             draft.submission(None, prompt.to_string());
         }
-        let box_before = finish.map(|_| self.input_box(&self.box_screen()));
         self.input_writes.fetch_add(1, Ordering::AcqRel);
         let written = self.pty.write_input_locked(&input, now);
         let saw = box_before.map(|box_before| Written {
@@ -1740,6 +1773,10 @@ pub(crate) struct Tail<'a> {
     /// Whether the message may be written only into a box found or made empty, never as the box
     /// stands beside other text: a slash command, which the text would turn into another.
     pub needs_empty_box: bool,
+    /// Whether the message may be written only where an input box is recognised just before its
+    /// first paste: the rest of it is told apart by what the box held then
+    /// ([`Written::box_before`]), and a box not recognised says nothing of that.
+    pub needs_box_before: bool,
     /// How many images the message attaches.
     pub images: usize,
     /// The encoded length of the whole message, every paste of it, for a failure's `written`.
@@ -1762,6 +1799,30 @@ pub(crate) struct Written {
 pub(crate) type Finish<'a> = Option<&'a Tail<'a>>;
 
 impl Tail<'_> {
+    /// Why a write whose tail needs a box recognised before its first paste is refused where none
+    /// is ([`Tail::needs_box_before`]).
+    const UNREAD_BOX_BEFORE: &'static str =
+        "the session's input box is not recognised, and the message's later pieces are told apart \
+         by what it holds";
+
+    /// What the input box shows just before the first paste of `finish`'s message, as `read` reads
+    /// it, where there is a tail; or `Err` where the tail needs a box recognised then and none is
+    /// ([`Tail::needs_box_before`]), for the write to be refused with nothing written and the
+    /// message to wait on the box ([`LiveSession::refuse_waiting_on_box`]).
+    fn box_before(
+        finish: Finish<'_>,
+        read: impl FnOnce() -> Option<String>,
+    ) -> Result<Option<Option<String>>, ()> {
+        let Some(tail) = finish else {
+            return Ok(None);
+        };
+        let shown = read();
+        if tail.needs_box_before && shown.is_none() {
+            return Err(());
+        }
+        Ok(Some(shown))
+    }
+
     /// The refusal of a message that needs an empty box when the box holds text that could not be
     /// cleared: written beside it, the text would be part of the message.
     fn refuse_beside_text() -> PartialWrite {

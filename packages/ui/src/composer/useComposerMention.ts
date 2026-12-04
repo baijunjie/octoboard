@@ -3,6 +3,7 @@ import { useId, useState, type RefObject } from "react";
 import { useLatest, useStableHandler } from "../components/hooks/useLatest";
 import { isImeKey } from "../input/imeKey";
 import type { Session, SkillMention } from "../protocol";
+import type { ComposerEditorHandle } from "./editor/ComposerEditor";
 import { useMentionOptions, type MentionOption, type MentionSource } from "./MentionPicker";
 import { applyMention, mentionAt, skillMentionAt, type MentionToken } from "./mentions";
 
@@ -24,7 +25,7 @@ export interface ComposerMention {
   /** Whether the picker shows: a mention (`@` or skill) is being typed, Escape has not closed it, and nothing is being
    * sent. */
   pickerOpen: boolean;
-  /** The id the picker's list takes, which the text area names while the picker shows. */
+  /** The id the picker's list takes, which the editor names while the picker shows. */
   listId: string;
   options: readonly MentionOption[];
   /** What stands behind the options, which sets the picker's notes: the skills' state for a skill mention, the files'
@@ -33,15 +34,14 @@ export interface ComposerMention {
   /** The option the keys or the pointer have moved to. */
   activeIndex: number;
   setActive: (index: number) => void;
-  /** Reads the mention at the caret again. Called from the field's `onChange` for an edit, in the same React event as
-   * the text's own update (called from a listener of the field's own, its state update would render before React had
-   * read the edit, and the controlled value would be put back over what was typed), and on a move of the caret alone. */
+  /** Reads the mention at the caret again: called as the editor's text or selection changes, or focus comes or goes. */
   sync: () => void;
   /** Takes a key pressed in the field while the picker shows: the arrow keys move through its options, Enter and Tab
    * pick the one moved to, Escape closes it; a key an input method is composing with is the method's. Returns whether
    * it took the key, which the caller then keeps from doing anything else. Stable, for a listener set up once. */
   onKey: (event: KeyboardEvent) => boolean;
-  /** Puts the option at `index` in place of the mention being typed. Stable. */
+  /** Puts the option at `index` in place of the mention being typed: a directory keeps the picker open on its entries,
+   * anything else closes it. Stable. */
   pick: (index: number) => void;
   /** Forgets the mention, as focus leaves the field. Stable. */
   close: () => void;
@@ -49,7 +49,7 @@ export interface ComposerMention {
 
 /**
  * The mention being typed in `session`'s composer and its picker: the `@` mention, or the agent's skill mention where it
- * names skills (`skillMention`), at the caret of the text area behind `fieldRef`, the one Escape closed (by where its `@` or
+ * names skills (`skillMention`), at the caret of the editor behind `fieldRef`, the one Escape closed (by where its `@` or
  * prefix is, until another is begun), the options offered for it and the one moved to. A picked option goes through
  * `apply`, with the text as it then reads and where the caret goes.
  */
@@ -57,7 +57,7 @@ export function useComposerMention({ session, skillMention, fieldRef, sending, a
   session: Session;
   /** How the session's agent names a skill; none for an agent with no skills to offer. */
   skillMention: SkillMention | undefined;
-  fieldRef: RefObject<HTMLTextAreaElement | null>;
+  fieldRef: RefObject<ComposerEditorHandle | null>;
   sending: boolean;
   apply: (text: string, caret: number) => void;
 }): ComposerMention {
@@ -75,17 +75,21 @@ export function useComposerMention({ session, skillMention, fieldRef, sending, a
     const option = offered[index];
     const field = fieldRef.current;
     if (!option || !token || !field) return;
-    const applied = applyMention(field.value, token, option.inserted);
+    const applied = applyMention(field.value(), token, option.inserted);
     apply(applied.text, applied.caret);
-    setMention(undefined);
+    // A directory picked goes on as the mention of its entries; anything else ends the mention.
+    const next = option.inserted.endsWith("/") ? mentionAt(applied.text, applied.caret) : undefined;
+    setMention(next);
+    setActiveOption(0);
   });
 
   const sync = () => {
     const field = fieldRef.current;
     if (!field) return;
-    const caret = field.selectionStart;
-    const typing = document.activeElement === field && caret === field.selectionEnd;
-    const next = typing ? ((skillMention && skillMentionAt(field.value, caret, skillMention)) || mentionAt(field.value, caret)) : undefined;
+    const { from: caret, to } = field.selection();
+    const text = field.value();
+    const typing = field.hasFocus() && caret === to;
+    const next = typing ? ((skillMention && skillMentionAt(text, caret, skillMention)) || mentionAt(text, caret)) : undefined;
     const current = latest.current.mention;
     if (queryOf(next) !== queryOf(current)) setActiveOption(0);
     if (!sameMention(next, current)) setMention(next);

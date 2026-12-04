@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { undo } from "@codemirror/commands";
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -6,18 +7,23 @@ import { queuedMessage, sessionOf, snapshotState } from "../fixtures/builders";
 import { errorAlerts } from "../components/alerts/errorAlerts";
 import { t } from "../i18n/language";
 import { acknowledgeAllAlerts } from "../test/alertQueue";
-import { afterQueuedWork } from "../test/clock";
+import { AFTER_FOCUS_MOVE_DELAY_MS } from "../components/announce/StatusAnnouncer";
+import { isolate } from "../i18n/isolate";
+import { afterQueuedWork, fakeTimers } from "../test/clock";
 import { MAX_PASTED_IMAGE_BYTES } from "../terminal/pastedImage";
 import type { FileDragEvent, PlatformAdapter } from "../platform";
 import type { ClientRequestBody } from "../protocol";
 import type { Daemon } from "../store";
-import { click, pickerNamed } from "../test/dom";
+import { click } from "../test/dom";
 import { MAC_HOST } from "../test/hosts";
 import { mountHost } from "../test/mountHost";
+import { editApart, editorField, editorOf, editorValue, setEditorSelection, typeInEditor } from "../test/composerEditor";
 import { encodeBase64, fileRangeReply, sampleBytes } from "../test/fileRange";
 import { testDaemon } from "../test/testDaemon";
 import { MAX_MESSAGE_IMAGES } from "./composerActions";
 import { composerDraft, setComposerDraft } from "./composerDrafts";
+import { tokenMarker } from "./draftSegments";
+import { sessionChoiceTitle } from "../sessions/sessionLabel";
 import { sessionComposerEnabled } from "./composerSetting";
 import { SessionComposer } from "./SessionComposer";
 import { daemonError } from "../test/daemonError";
@@ -34,11 +40,10 @@ async function attached(store: Daemon["store"], count: number): Promise<void> {
   });
 }
 
-function attachmentDescription(tag: Element): string {
-  return (tag.getAttribute("aria-describedby") ?? "").split(/\s+/).map((id) => document.getElementById(id)?.textContent).join(" ");
-}
+/** The attachment chips in the editor under `container`, in the order they stand in its text. */
+const chips = (container: HTMLElement) => [...container.querySelectorAll<HTMLElement>("[data-attachment-chip]")];
 
-function setUp({ platform, takesImages = true, refuseSave = false, onViewFile, localFiles = {}, readGate, refuseImages = false, queue = [] }: { queue?: ReturnType<typeof queuedMessage>[]; refuseImages?: boolean; readGate?: Promise<void>; localFiles?: Record<string, Uint8Array>; platform?: PlatformAdapter; takesImages?: boolean; refuseSave?: boolean; onViewFile?: (file: ViewedFile, returnFocus?: () => boolean) => void } = {}) {
+function setUp({ platform, takesImages = true, refuseSend = false, refuseSave = false, saveGate, onViewFile, localFiles = {}, readGate, refuseImages = false, queue = [] }: { refuseSend?: boolean; saveGate?: Promise<void>; queue?: ReturnType<typeof queuedMessage>[]; refuseImages?: boolean; readGate?: Promise<void>; localFiles?: Record<string, Uint8Array>; platform?: PlatformAdapter; takesImages?: boolean; refuseSave?: boolean; onViewFile?: (file: ViewedFile, returnFocus?: () => boolean) => void } = {}) {
   const sent: ClientRequestBody[] = [];
   const session = sessionOf("s", "c", "p", "Work", "idle");
   const state = snapshotState({ sessions: [session], messageQueues: { s: queue } });
@@ -59,19 +64,22 @@ function setUp({ platform, takesImages = true, refuseSave = false, onViewFile, l
           return { type: "pasted_image_saved", id: null, path: "/home/u/.octoboard/run/s/pasted/paste-1.png" };
         case "create_attachment_upload": return { type: "attachment_upload_created", id: null, upload: "up-1" };
         case "save_attachment":
+          await saveGate;
           if (refuseSave) throw daemonError("limit_exceeded", { limit: "attachment_upload_bytes", max: "104857600" });
           return { type: "attachment_saved", id: null, path: "/home/u/.octoboard/run/s/attachments/notes.txt" };
-        case "create_queued_message": return { type: "queued_message_created", id: null, message: "new" };
+        case "create_queued_message":
+          if (refuseSend) throw daemonError("limit_exceeded", { limit: "queued_messages", max: "1" });
+          return { type: "queued_message_created", id: null, message: "new" };
         default: return { type: "ack", id: null };
       }
     },
   });
   const container = mountHost(<SessionComposer session={session} onViewFile={onViewFile} />, { daemon, platform: platform ?? { kind: "browser", host: MAC_HOST } });
-  const field = () => container.querySelector<HTMLTextAreaElement>("textarea")!;
+  const field = () => editorField(container);
   return { sent, daemon, container, field };
 }
 
-function paste(field: HTMLTextAreaElement, files: File[], text = "") {
+function paste(field: HTMLElement, files: File[], text = "") {
   const event = new Event("paste", { bubbles: true, cancelable: true }) as ClipboardEvent;
   Object.defineProperty(event, "clipboardData", { value: { files, getData: (type: string) => (type === "text/plain" ? text : "") } });
   act(() => {
@@ -96,16 +104,47 @@ describe("SessionComposer attachments", () => {
       { name: "shot.png", image: true, path: "/home/u/.octoboard/run/s/pasted/paste-1.png" },
       { name: "notes.txt", image: false, path: "/home/u/.octoboard/run/s/attachments/notes.txt" },
     ]);
+    expect(chips(container).map((chip) => [chip.getAttribute("data-attachment-chip"), chip.textContent])).toEqual([["image", "shot.png"], ["file", "notes.txt"]]);
     const send = [...container.querySelectorAll("button")].find((b) => b.textContent === "Send")!;
     await click(send);
     expect(sent[sent.length - 1]).toEqual({
       type: "create_queued_message",
       session: "s",
-      text: "",
-      images: ["/home/u/.octoboard/run/s/pasted/paste-1.png"],
-      files: ["/home/u/.octoboard/run/s/attachments/notes.txt"],
+      segments: [{ kind: "image", path: "/home/u/.octoboard/run/s/pasted/paste-1.png" }, { kind: "file", path: "/home/u/.octoboard/run/s/attachments/notes.txt" }],
       mode: "now",
     });
+  });
+
+  it("lists the attachment in the editor's text only, as its chip, not in the toolbar", async () => {
+    const { daemon, container, field } = setUp();
+    paste(field(), [new File(["hello"], "notes.txt", { type: "text/plain" })]);
+    await attached(daemon.store, 1);
+    expect(chips(container)).toHaveLength(1);
+    expect(chips(container)[0]!.closest(".cm-content")).toBe(field());
+    expect(container.querySelector("[data-attachments]")).toBeNull();
+    expect(container.querySelector('[role="grid"], [role="row"]')).toBeNull();
+  });
+
+  it("places a pasted file's chip at the caret, and sends it there among the text", async () => {
+    const { sent, daemon, field, container } = setUp();
+    typeInEditor(field(), "see  now");
+    setEditorSelection(field(), 4);
+    paste(field(), [new File(["hello"], "notes.txt", { type: "text/plain" })]);
+    await attached(daemon.store, 1);
+    const [attachment] = composerDraft(daemon.store, "s").attachments;
+    expect(editorValue(field())).toBe(`see ${tokenMarker({ kind: "attachment", id: attachment!.id })} now`);
+    await click([...container.querySelectorAll("button")].find((b) => b.textContent === "Send"));
+    expect(sent[sent.length - 1]).toMatchObject({ segments: [{ kind: "text", text: "see " }, { kind: "file", path: "/home/u/.octoboard/run/s/attachments/notes.txt" }, { kind: "text", text: " now" }] });
+  });
+
+  it("leaves an attachment whose chip was deleted out of the message", async () => {
+    const { sent, daemon, field, container } = setUp();
+    paste(field(), [new File(["hello"], "notes.txt", { type: "text/plain" })]);
+    await attached(daemon.store, 1);
+    typeInEditor(field(), "just text");
+    expect(chips(container)).toEqual([]);
+    await click([...container.querySelectorAll("button")].find((b) => b.textContent === "Send"));
+    expect(sent[sent.length - 1]).toMatchObject({ segments: [{ kind: "text", text: "just text" }] });
   });
 
   it("attaches an image as a file where the agent takes no images", async () => {
@@ -120,7 +159,9 @@ describe("SessionComposer attachments", () => {
     const readImage = vi.fn(async () => new Blob([new Uint8Array([137, 80, 78, 71])], { type: "image/png" }));
     const platform: PlatformAdapter = { kind: "tauri", host: MAC_HOST, clipboard: { writeText: async () => {}, readImage } };
     const { sent, daemon, field } = setUp({ platform });
-    expect(paste(field(), [], "some text").defaultPrevented).toBe(false);
+    paste(field(), [], "some text");
+    expect(editorValue(field())).toBe("some text");
+    expect(composerDraft(daemon.store, "s").attachments).toEqual([]);
     expect(readImage).not.toHaveBeenCalled();
     expect(paste(field(), []).defaultPrevented).toBe(true);
     await attached(daemon.store, 1);
@@ -169,7 +210,7 @@ describe("SessionComposer attachments", () => {
     const [tag] = composerDraft(daemon.store, "s").attachments;
     expect(tag).toMatchObject({ name: "shot.png", image: true });
     expect(tag!.path).toBeUndefined();
-    expect(container.querySelector("[data-attachment]")?.querySelector('[role="progressbar"], [aria-label*="shot.png"]')).not.toBeNull();
+    expect(chips(container)[0]?.querySelector('[role="progressbar"], [aria-label*="shot.png"]')).not.toBeNull();
     release();
     await attached(daemon.store, 1);
     expect(composerDraft(daemon.store, "s").attachments[0]).toMatchObject({ id: tag!.id, image: true, path: "/home/u/.octoboard/run/s/pasted/paste-1.png" });
@@ -196,17 +237,19 @@ describe("SessionComposer attachments", () => {
     const withClipboard = (readImage: (() => Promise<Blob | undefined>) | undefined, options: { queue?: ReturnType<typeof queuedMessage>[]; takesImages?: boolean; kind?: "tauri" | "browser" } = {}) =>
       setUp({ ...options, platform: { kind: options.kind ?? "tauri", host: MAC_HOST, clipboard: { writeText: async () => {}, readImage } } });
 
-    it("describes a pasted clipboard image as an image where the agent takes images", async () => {
+    it("shows a pasted clipboard image as an image where the agent takes images", async () => {
       const { daemon, field, container } = withClipboard(async () => png());
       paste(field(), []);
       await attached(daemon.store, 1);
-      expect(attachmentDescription(container.querySelector("[data-attachment]")!)).toContain(t("composer.image"));
+      expect(chips(container)[0]?.getAttribute("data-attachment-chip")).toBe("image");
     });
 
     it("is left to the field, nothing read, where the agent takes no images or the window is a browser's", () => {
       const readImage = vi.fn(async () => png());
-      expect(paste(withClipboard(readImage, { takesImages: false }).field(), []).defaultPrevented).toBe(false);
-      expect(paste(withClipboard(readImage, { kind: "browser" }).field(), []).defaultPrevented).toBe(false);
+      for (const composer of [withClipboard(readImage, { takesImages: false }), withClipboard(readImage, { kind: "browser" })]) {
+        paste(composer.field(), []);
+        expect(composerDraft(composer.daemon.store, "s").attachments).toEqual([]);
+      }
       expect(readImage).not.toHaveBeenCalled();
     });
 
@@ -234,9 +277,11 @@ describe("SessionComposer attachments", () => {
 
     it("is left to the browser where the platform cannot read the clipboard's image", () => {
       const noRead = withClipboard(undefined);
-      expect(paste(noRead.field(), []).defaultPrevented).toBe(false);
+      paste(noRead.field(), []);
+      expect(composerDraft(noRead.daemon.store, "s").attachments).toEqual([]);
       const noClipboard = setUp({ platform: { kind: "browser", host: MAC_HOST } });
-      expect(paste(noClipboard.field(), []).defaultPrevented).toBe(false);
+      paste(noClipboard.field(), []);
+      expect(composerDraft(noClipboard.daemon.store, "s").attachments).toEqual([]);
     });
 
     it("takes the tag back and raises the clipboard paste alert where reading the clipboard image fails", async () => {
@@ -269,7 +314,7 @@ describe("SessionComposer attachments", () => {
       paste(field(), []);
       const [pending] = composerDraft(daemon.store, "s").attachments;
       // As an edit begins, the composer's attachments go to the message set aside.
-      act(() => setComposerDraft(daemon.store, "s", { text: "", attachments: [], editing: { message: "m", images: [], files: [], set: { text: "", attachments: [pending!] } } }));
+      act(() => setComposerDraft(daemon.store, "s", { text: "", attachments: [], editing: { message: "m", set: { text: "", attachments: [pending!] } } }));
       release();
       await act(async () => {
         await vi.waitFor(() => expect(composerDraft(daemon.store, "s").editing?.set.attachments[0]?.path).toBeDefined());
@@ -280,7 +325,7 @@ describe("SessionComposer attachments", () => {
     it("counts the clipboard image among the message's images, so an eleventh one keeps the message from being sent", async () => {
       const { sent, daemon, field, container } = withClipboard(async () => png());
       const held = Array.from({ length: MAX_MESSAGE_IMAGES }, (_, index) => ({ id: `i${index}`, name: `shot-${index}.png`, image: true, path: `/home/u/shot-${index}.png` }));
-      act(() => setComposerDraft(daemon.store, "s", { text: "", attachments: held }));
+      act(() => setComposerDraft(daemon.store, "s", { text: held.map(({ id }) => tokenMarker({ kind: "attachment", id })).join(""), attachments: held }));
       paste(field(), []);
       await attached(daemon.store, MAX_MESSAGE_IMAGES + 1);
       expect(composerDraft(daemon.store, "s").attachments.filter((attachment) => attachment.image)).toHaveLength(MAX_MESSAGE_IMAGES + 1);
@@ -355,13 +400,13 @@ describe("SessionComposer attachments", () => {
       expect(composerDraft(daemon.store, "s").attachments).toEqual([]);
     });
 
-    it("is skipped, and nothing is sent, where its tag was removed while the file was being read", async () => {
+    it("is skipped, and nothing is sent, where the draft let it go while the file was being read", async () => {
       let release!: () => void;
       const gate = new Promise<void>((resolve) => (release = resolve));
       const path = "/Users/u/Desktop/shot.png";
-      const { sent, daemon, container } = await dropLocal([path], { [path]: PNG }, true, gate);
+      const { sent, daemon } = await dropLocal([path], { [path]: PNG }, true, gate);
       expect(composerDraft(daemon.store, "s").attachments).toHaveLength(1);
-      await click(container.querySelector("[data-attachment] button"));
+      act(() => setComposerDraft(daemon.store, "s", { text: "", attachments: [] }));
       expect(composerDraft(daemon.store, "s").attachments).toEqual([]);
       release();
       await act(async () => {
@@ -380,185 +425,214 @@ describe("SessionComposer attachments", () => {
       expect(composerDraft(daemon.store, "s").attachments.map(({ name, image }) => [name, image])).toEqual([["one.png", true], ["two.pdf", false], ["three.jpg", true], ["four.txt", false]]);
     });
 
-    it("describes a dropped image as an image while showing the wait indicator named for the file", async () => {
+    it("shows a dropped image as an image with the wait indicator named for the file until it is read", async () => {
       let release!: () => void;
       const gate = new Promise<void>((resolve) => (release = resolve));
       const path = "/Users/u/Desktop/shot.png";
       const { daemon, container } = await dropLocal([path], { [path]: PNG }, true, gate);
-      const tag = container.querySelector("[data-attachment]")!;
-      expect(tag.querySelector(`[aria-label="${t("composer.attaching", { name: "shot.png" })}"]`)).not.toBeNull();
-      expect(attachmentDescription(tag)).toContain(t("composer.image"));
+      const chip = () => chips(container)[0]!;
+      expect(chip().querySelector(`[aria-label="${t("composer.attaching", { name: isolate("shot.png") })}"]`)).not.toBeNull();
+      expect(chip().getAttribute("data-attachment-chip")).toBe("image");
       release();
       await attached(daemon.store, 1);
-      expect(container.querySelector("[data-attachment]")!.querySelector(`[aria-label="${t("composer.attaching", { name: "shot.png" })}"]`)).toBeNull();
+      expect(chip().querySelector(`[aria-label="${t("composer.attaching", { name: isolate("shot.png") })}"]`)).toBeNull();
     });
   });
 
-  describe("an attachment's remove button", () => {
-    function attachedFile() {
-      const base = setUp();
-      act(() => setComposerDraft(base.daemon.store, "s", { text: "", attachments: [{ id: "a1", name: "report.pdf", image: false, path: "/Users/u/report.pdf" }] }));
-      return { ...base, remove: () => base.container.querySelector<HTMLButtonElement>("[data-attachment] button")! };
-    }
-
-    it("is round and takes a fill on hover and while pressed", () => {
-      const { remove } = attachedFile();
-      expect(remove().className).toContain("rounded-full");
-      expect(remove().className).toContain("hover:bg-");
-      expect(remove().className).toContain("active:bg-");
-    });
-
-    it("has the bare Remove for its name and its tooltip, and nothing it is described by", async () => {
-      const { remove } = attachedFile();
-      act(() => {
-        document.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true }));
-      });
-      await act(async () => {});
-      act(() => remove().focus());
-      await act(async () => {});
-      expect(document.querySelector('[role="tooltip"]')?.textContent).toBe("Remove");
-      expect(remove().getAttribute("aria-label")).toBe("Remove");
-      expect(remove().getAttribute("aria-describedby")).toBeFalsy();
-      act(() => remove().blur());
-      expect(document.querySelector('[role="tooltip"]')).toBeNull();
-    });
-  });
-
-  it("removes an attachment", async () => {
-    const { daemon, container, field } = setUp();
-    paste(field(), [new File(["hello"], "notes.txt", { type: "text/plain" })]);
-    await attached(daemon.store, 1);
-    await click(container.querySelector("[data-attachment] button"));
-    expect(composerDraft(daemon.store, "s").attachments).toEqual([]);
-  });
-
-  it("removes the focused attachment with Delete, keeping focus in the group, and hands focus to the text area when the last goes", async () => {
-    const { daemon, container, field } = setUp();
-    paste(field(), [new File(["a"], "a.txt", { type: "text/plain" }), new File(["b"], "b.txt", { type: "text/plain" })]);
-    await attached(daemon.store, 2);
-    const tag = (name: string) => [...container.querySelectorAll<HTMLElement>("[data-attachment]")].find((element) => element.textContent?.includes(name))!;
-    const press = (element: HTMLElement, key: string) => act(() => {
-      element.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
-      element.dispatchEvent(new KeyboardEvent("keyup", { key, bubbles: true, cancelable: true }));
-    });
-    act(() => tag("a.txt").focus());
-    press(tag("a.txt"), "Delete");
-    expect(composerDraft(daemon.store, "s").attachments.map(({ name }) => name)).toEqual(["b.txt"]);
-    expect(document.activeElement?.closest("[data-attachment]")?.textContent).toContain("b.txt");
-    press(tag("b.txt"), "Delete");
-    expect(composerDraft(daemon.store, "s").attachments).toEqual([]);
-    expect(document.activeElement).toBe(field());
-  });
-
-  describe("in the bottom toolbar", () => {
-    const three = [1, 2, 3].map((n) => ({ id: `a${n}`, name: `file${n}.txt`, image: false, path: `/Users/u/file${n}.txt` }));
-    const tags = (container: HTMLElement) => [...container.querySelectorAll<HTMLElement>("[data-attachment]")];
-    const attachButton = (container: HTMLElement) => container.querySelector<HTMLButtonElement>(`button[aria-label="${t("composer.attach")}"]`)!;
-    const key = (element: HTMLElement, name: string) => act(() => {
-      element.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true }));
-      element.dispatchEvent(new KeyboardEvent("keyup", { key: name, bubbles: true, cancelable: true }));
-    });
-
-    it("sits in the one row of Attach, after it and before the mode and send buttons, which keep their size", () => {
-      const { daemon, container } = setUp();
-      act(() => setComposerDraft(daemon.store, "s", { text: "x", attachments: three }));
-      const row = attachButton(container).parentElement!;
-      const mode = pickerNamed(t("composer.mode.label"));
-      const send = [...container.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === "Send")!;
-      for (const tag of tags(container)) expect(row.contains(tag)).toBe(true);
-      expect(row.contains(mode)).toBe(true);
-      expect(row.contains(send)).toBe(true);
-      const follows = (a: Node, b: Node) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
-      expect(follows(attachButton(container), tags(container)[0]!)).toBe(true);
-      expect(follows(tags(container).at(-1)!, mode)).toBe(true);
-      // The trailing group holds the mode and send buttons and never shrinks.
-      const group = send.parentElement!;
-      expect(group.contains(mode)).toBe(true);
-      expect(group.className.split(" ")).toContain("shrink-0");
-    });
-
-    it("limits a tag's width so a long name is cut, and names the whole file where it is cut", () => {
-      const { daemon, container } = setUp();
-      const name = "a-very-long-attachment-file-name-that-will-not-fit.txt";
-      act(() => setComposerDraft(daemon.store, "s", { text: "", attachments: [{ id: "a1", name, image: false, path: `/Users/u/${name}` }] }));
-      expect(tags(container)[0]!.className.split(" ")).toContain("max-w-48");
-      expect(tags(container)[0]!.textContent).toContain(name);
-    });
-
-    it("keeps one tab stop for the files, which the arrow keys move along", () => {
-      const { daemon, container } = setUp();
-      act(() => setComposerDraft(daemon.store, "s", { text: "", attachments: three }));
-      const stops = () => tags(container).filter((tag) => (tag.closest<HTMLElement>('[role="row"]') ?? tag).tabIndex === 0);
-      act(() => tags(container)[0]!.focus());
-      key(tags(container)[0]!, "ArrowRight");
-      expect(document.activeElement?.closest("[data-attachment]")?.getAttribute("data-attachment")).toBe("a2");
-      key(document.activeElement as HTMLElement, "ArrowRight");
-      expect(document.activeElement?.closest("[data-attachment]")?.getAttribute("data-attachment")).toBe("a3");
-      key(document.activeElement as HTMLElement, "ArrowLeft");
-      expect(document.activeElement?.closest("[data-attachment]")?.getAttribute("data-attachment")).toBe("a2");
-      expect(stops()).toHaveLength(1);
-    });
-
-    it("opens the focused file in the viewer with Enter", () => {
-      const viewed: unknown[] = [];
-      const { daemon, container } = setUp({ onViewFile: (file) => viewed.push(file) });
-      act(() => setComposerDraft(daemon.store, "s", { text: "", attachments: three }));
-      act(() => tags(container)[1]!.focus());
-      key(tags(container)[1]!, "Enter");
-      expect(viewed).toHaveLength(1);
-      expect(JSON.stringify(viewed[0])).toContain("file2.txt");
-    });
-
-    it("removes the focused file with Backspace as well as Delete", () => {
-      const { daemon, container } = setUp();
-      act(() => setComposerDraft(daemon.store, "s", { text: "", attachments: three }));
-      act(() => tags(container)[1]!.focus());
-      key(tags(container)[1]!, "Backspace");
-      expect(composerDraft(daemon.store, "s").attachments.map(({ id }) => id)).toEqual(["a1", "a3"]);
-    });
-  });
-
-  it("describes a tag that has its path from its first render, and keeps that once the keyboard is in use", () => {
-    const { daemon, container } = setUp({ onViewFile: () => {} });
-    // As a file dropped in the desktop window, or a message being edited, brings it: the path is there at once.
-    act(() => setComposerDraft(daemon.store, "s", { text: "", attachments: [{ id: "a1", name: "report.pdf", image: false, path: "/Users/u/report.pdf" }] }));
-    const row = () => container.querySelector<HTMLElement>('[data-attachment="a1"]')!.closest<HTMLElement>('[role="row"]') ?? container.querySelector<HTMLElement>('[data-attachment="a1"]')!;
-    const description = () => attachmentDescription(row());
-    expect(description()).toContain("Opens in the file viewer");
-    // A key press puts React Aria in keyboard modality, where it writes the tag's own description (how to remove it).
-    act(() => {
-      document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true }));
-      document.body.dispatchEvent(new KeyboardEvent("keyup", { key: "Tab", bubbles: true }));
-    });
-    act(() => row().focus());
-    expect(description()).toContain("Press Delete to remove tag");
-    expect(description()).toContain("Opens in the file viewer");
-  });
-
-  it("says that an attachment opens in the file viewer, and gives one still being sent no action, pointer or hover tint", async () => {
-    const { daemon, container, field } = setUp({ onViewFile: () => {} });
-    paste(field(), [new File(["hello"], "notes.txt", { type: "text/plain" })]);
-    const tag = () => container.querySelector<HTMLElement>("[data-attachment]")!;
-    const description = () => attachmentDescription(tag());
-    // While it is being sent.
-    expect(description()).not.toContain("Opens in the file viewer");
-    expect(tag().className).toContain("cursor-default");
-    await attached(daemon.store, 1);
-    expect(description()).toContain("Opens in the file viewer");
-    expect(tag().className).not.toContain("cursor-default");
-  });
-
-  it("opens an attachment in the file viewer by its path, from the daemon's host, and gives focus back to it", async () => {
+  it("opens an attachment's chip in the file viewer by its path, from the daemon's host, once the daemon holds it, giving focus back to the editor", async () => {
     const viewed: Array<{ file: unknown; returnFocus?: () => boolean }> = [];
     const { daemon, container, field } = setUp({ onViewFile: (file, returnFocus) => viewed.push({ file, returnFocus }) });
     paste(field(), [new File(["hello"], "notes.txt", { type: "text/plain" })]);
+    // While it is being sent it opens nothing.
+    expect(chips(container)[0]!.className).not.toContain("cursor-pointer");
+    await click(chips(container)[0]);
+    expect(viewed).toEqual([]);
     await attached(daemon.store, 1);
-    const tag = container.querySelector<HTMLElement>("[data-attachment]")!;
-    await click(tag);
+    expect(chips(container)[0]!.className).toContain("cursor-pointer");
+    await click(chips(container)[0]);
     expect(viewed.map(({ file }) => file)).toEqual([{ link: "/home/u/.octoboard/run/s/attachments/notes.txt", project: "p" }]);
-    act(() => field().focus());
     expect(viewed[0]!.returnFocus!()).toBe(true);
-    expect(document.activeElement).toBe(container.querySelector("[data-attachment]"));
+    expect(document.activeElement).toBe(field());
+  });
+
+  describe("the chip the caret sits next to", () => {
+    /** ⌘⇧O, the key that opens it (`OPEN_ATTACHMENT_BINDING`), pressed in the editor of a Mac host. */
+    const pressOpen = (field: HTMLElement) => {
+      const event = new KeyboardEvent("keydown", { key: "O", code: "KeyO", metaKey: true, shiftKey: true, bubbles: true, cancelable: true });
+      act(() => {
+        field.dispatchEvent(event);
+      });
+      return event;
+    };
+    /** What the composer's live regions say now. */
+    const said = () => [...document.querySelectorAll("[aria-live], [role=status]")].map((region) => region.textContent).join(" ");
+
+    it("opens in the file viewer with the shortcut, as a press on it does, once the daemon holds its file", async () => {
+      const viewed: unknown[] = [];
+      const { daemon, field } = setUp({ onViewFile: (file) => viewed.push(file) });
+      act(() => field().focus());
+      paste(field(), [new File(["hello"], "notes.txt", { type: "text/plain" })]);
+      // While it is being sent it opens nothing, and the key goes no further.
+      expect(pressOpen(field()).defaultPrevented).toBe(true);
+      expect(viewed).toEqual([]);
+      await attached(daemon.store, 1);
+      pressOpen(field());
+      expect(viewed).toEqual([{ link: "/home/u/.octoboard/run/s/attachments/notes.txt", project: "p" }]);
+    });
+
+    it("opens nothing where the caret is not next to a chip", async () => {
+      const viewed: unknown[] = [];
+      const { daemon, field } = setUp({ onViewFile: (file) => viewed.push(file) });
+      act(() => field().focus());
+      paste(field(), [new File(["hello"], "notes.txt", { type: "text/plain" })]);
+      await attached(daemon.store, 1);
+      typeInEditor(field(), `${editorValue(field())} more`);
+      pressOpen(field());
+      expect(viewed).toEqual([]);
+    });
+
+    /** Lets the composer say a chip the caret reached as focus came to the editor, once that focus move has been said. */
+    const settleStatus = () => act(async () => void (await vi.advanceTimersByTimeAsync(AFTER_FOCUS_MOVE_DELAY_MS)));
+
+    it("is said by its name and the key that opens it as the caret reaches it, after focus coming to the editor, and nothing once it leaves", async () => {
+      fakeTimers();
+      const { daemon, field } = setUp({ onViewFile: () => {} });
+      act(() => field().focus());
+      typeInEditor(field(), "see ");
+      paste(field(), [new File(["hello"], "notes.txt", { type: "text/plain" })]);
+      await attached(daemon.store, 1);
+      const saying = t("composer.attachmentAtCaret", { name: isolate("notes.txt"), shortcut: "Shift+Command+O" });
+      setEditorSelection(field(), 4);
+      setEditorSelection(field(), editorValue(field()).length);
+      // Focus has just come to the editor, which a screen reader says first.
+      expect(said()).not.toContain(saying);
+      await settleStatus();
+      expect(said()).toContain(saying);
+      setEditorSelection(field(), 1);
+      expect(said()).not.toContain("notes.txt");
+      // Long after focus came, the caret reaching it is said at once.
+      setEditorSelection(field(), editorValue(field()).length);
+      expect(said()).toContain(saying);
+    });
+
+    it("is said as being attached while its file is still being sent", async () => {
+      fakeTimers();
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => (release = resolve));
+      const { daemon, field } = setUp({ onViewFile: () => {}, saveGate: gate });
+      act(() => field().focus());
+      paste(field(), [new File(["hello"], "notes.txt", { type: "text/plain" })]);
+      setEditorSelection(field(), editorValue(field()).length);
+      await settleStatus();
+      expect(said()).toContain(t("composer.attaching", { name: isolate("notes.txt") }));
+      release();
+      await attached(daemon.store, 1);
+    });
+
+    it("is said by its name alone where nothing can view it", async () => {
+      fakeTimers();
+      const { daemon, field } = setUp();
+      act(() => field().focus());
+      paste(field(), [new File(["hello"], "plain.txt", { type: "text/plain" })]);
+      await attached(daemon.store, 1);
+      setEditorSelection(field(), editorValue(field()).length);
+      await settleStatus();
+      expect(said()).toContain("plain.txt");
+      expect(said()).not.toContain("Shift+Command+O");
+    });
+
+    it("opens the one before the caret first, and the one after it where none is before", async () => {
+      const viewed: unknown[] = [];
+      const { daemon, field } = setUp({ onViewFile: (file) => viewed.push(file) });
+      act(() => field().focus());
+      paste(field(), [new File(["hello"], "notes.txt", { type: "text/plain" })]);
+      await attached(daemon.store, 1);
+      const marker = editorValue(field());
+      typeInEditor(field(), `${marker}${marker}`);
+      const at = marker.length;
+      setEditorSelection(field(), at);
+      pressOpen(field());
+      expect(viewed).toHaveLength(1);
+      setEditorSelection(field(), 0);
+      pressOpen(field());
+      expect(viewed).toHaveLength(2);
+    });
+
+    it("opens nothing with text selected, though the key is still taken", async () => {
+      const viewed: unknown[] = [];
+      const { daemon, field } = setUp({ onViewFile: (file) => viewed.push(file) });
+      act(() => field().focus());
+      paste(field(), [new File(["hello"], "notes.txt", { type: "text/plain" })]);
+      await attached(daemon.store, 1);
+      const length = editorValue(field()).length;
+      setEditorSelection(field(), 0, length);
+      expect(pressOpen(field()).defaultPrevented).toBe(true);
+      expect(viewed).toEqual([]);
+    });
+
+    it("says a mention's chip by its name alone as the caret reaches it, after focus coming to the editor, and opens nothing with the key", async () => {
+      fakeTimers();
+      const viewed: unknown[] = [];
+      const { field } = setUp({ onViewFile: (file) => viewed.push(file) });
+      act(() => field().focus());
+      const mention = tokenMarker({ kind: "mention", mention: "file", label: "app.ts", content: "src/app.ts" });
+      typeInEditor(field(), `see ${mention}`);
+      setEditorSelection(field(), editorValue(field()).length);
+      // Focus has just come to the editor, which a screen reader says first.
+      expect(said()).not.toContain("app.ts");
+      await settleStatus();
+      expect(said()).toContain("app.ts");
+      expect(said()).not.toContain("Shift+Command+O");
+      pressOpen(field());
+      expect(viewed).toEqual([]);
+      setEditorSelection(field(), 1);
+      expect(said()).not.toContain("app.ts");
+      // Long after focus came, the caret reaching it is said at once, from either side.
+      setEditorSelection(field(), 4);
+      expect(said()).toContain("app.ts");
+    });
+
+    it("says a directory's chip by its name", async () => {
+      fakeTimers();
+      const { field } = setUp();
+      act(() => field().focus());
+      typeInEditor(field(), tokenMarker({ kind: "mention", mention: "directory", label: "components", content: "src/components" }));
+      setEditorSelection(field(), editorValue(field()).length);
+      await settleStatus();
+      expect(said()).toContain("components");
+    });
+
+    it("says a session's chip by the session's title while the session is known, else by the name it was given", async () => {
+      fakeTimers();
+      const { daemon, field } = setUp();
+      act(() => field().focus());
+      const known = tokenMarker({ kind: "mention", mention: "session", label: "Old name", content: "s" });
+      const gone = tokenMarker({ kind: "mention", mention: "session", label: "Gone session", content: "gone" });
+      typeInEditor(field(), `${known} and ${gone}`);
+      setEditorSelection(field(), known.length);
+      await settleStatus();
+      const title = sessionChoiceTitle(t, daemon.store.getState().sessions.get("s")!);
+      expect(said()).toContain(title);
+      expect(said()).not.toContain("Old name");
+      setEditorSelection(field(), editorValue(field()).length);
+      expect(said()).toContain("Gone session");
+    });
+
+    it("says a session's chip once as the caret reaches it, not again as the session is renamed while the caret rests there", async () => {
+      fakeTimers();
+      const { daemon, field } = setUp();
+      act(() => field().focus());
+      const known = tokenMarker({ kind: "mention", mention: "session", label: "Old name", content: "s" });
+      typeInEditor(field(), known);
+      setEditorSelection(field(), known.length);
+      await settleStatus();
+      const before = said();
+      expect(before).toContain(sessionChoiceTitle(t, daemon.store.getState().sessions.get("s")!));
+      act(() => daemon.store.setState((state) => ({ sessions: new Map([["s", { ...state.sessions.get("s")!, title: "Renamed" }]]) })));
+      await settleStatus();
+      expect(said()).toBe(before);
+      expect(said()).not.toContain("Renamed");
+    });
   });
 
   /** A drop of `files` as the page reports it. */
@@ -629,6 +703,49 @@ describe("SessionComposer attachments", () => {
     expect(composerDraft(daemon.store, "s").attachments).toEqual([]);
   });
 
+  describe("the undo history", () => {
+
+    it("keeps the user's earlier edits undoable when a refused file's chip leaves the text", async () => {
+      const { field } = setUp({ refuseSave: true });
+      act(() => field().focus());
+      editApart(field(), 0, "hello world");
+      editApart(field(), 5, "", 11);
+      setEditorSelection(field(), 5);
+      paste(field(), [new File(["hello"], "notes.txt", { type: "text/plain" })]);
+      await act(async () => {
+        await vi.waitFor(() => expect(errorAlerts.getSnapshot()).toHaveLength(1));
+      });
+      expect(editorValue(field())).toBe("hello");
+      act(() => void undo(editorOf(field())));
+      expect(editorValue(field())).toBe("hello world");
+    });
+
+    it("keeps the text and its undo history when the daemon refuses the send", async () => {
+      const { container, field } = setUp({ refuseSend: true });
+      act(() => field().focus());
+      editApart(field(), 0, "hello world");
+      editApart(field(), 5, "", 11);
+      await click([...container.querySelectorAll("button")].find((button) => button.textContent === "Send")!);
+      await act(async () => {
+        await vi.waitFor(() => expect(errorAlerts.getSnapshot()).toHaveLength(1));
+      });
+      expect(editorValue(field())).toBe("hello");
+      act(() => void undo(editorOf(field())));
+      expect(editorValue(field())).toBe("hello world");
+    });
+
+    it("brings back nothing of a sent message on an undo after the send", async () => {
+      const { container, field } = setUp();
+      act(() => field().focus());
+      editApart(field(), 0, "hello world");
+      editApart(field(), 5, "", 11);
+      await click([...container.querySelectorAll("button")].find((button) => button.textContent === "Send")!);
+      expect(editorValue(field())).toBe("");
+      act(() => void undo(editorOf(field())));
+      expect(editorValue(field())).toBe("");
+    });
+  });
+
   it("refuses a dropped folder, as a drop on the terminal does, attaching nothing", async () => {
     const { daemon, container, sent } = setUp();
     drop(container.querySelector("section")!, [{ file: new File([""], "docs"), directory: true }]);
@@ -657,7 +774,7 @@ describe("SessionComposer attachments", () => {
       },
     });
     const container = mountHost(<SessionComposer session={session} />, { daemon, platform: { kind: "browser", host: MAC_HOST } });
-    paste(container.querySelector("textarea")!, [new File(["hello"], "notes.txt", { type: "text/plain" })]);
+    paste(editorField(container), [new File(["hello"], "notes.txt", { type: "text/plain" })]);
     await act(async () => {
       await vi.waitFor(() => expect(sent.map((body) => body.type)).toContain("save_attachment"));
     });

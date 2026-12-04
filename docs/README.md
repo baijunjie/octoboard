@@ -65,16 +65,19 @@ Where to start, by question:
 - [Message delivery](product/message-delivery.md) — how messages are written into a running session and held when it
   cannot take them.
 - [Message composer](product/message-composer.md) — the optional per-client editor below the conversation view: the
-  switch, writing and sending a message, the send key and the editor's height, attachments, editing a queued message,
-  the `@` picker, the skill picker, and Quote and Add as context into it.
+  switch, writing and sending a message, Markdown rendered as it is typed, chips for mentions and attachments placed
+  where they stand, the send key and the editor's height, editing a queued message, and Quote and Add as context into
+  it.
+- [Composer mentions and skills](product/composer-mentions-and-skills.md) — the composer's `@` picker (walking into
+  directories, whole-path fuzzy matching, which picks insert chips) and the agent skill picker.
 - [A session's skills](product/session-skills.md) — which agents have skills (`skill_mention`), what
   `list_session_skills` lists for Claude Code and Codex, and its limits and timeout.
 - [Composer queue](product/composer-queue.md) — the daemon's queue of unsent messages shared by all clients: send modes,
   when-idle sending, Send now, messages that come back, their files, the queue controls and popover where a window lists and
   manages them, and the requests and refusals.
-- [Slash commands and image messages](product/slash-commands-and-image-messages.md) — `send_command` and images on
-  `send_message`: the completion check, writing images and text through the terminal or Codex's queue, and why neither
-  is ever carried to another process as text.
+- [Slash commands and image messages](product/slash-commands-and-image-messages.md) — `send_command` and image segments
+  on `send_message`: the completion check, writing images in their place among the text (or first) through the terminal
+  or Codex's queue, and why neither is ever carried to another process as text.
 - [Answering an agent's prompts](product/pending-interactions.md) — how a session's permission prompt or ask-the-user
   questions are published as `Session.interaction` and a client's answer pressed into the terminal, per agent, and
   when the hand comes down.

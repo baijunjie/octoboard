@@ -1,7 +1,7 @@
 # A session's skills
 
 What the daemon lists as the skills a session's agent offers, which the message composer's skill picker shows (see
-"Picking one of the agent's skills" in `docs/product/message-composer.md`). A client asks for them with
+"Picking one of the agent's skills" in `docs/product/composer-mentions-and-skills.md`). A client asks for them with
 `list_session_skills`.
 
 ## Which agents have skills

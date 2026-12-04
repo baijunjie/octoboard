@@ -19,7 +19,6 @@ import {
   messageOfDraft,
   messageText,
   moveQueued,
-  removeAttachment,
   saveEdit,
   sendDraft,
   sendQueuedNow,
@@ -30,6 +29,7 @@ import {
   withdrawQueued,
 } from "./composerActions";
 import { composerDraft, setComposerDraft, updateComposerDraft, type ComposerAttachment, type ComposerDraft } from "./composerDrafts";
+import { tokenMarker, type MentionChip } from "./draftSegments";
 import { daemonError } from "../test/daemonError";
 import { flushPromises } from "../test/clock";
 
@@ -38,6 +38,10 @@ afterEach(() => acknowledgeAllAlerts());
 const file = (name: string, path?: string): ComposerAttachment => ({ id: `id-${name}`, name, image: false, ...(path !== undefined && { path }) });
 const image = (name: string, path?: string): ComposerAttachment => ({ id: `id-${name}`, name, image: true, ...(path !== undefined && { path }) });
 const draftOf = (text: string, attachments: ComposerAttachment[] = []): ComposerDraft => ({ text, attachments });
+/** An attachment's token in a draft's text. */
+const mark = (attachment: ComposerAttachment) => tokenMarker({ kind: "attachment", id: attachment.id });
+/** A draft whose `attachments` are placed after its `text`, in order. */
+const placed = (text: string, attachments: ComposerAttachment[]): ComposerDraft => draftOf(text + attachments.map(mark).join(""), attachments);
 
 function setUp(reply: (body: ClientRequestBody) => void = () => {}) {
   const sent: ClientRequestBody[] = [];
@@ -64,61 +68,69 @@ describe("the message a draft stands for", () => {
     expect(messageText(" \n\t")).toBe("");
   });
 
-  it("has something to send with text or an attachment, and nothing while a file is still being sent", () => {
+  it("has something to send with text or a placed attachment, and nothing while a placed file is still being sent", () => {
     expect(canSendDraft(draftOf(""))).toBe(false);
     expect(canSendDraft(draftOf(" \n "))).toBe(false);
     expect(canSendDraft(draftOf("hi"))).toBe(true);
-    expect(canSendDraft(draftOf("", [file("a.txt", "/a.txt")]))).toBe(true);
-    expect(canSendDraft(draftOf("hi", [file("a.txt")]))).toBe(false);
+    expect(canSendDraft(placed("", [file("a.txt", "/a.txt")]))).toBe(true);
+    expect(canSendDraft(placed("hi", [file("a.txt")]))).toBe(false);
   });
 
-  it("keeps images and files apart", () => {
-    const { images, files } = messageOfDraft(draftOf("look", [image("a.png", "/a.png"), file("b.txt", "/b.txt"), image("c.png", "/c.png")]), true);
-    expect(images).toEqual(["/a.png", "/c.png"]);
-    expect(files).toEqual(["/b.txt"]);
+  it("counts only the attachments whose token is in the text", () => {
+    // Deleted from the text (kept for an undo), an attachment is neither sent nor waited for.
+    expect(canSendDraft(draftOf("", [file("a.txt", "/a.txt")]))).toBe(false);
+    expect(canSendDraft(draftOf("hi", [file("a.txt")]))).toBe(true);
+    expect(messageOfDraft(draftOf("hi", [file("a.txt", "/a.txt")]), true).segments).toEqual([{ kind: "text", text: "hi" }]);
+  });
+
+  it("carries its images and files where they were placed among the text", () => {
+    const a = image("a.png", "/a.png");
+    const b = file("b.txt", "/b.txt");
+    const { segments } = messageOfDraft(draftOf(`${mark(a)} look at ${mark(b)} then`, [b, a]), true);
+    expect(segments).toEqual([{ kind: "image", path: "/a.png" }, { kind: "text", text: " look at " }, { kind: "file", path: "/b.txt" }, { kind: "text", text: " then" }]);
   });
 
   it("is a command only for one slash command on one line with nothing attached, sent trimmed", () => {
-    expect(messageOfDraft(draftOf("  /compact keep the plan \n"), true)).toMatchObject({ text: "/compact keep the plan", command: true });
+    expect(messageOfDraft(draftOf("  /compact keep the plan \n"), true)).toEqual({ segments: [{ kind: "text", text: "/compact keep the plan" }], command: true });
     expect(messageOfDraft(draftOf("/compact\nmore"), true).command).toBe(false);
-    expect(messageOfDraft(draftOf("/compact", [file("a.txt", "/a.txt")]), true).command).toBe(false);
+    expect(messageOfDraft(placed("/compact ", [file("a.txt", "/a.txt")]), true).command).toBe(false);
     expect(messageOfDraft(draftOf("explain /compact"), true).command).toBe(false);
   });
 
   it("sends a slash command as text to an agent that takes no slash commands", () => {
-    expect(messageOfDraft(draftOf("/compact"), false)).toMatchObject({ text: "/compact", command: false });
+    expect(messageOfDraft(draftOf("/compact"), false)).toEqual({ segments: [{ kind: "text", text: "/compact" }], command: false });
   });
 
   it("holds back a message with more images than one message takes", () => {
     const images = (count: number) => Array.from({ length: count }, (_, i) => image(`${i}.png`, `/${i}.png`));
-    expect(canSendDraft(draftOf("", images(MAX_MESSAGE_IMAGES)))).toBe(true);
-    expect(canSendDraft(draftOf("", images(MAX_MESSAGE_IMAGES + 1)))).toBe(false);
+    expect(canSendDraft(placed("", images(MAX_MESSAGE_IMAGES)))).toBe(true);
+    expect(canSendDraft(placed("", images(MAX_MESSAGE_IMAGES + 1)))).toBe(false);
   });
 });
 
 describe("sending a draft", () => {
-  it("queues the message in the mode given, with only the lists that hold something, and clears the draft once taken", async () => {
+  it("queues the message in the mode given, and clears the draft once taken", async () => {
     const { sent, store, context } = setUp();
-    setComposerDraft(store, "s", draftOf("read this", [file("b.txt", "/b.txt")]));
+    setComposerDraft(store, "s", placed("read this ", [file("b.txt", "/b.txt")]));
     expect(await sendDraft(context, "s", "manual", true)).toBe(true);
-    expect(sent).toEqual([{ type: "create_queued_message", session: "s", text: "read this", files: ["/b.txt"], mode: "manual" }]);
+    expect(sent).toEqual([{ type: "create_queued_message", session: "s", segments: [{ kind: "text", text: "read this " }, { kind: "file", path: "/b.txt" }], mode: "manual" }]);
     expect(composerDraft(store, "s").text).toBe("");
     expect(composerDraft(store, "s").attachments).toEqual([]);
   });
 
   it("sends an attachment with no text", async () => {
     const { sent, store, context } = setUp();
-    setComposerDraft(store, "s", draftOf("", [image("a.png", "/a.png")]));
+    setComposerDraft(store, "s", placed("", [image("a.png", "/a.png")]));
     await sendDraft(context, "s", "now", true);
-    expect(sent).toEqual([{ type: "create_queued_message", session: "s", text: "", images: ["/a.png"], mode: "now" }]);
+    expect(sent).toEqual([{ type: "create_queued_message", session: "s", segments: [{ kind: "image", path: "/a.png" }], mode: "now" }]);
   });
 
   it("sends nothing for an empty draft, one with a file still being sent, or one that edits a queued message", async () => {
     const { sent, store, context } = setUp();
     expect(await sendDraft(context, "s", "now", true)).toBe(false);
-    setComposerDraft(store, "s", draftOf("hi", [file("a.txt")]));
+    setComposerDraft(store, "s", placed("hi", [file("a.txt")]));
     expect(await sendDraft(context, "s", "now", true)).toBe(false);
-    setComposerDraft(store, "s", { ...draftOf("hi"), editing: { message: "m1", images: [], files: [], set: draftOf("") } });
+    setComposerDraft(store, "s", { ...draftOf("hi"), editing: { message: "m1", set: draftOf("") } });
     expect(await sendDraft(context, "s", "now", true)).toBe(false);
     expect(sent).toEqual([]);
   });
@@ -135,12 +147,12 @@ describe("sending a draft", () => {
     const { sent, store, context } = setUp();
     setComposerDraft(store, "s", draftOf("hello"));
     await sendDraft(context, "s", undefined, true);
-    expect(sent).toEqual([{ type: "create_queued_message", session: "s", text: "hello" }]);
+    expect(sent).toEqual([{ type: "create_queued_message", session: "s", segments: [{ kind: "text", text: "hello" }] }]);
   });
 
   it("takes only what was sent out of the draft, keeping a file attached while the message was out", async () => {
     const { store, context } = setUp(() => updateComposerDraft(store, "s", (draft) => ({ ...draft, attachments: [...draft.attachments, image("late.png", "/late.png")] })));
-    setComposerDraft(store, "s", draftOf("sent", [file("a.txt", "/a.txt")]));
+    setComposerDraft(store, "s", placed("sent", [file("a.txt", "/a.txt")]));
     await sendDraft(context, "s", "now", true);
     expect(composerDraft(store, "s")).toEqual(draftOf("", [image("late.png", "/late.png")]));
   });
@@ -161,14 +173,14 @@ describe("sending a draft", () => {
 });
 
 describe("editing a queued message in the composer", () => {
-  const queued = queuedMessage({ id: "m1", text: "queued text", mode: "manual", images: ["/home/u/a.png"], files: ["/home/u/b.txt"] });
+  const queued = queuedMessage({ id: "m1", segments: [{ kind: "image", path: "/home/u/a.png" }, { kind: "text", text: "queued text " }, { kind: "file", path: "/home/u/b.txt" }], mode: "manual" });
 
-  it("puts its text and attachments in the editor, naming them by their file names, and sets the new message aside", () => {
+  it("puts its text and attachments in the editor where they stood, naming them by their file names, and sets the new message aside", () => {
     const { store, context } = setUp();
     setComposerDraft(store, "s", draftOf("new message", [file("n.txt", "/n.txt")]));
     editQueuedMessage(context, "s", queued, "unix");
     const draft = composerDraft(store, "s");
-    expect(draft.text).toBe("queued text");
+    expect(draft.text).toBe(`${mark(draft.attachments[0]!)}queued text ${mark(draft.attachments[1]!)}`);
     expect(draft.attachments.map(({ name, image, path }) => ({ name, image, path }))).toEqual([
       { name: "a.png", image: true, path: "/home/u/a.png" },
       { name: "b.txt", image: false, path: "/home/u/b.txt" },
@@ -189,19 +201,20 @@ describe("editing a queued message in the composer", () => {
     const { store, context } = setUp();
     editQueuedMessage(context, "s", queued, "unix");
     endEdit(context, "s");
-    expect(composerDraft(store, "s").text).toBe("");
+    expect(composerDraft(store, "s")).toEqual(draftOf(""));
     setComposerDraft(store, "s", draftOf("plain"));
     endEdit(context, "s");
     expect(composerDraft(store, "s").text).toBe("plain");
   });
 
-  it("saves the text and the command flag, sending the lists only where they changed, and ends the edit", async () => {
+  it("saves the segments and the command flag, and ends the edit", async () => {
     const { sent, store, context } = setUp();
     setComposerDraft(store, "s", draftOf("new message"));
     editQueuedMessage(context, "s", queued, "unix");
-    updateComposerDraft(store, "s", (draft) => ({ ...draft, text: "better", attachments: draft.attachments.filter((a) => a.image) }));
+    // The file's token deleted from the text: it is no longer sent.
+    updateComposerDraft(store, "s", (draft) => ({ ...draft, text: `better ${mark(draft.attachments[0]!)}` }));
     expect(await saveEdit(context, "s", true)).toBe(true);
-    expect(sent).toEqual([{ type: "update_queued_message", session: "s", message: "m1", text: "better", command: false, files: [] }]);
+    expect(sent).toEqual([{ type: "update_queued_message", session: "s", message: "m1", segments: [{ kind: "text", text: "better " }, { kind: "image", path: "/home/u/a.png" }], command: false }]);
     expect(composerDraft(store, "s")).toEqual(draftOf("new message"));
   });
 
@@ -230,13 +243,13 @@ describe("editing a queued message in the composer", () => {
     keepEditAsNew(store, "s");
     const draft = composerDraft(store, "s");
     expect(draft.editing).toBeUndefined();
-    expect(draft.text).toBe("set aside\nqueued text");
+    expect(draft.text).toBe(`set aside\n${mark(draft.attachments[1]!)}queued text ${mark(draft.attachments[2]!)}`);
     expect(draft.attachments.map(({ name }) => name)).toEqual(["n.txt", "a.png", "b.txt"]);
   });
 
   it("keeps only the editor's text where nothing was set aside", () => {
     const { store, context } = setUp();
-    editQueuedMessage(context, "s", queued, "unix");
+    editQueuedMessage(context, "s", queuedMessage({ id: "m1", text: "queued text", mode: "manual" }), "unix");
     keepEditAsNew(store, "s");
     expect(composerDraft(store, "s").text).toBe("queued text");
   });
@@ -344,11 +357,12 @@ describe("attachments", () => {
     expect(composerDraft(store, "s").attachments[0]?.name).toBe("report.pdf");
   });
 
-  it("removes one by its id and leaves the rest", () => {
+  it("places each one's token in the text, after the text where no composer is on screen", () => {
     const { store } = setUp();
-    setComposerDraft(store, "s", draftOf("", [file("a.txt", "/a.txt"), file("b.txt", "/b.txt")]));
-    removeAttachment(store, "s", "id-a.txt");
-    expect(composerDraft(store, "s").attachments.map(({ name }) => name)).toEqual(["b.txt"]);
+    setComposerDraft(store, "s", draftOf("see "));
+    attachLocalPaths(store, "s", ["/a.txt", "/b.txt"], "unix", noImages);
+    const draft = composerDraft(store, "s");
+    expect(draft.text).toBe(`see ${mark(draft.attachments[0]!)}${mark(draft.attachments[1]!)}`);
   });
 });
 
@@ -419,5 +433,55 @@ describe("the mode an edited message waits in", () => {
     const idle = setUp();
     editQueuedMessage(idle.context, "s", queuedMessage({ id: "m2", text: "y", mode: "when_idle" }), "unix");
     expect(editedModeOf(composerDraft(idle.store, "s").editing!)).toBe("when_idle");
+  });
+});
+
+describe("a draft with chips", () => {
+  const fileChip: MentionChip = { kind: "mention", mention: "file", label: "a b.md", content: "'docs/a b.md'" };
+  const sessionChip: MentionChip = { kind: "mention", mention: "session", label: "Fix the build", content: "0b1c-22" };
+  const withChips = () => `  \nsee ${tokenMarker(fileChip)} and ${tokenMarker(sessionChip)}  \n`;
+
+  it("sends its segments, trimmed, each chip a mention", async () => {
+    const { sent, store, context } = setUp();
+    setComposerDraft(store, "s", draftOf(withChips()));
+    expect(await sendDraft(context, "s", "manual", true)).toBe(true);
+    expect(sent).toEqual([{
+      type: "create_queued_message",
+      session: "s",
+      segments: [
+        { kind: "text", text: "see " },
+        { kind: "mention", mention: "file", label: "a b.md", content: "'docs/a b.md'" },
+        { kind: "text", text: " and " },
+        { kind: "mention", mention: "session", label: "Fix the build", content: "0b1c-22" },
+      ],
+      mode: "manual",
+    }]);
+    expect(composerDraft(store, "s").text).toBe("");
+  });
+
+  it("sends a slash command naming a chip as a command of its segments, trimmed", () => {
+    const message = messageOfDraft(draftOf(` /review ${tokenMarker(fileChip)} `), true);
+    expect(message).toEqual({ segments: [{ kind: "text", text: "/review " }, { kind: "mention", mention: "file", label: "a b.md", content: "'docs/a b.md'" }], command: true });
+  });
+
+  it("brings a queued message's chips back into the editor, and saves them with its text", async () => {
+    const { sent, store, context } = setUp();
+    const queued = queuedMessage({
+      id: "m1",
+      text: "see 0b1c-22",
+      mode: "manual",
+      segments: [{ kind: "text", text: "see " }, { kind: "mention", mention: "session", label: "Fix the build", content: "0b1c-22" }],
+    });
+    editQueuedMessage(context, "s", queued, "unix");
+    expect(composerDraft(store, "s").text).toBe(`see ${tokenMarker(sessionChip)}`);
+    updateComposerDraft(store, "s", (draft) => ({ ...draft, text: `${draft.text} now` }));
+    expect(await saveEdit(context, "s", true)).toBe(true);
+    expect(sent).toEqual([{
+      type: "update_queued_message",
+      session: "s",
+      message: "m1",
+      segments: [{ kind: "text", text: "see " }, { kind: "mention", mention: "session", label: "Fix the build", content: "0b1c-22" }, { kind: "text", text: " now" }],
+      command: false,
+    }]);
   });
 });

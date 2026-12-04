@@ -1,4 +1,5 @@
 import type { Session, SessionSkill, SkillMention } from "../protocol";
+import { TOKEN_CLOSE, TOKEN_OPEN } from "./draftSegments";
 
 /** A mention being typed in the composer: the `@` (or, for a `skill` mention, the agent's skill prefix) at `start`, the
  * text after it up to the caret (`query`), and `end`, where the word it stands in ends, which a picked mention
@@ -11,12 +12,16 @@ export interface MentionToken {
   skillPrefix?: string;
 }
 
-/** Where the word at `caret` in `text` ends: the first whitespace at or after the caret, else the end of the text. */
+/** Where the word at `caret` in `text` ends: the first whitespace or chip (`draftSegments`) at or after the caret, else
+ * the end of the text. */
 function wordEnd(text: string, caret: number): number {
   let end = caret;
-  while (end < text.length && !/\s/u.test(text[end])) end++;
+  while (end < text.length && !/\s/u.test(text[end]) && text[end] !== TOKEN_OPEN) end++;
   return end;
 }
+
+/** An `@` mention ending where a string ends, its query captured; a chip's marker ends the query, as whitespace does. */
+const MENTION_BEFORE_CARET = new RegExp(`(?:^|\\s)@([^\\s@${TOKEN_OPEN}-${TOKEN_CLOSE}]*)$`, "u");
 
 /**
  * The mention being typed at `caret` in `text`: an `@` at the start of the text or after whitespace, followed up to the
@@ -24,7 +29,7 @@ function wordEnd(text: string, caret: number): number {
  * letter. The token runs on past the caret to the end of its word.
  */
 export function mentionAt(text: string, caret: number): MentionToken | undefined {
-  const match = /(?:^|\s)@([^\s@]*)$/u.exec(text.slice(0, caret));
+  const match = MENTION_BEFORE_CARET.exec(text.slice(0, caret));
   if (!match) return undefined;
   const query = match[1];
   return { start: caret - query.length - 1, end: wordEnd(text, caret), query };
@@ -46,18 +51,18 @@ export function skillMentionAt(text: string, caret: number, mention: SkillMentio
   return { start: caret - query.length - mention.prefix.length, end: wordEnd(text, caret), query, skillPrefix: mention.prefix };
 }
 
-/** `text` with the mention `token` replaced by `inserted` and a space after it (none where whitespace follows already),
- * and where the caret goes: after that space. */
+/** `text` with the mention `token` replaced by `inserted` and a space after it (none where whitespace follows already,
+ * and none after a directory's `/`, which keeps the mention going into it), and where the caret goes: after that space. */
 export function applyMention(text: string, token: MentionToken, inserted: string): { text: string; caret: number } {
   const after = text.slice(token.end);
-  const spaced = /^\s/u.test(after) ? inserted : `${inserted} `;
+  const spaced = inserted.endsWith("/") || /^\s/u.test(after) ? inserted : `${inserted} `;
   return { text: text.slice(0, token.start) + spaced + after, caret: token.start + spaced.length };
 }
 
-/** What a session picked with `@` inserts: its title as shown and its full id, which a person can read and an agent can
- * pass to Octoboard's session tools. */
-export function sessionMention(title: string, id: string): string {
-  return `@「${title}」(session ${id})`;
+/** What a directory picked with `@` inserts to go on into it: `@`, its path and a `/`, which reads as the mention of
+ * its entries; none for a path that would not read back as a mention (whitespace or an `@` in it). */
+export function directoryMention(path: string): string | undefined {
+  return /[\s@]/u.test(path) ? undefined : `@${path}/`;
 }
 
 /** Whether `text` contains `query`, ignoring case; an empty query is in everything. */
@@ -113,14 +118,76 @@ export function baseName(path: string): string {
   return path.slice(path.lastIndexOf("/") + 1);
 }
 
+
+/** What a matched character earns: at the start of the path or of a segment, at the start of a word inside a name
+ * (after `-`, `_`, `.` or a space, or a capital after a small letter), inside the file name, and right after the
+ * character matched before it. Each character skipped between two matched ones costs one. */
+const SEGMENT_START = 10;
+const WORD_START = 7;
+const IN_NAME = 4;
+const CONSECUTIVE = 6;
+
+/** What matching a character at `index` of `path` earns for where it is, the name starting at `nameStart`. */
+function placeBonus(path: string, index: number, nameStart: number): number {
+  const before = index === 0 ? "/" : path[index - 1];
+  const here = path[index];
+  let bonus = index >= nameStart ? IN_NAME : 0;
+  if (before === "/") bonus += SEGMENT_START;
+  else if ("-_. ".includes(before) || (before !== before.toUpperCase() && here !== here.toLowerCase())) bonus += WORD_START;
+  return bonus;
+}
+
 /**
- * The files and directories `@` offers for `query`, at most `limit`: first the entries `listed` of the directory the
- * query names (the project's own without a `/`) whose name contains its name part, directories first; then, for a
- * query with no `/`, the files a project-wide name search `found`, and the directories above them whose name contains
- * the query, each once.
+ * How well `query` matches `path`, ignoring case: its characters in order anywhere along the path, across its
+ * segments; none where they are not all there. Of the ways the characters can fall, the best counts: matches at
+ * segment and word starts, in the file name and in runs score higher, characters skipped between matches lower.
  */
-export function mentionPaths(query: string, listed: readonly MentionPath[], found: readonly string[], limit: number): MentionPath[] {
-  const { name } = splitMentionPath(query);
+export function pathMatchScore(path: string, query: string): number | undefined {
+  const text = path.toLowerCase();
+  const wanted = query.toLowerCase();
+  if (wanted === "") return 0;
+  // Characters that are not all there in order are no match, found without scoring.
+  let found = 0;
+  for (let index = 0; index < text.length && found < wanted.length; index++) if (text[index] === wanted[found]) found++;
+  if (found < wanted.length) return undefined;
+  const nameStart = path.lastIndexOf("/") + 1;
+  const none = Number.NEGATIVE_INFINITY;
+  // `matched[j]`: the best score with the current query character matched at `j`; `reach[j]`: the best score with it
+  // matched at or before `j`, less one for each character skipped since.
+  let matched = new Array<number>(text.length).fill(none);
+  let reach = new Array<number>(text.length).fill(none);
+  for (let i = 0; i < wanted.length; i++) {
+    const nextMatched = new Array<number>(text.length).fill(none);
+    const nextReach = new Array<number>(text.length).fill(none);
+    for (let j = 0; j < text.length; j++) {
+      if (text[j] === wanted[i]) {
+        const from = i === 0 ? 0 : j === 0 ? none : Math.max(matched[j - 1] + CONSECUTIVE, reach[j - 1]);
+        nextMatched[j] = from + placeBonus(path, j, nameStart);
+      }
+      nextReach[j] = Math.max(nextMatched[j], j === 0 ? none : nextReach[j - 1] - 1);
+    }
+    matched = nextMatched;
+    reach = nextReach;
+  }
+  const best = Math.max(...matched);
+  return best === none ? undefined : best;
+}
+
+/** Where the files and directories `@` offers come from: the entries `listed` of the directory the query names (the
+ * project's own without a `/`), and for a query with a name part, the project's `files` the daemon found. */
+export interface MentionPathSources {
+  listed: readonly MentionPath[];
+  files?: readonly string[];
+}
+
+/**
+ * The files and directories `@` offers for `query`, at most `limit`, each once. For an empty query, the project's top
+ * entries, and for a query naming a directory and nothing after it (`src/`), that directory's entries: directories
+ * first. Otherwise every entry listed, file found and
+ * directory above a file found whose path the query matches (`pathMatchScore`), the best match first, then the
+ * shorter path, then in path order.
+ */
+export function mentionPaths(query: string, sources: MentionPathSources, limit: number): MentionPath[] {
   const seen = new Set<string>();
   const result: MentionPath[] = [];
   const add = (entry: MentionPath) => {
@@ -128,19 +195,29 @@ export function mentionPaths(query: string, listed: readonly MentionPath[], foun
     seen.add(entry.path);
     result.push(entry);
   };
-  const matching = listed.filter((entry) => matchesMention(baseName(entry.path), name));
-  for (const entry of matching) if (entry.directory) add(entry);
-  for (const entry of matching) if (!entry.directory) add(entry);
-  if (query.includes("/") || name === "") return result;
-  const directories: string[] = [];
-  for (const path of found) {
-    const parts = path.split("/");
-    for (let depth = 1; depth < parts.length; depth++) {
-      const directory = parts.slice(0, depth).join("/");
-      if (matchesMention(parts[depth - 1], name) && !directories.includes(directory)) directories.push(directory);
+  const addListed = () => {
+    for (const entry of sources.listed) if (entry.directory) add(entry);
+    for (const entry of sources.listed) if (!entry.directory) add(entry);
+  };
+  if (splitMentionPath(query).name === "") {
+    addListed();
+    return result;
+  }
+  const candidates = new Map<string, MentionPath>();
+  for (const entry of sources.listed) candidates.set(entry.path, entry);
+  for (const path of sources.files ?? []) {
+    if (!candidates.has(path)) candidates.set(path, { path, directory: false });
+    for (let slash = path.indexOf("/"); slash !== -1; slash = path.indexOf("/", slash + 1)) {
+      const directory = path.slice(0, slash);
+      if (!candidates.has(directory)) candidates.set(directory, { path: directory, directory: true });
     }
   }
-  for (const directory of directories) add({ path: directory, directory: true });
-  for (const path of found) add({ path, directory: false });
+  const scored: { entry: MentionPath; score: number }[] = [];
+  for (const entry of candidates.values()) {
+    const score = pathMatchScore(entry.path, query);
+    if (score !== undefined) scored.push({ entry, score });
+  }
+  scored.sort((a, b) => b.score - a.score || a.entry.path.length - b.entry.path.length || (a.entry.path < b.entry.path ? -1 : a.entry.path > b.entry.path ? 1 : 0));
+  for (const { entry } of scored) add(entry);
   return result;
 }

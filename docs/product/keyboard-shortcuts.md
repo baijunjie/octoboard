@@ -96,11 +96,12 @@ and `⌃⇧Tab` on an Apple keyboard, `Ctrl+Tab` and `Ctrl+Shift+Tab` elsewhere.
 | Application | **Open settings** | `Cmd+,` | yes | every client (in the macOS desktop app its native menu takes the key; wherever there is no native menu — the Windows desktop app and a browser — the page does) |
 | Editing | **Undo**, **Redo**, **Cut**, **Copy**, **Paste**, **Select all** | `Cmd+Z`, `Shift+Cmd+Z`, `Cmd+X`, `Cmd+C`, `Cmd+V`, `Cmd+A` | no | the desktop app (its native menu) |
 | Editing | **Find** | `Cmd+F` | no | every client |
+| Editing | **Open attachment at caret** | `Shift+Cmd+O` | no | every client |
 | Window | **Hide Octoboard**, **Hide others**, **Toggle full screen**, **Minimize**, **Close window**, **Quit Octoboard** | `Cmd+H`, `Option+Cmd+H`, `Ctrl+Cmd+F`, `Cmd+M`, `Cmd+W`, `Cmd+Q` | no | the desktop app (its native menu) |
 
 **A command the client does not have is not listed**: in a browser, Back and Forward, the console-session keys and the
 native menu's keys are left out, and so is the Window group, which holds nothing else; the Editing group holds only Find
-there. The Windows desktop app, which has no native menu, leaves
+and Open attachment at caret there. The Windows desktop app, which has no native menu, leaves
 out the same commands but the console-session keys, which it lists. Undo, Redo, Cut, Copy, Paste and Select all, and
 the Window group's keys, are the macOS menu's: elsewhere the engine or the system keeps them (and Ctrl+C interrupts the terminal's program), so the
 page does not take them. Such a command keeps its key all the same, and that key cannot
@@ -132,7 +133,8 @@ console-session keys in "The switch strip" in `docs/product/focus-mode.md`; the 
 view font size commands in "The size and how it is changed" in `docs/product/terminal-font-size.md`; Open settings
 in "Opening and closing Settings" in `docs/product/settings.md`; Find, which acts only in the file viewer, where it
 finds in the file (see `docs/product/finding-in-the-file-viewer.md`), and in Settings, where it focuses the search field
-(see "The search field" in `docs/product/searching-settings.md`); and the native menu's keys in
+(see "The search field" in `docs/product/searching-settings.md`); Open attachment at caret, which acts only in the
+message composer's editor, in "Chips" in `docs/product/message-composer.md`; and the native menu's keys in
 `docs/product/application-lifecycle.md`.
 
 ## The Keyboard shortcuts section

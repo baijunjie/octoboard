@@ -12,11 +12,11 @@ function archivedWith(context?: SessionContext, extra: Partial<Session> = {}): S
   return sessionOf("s-history", console_.id, project.id, "Speed up the pricing page", "archived", { started_at: minutesAgo(60 * 24), ended_at: minutesAgo(60 * 19), ...(context && { context }), ...extra });
 }
 const archived = archivedWith();
-function stateWith(context?: SessionContext) {
+function stateWith(context?: SessionContext, ...others: Session[]) {
   return snapshotState({
     consoles: [console_],
     projects: [project],
-    sessions: [sessionOf("s-console", console_.id, undefined, "Hub", "idle"), archivedWith(context)],
+    sessions: [sessionOf("s-console", console_.id, undefined, "Hub", "idle"), archivedWith(context), ...others],
   });
 }
 
@@ -128,7 +128,7 @@ const MESSAGES: HistoryMessage[] = [
     speaker: "user",
     turn: 3,
     at: minutesAgo(60 * 20 - 30),
-    text: "Looks good. Also make sure /Users/dev/code/website/src/pricing/components/PlanComparisonTable/PlanComparisonTableRowGroup.tsx still renders the same table at 390 px.",
+    text: "Looks good. Also compare the plan names with what s-71ab wrote in the docs, and make sure /Users/dev/code/website/src/pricing/components/PlanComparisonTable/PlanComparisonTableRowGroup.tsx still renders the same table at 390 px.",
   },
   {
     speaker: "agent",
@@ -244,8 +244,10 @@ export const sessionHistoryScenarios: Scenario[] = [
     id: "history-loaded",
     title: "Archived session history",
     description:
-      "The pane shows user messages and agent replies together in place of a terminal. Octoboard briefs, notices and reports are hidden, while the agent's replies to them remain. User messages have a softly accent-tinted bubble and agent replies have a neutral gray bubble; both have no shadow and use the same body font. Reply headings stay at the body size in semibold; lists, inline code and tables keep the conversation scale, while fenced code keeps its monospace font and code palette. Scroll for the code blocks and table. The GitHub document preference does not change the reply styling. User messages are labelled You, with a Chinese message at the end. The long message wraps and the long path breaks inside the column. The header holds the context badge, 130K with a warning ring for 65% used, followed by the labelled archive and creation times on two lines; no reply switch is present. Hover the badge for the Context window card. The floating bar says the session is archived and offers Reopen; the last message scrolls clear of it.",
+      "The pane shows user messages and agent replies together in place of a terminal. Octoboard briefs, notices and reports are hidden, while the agent's replies to them remain. User messages have a softly accent-tinted bubble and agent replies have a neutral gray bubble; both have no shadow and use the same body font. Reply headings stay at the body size in semibold; lists, inline code and tables keep the conversation scale, while fenced code keeps its monospace font and code palette. Scroll for the code blocks and table. The GitHub document preference does not change the reply styling. User messages are labelled You, with a Chinese message at the end. The long message wraps and the long path breaks inside the column. The third message names a session by its id, which the window knows: it shows as a chip with the session's title, Update the pricing docs, where the id stood. The header holds the context badge, 130K with a warning ring for 65% used, followed by the labelled archive and creation times on two lines; no reply switch is present. Hover the badge for the Context window card. The floating bar says the session is archived and offers Reopen; the last message scrolls clear of it.",
     preferences: { ...preferences, markdownStyle: "github" },
+    // The third message names the project session `s-71ab` by its id alone, as a session mention sends it; the window knows it.
+    state: stateWith(warningContext, sessionOf("s-71ab", console_.id, project.id, "Update the pricing docs", "idle", { started_at: minutesAgo(60 * 3) })),
     sessionHistory: { [archived.id]: MESSAGES },
     steps: openHistory,
   },

@@ -4,7 +4,7 @@
   "title": "Octoboard control socket: client to daemon",
   "description": "One text frame a client sends on `/ws/control`: a request, or a browse request, told apart by `type`. See `apps/daemon/PROTOCOL.md`.",
   "x-octoboard-protocol": {
-    "generation": 5,
+    "generation": 6,
     "channel": "control",
     "direction": "input"
   },
@@ -1101,6 +1101,92 @@
         }
       ],
       "description": "The user's answer to a `LoginQuestion`."
+    },
+    "MentionKind": {
+      "type": "string",
+      "enum": [
+        "file",
+        "directory",
+        "session"
+      ],
+      "description": "What a mention in a message's composer names."
+    },
+    "MessageSegment": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "text"
+            }
+          },
+          "required": [
+            "kind",
+            "text"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "mention": {
+              "$ref": "#/$defs/MentionKind"
+            },
+            "label": {
+              "type": "string"
+            },
+            "content": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "mention"
+            }
+          },
+          "required": [
+            "kind",
+            "mention",
+            "label",
+            "content"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "image"
+            }
+          },
+          "required": [
+            "kind",
+            "path"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "file"
+            }
+          },
+          "required": [
+            "kind",
+            "path"
+          ]
+        }
+      ],
+      "description": "One piece of a message, in the order the user wrote it: text; a mention, shown as a chip by its\n`label` (a file's name, a session's title) and sent as its `content` (the full path, quoted\nwhere it holds whitespace; a session's id); an image placed in the text, by the path\n`save_pasted_image` answered for the session (in its composer directory once queued), for a\nprovider that declares `message_images`; or a file placed in the text, sent as its path, bare\nor quoted as a POSIX shell quotes it."
     },
     "ProcessTarget": {
       "anyOf": [
@@ -2602,13 +2688,10 @@
             "session": {
               "type": "string"
             },
-            "text": {
-              "type": "string"
-            },
-            "images": {
+            "segments": {
               "type": "array",
               "items": {
-                "type": "string"
+                "$ref": "#/$defs/MessageSegment"
               }
             },
             "type": {
@@ -2619,9 +2702,9 @@
           "required": [
             "type",
             "session",
-            "text"
+            "segments"
           ],
-          "description": "The user's own message into a running session. `images` are images to attach, each a path\n`save_pasted_image` answered for this session, for a provider that declares\n`message_images`, at most ten; with images, `text` may be empty. Refused with\n`session_waiting_for_user` while the session waits on the user, `session_trust_pending`\nwhile its folder-trust confirmation may be up, `unreadable_request` (`field: images`) for an\nimage path that is not one of this session's or for more than ten images,\n`field_required` (`field: text`) for nothing\nto send, and `provider_unsupported` for images to a provider that takes none."
+          "description": "The user's own message into a running session, `segments` in order\n([`super::MessageSegment`]): each image a path `save_pasted_image` answered for this session,\nfor a provider that declares `message_images`, at most ten; each file written as its path.\nRefused with `session_waiting_for_user` while the session waits on the user,\n`session_trust_pending` while its folder-trust confirmation may be up,\n`unreadable_request` (`field: segments`) for an image path that is not one of this\nsession's or for more than ten images, `field_required` (`field: segments`) for nothing to\nsend, and `provider_unsupported` for images to a provider that takes none."
         },
         {
           "type": "object",
@@ -2667,19 +2750,10 @@
             "session": {
               "type": "string"
             },
-            "text": {
-              "type": "string"
-            },
-            "images": {
+            "segments": {
               "type": "array",
               "items": {
-                "type": "string"
-              }
-            },
-            "files": {
-              "type": "array",
-              "items": {
-                "type": "string"
+                "$ref": "#/$defs/MessageSegment"
               }
             },
             "command": {
@@ -2696,9 +2770,9 @@
           "required": [
             "type",
             "session",
-            "text"
+            "segments"
           ],
-          "description": "Puts one of the user's messages at the end of the session's composer queue, for any\nsession that is not archived. `mode` defaults to the session's `send_mode`; `now` hands it\nto delivery at once, as `send_queued_message` does. `images` (at most ten, each saved for\nthis session by `save_pasted_image`) and `files` (paths, an attachment saved for this\nsession among them) are moved into the session's composer directory. Answered with\n`queued_message_created`. Refused, with nothing moved, with `unknown_session`,\n`session_archived`, `field_required` (`field: text`) for nothing to send or a command with\nimages or files, `unreadable_request` (`field: images`), `provider_unsupported` for images\nto a provider that takes none or a command to one that runs none, and `limit_exceeded`\n(`queued_messages`)."
+          "description": "Puts one of the user's messages at the end of the session's composer queue, for any session\nthat is not archived. `mode` defaults to the session's `send_mode`; `now` hands it to\ndelivery at once, as `send_queued_message` does. `segments` are the message in order\n([`super::MessageSegment`]); its images (at most ten, each saved for this session by\n`save_pasted_image`) and files (paths, an attachment saved for this session among them) are\nmoved into the session's composer directory. A `command` is one text, the command's.\nAnswered with `queued_message_created`. Refused, with nothing moved, with `unknown_session`,\n`session_archived`, `field_required` (`field: segments`) for nothing to send or a command\nwith images or files, `unreadable_request` (`field: segments`) for an image that is not this\nsession's, more than ten, or a path named twice or gone, `provider_unsupported` for images\nto a provider that takes none or a command to one that runs none, and `limit_exceeded`\n(`queued_messages`)."
         },
         {
           "type": "object",
@@ -2709,19 +2783,10 @@
             "message": {
               "type": "string"
             },
-            "text": {
-              "type": "string"
-            },
-            "images": {
+            "segments": {
               "type": "array",
               "items": {
-                "type": "string"
-              }
-            },
-            "files": {
-              "type": "array",
-              "items": {
-                "type": "string"
+                "$ref": "#/$defs/MessageSegment"
               }
             },
             "command": {
@@ -2737,7 +2802,7 @@
             "session",
             "message"
           ],
-          "description": "Changes a waiting queued message: a field left out is left alone, a present list replaces\nthe message's whole. Clears its `failure`. Answered with `ack`. Refused as\n`create_queued_message` is, with `queued_message_not_found` and `queued_message_sending`."
+          "description": "Changes a waiting queued message: a field left out is left alone, `segments` given\nreplaces the message's whole. Clears its `failure`. Answered with `ack`. Refused as\n`create_queued_message` is, with `queued_message_not_found` and `queued_message_sending`."
         },
         {
           "type": "object",
@@ -2856,7 +2921,7 @@
             "message",
             "to"
           ],
-          "description": "Moves a queued message to the end of another session's queue, as a new message: `to` must\nbe a different session that is not archived and of the same level as `session`: a project\nsession's message goes only to another session of the same project, a console session's\nonly to another console session of the same console. The new message keeps the mode, is\n`waiting` with no `failure`, and has an id of its own; the images and files it has in\n`session`'s composer directory are copied into\n`to`'s (the source's removed as `withdraw_queued_message` removes them, none for a message\nwritten already), any other path kept as it is. Answered with `queued_message_created`\n(`message` the new id); both queues are broadcast. Refused, with nothing changed, with\n`unknown_session` (for either), `session_archived`, `queued_message_not_found` (also for a\nmessage whose content changed while it was copied), `queued_message_sending`,\n`unreadable_request` (`field: to`) for `to` being `session`, of the other level or out of\nits project or console, (`field: images` or `files`) for a file gone meanwhile, `field_required`,\n`provider_unsupported` as `create_queued_message` is for the agent of `to`, and\n`limit_exceeded` (`queued_messages`) for a full queue of `to`."
+          "description": "Moves a queued message to the end of another session's queue, as a new message: `to` must\nbe a different session that is not archived and of the same level as `session`: a project\nsession's message goes only to another session of the same project, a console session's\nonly to another console session of the same console. The new message keeps the mode, is\n`waiting` with no `failure`, and has an id of its own; the images and files it has in\n`session`'s composer directory are copied into\n`to`'s (the source's removed as `withdraw_queued_message` removes them, none for a message\nwritten already), any other path kept as it is. Answered with `queued_message_created`\n(`message` the new id); both queues are broadcast. Refused, with nothing changed, with\n`unknown_session` (for either), `session_archived`, `queued_message_not_found` (also for a\nmessage whose content changed while it was copied), `queued_message_sending`,\n`unreadable_request` (`field: to`) for `to` being `session`, of the other level or out of\nits project or console, (`field: segments`) for a file gone meanwhile, `field_required`,\n`provider_unsupported` as `create_queued_message` is for the agent of `to`, and\n`limit_exceeded` (`queued_messages`) for a full queue of `to`."
         },
         {
           "type": "object",

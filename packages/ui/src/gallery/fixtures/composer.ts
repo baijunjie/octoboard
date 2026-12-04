@@ -1,9 +1,10 @@
 import { accountOf, minutesAgo, queuedMessage, SAMPLE, sessionOf, snapshotState } from "../../fixtures/builders";
 import { FIXTURE_AGENTS } from "../../fixtures/fixtureProviders";
-import { SAMPLE_FILES, sourceUnavailable } from "../../fixtures/sampleFiles";
+import { SAMPLE_FILES, sourceUnavailable, type FixtureFile } from "../../fixtures/sampleFiles";
 import { IMAGES } from "../../fixtures/viewerImages";
 import type { Ui } from "../../fixtures/interact";
 import { DEFAULT_SETTINGS } from "../../store/defaultSettings";
+import type { MentionChip } from "../../composer/draftSegments";
 import type { QueuedMessage, Session } from "../../protocol";
 import type { Scenario } from "../scenario";
 
@@ -26,17 +27,47 @@ function stateWith(queue: QueuedMessage[], extra: Partial<Session> = {}) {
 const UPGRADE_NOTES = "/Users/dev/.octoboard/composer/s-web-2/attachments/upgrade-notes.md";
 const PASTED_IMAGE = "/Users/dev/.octoboard/composer/s-web-2/paste-1.png";
 
+/** What the daemon's host holds at the paths of attachments, which the viewer reads as it reads a terminal's path link: a
+ * picture for an image, a short Markdown document for a Markdown file, a line of text for any other. */
+function attachmentFiles(...paths: string[]): NonNullable<Scenario["pathLinks"]> {
+  return Object.fromEntries(
+    paths.map((path) => {
+      const name = path.slice(path.lastIndexOf("/") + 1);
+      const content: FixtureFile = name.endsWith(".png")
+        ? { image: { mediaType: "image/png", data: IMAGES.before_png.data } }
+        : name.endsWith(".md")
+          ? { text: `# ${name}\n\n- Regenerate the lockfile first.\n- Run the whole test suite afterwards and list what fails.\n` }
+          : { text: `${name}\n` };
+      return [path, { content }];
+    }),
+  );
+}
+
 const QUEUE: QueuedMessage[] = [
-  queuedMessage({ id: "q-1", text: "Once the lockfile is regenerated, run the whole test suite and list anything that fails with the error it gives." }),
-  queuedMessage({ id: "q-2", text: "Then open a draft pull request with a summary of the version bumps.", mode: "manual", files: [UPGRADE_NOTES], images: [PASTED_IMAGE] }),
+  queuedMessage({ id: "q-1", segments: [
+    { kind: "text", text: "Check " },
+    { kind: "mention", mention: "directory", label: "src", content: "src" },
+    { kind: "text", text: " and " },
+    { kind: "mention", mention: "file", label: "package-lock.json", content: "package-lock.json" },
+    { kind: "text", text: ", then tell " },
+    { kind: "mention", mention: "session", label: "Fix the summary layout", content: "s-web-1" },
+  ] }),
+  queuedMessage({ id: "q-2", segments: [{ kind: "text", text: "Then open a draft PR as in " }, { kind: "image", path: PASTED_IMAGE }, { kind: "text", text: ", following " }, { kind: "file", path: UPGRADE_NOTES }], mode: "manual" }),
   queuedMessage({ id: "q-3", text: "/compact keep the upgrade plan", command: true }),
 ];
 
+const QUEUE_ATTACHMENTS = attachmentFiles(UPGRADE_NOTES, PASTED_IMAGE);
 const preferences = { sessionComposer: true, panelStacks: { project: { open: [], shares: {} } }, sidebarConsole: console_.id, sidebarFocus: `project:${web.id}` } satisfies Scenario["preferences"];
 const MANY_FILES = [
   "login-error.png", "upgrade-notes.md", "package-lock.json", "server-config.yaml", "a-very-long-file-name-for-the-release-checklist-2026.md",
   "screenshot-2.png", "routes.ts", "schema.sql", "README.md", "diagram.png", "changelog.txt", "build.log", "tsconfig.json", "notes.md", "error-trace.txt",
 ];
+/** A session with a title far longer than a chip, and a file with a name that is. */
+const LONG_TITLE = "Rework the whole onboarding flow so that a new visitor reaches the first project in two steps";
+const LONG_NAME = "PlanComparisonTableRowGroup.tsx";
+const fileChip = (path: string, label = path.slice(path.lastIndexOf("/") + 1)): MentionChip => ({ kind: "mention", mention: "file", label, content: path });
+const sessionChip = (id: string, label: string): MentionChip => ({ kind: "mention", mention: "session", label, content: id });
+
 const openIdle = (ui: Ui) => ui.press(ui.session(IDLE_TITLE));
 const base = { group: GROUP, category: "normal", preferences } satisfies Partial<Scenario>;
 
@@ -51,10 +82,31 @@ export const composerScenarios: Scenario[] = [
   },
   {
     ...base,
+    id: "composer-draft-chips",
+    title: "Message composer with a draft of mention chips and Markdown",
+    description: "The editor holds a half-written message. A file, a folder and a session each stand in the text as one chip, with their glyph and a short name: the file's or folder's name (the full path in the tooltip on hover) and the session's title. A chip is capped in width and fades out where its label is clipped: the file with the long name and the session with the long title, whose full text shows on hover. The editor is not focused, so every line reads rendered and no Markdown mark shows: the heading larger, the bold text bold, the inline code and the fenced code block on a tinted background in the monospace face, the list items led by a bullet, which is always drawn and never shows as source. Click into the heading line to see its ##. Click inside or at the edge of the bold text or the inline code to see its ** or backticks, which show only while the caret is at that element, so the rest of the same line stays rendered. A click in the fenced block shows the fence lines too, and the other lines stay rendered. Press Tab in a list item to indent it and Shift+Tab to outdent it. A new line at the end of a list item continues the list with the next bullet, and one Backspace on that empty item ends it. The caret moves over and deletes a chip as one character.",
+    // The editor is dragged tall enough to hold the whole draft.
+    preferences: { ...preferences, composerHeight: 270 },
+    state: snapshotState({
+      consoles: [console_],
+      projects: [web, api],
+      sessions: [...sessionsWith(), sessionOf("s-web-4", console_.id, web.id, LONG_TITLE, "interrupted", { started_at: minutesAgo(120) })],
+    }),
+    steps: [
+      openIdle,
+      (ui) => ui.writeInComposer([
+        "## Server setup\n\nCheck **the port handling** in ", fileChip("src/server.ts"), " against `loadConfig`, then go through ", { kind: "mention", mention: "directory", label: "docs", content: "docs" },
+        " and ask ", sessionChip("s-api-1", "Add idempotency keys"), ":\n\n- ", fileChip(`src/pricing/components/PlanComparisonTable/${LONG_NAME}`), "\n- ", sessionChip("s-web-4", LONG_TITLE), "\n\n```ts\nconst port = 8080;\n```",
+      ]),
+    ],
+  },
+  {
+    ...base,
     id: "composer-queue",
     title: "Message composer with the queue list open",
-    description: "The session sends new messages once its agent is idle, so the selector reads When idle and the button Add to queue. The button before the send-mode selector counts the queued messages and opens the list above the toolbar. The list shows the messages in queue order: a message waiting for the agent to be idle, a manual one carrying a file and an image (the paperclip and 2 files), and a slash command shown monospace with its Command badge. Each row has its drag handle (drag a row to reorder; it lifts opaque, with a shadow), Send now, Withdraw and a menu (Edit, the two modes, Transfer to, Move earlier and Move later), the handle, the first line of text and the buttons on one centre line. Edit is offered because the composer is on in this window. The editor below holds a half-written message, which stays when you switch to another session and back.",
+    description: "The session sends new messages once its agent is idle, so the selector reads When idle and the button Add to queue. The button before the send-mode selector counts the queued messages and opens the list above the toolbar. The list shows the messages in queue order, each excerpt a line of text with its chips where they stand: a message waiting for the agent to be idle, with a file, a folder and a session as chips; a manual one with an image and a file as chips among its text (and the paperclip and 2 files after it); and a slash command shown monospace with its Command badge. Each row has its drag handle (drag a row to reorder; it lifts opaque, with a shadow), Send now, Withdraw and a menu (Edit, the two modes, Transfer to, Move earlier and Move later), the handle, the first line of text and the buttons on one centre line. Edit is offered because the composer is on in this window. The editor below holds a half-written message, which stays when you switch to another session and back.",
     state: stateWith(QUEUE, { send_mode: "when_idle" }),
+    pathLinks: QUEUE_ATTACHMENTS,
     steps: [openIdle, (ui) => ui.focus(ui.t("composer.label")), (ui) => ui.type("Also check whether the lint rules changed between the two versions"), (ui) => ui.press(ui.t("queue.count", { count: 3 }))],
   },
   {
@@ -75,19 +127,18 @@ export const composerScenarios: Scenario[] = [
       ],
       messageQueues: { "s-web-2": QUEUE },
     }),
+    pathLinks: QUEUE_ATTACHMENTS,
     steps: [openIdle, (ui) => ui.press(ui.t("queue.count", { count: 3 })), (ui) => ui.press(ui.t("queue.actions")), (ui) => ui.press(ui.t("queue.transfer"))],
   },
   {
     ...base,
     id: "composer-editing",
     title: "Message composer editing a queued message",
-    description: "Edit, in a queued message's menu in the queue popover, moved its text and attachments into the editor and closed the popover. The reopened popover shows an Editing badge on the row and disables Edit and Send now. In the editor the field is named Queued message. Each attachment is an outlined tag in the toolbar, with a file or image icon, the file name and a remove button. Beside Cancel and Save, the When to send selector offers When idle and Manual, the modes the message can wait in once the edit ends (the row's own mode menu shows the same choices). Pressing a tag opens the attachment in the file viewer (upgrade-notes.md as a rendered Markdown document, the image as a picture), and closing the viewer returns focus to the tag. Cancel brings back what was being written before.",
+    description: "Edit, in a queued message's menu in the queue popover, moved its text into the editor and closed the popover. The reopened popover shows an Editing badge on the row and disables Edit and Send now. In the editor the field is named Queued message. The image and the file stand in the middle of the text as chips where the message had them, the toolbar listing no attachments. Beside Cancel and Save, the When to send selector offers When idle and Manual, the modes the message can wait in once the edit ends (the row's own mode menu shows the same choices). Pressing a chip opens the attachment in the file viewer (upgrade-notes.md as a rendered Markdown document, the image as a picture), and closing the viewer returns focus to the editor. Cancel brings back what was being written before.",
     state: stateWith([QUEUE[1]!]),
-    // What the daemon's host holds at the attachments' paths, which the viewer reads as it reads a terminal's path link.
-    pathLinks: {
-      [UPGRADE_NOTES]: { content: { text: "# Upgrade notes\n\n- Regenerate the lockfile first.\n- Run the whole test suite afterwards and list what fails.\n" } },
-      [PASTED_IMAGE]: { content: { image: { mediaType: "image/png", data: IMAGES.before_png.data } } },
-    },
+    // The editor is dragged tall enough that the reopened popover leaves the text's first lines in view.
+    preferences: { ...preferences, composerHeight: 170 },
+    pathLinks: QUEUE_ATTACHMENTS,
     steps: [
       openIdle,
       (ui) => ui.press(ui.t("queue.count", { count: 1 })),
@@ -124,8 +175,8 @@ export const composerScenarios: Scenario[] = [
   {
     ...base,
     id: "composer-attaching",
-    title: "Message composer with dropped files being attached",
-    description: "A screenshot was dropped on the composer and the daemon has not taken it yet. Its tag next to the paperclip shows a small spinner in place of the image icon, alongside the file name and remove button. The conversation view shows its upload notice with a Cancel button, and the editor stays usable.",
+    title: "Message composer with a dropped file being attached",
+    description: "A screenshot was dropped on the composer and the daemon has not taken it yet. Its chip stands in the editor's text at the caret, a small spinner in place of the image glyph before the file name; the toolbar lists nothing. The conversation view shows its upload notice with a Cancel button, and the editor stays usable.",
     pastedImageSave: "pending",
     state: stateWith([]),
     steps: [
@@ -136,8 +187,8 @@ export const composerScenarios: Scenario[] = [
   {
     ...base,
     id: "composer-attachments-overflow",
-    title: "Message composer with more attachments than the toolbar holds",
-    description: "Fifteen files are attached: the tags stay in the toolbar's one row right of the paperclip, which scrolls sideways, faded at the edge that overflows, while the selector and Send keep their place at the right; the longest name is cut short at the tag's maximum width, its full name on hover. At Phone (390px) the toolbar is still one row.",
+    title: "Message composer with many attachments placed in the text",
+    description: "Fifteen files were dropped one after another: their chips run on in the editor's text and wrap onto further lines while the toolbar stays one row with the selector and Send at the right; the longest name is cut short at the chip's maximum width, its full name on hover. Pressing a chip opens the file in the viewer.",
     state: stateWith([]),
     steps: [
       openIdle,
@@ -191,17 +242,25 @@ export const composerScenarios: Scenario[] = [
     ...base,
     id: "composer-mention",
     title: "Message composer's @ picker",
-    description: "Typing @ in the composer opens a list above the editor: under Files, the entries of the session's project directory, folders first; under Sessions, every other unarchived session, those of the same project first, then those of the same console, then those of other consoles, each with where it is. The first option is highlighted; the arrow keys move the highlight, Enter or Tab picks it and Escape closes the list, while focus stays in the editor. A picked file inserts its path relative to the project's root, a picked session @「title」(session id).",
+    description: "Typing @ in the composer opens a list above the editor. Under Files, with nothing typed after the @: the entries of the session's project directory, folders first. Under Sessions, every other unarchived session, those of the same project first, then those of the same console, then those of other consoles, each with where it is. The first option is highlighted; the arrow keys move the highlight, Enter or Tab picks it and Escape closes the list, while focus stays in the editor. A picked file or session becomes a chip in the text; a picked folder writes its path and keeps the list open on its entries.",
     state: stateWith([]),
     steps: [openIdle, (ui) => ui.focus(ui.t("composer.label")), (ui) => ui.type("Compare the server setup with @"), (ui) => ui.wait(300)],
   },
   {
     ...base,
+    id: "composer-mention-directory",
+    title: "Message composer's @ picker inside a folder",
+    description: "A folder picked from the @ list, or a path typed up to its /, makes the list show that folder's entries, folders first, their paths written in full from the project's root. Picking a file there turns the @src/ into its chip; picking a folder goes one level further.",
+    state: stateWith([]),
+    steps: [openIdle, (ui) => ui.focus(ui.t("composer.label")), (ui) => ui.type("Look into @src/"), (ui) => ui.wait(300)],
+  },
+  {
+    ...base,
     id: "composer-mention-filtered",
     title: "Message composer's @ picker narrowed by what follows",
-    description: "What follows the @ narrows the list: the files whose name contains it, found anywhere in the project, with the folders above them whose name contains it, and the sessions whose title contains it. A query with a / lists the entries of the folder it names instead (try @src/).",
+    description: "What follows the @ narrows the list by the whole path: the characters typed are looked for in order anywhere along a path, across its folders and its file name, so srcts reaches src/config.ts, src/server.ts and the others, the best match first (matches at the start of a folder or a word count for most).",
     state: stateWith([]),
-    steps: [openIdle, (ui) => ui.focus(ui.t("composer.label")), (ui) => ui.type("Ask about @se"), (ui) => ui.wait(300)],
+    steps: [openIdle, (ui) => ui.focus(ui.t("composer.label")), (ui) => ui.type("Ask about @srcts"), (ui) => ui.wait(300)],
   },
   {
     ...base,

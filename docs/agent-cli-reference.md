@@ -6011,6 +6011,32 @@ the PTY master closed, stdin closed or `session/close` on `grok agent stdio` all
 `SIGKILL` fires nothing. Each of Octoboard's teardowns is one of these, so a `channel_closed` `Stop` is not expected
 from it; were one to arrive, Octoboard's mapping, which only sets `shutdown` aside, would read it as a normal turn end.
 
+### Images in the order they were placed
+
+Measured on 2026-12-04 on macOS, each agent in a PTY with a scratch home and a fake key, against a local stand-in for its
+inference API that logged each request and never answered. The message was written as Octoboard writes one whose images
+stand among its text: `look at `, a PNG's path, ` and then `, a second PNG's path and ` end`, each a bracketed paste of
+its own, 0.6 s apart, then Enter. Where an agent keeps the images in place, its provider declares
+`ScreenReader::keeps_pasted_images_in_place`, and Octoboard pastes a message's text and image paths in turn; every other
+agent is given the images first, then the text.
+
+- **Claude Code 2.1.336: in place.** The box read `look at [Image #1] and then [Image #2] end`; the request's user
+  message held that text as one block, then the two `image` blocks, then a `[Image: source: <path>]` text block for each.
+- **GitHub Copilot CLI 1.0.119: in place.** The box read `look at [image: red-one.png] and then [image: blue-two.png]
+  end`; the prompt carried that text with the note "The user mentioned images and they have been attached to this
+  message in the order they were mentioned", then an `Image file at path <path>` text part and an `image_url` part for
+  each image, in that order.
+- **Grok Build 1.0.100: in place.** The box read `look at [Image #1]  and then [Image #2]  end` (Grok draws a space
+  after each placeholder); the request's `<user_query>` held that text, the two `image` blocks following it.
+- **Codex 0.167.1: not measured on the terminal.** Octoboard gives a Codex session's message to its own app server where
+  it runs one, as input items in the message's order (`localImage` and `text`); the terminal route, taken where it does
+  not, pastes the images first. In the probe the TUI exited at its idle prompt before anything was pasted.
+- **OpenCode 1.19.6: not measured.** The box read `look at [Image 1] and then [Image 2] end`, but in the probe's PTY
+  Enter submitted nothing, so no request was seen; the images go first.
+- **Pi 1.5.2, Qwen Code 0.28.3 and Antigravity CLI 1.5.22: images first, by how they take images.** Pi's extension is
+  handed the message's text and its images apart (see "Prompts, the cross-project guard, images and slash commands"),
+  and Qwen Code and Antigravity CLI list pasted images in an attachments row above the box rather than in its text.
+
 ## Linux release verification
 
 Focused Linux Rust tests for the five providers (credential-store, account, settings layering and OpenCode paths)

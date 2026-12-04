@@ -17,9 +17,7 @@ fn state_with_session(label: &str) -> (Arc<AppState>, ScratchDir) {
 fn message(id: &str, mode: QueuedMode) -> QueuedMessage {
     QueuedMessage {
         id: id.to_string(),
-        text: id.to_string(),
-        images: Vec::new(),
-        files: Vec::new(),
+        segments: crate::protocol::text_segments(id),
         command: false,
         mode,
         state: QueuedMessageState::Waiting,
@@ -172,7 +170,7 @@ fn a_late_report_that_it_ran_takes_back_only_an_unchanged_message() {
     state.composer_returned_late("s", 2, Some(lost()));
     state
         .composer_update("s", "b", |m| {
-            m.text = "changed".to_string();
+            m.segments = crate::protocol::text_segments("changed");
             Ok(())
         })
         .unwrap();
@@ -269,20 +267,100 @@ fn every_change_to_a_queue_is_broadcast_whole() {
     assert_eq!(seen(), [vec!["a"], Vec::<&str>::new()]);
 }
 
-/// What an archive hands back for a message: its text, then its images, then its files, one to a
-/// line, with no empty line for a message of images or files alone.
+/// What an archive hands back for a message is its text in order, each image as its path where
+/// it stands and each file as it is written.
 #[test]
-fn what_an_archive_hands_back_is_the_text_then_the_paths_a_line_each() {
-    let with = |text: &str, images: &[&str], files: &[&str]| QueuedMessage {
+fn what_an_archive_hands_back_is_the_message_in_order_with_its_paths() {
+    use crate::protocol::MessageSegment;
+    let text = |text: &str| MessageSegment::Text {
         text: text.to_string(),
-        images: images.iter().map(|s| s.to_string()).collect(),
-        files: files.iter().map(|s| s.to_string()).collect(),
+    };
+    let with = |segments: Vec<MessageSegment>| QueuedMessage {
+        segments,
         ..message("m", QueuedMode::Manual)
     };
-    assert_eq!(content_of(&with("t", &[], &[])), "t");
-    assert_eq!(content_of(&with("t", &["/i.png"], &["f"])), "t\n/i.png\nf");
-    assert_eq!(content_of(&with("", &["/i.png"], &[])), "/i.png");
-    assert_eq!(content_of(&with("", &[], &["a", "b"])), "a\nb");
+    assert_eq!(content_of(&with(vec![text("t")])), "t");
+    assert_eq!(
+        content_of(&with(vec![
+            text("see "),
+            MessageSegment::Image {
+                path: "/i.png".to_string()
+            },
+            text(" and "),
+            MessageSegment::File {
+                path: "my f".to_string()
+            },
+        ])),
+        "see /i.png and 'my f'"
+    );
+}
+
+/// A stored message the store leaves out at load, its segments unreadable, keeps its row and the
+/// files its own create moved in across a write of its session's queue: a build that reads it may
+/// load it again.
+#[test]
+fn a_message_left_out_at_load_keeps_its_row_and_files_across_a_write() {
+    let (state, _dir) = state_with_session("composer-state-left-out");
+    let pasted = state.composer_dir("s").join("pasted");
+    std::fs::create_dir_all(&pasted).unwrap();
+    let file = |name: &str| {
+        let path = pasted.join(name);
+        std::fs::write(&path, "x").unwrap();
+        path.to_string_lossy().into_owned()
+    };
+    let (spoilt, kept) = (file("paste-1.png"), file("paste-2.png"));
+    let owned = HashMap::from([
+        ("a".to_string(), vec![spoilt.clone()]),
+        ("b".to_string(), vec![kept.clone()]),
+    ]);
+    let with_image = |id: &str, path: &str| QueuedMessage {
+        segments: vec![crate::protocol::MessageSegment::Image {
+            path: path.to_string(),
+        }],
+        ..message(id, QueuedMode::Manual)
+    };
+    state
+        .store
+        .replace_queued_messages_owning(
+            "s",
+            &[with_image("a", &spoilt), with_image("b", &kept)],
+            &owned,
+        )
+        .unwrap();
+    state.store.spoil_queued_segments("a").unwrap();
+    assert_eq!(ids(&state), ["b"]);
+    let (_, removable) = state.composer_withdraw("s", "b", |_| true).unwrap();
+    assert_eq!(removable, [kept]);
+    add(&state, &["c"], QueuedMode::Manual);
+    assert_eq!(ids(&state), ["c"]);
+    assert!(Path::new(&spoilt).exists());
+    let stored = state.store.load_queued_owned().unwrap();
+    assert_eq!(
+        stored
+            .get("a")
+            .map(|(session, paths)| (session.as_str(), paths.as_slice())),
+        Some(("s", &[spoilt][..]))
+    );
+}
+
+/// Discarding an archived session's queue drops the rows the store left out at load as well, a
+/// queue of none of this build's messages included.
+#[test]
+fn discarding_a_queue_drops_the_rows_left_out_at_load() {
+    let (state, _dir) = state_with_session("composer-state-discard-left-out");
+    let owned = HashMap::from([(
+        "a".to_string(),
+        vec!["/composer/s/pasted/a.png".to_string()],
+    )]);
+    state
+        .store
+        .replace_queued_messages_owning("s", &[message("a", QueuedMode::Manual)], &owned)
+        .unwrap();
+    state.store.spoil_queued_segments("a").unwrap();
+    assert!(ids(&state).is_empty());
+    assert!(state.store.load_queued_owned().unwrap().contains_key("a"));
+    state.composer_discard("s");
+    assert!(state.store.load_queued_owned().unwrap().is_empty());
 }
 
 /// A session's queue and what is held for it go with the session, files and all.
@@ -318,7 +396,9 @@ fn a_transfer_moves_the_message_to_the_end_of_the_target_queue_storing_and_broad
     insert_record(&state, &dir, "t", SessionStatus::Interrupted);
     let owned = "/composer/s/pasted/a.png".to_string();
     let mut with_image = message("a", QueuedMode::Manual);
-    with_image.images = vec![owned.clone()];
+    with_image.segments = vec![crate::protocol::MessageSegment::Image {
+        path: owned.clone(),
+    }];
     state
         .composer_add("s", with_image, vec![owned.clone()])
         .unwrap();
@@ -342,7 +422,7 @@ fn a_transfer_moves_the_message_to_the_end_of_the_target_queue_storing_and_broad
     let mut events = state.subscribe();
     let copy = "/composer/t/pasted/a.png".to_string();
     let mut sent = message("new", QueuedMode::Manual);
-    sent.images = vec![copy.clone()];
+    sent.segments = vec![crate::protocol::MessageSegment::Image { path: copy.clone() }];
 
     let removable = state
         .composer_transfer("s", &read, "t", sent, vec![copy.clone()], |_| true)
@@ -392,7 +472,7 @@ fn a_transfer_of_a_changed_or_sending_message_is_refused_and_changes_nothing() {
     let read = state.queued_messages("s").unwrap()[0].clone();
     state
         .composer_update("s", "a", |m| {
-            m.text = "edited".to_string();
+            m.segments = crate::protocol::text_segments("edited");
             Ok(())
         })
         .unwrap();
@@ -450,7 +530,9 @@ fn a_transfer_to_a_full_queue_is_refused_and_the_message_keeps_its_files() {
     insert_record(&state, &dir, "t", SessionStatus::Interrupted);
     let owned = "/composer/s/pasted/a.png".to_string();
     let mut with_image = message("a", QueuedMode::Manual);
-    with_image.images = vec![owned.clone()];
+    with_image.segments = vec![crate::protocol::MessageSegment::Image {
+        path: owned.clone(),
+    }];
     state
         .composer_add("s", with_image.clone(), vec![owned.clone()])
         .unwrap();

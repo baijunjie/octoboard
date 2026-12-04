@@ -11,6 +11,7 @@ import { sessionIsBusy, sessionStopsAHandoff } from "../sessions/sessionStatus";
 import { applyDaemonEvent } from "../store";
 import type { AccountGuards } from "./fixtureAccounts";
 import type { ProcessLedger } from "./fixtureProcesses";
+import { IMAGES } from "./viewerImages";
 import { HOME, neverReplied, type FixtureContext, type Handler, type Handlers } from "./fixtureContext";
 
 /** How long a tree's top process must have run before an archive's inspection lists it: what started a moment ago is
@@ -25,7 +26,7 @@ const agentNotAdded = (agent: Agent) => ({
 });
 
 /** The replies about sessions. */
-export function createSessionReplies({ scenario, store, fail, refuseLocked }: FixtureContext, guards: AccountGuards, ledger: ProcessLedger): Handlers {
+export function createSessionReplies({ scenario, store, fail, refuseLocked, savedFiles }: FixtureContext, guards: AccountGuards, ledger: ProcessLedger): Handlers {
   const { launchAccount, refuseIfSharingChanges, refuseIfDisabled, refuseIfQuotaExhausted, refuseIfNotSignedIn, signInUnconfirmed } = guards;
   const { treesOfSession, oldestFirst, keepTrees, refuseUnkeepable, unprobed, endSessions } = ledger;
   let openedSessionCount = 0;
@@ -327,8 +328,11 @@ export function createSessionReplies({ scenario, store, fail, refuseLocked }: Fi
       const session = store.getState().sessions.get(body.session);
       if (!session) return fail({ code: "unknown_session", params: { session: body.session }, message: `unknown session ${body.session}` });
       if (scenario.pastedImageSave === "pending") return neverReplied();
-      // Where the daemon writes it (the session's scratch directory); the image itself is not kept.
-      return { type: "pasted_image_saved", id: null, path: `${HOME}/.octoboard/run/${session.id}/pasted/paste-${Date.now()}-${++pastedImageCount}.png` };
+      // Where the daemon writes it (the session's scratch directory). A path link to it reads the sample picture, as the
+      // pasted bytes of a scenario are no image.
+      const path = `${HOME}/.octoboard/run/${session.id}/pasted/paste-${Date.now()}-${++pastedImageCount}.png`;
+      savedFiles.set(path, { image: { mediaType: "image/png", data: IMAGES.before_png.data } });
+      return { type: "pasted_image_saved", id: null, path };
     },
     create_attachment_upload: (body) => {
       if (!store.getState().sessions.has(body.session)) return fail({ code: "unknown_session", params: { session: body.session }, message: `unknown session ${body.session}` });
@@ -345,8 +349,11 @@ export function createSessionReplies({ scenario, store, fail, refuseLocked }: Fi
       const name = attachmentUploads.get(body.upload);
       if (name === undefined) return fail({ code: "upload_unavailable", params: {}, message: `no upload ${body.upload}` });
       attachmentUploads.delete(body.upload);
-      // Where the daemon writes it (the session's scratch directory); the file itself is not kept.
-      return { type: "attachment_saved", id: null, path: `${HOME}/.octoboard/run/${body.session}/attachments/${name}` };
+      // Where the daemon writes it (the session's scratch directory). A path link to it reads a line of text, as the
+      // dropped bytes of a scenario are no document.
+      const path = `${HOME}/.octoboard/run/${body.session}/attachments/${name}`;
+      savedFiles.set(path, { text: `${name}\n` });
+      return { type: "attachment_saved", id: null, path };
     },
     delete_attachment_upload: (body) => {
       attachmentUploads.delete(body.upload);

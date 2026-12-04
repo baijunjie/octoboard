@@ -1,0 +1,278 @@
+/* The composer's editor (`ComposerEditor`): CodeMirror inside a text area's frame, and the Markdown it renders
+   (`liveMarkdown`). Unlayered, and one class above CodeMirror's injected base theme (`.ͼ1 .cm-scroller` and the like,
+   itself unlayered), so these win over it: its monospace face, its dotted focus outline, its paddings and its
+   placeholder colour. */
+/* A rich-text field on the surface colour with the theme's border, not HeroUI's borderless field: the field tokens are
+   set here whole, since HeroUI derives its hover and focus ones from them on the root. The focus ring is HeroUI's.
+   This white, bordered field on the pane is the user's exception to the UI standard's "Fields and choices" (whose
+   default variant for a field on a pane is HeroUI's borderless one): `--border` against `--surface` is 1.35:1 in the
+   light theme and 1.21:1 in the dark one, so the field reads by its fill against the pane as much as by its edge. */
+.composer-editor {
+  --field-background: var(--surface);
+  --field-hover: var(--surface);
+  --field-focus: var(--surface);
+  --field-border: var(--border);
+  --field-border-width: 1px;
+  /* `textarea.css` reads this one directly, as the root computed it from the width above. */
+  --border-width-field: 1px;
+  --field-border-hover: color-mix(in oklab, var(--border) 88%, var(--foreground) 10%);
+  --field-border-focus: color-mix(in oklab, var(--border) 74%, var(--foreground) 22%);
+  --field-shadow: 0 0 0 0 transparent inset;
+}
+
+/* Hovered while it has focus, the field keeps its focus edge: HeroUI's hover rule takes the frame for unfocused, the
+   focus being on the editor inside it. */
+.composer-editor[data-focused="true"]:hover {
+  border-color: var(--field-border-focus);
+}
+
+.composer-editor .cm-editor {
+  height: 100%;
+  background: transparent;
+}
+
+/* The frame's own focus ring is the field's focus, as on a text area. */
+.composer-editor .cm-editor.cm-focused {
+  outline: none;
+}
+
+/* Every line is 28px, a chip's line too (a chip is 18px, below), so a chip keeps 5px off the lines around it and the
+   rhythm is even; the composer's heights count on it (`composerHeight.ts`). */
+.composer-editor .cm-editor .cm-scroller {
+  font-family: inherit;
+  line-height: 28px;
+  /* The caret drawn at a line's start straddles the text's edge, which the scroller would clip to a sliver (an empty
+     line's caret all but vanished), and a list's two-digit number reaches 10px out of the start of its slot (`.md-marker`): the
+     scroller reaches over the field's 12px padding on the start side and 2px past the text on the end side, the
+     content padded back by the same, so the text stays where the field's padding puts it. */
+  margin-inline: -12px -2px;
+}
+
+.composer-editor .cm-editor .cm-content {
+  padding-block: 0;
+  padding-inline: 12px 2px;
+}
+
+/* The caret and selection the editor draws (`drawSelection`), in the text's colour and the system's selection colour
+   as the browser's own would be; dimmed while the editor has no focus. */
+.composer-editor .cm-editor .cm-cursor {
+  border-left-color: currentColor;
+}
+
+.composer-editor .cm-editor .cm-selectionBackground {
+  background: color-mix(in oklab, var(--foreground) 12%, transparent);
+}
+
+.composer-editor .cm-editor.cm-focused .cm-selectionBackground {
+  background: Highlight;
+}
+
+.composer-editor .cm-editor .cm-line {
+  padding: 0;
+}
+
+.composer-editor .cm-editor .cm-placeholder {
+  @apply text-field-placeholder;
+}
+
+/* A mark, where it shows to be edited. */
+.composer-editor .md-mark {
+  @apply text-app-muted;
+}
+
+.composer-editor .md-strong {
+  @apply font-semibold;
+}
+
+.composer-editor .md-em {
+  @apply italic;
+}
+
+.composer-editor .md-strike {
+  @apply line-through;
+}
+
+.composer-editor .md-heading {
+  @apply font-semibold;
+}
+
+/* Text the highlighter took for a heading's while it is not drawn as one (`liveMarkdown`'s `plain`). */
+.composer-editor .md-plain,
+.composer-editor .md-plain .md-heading,
+.composer-editor .md-heading .md-plain {
+  font-weight: normal;
+}
+
+/* A heading's line takes its size; the marks on it, where they show, take the same. Its height is whole pixels, so
+   the lines after it stay on whole pixels: a level 1 heading's line 32px, a level 2's as tall as any other. */
+.composer-editor .cm-editor .md-h1 {
+  font-size: 1.5em;
+  line-height: 32px;
+}
+
+.composer-editor .cm-editor .md-h2 {
+  font-size: 1.3em;
+}
+
+.composer-editor .cm-editor .md-h3 {
+  font-size: 1.15em;
+}
+
+/* Code, in its own face, sets no line of its own: its box is no taller than its text, inside the line's 28px, so the
+   monospace face's other baseline does not make its line taller than any other. */
+.composer-editor .md-code {
+  @apply font-mono;
+  font-size: 0.95em;
+  line-height: 1;
+}
+
+/* Inline code: its text 4px inside its tint, the tint 2px off what stands beside it, as a chip is. */
+.composer-editor .md-inline-code {
+  @apply rounded-sm font-mono;
+  /* The backticks, where they show, in the code's face and size too, so a caret anywhere inside the tint is the code's
+     height (`pnpm gallery:caret`). */
+  font-size: 0.95em;
+  line-height: 1;
+  background: var(--tint-default-bg);
+  padding-block: 1px;
+  padding-inline: 4px;
+  margin-inline: 2px;
+  box-decoration-break: clone;
+}
+
+.composer-editor .md-inline-code .md-code {
+  font-size: inherit;
+}
+
+/* A fenced code block's lines, one box on the code background, each line as tall as any other. The box is drawn behind
+   the lines rather than as their background, so it stops 4px inside the first line's top and the last line's bottom
+   keeping the lines around it 9px off the box. Blocks are set apart only by the blank lines the text holds. */
+.composer-editor .cm-editor .cm-line.md-codeblock {
+  position: relative;
+  isolation: isolate;
+  padding-inline: 8px;
+}
+
+.composer-editor .cm-editor .md-codeblock::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--tint-default-bg);
+}
+
+.composer-editor .cm-editor .md-codeblock-first::before {
+  @apply rounded-t-md;
+  top: 4px;
+}
+
+.composer-editor .cm-editor .md-codeblock-last::before {
+  @apply rounded-b-md;
+  bottom: 4px;
+}
+
+.composer-editor .cm-editor .md-blockquote {
+  @apply text-app-muted;
+  border-inline-start: 3px solid var(--tint-default-edge);
+  padding-inline-start: 8px;
+}
+
+/* Every list item's mark in one marker slot, 20px wide, each kind right-aligned in it so the mark sits 6px before the
+   item's text and the text of every item at one level starts at the same x; all in the muted colour. A number wider
+   than the slot (two digits) reaches into the room on its left (the field's padding, or the level's indent) rather
+   than pushing the text. The slot, the gap and the 20px per level (`.md-indent-*`) are the user's settled values: change
+   them only on the user's say. */
+.composer-editor .md-marker {
+  @apply text-app-muted;
+  /* As tall as its line and at its top, its mark centred in it: a number or a bullet on the line's own baseline, a task's
+     box placed by the line alone, whatever else (a chip) is on it. */
+  display: inline-flex;
+  justify-content: flex-end;
+  align-items: center;
+  height: 28px;
+  vertical-align: top;
+  box-sizing: border-box;
+  width: 20px;
+  padding-inline-end: 6px;
+  white-space: nowrap;
+}
+
+/* The mark's character of the line's text (a weak one, a digit), taking no room, that the caret beside the mark is
+   measured by. */
+.composer-editor .md-marker-strut {
+  width: 0;
+  overflow: hidden;
+}
+
+.composer-editor .md-marker-number {
+  font-variant-numeric: tabular-nums;
+}
+
+/* A task's box in the marker slot in place of its `[ ]`; ticked, filled in the accent. */
+.composer-editor .md-task {
+  display: inline-block;
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid var(--app-muted);
+  border-radius: 4px;
+  /* Centred in the line, then 1px lower: its bottom 2px below the text's baseline. */
+  overflow: hidden;
+  position: relative;
+  top: 1px;
+  font-size: 10px;
+  line-height: 11px;
+  text-align: center;
+}
+
+.composer-editor .md-task-done {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+
+/* A nested list item, its typed indentation drawn as one marker slot (20px) a level, so its mark sits under its
+   parent item's text. */
+.composer-editor .cm-editor .cm-line.md-indent-1 {
+  padding-inline-start: 20px;
+}
+
+.composer-editor .cm-editor .cm-line.md-indent-2 {
+  padding-inline-start: 40px;
+}
+
+.composer-editor .cm-editor .cm-line.md-indent-3 {
+  padding-inline-start: 60px;
+}
+
+.composer-editor .cm-editor .cm-line.md-indent-4 {
+  padding-inline-start: 80px;
+}
+
+/* A rule across the middle of its line, which keeps the line's height. */
+.composer-editor .cm-editor .md-hr {
+  background: linear-gradient(var(--tint-default-edge), var(--tint-default-edge)) center / 100% 1px no-repeat;
+}
+
+.composer-editor .md-link {
+  @apply underline;
+  color: var(--tint-accent-fg);
+}
+
+.composer-editor .md-quote {
+  @apply text-app-muted;
+}
+
+/* A chip sits in the line as one unit, whatever Markdown is around it. */
+.composer-editor .cm-chip {
+  font-weight: normal;
+  font-style: normal;
+  text-decoration: none;
+}
+
+/* A chip is 18px tall in its 28px line, so it never makes its line taller nor meets the chip or code on the line above
+   or below. */
+.composer-editor .cm-chip .chip {
+  padding-block: 0;
+  line-height: 18px;
+}

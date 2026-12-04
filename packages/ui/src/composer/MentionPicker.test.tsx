@@ -12,10 +12,13 @@ import { daemonError } from "../test/daemonError";
 import { TEST_AGENT_PROVIDER } from "../test/testProviders";
 import { MAC_HOST } from "../test/hosts";
 import { mountHost } from "../test/mountHost";
+import { editorCaret, editorField, editorValue, setEditorSelection, typeInEditor } from "../test/composerEditor";
 import { testDaemon } from "../test/testDaemon";
+import { segmentsOfText } from "./draftSegments";
 import { composerDraft } from "./composerDrafts";
 import { composerSendKey, sessionComposerEnabled } from "./composerSetting";
 import { SessionComposer } from "./SessionComposer";
+import { baseName } from "./mentions";
 import { MENTION_DEBOUNCE_MS } from "./useMentionPaths";
 import { AFTER_FOCUS_MOVE_DELAY_MS, FIRST_WRITE_DELAY_MS } from "../components/announce/StatusAnnouncer";
 
@@ -23,6 +26,7 @@ const entry = (name: string, kind: "file" | "directory"): BrowseEntry => ({ name
 
 const ROOT: BrowseEntry[] = [entry("README.md", "file"), entry("src", "directory")];
 const SRC: BrowseEntry[] = [entry("app.ts", "file"), entry("apple.ts", "file"), entry("zoo.ts", "file")];
+const FILES = ["README.md", "notes/to do.md", "src/app.ts", "src/apple.ts", "src/zoo.ts"];
 
 const me = sessionOf("me", "c1", "p1", "Me", "idle", { started_at: 50 });
 const others = [
@@ -39,7 +43,7 @@ const SKILLS: SessionSkill[] = [
   { name: "plugin:redeploy", description: "Deploy again" },
 ];
 
-function setUp({ session = me, failSearch = false, holdSearch = false, holdSend = false, skills = SKILLS, failSkills = false, holdSkills = false, providers }: { holdSkills?: boolean; providers?: ProviderInfo[]; session?: Session; failSearch?: boolean; holdSearch?: boolean; holdSend?: boolean; skills?: SessionSkill[]; failSkills?: boolean } = {}) {
+function setUp({ root = ROOT, incomplete = false, session = me, failSearch = false, holdSearch = false, holdSend = false, skills = SKILLS, failSkills = false, holdSkills = false, providers }: { root?: BrowseEntry[]; incomplete?: boolean; holdSkills?: boolean; providers?: ProviderInfo[]; session?: Session; failSearch?: boolean; holdSearch?: boolean; holdSend?: boolean; skills?: SessionSkill[]; failSkills?: boolean } = {}) {
   const sent: ClientRequestBody[] = [];
   const daemon: Daemon = testDaemon({
     state: {
@@ -54,12 +58,14 @@ function setUp({ session = me, failSearch = false, holdSearch = false, holdSend 
     request: async (body): Promise<Event> => {
       sent.push(body);
       if (body.type === "list_project_dir") {
-        return { type: "project_dir", id: null, project: body.project, worktree: null, path: body.path, root_id: "r", entries: body.path === "" ? ROOT : body.path === "src" ? SRC : body.path === "notes" ? [entry("to do.md", "file")] : [], complete: true };
+        return { type: "project_dir", id: null, project: body.project, worktree: null, path: body.path, root_id: "r", entries: body.path === "" ? root : body.path === "src" ? SRC : body.path === "notes" ? [entry("to do.md", "file")] : [], complete: true };
       }
       if (body.type === "search_project_files") {
         if (failSearch) throw daemonError("unknown_project", { project: "p1" });
         if (holdSearch) return new Promise<Event>(() => {});
-        return { type: "project_file_matches", id: null, project: body.project, query: body.query, paths: body.query === "app" ? ["src/app.ts", "src/apple.ts"] : [], complete: true };
+        // The whole project for an empty query, cut short where `incomplete`; a name search otherwise.
+        if (body.query === "") return { type: "project_file_matches", id: null, project: body.project, query: "", paths: incomplete ? ["README.md"] : FILES, complete: !incomplete };
+        return { type: "project_file_matches", id: null, project: body.project, query: body.query, paths: FILES.filter((path) => baseName(path).includes(body.query)), complete: true };
       }
       if (body.type === "list_session_skills") {
         if (holdSkills) return new Promise<Event>(() => {});
@@ -71,25 +77,21 @@ function setUp({ session = me, failSearch = false, holdSearch = false, holdSend 
     },
   });
   const container = mountHost(<SessionComposer session={session} />, { daemon, platform: { kind: "browser", host: MAC_HOST } });
-  const field = container.querySelector<HTMLTextAreaElement>("textarea")!;
+  const field = editorField(container);
   act(() => field.focus());
   return { daemon, sent, container, field };
 }
 
 /** Types `text` as the whole of the field, the caret at its end, and lets the picker's wait pass and its answer in. */
-async function typeText(field: HTMLTextAreaElement, text: string) {
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field, text);
-    field.setSelectionRange(text.length, text.length);
-    field.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+async function typeText(field: HTMLElement, text: string) {
+  typeInEditor(field, text);
   await act(async () => {
     vi.advanceTimersByTime(MENTION_DEBOUNCE_MS);
   });
   await act(async () => {});
 }
 
-function press(field: HTMLTextAreaElement, init: KeyboardEventInit) {
+function press(field: HTMLElement, init: KeyboardEventInit) {
   const event = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init });
   act(() => {
     field.dispatchEvent(event);
@@ -120,7 +122,7 @@ describe("the composer's @ picker", () => {
     expect(groups()).toEqual(["Files", "Sessions"]);
     expect(optionTexts()).toEqual(["src", "README.md", "Near workapp", "Console helperMain's console session", "Far awayother"]);
     expect(sent).toContainEqual({ type: "list_project_dir", project: "p1", path: "", slot: "mention:p1" });
-    expect(field.hasAttribute("role")).toBe(false);
+    expect(field.getAttribute("role")).toBe("textbox");
     expect(field.hasAttribute("aria-expanded")).toBe(false);
     expect(field.getAttribute("aria-controls")).toBe(listbox()!.id);
     expect(field.getAttribute("aria-autocomplete")).toBe("list");
@@ -128,22 +130,40 @@ describe("the composer's @ picker", () => {
     expect(options()[0].getAttribute("aria-selected")).toBe("true");
   });
 
-  it("narrows the files by a project-wide name search and the sessions by title", async () => {
+  it("narrows the files by matching the query across each path, the project's files searched for once while it shows", async () => {
     const { field, sent } = setUp();
     await typeText(field, "@app");
-    expect(sent).toContainEqual({ type: "search_project_files", project: "p1", query: "app", slot: "mention:p1" });
+    expect(sent).toContainEqual({ type: "search_project_files", project: "p1", query: "", slot: "mention:p1" });
     expect(optionTexts()).toEqual(["src/app.ts", "src/apple.ts"]);
+    await typeText(field, "@apl");
+    expect(optionTexts()).toEqual(["src/apple.ts"]);
+    expect(sent.filter((body) => body.type === "search_project_files")).toHaveLength(1);
   });
 
-  it("lists a typed folder's entries for a query with a slash", async () => {
+  it("matches a query with a slash across the path's folders, beside the typed folder's entries", async () => {
     const { field, sent } = setUp();
     await typeText(field, "@src/ap");
     expect(sent).toContainEqual({ type: "list_project_dir", project: "p1", path: "src", slot: "mention:p1" });
-    expect(sent.some((body) => body.type === "search_project_files")).toBe(false);
+    expect(optionTexts()).toEqual(["src/app.ts", "src/apple.ts"]);
+    await typeText(field, "@sr/zo");
+    expect(optionTexts()).toEqual(["src/zoo.ts"]);
+  });
+
+  it("searches the files by name too where the project's files could not all be searched for", async () => {
+    const { field, sent } = setUp({ incomplete: true });
+    await typeText(field, "@app");
+    expect(sent.filter((body) => body.type === "search_project_files").map((body) => "query" in body && body.query)).toEqual(["", "app"]);
     expect(optionTexts()).toEqual(["src/app.ts", "src/apple.ts"]);
   });
 
-  it("moves through the options with the arrow keys and inserts the picked file's path relative to the project root", async () => {
+  it("lists only the project root's entries for an empty @, directories first, asking for nothing else", async () => {
+    const { field, sent } = setUp();
+    await typeText(field, "@");
+    expect(optionTexts().slice(0, 2)).toEqual(["src", "README.md"]);
+    expect(sent.filter((body) => body.type === "list_project_dir" || body.type === "search_project_files" || body.type === "list_project_changes")).toEqual([{ type: "list_project_dir", project: "p1", path: "", slot: "mention:p1" }]);
+  });
+
+  it("moves through the options with the arrow keys and inserts the picked file as a chip of its name that sends its path relative to the project root", async () => {
     const { field, daemon } = setUp();
     await typeText(field, "see @src/");
     expect(press(field, { key: "ArrowDown" }).defaultPrevented).toBe(true);
@@ -154,17 +174,17 @@ describe("the composer's @ picker", () => {
     press(field, { key: "ArrowDown" });
     press(field, { key: "ArrowDown" });
     expect(press(field, { key: "Enter" }).defaultPrevented).toBe(true);
-    expect(composerDraft(daemon.store, "me").text).toBe("see src/apple.ts ");
+    expect(segmentsOfText(composerDraft(daemon.store, "me").text)).toEqual([{ kind: "text", text: "see " }, { kind: "mention", mention: "file", label: "apple.ts", content: "src/apple.ts" }, { kind: "text", text: " " }]);
     expect(listbox()).toBeNull();
-    expect(field.selectionStart).toBe("see src/apple.ts ".length);
+    expect(editorCaret(field)).toBe(composerDraft(daemon.store, "me").text.length);
   });
 
-  it("inserts a picked session as its title and full id, with Tab as with Enter", async () => {
+  it("inserts a picked session as a chip of its title that sends its id alone, with Tab as with Enter", async () => {
     const { field, daemon } = setUp();
     await typeText(field, "ask @near");
     expect(optionTexts()).toEqual(["Near workapp"]);
     press(field, { key: "Tab" });
-    expect(composerDraft(daemon.store, "me").text).toBe("ask @「Near work」(session near) ");
+    expect(segmentsOfText(composerDraft(daemon.store, "me").text)).toEqual([{ kind: "text", text: "ask " }, { kind: "mention", mention: "session", label: "Near work", content: "near" }, { kind: "text", text: " " }]);
   });
 
   it("picks an option pressed with the pointer, keeping focus in the field", async () => {
@@ -177,7 +197,7 @@ describe("the composer's @ picker", () => {
     });
     expect(down.defaultPrevented).toBe(true);
     act(() => target.click());
-    expect(composerDraft(daemon.store, "me").text).toBe("@「Far away」(session far) ");
+    expect(segmentsOfText(composerDraft(daemon.store, "me").text)).toEqual([{ kind: "mention", mention: "session", label: "Far away", content: "far" }, { kind: "text", text: " " }]);
     expect(document.activeElement).toBe(field);
   });
 
@@ -261,7 +281,7 @@ describe("the composer's @ picker", () => {
     const { field } = setUp();
     await typeText(field, "plain text");
     expect(field.getAttribute("aria-autocomplete")).toBe("list");
-    expect(field.hasAttribute("role")).toBe(false);
+    expect(field.getAttribute("role")).toBe("textbox");
     expect(field.hasAttribute("aria-controls")).toBe(false);
     expect(field.hasAttribute("aria-activedescendant")).toBe(false);
   });
@@ -318,39 +338,55 @@ describe("the composer's @ picker", () => {
     });
   });
 
-  it("inserts a picked path with whitespace quoted, as a file dropped on the terminal is", async () => {
+  it("inserts a picked path with whitespace as a chip that sends it quoted, as a file dropped on the terminal is", async () => {
     const { field, daemon } = setUp();
     await typeText(field, "read @notes/");
     expect(optionTexts()).toEqual(["notes/to do.md"]);
     press(field, { key: "Enter" });
-    expect(composerDraft(daemon.store, "me").text).toBe("read 'notes/to do.md' ");
+    expect(segmentsOfText(composerDraft(daemon.store, "me").text)).toEqual([{ kind: "text", text: "read " }, { kind: "mention", mention: "file", label: "to do.md", content: "'notes/to do.md'" }, { kind: "text", text: " " }]);
   });
 });
 
 describe("the composer's @ picker, further", () => {
-  it("inserts a picked directory as its path with no trailing slash, then a space", async () => {
-    const { field, daemon } = setUp();
+  it("goes on into a picked directory, listing its entries, and ends the mention at a file picked there", async () => {
+    const { field, daemon, sent } = setUp();
     await typeText(field, "open @");
     expect(optionTexts()[0]).toBe("src");
     press(field, { key: "Enter" });
-    expect(composerDraft(daemon.store, "me").text).toBe("open src ");
+    expect(composerDraft(daemon.store, "me").text).toBe("open @src/");
+    await act(async () => {
+      vi.advanceTimersByTime(MENTION_DEBOUNCE_MS);
+    });
+    await act(async () => {});
+    expect(listbox()).not.toBeNull();
+    expect(sent).toContainEqual({ type: "list_project_dir", project: "p1", path: "src", slot: "mention:p1" });
+    expect(optionTexts()).toEqual(["src/app.ts", "src/apple.ts", "src/zoo.ts"]);
+    expect(field.getAttribute("aria-activedescendant")).toBe(options()[0].id);
+    press(field, { key: "Enter" });
+    expect(segmentsOfText(composerDraft(daemon.store, "me").text)).toEqual([{ kind: "text", text: "open " }, { kind: "mention", mention: "file", label: "app.ts", content: "src/app.ts" }, { kind: "text", text: " " }]);
+    expect(listbox()).toBeNull();
+  });
+
+  it("inserts a picked directory whose path would not read back as a mention as a chip that sends it quoted, and ends the mention", async () => {
+    const { field, daemon } = setUp({ root: [entry("my docs", "directory"), ...ROOT] });
+    await typeText(field, "read @");
+    expect(optionTexts()[0]).toBe("my docs");
+    press(field, { key: "Enter" });
+    expect(segmentsOfText(composerDraft(daemon.store, "me").text)).toEqual([{ kind: "text", text: "read " }, { kind: "mention", mention: "directory", label: "my docs", content: "'my docs'" }, { kind: "text", text: " " }]);
+    expect(listbox()).toBeNull();
   });
 
   it("asks the daemon once for what was typed in a quick run, a short wait after the last key", async () => {
     const { field, sent } = setUp();
     await act(async () => {
-      for (const text of ["@a", "@ap", "@app"]) {
-        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field, text);
-        field.setSelectionRange(text.length, text.length);
-        field.dispatchEvent(new Event("input", { bubbles: true }));
-      }
+      for (const text of ["@a", "@ap", "@app"]) typeInEditor(field, text);
     });
     expect(sent.filter((body) => body.type === "search_project_files")).toEqual([]);
     await act(async () => {
       vi.advanceTimersByTime(MENTION_DEBOUNCE_MS);
     });
     await act(async () => {});
-    expect(sent.filter((body) => body.type === "search_project_files")).toEqual([{ type: "search_project_files", project: "p1", query: "app", slot: "mention:p1" }]);
+    expect(sent.filter((body) => body.type === "search_project_files")).toEqual([{ type: "search_project_files", project: "p1", query: "", slot: "mention:p1" }]);
     expect(optionTexts()).toEqual(["src/app.ts", "src/apple.ts"]);
   });
 
@@ -375,23 +411,25 @@ describe("the composer's @ picker, further", () => {
     const { field } = setUp();
     await typeText(field, "@zzz-nothing");
     expect(options()).toEqual([]);
-    expect(press(field, { key: "Enter" }).defaultPrevented).toBe(false);
+    press(field, { key: "Enter" });
+    expect(editorValue(field)).toBe("@zzz-nothing\n");
   });
 
   it("picks on Enter and sends nothing while the picker is open, though Enter is the send key", async () => {
     const { field, sent, daemon } = setUp();
     await typeText(field, "read @src/");
     expect(press(field, { key: "Enter" }).defaultPrevented).toBe(true);
-    expect(composerDraft(daemon.store, "me").text).toBe("read src/app.ts ");
+    expect(segmentsOfText(composerDraft(daemon.store, "me").text)).toEqual([{ kind: "text", text: "read " }, { kind: "mention", mention: "file", label: "app.ts", content: "src/app.ts" }, { kind: "text", text: " " }]);
     expect(sent.some((body) => body.type === "create_queued_message")).toBe(false);
   });
 
   it("does not take Shift-Tab or a modified Enter as a pick", async () => {
     const { field, daemon } = setUp();
     await typeText(field, "@");
-    expect(press(field, { key: "Tab", shiftKey: true }).defaultPrevented).toBe(false);
-    expect(press(field, { key: "Enter", ctrlKey: true }).defaultPrevented).toBe(false);
-    expect(composerDraft(daemon.store, "me").text).toBe("@");
+    // Neither picks: Shift Tab moves focus on, a modified Enter is the editor's (or the send key's).
+    press(field, { key: "Tab", shiftKey: true });
+    press(field, { key: "Enter", ctrlKey: true });
+    expect(composerDraft(daemon.store, "me").text).toMatch(/^@\s*$/u);
   });
 
   it("opens again for a mention begun on a new line", async () => {
@@ -407,8 +445,8 @@ describe("the composer's text around an @, as a keyboard edits it", () => {
   // is followed by that flush here, so a state update made in one renders before React's own listener reads the edit,
   // as it does in a browser.
   beforeEach(() => {
-    const add = HTMLTextAreaElement.prototype.addEventListener;
-    const spy = vi.spyOn(HTMLTextAreaElement.prototype, "addEventListener").mockImplementation(function (this: HTMLTextAreaElement, type, listener, options) {
+    const add = HTMLElement.prototype.addEventListener;
+    const spy = vi.spyOn(HTMLElement.prototype, "addEventListener").mockImplementation(function (this: HTMLElement, type, listener, options) {
       if (typeof listener !== "function") return add.call(this, type, listener, options);
       const wrapped = (event: globalThis.Event) => {
         listener.call(this, event);
@@ -417,8 +455,8 @@ describe("the composer's text around an @, as a keyboard edits it", () => {
       wrappedListeners.set(listener, wrapped);
       return add.call(this, type, wrapped, options);
     });
-    const remove = HTMLTextAreaElement.prototype.removeEventListener;
-    const removeSpy = vi.spyOn(HTMLTextAreaElement.prototype, "removeEventListener").mockImplementation(function (this: HTMLTextAreaElement, type, listener, options) {
+    const remove = HTMLElement.prototype.removeEventListener;
+    const removeSpy = vi.spyOn(HTMLElement.prototype, "removeEventListener").mockImplementation(function (this: HTMLElement, type, listener, options) {
       const wrapped = typeof listener === "function" ? wrappedListeners.get(listener) : undefined;
       return remove.call(this, type, wrapped ?? listener, options);
     });
@@ -431,10 +469,8 @@ describe("the composer's text around an @, as a keyboard edits it", () => {
 
   /** One edit as a browser makes it: the value changes and `input` fires, its listeners each run with their own
    * microtasks after them (outside `act`, which would batch what a real event does not), then React's work settles. */
-  async function edit(field: HTMLTextAreaElement, text: string) {
-    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field, text);
-    field.setSelectionRange(text.length, text.length);
-    field.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: text.length > 0 ? "insertText" : "deleteContentBackward" }));
+  async function edit(field: HTMLElement, text: string) {
+    typeInEditor(field, text);
     await act(async () => {
       vi.advanceTimersByTime(MENTION_DEBOUNCE_MS);
     });
@@ -444,14 +480,14 @@ describe("the composer's text around an @, as a keyboard edits it", () => {
     const { field, daemon } = setUp();
     await edit(field, "hi ");
     await edit(field, "hi @");
-    expect(field.value).toBe("hi @");
+    expect(editorValue(field)).toBe("hi @");
     expect(composerDraft(daemon.store, "me").text).toBe("hi @");
     expect(listbox()).not.toBeNull();
     await edit(field, "hi @@");
     expect(composerDraft(daemon.store, "me").text).toBe("hi @@");
     await edit(field, "hi @");
     await edit(field, "hi ");
-    expect(field.value).toBe("hi ");
+    expect(editorValue(field)).toBe("hi ");
     expect(composerDraft(daemon.store, "me").text).toBe("hi ");
     expect(listbox()).toBeNull();
   });
@@ -461,7 +497,7 @@ describe("the composer's text around an @, as a keyboard edits it", () => {
     await edit(field, "@");
     await edit(field, "@s");
     await edit(field, "@sr");
-    expect(field.value).toBe("@sr");
+    expect(editorValue(field)).toBe("@sr");
     expect(composerDraft(daemon.store, "me").text).toBe("@sr");
   });
 });
@@ -531,7 +567,7 @@ describe("the composer's skill picker", () => {
     press(field, { key: "Enter" });
     expect(composerDraft(daemon.store, "me").text).toBe("/build-deploy ");
     expect(listbox()).toBeNull();
-    expect(field.selectionStart).toBe(14);
+    expect(editorCaret(field)).toBe(14);
     await typeText(field, "/rev");
     press(field, { key: "Tab" });
     expect(composerDraft(daemon.store, "me").text).toBe("/review ");
@@ -541,7 +577,7 @@ describe("the composer's skill picker", () => {
   it("replaces a token that runs past the caret, adding no space where whitespace follows", async () => {
     const { field, daemon } = skillSetUp({ mention: ANYWHERE });
     await typeText(field, "use $de and more");
-    act(() => field.setSelectionRange(7, 7));
+    act(() => setEditorSelection(field, 7, 7));
     await act(async () => {
       field.dispatchEvent(new KeyboardEvent("keyup", { bubbles: true, key: "ArrowLeft" }));
     });
@@ -624,7 +660,7 @@ describe("the composer's skill picker", () => {
       },
     });
     const container = mountHost(<SessionComposer session={agentMe} />, { daemon, platform: { kind: "browser", host: MAC_HOST } });
-    const field = container.querySelector<HTMLTextAreaElement>("textarea")!;
+    const field = editorField(container);
     act(() => field.focus());
     await typeText(field, "/");
     expect(asked).toHaveLength(1);

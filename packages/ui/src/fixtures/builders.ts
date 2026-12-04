@@ -515,7 +515,8 @@ export function currentExportedProviderSettings(effective: Settings["provider_se
 }
 
 /** A message waiting in a session's composer queue: a plain one waiting to be sent once the agent is idle, unless
- * `fields` say otherwise. */
-export function queuedMessage(fields: Partial<QueuedMessage> & Pick<QueuedMessage, "id">): QueuedMessage {
-  return { text: "", images: [], files: [], command: false, mode: "when_idle", state: "waiting", created_at: 1_700_000_000_000, ...fields };
+ * `fields` say otherwise. `text` is short for segments of that text alone. */
+export function queuedMessage({ text, ...fields }: Partial<QueuedMessage> & Pick<QueuedMessage, "id"> & { text?: string }): QueuedMessage {
+  const segments: QueuedMessage["segments"] = text === undefined || text === "" ? [] : [{ kind: "text", text }];
+  return { segments, command: false, mode: "when_idle", state: "waiting", created_at: 1_700_000_000_000, ...fields };
 }

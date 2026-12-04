@@ -27,7 +27,7 @@ pub(in crate::mcp) async fn instruct_session(
     let body = required_str(arguments, "text")?;
     // Refused before it is headed: the header would keep an empty body from being seen as one.
     if term::is_blank_once_stripped(body) {
-        return Err(delivery::blank_text());
+        return Err(delivery::blank_text("text"));
     }
     // Headed as the caller's instruction, so the session tells it from the user's own typing.
     let text = texts::render_instruction(caller, body);

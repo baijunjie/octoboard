@@ -24,7 +24,7 @@ import type { ViewedFile } from "../viewer/viewedFile";
 import type { QuoteBlock } from "../components/host/quoteTarget";
 import { appendToComposer, focusComposer, quoteIntoComposer } from "../composer/composerDrafts";
 import { composerTakesInput } from "../composer/composerInput";
-import { pastedPath } from "./pastedImage";
+import { pastedPath } from "./pastedPath";
 import type { TerminalController } from "./TerminalController";
 import { SessionHistoryView } from "./history/SessionHistoryView";
 import { TerminalEditMenu } from "./TerminalEditMenu";

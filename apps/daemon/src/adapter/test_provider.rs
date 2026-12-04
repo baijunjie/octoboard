@@ -937,6 +937,11 @@ impl ScreenReader for TestScreen {
         crate::session::screen::strip_image_placeholders(text)
     }
 
+    /// Where a test declares it (`crate::test_support::test_provider::declaring_images_in_place`).
+    fn keeps_pasted_images_in_place(&self) -> bool {
+        crate::test_support::test_provider::declares_images_in_place()
+    }
+
     fn command_completion(&self, screen: &str) -> Option<String> {
         screen.lines().find_map(|line| {
             line.trim()

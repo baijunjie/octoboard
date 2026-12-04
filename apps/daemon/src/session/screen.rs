@@ -67,6 +67,14 @@ pub trait ScreenReader: Send + Sync {
         0
     }
 
+    /// Whether an image path pasted alone between pastes of text is taken where it was pasted,
+    /// and reaches the model there, among the message's text (measured against the agent). Then
+    /// a message with images is written in its order, text and image paths in turn; otherwise its
+    /// images are pasted first, then its text (`crate::session::term::terminal_pieces`).
+    fn keeps_pasted_images_in_place(&self) -> bool {
+        false
+    }
+
     /// `text`, the whole of what the input box shows, without the placeholders
     /// [`Self::image_placeholders`] counts, for reading what else the box holds beside them (a
     /// long paste's own placeholder, [`Self::collapsed_paste`]).

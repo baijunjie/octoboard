@@ -188,7 +188,7 @@ pub enum ProviderOperation {
     /// Answering the prompts its agent shows while a session waits on the user
     /// (`answer_interaction`).
     Interactions,
-    /// Images attached to a message (`send_message`'s `images`).
+    /// Images in a message, its image segments (`send_message`, `create_queued_message`).
     MessageImages,
     /// A slash command sent as one (`send_command`).
     SlashCommands,
