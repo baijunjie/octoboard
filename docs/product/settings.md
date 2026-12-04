@@ -363,11 +363,11 @@ cannot the section holds a line saying that exporting and importing configuratio
 
 ## Updates
 
-Where Octoboard's updates stand, with the button that moves the update on, whether Octoboard checks for updates by
-itself, and the release channel it follows: three rows, **Version**, **Check for updates automatically** and **Update
-channel**, in the desktop application's main window for the application and in a browser for a daemon that updates
-itself; in a remote window whose daemon updates itself, only the last two, for that daemon. The rows,
-and where each choice is kept, are in `docs/product/update-settings.md`.
+The **Version** row shows where Octoboard's updates stand and offers the applicable controls.
+**Check for updates automatically** sets whether Octoboard checks by itself, and **Update channel** sets the release
+channel it follows. In the desktop application's main window these rows are for the application. In a browser they
+are for a daemon that updates itself. A remote window whose daemon updates itself offers the last two rows for that
+daemon. See `docs/product/update-settings.md` for the rows and where each choice is kept.
 
 ## About
 

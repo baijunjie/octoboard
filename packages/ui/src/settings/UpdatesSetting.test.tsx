@@ -162,13 +162,13 @@ it("checks the chosen channel on request, saying how it ended", async () => {
   expect(textOf(container)).toContain("Version 0.1.0 is the latest on this channel.");
 });
 
-it("offers the download once a newer version is found", async () => {
+it("offers the download alongside another check once a newer version is found", async () => {
   const { container } = mount({ kind: "tauri", host: BROWSER_HOST, updater: updaterOf(async () => FOUND) });
   await act(async () => {});
   await act(async () => button(container, "Check for updates")!.click());
   expect(textOf(container)).toContain("Version 0.2.0 is available. You are using version 0.1.0.");
   expect(button(container, "Download and install")).toBeDefined();
-  expect(button(container, "Check for updates")).toBeUndefined();
+  expect(button(container, "Check for updates")).toBeDefined();
 });
 
 it("downloads from Settings, then offers the restart, which asks the window's exit flow", async () => {
@@ -302,15 +302,43 @@ it("keeps Stable chosen on a beta build", async () => {
   expect(check).toHaveBeenCalledExactlyOnceWith("stable");
 });
 
-it("keeps focus on the one button, now Download and install, once a check pressed from it finds an update", async () => {
-  const { container } = mount({ kind: "tauri", host: BROWSER_HOST, updater: updaterOf(async () => FOUND) });
+it("keeps the focused check button after finding an update and lets it find a newer one before installing", async () => {
+  let settle: (found: AvailableUpdate) => void = () => {};
+  const checkForUpdate = vi.fn<UpdaterCapability["check"]>()
+    .mockResolvedValueOnce(FOUND)
+    .mockImplementationOnce(() => new Promise((resolve) => (settle = resolve)));
+  const installUpdate = vi.fn(async () => {});
+  const { container } = mount({ kind: "tauri", host: MAC_HOST, updater: updaterOf(checkForUpdate, installUpdate) });
   await act(async () => {});
   const check = button(container, "Check for updates")!;
   act(() => check.focus());
   await act(async () => check.click());
   const install = button(container, "Download and install")!;
   expect(install).toBeDefined();
-  expect(document.activeElement).toBe(install);
+  expect(notesLink(container)?.href).toBe(releaseOf(FOUND.version));
+  expect(button(container, "Check for updates")).toBe(check);
+  expect(document.activeElement).toBe(check);
+
+  act(() => check.click());
+  expect(check.getAttribute("aria-busy")).toBe("true");
+  expect(install.getAttribute("aria-disabled")).toBe("true");
+  act(() => install.click());
+  expect(installUpdate).not.toHaveBeenCalled();
+
+  const newer = { version: "0.3.0" };
+  await act(async () => settle(newer));
+  expect(checkForUpdate).toHaveBeenCalledTimes(2);
+  expect(textOf(container)).toContain("Version 0.3.0 is available.");
+  expect(notesLink(container)?.href).toBe(releaseOf(newer.version));
+  expect(document.activeElement).toBe(check);
+  expect(check.hasAttribute("aria-busy")).toBe(false);
+  expect(install.hasAttribute("aria-disabled")).toBe(false);
+
+  await act(async () => install.click());
+  expect(installUpdate).toHaveBeenCalledOnce();
+  expect(textOf(container)).toContain("Version 0.3.0 is installed.");
+  expect(button(container, "Check for updates")).toBeUndefined();
+  expect(document.activeElement).toBe(button(container, "Restart now"));
 });
 
 it("speaks an install that finishes while Settings is open, though the notice started it before", async () => {

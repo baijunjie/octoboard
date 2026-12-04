@@ -37,47 +37,47 @@ either way that the daemon is updated on the computer it runs on (see "No update
 7. the version running being the latest on the channel;
 8. otherwise — before any check, or after a check that did not finish — only the version running.
 
-Under the sentence there is always a second line, so the row keeps one height through a check and a download. Once a
-check has ended, finished or not, it says when the last check ended — "just now" for under a minute, otherwise how long
-ago, kept current as time passes — and keeps saying so while a later check runs and while the warning mark below is
-shown; before any check has ended it is empty. In the desktop application that is the last check of this run of the
-application; in a browser it is the daemon's last check, the same in every page. While an update is downloading, the
-line holds the download's progress bar instead, named by the row's sentence: filled, with the percentage at its end,
-when the download's size is known; indeterminate, with no percentage, when it is not.
+Under the sentence there is always a second line. It is empty until the first check ends, then shows when the last
+check ended, whether it finished or failed. It says "just now" for under a minute and shows the elapsed time after
+that, even while another check runs or the warning mark below is shown. In the desktop application it follows the
+current run of the application. In a browser it shows the daemon's last check, the same in every page. During a
+download this line holds the progress bar, named by the row's sentence. The bar shows a percentage when the
+download's size is known and stays indeterminate otherwise.
 
-Beside the row one button moves the update on:
+**Check for updates** stays available when a newer version is already offered. If another check finds a different
+version, the row shows that version and links to its release notes. The button shows a spinner while a check runs.
+In a browser it starts spinning on press. If the daemon declines to check again within 30 seconds of the last
+check or download, or because a check or download is still running, the spinner stays for a moment and the row
+announces when the last check ended. See "When the daemon checks" in `docs/product/server-form-updates.md`.
 
-- **Reload**, in a browser whose daemon now runs another version (case 1 above), which reloads the page;
-- **Restart now** once the update is installed, showing a pending spinner as "Restarting to apply an update" in
-  `docs/product/in-app-updates.md` says; in a browser it restarts the daemon and stays pending until the next daemon
-  greets the page, and while an update of any agent's CLI runs it is unavailable, with that reason, and its press
-  does nothing (see "Restarting into the update" in `docs/product/server-form-updates.md`);
-- **Download and install** once a newer version is found that can be installed from here, showing the spinner while a
-  check or the download is under way — in a browser, from the press. A successful installation also starts the restart
-  flow described in "Restarting to apply an update" in `docs/product/in-app-updates.md` and "Restarting into the update"
-  in `docs/product/server-form-updates.md`;
-- otherwise **Check for updates**, showing the spinner while a check runs. In a browser it shows it from the press until
-  the check the daemon started for it ends; when the daemon starts none — within 30 seconds of the end of its last check
-  or download, or while a check or a download runs (see "When the daemon checks" in
-  `docs/product/server-form-updates.md`) — it keeps the spinner a moment and says, to assistive technology too, when
-  the last check ended.
+**Download and install** appears beside **Check for updates** when the offered version can be installed from here.
+The install button is unavailable while a check is in progress. During a download, **Download and install** shows
+the spinner and **Check for updates** is unavailable. In a browser the install spinner begins on press. A
+successful installation also starts the restart flow described in "Restarting to apply an update" in
+`docs/product/in-app-updates.md` and "Restarting into the update" in `docs/product/server-form-updates.md`.
+
+**Restart now** replaces both actions once the update is installed and shows a pending spinner as "Restarting to
+apply an update" in `docs/product/in-app-updates.md` describes. In a browser it restarts the daemon and stays pending
+until the next daemon greets the page. While an update of any agent's CLI runs, the restart button is unavailable
+and gives the reason. See "Restarting into the update" in `docs/product/server-form-updates.md`. If the browser's
+daemon already runs another version (case 1 above), **Reload** takes precedence and reloads the page.
 
 **Installing by hand.** While the daemon cannot install the update itself (case 5), a block under the row, labelled
 **Install command**, shows the install command the daemon gives for its executable's directory and channel (see
 "Downloading and replacing the executable" in `docs/product/server-form-updates.md`), such as
 `curl --proto '=https' --tlsv1.2 -fsSL https://octoboard.dev/install.sh | sh -s -- --bin-dir /usr/local/bin`, with a
-button that copies it; the row's button stays **Check for updates**, and there is no download.
+button that copies it. The row continues to offer **Check for updates**.
 
-Before the button, a **What is new** link, drawn as a button, opens in the browser the GitHub release page of the
-version the row's sentence is about, `https://github.com/baijunjie/octoboard/releases/tag/desktop-v<version>` (see
+A **What is new** link, drawn as a button, opens the GitHub release page for the version named by the row, `https://github.com/baijunjie/octoboard/releases/tag/desktop-v<version>` (see
 "Where updates come from" in `docs/product/in-app-updates.md`): the newer version while one is available or
 downloading, the installed version once an update is installed, and otherwise the version running. There is no link
 while the version running is not yet known, nor for an installed update whose version is not known. When the link goes
 away while it holds keyboard focus — the row turning to an installed update of unknown version — focus moves to the
-row's button.
+row's action.
 
-The row's controls are, in order: What is new, the warning mark described below when it is shown, and the row's
-button.
+The row shows **What is new** first, then the warning mark when present, **Check for updates** when present, and
+**Download and install**, **Restart now** or **Reload** when offered. In a narrow panel the controls can wrap below
+the description.
 
 **After a check that did not finish**, pressed here or automatic, while no newer version is known and nothing is under
 way, an amber warning mark stands in the row before **Check for updates**, named for the last update check; the row's
@@ -93,8 +93,8 @@ update of an agent's CLI starting or ending while an update is installed — eve
 sentence is announced, except the sentence of a check under way, which the button's pending state already says, and
 the sentence after a check that did not finish. That the last check for updates did not finish is announced instead,
 except when the check that did not finish was the one **Check for updates** started here, whose failure its error
-alert says. A failed automatic check is announced even after an earlier check was pressed. What the row said
-when Settings opened is not announced.
+alert says. A failed automatic check is announced even after an earlier check was pressed. A completed check can be
+announced even when the browser did not show it in progress. What the row said when Settings opened is not announced.
 
 ## Check for updates automatically
 

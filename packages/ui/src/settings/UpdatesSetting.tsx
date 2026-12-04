@@ -68,13 +68,12 @@ function checkFailed(state: UpdateState): boolean {
   return state.phase === "idle" && !state.update && state.lastCheck?.outcome === "failed";
 }
 
-/** What the Updates section holds: the running version with the control that moves it on — Check for updates, then
- * Download and install once a newer one is found, then Restart now once it is installed (unavailable, with the reason,
- * while an agent's update runs and the daemon would refuse the restart) — beside What is new, the release notes on
- * GitHub of the version the sentence is about and when the last check ended; the switch for the automatic checks; and
- * the channel the application follows. The Version row keeps one height through a check and a download: under its
- * sentence there is always a second line, which holds when the last check ended, the download's progress bar while one
- * runs, and nothing before the first check has ended. The same for the desktop application and for a daemon that
+/** What the Updates section holds: the running version with Check for updates and, when offered, Download and install.
+ * An installed update offers Restart now, unavailable while an agent's update would block the restart. What is new
+ * links to the release notes for the version in the row's status, and the other rows carry the automatic-check and
+ * channel preferences. Under the Version row's sentence there is always a second line, which holds when the last
+ * check ended, the download's progress bar while one runs, and nothing before the first check has ended. The same
+ * for the desktop application and for a daemon that
  * updates itself, which is what the store behind it hides. A daemon that cannot replace its own executable offers no
  * download: the row says so and gives the install command to run by hand below it, with its copy button; a page whose
  * daemon now runs another version offers Reload. The section is listed only where something updates
@@ -162,16 +161,33 @@ function OwnUpdatesSetting(): React.ReactElement {
   const [pressed, setPressed] = useState(false);
   const [pressedCheck, setPressedCheck] = useState(false);
   const [phase, setPhase] = useState(updates?.state.phase);
+  const [wasChecking, setWasChecking] = useState(false);
+  const [lastCheckAt, setLastCheckAt] = useState(updates?.state.lastCheck?.at);
   const [restartBlocked, setRestartBlocked] = useState(updates?.state.restartBlocked);
   const markId = useId();
   const notesId = useId();
   const commandId = useId();
   const sentenceId = useId();
+  const checkId = useId();
+  const actionId = useId();
   const actionButton = useRef<HTMLButtonElement>(null);
-  // The mark and the notes link each hand focus they held to the row's action as they go.
-  const handoffFrom = useHandoffAfterRemoval(() => actionButton.current);
+  const checkButton = useRef<HTMLButtonElement>(null);
+  const handoffFrom = useHandoffAfterRemoval(() => actionButton.current ?? checkButton.current);
   if (!updates) return <></>;
   const { store, state } = updates;
+  const checking = state.phase === "checking" || state.checkAsked === "pending";
+  const checkEnded = state.lastCheck?.at !== lastCheckAt;
+  if (checkEnded) {
+    setLastCheckAt(state.lastCheck?.at);
+    setEngaged(true);
+  }
+  if (checking !== wasChecking) setWasChecking(checking);
+  // A daemon can report the result before the UI sees a check in progress.
+  if (!wasChecking && (checking || checkEnded)) {
+    setPressedCheck(pressed);
+    setPressed(false);
+  }
+  if (pressed && state.checkAsked === "unchanged") setPressed(false);
   // The sentence changes with the restart held back or let go, which is spoken like a change of phase.
   if (state.restartBlocked !== restartBlocked) {
     setRestartBlocked(state.restartBlocked);
@@ -180,10 +196,6 @@ function OwnUpdatesSetting(): React.ReactElement {
   if (state.phase !== phase) {
     setPhase(state.phase);
     setEngaged(true);
-    if (state.phase === "checking") {
-      setPressedCheck(pressed);
-      setPressed(false);
-    }
   }
   const { text: status, shown: shownStatus } = versionStatus(t, state, host.updater);
   // Pressing Check for updates again is the way to retry, so the mark has no button of its own. A failed
@@ -215,33 +227,30 @@ function OwnUpdatesSetting(): React.ReactElement {
     </>
   );
   const blockedReason = restartBlockedReason(t, state);
+  const downloading = state.phase === "downloading";
+  const canCheck = !state.reloadNeeded && state.phase !== "installed";
   const action =
     state.reloadNeeded ? (
-      <Button ref={actionButton} size="sm" variant="primary" onPress={reloadPage}>{t("settings.updates.reload")}</Button>
+      <Button ref={actionButton} data-update-action-id={actionId} size="sm" variant="primary" onPress={reloadPage}>{t("settings.updates.reload")}</Button>
     ) : state.phase === "installed" ? (
-      <Button ref={actionButton} size="sm" variant="primary" label={t("settings.updates.restart")} pending={state.restarting} unavailable={blockedReason} onPress={() => void store.restart()}>{t("settings.updates.restart")}</Button>
+      <Button ref={actionButton} data-update-action-id={actionId} size="sm" variant="primary" label={t("settings.updates.restart")} pending={state.restarting} unavailable={blockedReason} onPress={() => void store.restart()}>{t("settings.updates.restart")}</Button>
     ) : state.update && !state.manual ? (
-      // Pending rather than disabled while a check runs: a disabled button would drop the focus it holds.
-      <Button ref={actionButton} size="sm" variant="primary" pending={state.phase !== "idle"} onPress={() => void store.install()}>
+      <Button ref={actionButton} data-update-action-id={actionId} size="sm" variant="primary" pending={downloading} unavailable={checking} onPress={() => void store.install()}>
         {t("settings.updates.install")}
       </Button>
-    ) : (
-      <Button ref={actionButton} size="sm" variant="secondary" pending={state.phase === "checking" || state.checkAsked !== undefined} onPress={() => { setPressed(true); void store.check("manual"); }}>
-        {t("settings.updates.check")}
-      </Button>
-    );
+    ) : null;
   const manual = state.manual && state.update && !state.reloadNeeded;
-  const downloading = state.phase === "downloading";
   const fraction = downloadFraction(state.progress);
   const percentText = fraction === undefined ? undefined : new Intl.NumberFormat(language, { style: "percent" }).format(fraction);
   // A check the daemon let pass (it looks again at most every 30 seconds) changes nothing on the row, so the press is
   // answered by saying that the last check stands.
   const lastCheckSentence = state.lastCheck && (isJustNow(state.lastCheck.at, now) ? t("settings.updates.lastCheckNow") : t("settings.updates.lastCheck", { age: formatRelativeTime(language, state.lastCheck.at, now) }));
-  const announced = state.checkAsked === "unchanged" ? lastCheckSentence : failed ? (engaged && !pressedCheck ? failedTitle : undefined) : engaged && state.phase !== "checking" ? status : undefined;
+  const announced = checking ? undefined : state.checkAsked === "unchanged" ? lastCheckSentence : failed ? (engaged && !pressedCheck ? failedTitle : undefined) : engaged ? status : undefined;
   return (
     <>
       <SettingRow
         searchId="updates.version"
+        wrapControls
         label={t("settings.updates.status.label")}
         description={
           <>
@@ -253,7 +262,7 @@ function OwnUpdatesSetting(): React.ReactElement {
                 {percentText && <span className="shrink-0 tabular-nums">{percentText}</span>}
               </ProgressBar>
             ) : (
-              // Kept through a check, and empty before the first one has ended, so the row does not change height.
+              // Reserve this line even before the first check ends.
               <span className="block min-h-[1lh]">{state.lastCheck && <UpdatedAge at={state.lastCheck.at} copy={{ now: "settings.updates.lastCheckNow", age: "settings.updates.lastCheck" }} />}</span>
             )}
           </>
@@ -269,10 +278,23 @@ function OwnUpdatesSetting(): React.ReactElement {
           </>
         }
       >
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
           {notes}
           {warning}
-          {action}
+          {canCheck && (
+            <>
+              {handoffFrom(`[data-update-check-id="${checkId}"]`)}
+              <Button ref={checkButton} data-update-check-id={checkId} size="sm" variant="secondary" pending={checking || state.checkAsked === "unchanged"} unavailable={downloading} onPress={() => { setPressed(true); void store.check("manual"); }}>
+                {t("settings.updates.check")}
+              </Button>
+            </>
+          )}
+          {action && (
+            <>
+              {handoffFrom(`[data-update-action-id="${actionId}"]`)}
+              {action}
+            </>
+          )}
         </div>
         <StatusAnnouncer text={announced} />
       </SettingRow>

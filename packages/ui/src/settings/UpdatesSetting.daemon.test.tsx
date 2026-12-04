@@ -99,6 +99,35 @@ it("offers the download of an update found, and asks the daemon for it", async (
   expect(request).toHaveBeenCalledExactlyOnceWith({ type: "update_daemon" });
 });
 
+it("rechecks an available update through the daemon and announces the newer offer", async () => {
+  fakeTimers({ now: NOW });
+  const previousCheck = { at: NOW - 60_000, outcome: "available", error: null, detail: null } as const;
+  const offer = { ...IDLE, available: AVAILABLE, last_check: previousCheck };
+  const request = vi.fn<typeof answerDaemonUpdateRequest>(async (body) => {
+    if (body.type === "check_daemon_update") {
+      return { type: "daemon_update_check", id: null, started: true, last_check_at: previousCheck.at };
+    }
+    return answerDaemonUpdateRequest(body);
+  });
+  const { container, daemon } = mount(offer, request, { notice: false });
+  const spoken = () => textOf(container.querySelector("[data-settings-search-id='updates.version'] [role=status]")!);
+  await act(async () => vi.advanceTimersByTime(FIRST_WRITE_DELAY_MS));
+  expect(spoken()).toBe("");
+  await act(async () => button(container, "Check for updates")!.click());
+  expect(request).toHaveBeenCalledExactlyOnceWith({ type: "check_daemon_update" });
+  expect(button(container, "Check for updates")!.getAttribute("aria-busy")).toBe("true");
+  expect(button(container, "Download and install")!.getAttribute("aria-disabled")).toBe("true");
+  expect(spoken()).toBe("");
+
+  act(() => daemon.store.setState({
+    daemonUpdate: { ...offer, available: { ...AVAILABLE, version: "0.3.0" }, last_check: { ...previousCheck, at: NOW } },
+  }));
+  expect(textOf(container)).toContain("Version 0.3.0 is available.");
+  expect(spoken()).toContain("Version 0.3.0 is available.");
+  expect(button(container, "Check for updates")!.hasAttribute("aria-busy")).toBe(false);
+  expect(button(container, "Download and install")!.hasAttribute("aria-disabled")).toBe(false);
+});
+
 it("offers the restart of an installed update through the exit flow", async () => {
   const { container } = mount({ ...IDLE, phase: "installed", installed: { version: "0.2.0", holder_floor: "0.1.0" } });
   expect(textOf(container)).toContain("Version 0.2.0 is installed.");
