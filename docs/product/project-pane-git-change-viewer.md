@@ -138,9 +138,13 @@ the commit's first parent — the empty tree for a commit with none — and its 
 two — there is nothing to compare, so the whole content is read instead, the read a diff's collapsed lines use (see
 "Expanding the collapsed lines" below), once as the change opens; while it is in flight the viewer shows its usual
 loading, announced as a file's read is (see "What it shows" in `docs/product/file-viewer.md`). It is then shown whole as
-a file rather than as a diff, the file's kind told by its name — so a Markdown file is offered as a document with its
-source a choice away and an SVG is shown as its image, exactly as when read for itself — with a note saying which of the
-two cases the change is, in one sentence. Where the content cannot be had after all, the change falls back to the
+a file rather than as a diff, exactly as when read for itself, with a note saying which of the two cases the change is,
+in one sentence. The file's kind is told as for a file read for itself: an image of a binary format, told by its
+content rather than its name, is shown as its image, zoomed as any image is; any other binary file — a text file that
+is not valid UTF-8 among them — is the stand-in saying it cannot be displayed, with its size, and with the button under
+it that opens the file elsewhere only where the change is a live file (see "The header" in
+`docs/product/file-viewer.md`), never for a committed change or a side of a comparison; a Markdown file is offered as a
+document with its source a choice away; and an SVG, told by its name, is shown as its image. Where the content cannot be had after all, the change falls back to the
 centred stand-in and shows none of the file, saying there the same state the notice would have: as a heading, with the
 line under it where it has one, rather than as that one sentence (see "The same state said in one sentence" in
 `docs/product/empty-states.md`). Where the read itself failed — a lost connection to the daemon among the reasons — a
@@ -148,7 +152,8 @@ warning notice, not a failure, since the stand-in is still true and only the con
 could not be shown and goes on with why, in Octoboard's words; a failure that is unexpected gives no why at all. What
 the system or Git said is not in that sentence but under it, in the mark's popover. Where the content simply cannot be
 had — a side the daemon will not deliver whole, by the same rule as a diff's collapsed lines, or the change having moved
-on since it was read, or the two sides turning out to differ from what the change says they are — a note says which of
+on since it was read, or the two sides turning out to differ from what the change says they are, compared as their text decoded (so two
+binary sides whose differing bytes decode to the same replacement characters are not caught) — a note says which of
 those it was. Only a change with nothing to read the content from leaves the stand-in alone: one whose two sides are not
 both files whose content can be read, a rename between two symbolic links among them. Every one of these notices and the
 stand-in are as "Notices and stand-ins" in `docs/product/file-viewer.md` describes them.

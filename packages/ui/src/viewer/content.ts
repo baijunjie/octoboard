@@ -67,6 +67,10 @@ export interface ViewerChange {
 export interface ChangeBodies {
   old: string;
   new: string;
+  /** The new side as a whole file, classified as a file read for itself is (`bodyFromFileContent`), for showing a
+   * change with no lines to draw: its text alone would show a binary file's bytes as characters. Absent where only the
+   * text was had, which is then shown as text. */
+  whole?: ViewerBody;
 }
 
 /**

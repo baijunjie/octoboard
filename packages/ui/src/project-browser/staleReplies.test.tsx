@@ -468,7 +468,7 @@ it("reads a commit's change between it and its parent, never takes another commi
   const bodies = content.change.loadBodies();
   expect(pending[0].body).toMatchObject({ type: "read_project_commit_change_bodies", slot: "viewer-bodies", commit: "c3", parent: "c2" });
   await act(async () => pending.splice(0)[0].resolve({ type: "project_commit_change_bodies", id: null, project: "p", commit: "c3", parent: "c2", old: { ...commitSide("c2", "o"), file: { size: 1, kind: "text", media_type: null, text: "o", data: null }, lines: 1 }, new: { ...commitSide("c3", "n"), file: { size: 1, kind: "text", media_type: null, text: "n", data: null }, lines: 1 } }));
-  await expect(bodies).resolves.toEqual({ old: "o", new: "n" });
+  await expect(bodies).resolves.toMatchObject({ old: "o", new: "n" });
 });
 
 const indexSide = (blob: string) => ({ state: "present", path: "a.ts", kind: "file", source: { kind: "index", worktree: "w", blob }, lines: null }) as const;
@@ -518,7 +518,7 @@ it("reads a change's whole bodies only when asked, from the versions its patch r
     new: { state: "present", source: { blob: "n" } },
   });
   await act(async () => pending[0].resolve(bodiesOf((side) => `${side}\n`)));
-  expect(await loaded).toEqual({ old: "old\n", new: "new\n" });
+  expect(await loaded).toMatchObject({ old: "old\n", new: "new\n" });
 });
 
 it.each([

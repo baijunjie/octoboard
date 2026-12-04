@@ -181,7 +181,7 @@ function bodiesLoader(
   const sides = { old: sideRef(entry.old), new: sideRef(entry.new) };
   const versions = { old, new: next };
   const where = origin.kind === "worktree" && origin.worktree !== undefined ? { worktree: origin.worktree } : {};
-  const text = (side: SideRead) => (side.state === "present" && side.file ? fileText(side.file) : undefined);
+  const fileOf = (side: SideRead) => (side.state === "present" ? (side.file ?? undefined) : undefined);
   return async () => {
     try {
       let bodies: ReplyOf<"read_project_change_bodies" | "read_project_comparison_change_bodies" | "read_project_commit_change_bodies">;
@@ -203,10 +203,10 @@ function bodiesLoader(
       } else {
         throw new ChangeBodiesError("unavailable");
       }
-      const oldText = text(bodies.old);
-      const newText = text(bodies.new);
-      if (oldText === undefined || newText === undefined) throw new ChangeBodiesError("unavailable");
-      return { old: oldText, new: newText };
+      const oldFile = fileOf(bodies.old);
+      const newFile = fileOf(bodies.new);
+      if (oldFile === undefined || newFile === undefined || bodies.new.state !== "present") throw new ChangeBodiesError("unavailable");
+      return { old: fileText(oldFile), new: fileText(newFile), whole: bodyFromFileContent(bodies.new.path, newFile) };
     } catch (err) {
       if (err instanceof ChangeBodiesError) throw err;
       if (isWorktreeGone(err, origin)) {

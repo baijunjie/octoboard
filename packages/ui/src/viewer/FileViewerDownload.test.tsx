@@ -502,6 +502,29 @@ it.each([
   }
 });
 
+// An unchanged file of a change (a rename whose content is the same) is read for its whole, so a binary one is shown
+// as the stand-in; it offers its live file to open elsewhere where there is one, and nothing where there is not.
+const unchangedBinary = (over: Partial<ViewerSubject> = {}): ViewerSubject => {
+  const side = { state: "present", path: "assets/a.dat", kind: "file" } as const;
+  const patch = "diff --git a/assets/old.dat b/assets/a.dat\nsimilarity index 100%\nrename from assets/old.dat\nrename to assets/a.dat\n";
+  const loadBodies = async () => ({ old: "\uFFFD", new: "\uFFFD", whole: BIN });
+  return changeOf({ state: "change", change: { old: { ...side, path: "assets/old.dat" }, new: side, patch, loadBodies } }, over);
+};
+
+it("offers an unchanged binary file Open in default application under its stand-in where the change is of a live file, and no button where it is not", async () => {
+  const request = vi.fn(async () => ({ type: "ack", id: null }));
+  show(unchangedBinary(), { isLocal: true, request: request as never });
+  await vi.waitFor(() => expect(standIn().textContent).toContain("This file cannot be displayed"));
+  expect(standInButtons().map((b) => b.textContent)).toEqual(["Open in default application"]);
+  act(() => standInButton("Open in default application")!.click());
+  await settle();
+  expect(request).toHaveBeenCalledExactlyOnceWith({ type: "open_project_path", project: "p", path: "assets/a.dat" });
+
+  show(unchangedBinary({ key: "committed", host: undefined }), { isLocal: true });
+  await vi.waitFor(() => expect(standIn().textContent).toContain("This file cannot be displayed"));
+  expect(standInButtons()).toEqual([]);
+});
+
 // A rename across the project's boundary shows the side inside the project alone. The new side is the change's file,
 // which the header opens elsewhere, so its stand-in does too; the old side is not.
 const boundaryRename = (hidden: "old" | "new", over: Partial<ViewerSubject> = {}): ViewerSubject => {

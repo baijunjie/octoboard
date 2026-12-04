@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, it } from "vitest";
 
-import type { ChangeSide, ClientRequestBody, Event, SideRead } from "../../protocol";
+import type { ChangeSide, ClientRequestBody, Event, FileContent, SideRead } from "../../protocol";
 import { DaemonProvider, type Daemon } from "../../store";
 import { testDaemon } from "../../test/testDaemon";
 import { changeItem, type ChangeItem } from "./changes";
@@ -111,4 +111,48 @@ it("offers no whole bodies to expand for a change with a side of a state this bu
   await act(async () => pending.splice(0)[0]!.resolve(reply({ ...present, file: null, lines: null }, newerRead)));
   const content = reader.current().subject?.content;
   expect(content?.state === "change" && content.change.loadBodies).toBeFalsy();
+});
+
+// ---- The whole bodies a change with no lines to draw is shown from
+
+const PNG_BYTES = "iVBORw0KGgo=";
+const bodiesReply = (old: SideRead, next: SideRead): Event => ({ type: "project_change_bodies", id: null, project: "p", worktree: null, group: "unstaged", old, new: next });
+const side = (path: string, file: FileContent | null): SideRead => ({
+  state: "present",
+  path,
+  kind: "file",
+  source: { kind: "index", worktree: "w", blob: "b" },
+  file,
+  lines: null,
+});
+
+/** The loader of a renamed file's bodies, the read of the change answered, and the bodies the daemon is to answer with. */
+async function loadWhole(oldFile: FileContent, newFile: FileContent, newPath: string) {
+  const { daemon, pending } = controlledDaemon();
+  const reader = mountReader(daemon);
+  const renamed: ChangeSide = { state: "present", path: newPath, kind: "file", source: { kind: "index", worktree: "w", blob: "b" } };
+  act(() => reader.current().open(itemOf(present, renamed), OWN));
+  await act(async () => pending.splice(0)[0]!.resolve(reply(side("a.ts", null), side(newPath, null))));
+  const content = reader.current().subject?.content;
+  expect(content?.state).toBe("change");
+  const loadBodies = content?.state === "change" ? content.change.loadBodies : undefined;
+  expect(loadBodies).toBeDefined();
+  const read = loadBodies!();
+  await act(async () => {});
+  expect(pending.map((request) => request.body)).toMatchObject([{ type: "read_project_change_bodies" }]);
+  await act(async () => pending.splice(0)[0]!.resolve(bodiesReply(side("a.ts", oldFile), side(newPath, newFile))));
+  return read;
+}
+
+it("reads the new side of a change's bodies as the whole file it is, a PNG as an image rather than as its bytes' text", async () => {
+  const png = { size: 8, kind: "binary", media_type: "image/png", text: null, data: PNG_BYTES } as const;
+  const bodies = await loadWhole(png, png, "pic.png");
+  expect(bodies.whole).toEqual({ kind: "image", mediaType: "image/png", url: `data:image/png;base64,${PNG_BYTES}`, size: 8 });
+  expect(bodies.old).toBe(bodies.new);
+});
+
+it("reads the new side of a text file's bodies as text, with the text the two sides hold", async () => {
+  const text = { size: 6, kind: "text", media_type: null, text: "kept\n", data: null } as const;
+  const bodies = await loadWhole(text, text, "b.ts");
+  expect(bodies).toMatchObject({ old: "kept\n", new: "kept\n", whole: { kind: "text", text: "kept\n", size: 6 } });
 });

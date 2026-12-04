@@ -15,6 +15,7 @@ import {
   type BodiesFailure,
   type ChangeBodies,
   type ViewerChange,
+  type ViewerBody,
   type ViewerChangeSide,
   textBody,
 } from "./content";
@@ -89,9 +90,9 @@ export function ChangeView({
       );
     }
     case "identical":
-      return <UnchangedView resetKey={resetKey} name={name} kind="identical" loadBodies={change.loadBodies} theme={theme} />;
+      return <UnchangedView resetKey={resetKey} name={name} kind="identical" loadBodies={change.loadBodies} theme={theme} liveFile={liveFile} />;
     case "renamedUnchanged":
-      return <UnchangedView resetKey={resetKey} name={name} kind="renamedUnchanged" loadBodies={change.loadBodies} theme={theme} />;
+      return <UnchangedView resetKey={resetKey} name={name} kind="renamedUnchanged" loadBodies={change.loadBodies} theme={theme} liveFile={liveFile} />;
     case "notFile":
       return <NotFile kind={presentation.sideKind} />;
     case "image":
@@ -106,7 +107,7 @@ export function ChangeView({
 }
 
 /**
- * A change with no lines to draw but content worth showing: the two sides hold the same text, under
+ * A change with no lines to draw but content worth showing: the two sides hold the same content, under
  * one name or two. A patch with no hunk carries no body of its own (see "Changes and comparisons"
  * in `apps/daemon/PROTOCOL.md`), so the content is read the way a diff's collapsed lines are, once
  * as the change opens. The content is shown so that this change reads like a rename across the
@@ -123,18 +124,21 @@ function UnchangedView({
   kind,
   loadBodies,
   theme,
+  liveFile,
 }: {
   resetKey: string;
   name: string;
   kind: "identical" | "renamedUnchanged";
   loadBodies?: () => Promise<ChangeBodies>;
   theme: "light" | "dark";
+  /** As `ChangeView`'s: the new side is the change's file on disk, which a stand-in offers to open elsewhere. */
+  liveFile: boolean;
 }): React.ReactElement {
   const t = useT();
-  // What the read answered for this subject: its text, or why there is none. A read given up for a
+  // What the read answered for this subject: its body, or why there is none. A read given up for a
   // newer one is left as `unavailable`, like any other content that is not to be had, rather than
   // as a spinner nothing would resolve.
-  const [read, setRead] = useState<{ key: string; text?: string; why?: "failed" | "unavailable" | "changed" } & BodiesFailure>();
+  const [read, setRead] = useState<{ key: string; body?: ViewerBody; why?: "failed" | "unavailable" | "changed" } & BodiesFailure>();
   useEffect(() => {
     if (!loadBodies) return;
     let current = true;
@@ -142,11 +146,12 @@ function UnchangedView({
       (bodies) => {
         if (!current) return;
         // The sentence above the content asserts that the two sides hold the same thing, so the
-        // bodies have to bear that out. The daemon refuses the one case known to break it — a side
+        // bodies have to bear that out, as far as their decoded text can: two binary sides whose differing
+        // bytes all decode to the same replacement characters pass. The daemon refuses the one case known to break it — a side
         // read from the worktree at a path with a clean filter, whose patch is numbered from the
         // filtered content and not from the bytes on disk — but the assertion is this view's to
         // make, so it is checked here rather than assumed.
-        setRead(bodies.old === bodies.new ? { key: resetKey, text: bodies.new } : { key: resetKey, why: "unavailable" });
+        setRead(bodies.old === bodies.new ? { key: resetKey, body: bodies.whole ?? textBody(name, bodies.new) } : { key: resetKey, why: "unavailable" });
       },
       (error: unknown) => {
         if (!current) return;
@@ -157,7 +162,7 @@ function UnchangedView({
     return () => {
       current = false;
     };
-  }, [resetKey, loadBodies]);
+  }, [resetKey, name, loadBodies]);
   if (!loadBodies) return <Unchanged kind={kind} />;
   // The body is shown all the same from here on, so the state is a mark about it rather than a
   // stand-in panel: it is said in one sentence, not as a heading with a line under it.
@@ -170,7 +175,7 @@ function UnchangedView({
   // names as chips, the popover shows it so (`line`).
   const cause = done?.message;
   const reason =
-    done === undefined || done.text !== undefined
+    done === undefined || done.body !== undefined
       ? undefined
       : done.why === "failed"
         ? {
@@ -187,12 +192,11 @@ function UnchangedView({
       <StatusAnnouncer text={done === undefined ? t("viewer.loading") : (reason?.text ?? said)} firstWriteDelayMs={FIRST_ANNOUNCEMENT_DELAY_MS} clearAfterRead />
       {done === undefined ? (
         <Loading />
-      ) : done.text !== undefined ? (
+      ) : done.body !== undefined ? (
         <>
           <FileNotice sentence={said} />
-          {/* Classified by its name as a file read for itself is, so an SVG shows its image. Nothing reads a text
-              body's size; the daemon sends none for a change's side either. */}
-          <BodyView resetKey={resetKey} name={name} body={textBody(name, done.text)} theme={theme} asDocument />
+          {/* Classified as a file read for itself is: a raster image or a binary file by its bytes, an SVG by its name. */}
+          <BodyView resetKey={resetKey} name={name} body={done.body} theme={theme} asDocument liveFile={liveFile} />
         </>
       ) : (
         <>

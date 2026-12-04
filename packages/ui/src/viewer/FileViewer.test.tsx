@@ -1475,3 +1475,34 @@ it.each([
     expect(svgImages()).toHaveLength(0);
   }
 });
+
+// An unchanged file is shown as the file the daemon read, the `whole` body its loader supplies, not as the decoded text
+// of its sides, which for a binary file is its bytes as replacement characters.
+const PNG_URL = "data:image/png;base64,iVBORw0KGgo=";
+const BYTES_AS_TEXT = "\u0089PNG\r\n\u001a\n\uFFFD\uFFFD";
+it.each([
+  ["a PNG", "renamedUnchanged", { kind: "image", mediaType: "image/png", url: PNG_URL, size: 8 }, () => expect(document.querySelector(`img[src="${PNG_URL}"]`)).not.toBeNull()],
+  ["a PNG", "identical", { kind: "image", mediaType: "image/png", url: PNG_URL, size: 8 }, () => expect(document.querySelector(`img[src="${PNG_URL}"]`)).not.toBeNull()],
+  ["a binary file with no image type", "renamedUnchanged", { kind: "binary", size: 4 }, () => expect(dialog()?.textContent).toContain("This file cannot be displayed")],
+  ["a text file", "identical", { kind: "text", text: "from the whole file\n", size: 20 }, () => expect(document.querySelector("[data-renderer]")?.textContent).toBe("from the whole file\n")],
+] as const)("shows %s unchanged (%s) as the whole file its loader supplies, not as the text of its sides", async (_, state, whole, shown) => {
+  const side = (name: string): ViewerChangeSide => ({ state: "present", path: name, kind: "file" });
+  const renamed = state === "renamedUnchanged";
+  const patch = renamed ? "diff --git a/old b/new\nsimilarity index 100%\nrename from old\nrename to new\n" : "";
+  const loadBodies = async () => ({ old: BYTES_AS_TEXT, new: BYTES_AS_TEXT, whole });
+  show({ key: "whole", path: "new", content: { state: "change", change: { old: side(renamed ? "old" : "new"), new: side("new"), patch, loadBodies } } });
+  await vi.waitFor(shown);
+  expect(markNames(dialog()!)).toEqual([t(renamed ? "viewer.change.renamedUnchanged.sentence" : "viewer.change.identical.sentence")]);
+  expect(dialog()!.textContent).not.toContain("PNG");
+  expect(dialog()!.textContent).not.toContain("\uFFFD");
+  if (whole.kind !== "text") expect(document.querySelector("[data-renderer]")).toBeNull();
+});
+
+it("shows no content for an unchanged rename whose sides differ, whatever whole file its loader supplies", async () => {
+  const side = (name: string): ViewerChangeSide => ({ state: "present", path: name, kind: "file" });
+  const patch = "diff --git a/old.png b/new.png\nsimilarity index 100%\nrename from old.png\nrename to new.png\n";
+  const loadBodies = async () => ({ old: "a", new: "b", whole: { kind: "image", mediaType: "image/png", url: PNG_URL, size: 8 } as const });
+  show({ key: "differ", path: "new.png", content: { state: "change", change: { old: side("old.png"), new: side("new.png"), patch, loadBodies } } });
+  await vi.waitFor(() => expect(markNames(dialog()!)).toEqual([t("viewer.change.contentUnavailable")]));
+  expect(document.querySelector("img")).toBeNull();
+});
