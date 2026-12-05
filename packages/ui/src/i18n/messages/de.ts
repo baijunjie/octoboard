@@ -3744,7 +3744,7 @@ export const de: Translation<"one" | "other"> = {
   "composer.mode.manual": "Manuell",
   "composer.attach": "Dateien anhängen",
   "composer.attaching": "{name} wird angehängt",
-  "composer.attachmentAtCaret": "{name}. Mit {shortcut} öffnen",
+  "composer.attachmentAtCaret": "{name}. {shortcut} öffnet den Anhang.",
   "composer.task.open": "Aufgabe, nicht erledigt",
   "composer.task.done": "Aufgabe, erledigt",
   "composer.image": "Bild",

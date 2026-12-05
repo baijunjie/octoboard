@@ -3973,7 +3973,7 @@ export const zhCN: Translation<"other"> = {
   "composer.mode.manual": "手动",
   "composer.attach": "附加文件",
   "composer.attaching": "正在附加 {name}",
-  "composer.attachmentAtCaret": "{name}。按 {shortcut} 打开",
+  "composer.attachmentAtCaret": "{name}。按 {shortcut} 打开。",
   "composer.task.open": "任务，未完成",
   "composer.task.done": "任务，已完成",
   "composer.image": "图片",

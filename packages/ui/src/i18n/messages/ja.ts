@@ -3887,7 +3887,7 @@ export const ja: Translation<"other"> = {
   "composer.mode.manual": "手動",
   "composer.attach": "ファイルを添付",
   "composer.attaching": "{name} を添付中",
-  "composer.attachmentAtCaret": "{name}。{shortcut} で開きます",
+  "composer.attachmentAtCaret": "{name}。{shortcut} で開きます。",
   "composer.task.open": "タスク、未完了",
   "composer.task.done": "タスク、完了",
   "composer.image": "画像",

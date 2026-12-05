@@ -3888,7 +3888,7 @@ export const ko: Translation<"other"> = {
   "composer.mode.manual": "수동",
   "composer.attach": "파일 첨부",
   "composer.attaching": "{name} 첨부 중",
-  "composer.attachmentAtCaret": "{name}. {shortcut} 키로 엽니다",
+  "composer.attachmentAtCaret": "{name}. {shortcut} 키로 엽니다.",
   "composer.task.open": "작업, 완료 안 됨",
   "composer.task.done": "작업, 완료됨",
   "composer.image": "이미지",

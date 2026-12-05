@@ -3886,7 +3886,7 @@ export const th: Translation<"other"> = {
   "composer.mode.manual": "ด้วยตนเอง",
   "composer.attach": "แนบไฟล์",
   "composer.attaching": "กำลังแนบ {name}",
-  "composer.attachmentAtCaret": "{name} กด {shortcut} เพื่อเปิด",
+  "composer.attachmentAtCaret": "{name} เปิดด้วย {shortcut}",
   "composer.task.open": "งาน ยังไม่เสร็จ",
   "composer.task.done": "งาน เสร็จแล้ว",
   "composer.image": "รูปภาพ",

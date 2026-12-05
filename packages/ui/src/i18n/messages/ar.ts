@@ -3708,7 +3708,7 @@ export const ar: Translation<"zero" | "one" | "two" | "few" | "many" | "other"> 
   "composer.mode.manual": "يدوي",
   "composer.attach": "إرفاق ملفات",
   "composer.attaching": "جارٍ إرفاق {name}",
-  "composer.attachmentAtCaret": "{name}. اضغط {shortcut} لفتحه",
+  "composer.attachmentAtCaret": "{name}. اضغط {shortcut} لفتحه.",
   "composer.task.open": "مهمة، غير مكتملة",
   "composer.task.done": "مهمة، مكتملة",
   "composer.image": "صورة",

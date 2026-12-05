@@ -3888,7 +3888,7 @@ export const zhTW: Translation<"other"> = {
   "composer.mode.manual": "手動",
   "composer.attach": "附加檔案",
   "composer.attaching": "正在附加 {name}",
-  "composer.attachmentAtCaret": "{name}。按 {shortcut} 開啟",
+  "composer.attachmentAtCaret": "{name}。按 {shortcut} 開啟。",
   "composer.task.open": "任務，未完成",
   "composer.task.done": "任務，已完成",
   "composer.image": "圖片",

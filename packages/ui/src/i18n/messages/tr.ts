@@ -3975,7 +3975,7 @@ export const tr: Translation<"one" | "other"> = {
   "composer.mode.manual": "Elle",
   "composer.attach": "Dosya ekle",
   "composer.attaching": "{name} ekleniyor",
-  "composer.attachmentAtCaret": "{name}. Açmak için {shortcut}",
+  "composer.attachmentAtCaret": "{name}. {shortcut} ile açılır.",
   "composer.task.open": "Görev, tamamlanmadı",
   "composer.task.done": "Görev, tamamlandı",
   "composer.image": "Görsel",

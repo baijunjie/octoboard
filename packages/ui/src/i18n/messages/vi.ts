@@ -3707,7 +3707,7 @@ export const vi: Translation<"other"> = {
   "composer.mode.manual": "Thủ công",
   "composer.attach": "Đính kèm tệp",
   "composer.attaching": "Đang đính kèm {name}",
-  "composer.attachmentAtCaret": "{name}. Nhấn {shortcut} để mở",
+  "composer.attachmentAtCaret": "{name}. Nhấn {shortcut} để mở.",
   "composer.task.open": "Việc cần làm, chưa xong",
   "composer.task.done": "Việc cần làm, đã xong",
   "composer.image": "Hình ảnh",

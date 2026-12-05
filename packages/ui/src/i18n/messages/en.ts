@@ -4206,7 +4206,7 @@ export const en = {
   "composer.mode.manual": "Manual",
   "composer.attach": "Attach files",
   "composer.attaching": "Attaching {name}",
-  "composer.attachmentAtCaret": "{name}. {shortcut} opens it",
+  "composer.attachmentAtCaret": "{name}. {shortcut} opens it.",
   "composer.task.open": "Task, not done",
   "composer.task.done": "Task, done",
   "composer.image": "Image",

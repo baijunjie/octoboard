@@ -3708,7 +3708,7 @@ export const ru: Translation<"one" | "few" | "many" | "other"> = {
   "composer.mode.manual": "Вручную",
   "composer.attach": "Прикрепить файлы",
   "composer.attaching": "Прикрепление {name}",
-  "composer.attachmentAtCaret": "{name}. {shortcut} — открыть",
+  "composer.attachmentAtCaret": "{name}. {shortcut} открывает вложение.",
   "composer.task.open": "Задача, не выполнена",
   "composer.task.done": "Задача, выполнена",
   "composer.image": "Изображение",
