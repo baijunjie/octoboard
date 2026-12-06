@@ -66,6 +66,9 @@ jobs:
   # musl there too: a dependency or a call that behaves differently there would otherwise show only on a server.
   # `musl-gcc` compiles the C code of the dependencies for musl. The runners' Git (2.56) is new enough for every
   # reftable test, so `OCTOBOARD_TEST_REQUIRE_REFTABLE` makes one that would skip fail instead.
+  # Debug information is line tables only, as in `cgroup-tests`: with full debug information compiling the daemon's
+  # tests takes up to 15 GB in one rustc on the 16 GB x86_64 runner, which then runs out of memory and loses its
+  # connection.
   musl:
     strategy:
       fail-fast: false
@@ -94,3 +97,4 @@ jobs:
           CC_x86_64_unknown_linux_musl: musl-gcc
           CC_aarch64_unknown_linux_musl: musl-gcc
           OCTOBOARD_TEST_REQUIRE_REFTABLE: "1"
+          CARGO_PROFILE_DEV_DEBUG: line-tables-only

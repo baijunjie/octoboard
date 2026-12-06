@@ -168,3 +168,6 @@ jobs:
         env:
           CC_x86_64_unknown_linux_musl: musl-gcc
           CC_aarch64_unknown_linux_musl: musl-gcc
+          # Line tables only, as `linux-daemon.yml`'s `musl` job: full debug information runs the x86_64 runner out
+          # of memory.
+          CARGO_PROFILE_DEV_DEBUG: line-tables-only
