@@ -433,10 +433,17 @@ mod tests {
             .all(|(pid, _)| *pid == other));
         assert!(listening_ports_by_pid(&[quiet_pid]).is_empty());
         assert!(listening_ports_by_pid(&[]).is_empty());
-        // The same ports as the unattributed read gives.
-        let mut ports: Vec<u16> = both.iter().map(|(_, port)| *port).collect();
-        ports.sort_unstable();
-        ports.dedup();
-        assert_eq!(ports, listening_ports(&[me, other, quiet_pid]));
+        // The unattributed read gives the ports this test controls: its two listeners and the
+        // other process's one. This process's other ports are left out of the comparison: tests
+        // running beside this one open and close listeners of their own between the two reads.
+        let unattributed = listening_ports(&[me, other, quiet_pid]);
+        assert!(
+            [a, b, theirs[0]]
+                .iter()
+                .all(|port| unattributed.contains(port)),
+            "{unattributed:?}"
+        );
+        assert_eq!(listening_ports(&[other]), theirs);
+        assert!(listening_ports(&[quiet_pid]).is_empty());
     }
 }
