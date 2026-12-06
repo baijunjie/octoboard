@@ -44,7 +44,10 @@ export function useAgentList(added: Agent[] | null): {
   useEffect(() => {
     const tab = moved && tabs[moved];
     if (!moved || !tab) return;
-    if (document.activeElement === document.body) tab.focus();
+    // Focus is on <body> once the menu that moved the tab has gone, but this may run a frame before that, with focus still
+    // on the menu's item, which goes with the menu: either way it is the tab's to take.
+    const active = document.activeElement;
+    if (active === document.body || active?.closest('[role="menu"]')) tab.focus();
     setMoved(undefined);
   }, [moved, agents, tabs]);
 
