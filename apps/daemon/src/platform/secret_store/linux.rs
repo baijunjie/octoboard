@@ -61,7 +61,7 @@ pub(super) fn store(
     run(async {
         let bus = Bus::connect().await?;
         let collection = bus.default_collection().await?;
-        bus.unlock(&[collection.clone()]).await?;
+        bus.unlock(std::slice::from_ref(&collection)).await?;
         let session = bus.open_session().await?;
         let attributes = attributes(service, account);
         let properties: HashMap<&str, Value> = HashMap::from([
@@ -187,7 +187,7 @@ impl Bus {
         let Some(item) = self.search(service, account).await?.into_iter().next() else {
             return Ok(None);
         };
-        self.unlock(&[item.clone()]).await?;
+        self.unlock(std::slice::from_ref(&item)).await?;
         Ok(Some(item))
     }
 
