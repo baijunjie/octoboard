@@ -4,7 +4,7 @@
   "title": "Octoboard control socket: client to daemon",
   "description": "One text frame a client sends on `/ws/control`: a request, or a browse request, told apart by `type`. See `apps/daemon/PROTOCOL.md`.",
   "x-octoboard-protocol": {
-    "generation": 5,
+    "generation": 6,
     "channel": "control",
     "direction": "input"
   },
@@ -620,6 +620,161 @@
       ],
       "description": "One end of a branch comparison: the branch, as a wire path, and the full id of the commit it was\nresolved to. A comparison reply reports both; a read of one of its changes names both back, with\nthe comparison's `base`, and the commits alone decide what is read. `remote` says the branch is\na remote-tracking one, named below `refs/remotes/`, rather than a local one."
     },
+    "ConnectorOAuthInput": {
+      "type": "object",
+      "properties": {
+        "client_id": {
+          "type": "string",
+          "description": "As [`ConnectorOAuth::client_id`]; absent or blank for none."
+        },
+        "client_secret": {
+          "description": "As [`ConnectorOAuth::client_secret`]: only a value of the `secret` kind, which keeps, sets\nor clears it as for a header; absent for none, removing one it had.",
+          "$ref": "#/$defs/ConnectorValueInput"
+        }
+      },
+      "description": "[`ConnectorOAuth`] as a client sends it in `create_connector` and `update_connector`."
+    },
+    "ConnectorServerInput": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "command": {
+              "type": "string"
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "env": {
+              "type": "object",
+              "additionalProperties": {
+                "$ref": "#/$defs/ConnectorValueInput"
+              }
+            },
+            "cwd": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "local"
+            }
+          },
+          "required": [
+            "type",
+            "command"
+          ],
+          "description": "As [`ConnectorServer::Local`]."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "url": {
+              "type": "string"
+            },
+            "transport": {
+              "$ref": "#/$defs/ConnectorTransport"
+            },
+            "headers": {
+              "type": "object",
+              "additionalProperties": {
+                "$ref": "#/$defs/ConnectorValueInput"
+              }
+            },
+            "oauth": {
+              "description": "As [`ConnectorServer::Remote`]'s `oauth`; absent for a server that does not sign in\nwith OAuth.",
+              "$ref": "#/$defs/ConnectorOAuthInput"
+            },
+            "type": {
+              "type": "string",
+              "const": "remote"
+            }
+          },
+          "required": [
+            "type",
+            "url",
+            "transport"
+          ],
+          "description": "As [`ConnectorServer::Remote`]."
+        }
+      ],
+      "description": "A connector's MCP server as a client sends it in `create_connector` and `update_connector`: a\n[`ConnectorServer`] whose values are [`ConnectorValueInput`]s."
+    },
+    "ConnectorTransport": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "streamable_http",
+          "description": "MCP's streamable HTTP transport."
+        },
+        {
+          "type": "string",
+          "const": "sse",
+          "description": "The older HTTP with server-sent events transport."
+        }
+      ],
+      "description": "How a connector's remote server is reached."
+    },
+    "ConnectorValueInput": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "plain"
+            }
+          },
+          "required": [
+            "kind",
+            "text"
+          ],
+          "description": "As [`ConnectorValue::Plain`]."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "env"
+            }
+          },
+          "required": [
+            "kind",
+            "text"
+          ],
+          "description": "As [`ConnectorValue::Env`]."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "string"
+            },
+            "set": {
+              "type": "boolean"
+            },
+            "kind": {
+              "type": "string",
+              "const": "secret"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "description": "A secret: with `value`, that value (not blank) is kept in the system's credential store, in\nplace of a secret this entry had; without one, `set: true` keeps the secret this entry has\n(refused where it has none that is set), and `set: false`, or `set` left out, leaves the\nentry a secret that is not set, removing one it had."
+        }
+      ],
+      "description": "The value of one environment variable or request header of a connector's server, as a client\nsends it in `create_connector` and `update_connector`. A [`ConnectorValue`] read from the daemon\nreads as one, keeping what it says."
+    },
     "ConsoleSessionColour": {
       "type": "string",
       "enum": [
@@ -849,6 +1004,50 @@
         }
       ],
       "description": "Which consoles an export holds. On the wire it is the request's `consoles` field."
+    },
+    "ExtensionRule": {
+      "type": "object",
+      "properties": {
+        "console_id": {
+          "type": "string",
+          "description": "The one console whose sessions the rule matches, so that the package stays invisible to\nevery other console; absent for every console. The rule goes with the console when it is\ndeleted."
+        },
+        "session_kinds": {
+          "$ref": "#/$defs/ExtensionSessionKinds",
+          "description": "The kind of session the rule matches."
+        },
+        "agents": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Agent"
+          },
+          "description": "The agents whose sessions the rule matches; absent for every agent. An empty list matches\nnone."
+        }
+      },
+      "required": [
+        "session_kinds"
+      ],
+      "description": "One assignment rule of a package: the sessions it reaches, in three dimensions."
+    },
+    "ExtensionSessionKinds": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "console",
+          "description": "Console sessions only."
+        },
+        {
+          "type": "string",
+          "const": "project",
+          "description": "Project sessions only."
+        },
+        {
+          "type": "string",
+          "const": "both",
+          "description": "Console and project sessions."
+        }
+      ],
+      "description": "Which kind of session a rule matches."
     },
     "GitDelivery": {
       "oneOf": [
@@ -1101,6 +1300,92 @@
         }
       ],
       "description": "The user's answer to a `LoginQuestion`."
+    },
+    "MentionKind": {
+      "type": "string",
+      "enum": [
+        "file",
+        "directory",
+        "session"
+      ],
+      "description": "What a mention in a message's composer names."
+    },
+    "MessageSegment": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "text"
+            }
+          },
+          "required": [
+            "kind",
+            "text"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "mention": {
+              "$ref": "#/$defs/MentionKind"
+            },
+            "label": {
+              "type": "string"
+            },
+            "content": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "mention"
+            }
+          },
+          "required": [
+            "kind",
+            "mention",
+            "label",
+            "content"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "image"
+            }
+          },
+          "required": [
+            "kind",
+            "path"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "file"
+            }
+          },
+          "required": [
+            "kind",
+            "path"
+          ]
+        }
+      ],
+      "description": "One piece of a message, in the order the user wrote it: text; a mention, shown as a chip by its\n`label` (a file's name, a session's title) and sent as its `content` (the full path, quoted\nwhere it holds whitespace; a session's id); an image placed in the text, by the path\n`save_pasted_image` answered for the session (in its composer directory once queued), for a\nprovider that declares `message_images`; or a file placed in the text, sent as its path, bare\nor quoted as a POSIX shell quotes it."
     },
     "ProcessTarget": {
       "anyOf": [
@@ -1873,6 +2158,9 @@
             "include_accounts": {
               "type": "boolean"
             },
+            "include_connectors": {
+              "type": "boolean"
+            },
             "include_paths": {
               "type": "boolean"
             },
@@ -1884,7 +2172,7 @@
           "required": [
             "type"
           ],
-          "description": "The configuration document, answered with `configuration_exported`: the regions picked by\n`consoles` (`one`, the console `console`; `all`; or `none`), `settings_sections` (the\napplication settings of those sections of Settings, written in one `settings` region) and\n`include_accounts` (the account structure, never a credential). Absent fields keep their\nolder meaning: `consoles` is `one` when `console` is given and `all` otherwise,\n`settings_sections` is every section exactly when every console is exported (none\notherwise; an empty list writes no `settings` region), and `include_accounts` is false.\nA section is written with the keys the daemon holds, so General carries only\n`interface_language`, and only when the daemon holds one. A request that would export\nnothing is refused with `export_empty`, `consoles: \"one\"` without a `console` with\n`field_required`, and a console that does not exist with `unknown_console`. `console` is\nread only for `one`. Reads what is stored; touches no session, runs no `git`.\n`projects`, read only for `one`, lists the ids of the console's projects to export; absent\nis every one of them, empty is none, and an id that is not a project of that console is\nrefused with `unknown_project`.\n`include_paths` says whether each project's absolute directory path is written; absent is\ntrue. False writes only the directory's name, and a remote that cannot be cloned from (a\nlocal path) is left out, so the file reveals no project path of this machine. An account\ndirectory is always written, whatever it says."
+          "description": "The configuration document, answered with `configuration_exported`: the regions picked by\n`consoles` (`one`, the console `console`; `all`; or `none`), `settings_sections` (the\napplication settings of those sections of Settings, written in one `settings` region) and\n`include_accounts` (the account structure, never a credential). Absent fields keep their\nolder meaning: `consoles` is `one` when `console` is given and `all` otherwise,\n`settings_sections` is every section exactly when every console is exported (none\notherwise; an empty list writes no `settings` region), and `include_accounts` is false.\nA section is written with the keys the daemon holds, so General carries only\n`interface_language`, and only when the daemon holds one. A request that would export\nnothing is refused with `export_empty`, `consoles: \"one\"` without a `console` with\n`field_required`, and a console that does not exist with `unknown_console`. `console` is\nread only for `one`. Reads what is stored; touches no session, runs no `git`.\n`projects`, read only for `one`, lists the ids of the console's projects to export; absent\nis every one of them, empty is none, and an id that is not a project of that console is\nrefused with `unknown_project`.\n`include_paths` says whether each project's absolute directory path is written; absent is\ntrue. False writes only the directory's name, and a remote that cannot be cloned from (a\nlocal path) is left out, so the file reveals no project path of this machine. An account\ndirectory is always written, whatever it says.\n`include_connectors` says whether the extension library's connectors are written, each\nwith its definition, on/off state and rules, a secret only as one that is not set and no\nsign-in; absent is false."
         },
         {
           "type": "object",
@@ -1942,6 +2230,10 @@
             "apply_consoles": {
               "type": "boolean",
               "description": "Whether to create the document's consoles and projects; absent means true. Without\nthem no console or project is created and `resolutions` are not read."
+            },
+            "apply_connectors": {
+              "type": "boolean",
+              "description": "Whether to create the document's connectors in the extension library, after the\nconsoles; absent means false. A connector whose name the library has already is kept\nas it is. Asking for them of a document that carries none is refused with\n`import_connectors_missing`."
             },
             "import_id": {
               "type": [
@@ -2602,13 +2894,10 @@
             "session": {
               "type": "string"
             },
-            "text": {
-              "type": "string"
-            },
-            "images": {
+            "segments": {
               "type": "array",
               "items": {
-                "type": "string"
+                "$ref": "#/$defs/MessageSegment"
               }
             },
             "type": {
@@ -2619,9 +2908,9 @@
           "required": [
             "type",
             "session",
-            "text"
+            "segments"
           ],
-          "description": "The user's own message into a running session. `images` are images to attach, each a path\n`save_pasted_image` answered for this session, for a provider that declares\n`message_images`, at most ten; with images, `text` may be empty. Refused with\n`session_waiting_for_user` while the session waits on the user, `session_trust_pending`\nwhile its folder-trust confirmation may be up, `unreadable_request` (`field: images`) for an\nimage path that is not one of this session's or for more than ten images,\n`field_required` (`field: text`) for nothing\nto send, and `provider_unsupported` for images to a provider that takes none."
+          "description": "The user's own message into a running session, `segments` in order\n([`super::MessageSegment`]): each image a path `save_pasted_image` answered for this session,\nfor a provider that declares `message_images`, at most ten; each file written as its path.\nRefused with `session_waiting_for_user` while the session waits on the user,\n`session_trust_pending` while its folder-trust confirmation may be up,\n`unreadable_request` (`field: segments`) for an image path that is not one of this\nsession's or for more than ten images, `field_required` (`field: segments`) for nothing to\nsend, and `provider_unsupported` for images to a provider that takes none."
         },
         {
           "type": "object",
@@ -2650,19 +2939,27 @@
             "session": {
               "type": "string"
             },
-            "text": {
+            "type": {
+              "type": "string",
+              "const": "list_session_skills"
+            }
+          },
+          "required": [
+            "type",
+            "session"
+          ],
+          "description": "Lists the skills the session's agent offers (and, for an agent whose custom commands act\nas skills, those commands), as its launch would find them: the session's own account and\nworking directory, and the skills of the extension library's packages its rules give the\nlaunch, where its agent takes them natively. Answered with `session_skills_listed`. An agent that declares no\n`skill_mention` answers an empty list. Read from the disk afresh each time. Refused with\n`unknown_session`, with `session_skills_timed_out` when the scan did not finish in time\n(nothing is then listed), and, as the session's launch would refuse it, for an account\ndirectory its agent's variable cannot name (an uncoded error, raised only for a layout whose\nvariable names the parent of the directory). See \"Session skills\" in\n`PROTOCOL.md`."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "session": {
               "type": "string"
             },
-            "images": {
+            "segments": {
               "type": "array",
               "items": {
-                "type": "string"
-              }
-            },
-            "files": {
-              "type": "array",
-              "items": {
-                "type": "string"
+                "$ref": "#/$defs/MessageSegment"
               }
             },
             "command": {
@@ -2679,9 +2976,9 @@
           "required": [
             "type",
             "session",
-            "text"
+            "segments"
           ],
-          "description": "Puts one of the user's messages at the end of the session's composer queue, for any\nsession that is not archived. `mode` defaults to the session's `send_mode`; `now` hands it\nto delivery at once, as `send_queued_message` does. `images` (at most ten, each saved for\nthis session by `save_pasted_image`) and `files` (paths, an attachment saved for this\nsession among them) are moved into the session's composer directory. Answered with\n`queued_message_created`. Refused, with nothing moved, with `unknown_session`,\n`session_archived`, `field_required` (`field: text`) for nothing to send or a command with\nimages or files, `unreadable_request` (`field: images`), `provider_unsupported` for images\nto a provider that takes none or a command to one that runs none, and `limit_exceeded`\n(`queued_messages`)."
+          "description": "Puts one of the user's messages at the end of the session's composer queue, for any session\nthat is not archived. `mode` defaults to the session's `send_mode`; `now` hands it to\ndelivery at once, as `send_queued_message` does. `segments` are the message in order\n([`super::MessageSegment`]); its images (at most ten, each saved for this session by\n`save_pasted_image`) and files (paths, an attachment saved for this session among them) are\nmoved into the session's composer directory. A `command` is one text, the command's.\nAnswered with `queued_message_created`. Refused, with nothing moved, with `unknown_session`,\n`session_archived`, `field_required` (`field: segments`) for nothing to send or a command\nwith images or files, `unreadable_request` (`field: segments`) for an image that is not this\nsession's, more than ten, or a path named twice or gone, `provider_unsupported` for images\nto a provider that takes none or a command to one that runs none, and `limit_exceeded`\n(`queued_messages`)."
         },
         {
           "type": "object",
@@ -2692,19 +2989,10 @@
             "message": {
               "type": "string"
             },
-            "text": {
-              "type": "string"
-            },
-            "images": {
+            "segments": {
               "type": "array",
               "items": {
-                "type": "string"
-              }
-            },
-            "files": {
-              "type": "array",
-              "items": {
-                "type": "string"
+                "$ref": "#/$defs/MessageSegment"
               }
             },
             "command": {
@@ -2720,7 +3008,7 @@
             "session",
             "message"
           ],
-          "description": "Changes a waiting queued message: a field left out is left alone, a present list replaces\nthe message's whole. Clears its `failure`. Answered with `ack`. Refused as\n`create_queued_message` is, with `queued_message_not_found` and `queued_message_sending`."
+          "description": "Changes a waiting queued message: a field left out is left alone, `segments` given\nreplaces the message's whole. Clears its `failure`. Answered with `ack`. Refused as\n`create_queued_message` is, with `queued_message_not_found` and `queued_message_sending`."
         },
         {
           "type": "object",
@@ -2815,6 +3103,31 @@
             "message"
           ],
           "description": "Withdraws a queued message: one waiting, one a send now waits to hand over once the session\nit resumes can take it, or one delivery holds queued and has not written. Answered with\n`ack`. Refused with `queued_message_not_found`, and with `queued_message_sending` for one\nbeing handed over or written."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "session": {
+              "type": "string"
+            },
+            "message": {
+              "type": "string"
+            },
+            "to": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "transfer_queued_message"
+            }
+          },
+          "required": [
+            "type",
+            "session",
+            "message",
+            "to"
+          ],
+          "description": "Moves a queued message to the end of another session's queue, as a new message: `to` must\nbe a different session that is not archived and of the same level as `session`: a project\nsession's message goes only to another session of the same project, a console session's\nonly to another console session of the same console. The new message keeps the mode, is\n`waiting` with no `failure`, and has an id of its own; the images and files it has in\n`session`'s composer directory are copied into\n`to`'s (the source's removed as `withdraw_queued_message` removes them, none for a message\nwritten already), any other path kept as it is. Answered with `queued_message_created`\n(`message` the new id); both queues are broadcast. Refused, with nothing changed, with\n`unknown_session` (for either), `session_archived`, `queued_message_not_found` (also for a\nmessage whose content changed while it was copied), `queued_message_sending`,\n`unreadable_request` (`field: to`) for `to` being `session`, of the other level or out of\nits project or console, (`field: segments`) for a file gone meanwhile, `field_required`,\n`provider_unsupported` as `create_queued_message` is for the agent of `to`, and\n`limit_exceeded` (`queued_messages`) for a full queue of `to`."
         },
         {
           "type": "object",
@@ -3336,6 +3649,451 @@
         {
           "type": "object",
           "properties": {
+            "type": {
+              "type": "string",
+              "const": "list_extensions"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "description": "The extension library, every package with its versions. Answered with `extension_list`."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "import_extension"
+            }
+          },
+          "required": [
+            "type",
+            "path"
+          ],
+          "description": "Imports a skill or plugin package into the extension library from `path`, a folder or a\nzip archive on the daemon's host (absolute, or starting with `~`). A folder or archive\nholding a `plugin.json` manifest (at its top, or in `.claude-plugin/` or `.codex-plugin/`)\nis a plugin, one holding a `SKILL.md` is a skill; an archive whose top is a single folder is\nread from that folder. The package is copied into the library and never changed there.\nRefused with `path_not_absolute`, `path_not_found`, `extension_not_recognised`,\n`extension_manifest_invalid`, `extension_archive_unreadable`, `extension_package_unsafe`,\n`extension_too_large`, or `extension_name_taken` when an imported package of the same name\nis in the library; nothing is left behind by a refused import. Answered with\n`extension_imported`; every client hears of the library from `extension_list`."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "extension": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "list_extension_files"
+            }
+          },
+          "required": [
+            "type",
+            "extension"
+          ],
+          "description": "The file tree of the current version of the package `extension`. Answered with\n`extension_files`; refused with `unknown_extension`."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "extension": {
+              "type": "string"
+            },
+            "path": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "read_extension_file"
+            }
+          },
+          "required": [
+            "type",
+            "extension",
+            "path"
+          ],
+          "description": "One file of the current version of the package `extension`, read only: `path` below the\npackage's directory, in the wire form of paths. Answered with `extension_file_read`;\nrefused with `unknown_extension`, or with `extension_file_not_found` for a path that is no\nregular file of the package."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "extension": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "delete_extension"
+            }
+          },
+          "required": [
+            "type",
+            "extension"
+          ],
+          "description": "Deletes the package `extension` as a whole, its record and every stored version. Answered\nwith `ack`; refused with `unknown_extension`. Every client hears of the library from\n`extension_list`."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "list_extension_marketplaces"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "description": "The plugin marketplaces recorded. Answered with `extension_marketplace_list`."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "source": {
+              "type": "string"
+            },
+            "format": {
+              "$ref": "#/$defs/Agent"
+            },
+            "type": {
+              "type": "string",
+              "const": "add_extension_marketplace"
+            }
+          },
+          "required": [
+            "type",
+            "source"
+          ],
+          "description": "Records the plugin marketplace at `source`: an absolute folder on the daemon's host (or\none starting with `~`), a git repository's URL, or a GitHub repository as `owner/repo`. Its\ncatalogue is read in `format`, the id of a provider whose `marketplace_format` is set, or,\nwhere `format` is absent, in the one it has (the first such provider's, in the order of\n`providers`, where it has several). A git repository is cloned into the library's own\ndirectory. Refused with `provider_unsupported` (`operation` `marketplace_format`) for a\n`format` whose provider defines none, `path_not_found`, `path_not_a_directory` and\n`directory_unreadable` for a folder source that is none or cannot be read,\n`extension_marketplace_not_recognised` for a source with no catalogue of the format,\n`extension_marketplace_manifest_invalid`, `extension_marketplace_fetch_failed` for a\nrepository that cannot be cloned, or `extension_marketplace_name_taken`. Answered with `extension_marketplace_added`; every\nclient hears of the marketplaces from `extension_marketplace_list`."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "marketplace": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "refresh_extension_marketplace"
+            }
+          },
+          "required": [
+            "type",
+            "marketplace"
+          ],
+          "description": "Reads the marketplace `marketplace`'s catalogue again (a git repository fetched afresh).\nAnswered with `extension_marketplace_refreshed`; refused with\n`unknown_extension_marketplace` and as `add_extension_marketplace` is for a catalogue\nthat cannot be read."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "marketplace": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "remove_extension_marketplace"
+            }
+          },
+          "required": [
+            "type",
+            "marketplace"
+          ],
+          "description": "Removes the marketplace `marketplace`. The packages installed from it stay in the library,\nno longer updatable. Answered with `ack`; refused with `unknown_extension_marketplace`."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "marketplace": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "list_marketplace_plugins"
+            }
+          },
+          "required": [
+            "type",
+            "marketplace"
+          ],
+          "description": "The plugins the marketplace `marketplace`'s catalogue offers, as last read. Answered with\n`marketplace_plugins_listed`; refused with `unknown_extension_marketplace`."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "marketplace": {
+              "type": "string"
+            },
+            "plugin": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "install_marketplace_plugin"
+            }
+          },
+          "required": [
+            "type",
+            "marketplace",
+            "plugin"
+          ],
+          "description": "Installs the plugin `plugin` (its name in the catalogue) of the marketplace `marketplace`\ninto the library, fetched by the daemon itself. Answered with `extension_installed`;\nrefused with `unknown_extension_marketplace`, `unknown_marketplace_plugin`,\n`marketplace_plugin_source_unsupported`, `extension_marketplace_fetch_failed`,\n`extension_name_taken` when the library holds that marketplace's package of the name, and\nthe refusals of `import_extension` for what was fetched."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "check_extension_updates"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "description": "Reads every marketplace's catalogue again and tells which marketplace packages it offers\nanother version of. Installs nothing. Answered with `extension_updates_checked`."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "extension": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "install_extension_update"
+            }
+          },
+          "required": [
+            "type",
+            "extension"
+          ],
+          "description": "Installs the version the marketplace now offers of the package `extension` beside the\nversions it holds and makes it current: sessions started from then on are given it, and\nrunning sessions keep the one they were given. A package that is up to date is left as it\nis. Answered with `extension_installed`; refused with `unknown_extension`,\n`extension_not_updatable` for a package of no recorded marketplace, and as\n`install_marketplace_plugin` is."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "extension": {
+              "type": "string"
+            },
+            "auto_update": {
+              "type": "boolean"
+            },
+            "type": {
+              "type": "string",
+              "const": "set_extension_auto_update"
+            }
+          },
+          "required": [
+            "type",
+            "extension",
+            "auto_update"
+          ],
+          "description": "Turns the automatic updates of the package `extension` on or off. Answered with `ack`;\nrefused with `unknown_extension`, or `extension_not_updatable` for turning them on for a\npackage of no recorded marketplace."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "extension": {
+              "type": "string"
+            },
+            "skill": {
+              "type": "string"
+            },
+            "server": {
+              "type": "string"
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "type": {
+              "type": "string",
+              "const": "set_extension_enabled"
+            }
+          },
+          "required": [
+            "type",
+            "extension",
+            "enabled"
+          ],
+          "description": "Turns the package `extension` on or off, whatever its origin. A package that is off reaches\nno session and keeps its rules; the change reaches new and restarted sessions only. With\n`skill`, turns on or off that one skill of the plugin instead (the package's\n`disabled_skills`); with `server`, that one MCP server of the plugin (the package's\n`disabled_servers`). Answered with `ack`; refused with `unknown_extension`, which also\nanswers a `skill` the package's current version does not hold, a `server` it does not\ndeclare, or a package that is no plugin, and with `unreadable_request` for both a `skill`\nand a `server`. Turning on a name the package lists as off is let through whatever the\ncurrent version holds. Every client hears of the library from `extension_list`."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "extension": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "get_extension_rules"
+            }
+          },
+          "required": [
+            "type",
+            "extension"
+          ],
+          "description": "The assignment rules of the package `extension`, which say which sessions it reaches.\nAnswered with `extension_rules`; refused with `unknown_extension`."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "extension": {
+              "type": "string"
+            },
+            "rules": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ExtensionRule"
+              }
+            },
+            "base_revision": {
+              "type": "integer",
+              "format": "int64",
+              "description": "The `revision` of the rules this replaces, as an `extension_rules` event gave it; absent\nreplaces them whatever revision they are at."
+            },
+            "type": {
+              "type": "string",
+              "const": "set_extension_rules"
+            }
+          },
+          "required": [
+            "type",
+            "extension",
+            "rules"
+          ],
+          "description": "Replaces the assignment rules of the package `extension` with `rules`, in order; an empty\nlist leaves the package reaching no session. Reaches new and restarted sessions only.\nRefused with `unknown_extension`, `unknown_console` for a rule naming a console there is\nnone of, `limit_exceeded` (`limit` `extension_rules`) past `max_rules` (of the\n`extension_rules` event) rules, and `extension_rules_changed` when `base_revision` is given\nand the rules are no longer at it. Answered with `extension_rules`; every client hears of\nthe change from an `extension_rules` broadcast."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "description": {
+              "type": "string",
+              "description": "A description of what the server offers; absent or blank for none."
+            },
+            "server": {
+              "$ref": "#/$defs/ConnectorServerInput"
+            },
+            "type": {
+              "type": "string",
+              "const": "create_connector"
+            }
+          },
+          "required": [
+            "type",
+            "name",
+            "server"
+          ],
+          "description": "Creates a connector in the extension library: the MCP server `server`, named `name` (1 to\n64 letters, digits, `-` and `_`, never `octoboard`), with the default rule an imported\npackage is given. A secret value of `server` is kept in the system's credential store, the\nconnector holding only a reference to it. Refused with `connector_invalid` for a name or a\nfield of `server` that breaks the rules, `connector_secret_failed` where the credential store\ndoes not keep a secret, and `extension_name_taken` while a connector of the same name,\ncompared without regard to case, is in the library. Answered with `connector_created`; every client\nhears of the library from `extension_list` first."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "extension": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "description": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Absent leaves the description alone; an explicit `null` (or a blank string) clears it."
+            },
+            "server": {
+              "description": "The server that replaces the connector's whole. A secret it sends with `set: true` and no\nvalue keeps the one the same entry has; a secret it drops, replaces or clears is removed\nfrom the credential store.",
+              "$ref": "#/$defs/ConnectorServerInput"
+            },
+            "base_revision": {
+              "type": "integer",
+              "format": "int64",
+              "description": "The `connector_revision` of the connector this changes, as the library listed it;\nabsent changes it whatever revision it is at."
+            },
+            "type": {
+              "type": "string",
+              "const": "update_connector"
+            }
+          },
+          "required": [
+            "type",
+            "extension"
+          ],
+          "description": "Changes the connector `extension`: its name, its description, or its server as a whole,\neach left alone where absent. Reaches new and restarted sessions only. Answered with `ack`;\nrefused with `unknown_extension` for a package that is no connector,\n`connector_changed` when `base_revision` is given and the connector is no longer at\nit, and as `create_connector` is. Every client hears of the library from `extension_list`\nfirst."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string"
+            },
+            "path": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "parse_mcp_json"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "description": "Reads the MCP servers an MCP JSON holds as connector definitions, without storing them, so\na client can show what `create_connector` would create: `text`, pasted, or the file at `path`\non the daemon's host (absolute, or starting with `~`), exactly one of the two, at most\n1 MiB. The JSON is an object holding `mcpServers`, or that map of servers itself. Answered\nwith `mcp_json_parsed`, every server in the JSON's order, each with its definition or why it\nwould be skipped (a name taken by a connector or by an earlier server of the JSON, a name a\nconnector cannot have, or a form a launch cannot give). Refused with `mcp_json_invalid` for\ntext that is not JSON or holds no map of servers, for both or neither of `text` and `path`,\nand for a file that cannot be read; `path_not_absolute` for a relative `path`."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "extension": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "sign_in_connector"
+            }
+          },
+          "required": [
+            "type",
+            "extension"
+          ],
+          "description": "Signs Octoboard in to the server of the connector `extension`, which signs in with OAuth,\nfor the whole application: finds the server's authorization server, registers a client\nwhere the connector names none, and waits for the browser's sign-in on a loopback address of\nthe daemon's host for up to ten minutes. Answered with `connector_sign_in_started`, carrying\nthe address the client opens in the user's browser; the sign-in's end reaches every client\nas the connector's `connector_sign_in` in `extension_list`. A sign-in already waiting for\nthe connector is cancelled. Refused with `unknown_extension` for a package that is no\nconnector, `connector_invalid` (field `oauth`) for one that does not sign in with OAuth,\nand `connector_sign_in_failed` where the server's authorization server cannot be found or\ngives no client."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "extension": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "cancel_connector_sign_in"
+            }
+          },
+          "required": [
+            "type",
+            "extension"
+          ],
+          "description": "Ends the sign-in waiting for the connector `extension`'s browser sign-in. Answered with\n`ack`; refused with `connector_sign_in_not_running` where none waits."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "extension": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "sign_out_connector"
+            }
+          },
+          "required": [
+            "type",
+            "extension"
+          ],
+          "description": "Signs Octoboard out of the server of the connector `extension`: its tokens are removed from\nthe system's credential store, and the sessions' requests to it fail, saying to sign in, from\nthen on. Signing out of a connector not signed in succeeds. Answered with `ack`; refused as\n`sign_in_connector` is for a package that is no OAuth connector."
+        },
+        {
+          "type": "object",
+          "properties": {
             "page": {
               "type": "string"
             },
@@ -3464,6 +4222,9 @@
               "type": "boolean"
             },
             "auto_approve_branch_claims": {
+              "type": "boolean"
+            },
+            "auto_approve_extension_changes": {
               "type": "boolean"
             },
             "auto_approve_account_switches": {
@@ -3932,6 +4693,33 @@
             "agent"
           ],
           "description": "Reads the MCP servers and platform connectors of an account through the agent's own CLI\n(`codex app-server`, `claude mcp list`). `agent` is the provider, `account` an account id,\nnull for the agent's default account. `refresh` asks the agent to refetch what it\ncaches (Codex's Apps) instead of reading what it holds. Answered with\n`account_mcp_inventory_read` once the CLI has answered, which can take a minute (a minute\nand a quarter for Claude Code, whose sign-in is checked first): every server is connected\nto. A second request for the same account while one is running joins it and gets the same\ninventory. Nothing the account holds is written. Refused with `unknown_account` for an\naccount that does not exist or is not `agent`'s, and with `provider_unsupported` (operation\n`mcp_inventory`) for a provider that cannot list; every other failure (not signed in, CLI\nmissing, timeout) is the inventory's `unavailable`. See \"Account MCP inventory\" in\n`PROTOCOL.md`."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "agent": {
+              "$ref": "#/$defs/Agent"
+            },
+            "account": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "server": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "read_account_mcp_server"
+            }
+          },
+          "required": [
+            "type",
+            "agent",
+            "server"
+          ],
+          "description": "Reads the definition of the MCP server `server` (its name as the inventory lists it) from\nthe configuration of an account, for a copy into the extension library: its command,\narguments, environment and working directory, or its URL, transport and headers, each value\nas the configuration writes it. Offered for the servers whose `LocalMcpServer.copyable` is\ntrue. Nothing is stored and no server is started. Answered with `account_mcp_server_read`;\nrefused with `unknown_account`, `provider_unsupported` (operation `mcp_inventory`), and\n`account_mcp_server_unreadable` where the configuration cannot be read, holds no server of\nthat name, or gives it in a form no connector has."
         },
         {
           "type": "object",
