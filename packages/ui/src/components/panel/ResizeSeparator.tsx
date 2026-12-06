@@ -87,7 +87,7 @@ export function ResizeSeparator({
    * rounded bar centred on the edge in the gap the handle sits in. */
   appearance?: "line" | "grip";
   /** Moves the visible grip along the reading direction without moving its pointer target. */
-  gripInlineOffset?: number;
+  gripInlineOffset?: React.CSSProperties["insetInlineStart"];
   /** What a tooltip on a grip says while a mouse pointer is on the handle, placed against the grip
    * itself rather than the handle's long box: beside it, toward the end by default, for a vertical grip, above
    * a horizontal one. It is no second name: the tooltip is not linked to

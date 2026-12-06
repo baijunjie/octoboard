@@ -32,9 +32,9 @@ floating card (see "A hidden pane floats in on hover" in `docs/product/pane-dock
 edge, the light card shadow and the sidebar's background, docked and floating alike. Above 768 px the cards keep **8
 px** from the top bar, from the window's end edge and from its bottom (or the connection banner), and **10 px** from
 each other. A floating group also keeps an **8 px** gap on its conversation view side, holding its width grip. Docked cards add
-no spacing beyond the conversation view's existing **14 px** gutter. The width grip's nearest edge stays **3 px** outside the
-cards' inner edge, docked and floating alike (see "Resizing the sidebar and the right pane" in
-`docs/product/pane-docking.md`). The gaps between cards hold their resize grips (see "Resizing panels" below). At
+no spacing beyond the conversation view's existing **14 px** gutter. The right pane's width grip sits outside the
+cards' inner edge (see "Resizing the sidebar and the right pane" in `docs/product/pane-docking.md`). The gaps between cards
+hold their resize grips (see "Resizing panels" below). At
 768 px and below the gaps are in "At 768 px and below: one panel floats over the conversation view" below.
 What shows around and between the cards is the conversation view's area, in the conversation view's own background, so the cards read
 as lying on the content. A single
@@ -334,9 +334,9 @@ predecessor back in the docked layout.
 **Maximized, the card leaves the docked layout and covers the conversation view's area** — or what stands in
 its place, the archive view included — and nothing else:
 
-- The card is inset **8 px** from every side of that area, the side beside the docked panels excepted, where the pane's
-  own 8 px gap parts them; the gaps show the conversation view's background, and nothing of what it covers shows through. The
-  covered area cannot be used, with the pointer or the keyboard, while it is covered.
+- The card is inset **8 px** from the outer edges of that area and keeps the same **10 px** gap as the other cards where it
+  meets the docked panels. The gaps show the conversation view's background, and nothing of what it covers shows through.
+  The covered area cannot be used, with the pointer or the keyboard, while it is covered.
 - **The sidebar keeps its own state**, docked, hidden or floating. Its floating card comes up above the maximized
   card as usual.
 - **The other open panels stay docked**, repacked using the remaining docked count and available width (see "Opening and

@@ -53,10 +53,12 @@ export function PaneResizeHandle({
   label: ownLabel,
   region,
   floating = false,
+  besideMaximizedPanel = false,
 }: {
   side: PaneSide;
   /** Positioned inside a floating pane so its hit area moves with the resized edge. */
   floating?: boolean;
+  besideMaximizedPanel?: boolean;
   paneWidth: PaneWidth;
   /** The handle's accessible name, when the caller has a better one than the side's. */
   label?: string;
@@ -67,6 +69,13 @@ export function PaneResizeHandle({
   const { width, min, max, setWidth, persist, reset } = paneWidth;
   const { label, edge, offset, grow, centre, appearance: dockedAppearance, layout } = SIDES[side];
   const appearance = floating ? "grip" : dockedAppearance;
+  let gripInlineOffset: React.CSSProperties["insetInlineStart"];
+  if (side === "aside") {
+    // The docked hit area ends at the card's edge. Align its painted grip with the gap's midpoint.
+    gripInlineOffset = besideMaximizedPanel && !floating
+      ? `calc(${HIT_WIDTH.aside / 2}px - var(--panel-stack-gap) / 2)`
+      : floating ? -1 : 2;
+  }
   return (
     <ResizeSeparator
       orientation="vertical"
@@ -81,8 +90,7 @@ export function PaneResizeHandle({
       pane={side}
       region={region ?? side}
       appearance={appearance}
-      // Align the outer grip with the column grip, 3px from the card, without moving either target.
-      gripInlineOffset={side === "aside" ? floating ? -1 : 2 : undefined}
+      gripInlineOffset={gripInlineOffset}
       tooltip={appearance === "grip" ? t("pane.resize") : undefined}
       tooltipPlacement={side === "sidebar" ? "start" : "end"}
       // Docked handles follow the pane's logical inner edge; floating handles straddle its gap.

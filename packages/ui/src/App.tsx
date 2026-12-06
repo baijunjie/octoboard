@@ -1062,7 +1062,7 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
                     <>
                       {/* First among what goes away with the pane, so focus on its handle is still found. */}
                       <HandoffOnUnmount from="[role=separator][data-pane=aside]" to={focusTerminal} />
-                      <PaneResizeHandle side="aside" paneWidth={asideWidth} region={panelRegion(stackedPanels[0] as PanelKind)} />
+                      <PaneResizeHandle side="aside" paneWidth={asideWidth} besideMaximizedPanel={covered} region={panelRegion(stackedPanels[0] as PanelKind)} />
                     </>
                   )}
                 </HiddenWhile>

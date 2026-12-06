@@ -56,9 +56,8 @@
      The other sides of the cards keep `--peek-gap`. */
   --panel-grip-gap: 8px;
 
-  /* The gap between two stacked cards of the right pane (`panels/PanelStack.tsx`), which holds the
-     height grip: the 4px grip, centred in it, has 3px clear on either side. The grip's hit area
-     (`PanelStack.tsx`) is a fixed 24px band centred on the gap, derived from this value. */
+  /* The gap between panel cards, including beside a maximized card. A centred 4px grip leaves
+     3px on either side. The separators inside the panel stack have a 24px hit area centred here. */
   --panel-stack-gap: 10px;
 
   /* The left rail under the top bar (`Rail.tsx`): the window chrome's second half, at the reading

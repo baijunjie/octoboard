@@ -73,9 +73,10 @@ edge:
   both scrollbars, drawn on hover and keyboard focus as a line along the whole edge;
 - the **floating sidebar's** in the 8 px gap outside its inner edge, drawn as the same grip as the right pane's;
 - the **right pane's** drawn as a **grip**, a short rounded bar in the middle of the handle's height. Its nearest
-  edge stays 3 px outside the cards' inner edge, docked and floating alike. While docked it shares the conversation view's
-  existing gutter; while floating it sits in the 8 px gap beside the cards. It is light grey while the pointer or
-  keyboard focus is on the handle, and strong only while it is pressed or dragged. While a mouse pointer rests on it,
+  edge stays 3 px outside the cards' inner edge in the docked and floating layouts. While docked it shares the conversation
+  view's existing gutter. While floating it sits in the 8 px gap beside the cards. When a maximized panel sits beside the
+  docked cards, the grip is centred in the 10 px gap between them, with 3 px clear on each side. It is light grey while the
+  pointer or keyboard focus is on the handle, and strong only while it is pressed or dragged. While a mouse pointer rests on it,
   a tooltip saying "Resize" opens beside the grip, toward the pane. It is named "Resize panel area". The floating
   sidebar's grip has the same tooltip, facing into the sidebar; it mirrors with the layout under a right-to-left
   language. Both vertical grips are 4×40 px.

@@ -70,11 +70,11 @@ function backdropStyle(box: AreaBox): React.CSSProperties {
   return { left: box.left, top: box.top, width: box.width, height: box.height };
 }
 
-/** The maximized card keeps the window's edge gaps and the grip gap beside any remaining column,
+/** The maximized card keeps the window's edge gaps and the card gap beside any remaining column,
  * whose padding overlaps the terminal's area. */
 function cardStyle(box: AreaBox, columnShown: boolean): React.CSSProperties {
   const gap = "var(--peek-gap)";
-  const end = columnShown ? "var(--panel-grip-gap)" : gap;
+  const end = columnShown ? "var(--panel-stack-gap)" : gap;
   return {
     top: `calc(${box.top}px + ${gap})`,
     height: `calc(${box.height}px - 2 * ${gap})`,
