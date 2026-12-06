@@ -1,12 +1,12 @@
 import { CircleCheck, CircleDot } from "lucide-react";
 import React from "react";
 
-import type { AccountFallback, AccountOutcome, ImportFailure, ImportStatus, Received } from "../protocol";
+import type { AccountFallback, AccountOutcome, ConnectorOutcome, ImportFailure, ImportStatus, Received } from "../protocol";
 import { knownValues } from "../values/knownValue";
 import { FlatCard } from "../components/card/FlatCard";
 import { CardTitle, EntryStatus, FailureReason, FallbackMark, ItemName, LEFT_OUT_STATUS, SHARED_STATUS, STATUS_TONE, type StatusEntry } from "./importParts";
 
-type Status = ImportStatus | AccountOutcome;
+type Status = ImportStatus | AccountOutcome | ConnectorOutcome;
 
 /** What each outcome is called, drawn and coloured. */
 const STATUS: Record<Status, StatusEntry> = {

@@ -11,6 +11,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use serde_json::Value;
 use tokio::sync::OnceCell;
 
 use super::choice::agent_is_available;
@@ -18,10 +19,11 @@ use super::quotas::diagnostics::{redact, truncate, LINE_LIMIT};
 use super::quotas::ShellSource;
 use crate::adapter::account_cli::{NotRun, QueryFailure};
 use crate::adapter::provider;
+use crate::extensions::mcp_json;
 use crate::processes::subprocess::BoundedFailure;
 use crate::protocol::{
-    AccountMcpInventory, AgentId, CodedError, LocalMcpServer, McpInventoryFailure,
-    McpInventoryUnavailable, PlatformConnector, ProviderOperation,
+    error_code, AccountMcpInventory, AgentId, CodedError, ConnectorServer, LocalMcpServer,
+    McpInventoryFailure, McpInventoryUnavailable, PlatformConnector, ProviderOperation,
 };
 use crate::state::AppState;
 use crate::time::now_millis;
@@ -36,6 +38,10 @@ const READ_TIMEOUT: Duration = Duration::from_secs(60);
 /// reader reports its own timeout first; only a step that does not honour its bound reaches this
 /// one, and the request is then answered as timed out with the CLI stopped.
 const OVERALL_TIMEOUT: Duration = Duration::from_secs(90);
+
+/// How long reading one server's definition from an account's configuration may take: a file
+/// read, or a CLI listing that starts no server.
+const DEFINITION_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// How often a reading under way is checked for the daemon stopping.
 const STOP_POLL: Duration = Duration::from_millis(250);
@@ -65,6 +71,27 @@ pub(crate) trait McpInventoryReader: Send + Sync {
         timeout: Duration,
         cancel: &AtomicBool,
     ) -> Result<Listing, McpInventoryUnavailable>;
+
+    /// Whether [`Self::configured_server`] is offered, which makes the servers the user configured
+    /// `copyable`.
+    fn offers_configured_servers(&self) -> bool {
+        false
+    }
+
+    /// Blocking. The entry of the server `name` in the account's configuration, in the MCP JSON
+    /// form `extensions::mcp_json` reads (`command`, `args`, `env`, `cwd`, or `url`, `type` and
+    /// `headers`), read without starting any server; `Ok(None)` where the configuration holds no
+    /// server of that name. `Err` says in English why the configuration could not be read.
+    fn configured_server(
+        &self,
+        _shell_env: &HashMap<String, String>,
+        _config_dir: Option<&Path>,
+        _name: &str,
+        _timeout: Duration,
+        _cancel: &AtomicBool,
+    ) -> Result<Option<Value>, String> {
+        Ok(None)
+    }
 }
 
 /// The unavailability for a query that was not started: a missing or refused binary is
@@ -166,21 +193,9 @@ pub(crate) async fn read_inventory(
     let reader = CodedError::require_offered(
         agent,
         ProviderOperation::McpInventory,
-        agent
-            .descriptor()
-            .capabilities
-            .mcp_inventory
-            .then(|| {
-                provider(agent)
-                    .accounts()
-                    .and_then(|ops| ops.mcp_inventory())
-            })
-            .flatten(),
+        inventory_reader(agent),
     )?;
-    let config_dir = state.store.account_dir(&account)?;
-    if let (Some(id), None) = (&account, &config_dir) {
-        return Err(CodedError::unknown_account(id));
-    }
+    let config_dir = stored_account_dir(state, &account)?;
     let key = (agent, account.clone(), config_dir.clone());
     let stopping = state.account_quotas.stopping_flag();
     let held = state.clone();
@@ -191,7 +206,14 @@ pub(crate) async fn read_inventory(
             let outcome = attempt(&held, agent, reader, config_dir, refresh, shell, stopping).await;
             log_reading(agent, account.as_deref(), started.elapsed(), &outcome);
             let (connectors, servers, unavailable) = match outcome {
-                Ok((connectors, servers)) => (connectors, servers, None),
+                Ok((connectors, mut servers)) => {
+                    if reader.offers_configured_servers() {
+                        for server in &mut servers {
+                            server.copyable = server.plugin.is_none();
+                        }
+                    }
+                    (connectors, servers, None)
+                }
                 Err(unavailable) => (vec![], vec![], Some(unavailable)),
             };
             AccountMcpInventory {
@@ -205,6 +227,103 @@ pub(crate) async fn read_inventory(
         })
         .await;
     Ok(inventory)
+}
+
+/// The provider's inventory reader, where it declares `mcp_inventory` and has one.
+fn inventory_reader(agent: AgentId) -> Option<&'static dyn McpInventoryReader> {
+    agent
+        .descriptor()
+        .capabilities
+        .mcp_inventory
+        .then(|| {
+            provider(agent)
+                .accounts()
+                .and_then(|ops| ops.mcp_inventory())
+        })
+        .flatten()
+}
+
+/// The directory of the account `account` as stored (`None` for the default account), refused
+/// with `unknown_account` for an account that is no longer stored.
+fn stored_account_dir(
+    state: &AppState,
+    account: &Option<String>,
+) -> anyhow::Result<Option<String>> {
+    let config_dir = state.store.account_dir(account)?;
+    if let (Some(id), None) = (account, &config_dir) {
+        return Err(CodedError::unknown_account(id));
+    }
+    Ok(config_dir)
+}
+
+/// Reads the definition of the server `server` from the configuration of the `agent` account
+/// `account`, for a copy into the extension library (`read_account_mcp_server`). Refused with
+/// `provider_unsupported` for a provider whose reader does not offer configured servers,
+/// `unknown_account`, and `account_mcp_server_unreadable` where the configuration cannot be read
+/// within [`DEFINITION_TIMEOUT`], has no such server or gives it in a form no connector has.
+pub(crate) async fn read_server_definition(
+    state: &Arc<AppState>,
+    agent: AgentId,
+    account: Option<String>,
+    server: String,
+    shell: ShellSource,
+) -> anyhow::Result<ConnectorServer> {
+    let reader = CodedError::require_offered(
+        agent,
+        ProviderOperation::McpInventory,
+        inventory_reader(agent).filter(|reader| reader.offers_configured_servers()),
+    )?;
+    let config_dir = stored_account_dir(state, &account)?;
+    let cancel = Arc::new(AtomicBool::new(false));
+    let _cancel_on_drop = CancelOnDrop(cancel.clone());
+    let name = server.clone();
+    let work = tokio::task::spawn_blocking({
+        let cancel = cancel.clone();
+        move || {
+            let shell_env = shell().map_err(|err| format!("{err:#}"))?;
+            reader.configured_server(
+                &shell_env,
+                config_dir.as_deref().map(Path::new),
+                &name,
+                DEFINITION_TIMEOUT,
+                &cancel,
+            )
+        }
+    });
+    let read = match tokio::time::timeout(DEFINITION_TIMEOUT + STOP_POLL, work).await {
+        Ok(Ok(read)) => read,
+        Ok(Err(_)) => Err("reading the account's configuration failed".to_string()),
+        Err(_) => Err("reading the account's configuration timed out".to_string()),
+    };
+    let entry = read
+        .map_err(|detail| unreadable(&server, &detail))?
+        .ok_or_else(|| {
+            unreadable(
+                &server,
+                "the account's configuration holds no server of that name",
+            )
+        })?;
+    mcp_json::server_of(&entry).map_err(|unusable| {
+        unreadable(
+            &server,
+            &format!(
+                "the account's configuration gives it in a form no connector has ({:?}{})",
+                unusable.reason,
+                unusable
+                    .field
+                    .map(|field| format!(", `{field}`"))
+                    .unwrap_or_default()
+            ),
+        )
+    })
+}
+
+fn unreadable(server: &str, detail: &str) -> anyhow::Error {
+    CodedError::raised(
+        error_code::ACCOUNT_MCP_SERVER_UNREADABLE,
+        format!("the definition of the MCP server `{server}` could not be read: {detail}"),
+        &[("server", server)],
+    )
 }
 
 /// Whether a failure is a state the account or the machine is in, not a fault worth a log line.
@@ -352,6 +471,131 @@ async fn read_within(
 mod tests {
     use super::*;
     use std::sync::atomic::{AtomicUsize, Ordering};
+
+    use crate::protocol::{Account, ConnectorValue};
+    use crate::test_support::{app_state, code_of, ScratchDir};
+
+    /// A daemon holding a Pi account `pi-work` whose `mcp.json` is `mcp_json`.
+    fn pi_account(label: &str, mcp_json: &str) -> (Arc<AppState>, ScratchDir, ScratchDir) {
+        let (state, dir) = app_state(label);
+        let account_dir = ScratchDir::new(&format!("{label}-account"));
+        std::fs::write(account_dir.join("mcp.json"), mcp_json).unwrap();
+        state
+            .store
+            .insert_account(&Account {
+                id: "pi-work".to_string(),
+                agent: AgentId::PI,
+                name: "Work".to_string(),
+                config_dir: account_dir.to_string_lossy().into_owned(),
+                share_default_config: false,
+                share_default_config_incomplete: false,
+                disabled: false,
+                versions: Default::default(),
+            })
+            .unwrap();
+        (state, dir, account_dir)
+    }
+
+    fn no_shell() -> ShellSource {
+        Arc::new(|| Ok(HashMap::new()))
+    }
+
+    /// A server the user configured is read as the account's configuration writes it, as a
+    /// connector's definition, without starting it.
+    #[tokio::test]
+    async fn a_configured_server_is_read_as_a_connector_definition() {
+        let (state, _dir, _account) = pi_account(
+            "mcp-definition",
+            r#"{"mcpServers":{"files":{"command":"node","args":["server.js"],"env":{"TOKEN":"${TOKEN}","LEVEL":"debug"}}}}"#,
+        );
+        let definition = read_server_definition(
+            &state,
+            AgentId::PI,
+            Some("pi-work".to_string()),
+            "files".to_string(),
+            no_shell(),
+        )
+        .await
+        .unwrap();
+        let ConnectorServer::Local {
+            command,
+            args,
+            env,
+            cwd,
+        } = definition
+        else {
+            panic!("a local server");
+        };
+        assert_eq!(command, "node");
+        assert_eq!(args, vec!["server.js".to_string()]);
+        assert_eq!(cwd, None);
+        assert_eq!(
+            env.get("TOKEN"),
+            Some(&ConnectorValue::Env {
+                text: "${TOKEN}".to_string()
+            })
+        );
+        assert_eq!(
+            env.get("LEVEL"),
+            Some(&ConnectorValue::Plain {
+                text: "debug".to_string()
+            })
+        );
+    }
+
+    /// A server the configuration does not hold, an unknown account and a provider that offers
+    /// no copy are each refused with their own code.
+    #[tokio::test]
+    async fn a_definition_that_cannot_be_given_is_refused() {
+        let (state, _dir, _account) = pi_account(
+            "mcp-definition-refused",
+            r#"{"mcpServers":{"socket":{"type":"ws","url":"ws://127.0.0.1:1"}}}"#,
+        );
+        let read = |agent, account: &str, server: &str| {
+            read_server_definition(
+                &state,
+                agent,
+                Some(account.to_string()),
+                server.to_string(),
+                no_shell(),
+            )
+        };
+        let missing = read(AgentId::PI, "pi-work", "absent").await.unwrap_err();
+        assert_eq!(code_of(&missing), error_code::ACCOUNT_MCP_SERVER_UNREADABLE);
+        let unsupported_form = read(AgentId::PI, "pi-work", "socket").await.unwrap_err();
+        assert_eq!(
+            code_of(&unsupported_form),
+            error_code::ACCOUNT_MCP_SERVER_UNREADABLE
+        );
+        let unknown = read(AgentId::PI, "pi-gone", "files").await.unwrap_err();
+        assert_eq!(code_of(&unknown), error_code::UNKNOWN_ACCOUNT);
+        let unoffered = read(AgentId::COPILOT, "pi-work", "files")
+            .await
+            .unwrap_err();
+        assert_eq!(code_of(&unoffered), error_code::PROVIDER_UNSUPPORTED);
+    }
+
+    /// The inventory marks a server the user configured copyable where the reader can give its
+    /// definition; a plugin's server is not.
+    #[tokio::test]
+    async fn the_inventory_marks_configured_servers_copyable() {
+        let (state, _dir, _account) = pi_account(
+            "mcp-copyable",
+            r#"{"mcpServers":{"files":{"command":"/nonexistent/pi-probe"}}}"#,
+        );
+        let inventory = read_inventory(
+            &state,
+            AgentId::PI,
+            Some("pi-work".to_string()),
+            false,
+            no_shell(),
+        )
+        .await
+        .unwrap();
+        assert_eq!(inventory.unavailable, None);
+        assert_eq!(inventory.servers.len(), 1);
+        assert!(inventory.servers[0].copyable);
+    }
 
     fn inventory(read_at: i64) -> AccountMcpInventory {
         AccountMcpInventory {

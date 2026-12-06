@@ -55,12 +55,13 @@ import type { Region } from "./RegionTabs";
 import { raiseError } from "../components/alerts/raiseError";
 import { ringForAutomaticFocus } from "../input/lastInput";
 import { Button } from "../primitives";
+import type { InspectedConnector } from "../protocol";
 
 type Stage =
   | { kind: "choose" }
   | { kind: "review"; fileName: string; document: unknown; inspection: Inspection }
   | { kind: "importing"; inspection: Inspection }
-  | { kind: "result"; result: Imported; shortcuts?: { applied: number; skipped: number; overrides: Overrides }; clientSettings: ClientSettings };
+  | { kind: "result"; result: Imported; shortcuts?: { applied: number; skipped: number; overrides: Overrides }; clientSettings: ClientSettings; plannedConnectors: readonly InspectedConnector[] };
 
 /** How long after the window regains focus a file may still arrive before the picker is taken as
  * dismissed: a browser reports the chosen file just after the focus returns. */
@@ -96,8 +97,9 @@ async function whileListening<T>(subscribe: () => () => void, work: () => Promis
  * before anything is created; and applying sends the document as it was read with the choice made for each project and
  * account, and shows what came of it: while the daemon works, the body lists every item being imported with the state
  * the daemon's progress reports give it (`ImportProgressView`), and the result takes its place when the reply comes.
- * The parts of the file are imported as the user checks them (the consoles and projects and the accounts by default,
- * the Settings not, nor accounts that bring nothing for any agent, only the three global switches; once the Settings
+ * The parts of the file are imported as the user checks them (the consoles and projects, the accounts and the
+ * connectors by default, the Settings not, nor accounts that bring nothing for any agent, only the three global
+ * switches; once the Settings
  * are checked, each section the file carries is imported unless unchecked in the Settings tab), and only a checked part
  * is sent, reviewed or shown in the result; with nothing chosen (no part, or only Settings with every section
  * unchecked) there is nothing to import. A directory typed for a project or an account that the daemon would refuse
@@ -312,6 +314,7 @@ export function ImportConfigurationDialog({ onClose }: { onClose: () => void }):
         // Absent means true, so only a refusal is spelled out.
         ...(carriedParts(stage.inspection).includes("consoles") && !importingConsoles && { apply_consoles: false }),
         ...(sections.includes("git") && !choices.useCloneDir && { apply_clone_dir: false }),
+        ...(parts.includes("connectors") && { apply_connectors: true }),
         ...(creatingAccounts && { apply_accounts: true, apply_agents: importedAgents(providers, accounts, accountReview), account_resolutions: accountResolutionsOf(accounts, accountReview) }),
       });
     void run(async () => {
@@ -336,7 +339,7 @@ export function ImportConfigurationDialog({ onClose }: { onClose: () => void }):
       const applied = carried && replaceOverrides(carried, host);
       const clientApplied = clientSettingsOf(result.settings_applied, clientSettings.platformSettings);
       applyClientSettings(clientApplied, clientSettings.setAppearance);
-      setStage({ kind: "result", result, shortcuts: applied, clientSettings: clientApplied });
+      setStage({ kind: "result", result, shortcuts: applied, clientSettings: clientApplied, plannedConnectors: reviewing.inspection.connectors ?? [] });
     });
   };
 
@@ -449,7 +452,7 @@ export function ImportConfigurationDialog({ onClose }: { onClose: () => void }):
           />
         )}
         {stage.kind === "importing" && <ImportProgressView inspection={stage.inspection} progress={progress} />}
-        {stage.kind === "result" && <ImportResult result={stage.result} shortcuts={stage.shortcuts} clientSettings={resultLines} sorting={stage.clientSettings.session_order && sessionOrderValues(t, stage.clientSettings.session_order)} />}
+        {stage.kind === "result" && <ImportResult result={stage.result} shortcuts={stage.shortcuts} clientSettings={resultLines} sorting={stage.clientSettings.session_order && sessionOrderValues(t, stage.clientSettings.session_order)} plannedConnectors={stage.plannedConnectors} />}
         <ChangeAnnouncer count={refreshed} text={t("configuration.import.reviewUpdated")} />
       </div>
     </Dialog>

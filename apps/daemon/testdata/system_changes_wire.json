@@ -40,5 +40,9 @@
         "failure": { "code": "internal_error", "params": {}, "message": "unreadable" }
       }
     ]
+  },
+  "connector_secrets": {
+    "about": "A connector's items in the credential store, as the daemon lists and clears them; the daemon's wire test and the desktop shell's reader both read this key.",
+    "change": { "kind": "connector_secrets", "extension": "ext-1", "name": "github", "items": 2 }
   }
 }

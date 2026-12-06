@@ -147,6 +147,8 @@ it("offers a create or an update of a yearly schedule", () => {
 });
 
 // A request to change the extension library is offered with what it acts on, and not without it.
+const localServer = { type: "local", command: "npx", args: ["-y", "@acme/mcp"], env: { ACME_TOKEN: { kind: "env", text: "${ACME_TOKEN}" }, ACME_KEY: { kind: "secret", set: false } } };
+const remoteServer = { type: "remote", url: "https://mcp.acme.dev/mcp", transport: "streamable_http", headers: { Authorization: { kind: "secret", set: true } } };
 const extensionEvent = (action: string, extension: object | undefined): typeof event => ({ ...event, action: action as never, target: null, branches: [], compatibility: {}, ...(extension && { extension }) });
 const rules = [{ session_kinds: "project" as const, agents: ["claude"] }];
 it.each([
@@ -158,8 +160,13 @@ it.each([
   { action: "delete_extension", asked: { extension: "e-1", kind: "skill" }, expected: { extension: "e-1", packageKind: "skill" } },
   { action: "set_extension_auto_update", asked: { extension: "e-1", auto_update: false }, expected: { extension: "e-1", autoUpdate: false } },
   { action: "set_extension_enabled", asked: { extension: "e-1", kind: "plugin", skill: "doc-check", enabled: false }, expected: { extension: "e-1", packageKind: "plugin", skill: "doc-check", enabled: false } },
+  { action: "set_extension_enabled", asked: { extension: "e-1", kind: "plugin", server: "github", enabled: false }, expected: { extension: "e-1", packageKind: "plugin", server: "github", enabled: false } },
   { action: "set_extension_enabled", asked: { extension: "e-1", kind: "plugin", enabled: false }, expected: { extension: "e-1", packageKind: "plugin", enabled: false } },
   { action: "set_extension_rules", asked: { extension: "e-1", rules: [] }, expected: { extension: "e-1", rules: [] } },
+  { action: "delete_extension", asked: { extension: "e-1", kind: "connector" }, expected: { extension: "e-1", packageKind: "connector" } },
+  { action: "create_connector", asked: { name: "acme", kind: "connector", connector: localServer, rules }, expected: { name: "acme", server: localServer, rules } },
+  { action: "update_connector", asked: { extension: "e-1", name: "acme", kind: "connector", new_name: "acme-two" }, expected: { extension: "e-1", name: "acme", packageKind: "connector", newName: "acme-two", descriptionCleared: false } },
+  { action: "update_connector", asked: { extension: "e-1", description_cleared: true, connector: remoteServer }, expected: { extension: "e-1", descriptionCleared: true, server: remoteServer } },
 ])("offers $action with what it acts on", ({ action, asked, expected }) => {
   const request = sessionRequestOf(extensionEvent(action, asked));
   expect(request).toMatchObject({ action, requestId: "r", session: "requester", ...expected });
@@ -190,6 +197,12 @@ it.each([
   { name: "a rules change without its rules", action: "set_extension_rules", asked: { extension: "e-1" } },
   { name: "a rules change whose rules match a session kind not known", action: "set_extension_rules", asked: { extension: "e-1", rules: [{ session_kinds: "remote" }] } },
   { name: "an extension request without what it asks", action: "delete_extension", asked: undefined },
+  { name: "a connector creation without its server", action: "create_connector", asked: { name: "acme", rules } },
+  { name: "a connector creation without its rules", action: "create_connector", asked: { name: "acme", connector: localServer } },
+  { name: "a connector creation of a server type not known", action: "create_connector", asked: { name: "acme", connector: { type: "socket", path: "/tmp/s" }, rules } },
+  { name: "a connector creation with a value kind not known", action: "create_connector", asked: { name: "acme", connector: { ...localServer, env: { K: { kind: "vault", path: "x" } } }, rules } },
+  { name: "a connector change of a transport not known", action: "update_connector", asked: { extension: "e-1", connector: { ...remoteServer, transport: "websocket" } } },
+  { name: "a connector change that changes nothing", action: "update_connector", asked: { extension: "e-1", name: "acme" } },
 ])("does not offer $name", ({ action, asked }) => {
   expect(sessionRequestOf(extensionEvent(action, asked))).toBeUndefined();
 });

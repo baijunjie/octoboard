@@ -365,7 +365,9 @@ the machine it is installed on, with nothing downloaded. Its first step is the c
 what the daemon's features have in effect outside Octoboard's own directories, which is done on the machine itself and
 never over a client connection (see `docs/product/clean-up-before-uninstalling.md`). Today each such item is an account
 that shares its agent's default configuration or whose last change of sharing is incomplete, named by its agent's
-product name, the account's name and the account's directory; an item of a kind this `octoboardd` does not know, as a
+product name, the account's name and the account's directory, or a connector of the extension library that keeps items
+in the system's credential store (its secrets, OAuth client secret or sign-in), named by the connector's name and how
+many items it keeps; an item of a kind this `octoboardd` does not know, as a
 newer running daemon may list, is named by its kind. `--dry-run` cannot be given with `--yes`.
 
 It is refused, removing nothing and exiting with status 1, for a build the install script does not install (one that

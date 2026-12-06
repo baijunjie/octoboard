@@ -31,9 +31,12 @@ fn add_package(store: &Store, name: &str) {
             version: None,
             auto_update: false,
             enabled: true,
+            servers: Vec::new(),
             disabled_skills: Vec::new(),
+            disabled_servers: Vec::new(),
             created_at: 1,
             current_version: format!("{name}-v"),
+            connector: None,
             versions: vec![ExtensionVersion {
                 id: format!("{name}-v"),
                 version: None,
@@ -42,6 +45,8 @@ fn add_package(store: &Store, name: &str) {
             }],
             marketplace: None,
             marketplace_name: None,
+            connector_revision: None,
+            connector_sign_in: None,
         })
         .unwrap();
 }
@@ -199,12 +204,15 @@ fn a_launch_resolves_the_packages_whose_rules_match_it() {
     assert_eq!(
         package,
         ResolvedExtension {
+            id: "c1-only".to_string(),
             kind: ExtensionKind::Skill,
             name: "c1-only".to_string(),
             description: Some("c1-only does things".to_string()),
             version_id: "c1-only-v".to_string(),
             dir: PathBuf::from("/library/c1-only"),
             disabled_skills: Vec::new(),
+            disabled_servers: Vec::new(),
+            connector: None,
         }
     );
 }
@@ -281,4 +289,77 @@ fn a_package_turned_off_reaches_no_session_and_keeps_its_rules() {
         resolved(&store, "c1", SessionKind::Console, AgentId::TEST),
         vec!["docs", "lint"]
     );
+}
+
+/// A connector whose rules match a launch is resolved with its server and no version, and a launch
+/// given it records no version of it.
+#[test]
+fn a_launch_resolves_a_connector_with_its_server() {
+    use crate::protocol::{ConnectorServer, ConnectorValue};
+    let (store, _file) = store_with_consoles("extension-rules-connector");
+    add_package(&store, "skill");
+    let server = ConnectorServer::Local {
+        command: "acme-mcp".to_string(),
+        args: vec!["--stdio".to_string()],
+        env: std::collections::BTreeMap::from([(
+            "TOKEN".to_string(),
+            ConnectorValue::Env {
+                text: "${ACME_TOKEN}".to_string(),
+            },
+        )]),
+        cwd: None,
+    };
+    store
+        .insert_extension(&ExtensionPackage {
+            id: "acme".to_string(),
+            kind: ExtensionKind::Connector,
+            origin: ExtensionOrigin::Created,
+            name: "acme".to_string(),
+            description: None,
+            skills: Vec::new(),
+            version: None,
+            auto_update: false,
+            enabled: true,
+            servers: Vec::new(),
+            disabled_skills: Vec::new(),
+            disabled_servers: Vec::new(),
+            created_at: 1,
+            current_version: String::new(),
+            connector: Some(server.clone()),
+            versions: Vec::new(),
+            marketplace: None,
+            marketplace_name: None,
+            connector_revision: None,
+            connector_sign_in: None,
+        })
+        .unwrap();
+    for id in ["acme", "skill"] {
+        store
+            .set_extension_rules(id, &[rule(None, ExtensionSessionKinds::Both, None)])
+            .unwrap();
+    }
+    store.insert_console(&console(None, None, None)).unwrap();
+    store
+        .insert_session(&super::super::test_support::console_session("s1"))
+        .unwrap();
+    let given = store
+        .resolve_and_record_extensions("s1", "c1", SessionKind::Project, AgentId::TEST)
+        .unwrap();
+    assert_eq!(store.extension_version_users("skill-v").unwrap(), ["s1"]);
+    assert!(store.extension_version_users("").unwrap().is_empty());
+    assert_eq!(
+        given[0],
+        ResolvedExtension {
+            id: "acme".to_string(),
+            kind: ExtensionKind::Connector,
+            name: "acme".to_string(),
+            description: None,
+            version_id: String::new(),
+            dir: PathBuf::new(),
+            disabled_skills: Vec::new(),
+            disabled_servers: Vec::new(),
+            connector: Some(server),
+        }
+    );
+    assert_eq!(given[1].name, "skill");
 }

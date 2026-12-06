@@ -14,6 +14,7 @@ use crate::protocol::{
     ExtensionSessionKinds, ExtensionVersion,
 };
 use crate::state::AppState;
+use crate::store::PluginPart;
 use crate::time::now_millis;
 
 /// Held across a change to the library, its files and its records together, so that two imports
@@ -61,8 +62,19 @@ fn refuse_once_stop_asked(state: &AppState) -> Result<()> {
 pub fn list(state: &Arc<AppState>, request_id: Option<String>) -> Result<Option<Event>> {
     Ok(Some(Event::ExtensionList {
         id: request_id,
-        extensions: state.store.list_extensions()?,
+        extensions: served(state, state.store.list_extensions()?),
     }))
+}
+
+/// `extensions` as clients are served them: a connector's sign-in says whether it waits for the
+/// browser (and which run), which only the daemon's memory knows.
+fn served(state: &AppState, mut extensions: Vec<ExtensionPackage>) -> Vec<ExtensionPackage> {
+    for package in &mut extensions {
+        if let Some(sign_in) = package.connector_sign_in.as_mut() {
+            sign_in.waiting_run = state.connector_auth.waiting_run(&package.id);
+        }
+    }
+    extensions
 }
 
 /// `import_extension`: imports the folder or zip archive `path` as an imported package, and
@@ -108,7 +120,7 @@ fn import_blocking(
                 "the extension library already holds a package named {}",
                 manifest.name
             ),
-            &[("name", &manifest.name)],
+            &[("name", &manifest.name), ("kind", manifest.kind.as_str())],
         ));
     }
     let dir = library.install(staged, origin)?;
@@ -121,12 +133,15 @@ fn import_blocking(
         name: manifest.name,
         description: manifest.description,
         skills: manifest.skills,
+        servers: manifest.servers,
         version: manifest.version.clone(),
         auto_update: false,
         enabled: true,
         disabled_skills: Vec::new(),
+        disabled_servers: Vec::new(),
         created_at: now,
         current_version: version_id.clone(),
+        connector: None,
         versions: vec![ExtensionVersion {
             id: version_id,
             version: manifest.version,
@@ -135,6 +150,8 @@ fn import_blocking(
         }],
         marketplace: None,
         marketplace_name: None,
+        connector_revision: None,
+        connector_sign_in: None,
     };
     if let Err(err) = state.store.insert_extension(&package) {
         library.discard(&dir);
@@ -194,8 +211,8 @@ pub fn refuse_deleting_built_in(package: &ExtensionPackage) -> Result<()> {
     Ok(())
 }
 
-/// `delete_extension`: removes the package's record and every stored version. A built-in package
-/// is refused with `extension_built_in`.
+/// `delete_extension`: removes the package's record and every stored version, and a connector's
+/// secrets from the credential store. A built-in package is refused with `extension_built_in`.
 pub async fn delete(state: &Arc<AppState>, extension: String) -> Result<()> {
     let state = state.clone();
     tokio::task::spawn_blocking(move || delete_blocking(&state, &extension)).await?
@@ -210,6 +227,8 @@ fn delete_blocking(state: &Arc<AppState>, extension: &str) -> Result<()> {
         .iter()
         .map(|version| PathBuf::from(&version.path))
         .collect();
+    let secrets = state.store.connector_secret_references(extension)?;
+    let signed_in = state.store.connector_sign_in(extension)?;
     let removal = state.extensions.begin_removal(&dirs)?;
     match state.store.delete_extension(extension) {
         Ok(_) => removal.finish(),
@@ -218,6 +237,15 @@ fn delete_blocking(state: &Arc<AppState>, extension: &str) -> Result<()> {
             return Err(err.into());
         }
     }
+    // A connector's secrets go with it, once no record refers to them.
+    state.secrets.remove_all(
+        secrets
+            .into_iter()
+            .map(|entry| entry.reference)
+            .chain(signed_in.map(|(reference, _)| reference)),
+    );
+    state.connector_auth.cancel_waiting(extension);
+    state.connector_auth.forget_sessions(extension);
     announce(state);
     Ok(())
 }
@@ -228,31 +256,50 @@ fn delete_blocking(state: &Arc<AppState>, extension: &str) -> Result<()> {
 pub async fn set_enabled(
     state: &Arc<AppState>,
     extension: String,
-    skill: Option<String>,
+    part: Option<(PluginPart, String)>,
     enabled: bool,
 ) -> Result<()> {
     let state = state.clone();
-    tokio::task::spawn_blocking(move || {
-        set_enabled_blocking(&state, &extension, skill.as_deref(), enabled)
-    })
-    .await?
+    tokio::task::spawn_blocking(move || set_enabled_blocking(&state, &extension, part, enabled))
+        .await?
+}
+
+/// The part of a plugin a `set_extension_enabled` request names: its `skill` or its `server`, or
+/// none for the package as a whole. Refused with `unreadable_request` where it names both.
+pub(crate) fn plugin_part(
+    skill: Option<String>,
+    server: Option<String>,
+) -> Result<Option<(PluginPart, String)>> {
+    match (skill, server) {
+        (Some(_), Some(_)) => Err(CodedError::raised(
+            error_code::UNREADABLE_REQUEST,
+            "`set_extension_enabled` names a skill or a server, not both",
+            &[],
+        )),
+        (Some(skill), None) => Ok(Some((PluginPart::Skill, skill))),
+        (None, Some(server)) => Ok(Some((PluginPart::Server, server))),
+        (None, None) => Ok(None),
+    }
 }
 
 fn set_enabled_blocking(
     state: &Arc<AppState>,
     extension: &str,
-    skill: Option<&str>,
+    part: Option<(PluginPart, String)>,
     enabled: bool,
 ) -> Result<()> {
     let _writes = lock_library_writes();
     let package = state.store.require_extension(extension)?;
-    match skill {
+    match part {
         None => state.store.set_extension_enabled(extension, enabled)?,
-        Some(skill) => {
-            require_toggleable_skill(&package, skill, enabled)?;
+        Some((part, name)) => {
+            match part {
+                PluginPart::Skill => require_toggleable_skill(&package, &name, enabled)?,
+                PluginPart::Server => require_toggleable_server(&package, &name, enabled)?,
+            }
             state
                 .store
-                .set_extension_skill_enabled(extension, skill, enabled)?
+                .set_plugin_part_enabled(extension, part, &name, enabled)?
         }
     };
     announce(state);
@@ -309,9 +356,41 @@ pub(crate) fn require_toggleable_skill(
     ))
 }
 
-/// The directory of the current version of the package `extension`.
+/// Refuses turning the MCP server `server` of `package` on or off (`enabled`) unless `package` is
+/// a plugin whose current version declares it; turning on a name the version no longer declares
+/// is let through where the package's list still carries it from an earlier version.
+pub(crate) fn require_toggleable_server(
+    package: &ExtensionPackage,
+    server: &str,
+    enabled: bool,
+) -> Result<()> {
+    let held =
+        package.kind == ExtensionKind::Plugin && package.servers.iter().any(|held| held == server);
+    let listed = package.disabled_servers.iter().any(|name| name == server);
+    if held || (enabled && listed) {
+        return Ok(());
+    }
+    Err(CodedError::raised(
+        error_code::UNKNOWN_EXTENSION,
+        format!(
+            "the package `{}` is not a plugin with an MCP server `{server}`",
+            package.id
+        ),
+        &[("extension", package.id.as_str())],
+    ))
+}
+
+/// The directory of the current version of the package `extension`. A connector, which has no
+/// files, is refused with `unknown_extension`.
 fn current_dir(state: &Arc<AppState>, extension: &str) -> Result<PathBuf> {
     let package = state.store.require_extension(extension)?;
+    if package.kind == ExtensionKind::Connector {
+        return Err(CodedError::raised(
+            error_code::UNKNOWN_EXTENSION,
+            format!("the package `{extension}` is a connector, which has no files"),
+            &[("extension", extension)],
+        ));
+    }
     package
         .versions
         .iter()
@@ -325,13 +404,35 @@ fn announce(state: &Arc<AppState>) {
     match state.store.list_extensions() {
         Ok(extensions) => state.broadcast(Event::ExtensionList {
             id: None,
-            extensions,
+            extensions: served(state, extensions),
         }),
         Err(err) => tracing::warn!("could not list the extension library to announce it: {err}"),
     }
 }
 
+/// [`announce`] off the async threads: it reads the whole library from the store.
+async fn announce_off_thread(state: &Arc<AppState>) {
+    let state = state.clone();
+    if let Err(err) = tokio::task::spawn_blocking(move || announce(&state)).await {
+        tracing::warn!("announcing the extension library failed: {err}");
+    }
+}
+
 pub mod built_in;
+mod connectors;
+pub use crate::extensions::mcp_json::{parse_mcp_json_servers, McpJsonServer};
+pub(crate) use connectors::clean_up::EXCEPTION as CONNECTOR_SECRETS_EXCEPTION;
+pub(crate) use connectors::create_imported as create_imported_connector;
+pub use connectors::forward::forward as forward_to_connector;
+pub use connectors::sign_in::{
+    cancel as cancel_connector_sign_in, sign_in as sign_in_connector,
+    sign_out as sign_out_connector,
+};
+pub(crate) use connectors::{
+    checked_description as checked_connector_description, checked_name as checked_connector_name,
+    checked_server as checked_connector_server,
+};
+pub use connectors::{create as create_connector, parse_mcp_json, update as update_connector};
 mod marketplaces;
 use marketplaces::remove_unused_versions;
 pub use marketplaces::{
@@ -355,6 +456,38 @@ pub fn resolve_for_launch(
         session.kind,
         session.agent,
     )?)
+}
+
+/// Lets the adopted launch of `session`, whose MCP token is `token`, forward to the connectors its
+/// rules give a launch now: what it was given at its start is not kept across a restart of the
+/// daemon, so a connector assigned or turned off since is read as it stands. Unlike a launch's own
+/// grant, it does not follow what the agent's provider takes or whether a secret can be read: it
+/// grants every connector the rules give, as the launch it stands in for may have been given any
+/// of them.
+pub(crate) fn grant_adopted_connectors(
+    state: &AppState,
+    session: &crate::protocol::Session,
+    token: &str,
+) {
+    let resolved = match state.store.resolve_extensions(
+        &session.console_id,
+        session.kind,
+        session.agent,
+    ) {
+        Ok(resolved) => resolved,
+        Err(err) => {
+            tracing::warn!(session = %session.id, "could not resolve the connectors of an adopted launch: {err}");
+            return;
+        }
+    };
+    state.connector_auth.grant(
+        token,
+        resolved
+            .into_iter()
+            .filter(|package| package.connector.is_some())
+            .map(|package| package.id),
+        |token| state.session_for_mcp_token(token).is_some(),
+    );
 }
 
 #[cfg(test)]

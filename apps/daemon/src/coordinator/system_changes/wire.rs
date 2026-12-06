@@ -22,6 +22,15 @@ pub enum SystemChange {
         agent: AgentId,
         config_dir: String,
     },
+    /// A connector has items in the system's credential store: the secrets of its environment
+    /// variables or headers, its OAuth client secret and its OAuth sign-in's tokens, `items` in
+    /// all, which deleting the application does not remove.
+    ConnectorSecrets {
+        /// The connector's package id.
+        extension: String,
+        name: String,
+        items: usize,
+    },
 }
 
 /// What stays in `dir` after a modification was cleared, because removing it would lose the
@@ -98,6 +107,15 @@ mod tests {
             agent: AgentId::CLAUDE,
             config_dir: "/home/u/.claude-work".into(),
         };
+        assert_eq!(
+            serde_json::to_value(SystemChange::ConnectorSecrets {
+                extension: "ext-1".into(),
+                name: "github".into(),
+                items: 2,
+            })
+            .unwrap(),
+            fixture["connector_secrets"]["change"]
+        );
         let failure = |code, params: &[(&str, &str)], message: &str| SystemChangeFailure {
             code,
             params: params

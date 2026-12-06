@@ -206,9 +206,10 @@ the launch environment described below:
   the agent, started fresh per session, and each session's tools are reachable only by that session. The agent's own and
   the project's own MCP servers keep working alongside it. Claude Code and Codex are told to run its tools without
   asking (see "Claude Code" and "Codex" in `docs/product/per-agent-launch-specifics.md`).
-- **The skills and plugins of Octoboard's library** that the session's rules give it, each in the way its agent takes
-  it (see "What each agent is given" in `docs/product/skills-and-plugins.md`), and the MCP servers those plugins declare
-  beside Octoboard's own.
+- **The skills, plugins and connectors of Octoboard's library** that the session's rules give it, each in the way its
+  agent takes it (see "What each agent is given" in `docs/product/skills-and-plugins.md`): the connectors and the MCP
+  servers those plugins declare beside Octoboard's own, each winning over the agent's own server of the same name where
+  the agent allows it (see "MCP servers of one name" there), without the agent's configuration being written.
 - **A role description** — whether this is a console or project session, and, for a project session, its coordinator or
   worker role and separate reporting relationship. Every project session's description opens with its responsibility for
   the current project's tasks under the project's own instructions, conventions and configuration. It then explains its
@@ -249,7 +250,7 @@ the launch environment described below:
   changes" in `docs/product/what-every-session-reads.md`). It names `scheduled_tasks_guide`, where it has it, to read
   before working with scheduled tasks, `page_guide`, where it has the report panel tools, to read before its first page
   (the guide also covers `list_pages` and `delete_pages`), and `extensions_guide`, to read before looking at the
-  library of skills and plugins: the tools of those families are named in their guides, not in the role description
+  library of skills, plugins and connectors: the tools of those families are named in their guides, not in the role description
   (see "The guides of the tool families" in `docs/product/hub-orchestration.md`). While Octoboard's memory is on at the launch, it next carries
   a section on its project's memory, with that memory's index as it stands at the launch (see "The index a session
   starts with" in `docs/product/memory.md`). Where its agent takes skills through the fallback and the session's rules

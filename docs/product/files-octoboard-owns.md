@@ -99,6 +99,24 @@ fails, and when an installed key cannot be recorded for its saved daemon. Where 
 the item of a key being taken back (a locked keychain, say), the owner is told its service and account, to remove it
 there.
 
+**In the system's credential store, the daemon's own items** — the login keychain on macOS, as a generic password; the
+Credential Manager on Windows, as a generic credential; Secret Service on Linux, as an item of the default collection —
+are the secret values of the connectors of the extension library: one item per environment variable or request header
+whose value is a secret that is set, one for the OAuth client secret of a connector that names one, and one per
+connector Octoboard is signed in to with OAuth, holding that sign-in's tokens and client; each named by the service
+`dev.octoboard.connector-secret` and a random reference as its account (the credential
+`dev.octoboard.connector-secret:<reference>` on Windows; the attributes `service` and `username` on Linux), and nothing
+else. `octoboard.db` holds only the reference (`connector_secrets`, `connector_sign_ins`), never the value, and the
+protocol says only whether a secret is set or a connector signed in. An item is removed when its connector is deleted,
+when its secret is replaced, cleared or dropped with its entry, and for a sign-in when the connector is signed out or
+signed in again, or its server changed so that the sign-in no longer holds; where the store does not remove it (a locked keychain, say), it stays with
+nothing referring to it, and the daemon's log names its service and account. The service is the same for every build
+and data directory, each item told apart by its reference. Where an item cannot be kept (a locked store, a dismissed
+prompt, a host with no Secret Service), setting the secret is refused and nothing is recorded, and a sign-in fails. The clean-up before
+uninstalling removes every item the database refers to, one item of the clean-up per connector (see "The items" in
+`docs/product/clean-up-before-uninstalling.md`), and the connectors then read as not set and signed out; the store
+cannot list its items, so one nothing refers to is not removed by it.
+
 In the same config directory, `settings.json` holds the two choices the desktop application must know before the
 window's UI has loaded: keeping it running in the background when the window is closed, under `run_in_background`,
 `false` to begin with (see "Closing the window" in `docs/product/application-lifecycle.md`), and showing the menu bar

@@ -135,6 +135,7 @@ async fn a_refused_import_leaves_nothing_behind() {
                 accounts: None,
                 consoles: true,
                 clone_dir: true,
+                connectors: false,
                 agents: None,
             },
         )
@@ -215,6 +216,7 @@ async fn a_console_that_cannot_be_created_is_reported_and_the_import_goes_on_to_
             accounts: None,
             consoles: true,
             clone_dir: true,
+            connectors: false,
             agents: None,
         },
     )

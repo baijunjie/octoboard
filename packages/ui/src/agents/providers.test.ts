@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 
 import { DEFAULT_ACCOUNT_ONLY_PROVIDER, FIXTURE_PROVIDERS, NO_QUOTA_PROVIDER, UNPRESENTED_PROVIDER } from "../fixtures/fixtureProviders";
-import { choiceLoginQuestionKeys, hasPlanQuota, offersLoginFlow, offersOwnedAccounts, skillMentionOf, takesMessageImages, takesSlashCommands } from "./providers";
+import { choiceLoginQuestionKeys, hasPlanQuota, offersLoginFlow, offersOwnedAccounts, overridesAccountServers, skillMentionOf, startsConnectorsInCwd, takesMessageImages, takesSlashCommands } from "./providers";
 
 it("offers owned accounts for a served provider that declares them, and not for one that declares it has the default account only", () => {
   const served = [...FIXTURE_PROVIDERS, DEFAULT_ACCOUNT_ONLY_PROVIDER];
@@ -122,4 +122,27 @@ it("words no choice login question when the copy lacks the question, an option, 
   expect(choiceLoginQuestionKeys("opencode", "sign_in_route", [])).toBeUndefined();
   // Another provider's option is not this provider's.
   expect(choiceLoginQuestionKeys("opencode", "sign_in_route", ["subscription"])).toBeUndefined();
+});
+
+it("reads from the served capability whether a launch can make the library's MCP server win over the account's own", () => {
+  for (const provider of FIXTURE_PROVIDERS) expect(overridesAccountServers(FIXTURE_PROVIDERS, provider.id), provider.id).toBe(provider.capabilities.overrides_account_mcp_servers);
+  const [first] = FIXTURE_PROVIDERS;
+  for (const overrides of [true, false]) expect(overridesAccountServers([{ ...first, capabilities: { ...first.capabilities, overrides_account_mcp_servers: overrides } }], first.id)).toBe(overrides);
+});
+
+it("says nothing of overriding for a provider the daemon does not serve or a daemon that predates the capability", () => {
+  const [first] = FIXTURE_PROVIDERS;
+  const { overrides_account_mcp_servers: _omitted, ...older } = first.capabilities;
+  expect(overridesAccountServers([{ ...first, capabilities: older as typeof first.capabilities }], first.id)).toBeUndefined();
+  expect(overridesAccountServers(FIXTURE_PROVIDERS, "not_served")).toBeUndefined();
+  expect(overridesAccountServers([], first.id)).toBeUndefined();
+});
+
+it("starts a connector in its working directory exactly where the served provider declares it, and nowhere it does not say", () => {
+  for (const provider of FIXTURE_PROVIDERS) expect(startsConnectorsInCwd(FIXTURE_PROVIDERS, provider.id), provider.id).toBe(provider.capabilities.connector_cwd);
+  const [first] = FIXTURE_PROVIDERS;
+  for (const cwd of [true, false]) expect(startsConnectorsInCwd([{ ...first, capabilities: { ...first.capabilities, connector_cwd: cwd } }], first.id)).toBe(cwd);
+  const { connector_cwd: _omitted, ...older } = first.capabilities;
+  expect(startsConnectorsInCwd([{ ...first, capabilities: older as typeof first.capabilities }], first.id)).toBe(false);
+  expect(startsConnectorsInCwd(FIXTURE_PROVIDERS, "not_served")).toBe(false);
 });

@@ -478,6 +478,8 @@ mod tests {
                 plugin_name: "tool-kit".to_string(),
                 dir: plugin.clone(),
                 omitted_skills: vec![plugin.join("skills/off")],
+                omitted_servers: Vec::new(),
+                mcp_servers: Default::default(),
             }],
             ..Default::default()
         };

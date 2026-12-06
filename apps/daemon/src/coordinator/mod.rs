@@ -561,6 +561,26 @@ async fn handle_inner(
             }))
         }
 
+        RequestBody::ReadAccountMcpServer {
+            agent,
+            account,
+            server,
+        } => {
+            let account = checked_account_reference(state, agent, account)?;
+            let definition = mcp_inventory::read_server_definition(
+                state,
+                agent,
+                account,
+                server,
+                inventory_shell(),
+            )
+            .await?;
+            Ok(Some(Event::AccountMcpServerRead {
+                id: request_id,
+                definition,
+            }))
+        }
+
         RequestBody::SignInAccountMcpServer {
             agent,
             account,
@@ -625,6 +645,7 @@ async fn handle_inner(
             projects,
             settings_sections,
             include_accounts,
+            include_connectors,
             include_paths,
         } => {
             let selection = export::Selection::from_request(
@@ -633,6 +654,7 @@ async fn handle_inner(
                 projects,
                 settings_sections,
                 include_accounts,
+                include_connectors,
                 include_paths,
             )?;
             Ok(Some(Event::ConfigurationExported {
@@ -648,6 +670,7 @@ async fn handle_inner(
                 settings: inspection.settings,
                 settings_sections: inspection.settings_sections,
                 accounts: inspection.accounts,
+                connectors: inspection.connectors,
                 consoles: inspection.consoles,
                 settings_versions: inspection.settings_versions,
             }))
@@ -661,6 +684,7 @@ async fn handle_inner(
             apply_agents,
             account_resolutions,
             apply_consoles,
+            apply_connectors,
             apply_clone_dir,
             import_id,
             settings_versions,
@@ -675,6 +699,7 @@ async fn handle_inner(
                     agents: apply_agents,
                     consoles: apply_consoles,
                     clone_dir: apply_clone_dir,
+                    connectors: apply_connectors,
                 },
                 import_id,
                 settings_versions,
@@ -686,6 +711,7 @@ async fn handle_inner(
                 settings_error: imported.settings_error,
                 clone_dir_applied: imported.clone_dir_applied,
                 accounts: imported.accounts,
+                connectors: imported.connectors,
                 consoles: imported.consoles,
             }))
         }
@@ -1202,9 +1228,11 @@ async fn handle_inner(
         RequestBody::SetExtensionEnabled {
             extension,
             skill,
+            server,
             enabled,
         } => {
-            extensions::set_enabled(state, extension, skill, enabled).await?;
+            let part = extensions::plugin_part(skill, server)?;
+            extensions::set_enabled(state, extension, part, enabled).await?;
             Ok(None)
         }
 
@@ -1217,6 +1245,49 @@ async fn handle_inner(
             rules,
             base_revision,
         } => extension_rules::set(state, request_id, extension, rules, base_revision).await,
+
+        RequestBody::CreateConnector {
+            name,
+            description,
+            server,
+        } => extensions::create_connector(state, request_id, name, description, server).await,
+
+        RequestBody::UpdateConnector {
+            extension,
+            name,
+            description,
+            server,
+            base_revision,
+        } => {
+            extensions::update_connector(
+                state,
+                extension,
+                name,
+                description,
+                server,
+                base_revision,
+            )
+            .await?;
+            Ok(None)
+        }
+
+        RequestBody::ParseMcpJson { text, path } => {
+            extensions::parse_mcp_json(state, request_id, text, path).await
+        }
+
+        RequestBody::SignInConnector { extension } => {
+            extensions::sign_in_connector(state, request_id, extension).await
+        }
+
+        RequestBody::CancelConnectorSignIn { extension } => {
+            extensions::cancel_connector_sign_in(state, &extension).await?;
+            Ok(None)
+        }
+
+        RequestBody::SignOutConnector { extension } => {
+            extensions::sign_out_connector(state, extension).await?;
+            Ok(None)
+        }
 
         RequestBody::ListMemories { console, project } => {
             let scope = memory::requests::scope(state, console, project)?;

@@ -30,6 +30,7 @@ const LOGIN_TURNED_OFF: ShellSystemChange = { kind: "launch_at_login", turnedOff
 const LINK: ShellSystemChange = { kind: "command_line", path: "/usr/local/bin/octoboardd" };
 const SHARING: ShellSystemChange = { kind: "account_sharing", account: "acct-1", name: "Work", agent: "claude" };
 const OTHER_SHARING: ShellSystemChange = { kind: "account_sharing", account: "acct-2", name: "Personal", agent: "claude" };
+const SECRETS: ShellSystemChange = { kind: "connector_secrets", extension: "ext-1", name: "github", items: 2 };
 /** This computer's daemon not answering, as the shell reports it. */
 const DAEMON_DOWN: ShellSystemChangesFailure = { kind: "daemon", detail: "The connection to the daemon was closed." };
 /** The daemon's host as its snapshot says it, but for whether the daemon is a desktop application's own. */
@@ -312,6 +313,22 @@ it("shows no such mark on a line of the result", async () => {
   await removeAll(container);
   expect(dialog()!.textContent).toContain("1 removed, 1 could not be removed.");
   expect(dialog()!.querySelectorAll("li button")).toHaveLength(0);
+});
+
+it("lists a connector's secrets by the connector and how many items they are, and gives the store's refusal as the reason one stays", async () => {
+  const refused: ShellSystemChangeResult = { change: SECRETS, outcome: { result: "connector_secrets_left", failure: { code: "connector_secret_failed", params: {}, message: "locked" } } };
+  const { container } = mount({ shell: shellWith([SECRETS], { results: [refused] }) });
+  await settle();
+  expect(container.textContent).toContain("1 item in effect");
+  await open(container);
+  expect(foldedTexts("1 item will be removed")[0]).toContain("Connector secrets and sign-in");
+  expect(foldedTexts("1 item will be removed")[0]).toContain("github");
+  expect(foldedTexts("1 item will be removed")[0]).toContain("2 secrets");
+  typeWord();
+  await click(button(dialog()!, "Remove all"));
+  await settle();
+  expect(dialog()!.textContent).toContain("1 item could not be removed");
+  expect(dialog()!.textContent).toContain("The system’s credential store could not remove the connector’s secrets.");
 });
 
 it("asks the shell again as the dialog opens, so that it counts what appeared since the row was read", async () => {

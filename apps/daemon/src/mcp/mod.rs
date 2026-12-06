@@ -20,6 +20,7 @@
 //! per family of tools, and [`lookup`] and [`views`] are what the tools share, reading arguments
 //! and finding the records they name, and describing a record back to the agent.
 
+pub mod connector_bridge;
 pub(crate) mod dispatch;
 mod lookup;
 pub mod stdio;

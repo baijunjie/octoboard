@@ -289,7 +289,7 @@ fn install_blocking(
                 "the extension library already holds {}'s package {}",
                 marketplace.name, entry.name
             ),
-            &[("name", &entry.name)],
+            &[("name", &entry.name), ("kind", manifest.kind.as_str())],
         ));
     }
     let dir = state.extensions.install_from_marketplace(
@@ -307,12 +307,15 @@ fn install_blocking(
         name: entry.name.clone(),
         description: manifest.description.or_else(|| entry.description.clone()),
         skills: manifest.skills,
+        servers: manifest.servers,
         version: fetched.version.clone(),
         auto_update: false,
         enabled: true,
         disabled_skills: Vec::new(),
+        disabled_servers: Vec::new(),
         created_at: now,
         current_version: version_id.clone(),
+        connector: None,
         versions: vec![ExtensionVersion {
             id: version_id,
             version: fetched.version,
@@ -321,6 +324,8 @@ fn install_blocking(
         }],
         marketplace: Some(marketplace.id.clone()),
         marketplace_name: Some(marketplace.name.clone()),
+        connector_revision: None,
+        connector_sign_in: None,
     };
     if let Err(err) = state.store.insert_extension(&package) {
         state.extensions.discard(&dir);
@@ -442,6 +447,7 @@ fn update_blocking(state: &Arc<AppState>, extension: &str, pace: Pace) -> Result
                 .set_extension_current_version(&package.id, &stored.id)?;
         } else {
             let skills = fetched.staged.manifest().skills.clone();
+            let servers = fetched.staged.manifest().servers.clone();
             let dir = state.extensions.install_from_marketplace(
                 fetched.staged,
                 package
@@ -457,7 +463,7 @@ fn update_blocking(state: &Arc<AppState>, extension: &str, pace: Pace) -> Result
             };
             match state
                 .store
-                .add_extension_version(&package.id, &version, &skills)
+                .add_extension_version(&package.id, &version, &skills, &servers)
             {
                 Ok(true) => {}
                 Ok(false) => {

@@ -1,5 +1,5 @@
 import { FolderInput, History, Package, Pencil, RefreshCw, SearchX, Store, Trash2 } from "lucide-react";
-import React from "react";
+import React, { useId } from "react";
 
 import { StatusAnnouncer } from "../../components/announce/StatusAnnouncer";
 import { raiseError } from "../../components/alerts/raiseError";
@@ -17,12 +17,12 @@ import { isolate } from "../../i18n/isolate";
 import { useT } from "../../i18n/react";
 import type { ExtensionPackage, ExtensionRule, ExtensionSkill } from "../../protocol";
 import { Spinner } from "../../primitives";
-import { useDaemon, useDaemonStore, useProviders } from "../../store";
+import { useDaemon } from "../../store";
 import { updatable } from "./extensionModel";
-import { originWords, ruleWords } from "./extensionWords";
+import { originWords } from "./extensionWords";
 import { SettingSwitch } from "../SettingRow";
 import { ListGroup } from "./ListGroup";
-import { PressableListRow } from "./PressableListRow";
+import { DisabledBadge, ExtensionRow, PackageDetails, PackageSwitch, textMatches } from "./packageRow";
 import type { ExtensionLibrary } from "./useExtensionLibrary";
 
 /** What an installed package's dialogs and delete are opened for. */
@@ -47,12 +47,6 @@ const ORIGIN_GROUPS: readonly { id: ExtensionPackage["origin"]; title: PlainMess
   { id: "import", title: "settings.extensions.origin.import" },
   { id: "marketplace", title: "settings.extensions.group.marketplace" },
 ];
-
-/** Whether `text` holds every word of `query`, without regard to case; any text holds an empty query. */
-export function textMatches(query: string, ...texts: (string | undefined)[]): boolean {
-  const haystack = texts.join(" ").toLowerCase();
-  return query.toLowerCase().split(/\s+/u).every((word) => haystack.includes(word));
-}
 
 /** One skill of the library: a skill package, or a skill a plugin holds, which is read only and acted on through its
  * plugin. */
@@ -138,74 +132,6 @@ export function InstalledExtensions({ kind, query, library, actions }: {
   );
 }
 
-/** What a package's automatic updates and rules say, under its one-line summary: the rules under their label, one a
- * line, or that there are none. */
-function PackageDetails({ pkg, rules }: { pkg: ExtensionPackage; rules: readonly ExtensionRule[] | undefined }): React.ReactElement {
-  const t = useT();
-  const consoles = useDaemonStore((s) => s.consoles);
-  const providers = useProviders();
-  return (
-    <>
-      {updatable(pkg) && pkg.auto_update && <span>{t("settings.extensions.autoUpdate.on")}</span>}
-      {rules !== undefined && rules.length === 0 && <span>{t("settings.extensions.rules.reachesNone")}</span>}
-      {rules !== undefined && rules.length > 0 && (
-        <span className="flex gap-1">
-          <span className="shrink-0">{t("settings.extensions.rules.label")}</span>
-          <span className="flex min-w-0 flex-col gap-0.5">
-            {rules.map((rule, index) => <span key={index} dir="auto">{ruleWords(t, rule, consoles, providers)}</span>)}
-          </span>
-        </span>
-      )}
-    </>
-  );
-}
-
-/** The frame of a row of either list, a `PressableListRow` that opens the files of `pkg` (of `skill` alone, for a skill of a
- * plugin): `name` with its badges, one line of where it came from and what it is, each clipped, the details
- * under it where there are any, and the row's switch (`children`) and menu at its end. A row with no menu keeps the
- * menu's column with a spacer the size of its trigger, so the switches of one list form one column. */
-function ExtensionRow({ rowKey, name, badges, source, description, details, menu, onOpen, children }: {
-  rowKey: string;
-  name: string;
-  badges: React.ReactNode;
-  source: string;
-  description: string | undefined;
-  details?: React.ReactNode;
-  menu?: React.ReactNode;
-  onOpen: () => void;
-  children: React.ReactNode;
-}): React.ReactElement {
-  const t = useT();
-  return (
-    <PressableListRow
-      motionKey={rowKey}
-      label={t("settings.extensions.files.openLabel", { name: isolate(name) })}
-      name={name}
-      badges={badges}
-      below={
-        <span className="flex flex-col gap-0.5">
-          {/* Each text clips on its own, with its own tooltip: the source gives way last of the two, within a share of
-              the line. */}
-          <span className="flex min-w-0 items-baseline gap-1.5">
-            <span className="flex max-w-[45%] shrink-0"><FadeOverflow as="span" dir="auto" className="min-w-0" titleWhenClipped={source}>{source}</FadeOverflow></span>
-            {description && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span className="flex min-w-0 flex-1"><FadeOverflow as="span" dir="auto" className="min-w-0" titleWhenClipped={description}>{description}</FadeOverflow></span>
-              </>
-            )}
-          </span>
-          {details}
-        </span>
-      }
-      onPress={onOpen}
-    >
-      {children}
-      {menu ?? <span aria-hidden="true" className="row-icon-control shrink-0" />}
-    </PressableListRow>
-  );
-}
-
 /** The menu of a package: its rules, Update where a marketplace still added keeps it up to date (disabled while it
  * runs), its versions unless it was imported (an import has the one version it was imported with), and Delete unless it
  * is built in (its files are the row's own press). */
@@ -217,22 +143,6 @@ function packageMenu(t: Translate, pkg: ExtensionPackage, actions: PackageAction
     ...(pkg.origin !== "import" ? [{ label: t("settings.extensions.versions.open"), icon: History, onClick: () => onOpen("versions", pkg) }] : []),
     ...(pkg.origin !== "built_in" ? ["separator" as const, { label: t("common.delete"), icon: Trash2, destructive: true, onClick: () => onOpen("delete", pkg) }] : []),
   ];
-}
-
-/** The switch that turns a package on or off, at the end of its row; a failure is the error alert. */
-function PackageSwitch({ pkg }: { pkg: ExtensionPackage }): React.ReactElement {
-  const t = useT();
-  const { request } = useDaemon();
-  return (
-    <SettingSwitch
-      label={t("settings.extensions.enabled.label", { name: isolate(pkg.name) })}
-      isSelected={pkg.enabled}
-      onChange={(enabled) =>
-        request({ type: "set_extension_enabled", extension: pkg.id, enabled }).catch((error: unknown) => {
-          raiseError(error, { title: t("settings.extensions.enabled.failedTitle") });
-        })}
-    />
-  );
 }
 
 /** The switch that turns one skill of a plugin on or off, at the end of its row. While the plugin is off the skill is
@@ -248,9 +158,54 @@ function SkillSwitch({ pkg, skill }: { pkg: ExtensionPackage; skill: string }): 
       unavailable={pkg.enabled ? "" : t("settings.extensions.skill.pluginOff", { plugin: isolate(pkg.name) })}
       onChange={(enabled) =>
         request({ type: "set_extension_enabled", extension: pkg.id, skill, enabled }).catch((error: unknown) => {
-          raiseError(error, { title: t("settings.extensions.enabled.failedTitle") });
+          raiseError(error, { title: t("settings.extensions.enabled.failedTitle.skill") });
         })}
     />
+  );
+}
+
+/** The switch that turns one MCP server of a plugin on or off, beside its name in the plugin's row: as a skill's switch,
+ * it shows off, cannot be changed and says why while the plugin is off. A failure is the error alert. */
+function ServerSwitch({ pkg, server }: { pkg: ExtensionPackage; server: string }): React.ReactElement {
+  const t = useT();
+  const { request } = useDaemon();
+  return (
+    <SettingSwitch
+      label={t("settings.extensions.server.enabledLabel", { name: isolate(server) })}
+      isSelected={pkg.enabled && !(pkg.disabled_servers ?? []).includes(server)}
+      unavailable={pkg.enabled ? "" : t("settings.extensions.server.pluginOff", { plugin: isolate(pkg.name) })}
+      onChange={(enabled) =>
+        request({ type: "set_extension_enabled", extension: pkg.id, server, enabled }).catch((error: unknown) => {
+          raiseError(error, { title: t("settings.extensions.enabled.failedTitle.pluginServer") });
+        })}
+    />
+  );
+}
+
+/** The MCP servers a plugin declares, as lines of its row's grid under its details: a label, then a list with each server's
+ * name and its own switch, in the controls' column, so the switches line up with the row's switch, set apart from it by the
+ * label's line and each server on a line of its own. Above the row's press area so the switches stay controls of their own.
+ * Nothing for a plugin that declares none. */
+function PluginServers({ pkg }: { pkg: ExtensionPackage }): React.ReactElement | null {
+  const t = useT();
+  const labelId = useId();
+  const servers = pkg.servers ?? [];
+  if (servers.length === 0) return null;
+  return (
+    <>
+      <span id={labelId} className="relative z-10 col-span-2 mt-3 text-sm text-app-muted">{t("settings.extensions.plugin.servers")}</span>
+      <span role="list" aria-labelledby={labelId} className="relative z-10 col-span-2 mt-1 grid grid-cols-subgrid gap-y-1 text-sm text-app-muted">
+        {servers.map((server) => (
+          <span role="listitem" key={server} className="col-span-2 grid min-h-6 grid-cols-subgrid items-center">
+            <span className="flex min-w-0"><FadeOverflow as="span" dir="ltr" className="min-w-0" titleWhenClipped={server}>{server}</FadeOverflow></span>
+            <span className="flex justify-end gap-1">
+              <ServerSwitch pkg={pkg} server={server} />
+              <span aria-hidden="true" className="row-icon-control shrink-0" />
+            </span>
+          </span>
+        ))}
+      </span>
+    </>
   );
 }
 
@@ -258,12 +213,6 @@ function SkillSwitch({ pkg, skill }: { pkg: ExtensionPackage; skill: string }): 
 function UpdatingSpinner(): React.ReactElement {
   const t = useT();
   return <Spinner size="compact" label={t("settings.extensions.update.running")} />;
-}
-
-/** The badge a package turned off carries after its name. */
-function DisabledBadge(): React.ReactElement {
-  const t = useT();
-  return <StatusBadge variant="soft">{t("settings.extensions.disabled.badge")}</StatusBadge>;
 }
 
 /** A skill package or a skill of a plugin. The latter's files are read only and it carries only what is the skill's: it
@@ -297,7 +246,8 @@ function SkillRow({ entry, rules, actions }: { entry: SkillEntry; rules: readonl
   );
 }
 
-/** A plugin package, with the number of skills it holds. */
+/** A plugin package, with the number of skills it holds and, under its details, the MCP servers it declares with their
+ * switches. */
 function PackageRow({ pkg, rules, actions }: { pkg: ExtensionPackage; rules: readonly ExtensionRule[] | undefined; actions: PackageActions }): React.ReactElement {
   const t = useT();
   const name = isolate(pkg.name);
@@ -316,6 +266,7 @@ function PackageRow({ pkg, rules, actions }: { pkg: ExtensionPackage; rules: rea
       source={originWords(t, pkg)}
       description={pkg.description}
       details={<PackageDetails pkg={pkg} rules={rules} />}
+      extra={<PluginServers pkg={pkg} />}
       menu={<ActionMenu label={t("settings.extensions.actions", { name })} items={packageMenu(t, pkg, actions)} />}
       onOpen={() => actions.onOpen("files", pkg)}
     >

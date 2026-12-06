@@ -79,10 +79,16 @@ sentence.
   sharing is to be turned on and the accounts logged in again after an import. With it unchecked the file names no
   account at all: every console and project in it uses its agents' default accounts (see "How an account reference
   travels" in `docs/product/configuration-export-and-import.md`).
+- A group headed **Connectors**, with one checkbox, **Include connectors**, whose note says that it includes each
+  connector's server definition, whether it is turned on and its assignment rules, and that secret values and OAuth
+  sign-ins are not included, so the secrets are to be set and the connectors signed in again after an import (see "The
+  connectors" in `docs/product/configuration-export-and-import.md`). Skills and plugins have no checkbox: they are in
+  no document.
 
-Every checkbox of the two groups starts unchecked, and no note changes with the other choices.
+Every checkbox of the three groups starts unchecked, and no note changes with the other choices.
 
-**Export** is unavailable while nothing is chosen — Do not export consoles with no checkbox checked — and nothing says
+**Export** is unavailable while nothing is chosen — Do not export consoles with no checkbox checked, Include
+connectors included — and nothing says
 why, since the boxes that left it so are in view; a console with none of its projects checked still counts as chosen. It asks the daemon for the document with the sections checked, adds
 the settings this client holds of those sections to it — in the desktop application, this window's own — for General its sorting, whether the message composer shows
 and its send key and, in the desktop application, keeping running in the background and showing the menu bar icon; for Appearance its theme, Markdown style, conversation
@@ -146,23 +152,25 @@ checked; **Settings**, unchecked, since settings change how the machine behaves 
 **Agent accounts**, checked when the file brings something for an agent — an agent to add, an account, a default
 account's name or turned-off choice that the import would apply, or provider settings or tags that an agent's card
 would show (see "Agent accounts in the review" below) — and unchecked otherwise, as for a file whose accounts region
-holds only the three switches of the agent account settings. A region left unchecked is not imported. A file that
+holds only the three switches of the agent account settings; **Connectors**, checked. A region left unchecked is not
+imported. A file that
 carries one region alone has no such group, and importing it imports that region. A file whose list of consoles is
 empty carries no Consoles and projects region, unless it carries nothing else at all; a file carries the Settings
 region when it carries at least one section of them (see "Which settings travel" in
-`docs/product/settings-in-a-configuration.md`).
+`docs/product/settings-in-a-configuration.md`), and the Connectors region when it carries at least one connector.
 
 Each region to be imported then has a **tab** of the same name, in the same order, holding its review. A region left
 unchecked has no tab, and tabs come and go as the boxes are checked. The tab bar stands even for a single tab, that of
 a file of one region included; with nothing checked there is no tab. A tab whose review needs attention — on Consoles
 and projects, a project not found or an account reference that falls back to a default account; on Agent accounts, an
-account of a checked agent that cannot be created as the file has it — has an amber warning glyph after its label, its
+account of a checked agent that cannot be created as the file has it; on Connectors, a connector that cannot be
+created — has an amber warning glyph after its label, its
 accessible name says it needs attention, and while the pointer rests on it or it has keyboard focus a tooltip beside it
 says that this part has something that needs the user's attention. The Settings tab never has one. The first tab is
 open when the review opens.
 
-**Import** is disabled while the review would import nothing: no Consoles and projects, no Agent accounts, and
-either no Settings or Settings with every section unchecked. With Agent accounts checked it stays available even with
+**Import** is disabled while the review would import nothing: no Consoles and projects, no Agent accounts, no
+Connectors, and either no Settings or Settings with every section unchecked. With Agent accounts checked it stays available even with
 every agent unchecked: the three switches of the agent account settings the file carries are applied whichever agents
 are checked.
 
@@ -304,6 +312,21 @@ with a placeholder giving an example made from the agent's own default directory
 Code, and a **Browse** button. A field left empty says to enter a directory or leave the account out, and a path that
 is not absolute and does not start with `~/` is refused.
 
+### Connectors in the review
+
+One card with a row for each connector of the file, in the file's order, and no choice per connector: the region is
+imported or not as a whole (see "Importing connectors" in `docs/product/configuration-export-and-import.md`). A row
+holds the connector's name, its description under it where it has one, and after the name:
+
+- **New**, a green badge, for one the import would create; then, for such a connector alone, **Disabled** where the
+  file has it turned off, an amber badge saying how many secrets are left to set where it has any, and an amber
+  **Sign-in needed** badge where it signs in with OAuth;
+- **Already in the library, kept as it is**, a grey badge, for one whose name the library has already: it takes
+  nothing of the file's, so nothing is said of its secrets or sign-in;
+- for one that cannot be created as the file has it, a warning mark after the name, named for the connector, whose
+  popover says that it cannot be created and is left out, with the reason, its remedy and **Details** where the daemon
+  gives them.
+
 ### Settings in the review
 
 A card for each section of Settings the file carries, each headed by its section's name, in the order of Settings'
@@ -418,7 +441,7 @@ goes once the file is read again, or once nothing checked writes settings any mo
 The review's **Import** button sends the document unchanged, in one request, with the regions checked, the sections of
 Settings checked while Settings is, the choice of every project that is placed — a project left out is sent none —,
 when the accounts are imported, the agents checked and the choice of every account of those agents given another
-directory or left out, and, when the Git section is imported, whether the file's default clone directory is used. A directory the user typed, for a project or an account of a region
+directory or left out, whether the connectors are imported, and, when the Git section is imported, whether the file's default clone directory is used. A directory the user typed, for a project or an account of a region
 being imported, that is not usable stops the import before any request: the tab holding it comes forward, Consoles and
 projects first, its row is marked and its field takes focus. Otherwise the **progress** replaces the review for as long
 as the request runs, which with clones can be long. When the daemon answers, the **result** replaces it, and the dialog

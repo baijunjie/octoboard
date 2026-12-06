@@ -92,6 +92,11 @@ enum DaemonChange {
         name: String,
         agent: String,
     },
+    ConnectorSecrets {
+        extension: String,
+        name: String,
+        items: u32,
+    },
     #[serde(other)]
     Unknown,
 }
@@ -107,6 +112,15 @@ impl DaemonChange {
                 account,
                 name,
                 agent,
+            }),
+            DaemonChange::ConnectorSecrets {
+                extension,
+                name,
+                items,
+            } => Some(Change::ConnectorSecrets {
+                extension,
+                name,
+                items,
             }),
             DaemonChange::Unknown => None,
         }
@@ -218,13 +232,19 @@ pub async fn clear(daemon: &dyn Daemon) -> (Vec<Cleared>, Vec<Failed>) {
             let change = result.change.into_change()?;
             let outcome = match result.failure {
                 None => Outcome::Cleared,
-                Some(refusal) => Outcome::AccountSharingLeft {
-                    failure: DaemonFailure {
+                Some(refusal) => {
+                    let failure = DaemonFailure {
                         code: refusal.code,
                         params: refusal.params,
                         message: refusal.message,
-                    },
-                },
+                    };
+                    match &change {
+                        Change::ConnectorSecrets { .. } => {
+                            Outcome::ConnectorSecretsLeft { failure }
+                        }
+                        _ => Outcome::AccountSharingLeft { failure },
+                    }
+                }
             };
             Some(Cleared { change, outcome })
         })
@@ -382,6 +402,44 @@ pub(super) mod tests {
         assert_eq!(
             clear(&daemon).await,
             (vec![], vec![failed("account_sharing: unreadable")])
+        );
+    }
+
+    /// A connector's items in the credential store are listed with their count, and one the store
+    /// would not remove comes back as the connector's own outcome, not the account sharing's.
+    #[tokio::test]
+    async fn a_connectors_secrets_are_listed_and_a_refusal_to_clear_them_is_theirs() {
+        let fixture: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../../daemon/testdata/system_changes_wire.json"
+        ))
+        .unwrap();
+        let change = &fixture["connector_secrets"]["change"];
+        let secrets = Change::ConnectorSecrets {
+            extension: "ext-1".into(),
+            name: "github".into(),
+            items: 2,
+        };
+        let daemon = StandIn::answering(&format!(r#"{{"changes":[{change}]}}"#));
+        assert_eq!(list(&daemon).await, (vec![secrets.clone()], vec![]));
+        let refused = format!(
+            r#"{{"results":[{{"change":{change},"failure":{{"code":"connector_secret_failed","params":{{}},"message":"locked"}}}}],"failed":[]}}"#
+        );
+        let daemon = StandIn::answering(&refused);
+        assert_eq!(
+            clear(&daemon).await,
+            (
+                vec![Cleared {
+                    change: secrets,
+                    outcome: Outcome::ConnectorSecretsLeft {
+                        failure: DaemonFailure {
+                            code: "connector_secret_failed".into(),
+                            params: BTreeMap::new(),
+                            message: "locked".into(),
+                        }
+                    }
+                }],
+                vec![]
+            )
         );
     }
 

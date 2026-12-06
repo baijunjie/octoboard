@@ -178,9 +178,13 @@ pub(super) fn build_grok_home(spec: &LaunchSpec<'_>, source_home: &Path) -> Resu
     let config = farm.join(GROK_CONFIG_FILE);
     copy_private_file(&source_home.join(GROK_CONFIG_FILE), &config)?;
     append_mcp_server(&config, spec)?;
+    // The extension library's servers ahead of the compatibility sources', which do not take a
+    // name the copy already defines.
+    let library_env = super::library_servers::add_to_config(&config, spec);
     let added = super::compatibility_consumer::add_to_config(&config, source_home, spec);
     let given_plugins = super::extensions::give(spec, &farm, &config);
-    let mut env = added.env;
+    let mut env = library_env;
+    env.extend(added.env);
 
     copy_if_present(
         &source_home.join(GROK_TRUST_STORE),

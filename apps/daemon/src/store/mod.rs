@@ -66,7 +66,10 @@ pub use accounts::SharingStart;
 pub use agents::ReorderOutcome;
 pub use branch_origins::{BranchMove, BranchOrigin, BranchesClaimed};
 pub use extension_rules::{PackageRules, ResolvedExtension};
-pub use extensions::unknown_extension;
+pub use extensions::{
+    connector_changed, unknown_extension, ConnectorSecretReference, ConnectorStoredSecrets,
+    PluginPart,
+};
 pub use failure::{Result, StoreError};
 pub use held_terminals::{HeldKind, HeldTerminalRecord};
 pub use memory::MemorySave;

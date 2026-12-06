@@ -3,10 +3,17 @@ import { providerLabel } from "../../agents/providers";
 import type { PlainMessageKey, Translate } from "../../i18n/catalog";
 import type { Console, ExtensionDelivery, ExtensionPackage, ExtensionRule, ExtensionSessionKinds, ProviderInfo } from "../../protocol";
 
+/** Which kind's wording a package takes in a message that names its kind (a deletion, a failed switch); a kind this build
+ * does not know is worded as a skill's. */
+export function wordedKind(pkg: ExtensionPackage): "skill" | "plugin" | "connector" {
+  return pkg.kind === "plugin" ? "plugin" : pkg.kind === "connector" ? "connector" : "skill";
+}
+
 /** The words of a package's kind; a kind this build does not know is named by its id. */
 export function kindWords(t: Translate, kind: ExtensionPackage["kind"]): string {
   if (kind === "skill") return t("settings.extensions.kind.skill");
   if (kind === "plugin") return t("settings.extensions.kind.plugin");
+  if (kind === "connector") return t("settings.extensions.kind.connector");
   return kind;
 }
 

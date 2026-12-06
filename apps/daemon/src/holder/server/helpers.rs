@@ -41,6 +41,7 @@ pub(super) fn router(helpers: Arc<Helpers>) -> Router {
         .route("/revert-gate/:session", post(ask_revert_gate))
         .route("/mcp/:token", post(ask_mcp))
         .route("/channel/:session", post(ask_channel))
+        .route("/connector/:token/:id", post(ask_connector))
         // Inside the key check, so that only a request it lets in has its body held; on the routes
         // alone, so that a path none of them takes is not held either.
         .route_layer(axum::middleware::from_fn(crate::request_body::buffer))
@@ -185,6 +186,22 @@ async fn ask_channel(
     body: Bytes,
 ) -> Response {
     asked(&helpers, RelayRoute::Channel, session, body).await
+}
+
+/// MCP messages from Octoboard's bridge to a connector's server, relayed with the token and the
+/// connector's package id joined by `/`, as the daemon's route of the same path takes them.
+async fn ask_connector(
+    State(helpers): State<Arc<Helpers>>,
+    Path((token, id)): Path<(String, String)>,
+    body: Bytes,
+) -> Response {
+    asked(
+        &helpers,
+        RelayRoute::Connector,
+        format!("{token}/{id}"),
+        body,
+    )
+    .await
 }
 
 /// Puts a question to the daemon and answers with its answer, or with the status a helper reads

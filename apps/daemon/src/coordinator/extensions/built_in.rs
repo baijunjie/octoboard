@@ -134,12 +134,15 @@ fn install_fresh(state: &AppState, version: &str) -> Result<ExtensionPackage> {
         name: built_in::ORCHESTRATION.to_string(),
         description: manifest.description,
         skills: manifest.skills,
+        servers: manifest.servers,
         version: Some(version.to_string()),
         auto_update: false,
         enabled: true,
         disabled_skills: Vec::new(),
+        disabled_servers: Vec::new(),
         created_at: now,
         current_version: version_id.clone(),
+        connector: None,
         versions: vec![ExtensionVersion {
             id: version_id,
             version: Some(version.to_string()),
@@ -148,6 +151,8 @@ fn install_fresh(state: &AppState, version: &str) -> Result<ExtensionPackage> {
         }],
         marketplace: None,
         marketplace_name: None,
+        connector_revision: None,
+        connector_sign_in: None,
     };
     if let Err(err) = state.store.insert_extension(&package) {
         state.extensions.discard(&dir);
@@ -195,10 +200,12 @@ fn upgrade(state: &AppState, package: &ExtensionPackage, version: &str) -> Resul
         path: dir.to_string_lossy().into_owned(),
         installed_at: now_millis(),
     };
-    match state
-        .store
-        .add_extension_version(&package.id, &fresh, &manifest.skills)
-    {
+    match state.store.add_extension_version(
+        &package.id,
+        &fresh,
+        &manifest.skills,
+        &manifest.servers,
+    ) {
         Ok(true) => {}
         Ok(false) => {
             state.extensions.discard(&dir);

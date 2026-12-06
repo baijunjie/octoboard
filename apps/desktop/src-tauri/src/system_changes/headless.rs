@@ -339,6 +339,20 @@ fn left_line(cleared: &Cleared, texts: Catalog) -> Option<String> {
                 ],
             )
         }
+        Outcome::ConnectorSecretsLeft { failure } => {
+            let (name, items) = match &cleared.change {
+                Change::ConnectorSecrets { name, items, .. } => (name.as_str(), items.to_string()),
+                _ => ("", String::new()),
+            };
+            texts.text(
+                "uninstallCleanUp.connectorSecrets.left",
+                &[
+                    ("name", name),
+                    ("items", &items),
+                    ("message", &failure.message),
+                ],
+            )
+        }
     };
     Some(line)
 }
@@ -419,6 +433,10 @@ fn in_effect_line(change: &Change, texts: Catalog) -> String {
         Change::AccountSharing { name, agent, .. } => texts.text(
             "uninstallCleanUp.accountSharing.inEffect",
             &[("name", name), ("agent", agent)],
+        ),
+        Change::ConnectorSecrets { name, items, .. } => texts.text(
+            "uninstallCleanUp.connectorSecrets.inEffect",
+            &[("name", name), ("items", &items.to_string())],
         ),
     }
 }

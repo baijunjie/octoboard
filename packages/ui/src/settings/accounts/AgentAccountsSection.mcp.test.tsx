@@ -48,7 +48,7 @@ function nextReading() {
 }
 
 const serverOf = (patch: Partial<LocalMcpServer> = {}): LocalMcpServer => ({
-  name: "jira", origin: "https://jira.example.com/mcp", plugin: null, sign_in: "needs_sign_in", runtime: "unknown", runtime_message: null, tool_count: null, oauth_sign_in: true, ...patch,
+  name: "jira", origin: "https://jira.example.com/mcp", plugin: null, sign_in: "needs_sign_in", runtime: "unknown", runtime_message: null, tool_count: null, oauth_sign_in: true, copyable: false, ...patch,
 });
 
 /** Holds the next sign-in or sign-out request, which `end` answers with an outcome and `refuse` with a refusal. */
@@ -124,9 +124,9 @@ it("shows each connector and server with its state, and leads to the platform's 
       { id: "claude.ai Slack", name: "Slack", state: "not_connected", plugins: [] },
     ],
     servers: [
-      { name: "linear", origin: "https://mcp.linear.app/mcp", plugin: null, sign_in: "needs_sign_in", runtime: "unknown", runtime_message: null, tool_count: null, oauth_sign_in: false },
-      { name: "files", origin: null, plugin: "toolbox", sign_in: "not_needed", runtime: "failed", runtime_message: "spawn ENOENT", tool_count: null, oauth_sign_in: false },
-      { name: "notes", origin: null, plugin: null, sign_in: "not_needed", runtime: "running", runtime_message: null, tool_count: 3, oauth_sign_in: false },
+      { name: "linear", origin: "https://mcp.linear.app/mcp", plugin: null, sign_in: "needs_sign_in", runtime: "unknown", runtime_message: null, tool_count: null, oauth_sign_in: false, copyable: false },
+      { name: "files", origin: null, plugin: "toolbox", sign_in: "not_needed", runtime: "failed", runtime_message: "spawn ENOENT", tool_count: null, oauth_sign_in: false, copyable: false },
+      { name: "notes", origin: null, plugin: null, sign_in: "not_needed", runtime: "running", runtime_message: null, tool_count: 3, oauth_sign_in: false, copyable: false },
     ],
   }));
   const text = dialog.textContent!;
@@ -152,7 +152,7 @@ it("leads a Codex account to ChatGPT and gives no session command for a server t
     agent: "codex",
     account: "codex-work",
     connectors: [{ id: "github", name: "GitHub", state: "connected", plugins: ["github", "devtools"] }],
-    servers: [{ name: "jira", origin: "https://jira.example.com/mcp", plugin: null, sign_in: "needs_sign_in", runtime: "unknown", runtime_message: null, tool_count: null, oauth_sign_in: false }],
+    servers: [{ name: "jira", origin: "https://jira.example.com/mcp", plugin: null, sign_in: "needs_sign_in", runtime: "unknown", runtime_message: null, tool_count: null, oauth_sign_in: false, copyable: false }],
   }));
   expect(dialog.querySelector("a[data-external-link]")!.getAttribute("href")).toBe("https://chatgpt.com/plugins");
   expect(dialog.textContent).toContain("From plugins github and devtools");
@@ -167,8 +167,8 @@ it("shows a Grok Build account's servers with no connector group, connector link
     agent: "grok",
     account: "grok-work",
     servers: [
-      serverOf({ name: "notes", origin: null, sign_in: "not_needed", runtime: "running", tool_count: 2, oauth_sign_in: false }),
-      serverOf({ name: "linear", origin: "https://mcp.linear.app/mcp", sign_in: "needs_sign_in", oauth_sign_in: false }),
+      serverOf({ name: "notes", origin: null, sign_in: "not_needed", runtime: "running", tool_count: 2, oauth_sign_in: false, copyable: false }),
+      serverOf({ name: "linear", origin: "https://mcp.linear.app/mcp", sign_in: "needs_sign_in", oauth_sign_in: false, copyable: false }),
     ],
   }));
   const text = dialog.textContent!;
@@ -241,8 +241,8 @@ it("reads a connector, sign-in or runtime state this build does not know as the 
       { id: "future", name: "Future", state: "from_a_newer_daemon", plugins: [] },
     ],
     servers: [
-      serverOf({ name: "known", sign_in: "unknown", runtime: "unknown", oauth_sign_in: false }),
-      serverOf({ name: "future", sign_in: "from_a_newer_daemon", runtime: "from_a_newer_daemon", oauth_sign_in: false }),
+      serverOf({ name: "known", sign_in: "unknown", runtime: "unknown", oauth_sign_in: false, copyable: false }),
+      serverOf({ name: "future", sign_in: "from_a_newer_daemon", runtime: "from_a_newer_daemon", oauth_sign_in: false, copyable: false }),
     ],
   }));
   const connectors = tableOf(dialog, "Platform connectors");
@@ -277,8 +277,8 @@ it("offers Sign in or Sign out only for a server the agent signs in to with OAut
   const dialog = await openWithServers([
     serverOf({ name: "jira" }),
     serverOf({ name: "wiki", sign_in: "signed_in" }),
-    serverOf({ name: "bearer", sign_in: "needs_sign_in", oauth_sign_in: false }),
-    serverOf({ name: "notes", sign_in: "not_needed", oauth_sign_in: false }),
+    serverOf({ name: "bearer", sign_in: "needs_sign_in", oauth_sign_in: false, copyable: false }),
+    serverOf({ name: "notes", sign_in: "not_needed", oauth_sign_in: false, copyable: false }),
   ]);
   const names = [...dialog.querySelectorAll("button")].map((button) => button.getAttribute("aria-label"));
   expect(names).toContain(`Sign in to ${isolate("jira")}`);
@@ -292,7 +292,7 @@ it("offers no sign-in on a platform connector or on a Claude Code server", async
   const dialog = await openMcpOf(container, "claude-work");
   await reading.answer(inventoryOf({
     connectors: [{ id: "a", name: "Gmail", state: "not_connected", plugins: [] }],
-    servers: [serverOf({ oauth_sign_in: false })],
+    servers: [serverOf({ oauth_sign_in: false, copyable: false })],
   }));
   expect(buttonNamed(dialog, `Sign in to ${isolate("jira")}`)).toBeUndefined();
   expect([...dialog.querySelectorAll("button")].map((button) => button.textContent)).not.toContain("Sign in");
@@ -893,14 +893,14 @@ it("lays the platform connectors out as a table of Name, Status and Details, lab
   expect(dialog.textContent).toContain("To connect or disconnect connectors, log in to claude.ai with the account this one uses.");
 });
 
-it("lays the local servers out as a table of Name, Sign-in, Runtime and Details, with no Actions column when none signs in with OAuth", async () => {
+it("lays the local servers out as a table of Name, Sign-in, Runtime and Details", async () => {
   const reading = nextReading();
   const { container } = mount();
   const dialog = await openMcpOf(container, "claude-work");
   await reading.answer(inventoryOf({
     servers: [
-      serverOf({ name: "linear", origin: "https://mcp.linear.app/mcp", sign_in: "needs_sign_in", oauth_sign_in: false }),
-      serverOf({ name: "notes", origin: null, sign_in: "not_needed", runtime: "running", tool_count: 3, oauth_sign_in: false }),
+      serverOf({ name: "linear", origin: "https://mcp.linear.app/mcp", sign_in: "needs_sign_in", oauth_sign_in: false, copyable: false }),
+      serverOf({ name: "notes", origin: null, sign_in: "not_needed", runtime: "running", tool_count: 3, oauth_sign_in: false, copyable: false }),
     ],
   }));
   const table = tableOf(dialog, "Local MCP servers");
@@ -922,7 +922,7 @@ it.each<[LocalMcpServer["sign_in"], string]>([
   const reading = nextReading();
   const { container } = mount("Codex");
   const dialog = await openMcpOf(container, "codex-work");
-  await reading.answer(inventoryOf({ agent: "codex", account: "codex-work", servers: [serverOf({ sign_in: signIn, oauth_sign_in: false })] }));
+  await reading.answer(inventoryOf({ agent: "codex", account: "codex-work", servers: [serverOf({ sign_in: signIn, oauth_sign_in: false, copyable: false })] }));
   expect(rowOf(tableOf(dialog, "Local MCP servers"), "jira").texts[1]).toBe(word);
 });
 
@@ -934,7 +934,7 @@ it.each<[LocalMcpServer["runtime"], string]>([
   const reading = nextReading();
   const { container } = mount("Codex");
   const dialog = await openMcpOf(container, "codex-work");
-  await reading.answer(inventoryOf({ agent: "codex", account: "codex-work", servers: [serverOf({ runtime, runtime_message: null, oauth_sign_in: false })] }));
+  await reading.answer(inventoryOf({ agent: "codex", account: "codex-work", servers: [serverOf({ runtime, runtime_message: null, oauth_sign_in: false, copyable: false })] }));
   expect(rowOf(tableOf(dialog, "Local MCP servers"), "jira").texts[2]).toBe(word);
 });
 
@@ -944,8 +944,8 @@ it("puts a bare mark right after a failed server's Failed badge, its popover hol
   const dialog = await openMcpOf(container, "claude-work");
   await reading.answer(inventoryOf({
     servers: [
-      serverOf({ name: "files", origin: null, sign_in: "not_needed", runtime: "failed", runtime_message: "spawn ENOENT", oauth_sign_in: false }),
-      serverOf({ name: "quiet", origin: null, sign_in: "not_needed", runtime: "failed", runtime_message: null, oauth_sign_in: false }),
+      serverOf({ name: "files", origin: null, sign_in: "not_needed", runtime: "failed", runtime_message: "spawn ENOENT", oauth_sign_in: false, copyable: false }),
+      serverOf({ name: "quiet", origin: null, sign_in: "not_needed", runtime: "failed", runtime_message: null, oauth_sign_in: false, copyable: false }),
     ],
   }));
   const table = tableOf(dialog, "Local MCP servers");
@@ -970,25 +970,25 @@ it("puts a server's URL, plugin and tool count in its Details cell, one to a lin
   await reading.answer(inventoryOf({
     agent: "codex",
     account: "codex-work",
-    servers: [serverOf({ origin: "https://jira.example.com/mcp", plugin: "atlassian", sign_in: "signed_in", runtime: "running", tool_count: 1, oauth_sign_in: false })],
+    servers: [serverOf({ origin: "https://jira.example.com/mcp", plugin: "atlassian", sign_in: "signed_in", runtime: "running", tool_count: 1, oauth_sign_in: false, copyable: false })],
   }));
   const details = rowOf(tableOf(dialog, "Local MCP servers"), "jira").cells[3];
-  expect([...details.firstElementChild!.children].map((line) => line.textContent)).toEqual(["https://jira.example.com/mcp", "From plugin atlassian", "1 tool"]);
+  expect([...details.firstElementChild!.firstElementChild!.children].map((line) => line.textContent)).toEqual(["https://jira.example.com/mcp", "From plugin atlassian", "1 tool"]);
 });
 
-it("adds a visible Actions column, with the buttons in it, when a server signs in with OAuth", async () => {
-  const dialog = await openWithServers([serverOf(), serverOf({ name: "wiki", sign_in: "signed_in" }), serverOf({ name: "bearer", oauth_sign_in: false })]);
+it("puts Sign in or Sign out under a server's facts in its Details cell when it signs in with OAuth", async () => {
+  const dialog = await openWithServers([serverOf(), serverOf({ name: "wiki", sign_in: "signed_in" }), serverOf({ name: "bearer", oauth_sign_in: false, copyable: false })]);
   const table = tableOf(dialog, "Local MCP servers");
-  expect(headersOf(table)).toEqual(["Name", "Sign-in", "Runtime", "Details", "Actions"]);
-  expect(rowOf(table, "jira").cells[4].querySelector("button")!.textContent).toBe("Sign in");
-  expect(rowOf(table, "wiki").cells[4].querySelector("button")!.textContent).toBe("Sign out");
-  // A server with no OAuth sign-in has the cell, empty.
+  expect(headersOf(table)).toEqual(["Name", "Sign-in", "Runtime", "Details"]);
+  expect(rowOf(table, "jira").cells[3].querySelector("button")!.textContent).toBe("Sign in");
+  expect(rowOf(table, "wiki").cells[3].querySelector("button")!.textContent).toBe("Sign out");
+  // A server with no OAuth sign-in has no button.
   const bearer = rowOf(table, "bearer");
-  expect(bearer.cells).toHaveLength(5);
-  expect(bearer.cells[4].querySelector("button")).toBeNull();
+  expect(bearer.cells).toHaveLength(4);
+  expect(bearer.cells[3].querySelector("button")).toBeNull();
 });
 
-it("shows the wait for the browser in the row's Details and Cancel beside Sign in in its Actions while a sign-in waits", async () => {
+it("shows the wait for the browser in the row's Details and Cancel beside Sign in under it while a sign-in waits", async () => {
   const dialog = await openWithServers([serverOf()]);
   nextAuth();
   press(buttonNamed(dialog, `Sign in to ${isolate("jira")}`)!);
@@ -1000,7 +1000,7 @@ it("shows the wait for the browser in the row's Details and Cancel beside Sign i
   expect(spinner.parentElement!.classList.contains("h-[1lh]")).toBe(true);
   expect(spinner.parentElement!.parentElement!.classList.contains("items-start")).toBe(true);
   expect(spinner.parentElement!.parentElement!.textContent).toContain("Waiting for the sign-in in your browser…");
-  expect([...cells[4].querySelectorAll("button")].map((button) => button.textContent)).toEqual(["Cancel", "Sign in"]);
+  expect([...cells[3].querySelectorAll("button")].map((button) => button.textContent)).toEqual(["Cancel", "Sign in"]);
 });
 
 it("names each row by the server's name and a table by its group heading", async () => {
@@ -1009,7 +1009,7 @@ it("names each row by the server's name and a table by its group heading", async
   const dialog = await openMcpOf(container, "claude-work");
   await reading.answer(inventoryOf({
     connectors: [{ id: "a", name: "Gmail", state: "connected", plugins: [] }],
-    servers: [serverOf({ name: "linear", oauth_sign_in: false })],
+    servers: [serverOf({ name: "linear", oauth_sign_in: false, copyable: false })],
   }));
   for (const heading of ["Platform connectors", "Local MCP servers"]) {
     const table = tableOf(dialog, heading);

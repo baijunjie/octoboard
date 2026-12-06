@@ -90,6 +90,7 @@ fn a_connected_stdio_server_and_one_needing_authentication_are_read_from_the_rec
             runtime_message: None,
             tool_count: Some(2),
             oauth_sign_in: false,
+            copyable: false,
         }
     );
 }
@@ -649,4 +650,42 @@ fn a_hanging_server_listing_still_lets_the_reading_proceed_with_every_server() {
         .unwrap();
     assert_eq!(servers.len(), 1);
     assert!(started.elapsed() < Duration::from_secs(6));
+}
+
+#[test]
+fn a_local_server_of_codex_reads_as_a_stdio_entry() {
+    let transport = serde_json::json!({
+        "type": "stdio", "command": "npx", "args": ["-y", "pkg"], "env": {"T": "x"}, "cwd": "/srv", "env_vars": []
+    });
+    assert_eq!(
+        common_entry(&transport),
+        serde_json::json!({"type": "stdio", "command": "npx", "args": ["-y", "pkg"], "env": {"T": "x"}, "cwd": "/srv"})
+    );
+    assert_eq!(
+        common_entry(&serde_json::json!({"type": "stdio", "command": "node"})),
+        serde_json::json!({"type": "stdio", "command": "node"})
+    );
+}
+
+#[test]
+fn a_remote_server_of_codex_reads_with_its_variable_headers_as_references() {
+    let transport = serde_json::json!({
+        "type": "streamable_http",
+        "url": "https://mcp.example.com/mcp",
+        "http_headers": {"X-Team": "core"},
+        "env_http_headers": {"X-Key": "KEY_VAR"},
+        "bearer_token_env_var": "TOKEN_VAR"
+    });
+    assert_eq!(
+        common_entry(&transport),
+        serde_json::json!({
+            "type": "http",
+            "url": "https://mcp.example.com/mcp",
+            "headers": {"X-Team": "core", "X-Key": "${KEY_VAR}", "Authorization": "Bearer ${TOKEN_VAR}"}
+        })
+    );
+    assert_eq!(
+        common_entry(&serde_json::json!({"type": "websocket"})),
+        serde_json::json!({"type": "websocket"})
+    );
 }

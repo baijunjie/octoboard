@@ -125,14 +125,14 @@ once it is gone; where its ordinary stop is refused, `uninstall` has it make tha
 each item and each result. `uninstall.rs` reaches the daemon, `systemctl` and `loginctl` through the `Host` trait and
 the paths through `Installation`, so its tests inject them. No client connection and no MCP tool reaches it.
 The CLI modes other processes start are `hook`, `channel`, `git-ref`, `gate-hook`, `guard-hook`, `status-line`,
-`agent-helper`, `mcp` and `holder`: their dispatch, with the user's modes, is `src/cli/mod.rs`, and their code is
+`agent-helper`, `mcp`, `connector` and `holder`: their dispatch, with the user's modes, is `src/cli/mod.rs`, and their code is
 `src/cli/hook.rs` (`hook`), `src/adapter/helper.rs` and a provider's `AgentProvider::run_helper` (`agent-helper`),
 `src/cli/channel.rs` (`channel`), a provider's `StatusLine` (`status-line`; `src/cli/mod.rs` only finds the provider's
 and hands over, Claude Code's is `src/adapter/claude/status_line.rs`), `src/session_git_hooks/` (`git-ref`, `gate-hook`),
-`src/cross_project_guard/hook.rs` (`guard-hook`, its `--fired-by` check `src/cli/hook.rs`'s) and `src/mcp/stdio.rs` (`mcp`); `holder` is `src/cli/holder.rs`, which
+`src/cross_project_guard/hook.rs` (`guard-hook`, its `--fired-by` check `src/cli/hook.rs`'s), `src/mcp/stdio.rs` (`mcp`) and `src/mcp/connector_bridge.rs` (`connector`); `holder` is `src/cli/holder.rs`, which
 runs `holder::server::run`. The routes are in `src/server/`. Each mode takes the running daemon's port (`--port`) and
 the launch key, which is in no process's arguments, since every user of the machine can list those: `hook`,
-`status-line` and `mcp` are given the owner-only file that holds it (`--key-file`, written by `src/key_file.rs` into the
+`status-line`, `mcp` and `connector` are given the owner-only file that holds it (`--key-file`, written by `src/key_file.rs` into the
 session's scratch directory), and `git-ref` and `gate-hook` read it from the file that the
 `OCTOBOARD_DAEMON_CREDENTIAL_PATH` variable of the project session's agent environment names. Those two alone take
 `--port` as optional and, where the launch's route is gone (no port, no usable key file, a refused key, nothing
@@ -168,6 +168,10 @@ listening), call the daemon its owner record names with its recorded key (`src/s
 - `mcp` — the MCP server each adapter registers for a session: speaks MCP on stdin/stdout and forwards tool calls to
   `POST /mcp/:token`; on answering its first `tools/list` it posts `{"listed": true}` there too, which the route
   (`server::callbacks::mcp`) takes as no call and notes with `AppState::note_mcp_tools_listed`.
+- `connector` — the stdio server a launch gives a session in place of a connector's remote server that signs in with OAuth
+  (`--id` the connector's package, `--token` the session's MCP token): it holds no state and posts each JSON-RPC line the
+  agent writes to `POST /connector/:token/:id`, which forwards it to the server with Octoboard's sign-in and answers with the
+  lines to write back; the agent never holds the token. Not meant to be run by hand.
 - `holder` — a process the daemon starts (`--holder-id`, `--registry-dir`), which runs the daemon's terminals; see
   [`src/holder/`](../../apps/daemon/src/holder/README.md). Unlike the others it is called by the daemon, not the other way round, and it
   is started detached (`platform::proc::start_detached`), or under a systemd user manager as a user unit of its own
@@ -193,7 +197,7 @@ desktop application's daemon gives its Access section while serving), `git_workf
 application-wide git workflow values and a project's overrides are combined: `effective`; the settings types are in
 `protocol/`), `host_tools.rs` (`HostTools`, the seam tests substitute stand-ins behind, `git` among them: the one place
 a project's git gets the user's `git`, handed out by pace with `Tools::git_for`, which `isolated_git` and
-`isolated_git_per_request` give browse reads), `http_client.rs` (the one outbound HTTPS GET of a short text answer, `Get` and `Reply`: through the shell environment's proxy, bounded in time and size, refusing `http://` and optionally redirects; the self-updater keeps its own fetcher for the release download), `instance_lock.rs` (one daemon per data directory, which it creates
+`isolated_git_per_request` give browse reads), `http_client.rs` (the outbound HTTPS requests: one GET of a short text answer, `Get` and `Reply`, and `exchange`, a request whose answer the caller reads itself, which a connector's OAuth sign-in and forwarding use; both through the shell environment's proxy, bounded in time and size, refusing `http://` (and `Get` optionally redirects); the self-updater keeps its own fetcher for the release download), `instance_lock.rs` (one daemon per data directory, which it creates
 private, whether one runs, and `hold`, the lock a command takes to read the store while none runs), `interface_language.rs` (the languages the interface is offered in, mirroring the UI's
 `i18n/languages.ts`), `key_file.rs` (a session's owner-only key file in its scratch directory: its path, `write` and
 `read`), `log_file.rs` (the rotated `daemon.log`, and a holder's own `holder-<id>.log`), `loopback.rs` (the std-only
@@ -232,6 +236,7 @@ the pnpm package `@octoboard/daemon`, only to run that cargo build after the UI'
 holds the captured agent screens and records tests replay, `testdata/restart_impact_cases.json`, the cases of what a
 restart would interrupt that the restart check's test and the UI's `useAppExit.test.ts` both run, `testdata/quit_holders_cases.json`, the quit-holder
 rule that the stop check (`coordinator/stop_check.rs`) and the UI's quit confirmation both run the same way, `testdata/transfer_scope_cases.json`, the level rule for transferring a queued message that `in_transfer_scope` (`coordinator/composer.rs`, run by `coordinator/composer/tests.rs`) and the UI's `transferableBetween` (`src/sessions/order.test.ts`) both run,
+`testdata/connector_field_cases.json`, which texts a connector's name, an environment variable's or header's name and a remote server's URL are accepted as, which `coordinator/extensions/connectors/tests.rs` and the connector editor's `connectorFieldCases.test.ts` both run (and `scripts/verify` registers as an input of that UI test),
 `testdata/system_changes_wire.json`, the bodies of the clean-up's two local routes that the daemon's `coordinator/system_changes/wire.rs` serializes into and the desktop shell's `system_changes/daemon.rs` reads, `testdata/shell_contract.json`, the clean-up run's option and the instance lock's exit status that the desktop shell's `sidecar/mod.rs` holds to the daemon's, `testdata/docs_uninstall_command.json`, the `octoboardd uninstall` options and confirmation word that `apps/docs/src/commands.test.ts` holds the documentation site to, and
 `testdata/self_update/`, a signed test archive and its test key for the self-update's tests. `apps/daemon/dist/` holds hand-written distribution files, not build output
 (`dist/systemd/octoboardd.service`, an example systemd user unit for running the daemon in the background on Linux,
@@ -252,7 +257,7 @@ which the Linux release archive ships and the website's `install.sh` installs wi
   `terminal.rs` the terminal socket (a per-connection `Registration` settles the
   attach's precedence at its deadline in a task of its own and lets the client go however the connection ends; for a
   held terminal, a call that may resize it runs on a blocking thread), `callbacks.rs` the hook, git-ref, revert-gate,
-  context-window and MCP routes, `access.rs` the Host/Origin/key guard, one `Access` per listener (the rules are
+  context-window, MCP and connector (`POST /connector/:token/:id`) routes, `access.rs` the Host/Origin/key guard, one `Access` per listener (the rules are
   `request_guard.rs`'s; the key is the daemon's launch key, and on the browser's way in also its owner key,
   `AppState::owner_key`; it lets a GET or HEAD that names an embedded UI file its listener serves through without the
   key, and marks every admitted request with an `Admission` that `control/mod.rs` and `terminal.rs` watch to close a
@@ -300,6 +305,10 @@ which the Linux release archive ships and the website's `install.sh` installs wi
   `apps/daemon/PROTOCOL.md`. `extensions.rs` the wire types of the extension library (a package with its stored versions,
   the marketplaces, a marketplace's plugins, a file tree and a file, the update check; the `extension_list` broadcast)
   and `extension_rules.rs` those of a package's assignment rules (`ExtensionRule`, the `extension_rules` broadcast).
+  `extensions.rs` holds a connector's types too: the server definition (`ConnectorServer`, a local command or a remote
+  http or sse server; each value plain, an environment reference or a secret kept in the credential store, the wire
+  carrying only whether a secret is set), its OAuth sign-in (`ConnectorSignIn`), the input forms of the
+  `create_connector` and `update_connector` requests and the result of `parse_mcp_json`.
 - `src/cli/` — the command line and the modes above; `hook.rs` is the `hook` mode, `channel.rs` the `channel` mode
   (the helper a provider's extension starts from the session's channel script: it long-polls `POST /channel/<session>`,
   prints one JSON line per message and posts the outcome lines it reads), `background.rs` the user's `start`,
@@ -363,7 +372,7 @@ which the Linux release archive ships and the website's `install.sh` installs wi
   linked to, interrupted once it is gone; the screen a planned stop saved for a session whose holder is gone at the next
   start becomes its preview, `unlinked::keep_screens_as_previews`), `planned_stop.rs` (the daemon's planned stop: every
   terminal handed over to its holder, each handed-over screen saved for the next daemon, the holders parted from and
-  left running, nothing ended or recorded; an ordinary stop asked for meanwhile cuts it short), `stop_check.rs` (what a stop would interrupt, `stop_impact`), `system_changes.rs` (the daemon's part of the clean-up before Octoboard is uninstalled, which only `octoboardd uninstall` and the desktop application's own window reach, through the local routes of `server/system_changes.rs`: `EXCEPTIONS`, the daemon's registered exceptions to P9 that have something to undo, each with what of it is in effect, read from the store alone, and clear all of it, held in its feature's module as `account_sharing::EXCEPTION` is; `list`, `listed` and `cleared`; `system_changes/wire.rs` the answers' types, `SystemChange`, `SystemChangesListed` and `SystemChangesCleared` among them, which are no part of the protocol), `handover_check.rs` (the
+  left running, nothing ended or recorded; an ordinary stop asked for meanwhile cuts it short), `stop_check.rs` (what a stop would interrupt, `stop_impact`), `system_changes.rs` (the daemon's part of the clean-up before Octoboard is uninstalled, which only `octoboardd uninstall` and the desktop application's own window reach, through the local routes of `server/system_changes.rs`: `EXCEPTIONS`, the daemon's registered exceptions to P9 that have something to undo, each with what of it is in effect, read from the store alone, and clear all of it, held in its feature's module as `account_sharing::EXCEPTION` is, and `extensions::CONNECTOR_SECRETS_EXCEPTION` (`extensions/connectors/clean_up.rs`) for the connectors' credential-store items; `list`, `listed` and `cleared`; `system_changes/wire.rs` the answers' types, `SystemChange`, `SystemChangesListed` and `SystemChangesCleared` among them, which are no part of the protocol), `handover_check.rs` (the
   `handover_check` request: given the next daemon's holder floor and version, which running sessions and shell
   terminals, and which shell terminals of holders not yet reached, a planned stop followed by that daemon would not
   carry over, judged by `holder::compat::Range`; and `restart_impact`, the same read as a window asks the user about it,
@@ -371,7 +380,13 @@ which the Linux release archive ships and the website's `install.sh` installs wi
   daemon task: at start, resumes the interrupted sessions when the `resume_sessions_on_start` setting is on, through the
   same path as resuming an interrupted session; the store lists them, `Store::list_interrupted_sessions`, and the
   adopted ones are not among them, as they never stopped), `extensions.rs` with `extensions/` (the requests on the extension
-  library: import, list, read a package's files, turn a package or one skill of a plugin on or off, delete; `marketplaces.rs`
+  library: import, list, read a package's files, turn a package, one skill or one MCP server of a plugin on or off, delete; `connectors.rs` with
+  `connectors/` the connectors, the library's third kind of package, a standalone MCP server kept as a record with no files and no
+  versions: create and update one (a secret's value is kept in the credential store under a fresh reference, the record holding
+  only the reference), `parse.rs` the servers of an MCP JSON as the connectors that would be created, `sign_in.rs` signing
+  Octoboard in to and out of a connector's remote server with OAuth, `forward.rs` forwarding a session's MCP messages to such a
+  server with the sign-in's token (`forward_to_connector`, behind `POST /connector/:token/:id`), and `clean_up.rs` the
+  connectors' items of the clean-up before uninstalling; `marketplaces.rs`
   the plugin marketplaces and what is installed from them: add, refresh and remove a marketplace, list its plugins, install
   one, check for and install updates, and the removal of a version no unarchived session was launched with, with every fetch
   on a thread of its own that a stop does not wait for; `spawn_automatic_updates` is the daemon task `main.rs` starts for
@@ -439,7 +454,7 @@ which the Linux release archive ships and the website's `install.sh` installs wi
 - `src/revert_gate/` — the revert gate engine run in-process by `gate-hook`: `local.rs` decides a ref update, `push.rs`
   a push, `report.rs` words a rejection, `content.rs` the content criteria, `git.rs` the gate's own `git`.
 - `src/config_document/` — export and import of the configuration document that carries state between devices, selectable by Settings section (`protocol::SettingsSection`) and, for accounts, by agent (`import/accounts.rs`)
-  (`upgrade.rs` brings a document of an older version up to the current one before it is read, so an inspection and an import see the same document; `import/projects.rs` places an imported project, `import/progress.rs` broadcasts the `configuration_import_progress` events of a running import); provider settings travel as the explicit choices of the settings
+  (`upgrade.rs` brings a document of an older version up to the current one before it is read, so an inspection and an import see the same document; `connectors.rs` and `import/connectors.rs` the extension library's connectors in a document (only connectors travel, never a secret's value or a sign-in) and their import, `import/projects.rs` places an imported project, `import/progress.rs` broadcasts the `configuration_import_progress` events of a running import); provider settings travel as the explicit choices of the settings
   their descriptor marks `exported`; a console's memory entries travel in the document too (the entries that are not
   local), each stored again as a new entry at import.
 
@@ -450,7 +465,7 @@ which the Linux release archive ships and the website's `install.sh` installs wi
   schema for the migration tests once there is one), `rows.rs`, one file per table family (`settings.rs` the application
   settings, `memory.rs` the entries of each console's memory and of each place's (a host and a directory), `provider_settings.rs` the user's explicit choices of each provider's settings and the value in effect of
   every one, `held_terminals.rs` which holder runs each session's launch and each shell terminal, and the names users
-  gave shell terminals, `scheduled_tasks.rs` the scheduled tasks and the last runs kept of each, `extensions.rs` the extension library's records (packages and their stored versions, marketplaces, and which versions each session's launch was given) and `extension_rules.rs` the assignment rules and their resolution for a launch (`resolve_extensions`), `queued_messages.rs` the session composer's queue of unsent messages, `queued_messages`, each message's content stored as its `segments` alone, written a session's whole queue at a time, or two sessions' together for a transfer (`replace_two_queues_owning`), and each session's default send mode, `sessions.send_mode`), and `failure.rs`, the store's own `Result` and `StoreError`, which codes the SQLite failures to read or
+  gave shell terminals, `scheduled_tasks.rs` the scheduled tasks and the last runs kept of each, `extensions.rs` the extension library's records (packages and their stored versions, a connector's server and revision, the references to its secrets and its OAuth sign-in, marketplaces, and which versions each session's launch was given) and `extension_rules.rs` the assignment rules and their resolution for a launch (`resolve_extensions`), `queued_messages.rs` the session composer's queue of unsent messages, `queued_messages`, each message's content stored as its `segments` alone, written a session's whole queue at a time, or two sessions' together for a transfer (`replace_two_queues_owning`), and each session's default send mode, `sessions.send_mode`), and `failure.rs`, the store's own `Result` and `StoreError`, which codes the SQLite failures to read or
   write Octoboard's database the user can fix (read-only data folder, full disk, a file that cannot be opened or read)
   as `store_write_failed`.
 - `src/state/` — `AppState` (`mod.rs`) with one file per concern of live state (whether the daemon was started for a
@@ -515,7 +530,7 @@ and deadline in `adapter/copilot/models.rs`.
   reaps the CLI and hangs the terminal up, `drain` handing over what it has still to say after it exits; nobody answers the CLI's terminal queries), `credential_presence.rs` (whether the host's credential store holds an item, by presence
   alone and never its content: `item_present` runs `platform::credential_store`'s query through `run_bounded`, and
   every way of not getting an answer reads "cannot tell"), `mcp_inventory.rs` (an account's MCP servers and platform connectors read through the agent's CLI: the
-  `McpInventoryReader` interface, and one reading per account at a time with later requests joining it, keyed by the
+  `McpInventoryReader` interface, `read_server_definition` the definition of one configured server for a copy into the library, and one reading per account at a time with later requests joining it, keyed by the
   account's directory too, and the helpers the readers share to map a failed query to an unavailability; Codex's reader
   is `adapter/codex/mcp_inventory.rs`, Claude Code's `adapter/claude/mcp_inventory.rs`, Grok's
   `adapter/grok/mcp_inventory.rs`), `mcp_sign_in.rs` (signing an account in to and out of an MCP server through the
@@ -579,8 +594,15 @@ and deadline in `adapter/copilot/models.rs`.
   `manifest.rs` what a package says of itself (kind, name, description, version), `marketplace.rs` a marketplace's catalogue and
   where each plugin is fetched from, `files.rs` the read-only file tree and file reads, `launch.rs` what a launch is given of
   the library (`LaunchExtensions::gather` reads the resolved packages; `for_provider` keeps what a provider's
-  `Capabilities::extensions` takes and moves the skills it takes by the fallback into the skill index), and `built_in/` the packages shipped with the
-  application (the orchestration plugin), installed at start by `coordinator/extensions/built_in.rs`. Plugin and marketplace
+  `Capabilities::extensions` takes and moves the skills it takes by the fallback into the skill index; it carries the launch's
+  connectors, which have no files, beside the packages), and `built_in/` the packages shipped with the
+  application (the orchestration plugin), installed at start by `coordinator/extensions/built_in.rs`. The connectors
+  have their own parts here: `secrets.rs` the one interface (`Secrets`) to the connectors' secret values, one item each in the
+  system's credential store (`platform::secret_store`) with only a reference in `octoboard.db`, `mcp_json.rs` the one reader
+  of MCP JSON (a connector's definition from a pasted text, a console session's `create_connector` or an account's configured
+  server), and `oauth.rs` with `oauth/` Octoboard as the OAuth client of a connector's remote server (discovery, client
+  registration, the PKCE sign-in address, the token requests, `forward.rs` the streamable-HTTP forwarding, `live.rs` what is
+  held in memory: sign-ins waiting and the connectors each launch may forward to). Plugin and marketplace
   formats come from the providers' `ExtensionFormats`, never from a name in this module.
 - `src/hostfs/` — host filesystem work: bounded reads, regular-file reads and appends, device/inode identity, listing,
   whole-file replacement, `json_paths.rs` (rewriting only the string literals of another program's JSON file that hold a moved path, keeping every other byte, and not writing a file with nothing to move), Trash, small entry steps (`modified`, `remove_any`, `is_same_path`), `dir_key`, and the one
@@ -819,7 +841,10 @@ and deadline in `adapter/copilot/models.rs`.
   `/usr/bin/security find-generic-password -s <service> -a <account>` through the bounded command runner in
   `accounts/credential_presence.rs`. `credential_store/windows.rs` asks Credential Manager for an exact generic target.
   `credential_store/linux.rs` searches Secret Service by service and username and counts locked and unlocked
-  matching paths. Both native readers return presence alone within the same deadline and distinguish an absent
+  matching paths. `secret_store.rs` is the other half, which writes, reads and removes the daemon's own items (only ones it
+  names itself; the connectors' secrets, through `extensions/secrets.rs`) with `secret_store/macos.rs` (the login keychain),
+  `linux.rs` (Secret Service) and `windows.rs` (Credential Manager); every call may wait on the store, so callers run it off
+  the async runtime. Both native readers return presence alone within the same deadline and distinguish an absent
   item from a store that cannot answer; `sleep/` holding the host awake (`Hold`, `available`; macOS IOKit assertions, a Windows power request, Linux's logind
   inhibitor lock and the session bus's screen saver inhibition over `zbus`), whose answer is `HostFacts::keep_awake`;
   `proc_table/` the native reads of the system's process table (list, every pid, start time, parent and children, process group, a
@@ -1151,7 +1176,7 @@ another process, `/proc/<pid>/exe`, on Linux alone; `image_source`, for the
   working directory, shell environment and compatibility sources a listing is made for, which `coordinator/skills.rs`
   builds; `read_front_matter`, the tolerant reading of a skill file's front matter; `children`, a directory's entries
   within a bound; `Budget`, the entries and time one walk may spend; `Listing`, each name once at its first place, sorted;
-  `SKILL_FILE`), `extension_dirs.rs` what the providers that take the extension library's skills and plugins natively share (`skill_links`, a directory of links to the skills; `skills_plugin`, those as the `skills/` of a plugin whose manifest lies where the provider's agent reads one; `plugins_with_manifest`; `trim_plugins`, a copy of a plugin with some skills turned off), built afresh in the session's scratch space for every launch and never in the library, `plugin_servers.rs` the settling of the plugins' MCP servers (variable references expanded against the launch's environment) for a provider that writes them into a configuration of its own, `grok/extensions.rs` Grok Build's way in (its per-session home), `files.rs` the bounded reads
+  `SKILL_FILE`), `extension_dirs.rs` what the providers that take the extension library's skills and plugins natively share (`skill_links`, a directory of links to the skills; `skills_plugin`, those as the `skills/` of a plugin whose manifest lies where the provider's agent reads one; `plugins_with_manifest`; `trim_plugins`, a copy of a plugin with some skills or MCP servers turned off), built afresh in the session's scratch space for every launch and never in the library, `launch_servers.rs` the settling of the library's MCP servers a launch is given, the connectors and the plugins' (every value settled against the launch's environment, a connector's by its kind, plain, an environment reference or a secret as the credential store gave it), for a provider that writes them into a configuration of its own, with `claude/library_servers.rs` and `grok/library_servers.rs` where those two agents' own ways make the launch's servers win over the account's of the same name, `grok/extensions.rs` Grok Build's way in (its per-session home), `files.rs` the bounded reads
   of the files an adapter reads (`read_text_of_owner` reads one by who owns it: inside the project, refusing a link out of it, or as the agent
   reads its own file), with `project_dirs` (the directories whose project configuration is layered) and
   `holds_a_program` (whether a file a package names as its program starts as a Windows program, not as the placeholder
@@ -1183,7 +1208,7 @@ another process, `/proc/<pid>/exe`, on Linux alone; `image_source`, for the
     `messaging.rs`, `archive.rs`, `bindings.rs`, `handoff.rs`, `transfer/` (branches and process trees), `settings.rs`,
     `claim_branches.rs` (a project session claiming branches no session is responsible for, through `session_request`
     unless `auto_approve_branch_claims` is on), `pages.rs` (report pages, with `pages/images.rs` resolving block-local
-    file bindings into self-contained Markdown before storage), `memory.rs` (the memory tools, over `coordinator::memory`; the memory is resolved from the calling session), `extensions.rs` (the extension library's tools: reads for every session, writes for console sessions, through `session_request` unless `auto_approve_extension_changes` is on),
+    file bindings into self-contained Markdown before storage), `memory.rs` (the memory tools, over `coordinator::memory`; the memory is resolved from the calling session), `extensions.rs` with `extensions/connectors.rs` (the extension library's tools: reads for every session, writes for console sessions, through `session_request` unless `auto_approve_extension_changes` is on; `connectors.rs` the connector tools `create_connector` and `update_connector`, which never take a secret's value),
     `account_switch.rs`, `session_model.rs`, `history.rs`, `agents.rs`, `models.rs` and `scheduled_tasks.rs` (the seven
     scheduled task tools of a console session and a project coordinator, whose five writes go through
     `session_request` unless `auto_approve_scheduled_task_changes` is on), and the reads
@@ -1194,7 +1219,7 @@ another process, `/proc/<pid>/exe`, on Linux alone; `image_source`, for the
     `resolve_account` and `page_bounds` among them; `views.rs` describes a session, project or console back to the
     agent and holds the result fields tools share.
   - `stdio.rs` is the `mcp` mode (its `--memory` flag, set at launch while memory is on, makes it announce the memory
-    tools) and `test_support.rs` the tests' shared fixtures.
+    tools), `connector_bridge.rs` the `connector` mode and `test_support.rs` the tests' shared fixtures.
 
 ## Dependency direction
 
@@ -1356,9 +1381,17 @@ them is `docs/README.md`, "Coding conventions".
   `extension_rules.rs`, the tools `src/mcp/tools/extensions.rs` over the catalogue's `extensions.rs`, with the guide
   `src/session_tools/extensions_guide.rs`. How an agent receives the packages is the provider's: its
   `Capabilities::extensions` and `extension_formats` in `src/providers/<id>.rs`, and its way in in `src/adapter/<id>/`, over the
-  helpers `src/adapter/extension_dirs.rs` and `plugin_servers.rs`; generic code hands every provider the same
+  helpers `src/adapter/extension_dirs.rs` and `launch_servers.rs`; generic code hands every provider the same
   `LaunchSpec::extensions` and branches on the declared support, never on which agent it is. A new file the library or an
   adapter writes is listed in `src/registered_writes.json`.
+- A change to connectors (the library's standalone MCP servers): the record and its rules are
+  `src/store/extensions.rs` and `src/protocol/extensions.rs`, the requests `src/coordinator/extensions/connectors.rs` and
+  `connectors/` (`parse.rs`, `sign_in.rs`, `forward.rs`, `clean_up.rs`), the tools `src/mcp/tools/extensions/connectors.rs`, the
+  secrets `src/extensions/secrets.rs` over `src/platform/secret_store.rs`, the OAuth client `src/extensions/oauth.rs`, and how
+  a launch is given them `src/extensions/launch.rs` with `src/adapter/launch_servers.rs` and the providers' own parts. A rule
+  on a connector's field is held in both the daemon and the UI by `testdata/connector_field_cases.json`. A secret's value
+  is never in a database column, a wire type, a tool's result or a configuration document: only a reference to the credential
+  store's item, and whether it is set.
 - A new MCP tool: the catalogue in `src/session_tools/catalogue/`, its dispatch in `src/mcp/dispatch.rs` and the tool in
   a file of `src/mcp/tools/` (the rules: `docs/conventions/protocol-and-contracts.md`, "MCP tools and the MCP
   contract").
@@ -1430,6 +1463,9 @@ helpers' doc comments.
 | Run text or a file the user wrote as a program (a scheduled task's script) | `src/coordinator/scheduled_tasks/script.rs` over `platform::shell::script_shell` (the shell that runs inline text) and `processes::subprocess::run_tailed`; the result block a session is told is `messaging::script_result::prompt_with_result` |
 | Run an agent's CLI for an account in the background, on pipes or on a pseudo-terminal of its own | `accounts::background_cli` (`Process`; `TerminalProcess` for a CLI that asks only a terminal) |
 | Ask whether the host's credential store holds an item, never reading it | `accounts::credential_presence::item_present` (the host's query is `platform::credential_store`) |
+| Keep, read or remove a secret of the daemon's own in the host's credential store | `extensions::Secrets` (`src/extensions/secrets.rs`) for a connector's secrets, over `platform::secret_store` (`src/platform/secret_store.rs`), never `credential_store` or `credential_presence`, which only ask whether an agent's item is there; calls wait on the store, so they run off the async runtime; a test build's `Secrets` is a store in memory |
+| Read MCP servers written as MCP JSON as connector definitions | `extensions::mcp_json` (`src/extensions/mcp_json.rs`), the one reader: `parse_mcp_json`, the console tool `create_connector` and an account server's copy all go through it |
+| Sign in to a connector's remote server, or send its messages on with the token | `extensions::oauth` (`src/extensions/oauth.rs`, `oauth/forward.rs`) for the protocol and `coordinator::extensions` (`connectors/sign_in.rs`, `connectors/forward.rs`) for the requests; a launch gives an agent the bridge `octoboardd connector` instead of the server, never the token |
 | Lead a session, signal a process or a group, sweep a session; wait for the host's request to end the daemon, watch the application's process; tell a launch's processes apart (`Containment`) and stop or kill a child (`ChildHandle`) | `platform::proc` |
 | Listen on a private channel for a child process, and connect to it | `platform::ipc` (`PrivateListen`, `Address`, `Connection`); the caller owns what travels over it (Codex's is `src/adapter/codex/transport/`); a provider's private server for a launch goes through `terminal::server_host`, which makes the `PrivateListen` where the daemon runs the server |
 | Run a provider's private server for a launch (in the daemon, or in the holder that outlives it) | `ServerHost` (`src/terminal/server_host.rs`), given by `terminal::backend::Helpers::server_host` to `PrivateServer::start`; the holder side is its companions ([README](../../apps/daemon/src/holder/README.md)); a provider links to the server a holder kept through `AgentProvider::rebuild_launch` |
@@ -1442,9 +1478,9 @@ helpers' doc comments.
 | Run an agent's CLI as an account for a short query | `src/adapter/account_cli.rs`: `query` (admits the run, held to `Bounds::agent_query`), `admitted_command_in` asks the provider for a background run home inside the admission. `admitted_command_in_home` uses the same command builder for a home the caller already holds, and always admits the account's own directory; `AdmittedCommand::run`, `run_leaving_descendants` for a CLI that hands its work to an application that must outlive it, and `run_query` only where the account's directory is already held (a sign-in); `failure_detail` words a failure |
 | An account's directory | `adapter::account_dir` (the pinned directory, else the agent's default; `src/adapter/account_cli.rs`) |
 | The variable a launch exports to run an agent's CLI on the session's pinned account | `adapter::pinned_config_dir_export` (`src/adapter/mod.rs`, beside `pinned_config_dir`): the name and value for `LaunchPlan::env`, nothing for the default account; refuses a pinned directory that has gone and one the agent's variable cannot name (`Unstartable::DirNotExportable`); not yet called by a provider. For a directory already in hand, `adapter::config_dir_export_of` gives the same name and value and the same refusal (`coordinator/skills.rs` uses it) |
-| Add, update or remove a package or a marketplace of the extension library; read or write its files | `coordinator::extensions` and `extensions::Library` (`src/coordinator/extensions.rs`, `src/extensions/mod.rs`): the one place that stages, installs and removes a package's versions; never write under `paths::extensions_dir()` elsewhere |
+| Add, update or remove a package (a connector included: `coordinator/extensions/connectors.rs`) or a marketplace of the extension library; read or write its files | `coordinator::extensions` and `extensions::Library` (`src/coordinator/extensions.rs`, `src/extensions/mod.rs`): the one place that stages, installs and removes a package's versions; never write under `paths::extensions_dir()` elsewhere |
 | Fetch a marketplace or plugin from a git repository | `extensions::fetch` (`src/extensions/fetch.rs`), with the user's `git`; never an agent's plugin command |
-| Which skills, plugins and MCP servers a session's launch is given from the library, and in what way | `coordinator::extensions::resolve_for_launch` (rules, versions recorded), `LaunchExtensions::gather` and `for_provider` (`src/extensions/launch.rs`); a provider declares how it takes them in `Capabilities::extensions` and builds them with `src/adapter/extension_dirs.rs` and `plugin_servers.rs` |
+| Which skills, plugins and MCP servers a session's launch is given from the library, and in what way | `coordinator::extensions::resolve_for_launch` (rules, versions recorded), `LaunchExtensions::gather` and `for_provider` (`src/extensions/launch.rs`); a provider declares how it takes them in `Capabilities::extensions` and builds them with `src/adapter/extension_dirs.rs` and `launch_servers.rs` |
 | Whether a file is a plugin's manifest, or a marketplace's catalogue, and where | `providers::plugin_manifests`, `providers::marketplace_formats` and each descriptor's `extension_formats` (`src/providers/mod.rs`) |
 | List the skills an agent offers a session | `AgentProvider::skills` over a `SkillScope` (`src/adapter/skills.rs`), reading shared parts (front matter, `Listing`, `Budget`, `children`) from there and a file's text through `read_text_of_owner` (`src/adapter/files.rs`); `coordinator::skills::list_session_skills` builds the scope and waits for the scan through `blocking_pass::within_deadline` under `AppState::skill_scans`; whether an agent has skills is `Capabilities::skill_mention` |
 | Read JSON a user wrote for an agent (a settings file, an inline configuration value) | `adapter::user_json` (`src/adapter/user_json.rs`): the provider states what its agent's CLI takes in `Takes` and calls `parse` (or `strict_text`, for the text with what is taken off blanked) rather than writing its own comment stripper; Qwen Code's `settings_file.rs`, OpenCode's `opencode/mod.rs`, Antigravity CLI's `antigravity/home.rs` and GitHub Copilot CLI's `copilot/accounts.rs` read through it |

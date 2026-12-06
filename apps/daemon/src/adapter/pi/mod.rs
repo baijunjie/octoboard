@@ -392,18 +392,50 @@ fn write_extension(spec: &LaunchSpec<'_>) -> Result<std::path::PathBuf> {
         .iter()
         .map(|format| (format.extension.to_owned(), format.media_type.into()))
         .collect();
-    // The extension library's plugin servers, which the extension registers with Pi beside
-    // Octoboard's own, as Pi's own configuration declares a server (1.5.2's `McpServerConfig`).
-    let plugin_mcp: Vec<serde_json::Value> = super::plugin_servers::plugin_servers(spec)
+    // The extension library's connectors and plugin servers, which the extension registers with
+    // Pi beside Octoboard's own, as Pi's own configuration declares a server (1.5.2's
+    // `McpServerConfig`, a stdio one with its `cwd`). Pi cannot be made to prefer one of them to a
+    // server of the same name in the account's own `mcp.json` or a trusted project's: the user's
+    // wins over a registered one (1.5.2, `docs/mcp.md`), and so it is kept, as the provider
+    // declares (`Capabilities::overrides_account_mcp_servers`).
+    //
+    // Pi rejects the legacy SSE transport (1.5.2, `docs/mcp.md`), so a connector over it is left
+    // out. A registered server's `env` and `headers` values go through the same resolver as
+    // `mcp.json`'s (1.5.2's `createDefaultTransport`, read from the installed source): a value
+    // starting with `!` is run as a shell command and `$NAME` and `${NAME}` are replaced from the
+    // environment, so each settled value is escaped by `pi_literal` to arrive as it is.
+    let plugin_mcp: Vec<serde_json::Value> = super::launch_servers::launch_servers(spec)
         .into_iter()
-        .filter(|(name, _)| name != MCP_SERVER_NAME)
+        .filter(|(name, server)| {
+            let sse = matches!(
+                server,
+                super::launch_servers::LaunchServer::Remote { sse: true, .. }
+            );
+            if sse {
+                tracing::warn!(server = %name, "a remote MCP server over SSE is not given to Pi, which does not support that transport");
+            }
+            !sse
+        })
         .map(|(name, server)| {
             let config = match server {
-                super::plugin_servers::PluginServer::Local { command, args, env } => {
-                    json!({ "command": command, "args": args, "env": env })
+                super::launch_servers::LaunchServer::Local {
+                    command,
+                    args,
+                    env,
+                    cwd,
+                } => {
+                    let mut config = json!({
+                        "command": command,
+                        "args": args,
+                        "env": pi_literals(env),
+                    });
+                    if let Some(cwd) = cwd {
+                        config["cwd"] = json!(cwd);
+                    }
+                    config
                 }
-                super::plugin_servers::PluginServer::Remote { url, headers, .. } => {
-                    json!({ "url": url, "headers": headers })
+                super::launch_servers::LaunchServer::Remote { url, headers, .. } => {
+                    json!({ "url": url, "headers": pi_literals(headers) })
                 }
             };
             json!({ "name": name, "config": config })
@@ -450,11 +482,47 @@ fn write_extension(spec: &LaunchSpec<'_>) -> Result<std::path::PathBuf> {
     Ok(extension)
 }
 
+/// `value` as Pi's resolver of configuration values (1.5.2, `core/resolve-config-value.js`) reads
+/// it back unchanged: it runs a value starting with `!` and replaces `$NAME` and `${NAME}`, and
+/// takes `$$` for `$` and `$!` for `!`, so every `$` is doubled and a leading `!` is written `$!`.
+fn pi_literal(value: &str) -> String {
+    let escaped = value.replace('$', "$$");
+    match escaped.strip_prefix('!') {
+        Some(rest) => format!("$!{rest}"),
+        None => escaped,
+    }
+}
+
+/// The string values of `entries` as `pi_literal` writes them.
+fn pi_literals(
+    entries: serde_json::Map<String, serde_json::Value>,
+) -> serde_json::Map<String, serde_json::Value> {
+    entries
+        .into_iter()
+        .map(|(name, value)| match value {
+            serde_json::Value::String(text) => (name, serde_json::Value::String(pi_literal(&text))),
+            other => (name, other),
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::adapter::tests::spec_fixture;
+
     use crate::protocol::{error_code, CodedError};
+
+    /// A value arrives as it is: Pi's reading of the escaped text gives the original back.
+    #[test]
+    fn a_value_pi_would_run_or_expand_is_escaped_to_arrive_as_it_is() {
+        assert_eq!(pi_literal("plain"), "plain");
+        assert_eq!(pi_literal("!whoami"), "$!whoami");
+        assert_eq!(pi_literal("a ${HOME} b $X"), "a $${HOME} b $$X");
+        assert_eq!(pi_literal("cost $$"), "cost $$$$");
+        assert_eq!(pi_literal("a!b"), "a!b");
+        assert_eq!(pi_literal("$!x"), "$$!x");
+    }
 
     /// Pi's bare launch: `--session`, `--model`, and a new conversation's task after `--`, or as the
     /// first message where it starts with `@`; no extension, role or approval flag.
@@ -1256,5 +1324,171 @@ mod tests {
         let extension = written(&fixture, "octoboard-pi.js");
         assert!(extension.contains("tool_call"));
         assert!(extension.contains("message_start"));
+    }
+
+    /// The library's connectors and its plugins' servers are registered by Pi's extension from its
+    /// data file, a connector in place of a plugin's server of its name, a local one with its
+    /// working directory (Pi starts a server in one); a connector named for Octoboard's server is
+    /// not registered. Pi itself keeps the account's own server of a name it already has, which is
+    /// why the provider declares that it cannot override one.
+    #[test]
+    fn connectors_and_plugin_servers_are_registered_by_the_extension_connectors_first() {
+        use std::collections::BTreeMap;
+
+        use crate::protocol::ConnectorSecretField;
+        use crate::protocol::{ConnectorServer, ConnectorTransport, ConnectorValue};
+        let mut fixture = spec_fixture();
+        fixture
+            .shell_env
+            .insert("TOKEN".to_string(), "t0k".to_string());
+        let mut extensions = crate::extensions::launch::LaunchExtensions {
+            mcp_servers: BTreeMap::from([
+                ("placed".to_string(), json!({"command": "plugin-placed"})),
+                ("side".to_string(), json!({"command": "plugin-side"})),
+            ]),
+            connectors: BTreeMap::from([
+                (
+                    "placed".to_string(),
+                    ConnectorServer::Local {
+                        command: "acme".to_string(),
+                        args: vec!["--x".to_string()],
+                        env: BTreeMap::from([
+                            (
+                                "FROM_ENV".to_string(),
+                                ConnectorValue::Env {
+                                    text: "${TOKEN}".to_string(),
+                                },
+                            ),
+                            ("KEY".to_string(), ConnectorValue::Secret { set: true }),
+                        ]),
+                        cwd: Some("/srv/acme".to_string()),
+                    },
+                ),
+                (
+                    "web".to_string(),
+                    ConnectorServer::Remote {
+                        url: "https://y.test/mcp".to_string(),
+                        transport: ConnectorTransport::StreamableHttp,
+                        headers: BTreeMap::from([(
+                            "X-Key".to_string(),
+                            ConnectorValue::Secret { set: true },
+                        )]),
+                        oauth: None,
+                    },
+                ),
+                (
+                    "octoboard".to_string(),
+                    ConnectorServer::Local {
+                        command: "not-ours".to_string(),
+                        args: Vec::new(),
+                        env: BTreeMap::new(),
+                        cwd: None,
+                    },
+                ),
+            ]),
+            ..Default::default()
+        };
+        extensions.connector_secrets.insert(
+            "placed",
+            ConnectorSecretField::Env,
+            "KEY",
+            "s3cret".to_string(),
+        );
+        extensions.connector_secrets.insert(
+            "web",
+            ConnectorSecretField::Headers,
+            "X-Key",
+            "web-key".to_string(),
+        );
+        fixture.extensions = extensions;
+        PiProvider.plan(&fixture.spec()).expect("plan");
+        let data: serde_json::Value =
+            serde_json::from_str(&written(&fixture, "octoboard-pi.json")).expect("JSON");
+        let registered = data["plugin_mcp"].as_array().expect("plugin_mcp");
+        let config_of = |name: &str| {
+            let mut found = registered.iter().filter(|entry| entry["name"] == name);
+            let entry = found
+                .next()
+                .unwrap_or_else(|| panic!("{name} is registered"));
+            assert!(found.next().is_none(), "{name} is registered once");
+            &entry["config"]
+        };
+        let mut names: Vec<&str> = registered
+            .iter()
+            .map(|entry| entry["name"].as_str().unwrap())
+            .collect();
+        names.sort_unstable();
+        assert_eq!(names, ["placed", "side", "web"]);
+        let placed = config_of("placed");
+        assert_eq!(placed["command"], "acme");
+        assert_eq!(placed["args"], json!(["--x"]));
+        assert_eq!(placed["cwd"], "/srv/acme");
+        assert_eq!(placed["env"], json!({"FROM_ENV": "t0k", "KEY": "s3cret"}));
+        assert_eq!(config_of("side")["command"], "plugin-side");
+        assert_eq!(config_of("web")["url"], "https://y.test/mcp");
+        assert_eq!(config_of("web")["headers"], json!({"X-Key": "web-key"}));
+    }
+
+    /// Pi rejects the legacy SSE transport, so a connector over it is not registered while the
+    /// others are; the values of a registered server reach Pi escaped, as written, since Pi would
+    /// run a value starting with `!` and expand `$NAME` otherwise.
+    #[test]
+    fn a_connector_over_sse_is_left_out_and_values_pi_would_run_or_expand_arrive_as_written() {
+        use std::collections::BTreeMap;
+
+        use crate::protocol::ConnectorSecretField;
+        use crate::protocol::{ConnectorServer, ConnectorTransport, ConnectorValue};
+        let mut fixture = spec_fixture();
+        let mut extensions = crate::extensions::launch::LaunchExtensions {
+            connectors: BTreeMap::from([
+                (
+                    "legacy".to_string(),
+                    ConnectorServer::Remote {
+                        url: "https://old.test/sse".to_string(),
+                        transport: ConnectorTransport::Sse,
+                        headers: BTreeMap::new(),
+                        oauth: None,
+                    },
+                ),
+                (
+                    "web".to_string(),
+                    ConnectorServer::Remote {
+                        url: "https://y.test/mcp".to_string(),
+                        transport: ConnectorTransport::StreamableHttp,
+                        headers: BTreeMap::from([
+                            (
+                                "X-Plain".to_string(),
+                                ConnectorValue::Plain {
+                                    text: "!whoami".to_string(),
+                                },
+                            ),
+                            ("X-Key".to_string(), ConnectorValue::Secret { set: true }),
+                        ]),
+                        oauth: None,
+                    },
+                ),
+            ]),
+            ..Default::default()
+        };
+        extensions.connector_secrets.insert(
+            "web",
+            ConnectorSecretField::Headers,
+            "X-Key",
+            "pay $5 ${HOME}".to_string(),
+        );
+        fixture.extensions = extensions;
+        PiProvider.plan(&fixture.spec()).expect("plan");
+        let data: serde_json::Value =
+            serde_json::from_str(&written(&fixture, "octoboard-pi.json")).expect("JSON");
+        let registered = data["plugin_mcp"].as_array().expect("plugin_mcp");
+        let names: Vec<&str> = registered
+            .iter()
+            .map(|entry| entry["name"].as_str().unwrap())
+            .collect();
+        assert_eq!(names, ["web"]);
+        assert_eq!(
+            registered[0]["config"]["headers"],
+            json!({"X-Plain": "$!whoami", "X-Key": "pay $$5 $${HOME}"})
+        );
     }
 }

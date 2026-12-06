@@ -9,11 +9,12 @@ import { chosen, nothingToImport, takesDocumentCloneDir, withCloneDirOffers, typ
 import { providerSettingLines } from "./importValues";
 
 /** The parts checked on opening a review: the settings change how this machine behaves rather than add something to it,
- * so they start unchecked. */
+ * so they start unchecked; the consoles, the accounts and the connectors add something, and start checked. */
 const DEFAULT_CHECKED: Record<ImportPart, boolean> = {
   consoles: true,
   settings: false,
   accounts: true,
+  connectors: true,
 };
 
 /** The Settings sections checked on opening a review: every one, since turning the Settings on takes all the sections

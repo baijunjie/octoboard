@@ -437,10 +437,10 @@ async fn a_second_package_of_the_same_name_is_refused() {
         "",
         &[("SKILL.md", "---\nname: PDF-Tools\n---\nOther.\n")],
     );
-    assert_eq!(
-        refusal(&state, &again).await,
-        error_code::EXTENSION_NAME_TAKEN
-    );
+    let clash = import(&state, &again).await.unwrap_err();
+    assert_eq!(code_of(&clash), error_code::EXTENSION_NAME_TAKEN);
+    // The refusal names the kind of the package refused, which the wording of the message keys on.
+    assert_eq!(crate::test_support::param_of(&clash, "kind"), "skill");
     assert_eq!(list(&state).await, vec![first.clone()]);
     assert_eq!(
         read(&state, &first.id, "SKILL.md")
@@ -649,6 +649,7 @@ async fn a_package_is_turned_off_and_on_and_every_client_hears_of_it() {
             RequestBody::SetExtensionEnabled {
                 extension: package.id.clone(),
                 skill: None,
+                server: None,
                 enabled,
             },
         )
@@ -672,6 +673,7 @@ async fn a_package_is_turned_off_and_on_and_every_client_hears_of_it() {
         RequestBody::SetExtensionEnabled {
             extension: "nope".to_string(),
             skill: None,
+            server: None,
             enabled: false,
         },
     )
@@ -696,6 +698,7 @@ async fn a_plugins_skill_is_turned_off_and_on_on_its_own() {
     let toggle = |extension: &str, skill: &str, enabled: bool| RequestBody::SetExtensionEnabled {
         extension: extension.to_string(),
         skill: Some(skill.to_string()),
+        server: None,
         enabled,
     };
     let mut events = state.subscribe();
@@ -728,6 +731,80 @@ async fn a_plugins_skill_is_turned_off_and_on_on_its_own() {
         .await
         .unwrap_err();
     assert_eq!(code_of(&not_a_plugin), error_code::UNKNOWN_EXTENSION);
+}
+
+/// A plugin lists the MCP servers it declares, and one of them is turned off and on on its own,
+/// the plugin itself staying on; a server the plugin does not declare, a skill package, and a
+/// request naming both a skill and a server are refused.
+#[tokio::test]
+async fn a_plugins_server_is_listed_and_turned_off_and_on_on_its_own() {
+    let (state, dir) = app_state("extensions-server-enabled");
+    let mut files = plugin_files();
+    files.retain(|(path, _)| *path != ".mcp.json");
+    files.push((
+        ".mcp.json",
+        r#"{"mcpServers": {"beta": {"command": "b"}, "alpha": {"type": "http", "url": "https://a.test"}}}"#,
+    ));
+    let plugin = import(&state, &write_folder(&dir.join("src/review-kit"), &files))
+        .await
+        .unwrap();
+    assert_eq!(plugin.servers, ["alpha", "beta"]);
+    assert!(plugin.disabled_servers.is_empty());
+    let toggle = |extension: &str, server: &str, enabled: bool| RequestBody::SetExtensionEnabled {
+        extension: extension.to_string(),
+        skill: None,
+        server: Some(server.to_string()),
+        enabled,
+    };
+    let mut events = state.subscribe();
+    handle(&state, None, toggle(&plugin.id, "beta", false))
+        .await
+        .unwrap();
+    match events.try_recv() {
+        Ok(Event::ExtensionList { extensions, .. }) => {
+            assert_eq!(extensions[0].disabled_servers, ["beta"]);
+            assert!(extensions[0].enabled, "the plugin itself stays on");
+            assert!(extensions[0].disabled_skills.is_empty());
+        }
+        other => panic!("the library is announced, not {other:?}"),
+    }
+    handle(&state, None, toggle(&plugin.id, "beta", true))
+        .await
+        .unwrap();
+    assert!(list(&state).await[0].disabled_servers.is_empty());
+
+    let unknown = handle(&state, None, toggle(&plugin.id, "nope", false))
+        .await
+        .unwrap_err();
+    assert_eq!(code_of(&unknown), error_code::UNKNOWN_EXTENSION);
+    let both = handle(
+        &state,
+        None,
+        RequestBody::SetExtensionEnabled {
+            extension: plugin.id.clone(),
+            skill: Some("review".to_string()),
+            server: Some("beta".to_string()),
+            enabled: false,
+        },
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(code_of(&both), error_code::UNREADABLE_REQUEST);
+    let skill = import(
+        &state,
+        &write_folder(&dir.join("src/pdf-tools"), &skill_files()),
+    )
+    .await
+    .unwrap();
+    assert!(skill.servers.is_empty());
+    let not_a_plugin = handle(&state, None, toggle(&skill.id, "beta", false))
+        .await
+        .unwrap_err();
+    assert_eq!(code_of(&not_a_plugin), error_code::UNKNOWN_EXTENSION);
+    assert!(list(&state)
+        .await
+        .iter()
+        .all(|package| package.disabled_servers.is_empty()));
 }
 
 /// An imported package is given the default rule, every console's console and project sessions of

@@ -1,11 +1,15 @@
-import type { Agent, Event, ExtensionKind, ExtensionRule, Schedule, ScheduledTaskLaunch, ScheduledTaskScript, ScriptCondition, SessionKind, SessionRequestAction } from "../protocol";
+import type { Agent, ConnectorServer, ConnectorTransport, ConnectorValue, Event, ExtensionKind, ExtensionRule, Schedule, ScheduledTaskLaunch, ScheduledTaskScript, ScriptCondition, SessionKind, SessionRequestAction } from "../protocol";
 import { isSessionKind } from "../sessions/sessionKind";
 import { knownValues } from "../values/knownValue";
 import { isKnownScheduleKind } from "../values/scheduleKind";
 import { isKnownScriptCondition, isKnownScriptSourceKind } from "../values/scriptCondition";
 
-/** The package kinds this client words. */
-const isExtensionKind = knownValues<ExtensionKind>({ skill: true, plugin: true });
+/** The package kinds a request has wording of its own for. */
+const isExtensionKind = knownValues<ExtensionKind>({ skill: true, plugin: true, connector: true });
+/** The kinds of a connector's server, its remote transports and its values this client can show. */
+const isServerType = knownValues<ConnectorServer["type"]>({ local: true, remote: true });
+const isTransport = knownValues<ConnectorTransport>({ streamable_http: true, sse: true });
+const isValueKind = knownValues<ConnectorValue["kind"]>({ plain: true, env: true, secret: true });
 /** The session kinds a rule may match that this client words. */
 const isRuleSessionKinds = knownValues<ExtensionRule["session_kinds"] & string>({ console: true, project: true, both: true });
 
@@ -16,6 +20,7 @@ const isRequestAction = knownValues<SessionRequestAction>({
   create_scheduled_task: true, update_scheduled_task: true, set_scheduled_task_enabled: true, delete_scheduled_task: true, run_scheduled_task: true,
   add_extension_marketplace: true, remove_extension_marketplace: true, install_marketplace_plugin: true, import_extension: true,
   install_extension_update: true, set_extension_auto_update: true, set_extension_enabled: true, delete_extension: true, set_extension_rules: true,
+  create_connector: true, update_connector: true,
 });
 
 /** What every session request says, whatever an approval does. */
@@ -148,11 +153,33 @@ export type SessionRequest = SessionRequestBase & (
   }
   | (AskedPackage & { action: "install_extension_update" | "delete_extension" })
   | (AskedPackage & { action: "set_extension_auto_update"; autoUpdate: boolean })
-  | (AskedPackage & { action: "set_extension_enabled"; enabled: boolean; /** The one skill of the plugin it turns on or off; absent for the package. */ skill?: string })
+  | (AskedPackage & { action: "set_extension_enabled"; enabled: boolean; /** The one skill of the plugin it turns on or off; absent for the package. */ skill?: string; /** The one MCP server of the plugin it turns on or off; absent for the package. */ server?: string })
   | (AskedPackage & {
     action: "set_extension_rules";
     /** The rules that would replace the package's, in order; empty leaves it reaching no session. */
     rules: ExtensionRule[];
+  })
+  | {
+    action: "create_connector";
+    /** The new connector's name. */
+    name: string;
+    /** Its description; absent where the call gives none. */
+    description?: string;
+    /** Its MCP server, each secret only as set or not set. */
+    server: ConnectorServer;
+    /** The rules it is given in the same approval: those the call named, else the daemon's default. */
+    rules: ExtensionRule[];
+  }
+  | (AskedPackage & {
+    action: "update_connector";
+    /** The name it is given, where the call renames it. */
+    newName?: string;
+    /** The description it is given, where the call sets one. */
+    description?: string;
+    /** Whether the call clears its description. */
+    descriptionCleared: boolean;
+    /** The MCP server that would replace its own, where the call replaces it. */
+    server?: ConnectorServer;
   })
 );
 
@@ -186,6 +213,7 @@ const TASK_ACTIONS = ["create_scheduled_task", "update_scheduled_task", "set_sch
 const EXTENSION_ACTIONS = [
   "add_extension_marketplace", "remove_extension_marketplace", "install_marketplace_plugin", "import_extension",
   "install_extension_update", "set_extension_auto_update", "set_extension_enabled", "delete_extension", "set_extension_rules",
+  "create_connector", "update_connector",
 ] as const satisfies readonly SessionRequestAction[];
 
 /** The requests that change the extension library. */
@@ -202,6 +230,13 @@ function rulesKnown(rules: ExtensionRule[] | undefined): boolean {
   return !rules || rules.every((rule) => isRuleSessionKinds(rule.session_kinds));
 }
 
+/** Whether `server` is of a type, a transport and value kinds this client can show: a newer daemon's are not. */
+function serverKnown(server: ConnectorServer): boolean {
+  if (!isServerType(server.type)) return false;
+  const values = server.type === "local" ? server.env : server.headers;
+  return (server.type === "local" || isTransport(server.transport)) && Object.values(values ?? {}).every((value) => isValueKind(value.kind));
+}
+
 /** The requests that act on a scheduled task, whose `kind`, `console` and `project` are the task's target after the change. */
 export type ScheduledTaskRequest = Extract<SessionRequest, { action: (typeof TASK_ACTIONS)[number] }>;
 
@@ -216,8 +251,9 @@ export function isScheduledTaskRequest(request: SessionRequest): request is Sche
  * has an action or a session kind this client does not know: the dialog is the one place an approval is enforced, so
  * a request it cannot describe is not offered at all, and the daemon's own timeout ends the call. An extension library
  * request is offered with what it acts on (a marketplace's source or id, a plugin and its marketplace, an import's
- * source, a package's id, an automatic-update value or a package's new rules), and not with a marketplace format or a
- * rule's session kind this client does not word. */
+ * source, a package's id, an automatic-update value, a package's new rules, a connector's name and server, or a
+ * connector change), and not with a marketplace format, a rule's session kind or a connector's server type, transport
+ * or value kind this client does not word. */
 export function sessionRequestOf(event: Extract<Event, { type: "session_request" }>): SessionRequest | undefined {
   // The wire carries what a newer daemon may add, which the type does not know.
   const { action, kind } = event;
@@ -290,9 +326,27 @@ export function sessionRequestOf(event: Extract<Event, { type: "session_request"
         marketplaceName: extension.marketplace_name,
       };
       if (action === "set_extension_auto_update") return extension.auto_update === undefined ? undefined : { ...base, ...pkg, action, autoUpdate: extension.auto_update };
-      if (action === "set_extension_enabled") return extension.enabled === undefined ? undefined : { ...base, ...pkg, action, enabled: extension.enabled, skill: extension.skill };
+      if (action === "set_extension_enabled") return extension.enabled === undefined ? undefined : { ...base, ...pkg, action, enabled: extension.enabled, skill: extension.skill, server: extension.server };
       if (action === "set_extension_rules") return !extension.rules || !rulesKnown(extension.rules) ? undefined : { ...base, ...pkg, action, rules: extension.rules };
       return { ...base, ...pkg, action };
+    }
+    case "create_connector":
+      if (!extension?.name || !extension.connector || !serverKnown(extension.connector) || !extension.rules || !rulesKnown(extension.rules)) return undefined;
+      return { ...base, action, name: extension.name, description: extension.description, server: extension.connector, rules: extension.rules };
+    case "update_connector": {
+      if (!extension?.extension || (extension.connector && !serverKnown(extension.connector))) return undefined;
+      if (!extension.new_name && extension.description === undefined && !extension.description_cleared && !extension.connector) return undefined;
+      return {
+        ...base,
+        action,
+        extension: extension.extension,
+        name: extension.name,
+        packageKind: isExtensionKind(extension.kind) ? extension.kind : undefined,
+        newName: extension.new_name,
+        description: extension.description,
+        descriptionCleared: extension.description_cleared ?? false,
+        server: extension.connector,
+      };
     }
     default:
       return { ...base, action };

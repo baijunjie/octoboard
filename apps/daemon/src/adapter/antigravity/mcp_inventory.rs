@@ -67,6 +67,31 @@ impl McpInventoryReader for AntigravityInventory {
         }
         Ok((Vec::new(), servers))
     }
+
+    fn offers_configured_servers(&self) -> bool {
+        true
+    }
+
+    /// The server's entry in the global MCP file the session reads (a plugin's are not copied).
+    fn configured_server(
+        &self,
+        shell_env: &HashMap<String, String>,
+        config_dir: Option<&Path>,
+        name: &str,
+        _timeout: Duration,
+        _cancel: &AtomicBool,
+    ) -> Result<Option<Value>, String> {
+        if config_dir.is_some() {
+            return Err("Antigravity CLI has only its default account".to_string());
+        }
+        let account = account_dir(AgentId::ANTIGRAVITY, None, shell_env);
+        let config = super::home::read_mcp_config(&account.join(CONFIG_DIR).join(MCP_CONFIG_FILE))
+            .map_err(|_| "Antigravity CLI's MCP configuration could not be read".to_string())?;
+        Ok(config
+            .get("mcpServers")
+            .and_then(|servers| servers.get(name))
+            .cloned())
+    }
 }
 
 fn servers_in(
@@ -109,6 +134,7 @@ fn servers_in(
                 runtime_message: None,
                 tool_count: None,
                 oauth_sign_in: false,
+                copyable: false,
             })
         })
         .collect())

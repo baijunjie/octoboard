@@ -455,7 +455,7 @@ describe("the parts of a document", () => {
     expect(importedSections(["settings"], ["from_a_newer_daemon", "git"], checked)).toEqual(["git"]);
   });
 
-  const unchecked = { consoles: false, accounts: false, settings: false };
+  const unchecked = { consoles: false, accounts: false, settings: false, connectors: false };
   const allSections = { general: true, appearance: true, git: true, agent_behavior: true, keyboard_shortcuts: true, cleanup: true };
 
   it("imports the checked ones, or the only one a document carries whatever its box says", () => {
@@ -480,7 +480,7 @@ describe("the parts of a document", () => {
 
   it("works out the parts and sections the choices import, and whether the document's own clone directory is taken", () => {
     const document = { consoles, accounts: null, settings_sections: ["general" as const, "git" as const] };
-    const checked = { consoles: true, settings: true, accounts: false };
+    const checked = { consoles: true, settings: true, accounts: false, connectors: false };
     expect(chosen(document, checked, { ...allSections, general: false })).toEqual({ parts: ["consoles", "settings"], sections: ["git"] });
     expect(takesDocumentCloneDir(document, checked, allSections, true)).toBe(true);
     expect(takesDocumentCloneDir(document, checked, { ...allSections, git: false }, true)).toBe(false);

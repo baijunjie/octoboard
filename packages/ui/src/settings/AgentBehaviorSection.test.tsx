@@ -30,9 +30,9 @@ it("shows the session-request, resume-request, branch-claim, skill-and-plugin-ch
     container.textContent!.indexOf("Automatically approve branch claims"),
   );
   expect(container.textContent!.indexOf("Automatically approve branch claims")).toBeLessThan(
-    container.textContent!.indexOf("Automatically approve skill and plugin changes"),
+    container.textContent!.indexOf("Automatically approve skill, plugin and connector changes"),
   );
-  expect(container.textContent!.indexOf("Automatically approve skill and plugin changes")).toBeLessThan(
+  expect(container.textContent!.indexOf("Automatically approve skill, plugin and connector changes")).toBeLessThan(
     container.textContent!.indexOf("Automatically approve account switches"),
   );
   expect(container.textContent!.indexOf("Automatically approve account switches")).toBeLessThan(

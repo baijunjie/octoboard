@@ -913,6 +913,7 @@ async fn the_clean_up_lists_the_accounts_that_share_and_clears_them_all() {
     let mut before = listed(&fixture).await;
     before.sort_by_key(|change| match change {
         SystemChange::AccountSharing { account, .. } => account.clone(),
+        SystemChange::ConnectorSecrets { extension, .. } => extension.clone(),
     });
     assert_eq!(
         before,

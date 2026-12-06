@@ -71,6 +71,14 @@ pub fn cached_snapshot() -> Result<HashMap<String, String>> {
     CACHE.scheduled(snapshot::take)
 }
 
+/// The last capture of the user's login shell, however old, and none where nothing was captured
+/// yet: it never starts a snapshot, so a caller that runs per message can take it without ever
+/// waiting for a login shell.
+#[cfg(not(test))]
+pub fn last_captured() -> Option<HashMap<String, String>> {
+    CACHE.last_capture()
+}
+
 /// The refusal for a request that needs the shell environment and could not take it:
 /// `shell_environment_timeout`, the cause in `detail`.
 pub fn capture_failed(err: anyhow::Error) -> anyhow::Error {

@@ -35,6 +35,7 @@ fn the_recorded_mixed_listing_reads_connected_failed_and_needing_authentication(
             runtime_message: None,
             tool_count: None,
             oauth_sign_in: false,
+            copyable: false,
         }
     );
     assert!(servers.iter().all(|server| !server.oauth_sign_in));

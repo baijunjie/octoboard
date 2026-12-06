@@ -11,7 +11,6 @@ export {
   type ButtonPress,
   type ButtonProps,
   buttonClassName,
-  FIELD_CONTROL_CLASS,
   FIXED_SMALL_ICON_BUTTONS_CLASS,
 } from "./Button";
 export { Card } from "./Card";

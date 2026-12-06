@@ -142,6 +142,9 @@ pub(super) const DESCRIPTOR: ProviderDescriptor = ProviderDescriptor {
         slash_commands: true,
         skill_mention: None,
         extensions: super::ExtensionSupport::NATIVE_SKILLS,
+        // The launch's `mcp_config.json` is a file Octoboard writes from the user's.
+        overrides_account_mcp_servers: true,
+        connector_cwd: false,
         delivery: DeliveryQuirks {
             confirms_by_reported_prompt: false,
             holds_report_for_completion_notice: false,

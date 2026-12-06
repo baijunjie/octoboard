@@ -171,6 +171,7 @@ fn servers(value: &Value) -> Option<Vec<LocalMcpServer>> {
                     runtime_message: None,
                     tool_count: None,
                     oauth_sign_in: false,
+                    copyable: false,
                 })
             })
             .collect(),

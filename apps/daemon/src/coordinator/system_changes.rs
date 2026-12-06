@@ -51,7 +51,10 @@ pub struct Exception {
 }
 
 /// Every registered exception of the daemon's that has something to undo.
-pub const EXCEPTIONS: &[Exception] = &[account_sharing::EXCEPTION];
+pub const EXCEPTIONS: &[Exception] = &[
+    account_sharing::EXCEPTION,
+    super::extensions::CONNECTOR_SECRETS_EXCEPTION,
+];
 
 /// What the daemon's features have in effect outside Octoboard's own directories, as `store`
 /// records it.

@@ -19,7 +19,7 @@ const READS: [&str; 6] = [
     "list_marketplace_plugins",
 ];
 
-const WRITES: [&str; 9] = [
+const WRITES: [&str; 11] = [
     "add_extension_marketplace",
     "remove_extension_marketplace",
     "install_marketplace_plugin",
@@ -29,6 +29,8 @@ const WRITES: [&str; 9] = [
     "set_extension_enabled",
     "delete_extension",
     "set_extension_rules",
+    "create_connector",
+    "update_connector",
 ];
 
 /// The console-only tools that change no package and run without asking.
@@ -122,7 +124,7 @@ fn asked(event: &Event) -> (SessionRequestAction, ExtensionAsked) {
     match event {
         Event::SessionRequest {
             action, extension, ..
-        } => (*action, extension.clone().expect("what is asked")),
+        } => (*action, *extension.clone().expect("what is asked")),
         _ => panic!("a session request"),
     }
 }
@@ -428,6 +430,76 @@ async fn a_plugins_skill_is_turned_off_after_approval() {
     );
 }
 
+/// One MCP server of a plugin is turned off through `set_extension_enabled` with `server`, after
+/// the user approves it: the request names the server, the plugin and its other server stay on, and
+/// `list_extensions` shows each server's state; a server the plugin does not declare, and a call
+/// naming both a skill and a server, are refused before the user is asked.
+#[tokio::test]
+async fn a_plugins_server_is_turned_off_after_approval() {
+    let (state, _dir) = shared_console_state("extensions-server-enable-approval");
+    running(&state, "a");
+    let folder = ScratchDir::new("mcp-extensions-server-kit");
+    write(
+        &folder,
+        &[
+            (".claude-plugin/plugin.json", r#"{"name":"kit"}"#),
+            ("skills/review/SKILL.md", "---\nname: review\n---\nDo it.\n"),
+            (
+                ".mcp.json",
+                r#"{"mcpServers": {"github": {"command": "gh"}, "linear": {"command": "ln"}}}"#,
+            ),
+        ],
+    );
+    let plugin = match extensions::import(&state, None, folder.to_string_lossy().into_owned())
+        .await
+        .unwrap()
+    {
+        Some(Event::ExtensionImported { extension, .. }) => extension,
+        other => panic!("{other:?}"),
+    };
+    for input in [
+        json!({ "extension": plugin.id, "server": "nope", "enabled": false }),
+        json!({ "extension": plugin.id, "skill": "review", "server": "github", "enabled": false }),
+    ] {
+        call(&state, "a", "set_extension_enabled", &arguments(input))
+            .await
+            .expect_err("refused before the user is asked");
+    }
+
+    let waiting = spawn_call(
+        &state,
+        "a",
+        "set_extension_enabled",
+        json!({ "extension": plugin.id, "server": "github", "enabled": false }),
+    );
+    let event = wait_for_request(&state, "a").await;
+    let (action, what) = asked(&event);
+    assert_eq!(action, SessionRequestAction::SetExtensionEnabled);
+    assert_eq!(what.server.as_deref(), Some("github"));
+    assert_eq!(what.skill, None);
+    assert!(state
+        .store
+        .require_extension(&plugin.id)
+        .unwrap()
+        .disabled_servers
+        .is_empty());
+
+    answer(&state, "a", true).await;
+    let result = waiting.await.unwrap().unwrap();
+    assert_eq!(result["server"], "github");
+    assert_eq!(result["skill"], Value::Null);
+    let held = state.store.require_extension(&plugin.id).unwrap();
+    assert_eq!(held.disabled_servers, ["github"]);
+    assert!(held.enabled);
+    let listed = call(&state, "a", "list_extensions", &arguments(json!({})))
+        .await
+        .unwrap();
+    assert_eq!(
+        listed["extensions"][0]["servers"],
+        json!([{ "name": "github", "enabled": false }, { "name": "linear", "enabled": true }])
+    );
+}
+
 /// A refused write of each kind leaves the library as it was, and the call is told so.
 #[tokio::test]
 async fn a_refused_write_of_each_kind_changes_nothing() {
@@ -727,9 +799,12 @@ async fn what_could_never_be_carried_out_is_refused_before_the_user_is_asked() {
         version: None,
         auto_update: false,
         enabled: true,
+        servers: Vec::new(),
         disabled_skills: Vec::new(),
+        disabled_servers: Vec::new(),
         created_at: 1,
         current_version: "built-in-v1".to_string(),
+        connector: None,
         versions: vec![ExtensionVersion {
             id: "built-in-v1".to_string(),
             version: None,
@@ -738,6 +813,8 @@ async fn what_could_never_be_carried_out_is_refused_before_the_user_is_asked() {
         }],
         marketplace: None,
         marketplace_name: None,
+        connector_revision: None,
+        connector_sign_in: None,
     };
     state.store.insert_extension(&built_in).unwrap();
     for (tool, input, says) in [

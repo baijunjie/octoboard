@@ -13,6 +13,7 @@
 //! is as untrusted as one added by hand.
 
 mod accounts;
+mod connectors;
 mod progress;
 mod projects;
 
@@ -28,10 +29,11 @@ use crate::protocol::{
     error_code, Account, AccountFallback, AccountName, AccountResolution, AgentId, CodedError,
     ConfigurationDocument, DirectoryChoice, DirectoryOffers, DocumentConsole, DocumentMemoryEntry,
     DocumentProject, DocumentSettings, ImportFailure, ImportItem, ImportItemState, ImportStatus,
-    ImportedAccounts, ImportedConsole, ImportedProject, InspectedAccounts, InspectedConsole,
-    InspectedProject, InspectedSettings, KeepAwakeWhen, MemoryDraft, MemoryTarget, MemoryWriter,
-    OffersUnderCloneDir, PerAgent, ProjectAccount, ProjectAccountRef, ProjectResolution,
-    SettingsSection, CONFIGURATION_FORMAT, CONFIGURATION_VERSION,
+    ImportedAccounts, ImportedConnector, ImportedConsole, ImportedProject, InspectedAccounts,
+    InspectedConnector, InspectedConsole, InspectedProject, InspectedSettings, KeepAwakeWhen,
+    MemoryDraft, MemoryTarget, MemoryWriter, OffersUnderCloneDir, PerAgent, ProjectAccount,
+    ProjectAccountRef, ProjectResolution, SettingsSection, CONFIGURATION_FORMAT,
+    CONFIGURATION_VERSION,
 };
 use crate::providers::SettingValue;
 use crate::state::{AppState, RecordKey};
@@ -40,6 +42,7 @@ use accounts::{
     agent_settings_changes, announce_accounts, apply_accounts, index_account_resolutions,
     inspect_accounts, only_agents, prepare_accounts,
 };
+use connectors::{announce_connectors, apply_connectors, check_connectors, inspect_connectors};
 use progress::Progress;
 use projects::{
     clone_directory, derived_directory, exported_directory, is_foreign, place_project, probe_disk,
@@ -54,6 +57,8 @@ pub struct Inspection {
     pub settings_sections: Vec<SettingsSection>,
     /// Absent when the document carries no accounts.
     pub accounts: Option<InspectedAccounts>,
+    /// Absent when the document carries no connectors.
+    pub connectors: Option<Vec<InspectedConnector>>,
     pub consoles: Vec<InspectedConsole>,
     /// The version of every settings field, read before the current values `settings` shows.
     pub settings_versions: BTreeMap<String, u64>,
@@ -71,6 +76,8 @@ pub struct Imported {
     pub clone_dir_applied: Option<String>,
     /// What came of the accounts; absent unless the caller asked for them.
     pub accounts: Option<ImportedAccounts>,
+    /// What came of the connectors; absent unless the caller asked for them.
+    pub connectors: Option<Vec<ImportedConnector>>,
     pub consoles: Vec<ImportedConsole>,
 }
 
@@ -92,6 +99,8 @@ pub struct ApplyOptions {
     pub consoles: bool,
     /// Take the document's default clone directory, rather than keep this machine's own.
     pub clone_dir: bool,
+    /// Create the document's connectors in the extension library.
+    pub connectors: bool,
 }
 
 /// [`apply_reporting`] for the tests, which have no client to report progress to.
@@ -152,6 +161,7 @@ fn parse(value: &serde_json::Value) -> Result<ConfigurationDocument> {
         serde_json::from_value(serde_json::Value::Object(upgraded))
             .map_err(|err| unreadable(&err.to_string()))?;
     check_memories(&document).map_err(|detail| unreadable(&detail))?;
+    check_connectors(&document).map_err(|detail| unreadable(&detail))?;
     Ok(document)
 }
 
@@ -405,6 +415,10 @@ pub async fn inspect(state: &Arc<AppState>, document: &serde_json::Value) -> Res
         Some(document_accounts) => Some(inspect_accounts(state, document_accounts, &rebinder)?),
         None => None,
     };
+    let connectors = match &document.connectors {
+        Some(connectors) => Some(inspect_connectors(state, connectors)?),
+        None => None,
+    };
     let clone_dir = state.store.default_clone_dir()?;
 
     // The document's own clone directory, where an import could take it and it is another one: the
@@ -590,6 +604,7 @@ pub async fn inspect(state: &Arc<AppState>, document: &serde_json::Value) -> Res
         settings,
         settings_sections,
         accounts,
+        connectors,
         consoles,
         settings_versions,
     })
@@ -709,12 +724,18 @@ fn naming_console(mut err: anyhow::Error, name: &str) -> anyhow::Error {
 /// With an `import_id`, every item is announced as waiting once nothing can be refused any more,
 /// in the order they are handled, and then reported as each is (`configuration_import_progress`;
 /// see [`ImportItem`]): the clone directory, the accounts and the Agent accounts settings, the
-/// consoles and their projects, the application settings. A project with no resolution is left
+/// consoles and their projects, the connectors, the application settings. A project with no resolution is left
 /// out and never announced. A console is `done` as soon as it is created, its projects reporting
 /// for themselves after it. What can fail of the accounts runs before the announcements; the
 /// reads after them, of this machine's clone directory and of the accounts the consoles bind to,
 /// and the store's writes of a created console's memory entries, can still fail, which ends the
 /// import with an error reply.
+///
+/// The document's connectors are created only when `options.connectors` (a document that carries
+/// none being refused with `import_connectors_missing`), after the consoles, so a rule naming one
+/// of the document's consoles binds to the console created for it and one naming a console that
+/// was not created is left out; see [`apply_connectors`]. A connector whose name the library has
+/// already is kept as it is.
 ///
 /// Each console created receives the memory entries its document carries, each with a new id, as
 /// the user's, written at the time of the import, in the document's order; they were checked when
@@ -733,6 +754,7 @@ pub async fn apply_reporting(
         agents: apply_agents,
         consoles: apply_consoles,
         clone_dir: apply_clone_dir,
+        connectors: apply_connectors_asked,
     } = options;
     let progress = Progress::new(state, import_id);
     let mut document = parse(document)?;
@@ -782,6 +804,17 @@ pub async fn apply_reporting(
         }
     };
     let account_step = account_choices.zip(document.accounts.as_ref());
+    let connectors_asked = if apply_connectors_asked {
+        Some(document.connectors.take().ok_or_else(|| {
+            CodedError::raised(
+                error_code::IMPORT_CONNECTORS_MISSING,
+                "the document carries no connectors to create",
+                &[],
+            )
+        })?)
+    } else {
+        None
+    };
 
     // The directory this import writes: the document's, when it is usable here and the user takes
     // it.
@@ -847,6 +880,9 @@ pub async fn apply_reporting(
                 });
             }
         }
+    }
+    if let Some(connectors) = &connectors_asked {
+        announce_connectors(connectors, &progress);
     }
     if document.settings.is_some() {
         progress.waiting(ImportItem::Settings);
@@ -995,6 +1031,19 @@ pub async fn apply_reporting(
         });
     }
 
+    // After the consoles, so a rule naming one of the document's consoles binds to the console
+    // created for it.
+    let imported_connectors = match connectors_asked {
+        Some(connectors) => {
+            let consoles: Vec<Option<String>> = imported
+                .iter()
+                .map(|console| console.console.clone())
+                .collect();
+            Some(apply_connectors(state, connectors, &consoles, &progress).await)
+        }
+        None => None,
+    };
+
     let (mut settings_applied, mut settings_error) = (None, clone_dir_error);
     if let Some(failure) = &settings_error {
         // The settings are then left unapplied, which the item says as the result does.
@@ -1031,6 +1080,7 @@ pub async fn apply_reporting(
         settings_error,
         clone_dir_applied,
         accounts: imported_accounts,
+        connectors: imported_connectors,
         consoles: imported,
     })
 }

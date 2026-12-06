@@ -8,6 +8,7 @@ import { DEFAULT_SETTINGS } from "../../store/defaultSettings";
 import { type DocumentAgentSettings, type DocumentSettings, type ImportedAccount, type ImportedAccounts, type InspectedAccount, type InspectedAccounts, type InspectedAgentSettings, type InspectedSettings, type SettingsSection } from "../../protocol";
 import { SECTION_LABEL, SETTINGS_SECTIONS } from "../../configuration/settingsSections";
 import { DEFAULT_ACCOUNT_NAME } from "../../accounts/defaultAccount";
+import { RESERVED_CONNECTOR_NAME } from "../../values/connectorName";
 import { FIXTURE_AGENTS, FIXTURE_PROVIDERS, UNPRESENTED_PROVIDER } from "../../fixtures/fixtureProviders";
 import type { Ui, Step } from "../../fixtures/interact";
 import type { ConfigurationFixture, ImportProgressFixture } from "../../fixtures/fixture";
@@ -998,6 +999,74 @@ const IMPORT_UNDER_WAY: ImportProgressFixture[] = [
   { item: { kind: "project", console: 1, project: 2 }, state: "cloning" },
 ];
 
+/** A document of one console with two projects that are placed, and five connectors, for the connectors' review, progress
+ * and result: new ones (one with its client secret still to set and a sign-in to make, one turned off with two secrets to
+ * set, one with neither), one the library has already and one that cannot be created as the file has it. */
+const CONNECTORS_REVIEW = inspected({
+  consoles: [
+    {
+      name: "Documentation",
+      account_fallbacks: [],
+      projects: [
+        inspectedProject({ name: "Style Guide", path: "/Users/dev/code/style-guide", offers: { exported_path: "/Users/dev/code/style-guide", default_clone_dir: null, clone: null }, default: "exported_path" }),
+        inspectedProject({ name: "Handbook", path: "/Users/ana/work/handbook", remote_url: "https://github.com/acme/handbook.git", offers: { exported_path: null, default_clone_dir: null, clone: `${DEFAULT_CLONE_DIR}/handbook` }, default: "clone" }),
+      ],
+    },
+  ],
+  connectors: [
+    { name: "linear", description: "Issues and projects of the team.", status: "new", error: null, enabled: true, secrets_to_set: 1, signs_in: true },
+    { name: "filesystem", description: null, status: "new", error: null, enabled: false, secrets_to_set: 2, signs_in: false },
+    { name: "github", description: "Pull requests and issues of the company's repositories, read through its remote server.", status: "new", error: null, enabled: true, secrets_to_set: 0, signs_in: false },
+    { name: "sentry", description: null, status: "existing", error: null, enabled: true, secrets_to_set: 1, signs_in: true },
+    {
+      name: "bad name",
+      description: null,
+      status: "invalid",
+      error: failure("connector_invalid", { field: "name", serverKey: RESERVED_CONNECTOR_NAME }, "A connector's name is letters, digits, - and _"),
+      enabled: true,
+      secrets_to_set: 0,
+      signs_in: false,
+    },
+  ],
+});
+
+/** What importing `CONNECTORS_REVIEW` came to: both projects created, three connectors created, one that existed and one that
+ * failed on the library's refusal. */
+const CONNECTORS_RESULT = imported({
+  consoles: [
+    {
+      name: "Documentation",
+      status: "created",
+      console: "c-new-1",
+      error: null,
+      account_fallbacks: [],
+      projects: [
+        { name: "Style Guide", status: "created", via: "exported_path", project: "p-new-1", error: null, account_fallbacks: [] },
+        { name: "Handbook", status: "created", via: "clone", project: "p-new-2", error: null, account_fallbacks: [] },
+      ],
+    },
+  ],
+  connectors: [
+    { name: "linear", status: "created", extension: "con-new-1", error: null },
+    { name: "filesystem", status: "created", extension: "con-new-2", error: null },
+    { name: "github", status: "created", extension: "con-new-3", error: null },
+    { name: "sentry", status: "existing", extension: "con-linear", error: null },
+    { name: "bad name", status: "failed", extension: null, error: failure("connector_invalid", { field: "name", serverKey: RESERVED_CONNECTOR_NAME }, "A connector's name is letters, digits - and _") },
+  ],
+});
+
+/** Where importing `CONNECTORS_REVIEW` stands part-way: the console and its projects done, the first connector created, the
+ * second failed, the third being created and the rest waiting. */
+const CONNECTORS_UNDER_WAY: ImportProgressFixture[] = [
+  { item: { kind: "console", console: 0 }, state: "done" },
+  { item: { kind: "project", console: 0, project: 0 }, state: "done" },
+  { item: { kind: "project", console: 0, project: 1 }, state: "done" },
+  { item: { kind: "connector", connector: 0 }, state: "done" },
+  { item: { kind: "connector", connector: 1 }, state: "failed", error: failure("connector_secret_failed", {}, "The system's credential store did not keep the secret") },
+  { item: { kind: "connector", connector: 2 }, state: "creating" },
+];
+const connectorsTab = (ui: Ui) => ui.pressTab(ui.t("configuration.import.tab.attention", { tab: ui.t("configuration.import.tab.connectors") }));
+
 export const configurationScenarios: Scenario[] = [
   {
     id: "configuration-settings-unavailable",
@@ -1026,7 +1095,7 @@ export const configurationScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Export, from Settings with a console in the sidebar",
-    description: "The Consoles and projects radio has three options, each only a label with no description under it: \"Console Main and its projects\" (the sidebar's console, named), \"All consoles and their projects\" and \"Do not export consoles\", the first chosen. Under Include full project paths, a group headed Settings holds six checkboxes in the order the Settings page lists its sections: General, Appearance, Agent behavior, Git, Keyboard shortcuts and Cleanup. After it, a group headed Agent accounts holds one checkbox, Include agent accounts. All seven checkboxes are unchecked, each with a one-sentence note under it that begins \"Includes\". General's note, on this platform with the desktop app's background run and menu bar icon (named as the host names it: notification area icon on Windows and Linux), lists them all: \"Includes language, resuming sessions on start, running in the background, the menu bar icon, preventing sleep, the message composer and its send key, closing idle terminals and sorting.\" Appearance's note reads \"Includes the theme, Markdown style, conversation view font size and scroll speed.\" Check that the lists and their notes lay out evenly, with the notes wrapping under their labels, that the label of each group sits 16px above its first option as the Consoles and projects radio group does, with the same 16px between options, and that each group starts 24px after what stands above it. Include full project paths starts unchecked: its description says what checking it does (\"Once checked, the file records each project's full directory path, so an import can look for the project there first.\") and no alert stands beneath it. Export closes the dialog and raises a toast naming the saved file. Eight pixels under the first radio option (\"Console Main and its projects\"), a flat card holds the console's projects, set in so that the text inside it lines up with the option's label: a compact filled header band (about 36px) that begins with a Deselect all ghost button, its label over the checkboxes below, then the count as a quiet regular heading reading \"11/11\", and ends with the project filter's funnel button, all on one line; below it one checkbox per project, all checked, sorted by name, inset 16px. The list scrolls inside the card at about 240px with a fade at the edge it can still scroll to, so the options after the card stay near. A project name stays on one line and fades out at the card's inner edge, the long name and the unbroken one alike; hovering a clipped name scrolls it and shows it whole in a tooltip.",
+    description: "The Consoles and projects radio has three options, each only a label with no description under it: \"Console Main and its projects\" (the sidebar's console, named), \"All consoles and their projects\" and \"Do not export consoles\", the first chosen. Under Include full project paths, a group headed Settings holds six checkboxes in the order the Settings page lists its sections: General, Appearance, Agent behavior, Git, Keyboard shortcuts and Cleanup. After it, a group headed Agent accounts holds one checkbox, Include agent accounts, and a last group headed Connectors one more, Include connectors, whose note says it includes each connector's server definition, whether it is turned on and its assignment rules, and that secret values and OAuth sign-ins are not included. The dialog's body scrolls to reach the last groups in a short window. All eight checkboxes are unchecked, each with a one-sentence note under it that begins \"Includes\". General's note, on this platform with the desktop app's background run and menu bar icon (named as the host names it: notification area icon on Windows and Linux), lists them all: \"Includes language, resuming sessions on start, running in the background, the menu bar icon, preventing sleep, the message composer and its send key, closing idle terminals and sorting.\" Appearance's note reads \"Includes the theme, Markdown style, conversation view font size and scroll speed.\" Check that the lists and their notes lay out evenly, with the notes wrapping under their labels, that the label of each group sits 16px above its first option as the Consoles and projects radio group does, with the same 16px between options, and that each group starts 24px after what stands above it. Include full project paths starts unchecked: its description says what checking it does (\"Once checked, the file records each project's full directory path, so an import can look for the project there first.\") and no alert stands beneath it. Export closes the dialog and raises a toast naming the saved file. Eight pixels under the first radio option (\"Console Main and its projects\"), a flat card holds the console's projects, set in so that the text inside it lines up with the option's label: a compact filled header band (about 36px) that begins with a Deselect all ghost button, its label over the checkboxes below, then the count as a quiet regular heading reading \"11/11\", and ends with the project filter's funnel button, all on one line; below it one checkbox per project, all checked, sorted by name, inset 16px. The list scrolls inside the card at about 240px with a fade at the edge it can still scroll to, so the options after the card stay near. A project name stays on one line and fades out at the card's inner edge, the long name and the unbroken one alike; hovering a clipped name scrolls it and shows it whole in a tooltip.",
     state: exportProjectsState,
     backgroundRun: true,
     menuBarIcon: true,
@@ -1249,6 +1318,16 @@ export const configurationScenarios: Scenario[] = [
           ui.t("configuration.import.tab.attentionTip"),
         ),
     ],
+  },
+  {
+    id: "configuration-import-review-connectors",
+    group: GROUP,
+    category: "normal",
+    title: "Import, review of the connectors",
+    description: "A file with a console and five connectors: the What to import group holds two checkboxes, Consoles and projects and Connectors, both checked, and the tab bar two tabs, the Connectors one open and carrying a warning glyph (one connector cannot be created) while Consoles and projects has none. One card holds a row per connector, in the file's order, with no choice of its own (the part is imported as a whole). linear has a green New badge, an amber \"1 secret to set\" badge, an amber \"Sign-in needed\" badge and its description under the name; filesystem is New, Turned off and \"2 secrets to set\"; github is New with nothing more, its long description wrapping under the name; sentry carries a neutral badge saying it is already in the library and kept as it is, and says nothing of secrets or sign-in; \"bad name\" has a small warning mark after its name and no badge, and hovering the mark opens a popover saying it cannot be created and is left out, with the reason.",
+    state,
+    configuration: reviewing({ inspection: CONNECTORS_REVIEW, imported: CONNECTORS_RESULT }),
+    steps: [...importFromSettings, chooseFile, connectorsTab],
   },
   {
     id: "configuration-import-review-accounts",
@@ -1491,6 +1570,16 @@ export const configurationScenarios: Scenario[] = [
     ],
   },
   {
+    id: "configuration-import-progress-connectors",
+    group: GROUP,
+    category: "normal",
+    title: "Import, in progress with connectors",
+    description: "The import of a file with a console and five connectors is part-way: the bar labelled \"Importing configuration\" reads \"5 of 8 processed\". The Documentation console card shows it and its two projects Done; under it a Connectors card has a row per connector with its state: linear Done, filesystem Failed with the reason under it, github Creating… with a spinner, and sentry and \"bad name\" Waiting. Nothing else is listed, as no settings, accounts or clone directory are imported.",
+    state,
+    configuration: reviewing({ inspection: CONNECTORS_REVIEW, imported: "pending", progress: CONNECTORS_UNDER_WAY }),
+    steps: [...importFromSettings, chooseFile, importNow],
+  },
+  {
     id: "configuration-import-result-settings-failed",
     group: GROUP,
     category: "exceptional",
@@ -1621,6 +1710,16 @@ export const configurationScenarios: Scenario[] = [
       importNow,
       accountsTab,
     ],
+  },
+  {
+    id: "configuration-import-result-connectors",
+    group: GROUP,
+    category: "exceptional",
+    title: "Import result of the connectors, with a failure",
+    description: "The Connectors tab, with a warning glyph beside the Consoles and projects tab, which has none, is open. One line of totals counts only the connectors, \"3 connectors created · 1 connector already existed · 1 failed\", above a card with a row per connector and its status: linear, filesystem and github Created, sentry Already existing (kept as it was) and \"bad name\" Failed with the reason under the row. Under the card two muted lines, each shown only because a connector that was created needs it (linear has a secret to set and a sign-in to make, as the review showed): that some new connectors have secrets that are not set, and that some need signing in, each to be done before a session uses them.",
+    state,
+    configuration: reviewing({ inspection: CONNECTORS_REVIEW, imported: CONNECTORS_RESULT }),
+    steps: [...importFromSettings, chooseFile, importNow],
   },
   {
     id: "configuration-import-result-agent-settings-failed",

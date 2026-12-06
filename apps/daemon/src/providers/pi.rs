@@ -84,6 +84,10 @@ pub(super) const DESCRIPTOR: ProviderDescriptor = ProviderDescriptor {
         slash_commands: true,
         skill_mention: None,
         extensions: super::ExtensionSupport::NATIVE_SKILLS,
+        // A server of the user's `mcp.json` wins over one an extension registers, with no way to
+        // change that (1.5.2): the account's is kept.
+        overrides_account_mcp_servers: false,
+        connector_cwd: true,
         delivery: DeliveryQuirks {
             confirms_by_reported_prompt: false,
             holds_report_for_completion_notice: false,
@@ -192,6 +196,8 @@ mod tests {
                 slash_commands: true,
                 skill_mention: None,
                 extensions: super::super::ExtensionSupport::NATIVE_SKILLS,
+                overrides_account_mcp_servers: false,
+                connector_cwd: true,
                 delivery: DeliveryQuirks {
                     confirms_by_reported_prompt: false,
                     holds_report_for_completion_notice: false,

@@ -247,6 +247,7 @@ fn server_of(
         tool_count,
         // Grok's sign-in to a server is its TUI's `/mcps` modal, which Octoboard cannot run.
         oauth_sign_in: false,
+        copyable: false,
     }
 }
 

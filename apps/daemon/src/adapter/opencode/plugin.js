@@ -193,6 +193,21 @@ function addSkillPaths(config, data) {
   config.skills = skills;
 }
 
+// Assigns each MCP server the launch gives (the extension library's connectors and plugin servers)
+// whole to `mcp.<name>` in the configuration OpenCode has merged, in memory only: the inline
+// configuration is merged into the user's entry of the same name key by key, which would leave the
+// user's `environment`, `url` or `headers` in the launch's, where here the launch's takes the
+// entry's place (1.19.6). Octoboard's own entry is never replaced.
+function assignServers(config, data) {
+  const servers = data.mcp_servers && typeof data.mcp_servers === "object" ? data.mcp_servers : {};
+  const names = Object.keys(servers).filter((name) => name !== data.server_key);
+  if (!names.length) return;
+  if (config.mcp !== undefined && (config.mcp === null || typeof config.mcp !== "object" || Array.isArray(config.mcp))) return;
+  const mcp = config.mcp || {};
+  for (const name of names) mcp[name] = servers[name];
+  config.mcp = mcp;
+}
+
 // Writes the launch's permission rules into the configuration OpenCode has merged, in memory
 // only: under the `ask` approval mode asking as the default beneath the user's rules, and the
 // rule that allows Octoboard's own tools right after the default, so that the default does not
@@ -702,6 +717,9 @@ const setUp = async (context, v2) => {
       } catch {}
       try {
         addSkillPaths(config, data);
+      } catch {}
+      try {
+        assignServers(config, data);
       } catch {}
     },
     "shell.env": async (_input, output) => {

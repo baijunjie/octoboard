@@ -441,6 +441,22 @@ pub(crate) enum Command {
         #[arg(long)]
         token: String,
     },
+    /// Bridge one session's agent to a connector that signs in with OAuth over stdio, forwarding
+    /// its MCP messages to the daemon, which adds the sign-in's token. This is what a launch gives
+    /// the session in place of the connector's server; it is not meant to be run by hand.
+    Connector {
+        /// The connector's package id.
+        #[arg(long)]
+        id: String,
+        #[arg(long)]
+        port: u16,
+        /// The owner-only file holding the key the daemon requires of every connection.
+        #[arg(long)]
+        key_file: std::path::PathBuf,
+        /// The session's MCP token, which says which launch the messages come from.
+        #[arg(long)]
+        token: String,
+    },
 }
 
 /// The `--channel` values `update` accepts.
@@ -621,6 +637,13 @@ pub(crate) fn run(command: Command) -> Result<()> {
             key_file,
             token,
         } => mcp::stdio::run(session, kind.into(), worker, memory, port, &key_file, token),
+        // Its stdout belongs to the protocol too.
+        Command::Connector {
+            id,
+            port,
+            key_file,
+            token,
+        } => mcp::connector_bridge::run(&id, port, &key_file, &token),
     }
 }
 
@@ -1210,6 +1233,23 @@ mod tests {
         assert!(matches!(
             mcp.command,
             Some(Command::Mcp { key_file, .. }) if key_file == Path::new("/k")
+        ));
+        let connector = parse(&[
+            "connector",
+            "--id",
+            "pkg-7",
+            "--port",
+            "1",
+            "--key-file",
+            "/k",
+            "--token",
+            "t",
+        ])
+        .unwrap();
+        assert!(matches!(
+            connector.command,
+            Some(Command::Connector { key_file, id, .. })
+                if key_file == Path::new("/k") && id == "pkg-7"
         ));
         assert!(parse(&["hook", "--session", "s", "--port", "1"]).is_err());
         assert!(parse(&["hook", "--session", "s", "--port", "1", "--key", "k"]).is_err());

@@ -107,7 +107,14 @@ directory's access control list); which files those are is in `docs/product/file
 `~/.octoboard` itself is closed to every other user (see `docs/product/files-octoboard-owns.md`); under a permissive
 umask, 0002 say, some of its subdirectories and files are created readable by others all the same, but none of those
 holds a key. The MCP bridge's command line does name its session's MCP token, which only says which session a call is
-for and is of no use without the key. A session taken over from an earlier build keeps the key where that build put it
+for and is of no use without the key; so does the command line of the bridge a session is given for a connector that
+signs in with OAuth (`octoboardd connector`, see "Connectors that sign in with OAuth" in
+`docs/product/skills-and-plugins.md`), which reads the same key file and reaches the daemon, or its holder, with that
+key and token alone. The connector's OAuth tokens never leave the daemon: they are kept in the system's credential
+store and added to each forwarded request by the daemon, so no agent, environment, command line or file of the
+session's holds them. A connector's sign-in waits for the browser on a loopback port the daemon opens for that sign-in
+alone, which takes only the answer carrying the sign-in's own `state` and exchanges its code with the PKCE verifier only
+the daemon holds, so another user's process that reaches the port can end the sign-in but not take it over. A session taken over from an earlier build keeps the key where that build put it
 until it ends: on its helpers' command lines, or in its agent's environment.
 
 **Keeping a key from other users also means keeping it off a port they could take.** Any user of the machine can listen

@@ -1880,3 +1880,137 @@ fn skills_reach_opencode_1_through_the_plugin_and_opencode_2_through_the_index()
         std::fs::read_to_string(injection_dir(&fixture).join("octoboard-role.md")).expect("role");
     assert!(role.contains("/library/lint/v-1/SKILL.md"));
 }
+
+/// On OpenCode 1 the library's connectors and plugin servers go to the plugin, which assigns each
+/// whole in place of the user's entry of its name, and none into the inline configuration, which
+/// would be merged into that entry key by key; a connector wins over a plugin's server of its
+/// name, and one with a working directory of its own is left out.
+#[test]
+fn the_librarys_servers_go_to_the_plugin_whole() {
+    use std::collections::BTreeMap;
+
+    use crate::protocol::ConnectorServer;
+    let mut fixture = spec_fixture();
+    let local = |command: &str, cwd: Option<&str>| ConnectorServer::Local {
+        command: command.to_string(),
+        args: vec!["--stdio".to_string()],
+        env: BTreeMap::new(),
+        cwd: cwd.map(str::to_string),
+    };
+    fixture.extensions = crate::extensions::launch::LaunchExtensions {
+        mcp_servers: BTreeMap::from([
+            ("shared".to_string(), json!({"command": "plugin-shared"})),
+            ("plugged".to_string(), json!({"command": "plugin-plugged"})),
+        ]),
+        connectors: BTreeMap::from([
+            ("shared".to_string(), local("connector-shared", None)),
+            (
+                "placed".to_string(),
+                local("connector-placed", Some("/srv")),
+            ),
+        ]),
+        ..Default::default()
+    }
+    // As a launch gives it: the generic layer leaves out the connector with a directory of its own,
+    // which OpenCode cannot start a server in.
+    .for_provider(crate::providers::ExtensionSupport::NATIVE_SKILLS, false)
+    .0;
+    let plan = OpenCodeProvider.plan(&fixture.spec()).unwrap();
+    let data = plugin_data(&fixture);
+    assert_eq!(
+        data["mcp_servers"],
+        json!({
+            "shared": {"type": "local", "command": ["connector-shared", "--stdio"],
+                       "environment": {}, "enabled": true},
+            "plugged": {"type": "local", "command": ["plugin-plugged"],
+                        "environment": {}, "enabled": true},
+        })
+    );
+    assert_eq!(
+        data["server_key"],
+        json!(session_tools::catalogue::SERVER_KEY)
+    );
+    let inline = config_of(&plan);
+    let names: Vec<&String> = inline["mcp"].as_object().unwrap().keys().collect();
+    assert_eq!(names, [session_tools::catalogue::SERVER_KEY]);
+}
+
+/// OpenCode 2 is given the library's connectors and plugin servers in the launch's inline
+/// configuration, beside Octoboard's own server: a connector in place of a plugin's server of its
+/// name, a remote one by its URL and headers with its secret as the credential store gave it, one
+/// started in a directory of its own left out, and a connector named for Octoboard's server never
+/// taking its place.
+#[test]
+fn the_second_generation_is_given_the_librarys_servers_in_its_inline_configuration() {
+    use std::collections::BTreeMap;
+
+    use crate::protocol::ConnectorSecretField;
+    use crate::protocol::{ConnectorServer, ConnectorTransport, ConnectorValue};
+    let mut fixture = v2_fixture("session-v2-servers");
+    let local = |command: &str, cwd: Option<&str>| ConnectorServer::Local {
+        command: command.to_string(),
+        args: vec!["--stdio".to_string()],
+        env: BTreeMap::new(),
+        cwd: cwd.map(str::to_string),
+    };
+    let mut extensions = crate::extensions::launch::LaunchExtensions {
+        mcp_servers: BTreeMap::from([
+            ("shared".to_string(), json!({"command": "plugin-shared"})),
+            ("plugged".to_string(), json!({"command": "plugin-plugged"})),
+        ]),
+        connectors: BTreeMap::from([
+            ("shared".to_string(), local("connector-shared", None)),
+            (
+                "placed".to_string(),
+                local("connector-placed", Some("/srv")),
+            ),
+            (
+                session_tools::catalogue::SERVER_KEY.to_string(),
+                local("not-ours", None),
+            ),
+            (
+                "hosted".to_string(),
+                ConnectorServer::Remote {
+                    url: "https://x.test/mcp".to_string(),
+                    transport: ConnectorTransport::StreamableHttp,
+                    headers: BTreeMap::from([(
+                        "Authorization".to_string(),
+                        ConnectorValue::Secret { set: true },
+                    )]),
+                    oauth: None,
+                },
+            ),
+        ]),
+        ..Default::default()
+    };
+    extensions.connector_secrets.insert(
+        "hosted",
+        ConnectorSecretField::Headers,
+        "Authorization",
+        "Bearer s3cret".to_string(),
+    );
+    fixture.extensions = extensions
+        .for_provider(crate::providers::ExtensionSupport::NATIVE_SKILLS, false)
+        .0;
+    let plan = OpenCodeProvider.plan(&fixture.spec()).expect("plan");
+    let servers = config_of(&plan)["mcp"]["servers"].clone();
+    let mut names: Vec<&String> = servers.as_object().unwrap().keys().collect();
+    names.sort();
+    assert_eq!(
+        names,
+        ["hosted", "octoboard", "plugged", "shared"],
+        "{servers}"
+    );
+    assert_eq!(
+        servers["shared"]["command"],
+        json!(["connector-shared", "--stdio"])
+    );
+    assert_eq!(servers["plugged"]["command"], json!(["plugin-plugged"]));
+    assert_eq!(servers["hosted"]["type"], "remote");
+    assert_eq!(servers["hosted"]["url"], "https://x.test/mcp");
+    assert_eq!(
+        servers["hosted"]["headers"],
+        json!({"Authorization": "Bearer s3cret"})
+    );
+    assert_ne!(servers["octoboard"]["command"][0], "not-ours");
+}

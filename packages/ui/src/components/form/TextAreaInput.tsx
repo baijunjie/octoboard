@@ -2,7 +2,7 @@ import React from "react";
 
 import { Label, TextArea, TextField } from "../../primitives";
 
-import { FieldErrorMessage } from "./FieldErrorMessage";
+import { FieldErrorMessage, hasErrorMessage } from "./FieldErrorMessage";
 import { TextFieldDescription, TextLengthHint } from "./TextFieldDescription";
 
 /** A labelled multi-line text field, in HeroUI's variant for a field on a surface, for free text
@@ -30,7 +30,7 @@ export function TextAreaInput({
   description?: string;
   isDisabled?: boolean;
   rows?: number;
-  errorMessage?: string;
+  errorMessage?: React.ReactNode;
   characterLimit?: number;
   /** The text is code: set in the monospace face and, once there is any, read left to right whatever the UI's direction;
    * the placeholder, which is prose, follows the UI's. */
@@ -38,7 +38,7 @@ export function TextAreaInput({
   /** Called as the field loses focus. */
   onBlur?: () => void;
 }): React.ReactElement {
-  const invalid = !!errorMessage;
+  const invalid = hasErrorMessage(errorMessage);
   return (
     <TextField fullWidth variant="secondary" value={value} onChange={onChange} onBlur={onBlur} disabled={isDisabled} invalid={invalid}>
       <Label>{label}</Label>

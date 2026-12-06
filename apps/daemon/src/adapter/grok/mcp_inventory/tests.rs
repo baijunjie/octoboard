@@ -47,6 +47,7 @@ fn the_recorded_listing_and_report_read_running_failed_and_needing_sign_in_witho
             runtime_message: None,
             tool_count: Some(2),
             oauth_sign_in: false,
+            copyable: false,
         }
     );
     // A command that does not exist, and one that exits at once.

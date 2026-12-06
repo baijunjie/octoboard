@@ -543,10 +543,20 @@ fn write_injection(
         "user_claude_env": user_claude_env,
         "default_action": default_action,
         "tools_rule": tools_rule,
+        // Octoboard's own server's name, whose entry the plugin never replaces.
+        "server_key": session_tools::catalogue::SERVER_KEY,
         // The extension library's skills, whose directories the plugin adds to `skills.paths` in
         // the configuration OpenCode merged (1.19.6): a list in the inline value would take the
         // place of the user's own list, where the plugin adds to it.
         "skill_paths": skill_paths(spec, generation),
+        // The extension library's connectors and plugin servers, which the plugin assigns whole
+        // to `mcp.<name>` in the configuration OpenCode merged, in place of the user's entry of
+        // the name (1.19.6): the inline value would be merged into that entry key by key, leaving
+        // the user's `environment`, `url` or `headers` in it.
+        "mcp_servers": match generation {
+            Generation::V1 => launch_mcp_servers(spec, generation),
+            Generation::V2 => Map::new(),
+        },
     });
     write(PLUGIN_DATA_FILE, data.to_string().as_bytes())?;
     let mut role_options = spec.role_options();
@@ -610,6 +620,34 @@ fn write_injection(
     })
 }
 
+/// The extension library's connectors and plugin servers as OpenCode entries of `generation`, by
+/// name: a local server as its command line and `environment`, a remote one as its `url` and
+/// `headers`. None names a directory of its own: this agent does not declare `connector_cwd`.
+fn launch_mcp_servers(spec: &LaunchSpec<'_>, generation: Generation) -> Map<String, Value> {
+    use super::launch_servers::{launch_servers, LaunchServer};
+    let mut servers = Map::new();
+    for (name, server) in launch_servers(spec) {
+        let mut entry = match server {
+            LaunchServer::Local {
+                command, args, env, ..
+            } => {
+                let mut line = vec![command];
+                line.extend(args);
+                json!({ "type": "local", "command": line, "environment": env })
+            }
+            LaunchServer::Remote { url, headers, .. } => {
+                json!({ "type": "remote", "url": url, "headers": headers })
+            }
+        };
+        match generation {
+            Generation::V1 => entry["enabled"] = json!(true),
+            Generation::V2 => entry["disabled"] = json!(false),
+        }
+        servers.insert(name, entry);
+    }
+    servers
+}
+
 /// The directories of the launch's skills for the plugin to add to `skills.paths`: none for
 /// OpenCode 2, whose sessions get the skills in their role description ([`write_injection`]).
 fn skill_paths(spec: &LaunchSpec<'_>, generation: Generation) -> Vec<String> {
@@ -655,32 +693,15 @@ fn config_content(
             "timeout": { "startup": timeout, "catalog": timeout, "execution": timeout },
         }}}),
     };
-    // The extension library's plugin servers, beside Octoboard's own: a local server as its
-    // command line and `environment`, a remote one as its `url` and `headers`.
-    let servers = match generation {
-        Generation::V1 => mcp.as_object_mut(),
-        Generation::V2 => mcp["servers"].as_object_mut(),
-    }
-    .expect("the MCP configuration is an object");
-    for (name, server) in super::plugin_servers::plugin_servers(spec) {
-        if name == key {
-            continue;
-        }
-        let mut entry = match server {
-            super::plugin_servers::PluginServer::Local { command, args, env } => {
-                let mut line = vec![command];
-                line.extend(args);
-                json!({ "type": "local", "command": line, "environment": env })
-            }
-            super::plugin_servers::PluginServer::Remote { url, headers, .. } => {
-                json!({ "type": "remote", "url": url, "headers": headers })
-            }
-        };
-        match generation {
-            Generation::V1 => entry["enabled"] = json!(true),
-            Generation::V2 => entry["disabled"] = json!(false),
-        }
-        servers.insert(name, entry);
+    // OpenCode 2 is given the extension library's connectors and plugin servers here, beside
+    // Octoboard's own; how its configuration layers merge an entry of one name was not measured.
+    // OpenCode 1 merges this value into the user's entry of the same name key by key (1.19.6,
+    // measured), so its plugin assigns them whole instead ([`launch_mcp_servers`]).
+    if generation == Generation::V2 {
+        let servers = mcp["servers"]
+            .as_object_mut()
+            .expect("the MCP configuration is an object");
+        servers.extend(launch_mcp_servers(spec, generation));
     }
     let mut ours = json!({
         "mcp": mcp,

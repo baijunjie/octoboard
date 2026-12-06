@@ -90,14 +90,38 @@ pub(crate) const GUIDED_TOOLS: &[GuidedTool] = &[
         when: "set which sessions a package reaches (console or project sessions, of a console, \
                of an agent); no rule reaches none",
     },
+    GuidedTool {
+        name: "create_connector",
+        when: "add an MCP server for sessions, from its definition or an MCP JSON (given the rule \
+               for every session unless you pass others in the same approval); a token only as \
+               `${VAR}` or a secret the user fills in",
+    },
+    GuidedTool {
+        name: "update_connector",
+        when: "change a connector's name, description or server; on, off, rules and deletion are \
+               the package tools above",
+    },
 ];
 
 /// What the guide says of the library to every session.
-const ABOUT: &str = "Octoboard's extension library holds the skill and plugin packages Octoboard \
+const ABOUT: &str =
+    "Octoboard's extension library holds the skill, plugin and connector packages Octoboard \
     hands to the sessions it launches, whatever their agent or account, without writing anything \
     into a project or an agent's own configuration. A package reaches the sessions its assignment \
-    rules match, and none while it has no rule or is turned off; a package that is imported or \
-    installed starts with one rule matching every session. The library is the user's.";
+    rules match, and none while it has no rule or is turned off; a package that is imported, \
+    installed or created starts with one rule matching every session. The library is the user's.";
+
+/// What the guide says of connectors, to every session.
+const CONNECTORS: &str = "A connector is a package holding one standalone MCP server, a local \
+    command or a remote URL, defined in Octoboard: the sessions its rules match get it beside \
+    their agent's own servers, and it wins over a plugin's or the account's own server of the \
+    same name. Its secrets are kept in the system's credential store and never shown: the library \
+    tells only whether each is set.";
+
+/// What the guide says of connector secrets to a session that can change the library.
+const CONNECTOR_SECRETS: &str = "Never pass a token's value through a tool: give it as an \
+    environment reference (`${VAR}`), or create the entry as a secret that is not set and ask the \
+    user to fill it in Settings.";
 
 /// What the guide says of when a change applies, to every session.
 const WHEN_IT_APPLIES: &str = "A change to the library reaches only sessions started or \
@@ -126,8 +150,12 @@ pub(crate) fn read(kind: SessionKind, worker: bool) -> Value {
     let changes = offered
         .iter()
         .any(|tool| tool.name == "set_extension_rules");
-    let mut guide = vec![ABOUT, WHEN_IT_APPLIES];
-    guide.push(if changes { CHANGING } else { READING_ONLY });
+    let mut guide = vec![ABOUT, CONNECTORS, WHEN_IT_APPLIES];
+    if changes {
+        guide.extend([CHANGING, CONNECTOR_SECRETS]);
+    } else {
+        guide.push(READING_ONLY);
+    }
     let tools: Vec<Value> = offered
         .iter()
         .map(|tool| json!({ "tool": tool.name, "when": tool.when }))
@@ -170,7 +198,7 @@ mod tests {
                 .as_array()
                 .unwrap()
                 .len(),
-            16
+            18
         );
         assert_eq!(
             read(SessionKind::Project, true)["tools"]
@@ -188,11 +216,14 @@ mod tests {
         let console = read(SessionKind::Console, false);
         let console = console["guide"].as_str().unwrap();
         assert!(console.contains("approved automatically"), "{console}");
+        assert!(console.contains("`${VAR}`"), "{console}");
         assert!(!console.contains("You read the library only"));
         let project = read(SessionKind::Project, false);
         let project = project["guide"].as_str().unwrap();
         assert!(project.contains("You read the library only"), "{project}");
         assert!(!project.contains("approved automatically"));
+        assert!(project.contains("connector"), "{project}");
+        assert!(!project.contains("`${VAR}`"));
     }
 
     /// Every tool the guide names is in the catalogue under that name.

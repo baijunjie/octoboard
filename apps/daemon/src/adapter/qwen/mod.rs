@@ -78,18 +78,33 @@ impl QwenProvider {
     /// permission prompt, and with Qwen Code's own time limit on a call (in milliseconds) above
     /// Octoboard's forwarding limit (`crate::adapter::MCP_TOOL_TIMEOUT_SECS`).
     ///
-    /// The extension library's plugin servers go beside it, untrusted, so that their tools ask as
-    /// any server's of the user's would: a stdio server by `command`, `args` and `env`, a
-    /// streamable HTTP one by `httpUrl` and an SSE one by `url`, each with its `headers`.
+    /// The extension library's connectors and plugin servers go beside it, untrusted, so that
+    /// their tools ask as any server's of the user's would: a stdio server by `command`, `args`,
+    /// `env` and its `cwd` where it names one, a streamable HTTP one by `httpUrl` and an SSE one by
+    /// `url`, each with its `headers`. A `--mcp-config` server takes the place of a server of the
+    /// same name in every settings file of the user's, whole (0.28.3, measured), so the launch's
+    /// wins over the account's own with nothing more.
+    /// Its `env` and `headers` values arrive as written, with no `$NAME` replaced as a settings file's
+    /// are (0.28.3, measured), so the settled values need no escaping.
     fn mcp_config_json(spec: &LaunchSpec<'_>) -> String {
+        use super::launch_servers::{launch_servers, LaunchServer};
         let (command, args) = super::mcp_server_command(spec);
         let mut servers = serde_json::Map::new();
-        for (name, server) in super::plugin_servers::plugin_servers(spec) {
+        for (name, server) in launch_servers(spec) {
             let entry = match server {
-                super::plugin_servers::PluginServer::Local { command, args, env } => {
-                    json!({ "command": command, "args": args, "env": env })
+                LaunchServer::Local {
+                    command,
+                    args,
+                    env,
+                    cwd,
+                } => {
+                    let mut entry = json!({ "command": command, "args": args, "env": env });
+                    if let Some(cwd) = cwd {
+                        entry["cwd"] = json!(cwd);
+                    }
+                    entry
                 }
-                super::plugin_servers::PluginServer::Remote { url, headers, sse } => {
+                LaunchServer::Remote { url, headers, sse } => {
                     json!({ (if sse { "url" } else { "httpUrl" }): url, "headers": headers })
                 }
             };
@@ -1172,5 +1187,118 @@ mod tests {
         assert!(QwenProvider
             .terminal_binary(ResolvedBinary::new(launcher), &shell_env)
             .is_err());
+    }
+
+    /// The library's connectors and its plugins' servers go into `--mcp-config` beside Octoboard's
+    /// server, which replaces a server of the same name in every settings file of the user's, so
+    /// they win over the account's own: a connector over a plugin's server of its name, a local one
+    /// with its working directory (Qwen Code starts a server in one), a streamable HTTP one by
+    /// `httpUrl` and an SSE one by `url`, secrets as the credential store gave them. A connector
+    /// named for Octoboard's server never takes its place.
+    #[test]
+    fn connectors_and_plugin_servers_are_given_in_the_mcp_configuration_connectors_first() {
+        use std::collections::BTreeMap;
+
+        use crate::protocol::ConnectorSecretField;
+        use crate::protocol::{ConnectorServer, ConnectorTransport, ConnectorValue};
+        let mut fixture = isolated();
+        fixture
+            .shell_env
+            .insert("TOKEN".to_string(), "t0k".to_string());
+        let remote = |url: &str, transport| ConnectorServer::Remote {
+            url: url.to_string(),
+            transport,
+            headers: BTreeMap::from([(
+                "Authorization".to_string(),
+                ConnectorValue::Secret { set: true },
+            )]),
+            oauth: None,
+        };
+        let mut extensions = crate::extensions::launch::LaunchExtensions {
+            mcp_servers: BTreeMap::from([
+                (
+                    "placed".to_string(),
+                    serde_json::json!({"command": "plugin-placed"}),
+                ),
+                (
+                    "side".to_string(),
+                    serde_json::json!({"command": "plugin-side"}),
+                ),
+            ]),
+            connectors: BTreeMap::from([
+                (
+                    "placed".to_string(),
+                    ConnectorServer::Local {
+                        command: "acme".to_string(),
+                        args: vec!["--x".to_string()],
+                        env: BTreeMap::from([(
+                            "FROM_ENV".to_string(),
+                            ConnectorValue::Env {
+                                text: "${TOKEN}".to_string(),
+                            },
+                        )]),
+                        cwd: Some("/srv/acme".to_string()),
+                    },
+                ),
+                (
+                    "hosted".to_string(),
+                    remote("https://x.test/sse", ConnectorTransport::Sse),
+                ),
+                (
+                    "web".to_string(),
+                    remote("https://y.test/mcp", ConnectorTransport::StreamableHttp),
+                ),
+                (
+                    "octoboard".to_string(),
+                    ConnectorServer::Local {
+                        command: "not-ours".to_string(),
+                        args: Vec::new(),
+                        env: BTreeMap::new(),
+                        cwd: None,
+                    },
+                ),
+            ]),
+            ..Default::default()
+        };
+        for connector in ["hosted", "web"] {
+            extensions.connector_secrets.insert(
+                connector,
+                ConnectorSecretField::Headers,
+                "Authorization",
+                format!("Bearer {connector}"),
+            );
+        }
+        fixture.extensions = extensions;
+        let plan = QwenProvider.plan(&fixture.spec()).expect("plan");
+        let path = value_after(&plan.args, "--mcp-config").expect("--mcp-config");
+        let config: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        let servers = config["mcpServers"].as_object().expect("mcpServers");
+        let mut names: Vec<&str> = servers.keys().map(String::as_str).collect();
+        names.sort_unstable();
+        assert_eq!(names, ["hosted", "octoboard", "placed", "side", "web"]);
+
+        let placed = &servers["placed"];
+        assert_eq!(placed["command"], "acme");
+        assert_eq!(placed["args"], serde_json::json!(["--x"]));
+        assert_eq!(placed["cwd"], "/srv/acme");
+        assert_eq!(placed["env"], serde_json::json!({"FROM_ENV": "t0k"}));
+        assert_eq!(servers["side"]["command"], "plugin-side");
+        assert_eq!(servers["hosted"]["url"], "https://x.test/sse");
+        assert_eq!(
+            servers["hosted"]["headers"],
+            serde_json::json!({"Authorization": "Bearer hosted"})
+        );
+        assert_eq!(servers["web"]["httpUrl"], "https://y.test/mcp");
+        assert_eq!(
+            servers["web"]["headers"],
+            serde_json::json!({"Authorization": "Bearer web"})
+        );
+        assert_eq!(servers["octoboard"]["command"], fixture.self_exe);
+        assert!(
+            plan.args.iter().all(|arg| !arg.contains("Bearer")),
+            "a secret stays off the command line: {:?}",
+            plan.args
+        );
     }
 }

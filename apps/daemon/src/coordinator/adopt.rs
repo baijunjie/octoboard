@@ -509,6 +509,9 @@ fn adopt_session(
     session::spawn_reader_thread(live.clone(), pty::READ_BUF);
     if let Some(token) = &meta.mcp_token {
         state.restore_mcp_token(&meta.session_id, token);
+        if let Ok(session) = state.session_record(&meta.session_id) {
+            super::extensions::grant_adopted_connectors(state, &session, token);
+        }
     }
     // Before the session is live, so its first publication carries them. The meta keeps them as
     // they were at the spawn: one withdrawn since is written down in the scratch directory and is

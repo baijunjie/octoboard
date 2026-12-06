@@ -237,7 +237,7 @@ export function exportedDocument(
 /** What an import's result says that its request did not ask for, or the other way about: a project left out that was
  * given a resolution, one placed or tried that was given none, consoles reported though none were to be created, a
  * created one placed another way than the one asked for, an account left out that was not given the resolution to
- * leave it out (or the other way about), accounts reported without being asked for or asked for and not reported,
+ * leave it out (or the other way about), accounts or connectors reported without being asked for or asked for and not reported,
  * settings reported without any section being asked for or asked for and not reported, and a default clone directory
  * reported written without the Git section or against the request keeping this machine's own. A console that could not
  * be created is not looked into, since its projects are all not tried whatever was asked. `undefined` where the two
@@ -274,6 +274,12 @@ export function importDisagreement(request: ImportRequest, result: ImportResult)
       if (account.status === "left_out" && !left) return `${account.name} is reported left out, but the request does not leave it out`;
       if (account.status !== "left_out" && left) return `${account.name} is reported ${account.status}, but the request leaves it out`;
     }
+  }
+  const reportsConnectors = result.connectors != null;
+  if (reportsConnectors !== (request.apply_connectors === true)) {
+    return reportsConnectors
+      ? "the result reports connectors, but the request did not ask for them"
+      : "the request asked for the connectors, but the result reports none";
   }
   const reportsSettings = result.settings_applied != null || result.settings_error != null;
   const asksSettings = (request.apply_settings ?? []).length > 0;
@@ -342,8 +348,8 @@ function resultOfAgents(result: ImportResult, agents: readonly Agent[]): ImportR
  * agent when absent) other than those left out, an account that exists already included whatever was chosen for it,
  * since it is used as it is and the choice is never read,
  * the Agent accounts settings (when the accounts are asked for and the document carries them), then each console
- * with the projects that have a resolution (unless the request asks for no consoles), then the settings (when any
- * section is asked for). */
+ * with the projects that have a resolution (unless the request asks for no consoles), then every connector of the
+ * document (when they are asked for), then the settings (when any section is asked for). */
 export function handledImportItems(request: ImportRequest, inspection: Omit<Inspection, "type">): ImportItem[] {
   const items: ImportItem[] = [];
   if ((request.apply_settings ?? []).includes("git") && request.apply_clone_dir !== false && inspection.settings?.default_clone_dir) items.push({ kind: "clone_dir" });
@@ -366,6 +372,7 @@ export function handledImportItems(request: ImportRequest, inspection: Omit<Insp
       });
     });
   }
+  if (request.apply_connectors === true) inspection.connectors?.forEach((_, connector) => items.push({ kind: "connector", connector }));
   if ((request.apply_settings ?? []).length > 0) items.push({ kind: "settings" });
   return items;
 }

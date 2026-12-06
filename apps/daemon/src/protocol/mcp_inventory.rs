@@ -90,6 +90,11 @@ pub struct LocalMcpServer {
     /// command, which Octoboard can run (`sign_in_account_mcp_server` and
     /// `sign_out_account_mcp_server`).
     pub oauth_sign_in: bool,
+    /// Whether Octoboard can read the server's definition from the account's configuration
+    /// (`read_account_mcp_server`) to copy it into the extension library as a connector: the
+    /// agent offers it and the user configured the server (a plugin's is not copied). Absent
+    /// from a daemon that predates it, which offers no copy.
+    pub copyable: bool,
 }
 
 #[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]

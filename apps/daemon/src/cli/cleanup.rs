@@ -38,7 +38,9 @@ account's directory stays there.";
 /// What stays where the clean-up is skipped or leaves something in effect.
 pub(super) const LEFT: &str = "the links in each such account's directory that lead into its \
 agent's default account's directory, and beside them the backups of the account's own \
-configuration that sharing set aside (`<entry>.bak-<stamp>`)";
+configuration that sharing set aside (`<entry>.bak-<stamp>`), and the items of the connectors' \
+secrets and OAuth sign-ins in the system's credential store (service \
+`dev.octoboard.connector-secret`)";
 
 /// The daemon `owner` names, asked over loopback with its launch key.
 struct Asked {
@@ -157,6 +159,19 @@ fn change_text(change: &Value, still: bool) -> String {
             let dir = change["config_dir"].as_str().unwrap_or("");
             let verb = if still { "shares" } else { "no longer shares" };
             format!("{agent} account \"{name}\" {verb} the default configuration ({dir})")
+        }
+        Some("connector_secrets") => {
+            let name = change["name"].as_str().unwrap_or("");
+            let items = change["items"].as_u64().unwrap_or(0);
+            if still {
+                format!(
+                    "connector \"{name}\" keeps {items} item(s) in the system's credential store"
+                )
+            } else {
+                format!(
+                    "connector \"{name}\" no longer keeps items in the system's credential store"
+                )
+            }
         }
         // A kind this build has no words for, as a later daemon's would be.
         kind => kind.unwrap_or("an item of a kind not named").to_owned(),
@@ -287,6 +302,47 @@ pub(super) mod tests {
             ]
         );
         assert!(list_lines(&[]).is_empty());
+    }
+
+    /// A connector's items in the credential store are one item of the clean-up, named by the
+    /// connector with how many items it keeps; cleared, it says it keeps none.
+    #[test]
+    fn a_connectors_secrets_are_named_by_the_connector_and_their_number_while_in_effect() {
+        let secrets = json!({
+            "kind": "connector_secrets", "extension": "ext-1", "name": "Atlas", "items": 3,
+        });
+        let lines = list_lines(std::slice::from_ref(&secrets));
+        assert_eq!(lines.len(), 1);
+        for word in ["connector \"Atlas\"", "3 item", "credential store"] {
+            assert!(lines[0].contains(word), "{word}: {}", lines[0]);
+        }
+
+        let text = result_text(&json!({
+            "results": [{ "change": secrets.clone() }],
+            "failed": [],
+        }));
+        assert!(
+            text.contains("cleared: connector \"Atlas\" no longer keeps"),
+            "{text}"
+        );
+        assert!(!text.contains("3 item"), "{text}");
+        assert!(
+            text.ends_with("1 cleared; nothing is left in effect."),
+            "{text}"
+        );
+
+        let left = result_text(&json!({
+            "results": [{ "change": secrets, "failure": {
+                "code": "connector_secret_failed", "params": {}, "message": "the keychain said no",
+            } }],
+            "failed": [],
+        }));
+        assert!(
+            left.contains("not cleared: connector \"Atlas\" keeps 3 item")
+                && left.contains("the keychain said no"),
+            "{left}"
+        );
+        assert!(left.ends_with("0 cleared, 1 still in effect."), "{left}");
     }
 
     /// A cleared item says what of it is kept; nothing is left in effect.

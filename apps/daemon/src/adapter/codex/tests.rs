@@ -1664,3 +1664,58 @@ async fn a_codex_that_is_busy_as_it_starts_is_not_read_as_without_hooks() {
         "no notice that hooks were not received"
     );
 }
+
+/// The library's connectors reach Codex as overrides, winning over a plugin's server and a
+/// compatibility source's of the same name; a name the account's own `config.toml` defines keeps
+/// the account's server, since Codex would merge an override into it key by key.
+#[test]
+fn connectors_win_over_plugin_and_source_servers_but_the_accounts_own_is_kept() {
+    use std::collections::BTreeMap;
+
+    use crate::protocol::ConnectorServer;
+    let mut fixture = spec_fixture();
+    let home = fixture.scratch.join("home");
+    let codex_home = fixture.scratch.join("codex-home");
+    std::fs::create_dir_all(&codex_home).unwrap();
+    std::fs::create_dir_all(&home).unwrap();
+    std::fs::write(
+        codex_home.join("config.toml"),
+        "[mcp_servers.mine]\ncommand = \"mine\"\n",
+    )
+    .unwrap();
+    std::fs::write(
+        home.join(".claude.json"),
+        serde_json::json!({"mcpServers": {"shared": {"command": "claude-shared"}}}).to_string(),
+    )
+    .unwrap();
+    fixture
+        .shell_env
+        .insert("HOME".to_string(), home.to_string_lossy().into_owned());
+    fixture.config_dir = Some(codex_home);
+    let local = |command: &str| ConnectorServer::Local {
+        command: command.to_string(),
+        args: Vec::new(),
+        env: BTreeMap::new(),
+        cwd: Some("/srv".to_string()),
+    };
+    fixture.extensions = crate::extensions::launch::LaunchExtensions {
+        mcp_servers: BTreeMap::from([(
+            "shared".to_string(),
+            serde_json::json!({"command": "plugin-shared"}),
+        )]),
+        connectors: BTreeMap::from([
+            ("shared".to_string(), local("connector-shared")),
+            ("mine".to_string(), local("connector-mine")),
+        ]),
+        ..Default::default()
+    };
+    let mut spec = fixture.spec();
+    spec.compatibility_sources = claude_sources();
+    let all = overrides(&CodexProvider.plan(&spec).unwrap().args);
+    assert!(all.contains(&"mcp_servers.shared.command=\"connector-shared\"".to_string()));
+    assert!(all.contains(&"mcp_servers.shared.cwd=\"/srv\"".to_string()));
+    assert!(!all
+        .iter()
+        .any(|o| o.contains("plugin-shared") || o.contains("claude-shared")));
+    assert!(!all.iter().any(|o| o.starts_with("mcp_servers.mine.")));
+}

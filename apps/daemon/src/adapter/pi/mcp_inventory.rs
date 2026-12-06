@@ -87,10 +87,38 @@ impl McpInventoryReader for PiMcpInventory {
                     runtime_message: None,
                     tool_count: None,
                     oauth_sign_in: false,
+                    copyable: false,
                 })
             })
             .collect();
         Ok((vec![], servers))
+    }
+
+    fn offers_configured_servers(&self) -> bool {
+        true
+    }
+
+    /// The server's entry in the account's `mcp.json`.
+    fn configured_server(
+        &self,
+        shell_env: &HashMap<String, String>,
+        config_dir: Option<&Path>,
+        name: &str,
+        _timeout: Duration,
+        _cancel: &AtomicBool,
+    ) -> Result<Option<serde_json::Value>, String> {
+        let file = account_dir(AgentId::PI, config_dir, shell_env).join("mcp.json");
+        let text = match read_regular_text(&file, SMALL_FILE_LIMIT) {
+            Ok(text) => text,
+            Err(err) if err.kind() == ErrorKind::NotFound => return Ok(None),
+            Err(_) => return Err("Pi's mcp.json could not be read".to_owned()),
+        };
+        let config: serde_json::Value = serde_json::from_str(text.trim_start_matches('\u{feff}'))
+            .map_err(|_| "Pi's mcp.json is not JSON".to_owned())?;
+        Ok(config
+            .get("mcpServers")
+            .and_then(|servers| servers.get(name))
+            .cloned())
     }
 }
 
@@ -133,5 +161,35 @@ mod tests {
             .iter()
             .all(|server| server.runtime == McpRuntimeState::Unknown));
         assert!(!dir.join("mcp-auth.json").exists());
+    }
+
+    #[test]
+    fn a_configured_server_is_read_as_mcp_json_writes_it() {
+        let dir = ScratchDir::new("pi-mcp-definition");
+        let read = |name: &str| {
+            PiMcpInventory.configured_server(
+                &HashMap::new(),
+                Some(&dir),
+                name,
+                Duration::from_secs(1),
+                &AtomicBool::new(false),
+            )
+        };
+        assert_eq!(read("local"), Ok(None), "no mcp.json holds no server");
+        std::fs::write(
+            dir.join("mcp.json"),
+            r#"{"mcpServers":{"local":{"command":"npx","args":["-y","pkg"],"env":{"T":"${T}"}}}}"#,
+        )
+        .unwrap();
+        assert!(PiMcpInventory.offers_configured_servers());
+        assert_eq!(
+            read("local"),
+            Ok(Some(
+                serde_json::json!({"command":"npx","args":["-y","pkg"],"env":{"T":"${T}"}})
+            ))
+        );
+        assert_eq!(read("other"), Ok(None));
+        std::fs::write(dir.join("mcp.json"), "not json").unwrap();
+        assert!(read("local").is_err());
     }
 }

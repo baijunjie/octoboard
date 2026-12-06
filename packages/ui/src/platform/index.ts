@@ -558,12 +558,14 @@ export interface CommandLineCapability {
  * store; without, only a private half left in the credential store by a key turned off earlier), the entry that opens
  * the application at login (with `turnedOff`, one the user turned off in the system's own list, where it stays), or the
  * command-line tool's link at `path`. This computer's daemon's, which the shell asks itself: the account `account`,
- * called `name`, of the agent `agent`, which shares its agent's default configuration. */
+ * called `name`, of the agent `agent`, which shares its agent's default configuration; and the connector `name` (package
+ * `extension`), which has `items` items in the credential store (its secrets, its OAuth client secret and sign-in). */
 export type ShellSystemChange =
   | { kind: "device_key"; id: string; name: string; host: string; user: string; onServer: boolean }
   | { kind: "launch_at_login"; turnedOff: boolean }
   | { kind: "command_line"; path: string }
-  | { kind: "account_sharing"; account: string; name: string; agent: string };
+  | { kind: "account_sharing"; account: string; name: string; agent: string }
+  | { kind: "connector_secrets"; extension: string; name: string; items: number };
 
 /** A part that could not tell what it has in effect: nothing of it is listed, and after a clearing some of it may have
  * been cleared. `kind` is that of a feature's items, or `daemon` for this computer's daemon not answering, which
@@ -590,13 +592,14 @@ export interface ShellSystemChangeRefusal {
 /** What clearing one of them came to: nothing of it is left; a device key of which a part stays (`removal` names its
  * line on the server and its private key); the login entry still there (`detail` is the system's own text); the
  * command-line link still there, by the shell's code as `CommandLineError` carries it; or an account that still
- * shares, with the daemon's refusal. */
+ * shares, or a connector that still has secrets in the credential store, each with the daemon's refusal. */
 export type ShellSystemChangeOutcome =
   | { result: "cleared" }
   | { result: "device_key_left"; removal: RemoteDeviceKeyRemoval }
   | { result: "launch_at_login_left"; detail: string }
   | { result: "command_line_left"; error: { code: string; path: string | null; detail: string } }
-  | { result: "account_sharing_left"; failure: ShellSystemChangeRefusal };
+  | { result: "account_sharing_left"; failure: ShellSystemChangeRefusal }
+  | { result: "connector_secrets_left"; failure: ShellSystemChangeRefusal };
 
 export interface ShellSystemChangeResult {
   change: ShellSystemChange;

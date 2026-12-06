@@ -70,6 +70,7 @@ import { panelId, panelRegion, shownPanelRegions } from "./panels/stackState";
 import type { PanelKind } from "./layout/panelKind";
 import { LoginPageOpener } from "./settings/accounts/AccountLogin";
 import { AgentCliUpdateAlerts } from "./settings/accounts/AgentCliUpdateAlerts";
+import { ConnectorSignInAlerts } from "./settings/extensions/ConnectorSignInAlerts";
 import { SettingsDialog } from "./settings/SettingsDialog";
 import { registerSettingsLauncher } from "./settings/settingsLauncher";
 import { registerDialogLauncher } from "./dialogs/dialogLauncher";
@@ -1077,6 +1078,8 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
       {!offline && <LoginPageOpener />}
       {/* An update of an agent's CLI asked for in Settings that fails is told whether or not Settings is still open. */}
       {!offline && <AgentCliUpdateAlerts />}
+      {/* The end of a connector sign-in asked for in Settings is told whether or not Settings is still open. */}
+      {!offline && <ConnectorSignInAlerts />}
       {!offline && <UpdateNotice focusTerminal={focusTerminal} />}
       {/* Without the daemon, mounted only while closed, so that its focus handoff does not run as the daemon connects;
           nothing is lost, as there is no terminal and an empty bar to hand focus to. */}

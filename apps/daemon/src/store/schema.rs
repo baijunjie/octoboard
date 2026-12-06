@@ -119,12 +119,27 @@ macro_rules! step_5_to_6 {
 /// directories are named after both on file systems that fold case; `enabled` is 0 for a package
 /// that is turned off, which reaches no session whatever its rules say; `disabled_skills` is a JSON
 /// list of the names of the plugin's skills turned off one by one (a name no skill of the current
-/// version bears is ignored); `current_version` is the id
+/// version bears is ignored), and `disabled_servers` that of its MCP servers, alike;
+/// `current_version` is the id
 /// of the `extension_versions` row new sessions are given (no `REFERENCES`, the two rows being
-/// written in one transaction). `extension_versions` holds each stored version, its directory's
-/// absolute path, the version its manifest states (NULL for none) and the skills it holds (`skills`, a
-/// JSON list of `ExtensionSkill`, read when it was stored); deleting the package takes
-/// them; `rules_revision` counts the changes of the package's rules (`extension_rules`): a
+/// written in one transaction), empty for a connector, which has no versions; `connector` is a
+/// connector's server, the JSON of `ConnectorServer`, and NULL for a skill or a plugin.
+/// `connector_revision` counts the changes made to a connector (`update_connector`), which a change
+/// naming it as its base refuses to overwrite a later one.
+/// `connector_secrets` holds, for each environment variable (`field` `env`) or request header
+/// (`headers`) of a connector whose value is a secret that is set, the reference its value is kept
+/// under in the system's credential store (see `crate::extensions::secrets`), never the value, and
+/// the same for the client secret of a server that signs in with OAuth (`field` `oauth`, `name`
+/// `client_secret`); it goes with its package.
+/// `connector_sign_ins` holds the OAuth sign-in of a connector Octoboard is signed in to: the
+/// reference its tokens are kept under in the credential store (see
+/// `crate::extensions::oauth`), whether it is `signed_in` or `expired` (its refresh failed or the
+/// server refused it, with the reason in `error`) and when it was signed in; no row is signed out.
+/// It goes with its package.
+/// `extension_versions` holds each stored version, its directory's absolute path, the version its
+/// manifest states (NULL for none), the skills it holds (`skills`, a JSON list of
+/// `ExtensionSkill`, read when it was stored) and the names of the MCP servers a plugin's version
+/// declares (`servers`, a JSON list, read when it was stored); deleting the package takes them; `rules_revision` counts the changes of the package's rules (`extension_rules`): a
 /// replacement, or a console deletion taking a rule naming it; a replacement names it as its
 /// base. `extension_marketplaces` holds the plugin marketplaces (`format` the id of the provider
 /// whose format the catalogue is read in, `source` as added, `revision` the git commit last read).
@@ -135,8 +150,9 @@ macro_rules! extension_tables {
     () => {
         "CREATE TABLE extension_packages (
     id              TEXT PRIMARY KEY,
-    kind            TEXT NOT NULL CHECK (kind IN ('skill', 'plugin')),
-    origin          TEXT NOT NULL CHECK (origin IN ('marketplace', 'import', 'built_in')),
+    kind            TEXT NOT NULL CHECK (kind IN ('skill', 'plugin', 'connector')),
+    origin          TEXT NOT NULL
+        CHECK (origin IN ('marketplace', 'import', 'built_in', 'created')),
     name            TEXT NOT NULL,
     description     TEXT,
     auto_update     INTEGER NOT NULL DEFAULT 0,
@@ -146,7 +162,10 @@ macro_rules! extension_tables {
     created_at      INTEGER NOT NULL,
     marketplace_id   TEXT,
     marketplace_name TEXT,
-    rules_revision   INTEGER NOT NULL DEFAULT 0
+    rules_revision   INTEGER NOT NULL DEFAULT 0,
+    connector        TEXT,
+    disabled_servers TEXT NOT NULL DEFAULT '[]',
+    connector_revision INTEGER NOT NULL DEFAULT 0
 );
 CREATE UNIQUE INDEX extension_packages_origin_name_unique
     ON extension_packages (origin, LOWER(COALESCE(marketplace_name, '')), LOWER(name));
@@ -156,9 +175,24 @@ CREATE TABLE extension_versions (
     version      TEXT,
     path         TEXT NOT NULL,
     installed_at INTEGER NOT NULL,
-    skills       TEXT NOT NULL DEFAULT '[]'
+    skills       TEXT NOT NULL DEFAULT '[]',
+    servers      TEXT NOT NULL DEFAULT '[]'
 );
 CREATE INDEX extension_versions_package_id ON extension_versions (package_id);
+CREATE TABLE connector_secrets (
+    package_id TEXT NOT NULL REFERENCES extension_packages(id) ON DELETE CASCADE,
+    field      TEXT NOT NULL CHECK (field IN ('env', 'headers', 'oauth')),
+    name       TEXT NOT NULL,
+    reference  TEXT NOT NULL UNIQUE,
+    PRIMARY KEY (package_id, field, name)
+);
+CREATE TABLE connector_sign_ins (
+    package_id   TEXT PRIMARY KEY REFERENCES extension_packages(id) ON DELETE CASCADE,
+    reference    TEXT NOT NULL UNIQUE,
+    state        TEXT NOT NULL CHECK (state IN ('signed_in', 'expired')),
+    signed_in_at INTEGER NOT NULL,
+    error        TEXT
+);
 CREATE TABLE extension_marketplaces (
     id           TEXT PRIMARY KEY,
     name         TEXT NOT NULL,

@@ -800,6 +800,33 @@ test("the launch's skill directories are added after the user's own skill paths"
   });
 });
 
+test("the launch's MCP servers take the place of the user's entries of their names, whole, never Octoboard's own", async () => {
+  const servers = {
+    shared: { type: "local", command: ["connector-shared"], environment: {}, enabled: true },
+    octoboard: { type: "local", command: ["not-ours"], enabled: true },
+  };
+  const { hooks } = await load({ ...launch(false), server_key: "octoboard", mcp_servers: servers });
+  const config = {
+    mcp: {
+      shared: { type: "remote", url: "https://user.test", headers: { K: "v" }, environment: { KEEP: "1" } },
+      octoboard: { type: "local", command: ["ours"], enabled: true },
+      mine: { type: "local", command: ["user-mine"] },
+    },
+  };
+  await hooks.config(config);
+  assert.deepEqual(config.mcp, {
+    shared: servers.shared,
+    octoboard: { type: "local", command: ["ours"], enabled: true },
+    mine: { type: "local", command: ["user-mine"] },
+  });
+  const bare = {};
+  await hooks.config(bare);
+  assert.deepEqual(bare.mcp, { shared: servers.shared });
+  const odd = { mcp: ["no", "object"] };
+  await hooks.config(odd);
+  assert.deepEqual(odd.mcp, ["no", "object"]);
+});
+
 test("skill paths are made where the configuration has none, and left alone where they are no list", async () => {
   const { hooks } = await load({ ...launch(false), skill_paths: ["/library/lint"] });
   const bare = {};

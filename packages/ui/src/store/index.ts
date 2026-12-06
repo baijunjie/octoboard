@@ -1,4 +1,4 @@
-export { applyDaemonEvent, dismissAccountLogin, dismissStandingNotice, seedShellTerminal, setAccountSwitchesQueued, setRestartAwaited, trackAccountLogin, trackAgentCliUpdate, trackPagesListing } from "./actions";
+export { applyDaemonEvent, dismissAccountLogin, dismissStandingNotice, seedShellTerminal, setAccountSwitchesQueued, setRestartAwaited, trackAccountLogin, trackAgentCliUpdate, reconcileConnectorSignIns, trackConnectorSignIn, trackPagesListing } from "./actions";
 export { createDaemon, createInertDaemon } from "./connection";
 export type { Daemon } from "./connection";
 export { createContentSearchListeners } from "./contentSearchListeners";
@@ -22,7 +22,7 @@ export { createSettingsWriter } from "./settingsWrite";
 export type { SettingsChanges } from "./settingsWrite";
 export { useNativeAppInstalled, useNativeAppUnseen, useNativeAppsRefresh } from "./nativeApps";
 export { whenState } from "./whenState";
-export type { State, TrustPrompt } from "./state";
+export type { ConnectorSignInRun, State, TrustPrompt } from "./state";
 export { errorNotification } from "./notifications";
 export type { AlertOptions, NoticeWithdrawal, NotificationRequest, WindowNotification } from "./notifications";
 export {

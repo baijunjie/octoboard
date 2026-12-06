@@ -284,8 +284,11 @@ pub mod error_code {
     /// `import_configuration` was asked to create a document's accounts and the document carries
     /// none.
     pub const IMPORT_ACCOUNTS_MISSING: Code = Code("import_accounts_missing");
-    /// `export_configuration` was asked for nothing: no console, no application settings and no
-    /// accounts.
+    /// `import_configuration` was asked to create a document's connectors and the document
+    /// carries none.
+    pub const IMPORT_CONNECTORS_MISSING: Code = Code("import_connectors_missing");
+    /// `export_configuration` was asked for nothing: no console, no application settings, no
+    /// accounts and no connectors.
     pub const EXPORT_EMPTY: Code = Code("export_empty");
     /// A project of an import was left uncreated because the directory choice made for it cannot be
     /// used: the document gives it no usable path or remote URL for that choice. `params` names the
@@ -440,6 +443,35 @@ pub mod error_code {
     /// The package `extension` was not installed from a marketplace that is still recorded, so
     /// it cannot be updated.
     pub const EXTENSION_NOT_UPDATABLE: Code = Code("extension_not_updatable");
+    /// A connector's name or server breaks the library's rules. `params` names the offending field
+    /// as `field` (`name`, `command`, `args`, `env`, `cwd`, `url`, `headers` or `oauth`); the English text says
+    /// which rule: a name of 1 to 64 letters, digits, `-` and `_` other than `octoboard`, a command
+    /// that is not blank, an `http` or `https` URL, variable names of letters, digits and `_` not
+    /// starting with a digit, header names that are HTTP tokens, at most 100 entries in each list
+    /// and at most 8,192 characters and no NUL in each text.
+    pub const CONNECTOR_INVALID: Code = Code("connector_invalid");
+    /// A change to the connector `extension` named a revision other than the one it is at: it was
+    /// changed since the client read it, and is left as it is.
+    pub const CONNECTOR_CHANGED: Code = Code("connector_changed");
+    /// The system's credential store (the login keychain, the Credential Manager, Secret Service)
+    /// did not keep, read or remove a connector's secret: it is locked, the user dismissed its
+    /// prompt, or the host has none. The English text gives the store's own reason.
+    pub const CONNECTOR_SECRET_FAILED: Code = Code("connector_secret_failed");
+    /// The MCP JSON `parse_mcp_json` was given is not JSON, holds no map of servers, or its file
+    /// cannot be read; or the request gave both or neither of `text` and `path`. The English text
+    /// says which.
+    pub const MCP_JSON_INVALID: Code = Code("mcp_json_invalid");
+    /// The account's configuration did not give the definition of the MCP server
+    /// `read_account_mcp_server` asked for: it cannot be read, holds no server of that name, or
+    /// gives it in a form no connector has. `params` names `server`; the English text says which.
+    pub const ACCOUNT_MCP_SERVER_UNREADABLE: Code = Code("account_mcp_server_unreadable");
+    /// A sign-in to a connector's server with OAuth could not begin: the server's authorization
+    /// server could not be found or read, or it gave no client (it offers no dynamic client
+    /// registration and the connector names no client id, or it refused the registration). The
+    /// English text gives the reason.
+    pub const CONNECTOR_SIGN_IN_FAILED: Code = Code("connector_sign_in_failed");
+    /// No sign-in to the connector's server waits for the browser: it ended, or never began.
+    pub const CONNECTOR_SIGN_IN_NOT_RUNNING: Code = Code("connector_sign_in_not_running");
     pub const BINARY_NOT_FOUND: Code = Code("binary_not_found");
     pub const SHELL_ENVIRONMENT_TIMEOUT: Code = Code("shell_environment_timeout");
     /// A session's resolved agent has been determined unavailable (its binary does not resolve on

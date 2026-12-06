@@ -22,7 +22,8 @@ use serde_json::{json, Value};
 
 use super::app_server::{self, CODEX_INVENTORY_APP_SERVER_ARGS};
 use crate::accounts::mcp_inventory::{
-    enabled_by_default, not_run_unavailable, Listing, McpInventoryReader,
+    enabled_by_default, failure_detail, not_run_unavailable, query_unavailable, Listing,
+    McpInventoryReader,
 };
 use crate::adapter::account_cli;
 use crate::agents::json_rpc;
@@ -106,6 +107,94 @@ impl McpInventoryReader for CodexMcpInventory {
         };
         Ok((connectors(&installed, &details), servers))
     }
+
+    fn offers_configured_servers(&self) -> bool {
+        true
+    }
+
+    /// The server's entry as `codex mcp list --json` gives it, in the MCP JSON form.
+    fn configured_server(
+        &self,
+        shell_env: &HashMap<String, String>,
+        config_dir: Option<&Path>,
+        name: &str,
+        timeout: Duration,
+        cancel: &AtomicBool,
+    ) -> Result<Option<Value>, String> {
+        let output = account_cli::query(
+            AgentId::CODEX,
+            shell_env,
+            config_dir,
+            &configured_args(config_dir),
+            timeout,
+            CONFIGURED_OUTPUT_LIMIT,
+            Some(cancel),
+        )
+        .map_err(|failure| {
+            let unavailable = query_unavailable(failure);
+            unavailable.detail.unwrap_or_else(|| {
+                format!("`codex mcp list` could not run ({:?})", unavailable.reason)
+            })
+        })?;
+        if !output.status.success() {
+            return Err(failure_detail(&output, "`codex mcp list` failed"));
+        }
+        let listed: Vec<Value> = serde_json::from_slice(&output.stdout)
+            .map_err(|_| "`codex mcp list` gave an unreadable listing".to_string())?;
+        Ok(listed
+            .iter()
+            .find(|entry| entry["name"].as_str() == Some(name))
+            .map(|entry| common_entry(&entry["transport"])))
+    }
+}
+
+/// The arguments of `codex mcp list --json` for the account at `config_dir`.
+fn configured_args(config_dir: Option<&Path>) -> Vec<&'static str> {
+    let mut args = vec!["mcp", "list", "--json"];
+    if config_dir.is_some() {
+        args.extend(["-c", super::MCP_FILE_CREDENTIALS_STORE]);
+    }
+    args
+}
+
+/// A server's `transport` as `codex mcp list --json` writes it, in the MCP JSON form: a `stdio`
+/// one's command, arguments, environment and directory; a `streamable_http` one's URL with its
+/// headers, those Codex fills from the environment (`env_http_headers`) and its bearer token's
+/// variable (`bearer_token_env_var`) written as `${VAR}` references. Any other is passed on with
+/// its type, which no connector has.
+fn common_entry(transport: &Value) -> Value {
+    match transport["type"].as_str() {
+        Some("stdio") => {
+            let mut entry = json!({"type": "stdio", "command": transport["command"]});
+            for field in ["args", "env", "cwd"] {
+                if !transport[field].is_null() {
+                    entry[field] = transport[field].clone();
+                }
+            }
+            entry
+        }
+        Some("streamable_http") => {
+            let mut headers = transport["http_headers"]
+                .as_object()
+                .cloned()
+                .unwrap_or_default();
+            if let Some(from_env) = transport["env_http_headers"].as_object() {
+                for (header, variable) in from_env {
+                    if let Some(variable) = variable.as_str() {
+                        headers.insert(header.clone(), json!(format!("${{{variable}}}")));
+                    }
+                }
+            }
+            if let Some(variable) = transport["bearer_token_env_var"].as_str() {
+                headers.insert(
+                    "Authorization".to_string(),
+                    json!(format!("Bearer ${{{variable}}}")),
+                );
+            }
+            json!({"type": "http", "url": transport["url"], "headers": headers})
+        }
+        _ => json!({"type": transport["type"]}),
+    }
 }
 
 fn unavailable(reason: McpInventoryFailure, detail: Option<String>) -> McpInventoryUnavailable {
@@ -126,7 +215,7 @@ fn server_args(config_dir: Option<&Path>) -> Vec<&'static str> {
 
 /// The servers `codex mcp list --json` says are turned off, whether in the account's
 /// configuration or by the plugin that brings them. Its entries also carry each server's command,
-/// environment and headers, which are not read. A listing that cannot be had or read turns nothing
+/// environment and headers, which only a copy reads (`configured_server`). A listing that cannot be had or read turns nothing
 /// off, so the reading still lists every server `mcpServerStatus/list` gives.
 fn disabled_servers(
     shell_env: &HashMap<String, String>,
@@ -140,15 +229,11 @@ fn disabled_servers(
         #[serde(default = "enabled_by_default")]
         enabled: bool,
     }
-    let mut args = vec!["mcp", "list", "--json"];
-    if config_dir.is_some() {
-        args.extend(["-c", super::MCP_FILE_CREDENTIALS_STORE]);
-    }
     account_cli::query(
         AgentId::CODEX,
         shell_env,
         config_dir,
-        &args,
+        &configured_args(config_dir),
         CONFIGURED_TIMEOUT.min(timeout / 4),
         CONFIGURED_OUTPUT_LIMIT,
         Some(cancel),
@@ -375,6 +460,7 @@ fn servers(reply: &Value, disabled: &HashSet<String>) -> Vec<LocalMcpServer> {
                 runtime_message,
                 tool_count,
                 oauth_sign_in: oauth_sign_in(server.get("authStatus").and_then(Value::as_str)),
+                copyable: false,
             })
         })
         .collect()

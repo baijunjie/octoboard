@@ -5,7 +5,8 @@
 //! and run at once, and the writes `add_extension_marketplace`, `remove_extension_marketplace`,
 //! `install_marketplace_plugin`, `import_extension`, `install_extension_update`,
 //! `set_extension_auto_update`, `set_extension_enabled`, `delete_extension` and
-//! `set_extension_rules`.
+//! `set_extension_rules`, and the connector writes `create_connector` and `update_connector`
+//! (`connectors`).
 //!
 //! What each does and refuses is the coordinator's (`crate::coordinator::extensions` and
 //! `crate::coordinator::extension_rules`, the functions the control socket calls); what is here is
@@ -30,24 +31,41 @@ use crate::session_request::{
     self, run_replacing, ExtensionChange, TaskPerform, ANSWER_TIME_LIMIT,
 };
 use crate::state::AppState;
+use crate::store::PluginPart;
 
 use super::CallFuture;
 
-/// `package` as the tools show it, with its `rules`.
+mod connectors;
+pub(in crate::mcp) use connectors::{create_connector, update_connector};
+
+/// `package` as the tools show it, with its `rules`. A connector's `connector` is its server as
+/// the protocol reports it, a secret only as set or not set.
 fn describe_package(package: &ExtensionPackage, rules: &[ExtensionRule]) -> Value {
     // A skill package is turned on or off as a whole; only a plugin's skills are listed.
-    let plugin_skills: Vec<Value> = match package.kind {
-        ExtensionKind::Plugin => package
-            .skills
-            .iter()
-            .map(|skill| {
-                json!({
-                    "name": skill.name,
-                    "enabled": !package.disabled_skills.contains(&skill.name),
+    let (plugin_skills, plugin_servers): (Vec<Value>, Vec<Value>) = match package.kind {
+        ExtensionKind::Plugin => (
+            package
+                .skills
+                .iter()
+                .map(|skill| {
+                    json!({
+                        "name": skill.name,
+                        "enabled": !package.disabled_skills.contains(&skill.name),
+                    })
                 })
-            })
-            .collect(),
-        ExtensionKind::Skill => Vec::new(),
+                .collect(),
+            package
+                .servers
+                .iter()
+                .map(|server| {
+                    json!({
+                        "name": server,
+                        "enabled": !package.disabled_servers.contains(server),
+                    })
+                })
+                .collect(),
+        ),
+        ExtensionKind::Skill | ExtensionKind::Connector => (Vec::new(), Vec::new()),
     };
     json!({
         "id": package.id,
@@ -59,8 +77,10 @@ fn describe_package(package: &ExtensionPackage, rules: &[ExtensionRule]) -> Valu
         "auto_update": package.auto_update,
         "enabled": package.enabled,
         "skills": plugin_skills,
+        "servers": plugin_servers,
         "marketplace": package.marketplace,
         "marketplace_name": package.marketplace_name,
+        "connector": package.connector,
         "rules": rules,
     })
 }
@@ -288,15 +308,8 @@ async fn added(
     };
     Ok(json!({
         "extension": package_now(state, &package.id)?,
-        "note": format!("{how} the {} `{}` as the package `{}`. {next}", package_kind(package), package.name, package.id),
+        "note": format!("{how} the {} `{}` as the package `{}`. {next}", package.kind.as_str(), package.name, package.id),
     }))
-}
-
-fn package_kind(package: &ExtensionPackage) -> &'static str {
-    match package.kind {
-        crate::protocol::ExtensionKind::Skill => "skill",
-        crate::protocol::ExtensionKind::Plugin => "plugin",
-    }
 }
 
 fn asked_of(package: &ExtensionPackage) -> ExtensionAsked {
@@ -659,12 +672,21 @@ pub(in crate::mcp) fn set_extension_enabled<'a>(
             .and_then(Value::as_bool)
             .ok_or_else(|| anyhow!("`enabled` is required, `true` or `false`"))?;
         let skill = optional_text(arguments, "skill")?;
-        if let Some(skill) = &skill {
-            extensions::require_toggleable_skill(&package, skill, enabled)?;
+        let server = optional_text(arguments, "server")?;
+        let part = extensions::plugin_part(skill.clone(), server.clone())?;
+        match &part {
+            Some((PluginPart::Skill, name)) => {
+                extensions::require_toggleable_skill(&package, name, enabled)?
+            }
+            Some((PluginPart::Server, name)) => {
+                extensions::require_toggleable_server(&package, name, enabled)?
+            }
+            None => {}
         }
         let asked = ExtensionAsked {
             enabled: Some(enabled),
             skill: skill.clone(),
+            server: server.clone(),
             ..asked_of(&package)
         };
         let (state_for_run, id) = (state.clone(), package.id.clone());
@@ -675,14 +697,20 @@ pub(in crate::mcp) fn set_extension_enabled<'a>(
             SessionRequestAction::SetExtensionEnabled,
             asked,
             async move {
-                extensions::set_enabled(&state_for_run, id.clone(), skill.clone(), enabled).await?;
-                let what = match &skill {
-                    Some(skill) => format!("the skill `{skill}` of the plugin `{id}`"),
+                let what = match &part {
+                    Some((PluginPart::Skill, skill)) => {
+                        format!("the skill `{skill}` of the plugin `{id}`")
+                    }
+                    Some((PluginPart::Server, server)) => {
+                        format!("the MCP server `{server}` of the plugin `{id}`")
+                    }
                     None => format!("the package `{id}`"),
                 };
+                extensions::set_enabled(&state_for_run, id.clone(), part, enabled).await?;
                 Ok(json!({
                     "extension": id,
                     "skill": skill,
+                    "server": server,
                     "enabled": enabled,
                     "note": format!(
                         "Turned {what} {}. {NEW_SESSIONS_ONLY}",

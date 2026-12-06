@@ -124,8 +124,14 @@ regex-syntax = "0.8"
 libc = "0.2"
 portable-pty = "0.8"
 
-# D-Bus for Linux sleep inhibition and credential presence. Pure Rust; the version the lockfile
-# already resolves for other dependencies.
+# The login keychain for the items the daemon keeps there itself (`platform::secret_store`), as
+# generic passwords. The release line the TLS stack's platform verifier already resolves, as the
+# desktop application uses it.
+[target.'cfg(target_os = "macos")'.dependencies]
+security-framework = "3.7"
+
+# D-Bus for Linux sleep inhibition, credential presence and the items the daemon keeps in Secret
+# Service. Pure Rust; the version the lockfile already resolves for other dependencies.
 [target.'cfg(target_os = "linux")'.dependencies]
 zbus = "5"
 

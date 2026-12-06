@@ -147,6 +147,10 @@ pub(super) const DESCRIPTOR: ProviderDescriptor = ProviderDescriptor {
             anywhere: false,
         }),
         extensions: super::ExtensionSupport::NATIVE,
+        // `--mcp-config` takes the place of the account's server of the same name, and a plugin
+        // loaded whole has its server denied in `--settings` (2.1.337, measured).
+        overrides_account_mcp_servers: true,
+        connector_cwd: false,
     },
     quota_windows: QuotaWindowNaming {
         kinds: &[

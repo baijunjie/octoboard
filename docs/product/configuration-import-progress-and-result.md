@@ -17,10 +17,11 @@ Under it, one card per item group, in the review's order: a card for each consol
 projects the import places; a card headed **Default clone directory** when the import writes the file's; a card headed
 **Settings**, standing for every section checked at once, when the rest of the settings are applied; a card headed
 **Agent account settings** when the import applies them; and a card for each agent with accounts the import handles,
-with a row for each of those accounts (see "Progress while an import runs" in
+with a row for each of those accounts; and a card headed **Connectors** when the connectors are imported, with a row for
+each connector the import handles (see "Progress while an import runs" in
 `docs/product/configuration-export-and-import.md`). A project or an account left out has no row, and an agent with no
 account to handle — an agent left unchecked included — has no card; an account that already exists has its row,
-whatever was chosen for it. There are no tabs. Each console, project, account and settings card shows its state beside its name, a
+whatever was chosen for it, and so has a connector that is kept as it is, done at once. There are no tabs. Each console, project, account and settings card shows its state beside its name, a
 glyph followed by its word:
 
 - **Waiting** — not started yet;
@@ -37,10 +38,11 @@ The progress shows no account fallback marks or totals: those are the result's.
 
 The result has a tab for each region imported, in the review's order: **Consoles and projects** when the file had
 consoles and they were imported, **Settings** when the sections checked were applied or could not be, or when the
-file's default clone directory was written, and **Agent accounts** when the accounts were imported. A single one has
+file's default clone directory was written, **Agent accounts** when the accounts were imported, and **Connectors** when
+the connectors were. A single one has
 no tab bar, unlike the review's. A tab whose region holds a failure — on Consoles and projects, a console or project
 that failed or was not attempted; on Settings, settings that could not be applied; on Agent accounts, an account that
-failed or agent account settings that could not be applied — has the warning glyph, as in the review (see "The import review" in
+failed or agent account settings that could not be applied; on Connectors, a connector that failed — has the warning glyph, as in the review (see "The import review" in
 `docs/product/configuration-export-and-import-dialogs.md`), and the first such tab is the one open; otherwise the
 first tab is. Nothing stands above the tabs: each region's totals are its
 own, and whether nothing failed is judged by that region's own failures alone.
@@ -92,6 +94,16 @@ show the accounts' directories.
 Last, when any account was created, a note that the new accounts are not logged in yet and that each is to be logged in
 before a session uses it. The result has no **Log in** button: the accounts are logged in as any other (see
 `docs/product/logging-accounts-in.md`).
+
+### Connectors in the result
+
+A line of totals in the same form: the connectors created, those that already existed and how many failed, each only
+when there were any, and **Nothing failed** when none failed. Then a card with a row for each connector, in the file's
+order, with its outcome: **Created**, **Already existed** — kept as it was, nothing of the file's taken —, or **Failed**
+with its reason under it. Last, a note that some new connectors have secrets that are not set, to be set before a
+session uses them, when a connector created has any (as the review counted them), and a note that some new connectors
+need signing in before a session uses them, when a connector created signs in with OAuth; both are done in Settings, as
+for a connector added by hand (see "Connectors" in `docs/product/skills-and-plugins.md`).
 
 ### Settings in the result
 

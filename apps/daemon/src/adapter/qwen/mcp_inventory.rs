@@ -31,34 +31,58 @@ impl McpInventoryReader for QwenMcpInventory {
         _timeout: Duration,
         _cancel: &AtomicBool,
     ) -> Result<Listing, McpInventoryUnavailable> {
-        let _reading = admitted_reading(config_dir)
-            .map_err(|_| unavailable("The account directory is unavailable."))?;
-        let account = account_dir(AgentId::QWEN, config_dir, shell_env);
-        let layers = [
-            (system_defaults_path(shell_env), SYSTEM_FILE_LIMIT),
-            (account.join(QWEN_SETTINGS_FILE), LARGE_FILE_LIMIT),
-            (system_settings_path(shell_env), SYSTEM_FILE_LIMIT),
-        ];
-        let mut configured = BTreeMap::new();
-        for (file, limit) in layers {
-            match settings_file::read(&file, limit) {
-                SettingsFile::Missing => {}
-                SettingsFile::Unusable(_) => {
-                    return Err(unavailable("Qwen Code settings could not be read."))
-                }
-                SettingsFile::Settings(mut layer) => {
-                    if let Some(Value::Object(servers)) = layer.remove("mcpServers") {
-                        configured.extend(servers);
-                    }
-                }
-            }
-        }
-        let servers = configured
+        let servers = configured(shell_env, config_dir)
+            .map_err(|detail| unavailable(&detail))?
             .into_iter()
             .filter_map(|(name, server)| server_of(name, &server))
             .collect();
         Ok((vec![], servers))
     }
+
+    fn offers_configured_servers(&self) -> bool {
+        true
+    }
+
+    /// The server's entry as the account's settings layers give it, the later layer winning.
+    fn configured_server(
+        &self,
+        shell_env: &HashMap<String, String>,
+        config_dir: Option<&Path>,
+        name: &str,
+        _timeout: Duration,
+        _cancel: &AtomicBool,
+    ) -> Result<Option<Value>, String> {
+        Ok(configured(shell_env, config_dir)?.remove(name))
+    }
+}
+
+/// The servers of the account's settings layers, by name, a later layer replacing an earlier
+/// layer's server of the same name.
+fn configured(
+    shell_env: &HashMap<String, String>,
+    config_dir: Option<&Path>,
+) -> Result<BTreeMap<String, Value>, String> {
+    let _reading = admitted_reading(config_dir)
+        .map_err(|_| "The account directory is unavailable.".to_string())?;
+    let account = account_dir(AgentId::QWEN, config_dir, shell_env);
+    let layers = [
+        (system_defaults_path(shell_env), SYSTEM_FILE_LIMIT),
+        (account.join(QWEN_SETTINGS_FILE), LARGE_FILE_LIMIT),
+        (system_settings_path(shell_env), SYSTEM_FILE_LIMIT),
+    ];
+    let mut configured = BTreeMap::new();
+    for (file, limit) in layers {
+        match settings_file::read(&file, limit) {
+            SettingsFile::Missing => {}
+            SettingsFile::Unusable(_) => return Err("Qwen Code settings could not be read.".into()),
+            SettingsFile::Settings(mut layer) => {
+                if let Some(Value::Object(servers)) = layer.remove("mcpServers") {
+                    configured.extend(servers);
+                }
+            }
+        }
+    }
+    Ok(configured)
 }
 
 fn unavailable(detail: &str) -> McpInventoryUnavailable {
@@ -86,6 +110,7 @@ fn server_of(name: String, server: &Value) -> Option<LocalMcpServer> {
         runtime_message: None,
         tool_count: None,
         oauth_sign_in: false,
+        copyable: false,
     })
 }
 

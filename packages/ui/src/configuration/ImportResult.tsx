@@ -7,12 +7,12 @@ import type { PlainMessageKey } from "../i18n/catalog";
 import { InlineReference } from "../i18n/InlineReference";
 import { Message, useT } from "../i18n/react";
 import type { ReplyOf } from "../requests";
-import type { Agent, DirectoryChoiceKind, ImportedAccounts, ImportFailure } from "../protocol";
+import type { Agent, DirectoryChoiceKind, ImportedAccounts, ImportFailure, InspectedConnector } from "../protocol";
 import type { Overrides } from "../shortcuts/store";
 import { AgentCardSections, AgentSettingsCard, useAgentSettingLines } from "./AgentSettingsCard";
 import type { ClientSettingValue } from "./clientSettings";
 import { useFailureNode } from "../components/alerts/failureNode";
-import { accountsOutcomeOf, cardAgents, outcomeOf } from "./importPlan";
+import { accountsOutcomeOf, cardAgents, connectorsOutcomeOf, outcomeOf } from "./importPlan";
 import { FlatCard } from "../components/card/FlatCard";
 import { CompositeLine, EmptyLine, NamedValue, SettingLine, ToneLine } from "./importParts";
 import { shortcutValues, type SettingValue } from "./importValues";
@@ -128,7 +128,10 @@ function AgentResult({
  * applied, a card for every agent that has anything (that it was added to the agent list, the default account named and
  * disabled or enabled, the provider settings and tag applied, listing the values they were set to, and a row for each
  * of its accounts: created, already existing, left out, or failed; the reason written under the row), and, when
- * accounts were created, a note that they are not logged in. The totals lines give the counts and the cards the items,
+ * accounts were created, a note that they are not logged in. Connectors, when they were imported: a line of their
+ * totals, a card with a row for each connector (created, already existing and kept as it was, or failed; the reason
+ * written under the row), and a note that secrets are not set where a created connector has any (`plannedConnectors`),
+ * and one that a sign-in is to be done where one signs in with OAuth. The totals lines give the counts and the cards the items,
  * so neither repeats the other. `shortcuts` says what came of the document's keyboard shortcuts, when they were applied
  * here: how many, how many were skipped, and the overrides that were set. `clientSettings` are the settings only this
  * client holds that were applied here, and the language the daemon applied, worded for the cards, and `sorting` the
@@ -139,11 +142,15 @@ export function ImportResult({
   shortcuts,
   clientSettings = [],
   sorting,
+  plannedConnectors = [],
 }: {
   result: Imported;
   shortcuts?: { applied: number; skipped: number; overrides: Overrides };
   clientSettings?: ClientSettingValue[];
   sorting?: SettingValue[];
+  /** The connectors the review listed, which say whether a created one has secrets to set or a sign-in to do: the result
+   * itself carries only each connector's name, what came of it and its id. */
+  plannedConnectors?: readonly InspectedConnector[];
 }): React.ReactElement {
   const t = useT();
   const settingsDialog = <InlineReference dir="auto" wrap><Message id="settings.title" /></InlineReference>;
@@ -153,6 +160,9 @@ export function ImportResult({
   const accounts = result.accounts;
   const accountsOutcome = accounts ? accountsOutcomeOf(accounts) : undefined;
   const applied = result.settings_applied;
+  const connectors = result.connectors;
+  const connectorsOutcome = connectors ? connectorsOutcomeOf(connectors) : undefined;
+  const createdPlans = (connectors ?? []).filter((connector) => connector.status === "created").flatMap((connector) => plannedConnectors.filter((planned) => planned.name === connector.name));
   const [tab, setTab] = useState<Region>();
   // One item per thing that happened, so a count and what it counts stay together; a thing that did not happen has
   // none, and "nothing failed" is said once instead of by a zero. Each region's totals depend on that region's own
@@ -173,6 +183,15 @@ export function ImportResult({
       accountsOutcome.leftOut > 0 && t("configuration.import.result.accountsLeftOut", { count: accountsOutcome.leftOut }),
       accountsOutcome.failed > 0 && t("configuration.import.result.failedCount", { count: accountsOutcome.failed }),
       accountsOutcome.failed === 0 && !accounts?.agent_settings_error && t("configuration.import.result.noFailures"),
+    ].filter((item) => typeof item === "string")
+    : [];
+
+  const connectorsTotals = connectorsOutcome
+    ? [
+      connectorsOutcome.created > 0 && t("configuration.import.result.connectorsCreated", { count: connectorsOutcome.created }),
+      connectorsOutcome.existing > 0 && t("configuration.import.result.connectorsExisting", { count: connectorsOutcome.existing }),
+      connectorsOutcome.failed > 0 && t("configuration.import.result.failedCount", { count: connectorsOutcome.failed }),
+      connectorsOutcome.failed === 0 && t("configuration.import.result.noFailures"),
     ].filter((item) => typeof item === "string")
     : [];
 
@@ -232,6 +251,22 @@ export function ImportResult({
       {accountsOutcome && accountsOutcome.created > 0 && (
         <ToneLine>{t("configuration.import.result.accounts.loginNote")}</ToneLine>
       )}
+    </>
+  );
+  const connectorsContent = connectors && (
+    <>
+      <RegionTotals label={t("configuration.import.result.totals.connectors")} items={connectorsTotals} />
+      {connectors.length > 0 && (
+        <FlatCard>
+          <FlatCard.Rows>
+            {connectors.map((connector, index) => (
+              <ResultRow key={index} name={connector.name} status={<Outcome status={connector.status} />} failure={connector.status === "failed" ? connector.error : undefined} />
+            ))}
+          </FlatCard.Rows>
+        </FlatCard>
+      )}
+      {createdPlans.some((planned) => planned.secrets_to_set > 0) && <ToneLine>{t("configuration.import.result.connectors.secretsNote")}</ToneLine>}
+      {createdPlans.some((planned) => planned.signs_in) && <ToneLine>{t("configuration.import.result.connectors.signInNote")}</ToneLine>}
     </>
   );
   const settingsContent = (
@@ -308,6 +343,15 @@ export function ImportResult({
       label: t("settings.section.accounts"),
       attention: (accountsOutcome?.failed ?? 0) > 0 || !!accounts.agent_settings_error,
       content: accountsContent,
+    });
+  }
+
+  if (connectors) {
+    regions.push({
+      id: "connectors",
+      label: t("configuration.import.tab.connectors"),
+      attention: (connectorsOutcome?.failed ?? 0) > 0,
+      content: connectorsContent,
     });
   }
 

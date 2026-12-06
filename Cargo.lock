@@ -3843,6 +3843,7 @@ dependencies = [
  "rmcp",
  "rusqlite",
  "schemars 1.2.2",
+ "security-framework",
  "serde",
  "serde_json",
  "sha2 0.10.9",

@@ -4,7 +4,9 @@ Octoboard keeps a library of skills and plugins of its own and hands each to the
 their agent or account. A **skill** is a directory holding a `SKILL.md`; a **plugin** is a directory with a plugin
 manifest, which may hold skills (each a directory below its `skills/` with a `SKILL.md`), MCP servers, and, for the
 agents that load a plugin whole, hooks, agents and commands. Each skill or plugin in the library is a **package**: a
-standalone skill is a package of its own, and a plugin is one package with every skill it holds.
+standalone skill is a package of its own, and a plugin is one package with every skill it holds. A **connector** is a
+third kind of package: one standalone MCP server defined in Octoboard, a local command or a remote server, with no files
+and no versions (see "Connectors" below).
 
 Nothing of the library is written into a project or into an agent account's configuration directory: every package
 is given to a session per launch, the way the rest of Octoboard's additions are (see "What is injected on every
@@ -27,6 +29,7 @@ Each package has an **origin**:
 - **From a marketplace**: installed from a plugin marketplace the user added (see
   `docs/product/plugin-marketplaces-and-updates.md`). It keeps the name of its marketplace after that marketplace is
   removed.
+- **Created**: a connector, created in Octoboard, whichever way it was made (see "Connectors" below).
 
 A package has a name, an optional description, the skills its current version holds (for a plugin, each skill's name,
 directory and description, as its `SKILL.md` states them, the name else its directory's; for a standalone skill, its
@@ -37,7 +40,9 @@ operation writes into them, and they can only be read.
 Names are unique per origin, compared without regard to case: two imported packages cannot share a name, nor can two
 packages of one marketplace, while two marketplaces may each offer a plugin of one name. A name, and a version, is 1 to
 64 ASCII letters, digits, `.`, `_` and `-` (a version also `+`), starting with a letter or digit; a name is also not one
-Windows reserves for a device.
+Windows reserves for a device. A connector's name is the name sessions know its MCP server by: 1 to 64 ASCII letters,
+digits, `-` and `_`, never `octoboard` (Octoboard's own server), and unique among connectors, compared without regard to
+case.
 
 ## Importing a skill or plugin
 
@@ -62,7 +67,8 @@ An imported package keeps the version it was imported with: it has no updates.
 ## Deleting a skill or plugin
 
 Deleting a package removes it whole: its record, its rules and every stored version, at once, the versions running
-sessions were given included. Sessions launched afterwards are no longer given it. A built-in package cannot be deleted;
+sessions were given included; for a connector, its record, its rules, and its secrets and OAuth sign-in in the system's
+credential store. Sessions launched afterwards are no longer given it. A built-in package cannot be deleted;
 turning it off stops it reaching sessions instead (see "Turning skills and plugins on and off" below).
 
 ## Turning skills and plugins on and off
@@ -78,6 +84,14 @@ across the plugin's updates; a name no skill of the current version bears does n
 off, none of its skills reaches a session, whatever its own state; that state is kept for when the plugin is turned on
 again.
 
+**A plugin's MCP servers can be turned off one by one too.** A server turned off is left out of what a launch is
+given, whichever way the agent takes it: it is not added to the launch's MCP configuration, and an agent that loads the
+plugin whole is given a copy of the plugin that does not declare it (see "Plugin MCP servers" below). The rest of the
+plugin, its other servers and its skills, is given as before. Which servers are off is kept by server name, beside the
+plugin's turned-off skills and across its updates; a name no server of the current version declares does nothing, and
+applies again to a later version that declares it. While the plugin itself is off, none of its servers reaches a
+session, whatever its own state.
+
 Like every change to the library, this reaches only sessions launched afterwards (see "When a change reaches
 sessions" below).
 
@@ -92,10 +106,11 @@ A package reaches the sessions its **rules** match. Each rule matches sessions o
 A session is given a package when **any** of its rules matches it. A package with no rule reaches no session. A package
 has at most **32** rules.
 
-**The default rule.** A package that is imported or installed from a marketplace is given one rule matching console
-and project sessions of every console and every agent, so it reaches every session until its rules are changed. A
-console session's tool call that installs or imports may give rules of its own instead, in the same approval (see
-`docs/product/skill-and-plugin-tools.md`). An update keeps the package's rules. A built-in package has default rules of
+**The default rule.** A package that is imported or installed from a marketplace, and a connector that is created, is
+given one rule matching console and project sessions of every console and every agent, so it reaches every session
+until its rules are changed. A console session's tool call that installs, imports or creates may give rules of its own
+instead, in the same approval (see `docs/product/skill-and-plugin-tools.md`); a connector a configuration import
+creates has the document's rules (see "Importing connectors" in `docs/product/configuration-export-and-import.md`). An update keeps the package's rules. A built-in package has default rules of
 its own (see "The built-in orchestration plugin" below).
 
 **Rules are replaced whole, and never over a change not seen.** A package's rules carry a revision that moves on at
@@ -112,7 +127,8 @@ A rule naming a console that is gone (one held in an open rules dialog) is shown
 Every launch of a session — a new one, a resume, a restart for an account switch or a model change — resolves the
 packages its rules match afresh and gives the session the current version of each. A running session keeps what its
 launch was given: a change to the library (an import, an install, an update, a deletion, turning something on or off,
-new rules) reaches **new and restarted sessions only**. A session launched with an earlier version keeps that version's
+new rules, creating or changing a connector, setting or clearing its secret) reaches **new and restarted sessions
+only**; signing a connector in is the exception (see "Connectors that sign in with OAuth" below). A session launched with an earlier version keeps that version's
 files until it is archived (see "Versions" in `docs/product/plugin-marketplaces-and-updates.md`); a deletion is the
 exception, which removes them at once.
 
@@ -130,16 +146,22 @@ commands have no fallback.
 
 ### Support by agent
 
-| Agent | Skills | Plugin MCP servers | Whole plugins | How the launch gives them |
-|---|---|---|---|---|
-| Claude Code | Native | Native | Native | The library's skills as one plugin, `octoboard-skills`, and each plugin whole, each with `--plugin-dir`; a plugin's servers come with it |
-| GitHub Copilot CLI | Native | Native | Native | As Claude Code; each plugin is given with Claude Code's manifest, which Copilot reads |
-| Grok Build | Native | Native | Native | Skills in `[skills] paths` of the session's copy of `config.toml`; each plugin as a link in the per-session Grok home's `plugins/`, enabled by the name its manifest states (else its package's) in that copy, which is not written back (see "The per-session Grok home" in `docs/product/per-agent-launch-specifics.md`); of two plugins of one name, from two marketplaces, only the first is given |
-| Qwen Code | Native | Native | Not supported | Skills in `skills.directories` of the launch's system settings; plugin servers in the launch's MCP configuration |
-| Pi | Native | Native | Not supported | Each skill with `--skill`; plugin servers in the launch's MCP configuration |
-| OpenCode | Native | Native | Not supported | Octoboard's plugin adds the skills to `skills.paths` of the configuration OpenCode merged, beside the user's own; OpenCode 2 sessions get the skill index instead. Plugin servers in the launch's MCP configuration |
-| Antigravity CLI | Native | Native | Not supported | Skills in `config/skills` of the launch's own directory (below); plugin servers in the launch's MCP configuration, stdio servers only |
-| Codex | Fallback | Native | Not supported | The skill index; plugin servers as `-c mcp_servers.…` overrides, translated as Claude Code's servers are for Claude compatibility (see "Claude compatibility for Codex" in `docs/product/compatibility-between-agents.md`) |
+| Agent | Skills | Plugin MCP servers | Whole plugins | Overrides the account's server | How the launch gives them |
+|---|---|---|---|---|---|
+| Claude Code | Native | Native | Native | Yes | The library's skills as one plugin, `octoboard-skills`, and each plugin whole, each with `--plugin-dir`; a plugin's servers come with it. Connectors in `--mcp-config`; a plugin's server wins by `deniedMcpServers` in the launch's settings |
+| GitHub Copilot CLI | Native | Native | Native | Yes | As Claude Code; each plugin is given with Claude Code's manifest, which Copilot reads. Connectors in `--additional-mcp-config` |
+| Grok Build | Native | Native | Native | Yes | Skills in `[skills] paths` of the session's copy of `config.toml`; each plugin as a link in the per-session Grok home's `plugins/`, enabled by the name its manifest states (else its package's) in that copy, which is not written back (see "The per-session Grok home" in `docs/product/per-agent-launch-specifics.md`); of two plugins of one name, from two marketplaces, only the first is given. Connectors and the plugins' servers as `[mcp_servers.<name>]` tables of that copy |
+| Qwen Code | Native | Native | Not supported | Yes | Skills in `skills.directories` of the launch's system settings; plugin servers and connectors in the launch's MCP configuration (`--mcp-config`) |
+| Pi | Native | Native | Not supported | No | Each skill with `--skill`; plugin servers and connectors registered by Octoboard's extension |
+| OpenCode | Native | Native | Not supported | Yes | Octoboard's plugin adds the skills to `skills.paths` of the configuration OpenCode merged, beside the user's own; OpenCode 2 sessions get the skill index instead. Octoboard's plugin puts plugin servers and connectors into that configuration, each in place of the user's entry of its name; OpenCode 2 sessions get them in the launch's inline configuration |
+| Antigravity CLI | Native | Native | Not supported | Yes | Skills in `config/skills` of the launch's own directory (below); plugin servers and connectors in the launch's MCP configuration, stdio servers only |
+| Codex | Fallback | Native | Not supported | No | The skill index; plugin servers and connectors as `-c mcp_servers.…` overrides, translated as Claude Code's servers are for Claude compatibility (see "Claude compatibility for Codex" in `docs/product/compatibility-between-agents.md`) |
+
+**Overrides the account's server** says whether a launch can make a server the library gives win over a server of the
+same name in the agent's own configuration (see "MCP servers of one name" below). Codex merges a launch's server into the
+account's entry key by key, so the account's environment, working directory and tool list would stay in it; Pi always
+prefers the user's own. For these two the account's server is kept, and the library's of that name is not started.
+OpenCode's **Yes** is measured on OpenCode 1; how OpenCode 2 handles an entry of the same name has not been measured.
 
 Where an agent loads plugins whole, a plugin's skills and servers come with the plugin and are given nowhere else, so
 nothing is given twice. Such an agent is given a plugin that has skills turned off as a copy of it, made of links to the
@@ -169,16 +191,110 @@ A plugin's MCP servers are those its manifest's `mcpServers` gives (servers, or 
 of such paths), else those of its `.mcp.json`. They are added to the MCP configuration the launch injects, beside
 Octoboard's own server:
 
-- **Never under the name `octoboard`**, and never in place of a server the agent's own configuration defines under the
-  same name, which stays as it is. Of two plugins declaring one name, the first's is kept. A server whose name is not
-  letters, digits, `-` and `_` is left out.
+- **Never under the name `octoboard`**. Of two plugins declaring one name, the first's is kept. A server whose name is
+  not letters, digits, `-` and `_` is left out. Of servers of one name, a connector's wins over a plugin's, and a
+  plugin's over the agent's own (see "MCP servers of one name" below).
 - **The plugin's root** is put in for a `${…_PLUGIN_ROOT}` reference (`${CLAUDE_PLUGIN_ROOT}`, say), whatever the
   prefix.
-- **Variables are expanded against the launch's environment** where Octoboard writes the server into a configuration
-  of the session's own (Qwen Code, Pi, OpenCode, Antigravity CLI): `${NAME}` and `${NAME:-default}`, a default standing
-  in for a variable that is not set. A server naming a variable the environment lacks, with no default, is left out,
-  since it could not start. Codex's servers are settled as its Claude compatibility settles Claude Code's.
-- An agent that loads plugins whole starts a plugin's servers itself, with the plugin.
+- **Variables are expanded against the launch's environment**: `${NAME}` and `${NAME:-default}`, a default standing in
+  for a variable that is not set. A server naming a variable the environment lacks, with no default, is left out with a
+  warning in the daemon's log, since it could not start.
+- An agent that loads plugins whole starts a plugin's servers itself, with the plugin; where one of them has to give way
+  to a connector, or to win over the agent's own, the launch does that in the agent's own terms (the table above).
+- **A server turned off** (see "Turning skills and plugins on and off" above) is left out. For an agent that loads the
+  plugin whole, the launch gives a copy of the plugin in the session's scratch space in place of its own directory, as
+  it does for a skill turned off: every file that declares the server (a manifest's `mcpServers`, a file it names,
+  `.mcp.json`) is written there without it, and the rest is linked; the library's own files are never changed.
+- The names of the servers a plugin declares are read when a version is stored and listed with the package, so that
+  Settings can show them before any launch.
+
+### Connectors
+
+A connector is one MCP server defined in Octoboard, with a name, an optional description, and one of two kinds of
+server:
+
+- **a local command**: the command, its arguments, its environment variables and an optional working directory
+  (absolute, or starting with `~`);
+- **a remote server**: its `http` or `https` URL, its transport, **Streamable HTTP** or **SSE**, and its request
+  headers; over Streamable HTTP it may sign in with OAuth (see "Connectors that sign in with OAuth" below).
+
+It is created by hand in Settings, from an MCP JSON (see "The Import MCP JSON dialog" in
+`docs/product/skills-and-plugins-settings.md`), as a copy of an MCP server an agent account has (see "Copying a server
+into the library" in `docs/product/account-mcp-servers-and-connectors.md`), by a console session's tool (see
+`docs/product/skill-and-plugin-tools.md`), or by a configuration import (see "Importing connectors" in
+`docs/product/configuration-export-and-import.md`). A connector has no files, no versions and no updates. Its name,
+description and server can be changed; a change carries the revision it was based on, and one based on a connector
+since changed elsewhere is refused (`connector_changed`) with nothing changed.
+
+A connector's rules, switch and deletion are the library's, as for any package; a session its rules select is given its
+server in the MCP configuration the launch injects, whatever its agent.
+
+- **Each value of its environment or headers** is **plain**, given as written, `${…}` included; a **reference**, whose
+  `${NAME}` and `${NAME:-default}` are expanded against the launch's environment, as a plugin server's are; or a
+  **secret**. A connector with a value naming a variable the environment lacks, with no default, is left out of the
+  launch with a warning in the daemon's log; a plugin server of its name, if any, takes its place.
+- **A plain value reaches the server as written**, whichever way the agent itself treats `${` and `$` in its
+  configuration. Where the agent would read a `${` in the value as a variable of its own and cannot be told otherwise —
+  Claude Code and Codex in any value, Grok Build in the command, an argument or the URL — the connector is left out of
+  that agent's launches with a warning in the daemon's log.
+- **A secret** is kept in the system's credential store, never in `octoboard.db` (see "In the system's credential store,
+  the daemon's own items" in `docs/product/files-octoboard-owns.md`); the protocol, the console session's tools and a
+  configuration export say only whether it is set, never its value. A launch reads it when it gives the connector. A
+  connector with a secret that is not set, or that the store cannot give (a locked keychain, say), is left out of the
+  launch with a warning in the daemon's log, and a plugin server of its name, if any, takes its place. Replacing or
+  clearing a secret, removing its entry, or deleting the connector removes its item from the store.
+- **Values that may be secrets stay off the agent's command line**: where the agent's configuration is an argument
+  (Claude Code) or a file Octoboard writes for it (Grok Build), each environment and header value is carried in a
+  variable of the agent's process and the configuration refers to it.
+- **A working directory** is given to the agents whose server configuration names one (Codex, GitHub Copilot CLI,
+  Qwen Code, Pi). For the others (Claude Code, Grok Build, OpenCode, Antigravity CLI) a connector with a working
+  directory is left out with a warning, before servers of one name are settled, so a plugin server of its name, if
+  any, takes its place.
+- **Antigravity CLI is given no remote connector**, as it is given no remote plugin server.
+- **A remote connector that signs in with OAuth** is given as Octoboard's own bridge instead (below), a local server
+  every agent takes, Antigravity CLI included.
+
+### Connectors that sign in with OAuth
+
+A remote connector over streamable HTTP can be marked as signing in with OAuth. Octoboard then signs in to its server
+itself, once for the whole application, rather than each agent account signing in on its own; the sign-in holds for
+every session the connector is given to, whatever its agent and account, and whatever the agent's own OAuth support.
+
+- **Settings.** The connector's editor has the OAuth switch, and for a server that offers no dynamic client registration
+  a client id the server's operator issued and its optional client secret, kept in the system's credential store as the
+  connector's other secrets are; a client secret needs a client id. A server over SSE, or at an `http` address other
+  than a loopback one, cannot sign in with OAuth. The connector's row shows whether Octoboard is signed in, signed out or its sign-in expired, with
+  **Sign in** and **Sign out**.
+- **Signing in.** Octoboard finds the server's authorization server, as the MCP specification's authorization section
+  has it, registers a client where the connector names none, and opens the server's sign-in page in the browser. The
+  page sends the browser back to a loopback address of the daemon's computer, so the browser has to run on that
+  computer: a window on another computer cannot finish a sign-in to its remote daemon's connector. A sign-in not
+  finished within ten minutes ends; the user can cancel it before that, and starting another replaces it, the replaced
+  one ending as cancelled. Each sign-in is a run with a number of its own, by which its end is told apart from an
+  earlier run's; while one waits, the library's listing says so (`waiting_run`), so every window shows it.
+- **The token** is kept in the system's credential store, never in `octoboard.db`, and refreshed by Octoboard as it runs
+  out. Signing out, deleting the connector, or changing its server's URL or client id, or turning OAuth off, removes it;
+  changing its URL or client id, or turning OAuth off, also ends a sign-in that is waiting.
+- **What a session is given.** In place of the server, the session is given Octoboard's bridge under the connector's
+  name (`octoboardd connector`), which forwards the agent's MCP messages through the daemon to the server, adding the
+  token. The agent never holds the token or refreshes it; the bridge is authorized by the session's own key and MCP
+  token, as Octoboard's own MCP server is (see `docs/product/who-can-reach-the-daemon.md`), and forwards only to the
+  connectors that sign in with OAuth which the session's launch was given. The bridge reaches the connector by its id,
+  so renaming the connector does not break the sessions already running.
+- **While not signed in.** A connector never signed in, signed out, or whose token could not be refreshed or that the
+  server no longer takes (shown as expired, with the reason) is still given to sessions; each request its agent makes is
+  answered with an error telling the agent to ask the user to sign in again in Settings. As the bridge reads the
+  sign-in at every request, signing in reaches running sessions too, once the agent connects to the server again.
+
+### MCP servers of one name
+
+Of servers of one name, a session runs one: a **connector**'s, else a **plugin**'s, else the **agent's own** (from its
+account's configuration, a project's configuration, or a compatibility source). The launch makes the library's win only
+in what it gives the agent for that launch: the agent's configuration files are never written. Each agent's way is in
+"Overrides the account's server" in the table above; where an agent cannot override, the account's server is kept.
+Settings' Support by agent dialog shows each agent's support, connectors given wherever plugin MCP servers are, and
+this column as **Overrides account** (see "The Support by agent dialog" in
+`docs/product/skills-and-plugins-settings.md`).
 
 ## The built-in orchestration plugin
 

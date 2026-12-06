@@ -243,6 +243,8 @@ async fn dispatch(
             extensions::set_extension_enabled(state, &session, arguments).await
         }
         "set_extension_rules" => extensions::set_extension_rules(state, &session, arguments).await,
+        "create_connector" => extensions::create_connector(state, &session, arguments).await,
+        "update_connector" => extensions::update_connector(state, &session, arguments).await,
         // Unreachable while the catalogue and this dispatch agree; a tool added to one and not the
         // other should say so rather than look like a refusal.
         _ => bail!("`{tool}` is announced but not implemented"),

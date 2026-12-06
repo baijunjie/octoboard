@@ -117,14 +117,14 @@ it("asks for the paths only when the box is checked", async () => {
   const mounted = mount();
   await act(async () => pathsBox().click());
   await press("Export");
-  expect(mounted.sent()).toEqual([{ type: "export_configuration", console: "c-main", consoles: "one", projects: [], settings_sections: [], include_accounts: false, include_paths: true }]);
+  expect(mounted.sent()).toEqual([{ type: "export_configuration", console: "c-main", consoles: "one", projects: [], settings_sections: [], include_accounts: false, include_connectors: false, include_paths: true }]);
 });
 
 it.each([
-  { scope: undefined, sent: { type: "export_configuration", console: "c-main", consoles: "one", projects: [], settings_sections: [], include_accounts: false, include_paths: false } },
-  { scope: "All consoles and their projects", sent: { type: "export_configuration", consoles: "all", settings_sections: [], include_accounts: false, include_paths: false } },
+  { scope: undefined, sent: { type: "export_configuration", console: "c-main", consoles: "one", projects: [], settings_sections: [], include_accounts: false, include_connectors: false, include_paths: false } },
+  { scope: "All consoles and their projects", sent: { type: "export_configuration", consoles: "all", settings_sections: [], include_accounts: false, include_connectors: false, include_paths: false } },
   // With no console, something else must be chosen for there to be anything to export.
-  { scope: "Do not export consoles", sent: { type: "export_configuration", consoles: "none", settings_sections: ["general"], include_accounts: false } },
+  { scope: "Do not export consoles", sent: { type: "export_configuration", consoles: "none", settings_sections: ["general"], include_accounts: false, include_connectors: false } },
 ])("asks for the document of the scope chosen: $scope", async ({ scope, sent }) => {
   const mounted = mount();
   if (scope) {
@@ -152,9 +152,9 @@ const box = (label: string) =>
 const exportButton = () => Array.from(document.body.querySelectorAll("button")).find((b) => b.textContent === "Export")!;
 
 const SECTIONS = ["General", "Appearance", "Agent behavior", "Git", "Keyboard shortcuts", "Cleanup"];
-const OPTIONS = [...SECTIONS, "Include agent accounts"];
+const OPTIONS = [...SECTIONS, "Include agent accounts", "Include connectors"];
 
-it("offers a checkbox for each Settings section that carries something, named as Settings names it and in Settings order, then one for the Agent accounts, all unchecked", () => {
+it("offers a checkbox for each Settings section that carries something, named as Settings names it and in Settings order, then one for the Agent accounts and one for the connectors, all unchecked", () => {
   mount();
   expect(Array.from(document.body.querySelectorAll<HTMLInputElement>("input[type=checkbox]"), (input) => input.labels?.[0]?.textContent)).toEqual(["Include full project paths", ...OPTIONS]);
   for (const label of OPTIONS) expect(box(label).checked, label).toBe(false);
@@ -170,6 +170,18 @@ it("notes under each section what it includes", () => {
   );
   expect(note("Keyboard shortcuts")).toBe("Includes the keyboard shortcuts you have changed.");
   expect(note("Include agent accounts")).toContain("login credentials are not included");
+  expect(note("Include connectors")).toBe(
+    "Includes each connector's server definition, whether it is turned on and its assignment rules. Secret values and OAuth sign-ins are not included; set the secrets and sign in again after importing.",
+  );
+});
+
+it("sends the connectors on their own flag, and they alone are something to export", async () => {
+  const mounted = mount();
+  await act(async () => radio("Do not export consoles").click());
+  await act(async () => box("Include connectors").click());
+  expect(exportButton().disabled).toBe(false);
+  await press("Export");
+  expect(mounted.sent()).toEqual([{ type: "export_configuration", consoles: "none", settings_sections: [], include_accounts: false, include_connectors: true }]);
 });
 
 it("notes under General the settings every platform holds", () => {
@@ -192,7 +204,7 @@ it("sends the sections checked, in Settings order, and the accounts on their own
   await act(async () => box("Include agent accounts").click());
   await act(async () => box("General").click());
   await press("Export");
-  expect(mounted.sent()).toEqual([{ type: "export_configuration", console: "c-main", consoles: "one", projects: [], settings_sections: ["general", "cleanup"], include_accounts: true, include_paths: false }]);
+  expect(mounted.sent()).toEqual([{ type: "export_configuration", console: "c-main", consoles: "one", projects: [], settings_sections: ["general", "cleanup"], include_accounts: true, include_connectors: false, include_paths: false }]);
 });
 
 it("keeps Export unavailable while no console is exported and no section is checked, whichever one it is", async () => {
@@ -227,7 +239,7 @@ it("keeps the paths option about project paths alone, whatever the accounts choi
   await act(async () => box("Include agent accounts").click());
   expect(box("Include full project paths")).toBeUndefined();
   await press("Export");
-  expect(mounted.sent()).toEqual([{ type: "export_configuration", consoles: "none", settings_sections: [], include_accounts: true }]);
+  expect(mounted.sent()).toEqual([{ type: "export_configuration", consoles: "none", settings_sections: [], include_accounts: true, include_connectors: false }]);
 });
 
 it("saves the document as the daemon sent it, under a name for the console, and says where it went", async () => {
@@ -511,7 +523,7 @@ describe("choosing the projects of the console exported", () => {
     expect(radio("Console Main and its projects").checked).toBe(true);
     await press("Export");
     const [request] = mounted.sent();
-    expect(request).toEqual({ type: "export_configuration", console: "c-main", consoles: "one", settings_sections: [], include_accounts: false, include_paths: false });
+    expect(request).toEqual({ type: "export_configuration", console: "c-main", consoles: "one", settings_sections: [], include_accounts: false, include_connectors: false, include_paths: false });
     expect(request).not.toHaveProperty("projects");
   });
 

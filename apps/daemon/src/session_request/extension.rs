@@ -1,6 +1,7 @@
 //! The request a console session makes with an extension library tool that writes (adding or
 //! removing a marketplace, installing, importing, updating or deleting a package, turning its
-//! automatic updates or the package itself on or off, setting its rules) while the user has not
+//! automatic updates or the package itself on or off, setting its rules, creating or changing a
+//! connector) while the user has not
 //! chosen to have extension changes approved without asking: the same wait, hand and answer as a
 //! request for a session (see `super`), with the tool's own operation to approve, handed over as a
 //! [`TaskPerform`] and run once on an approval. The dialog is told what the call asks for ([`ExtensionAsked`]); it has
@@ -60,7 +61,8 @@ impl ExtensionChange {
             SessionRequestAction::InstallExtensionUpdate
             | SessionRequestAction::SetExtensionAutoUpdate
             | SessionRequestAction::DeleteExtension
-            | SessionRequestAction::SetExtensionRules => asked.extension.clone(),
+            | SessionRequestAction::SetExtensionRules
+            | SessionRequestAction::UpdateConnector => asked.extension.clone(),
             _ => None,
         }
     }
@@ -78,6 +80,8 @@ impl ExtensionChange {
             }
             SessionRequestAction::SetExtensionEnabled => "request to turn a package on or off",
             SessionRequestAction::DeleteExtension => "request to delete a package",
+            SessionRequestAction::CreateConnector => "request to create a connector",
+            SessionRequestAction::UpdateConnector => "request to change a connector",
             _ => "request to change a package's rules",
         }
     }

@@ -27,7 +27,7 @@ import type { Translate } from "../i18n/catalog";
 import { InlinePath } from "../i18n/InlinePath";
 import { InlineReference } from "../i18n/InlineReference";
 import { Message, useT } from "../i18n/react";
-import type { RemoteDeviceKeyRemoval, ShellSystemChange, ShellSystemChangeResult, ShellSystemChangesFailure, ShellSystemChangesListed } from "../platform";
+import type { RemoteDeviceKeyRemoval, ShellSystemChange, ShellSystemChangeRefusal, ShellSystemChangeResult, ShellSystemChangesFailure, ShellSystemChangesListed } from "../platform";
 import { commandLineError } from "../platform/commandLineError";
 import { ringForAutomaticFocus } from "../input/lastInput";
 import { usePlatform } from "../platform/react";
@@ -261,7 +261,7 @@ function failedTexts(failed: ShellSystemChangesFailure[], unanswered?: unknown):
 }
 
 function lineKey(change: ShellSystemChange): string {
-  return change.kind === "device_key" ? `device_key:${change.id}` : change.kind === "account_sharing" ? `account_sharing:${change.account}` : change.kind;
+  return change.kind === "device_key" ? `device_key:${change.id}` : change.kind === "account_sharing" ? `account_sharing:${change.account}` : change.kind === "connector_secrets" ? `connector_secrets:${change.extension}` : change.kind;
 }
 
 /** An item as it is listed: what it is; the one fact that tells it from the others of its kind (a value, never a
@@ -298,7 +298,7 @@ function linesOf(t: Translate, providers: readonly ProviderInfo[], changes: read
 /** An item as its line: a device key by the user and host it signs in as (with a qualifier where only its private half
  * is left on this computer, and its saved daemon's name where the address is one of `repeated`), the login entry by
  * nothing more (with a qualifier where it is turned off in the system's list and still there), the command-line tool by
- * its link's path, an account that shares by its agent and its name. */
+ * its link's path, an account that shares by its agent and its name, a connector's secrets by the connector's name with how many items they are. */
 function lineOf(t: Translate, providers: readonly ProviderInfo[], change: ShellSystemChange, repeated: ReadonlySet<string>): Line {
   const key = lineKey(change);
   switch (change.kind) {
@@ -331,6 +331,8 @@ function lineOf(t: Translate, providers: readonly ProviderInfo[], change: ShellS
         note: t("settings.uninstall.confirm.sessions"),
       };
     }
+    case "connector_secrets":
+      return { key, name: t("settings.uninstall.item.connectorSecrets.label"), named: change.name, qualifier: t("settings.uninstall.item.connectorSecrets.count", { count: change.items }) };
   }
 }
 
@@ -560,6 +562,8 @@ function Stays({ children, detail }: { children: React.ReactNode; detail?: strin
 
 /** Why an item was not removed and what stays of it; nothing of one that was removed. */
 function leftOf(t: Translate, { outcome }: ShellSystemChangeResult, macos: boolean, failureNode: ReturnType<typeof useFailureNode>): Left | undefined {
+  // The daemon's refusal as the reason, with its own remedy and details.
+  const failureLeft = (failure: ShellSystemChangeRefusal): Left => ({ reason: failureNode(failure, "summary"), remedy: failureNode(failure, "remedy") || undefined, details: failureNode(failure, "details") || undefined });
   switch (outcome.result) {
     case "cleared":
       return undefined;
@@ -584,7 +588,10 @@ function leftOf(t: Translate, { outcome }: ShellSystemChangeResult, macos: boole
       return { reason: t("settings.uninstall.result.reason.commandLine"), remedy: named ? commandLineFailureWords(error) : undefined, details: error.code === "foreign_link" ? undefined : systemWords(error.detail) };
     }
     case "account_sharing_left":
-      return { reason: failureNode(outcome.failure, "summary"), remedy: failureNode(outcome.failure, "remedy") || undefined, details: failureNode(outcome.failure, "details") || undefined };
+      return failureLeft(outcome.failure);
+    case "connector_secrets_left":
+      // The store refused a removal here, which `connector_secret_failed` words apart from keeping or reading a secret.
+      return failureLeft({ ...outcome.failure, params: { ...outcome.failure.params, removing: "true" } });
   }
 }
 

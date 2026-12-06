@@ -1139,9 +1139,44 @@ it.each([
   { asked: { action: "set_extension_auto_update", extension: "e-1", name: "docs-writer", autoUpdate: false }, title: "Disable automatic updates?", confirm: "Disable updates", texts: ["asks to disable automatic updates of the plugin docs-writer.", "only when you update the plugin yourself"] },
   { asked: { action: "set_extension_enabled", extension: "e-1", name: "docs-writer", packageKind: "plugin", enabled: false }, title: "Disable a skill or plugin?", confirm: "Disable", texts: ["asks to disable the plugin docs-writer, so it is given to no session. Its rules are kept.", "Plugin", "Changes reach new and restarted sessions."] },
   { asked: { action: "set_extension_enabled", extension: "e-1", name: "docs-writer", packageKind: "plugin", skill: "doc-check", enabled: false }, title: "Disable a skill or plugin?", confirm: "Disable", texts: ["asks to disable the skill doc-check of the plugin docs-writer, so it is given to no session. The plugin's rules are kept.", "Plugin"] },
+  { asked: { action: "set_extension_enabled", extension: "e-1", name: "docs-writer", packageKind: "plugin", server: "github", enabled: true }, title: "Enable plugin MCP server?", confirm: "Enable", texts: ["asks to enable the MCP server github of the plugin docs-writer, so it is given to the sessions the plugin's rules match.", "Plugin"] },
   { asked: { action: "set_extension_enabled", extension: "e-1", name: "code-review", packageKind: "skill", enabled: true }, title: "Enable a skill or plugin?", confirm: "Enable", texts: ["asks to enable the skill code-review, so it is given to the sessions its rules match.", "Skill"] },
   { asked: { action: "delete_extension", extension: "e-1", name: "code-review", packageKind: "skill" }, title: "Delete skill?", confirm: "Delete", texts: ["asks to delete the skill code-review, with every version it holds.", "Skill"] },
   { asked: { action: "delete_extension", extension: "e-2", name: "docs-writer", packageKind: "plugin" }, title: "Delete plugin?", confirm: "Delete", texts: ["asks to delete the plugin docs-writer, with every version it holds.", "Plugin"] },
+  { asked: { action: "delete_extension", extension: "e-3", name: "acme", packageKind: "connector" }, title: "Delete connector?", confirm: "Delete", texts: ["asks to delete the connector acme, with its rules and secrets.", "Connector"] },
+  { asked: { action: "set_extension_enabled", extension: "e-3", name: "acme", packageKind: "connector", enabled: false }, title: "Disable connector?", confirm: "Disable", texts: ["asks to disable the connector acme, so it is given to no session.", "Connector"] },
+  {
+    asked: {
+      action: "create_connector",
+      name: "acme",
+      description: "Acme's issue tracker",
+      server: {
+        type: "local",
+        command: "npx",
+        args: ["-y", "@acme/mcp", "two words"],
+        env: { ACME_TOKEN: { kind: "env", text: "${ACME_TOKEN}" }, ACME_KEY: { kind: "secret", set: false }, MODE: { kind: "plain", text: "ro" } },
+        cwd: "/srv/acme",
+      },
+      rules: [{ session_kinds: "console" }],
+    },
+    title: "Create a connector?",
+    confirm: "Create connector",
+    texts: ["asks to create the connector acme, an MCP server given to the sessions its rules match.", "Acme's issue tracker", "npx -y @acme/mcp \"two words\"", "/srv/acme", "ACME_TOKEN: ${ACME_TOKEN}, from the environment", "ACME_KEY: Secret, not set", "MODE: ro", "Console sessions", "Changes reach new and restarted sessions."],
+  },
+  {
+    asked: {
+      action: "update_connector",
+      extension: "e-3",
+      name: "acme",
+      packageKind: "connector",
+      newName: "acme-two",
+      descriptionCleared: true,
+      server: { type: "remote", url: "https://mcp.acme.dev/sse", transport: "sse", headers: { Authorization: { kind: "secret", set: true } } },
+    },
+    title: "Change a connector?",
+    confirm: "Change connector",
+    texts: ["asks to change the connector acme.", "acme-two", "Removed", "https://mcp.acme.dev/sse", "SSE", "Authorization: Secret, set", "Sign in with OAuth", "Off"],
+  },
 ])("a request to $asked.action says what it asks, and approves with no edits", async ({ asked, title, confirm, texts }) => {
   const dialog = mountExtension(extensionRequest(asked));
   expect(document.body.querySelector("[role=alertdialog] [slot=title]")?.textContent).toBe(title);

@@ -543,17 +543,20 @@ fn launch_memory(
 /// resolve for its console, its kind and its agent, read out of their directories off the runtime.
 /// Resolved at every launch, so a change of rules reaches new and restarted sessions; the versions
 /// resolved are recorded as the session's with them (`extensions::resolve_for_launch`) before the
-/// agent starts.
+/// agent starts. The connectors' secrets are read from the credential store with them.
 async fn launch_extensions(
-    state: &AppState,
+    state: &Arc<AppState>,
     session: &Session,
 ) -> Result<crate::extensions::launch::LaunchExtensions> {
     let resolved = super::extensions::resolve_for_launch(state, session)?;
     if resolved.is_empty() {
         return Ok(Default::default());
     }
+    let state = state.clone();
     Ok(tokio::task::spawn_blocking(move || {
-        crate::extensions::launch::LaunchExtensions::gather(&resolved)
+        let mut gathered = crate::extensions::launch::LaunchExtensions::gather(&resolved);
+        gathered.resolve_connector_secrets(&resolved, &state.store, &state.secrets);
+        gathered
     })
     .await?)
 }
@@ -659,6 +662,25 @@ pub(super) async fn start_process(
         }
     };
     let extensions = launch_extensions(state, session).await?;
+    // Issued per launch: the previous process is gone, and a token outliving it would let a
+    // stale child act on this session.
+    let mcp_token = state.issue_mcp_token(&session.id);
+    // Only the connectors the launch is given: what the agent's provider takes, as the launch's
+    // own servers are settled from (see `adapter::launch_servers`). A provider that keeps the
+    // account's own server of a name (`Capabilities::overrides_account_mcp_servers` false: Codex,
+    // Pi) skips the launch's of that name in its own adapter, from what it reads of the account,
+    // which generic code does not know, so such a connector is granted all the same: the launch
+    // holds the token but is never given a bridge to it, and the connector is one the session's
+    // rules assign it.
+    let capabilities = &session.agent.descriptor().capabilities;
+    let granted = extensions
+        .clone()
+        .for_provider(capabilities.extensions, capabilities.connector_cwd)
+        .0
+        .forwarded_connector_ids();
+    state.connector_auth.grant(&mcp_token, granted, |token| {
+        state.session_for_mcp_token(token).is_some()
+    });
     let request = term::LaunchRequest {
         session_id: session.id.clone(),
         agent: session.agent,
@@ -687,9 +709,7 @@ pub(super) async fn start_process(
         // path with the new build, which helpers would run against this one.
         self_exe: crate::self_update::helpers::helper_exe(state).await,
         install_exe: state.install_exe.clone(),
-        // Issued per launch: the previous process is gone, and a token outliving it would let a
-        // stale child act on this session.
-        mcp_token: state.issue_mcp_token(&session.id),
+        mcp_token,
         guard,
         process_tag: pending_launch.tag().clone(),
         notices: asked.notices.clone(),

@@ -210,6 +210,11 @@ pub enum RelayRoute {
     /// answers the path itself: the helper then ends, and the launch's messages go to its
     /// terminal.
     Channel,
+    /// MCP messages from Octoboard's bridge to a connector that signs in with OAuth
+    /// (`/connector/:token/:id`), relayed with the token and the package id joined by `/`. A daemon
+    /// that predates it reads it as [`Self::Unknown`] and answers `404`, as a holder that predates
+    /// it answers the path itself: the bridge then answers each request with an error.
+    Connector,
     #[serde(other)]
     Unknown,
 }

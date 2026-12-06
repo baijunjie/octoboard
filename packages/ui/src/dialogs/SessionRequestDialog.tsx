@@ -212,10 +212,13 @@ const ACTION_TEXT: Record<Exclude<SessionRequest["action"], "set_scheduled_task_
   install_extension_update: { title: "dialog.sessionRequest.updateExtension.title", confirm: "dialog.sessionRequest.updateExtension.confirm" },
   delete_extension: { title: "dialog.sessionRequest.deleteExtension.title", confirm: "dialog.sessionRequest.deleteExtension.confirm" },
   set_extension_rules: { title: "dialog.sessionRequest.extensionRules.title", confirm: "dialog.sessionRequest.extensionRules.confirm" },
+  create_connector: { title: "dialog.sessionRequest.createConnector.title", confirm: "dialog.sessionRequest.createConnector.confirm" },
+  update_connector: { title: "dialog.sessionRequest.updateConnector.title", confirm: "dialog.sessionRequest.updateConnector.confirm" },
 };
 
 /** The title and the confirm button of the dialog for `request`; a request to turn a task, a package or a package's automatic
- * updates on or off words itself by which, and one to delete a package by its kind, where the request says it. */
+ * updates on or off words itself by which (a connector or a plugin's server by its own title), and one to delete a package by its kind,
+ * where the request says it. */
 function actionText(request: SessionRequest): { title: PlainMessageKey; confirm: PlainMessageKey } {
   if (request.action === "set_extension_auto_update") {
     return request.autoUpdate
@@ -223,12 +226,20 @@ function actionText(request: SessionRequest): { title: PlainMessageKey; confirm:
       : { title: "dialog.sessionRequest.disableAutoUpdate.title", confirm: "dialog.sessionRequest.disableAutoUpdate.confirm" };
   }
   if (request.action === "set_extension_enabled") {
-    return request.enabled
-      ? { title: "dialog.sessionRequest.enableExtension.title", confirm: "dialog.sessionRequest.enableExtension.confirm" }
-      : { title: "dialog.sessionRequest.disableExtension.title", confirm: "dialog.sessionRequest.disableExtension.confirm" };
+    const subject = request.server !== undefined ? "pluginServer" : request.packageKind === "connector" ? "connector" : undefined;
+    if (request.enabled) {
+      return {
+        title: subject === "pluginServer" ? "dialog.sessionRequest.enableExtension.title.pluginServer" : subject === "connector" ? "dialog.sessionRequest.enableExtension.title.connector" : "dialog.sessionRequest.enableExtension.title",
+        confirm: "dialog.sessionRequest.enableExtension.confirm",
+      };
+    }
+    return {
+      title: subject === "pluginServer" ? "dialog.sessionRequest.disableExtension.title.pluginServer" : subject === "connector" ? "dialog.sessionRequest.disableExtension.title.connector" : "dialog.sessionRequest.disableExtension.title",
+      confirm: "dialog.sessionRequest.disableExtension.confirm",
+    };
   }
   if (request.action === "delete_extension" && request.packageKind) {
-    return { title: request.packageKind === "plugin" ? "dialog.sessionRequest.deleteExtension.title.plugin" : "dialog.sessionRequest.deleteExtension.title.skill", confirm: ACTION_TEXT.delete_extension.confirm };
+    return { title: `dialog.sessionRequest.deleteExtension.title.${request.packageKind}`, confirm: ACTION_TEXT.delete_extension.confirm };
   }
   if (request.action !== "set_scheduled_task_enabled") return ACTION_TEXT[request.action];
   return request.enabled

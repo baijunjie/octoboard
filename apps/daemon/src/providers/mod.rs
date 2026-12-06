@@ -560,6 +560,18 @@ pub struct Capabilities {
     /// How the provider takes the packages of the extension library a launch resolves for its
     /// session, per content kind.
     pub extensions: ExtensionSupport,
+    /// Whether a launch can make an MCP server it gives (a connector's or a plugin's) win over a
+    /// server of the same name in the account's own configuration, without writing that
+    /// configuration. Where it cannot, the account's server is kept and the launch's of that name
+    /// is not started. Every descriptor sets it, from what was measured of the provider's CLI
+    /// (`docs/agent-cli-reference.md`, "MCP servers of one name, and making the launch's own
+    /// win"). A client shows it in the support by agent table; one connected to a daemon that
+    /// predates it reads it as unknown.
+    pub overrides_account_mcp_servers: bool,
+    /// Starts a connector's local server in the working directory the connector names. Where it
+    /// does not, a launch leaves out a connector that names one (its adapter's way of giving the
+    /// library's servers); a client says so beside the field.
+    pub connector_cwd: bool,
 }
 
 /// How a provider takes each kind of content of the extension library's packages
@@ -1278,5 +1290,34 @@ mod tests {
         }
         // A test provider defines none, so it is never offered as a format.
         assert!(!listed.contains(&AgentId::TEST));
+    }
+
+    /// What was measured of each agent's CLI and then decided (`docs/agent-cli-reference.md`, "MCP
+    /// servers of one name, and making the launch's own win"): a launch cannot make the library's
+    /// MCP server win over the account's own of its name for Codex and Pi, and can for every other
+    /// agent; and a connector's local server is started in its working directory only by Codex,
+    /// GitHub Copilot CLI, Qwen Code and Pi, the others leaving such a connector out.
+    #[test]
+    fn the_mcp_server_capabilities_are_declared_as_decided() {
+        let cannot_override = [AgentId::CODEX, AgentId::PI];
+        let starts_in_cwd = [AgentId::CODEX, AgentId::COPILOT, AgentId::QWEN, AgentId::PI];
+        for agent in AgentId::ALL
+            .into_iter()
+            .filter(|agent| *agent != AgentId::TEST)
+        {
+            let capabilities = agent.descriptor().capabilities;
+            assert_eq!(
+                capabilities.overrides_account_mcp_servers,
+                !cannot_override.contains(&agent),
+                "{} overriding the account's server",
+                agent.descriptor().id
+            );
+            assert_eq!(
+                capabilities.connector_cwd,
+                starts_in_cwd.contains(&agent),
+                "{} starting a connector in its working directory",
+                agent.descriptor().id
+            );
+        }
     }
 }

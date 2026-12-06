@@ -717,9 +717,9 @@ function install(pi) {
   } catch {
     // Pi refuses an invalid registration by throwing; the session runs without the tools then.
   }
-  // The MCP servers of the plugins Octoboard gives the session, each registered on its own, so that
-  // one Pi refuses leaves the others. A server of the same name in the user's `mcp.json` takes its
-  // place, as it would of any registered one.
+  // The MCP servers Octoboard gives the session (its connectors and its plugins' servers), each
+  // registered on its own, so that one Pi refuses leaves the others. A server of the same name in
+  // the user's `mcp.json` takes its place, as it would of any registered one.
   for (const server of data.plugin_mcp ?? []) {
     try {
       pi.registerMcpServer(server.name, { ...server.config, exposure: "direct" });

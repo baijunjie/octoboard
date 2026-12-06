@@ -4,6 +4,7 @@ import { accountTrashFailedCause, invalidFileMaskCause, invalidSearchPatternCaus
 import { PROVIDER_CODES } from "../agents/providers";
 import type { ErrorRecovery } from "./errorRecovery";
 import type { PlatformHost } from "../i18n/platformTerms";
+import { RESERVED_CONNECTOR_NAME } from "../values/connectorName";
 
 /** Where a code comes from: the daemon declares it (`apps/daemon/src/protocol/codes.rs`), `daemon-client.ts` raises it
  * itself, or only the UI words it. */
@@ -213,10 +214,12 @@ const CORE_CODES = {
   extension_built_in: { origin: "daemon", recovery: "none", codeParams: ["name"] },
   extension_file_not_found: { origin: "daemon", recovery: "none", codeParams: ["path"] },
   extension_manifest_invalid: { origin: "daemon", recovery: "none", codeParams: ["manifest"] },
-  extension_name_taken: { origin: "daemon", recovery: "none", codeParams: ["name"] },
+  extension_name_taken: { origin: "daemon", recovery: "none", codeParams: ["name"], variants: { connector: { nameParams: ["name"] } }, variantOf: (params) => (params.kind === "connector" ? "connector" : undefined) },
   extension_not_recognised: { origin: "daemon", recovery: "none", codeParams: ["path", "pluginManifest", "skillManifest"], uiParams: { pluginManifest: "plugin.json", skillManifest: "SKILL.md" } },
   // The rules were changed since the dialog read them; the Rules dialog catches it and offers to reload.
   extension_rules_changed: { origin: "daemon", recovery: "none" },
+  // The connector was changed since the editor read it; the editor catches it and offers to reload.
+  connector_changed: { origin: "daemon", recovery: "none" },
   extension_package_unsafe: { origin: "daemon", recovery: "none", codeParams: ["entry"] },
   extension_too_large: { origin: "daemon", recovery: "none" },
   // A marketplace's refusals: the source or its catalogue is what has to change, which the sentence names.
@@ -225,6 +228,18 @@ const CORE_CODES = {
   extension_marketplace_name_taken: { origin: "daemon", recovery: "none", codeParams: ["name"] },
   extension_marketplace_not_recognised: { origin: "daemon", recovery: "none", codeParams: ["source"] },
   extension_not_updatable: { origin: "daemon", recovery: "none" },
+  // A connector's name or server breaks a rule; the name has a sentence of its own, the other fields share one.
+  connector_invalid: { origin: "daemon", recovery: "none", variants: { name: { codeParams: ["serverKey"] }, oauth: {} }, uiParams: { serverKey: RESERVED_CONNECTOR_NAME }, variantOf: (params) => params.field === "name" ? "name" : params.field === "oauth" ? "oauth" : undefined },
+  // The system's credential store did not keep, read or remove a connector's secret (`removing` is the clean-up's refusal to remove): locked, its prompt dismissed, or none on the host.
+  connector_secret_failed: { origin: "daemon", recovery: "none", variants: { removing: {} }, variantOf: (params) => (params.removing === "true" ? "removing" : undefined) },
+  // The MCP JSON `parse_mcp_json` was given is not JSON, holds no map of servers, or its file could not be read.
+  mcp_json_invalid: { origin: "daemon", recovery: "none", codeParams: ["mcpServers"], uiParams: { mcpServers: "mcpServers" } },
+  // An account's configuration did not give the definition of a server to copy into the library.
+  account_mcp_server_unreadable: { origin: "daemon", recovery: "none", codeParams: ["server"] },
+  // A sign-in to a connector's server could not begin: no authorization server found, or it gave no client.
+  connector_sign_in_failed: { origin: "daemon", recovery: "none" },
+  // Cancelling a connector's sign-in that has already ended.
+  connector_sign_in_not_running: { origin: "daemon", recovery: "none" },
   field_required: { origin: "daemon", unexpected: "the window always sends the fields a request needs", codeParams: ["field"] },
   field_too_long: { origin: "daemon", unexpected: "the forms that send a project's name and description hold them to the daemon's limits", codeParams: ["field"], variantOf: (params) => params.field === "name" || params.field === "description" ? params.field : undefined },
   file_not_found: { origin: "daemon", recovery: "path", hostPathGone: true, codeParams: ["path"] },
@@ -258,6 +273,7 @@ const CORE_CODES = {
   icon_not_an_image: { origin: "daemon", recovery: "avatarImage", variants: { import: { nameParams: ["console_name"] } }, variantOf: (params) => params.console_name ? "import" : undefined },
   icon_too_large: { origin: "daemon", recovery: "avatarSize", variants: { import: { nameParams: ["console_name"] } }, variantOf: (params) => params.console_name ? "import" : undefined },
   import_accounts_missing: { origin: "daemon", recovery: "configuration" },
+  import_connectors_missing: { origin: "daemon", recovery: "configuration" },
   import_agent_missing: { origin: "daemon", recovery: "configuration" },
   import_choice_unavailable: { origin: "daemon", recovery: "configuration" },
   import_resolution_invalid: { origin: "daemon", recovery: "configuration" },

@@ -256,7 +256,9 @@ fn the_tools_offered_follow_from_kind_and_binding() {
             "set_extension_auto_update",
             "set_extension_enabled",
             "delete_extension",
-            "set_extension_rules"
+            "set_extension_rules",
+            "create_connector",
+            "update_connector"
         ]
     );
     // The reads every role has, with one definition each, so that their descriptions cannot

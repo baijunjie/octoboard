@@ -17,7 +17,7 @@ import { providerLabel } from "../../agents/providers";
 import { useT } from "../../i18n/react";
 import type { ExtensionMarketplace } from "../../protocol";
 import { useProviders } from "../../store";
-import { textMatches } from "./InstalledExtensions";
+import { textMatches } from "./packageRow";
 import { ListGroup } from "./ListGroup";
 import { PressableListRow } from "./PressableListRow";
 import type { ExtensionLibrary } from "./useExtensionLibrary";

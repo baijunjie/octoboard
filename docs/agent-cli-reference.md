@@ -6170,6 +6170,132 @@ enabled=true}]'` added no skill: the key switches skills Codex already found. Th
 variable for extra skill roots was found in the 0.167.1 executable. A plugin is enabled only once installed into the
 Codex home (`plugins/cache/`), and the plan keeps per-session Codex homes out. Codex stays on the skill index.
 
+### MCP servers of one name, and making the launch's own win
+
+What each agent does when a server a launch gives (Octoboard's injection of plugin servers and connectors)
+has the name of a server in the account's own configuration, and how one launch can make its own win without writing
+the user's files. Measured on 2026-12-05 with a stub stdio server that records its start and its label in a marker
+file and offers a tool named after the label, so the server that started and the one whose tools the model was given
+can be told apart. Each case put a server named `dup` in some of the agent's own places and in what the launch gives,
+in scratch homes, with a fake key against an unreachable API where the agent allows it, so no account was reached.
+
+| Agent (version) | Account's server against the launch's | A plugin loaded whole | Launch mechanism to make its own win |
+|---|---|---|---|
+| Claude Code (2.1.337) | `--mcp-config` replaces it, whole | Registered as `plugin:<plugin>:<server>`, beside the bare name | `--mcp-config`; `deniedMcpServers` in `--settings` takes a server out by name |
+| GitHub Copilot CLI (1.0.119) | `--additional-mcp-config` replaces it, whole (listing only) | Keeps its name, and beats the account's | `--additional-mcp-config`; nothing more needed |
+| Grok Build (1.0.100) | One per name; `config.toml` beats all | Keeps its name, and loses to every other source | `[mcp_servers.<name>]` in the session's `config.toml` copy |
+| Qwen Code (0.28.3) | `--mcp-config` replaces it, whole | Not loaded whole | `--mcp-config` |
+| OpenCode (1.19.6) | The inline configuration is merged into it key by key | Not loaded whole | Octoboard's plugin's `config` hook assigning the whole entry |
+| Pi (1.5.2) | The account's wins over a registered one | Not loaded whole | None; the extension hosts the server itself |
+| Antigravity CLI (1.5.22) | Octoboard writes the launch's `mcp_config.json` itself | Native plugins register `<plugin>_<server>` | Octoboard's choice in that file |
+| Codex (0.167.1) | `-c` overrides are merged into it key by key | Not loaded whole | None that is clean; see below |
+
+**Claude Code** (`claude -p --output-format stream-json --verbose` under a scratch `HOME`, `ANTHROPIC_API_KEY` fake and
+`ANTHROPIC_BASE_URL` unreachable; the `system`/`init` event's `mcp_servers` with their `source`, and the marker files).
+A `--mcp-config` server (`source: dynamic`) took the place of a server of the same name in the user scope
+(`mcpServers` of `.claude.json`), the local scope (`projects.<cwd>.mcpServers`) and the project's `.mcp.json`: only the
+launch's started and the model was given its tools; the account's never started, and its other servers ran as usual.
+Without a launch server, the local scope's beat the user scope's and the project's. A plugin given with `--plugin-dir`
+registers its server as `plugin:<plugin>:<server>` (tools `mcp__plugin_<plugin>_<server>__<tool>`), so it never
+collides with an account or `--mcp-config` server named `<server>`: both started. `deniedMcpServers` in the
+`--settings` JSON holds for the launch: `[{"serverName":"plugin:plug:dup"}]` kept the plugin's server from starting and
+left the account's `dup`; `[{"serverName":"dup"}]` kept both the account's and the `--mcp-config` `dup` from starting
+and left `plugin:plug:dup`. So a server the launch gives in `--mcp-config` wins over the account's at no cost; one that
+a plugin loaded whole also declares is taken out of the plugin by denying `plugin:<plugin>:<server>`; and since denying
+a bare name also takes out a `--mcp-config` server of that name, the account's server can be denied only where the
+launch gives none of that name.
+
+**GitHub Copilot CLI** (`copilot <flags> mcp list --json` with a scratch `COPILOT_HOME` and `HOME`, the folder trusted
+through `trustedFolders` in the scratch `config.json`; the 1.0.119 launcher ran its 1.0.114 package). Copilot keeps one
+server a name. Of the account's `mcp-config.json`, the workspace's `.mcp.json`, a `--plugin-dir` plugin's `.mcp.json` and
+`--additional-mcp-config`, the order is `--additional-mcp-config`, then the plugin, then the workspace, then the
+account; the winner is taken whole (the account's `env`, `tools` and `cwd` were not carried into it). A plugin's server
+keeps its own name (`source: plugin`, `sourcePlugin`), so it already beats the account's. `--disable-mcp-server <name>`
+disables the resulting entry of that name, the launch's included, so it chooses nothing. Whether a run starts what the
+listing shows was not measured: a run needs the user's sign-in, and none was made.
+
+**Grok Build** (`grok inspect --json` and `grok -p --model <fake>` in a scratch `HOME` and `GROK_HOME`, with
+`GROK_CODE_XAI_API_KEY` fake and the model at `127.0.0.1`; the log's `auth method selection` named the API key with no
+cached token). Grok keeps one server a name. At run time (the session record's `mcp_config_resolved` and the marker
+files) `[mcp_servers]` of `config.toml` beat `$HOME/.claude.json` (its Claude compatibility), which beat a plugin's
+server; a plugin's server also lost to the project's `.mcp.json`, which in the untrusted scratch folder did not start
+either, so neither ran. A plugin's server keeps its plain name. `grok inspect --json` reports otherwise (the plugin's
+server in place of `.claude.json`'s and `.mcp.json`'s), so it is no guide to which runs. The session's `config.toml` is
+Octoboard's copy, so an `[mcp_servers.<name>]` written there, in place of the user's entry of that name and kept out
+of what the copy writes back, wins over every other source; a plugin loaded whole that declares the same name then
+has its registration dropped, so it does not run twice.
+
+**Qwen Code** (`qwen -p --output-format stream-json` under a scratch `HOME`, a fake OpenAI key and an unreachable base
+URL; the `init` event and the marker files). A `--mcp-config` server took the place of a server of the same name in the
+user settings, the workspace's `.qwen/settings.json` and the system settings that `QWEN_CODE_SYSTEM_SETTINGS_PATH`
+names, whole: the user entry's `includeTools` and `env` were not carried into it. Without one, the system settings'
+beat the user's. A workspace server alone was listed `disconnected` and not started in the scratch folder.
+
+**OpenCode** (`opencode debug config` and `opencode mcp list`, which starts the servers, with scratch XDG directories).
+`OPENCODE_CONFIG_CONTENT` beats the global and the project `opencode.json`, but an `mcp` entry is merged key by key:
+the user entry's `environment` stayed in the launch's entry, and a user's remote entry left its `url` and `headers`
+beside the launch's `type: local` and `command` (it started as local). A plugin given in the same inline configuration
+whose `config` hook assigned the whole `config.mcp.<name>` replaced the entry: only that server started, with none of
+the user's keys. Octoboard's plugin already has such a hook for `skills.paths`.
+
+**Pi** (read from the bundled `docs/mcp.md` and `docs/extensions.md` of 1.5.2, and the measurement of 2026-11-23 in
+"Pi" above, on the same version). A server in the user's `mcp.json` or a trusted project's
+`.pi/mcp.json` takes precedence over one an extension registers with `pi.registerMcpServer`, names that differ only in
+`-` and `_` counting as one; no flag or variable changes that, and `--no-mcp` turns every server off. The way for a
+launch's own to win is what Octoboard does for its own server: the extension starts the server itself and registers
+each tool with `pi.registerTool` as `mcp__<name>__<tool>`. The user's server of that name still runs then, and keeps
+every tool whose name the launch's server does not also have.
+
+**Antigravity CLI** (`agy --gemini_dir=<scratch>` on a pseudoterminal for about ten seconds, nothing sent, the
+directory's `cache/onboarding.json` marking onboarding done; the run was not signed in). The launch's
+`config/mcp_config.json` is a file Octoboard writes from the user's, so which of two servers of one name it holds is
+Octoboard's choice. A native plugin's server, in `config/plugins/<plugin>/mcp_config.json`, started beside a launch
+server of the same name: its tools' schemas went under `antigravity-cli/mcp/<plugin>_<server>/`, the launch's under
+`mcp/<server>/`. The library's plugins are not loaded whole here, so that concerns only the user's own native plugins.
+The project's `.agents/mcp_config.json` was not measured: in the scratch launch it did not start, alone or beside a
+launch server, while the launch's own did.
+
+**Codex** (`codex mcp list --json` and `mcp get`, and `codex exec` against a model provider at an unreachable URL,
+with a scratch `CODEX_HOME`). `-c mcp_servers.<name>.<key>=…` is merged into the account's entry of that name key by
+key, as are the project's `.codex/config.toml` entries; `-c 'mcp_servers.<name>={…}'` with a whole table is merged the
+same way, and an empty table (`env={}`) removes nothing. So the launch's `command` and `args` ran, but with the
+account's `env`, `cwd`, `startup_timeout_sec` and `enabled_tools`, the last of which hides every tool of the launch's
+server that it does not name. Where the account's entry is a remote one (`url`), a stdio override makes the whole
+configuration fail to load (`url is not supported for stdio in mcp_servers.dup`), and Codex does not start. A launch's
+server wins cleanly only where the account's entry has the same transport and every key it sets is one the launch
+sets too; otherwise only `--ignore-user-config` (which drops the whole `config.toml`) or another `CODEX_HOME` keeps the
+account's entry out, and neither is a per-server override.
+
+**What a launch's own values go through on the agent's side** (read from the bundled documentation of the installed
+versions on 2026-12-06, and one measurement on OpenCode; Octoboard settles every value of a server before it is
+written, so a value an agent reads again is changed by that).
+- Pi (1.5.2, `docs/mcp.md` and the installed source, not run): `env` and `headers` values go through
+  `core/resolve-config-value.js` when the transport is made (`createDefaultTransport`), for a server registered with
+  `pi.registerMcpServer` as for one in `mcp.json`: a value starting with `!` runs the rest as a shell command, and
+  `$NAME` and `${NAME}` are replaced from the environment (an unset one fails the server). `$$` stands for `$` and `$!`
+  for `!`, which is how Octoboard's Pi provider writes a settled value so it arrives as it is. `args`, `cwd` and `url`
+  are not resolved (only `~` is expanded in `command`, `args` and `cwd`). The legacy SSE transport is not supported:
+  `sse` is rejected.
+- Qwen Code (0.28.3, bundled `features/mcp.md`, and measured with a throwaway home, a probe server and
+  `PROBEVAR=expanded` in the environment): a server in the home's `settings.json` has `${PROBEVAR}` and `$PROBEVAR` replaced
+  in `env` values and in `args` (`!command` and `$$` stay as written). A server given with `--mcp-config`, which is how
+  Octoboard gives the launch's servers, gets none of that: `env` values and `headers` values (sent as the `X-Probe`
+  request header of a `httpUrl` server) arrive as written, so the Qwen adapter writes settled values as they are. An SSE
+  server is `url`, a streamable HTTP one `httpUrl`, which is how Octoboard writes them.
+- OpenCode (1.19.6): `{env:NAME}` in `OPENCODE_CONFIG_CONTENT` is replaced in a command argument, an `environment` value
+  and a `url` (`opencode debug config` shows the value), while `${NAME}` and `$NAME` stay as written. Whether the same
+  holds for an entry the plugin's `config` hook assigns, which Octoboard uses for the launch's servers, was not
+  measured; a hook gets the merged object, so it is not expected to.
+- GitHub Copilot CLI (1.0.119) and Antigravity CLI (1.5.22): no installed documentation says; not measured. Grok Build
+  (1.0.100) expands `${VAR}` in `config.toml`'s `[mcp_servers]` (see its section above), which Octoboard writes literally
+  only for a value holding none.
+- An SSE-only server given as a bare `url`: Pi rejects it (above); whether Grok Build and OpenCode connect to one was
+  not measured (it needs a stub SSE server), so a launch gives them the entry it gives any remote server.
+- OpenCode 2: the merge of a same-name entry was not measured, for no 2.x build is installed here (only 1.19.6). A
+  launch gives OpenCode 2 the library's servers in the inline configuration's `mcp.servers` (its plugin's whole-entry
+  assignment is only for 1.x), which is merged into an entry of the same name like any other inline value on 1.x, so
+  until it is measured the descriptor's `overrides_account_mcp_servers: true` rests on 1.19.6 alone.
+
 ## Linux release verification
 
 Focused Linux Rust tests for the five providers (credential-store, account, settings layering and OpenCode paths)

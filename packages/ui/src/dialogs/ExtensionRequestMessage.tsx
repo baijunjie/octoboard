@@ -3,7 +3,8 @@ import React from "react";
 import { providerLabel } from "../agents/providers";
 import { Message, useT } from "../i18n/react";
 import type { Translate } from "../i18n/catalog";
-import type { Console, ExtensionRule, ProviderInfo } from "../protocol";
+import type { ConnectorServer, ConnectorValue, Console, ExtensionRule, ProviderInfo } from "../protocol";
+import { commandLine, isKnownServer } from "../settings/extensions/connectorWords";
 import { kindWords, ruleWords } from "../settings/extensions/extensionWords";
 import { usePackageRules } from "../settings/extensions/usePackageRules";
 import { useDaemonStore, useProviders, type ExtensionRequest } from "../store";
@@ -31,13 +32,64 @@ function Source({ children }: { children: string }): React.ReactElement {
   return <span dir="ltr" className="font-mono">{children}</span>;
 }
 
+/** One value of a connector's server: plain text as written, an environment reference said to be one, a secret only as
+ * set or not set (a request never carries a secret's value). */
+function ServerValue({ value, t }: { value: ConnectorValue; t: Translate }): React.ReactElement {
+  if (value.kind === "secret") return <>{t(value.set ? "dialog.sessionRequest.extension.value.secretSet" : "dialog.sessionRequest.extension.value.secretNotSet")}</>;
+  if (value.kind === "env") return <Message id="dialog.sessionRequest.extension.value.env" params={{ value: <Source>{value.text}</Source> }} />;
+  return <Source>{value.text}</Source>;
+}
+
+/** A connector server's environment variables or headers, one a line as name and value. */
+function ServerEntries({ entries, t }: { entries: Record<string, ConnectorValue>; t: Translate }): React.ReactElement {
+  return (
+    <ul className="flex flex-col gap-0.5">
+      {Object.entries(entries).map(([name, value]) => (
+        <li key={name}><Message id="dialog.sessionRequest.extension.entry" params={{ name: <Source>{name}</Source>, value: <ServerValue value={value} t={t} /> }} /></li>
+      ))}
+    </ul>
+  );
+}
+
+/** The rows that show a connector's server: a local one's command line, working directory and environment variables, or
+ * a remote one's URL, transport, headers and sign-in with OAuth (with `replaces`, the server of a change, which replaces
+ * the connector's whole server, also saying that the sign-in is off where the new server has none). */
+function serverRows(server: ConnectorServer, t: Translate, replaces = false): { label: string; value: React.ReactNode }[] {
+  const rows: { label: string; value: React.ReactNode }[] = [];
+  // A newer daemon's kind of server is not described.
+  if (!isKnownServer(server)) return rows;
+  const entries = server.type === "local" ? server.env : server.headers;
+  if (server.type === "local") {
+    rows.push({ label: t("dialog.sessionRequest.extension.command"), value: <Source>{commandLine(server.command, server.args ?? [])}</Source> });
+    if (server.cwd) rows.push({ label: t("dialog.sessionRequest.extension.workingDirectory"), value: <Source>{server.cwd}</Source> });
+  } else {
+    rows.push({ label: t("dialog.sessionRequest.extension.url"), value: <Source>{server.url}</Source> });
+    rows.push({ label: t("dialog.sessionRequest.extension.transport"), value: t(server.transport === "sse" ? "dialog.sessionRequest.extension.transport.sse" : "dialog.sessionRequest.extension.transport.streamableHttp") });
+  }
+  if (entries && Object.keys(entries).length > 0) {
+    rows.push({ label: t(server.type === "local" ? "dialog.sessionRequest.extension.environment" : "dialog.sessionRequest.extension.headers"), value: <ServerEntries entries={entries} t={t} /> });
+  }
+  if (server.type === "remote" && server.oauth) {
+    const { client_id: clientId, client_secret: clientSecret } = server.oauth;
+    rows.push({ label: t("settings.extensions.connector.oauth.title"), value: t("dialog.sessionRequest.extension.oauth.on") });
+    rows.push({ label: t("settings.extensions.connector.oauth.clientId"), value: clientId ? <Source>{clientId}</Source> : t("settings.extensions.connector.oauth.clientIdPlaceholder") });
+    if (clientSecret) rows.push({ label: t("settings.extensions.connector.oauth.clientSecret"), value: <ServerValue value={clientSecret} t={t} /> });
+  } else if (server.type === "remote" && replaces) {
+    // A change replaces the whole server, so a server with no sign-in turns one off.
+    rows.push({ label: t("settings.extensions.connector.oauth.title"), value: t("dialog.sessionRequest.extension.oauth.off") });
+  }
+  return rows;
+}
+
 /** What a request to change the extension library says: a sentence naming the requesting session (as the `start`
  * dialog names it) and what it asks — to add a marketplace, remove one, install one of its plugins, import a package,
- * or update, turn automatic updates or the package itself (or one skill of a plugin) on or off, delete or give new rules to a package — then, where there is more,
+ * or update, turn automatic updates or the package itself (or one skill of a plugin) on or off, delete or give new rules to a package, or create or change a
+ * connector — then, where there is more,
  * a line on what follows (a removed marketplace's packages stay without updates; turning automatic updates on or off),
  * and a key and value list: a marketplace's source and format, an import's folder or archive, a package's kind and
  * marketplace, the rules an install or an import gives the package (those the call gave, else the daemon's default, which it always tells), and for new rules
- * the package's current rules beside them, read from the library as they stand now. A change that reaches sessions ends
+ * the package's current rules beside them, read from the library as they stand now; for a connector, its name, description
+ * and server as the call gives them (a secret only as set or not set). A change that reaches sessions ends
  * by saying it reaches only new and restarted ones. A package or marketplace the daemon names is shown by its name, else
  * its id; a source or path as the call gave it. Every value is plain text: references stand only in the sentence. */
 export function ExtensionRequestMessage({ request }: { request: ExtensionRequest }): React.ReactElement {
@@ -75,6 +127,21 @@ export function ExtensionRequestMessage({ request }: { request: ExtensionRequest
       rows.push({ label: t("dialog.sessionRequest.extension.rules"), value: rules(request.rules) });
       reaches = true;
       break;
+    case "create_connector":
+      question = <Message id="dialog.sessionRequest.question.createConnector" params={{ requester, name: recordReference(request.name, request.name) }} />;
+      if (request.description) rows.push({ label: t("dialog.sessionRequest.extension.description"), value: <span dir="auto">{request.description}</span> });
+      rows.push(...serverRows(request.server, t));
+      rows.push({ label: t("dialog.sessionRequest.extension.rules"), value: rules(request.rules) });
+      reaches = true;
+      break;
+    case "update_connector":
+      question = <Message id="dialog.sessionRequest.question.updateConnector" params={{ requester, name: recordReference(request.name, request.extension) }} />;
+      if (request.newName) rows.push({ label: t("dialog.sessionRequest.extension.newName"), value: <span dir="auto">{request.newName}</span> });
+      if (request.description) rows.push({ label: t("dialog.sessionRequest.extension.description"), value: <span dir="auto">{request.description}</span> });
+      else if (request.descriptionCleared) rows.push({ label: t("dialog.sessionRequest.extension.description"), value: t("dialog.sessionRequest.extension.descriptionCleared") });
+      if (request.server) rows.push(...serverRows(request.server, t, true));
+      reaches = true;
+      break;
     default: {
       const name = recordReference(request.name, request.extension);
       if (request.action === "install_extension_update") {
@@ -90,7 +157,9 @@ export function ExtensionRequestMessage({ request }: { request: ExtensionRequest
         const state = request.enabled ? "enableExtension" : "disableExtension";
         question = request.skill !== undefined
           ? <Message id={`dialog.sessionRequest.question.${state}.pluginSkill`} params={{ requester, name: recordReference(request.skill, request.skill), plugin: name }} />
-          : <Message id={request.packageKind ? `dialog.sessionRequest.question.${state}.${request.packageKind}` : `dialog.sessionRequest.question.${state}`} params={{ requester, name }} />;
+          : request.server !== undefined
+            ? <Message id={`dialog.sessionRequest.question.${state}.pluginServer`} params={{ requester, name: recordReference(request.server, request.server), plugin: name }} />
+            : <Message id={request.packageKind ? `dialog.sessionRequest.question.${state}.${request.packageKind}` : `dialog.sessionRequest.question.${state}`} params={{ requester, name }} />;
         reaches = true;
       } else {
         question = <Message id={request.packageKind ? `dialog.sessionRequest.question.extensionRules.${request.packageKind}` : "dialog.sessionRequest.question.extensionRules"} params={{ requester, name }} />;

@@ -75,6 +75,8 @@ function capabilitiesOf(source: string): ProviderInfo["capabilities"] {
     slash_commands: flag("slash_commands"),
     skill_mention: skillMention(body),
     extensions: extensionSupport(required(body, /\bextensions: super::ExtensionSupport::([A-Z_]+)/, "extensions")),
+    overrides_account_mcp_servers: flag("overrides_account_mcp_servers"),
+    connector_cwd: flag("connector_cwd"),
     delivery: {
       confirms_by_reported_prompt: flag("confirms_by_reported_prompt"),
       holds_report_for_completion_notice: flag("holds_report_for_completion_notice"),

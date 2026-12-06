@@ -31,7 +31,9 @@ switches are held" in `docs/product/notification-settings.md`), nor either form'
 focus mode (see `docs/product/focus-mode.md`). Nor does anything of the Access section, Allow remote access,
 Allow browser access and the browser port included, so that no import can open a machine to remote use (see
 `docs/product/remote-access-settings.md`), nor the saved remote daemons of the desktop application (see "Saved remote
-daemons" in `docs/product/remote-daemons.md`).
+daemons" in `docs/product/remote-daemons.md`). The library of skills, plugins and connectors is not a setting either:
+its connectors travel in a region of their own and its skills and plugins not at all (see "The connectors" in
+`docs/product/configuration-export-and-import.md`).
 
 ## The application settings an export carries
 
@@ -101,10 +103,10 @@ language only when the daemon holds one; every other one is in every document wh
 - **Automatically approve branch claims** (see the same section), under `auto_approve_branch_claims`. The review's line
   for turning it on says that a session's request to claim branches no session is working on is then approved without
   asking first, and that archiving that session cleans them up like its own.
-- **Automatically approve skill and plugin changes** (see the same section), under `auto_approve_extension_changes`.
-  The review's line for turning it on says that a console session's request to add or remove a marketplace, or to
-  install, import, update or delete a skill or plugin or change which sessions get it, is then approved without asking
-  first.
+- **Automatically approve skill, plugin and connector changes** (see the same section), under
+  `auto_approve_extension_changes`. The review's line for turning it on says that a console session's request to add or
+  remove a marketplace, to install, import, update or delete a skill or plugin, to create, change or delete a
+  connector, or to change which sessions get one, is then approved without asking first.
 - **Automatically approve account switches** (see the same section), under `auto_approve_account_switches`. The review's
   line for turning it on says that a session's request to switch the account of one of its sessions is then approved
   without asking first.

@@ -3,9 +3,8 @@ import type React from "react";
 /** One row of a field and what stands beside it: another field, an icon button or a text button. The row centres them
  * on one line and spaces them `--field-row-gap` (8px) apart, the gap the app puts between controls in a row, so a
  * button never sits closer to its field than the next field would. The field grows and may shrink (the caller gives it
- * `min-w-0 flex-1`); a button beside it, icon or text, takes `besideField` (`Button`, `ToggleButton`, `IconToggle`),
- * which gives it the field's height at every width and the field's corners: square when icon-only, its own width
- * otherwise. `className` places and sizes the row in its parent.
+ * `min-w-0 flex-1`); a button beside it, icon or text, is a standard button at the default size (never `sm`/`xs` or a row's
+ * 24px `IconToggle`), which is the field's height at every width and square when icon-only. `className` places and sizes the row in its parent.
  *
  * `labelled` is for a select whose label stands beside it (`OptionSelect`'s `besideLabel`), which draws its label and
  * trigger as two cells of its parent's grid: the row becomes that grid, the label's column sized to the label and the

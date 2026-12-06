@@ -45,3 +45,22 @@ it("gives the moved tab its focus back once the strip follows the new order, ahe
   act(() => list.current!.move(second, 1));
   expect(document.activeElement).toBe(tab(third));
 });
+
+it("takes focus from the item of the menu that asked for the move while that menu is still closing, and from nothing else", () => {
+  const { list, entry, tab } = mount();
+  const menu = document.body.appendChild(document.createElement("div"));
+  menu.setAttribute("role", "menu");
+  const item = menu.appendChild(document.createElement("button"));
+  onTestFinished(() => menu.remove());
+  const [first, second] = ADDED;
+
+  // The menu is still up, with focus on its item, as the move is asked for: the item goes with the menu.
+  act(() => item.focus());
+  act(() => list.current!.move(first, 1));
+  expect(document.activeElement).toBe(tab(first));
+
+  // Focus on anything else is left where it is.
+  act(() => entry.focus());
+  act(() => list.current!.move(second, 1));
+  expect(document.activeElement).toBe(entry);
+});

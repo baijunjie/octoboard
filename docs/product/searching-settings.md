@@ -53,10 +53,11 @@ Some parts of Settings are found differently:
 - **Agent accounts**: its three app-wide switches are rows like any other. The agents and their accounts — the agent
   tabs with every account under them, or the empty state when no agent is added — are one block, found only by the
   section's name or by "Agents" (in the current language), never by an agent's or an account's name.
-- **Skills and plugins**: the tab strip with its actions and the lists under it are one block, found by the section's
-  name or by the words of its tabs, its actions and menus (importing, adding a marketplace, Update all, Rules, Update
-  automatically), its heading of added marketplaces and its support table's columns and note, never by a skill's,
-  plugin's or marketplace's name (see `docs/product/skills-and-plugins-settings.md`).
+- **Skills, plugins and connectors**: the tab strip with its actions and the lists under it are one block, found by the
+  section's name or by the words of its tabs, its actions and menus (importing, adding a marketplace, New connector,
+  Update all, Rules, Update automatically), its heading of added marketplaces and its support table's columns and
+  legend, never by a skill's, plugin's, connector's or marketplace's name (see
+  `docs/product/skills-and-plugins-settings.md`).
 - **Trusted folders**: the list of folders is one block, found by the section's name or by the words of the section's
   opening paragraph, never by a folder's path.
 - **Permissions, when its read fails**: the alert saying the permissions could not be read, which the section shows in

@@ -377,7 +377,6 @@ function ChangesView({
               beforeCopyText={t("git.changes.copyBranch")}
               failedText={t("git.changes.copyBranchFailed")}
               variant="tertiary"
-              besideField
             />
           )}
           {branchesMark && branchesError !== undefined && (

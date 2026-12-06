@@ -8,23 +8,31 @@ use rusqlite::{params, Connection, OptionalExtension};
 use super::Result;
 use super::Store;
 use crate::protocol::{
-    error_code, AgentId, CodedError, ExtensionKind, ExtensionRule, ExtensionSessionKinds,
-    SessionKind, EXTENSION_MAX_RULES,
+    error_code, AgentId, CodedError, ConnectorServer, ExtensionKind, ExtensionRule,
+    ExtensionSessionKinds, SessionKind, EXTENSION_MAX_RULES,
 };
 
 /// A package a launch is given: the current version of a package one of whose rules matches the
-/// session.
+/// session, or a connector one of whose rules does, with its server as it stood when resolved.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ResolvedExtension {
+    /// The package's id.
+    pub id: String,
     pub kind: ExtensionKind,
     pub name: String,
     pub description: Option<String>,
-    /// The id of the package's current version, the stored version the launch is given.
+    /// The id of the package's current version, the stored version the launch is given; empty
+    /// for a connector, which has none.
     pub version_id: String,
-    /// The directory of the package's current version.
+    /// The directory of the package's current version; empty for a connector.
     pub dir: PathBuf,
     /// The names of the plugin's skills that are turned off, which the launch leaves out.
     pub disabled_skills: Vec<String>,
+    /// The names of the plugin's MCP servers that are turned off, which the launch leaves out.
+    pub disabled_servers: Vec<String>,
+    /// A connector's MCP server, read in the same transaction as the rules that select it;
+    /// `None` for a skill or a plugin.
+    pub connector: Option<ConnectorServer>,
 }
 
 /// A package's rules, in order, with the revision they are at: how many times they changed, by a
@@ -178,8 +186,10 @@ impl Store {
         let mut conn = self.lock();
         let tx = conn.transaction()?;
         let resolved = resolve(&tx, console_id, kind, agent)?;
+        // A connector has no stored version to keep: its server is what the launch was given.
         let versions: Vec<&str> = resolved
             .iter()
+            .filter(|package| package.connector.is_none())
             .map(|package| package.version_id.as_str())
             .collect();
         super::extensions::record_uses(&tx, session, &versions)?;
@@ -213,9 +223,10 @@ fn resolve(
         }
         let row = conn
             .query_row(
-                "SELECT p.kind, p.name, p.description, v.path, v.id, p.disabled_skills
+                "SELECT p.kind, p.name, p.description, v.path, v.id, p.disabled_skills, p.connector,
+                        p.disabled_servers
                  FROM extension_packages p
-                 JOIN extension_versions v ON v.id = p.current_version
+                 LEFT JOIN extension_versions v ON v.id = p.current_version
                  WHERE p.id = ?1 AND p.enabled = 1",
                 params![package_id],
                 |row| {
@@ -223,29 +234,63 @@ fn resolve(
                         row.get::<_, String>(0)?,
                         row.get::<_, String>(1)?,
                         row.get::<_, Option<String>>(2)?,
-                        row.get::<_, String>(3)?,
-                        row.get::<_, String>(4)?,
+                        row.get::<_, Option<String>>(3)?,
+                        row.get::<_, Option<String>>(4)?,
                         row.get::<_, String>(5)?,
+                        row.get::<_, Option<String>>(6)?,
+                        row.get::<_, String>(7)?,
                     ))
                 },
             )
             .optional()?;
-        let Some((kind, name, description, path, version_id, disabled_skills)) = row else {
+        let Some((
+            kind,
+            name,
+            description,
+            path,
+            version_id,
+            disabled_skills,
+            connector,
+            disabled_servers,
+        )) = row
+        else {
             continue;
         };
-        let kind = match kind.as_str() {
-            "skill" => ExtensionKind::Skill,
-            "plugin" => ExtensionKind::Plugin,
-            // A kind a later build wrote; left out rather than misread.
+        let (kind, version_id, path, connector) = match (kind.as_str(), version_id, path) {
+            ("skill", Some(version_id), Some(path)) => {
+                (ExtensionKind::Skill, version_id, path, None)
+            }
+            ("plugin", Some(version_id), Some(path)) => {
+                (ExtensionKind::Plugin, version_id, path, None)
+            }
+            ("connector", _, _) => {
+                // A server of a form a later build wrote is left out rather than misread.
+                let Some(server) =
+                    connector.and_then(|text| serde_json::from_str::<ConnectorServer>(&text).ok())
+                else {
+                    continue;
+                };
+                (
+                    ExtensionKind::Connector,
+                    String::new(),
+                    String::new(),
+                    Some(server),
+                )
+            }
+            // A kind a later build wrote, or a package whose current version is gone; left out
+            // rather than misread.
             _ => continue,
         };
         resolved.push(ResolvedExtension {
+            id: package_id,
             kind,
             name,
             description,
             version_id,
             dir: PathBuf::from(path),
             disabled_skills: serde_json::from_str(&disabled_skills).unwrap_or_default(),
+            disabled_servers: serde_json::from_str(&disabled_servers).unwrap_or_default(),
+            connector,
         });
     }
     resolved.sort_by(|a, b| {

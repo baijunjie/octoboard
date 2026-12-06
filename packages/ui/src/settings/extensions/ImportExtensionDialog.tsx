@@ -14,7 +14,7 @@ import { InlineReference } from "../../i18n/InlineReference";
 import { Message, useT } from "../../i18n/react";
 import type { ArchivePickerCapability } from "../../platform";
 import { useOptionalPlatform } from "../../platform/react";
-import { buttonClassName, FIELD_CONTROL_CLASS, Menu, MenuPopover, MenuTrigger } from "../../primitives";
+import { buttonClassName, Menu, MenuPopover, MenuTrigger } from "../../primitives";
 import type { ExtensionPackage } from "../../protocol";
 import { useDaemon } from "../../store";
 
@@ -100,8 +100,8 @@ function BrowseMenu({ path, archivePicker, picking, onFolder, onPick }: { path: 
   return (
     <Menu open={open} onOpenChange={(next) => setOpen(next && !pending)}>
       {/* A hand-styled `MenuTrigger`: the layer has no component for a menu button that carries a word, `ActionMenu`'s
-          trigger being the icon button of a row, and the field's `Browse` button (`FIELD_CONTROL_CLASS`) is a plain button. */}
-      <MenuTrigger pending={pending} className={`${buttonClassName({ variant: "secondary" })} ${FIELD_CONTROL_CLASS} gap-1`}>
+          trigger being the icon button of a row, and the field's `Browse` button is a plain button. */}
+      <MenuTrigger pending={pending} className={`${buttonClassName({ variant: "secondary" })} gap-1`}>
         {t("common.browse")}
         <ChevronDown className="size-4" />
       </MenuTrigger>

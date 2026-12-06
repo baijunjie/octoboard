@@ -8,7 +8,7 @@ import { BRIEF_RECONNECT, ENDLESS_RECONNECT, type ConnectionState, type Reconnec
 import type { Event, Project, ProviderInfo, ShellTerminal } from "../protocol";
 import { TEST_PROVIDERS } from "../test/testProviders";
 import { accountQuotaOf } from "../accounts/accountQuotaOf";
-import { createDaemon, dismissAccountLogin, setAccountSwitchesQueued, trackAccountLogin, trackAgentCliUpdate, trackPagesListing } from ".";
+import { createDaemon, dismissAccountLogin, reconcileConnectorSignIns, setAccountSwitchesQueued, trackAccountLogin, trackAgentCliUpdate, trackConnectorSignIn, trackPagesListing } from ".";
 
 const client = vi.hoisted(() => ({
   onEvent: undefined as ((event: Event) => void) | undefined,
@@ -292,6 +292,47 @@ it("remembers the CLI updates this window asked for with the update each status 
   expect([...daemon.store.getState().cliUpdatesStartedHere.keys()]).toEqual(["codex"]);
   trackAgentCliUpdate(daemon.store, "codex", undefined);
   expect(daemon.store.getState().cliUpdatesStartedHere.size).toBe(0);
+});
+
+describe("the connector sign-ins this window started", () => {
+  const snapshot = {
+    type: "snapshot", hosts: [], consoles: [], projects: [], sessions: [], trusted_directories: [], settings: {}, git_statuses: [],
+    agent_availability: [], account_quotas: [], account_logins: [], account_sharing: [], agent_cli_statuses: [], home_dir: null, host: { os: "macos", path_style: "unix", file_links: true, trash: "trash", settings: "system_settings", keep_awake: false }, keep_awake_held: false, shell_terminals: [],
+  } as unknown as Event;
+  const run = { action: "sign_in" as const, name: "atlas", daemonRun: 7 as number | undefined, cancelling: false };
+
+  it("are remembered until they are cleared", () => {
+    const daemon = createDaemon({ origin: "http://localhost:1234", key: "k" });
+    trackConnectorSignIn(daemon.store, "e-1", run);
+    expect([...daemon.store.getState().connectorSignIns]).toEqual([["e-1", { ...run, epoch: 0 }]]);
+    trackConnectorSignIn(daemon.store, "e-1", { ...run, cancelling: true });
+    expect(daemon.store.getState().connectorSignIns.get("e-1")).toMatchObject({ cancelling: true, epoch: 0 });
+    trackConnectorSignIn(daemon.store, "e-1", undefined);
+    expect(daemon.store.getState().connectorSignIns.size).toBe(0);
+  });
+
+  it("stay across a snapshot, a start not yet answered included, and a sign-out is forgotten", () => {
+    const daemon = createDaemon({ origin: "http://localhost:1234", key: "k" });
+    trackConnectorSignIn(daemon.store, "e-1", run);
+    trackConnectorSignIn(daemon.store, "e-2", { ...run, daemonRun: undefined });
+    trackConnectorSignIn(daemon.store, "e-3", { ...run, action: "sign_out", daemonRun: undefined });
+    client.onEvents!([snapshot]);
+    expect([...daemon.store.getState().connectorSignIns.keys()]).toEqual(["e-1", "e-2"]);
+  });
+
+  it("are dropped once a listing read after a snapshot names no such run, but not one started after it or one not yet answered", () => {
+    const daemon = createDaemon({ origin: "http://localhost:1234", key: "k" });
+    trackConnectorSignIn(daemon.store, "e-1", run);
+    trackConnectorSignIn(daemon.store, "e-2", run);
+    trackConnectorSignIn(daemon.store, "e-4", { ...run, daemonRun: undefined });
+    trackConnectorSignIn(daemon.store, "e-5", { ...run, daemonRun: undefined });
+    client.onEvents!([snapshot]);
+    const epoch = daemon.store.getState().snapshotEpoch;
+    trackConnectorSignIn(daemon.store, "e-3", run);
+    // e-1 still waits as run 7; e-2 waits as another run now; e-4 and e-5 await the answer to their start, which settles them.
+    reconcileConnectorSignIns(daemon.store, new Map([["e-1", 7], ["e-2", 8], ["e-5", 9]]), epoch);
+    expect([...daemon.store.getState().connectorSignIns.keys()].sort()).toEqual(["e-1", "e-3", "e-4", "e-5"]);
+  });
 });
 
 describe("the CLI updates this window asked for, across a snapshot", () => {

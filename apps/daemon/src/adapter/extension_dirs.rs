@@ -16,10 +16,10 @@
 //!   another agent's format, or name one without a manifest of its own after its directory, a
 //!   version's).
 //!
-//! - [`trim_plugins`]: a copy of each plugin that has skills turned off, made of links to its
-//!   entries but those skills' directories, which stands in the launch for the plugin's own
-//!   directory (the plugin's root, which an agent resolves `${…_PLUGIN_ROOT}` against, is then the
-//!   copy).
+//! - [`trim_plugins`]: a copy of each plugin that has skills or MCP servers turned off, made of
+//!   links to its entries but those skills' directories, and with the files declaring those
+//!   servers written without them, which stands in the launch for the plugin's own directory (the
+//!   plugin's root, which an agent resolves `${…_PLUGIN_ROOT}` against, is then the copy).
 //!
 //! Two plugins of one name (from two marketplaces) each get a directory of their own: a copy or a
 //! directory of links lies in a directory named after the plugin's place among the launch's
@@ -36,7 +36,8 @@ use serde_json::{json, Map, Value};
 
 use super::LaunchSpec;
 use crate::extensions::launch::{
-    stated_name, LaunchExtensions, LaunchPlugin, LaunchSkill, PLUGIN_SKILLS,
+    server_declarations_without, stated_name, LaunchExtensions, LaunchPlugin, LaunchSkill,
+    PLUGIN_SKILLS,
 };
 
 /// The scratch directory of the skill links, and of the plugin holding them.
@@ -50,28 +51,28 @@ pub(super) const SKILLS_PLUGIN_NAME: &str = "octoboard-skills";
 /// manifest where the agent reads one.
 const PLUGINS_DIR: &str = "octoboard-plugins";
 
-/// The scratch directory holding the copy of each plugin that has skills turned off.
+/// The scratch directory holding the copy of each plugin that has skills or MCP servers turned
+/// off.
 const TRIMMED_PLUGINS_DIR: &str = "octoboard-trimmed-plugins";
 
-/// Puts in the place of each plugin of `extensions` that has skills turned off
-/// ([`LaunchPlugin::omitted_skills`]) a copy of it,
+/// Puts in the place of each plugin of `extensions` that has skills or MCP servers turned off
+/// ([`LaunchPlugin::omitted_skills`], [`LaunchPlugin::omitted_servers`]) a copy of it,
 /// `<scratch>/octoboard-trimmed-plugins/<position>/<name>`, built afresh: a link to each entry of
-/// the plugin but `skills/`, which is a directory of links to the skills that stay. A plugin whose
-/// copy cannot be made is left out of the launch with a warning, as giving it whole would give the
-/// skills that are off. Nothing is written into the library, and the copies go with the session's
+/// the plugin but `skills/`, which is a directory of links to the skills that stay, and each file
+/// declaring a server that is off written without it, the directories above it made of links to
+/// their other entries. A plugin whose copy cannot be made is left out of the launch with a
+/// warning, as giving it whole would give what is off. Nothing is written into the library, and the copies go with the session's
 /// scratch directory; those of an earlier launch of the session are cleared, needed or not.
 pub(crate) fn trim_plugins(extensions: &mut LaunchExtensions, scratch: &Path) {
     let copies = scratch.join(TRIMMED_PLUGINS_DIR);
     let needed = extensions
         .plugins
         .iter()
-        .any(|plugin| !plugin.omitted_skills.is_empty());
+        .any(|plugin| plugin.needs_trimming());
     if let Err(err) = crate::hostfs::remove_any(&copies) {
         if needed {
-            tracing::warn!(path = %copies.display(), %err, "could not clear the trimmed plugins directory; the plugins with skills turned off are not given");
-            extensions
-                .plugins
-                .retain(|plugin| plugin.omitted_skills.is_empty());
+            tracing::warn!(path = %copies.display(), %err, "could not clear the trimmed plugins directory; the plugins with skills or servers turned off are not given");
+            extensions.plugins.retain(|plugin| !plugin.needs_trimming());
         } else {
             tracing::warn!(path = %copies.display(), %err, "could not clear the trimmed plugins directory");
         }
@@ -83,17 +84,18 @@ pub(crate) fn trim_plugins(extensions: &mut LaunchExtensions, scratch: &Path) {
     let mut position = 0;
     extensions.plugins.retain_mut(|plugin| {
         position += 1;
-        if plugin.omitted_skills.is_empty() {
+        if !plugin.needs_trimming() {
             return true;
         }
         match trimmed_plugin(&copies.join(position.to_string()), plugin) {
             Ok(dir) => {
                 plugin.dir = dir;
                 plugin.omitted_skills.clear();
+                plugin.omitted_servers.clear();
                 true
             }
             Err(err) => {
-                tracing::warn!(plugin = %plugin.name, %err, "could not copy a plugin without its skills turned off; it is not given");
+                tracing::warn!(plugin = %plugin.name, %err, "could not copy a plugin without its skills or servers turned off; it is not given");
                 false
             }
         }
@@ -101,7 +103,7 @@ pub(crate) fn trim_plugins(extensions: &mut LaunchExtensions, scratch: &Path) {
 }
 
 /// `<copies>/<name>`: `plugin`'s entries linked but its `skills/`, whose entries are linked but
-/// the omitted ones.
+/// the omitted ones, and the files declaring an omitted server written without it.
 fn trimmed_plugin(copies: &Path, plugin: &LaunchPlugin) -> std::io::Result<PathBuf> {
     if !is_entry_name(&plugin.plugin_name) {
         return Err(std::io::Error::other(
@@ -129,7 +131,38 @@ fn trimmed_plugin(copies: &Path, plugin: &LaunchPlugin) -> std::io::Result<PathB
             link_entry(&entry.path(), &skills.join(entry.file_name()))?;
         }
     }
+    if !plugin.omitted_servers.is_empty() {
+        for (path, declared) in server_declarations_without(&plugin.dir, &plugin.omitted_servers) {
+            write_over(&dir, &plugin.dir, &path, &declared)?;
+        }
+    }
     Ok(dir)
+}
+
+/// Writes `content` at `path` below the copy `dir` of the plugin at `source`, in place of the link
+/// to the plugin's file there: each directory above it that is a link to the plugin's own is made
+/// a directory of links to that one's entries first, so nothing is written into the library.
+fn write_over(dir: &Path, source: &Path, path: &Path, content: &Value) -> std::io::Result<()> {
+    let mut below = PathBuf::new();
+    if let Some(parent) = path.parent() {
+        for part in parent.components() {
+            below.push(part);
+            let at = dir.join(&below);
+            let is_real_dir = std::fs::symlink_metadata(&at).is_ok_and(|meta| meta.is_dir());
+            if is_real_dir {
+                continue;
+            }
+            crate::hostfs::remove_any(&at)?;
+            std::fs::create_dir(&at)?;
+            for entry in std::fs::read_dir(source.join(&below))? {
+                let entry = entry?;
+                link_entry(&entry.path(), &at.join(entry.file_name()))?;
+            }
+        }
+    }
+    let at = dir.join(path);
+    crate::hostfs::remove_any(&at)?;
+    std::fs::write(at, content.to_string())
 }
 
 /// Builds `<scratch>/<within>` afresh with a link to each of the launch's skills, named after the

@@ -55,6 +55,8 @@ pub struct Selection {
     /// In Settings order, without repeats; empty writes no `settings` region.
     pub settings: Vec<SettingsSection>,
     pub accounts: bool,
+    /// Whether the extension library's connectors are written.
+    pub connectors: bool,
     /// Whether a project's absolute path is written in full rather than as its last segment.
     pub paths: bool,
 }
@@ -68,6 +70,7 @@ impl Selection {
             consoles: ConsoleScope::All,
             settings: SettingsSection::ALL.to_vec(),
             accounts: false,
+            connectors: false,
             paths,
         }
     }
@@ -79,6 +82,7 @@ impl Selection {
             consoles: ConsoleScope::One(id.to_string()),
             settings: Vec::new(),
             accounts: false,
+            connectors: false,
             paths,
         }
     }
@@ -92,6 +96,7 @@ impl Selection {
         projects: Option<Vec<String>>,
         settings_sections: Option<Vec<SettingsSection>>,
         include_accounts: Option<bool>,
+        include_connectors: Option<bool>,
         paths: bool,
     ) -> Result<Self> {
         // The one console exported, whether `consoles` says `one` or leaves it to `console`;
@@ -122,12 +127,14 @@ impl Selection {
                 None => Vec::new(),
             },
             accounts: include_accounts.unwrap_or(false),
+            connectors: include_connectors.unwrap_or(false),
             consoles,
             paths,
         };
         if selection.consoles == ConsoleScope::None
             && selection.settings.is_empty()
             && !selection.accounts
+            && !selection.connectors
         {
             return Err(CodedError::raised(
                 error_code::EXPORT_EMPTY,
@@ -237,6 +244,12 @@ pub fn build(store: &Store, selection: &Selection) -> Result<ConfigurationDocume
     } else {
         None
     };
+    let connectors = if selection.connectors {
+        let console_ids: Vec<String> = consoles.iter().map(|console| console.id.clone()).collect();
+        Some(super::connectors::document_connectors(store, &console_ids)?)
+    } else {
+        None
+    };
 
     let consoles = consoles
         .into_iter()
@@ -262,6 +275,7 @@ pub fn build(store: &Store, selection: &Selection) -> Result<ConfigurationDocume
         exported_by: Some(env!("CARGO_PKG_VERSION").to_string()),
         settings,
         accounts: document_accounts,
+        connectors,
         consoles,
     })
 }
@@ -891,6 +905,7 @@ mod tests {
             projects.map(|ids| ids.into_iter().map(str::to_string).collect()),
             None,
             None,
+            None,
             true,
         )
         .unwrap()
@@ -967,6 +982,7 @@ mod tests {
                 Some(vec!["no-such-project".to_string()]),
                 None,
                 Some(true),
+                None,
                 true,
             )
             .unwrap()
@@ -984,6 +1000,7 @@ mod tests {
                 console.map(str::to_string),
                 None,
                 Some(vec!["project-1".to_string()]),
+                None,
                 None,
                 None,
                 true,
@@ -1038,6 +1055,7 @@ mod tests {
             projects: Some(projects.into_iter().map(str::to_string).collect()),
             settings_sections: None,
             include_accounts: None,
+            include_connectors: None,
             include_paths: true,
         };
 
@@ -1224,6 +1242,7 @@ mod tests {
             None,
             settings_sections,
             include_accounts,
+            None,
             true,
         )
     }
@@ -1243,6 +1262,7 @@ mod tests {
                 projects,
                 settings_sections,
                 include_accounts,
+                include_connectors: _,
                 include_paths,
             } => assert_eq!(
                 (
@@ -1312,6 +1332,7 @@ mod tests {
                 consoles: ConsoleScope::None,
                 settings: sections,
                 accounts: true,
+                connectors: false,
                 paths: true,
             };
             let document = serde_json::to_value(build(&state.store, &selection).unwrap()).unwrap();
@@ -1392,6 +1413,7 @@ mod tests {
                 consoles,
                 settings,
                 accounts,
+                connectors: false,
                 paths: true,
             };
             build(&state.store, &selection).unwrap()
@@ -1469,6 +1491,7 @@ mod tests {
             consoles: ConsoleScope::None,
             settings: Vec::new(),
             accounts: true,
+            connectors: false,
             paths,
         };
         build(store, &selection).unwrap().accounts.unwrap()
@@ -1674,6 +1697,7 @@ mod tests {
                 projects: None,
                 settings_sections: None,
                 include_accounts: None,
+                include_connectors: None,
                 include_paths: true,
             },
         )
@@ -1691,6 +1715,7 @@ mod tests {
                 projects: None,
                 settings_sections: None,
                 include_accounts: None,
+                include_connectors: None,
                 include_paths: true,
             },
         )

@@ -19,6 +19,7 @@ import {
   type shortcutsReview,
 } from "./importPlan";
 import { ImportAccounts } from "./ImportAccounts";
+import { ImportConnectors } from "./ImportConnectors";
 import { ImportConsoles } from "./ImportConsoles";
 import type { ImportChoice, Shown } from "./importParts";
 import type { ClientSettingValue } from "./clientSettings";
@@ -34,18 +35,19 @@ const PART_LABEL: Record<ImportPart, PlainMessageKey> = {
   consoles: "configuration.import.tab.consoles",
   settings: "settings.title",
   accounts: "settings.section.accounts",
+  connectors: "configuration.import.tab.connectors",
 };
 
 /**
  * The step between reading a document and applying it: the sentence naming the file, a checkbox for every part the
- * document carries (the consoles and projects, the Settings, the accounts; none where it carries only one: importing
+ * document carries (the consoles and projects, the Settings, the accounts, the connectors; none where it carries only one: importing
  * that file is importing that part), then the regions of the checked parts as tabs, always with the tab bar, even for a
  * single one (see `RegionTabs`), so an unchecked part, which is not imported, has no tab. The Settings tab stands while
  * the Settings are checked, with a card and checkbox for each carried section. A tab whose panel needs attention
  * carries a warning glyph. Consoles and projects: see `ImportConsoles`. An account reference to an account the import
  * would create (as proposed or in another directory) is no fallback while the accounts are imported, so the consoles'
  * marks follow the Agent accounts checkbox and each account's choice. Agent accounts: see `ImportAccounts`. Settings:
- * see `ImportSettings`. The state of every choice and the selected tab are the caller's, so applying sends what is on
+ * see `ImportSettings`. Connectors: see `ImportConnectors`; a connector that cannot be created marks its tab. The state of every choice and the selected tab are the caller's, so applying sends what is on
  * screen, and a problem found at apply can bring its tab forward.
  */
 export function ImportReview({
@@ -112,6 +114,10 @@ export function ImportReview({
     accounts: accounts ? {
       attention: accountsNeedAttention(accounts, accountReview),
       content: <ImportAccounts accounts={accounts} review={accountReview} onReview={onAccountReview} shown={shown} />,
+    } : undefined,
+    connectors: inspection.connectors ? {
+      attention: inspection.connectors.some((connector) => connector.status === "invalid"),
+      content: <ImportConnectors connectors={inspection.connectors} />,
     } : undefined,
   };
   const regions: RegionPanel[] = regionsOf(imported).flatMap((id) => {

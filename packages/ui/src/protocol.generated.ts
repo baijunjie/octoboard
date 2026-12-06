@@ -795,6 +795,22 @@ export type Capabilities = {
    * session, per content kind.
    */
   extensions: ExtensionSupport,
+  /**
+   * Whether a launch can make an MCP server it gives (a connector's or a plugin's) win over a
+   * server of the same name in the account's own configuration, without writing that
+   * configuration. Where it cannot, the account's server is kept and the launch's of that name
+   * is not started. Every descriptor sets it, from what was measured of the provider's CLI
+   * (`docs/agent-cli-reference.md`, "MCP servers of one name, and making the launch's own
+   * win"). A client shows it in the support by agent table; one connected to a daemon that
+   * predates it reads it as unknown.
+   */
+  overrides_account_mcp_servers: boolean,
+  /**
+   * Starts a connector's local server in the working directory the connector names. Where it
+   * does not, a launch leaves out a connector that names one (its adapter's way of giving the
+   * library's servers); a client says so beside the field.
+   */
+  connector_cwd: boolean,
 };
 
 /**
@@ -1197,6 +1213,12 @@ export type ConfigurationDocument = {
    */
   accounts?: DocumentAccounts,
   /**
+   * The connectors of the extension library, in name order, never a secret's value or a
+   * sign-in. Present exactly when the export included them, empty when the library has none; a
+   * reader that does not know the field ignores it.
+   */
+  connectors?: Array<DocumentConnector>,
+  /**
    * The consoles exported, which may be none.
    */
   consoles: Array<DocumentConsole>,
@@ -1226,7 +1248,196 @@ export type ConnectionDetails = {
   qr: Array<string>,
 };
 
+/**
+ * What importing one connector of the document would do.
+ */
+export type ConnectorImportStatus = "new" | "existing" | "invalid";
+
+/**
+ * How Octoboard signs in to a connector's remote server with OAuth. Without a client id, the
+ * sign-in registers a client with the server's dynamic client registration, which a server that
+ * offers none refuses.
+ */
+export type ConnectorOAuth = {
+  /**
+   * The client id the server's operator issued, for a server that offers no dynamic client
+   * registration; absent to register one at each sign-in.
+   */
+  client_id?: string,
+  /**
+   * The secret of that client, always a secret kept in the system's credential store; absent
+   * for a client with none (a public client).
+   */
+  client_secret?: ConnectorValue,
+};
+
+/**
+ * [`ConnectorOAuth`] as a client sends it in `create_connector` and `update_connector`.
+ */
+export type ConnectorOAuthInput = {
+  /**
+   * As [`ConnectorOAuth::client_id`]; absent or blank for none.
+   */
+  client_id?: string,
+  /**
+   * As [`ConnectorOAuth::client_secret`]: only a value of the `secret` kind, which keeps, sets
+   * or clears it as for a header; absent for none, removing one it had.
+   */
+  client_secret?: ConnectorValueInput,
+};
+
+export type ConnectorOutcome = "created" | "existing" | "failed";
+
+/**
+ * A connector's MCP server: a local command the agent starts, or a remote server it reaches.
+ */
+export type ConnectorServer = {
+  "type": "local",
+  /**
+   * The program to run: a name looked up on the `PATH`, or a path.
+   */
+  command: string,
+  /**
+   * Its arguments, in order.
+   */
+  args: Array<string>,
+  /**
+   * The environment variables it is started with besides the session's own, by name.
+   */
+  env: {
+    [key in string]: ConnectorValue
+  },
+  /**
+   * The absolute directory it is started in, on the daemon's host; absent for the
+   * session's own.
+   */
+  cwd?: string,
+}
+| {
+  "type": "remote",
+  /**
+   * Its `http` or `https` URL.
+   */
+  url: string,
+  transport: Received<ConnectorTransport>,
+  /**
+   * The request headers sent with every request, by name.
+   */
+  headers: {
+    [key in string]: ConnectorValue
+  },
+  /**
+   * Present where the server signs in with OAuth: Octoboard signs in to it once for the
+   * whole application (`sign_in_connector`) and forwards every session's requests to it with
+   * the token, the session being given a server of Octoboard's own in its place. Only a
+   * server over streamable HTTP signs in with OAuth.
+   */
+  oauth?: ConnectorOAuth,
+};
+
+/**
+ * A connector's MCP server as a client sends it in `create_connector` and `update_connector`: a
+ * [`ConnectorServer`] whose values are [`ConnectorValueInput`]s.
+ */
+export type ConnectorServerInput = {
+  "type": "local",
+  command: string,
+  args?: Array<string>,
+  env?: {
+    [key in string]: ConnectorValueInput
+  },
+  cwd?: string,
+}
+| {
+  "type": "remote",
+  url: string,
+  transport: ConnectorTransport,
+  headers?: {
+    [key in string]: ConnectorValueInput
+  },
+  /**
+   * As [`ConnectorServer::Remote`]'s `oauth`; absent for a server that does not sign in
+   * with OAuth.
+   */
+  oauth?: ConnectorOAuthInput,
+};
+
+/**
+ * The sign-in of a connector whose server signs in with OAuth.
+ */
+export type ConnectorSignIn = {
+  state: Received<ConnectorSignInState>,
+  /**
+   * When the last sign-in finished, in milliseconds since the epoch; absent while signed out.
+   */
+  signed_in_at?: number,
+  /**
+   * Why the sign-in is `expired`, in the words of the server or the daemon; absent otherwise.
+   */
+  error?: string,
+  /**
+   * The run (as `connector_sign_in_started` gives it) of the browser sign-in that waits for its
+   * answer now, whatever the state: a client that reads the library afresh knows to go on
+   * waiting for that run. Absent when none waits.
+   */
+  waiting_run?: number,
+};
+
+/**
+ * How a connector's browser sign-in ended. A later outcome may be added; a client reads an unknown
+ * one as `failed`.
+ */
+export type ConnectorSignInOutcome = "succeeded" | "failed" | "cancelled" | "timed_out";
+
+/**
+ * Whether Octoboard is signed in to a connector's server that signs in with OAuth. A later state
+ * may be added; a client reads an unknown one as `signed_out`.
+ */
+export type ConnectorSignInState = "signed_out" | "signed_in" | "expired";
+
 export type ConnectorState = "connected" | "not_connected" | "unknown";
+
+/**
+ * How a connector's remote server is reached.
+ */
+export type ConnectorTransport = "streamable_http" | "sse";
+
+/**
+ * The value of one environment variable or request header of a connector's server, as the daemon
+ * reports it. A later kind may be added; a client reads an unknown `kind` as a value it cannot
+ * show.
+ */
+export type ConnectorValue = {
+  "kind": "plain",
+  text: string,
+}
+| {
+  "kind": "env",
+  text: string,
+}
+| {
+  "kind": "secret",
+  set: boolean,
+};
+
+/**
+ * The value of one environment variable or request header of a connector's server, as a client
+ * sends it in `create_connector` and `update_connector`. A [`ConnectorValue`] read from the daemon
+ * reads as one, keeping what it says.
+ */
+export type ConnectorValueInput = {
+  "kind": "plain",
+  text: string,
+}
+| {
+  "kind": "env",
+  text: string,
+}
+| {
+  "kind": "secret",
+  value?: string,
+  set?: boolean,
+};
 
 export type Console = {
   id: string,
@@ -1774,6 +1985,50 @@ export type DocumentAgentSettings = {
    * it, and a setting the document does not list is left as it is.
    */
   provider_settings: Partial<Record<Agent, Record<string, boolean | string>>>,
+};
+
+/**
+ * One connector of the extension library as a document carries it: its definition, whether it is
+ * turned on and its assignment rules, without its id. A secret is written only as a secret that is
+ * not set (`{"kind":"secret","set":false}`), an OAuth client secret included, and a sign-in not at
+ * all, so an import creates the connector with every secret still to be filled in and signed out.
+ */
+export type DocumentConnector = {
+  /**
+   * The name its MCP server is given, as `create_connector` takes it.
+   */
+  name: string,
+  /**
+   * What the server offers; absent for none.
+   */
+  description?: string,
+  /**
+   * Whether it is turned on.
+   */
+  enabled: boolean,
+  server: ConnectorServer,
+  /**
+   * Its assignment rules, in order. A rule naming a console the document does not carry is left
+   * out by the export.
+   */
+  rules: Array<DocumentConnectorRule>,
+};
+
+/**
+ * One assignment rule of a document's connector: `ExtensionRule` with its console named by its
+ * place in the document's `consoles` rather than by an id.
+ */
+export type DocumentConnectorRule = {
+  /**
+   * The index in `consoles` of the one console whose sessions the rule matches; absent for
+   * every console.
+   */
+  console?: number,
+  session_kinds: Received<ExtensionSessionKinds>,
+  /**
+   * The agents whose sessions the rule matches; absent for every agent.
+   */
+  agents?: Array<Agent>,
 };
 
 /**
@@ -2517,6 +2772,11 @@ export type Event = {
   inventory: AccountMcpInventory,
 }
 | {
+  "type": "account_mcp_server_read",
+  id: string | null,
+  definition: ConnectorServer,
+}
+| {
   "type": "account_mcp_server_auth_ended",
   id: string | null,
   outcome: McpServerAuthOutcome,
@@ -2536,6 +2796,10 @@ export type Event = {
    */
   settings_sections: Array<Received<SettingsSection>>,
   accounts: InspectedAccounts | null,
+  /**
+   * One entry per connector of the document, in its order; absent when it carries none.
+   */
+  connectors?: Array<InspectedConnector>,
   consoles: Array<InspectedConsole>,
   /**
    * The version of every settings field as it was read before the current values the
@@ -2554,6 +2818,11 @@ export type Event = {
    */
   clone_dir_applied?: string,
   accounts: ImportedAccounts | null,
+  /**
+   * What came of each connector of the document, in its order; absent unless
+   * `apply_connectors` asked for them.
+   */
+  connectors?: Array<ImportedConnector>,
   consoles: Array<ImportedConsole>,
 }
 | {
@@ -2674,6 +2943,37 @@ export type Event = {
   "type": "extension_imported",
   id: string | null,
   extension: ExtensionPackage,
+}
+| {
+  "type": "connector_created",
+  id: string | null,
+  extension: ExtensionPackage,
+}
+| {
+  "type": "mcp_json_parsed",
+  id: string | null,
+  servers: Array<ParsedMcpServer>,
+}
+| {
+  "type": "connector_sign_in_started",
+  id: string | null,
+  extension: string,
+  authorization_url: string,
+  /**
+   * The run of this sign-in, which `connector_sign_in_ended` and the listing's
+   * `waiting_run` name again: what tells it from an earlier or a later run of the connector.
+   */
+  run: number,
+}
+| {
+  "type": "connector_sign_in_ended",
+  extension: string,
+  /**
+   * The run that ended, as `connector_sign_in_started` gave it.
+   */
+  run: number,
+  outcome: Received<ConnectorSignInOutcome>,
+  error?: string,
 }
 | {
   "type": "extension_files",
@@ -3050,7 +3350,13 @@ export type ExtensionAsked = {
    */
   skill?: string,
   /**
-   * For `set_extension_enabled`, whether the package, or its skill `skill`, is turned on.
+   * For `set_extension_enabled`, the name of the one MCP server of the plugin it turns on or
+   * off; absent for the package as a whole and for a skill.
+   */
+  server?: string,
+  /**
+   * For `set_extension_enabled`, whether the package, or its skill `skill` or server `server`,
+   * is turned on.
    */
   enabled?: boolean,
   /**
@@ -3060,6 +3366,27 @@ export type ExtensionAsked = {
    * console and project sessions, of every agent).
    */
   rules?: Array<ExtensionRule>,
+  /**
+   * For `update_connector`, the name the connector `extension` is given, where the call
+   * renames it.
+   */
+  new_name?: string,
+  /**
+   * For `create_connector`, the new connector's description; for `update_connector`, the
+   * description it is given. Left out where the call gives none (for an update, where it
+   * leaves the description as it is or clears it: `description_cleared` says which).
+   */
+  description?: string,
+  /**
+   * For `update_connector`, `true` where the call clears the connector's description.
+   */
+  description_cleared?: boolean,
+  /**
+   * For `create_connector`, the new connector's server; for `update_connector`, the server
+   * that would replace the connector's, left out where the call leaves it as it is. A secret
+   * is only ever shown as set or not set: a tool cannot give one a value.
+   */
+  connector?: ConnectorServer,
 };
 
 /**
@@ -3114,10 +3441,11 @@ export type ExtensionFileContent = {
 export type ExtensionFileKind = "file" | "directory";
 
 /**
- * What a package is: a skill (a directory with a `SKILL.md`) or a plugin (a directory with a
- * `plugin.json` manifest, which may hold skills, MCP servers, hooks, agents and commands).
+ * What a package is: a skill (a directory with a `SKILL.md`), a plugin (a directory with a
+ * `plugin.json` manifest, which may hold skills, MCP servers, hooks, agents and commands), or a
+ * connector (one standalone MCP server defined in Octoboard, with no files).
  */
-export type ExtensionKind = "skill" | "plugin";
+export type ExtensionKind = "skill" | "plugin" | "connector";
 
 /**
  * A plugin marketplace Octoboard installs packages from: a catalogue of plugins in a local
@@ -3160,12 +3488,14 @@ export type ExtensionMarketplace = {
 
 /**
  * Where a package came from: installed from a marketplace, imported by the user from a folder
- * or an archive, or shipped with Octoboard. A package's name is unique within its origin.
+ * or an archive, shipped with Octoboard, or, for a connector, created in Octoboard (by hand, from
+ * an MCP JSON, or as a copy of an account's own server: each stores the same record). A package's
+ * name is unique within its origin, so a connector's is unique among connectors.
  */
-export type ExtensionOrigin = "marketplace" | "import" | "built_in";
+export type ExtensionOrigin = "marketplace" | "import" | "built_in" | "created";
 
 /**
- * A package of the library, with every version it has stored.
+ * A package of the library, with every version it has stored; a connector has none.
  */
 export type ExtensionPackage = {
   /**
@@ -3175,8 +3505,9 @@ export type ExtensionPackage = {
   kind: Received<ExtensionKind>,
   origin: Received<ExtensionOrigin>,
   /**
-   * The name its manifest states, else the name of the folder or archive it came from;
-   * unique within its origin, compared without regard to case.
+   * The name its manifest states, else the name of the folder or archive it came from; for a
+   * connector, the name its MCP server is given (letters, digits, `-` and `_`, never
+   * `octoboard`). Unique within its origin, compared without regard to case.
    */
   name: string,
   /**
@@ -3189,13 +3520,19 @@ export type ExtensionPackage = {
    */
   skills: Array<ExtensionSkill>,
   /**
+   * The names of the MCP servers a plugin's current version declares, recorded when it was
+   * stored, sorted; absent for a plugin that declares none, and always for a skill package or
+   * a connector.
+   */
+  servers?: Array<string>,
+  /**
    * The version of the current stored version, as in [`ExtensionVersion::version`]; absent
    * where it states none.
    */
   version?: string,
   /**
    * Whether the package is brought up to date by itself. Only a marketplace's package is ever
-   * updated; an imported one keeps the version it was imported with.
+   * updated; an imported one keeps the version it was imported with, and a connector has none.
    */
   auto_update: boolean,
   /**
@@ -3213,18 +3550,41 @@ export type ExtensionPackage = {
    */
   disabled_skills?: Array<string>,
   /**
+   * The names of a plugin's MCP servers turned off on their own, sorted, kept as
+   * `disabled_skills` is: a server listed here is given to no session while the plugin is on,
+   * and the rest of the plugin still is. Absent where none is off.
+   */
+  disabled_servers?: Array<string>,
+  /**
    * Milliseconds since the epoch.
    */
   created_at: number,
   /**
-   * The id of the version new sessions are given, one of `versions`.
+   * The id of the version new sessions are given, one of `versions`; empty for a connector,
+   * which has no stored versions.
    */
   current_version: string,
   /**
-   * Every stored version, the oldest first. A version older than the current one is kept only
-   * while a session its launch was given to is not archived.
+   * Every stored version, the oldest first; empty for a connector. A version older than the
+   * current one is kept only while a session its launch was given to is not archived.
    */
   versions: Array<ExtensionVersion>,
+  /**
+   * A connector's MCP server; absent for a skill or a plugin.
+   */
+  connector?: ConnectorServer,
+  /**
+   * How many times a connector has been changed (`update_connector`), from 0; absent for any
+   * other package. A client editing a connector names the one it read as the `base_revision`
+   * of its `update_connector`, which refuses to overwrite a later change. A daemon that
+   * predates it never sends it.
+   */
+  connector_revision?: number,
+  /**
+   * The sign-in of a connector whose server signs in with OAuth; absent for any other package.
+   * A daemon that predates it never sends it.
+   */
+  connector_sign_in?: ConnectorSignIn,
   /**
    * The id of the marketplace a marketplace's package was installed from, while that
    * marketplace is recorded; absent for any other package, and once the marketplace is
@@ -3644,6 +4004,10 @@ export type ImportItem = {
   "kind": "agent_settings"
 }
 | {
+  "kind": "connector",
+  connector: number,
+}
+| {
   "kind": "settings"
 };
 
@@ -3688,6 +4052,16 @@ export type ImportedAgentAccounts = {
    * disabled, `false` enabled); `None` when the flag was not changed.
    */
   default_disabled_applied: boolean | null,
+};
+
+export type ImportedConnector = {
+  name: string,
+  status: Received<ConnectorOutcome>,
+  /**
+   * The id of the connector created, or of the one that existed.
+   */
+  extension: string | null,
+  error: ImportFailure | null,
 };
 
 export type ImportedConsole = {
@@ -3817,6 +4191,29 @@ export type InspectedAgentSettings = {
   current_provider_settings: Partial<Record<Agent, Record<string, boolean | string | null>>>,
   agent_tags: Partial<Record<Agent, Array<string>>>,
   current_agent_tags: Partial<Record<Agent, Array<string>>>,
+};
+
+export type InspectedConnector = {
+  name: string,
+  description: string | null,
+  status: Received<ConnectorImportStatus>,
+  /**
+   * Why it is `invalid`.
+   */
+  error: ImportFailure | null,
+  /**
+   * Whether the document has it turned on.
+   */
+  enabled: boolean,
+  /**
+   * How many secrets of its server, an OAuth client secret included, the user is to fill in
+   * once it is created.
+   */
+  secrets_to_set: number,
+  /**
+   * Whether its server signs in with OAuth, which the user is to do once it is created.
+   */
+  signs_in: boolean,
 };
 
 export type InspectedConsole = {
@@ -4019,6 +4416,13 @@ export type LocalMcpServer = {
    * `sign_out_account_mcp_server`).
    */
   oauth_sign_in: boolean,
+  /**
+   * Whether Octoboard can read the server's definition from the account's configuration
+   * (`read_account_mcp_server`) to copy it into the extension library as a connector: the
+   * agent offers it and the user configured the server (a plugin's is not copied). Absent
+   * from a daemon that predates it, which offers no copy.
+   */
+  copyable: boolean,
 };
 
 /**
@@ -4127,6 +4531,24 @@ export type McpInventoryUnavailable = {
   reason: Received<McpInventoryFailure>,
   detail: string | null,
 };
+
+/**
+ * Why a server of an MCP JSON would not be created.
+ */
+export type McpJsonSkip = {
+  reason: Received<McpJsonSkipReason>,
+  /**
+   * The entry's field at fault, for `invalid_field`: `type`, `command`, `args`, `env`, `cwd`,
+   * `url` or `headers`.
+   */
+  field?: string,
+};
+
+/**
+ * Why a server of an MCP JSON would not be created. A later reason may be added; a client reads
+ * an unknown one as a server that would not be created.
+ */
+export type McpJsonSkipReason = "name_taken" | "name_invalid" | "no_command_or_url" | "unsupported_transport" | "invalid_field";
 
 export type McpRuntimeState = "running" | "failed" | "unknown";
 
@@ -4375,6 +4797,26 @@ export type Page = {
 export type PageContent = {
   title?: string,
   body: Array<Component>,
+};
+
+/**
+ * One server of an MCP JSON as `parse_mcp_json` read it: the connector it would be created as, or
+ * why it would be skipped. Nothing is stored.
+ */
+export type ParsedMcpServer = {
+  /**
+   * The server's name as the JSON writes it.
+   */
+  name: string,
+  /**
+   * The definition `create_connector` would be given, its values plain or `${VAR}` as the JSON
+   * writes them; absent where the entry gives none (`skip` says why).
+   */
+  server?: ConnectorServer,
+  /**
+   * Why the server would not be created; absent for one that would.
+   */
+  skip?: McpJsonSkip,
 };
 
 export type PathLink = {
@@ -5422,6 +5864,7 @@ export type Request = {
   projects?: Array<string>,
   settings_sections?: Array<SettingsSection>,
   include_accounts?: boolean,
+  include_connectors?: boolean,
   include_paths?: boolean,
 }
   | {
@@ -5464,6 +5907,13 @@ export type Request = {
    * them no console or project is created and `resolutions` are not read.
    */
   apply_consoles?: boolean,
+  /**
+   * Whether to create the document's connectors in the extension library, after the
+   * consoles; absent means false. A connector whose name the library has already is kept
+   * as it is. Asking for them of a document that carries none is refused with
+   * `import_connectors_missing`.
+   */
+  apply_connectors?: boolean,
   /**
    * A token of the client's own choosing that names this import in the
    * `configuration_import_progress` events broadcast while it runs; absent means none are
@@ -6051,6 +6501,7 @@ export type Request = {
   "type": "set_extension_enabled",
   extension: string,
   skill?: string,
+  server?: string,
   enabled: boolean,
 }
   | {
@@ -6066,6 +6517,52 @@ export type Request = {
    * replaces them whatever revision they are at.
    */
   base_revision?: number,
+}
+  | {
+  "type": "create_connector",
+  name: string,
+  /**
+   * A description of what the server offers; absent or blank for none.
+   */
+  description?: string,
+  server: ConnectorServerInput,
+}
+  | {
+  "type": "update_connector",
+  extension: string,
+  name?: string,
+  /**
+   * Absent leaves the description alone; an explicit `null` (or a blank string) clears it.
+   */
+  description?: string | null,
+  /**
+   * The server that replaces the connector's whole. A secret it sends with `set: true` and no
+   * value keeps the one the same entry has; a secret it drops, replaces or clears is removed
+   * from the credential store.
+   */
+  server?: ConnectorServerInput,
+  /**
+   * The `connector_revision` of the connector this changes, as the library listed it;
+   * absent changes it whatever revision it is at.
+   */
+  base_revision?: number,
+}
+  | {
+  "type": "parse_mcp_json",
+  text?: string,
+  path?: string,
+}
+  | {
+  "type": "sign_in_connector",
+  extension: string,
+}
+  | {
+  "type": "cancel_connector_sign_in",
+  extension: string,
+}
+  | {
+  "type": "sign_out_connector",
+  extension: string,
 }
   | {
   "type": "submit_page",
@@ -6249,6 +6746,12 @@ export type Request = {
   agent: Agent,
   account?: string | null,
   refresh: boolean,
+}
+  | {
+  "type": "read_account_mcp_server",
+  agent: Agent,
+  account?: string | null,
+  server: string,
 }
   | {
   "type": "sign_in_account_mcp_server",
@@ -6750,6 +7253,7 @@ export type RequestBody = {
   projects?: Array<string>,
   settings_sections?: Array<SettingsSection>,
   include_accounts?: boolean,
+  include_connectors?: boolean,
   include_paths?: boolean,
 }
 | {
@@ -6792,6 +7296,13 @@ export type RequestBody = {
    * them no console or project is created and `resolutions` are not read.
    */
   apply_consoles?: boolean,
+  /**
+   * Whether to create the document's connectors in the extension library, after the
+   * consoles; absent means false. A connector whose name the library has already is kept
+   * as it is. Asking for them of a document that carries none is refused with
+   * `import_connectors_missing`.
+   */
+  apply_connectors?: boolean,
   /**
    * A token of the client's own choosing that names this import in the
    * `configuration_import_progress` events broadcast while it runs; absent means none are
@@ -7379,6 +7890,7 @@ export type RequestBody = {
   "type": "set_extension_enabled",
   extension: string,
   skill?: string,
+  server?: string,
   enabled: boolean,
 }
 | {
@@ -7394,6 +7906,52 @@ export type RequestBody = {
    * replaces them whatever revision they are at.
    */
   base_revision?: number,
+}
+| {
+  "type": "create_connector",
+  name: string,
+  /**
+   * A description of what the server offers; absent or blank for none.
+   */
+  description?: string,
+  server: ConnectorServerInput,
+}
+| {
+  "type": "update_connector",
+  extension: string,
+  name?: string,
+  /**
+   * Absent leaves the description alone; an explicit `null` (or a blank string) clears it.
+   */
+  description?: string | null,
+  /**
+   * The server that replaces the connector's whole. A secret it sends with `set: true` and no
+   * value keeps the one the same entry has; a secret it drops, replaces or clears is removed
+   * from the credential store.
+   */
+  server?: ConnectorServerInput,
+  /**
+   * The `connector_revision` of the connector this changes, as the library listed it;
+   * absent changes it whatever revision it is at.
+   */
+  base_revision?: number,
+}
+| {
+  "type": "parse_mcp_json",
+  text?: string,
+  path?: string,
+}
+| {
+  "type": "sign_in_connector",
+  extension: string,
+}
+| {
+  "type": "cancel_connector_sign_in",
+  extension: string,
+}
+| {
+  "type": "sign_out_connector",
+  extension: string,
 }
 | {
   "type": "submit_page",
@@ -7577,6 +8135,12 @@ export type RequestBody = {
   agent: Agent,
   account?: string | null,
   refresh: boolean,
+}
+| {
+  "type": "read_account_mcp_server",
+  agent: Agent,
+  account?: string | null,
+  server: string,
 }
 | {
   "type": "sign_in_account_mcp_server",
@@ -8546,7 +9110,7 @@ export type SessionRecordPresence = "present" | "absent" | "unknown";
 /**
  * What approving a `session_request` does.
  */
-export type SessionRequestAction = "start" | "reopen" | "resume" | "resume_record" | "claim_branches" | "switch" | "handoff" | "create_scheduled_task" | "update_scheduled_task" | "set_scheduled_task_enabled" | "delete_scheduled_task" | "run_scheduled_task" | "add_extension_marketplace" | "remove_extension_marketplace" | "install_marketplace_plugin" | "import_extension" | "install_extension_update" | "set_extension_auto_update" | "set_extension_enabled" | "delete_extension" | "set_extension_rules";
+export type SessionRequestAction = "start" | "reopen" | "resume" | "resume_record" | "claim_branches" | "switch" | "handoff" | "create_scheduled_task" | "update_scheduled_task" | "set_scheduled_task_enabled" | "delete_scheduled_task" | "run_scheduled_task" | "add_extension_marketplace" | "remove_extension_marketplace" | "install_marketplace_plugin" | "import_extension" | "install_extension_update" | "set_extension_auto_update" | "set_extension_enabled" | "delete_extension" | "set_extension_rules" | "create_connector" | "update_connector";
 
 /**
  * Why a `session_request` stopped waiting.

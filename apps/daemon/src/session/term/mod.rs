@@ -277,7 +277,15 @@ fn extensions_for(
     crate::extensions::launch::LaunchExtensions,
     Vec<crate::extensions::launch::LaunchSkill>,
 ) {
-    let (mut given, index) = extensions.for_provider(descriptor.capabilities.extensions);
+    if !descriptor.capabilities.connector_cwd {
+        for name in extensions.connectors_with_cwd() {
+            tracing::warn!(connector = %name, "leaving out a connector with a working directory of its own: the agent cannot start a server in one");
+        }
+    }
+    let (mut given, index) = extensions.for_provider(
+        descriptor.capabilities.extensions,
+        descriptor.capabilities.connector_cwd,
+    );
     given
         .mcp_servers
         .remove(crate::session_tools::catalogue::SERVER_KEY);

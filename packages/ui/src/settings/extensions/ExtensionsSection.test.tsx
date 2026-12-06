@@ -143,7 +143,7 @@ it("says the library is empty when it holds nothing", async () => {
 
 it("shows a failure when the packages cannot be listed", async () => {
   const { container } = await mount({ ...library, listing: { code: "store_write_failed", params: { cause: "other", detail: "disk I/O error" }, message: "disk I/O error" } });
-  expect(container.textContent).toContain("Could not load skills and plugins");
+  expect(container.textContent).toContain("Could not load skills, plugins and connectors");
   expect(packageRows(container)).toHaveLength(0);
 });
 
@@ -320,6 +320,48 @@ it("shows a plugin's Disabled badge on its skill rows, whose switches cannot be 
   expect(strip(packageRows(container)[0]!.textContent)).toContain("Disabled");
 });
 
+const serverSwitchOf = (name: string) => document.body.querySelector<HTMLInputElement>(`input[role="switch"][aria-label="Enable MCP server ${name}"], input[role="switch"][aria-label="Enable MCP server ⁨${name}⁩"]`);
+
+it("lists a plugin's MCP servers in its row on the Plugins tab, each turned off and on with its own switch, the plugin staying on", async () => {
+  const tools = packageOf("ext-tools", "tool-kit", { kind: "plugin", skills: [], servers: ["github", "linear"], disabled_servers: ["linear"] });
+  const { container, daemon } = await mount({ ...library, packages: [tools] });
+  await click(tab("Plugins"));
+  await settle();
+  const row = strip(packageRows(container)[0]!.textContent);
+  expect(row).toContain("MCP servers");
+  expect(row).toContain("github");
+  expect(row).toContain("linear");
+  const serverList = [...document.body.querySelectorAll<HTMLElement>('[role="list"][aria-labelledby]')].find((list) => document.getElementById(list.getAttribute("aria-labelledby")!)?.textContent === "MCP servers");
+  expect(serverList?.querySelectorAll('[role="listitem"]')).toHaveLength(2);
+  expect(serverSwitchOf("github")!.checked).toBe(true);
+  expect(serverSwitchOf("linear")!.checked).toBe(false);
+
+  await click(serverSwitchOf("github"));
+  await settle();
+  let held = (await daemon.request({ type: "list_extensions" })).extensions.find((pkg) => pkg.id === tools.id)!;
+  expect(held.disabled_servers).toEqual(["github", "linear"]);
+  expect(held.enabled).toBe(true);
+  expect(serverSwitchOf("github")!.checked).toBe(false);
+  expect(switchOf("tool-kit")!.checked).toBe(true);
+
+  await click(serverSwitchOf("linear"));
+  await settle();
+  held = (await daemon.request({ type: "list_extensions" })).extensions.find((pkg) => pkg.id === tools.id)!;
+  expect(held.disabled_servers).toEqual(["github"]);
+  expect(serverSwitchOf("linear")!.checked).toBe(true);
+});
+
+it("shows a plugin's servers off and unchangeable, saying why, while the plugin is off, and lists none for a plugin without servers", async () => {
+  const tools = packageOf("ext-tools", "tool-kit", { kind: "plugin", skills: [], servers: ["github"], enabled: false });
+  const { container } = await mount({ ...library, packages: [tools, docs] });
+  await click(tab("Plugins"));
+  await settle();
+  expect(serverSwitchOf("github")!.checked).toBe(false);
+  expect(serverSwitchOf("github")!.getAttribute("aria-disabled")).toBe("true");
+  const rows = packageRows(container).map((row) => strip(row.textContent));
+  expect(rows.find((row) => row.includes("docs-writer"))).not.toContain("MCP servers");
+});
+
 it("offers Update all on the skills and plugins tabs, and Refresh all marketplaces on the Marketplace tab", async () => {
   await mount();
   expect(byLabel("Update all")).not.toBeNull();
@@ -380,7 +422,7 @@ it("lists the added marketplaces first under Marketplace: their name, format and
   expect(text).toContain("acme/agent-plugins");
   expect(byLabel("Refresh acme-plugins") ?? byLabel("Refresh ⁨acme-plugins⁩")).not.toBeNull();
   await click(byLabel("Add"));
-  expect(menuItems()).toEqual(["Import a folder or zip archive", "Add marketplace"]);
+  expect(menuItems()).toEqual(["Import a folder or zip archive", "Add marketplace", "New connector", "Import MCP JSON"]);
 });
 
 it("removes a marketplace once confirmed, keeping the plugins installed from it", async () => {
@@ -504,4 +546,77 @@ it("holds a package's Update now in its Versions dialog only while that package 
 
   await release();
   await settle();
+});
+
+const github = packageOf("ext-github", "github", {
+  kind: "connector",
+  skills: [],
+  description: "Issues and pull requests",
+  connector: { type: "local", command: "npx", args: ["-y", "@modelcontextprotocol/server-github"], env: {} },
+});
+const linear = packageOf("ext-linear", "linear", { kind: "connector", skills: [], enabled: false, connector: { type: "remote", url: "https://mcp.linear.app/sse", transport: "sse", headers: {} } });
+
+it("lists the connectors on their own tab, each with its transport, target and menu, and leaves them off the skills and plugins tabs", async () => {
+  const { container } = await mount({ ...library, packages: [...library.packages!, github, linear] });
+  expect(headings(container)).toEqual(["Built in1", "Imported1", "From marketplaces2"]);
+  await click(tab("Connectors"));
+  await settle();
+  expect(headings(container)).toEqual(["Connectors2"]);
+  const [first, second] = packageRows(container).map((row) => strip(row.textContent));
+  expect(first).toContain("github");
+  expect(first).toContain("Local");
+  expect(first).toContain("npx -y @modelcontextprotocol/server-github");
+  expect(second).toContain("Remote");
+  expect(second).toContain("Disabled");
+  expect(second).toContain("https://mcp.linear.app/sse");
+  expect(byLabel("Update all")).toBeNull();
+  expect(container.querySelector('input[type="search"]')!.getAttribute("aria-label") ?? container.querySelector("label")?.textContent).toBe("Search connectors");
+  await click(byLabel("More actions for ⁨github⁩"));
+  expect(menuItems()).toEqual(["Edit", "Rules", "Delete"]);
+});
+
+it("finds a connector by its target", async () => {
+  const { container } = await mount({ ...library, packages: [github, linear] });
+  await click(tab("Connectors"));
+  await settle();
+  type(container.querySelector<HTMLInputElement>('input[type="search"]')!, "linear.app");
+  await settle();
+  expect(packageRows(container).map((row) => strip(row.textContent))).toEqual([expect.stringContaining("linear")]);
+});
+
+it("opens a connector's editor from its row, filled in with it", async () => {
+  await mount({ ...library, packages: [github] });
+  await click(tab("Connectors"));
+  await settle();
+  await click(byLabel("Edit ⁨github⁩"));
+  await settle();
+  expect(dialog()?.querySelector("h2")?.textContent).toBe("Edit connector");
+  expect(dialog()?.querySelector<HTMLInputElement>("input")?.value).toBe("github");
+});
+
+it("offers New connector and Import MCP JSON with no connector, and in the Add menu", async () => {
+  const { container } = await mount({ ...library, packages: [review] });
+  await click(tab("Connectors"));
+  await settle();
+  expect(container.textContent).toContain("No connectors yet");
+  expect(button(container, "New connector")).toBeDefined();
+  await click(button(container, "Import MCP JSON"));
+  await settle();
+  expect(dialog()?.querySelector("h2")?.textContent).toBe("Import MCP JSON");
+  await click(button(dialog()!, "Cancel"));
+  await settle();
+  await click(byLabel("Add"));
+  expect(menuItems()).toEqual(expect.arrayContaining(["New connector", "Import MCP JSON"]));
+});
+
+it("shows in the support table whether each agent gives connectors and lets the library's server win over the account's", async () => {
+  await mount();
+  await click(byLabel("Support by agent"));
+  await settle();
+  const table = dialog()!.querySelector("table")!;
+  const headers = [...table.querySelectorAll('[role="columnheader"]')].map((header) => header.textContent);
+  expect(headers).toEqual(expect.arrayContaining(["Connectors", "Overrides account"]));
+  const rowText = (agent: string) => strip([...table.querySelectorAll<HTMLElement>('[role="row"]')].find((row) => row.textContent?.includes(agent))?.textContent);
+  expect(rowText("Claude Code")).toMatch(/Yes$/u);
+  expect(rowText("Codex")).toMatch(/No$/u);
 });

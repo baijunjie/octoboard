@@ -39,12 +39,16 @@ fn skills_and_plugins_are_given_through_the_sessions_home() {
             plugin_name: "tools".to_string(),
             dir: plugin.clone(),
             omitted_skills: Vec::new(),
+            omitted_servers: Vec::new(),
+            mcp_servers: Default::default(),
         },
         LaunchPlugin {
             name: "theirs".to_string(),
             plugin_name: "theirs".to_string(),
             dir: plugin.clone(),
             omitted_skills: Vec::new(),
+            omitted_servers: Vec::new(),
+            mcp_servers: Default::default(),
         },
     ];
     let farm = fixture.scratch.join("farm");

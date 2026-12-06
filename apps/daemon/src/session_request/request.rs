@@ -312,7 +312,7 @@ impl Request {
             effort,
             compatibility,
             scheduled_task,
-            extension,
+            extension: extension.map(Box::new),
             prompt,
             requested_at: self.requested_at,
         }

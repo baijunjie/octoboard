@@ -73,3 +73,51 @@ it("keeps the rules a broadcast told over an older reply", async () => {
   await settle();
   expect(seen.rules?.get(skill.id)).toEqual([{ session_kinds: "project" }]);
 });
+
+it("drops the waiting run a held listing names when that run's end arrives, and keeps it for the end of another run", async () => {
+  const listeners = createExtensionListeners();
+  const connector: ExtensionPackage = { ...skill, id: "ext-c", kind: "connector", name: "atlas", connector_sign_in: { state: "signed_out", waiting_run: 5 } };
+  const request = vi.fn(async (body: ClientRequestBody): Promise<Event> => {
+    if (body.type === "list_extensions") return { type: "extension_list", id: null, extensions: [connector] };
+    if (body.type === "list_extension_marketplaces") return { type: "extension_marketplace_list", id: null, marketplaces: [] };
+    if (body.type === "get_extension_rules") return { type: "extension_rules", id: null, extension: body.extension, rules: [], revision: 1, max_rules: 32 };
+    throw new Error(`unexpected ${body.type}`);
+  });
+  const daemon = testDaemon({ state: { connectionState: "open", snapshotEpoch: 1 }, request: request as never, onExtensionChange: listeners.subscribe });
+  const seen: { packages?: readonly ExtensionPackage[] } = {};
+  function Probe() {
+    seen.packages = useExtensionLibrary().packages.items;
+    return null;
+  }
+  mountHost(<Probe />, { daemon });
+  await settle();
+  expect(seen.packages?.[0]?.connector_sign_in?.waiting_run).toBe(5);
+  act(() => listeners.deliver({ type: "connector_sign_in_ended", extension: "ext-c", run: 4, outcome: "cancelled" }));
+  expect(seen.packages?.[0]?.connector_sign_in?.waiting_run).toBe(5);
+  act(() => listeners.deliver({ type: "connector_sign_in_ended", extension: "ext-c", run: 5, outcome: "succeeded" }));
+  expect(seen.packages?.[0]?.connector_sign_in).toEqual({ state: "signed_out" });
+});
+
+it("still reads the first listing when a sign-in's end arrives while it is out", async () => {
+  const listeners = createExtensionListeners();
+  let answer!: (reply: Event) => void;
+  const request = vi.fn((body: ClientRequestBody): Promise<Event> => {
+    if (body.type === "list_extensions") return new Promise((resolve) => (answer = resolve));
+    if (body.type === "list_extension_marketplaces") return Promise.resolve({ type: "extension_marketplace_list", id: null, marketplaces: [] });
+    return Promise.resolve({ type: "extension_rules", id: null, extension: "ext-1", rules: [], revision: 1, max_rules: 32 });
+  });
+  const daemon = testDaemon({ state: { connectionState: "open", snapshotEpoch: 1 }, request: request as never, onExtensionChange: listeners.subscribe });
+  const seen: { status?: string; count?: number } = {};
+  function Probe() {
+    const { packages } = useExtensionLibrary();
+    seen.status = packages.status;
+    seen.count = packages.items.length;
+    return null;
+  }
+  mountHost(<Probe />, { daemon });
+  await settle();
+  act(() => listeners.deliver({ type: "connector_sign_in_ended", extension: "ext-c", run: 5, outcome: "succeeded" }));
+  await act(async () => answer({ type: "extension_list", id: null, extensions: [skill] }));
+  await settle();
+  expect(seen).toEqual({ status: "ready", count: 1 });
+});

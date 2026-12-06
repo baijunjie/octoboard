@@ -13,7 +13,7 @@ account details dialog, and on the sharing row of an account's settings dialog (
 `docs/product/per-agent-settings.md`, "The accounts table", "The account details dialog" and "Sharing the default
 configuration" in `docs/product/agent-accounts.md`, and "Explanations in help tips" in
 `docs/product/labels-and-tooltips.md`). The sections, in order, are **General**, **Appearance**, **Agent
-behavior**, **Agent accounts**, **Memory**, **Skills and plugins**, **Git**, **Trusted folders**, **Permissions**, **Access**, **Notifications**,
+behavior**, **Agent accounts**, **Memory**, **Skills, plugins and connectors** (listed as **Extensions**), **Git**, **Trusted folders**, **Permissions**, **Access**, **Notifications**,
 **Keyboard shortcuts**, **Cleanup**, **Configuration**, **Updates** and **About**; the dialog opens on General unless it
 was asked to open on another section. **Permissions** is there in the macOS application's main window and in a browser
 running on a Mac, an iPhone or an iPad — judged from the platform the browser reports, not from the system the daemon
@@ -288,14 +288,16 @@ behind and a **Manage** button that lists them for deletion. The rows and the Ma
 of Settings" in `docs/product/memory.md`. A console session can read and change the switch; nothing of the section
 travels in a configuration export.
 
-## Skills and plugins
+## Skills, plugins and connectors
 
-Octoboard's library of skills and plugins and the plugin marketplaces it installs from, under a tab strip of
-**Skills**, **Plugins** and **Marketplace** with the section's actions at its end. The section, its dialogs and what
+Octoboard's library of skills, plugins and connectors and the plugin marketplaces it installs from, under a tab strip
+of **Skills**, **Plugins**, **Connectors** and **Marketplace** with the section's actions at its end. The section, its dialogs and what
 updating does there are in `docs/product/skills-and-plugins-settings.md`; what the library is and how its skills and
-plugins reach sessions are in `docs/product/skills-and-plugins.md`. A console session can read the library and, with
-the user's approval, change it (see `docs/product/skill-and-plugin-tools.md`); nothing of the section travels in a
-configuration export.
+plugins reach sessions are in `docs/product/skills-and-plugins.md`. In the list of sections it is listed as
+**Extensions**; its heading and Settings' search use its full name. A console session can read the library and, with
+the user's approval, change it (see `docs/product/skill-and-plugin-tools.md`); of the section, only the connectors
+travel in a configuration export, in a region of their own (see "The connectors" in
+`docs/product/configuration-export-and-import.md`).
 
 ## Git
 

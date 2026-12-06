@@ -422,12 +422,46 @@ fn write_plugin(spec: &LaunchSpec<'_>) -> Result<PathBuf> {
 }
 
 /// Writes the MCP configuration that adds Octoboard's server for this session over the user's own
-/// servers, and returns its path; the extension library's plugins bring their servers with them
-/// (`--plugin-dir`). `timeout` is Copilot's limit on one call, in milliseconds; the reasoning for
-/// the value is at `MCP_TOOL_TIMEOUT_SECS`.
+/// servers and the extension library's connectors, and returns its path; the library's plugins
+/// bring their servers with them (`--plugin-dir`). `timeout` is Copilot's limit on one call, in
+/// milliseconds; the reasoning for the value is at `MCP_TOOL_TIMEOUT_SECS`.
 fn write_mcp_config(spec: &LaunchSpec<'_>) -> Result<PathBuf> {
+    use super::launch_servers::{launch_servers, LaunchServer};
     let (command, args) = super::mcp_server_command(spec);
     let mut servers = serde_json::Map::new();
+    // The extension library's connectors (its plugins' servers come with the plugins), each with
+    // every tool on, as a server of the user's would be given. An `--additional-mcp-config`
+    // server takes the place of the account's, the workspace's and a plugin's of the same name,
+    // whole (1.0.119, measured on its listing).
+    for (name, server) in launch_servers(spec) {
+        let entry = match server {
+            LaunchServer::Local {
+                command,
+                args,
+                env,
+                cwd,
+            } => {
+                let mut entry = json!({
+                    "type": "local",
+                    "command": command,
+                    "args": args,
+                    "env": env,
+                    "tools": ["*"],
+                });
+                if let Some(cwd) = cwd {
+                    entry["cwd"] = json!(cwd);
+                }
+                entry
+            }
+            LaunchServer::Remote { url, headers, sse } => json!({
+                "type": if sse { "sse" } else { "http" },
+                "url": url,
+                "headers": headers,
+                "tools": ["*"],
+            }),
+        };
+        servers.insert(name, entry);
+    }
     servers.insert(
         session_tools::catalogue::SERVER_KEY.to_string(),
         json!({
@@ -1235,5 +1269,165 @@ mod tests {
                 .collect();
             assert!(beside.is_empty(), "{beside:?}");
         }
+    }
+
+    /// The library's connectors for a launch: a local one with a working directory and a plain, an
+    /// environment-reference and a secret variable, a remote one over SSE and one over streamable
+    /// HTTP, one named after Octoboard's own server, and one sharing its name with a plugin's server.
+    fn library_with_connectors() -> crate::extensions::launch::LaunchExtensions {
+        use std::collections::BTreeMap;
+
+        use crate::protocol::ConnectorSecretField;
+        use crate::protocol::{ConnectorServer, ConnectorTransport, ConnectorValue};
+        let remote = |url: &str, transport, key: &str| ConnectorServer::Remote {
+            url: url.to_string(),
+            transport,
+            headers: BTreeMap::from([(key.to_string(), ConnectorValue::Secret { set: true })]),
+            oauth: None,
+        };
+        let mut extensions = crate::extensions::launch::LaunchExtensions {
+            mcp_servers: BTreeMap::from([(
+                "placed".to_string(),
+                serde_json::json!({"command": "plugin-placed"}),
+            )]),
+            connectors: BTreeMap::from([
+                (
+                    "placed".to_string(),
+                    ConnectorServer::Local {
+                        command: "acme".to_string(),
+                        args: vec!["--x".to_string()],
+                        env: BTreeMap::from([
+                            (
+                                "PLAIN".to_string(),
+                                ConnectorValue::Plain {
+                                    text: "p".to_string(),
+                                },
+                            ),
+                            (
+                                "FROM_ENV".to_string(),
+                                ConnectorValue::Env {
+                                    text: "${TOKEN}".to_string(),
+                                },
+                            ),
+                            ("KEY".to_string(), ConnectorValue::Secret { set: true }),
+                        ]),
+                        cwd: Some("/srv/acme".to_string()),
+                    },
+                ),
+                (
+                    "hosted".to_string(),
+                    remote(
+                        "https://x.test/sse",
+                        ConnectorTransport::Sse,
+                        "Authorization",
+                    ),
+                ),
+                (
+                    "web".to_string(),
+                    remote(
+                        "https://y.test/mcp",
+                        ConnectorTransport::StreamableHttp,
+                        "X-Key",
+                    ),
+                ),
+                (
+                    "octoboard".to_string(),
+                    ConnectorServer::Local {
+                        command: "not-ours".to_string(),
+                        args: Vec::new(),
+                        env: BTreeMap::new(),
+                        cwd: None,
+                    },
+                ),
+            ]),
+            ..Default::default()
+        };
+        for (connector, field, name, value) in [
+            ("placed", ConnectorSecretField::Env, "KEY", "s3cret"),
+            (
+                "hosted",
+                ConnectorSecretField::Headers,
+                "Authorization",
+                "Bearer sse",
+            ),
+            ("web", ConnectorSecretField::Headers, "X-Key", "web-key"),
+        ] {
+            extensions
+                .connector_secrets
+                .insert(connector, field, name, value.to_string());
+        }
+        extensions
+    }
+
+    /// The library's connectors reach Copilot in `--additional-mcp-config`, which replaces a server
+    /// of the same name in the account's own configuration, so a connector wins over the account's
+    /// and a plugin's server: a local one with its working directory (Copilot starts a server in
+    /// one) and its values settled (a secret as the credential store gave it, a `${VAR}` reference
+    /// from the launch's environment), a remote one with its URL, headers and transport. A
+    /// connector named for Octoboard's server never takes its place.
+    #[test]
+    fn connectors_are_given_in_the_additional_mcp_configuration_and_never_replace_octoboards_server(
+    ) {
+        let mut fixture = spec_fixture();
+        fixture
+            .shell_env
+            .insert("TOKEN".to_string(), "t0k".to_string());
+        fixture.extensions = library_with_connectors();
+        CopilotProvider.plan(&fixture.spec()).expect("plan");
+        let config: serde_json::Value = serde_json::from_str(
+            &std::fs::read_to_string(fixture.scratch.join("copilot-mcp.json")).unwrap(),
+        )
+        .unwrap();
+        let servers = config["mcpServers"].as_object().expect("mcpServers");
+        let mut names: Vec<&str> = servers.keys().map(String::as_str).collect();
+        names.sort_unstable();
+        assert_eq!(names, ["hosted", "octoboard", "placed", "web"]);
+
+        let placed = &servers["placed"];
+        assert_eq!(placed["command"], "acme");
+        assert_eq!(placed["args"], serde_json::json!(["--x"]));
+        assert_eq!(placed["cwd"], "/srv/acme");
+        assert_eq!(
+            placed["env"],
+            serde_json::json!({"PLAIN": "p", "FROM_ENV": "t0k", "KEY": "s3cret"})
+        );
+        assert_eq!(servers["hosted"]["type"], "sse");
+        assert_eq!(servers["hosted"]["url"], "https://x.test/sse");
+        assert_eq!(
+            servers["hosted"]["headers"],
+            serde_json::json!({"Authorization": "Bearer sse"})
+        );
+        assert_eq!(servers["web"]["type"], "http");
+        assert_eq!(servers["web"]["url"], "https://y.test/mcp");
+        assert_eq!(
+            servers["web"]["headers"],
+            serde_json::json!({"X-Key": "web-key"})
+        );
+        assert_ne!(servers["octoboard"]["command"], "not-ours");
+        let plan = CopilotProvider.plan(&fixture.spec()).expect("plan");
+        assert!(
+            plan.args.iter().all(|arg| !arg.contains("s3cret")),
+            "a secret stays off the command line: {:?}",
+            plan.args
+        );
+    }
+
+    /// A connector whose secret was not read, or whose variable the launch lacks, is left out of
+    /// Copilot's MCP configuration.
+    #[test]
+    fn a_connector_whose_secret_or_variable_is_missing_is_left_out() {
+        let mut fixture = spec_fixture();
+        // No TOKEN in the environment, so `placed` cannot be settled; `hosted`'s secret is unread.
+        let mut extensions = library_with_connectors();
+        extensions.mcp_servers.clear();
+        extensions.connector_secrets = crate::extensions::launch::ConnectorSecrets::new();
+        fixture.extensions = extensions;
+        CopilotProvider.plan(&fixture.spec()).expect("plan");
+        let config: serde_json::Value = serde_json::from_str(
+            &std::fs::read_to_string(fixture.scratch.join("copilot-mcp.json")).unwrap(),
+        )
+        .unwrap();
+        let servers = config["mcpServers"].as_object().expect("mcpServers");
+        assert_eq!(servers.keys().collect::<Vec<_>>(), ["octoboard"]);
     }
 }

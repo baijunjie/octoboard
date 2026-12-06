@@ -5,6 +5,7 @@ import type {
   DirectoryChoiceKind,
   DocumentAgentSettings,
   ImportedAccounts,
+  ImportedConnector,
   ImportedConsole,
   InspectedAccount,
   InspectedAccounts,
@@ -358,18 +359,22 @@ export function consolesNeedAttention(consoles: InspectedConsole[]): boolean {
 }
 
 /** One thing of a document the user chooses to import or not: its consoles and projects, its Settings (within which
- * each carried section is chosen on its own), or its accounts. */
-export type ImportPart = "consoles" | "settings" | "accounts";
+ * each carried section is chosen on its own), its accounts, or its connectors. */
+export type ImportPart = "consoles" | "settings" | "accounts" | "connectors";
 
-/** The parts a document carries, in the order the dialog lists them: the consoles and projects, the settings, then the
- * accounts; the settings count as carried when the document carries at least one Settings section. A document with nothing in
- * it at all still counts as carrying its (empty) consoles. */
-export function carriedParts(document: { consoles: InspectedConsole[]; accounts?: unknown; settings_sections: readonly string[] }): ImportPart[] {
+/** The parts a document carries, in the order the dialog lists them: the consoles and projects, the settings, the
+ * accounts, then the connectors; the settings count as carried when the document carries at least one Settings section,
+ * and the connectors when it carries at least one connector.
+ * A document with nothing in it at all still counts as carrying its (empty) consoles. */
+export function carriedParts(document: { consoles: InspectedConsole[]; accounts?: unknown; connectors?: readonly unknown[]; settings_sections: readonly string[] }): ImportPart[] {
   const parts: ImportPart[] = [];
   const settings = document.settings_sections.some(isSettingsSection);
-  if (document.consoles.length > 0 || (!document.accounts && !settings)) parts.push("consoles");
+  // A file exported with the connectors of an empty library carries none to import.
+  const connectors = (document.connectors?.length ?? 0) > 0;
+  if (document.consoles.length > 0 || (!document.accounts && !connectors && !settings)) parts.push("consoles");
   if (settings) parts.push("settings");
   if (document.accounts) parts.push("accounts");
+  if (connectors) parts.push("connectors");
   return parts;
 }
 
@@ -387,7 +392,7 @@ export function importedSections(parts: ImportPart[], carries: readonly string[]
 
 /** The parts and Settings sections an import takes for the choices made (`checked`, `sectionsChecked`) on `inspection`. */
 export function chosen(
-  inspection: Pick<Inspection, "consoles" | "accounts" | "settings_sections">,
+  inspection: Pick<Inspection, "consoles" | "accounts" | "connectors" | "settings_sections">,
   checked: Record<ImportPart, boolean>,
   sectionsChecked: Record<SettingsSection, boolean>,
 ): { parts: ImportPart[]; sections: SettingsSection[] } {
@@ -398,7 +403,7 @@ export function chosen(
 /** Whether the import takes the document's own default clone directory: the box for it (`use`) is checked and the Git
  * section is among the sections the choices import. The review's clone-dependent offers follow this. */
 export function takesDocumentCloneDir(
-  inspection: Pick<Inspection, "consoles" | "accounts" | "settings_sections">,
+  inspection: Pick<Inspection, "consoles" | "accounts" | "connectors" | "settings_sections">,
   checked: Record<ImportPart, boolean>,
   sectionsChecked: Record<SettingsSection, boolean>,
   use: boolean,
@@ -406,16 +411,33 @@ export function takesDocumentCloneDir(
   return use && chosen(inspection, checked, sectionsChecked).sections.includes("git");
 }
 
-/** Whether an import of `parts` with the Settings `sections` applied would do nothing: no consoles and no accounts, and
- * the settings either not imported or with every section unchecked. */
+/** Whether an import of `parts` with the Settings `sections` applied would do nothing: no consoles, no accounts and no
+ * connectors, and the settings either not imported or with every section unchecked. */
 export function nothingToImport(parts: ImportPart[], sections: SettingsSection[]): boolean {
-  return !parts.includes("consoles") && !parts.includes("accounts") && sections.length === 0;
+  return !parts.includes("consoles") && !parts.includes("accounts") && !parts.includes("connectors") && sections.length === 0;
 }
 
 /** The regions (tabs) `parts` come to: the consoles, the settings, which keep their tab while checked
- * even with every section unchecked, and the accounts. */
+ * even with every section unchecked, the accounts and the connectors. */
 export function regionsOf(parts: ImportPart[]): Region[] {
-  return (["consoles", "settings", "accounts"] as const).filter((region) => parts.includes(region));
+  return (["consoles", "settings", "accounts", "connectors"] as const).filter((region) => parts.includes(region));
+}
+
+/** What an import's connectors came to, counted from the daemon's result. */
+export interface ConnectorsOutcome {
+  created: number;
+  existing: number;
+  failed: number;
+}
+
+export function connectorsOutcomeOf(connectors: ImportedConnector[]): ConnectorsOutcome {
+  const outcome: ConnectorsOutcome = { created: 0, existing: 0, failed: 0 };
+  for (const connector of connectors) {
+    if (connector.status === "created") outcome.created += 1;
+    else if (connector.status === "existing") outcome.existing += 1;
+    else if (connector.status === "failed") outcome.failed += 1;
+  }
+  return outcome;
 }
 
 /** What an import's accounts came to, counted from the daemon's result. */

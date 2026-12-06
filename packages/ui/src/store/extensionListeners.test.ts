@@ -13,6 +13,10 @@ it("takes a broadcast of the packages, the marketplaces or a package's rules for
   expect(isExtensionChangeEvent({ type: "ack", id: null } as Event)).toBe(false);
 });
 
+it("takes the end of a connector's sign-in, which is only ever broadcast, for a change of the library", () => {
+  expect(isExtensionChangeEvent({ type: "connector_sign_in_ended", extension: "e", run: 1, outcome: "succeeded" })).toBe(true);
+});
+
 it("never takes the reply to a request of this window for a broadcast", () => {
   expect([{ ...list, id: "r1" }, { ...marketplaces, id: "r2" }, { ...rules, id: "r3" }].map((event) => isExtensionChangeEvent(event as Event))).toEqual([false, false, false]);
 });

@@ -143,7 +143,7 @@ describe("the fixture daemon's MCP inventory", () => {
 });
 
 describe("the fixture daemon's MCP server sign-in", () => {
-  const server = { name: "jira", origin: null, plugin: null, sign_in: "needs_sign_in", runtime: "unknown", runtime_message: null, tool_count: null, oauth_sign_in: true } as const;
+  const server = { name: "jira", origin: null, plugin: null, sign_in: "needs_sign_in", runtime: "unknown", runtime_message: null, tool_count: null, oauth_sign_in: true, copyable: false } as const;
   const target = { agent: "codex", account: "a-work", server: "jira" } as const;
   const daemonOf = (accountMcpServerAuth?: Fixture["accountMcpServerAuth"]) => createFixtureDaemon({ accountMcpInventory: { servers: [server] }, accountMcpServerAuth });
   const signInStateOf = async (daemon: ReturnType<typeof daemonOf>) => {

@@ -34,6 +34,7 @@ async fn import_consoles(state: &Arc<AppState>, document: &serde_json::Value) ->
             accounts: None,
             consoles: true,
             clone_dir: true,
+            connectors: false,
             agents: None,
         },
     )
@@ -319,6 +320,7 @@ async fn the_memory_switch_does_not_travel_in_a_document() {
             accounts: None,
             consoles: true,
             clone_dir: true,
+            connectors: false,
             agents: None,
         },
     )

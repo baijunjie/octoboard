@@ -26,6 +26,9 @@ mod files;
 pub mod launch;
 mod manifest;
 pub mod marketplace;
+pub mod mcp_json;
+pub mod oauth;
+pub mod secrets;
 mod stage;
 
 use std::path::{Path, PathBuf};
@@ -181,7 +184,7 @@ impl Library {
                 return Err(CodedError::raised(
                     error_code::EXTENSION_NAME_TAKEN,
                     format!("`{}` is in the extension library already", target.display()),
-                    &[("name", &manifest.name)],
+                    &[("name", &manifest.name), ("kind", manifest.kind.as_str())],
                 ))
             }
         }
@@ -350,6 +353,8 @@ fn origin_dir(origin: ExtensionOrigin) -> &'static str {
         ExtensionOrigin::Marketplace => "marketplace",
         ExtensionOrigin::Import => "import",
         ExtensionOrigin::BuiltIn => "built-in",
+        // A connector has no files; the name is never a directory of the library.
+        ExtensionOrigin::Created => "created",
     }
 }
 

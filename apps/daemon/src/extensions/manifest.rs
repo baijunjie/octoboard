@@ -29,13 +29,32 @@ pub struct Manifest {
     /// The skills the package holds: a skill package's own, or those of a plugin's `skills/`
     /// directory.
     pub skills: Vec<ExtensionSkill>,
+    /// The names of the MCP servers a plugin declares, sorted; empty for a skill package.
+    pub servers: Vec<String>,
 }
 
-/// The manifest found below a package's top: its kind and its path below the top.
+/// The manifest found below a package's top: the kind of package it makes and its path below the
+/// top.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Found {
-    kind: ExtensionKind,
+    files: FoundKind,
     path: &'static str,
+}
+
+/// The kinds of package a folder or an archive can be: the kinds with files.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum FoundKind {
+    Skill,
+    Plugin,
+}
+
+impl Found {
+    fn kind(&self) -> ExtensionKind {
+        match self.files {
+            FoundKind::Skill => ExtensionKind::Skill,
+            FoundKind::Plugin => ExtensionKind::Plugin,
+        }
+    }
 }
 
 /// The manifest of the package at `root`, if it has one; a plugin's wins over a skill's.
@@ -43,14 +62,14 @@ pub(super) fn find(root: &Path) -> Result<Option<Found>> {
     for path in crate::providers::plugin_manifests() {
         if is_file(&root.join(path))? {
             return Ok(Some(Found {
-                kind: ExtensionKind::Plugin,
+                files: FoundKind::Plugin,
                 path,
             }));
         }
     }
     if is_file(&root.join(SKILL_MANIFEST))? {
         return Ok(Some(Found {
-            kind: ExtensionKind::Skill,
+            files: FoundKind::Skill,
             path: SKILL_MANIFEST,
         }));
     }
@@ -82,11 +101,9 @@ pub(super) fn read(root: &Path, found: Found, fallback_name: Option<&str>) -> Re
     let Ok(text) = String::from_utf8(bytes) else {
         return Err(invalid(found.path, None, "it is not UTF-8 text"));
     };
-    let stated = match found.kind {
-        ExtensionKind::Plugin => {
-            plugin_fields(&text).map_err(|why| invalid(found.path, None, &why))?
-        }
-        ExtensionKind::Skill => skill_fields(&text),
+    let stated = match found.files {
+        FoundKind::Plugin => plugin_fields(&text).map_err(|why| invalid(found.path, None, &why))?,
+        FoundKind::Skill => skill_fields(&text),
     };
     let name = stated
         .name
@@ -117,13 +134,13 @@ pub(super) fn read(root: &Path, found: Found, fallback_name: Option<&str>) -> Re
                 .collect::<String>()
         })
         .filter(|text| !text.is_empty());
-    let skills = match found.kind {
-        ExtensionKind::Skill => vec![ExtensionSkill {
+    let skills = match found.files {
+        FoundKind::Skill => vec![ExtensionSkill {
             name: name.clone(),
             dir: String::new(),
             description: description.clone(),
         }],
-        ExtensionKind::Plugin => super::launch::plugin_skills(root)
+        FoundKind::Plugin => super::launch::plugin_skills(root)
             .into_iter()
             .map(|skill| ExtensionSkill {
                 name: skill.name,
@@ -134,12 +151,24 @@ pub(super) fn read(root: &Path, found: Found, fallback_name: Option<&str>) -> Re
             })
             .collect(),
     };
+    let servers = match found.files {
+        FoundKind::Skill => Vec::new(),
+        FoundKind::Plugin => {
+            let mut names: Vec<String> = super::launch::plugin_servers(root)
+                .into_iter()
+                .map(|(name, _)| name)
+                .collect();
+            names.sort();
+            names
+        }
+    };
     Ok(Manifest {
-        kind: found.kind,
+        kind: found.kind(),
         name,
         description,
         version: stated.version,
         skills,
+        servers,
     })
 }
 
@@ -387,12 +416,12 @@ mod tests {
             let package = scratch.join(format!("plugin-{position}"));
             write(&package.join(manifest), r#"{"name":"tool-kit"}"#);
             let found = find(&package).unwrap().expect(manifest);
-            assert_eq!(found.kind, ExtensionKind::Plugin, "{manifest}");
+            assert_eq!(found.kind(), ExtensionKind::Plugin, "{manifest}");
             assert_eq!(found.path, *manifest);
             // A skill manifest beside it changes nothing.
             write(&package.join("SKILL.md"), "---\nname: other\n---\n");
             assert_eq!(
-                find(&package).unwrap().unwrap().kind,
+                find(&package).unwrap().unwrap().kind(),
                 ExtensionKind::Plugin,
                 "{manifest}"
             );
@@ -402,7 +431,7 @@ mod tests {
         }
         let skill = scratch.join("skill");
         write(&skill.join("SKILL.md"), "# a skill\n");
-        assert_eq!(find(&skill).unwrap().unwrap().kind, ExtensionKind::Skill);
+        assert_eq!(find(&skill).unwrap().unwrap().kind(), ExtensionKind::Skill);
         let empty = scratch.join("empty");
         std::fs::create_dir_all(&empty).unwrap();
         assert!(find(&empty).unwrap().is_none());
@@ -436,5 +465,57 @@ mod tests {
         assert_eq!(param_of(&refused, "field"), "name");
         let unfit = read(&skill, found(), Some("bad name")).unwrap_err();
         assert_eq!(code_of(&unfit), error_code::EXTENSION_MANIFEST_INVALID);
+    }
+
+    /// A plugin's package lists the MCP servers it declares by name, sorted, as it lists its
+    /// skills, whether its manifest gives them itself, names the file of them, or leaves them to
+    /// `.mcp.json`; a name an MCP server cannot bear is not listed, and a skill package lists none.
+    #[test]
+    fn a_plugin_package_lists_the_servers_it_declares_sorted() {
+        use crate::test_support::ScratchDir;
+        let manifest = crate::providers::plugin_manifests()[0];
+        let scratch = ScratchDir::new("manifest-servers");
+        let read_plugin = |name: &str, manifest_text: &str, files: &[(&str, &str)]| {
+            let root = scratch.join(name);
+            write(&root.join(manifest), manifest_text);
+            for (path, text) in files {
+                write(&root.join(path), text);
+            }
+            read(&root, find(&root).unwrap().unwrap(), None)
+                .unwrap()
+                .servers
+        };
+        let inline = r#"{"name":"inline","mcpServers":{"zeta":{"command":"z"},"alpha":{"command":"a"},"bad name":{"command":"b"}}}"#;
+        assert_eq!(read_plugin("inline", inline, &[]), ["alpha", "zeta"]);
+        let by_file = r#"{"name":"by-file","mcpServers":"./servers.json"}"#;
+        assert_eq!(
+            read_plugin(
+                "by-file",
+                by_file,
+                &[(
+                    "servers.json",
+                    r#"{"beta":{"command":"b"},"alpha":{"command":"a"}}"#
+                )]
+            ),
+            ["alpha", "beta"]
+        );
+        assert_eq!(
+            read_plugin(
+                "dot-mcp",
+                r#"{"name":"dot-mcp"}"#,
+                &[(".mcp.json", r#"{"mcpServers":{"gamma":{"command":"g"}}}"#)]
+            ),
+            ["gamma"]
+        );
+        assert!(read_plugin("none", r#"{"name":"none"}"#, &[]).is_empty());
+
+        let skill = scratch.join("skill");
+        write(&skill.join("SKILL.md"), "---\nname: lone\n---\n");
+        write(
+            &skill.join(".mcp.json"),
+            r#"{"mcpServers":{"gamma":{"command":"g"}}}"#,
+        );
+        let held = read(&skill, find(&skill).unwrap().unwrap(), None).unwrap();
+        assert!(held.servers.is_empty());
     }
 }

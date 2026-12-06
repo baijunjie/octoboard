@@ -1,0 +1,168 @@
+{
+  "description": "Which texts a connector's name, an environment variable's name, a request header's name and a remote server's URL are accepted as. A rule implemented in the daemon (coordinator/extensions/connectors.rs) and in the connector editor (packages/ui/src/settings/extensions/connectorDraft.ts and ConnectorEditorDialog.tsx); each side runs this table. Texts are given already trimmed. A name is also refused where it is `reserved` (compared without regard to case).",
+  "reserved": "octoboard",
+  "names": [
+    {
+      "text": "github",
+      "accepted": true
+    },
+    {
+      "text": "a",
+      "accepted": true
+    },
+    {
+      "text": "Acme_MCP-2",
+      "accepted": true
+    },
+    {
+      "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "accepted": true
+    },
+    {
+      "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "accepted": false
+    },
+    {
+      "text": "",
+      "accepted": false
+    },
+    {
+      "text": "my server",
+      "accepted": false
+    },
+    {
+      "text": "dot.name",
+      "accepted": false
+    },
+    {
+      "text": "octoboard",
+      "accepted": false
+    },
+    {
+      "text": "OctoBoard",
+      "accepted": false
+    },
+    {
+      "text": "日本",
+      "accepted": false
+    }
+  ],
+  "variable_names": [
+    {
+      "text": "API_KEY",
+      "accepted": true
+    },
+    {
+      "text": "_x",
+      "accepted": true
+    },
+    {
+      "text": "a1",
+      "accepted": true
+    },
+    {
+      "text": "1a",
+      "accepted": false
+    },
+    {
+      "text": "",
+      "accepted": false
+    },
+    {
+      "text": "A-B",
+      "accepted": false
+    },
+    {
+      "text": "A B",
+      "accepted": false
+    },
+    {
+      "text": "é",
+      "accepted": false
+    }
+  ],
+  "header_names": [
+    {
+      "text": "Authorization",
+      "accepted": true
+    },
+    {
+      "text": "X-Api-Key",
+      "accepted": true
+    },
+    {
+      "text": "x_y.z",
+      "accepted": true
+    },
+    {
+      "text": "!#$%&'*+-.^_`|~",
+      "accepted": true
+    },
+    {
+      "text": "",
+      "accepted": false
+    },
+    {
+      "text": "A B",
+      "accepted": false
+    },
+    {
+      "text": "A:B",
+      "accepted": false
+    },
+    {
+      "text": "A/B",
+      "accepted": false
+    },
+    {
+      "text": "A(B",
+      "accepted": false
+    },
+    {
+      "text": "é",
+      "accepted": false
+    }
+  ],
+  "urls": [
+    {
+      "text": "https://example.com/mcp",
+      "accepted": true
+    },
+    {
+      "text": "http://localhost:3000",
+      "accepted": true
+    },
+    {
+      "text": "HTTPS://Example.com",
+      "accepted": true
+    },
+    {
+      "text": "https://",
+      "accepted": false
+    },
+    {
+      "text": "https:///x",
+      "accepted": false
+    },
+    {
+      "text": "ftp://example.com",
+      "accepted": false
+    },
+    {
+      "text": "example.com",
+      "accepted": false
+    },
+    {
+      "text": "https://a b",
+      "accepted": false
+    },
+    {
+      "text": "http://x\ty",
+      "accepted": false
+    },
+    {
+      "text": "",
+      "accepted": false
+    }
+  ]
+}

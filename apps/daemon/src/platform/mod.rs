@@ -28,6 +28,7 @@ pub(crate) mod proc_table;
 pub(crate) mod random;
 #[cfg(windows)]
 mod registry;
+pub(crate) mod secret_store;
 pub(crate) mod shell;
 pub(crate) mod sleep;
 pub(crate) mod term;

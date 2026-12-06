@@ -4,12 +4,19 @@ import { expect, it } from "vitest";
 import { t } from "../../i18n/language";
 import { consoleOf } from "../../fixtures/builders";
 import { TEST_PROVIDERS } from "../../test/testProviders";
-import { deliveryKey, kindWords, originWords, ruleWords, SESSION_KINDS, sessionKindWords } from "./extensionWords";
+import type { ExtensionPackage } from "../../protocol";
+import { deliveryKey, kindWords, originWords, ruleWords, SESSION_KINDS, sessionKindWords, wordedKind } from "./extensionWords";
 
 it("names a package's kind, and a kind it does not know by its id", () => {
   expect(kindWords(t, "skill")).toBe("Skill");
   expect(kindWords(t, "plugin")).toBe("Plugin");
+  expect(kindWords(t, "connector")).toBe("Connector");
   expect(kindWords(t, "bundle" as never)).toBe("bundle");
+});
+
+it("takes a package's kind's own wording in a message that names the kind, and a skill's for a kind it does not know", () => {
+  const worded = (kind: string) => wordedKind({ kind } as ExtensionPackage);
+  expect([worded("skill"), worded("plugin"), worded("connector"), worded("bundle")]).toEqual(["skill", "plugin", "connector", "skill"]);
 });
 
 it("names where a package came from: the app, an import, or the marketplace, a gone one and an unknown origin too", () => {

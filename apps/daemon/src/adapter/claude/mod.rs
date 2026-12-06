@@ -50,6 +50,7 @@ mod conversation;
 mod feed;
 mod hooks;
 mod interaction;
+mod library_servers;
 mod login;
 mod mcp_inventory;
 pub(crate) mod models;
@@ -159,7 +160,13 @@ impl ClaudeProvider {
     /// non-blocking error notice in Claude Code for an HTTP hook, where the command form swallows
     /// it. That is accepted: the daemon owns the session's terminal, so one that is gone has taken
     /// the session with it.
-    fn settings_json(spec: &LaunchSpec<'_>, pinned: Option<&Path>) -> String {
+    /// The `--settings` JSON. `denied` are the `deniedMcpServers` entries that let the extension
+    /// library's servers win over others of the same name (`library_servers`).
+    fn settings_json(
+        spec: &LaunchSpec<'_>,
+        pinned: Option<&Path>,
+        denied: &[serde_json::Value],
+    ) -> String {
         let url = hook_url(
             spec.session_id,
             spec.launch_id,
@@ -228,6 +235,11 @@ impl ClaudeProvider {
         });
         if spec.settings.choice("approval_mode") == Some("bypass") {
             settings["skipDangerousModePermissionPrompt"] = json!(true);
+        }
+        // Claude Code merges a list setting of the flag with the user's own, so their denials hold
+        // beside these.
+        if !denied.is_empty() {
+            settings["deniedMcpServers"] = json!(denied);
         }
         if spec.agent_version.is_none_or(|v| v >= STATUS_LINE_SINCE) {
             settings["statusLine"] = Self::status_line(spec, pinned);
@@ -516,10 +528,11 @@ impl AgentProvider for ClaudeProvider {
         }
         // A path, not the JSON: the HTTP hook's URL in it carries the daemon's key, and arguments
         // can be listed by every user of the machine. `--settings` takes either.
+        let library = library_servers::library_servers(spec);
         let settings_file = spec.scratch.join(SETTINGS_FILE);
         replace_beside(
             &settings_file,
-            Self::settings_json(spec, pinned).as_bytes(),
+            Self::settings_json(spec, pinned, &library.denied).as_bytes(),
             Permissions::Private,
         )
         .context("writing the session's settings file")?;
@@ -529,9 +542,16 @@ impl AgentProvider for ClaudeProvider {
         // skills and prompts as a plugin directory built afresh for every launch, and its
         // instructions after the role text.
         let source = spec.compatibility_source(AgentId::CODEX);
-        let source_servers = source
+        let mut source_servers = source
             .map(|source| compatibility_consumer::servers(source, spec, pinned))
             .unwrap_or_default();
+        // The extension library's connectors take the place of a source's servers of their names,
+        // and a name denied for a plugin's server to win is no source's either.
+        source_servers
+            .servers
+            .retain(|name, _| !library.denied_names.contains(name));
+        source_servers.servers.extend(library.servers);
+        source_servers.env.extend(library.env);
         args.push("--mcp-config".to_string());
         args.push(Self::mcp_config_json(spec, source_servers.servers));
         if let Some(dir) =
@@ -2293,5 +2313,95 @@ command = "x"
             };
             assert_eq!(claude.calls(), expected, "{resume:?} {version:?}");
         }
+    }
+
+    /// The library's servers in a launch: a connector goes into `--mcp-config` in place of a
+    /// compatibility source's server of its name, its values carried by variables of Claude Code's
+    /// process and none of them on the command line; a plugin's server, which Claude Code loads
+    /// with the plugin, wins over the account's by `deniedMcpServers` of the launch's settings,
+    /// and the source's server of that name is not given beside it; and the user's own
+    /// configuration is not written.
+    #[test]
+    fn connectors_and_plugin_servers_win_over_the_accounts_and_a_sources_by_the_launchs_own_files()
+    {
+        use std::collections::BTreeMap;
+
+        use crate::protocol::ConnectorSecretField;
+        use crate::protocol::{ConnectorServer, ConnectorValue};
+        let mut fixture = codex_world();
+        fixture.settings = ProviderSettings::new([(
+            "approval_mode".to_string(),
+            Some(SettingValue::Choice("plan".to_string())),
+        )]);
+        let user_file = fixture.scratch.join("home/.claude.json");
+        let user_before = std::fs::read_to_string(&user_file).unwrap();
+        let mut extensions = crate::extensions::launch::LaunchExtensions {
+            plugins: vec![crate::extensions::launch::LaunchPlugin {
+                name: "kit".to_string(),
+                plugin_name: "kit".to_string(),
+                dir: std::path::PathBuf::from("/library/kit"),
+                omitted_skills: Vec::new(),
+                omitted_servers: Vec::new(),
+                mcp_servers: BTreeMap::from([(
+                    "remote".to_string(),
+                    json!({"command": "plugin-remote"}),
+                )]),
+            }],
+            connectors: BTreeMap::from([(
+                "local".to_string(),
+                ConnectorServer::Local {
+                    command: "connector-local".to_string(),
+                    args: Vec::new(),
+                    env: BTreeMap::from([(
+                        "KEY".to_string(),
+                        ConnectorValue::Secret { set: true },
+                    )]),
+                    cwd: None,
+                },
+            )]),
+            ..Default::default()
+        };
+        extensions.connector_secrets.insert(
+            "local",
+            ConnectorSecretField::Env,
+            "KEY",
+            "library-secret".to_string(),
+        );
+        fixture.extensions = extensions;
+        let plan = ClaudeProvider.plan(&fixture.spec()).expect("plan");
+        let config: serde_json::Value =
+            serde_json::from_str(&value_after(&plan.args, "--mcp-config").unwrap()).unwrap();
+        let servers = config["mcpServers"].as_object().unwrap();
+        let mut names: Vec<_> = servers.keys().map(String::as_str).collect();
+        names.sort();
+        assert_eq!(
+            names,
+            ["local", "octoboard"],
+            "the source's `remote` gives way to the plugin's"
+        );
+        assert_eq!(servers["local"]["command"], "connector-local");
+        let variable = servers["local"]["env"]["KEY"].as_str().unwrap();
+        let name = variable.trim_start_matches("${").trim_end_matches('}');
+        assert!(
+            plan.env
+                .contains(&(name.to_string(), "library-secret".to_string())),
+            "the secret is carried by a variable of the process: {variable}"
+        );
+        assert!(
+            !plan.args.iter().any(|arg| arg.contains("library-secret")),
+            "the secret is on the command line"
+        );
+        let denied = settings_of(&plan)["deniedMcpServers"].clone();
+        assert_eq!(denied, json!([{"serverName": "remote"}]));
+        assert_eq!(std::fs::read_to_string(&user_file).unwrap(), user_before);
+    }
+
+    /// With no connector and no plugin server, the launch's settings deny no server and the
+    /// account's own servers are left as they are.
+    #[test]
+    fn a_launch_without_library_servers_denies_none() {
+        let fixture = spec_fixture();
+        let plan = ClaudeProvider.plan(&fixture.spec()).expect("plan");
+        assert!(settings_of(&plan).get("deniedMcpServers").is_none());
     }
 }

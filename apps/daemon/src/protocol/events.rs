@@ -18,16 +18,16 @@ use super::browse::{
 use super::codes::Code;
 use super::configuration::{
     ConfigurationDocument, DocumentSettings, ImportFailure, ImportItem, ImportItemState,
-    ImportedAccounts, ImportedConsole, InspectedAccounts, InspectedConsole, InspectedSettings,
-    SettingsSection,
+    ImportedAccounts, ImportedConnector, ImportedConsole, InspectedAccounts, InspectedConnector,
+    InspectedConsole, InspectedSettings, SettingsSection,
 };
 use super::conversation::{ConversationEntry, PendingEntry};
 use super::daemon_update::DaemonUpdateStatus;
 use super::errors::{params, Params};
 use super::extension_rules::ExtensionRule;
 use super::extensions::{
-    ExtensionFile, ExtensionFileContent, ExtensionMarketplace, ExtensionPackage, ExtensionUpdate,
-    MarketplacePlugin,
+    ConnectorServer, ConnectorSignInOutcome, ExtensionFile, ExtensionFileContent,
+    ExtensionMarketplace, ExtensionPackage, ExtensionUpdate, MarketplacePlugin, ParsedMcpServer,
 };
 use super::fields::is_true;
 use super::history::{ConversationLocation, HistoryMessage, SessionRecordPresence};
@@ -488,7 +488,7 @@ pub enum Event {
         /// Left out for every other action.
         #[serde(skip_serializing_if = "Option::is_none")]
         #[cfg_attr(test, ts(optional))]
-        extension: Option<super::extensions::ExtensionAsked>,
+        extension: Option<Box<super::extensions::ExtensionAsked>>,
         /// The text the requesting agent wrote for the request, verbatim: for `start`, its brief
         /// as handed to the new session; for `handoff`, its note to the receiving session; for
         /// `create_scheduled_task`, the task's prompt; for `update_scheduled_task`, the new
@@ -571,6 +571,12 @@ pub enum Event {
         id: Option<String>,
         inventory: AccountMcpInventory,
     },
+    /// The reply to `read_account_mcp_server`: the server's definition as the account's
+    /// configuration writes it, its values plain or `${VAR}`.
+    AccountMcpServerRead {
+        id: Option<String>,
+        definition: ConnectorServer,
+    },
     /// The reply to `sign_in_account_mcp_server` and `sign_out_account_mcp_server`, sent once the
     /// agent's CLI has ended.
     AccountMcpServerAuthEnded {
@@ -593,6 +599,10 @@ pub enum Event {
         /// it carries no settings.
         settings_sections: Vec<SettingsSection>,
         accounts: Option<InspectedAccounts>,
+        /// One entry per connector of the document, in its order; absent when it carries none.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        connectors: Option<Vec<InspectedConnector>>,
         consoles: Vec<InspectedConsole>,
         /// The version of every settings field as it was read before the current values the
         /// reply shows, for `import_configuration`'s `settings_versions`.
@@ -612,6 +622,11 @@ pub enum Event {
         #[cfg_attr(test, ts(optional))]
         clone_dir_applied: Option<String>,
         accounts: Option<ImportedAccounts>,
+        /// What came of each connector of the document, in its order; absent unless
+        /// `apply_connectors` asked for them.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        connectors: Option<Vec<ImportedConnector>>,
         consoles: Vec<ImportedConsole>,
     },
     /// Where one item of a running `import_configuration` stands, broadcast to every client; a
@@ -753,6 +768,43 @@ pub enum Event {
     ExtensionImported {
         id: Option<String>,
         extension: ExtensionPackage,
+    },
+    /// The reply to `create_connector`: the connector as it was recorded.
+    ConnectorCreated {
+        id: Option<String>,
+        extension: ExtensionPackage,
+    },
+    /// The reply to `parse_mcp_json`: every server of the JSON, in its order.
+    McpJsonParsed {
+        id: Option<String>,
+        servers: Vec<ParsedMcpServer>,
+    },
+    /// The reply to `sign_in_connector`: the sign-in of the connector `extension` waits for the
+    /// browser. `authorization_url` is the address of the server's sign-in page, which the client
+    /// opens in the user's browser on the daemon's host: the page sends the browser back to a
+    /// loopback address there.
+    ConnectorSignInStarted {
+        id: Option<String>,
+        extension: String,
+        authorization_url: String,
+        /// The run of this sign-in, which `connector_sign_in_ended` and the listing's
+        /// `waiting_run` name again: what tells it from an earlier or a later run of the connector.
+        run: u64,
+    },
+    /// Broadcast (with no `id`) when the sign-in of the connector `extension` that waited for the
+    /// browser ends: `succeeded` (the connector's `connector_sign_in` in the `extension_list` sent
+    /// before it is signed in), `failed` with what went wrong in `error`, `cancelled` by
+    /// `cancel_connector_sign_in`, a later sign-in replacing it (the replaced run), a change of the
+    /// connector that signs it out, or the clean-up before uninstalling, or `timed_out` after ten
+    /// minutes. Not sent for a sign-in whose connector was deleted.
+    ConnectorSignInEnded {
+        extension: String,
+        /// The run that ended, as `connector_sign_in_started` gave it.
+        run: u64,
+        outcome: ConnectorSignInOutcome,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        error: Option<String>,
     },
     /// The reply to `list_extension_files`: every file and directory of the current version of
     /// the package `extension`, sorted by path, a directory before what it holds.
@@ -1235,6 +1287,13 @@ pub enum SessionRequestAction {
     /// Replaces the assignment rules of the package `extension.extension` with
     /// `extension.rules`.
     SetExtensionRules,
+    /// Creates the connector `extension.name`, with the server `extension.connector`, the
+    /// description `extension.description` and the rules `extension.rules`.
+    CreateConnector,
+    /// Changes the connector `extension.extension`: its name to `extension.new_name`, its
+    /// description to `extension.description`, its server to `extension.connector`, each where
+    /// given.
+    UpdateConnector,
 }
 
 /// Why a `session_request` stopped waiting.

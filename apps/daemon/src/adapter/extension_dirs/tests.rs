@@ -102,18 +102,24 @@ fn a_plugin_is_given_with_a_manifest_where_the_agent_reads_one() {
             plugin_name: "claude-made".to_string(),
             dir: claude.clone(),
             omitted_skills: Vec::new(),
+            omitted_servers: Vec::new(),
+            mcp_servers: Default::default(),
         },
         LaunchPlugin {
             name: "codex-made".to_string(),
             plugin_name: "codex-made".to_string(),
             dir: codex.clone(),
             omitted_skills: Vec::new(),
+            omitted_servers: Vec::new(),
+            mcp_servers: Default::default(),
         },
         LaunchPlugin {
             name: "codex-made-2".to_string(),
             plugin_name: "codex-made".to_string(),
             dir: other_codex.clone(),
             omitted_skills: Vec::new(),
+            omitted_servers: Vec::new(),
+            mcp_servers: Default::default(),
         },
     ];
     let dirs = plugins_with_manifest(&fixture.spec(), MANIFEST);
@@ -175,18 +181,24 @@ fn a_plugin_with_skills_turned_off_is_given_as_a_copy_without_them() {
         plugin_name: "kit".to_string(),
         dir: plugin.clone(),
         omitted_skills: Vec::new(),
+        omitted_servers: Vec::new(),
+        mcp_servers: Default::default(),
     };
     let untouched = LaunchPlugin {
         name: "other".to_string(),
         plugin_name: "other".to_string(),
         dir: library.join("other/v-1"),
         omitted_skills: Vec::new(),
+        omitted_servers: Vec::new(),
+        mcp_servers: Default::default(),
     };
     let scratch = ScratchDir::new("extension-dirs-trimmed-scratch");
     let mut extensions = LaunchExtensions {
         plugins: vec![
             LaunchPlugin {
                 omitted_skills: vec![plugin.join("skills/drop")],
+                omitted_servers: Vec::new(),
+                mcp_servers: Default::default(),
                 ..whole.clone()
             },
             untouched.clone(),
@@ -212,6 +224,8 @@ fn a_plugin_with_skills_turned_off_is_given_as_a_copy_without_them() {
     let mut again = LaunchExtensions {
         plugins: vec![LaunchPlugin {
             omitted_skills: vec![plugin.join("skills/keep")],
+            omitted_servers: Vec::new(),
+            mcp_servers: Default::default(),
             ..whole
         }],
         ..Default::default()
@@ -227,4 +241,104 @@ fn a_plugin_with_skills_turned_off_is_given_as_a_copy_without_them() {
     };
     trim_plugins(&mut whole_again, &scratch);
     assert!(!scratch.join("octoboard-trimmed-plugins").exists());
+}
+
+/// A plugin with MCP servers turned off is given as a copy whose every declaration of its servers
+/// leaves them out: a manifest's inline `mcpServers`, a file it names below a directory, and
+/// `.mcp.json`, written in the copy while the library's files stay as they are and the
+/// directories above them hold links to their other entries.
+#[test]
+fn a_plugin_with_servers_turned_off_is_copied_without_them() {
+    let library = ScratchDir::new("extension-dirs-trimmed-servers");
+    let plugin = library.join("kit/v-1");
+    let manifest = r#"{"name": "kit", "mcpServers": "./config/servers.json"}"#;
+    write(&plugin.join(MANIFEST), manifest);
+    write(&plugin.join(".claude-plugin/extra.txt"), "kept");
+    write(
+        &plugin.join("config/servers.json"),
+        r#"{"mcpServers": {"keep": {"command": "k"}, "drop": {"command": "d"}}}"#,
+    );
+    write(&plugin.join("config/other.txt"), "other");
+    let mcp_file = r#"{"drop": {"command": "d"}, "also": {"command": "a"}}"#;
+    write(&plugin.join(".mcp.json"), mcp_file);
+    write(
+        &plugin.join("skills/keep/SKILL.md"),
+        "---\nname: keep\n---\n",
+    );
+    let scratch = ScratchDir::new("extension-dirs-trimmed-servers-scratch");
+    let mut extensions = LaunchExtensions {
+        plugins: vec![LaunchPlugin {
+            name: "kit".to_string(),
+            plugin_name: "kit".to_string(),
+            dir: plugin.clone(),
+            omitted_skills: Vec::new(),
+            omitted_servers: vec!["drop".to_string()],
+            mcp_servers: Default::default(),
+        }],
+        ..Default::default()
+    };
+    trim_plugins(&mut extensions, &scratch);
+    let copy = scratch.join("octoboard-trimmed-plugins/1/kit");
+    assert_eq!(extensions.plugins[0].dir, copy);
+    assert!(extensions.plugins[0].omitted_servers.is_empty());
+    let read = |path: &Path| -> Value {
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
+    };
+    assert_eq!(
+        read(&copy.join("config/servers.json")),
+        json!({"mcpServers": {"keep": {"command": "k"}}})
+    );
+    assert_eq!(
+        read(&copy.join(".mcp.json")),
+        json!({"also": {"command": "a"}})
+    );
+    assert_eq!(
+        std::fs::read_to_string(copy.join("config/other.txt")).unwrap(),
+        "other"
+    );
+    assert_eq!(
+        std::fs::read_to_string(copy.join(MANIFEST)).unwrap(),
+        manifest
+    );
+    assert!(copy.join("skills/keep/SKILL.md").is_file());
+    assert_eq!(
+        std::fs::read_to_string(plugin.join(".mcp.json")).unwrap(),
+        mcp_file
+    );
+    assert!(
+        std::fs::read_to_string(plugin.join("config/servers.json"))
+            .unwrap()
+            .contains("drop"),
+        "the library is untouched"
+    );
+
+    // A manifest declaring its servers inline is written without the ones turned off, the files
+    // beside it in its directory still linked.
+    write(
+        &plugin.join(MANIFEST),
+        r#"{"name": "kit", "mcpServers": {"keep": {"command": "k"}, "drop": {"command": "d"}}}"#,
+    );
+    let mut inline = LaunchExtensions {
+        plugins: vec![LaunchPlugin {
+            name: "kit".to_string(),
+            plugin_name: "kit".to_string(),
+            dir: plugin.clone(),
+            omitted_skills: Vec::new(),
+            omitted_servers: vec!["drop".to_string()],
+            mcp_servers: Default::default(),
+        }],
+        ..Default::default()
+    };
+    trim_plugins(&mut inline, &scratch);
+    assert_eq!(
+        read(&copy.join(MANIFEST)),
+        json!({"name": "kit", "mcpServers": {"keep": {"command": "k"}}})
+    );
+    assert_eq!(
+        std::fs::read_to_string(copy.join(".claude-plugin/extra.txt")).unwrap(),
+        "kept"
+    );
+    assert!(std::fs::read_to_string(plugin.join(MANIFEST))
+        .unwrap()
+        .contains("drop"));
 }

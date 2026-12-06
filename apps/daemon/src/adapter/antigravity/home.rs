@@ -916,18 +916,24 @@ fn with_server(mut user: Map<String, Value>, path: &Path, spec: &LaunchSpec<'_>)
         None | Some(Value::Null) => Map::new(),
         Some(_) => return Err(unusable(path, "`mcpServers` is not an object")),
     };
-    // The extension library's plugin servers, after the user's, whose own of a name stays. Only a
-    // stdio server is given: the remote entry's field was seen listed as both `url` and
-    // `serverUrl` and neither was measured to connect, so a remote one is left out.
-    for (name, server) in crate::adapter::plugin_servers::plugin_servers(spec) {
+    // The extension library's connectors and plugin servers, each in place of the user's own of
+    // its name: this file is the launch's, written from the user's, so the launch's wins without
+    // the user's file being written. Only a stdio server is given: the remote entry's field was
+    // seen listed as both `url` and `serverUrl` and neither was measured to connect, so a remote
+    // one is left out. A connector with a directory of its own never gets here: this agent does not
+    // declare `connector_cwd`.
+    for (name, server) in crate::adapter::launch_servers::launch_servers(spec) {
         match server {
-            crate::adapter::plugin_servers::PluginServer::Local { command, args, env } => {
-                servers
-                    .entry(name)
-                    .or_insert_with(|| json!({ "command": command, "args": args, "env": env }));
+            crate::adapter::launch_servers::LaunchServer::Local {
+                command, args, env, ..
+            } => {
+                servers.insert(
+                    name,
+                    json!({ "command": command, "args": args, "env": env }),
+                );
             }
-            crate::adapter::plugin_servers::PluginServer::Remote { .. } => {
-                tracing::warn!(server = %name, "a plugin's remote MCP server is not given to Antigravity");
+            crate::adapter::launch_servers::LaunchServer::Remote { .. } => {
+                tracing::warn!(server = %name, "a remote MCP server is not given to Antigravity");
             }
         }
     }
@@ -1222,6 +1228,75 @@ mod tests {
 
     fn user_config(fixture: &SpecFixture) -> PathBuf {
         user_gemini(fixture).join("config")
+    }
+
+    /// A connector and a plugin's server take the place of the user's servers of their names, the
+    /// connector winning over the plugin's; a remote one and one with a working directory are left
+    /// out, and the user's other servers stay.
+    #[test]
+    fn the_librarys_servers_replace_the_users_of_their_names() {
+        use std::collections::BTreeMap;
+
+        use crate::protocol::{ConnectorServer, ConnectorTransport};
+        let mut fixture = crate::adapter::tests::spec_fixture();
+        let local = |command: &str, cwd: Option<&str>| ConnectorServer::Local {
+            command: command.to_string(),
+            args: Vec::new(),
+            env: BTreeMap::new(),
+            cwd: cwd.map(str::to_string),
+        };
+        fixture.extensions = crate::extensions::launch::LaunchExtensions {
+            mcp_servers: BTreeMap::from([
+                ("shared".to_string(), json!({"command": "plugin-shared"})),
+                ("plugged".to_string(), json!({"command": "plugin-plugged"})),
+            ]),
+            connectors: BTreeMap::from([
+                ("shared".to_string(), local("connector-shared", None)),
+                (
+                    "placed".to_string(),
+                    local("connector-placed", Some("/srv")),
+                ),
+                (
+                    "far".to_string(),
+                    ConnectorServer::Remote {
+                        url: "https://x.test".to_string(),
+                        transport: ConnectorTransport::StreamableHttp,
+                        headers: BTreeMap::new(),
+                        oauth: None,
+                    },
+                ),
+            ]),
+            ..Default::default()
+        };
+        // As a launch hands it: the agent declares no `connector_cwd`, so a connector naming a
+        // directory is left out before the adapter sees it.
+        fixture.extensions = fixture
+            .extensions
+            .clone()
+            .for_provider(crate::providers::ExtensionSupport::NATIVE_SKILLS, false)
+            .0;
+        let user = json!({"mcpServers": {
+            "shared": {"command": "user-shared", "env": {"KEEP": "1"}},
+            "plugged": {"command": "user-plugged"},
+            "placed": {"command": "user-placed"},
+            "mine": {"command": "user-mine"},
+        }});
+        let Value::Object(user) = user else {
+            unreachable!()
+        };
+        let written = with_server(user, Path::new("mcp_config.json"), &fixture.spec()).unwrap();
+        let servers = &written["mcpServers"];
+        assert_eq!(
+            servers["shared"],
+            json!({"command": "connector-shared", "args": [], "env": {}})
+        );
+        assert_eq!(
+            servers["plugged"],
+            json!({"command": "plugin-plugged", "args": [], "env": {}})
+        );
+        assert_eq!(servers["placed"], json!({"command": "user-placed"}));
+        assert_eq!(servers["mine"], json!({"command": "user-mine"}));
+        assert!(servers.get("far").is_none());
     }
 
     /// Writes a file of the user's, making its directory.

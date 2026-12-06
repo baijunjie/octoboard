@@ -108,6 +108,7 @@ mod feed;
 mod home;
 mod hooks;
 mod interaction;
+mod library_servers;
 mod login;
 mod mcp_inventory;
 pub(crate) mod models;

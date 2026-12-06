@@ -595,21 +595,32 @@ fn planned(spec: &LaunchSpec<'_>, left_out: Option<&LeftOut>) -> anyhow::Result<
     // rust-v0.167.1, whereas the SSH variables there also change its sign-in and pasting. Set ahead
     // of the MCP servers below, which must not ask for another value of it.
     env.push((HERDR_MARKER.0.to_string(), HERDR_MARKER.1.to_string()));
-    // The compatibility source's MCP servers (Claude Code's), for the session's working
-    // directory, and the servers the extension library's plugins declare, which are in the same
-    // format; a source's server wins over a plugin's of the same name. A server of the same name
+    // The extension library's connectors and plugin servers, settled and in the common format,
+    // and the compatibility source's MCP servers (Claude Code's), for the session's working
+    // directory; the library's wins over a source's of the same name. A server of the same name
     // in the account's own `config.toml` or the project's `.codex/config.toml` stays as it is,
-    // and an unreadable one leaves nothing to compare with, so then none is added. One call for
-    // both, so that the variables carrying their values are numbered once.
+    // since an override would be merged into it key by key (0.167.1, measured), and an unreadable
+    // one leaves nothing to compare with, so then none is added. One call for all, so that the
+    // variables carrying their values are numbered once.
     let source = spec.compatibility_source(AgentId::CLAUDE);
-    if source.is_some() || !spec.extensions.mcp_servers.is_empty() {
-        let mut offered = source
+    let library = super::launch_servers::launch_servers(spec);
+    if source.is_some() || !library.is_empty() {
+        let mut offered = std::collections::BTreeMap::new();
+        for (name, server) in library {
+            match server.common() {
+                Some(server) => {
+                    offered.insert(name, server);
+                }
+                None => {
+                    tracing::warn!(server = %name, "an MCP server with a value Codex would read as a reference is not given to Codex");
+                }
+            }
+        }
+        for (name, server) in source
             .map(|source| source.mcp_servers(spec.shell_env, spec.cwd))
-            .unwrap_or_default();
-        for (name, server) in &spec.extensions.mcp_servers {
-            offered
-                .entry(name.clone())
-                .or_insert_with(|| server.clone());
+            .unwrap_or_default()
+        {
+            offered.entry(name).or_insert(server);
         }
         let project_names = project_server_names(&canonical_project(spec.cwd), &home);
         let taken = |name: &str| {

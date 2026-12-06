@@ -54,8 +54,10 @@ pub(super) async fn list_session_skills(
                 SCAN_DEADLINE,
                 move |()| {
                     let sources = sources.clone();
-                    let (extensions, _) = LaunchExtensions::gather(&resolved)
-                        .for_provider(agent.descriptor().capabilities.extensions);
+                    let (extensions, _) = LaunchExtensions::gather(&resolved).for_provider(
+                        agent.descriptor().capabilities.extensions,
+                        agent.descriptor().capabilities.connector_cwd,
+                    );
                     let scope =
                         SkillScope::new(&env, &scanned, &sources).with_extensions(&extensions);
                     Some(provider(agent).skills(&scope))

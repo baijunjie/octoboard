@@ -392,7 +392,7 @@ const INDEX = {
   // The tab strip with its actions (adding, Update all, the help on what each agent supports) and the lists
   // under it, of the user's own skills, plugins and marketplaces, are found as one block by what they hold.
   extensions: [
-    { id: "extensions.library", label: "settings.extensions.packages.list", description: ["settings.extensions.tab.skills", "settings.extensions.tab.plugins", "settings.extensions.tab.marketplace", "settings.extensions.add.import", "settings.extensions.marketplace.add.title", "settings.extensions.group.addedMarketplaces", "settings.extensions.updates.all", "settings.extensions.group.support", "settings.extensions.support.skills", "settings.extensions.support.mcpServers", "settings.extensions.support.plugins", "settings.extensions.support.note", "settings.extensions.rules.button", "settings.extensions.autoUpdate.label"] },
+    { id: "extensions.library", label: "settings.section.extensions", description: ["settings.extensions.tab.skills", "settings.extensions.tab.plugins", "settings.extensions.tab.connectors", "settings.extensions.connector.newTitle", "settings.extensions.tab.marketplace", "settings.extensions.add.import", "settings.extensions.marketplace.add.title", "settings.extensions.group.addedMarketplaces", "settings.extensions.updates.all", "settings.extensions.group.support", "settings.extensions.support.skills", "settings.extensions.support.mcpServers", "settings.extensions.support.plugins", "settings.extensions.support.native.note", "settings.extensions.support.fallback.note", "settings.extensions.support.overridesYes.note", "settings.extensions.support.overridesNo.note", "settings.extensions.rules.button", "settings.extensions.autoUpdate.label"] },
   ],
   configuration: [
     {

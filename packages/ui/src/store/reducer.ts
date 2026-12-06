@@ -6,7 +6,7 @@ import { type AccountLogin, type AccountQuota, type AccountSharing, type Agent, 
 import { CODE } from "../errors/codes";
 import { DEFAULT_SETTINGS } from "./defaultSettings";
 import { unsentSettingsOf } from "./settingsOffered";
-import type { PageSubmission, State, TrustPrompt } from "./state";
+import type { ConnectorSignInNote, ConnectorSignInRun, PageSubmission, State, TrustPrompt } from "./state";
 import { sessionRequestOf, withRequest } from "./sessionRequests";
 import { standingNoticeSession } from "./standingNotices";
 
@@ -17,6 +17,8 @@ export type Action =
   | { kind: "dismiss_trust_prompt"; session: string }
   | { kind: "track_account_login"; key: string; tracked: boolean }
   | { kind: "track_agent_cli_update"; agent: Agent; from: number | null | undefined }
+  | { kind: "track_connector_sign_in"; extension: string; run: ConnectorSignInNote | undefined }
+  | { kind: "reconcile_connector_sign_ins"; waitingRuns: ReadonlyMap<string, number>; epoch: number }
   | { kind: "track_pages_listing"; session: string; listing: boolean }
   | { kind: "dismiss_account_login"; login: AccountLogin }
   | { kind: "queue_account_switches"; ids: readonly string[]; queued: boolean }
@@ -70,6 +72,14 @@ function keepCliUpdatesStillOpen(asked: Map<Agent, number | null>, statuses: Age
     return update !== undefined && update !== null && (update.state === "running" || update.started_at !== from);
   });
   return open.length === asked.size ? asked : new Map(open);
+}
+
+/** The sign-ins to connectors' servers a snapshot leaves: the sign-ins, whose start may still be answered (a snapshot also
+ * follows a lag recovery on the same connection) and whose end is told by its run. A sign-out had its request lost with
+ * the connection. `held` itself when none is dropped. */
+function keepSignIns(held: ReadonlyMap<string, ConnectorSignInRun>): ReadonlyMap<string, ConnectorSignInRun> {
+  const kept = [...held].filter(([, run]) => run.action === "sign_in");
+  return kept.length === held.size ? held : new Map(kept);
 }
 
 /** `quotas` with each entry replaced by the one `previous` already holds for its account when that
@@ -214,6 +224,24 @@ export function reducer(state: State, action: Action): State {
       else cliUpdatesStartedHere.set(action.agent, action.from);
       return { ...state, cliUpdatesStartedHere };
     }
+    case "track_connector_sign_in": {
+      const held = state.connectorSignIns.get(action.extension);
+      const run = action.run && { ...action.run, epoch: held?.epoch ?? state.snapshotEpoch };
+      if (held === run || (held !== undefined && run !== undefined && sameValue(held, run))) return state;
+      const connectorSignIns = new Map(state.connectorSignIns);
+      if (run === undefined) connectorSignIns.delete(action.extension);
+      else connectorSignIns.set(action.extension, run);
+      return { ...state, connectorSignIns };
+    }
+    case "reconcile_connector_sign_ins": {
+      // A run recorded since the listing was asked for is newer than it, and stays. One whose start was answered goes when
+      // the listing names another run (or none); one not yet answered stays, as the pending request settles it.
+      const gone = [...state.connectorSignIns].filter(([id, run]) => run.action === "sign_in" && run.epoch < action.epoch && run.daemonRun !== undefined && action.waitingRuns.get(id) !== run.daemonRun);
+      if (gone.length === 0) return state;
+      const connectorSignIns = new Map(state.connectorSignIns);
+      for (const [id] of gone) connectorSignIns.delete(id);
+      return { ...state, connectorSignIns };
+    }
     case "dismiss_account_login":
       return state.accountLogins.includes(action.login) ? { ...state, accountLogins: state.accountLogins.filter((held) => held !== action.login) } : state;
     case "queue_account_switches": {
@@ -267,6 +295,7 @@ export function reducer(state: State, action: Action): State {
             agentAvailability: new Map(event.agent_availability.map((a) => [a.agent, a])),
             agentCliStatuses: keepSame(state.agentCliStatuses, event.agent_cli_statuses, (s) => s.agent),
             cliUpdatesStartedHere: keepCliUpdatesStillOpen(state.cliUpdatesStartedHere, event.agent_cli_statuses),
+            connectorSignIns: keepSignIns(state.connectorSignIns),
             accountQuotas: keepSameQuotas(state.accountQuotas, event.account_quotas),
             accountLogins: event.account_logins,
             loginsStartedHere: state.loginsStartedHere.filter((key) => event.account_logins.some((login) => accountKey(login.agent, login.account) === key)),

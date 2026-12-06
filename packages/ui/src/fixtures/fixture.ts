@@ -3,7 +3,7 @@ import type { Translate } from "../i18n/catalog";
 import type { ReplyOf } from "../requests";
 import type { Imported } from "../configuration/ImportResult";
 import type { Inspection } from "../configuration/importPlan";
-import type { AccountMcpInventory, AccountTrashOutcome, McpServerAuthOutcome, Agent, AgentModel, ConversationLocation, DirEntry, GitStatus, HistoryMessage, MemoryEntry, ImportFailure, ImportItem, ModelsUnavailable, PathLinkKind, PathLinkView, ProcessTree, PullOutcome, QuotaUnavailable, ResetCreditOutcome, ScheduledTask, ScheduledTaskRun, SessionBranchItem, SessionRecordPresence, SessionSkill, UnstoppedReason } from "../protocol";
+import type { AccountMcpInventory, ConnectorServer, AccountTrashOutcome, McpServerAuthOutcome, Agent, AgentModel, ConversationLocation, DirEntry, GitStatus, HistoryMessage, MemoryEntry, ImportFailure, ImportItem, ModelsUnavailable, PathLinkKind, PathLinkView, ProcessTree, PullOutcome, QuotaUnavailable, ResetCreditOutcome, ScheduledTask, ScheduledTaskRun, SessionBranchItem, SessionRecordPresence, SessionSkill, UnstoppedReason } from "../protocol";
 import type { MessageParams } from "../errors/codedError";
 import type { PathLinkRefusedCause } from "../errors/causes";
 import type { State } from "../store";
@@ -377,6 +377,10 @@ export interface Fixture {
    * the server's sign-in state in the inventory the scenario stages turns to `signed_in` (a sign-in) or `needs_sign_in`
    * (a sign-out), as the rereading shows it; any other answer leaves the state as it was. */
   accountMcpServerAuth?: McpServerAuthAnswer | ReadonlyMap<string, McpServerAuthAnswer>;
+  /** What `read_account_mcp_server` answers, by the server's name: the definition the account's configuration gives it (a
+   * `ConnectorServer`, its values plain or `${VAR}`), or a refusal. A server the map does not name is refused as
+   * `account_mcp_server_unreadable`, as the daemon refuses one the configuration holds none of. */
+  accountMcpDefinitions?: Readonly<Record<string, ConnectorServer | FixtureError>>;
   /** How a login started from Settings ends, a moment after it reaches `waiting` with its page (Grok Build's with its
    * device code); `failed` carries `login_failed`. Left out, a started login stays waiting until it is cancelled. A
    * state shown from the start is set in `state.accountLogins` instead. */

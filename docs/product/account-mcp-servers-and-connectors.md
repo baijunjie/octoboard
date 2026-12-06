@@ -53,7 +53,10 @@ Each inventory names the agent and the account and says when it was read. Then i
   - how many tools it offers, where the agent reports that (Codex, and Grok Build for a server that started);
   - whether the account signs in to it with OAuth through the agent's own login command, which Octoboard can run for it
     (see "Signing an account in to and out of an MCP server" below): for Codex see "How a Codex account is read"
-    below; never for Claude Code or Grok Build.
+    below; never for Claude Code or Grok Build;
+  - whether it can be copied into the library as a connector (see "Copying a server into the library" below): true
+    for a server the user configured, not a plugin's, where Octoboard can read its definition from the account's
+    configuration. A daemon that does not say is read as no.
 
 Every state comes from what the agent itself reports. A state value the agent reports that Octoboard does not know is
 read as unknown; it never fails the reading. So is a state value a daemon newer than the window sends that the window
@@ -301,17 +304,19 @@ order, including sign-in controls and error marks. WebKit's Option+Tab and Optio
   Codex (`https://chatgpt.com/plugins`). Under the group a line says that, to connect or disconnect connectors, the user
   logs in to that platform with the account this one is signed in with. An agent the window has no presentation of its
   own for (see "How an agent is named and marked" in `docs/product/supported-agents.md`) has neither.
-- **The local MCP servers table** has **Name**, **Sign-in**, **Runtime** and **Details** columns, plus **Actions** when
-  any server offers sign-in controls. Sign-in shows **Signed in** (green), **Needs sign-in** (amber), or muted text for
+- **The local MCP servers table** has **Name**, **Sign-in**, **Runtime** and **Details** columns; a server's buttons
+  stand in its Details cell, under its facts, rather than in a column of their own. Sign-in shows **Signed in** (green), **Needs sign-in** (amber), or muted text for
   **Not needed** and **Unknown**. Runtime shows **Running** (green), **Failed** (red) or muted **Unknown**. The two
   states are independent. A failed runtime whose agent gave a reason has a separate error mark beside its badge.
   The mark opens that raw diagnostic in a block with a Copy action. Details holds the remote URL, plugin and tool
   count where known, each on its own line. Plugin names in either table are marked as references.
-- **A Codex server the account signs in to with OAuth** has a **Sign out** button in Actions while it reads as
+- **A Codex server the account signs in to with OAuth** has a **Sign out** button while it reads as
   signed in and a **Sign in** button otherwise (see "Signing in and out from the dialog" below). The name announced
   for each button names the server. Servers without this capability have no sign-in controls.
 - **A Claude Code server that needs sign-in** has a line in Details saying to run `/mcp` in a session of this account
   to sign it in, since Octoboard cannot sign Claude Code's servers in itself.
+- **A server that can be copied** has **Copy to Connectors** (its announced name names the server; see "Copying a
+  server into the library" below). Platform connectors offer none.
 
 **When it cannot be read.** An inventory that could not be read is shown, in place of the two groups, as an alert in
 the dialog, red, worded by its reason (see "When an MCP inventory cannot be read" above):
@@ -375,3 +380,28 @@ refusal still raises its error alert in the window it was started from; a succes
 opening reads the inventory anew. The dialog does not know of a run it did not start: opened again while a sign-in
 runs, it shows the entry with Sign in as usual, and pressing it joins the running sign-in, its waiting line and Cancel
 appearing.
+
+## Copying a server into the library
+
+A local MCP server the user configured for an account can be copied into the extension library as a connector (see
+`docs/product/skills-and-plugins-settings.md`), so sessions of every account and agent its rules match are given it.
+The inventory says which servers can be copied; reading it never reads their definitions. Pressing **Copy to
+Connectors** asks the daemon for that one server's definition (`read_account_mcp_server`), read from the account's own
+configuration without starting the server, the button pending meanwhile; pressing another server's Copy to Connectors
+meanwhile does nothing:
+
+- **Claude Code**: its `.claude.json`, the user's own servers, else the home directory's project entry;
+- **Codex**: `codex mcp list --json`, a header filled from a variable or a bearer token's variable written as a
+  `${VAR}` reference;
+- **Qwen Code**: its settings layers merged, as a launch reads them;
+- **Pi**: its `mcp.json`;
+- **Antigravity**: the default account's MCP configuration.
+
+GitHub Copilot CLI, Grok Build and OpenCode offer no copy. Each value comes as the configuration writes it: a value
+holding a `${VAR}` reference as a variable reference, any other as plain text; nothing is a secret.
+
+The connector editor then opens over the dialog, filled in with the definition and the server's name, a line at its top
+saying it is a copy from this account's configuration and to mark any value that is a secret before creating it. The
+user can change anything before **Create**; once created, a notice names the connector on the Connectors tab, and the
+account's own server is left as it was. A definition that cannot be read (the configuration cannot be read, no longer
+holds the server, or gives it in a form no connector has) is an error alert, and no editor opens.

@@ -1,7 +1,9 @@
 //! The configuration document that carries the stored configuration between devices: building it
 //! for `export_configuration` (`export.rs`) and reading one back (`import/`, after `upgrade.rs` has
-//! brought an older version up to the current one).
+//! brought an older version up to the current one). The library's connectors, which both sides
+//! handle alike, are `connectors.rs`.
 
+pub(crate) mod connectors;
 pub(crate) mod export;
 pub(crate) mod import;
 pub(crate) mod upgrade;

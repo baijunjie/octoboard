@@ -104,6 +104,11 @@ pub(super) const DESCRIPTOR: ProviderDescriptor = ProviderDescriptor {
         slash_commands: true,
         skill_mention: None,
         extensions: super::ExtensionSupport::NATIVE_SKILLS,
+        // Octoboard's plugin assigns the whole entry in its `config` hook (1.19.6, measured).
+        // TODO(an OpenCode 2 build): how OpenCode 2 merges a same-name inline `mcp.servers` entry is
+        // not measured (docs/agent-cli-reference.md); the claim is kept as it holds on 1.19.6.
+        overrides_account_mcp_servers: true,
+        connector_cwd: false,
         delivery: DeliveryQuirks {
             // Its plugin reports every prompt submitted at the idle prompt (`turn.started`, with
             // the prompt, 0.1 to 0.6 s after the Enter, measured), and a write can land in a dialog
@@ -257,6 +262,8 @@ mod tests {
                 slash_commands: true,
                 skill_mention: None,
                 extensions: super::super::ExtensionSupport::NATIVE_SKILLS,
+                overrides_account_mcp_servers: true,
+                connector_cwd: false,
                 delivery: DeliveryQuirks {
                     confirms_by_reported_prompt: true,
                     holds_report_for_completion_notice: false,

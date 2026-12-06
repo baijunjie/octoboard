@@ -3,7 +3,7 @@ import type { StoreApi } from "zustand";
 import type { AccountLogin, Agent, Event, ShellTerminal } from "../protocol";
 import { reducer } from "./reducer";
 import { accountKey } from "../accounts/accountRecords";
-import type { State } from "./state";
+import type { ConnectorSignInNote, State } from "./state";
 
 /** Notes that this window is starting the login of an account, so that it opens the authorization page when it
  * comes (`tracked`), or that it is not any more: the page has been opened, or the request was refused. */
@@ -23,6 +23,19 @@ export function trackPagesListing(store: StoreApi<State>, session: string, listi
  * refused. */
 export function trackAgentCliUpdate(store: StoreApi<State>, agent: Agent, from: number | null | undefined): void {
   store.setState((state) => reducer(state, { kind: "track_agent_cli_update", agent, from }));
+}
+
+/** Notes the sign-in or sign-out of a connector's server this window asked for (`run`), or that there is none any more
+ * (`run` undefined): it ended, was cancelled, or the request was refused. */
+export function trackConnectorSignIn(store: StoreApi<State>, extension: string, run: ConnectorSignInNote | undefined): void {
+  store.setState((state) => reducer(state, { kind: "track_connector_sign_in", extension, run }));
+}
+
+/** Drops the sign-ins this window held from before the snapshot numbered `epoch` that a library listing read since says
+ * no longer wait (`waitingRuns`, the `connector_sign_in.waiting_run` of each connector that has one, by connector id):
+ * their end was lost with the connection. A run recorded in `epoch` or later is newer than the listing and stays. */
+export function reconcileConnectorSignIns(store: StoreApi<State>, waitingRuns: ReadonlyMap<string, number>, epoch: number): void {
+  store.setState((state) => reducer(state, { kind: "reconcile_connector_sign_ins", waitingRuns, epoch }));
 }
 
 /** Adds `ids` to the sessions account-switch batches have not finished with, or takes them out

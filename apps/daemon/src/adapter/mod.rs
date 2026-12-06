@@ -51,10 +51,10 @@ pub(crate) mod files;
 pub mod grok;
 pub(crate) mod helper;
 mod hooks;
+pub(crate) mod launch_servers;
 pub mod opencode;
 mod patch;
 pub mod pi;
-mod plugin_servers;
 pub mod qwen;
 mod skills;
 #[cfg(test)]
@@ -218,10 +218,13 @@ pub struct LaunchSpec<'a> {
     /// What the extension library gives this launch, as the session's assignment rules resolve
     /// it, less what the provider does not take natively (`Capabilities::extensions`): the
     /// skill directories it hands its agent itself, the plugin directories its agent loads whole,
-    /// and the MCP servers the plugins declare, in the common MCP format
-    /// (`crate::extensions::launch`), which the provider merges into the MCP configuration it
-    /// injects beside Octoboard's own server, a server of Octoboard's name never among them. Set by
-    /// generic code (`LaunchExtensions::for_provider`).
+    /// the MCP servers the plugins declare (in the common MCP format) and the connectors, as their
+    /// records hold them with the ids of their packages and the values of their secrets read from
+    /// the credential store (`crate::extensions::launch`). A provider that writes MCP servers
+    /// into the configuration it injects beside Octoboard's own server reads them through
+    /// `launch_servers`, which settles every value, leaves out a server of Octoboard's own name
+    /// and gives one server a name (a connector's before a plugin's). Set by generic code
+    /// (`LaunchExtensions::for_provider`).
     pub extensions: &'a crate::extensions::launch::LaunchExtensions,
     /// The skills given through the skill index, for a provider that takes skills through the
     /// fallback: the role description lists them ([`LaunchSpec::role_options`]).
@@ -2110,16 +2113,31 @@ pub mod tests {
                 plugin_name: "probe-plugin".to_string(),
                 dir: plugin_dir.clone(),
                 omitted_skills: Vec::new(),
+                omitted_servers: Vec::new(),
+                mcp_servers: Default::default(),
             }],
             mcp_servers: std::collections::BTreeMap::from([(
                 "plugin-probe".to_string(),
                 serde_json::json!({"type": "stdio", "command": "probe-server-command", "args": ["--probe"]}),
             )]),
+            connectors: std::collections::BTreeMap::from([(
+                "connector-probe".to_string(),
+                crate::protocol::ConnectorServer::Local {
+                    command: "probe-connector-command".to_string(),
+                    args: Vec::new(),
+                    env: std::collections::BTreeMap::new(),
+                    cwd: None,
+                },
+            )]),
+            connector_secrets: Default::default(),
+            connector_ids: Default::default(),
         };
         let mut checked = 0;
         for (agent, provider) in super::PROVIDERS.iter() {
             let support = agent.descriptor().capabilities.extensions;
-            let (extensions, index) = gathered.clone().for_provider(support);
+            let (extensions, index) = gathered
+                .clone()
+                .for_provider(support, agent.descriptor().capabilities.connector_cwd);
             for kind in [
                 crate::protocol::SessionKind::Project,
                 crate::protocol::SessionKind::Console,
@@ -2167,6 +2185,15 @@ pub mod tests {
                     support.plugin_mcp_servers != ExtensionDelivery::Unsupported
                         && support.plugins != ExtensionDelivery::Native,
                     "{agent:?} {kind:?}: the plugin's MCP server beside the plugin"
+                );
+                // A connector reaches every provider that takes MCP servers at all.
+                let connector_given =
+                    plan_gives(&plan, &fixture.scratch, "probe-connector-command")
+                        && plan_gives(&plan, &fixture.scratch, "connector-probe");
+                assert_eq!(
+                    connector_given,
+                    support.plugin_mcp_servers != ExtensionDelivery::Unsupported,
+                    "{agent:?} {kind:?}: the connector"
                 );
                 checked += usize::from(indexed || plugin_given);
             }

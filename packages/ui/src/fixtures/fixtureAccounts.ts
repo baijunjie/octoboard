@@ -483,6 +483,12 @@ export function createAccountReplies({ scenario, store, fail }: FixtureContext):
         },
       };
     },
+    read_account_mcp_server: (body) => {
+      const staged = scenario.accountMcpDefinitions?.[body.server];
+      if (staged === undefined) return fail({ code: "account_mcp_server_unreadable", params: { server: body.server }, message: `the account's configuration holds no readable server ${body.server}` });
+      if ("code" in staged) return fail(staged);
+      return { type: "account_mcp_server_read", id: null, definition: staged };
+    },
     sign_in_account_mcp_server: mcpServerAuth,
     sign_out_account_mcp_server: mcpServerAuth,
     cancel_account_mcp_sign_in: (body) => {

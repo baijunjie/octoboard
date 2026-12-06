@@ -17,6 +17,13 @@ const records = {
   providers: TEST_PROVIDERS,
 };
 
+it("words a taken name for a connector, and a refused removal of connector secrets, apart from the code's own sentence", () => {
+  expect(daemonMessage("en", "extension_name_taken", { name: "atlas", kind: "connector" }, "x", records)).toBe(`A connector named ${isolate("atlas")} already exists. Choose another name.`);
+  expect(daemonMessage("en", "extension_name_taken", { name: "atlas" }, "x", records)).toContain("A skill or plugin named");
+  expect(daemonMessage("en", "connector_secret_failed", { removing: "true" }, "x", records)).toContain("could not remove the connector’s secrets");
+  expect(daemonMessage("en", "connector_secret_failed", {}, "x", records)).toContain("could not keep or read");
+});
+
 it("words a known code from the catalog, showing a record by its name and an unknown record by its id", () => {
   expect(daemonMessage("en", "unknown_session", { session: "s1" }, "x", records)).toBe(`Unknown session ${isolate("Hub")}.`);
   expect(daemonMessage("en", "unknown_project", { project: "p9" }, "x", records)).toBe(`Unknown project ${isolate("p9")}.`);
@@ -279,6 +286,7 @@ it.each([
   ["import_resolution_invalid", { console: "0", project: "1" }],
   ["import_resolution_invalid", { agent: "Claude Code", account: "1" }],
   ["import_accounts_missing", {}],
+  ["import_connectors_missing", {}],
   ["import_agent_missing", { agent: "Claude Code" }],
   ["export_empty", {}],
   ["import_choice_unavailable", { choice: "clone" }],

@@ -7,6 +7,7 @@ import { StatusAnnouncer } from "../../components/announce/StatusAnnouncer";
 import { FlatCard } from "../../components/card/FlatCard";
 import { Dialog } from "../../components/dialog/Dialog";
 import { useDialogAction, useSubmitValidation } from "../../components/dialog/dialogHooks";
+import { ChangedElsewhere } from "../../components/dialog/ChangedElsewhere";
 import { useHandoffAfterRemoval } from "../../components/focus/HandoffOnUnmount";
 import { LabelledGroup } from "../../components/form/LabelledGroup";
 import { OptionSelect } from "../../components/form/OptionSelect";
@@ -116,7 +117,7 @@ export function ExtensionRulesDialog({ pkg, onClose }: { pkg: ExtensionPackage; 
   };
 
   return (
-    <Dialog title={t(pkg.kind === "plugin" ? "settings.extensions.rules.title.plugin" : "settings.extensions.rules.title.skill")} onClose={onClose} submitLabel={t("common.save")} submitDisabled={known === undefined || changed} busy={busy} onSubmit={submit} size="lg">
+    <Dialog title={t(pkg.kind === "plugin" ? "settings.extensions.rules.title.plugin" : pkg.kind === "connector" ? "settings.extensions.rules.title.connector" : "settings.extensions.rules.title.skill")} onClose={onClose} submitLabel={t("common.save")} submitDisabled={known === undefined || changed} busy={busy} onSubmit={submit} size="lg">
       <div className="flex flex-col gap-4">
         <p className="text-sm">
           <Message id="settings.extensions.rules.intro" params={{ name: <InlineReference dir="auto" wrap>{pkg.name}</InlineReference> }} />
@@ -138,14 +139,7 @@ export function ExtensionRulesDialog({ pkg, onClose }: { pkg: ExtensionPackage; 
             <Button size="sm" variant="secondary" className="shrink-0" pending={held.retrying} onPress={held.retry}>{t("error.tryAgain")}</Button>
           </div>
         )}
-        {changed && (
-          <div data-rules-state className="flex items-center justify-between gap-4 text-sm">
-            {handoffFrom("[data-rules-state]")}
-            <p>{t("settings.extensions.rules.changed")}</p>
-            <Button size="sm" variant="secondary" className="shrink-0" onPress={reload}>{t("settings.extensions.rules.reload")}</Button>
-          </div>
-        )}
-        <StatusAnnouncer text={changed ? t("settings.extensions.rules.changed") : undefined} />
+        <ChangedElsewhere changed={changed} text={t("settings.extensions.rules.changed")} reloadLabel={t("settings.extensions.rules.reload")} onReload={reload} handoffFrom={handoffFrom} />
         {/* Takes no box of its own, so the column's gaps stay as they are. */}
         <div ref={listRef} className="contents">
           {known !== undefined && drafts.length === 0 && <p className="text-sm text-app-muted">{t("settings.extensions.rules.none")}</p>}

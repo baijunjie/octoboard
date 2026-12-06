@@ -668,7 +668,7 @@ it("groups the application settings as the Settings dialog does, each group in t
     "Automatically approve session requests",
     "Automatically approve resume requests",
     "Automatically approve branch claims",
-    "Automatically approve skill and plugin changes",
+    "Automatically approve skill, plugin and connector changes",
     "Automatically approve account switches",
     "Automatically approve handoffs",
     "Automatically approve scheduled task changes",

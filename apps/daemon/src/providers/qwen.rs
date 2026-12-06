@@ -107,6 +107,10 @@ pub(super) const DESCRIPTOR: ProviderDescriptor = ProviderDescriptor {
         slash_commands: true,
         skill_mention: None,
         extensions: super::ExtensionSupport::NATIVE_SKILLS,
+        // `--mcp-config` takes the place of the account's server of the same name, whole (0.28.3,
+        // measured).
+        overrides_account_mcp_servers: true,
+        connector_cwd: true,
         delivery: DeliveryQuirks {
             confirms_by_reported_prompt: false,
             holds_report_for_completion_notice: false,

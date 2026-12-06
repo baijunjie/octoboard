@@ -27,7 +27,7 @@ The clean-up is run only on the machine itself, never from another one, so the a
 
 - **The desktop application's main window**: the row with its status and its action (see "The row" below), for the
   application's own items and those of this computer's daemon, the accounts that share its agent's default
-  configuration. The window asks the desktop application for both, which answers them in one list and clears them in
+  configuration and the connectors' items in the system's credential store. The window asks the desktop application for both, which answers them in one list and clears them in
   one go; the window sends the daemon no request of its own for this. The application asks its own daemon for the
   daemon's items on two local routes, with the launch key it already holds (`POST /system-changes`, and
   `POST /system-changes/clear` to clear), never through the window's connection.
@@ -117,7 +117,7 @@ to bottom it holds:
 
 An item is shown as one **item line**, the same wherever it is listed: the confirmation's list, the result's items not
 removed and the result's list of removed items. The line holds, in this order, the item's kind, then the one fact that
-tells it from the others in secondary text, then, for two special cases, its qualifier as a badge. Every line names its
+tells it from the others in secondary text, then, for three kinds of item, its qualifier as a badge. Every line names its
 kind; items are not grouped under one name. A line never wraps: a fact too long for it is clipped, a path at its start
 and any other fact at its end, and carries its full text as a tooltip while it is clipped; the qualifier stays whole.
 Where an item is and how it is undone alone are not on its line; they are stated here.
@@ -129,19 +129,29 @@ Where an item is and how it is undone alone are not on its line; they are stated
 | **Launch at login** | the system holds the login entry: on, waiting for approval, or (Windows) turned off in Task Manager's Startup apps with its entry still there | none; the qualifier **Turned off, still there** where it is turned off in the system's own list | the system's list of apps opened at login | General > Launch at login (see `docs/product/launch-at-login.md`); an entry turned off in the system's own list by turning the switch on and then off |
 | **Command-line tool** | a link of the application's is there, whatever copy it leads to | the link's path | the link's path | Remove in General > Command-line tool (see "Command-line tool" in `docs/product/general-settings.md`) |
 | **Shared default configuration**, one per account | the account shares its agent's default configuration, or its last change of sharing is incomplete | the account's agent and the account's name | the account's directory, whose entries link into the default account's directory | the account's Share default configuration switch in Agent accounts (see `docs/product/sharing-the-default-configuration.md`) |
+| **Connector secrets and sign-in**, one per connector | the connector has an item in the system's credential store: a secret that is set, an OAuth client secret, or the tokens of an OAuth sign-in | the connector's name, with the qualifier of how many items of the store it has (**N secrets**) | the system's credential store, under the service `dev.octoboard.connector-secret` (see "In the system's credential store, the daemon's own items" in `docs/product/files-octoboard-owns.md`) | clearing each secret in the connector's editor and signing out on its row (see "The connector editor" and "The Connectors tab" in `docs/product/skills-and-plugins-settings.md`); not undone as a whole |
 
 The first four are the desktop application's (the command-line tool only in the macOS application, which alone has
-it); the last is this computer's daemon's, which the application asks that daemon to list and clear.
+it); the last two are this computer's daemon's, which the application asks that daemon to list and clear.
 
 The credential store is asked about each saved remote daemon, so a private key it kept for a remote daemon that is no
 longer saved (one removed while the store refused to delete its key) is neither listed nor removed; `docs/product/what-remains-after-uninstalling.md` says
 where to delete it by hand.
 
+The credential store cannot list the daemon's items, so only those the daemon's database refers to are items here: an
+item nothing refers to any more (one a refused removal left when a secret was replaced or its connector deleted, the
+daemon's log naming it) is neither listed nor removed; `docs/product/what-remains-after-uninstalling.md` says where to
+delete it by hand.
+
+Clearing removes the connector's items from the store and then leaves the connector as one whose secrets were cleared by
+hand: each secret removed reads as not set, ready to be filled in again, and a sign-in whose tokens are removed reads as
+signed out. The connector, its server and its rules stay.
+
 ### Once confirmed
 
 It removes every item, whatever becomes of the others, and an item that cannot be removed does not stop the rest. A
-part whose items could not be read, the daemon's included, is still asked to remove them. Each item is removed as its
-own feature's switch removes it:
+part whose items could not be read, the daemon's included, is still asked to remove them. Each kind of item is removed
+as follows:
 
 - **every installed key is taken back**, the hosts spoken to side by side, and each saved daemon's key is turned off,
   the saved daemon itself staying; **a private key left behind** is removed from the credential store (see "Taking every
@@ -150,7 +160,10 @@ own feature's switch removes it:
 - **the command-line link is removed**, which may raise the system's administrator prompt;
 - **sharing is turned off for each listed account**, one after another, each as its switch turns it off: refused while
   the account's sessions work (see "When a change is carried out" in
-  `docs/product/sharing-the-default-configuration.md`).
+  `docs/product/sharing-the-default-configuration.md`);
+- **each connector's items are removed from the credential store**, one connector after another: its secrets then read
+  as not set and its sign-in as signed out, the connector itself staying. An item the store refuses to remove (a locked
+  keychain, a dismissed prompt) stays recorded, so its connector stays listed.
 
 The application's items are removed first, then the daemon's, by asking that daemon to clear everything it has in
 effect; where the daemon's part fails as a whole, the application's own items
@@ -207,6 +220,10 @@ For an item not removed, the sentence and what its Details hold are:
   row says it (see "Command-line tool" in `docs/product/general-settings.md`), where that names more than that the
   change could not be made. Its Details hold the system's own words; for a link that leads elsewhere there are none,
   the explanation naming its target.
+- **Connector secrets and sign-in**: the sentence is the daemon's reason, that the system's credential store could not
+  remove the connector's secrets (a locked store, a dismissed prompt), and that it is to be unlocked, or access allowed
+  when it asks, and tried again. The items it did remove are gone and the connector reads them as not set or signed
+  out. Its Details hold the daemon's further detail, where it gives any.
 - **Shared default configuration**: the sentence is the daemon's own reason the account still shares (its sessions
   working, say), and under it what to do about it, where the daemon gives that. Its Details hold the daemon's further
   detail, where it gives any; otherwise the block has no Details.
@@ -273,7 +290,8 @@ clears what **Remove all** clears, in the same order and each as described in "O
    still saved (one kept for a remote daemon since removed stays, as "Remove all" leaves it);
 2. Launch at login;
 3. the command-line link, which the Windows application never has;
-4. this computer's daemon's items, the accounts that share their agent's default configuration. The bundled daemon is
+4. this computer's daemon's items, the accounts that share their agent's default configuration and the connectors'
+   items in the credential store. The bundled daemon is
    started for this, for a clean-up run (below), and stopped again afterwards with an ordinary stop, so nothing of
    Octoboard runs on once the uninstall is through; sessions an ended application left running in their holders end
    with that stop;

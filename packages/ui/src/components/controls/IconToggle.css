@@ -1,4 +1,4 @@
-/* A two-state view control (`IconToggle`) tells its states apart by the icon alone, so its selected
+/* A two-state view control (`IconToggle`, `IncludeIgnoredToggle`) tells its states apart by the icon alone, so its selected
    state is drawn exactly as its unselected one: HeroUI's selected tokens, an accent tint, are set
    back to the resting ones. Unlayered, so it wins over `.toggle-button`'s own tokens in
    `@layer components`. */

@@ -148,6 +148,10 @@ pub(super) const DESCRIPTOR: ProviderDescriptor = ProviderDescriptor {
         slash_commands: true,
         skill_mention: None,
         extensions: super::ExtensionSupport::NATIVE,
+        // An `[mcp_servers.<name>]` of the session's `config.toml` copy beats every other source
+        // (1.0.100, measured).
+        overrides_account_mcp_servers: true,
+        connector_cwd: false,
     },
     quota_windows: QuotaWindowNaming {
         kinds: &[QuotaWindowKind::CreditPeriod],

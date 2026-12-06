@@ -30,6 +30,8 @@ export const served: ProviderInfo = {
     slash_commands: true,
     skill_mention: null,
     extensions: { skills: "native", plugin_mcp_servers: "native", plugins: "unsupported" },
+    overrides_account_mcp_servers: true,
+    connector_cwd: false,
     delivery: { confirms_by_reported_prompt: false, holds_report_for_completion_notice: false, resume_instruction_as_launch_prompt: false },
   },
   quota_windows: { kinds: ["session_model", "weekly_model"], session_window: "five_hour", weekly_all_models: false },

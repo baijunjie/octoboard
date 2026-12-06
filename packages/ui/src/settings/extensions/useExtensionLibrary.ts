@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import type { ExtensionMarketplace, ExtensionPackage, ExtensionRule } from "../../protocol";
-import { useDaemon, useDaemonStore } from "../../store";
+import { reconcileConnectorSignIns, useDaemon, useDaemonStore } from "../../store";
 import { type MarketplaceCatalogues, useMarketplaceCatalogues } from "./useMarketplaceCatalogue";
 
 /** Where a listing stands: asked for and not answered yet, held, or refused before anything was held. */
@@ -19,7 +19,7 @@ export interface KeptListing<T> {
 /** A listing the daemon does not send in `snapshot`, asked for at mount and after every `snapshot`, and replaced by each
  * broadcast of it (`hear` subscribes `take` to them). A broadcast that arrives while a listing is out is newer than that
  * reply, which is then dropped. A failure after one listing succeeded leaves what is held. */
-function useKeptListing<T>(ask: () => Promise<readonly T[]>, hear: (take: (items: readonly T[]) => void) => () => void): KeptListing<T> {
+function useKeptListing<T>(ask: () => Promise<readonly T[]>, hear: (take: (items: readonly T[]) => void, edit: (change: (items: readonly T[]) => readonly T[]) => void) => () => void): KeptListing<T> {
   const snapshotEpoch = useDaemonStore((s) => s.snapshotEpoch);
   const [items, setItems] = useState<readonly T[]>([]);
   const [status, setStatus] = useState<ListingStatus>("loading");
@@ -30,12 +30,16 @@ function useKeptListing<T>(ask: () => Promise<readonly T[]>, hear: (take: (items
 
   useEffect(
     () =>
-      hear((heard) => {
-        broadcast.current += 1;
-        setItems(heard);
-        setFailure(undefined);
-        setStatus("ready");
-      }),
+      hear(
+        (heard) => {
+          broadcast.current += 1;
+          setItems(heard);
+          setFailure(undefined);
+          setStatus("ready");
+        },
+        // An edit of what is held is not a newer listing: a reply to a request still out is read all the same.
+        (change) => setItems(change),
+      ),
     [],
   );
 
@@ -83,16 +87,34 @@ export interface ExtensionLibrary {
   rules: ReadonlyMap<string, readonly ExtensionRule[]>;
 }
 
+/** `connector` as its listing says no sign-in waits. */
+function withoutWaitingRun(connector: ExtensionPackage): ExtensionPackage {
+  const { waiting_run: _run, ...signIn } = connector.connector_sign_in!;
+  return { ...connector, connector_sign_in: signIn };
+}
+
 /** The extension library as the Skills and plugins section shows it, kept current for as long as the caller is mounted:
  * its packages and its marketplaces (each listed at mount and after every `snapshot`, and replaced by each broadcast),
  * each package's assignment rules (asked for once per package, kept by the broadcasts of each package's rules, and
  * `undefined` for a package whose rules have not been read). */
 export function useExtensionLibrary(): ExtensionLibrary {
-  const { request, onExtensionChange } = useDaemon();
+  const { request, onExtensionChange, store } = useDaemon();
   const snapshotEpoch = useDaemonStore((s) => s.snapshotEpoch);
   const packages = useKeptListing<ExtensionPackage>(
-    () => request({ type: "list_extensions" }).then((reply) => reply.extensions),
-    (take) => onExtensionChange((event) => event.type === "extension_list" && take(event.extensions)),
+    () => {
+      const epoch = store.getState().snapshotEpoch;
+      return request({ type: "list_extensions" }).then((reply) => {
+        // The listing says which sign-ins wait now: a run kept across a snapshot whose end was lost is dropped.
+        reconcileConnectorSignIns(store, new Map(reply.extensions.flatMap((held) => (held.connector_sign_in?.waiting_run === undefined ? [] : [[held.id, held.connector_sign_in.waiting_run] as const]))), epoch);
+        return reply.extensions;
+      });
+    },
+    (take, edit) =>
+      onExtensionChange((event) => {
+        if (event.type === "extension_list") take(event.extensions);
+        // The daemon ends the waiting before it announces the end, but a listing held from before says the run still waits.
+        else if (event.type === "connector_sign_in_ended") edit((held) => held.map((one) => (one.id === event.extension && one.connector_sign_in?.waiting_run === event.run ? withoutWaitingRun(one) : one)));
+      }),
   );
   const marketplaces = useKeptListing<ExtensionMarketplace>(
     () => request({ type: "list_extension_marketplaces" }).then((reply) => reply.marketplaces),

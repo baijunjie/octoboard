@@ -1,4 +1,4 @@
-import { FolderInput, Plus, RefreshCw, Store, Table2 } from "lucide-react";
+import { FileJson, FolderInput, Plus, RefreshCw, SquarePlus, Store, Table2 } from "lucide-react";
 import React, { useRef, useState } from "react";
 
 import { IconAction } from "../../components/controls/IconAction";
@@ -20,13 +20,17 @@ import { SettingsTabPanel } from "../SettingsTabPanel";
 import { useSectionRefocus } from "../useSectionRefocus";
 import { AddMarketplaceDialog } from "./AddMarketplaceDialog";
 import { AgentSupportDialog } from "./AgentSupportDialog";
+import { ConnectorEditorDialog } from "./ConnectorEditorDialog";
 import { ExtensionFilesDialog } from "./ExtensionFilesDialog";
 import { ExtensionRulesDialog } from "./ExtensionRulesDialog";
 import { ExtensionVersionsDialog } from "./ExtensionVersionsDialog";
 import { ImportExtensionDialog } from "./ImportExtensionDialog";
+import { ImportMcpJsonDialog } from "./ImportMcpJsonDialog";
+import { InstalledConnectors } from "./InstalledConnectors";
 import { InstalledExtensions, type PackageDialog } from "./InstalledExtensions";
 import { MarketplaceExtensions } from "./MarketplaceExtensions";
 import { MarketplaceCatalogueDialog } from "./MarketplaceCatalogueDialog";
+import { wordedKind } from "./extensionWords";
 import { useExtensionLibrary } from "./useExtensionLibrary";
 import { useExtensionUpdates } from "./useExtensionUpdates";
 import { useMarketplaceRefresh } from "./useMarketplaceRefresh";
@@ -34,25 +38,29 @@ import { useMarketplaceRefresh } from "./useMarketplaceRefresh";
 /** What the section has open over it: one dialog at a time, about one package (by id, so it follows the library as it
  * changes and closes when its subject goes). */
 type Open =
-  | { kind: "import" | "add-marketplace" | "support" }
+  | { kind: "import" | "add-marketplace" | "support" | "new-connector" | "import-json" }
+  | { kind: "edit-connector"; extension: string }
   | { kind: "marketplace-plugins" | "remove-marketplace"; marketplace: string }
   | { kind: PackageDialog; extension: string; skill?: ExtensionSkill };
 
-type Tab = "skills" | "plugins" | "marketplace";
+type Tab = "skills" | "plugins" | "connectors" | "marketplace";
 
 /**
- * The Skills and plugins section: the skills and plugins of the extension library, and the plugin marketplaces they are
- * installed from.
+ * The Skills, plugins and connectors section: the skills, plugins and connectors of the extension library, and the plugin
+ * marketplaces they are installed from.
  *
- * - One underline tab strip, Skills, Plugins and Marketplace, across the row with its actions at its end: the support
- *   by agent table (what each agent takes of skills, a plugin's MCP servers and whole plugins), on the Skills and Plugins
- *   tabs Update all (checks every package whose marketplace is still added and installs what is newer; its icon turns
- *   for at least `MIN_SPIN_MS`), and on the Marketplace tab Refresh all marketplaces (an icon button that reads every
- *   catalogue again and turns every row's Refresh with it), and Add, a menu to import a folder or zip archive or add a
- *   marketplace. Under it a search over the list of the tab shown, by name and description. Update all says what it did
+ * - One underline tab strip, Skills, Plugins, Connectors and Marketplace, across the row with its actions at its end:
+ *   the support by agent table (what each agent takes of skills, MCP servers and whole plugins), on the Skills and
+ *   Plugins tabs Update all (checks every package whose marketplace is still added and installs what is newer; its icon
+ *   turns for at least `MIN_SPIN_MS`), on the Marketplace tab Refresh all marketplaces (an icon button that reads every
+ *   catalogue again and turns every row's Refresh with it), and Add, a menu to import a folder or zip archive, add a
+ *   marketplace, create a connector or import connectors from MCP JSON. Under it a search over the list of the tab shown,
+ *   by name and description (and a connector's target). Update all says what it did
  *   as a notice (each failure is its own alert). Update is always a check and an
  *   install in one; nothing here only checks.
  * - Skills and Plugins: what is installed, grouped by where it came from (`InstalledExtensions`).
+ * - Connectors: the connectors (`InstalledConnectors`), each edited in `ConnectorEditorDialog`, given rules and deleted
+ *   as any package is; `ImportMcpJsonDialog` creates several from MCP JSON.
  * - Marketplace: the added marketplaces, to refresh or remove, each opening a dialog of all the plugins it offers, to
  *   install (`MarketplaceExtensions`, `MarketplaceCatalogueDialog`).
  *
@@ -73,8 +81,8 @@ export function ExtensionsSection(): React.ReactElement {
   const close = () => setOpen(undefined);
   const openedMarketplace = open && "marketplace" in open ? marketplaces.items.find((held) => held.id === open.marketplace) : undefined;
   const openedPackage = open && "extension" in open ? packages.items.find((pkg) => pkg.id === open.extension) : undefined;
-  const added = (how: "installed" | "imported") => (pkg: ExtensionPackage) => {
-    setTab(pkg.kind === "plugin" ? "plugins" : "skills");
+  const added = (how: "installed" | "imported" | "created") => (pkg: ExtensionPackage) => {
+    setTab(pkg.kind === "plugin" ? "plugins" : pkg.kind === "connector" ? "connectors" : "skills");
     close();
     showNotice(t(`settings.extensions.${how}`, { name: isolate(pkg.name) }));
   };
@@ -118,6 +126,9 @@ export function ExtensionsSection(): React.ReactElement {
   const addEntries: ActionMenuEntry[] = [
     { label: t("settings.extensions.add.import"), icon: FolderInput, onClick: () => setOpen({ kind: "import" }) },
     { label: t("settings.extensions.marketplace.add.title"), icon: Store, onClick: () => setOpen({ kind: "add-marketplace" }) },
+    "separator",
+    { label: t("settings.extensions.connector.newTitle"), icon: SquarePlus, onClick: () => setOpen({ kind: "new-connector" }) },
+    { label: t("settings.extensions.mcpJson.title"), icon: FileJson, onClick: () => setOpen({ kind: "import-json" }) },
   ];
   const installed = (kind: "skills" | "plugins") => (
     <InstalledExtensions
@@ -144,26 +155,37 @@ export function ExtensionsSection(): React.ReactElement {
             tabs={[
               { id: "skills", label: t("settings.extensions.tab.skills") },
               { id: "plugins", label: t("settings.extensions.tab.plugins") },
+              { id: "connectors", label: t("settings.extensions.tab.connectors") },
               { id: "marketplace", label: t("settings.extensions.tab.marketplace") },
             ]}
             trailingWidth="calc(3 * var(--row-control-size) + 0.5rem)"
             trailing={
               <div className="flex items-center gap-1">
                 <IconAction label={t("settings.extensions.group.support")} icon={Table2} onPress={() => setOpen({ kind: "support" })} />
-                {tab === "marketplace" ? (
-                  <IconAction label={t("settings.extensions.marketplace.refreshAll")} icon={RefreshCw} spinning={refreshingAll} onPress={refreshAll} />
-                ) : (
-                  <IconAction label={t("settings.extensions.updates.all")} icon={RefreshCw} spinning={updatingAll} onPress={updateAll} />
-                )}
+                {tab === "marketplace" && <IconAction label={t("settings.extensions.marketplace.refreshAll")} icon={RefreshCw} spinning={refreshingAll} onPress={refreshAll} />}
+                {(tab === "skills" || tab === "plugins") && <IconAction label={t("settings.extensions.updates.all")} icon={RefreshCw} spinning={updatingAll} onPress={updateAll} />}
                 <ActionMenu label={t("settings.extensions.add.label")} tooltip={t("settings.extensions.add.label")} trigger={<Plus className="size-4" />} items={addEntries} placement="bottom end" />
               </div>
             }
           />
           <div className="pt-4">
-            <SearchField label={t(tab === "marketplace" ? "settings.extensions.search.marketplaceLabel" : "settings.extensions.search.label")} placeholder={t("common.search")} value={query} onChange={setQuery} clearButton={<FieldClearButton />} variant="secondary" />
+            <SearchField label={t(tab === "marketplace" ? "settings.extensions.search.marketplaceLabel" : tab === "connectors" ? "settings.extensions.search.connectorsLabel" : "settings.extensions.search.label")} placeholder={t("common.search")} value={query} onChange={setQuery} clearButton={<FieldClearButton />} variant="secondary" />
           </div>
           <SettingsTabPanel id="skills">{installed("skills")}</SettingsTabPanel>
           <SettingsTabPanel id="plugins">{installed("plugins")}</SettingsTabPanel>
+          <SettingsTabPanel id="connectors">
+            <InstalledConnectors
+              query={query}
+              library={library}
+              actions={{
+                onEdit: (connector) => setOpen({ kind: "edit-connector", extension: connector.id }),
+                onRules: (connector) => setOpen({ kind: "rules", extension: connector.id }),
+                onDelete: (connector) => setOpen({ kind: "delete", extension: connector.id }),
+                onNew: () => setOpen({ kind: "new-connector" }),
+                onImportJson: () => setOpen({ kind: "import-json" }),
+              }}
+            />
+          </SettingsTabPanel>
           <SettingsTabPanel id="marketplace">
             <MarketplaceExtensions query={query} library={library} actions={{ onOpen: (marketplace) => setOpen({ kind: "marketplace-plugins", marketplace: marketplace.id }), onRemove: (marketplace) => setOpen({ kind: "remove-marketplace", marketplace: marketplace.id }), onAddMarketplace: () => setOpen({ kind: "add-marketplace" }), onRefresh: refreshMarketplace, refreshingAll }} />
           </SettingsTabPanel>
@@ -171,6 +193,18 @@ export function ExtensionsSection(): React.ReactElement {
       </SettingsSearchBlock>
 
       {open?.kind === "import" && <ImportExtensionDialog onImported={added("imported")} onClose={close} />}
+      {open?.kind === "new-connector" && <ConnectorEditorDialog subject={{ kind: "new" }} onSaved={(created) => created && added("created")(created)} onClose={close} />}
+      {open?.kind === "edit-connector" && openedPackage && <ConnectorEditorDialog subject={{ kind: "edit", connector: openedPackage }} onSaved={close} onClose={close} />}
+      {open?.kind === "import-json" && (
+        <ImportMcpJsonDialog
+          onCreated={(count) => {
+            setTab("connectors");
+            close();
+            showNotice(t("settings.extensions.mcpJson.created", { count }));
+          }}
+          onClose={close}
+        />
+      )}
       {open?.kind === "add-marketplace" && <AddMarketplaceDialog onAdded={() => { setTab("marketplace"); close(); }} onClose={close} />}
       {open?.kind === "marketplace-plugins" && openedMarketplace && <MarketplaceCatalogueDialog marketplace={openedMarketplace} catalogue={catalogues.of(openedMarketplace)} packages={packages.items} onInstalled={added("installed")} onClose={close} />}
       {open?.kind === "remove-marketplace" && openedMarketplace && (
@@ -197,9 +231,9 @@ export function ExtensionsSection(): React.ReactElement {
       )}
       {open?.kind === "delete" && openedPackage && (
         <ConfirmDialog
-          title={t(openedPackage.kind === "plugin" ? "settings.extensions.delete.title.plugin" : "settings.extensions.delete.title.skill")}
-          errorTitle={t(openedPackage.kind === "plugin" ? "settings.extensions.delete.failedTitle.plugin" : "settings.extensions.delete.failedTitle.skill")}
-          subject={<Message id="settings.extensions.delete.subject" params={{ name: <InlineReference dir="auto" wrap>{openedPackage.name}</InlineReference> }} />}
+          title={t(`settings.extensions.delete.title.${wordedKind(openedPackage)}`)}
+          errorTitle={t(`settings.extensions.delete.failedTitle.${wordedKind(openedPackage)}`)}
+          subject={<Message id={openedPackage.kind === "connector" ? "settings.extensions.delete.subject.connector" : "settings.extensions.delete.subject"} params={{ name: <InlineReference dir="auto" wrap>{openedPackage.name}</InlineReference> }} />}
           message={t("settings.extensions.delete.message")}
           confirmLabel={t("common.delete")}
           destructive

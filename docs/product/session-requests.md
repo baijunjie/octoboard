@@ -31,8 +31,8 @@ starts, its brief and the branches it is handed does not apply to it.
 
 A console session's call of a skill and plugin tool that writes — `add_extension_marketplace`,
 `remove_extension_marketplace`, `install_marketplace_plugin`, `import_extension`, `install_extension_update`,
-`set_extension_auto_update`, `set_extension_enabled`, `delete_extension` or `set_extension_rules` — is a session request
-in the same way, while **Automatically approve skill and plugin changes** is off (see "The user's approval of a change"
+`set_extension_auto_update`, `set_extension_enabled`, `delete_extension`, `set_extension_rules`, `create_connector` or
+`update_connector` — is a session request in the same way, while **Automatically approve skill, plugin and connector changes** is off (see "The user's approval of a change"
 and "The confirmation of a change" in `docs/product/skill-and-plugin-tools.md`). It shares the wait, the ways a request
 ends, the outcome message and how the dialog behaves; what this doc says of the session an approval starts, its brief
 and the branches it is handed does not apply to it.
@@ -136,7 +136,7 @@ made before the user is asked, is **approved at once**, without asking:
 all.** While **Automatically approve account switches** is on, an owner's `switch_session_account` call makes the switch
 at once; while **Automatically approve handoffs** is on, its `handoff_session` call makes the handoff at once; while
 **Automatically approve scheduled task changes** is on, a scheduled task tool that writes makes its change at once; and
-while **Automatically approve skill and plugin changes** is on, a skill and plugin tool that writes makes its change at
+while **Automatically approve skill, plugin and connector changes** is on, a skill and plugin tool that writes makes its change at
 once:
 no dialog is shown, the caller raises no hand, no notification is fired, and the call does not wait for an answer. What
 the switch, the handoff or the change refuses is refused at that moment, an account whose quota is used up included for

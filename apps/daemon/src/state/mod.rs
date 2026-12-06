@@ -469,6 +469,12 @@ pub struct AppState {
     pub agent_query_homes: std::path::PathBuf,
     /// The extension library (`~/.octoboard/extensions`); see `crate::extensions`.
     pub extensions: crate::extensions::Library,
+    /// Where connectors' secret values are kept: the system's credential store, or a store in
+    /// memory in a test build.
+    pub secrets: crate::extensions::secrets::Secrets,
+    /// The connectors' OAuth sign-ins waiting for the browser, and the sessions their servers gave
+    /// the launches forwarding to them (`crate::extensions::oauth::live`).
+    pub connector_auth: crate::extensions::oauth::live::Live,
     /// The colours last reported by any client, which a terminal answers its program's colour
     /// queries with when no client of its own has reported and its launch appearance is not newer
     /// (`crate::terminal::display`). Seeded from the store at start and stored on each change
@@ -568,6 +574,8 @@ impl AppState {
             composer: Default::default(),
             agent_query_homes,
             extensions: crate::extensions::Library::new(extensions_dir),
+            secrets: Default::default(),
+            connector_auth: Default::default(),
             browse_gate: Arc::new(crate::browse::lane::Gate::with_budget()),
             pasted_image_uploads: crate::session::upload::UploadBudget::images(),
             attachment_uploads: crate::session::upload::UploadBudget::attachments(),

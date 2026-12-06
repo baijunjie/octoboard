@@ -140,6 +140,7 @@ async fn the_documents_settings_are_shown_by_inspecting_and_applied_only_when_as
             accounts: None,
             consoles: true,
             clone_dir: true,
+            connectors: false,
             agents: None,
         },
     )
@@ -158,6 +159,7 @@ async fn the_documents_settings_are_shown_by_inspecting_and_applied_only_when_as
             accounts: None,
             consoles: true,
             clone_dir: true,
+            connectors: false,
             agents: None,
         },
     )
@@ -222,6 +224,7 @@ async fn a_full_export_round_trips_both_settings_and_a_console_export_carries_no
             accounts: None,
             consoles: true,
             clone_dir: true,
+            connectors: false,
             agents: None,
         },
     )
@@ -238,6 +241,7 @@ async fn a_full_export_round_trips_both_settings_and_a_console_export_carries_no
             accounts: None,
             consoles: true,
             clone_dir: true,
+            connectors: false,
             agents: None,
         },
     )
@@ -279,6 +283,7 @@ async fn a_document_without_the_resume_setting_leaves_it_as_this_machine_has_it(
             accounts: None,
             consoles: true,
             clone_dir: true,
+            connectors: false,
             agents: None,
         },
     )
@@ -359,6 +364,7 @@ async fn the_automatic_approvals_round_trip_in_a_full_export() {
             accounts: None,
             consoles: true,
             clone_dir: true,
+            connectors: false,
             agents: None,
         },
     )
@@ -380,6 +386,7 @@ async fn the_automatic_approvals_round_trip_in_a_full_export() {
             accounts: None,
             consoles: true,
             clone_dir: true,
+            connectors: false,
             agents: None,
         },
     )
@@ -433,6 +440,7 @@ async fn a_document_without_the_scheduled_task_approval_leaves_the_machines_own_
                 accounts: None,
                 consoles: true,
                 clone_dir: true,
+                connectors: false,
                 agents: None,
             },
         )
@@ -477,6 +485,7 @@ async fn turning_off_asking_questions_as_choices_round_trips_in_a_full_export() 
             accounts: None,
             consoles: true,
             clone_dir: true,
+            connectors: false,
             agents: None,
         },
     )
@@ -492,6 +501,7 @@ async fn turning_off_asking_questions_as_choices_round_trips_in_a_full_export() 
             accounts: None,
             consoles: true,
             clone_dir: true,
+            connectors: false,
             agents: None,
         },
     )
@@ -536,6 +546,7 @@ async fn keeping_sessions_to_their_own_project_round_trips_in_a_full_export() {
                     accounts: None,
                     consoles: true,
                     clone_dir: true,
+                    connectors: false,
                     agents: None,
                 },
             )
@@ -708,6 +719,7 @@ async fn provider_settings_round_trip_with_the_accounts_approval_settings_includ
             accounts: None,
             consoles: true,
             clone_dir: true,
+            connectors: false,
             agents: None,
         },
     )
@@ -723,6 +735,7 @@ async fn provider_settings_round_trip_with_the_accounts_approval_settings_includ
             accounts: Some(Vec::new()),
             consoles: true,
             clone_dir: true,
+            connectors: false,
             agents: None,
         },
     )
@@ -768,6 +781,7 @@ async fn provider_settings_round_trip_with_the_accounts_approval_settings_includ
             accounts: Some(Vec::new()),
             consoles: true,
             clone_dir: true,
+            connectors: false,
             agents: None,
         },
     )
@@ -840,6 +854,7 @@ async fn agent_tags_round_trip_with_the_accounts() {
             accounts: None,
             consoles: true,
             clone_dir: true,
+            connectors: false,
             agents: None,
         },
     )
@@ -855,6 +870,7 @@ async fn agent_tags_round_trip_with_the_accounts() {
             accounts: Some(Vec::new()),
             consoles: true,
             clone_dir: true,
+            connectors: false,
             agents: None,
         },
     )
@@ -877,6 +893,7 @@ async fn agent_tags_round_trip_with_the_accounts() {
             accounts: Some(Vec::new()),
             consoles: true,
             clone_dir: true,
+            connectors: false,
             agents: None,
         },
     )
@@ -922,6 +939,7 @@ async fn the_agent_account_switches_round_trip_with_the_accounts() {
             accounts: None,
             consoles: true,
             clone_dir: true,
+            connectors: false,
             agents: None,
         },
     )
@@ -937,6 +955,7 @@ async fn the_agent_account_switches_round_trip_with_the_accounts() {
             accounts: Some(Vec::new()),
             consoles: true,
             clone_dir: true,
+            connectors: false,
             agents: None,
         },
     )
@@ -975,6 +994,7 @@ async fn prevent_sleep_round_trips_through_the_daemon() {
         accounts: None,
         consoles: true,
         clone_dir: true,
+        connectors: false,
         agents: None,
     };
     let imported = apply(&target, &full, Vec::new(), options(&full))
@@ -1041,6 +1061,7 @@ async fn a_version_1_document_is_upgraded_and_applies_its_agent_account_settings
             accounts: None,
             consoles: false,
             clone_dir: true,
+            connectors: false,
             agents: None,
         },
     )
@@ -1062,6 +1083,7 @@ async fn a_version_1_document_is_upgraded_and_applies_its_agent_account_settings
             }]),
             consoles: false,
             clone_dir: true,
+            connectors: false,
             agents: None,
         },
     )
@@ -1220,6 +1242,7 @@ async fn the_interface_language_is_carried_and_an_unknown_setting_is_ignored() {
             accounts: None,
             consoles: true,
             clone_dir: true,
+            connectors: false,
             agents: None,
         },
     )
@@ -1235,6 +1258,7 @@ async fn the_interface_language_is_carried_and_an_unknown_setting_is_ignored() {
             accounts: None,
             consoles: true,
             clone_dir: true,
+            connectors: false,
             agents: None,
         },
     )
@@ -1265,6 +1289,7 @@ async fn the_interface_language_is_carried_and_an_unknown_setting_is_ignored() {
             accounts: None,
             consoles: true,
             clone_dir: true,
+            connectors: false,
             agents: None,
         },
     )
@@ -1316,6 +1341,7 @@ async fn a_version_3_document_keeps_its_language_and_settings_through_import() {
             accounts: None,
             consoles: false,
             clone_dir: false,
+            connectors: false,
             agents: None,
         },
     )
@@ -1371,6 +1397,7 @@ async fn the_clients_own_values_pass_through_an_import_untouched() {
             accounts: None,
             consoles: true,
             clone_dir: true,
+            connectors: false,
             agents: None,
         },
     )
@@ -1396,6 +1423,7 @@ async fn the_clients_own_values_pass_through_an_import_untouched() {
             accounts: None,
             consoles: true,
             clone_dir: true,
+            connectors: false,
             agents: None,
         },
     )
@@ -1471,6 +1499,7 @@ async fn the_default_clone_directory_travels_and_the_user_may_keep_the_machines_
             accounts: None,
             consoles: true,
             clone_dir: false,
+            connectors: false,
             agents: None,
         },
     )
@@ -1498,6 +1527,7 @@ async fn the_default_clone_directory_travels_and_the_user_may_keep_the_machines_
             accounts: None,
             consoles: true,
             clone_dir: true,
+            connectors: false,
             agents: None,
         },
     )
@@ -1535,6 +1565,7 @@ async fn the_default_clone_directory_travels_and_the_user_may_keep_the_machines_
             accounts: None,
             consoles: true,
             clone_dir: true,
+            connectors: false,
             agents: None,
         },
     )
@@ -1560,6 +1591,7 @@ async fn the_default_clone_directory_travels_and_the_user_may_keep_the_machines_
             accounts: None,
             consoles: true,
             clone_dir: true,
+            connectors: false,
             agents: None,
         },
     )
@@ -1584,6 +1616,7 @@ async fn the_default_clone_directory_travels_and_the_user_may_keep_the_machines_
             accounts: None,
             consoles: true,
             clone_dir: true,
+            connectors: false,
             agents: None,
         },
     )
@@ -1648,6 +1681,7 @@ async fn the_inspection_offers_the_clone_dependent_targets_under_the_documents_c
             accounts: None,
             consoles: true,
             clone_dir: true,
+            connectors: false,
             agents: None,
         },
     )
@@ -1702,6 +1736,7 @@ async fn an_export_carries_the_default_clone_directory_without_the_paths_option(
         consoles: export::ConsoleScope::None,
         settings: SettingsSection::ALL.to_vec(),
         accounts: false,
+        connectors: false,
         paths,
     };
     let clone_dir = |paths| {
@@ -1808,6 +1843,7 @@ async fn the_git_workflow_settings_and_a_projects_override_round_trip_in_an_expo
             accounts: None,
             consoles: true,
             clone_dir: true,
+            connectors: false,
             agents: None,
         },
     )
@@ -1829,6 +1865,7 @@ async fn the_git_workflow_settings_and_a_projects_override_round_trip_in_an_expo
             accounts: None,
             consoles: true,
             clone_dir: true,
+            connectors: false,
             agents: None,
         },
     )
@@ -1865,6 +1902,7 @@ async fn the_keyboard_shortcuts_of_a_document_pass_through_untouched() {
             accounts: None,
             consoles: true,
             clone_dir: true,
+            connectors: false,
             agents: None,
         },
     )
@@ -1885,6 +1923,7 @@ async fn the_keyboard_shortcuts_of_a_document_pass_through_untouched() {
             accounts: None,
             consoles: true,
             clone_dir: true,
+            connectors: false,
             agents: None,
         },
     )
@@ -1906,6 +1945,7 @@ async fn asking_for_settings_a_document_does_not_carry_is_refused_before_anythin
             accounts: None,
             consoles: true,
             clone_dir: true,
+            connectors: false,
             agents: None,
         },
     )
@@ -1947,6 +1987,7 @@ async fn idle_terminal_cleanup_round_trips_through_configuration() {
             accounts: None,
             consoles: false,
             clone_dir: true,
+            connectors: false,
             agents: None,
         },
     )
@@ -1965,6 +2006,7 @@ async fn a_setting_changed_after_the_preview_makes_the_import_conflict_and_creat
         agents: None,
         consoles: true,
         clone_dir: true,
+        connectors: false,
     };
     // The client holds the settings from its snapshot, which is what later changes are told from.
     let mut held = state.store.get_settings().unwrap();
@@ -2008,6 +2050,7 @@ fn options(settings: Vec<SettingsSection>) -> ApplyOptions {
         accounts: None,
         consoles: false,
         clone_dir: true,
+        connectors: false,
         agents: None,
     }
 }
@@ -2182,6 +2225,7 @@ async fn the_daemons_update_settings_stay_out_of_the_configuration() {
             accounts: None,
             consoles: true,
             clone_dir: true,
+            connectors: false,
             agents: None,
         },
     )

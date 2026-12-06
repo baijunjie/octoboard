@@ -902,6 +902,14 @@
         "extensions": {
           "$ref": "#/$defs/ExtensionSupport",
           "description": "How the provider takes the packages of the extension library a launch resolves for its\nsession, per content kind."
+        },
+        "overrides_account_mcp_servers": {
+          "type": "boolean",
+          "description": "Whether a launch can make an MCP server it gives (a connector's or a plugin's) win over a\nserver of the same name in the account's own configuration, without writing that\nconfiguration. Where it cannot, the account's server is kept and the launch's of that name\nis not started. Every descriptor sets it, from what was measured of the provider's CLI\n(`docs/agent-cli-reference.md`, \"MCP servers of one name, and making the launch's own\nwin\"). A client shows it in the support by agent table; one connected to a daemon that\npredates it reads it as unknown."
+        },
+        "connector_cwd": {
+          "type": "boolean",
+          "description": "Starts a connector's local server in the working directory the connector names. Where it\ndoes not, a launch leaves out a connector that names one (its adapter's way of giving the\nlibrary's servers); a client says so beside the field."
         }
       },
       "required": [
@@ -921,7 +929,9 @@
         "message_images",
         "slash_commands",
         "skill_mention",
-        "extensions"
+        "extensions",
+        "overrides_account_mcp_servers",
+        "connector_cwd"
       ],
       "description": "What a provider can do that not every provider can, declared so that code and the UI branch\non it rather than on which provider it is."
     },
@@ -2187,6 +2197,13 @@
           "description": "The account structure. Present exactly when the export included it; a reader that does not\nknow the field ignores it.",
           "$ref": "#/$defs/DocumentAccounts"
         },
+        "connectors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DocumentConnector"
+          },
+          "description": "The connectors of the extension library, in name order, never a secret's value or a\nsign-in. Present exactly when the export included them, empty when the library has none; a\nreader that does not know the field ignores it."
+        },
         "consoles": {
           "type": "array",
           "items": {
@@ -2237,6 +2254,194 @@
       ],
       "description": "The connection details of a daemon: what another device needs to reach it over SSH, with no\nsecret (see \"Printing the connection details\" in `docs/product/daemon-command-line.md`)."
     },
+    "ConnectorImportStatus": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "new",
+          "description": "It would be created."
+        },
+        {
+          "type": "string",
+          "const": "existing",
+          "description": "A connector of the library has its name already, compared without regard to case; it is\nkept as it is and never modified."
+        },
+        {
+          "type": "string",
+          "const": "invalid",
+          "description": "`create_connector` would refuse it, or an earlier connector of the document has its name."
+        }
+      ],
+      "description": "What importing one connector of the document would do."
+    },
+    "ConnectorOAuth": {
+      "type": "object",
+      "properties": {
+        "client_id": {
+          "type": "string",
+          "description": "The client id the server's operator issued, for a server that offers no dynamic client\nregistration; absent to register one at each sign-in."
+        },
+        "client_secret": {
+          "description": "The secret of that client, always a secret kept in the system's credential store; absent\nfor a client with none (a public client).",
+          "$ref": "#/$defs/ConnectorValue"
+        }
+      },
+      "description": "How Octoboard signs in to a connector's remote server with OAuth. Without a client id, the\nsign-in registers a client with the server's dynamic client registration, which a server that\noffers none refuses."
+    },
+    "ConnectorOutcome": {
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "created"
+          ]
+        },
+        {
+          "type": "string",
+          "const": "existing",
+          "description": "A connector of the library had its name; kept as it is."
+        },
+        {
+          "type": "string",
+          "const": "failed",
+          "description": "It could not be created; `error` says why."
+        }
+      ]
+    },
+    "ConnectorServer": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "command": {
+              "type": "string",
+              "description": "The program to run: a name looked up on the `PATH`, or a path."
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Its arguments, in order."
+            },
+            "env": {
+              "type": "object",
+              "additionalProperties": {
+                "$ref": "#/$defs/ConnectorValue"
+              },
+              "description": "The environment variables it is started with besides the session's own, by name."
+            },
+            "cwd": {
+              "type": "string",
+              "description": "The absolute directory it is started in, on the daemon's host; absent for the\nsession's own."
+            },
+            "type": {
+              "type": "string",
+              "const": "local"
+            }
+          },
+          "required": [
+            "type",
+            "command",
+            "args",
+            "env"
+          ],
+          "description": "A command the agent starts and speaks to over its standard input and output."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "url": {
+              "type": "string",
+              "description": "Its `http` or `https` URL."
+            },
+            "transport": {
+              "$ref": "#/$defs/ConnectorTransport"
+            },
+            "headers": {
+              "type": "object",
+              "additionalProperties": {
+                "$ref": "#/$defs/ConnectorValue"
+              },
+              "description": "The request headers sent with every request, by name."
+            },
+            "oauth": {
+              "description": "Present where the server signs in with OAuth: Octoboard signs in to it once for the\nwhole application (`sign_in_connector`) and forwards every session's requests to it with\nthe token, the session being given a server of Octoboard's own in its place. Only a\nserver over streamable HTTP signs in with OAuth.",
+              "$ref": "#/$defs/ConnectorOAuth"
+            },
+            "type": {
+              "type": "string",
+              "const": "remote"
+            }
+          },
+          "required": [
+            "type",
+            "url",
+            "transport",
+            "headers"
+          ],
+          "description": "A server reached over HTTP."
+        }
+      ],
+      "description": "A connector's MCP server: a local command the agent starts, or a remote server it reaches."
+    },
+    "ConnectorSignIn": {
+      "type": "object",
+      "properties": {
+        "state": {
+          "$ref": "#/$defs/ConnectorSignInState"
+        },
+        "signed_in_at": {
+          "type": "integer",
+          "format": "int64",
+          "description": "When the last sign-in finished, in milliseconds since the epoch; absent while signed out."
+        },
+        "error": {
+          "type": "string",
+          "description": "Why the sign-in is `expired`, in the words of the server or the daemon; absent otherwise."
+        },
+        "waiting_run": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "description": "The run (as `connector_sign_in_started` gives it) of the browser sign-in that waits for its\nanswer now, whatever the state: a client that reads the library afresh knows to go on\nwaiting for that run. Absent when none waits."
+        }
+      },
+      "required": [
+        "state"
+      ],
+      "description": "The sign-in of a connector whose server signs in with OAuth."
+    },
+    "ConnectorSignInOutcome": {
+      "type": "string",
+      "enum": [
+        "succeeded",
+        "failed",
+        "cancelled",
+        "timed_out"
+      ],
+      "description": "How a connector's browser sign-in ended. A later outcome may be added; a client reads an unknown\none as `failed`."
+    },
+    "ConnectorSignInState": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "signed_out",
+          "description": "Never signed in, or signed out: the sessions' requests to it fail, saying to sign in."
+        },
+        {
+          "type": "string",
+          "const": "signed_in",
+          "description": "Signed in: the sessions' requests are forwarded with the token, refreshed as it runs out."
+        },
+        {
+          "type": "string",
+          "const": "expired",
+          "description": "Was signed in, but the token could not be refreshed or the server refused it: the\nsessions' requests fail, saying to sign in again."
+        }
+      ],
+      "description": "Whether Octoboard is signed in to a connector's server that signs in with OAuth. A later state\nmay be added; a client reads an unknown one as `signed_out`."
+    },
     "ConnectorState": {
       "type": "string",
       "enum": [
@@ -2244,6 +2449,77 @@
         "not_connected",
         "unknown"
       ]
+    },
+    "ConnectorTransport": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "streamable_http",
+          "description": "MCP's streamable HTTP transport."
+        },
+        {
+          "type": "string",
+          "const": "sse",
+          "description": "The older HTTP with server-sent events transport."
+        }
+      ],
+      "description": "How a connector's remote server is reached."
+    },
+    "ConnectorValue": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "plain"
+            }
+          },
+          "required": [
+            "kind",
+            "text"
+          ],
+          "description": "`text` as it is written: a `${…}` in it is kept as it stands."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "env"
+            }
+          },
+          "required": [
+            "kind",
+            "text"
+          ],
+          "description": "`text` with each `${NAME}` and `${NAME:-default}` in it replaced from the environment of\nthe launch the connector is given to, as a plugin's MCP server's references are\n(`Bearer ${API_TOKEN}`, say)."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "set": {
+              "type": "boolean"
+            },
+            "kind": {
+              "type": "string",
+              "const": "secret"
+            }
+          },
+          "required": [
+            "kind",
+            "set"
+          ],
+          "description": "A secret kept in the system's credential store, never in the database and never on the\nwire: only whether one is `set`. One that is not set is a slot the user is still to fill."
+        }
+      ],
+      "description": "The value of one environment variable or request header of a connector's server, as the daemon\nreports it. A later kind may be added; a client reads an unknown `kind` as a value it cannot\nshow."
     },
     "Console": {
       "type": "object",
@@ -3336,6 +3612,65 @@
         "provider_settings"
       ],
       "description": "The settings of the Agent accounts section that are not an account's own: the three switches,\nthe tags of each agent and the user's choices for the agents' provider settings. They travel\nwith the accounts, since they only mean something to the agents and accounts of the machine\nthey are applied to."
+    },
+    "DocumentConnector": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The name its MCP server is given, as `create_connector` takes it."
+        },
+        "description": {
+          "type": "string",
+          "description": "What the server offers; absent for none."
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "Whether it is turned on."
+        },
+        "server": {
+          "$ref": "#/$defs/ConnectorServer"
+        },
+        "rules": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DocumentConnectorRule"
+          },
+          "description": "Its assignment rules, in order. A rule naming a console the document does not carry is left\nout by the export."
+        }
+      },
+      "required": [
+        "name",
+        "enabled",
+        "server",
+        "rules"
+      ],
+      "description": "One connector of the extension library as a document carries it: its definition, whether it is\nturned on and its assignment rules, without its id. A secret is written only as a secret that is\nnot set (`{\"kind\":\"secret\",\"set\":false}`), an OAuth client secret included, and a sign-in not at\nall, so an import creates the connector with every secret still to be filled in and signed out."
+    },
+    "DocumentConnectorRule": {
+      "type": "object",
+      "properties": {
+        "console": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0,
+          "description": "The index in `consoles` of the one console whose sessions the rule matches; absent for\nevery console."
+        },
+        "session_kinds": {
+          "$ref": "#/$defs/ExtensionSessionKinds"
+        },
+        "agents": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Agent"
+          },
+          "description": "The agents whose sessions the rule matches; absent for every agent."
+        }
+      },
+      "required": [
+        "session_kinds"
+      ],
+      "description": "One assignment rule of a document's connector: `ExtensionRule` with its console named by its\nplace in the document's `consoles` rather than by an id."
     },
     "DocumentConsole": {
       "type": "object",
@@ -5331,6 +5666,30 @@
                 "null"
               ]
             },
+            "definition": {
+              "$ref": "#/$defs/ConnectorServer"
+            },
+            "type": {
+              "type": "string",
+              "const": "account_mcp_server_read"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "definition"
+          ],
+          "description": "The reply to `read_account_mcp_server`: the server's definition as the account's\nconfiguration writes it, its values plain or `${VAR}`."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "outcome": {
               "$ref": "#/$defs/McpServerAuthOutcome"
             },
@@ -5406,6 +5765,13 @@
                 }
               ]
             },
+            "connectors": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/InspectedConnector"
+              },
+              "description": "One entry per connector of the document, in its order; absent when it carries none."
+            },
             "consoles": {
               "type": "array",
               "items": {
@@ -5479,6 +5845,13 @@
                   "type": "null"
                 }
               ]
+            },
+            "connectors": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ImportedConnector"
+              },
+              "description": "What came of each connector of the document, in its order; absent unless\n`apply_connectors` asked for them."
             },
             "consoles": {
               "type": "array",
@@ -5950,6 +6323,123 @@
             "extension"
           ],
           "description": "The reply to `import_extension`: the package as it was recorded."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "extension": {
+              "$ref": "#/$defs/ExtensionPackage"
+            },
+            "type": {
+              "type": "string",
+              "const": "connector_created"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "extension"
+          ],
+          "description": "The reply to `create_connector`: the connector as it was recorded."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "servers": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ParsedMcpServer"
+              }
+            },
+            "type": {
+              "type": "string",
+              "const": "mcp_json_parsed"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "servers"
+          ],
+          "description": "The reply to `parse_mcp_json`: every server of the JSON, in its order."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "extension": {
+              "type": "string"
+            },
+            "authorization_url": {
+              "type": "string"
+            },
+            "run": {
+              "type": "integer",
+              "format": "uint64",
+              "minimum": 0,
+              "description": "The run of this sign-in, which `connector_sign_in_ended` and the listing's\n`waiting_run` name again: what tells it from an earlier or a later run of the connector."
+            },
+            "type": {
+              "type": "string",
+              "const": "connector_sign_in_started"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "extension",
+            "authorization_url",
+            "run"
+          ],
+          "description": "The reply to `sign_in_connector`: the sign-in of the connector `extension` waits for the\nbrowser. `authorization_url` is the address of the server's sign-in page, which the client\nopens in the user's browser on the daemon's host: the page sends the browser back to a\nloopback address there."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "extension": {
+              "type": "string"
+            },
+            "run": {
+              "type": "integer",
+              "format": "uint64",
+              "minimum": 0,
+              "description": "The run that ended, as `connector_sign_in_started` gave it."
+            },
+            "outcome": {
+              "$ref": "#/$defs/ConnectorSignInOutcome"
+            },
+            "error": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "connector_sign_in_ended"
+            }
+          },
+          "required": [
+            "type",
+            "extension",
+            "run",
+            "outcome"
+          ],
+          "description": "Broadcast (with no `id`) when the sign-in of the connector `extension` that waited for the\nbrowser ends: `succeeded` (the connector's `connector_sign_in` in the `extension_list` sent\nbefore it is signed in), `failed` with what went wrong in `error`, `cancelled` by\n`cancel_connector_sign_in`, a later sign-in replacing it (the replaced run), a change of the\nconnector that signs it out, or the clean-up before uninstalling, or `timed_out` after ten\nminutes. Not sent for a sign-in whose connector was deleted."
         },
         {
           "type": "object",
@@ -7456,9 +7946,13 @@
           "type": "string",
           "description": "For `set_extension_enabled`, the name of the one skill of the plugin it turns on or off;\nabsent for the package as a whole."
         },
+        "server": {
+          "type": "string",
+          "description": "For `set_extension_enabled`, the name of the one MCP server of the plugin it turns on or\noff; absent for the package as a whole and for a skill."
+        },
         "enabled": {
           "type": "boolean",
-          "description": "For `set_extension_enabled`, whether the package, or its skill `skill`, is turned on."
+          "description": "For `set_extension_enabled`, whether the package, or its skill `skill` or server `server`,\nis turned on."
         },
         "rules": {
           "type": "array",
@@ -7466,6 +7960,22 @@
             "$ref": "#/$defs/ExtensionRule"
           },
           "description": "For `set_extension_rules`, the rules that would replace the package's, in order; empty\nleaves the package reaching no session. For an install or an import, the rules the new\npackage will be given: those the call named, else the default ones (every console's\nconsole and project sessions, of every agent)."
+        },
+        "new_name": {
+          "type": "string",
+          "description": "For `update_connector`, the name the connector `extension` is given, where the call\nrenames it."
+        },
+        "description": {
+          "type": "string",
+          "description": "For `create_connector`, the new connector's description; for `update_connector`, the\ndescription it is given. Left out where the call gives none (for an update, where it\nleaves the description as it is or clears it: `description_cleared` says which)."
+        },
+        "description_cleared": {
+          "type": "boolean",
+          "description": "For `update_connector`, `true` where the call clears the connector's description."
+        },
+        "connector": {
+          "description": "For `create_connector`, the new connector's server; for `update_connector`, the server\nthat would replace the connector's, left out where the call leaves it as it is. A secret\nis only ever shown as set or not set: a tool cannot give one a value.",
+          "$ref": "#/$defs/ConnectorServer"
         }
       },
       "description": "What a `session_request` for a change to the extension library asks for, in the event's\n`extension` field. Every field is left out where the request does not carry it, so a client\nreads only what is there."
@@ -7575,9 +8085,10 @@
       "type": "string",
       "enum": [
         "skill",
-        "plugin"
+        "plugin",
+        "connector"
       ],
-      "description": "What a package is: a skill (a directory with a `SKILL.md`) or a plugin (a directory with a\n`plugin.json` manifest, which may hold skills, MCP servers, hooks, agents and commands)."
+      "description": "What a package is: a skill (a directory with a `SKILL.md`), a plugin (a directory with a\n`plugin.json` manifest, which may hold skills, MCP servers, hooks, agents and commands), or a\nconnector (one standalone MCP server defined in Octoboard, with no files)."
     },
     "ExtensionMarketplace": {
       "type": "object",
@@ -7628,9 +8139,10 @@
       "enum": [
         "marketplace",
         "import",
-        "built_in"
+        "built_in",
+        "created"
       ],
-      "description": "Where a package came from: installed from a marketplace, imported by the user from a folder\nor an archive, or shipped with Octoboard. A package's name is unique within its origin."
+      "description": "Where a package came from: installed from a marketplace, imported by the user from a folder\nor an archive, shipped with Octoboard, or, for a connector, created in Octoboard (by hand, from\nan MCP JSON, or as a copy of an account's own server: each stores the same record). A package's\nname is unique within its origin, so a connector's is unique among connectors."
     },
     "ExtensionPackage": {
       "type": "object",
@@ -7647,7 +8159,7 @@
         },
         "name": {
           "type": "string",
-          "description": "The name its manifest states, else the name of the folder or archive it came from;\nunique within its origin, compared without regard to case."
+          "description": "The name its manifest states, else the name of the folder or archive it came from; for a\nconnector, the name its MCP server is given (letters, digits, `-` and `_`, never\n`octoboard`). Unique within its origin, compared without regard to case."
         },
         "description": {
           "type": "string",
@@ -7660,13 +8172,20 @@
           },
           "description": "The skills the current version holds, recorded when it was stored: a skill package's one\nskill, or those of a plugin's `skills/` directory; empty for a plugin with none."
         },
+        "servers": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The names of the MCP servers a plugin's current version declares, recorded when it was\nstored, sorted; absent for a plugin that declares none, and always for a skill package or\na connector."
+        },
         "version": {
           "type": "string",
           "description": "The version of the current stored version, as in [`ExtensionVersion::version`]; absent\nwhere it states none."
         },
         "auto_update": {
           "type": "boolean",
-          "description": "Whether the package is brought up to date by itself. Only a marketplace's package is ever\nupdated; an imported one keeps the version it was imported with."
+          "description": "Whether the package is brought up to date by itself. Only a marketplace's package is ever\nupdated; an imported one keeps the version it was imported with, and a connector has none."
         },
         "enabled": {
           "type": "boolean",
@@ -7679,6 +8198,13 @@
           },
           "description": "The names of a plugin's skills turned off on their own, sorted. A skill listed here reaches\nno session while the plugin is on; a name no skill of the current version bears is kept\n(it applies again to a later version that has one) and does nothing. A plugin's update\nkeeps the list. Absent where none is off, always for a skill package, which is turned off as\na whole."
         },
+        "disabled_servers": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The names of a plugin's MCP servers turned off on their own, sorted, kept as\n`disabled_skills` is: a server listed here is given to no session while the plugin is on,\nand the rest of the plugin still is. Absent where none is off."
+        },
         "created_at": {
           "type": "integer",
           "format": "int64",
@@ -7686,14 +8212,27 @@
         },
         "current_version": {
           "type": "string",
-          "description": "The id of the version new sessions are given, one of `versions`."
+          "description": "The id of the version new sessions are given, one of `versions`; empty for a connector,\nwhich has no stored versions."
         },
         "versions": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/ExtensionVersion"
           },
-          "description": "Every stored version, the oldest first. A version older than the current one is kept only\nwhile a session its launch was given to is not archived."
+          "description": "Every stored version, the oldest first; empty for a connector. A version older than the\ncurrent one is kept only while a session its launch was given to is not archived."
+        },
+        "connector": {
+          "description": "A connector's MCP server; absent for a skill or a plugin.",
+          "$ref": "#/$defs/ConnectorServer"
+        },
+        "connector_revision": {
+          "type": "integer",
+          "format": "int64",
+          "description": "How many times a connector has been changed (`update_connector`), from 0; absent for any\nother package. A client editing a connector names the one it read as the `base_revision`\nof its `update_connector`, which refuses to overwrite a later change. A daemon that\npredates it never sends it."
+        },
+        "connector_sign_in": {
+          "description": "The sign-in of a connector whose server signs in with OAuth; absent for any other package.\nA daemon that predates it never sends it.",
+          "$ref": "#/$defs/ConnectorSignIn"
         },
         "marketplace": {
           "type": "string",
@@ -7716,7 +8255,7 @@
         "current_version",
         "versions"
       ],
-      "description": "A package of the library, with every version it has stored."
+      "description": "A package of the library, with every version it has stored; a connector has none."
     },
     "ExtensionRule": {
       "type": "object",
@@ -8431,6 +8970,25 @@
         {
           "type": "object",
           "properties": {
+            "connector": {
+              "type": "integer",
+              "format": "uint",
+              "minimum": 0
+            },
+            "kind": {
+              "type": "string",
+              "const": "connector"
+            }
+          },
+          "required": [
+            "kind",
+            "connector"
+          ],
+          "description": "The `connector`th connector of the document, created after the consoles."
+        },
+        {
+          "type": "object",
+          "properties": {
             "kind": {
               "type": "string",
               "const": "settings"
@@ -8665,6 +9223,40 @@
         "accounts",
         "default_name_applied",
         "default_disabled_applied"
+      ]
+    },
+    "ImportedConnector": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/ConnectorOutcome"
+        },
+        "extension": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The id of the connector created, or of the one that existed."
+        },
+        "error": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ImportFailure"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "status",
+        "extension",
+        "error"
       ]
     },
     "ImportedConsole": {
@@ -8991,6 +9583,57 @@
         "current_agent_tags"
       ],
       "description": "The settings of the Agent accounts section a document carries, beside the value this machine\nhas now, so a client can show what applying them would change."
+    },
+    "InspectedConnector": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "$ref": "#/$defs/ConnectorImportStatus"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ImportFailure"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why it is `invalid`."
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "Whether the document has it turned on."
+        },
+        "secrets_to_set": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0,
+          "description": "How many secrets of its server, an OAuth client secret included, the user is to fill in\nonce it is created."
+        },
+        "signs_in": {
+          "type": "boolean",
+          "description": "Whether its server signs in with OAuth, which the user is to do once it is created."
+        }
+      },
+      "required": [
+        "name",
+        "description",
+        "status",
+        "error",
+        "enabled",
+        "secrets_to_set",
+        "signs_in"
+      ]
     },
     "InspectedConsole": {
       "type": "object",
@@ -9441,6 +10084,10 @@
         "oauth_sign_in": {
           "type": "boolean",
           "description": "Whether the account signs in to this server with OAuth through the agent's own login\ncommand, which Octoboard can run (`sign_in_account_mcp_server` and\n`sign_out_account_mcp_server`)."
+        },
+        "copyable": {
+          "type": "boolean",
+          "description": "Whether Octoboard can read the server's definition from the account's configuration\n(`read_account_mcp_server`) to copy it into the extension library as a connector: the\nagent offers it and the user configured the server (a plugin's is not copied). Absent\nfrom a daemon that predates it, which offers no copy."
         }
       },
       "required": [
@@ -9451,7 +10098,8 @@
         "runtime",
         "runtime_message",
         "tool_count",
-        "oauth_sign_in"
+        "oauth_sign_in",
+        "copyable"
       ],
       "description": "An MCP server configured for the account."
     },
@@ -9649,6 +10297,52 @@
         "detail"
       ],
       "description": "Why an account's MCP servers and connectors could not be read. The reason is a closed set the\nclient words itself; `detail` is what the agent or the daemon said, for the cases it helps."
+    },
+    "McpJsonSkip": {
+      "type": "object",
+      "properties": {
+        "reason": {
+          "$ref": "#/$defs/McpJsonSkipReason"
+        },
+        "field": {
+          "type": "string",
+          "description": "The entry's field at fault, for `invalid_field`: `type`, `command`, `args`, `env`, `cwd`,\n`url` or `headers`."
+        }
+      },
+      "required": [
+        "reason"
+      ],
+      "description": "Why a server of an MCP JSON would not be created."
+    },
+    "McpJsonSkipReason": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "name_taken",
+          "description": "A connector of the same name, compared without regard to case, is in the library, or an\nearlier server of the JSON has it."
+        },
+        {
+          "type": "string",
+          "const": "name_invalid",
+          "description": "The name is not 1 to 64 letters, digits, `-` and `_`, or is `octoboard`."
+        },
+        {
+          "type": "string",
+          "const": "no_command_or_url",
+          "description": "The entry has neither a command nor a URL."
+        },
+        {
+          "type": "string",
+          "const": "unsupported_transport",
+          "description": "The entry names a transport no connector has (a WebSocket, say)."
+        },
+        {
+          "type": "string",
+          "const": "invalid_field",
+          "description": "A field breaks the connector rules `create_connector` checks, or is not of the type the\nform gives it; `field` names it."
+        }
+      ],
+      "description": "Why a server of an MCP JSON would not be created. A later reason may be added; a client reads\nan unknown one as a server that would not be created."
     },
     "McpRuntimeState": {
       "type": "string",
@@ -10199,6 +10893,27 @@
         "body"
       ],
       "description": "A page: an optional title and the components that make up its body, top to bottom."
+    },
+    "ParsedMcpServer": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The server's name as the JSON writes it."
+        },
+        "server": {
+          "description": "The definition `create_connector` would be given, its values plain or `${VAR}` as the JSON\nwrites them; absent where the entry gives none (`skip` says why).",
+          "$ref": "#/$defs/ConnectorServer"
+        },
+        "skip": {
+          "description": "Why the server would not be created; absent for one that would.",
+          "$ref": "#/$defs/McpJsonSkip"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "description": "One server of an MCP JSON as `parse_mcp_json` read it: the connector it would be created as, or\nwhy it would be skipped. Nothing is stored."
     },
     "PathLink": {
       "type": "object",
@@ -12764,6 +13479,16 @@
           "type": "string",
           "const": "set_extension_rules",
           "description": "Replaces the assignment rules of the package `extension.extension` with\n`extension.rules`."
+        },
+        {
+          "type": "string",
+          "const": "create_connector",
+          "description": "Creates the connector `extension.name`, with the server `extension.connector`, the\ndescription `extension.description` and the rules `extension.rules`."
+        },
+        {
+          "type": "string",
+          "const": "update_connector",
+          "description": "Changes the connector `extension.extension`: its name to `extension.new_name`, its\ndescription to `extension.description`, its server to `extension.connector`, each where\ngiven."
         }
       ],
       "description": "What approving a `session_request` does."

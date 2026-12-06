@@ -15,6 +15,7 @@ use super::configuration::{
 };
 use super::daemon_update::DaemonUpdateChannel;
 use super::extension_rules::ExtensionRule;
+use super::extensions::ConnectorServerInput;
 use super::fields::{default_true, present_option};
 use super::git_workflow::{
     GitWorkflowOverride, GitWorkflowOverrideChanges, GitWorkflowSettingsChanges,
@@ -325,6 +326,9 @@ pub enum RequestBody {
     /// true. False writes only the directory's name, and a remote that cannot be cloned from (a
     /// local path) is left out, so the file reveals no project path of this machine. An account
     /// directory is always written, whatever it says.
+    /// `include_connectors` says whether the extension library's connectors are written, each
+    /// with its definition, on/off state and rules, a secret only as one that is not set and no
+    /// sign-in; absent is false.
     ExportConfiguration {
         #[serde(default)]
         #[cfg_attr(test, ts(optional))]
@@ -341,6 +345,9 @@ pub enum RequestBody {
         #[serde(default)]
         #[cfg_attr(test, ts(optional))]
         include_accounts: Option<bool>,
+        #[serde(default)]
+        #[cfg_attr(test, ts(optional))]
+        include_connectors: Option<bool>,
         #[serde(default = "default_true")]
         #[cfg_attr(test, ts(optional = nullable))]
         include_paths: bool,
@@ -407,6 +414,13 @@ pub enum RequestBody {
         #[serde(default = "default_true")]
         #[cfg_attr(test, ts(optional = nullable))]
         apply_consoles: bool,
+        /// Whether to create the document's connectors in the extension library, after the
+        /// consoles; absent means false. A connector whose name the library has already is kept
+        /// as it is. Asking for them of a document that carries none is refused with
+        /// `import_connectors_missing`.
+        #[serde(default)]
+        #[cfg_attr(test, ts(optional = nullable))]
+        apply_connectors: bool,
         /// A token of the client's own choosing that names this import in the
         /// `configuration_import_progress` events broadcast while it runs; absent means none are
         /// sent.
@@ -1210,14 +1224,20 @@ pub enum RequestBody {
     /// Turns the package `extension` on or off, whatever its origin. A package that is off reaches
     /// no session and keeps its rules; the change reaches new and restarted sessions only. With
     /// `skill`, turns on or off that one skill of the plugin instead (the package's
-    /// `disabled_skills`). Answered with `ack`; refused with `unknown_extension`, which also
-    /// answers a `skill` the package's current version does not hold, or a package that is no
-    /// plugin. Every client hears of the library from `extension_list`.
+    /// `disabled_skills`); with `server`, that one MCP server of the plugin (the package's
+    /// `disabled_servers`). Answered with `ack`; refused with `unknown_extension`, which also
+    /// answers a `skill` the package's current version does not hold, a `server` it does not
+    /// declare, or a package that is no plugin, and with `unreadable_request` for both a `skill`
+    /// and a `server`. Turning on a name the package lists as off is let through whatever the
+    /// current version holds. Every client hears of the library from `extension_list`.
     SetExtensionEnabled {
         extension: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[cfg_attr(test, ts(optional))]
         skill: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        server: Option<String>,
         enabled: bool,
     },
     /// The assignment rules of the package `extension`, which say which sessions it reaches.
@@ -1240,6 +1260,91 @@ pub enum RequestBody {
         #[serde(default)]
         #[cfg_attr(test, ts(optional))]
         base_revision: Option<i64>,
+    },
+    /// Creates a connector in the extension library: the MCP server `server`, named `name` (1 to
+    /// 64 letters, digits, `-` and `_`, never `octoboard`), with the default rule an imported
+    /// package is given. A secret value of `server` is kept in the system's credential store, the
+    /// connector holding only a reference to it. Refused with `connector_invalid` for a name or a
+    /// field of `server` that breaks the rules, `connector_secret_failed` where the credential store
+    /// does not keep a secret, and `extension_name_taken` while a connector of the same name,
+    /// compared without regard to case, is in the library. Answered with `connector_created`; every client
+    /// hears of the library from `extension_list` first.
+    CreateConnector {
+        name: String,
+        /// A description of what the server offers; absent or blank for none.
+        #[serde(default)]
+        #[cfg_attr(test, ts(optional))]
+        description: Option<String>,
+        server: ConnectorServerInput,
+    },
+    /// Changes the connector `extension`: its name, its description, or its server as a whole,
+    /// each left alone where absent. Reaches new and restarted sessions only. Answered with `ack`;
+    /// refused with `unknown_extension` for a package that is no connector,
+    /// `connector_changed` when `base_revision` is given and the connector is no longer at
+    /// it, and as `create_connector` is. Every client hears of the library from `extension_list`
+    /// first.
+    UpdateConnector {
+        extension: String,
+        #[serde(default)]
+        #[cfg_attr(test, ts(optional))]
+        name: Option<String>,
+        /// Absent leaves the description alone; an explicit `null` (or a blank string) clears it.
+        #[serde(default, deserialize_with = "present_option")]
+        #[cfg_attr(test, ts(optional), schemars(transform = super::schema::nullable))]
+        description: Option<Option<String>>,
+        /// The server that replaces the connector's whole. A secret it sends with `set: true` and no
+        /// value keeps the one the same entry has; a secret it drops, replaces or clears is removed
+        /// from the credential store.
+        #[serde(default)]
+        #[cfg_attr(test, ts(optional))]
+        server: Option<ConnectorServerInput>,
+        /// The `connector_revision` of the connector this changes, as the library listed it;
+        /// absent changes it whatever revision it is at.
+        #[serde(default)]
+        #[cfg_attr(test, ts(optional))]
+        base_revision: Option<i64>,
+    },
+    /// Reads the MCP servers an MCP JSON holds as connector definitions, without storing them, so
+    /// a client can show what `create_connector` would create: `text`, pasted, or the file at `path`
+    /// on the daemon's host (absolute, or starting with `~`), exactly one of the two, at most
+    /// 1 MiB. The JSON is an object holding `mcpServers`, or that map of servers itself. Answered
+    /// with `mcp_json_parsed`, every server in the JSON's order, each with its definition or why it
+    /// would be skipped (a name taken by a connector or by an earlier server of the JSON, a name a
+    /// connector cannot have, or a form a launch cannot give). Refused with `mcp_json_invalid` for
+    /// text that is not JSON or holds no map of servers, for both or neither of `text` and `path`,
+    /// and for a file that cannot be read; `path_not_absolute` for a relative `path`.
+    ParseMcpJson {
+        #[serde(default)]
+        #[cfg_attr(test, ts(optional))]
+        text: Option<String>,
+        #[serde(default)]
+        #[cfg_attr(test, ts(optional))]
+        path: Option<String>,
+    },
+    /// Signs Octoboard in to the server of the connector `extension`, which signs in with OAuth,
+    /// for the whole application: finds the server's authorization server, registers a client
+    /// where the connector names none, and waits for the browser's sign-in on a loopback address of
+    /// the daemon's host for up to ten minutes. Answered with `connector_sign_in_started`, carrying
+    /// the address the client opens in the user's browser; the sign-in's end reaches every client
+    /// as the connector's `connector_sign_in` in `extension_list`. A sign-in already waiting for
+    /// the connector is cancelled. Refused with `unknown_extension` for a package that is no
+    /// connector, `connector_invalid` (field `oauth`) for one that does not sign in with OAuth,
+    /// and `connector_sign_in_failed` where the server's authorization server cannot be found or
+    /// gives no client.
+    SignInConnector {
+        extension: String,
+    },
+    /// Ends the sign-in waiting for the connector `extension`'s browser sign-in. Answered with
+    /// `ack`; refused with `connector_sign_in_not_running` where none waits.
+    CancelConnectorSignIn {
+        extension: String,
+    },
+    /// Signs Octoboard out of the server of the connector `extension`: its tokens are removed from
+    /// the system's credential store, and the sessions' requests to it fail, saying to sign in, from
+    /// then on. Signing out of a connector not signed in succeeds. Answered with `ack`; refused as
+    /// `sign_in_connector` is for a package that is no OAuth connector.
+    SignOutConnector {
+        extension: String,
     },
     /// What a report panel form was submitted with. The page it came from is named rather than the
     /// console session, because that is what the panel knows and it is also what decides whether the
@@ -1611,6 +1716,21 @@ pub enum RequestBody {
         account: Option<String>,
         #[serde(default)]
         refresh: bool,
+    },
+    /// Reads the definition of the MCP server `server` (its name as the inventory lists it) from
+    /// the configuration of an account, for a copy into the extension library: its command,
+    /// arguments, environment and working directory, or its URL, transport and headers, each value
+    /// as the configuration writes it. Offered for the servers whose `LocalMcpServer.copyable` is
+    /// true. Nothing is stored and no server is started. Answered with `account_mcp_server_read`;
+    /// refused with `unknown_account`, `provider_unsupported` (operation `mcp_inventory`), and
+    /// `account_mcp_server_unreadable` where the configuration cannot be read, holds no server of
+    /// that name, or gives it in a form no connector has.
+    ReadAccountMcpServer {
+        agent: AgentId,
+        #[serde(default)]
+        #[cfg_attr(test, ts(optional = nullable), schemars(transform = super::schema::nullable))]
+        account: Option<String>,
+        server: String,
     },
     /// Signs an account in to a locally configured MCP server that uses OAuth, through the agent's
     /// own login command (`codex mcp login`), run under the account's home; the agent opens the
@@ -2187,6 +2307,12 @@ impl RequestBody {
             | Self::SetExtensionEnabled { .. }
             | Self::GetExtensionRules { .. }
             | Self::SetExtensionRules { .. }
+            | Self::CreateConnector { .. }
+            | Self::UpdateConnector { .. }
+            | Self::ParseMcpJson { .. }
+            | Self::SignInConnector { .. }
+            | Self::CancelConnectorSignIn { .. }
+            | Self::SignOutConnector { .. }
             | Self::ListMemories { .. }
             | Self::ReadMemory { .. }
             | Self::SaveMemory { .. }
@@ -2216,6 +2342,7 @@ impl RequestBody {
             | Self::StartAccountLogin { .. }
             | Self::UseResetCredit { .. }
             | Self::ReadAccountMcpInventory { .. }
+            | Self::ReadAccountMcpServer { .. }
             | Self::SignInAccountMcpServer { .. }
             | Self::SignOutAccountMcpServer { .. }
             | Self::CancelAccountMcpSignIn { .. }

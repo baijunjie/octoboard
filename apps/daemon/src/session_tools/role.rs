@@ -534,7 +534,7 @@ fn relationships(agent: AgentId, owns: bool) -> String {
         request_resume_session = tool("request_resume_session"),
     ));
     lines.push(format!(
-        "- `{extensions_guide}` — read it before you look at the user's skill and plugin \
+        "- `{extensions_guide}` — read it before you look at the user's skill, plugin and connector \
          library: it lists the tools for it.",
         extensions_guide = tool("extensions_guide"),
     ));

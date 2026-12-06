@@ -343,6 +343,8 @@ const fn descriptor(
             slash_commands: true,
             skill_mention: None,
             extensions: super::ExtensionSupport::NONE,
+            overrides_account_mcp_servers: false,
+            connector_cwd: false,
         },
         quota_windows: QuotaWindowNaming {
             kinds: &[],

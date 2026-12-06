@@ -318,7 +318,8 @@ it("names the file mask and shows its syntax, with the include-ignored toggle as
   const description = document.getElementById(mask.getAttribute("aria-describedby")!.split(" ")[0]!);
   expect(description?.textContent).toBe("File name patterns separated by commas. A pattern starting with ! leaves out the files it matches. Left empty, every file is searched.");
   const toggle = document.querySelector<HTMLElement>('[role="dialog"] button[aria-label="Include ignored files"]')!;
-  expect(toggle.classList).toContain("field-control");
+  expect(toggle.classList).toContain("icon-toggle");
+  expect(toggle.classList).not.toContain("toggle-button--ghost");
   expect(toggle.classList).not.toContain("row-icon-control");
 });
 

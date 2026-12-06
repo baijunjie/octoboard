@@ -22,6 +22,8 @@
   "uninstallCleanUp.accountSharing.left": "The account “{name}” ({agent}) shares its agent’s default configuration. It still does: {message}",
   "uninstallCleanUp.accountSharing.inEffect": "The account “{name}” ({agent}) shares its agent’s default configuration.",
   "uninstallCleanUp.accountSharing.handRestore": "If sharing was being turned off for an account, its directory may be left half-changed: entries in it may still be links into its agent’s default directory, with the account’s own beside them as “<entry>.bak-<stamp>”. To restore such an entry by hand, delete the link and rename its backup back to “<entry>”.",
+  "uninstallCleanUp.connectorSecrets.left": "The connector “{name}” still has secrets in this computer’s credential store ({items} in all): {message}",
+  "uninstallCleanUp.connectorSecrets.inEffect": "The connector “{name}”: its secrets and sign-in in this computer’s credential store ({items} in all).",
   "uninstallCleanUp.deviceKey.left": "This computer’s key for “{name}”: {parts}.",
   "uninstallCleanUp.deviceKey.partSeparator": "; ",
   "uninstallCleanUp.deviceKey.lineLeft": "its line, marked “{mark}”, is still in the authorized keys of {user} on {host}, to be removed there",

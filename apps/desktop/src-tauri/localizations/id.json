@@ -22,6 +22,8 @@
   "uninstallCleanUp.accountSharing.left": "Akun “{name}” ({agent}) berbagi konfigurasi default agennya. Akun itu masih berbagi: {message}",
   "uninstallCleanUp.accountSharing.inEffect": "Akun “{name}” ({agent}) berbagi konfigurasi default agennya.",
   "uninstallCleanUp.accountSharing.handRestore": "Jika berbagi sedang dimatikan untuk sebuah akun, direktorinya mungkin tertinggal setengah berubah: beberapa entri di dalamnya mungkin masih berupa tautan ke direktori default agennya, dengan milik akun itu sendiri di sebelahnya sebagai “<entry>.bak-<stamp>”. Untuk memulihkan entri seperti itu secara manual, hapus tautannya lalu ganti nama cadangannya kembali menjadi “<entry>”.",
+  "uninstallCleanUp.connectorSecrets.left": "Konektor “{name}” masih punya rahasia di penyimpanan kredensial komputer ini (total {items}): {message}",
+  "uninstallCleanUp.connectorSecrets.inEffect": "Konektor “{name}”: rahasia dan otorisasinya di penyimpanan kredensial komputer ini (total {items}).",
   "uninstallCleanUp.deviceKey.left": "Kunci komputer ini untuk “{name}”: {parts}.",
   "uninstallCleanUp.deviceKey.partSeparator": "; ",
   "uninstallCleanUp.deviceKey.lineLeft": "barisnya, bertanda “{mark}”, masih ada di kunci yang diotorisasi milik {user} di {host}, dan harus dihapus di sana",

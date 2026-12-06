@@ -66,6 +66,13 @@ pub enum Change {
         name: String,
         agent: String,
     },
+    /// The daemon's: the connector `name` (package id `extension`) has `items` items in the system's
+    /// credential store: its set secrets', its OAuth client secret's and its OAuth sign-in's tokens'.
+    ConnectorSecrets {
+        extension: String,
+        name: String,
+        items: u32,
+    },
 }
 
 /// Why the daemon did not clear one of its items: its refusal as its `error` reply carries it,
@@ -96,6 +103,9 @@ pub enum Outcome {
     CommandLineLeft { error: command_line::Error },
     /// The account still shares, as the daemon's refusal `failure` says (an account in use, say).
     AccountSharingLeft { failure: DaemonFailure },
+    /// The connector still has secrets in the credential store, as the daemon's refusal `failure`
+    /// says.
+    ConnectorSecretsLeft { failure: DaemonFailure },
 }
 
 /// A modification and what clearing it came to.

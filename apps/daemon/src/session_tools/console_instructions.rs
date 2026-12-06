@@ -138,7 +138,7 @@ const CONSOLE_SESSION_INSTRUCTIONS_AFTER_MEMORY_TOOLS: &str =
          - `scheduled_tasks_guide` — read it before listing, creating, changing, running or \
            deleting scheduled tasks (sessions started on a schedule); they are the user's: change \
            one only when asked.\n\
-         - `extensions_guide` — before managing skills and plugins.\n\
+         - `extensions_guide` — before managing skills, plugins and connectors.\n\
          - `list_sessions` / `inform_session` — the running sessions everywhere (narrow them with \
            `console`, `project`, `owner`, `yours`, `kind` or `branch`; `status` is `live` \
            (the running ones) by default, `interrupted` for the interrupted ones, or `any` for \

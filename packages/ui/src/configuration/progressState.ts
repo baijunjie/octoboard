@@ -25,12 +25,14 @@ export function itemKey(item: ImportItem): string {
       return "clone_dir";
     case "agent_settings":
       return "agent_settings";
+    case "connector":
+      return `connector:${item.connector}`;
     case "settings":
       return "settings";
   }
 }
 
-const isItemKind = knownValues<ImportItem["kind"]>({ console: true, project: true, account: true, clone_dir: true, agent_settings: true, settings: true });
+const isItemKind = knownValues<ImportItem["kind"]>({ console: true, project: true, account: true, clone_dir: true, agent_settings: true, connector: true, settings: true });
 
 /** `progress` with `event` applied; an event of an item of a kind this build does not know (a newer daemon's) is not
  * listed or counted, as nothing here could say which item it is. */

@@ -10,7 +10,7 @@ import { hasErrorRemedy } from "../components/alerts/errorPartPresence";
 
 it.each([
   "configuration_not_recognised", "configuration_unreadable", "configuration_version_unsupported",
-  "import_accounts_missing", "import_agent_missing", "import_resolution_invalid", "import_settings_missing",
+  "import_accounts_missing", "import_agent_missing", "import_connectors_missing", "import_resolution_invalid", "import_settings_missing",
 ])("does not offer a retry for the unchanged configuration rejected as %s", (code) => {
   expect(retryCanHelp(new CodedError("Rejected configuration", code, {}))).toBe(false);
 });
@@ -35,7 +35,7 @@ it.each([
   ["agent_not_installed", "tool"], ["agent_cli_update_unsupported", "none"], ["agent_cli_update_running", "none"], ["agent_availability_pending", "availability"], ["added_agents_undecided", "availability"],
   ["account_order_invalid", "refresh"], ["unknown_shell_terminal", "refresh"], ["queued_messages_lost", "refreshMessages"], ["queued_message_not_found", "refresh"], ["queued_message_sending", "none"], ["queued_message_discarded", "none"], ["queued_messages_dropped", "refreshMessages"], ["agent_already_added", "addedAgents"], ["agent_order_invalid", "addedAgents"], ["agent_not_added", "agentNotAdded"],
   ["provider.grok.sandbox_unsupported", "provider.grok.sandbox_unsupported.remedy"],
-  ["export_empty", "exportSelection"], ["import_accounts_missing", "configuration"], ["import_agent_missing", "configuration"], ["import_resolution_invalid", "configuration"], ["import_settings_missing", "configuration"],
+  ["export_empty", "exportSelection"], ["import_accounts_missing", "configuration"], ["import_connectors_missing", "configuration"], ["import_agent_missing", "configuration"], ["import_resolution_invalid", "configuration"], ["import_settings_missing", "configuration"],
   ["default_account_not_shareable", "accountNotShareable"], ["account_sharing_failed", "accountSharing"], ["account_still_sharing", "accountBusy"],
   ["account_in_use", "accountBusy"], ["sharing_session_did_not_stop", "sharingStop"], ["account_sharing_in_progress", "accountChanging"], ["account_disabled", "accountDisabled"], ["account_not_signed_in", "accountNotSignedIn"], ["daemon_shutting_down", "none"], ["holders_in_service", "none"], ["agent_update_running", "none"],
   ["git_failed", "gitFailure"], ["git_clone_failed", "gitFailure"], ["git_push_failed", "gitFailure"], ["git_pull_failed", "gitFailure"], ["no_upstream_to_pull", "noUpstream"], ["pull_merge_conflict", "mergeConflict"],

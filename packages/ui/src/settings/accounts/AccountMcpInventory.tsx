@@ -1,5 +1,5 @@
 import { Plug, RefreshCw, Server } from "lucide-react";
-import React, { createContext, useContext, useId, useLayoutEffect, useRef } from "react";
+import React, { useId, useLayoutEffect, useRef } from "react";
 
 import { DiagnosticBlock } from "../../components/alerts/DiagnosticBlock";
 import { ErrorAlert } from "../../components/alerts/ErrorAlert";
@@ -24,6 +24,7 @@ import type { Agent, ConnectorState, LocalMcpServer, McpInventoryFailure, McpInv
 import { providerConnectorPlatform, providerMcpSessionSignIn } from "../../providers/registry";
 import { knownValues } from "../../values/knownValue";
 import type { McpInventoryState } from "./useAccountMcpInventory";
+import type { ServerCopy } from "./useServerCopy";
 
 /** The aside at the end of the account's name line, once the first answer is in (until then the body's reading line is
  * the only progress shown): when the inventory shown was read (not while the last answer is a failure), or "Refreshing"
@@ -56,7 +57,7 @@ export function McpInventoryAside({ state, refreshButton }: { state: McpInventor
  * by something else — one failure's Alert by another's, the lists by a failure's Alert after a sign-in's rereading —
  * focus goes to the new Alert's Try again, else to Refresh. A sign-in or sign-out that succeeds is announced.
  */
-export function McpInventory({ agent, state, refreshButton }: { agent: Agent; state: McpInventoryState; refreshButton: React.RefObject<HTMLButtonElement | null> }): React.ReactElement {
+export function McpInventory({ agent, state, refreshButton, copy }: { agent: Agent; state: McpInventoryState; refreshButton: React.RefObject<HTMLButtonElement | null>; copy?: ServerCopy }): React.ReactElement {
   const t = useT();
   const { answer } = state;
   const failed = answer !== undefined && ("error" in answer || Boolean(answer.inventory.unavailable));
@@ -79,13 +80,13 @@ export function McpInventory({ agent, state, refreshButton }: { agent: Agent; st
       <AttendedStatusAnnouncer text={state.announcement} />
       <div key={shown} ref={body} data-mcp-body={scope} className="contents">
         {handoffFrom(`[data-mcp-body="${CSS.escape(scope)}"]`)}
-        <McpInventoryBody agent={agent} state={state} focusFallback={() => refreshButton.current} />
+        <McpInventoryBody agent={agent} state={state} copy={copy} focusFallback={() => refreshButton.current} />
       </div>
     </>
   );
 }
 
-function McpInventoryBody({ agent, state, focusFallback }: { agent: Agent; state: McpInventoryState; focusFallback: () => HTMLButtonElement | null }): React.ReactElement {
+function McpInventoryBody({ agent, state, copy, focusFallback }: { agent: Agent; state: McpInventoryState; copy: ServerCopy | undefined; focusFallback: () => HTMLButtonElement | null }): React.ReactElement {
   const t = useT();
   const { answer } = state;
   if (!answer) {
@@ -104,7 +105,7 @@ function McpInventoryBody({ agent, state, focusFallback }: { agent: Agent; state
   return (
     <div className="flex flex-col gap-5">
       {(providerConnectorPlatform(agent) || inventory.connectors.length > 0) && <ConnectorGroup agent={agent} connectors={inventory.connectors} />}
-      <ServerGroup agent={agent} servers={inventory.servers} state={state} />
+      <ServerGroup agent={agent} servers={inventory.servers} state={state} copy={copy} />
     </div>
   );
 }
@@ -192,7 +193,12 @@ function ConnectorGroup({ agent, connectors }: { agent: Agent; connectors: Platf
   );
 }
 
-function ServerGroup({ agent, servers, state }: { agent: Agent; servers: LocalMcpServer[]; state: McpInventoryState }): React.ReactElement {
+/** Whether a server can be copied into the library: a daemon that predates `copyable` sends none. */
+function copyable(server: LocalMcpServer): boolean {
+  return (server.copyable as boolean | undefined) === true;
+}
+
+function ServerGroup({ agent, servers, state, copy }: { agent: Agent; servers: LocalMcpServer[]; state: McpInventoryState; copy: ServerCopy | undefined }): React.ReactElement {
   const t = useT();
   const headingId = `mcp-servers-${agent}`;
   return (
@@ -201,8 +207,8 @@ function ServerGroup({ agent, servers, state }: { agent: Agent; servers: LocalMc
       {servers.length === 0
         ? <EmptyPanel compact icon={Server} message={t("settings.accounts.mcp.noServers")} />
         : (
-          <EntryTable labelledBy={headingId} stateColumns={[t("settings.accounts.mcp.column.signIn"), t("settings.accounts.mcp.column.runtime")]} actions={servers.some((server) => server.oauth_sign_in)}>
-            {servers.map((server) => <ServerEntry key={`${server.plugin ?? ""}:${server.name}`} agent={agent} server={server} state={state} />)}
+          <EntryTable labelledBy={headingId} stateColumns={[t("settings.accounts.mcp.column.signIn"), t("settings.accounts.mcp.column.runtime")]}>
+            {servers.map((server) => <ServerEntry key={`${server.plugin ?? ""}:${server.name}`} agent={agent} server={server} state={state} copy={copy} />)}
           </EntryTable>
         )}
     </section>
@@ -213,11 +219,12 @@ function ServerGroup({ agent, servers, state }: { agent: Agent; servers: LocalMc
  * does not know), then
  * what it is (its URL, the plugin bringing it, how many tools it offers). A failed server's Failed badge is followed by a
  * mark holding what the agent said, the raw text alone, since the badge already says it failed. A server the agent signs in to with
- * OAuth through its own login command (`oauth_sign_in`) has Sign in or Sign out in the row's actions cell; while one runs the
+ * OAuth through its own login command (`oauth_sign_in`) has Sign in or Sign out under the row's facts; while one runs the
  * button is pending and a sign-in says it waits for the browser, with Cancel. A Claude Code server that needs sign-in
  * says how to authorize it, since Octoboard has no way of signing it in. Cancel goes when the sign-in ends; focus on
- * it goes to the row's Sign in or Sign out button. */
-function ServerEntry({ agent, server, state }: { agent: Agent; server: LocalMcpServer; state: McpInventoryState }): React.ReactElement {
+ * it goes to the row's Sign in or Sign out button. A server the user configured whose definition Octoboard can read
+ * (`copyable`) has Copy to Connectors there too, pending while its definition is read; other copies wait meanwhile. */
+function ServerEntry({ agent, server, state, copy }: { agent: Agent; server: LocalMcpServer; state: McpInventoryState; copy: ServerCopy | undefined }): React.ReactElement {
   const t = useT();
   const run = state.runs[server.name];
   const waiting = run?.action === "sign_in" && !run.settling;
@@ -248,7 +255,22 @@ function ServerEntry({ agent, server, state }: { agent: Agent; server: LocalMcpS
   if (server.tool_count !== null) facts.push(t("settings.accounts.mcp.toolCount", { count: server.tool_count }));
   const sessionCommand = server.sign_in === "needs_sign_in" ? providerMcpSessionSignIn(agent) : undefined;
   return (
-    <EntryRow id={`${server.plugin ?? ""}:${server.name}`} name={server.name} stateCells={[signIn, runtime]} actions={server.oauth_sign_in ? <ServerAuthActions server={server} state={state} /> : undefined} facts={facts}>
+    <EntryRow
+      id={`${server.plugin ?? ""}:${server.name}`}
+      name={server.name}
+      stateCells={[signIn, runtime]}
+      actions={server.oauth_sign_in || (copy && copyable(server)) ? (
+        <>
+          {server.oauth_sign_in && <ServerAuthActions server={server} state={state} />}
+          {copy && copyable(server) && (
+            <Button size="xs" variant="secondary" focusOnPress={false} pending={copy.reading === server.name} label={t("settings.accounts.mcp.copy.label", { server: isolate(server.name) })} onPress={() => copy.copy(server)}>
+              {t("settings.accounts.mcp.copy.button")}
+            </Button>
+          )}
+        </>
+      ) : undefined}
+      facts={facts}
+    >
       {waiting && (
         <p className="flex items-start gap-2 text-xs text-app-muted">
           <MarkLineBox size="text-xs"><Spinner size="sm" /></MarkLineBox>
@@ -300,36 +322,31 @@ function ServerAuthActions({ server, state }: { server: LocalMcpServer; state: M
   );
 }
 
-/** Whether `EntryTable` has the actions column, for its rows to add their cell. */
-const ActionsColumnContext = createContext(false);
-
 /**
  * A group's entries in HeroUI's `Table`: Name (the rows' header), one column per state (`stateColumns`, each a
- * row's state in its own words, so the states line up whatever the names' lengths), Details and, when a row has a
- * button (`actions`), Actions. A dialog too narrow for the columns scrolls the table sideways in its scroll container
- * rather than squeezing the cells.
+ * row's state in its own words, so the states line up whatever the names' lengths) and Details, which holds a row's
+ * buttons under its facts rather than in a column of their own that would squeeze them. A dialog too narrow for the
+ * columns scrolls the table sideways in its scroll container rather than squeezing the cells.
  */
-function EntryTable({ labelledBy, stateColumns, actions = false, children }: { labelledBy: string; stateColumns: string[]; actions?: boolean; children: React.ReactNode }): React.ReactElement {
+function EntryTable({ labelledBy, stateColumns, children }: { labelledBy: string; stateColumns: string[]; children: React.ReactNode }): React.ReactElement {
   const t = useT();
   return (
-    <Table labelledBy={labelledBy} minWidth={actions ? "40rem" : "34rem"}>
+    <Table labelledBy={labelledBy} minWidth="34rem">
       <TableHeader>
         <TableColumn rowHeader>{t("settings.accounts.mcp.column.name")}</TableColumn>
         {stateColumns.map((column) => <TableColumn key={column}>{column}</TableColumn>)}
         <TableColumn>{t("settings.accounts.mcp.column.details")}</TableColumn>
-        {actions ? <TableColumn>{t("settings.accounts.mcp.column.actions")}</TableColumn> : null}
       </TableHeader>
       <TableBody>
-        <ActionsColumnContext.Provider value={actions}>{children}</ActionsColumnContext.Provider>
+        {children}
       </TableBody>
     </Table>
   );
 }
 
-/** A table row: the name, one cell per state column (`stateCells`), what it is (its facts, one to a line, muted, then
- * any further lines in `children`) and, in a table with the actions column, its buttons. */
+/** A table row: the name, one cell per state column (`stateCells`), and what it is (its facts, one to a line, muted, then
+ * any further lines in `children`) with its buttons (`actions`) under them. */
 function EntryRow({ id, name, stateCells, actions, facts, children }: { id: string; name: string; stateCells: React.ReactNode[]; actions?: React.ReactNode; facts: React.ReactNode[]; children?: React.ReactNode }): React.ReactElement {
-  const actionsColumn = useContext(ActionsColumnContext);
   return (
     <TableRow id={id} textValue={name}>
       <TableCell className="align-top">
@@ -341,18 +358,16 @@ function EntryRow({ id, name, stateCells, actions, facts, children }: { id: stri
         </TableCell>
       ))}
       <TableCell className="align-top">
-        {(facts.length > 0 || children) && (
-          <div className="flex min-h-6 flex-col justify-center gap-1 text-xs text-app-muted">
-            {facts.map((fact, index) => <span key={index} className="min-w-0 wrap-anywhere">{fact}</span>)}
-            {children}
-          </div>
-        )}
+        <div className="flex flex-col gap-1.5">
+          {(facts.length > 0 || React.Children.toArray(children).length > 0) && (
+            <div className="flex min-h-6 flex-col justify-center gap-1 text-xs text-app-muted">
+              {facts.map((fact, index) => <span key={index} className="min-w-0 wrap-anywhere">{fact}</span>)}
+              {children}
+            </div>
+          )}
+          {actions && <div className="flex flex-wrap items-center gap-1">{actions}</div>}
+        </div>
       </TableCell>
-      {actionsColumn ? (
-        <TableCell className="align-top">
-          {actions && <div className="flex min-h-6 items-center gap-1 whitespace-nowrap">{actions}</div>}
-        </TableCell>
-      ) : null}
     </TableRow>
   );
 }

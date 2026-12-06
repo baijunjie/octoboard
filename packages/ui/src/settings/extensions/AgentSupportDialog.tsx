@@ -4,7 +4,7 @@ import { Dialog } from "../../components/dialog/Dialog";
 import { useT } from "../../i18n/react";
 import { AgentSupportTable } from "./AgentSupportTable";
 
-/** How each listed agent takes skills, a plugin's MCP servers and whole plugins, the section's help. */
+/** How each listed agent takes skills, MCP servers, connectors and whole plugins, the section's help. */
 export function AgentSupportDialog({ onClose }: { onClose: () => void }): React.ReactElement {
   const t = useT();
   return (

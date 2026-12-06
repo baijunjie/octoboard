@@ -27,6 +27,8 @@ export const served: ProviderInfo = {
     slash_commands: true,
     skill_mention: { prefix: "$", anywhere: true },
     extensions: { skills: "fallback", plugin_mcp_servers: "native", plugins: "unsupported" },
+    overrides_account_mcp_servers: false,
+    connector_cwd: true,
     delivery: { confirms_by_reported_prompt: false, holds_report_for_completion_notice: false, resume_instruction_as_launch_prompt: false },
   },
   quota_windows: { kinds: ["session", "weekly"], session_window: "five_hour", weekly_all_models: false },

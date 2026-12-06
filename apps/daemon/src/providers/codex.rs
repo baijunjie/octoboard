@@ -190,6 +190,10 @@ pub(super) const DESCRIPTOR: ProviderDescriptor = ProviderDescriptor {
             anywhere: true,
         }),
         extensions: super::ExtensionSupport::FALLBACK,
+        // `-c mcp_servers.<name>` is merged into the account's entry key by key, so the account's
+        // `env`, `cwd` and `enabled_tools` would stay (0.167.1, measured): the account's is kept.
+        overrides_account_mcp_servers: false,
+        connector_cwd: true,
     },
     quota_windows: QuotaWindowNaming {
         kinds: &[QuotaWindowKind::Session, QuotaWindowKind::Weekly],

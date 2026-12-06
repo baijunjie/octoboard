@@ -43,6 +43,9 @@ static NO_EXTENSIONS: LaunchExtensions = LaunchExtensions {
     skills: Vec::new(),
     plugins: Vec::new(),
     mcp_servers: std::collections::BTreeMap::new(),
+    connectors: std::collections::BTreeMap::new(),
+    connector_secrets: crate::extensions::launch::ConnectorSecrets::new(),
+    connector_ids: std::collections::BTreeMap::new(),
 };
 
 impl<'a> SkillScope<'a> {

@@ -485,13 +485,14 @@ const CLAUDE_CONNECTORS: PlatformConnector[] = [
   { id: "claude_ai_Slack", name: "Slack", state: "not_connected", plugins: [] },
   { id: "claude_ai_Notion", name: "Notion", state: "unknown", plugins: [] },
 ];
-/** Its local servers of every kind a person meets, one with a name and a URL far wider than the dialog. */
+/** Its local servers of every kind a person meets, one with a name and a URL far wider than the dialog. The ones the user
+ * configured (not brought by a plugin) can be copied into the library, which Octoboard reads from the account's configuration. */
 const CLAUDE_SERVERS: LocalMcpServer[] = [
-  { name: "linear", origin: "https://mcp.linear.app/sse", plugin: null, sign_in: "needs_sign_in", runtime: "unknown", runtime_message: null, tool_count: null, oauth_sign_in: false },
-  { name: "github", origin: null, plugin: "github", sign_in: "unknown", runtime: "failed", runtime_message: FAILED_SERVER_MESSAGE, tool_count: null, oauth_sign_in: false },
-  { name: "sentry", origin: "https://mcp.sentry.dev/mcp", plugin: null, sign_in: "signed_in", runtime: "running", runtime_message: null, tool_count: null, oauth_sign_in: false },
-  { name: "filesystem", origin: null, plugin: null, sign_in: "not_needed", runtime: "running", runtime_message: null, tool_count: null, oauth_sign_in: false },
-  { name: "internal-analytics-warehouse-query-service-for-the-platform-team", origin: LONG_SERVER_URL, plugin: null, sign_in: "not_needed", runtime: "running", runtime_message: null, tool_count: null, oauth_sign_in: false },
+  { name: "linear", origin: "https://mcp.linear.app/sse", plugin: null, sign_in: "needs_sign_in", runtime: "unknown", runtime_message: null, tool_count: null, oauth_sign_in: false, copyable: true },
+  { name: "github", origin: null, plugin: "github", sign_in: "unknown", runtime: "failed", runtime_message: FAILED_SERVER_MESSAGE, tool_count: null, oauth_sign_in: false, copyable: false },
+  { name: "sentry", origin: "https://mcp.sentry.dev/mcp", plugin: null, sign_in: "signed_in", runtime: "running", runtime_message: null, tool_count: null, oauth_sign_in: false, copyable: true },
+  { name: "filesystem", origin: null, plugin: null, sign_in: "not_needed", runtime: "running", runtime_message: null, tool_count: null, oauth_sign_in: false, copyable: true },
+  { name: "internal-analytics-warehouse-query-service-for-the-platform-team", origin: LONG_SERVER_URL, plugin: null, sign_in: "not_needed", runtime: "running", runtime_message: null, tool_count: null, oauth_sign_in: false, copyable: true },
 ];
 
 /** The Codex account's connectors, the same in every scenario of its sign-in to a server. */
@@ -503,20 +504,20 @@ const CODEX_CONNECTORS: PlatformConnector[] = [
 /** Personal's local servers: two that Codex signs in to with OAuth through its own login command (figma, which needs it,
  * and linear, which has it), and two that have none to offer. */
 const CODEX_SERVERS: LocalMcpServer[] = [
-  { name: "openai-docs", origin: "https://developers.openai.com/mcp", plugin: null, sign_in: "not_needed", runtime: "running", runtime_message: null, tool_count: 3, oauth_sign_in: false },
-  { name: "playwright", origin: null, plugin: "browser-testing", sign_in: "not_needed", runtime: "running", runtime_message: null, tool_count: 1, oauth_sign_in: false },
-  { name: "figma", origin: "https://mcp.figma.com/mcp", plugin: null, sign_in: "needs_sign_in", runtime: "unknown", runtime_message: null, tool_count: null, oauth_sign_in: true },
-  { name: "linear", origin: "https://mcp.linear.app/mcp", plugin: null, sign_in: "signed_in", runtime: "running", runtime_message: null, tool_count: 12, oauth_sign_in: true },
+  { name: "openai-docs", origin: "https://developers.openai.com/mcp", plugin: null, sign_in: "not_needed", runtime: "running", runtime_message: null, tool_count: 3, oauth_sign_in: false, copyable: false },
+  { name: "playwright", origin: null, plugin: "browser-testing", sign_in: "not_needed", runtime: "running", runtime_message: null, tool_count: 1, oauth_sign_in: false, copyable: false },
+  { name: "figma", origin: "https://mcp.figma.com/mcp", plugin: null, sign_in: "needs_sign_in", runtime: "unknown", runtime_message: null, tool_count: null, oauth_sign_in: true, copyable: false },
+  { name: "linear", origin: "https://mcp.linear.app/mcp", plugin: null, sign_in: "signed_in", runtime: "running", runtime_message: null, tool_count: 12, oauth_sign_in: true, copyable: false },
 ];
 const CODEX_MCP: AccountMcpAnswer = { ageMinutes: 12, connectors: CODEX_CONNECTORS, servers: CODEX_SERVERS };
 /** The default Grok Build account's local servers, as `grok mcp list` joined with `grok mcp doctor` reports them: a running
  * one with its tools, one that asks for OAuth sign-in and one that failed. It brings no connectors, no plugins and no
  * OAuth sign-in of its own. */
 const GROK_SERVERS: LocalMcpServer[] = [
-  { name: "notes", origin: null, plugin: null, sign_in: "not_needed", runtime: "running", runtime_message: null, tool_count: 4, oauth_sign_in: false },
-  { name: "linear", origin: "https://mcp.linear.app/mcp", plugin: null, sign_in: "unknown", runtime: "unknown", runtime_message: null, tool_count: null, oauth_sign_in: false },
-  { name: "sentry", origin: "https://mcp.sentry.dev/mcp", plugin: null, sign_in: "needs_sign_in", runtime: "unknown", runtime_message: null, tool_count: null, oauth_sign_in: false },
-  { name: "warehouse", origin: null, plugin: null, sign_in: "not_needed", runtime: "failed", runtime_message: "Failed to start: spawn uvx ENOENT", tool_count: null, oauth_sign_in: false },
+  { name: "notes", origin: null, plugin: null, sign_in: "not_needed", runtime: "running", runtime_message: null, tool_count: 4, oauth_sign_in: false, copyable: false },
+  { name: "linear", origin: "https://mcp.linear.app/mcp", plugin: null, sign_in: "unknown", runtime: "unknown", runtime_message: null, tool_count: null, oauth_sign_in: false, copyable: false },
+  { name: "sentry", origin: "https://mcp.sentry.dev/mcp", plugin: null, sign_in: "needs_sign_in", runtime: "unknown", runtime_message: null, tool_count: null, oauth_sign_in: false, copyable: false },
+  { name: "warehouse", origin: null, plugin: null, sign_in: "not_needed", runtime: "failed", runtime_message: "Failed to start: spawn uvx ENOENT", tool_count: null, oauth_sign_in: false, copyable: false },
 ];
 /** What Codex prints when the OAuth metadata of a server cannot be found: several lines, shown as they came. */
 const SIGN_IN_FAILED_DETAIL = "Error: Metadata error: OAuth metadata discovery failed for https://mcp.figma.com/mcp\nCaused by: HTTP request failed: error sending request for url (https://mcp.figma.com/.well-known/oauth-authorization-server)\nCaused by: dns error: failed to lookup address information: nodename nor servname provided, or not known";
@@ -798,7 +799,7 @@ const TRASH_REFUSALS = [
  * computer's key on two saved remote daemons, whose lines are on their servers, and a private key left in the credential
  * store of a third (no `onServer`; its host name is long, to show a fact clipped) whose key was turned off earlier, the login
  * entry the user turned off in the system's own list (`turnedOff`, which stays there), the command-line link, and the
- * two accounts of this computer's daemon that share their agent's default configuration. */
+ * two accounts of this computer's daemon that share their agent's default configuration, and the secrets a connector keeps in the credential store. */
 const STAGING_KEY = { kind: "device_key", id: "staging", name: "Staging", host: "staging.example.com", user: "deploy", onServer: true } as const satisfies ShellSystemChange;
 const PRODUCTION_KEY = { kind: "device_key", id: "production", name: "Production", host: "prod.example.com", user: "deploy", onServer: true } as const satisfies ShellSystemChange;
 const BUILD_KEY = { kind: "device_key", id: "build", name: "Build server", host: "build-runner-07.internal.eu-central-1.example.com", user: "deploy", onServer: false } as const satisfies ShellSystemChange;
@@ -807,12 +808,15 @@ const LOGIN_ENTRY_TURNED_OFF = { kind: "launch_at_login", turnedOff: true } as c
 const COMMAND_LINE_LINK = { kind: "command_line", path: "/usr/local/bin/octoboardd" } as const satisfies ShellSystemChange;
 const WORK_SHARING = { kind: "account_sharing", account: "a-work", name: "Work", agent: "claude" } as const satisfies ShellSystemChange;
 const PERSONAL_SHARING = { kind: "account_sharing", account: "a-codex", name: "Personal", agent: "codex" } as const satisfies ShellSystemChange;
-const SHELL_IN_EFFECT: ShellSystemChange[] = [STAGING_KEY, PRODUCTION_KEY, BUILD_KEY, LOGIN_ENTRY_TURNED_OFF, COMMAND_LINE_LINK, WORK_SHARING, PERSONAL_SHARING];
+/** The secrets of a connector of the library, kept in this computer's credential store by the daemon. */
+const SENTRY_SECRETS = { kind: "connector_secrets", extension: "con-sentry", name: "sentry", items: 3 } as const satisfies ShellSystemChange;
+const SHELL_IN_EFFECT: ShellSystemChange[] = [STAGING_KEY, PRODUCTION_KEY, BUILD_KEY, LOGIN_ENTRY_TURNED_OFF, COMMAND_LINE_LINK, WORK_SHARING, PERSONAL_SHARING, SENTRY_SECRETS];
 
-/** What clearing them comes to when the server of Production cannot be reached and Personal has a session running: the
- * line of Production stays in the authorized keys there (its private key is gone from this computer), Personal still
- * shares as the daemon refuses to change an account in use, and the other five are cleared. */
-const SHELL_CLEARED_BUT_TWO: ShellSystemChangeResult[] = [
+/** What clearing them comes to when the server of Production cannot be reached, Personal has a session running and the
+ * credential store refuses the connector's secrets: the line of Production stays in the authorized keys there (its private
+ * key is gone from this computer), Personal still shares as the daemon refuses to change an account in use, the secrets
+ * stay as the store would not give them up, and the other five are cleared. */
+const SHELL_CLEARED_BUT_THREE: ShellSystemChangeResult[] = [
   { change: STAGING_KEY, outcome: { result: "cleared" } },
   {
     change: PRODUCTION_KEY,
@@ -840,6 +844,13 @@ const SHELL_CLEARED_BUT_TWO: ShellSystemChangeResult[] = [
     outcome: {
       result: "account_sharing_left",
       failure: { code: "account_in_use", params: { name: "Personal", sessions: "1" }, message: "account `Personal` is in use" },
+    },
+  },
+  {
+    change: SENTRY_SECRETS,
+    outcome: {
+      result: "connector_secrets_left",
+      failure: { code: "connector_secret_failed", params: {}, message: "the credential store is locked" },
     },
   },
 ];
@@ -1232,7 +1243,7 @@ export const settingsScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Cleanup, before uninstalling, several in effect",
-    description: "The desktop app's own window, on the \"Clean up before uninstalling\" row with items in effect. Above its description, which says what the cleanup removes, that it is for uninstalling the app and that a single one is undone at its own feature's switch, a status line counts the items: \"7 items in effect\" (three of this computer's keys, one of them kept as its private key only; Launch at login, turned off in the system's list but still there; the Command-line tool; and two accounts that share their agent's default configuration). The row lists none of them and has no alert. The soft danger Remove all button (red text on a pale red fill) at the row's end is available; the solid red Remove all is the confirmation's.",
+    description: "The desktop app's own window, on the \"Clean up before uninstalling\" row with items in effect. Above its description, which says what the cleanup removes, that it is for uninstalling the app and that a single one is undone at its own feature's switch, a status line counts the items: \"8 items in effect\" (three of this computer's keys, one of them kept as its private key only; Launch at login, turned off in the system's list but still there; the Command-line tool; two accounts that share their agent's default configuration; and the secrets and sign-in of the connector sentry). The row lists none of them and has no alert. The soft danger Remove all button (red text on a pale red fill) at the row's end is available; the solid red Remove all is the confirmation's.",
     state,
     host: MAC_HOST,
     desktopApp: true,
@@ -1244,7 +1255,7 @@ export const settingsScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Cleanup, before uninstalling, confirmation",
-    description: "Remove all was pressed in the window of \"Cleanup, before uninstalling, several in effect\" and the shell has been asked again, so Confirm is no longer pending; the word has not been typed. A warning modal titled \"Remove all before uninstalling\" has one sentence saying that, before uninstalling, it removes what the app's features added outside its own folders and turns those features off. Under it a text disclosure, its label after a small triangle, reads \"7 items will be removed\", closed, and a muted line says the app's own data and the conversation history that sharing moved are kept. The field \"Type REMOVE to confirm\" is empty, and the red Remove all is unavailable beside Cancel.",
+    description: "Remove all was pressed in the window of \"Cleanup, before uninstalling, several in effect\" and the shell has been asked again, so Confirm is no longer pending; the word has not been typed. A warning modal titled \"Remove all before uninstalling\" has one sentence saying that, before uninstalling, it removes what the app's features added outside its own folders and turns those features off. Under it a text disclosure, its label after a small triangle, reads \"8 items will be removed\", closed, and a muted line says the app's own data and the conversation history that sharing moved are kept. The field \"Type REMOVE to confirm\" is empty, and the red Remove all is unavailable beside Cancel.",
     state,
     host: MAC_HOST,
     desktopApp: true,
@@ -1256,7 +1267,7 @@ export const settingsScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Cleanup, before uninstalling, confirmation with the list open",
-    description: "The confirmation of \"Cleanup, before uninstalling, confirmation\" with \"7 items will be removed\" opened. The list is one line per item, each a single line that never wraps: the kind in the text colour (\"This computer's key\" on each of the three keys, \"Launch at login\", \"Command-line tool\", \"Shared default configuration\" on each of the two accounts), then its fact in muted text (user@host and the path in monospace; the agent and the account name), then its badge on the same line (\"Private key only\" on the key kept as its private key only, \"Turned off, still there\" on Launch at login). The Build server key's long host is clipped with a fade at its end and shows its full text in a tooltip while clipped; the command-line path is clipped at its start. Each of the two Shared default configuration lines ends in a small circled-i mark after the account name, on the same line; there is no sentence under the list. Resting the pointer on the mark, or pressing it, opens a popover saying that this account's idle sessions are restarted when it stops sharing and their conversations continue. The line on what is kept follows below, outside the fold.",
+    description: "The confirmation of \"Cleanup, before uninstalling, confirmation\" with \"8 items will be removed\" opened. The list is one line per item, each a single line that never wraps: the kind in the text colour (\"This computer's key\" on each of the three keys, \"Launch at login\", \"Command-line tool\", \"Shared default configuration\" on each of the two accounts, \"Connector secrets and sign-in\" on the last line), then its fact in muted text (user@host and the path in monospace; the agent and the account name; the connector's name, sentry, followed by \"3 secrets\", the number it keeps), then its badge on the same line (\"Private key only\" on the key kept as its private key only, \"Turned off, still there\" on Launch at login). The Build server key's long host is clipped with a fade at its end and shows its full text in a tooltip while clipped; the command-line path is clipped at its start. Each of the two Shared default configuration lines ends in a small circled-i mark after the account name, on the same line; there is no sentence under the list. Resting the pointer on the mark, or pressing it, opens a popover saying that this account's idle sessions are restarted when it stops sharing and their conversations continue. The line on what is kept follows below, outside the fold.",
     state,
     host: MAC_HOST,
     desktopApp: true,
@@ -1268,11 +1279,11 @@ export const settingsScenarios: Scenario[] = [
     group: GROUP,
     category: "exceptional",
     title: "Cleanup, before uninstalling, result with items left",
-    description: "Remove all was pressed and confirmed in the window of \"Cleanup, before uninstalling, several in effect\" with the word typed (the steps do the typing and confirming). The modal is replaced by \"Result of the cleanup\", which opens with one summary line led by a warning triangle, \"5 removed, 2 could not be removed.\" Under it the two items that were not removed are blocks of their own, stacked with a gap, each with the rounded hairline outline of a flat card and a red circled ! leading it, then its item line as the block's title (a single line, as in the confirmation); the one short sentence saying why and the closed triangle disclosure \"Details\" hang under the title's text, not under the glyph. The first block is This computer's key, deploy@prod.example.com, whose sentence says it could not be removed from the server and the line may still be there, its Details holding the line marked Octoboard on Ann's MacBook Pro that may still be in ~/.ssh/authorized_keys on prod.example.com for the user to delete, with the system's own words in a block; the second is Shared default configuration, Codex and Personal, whose sentence is the daemon's own, that sharing cannot be changed while 1 of its sessions is working, naming the account in a chip, and which has no Details. Below the blocks, the closed triangle disclosure \"5 removed\". Close is the one button. Behind it the row reads \"2 items in effect\".",
+    description: "Remove all was pressed and confirmed in the window of \"Cleanup, before uninstalling, several in effect\" with the word typed (the steps do the typing and confirming). The modal is replaced by \"Result of the cleanup\", which opens with one summary line led by a warning triangle, \"5 removed, 3 could not be removed.\" Under it the three items that were not removed are blocks of their own, stacked with a gap, each with the rounded hairline outline of a flat card and a red circled ! leading it, then its item line as the block's title (a single line, as in the confirmation); the one short sentence saying why and the closed triangle disclosure \"Details\" hang under the title's text, not under the glyph. The first block is This computer's key, deploy@prod.example.com, whose sentence says it could not be removed from the server and the line may still be there, its Details holding the line marked Octoboard on Ann's MacBook Pro that may still be in ~/.ssh/authorized_keys on prod.example.com for the user to delete, with the system's own words in a block; the second is Shared default configuration, Codex and Personal, whose sentence is the daemon's own, that sharing cannot be changed while 1 of its sessions is working, naming the account in a chip, and which has no Details; the third is Connector secrets and sign-in, sentry, 3 secrets, whose sentence says the system's credential store could not remove the connector's secrets and to unlock it, or allow access when it asks, and try again, with no Details. Below the blocks, the closed triangle disclosure \"5 removed\". Close is the one button. Behind it the row reads \"3 items in effect\".",
     state,
     host: MAC_HOST,
     desktopApp: true,
-    shellSystemChanges: { changes: SHELL_IN_EFFECT, clear: SHELL_CLEARED_BUT_TWO },
+    shellSystemChanges: { changes: SHELL_IN_EFFECT, clear: SHELL_CLEARED_BUT_THREE },
     steps: [...openCleanup, ...openConfirmation, ...typeToConfirm, (ui) => ui.confirm(), (ui) => ui.waitForText(ui.t("settings.uninstall.result.title"))],
   },
   {
@@ -1280,18 +1291,18 @@ export const settingsScenarios: Scenario[] = [
     group: GROUP,
     category: "exceptional",
     title: "Cleanup, before uninstalling, result with items left, lists open",
-    description: "\"Cleanup, before uninstalling, result with items left\" with \"5 removed\" opened into plain item lines without any outline (the kinds, with their facts and badges, none with a reason), each led by a green circled check in the same column as the red glyphs of the blocks above, so the texts of both lists line up. The first block's Details is opened inside its own outline: the line marked Octoboard on Ann's MacBook Pro that may still be in ~/.ssh/authorized_keys on prod.example.com for the user to delete, with the system's own words in a block. The second block has no Details, as the sharing was refused because a session is working.",
+    description: "\"Cleanup, before uninstalling, result with items left\" with \"5 removed\" opened into plain item lines without any outline (the kinds, with their facts and badges, none with a reason), each led by a green circled check in the same column as the red glyphs of the blocks above, so the texts of both lists line up. The first block's Details is opened inside its own outline: the line marked Octoboard on Ann's MacBook Pro that may still be in ~/.ssh/authorized_keys on prod.example.com for the user to delete, with the system's own words in a block. The second and third blocks have no Details, as the sharing was refused because a session is working and the credential store refused the secrets.",
     state,
     host: MAC_HOST,
     desktopApp: true,
-    shellSystemChanges: { changes: SHELL_IN_EFFECT, clear: SHELL_CLEARED_BUT_TWO },
+    shellSystemChanges: { changes: SHELL_IN_EFFECT, clear: SHELL_CLEARED_BUT_THREE },
     steps: [
       ...openCleanup,
       ...openConfirmation,
       ...typeToConfirm,
       (ui) => ui.confirm(),
       (ui) => ui.waitForText(ui.t("settings.uninstall.result.title")),
-      (ui) => ui.press(ui.t("settings.uninstall.result.removed", { count: SHELL_CLEARED_BUT_TWO.filter(({ outcome }) => outcome.result === "cleared").length })),
+      (ui) => ui.press(ui.t("settings.uninstall.result.removed", { count: SHELL_CLEARED_BUT_THREE.filter(({ outcome }) => outcome.result === "cleared").length })),
       (ui) => ui.press(ui.t("error.details")),
     ],
   },
@@ -1336,7 +1347,7 @@ export const settingsScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Cleanup, before uninstalling, everything removed",
-    description: "Remove all was pressed and confirmed in the window of \"Cleanup, before uninstalling, several in effect\" with the word typed (the steps do the typing and confirming), and the shell cleared every item. The modal is replaced by \"Result of the cleanup\", which opens with one line led by a green circled check, \"Everything was removed.\", the dialog's description; under it only the closed triangle disclosure \"7 removed\", with no alert and no block. Close is the one button. Behind it the row reads \"Nothing to remove.\" and its Remove all is unavailable; closing the result puts focus on the Cleanup section's entry, since the row's button is unavailable.",
+    description: "Remove all was pressed and confirmed in the window of \"Cleanup, before uninstalling, several in effect\" with the word typed (the steps do the typing and confirming), and the shell cleared every item. The modal is replaced by \"Result of the cleanup\", which opens with one line led by a green circled check, \"Everything was removed.\", the dialog's description; under it only the closed triangle disclosure \"8 removed\", with no alert and no block. Close is the one button. Behind it the row reads \"Nothing to remove.\" and its Remove all is unavailable; closing the result puts focus on the Cleanup section's entry, since the row's button is unavailable.",
     state,
     host: MAC_HOST,
     desktopApp: true,
@@ -1348,7 +1359,7 @@ export const settingsScenarios: Scenario[] = [
     group: GROUP,
     category: "exceptional",
     title: "Cleanup, before uninstalling, the clearing not answered",
-    description: "Remove all was pressed and confirmed in the window of \"Cleanup, before uninstalling, several in effect\", and the shell did not answer the clearing at all. \"Result of the cleanup\" opens with one line led by a warning triangle, \"Could not confirm that everything was removed.\", since no listed item is known to be left, then a red alert titled \"Could not remove what the app added on this computer\", saying some of its items may have been removed and to open this again to see what is still in effect, with a Details button holding the shell's text. There is no item block and no removed count. Close is the one button. Behind it the row still reads \"7 items in effect\".",
+    description: "Remove all was pressed and confirmed in the window of \"Cleanup, before uninstalling, several in effect\", and the shell did not answer the clearing at all. \"Result of the cleanup\" opens with one line led by a warning triangle, \"Could not confirm that everything was removed.\", since no listed item is known to be left, then a red alert titled \"Could not remove what the app added on this computer\", saying some of its items may have been removed and to open this again to see what is still in effect, with a Details button holding the shell's text. There is no item block and no removed count. Close is the one button. Behind it the row still reads \"8 items in effect\".",
     state,
     host: MAC_HOST,
     desktopApp: true,
@@ -1664,10 +1675,29 @@ export const settingsScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Connectors and MCP, a Claude Code account's",
-    description: "Work's Connectors and MCP dialog, read 4 minutes ago (the account's name and email on the first row, with \"Updated 4 minutes ago\" and the Refresh button at its end). Platform connectors, a table of Name, Status and Details: Gmail and Google Calendar with a green Connected badge, Slack Not connected and Notion State unknown, with \"Manage on claude.ai\" at the end of the group heading and, under the table, the muted line telling the person to log in to claude.ai with the account this one uses. Local MCP servers, a table of Name, Sign-in, Runtime and Details, with no Actions column as none of these servers has OAuth sign-in: linear, Needs sign-in with Unknown runtime, its URL and the hint to run /mcp in a session of this account under it; github, brought by the github plugin, Unknown sign-in and a red Failed badge with an icon-only mark right after it (its message is behind it); sentry, Signed in and Running, with its URL; filesystem, Not needed and Running, with no details; and a server whose name and URL are far wider than their columns, both wrapping inside them. The body scrolls to reach the last row; choose a narrow width (under about 600px) to see each table scroll sideways inside its card.",
+    description: "Work's Connectors and MCP dialog, read 4 minutes ago (the account's name and email on the first row, with \"Updated 4 minutes ago\" and the Refresh button at its end). Platform connectors, a table of Name, Status and Details: Gmail and Google Calendar with a green Connected badge, Slack Not connected and Notion State unknown, with \"Manage on claude.ai\" at the end of the group heading and, under the table, the muted line telling the person to log in to claude.ai with the account this one uses. Local MCP servers, a table of Name, Sign-in, Runtime and Details, with no column of actions: a server's \"Copy to Connectors\" button stands in its Details cell, under the facts, on each server the user configured (none of these servers has OAuth sign-in, and github, brought by a plugin, has no button): linear, Needs sign-in with Unknown runtime, its URL and the hint to run /mcp in a session of this account under it; github, brought by the github plugin, Unknown sign-in and a red Failed badge with an icon-only mark right after it (its message is behind it); sentry, Signed in and Running, with its URL; filesystem, Not needed and Running, with no details; and a server whose name and URL are far wider than their columns, both wrapping inside them. The body scrolls to reach the last row; choose a narrow width (under about 600px) to see each table scroll sideways inside its card.",
     state: detailsWorkState,
     accountMcpInventory: { ageMinutes: 4, connectors: CLAUDE_CONNECTORS, servers: CLAUDE_SERVERS },
     steps: accountMcp("Work"),
+  },
+  {
+    id: "settings-account-mcp-copy",
+    group: GROUP,
+    category: "normal",
+    title: "Connectors and MCP, a server copied into the connectors",
+    description: "Copy to Connectors was pressed on filesystem in Work's Connectors and MCP dialog and its definition was read from the account's configuration: the New connector dialog stands over it, led by the sentence that this is a copy of filesystem from the account's configuration and that any value that is a secret is to be marked before Create. It is filled in: the name filesystem, no description, a local command with its arguments one to a line and its working directory, and two environment variables as the configuration writes them, ROOT_DIRECTORY a ${VAR} reference and API_TOKEN plain text, which is the one to change to Secret before creating (the dialog's body scrolls to reach it). The button reads Create.",
+    state: detailsWorkState,
+    accountMcpInventory: { ageMinutes: 4, connectors: CLAUDE_CONNECTORS, servers: CLAUDE_SERVERS },
+    accountMcpDefinitions: {
+      filesystem: {
+        type: "local",
+        command: "npx",
+        args: ["-y", "@modelcontextprotocol/server-filesystem", "/Users/dev/code"],
+        env: { ROOT_DIRECTORY: { kind: "env", text: "${HOME}/code" }, API_TOKEN: { kind: "plain", text: "sk-live-4f9a" } },
+        cwd: "/Users/dev/code",
+      },
+    },
+    steps: [...accountMcp("Work"), (ui) => ui.press(ui.t("settings.accounts.mcp.copy.label", { server: "filesystem" }))],
   },
   {
     id: "settings-account-mcp-server-failed",
@@ -1684,7 +1714,7 @@ export const settingsScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Connectors and MCP, a Codex account's",
-    description: "Personal's Connectors and MCP dialog on the Codex tab: the link reads \"Manage on ChatGPT\" and the line under the connectors table names ChatGPT. Each connector's Details cell says which plugins bring it (\"From plugins github and pull-request-review\", the singular for one). In the Local MCP servers table a server's Details cell shows how many tools it offers (\"3 tools\", \"1 tool\") under its URL or plugin, and the one that needs sign-in has no hint to run /mcp, as Codex has no such command. Two servers have OAuth sign-in, so the table has a visible Actions column: figma, Needs sign-in, has \"Sign in\", and linear, with its Signed in badge, has \"Sign out\"; the servers without OAuth (openai-docs, playwright), \"Not needed\", have an empty Actions cell. This is also the end of a successful sign-in: the entry reads Signed in with Sign out. Choose a narrow width (under about 700px) to see the table scroll sideways inside its card.",
+    description: "Personal's Connectors and MCP dialog on the Codex tab: the link reads \"Manage on ChatGPT\" and the line under the connectors table names ChatGPT. Each connector's Details cell says which plugins bring it (\"From plugins github and pull-request-review\", the singular for one). In the Local MCP servers table a server's Details cell shows how many tools it offers (\"3 tools\", \"1 tool\") under its URL or plugin, and the one that needs sign-in has no hint to run /mcp, as Codex has no such command. Two servers have OAuth sign-in, so their buttons stand in the Details cell under the facts: figma, Needs sign-in, has \"Sign in\", and linear, with its Signed in badge, has \"Sign out\"; the servers without OAuth (openai-docs, playwright), \"Not needed\", have no button. This is also the end of a successful sign-in: the entry reads Signed in with Sign out. Choose a narrow width (under about 700px) to see the table scroll sideways inside its card.",
     state: quotaState,
     accountMcpInventory: CODEX_MCP,
     steps: codexMcp,
@@ -1694,7 +1724,7 @@ export const settingsScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Connectors and MCP, a Grok Build account's",
-    description: "The default account's Connectors and MCP dialog on the Grok Build tab holds the one group of Local MCP servers: no Platform connectors group above it and no link to a platform's connector settings, so the table starts right under the heading. notes is Not needed and Running, with \"4 tools\"; linear, a remote server with its URL, reads Unknown for both sign-in and runtime, in plain text rather than a badge; sentry, Needs sign-in, has no hint to run a command in a session and, with no Actions column, no Sign in button, as Grok Build offers neither; warehouse has a red Failed badge with its mark.",
+    description: "The default account's Connectors and MCP dialog on the Grok Build tab holds the one group of Local MCP servers: no Platform connectors group above it and no link to a platform's connector settings, so the table starts right under the heading. notes is Not needed and Running, with \"4 tools\"; linear, a remote server with its URL, reads Unknown for both sign-in and runtime, in plain text rather than a badge; sentry, Needs sign-in, has no hint to run a command in a session and no Sign in button, as Grok Build offers neither; warehouse has a red Failed badge with its mark.",
     state: quotaState,
     accountMcpInventory: { ageMinutes: 2, servers: GROK_SERVERS },
     steps: grokMcp,
@@ -1704,7 +1734,7 @@ export const settingsScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Connectors and MCP, signing in to a server in the browser",
-    description: "Sign in was pressed on figma in Personal's Connectors and MCP dialog and the browser has not finished: in the Actions column the Sign in button shows its pending state with a Cancel button before it, and in the Details cell, under its URL, a spinner beside \"Waiting for the sign-in in your browser…\". The entry still reads Needs sign-in, and the other servers keep their own buttons.",
+    description: "Sign in was pressed on figma in Personal's Connectors and MCP dialog and the browser has not finished: in the Details cell, under its URL, the Sign in button shows its pending state with a Cancel button before it, and a spinner beside \"Waiting for the sign-in in your browser…\". The entry still reads Needs sign-in, and the other servers keep their own buttons.",
     state: quotaState,
     accountMcpInventory: CODEX_MCP,
     accountMcpServerAuth: new Map([["figma", "pending"]]),

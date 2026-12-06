@@ -90,9 +90,10 @@ The helper for each need is in `docs/structure/ui.md`, "Shared entry points"; th
 - **An open menu takes window commands through `ActionMenuItem.commandShortcut` / `runMenuCommand`, and components
   never import `shortcuts/`** (lint: the `components/` layer does not).
 - **A field with a button or another field beside it in one row stands in a `FieldRow`, and a button there, icon or
-  text, takes the wrapper `Button`'s `besideField` (shared by `ToggleButton`, passed on by `IconToggle` and
-  `PasteButton`)**, never a gap, a height, corners or an icon-only look of its own: the button takes the field's shape
-  and height at every width, 8px from it (`--field-row-gap`), and its variant says how it bears on the field,
+  text, is a standard button at the default size (never `sm`/`xs` or a row's 24px icon control such as `IconToggle`)**,
+  never a gap, a height or an icon-only look of its own: the default button is the field's height at every width and
+  square when icon-only, keeps a button's own corners (not the field's), by the user's decision, is 8px from it
+  (`--field-row-gap`, through `FieldRow`), and its variant says how it bears on the field,
   `secondary` for an action that fills or submits it (Paste, Browse, Go), `tertiary` for one that leaves it alone
   (copying the value it shows), by the user's decision. A select whose label stands beside it (`OptionSelect`'s
   `besideLabel`) stands in a `labelled` `FieldRow`. A control drawn inside the field's frame and a compact toolbar cut

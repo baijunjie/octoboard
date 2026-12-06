@@ -48,7 +48,8 @@ const SECTION_NOTE: Record<SettingsSection, PlainMessageKey> = {
  * console; or none), under a Settings group
  * the settings of each Settings section that carries something, and, under an Agent accounts group of their own, the
  * agent accounts with their agent account settings, a set of records the import reviews one by one rather than
- * settings; none of the sections or the accounts by default. Full project paths of the daemon's host are left out
+ * settings, and, under a Connectors group of their own, the extension library's connectors, which travel without their
+ * secrets and sign-ins; none of the sections, the accounts or the connectors by default. Full project paths of the daemon's host are left out
  * unless asked for, and while they are asked for a warning Alert under that choice says what sharing them exposes, so
  * it is read before the document exists. The choice is about project paths alone, whatever else is exported (the
  * accounts' directories are always in the file), so it is not shown while no console is exported, as there is no path
@@ -77,6 +78,7 @@ export function ExportConfigurationDialog({
   const { busy, run } = useDialogAction(undefined, t("configuration.export.alertTitle"));
   const [consoles, setConsoles] = useState<ExportedConsoles>(inHand ? "one" : "all");
   const [includeAccounts, setIncludeAccounts] = useState(false);
+  const [includeConnectors, setIncludeConnectors] = useState(false);
   const [included, setIncluded] = useState<Record<SettingsSection, boolean>>({
     general: false,
     appearance: false,
@@ -106,7 +108,7 @@ export function ExportConfigurationDialog({
   const sections = SETTINGS_SECTIONS.filter((section) => included[section]);
   // The General note lists the settings this client can hold only where the platform has all of them.
   const heldHere = backgroundRun !== undefined && statusItem?.setVisible !== undefined;
-  const nothing = consoles === "none" && sections.length === 0 && !includeAccounts;
+  const nothing = consoles === "none" && sections.length === 0 && !includeAccounts && !includeConnectors;
   // A project's path is the only one the choice is about: with no console exported the option is not shown.
   const pathsApply = consoles !== "none";
   const pathsIncluded = includePaths && pathsApply;
@@ -124,6 +126,7 @@ export function ExportConfigurationDialog({
         ...(exported && projectsOffered && { projects: inHandProjects.filter((p) => !excludedProjects.has(p.id)).map((p) => p.id) }),
         settings_sections: sections,
         include_accounts: includeAccounts,
+        include_connectors: includeConnectors,
         ...(pathsApply && { include_paths: pathsIncluded }),
       });
       // The daemon knows nothing of this client's own settings: a document with the settings gets them here, for the
@@ -228,6 +231,18 @@ export function ExportConfigurationDialog({
               onChange={setIncludeAccounts}
               label={t("configuration.export.accounts.include")}
               hint={t("configuration.export.accounts.description")}
+            />
+          </div>
+        </LabelledGroup>
+      </div>
+      <div className="mt-2">
+        <LabelledGroup label={t("configuration.import.tab.connectors")}>
+          <div className="mt-2.5">
+            <ConfirmOption
+              isSelected={includeConnectors}
+              onChange={setIncludeConnectors}
+              label={t("configuration.export.connectors.include")}
+              hint={t("configuration.export.connectors.description")}
             />
           </div>
         </LabelledGroup>

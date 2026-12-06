@@ -1,11 +1,15 @@
 //! The extension library: the skill and plugin packages Octoboard keeps under
-//! `~/.octoboard/extensions/` and hands to the sessions it launches. A package is recorded once,
-//! with one or more stored versions side by side, each a directory of its own that is never
-//! edited. Clients import a package from a folder or a zip archive, list the library, read a
-//! package's files and delete a package as a whole, with the requests of those names; every
+//! `~/.octoboard/extensions/`, and the connectors (standalone MCP servers) defined in Octoboard,
+//! that it hands to the sessions it launches. A skill or plugin package is recorded once, with one
+//! or more stored versions side by side, each a directory of its own that is never edited; a
+//! connector is a record alone, its server's definition, with no files and no versions. Clients
+//! import a package from a folder or a zip archive, create and edit a connector, list the library,
+//! read a package's files and delete a package as a whole, with the requests of those names; every
 //! client hears of a change to the library from an `extension_list` broadcast. The library itself
 //! is `crate::extensions`; its records are the store's `extension_packages` and
 //! `extension_versions`.
+
+use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
@@ -19,19 +23,28 @@ pub const EXTENSION_MAX_ENTRIES: usize = 10_000;
 pub const EXTENSION_MAX_READ_BYTES: usize = 512 * 1024;
 /// The most characters of a package's name.
 pub const EXTENSION_MAX_NAME_CHARS: usize = 64;
+/// The most arguments, environment variables or request headers a connector's server has, each.
+pub const CONNECTOR_MAX_ENTRIES: usize = 100;
+/// The most characters of one text of a connector's server: its command, an argument, its working
+/// directory, its URL, a variable's or header's name or value.
+pub const CONNECTOR_MAX_TEXT_CHARS: usize = 8 * 1024;
 
-/// What a package is: a skill (a directory with a `SKILL.md`) or a plugin (a directory with a
-/// `plugin.json` manifest, which may hold skills, MCP servers, hooks, agents and commands).
+/// What a package is: a skill (a directory with a `SKILL.md`), a plugin (a directory with a
+/// `plugin.json` manifest, which may hold skills, MCP servers, hooks, agents and commands), or a
+/// connector (one standalone MCP server defined in Octoboard, with no files).
 #[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ExtensionKind {
     Skill,
     Plugin,
+    Connector,
 }
 
 /// Where a package came from: installed from a marketplace, imported by the user from a folder
-/// or an archive, or shipped with Octoboard. A package's name is unique within its origin.
+/// or an archive, shipped with Octoboard, or, for a connector, created in Octoboard (by hand, from
+/// an MCP JSON, or as a copy of an account's own server: each stores the same record). A package's
+/// name is unique within its origin, so a connector's is unique among connectors.
 #[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -39,6 +52,453 @@ pub enum ExtensionOrigin {
     Marketplace,
     Import,
     BuiltIn,
+    Created,
+}
+
+/// The value of one environment variable or request header of a connector's server, as the daemon
+/// reports it. A later kind may be added; a client reads an unknown `kind` as a value it cannot
+/// show.
+#[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum ConnectorValue {
+    /// `text` as it is written: a `${…}` in it is kept as it stands.
+    Plain { text: String },
+    /// `text` with each `${NAME}` and `${NAME:-default}` in it replaced from the environment of
+    /// the launch the connector is given to, as a plugin's MCP server's references are
+    /// (`Bearer ${API_TOKEN}`, say).
+    Env { text: String },
+    /// A secret kept in the system's credential store, never in the database and never on the
+    /// wire: only whether one is `set`. One that is not set is a slot the user is still to fill.
+    Secret { set: bool },
+}
+
+/// The value of one environment variable or request header of a connector's server, as a client
+/// sends it in `create_connector` and `update_connector`. A [`ConnectorValue`] read from the daemon
+/// reads as one, keeping what it says.
+#[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum ConnectorValueInput {
+    /// As [`ConnectorValue::Plain`].
+    Plain { text: String },
+    /// As [`ConnectorValue::Env`].
+    Env { text: String },
+    /// A secret: with `value`, that value (not blank) is kept in the system's credential store, in
+    /// place of a secret this entry had; without one, `set: true` keeps the secret this entry has
+    /// (refused where it has none that is set), and `set: false`, or `set` left out, leaves the
+    /// entry a secret that is not set, removing one it had.
+    Secret {
+        #[serde(default)]
+        #[cfg_attr(test, ts(optional))]
+        value: Option<String>,
+        #[serde(default)]
+        #[cfg_attr(test, ts(optional = nullable))]
+        set: bool,
+    },
+}
+
+/// How a connector's remote server is reached.
+#[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ConnectorTransport {
+    /// MCP's streamable HTTP transport.
+    StreamableHttp,
+    /// The older HTTP with server-sent events transport.
+    Sse,
+}
+
+/// A connector's MCP server: a local command the agent starts, or a remote server it reaches.
+#[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum ConnectorServer {
+    /// A command the agent starts and speaks to over its standard input and output.
+    Local {
+        /// The program to run: a name looked up on the `PATH`, or a path.
+        command: String,
+        /// Its arguments, in order.
+        #[serde(default)]
+        args: Vec<String>,
+        /// The environment variables it is started with besides the session's own, by name.
+        #[serde(default)]
+        env: BTreeMap<String, ConnectorValue>,
+        /// The absolute directory it is started in, on the daemon's host; absent for the
+        /// session's own.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        cwd: Option<String>,
+    },
+    /// A server reached over HTTP.
+    Remote {
+        /// Its `http` or `https` URL.
+        url: String,
+        transport: ConnectorTransport,
+        /// The request headers sent with every request, by name.
+        #[serde(default)]
+        headers: BTreeMap<String, ConnectorValue>,
+        /// Present where the server signs in with OAuth: Octoboard signs in to it once for the
+        /// whole application (`sign_in_connector`) and forwards every session's requests to it with
+        /// the token, the session being given a server of Octoboard's own in its place. Only a
+        /// server over streamable HTTP signs in with OAuth.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        oauth: Option<ConnectorOAuth>,
+    },
+}
+
+/// How Octoboard signs in to a connector's remote server with OAuth. Without a client id, the
+/// sign-in registers a client with the server's dynamic client registration, which a server that
+/// offers none refuses.
+#[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ConnectorOAuth {
+    /// The client id the server's operator issued, for a server that offers no dynamic client
+    /// registration; absent to register one at each sign-in.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub client_id: Option<String>,
+    /// The secret of that client, always a secret kept in the system's credential store; absent
+    /// for a client with none (a public client).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub client_secret: Option<ConnectorValue>,
+}
+
+/// [`ConnectorOAuth`] as a client sends it in `create_connector` and `update_connector`.
+#[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+pub struct ConnectorOAuthInput {
+    /// As [`ConnectorOAuth::client_id`]; absent or blank for none.
+    #[serde(default)]
+    #[cfg_attr(test, ts(optional))]
+    pub client_id: Option<String>,
+    /// As [`ConnectorOAuth::client_secret`]: only a value of the `secret` kind, which keeps, sets
+    /// or clears it as for a header; absent for none, removing one it had.
+    #[serde(default)]
+    #[cfg_attr(test, ts(optional))]
+    pub client_secret: Option<ConnectorValueInput>,
+}
+
+/// Whether Octoboard is signed in to a connector's server that signs in with OAuth. A later state
+/// may be added; a client reads an unknown one as `signed_out`.
+#[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ConnectorSignInState {
+    /// Never signed in, or signed out: the sessions' requests to it fail, saying to sign in.
+    SignedOut,
+    /// Signed in: the sessions' requests are forwarded with the token, refreshed as it runs out.
+    SignedIn,
+    /// Was signed in, but the token could not be refreshed or the server refused it: the
+    /// sessions' requests fail, saying to sign in again.
+    Expired,
+}
+
+/// How a connector's browser sign-in ended. A later outcome may be added; a client reads an unknown
+/// one as `failed`.
+#[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ConnectorSignInOutcome {
+    Succeeded,
+    Failed,
+    Cancelled,
+    TimedOut,
+}
+
+/// The sign-in of a connector whose server signs in with OAuth.
+#[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ConnectorSignIn {
+    pub state: ConnectorSignInState,
+    /// When the last sign-in finished, in milliseconds since the epoch; absent while signed out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub signed_in_at: Option<i64>,
+    /// Why the sign-in is `expired`, in the words of the server or the daemon; absent otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub error: Option<String>,
+    /// The run (as `connector_sign_in_started` gives it) of the browser sign-in that waits for its
+    /// answer now, whatever the state: a client that reads the library afresh knows to go on
+    /// waiting for that run. Absent when none waits.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub waiting_run: Option<u64>,
+}
+
+/// A connector's MCP server as a client sends it in `create_connector` and `update_connector`: a
+/// [`ConnectorServer`] whose values are [`ConnectorValueInput`]s.
+#[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum ConnectorServerInput {
+    /// As [`ConnectorServer::Local`].
+    Local {
+        command: String,
+        #[serde(default)]
+        #[cfg_attr(test, ts(optional = nullable))]
+        args: Vec<String>,
+        #[serde(default)]
+        #[cfg_attr(test, ts(optional = nullable))]
+        env: BTreeMap<String, ConnectorValueInput>,
+        #[serde(default)]
+        #[cfg_attr(test, ts(optional))]
+        cwd: Option<String>,
+    },
+    /// As [`ConnectorServer::Remote`].
+    Remote {
+        url: String,
+        transport: ConnectorTransport,
+        #[serde(default)]
+        #[cfg_attr(test, ts(optional = nullable))]
+        headers: BTreeMap<String, ConnectorValueInput>,
+        /// As [`ConnectorServer::Remote`]'s `oauth`; absent for a server that does not sign in
+        /// with OAuth.
+        #[serde(default)]
+        #[cfg_attr(test, ts(optional))]
+        oauth: Option<ConnectorOAuthInput>,
+    },
+}
+
+/// Which of a connector's maps an entry with a secret value is in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum ConnectorSecretField {
+    /// An environment variable of a local server.
+    Env,
+    /// A request header of a remote server.
+    Headers,
+    /// The OAuth client secret of a remote server that signs in with OAuth, under the name
+    /// [`OAUTH_CLIENT_SECRET`].
+    OAuth,
+}
+
+/// The name a remote server's OAuth client secret is kept under, in the field
+/// [`ConnectorSecretField::OAuth`].
+pub const OAUTH_CLIENT_SECRET: &str = "client_secret";
+
+impl ConnectorSecretField {
+    /// The name the field has on the wire and in the database.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Env => "env",
+            Self::Headers => "headers",
+            Self::OAuth => "oauth",
+        }
+    }
+
+    pub fn of(name: &str) -> Option<Self> {
+        match name {
+            "env" => Some(Self::Env),
+            "headers" => Some(Self::Headers),
+            "oauth" => Some(Self::OAuth),
+            _ => None,
+        }
+    }
+}
+
+impl ExtensionKind {
+    /// The name the kind has on the wire.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Skill => "skill",
+            Self::Plugin => "plugin",
+            Self::Connector => "connector",
+        }
+    }
+}
+
+impl ConnectorServer {
+    /// The server with each of its values (an environment variable's, a header's, and an OAuth
+    /// client secret) replaced by what `map` makes of it, given the field the value is in, the
+    /// name of its entry (`OAUTH_CLIENT_SECRET` for the OAuth client secret) and the value.
+    pub fn map_values(
+        self,
+        map: impl Fn(ConnectorSecretField, &str, ConnectorValue) -> ConnectorValue,
+    ) -> Self {
+        let values = |field: ConnectorSecretField, entries: BTreeMap<String, ConnectorValue>| {
+            entries
+                .into_iter()
+                .map(|(name, value)| {
+                    let mapped = map(field, &name, value);
+                    (name, mapped)
+                })
+                .collect()
+        };
+        match self {
+            Self::Local {
+                command,
+                args,
+                env,
+                cwd,
+            } => Self::Local {
+                command,
+                args,
+                env: values(ConnectorSecretField::Env, env),
+                cwd,
+            },
+            Self::Remote {
+                url,
+                transport,
+                headers,
+                oauth,
+            } => Self::Remote {
+                url,
+                transport,
+                headers: values(ConnectorSecretField::Headers, headers),
+                oauth: oauth.map(|oauth| ConnectorOAuth {
+                    client_id: oauth.client_id,
+                    client_secret: oauth.client_secret.map(|secret| {
+                        map(ConnectorSecretField::OAuth, OAUTH_CLIENT_SECRET, secret)
+                    }),
+                }),
+            },
+        }
+    }
+
+    /// The server as `create_connector` takes it, a secret it holds kept as it is (`set`, no value).
+    pub fn into_input(self) -> ConnectorServerInput {
+        let input = |value: ConnectorValue| match value {
+            ConnectorValue::Plain { text } => ConnectorValueInput::Plain { text },
+            ConnectorValue::Env { text } => ConnectorValueInput::Env { text },
+            ConnectorValue::Secret { set } => ConnectorValueInput::Secret { value: None, set },
+        };
+        let values = |entries: BTreeMap<String, ConnectorValue>| {
+            entries
+                .into_iter()
+                .map(|(name, value)| (name, input(value)))
+                .collect()
+        };
+        match self {
+            Self::Local {
+                command,
+                args,
+                env,
+                cwd,
+            } => ConnectorServerInput::Local {
+                command,
+                args,
+                env: values(env),
+                cwd,
+            },
+            Self::Remote {
+                url,
+                transport,
+                headers,
+                oauth,
+            } => ConnectorServerInput::Remote {
+                url,
+                transport,
+                headers: values(headers),
+                oauth: oauth.map(|oauth| ConnectorOAuthInput {
+                    client_id: oauth.client_id,
+                    client_secret: oauth.client_secret.map(input),
+                }),
+            },
+        }
+    }
+}
+
+impl ConnectorServerInput {
+    /// The server as a client is shown it: a secret only as set or not set, whatever value it
+    /// carries.
+    pub fn shown(&self) -> ConnectorServer {
+        let value = |value: &ConnectorValueInput| match value {
+            ConnectorValueInput::Plain { text } => ConnectorValue::Plain { text: text.clone() },
+            ConnectorValueInput::Env { text } => ConnectorValue::Env { text: text.clone() },
+            ConnectorValueInput::Secret { value, set } => ConnectorValue::Secret {
+                set: value.is_some() || *set,
+            },
+        };
+        let values = |entries: &BTreeMap<String, ConnectorValueInput>| {
+            entries
+                .iter()
+                .map(|(name, entry)| (name.clone(), value(entry)))
+                .collect()
+        };
+        match self {
+            Self::Local {
+                command,
+                args,
+                env,
+                cwd,
+            } => ConnectorServer::Local {
+                command: command.clone(),
+                args: args.clone(),
+                env: values(env),
+                cwd: cwd.clone(),
+            },
+            Self::Remote {
+                url,
+                transport,
+                headers,
+                oauth,
+            } => ConnectorServer::Remote {
+                url: url.clone(),
+                transport: *transport,
+                headers: values(headers),
+                oauth: oauth.as_ref().map(|oauth| ConnectorOAuth {
+                    client_id: oauth.client_id.clone(),
+                    client_secret: oauth.client_secret.as_ref().map(value),
+                }),
+            },
+        }
+    }
+}
+
+/// The most bytes of an MCP JSON `parse_mcp_json` reads, pasted or from a file.
+pub const MCP_JSON_MAX_BYTES: usize = 1024 * 1024;
+
+/// One server of an MCP JSON as `parse_mcp_json` read it: the connector it would be created as, or
+/// why it would be skipped. Nothing is stored.
+#[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct ParsedMcpServer {
+    /// The server's name as the JSON writes it.
+    pub name: String,
+    /// The definition `create_connector` would be given, its values plain or `${VAR}` as the JSON
+    /// writes them; absent where the entry gives none (`skip` says why).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub server: Option<ConnectorServer>,
+    /// Why the server would not be created; absent for one that would.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub skip: Option<McpJsonSkip>,
+}
+
+/// Why a server of an MCP JSON would not be created.
+#[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct McpJsonSkip {
+    pub reason: McpJsonSkipReason,
+    /// The entry's field at fault, for `invalid_field`: `type`, `command`, `args`, `env`, `cwd`,
+    /// `url` or `headers`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub field: Option<String>,
+}
+
+/// Why a server of an MCP JSON would not be created. A later reason may be added; a client reads
+/// an unknown one as a server that would not be created.
+#[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum McpJsonSkipReason {
+    /// A connector of the same name, compared without regard to case, is in the library, or an
+    /// earlier server of the JSON has it.
+    NameTaken,
+    /// The name is not 1 to 64 letters, digits, `-` and `_`, or is `octoboard`.
+    NameInvalid,
+    /// The entry has neither a command nor a URL.
+    NoCommandOrUrl,
+    /// The entry names a transport no connector has (a WebSocket, say).
+    UnsupportedTransport,
+    /// A field breaks the connector rules `create_connector` checks, or is not of the type the
+    /// form gives it; `field` names it.
+    InvalidField,
 }
 
 /// One stored version of a package: a directory of the library, never edited.
@@ -77,7 +537,7 @@ pub struct ExtensionSkill {
     pub description: Option<String>,
 }
 
-/// A package of the library, with every version it has stored.
+/// A package of the library, with every version it has stored; a connector has none.
 #[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ExtensionPackage {
@@ -85,8 +545,9 @@ pub struct ExtensionPackage {
     pub id: String,
     pub kind: ExtensionKind,
     pub origin: ExtensionOrigin,
-    /// The name its manifest states, else the name of the folder or archive it came from;
-    /// unique within its origin, compared without regard to case.
+    /// The name its manifest states, else the name of the folder or archive it came from; for a
+    /// connector, the name its MCP server is given (letters, digits, `-` and `_`, never
+    /// `octoboard`). Unique within its origin, compared without regard to case.
     pub name: String,
     /// The description its manifest states; absent where it states none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -96,13 +557,19 @@ pub struct ExtensionPackage {
     /// skill, or those of a plugin's `skills/` directory; empty for a plugin with none.
     #[serde(default)]
     pub skills: Vec<ExtensionSkill>,
+    /// The names of the MCP servers a plugin's current version declares, recorded when it was
+    /// stored, sorted; absent for a plugin that declares none, and always for a skill package or
+    /// a connector.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(test, ts(optional = nullable))]
+    pub servers: Vec<String>,
     /// The version of the current stored version, as in [`ExtensionVersion::version`]; absent
     /// where it states none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(optional))]
     pub version: Option<String>,
     /// Whether the package is brought up to date by itself. Only a marketplace's package is ever
-    /// updated; an imported one keeps the version it was imported with.
+    /// updated; an imported one keeps the version it was imported with, and a connector has none.
     pub auto_update: bool,
     /// Whether the package is turned on. A package that is turned off reaches no session, whatever
     /// its rules say, and keeps its rules for when it is turned on again; a change reaches new and
@@ -116,13 +583,36 @@ pub struct ExtensionPackage {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[cfg_attr(test, ts(optional = nullable))]
     pub disabled_skills: Vec<String>,
+    /// The names of a plugin's MCP servers turned off on their own, sorted, kept as
+    /// `disabled_skills` is: a server listed here is given to no session while the plugin is on,
+    /// and the rest of the plugin still is. Absent where none is off.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(test, ts(optional = nullable))]
+    pub disabled_servers: Vec<String>,
     /// Milliseconds since the epoch.
     pub created_at: i64,
-    /// The id of the version new sessions are given, one of `versions`.
+    /// The id of the version new sessions are given, one of `versions`; empty for a connector,
+    /// which has no stored versions.
     pub current_version: String,
-    /// Every stored version, the oldest first. A version older than the current one is kept only
-    /// while a session its launch was given to is not archived.
+    /// Every stored version, the oldest first; empty for a connector. A version older than the
+    /// current one is kept only while a session its launch was given to is not archived.
     pub versions: Vec<ExtensionVersion>,
+    /// A connector's MCP server; absent for a skill or a plugin.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub connector: Option<ConnectorServer>,
+    /// How many times a connector has been changed (`update_connector`), from 0; absent for any
+    /// other package. A client editing a connector names the one it read as the `base_revision`
+    /// of its `update_connector`, which refuses to overwrite a later change. A daemon that
+    /// predates it never sends it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub connector_revision: Option<i64>,
+    /// The sign-in of a connector whose server signs in with OAuth; absent for any other package.
+    /// A daemon that predates it never sends it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub connector_sign_in: Option<ConnectorSignIn>,
     /// The id of the marketplace a marketplace's package was installed from, while that
     /// marketplace is recorded; absent for any other package, and once the marketplace is
     /// removed, which leaves the package in place but no longer updatable.
@@ -294,7 +784,13 @@ pub struct ExtensionAsked {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(optional))]
     pub skill: Option<String>,
-    /// For `set_extension_enabled`, whether the package, or its skill `skill`, is turned on.
+    /// For `set_extension_enabled`, the name of the one MCP server of the plugin it turns on or
+    /// off; absent for the package as a whole and for a skill.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub server: Option<String>,
+    /// For `set_extension_enabled`, whether the package, or its skill `skill` or server `server`,
+    /// is turned on.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(optional))]
     pub enabled: Option<bool>,
@@ -305,6 +801,27 @@ pub struct ExtensionAsked {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(optional))]
     pub rules: Option<Vec<super::ExtensionRule>>,
+    /// For `update_connector`, the name the connector `extension` is given, where the call
+    /// renames it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub new_name: Option<String>,
+    /// For `create_connector`, the new connector's description; for `update_connector`, the
+    /// description it is given. Left out where the call gives none (for an update, where it
+    /// leaves the description as it is or clears it: `description_cleared` says which).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub description: Option<String>,
+    /// For `update_connector`, `true` where the call clears the connector's description.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[cfg_attr(test, ts(optional = nullable))]
+    pub description_cleared: bool,
+    /// For `create_connector`, the new connector's server; for `update_connector`, the server
+    /// that would replace the connector's, left out where the call leaves it as it is. A secret
+    /// is only ever shown as set or not set: a tool cannot give one a value.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub connector: Option<ConnectorServer>,
 }
 
 #[cfg(test)]
@@ -343,6 +860,94 @@ mod tests {
     }
 
     #[test]
+    fn a_connector_request_reads_and_its_server_is_written_as_the_protocol_names_it() {
+        let RequestBody::CreateConnector { name, server, .. } = body(
+            r#"{"type":"create_connector","name":"acme","server":{"type":"local","command":"npx",
+                "env":{"TOKEN":{"kind":"env","text":"${ACME_TOKEN}"}}}}"#,
+        ) else {
+            panic!("create_connector reads as itself");
+        };
+        assert_eq!(name, "acme");
+        assert_eq!(
+            server,
+            ConnectorServerInput::Local {
+                command: "npx".to_string(),
+                args: Vec::new(),
+                env: BTreeMap::from([(
+                    "TOKEN".to_string(),
+                    ConnectorValueInput::Env {
+                        text: "${ACME_TOKEN}".to_string()
+                    }
+                )]),
+                cwd: None,
+            }
+        );
+        match body(r#"{"type":"update_connector","extension":"c","description":null}"#) {
+            RequestBody::UpdateConnector {
+                extension,
+                name,
+                description,
+                server,
+                base_revision,
+            } => {
+                assert_eq!(extension, "c");
+                assert_eq!((name, description, server), (None, Some(None), None));
+                assert_eq!(base_revision, None);
+            }
+            other => panic!("{other:?}"),
+        }
+        let remote = ConnectorServer::Remote {
+            url: "https://x.test".to_string(),
+            transport: ConnectorTransport::StreamableHttp,
+            headers: BTreeMap::from([(
+                "K".to_string(),
+                ConnectorValue::Plain {
+                    text: "v".to_string(),
+                },
+            )]),
+            oauth: None,
+        };
+        assert_eq!(
+            serde_json::to_value(&remote).unwrap(),
+            serde_json::json!({"type": "remote", "url": "https://x.test",
+                "transport": "streamable_http", "headers": {"K": {"kind": "plain", "text": "v"}}})
+        );
+    }
+
+    /// A secret is written with whether it is set and nothing else, and a client sends it with a
+    /// value to keep, as read back to keep the one it has, or not set.
+    #[test]
+    fn a_secret_is_written_as_set_or_not_and_read_with_or_without_a_value() {
+        assert_eq!(
+            serde_json::to_value(ConnectorValue::Secret { set: true }).unwrap(),
+            serde_json::json!({"kind": "secret", "set": true})
+        );
+        let read = |json: &str| serde_json::from_str::<ConnectorValueInput>(json).unwrap();
+        assert_eq!(
+            read(r#"{"kind":"secret","value":"tok"}"#),
+            ConnectorValueInput::Secret {
+                value: Some("tok".to_string()),
+                set: false
+            }
+        );
+        let echoed = serde_json::to_string(&ConnectorValue::Secret { set: true }).unwrap();
+        assert_eq!(
+            read(&echoed),
+            ConnectorValueInput::Secret {
+                value: None,
+                set: true
+            }
+        );
+        assert_eq!(
+            read(r#"{"kind":"secret"}"#),
+            ConnectorValueInput::Secret {
+                value: None,
+                set: false
+            }
+        );
+    }
+
+    #[test]
     fn a_package_is_written_with_snake_case_values_and_no_absent_fields() {
         let package = ExtensionPackage {
             id: "e1".to_string(),
@@ -354,9 +959,12 @@ mod tests {
             version: None,
             auto_update: false,
             enabled: true,
+            servers: Vec::new(),
             disabled_skills: Vec::new(),
+            disabled_servers: Vec::new(),
             created_at: 5,
             current_version: "v1".to_string(),
+            connector: None,
             versions: vec![ExtensionVersion {
                 id: "v1".to_string(),
                 version: None,
@@ -365,6 +973,8 @@ mod tests {
             }],
             marketplace: None,
             marketplace_name: None,
+            connector_revision: None,
+            connector_sign_in: None,
         };
         let json = serde_json::to_value(Event::ExtensionList {
             id: None,
@@ -378,5 +988,6 @@ mod tests {
         assert_eq!(written["enabled"], true);
         assert!(written.get("version").is_none());
         assert!(written["versions"][0].get("version").is_none());
+        assert!(written.get("connector").is_none());
     }
 }

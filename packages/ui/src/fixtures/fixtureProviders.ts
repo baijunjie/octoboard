@@ -33,7 +33,7 @@ export const UNPRESENTED_PROVIDER: ProviderInfo = {
   install_url: "https://example.com/acme-agent/install",
   default_config_dir: ".acme",
   detection_markers: [".acme"],
-  capabilities: { preallocates_session_id: true, hook_script: false, status_line: false, reset_credits: false, native_app_scheme: null, per_session_trust: false, config_sharing: false, owned_accounts: true, login_flow: true, mcp_inventory: false, ends_command_groups_on_exit: false, interactions: { permission: false, question: false }, message_images: false, slash_commands: false, skill_mention: null, extensions: { skills: "unsupported", plugin_mcp_servers: "unsupported", plugins: "unsupported" }, delivery: NO_QUIRKS },
+  capabilities: { preallocates_session_id: true, hook_script: false, status_line: false, reset_credits: false, native_app_scheme: null, per_session_trust: false, config_sharing: false, owned_accounts: true, login_flow: true, mcp_inventory: false, ends_command_groups_on_exit: false, interactions: { permission: false, question: false }, message_images: false, slash_commands: false, skill_mention: null, extensions: { skills: "unsupported", plugin_mcp_servers: "unsupported", plugins: "unsupported" }, overrides_account_mcp_servers: false, connector_cwd: false, delivery: NO_QUIRKS },
   quota_windows: { kinds: ["session", "weekly"], session_window: "session", weekly_all_models: false },
   model_display: PLAIN_MODELS,
   native_memory: "absent",

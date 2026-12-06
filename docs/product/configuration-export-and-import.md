@@ -32,14 +32,18 @@ A document holds the regions its export chose, and has the same shape whichever 
 - **application settings** — present exactly when at least one of their sections was chosen, whichever consoles were,
   and then holding the settings of the sections chosen alone (see "Which settings travel" in
   `docs/product/settings-in-a-configuration.md`);
-- **accounts** — present exactly when they were chosen, and then always every account, whichever consoles were.
+- **accounts** — present exactly when they were chosen, and then always every account, whichever consoles were;
+- **connectors** — present exactly when they were chosen, and then always every connector of the library, an empty
+  list for a library without any (see "The connectors" below).
 
 No region says anything about another: a document that carries the application settings is not therefore one of every
 console, and one that carries a single console may carry the settings and the accounts too. An export that would hold
-nothing — no console, no section of the application settings and no accounts — is refused (`export_empty`). A request
+nothing — no console, no section of the application settings, no accounts and no connectors — is refused
+(`export_empty`). A request
 to the daemon that does not say which consoles exports the one it names, or every console when it names none; one that
 does not say which sections of the application settings are included includes every section exactly when every
-console is exported, and none otherwise; and one that does not say whether the accounts are included leaves them out.
+console is exported, and none otherwise; and one that does not say whether the accounts or the connectors are included
+leaves them out.
 
 An export of one console — whether the request says so or names a console without saying which consoles — may list
 which of that console's projects it holds (`projects`, by id; ignored for any other export). Without the list every
@@ -165,6 +169,25 @@ created without one: as `~/` followed by its path under the exporting machine's 
 for the home directory itself), so the user name is not in it, and as the absolute path otherwise. On a file system that
 ignores letter case, a directory spelled in another case than the home directory still counts as under it.
 
+### The connectors
+
+The connectors region is the library's connectors (see "Connectors" in `docs/product/skills-and-plugins.md`), and
+nothing else of the library: skills and plugins stay on their machine. It lists every connector by name, ignoring
+letter case, and each holds:
+
+- its **name** and its **description**, if any;
+- whether it is **turned on** (see "Turning skills and plugins on and off" in `docs/product/skills-and-plugins.md`);
+- its **server**, local or remote, as it is defined: the command, arguments and environment, or the URL and headers.
+  A plain value and a value naming a variable (`${VAR}`) travel as they are; a **secret travels only as not set**,
+  never its value, so the importing machine knows there is a secret to fill in. A remote server that signs in with
+  OAuth says so and carries its client id; its client secret travels only as not set, and no token or sign-in is in
+  any document (see "Connectors that sign in with OAuth" in `docs/product/skills-and-plugins.md`);
+- its **assignment rules** (see "Assignment rules" in `docs/product/skills-and-plugins.md`): each rule's kinds of
+  session and agents as they are, and its console as the place of that console among the document's consoles. A rule
+  scoped to a console the document does not carry is left out, so a connector reaches no session it was not meant to.
+
+No connector carries its stored id.
+
 ### Models and efforts travel as stored
 
 A model name and a reasoning effort travel as they are stored. They are read only when a session is launched, so a
@@ -185,7 +208,9 @@ tasks and their runs (see `docs/product/scheduled-tasks.md`), folder trust — a
 trusted folders alike — and a project's memory, which belongs to its place on one machine (see "Project memory" in
 `docs/product/memory.md`), are the state of one machine rather than configuration, and are in no document. No console, project or account carries its stored id. Nothing to log an account
 in with — credentials, login state — is in any document, so every account an import creates starts not logged in; nor
-is the default account's directory. The added agents, the accounts and their order, the turned-off choices and the
+is the default account's directory. Nor is a connector's secret value, OAuth client secret or sign-in, so every connector an
+import creates has its secrets not set and is signed out (see "The connectors" above); and the library's skills and
+plugins are in no document. The added agents, the accounts and their order, the turned-off choices and the
 default accounts' names travel only in the accounts region (see "The accounts" above). Account quota readings are not
 stored at all and are in no document either (see "How a quota is read" in `docs/product/account-quota-readings.md`).
 
@@ -386,6 +411,27 @@ Applying the accounts comes **before any console is created**, and nothing of it
 Every change appears in every window as the same change made by hand does. **Nothing is logged in**: the accounts are
 created without credentials, and the user logs each one in afterwards (see `docs/product/logging-accounts-in.md`).
 
+### Importing connectors
+
+An import creates the document's connectors only when it is asked for them, and an import asked for them of a document
+without the connectors region is refused before anything is created (`import_connectors_missing`). They are imported as
+a whole, with no choice per connector. Each connector:
+
+- **whose name the library has already**, ignoring letter case, is **used as it is, never changed** — its server,
+  switch, rules, secrets and sign-in stay as they were — as an existing account is (see "Importing accounts" above);
+- that cannot be created as the document has it — a name that is not allowed, a server the library would refuse, or a
+  name an earlier connector of the document already has, whether or not the library has it too — fails on its own,
+  with the reason, and the others go on;
+- is otherwise **created** with the document's description, switch and server, every secret not set and, for one that
+  signs in with OAuth, signed out. Its rules are the document's, each rule's console bound to the console the import
+  created from that place of the document; a rule whose console was not created — the consoles were left out, or that
+  console failed — is left out. A connector the document gives no rule gets none, as the document has it.
+
+The inspection says, for each connector, whether it would be created, kept as it is, or cannot be created and why, and
+for one it would create how many secrets are left to set and whether it is to be signed in to; the result says which
+were created, kept or failed. Once created, a connector's secrets are set and its sign-in made in Settings, as for one
+added by hand.
+
 ### Accounts are rebound by name
 
 Every account reference of the document is bound to the account of the daemon's host that has the same name and belongs
@@ -407,7 +453,8 @@ default clone directory, unless the import is told to keep the host's own, so th
 (see "The default clone directory on import" in `docs/product/settings-in-a-configuration.md`); then the accounts and
 the agent account settings, when they are asked for, so that the consoles' and projects' references can bind to the
 accounts (see "Importing accounts" above); then the consoles and projects, unless the import is told to leave them out,
-in which case no console or project is created and no choice for a project is read; then the rest of the application
+in which case no console or project is created and no choice for a project is read; then the connectors, when they are
+asked for, so that their rules can name the consoles just created (see "Importing connectors" below); then the rest of the application
 settings of the sections asked for (see "Application settings are left alone unless they are asked for" in
 `docs/product/settings-in-a-configuration.md`).
 

@@ -5,7 +5,7 @@ import { Tab, TabList, TabListContainer, TabPanel, Tabs, Tooltip, useKeyboardMod
 import { useListMotion } from "../components/motion/useListMotion";
 import { useT } from "../i18n/react";
 
-export type Region = "consoles" | "settings" | "accounts";
+export type Region = "consoles" | "settings" | "accounts" | "connectors";
 
 /** One region of a configuration document, as the import's review and result show it. */
 export interface RegionPanel {
@@ -20,8 +20,8 @@ export interface RegionPanel {
 const PANEL_CLASS = "mt-0 flex flex-col gap-4 p-0";
 
 /**
- * The regions of a configuration document as tabs, a panel for each: the consoles and projects, the application settings
- * and the accounts, each present only when the document carries it. With a single region there is no tab bar and
+ * The regions of a configuration document as tabs, a panel for each: the consoles and projects, the application settings,
+ * the accounts and the connectors, each present only when the document carries it. With a single region there is no tab bar and
  * the content stands as it is, unless `alwaysTabs` keeps the bar for it (the import's review does, whose tabs follow
  * the checked parts); with none there is nothing. A tab whose panel needs attention carries a warning glyph
  * after its label and says so in its accessible name and in a tooltip beside the tab. Tabs that come and go move with

@@ -139,6 +139,21 @@ describe("importDisagreement over accounts", () => {
   });
 });
 
+describe("importDisagreement over connectors", () => {
+  const asked = (apply_connectors?: boolean) => ({ type: "import_configuration" as const, document: {}, apply_connectors });
+  const connectors = [{ name: "linear", status: "created" as const, extension: "ext-1", error: null }];
+
+  it("finds none where the connectors are reported exactly when they are asked for", () => {
+    expect(importDisagreement(asked(true), { ...result([]), connectors })).toBeUndefined();
+    expect(importDisagreement(asked(), result([]))).toBeUndefined();
+  });
+
+  it("finds connectors reported that the request did not ask for, or asked for and not reported", () => {
+    expect(importDisagreement(asked(false), { ...result([]), connectors })).toMatch(/did not ask/);
+    expect(importDisagreement(asked(true), result([]))).toMatch(/asked for the connectors/);
+  });
+});
+
 describe("withClientValuesEcho", () => {
   const enterFocusMode = { code: "KeyK", primary: true, shift: true };
   const asked = (settings: unknown) => ({ type: "import_configuration" as const, document: { settings }, apply_settings: [...SETTINGS_SECTIONS] });

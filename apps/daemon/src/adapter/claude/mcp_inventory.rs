@@ -11,11 +11,15 @@ use std::path::Path;
 use std::sync::atomic::AtomicBool;
 use std::time::{Duration, Instant};
 
+use serde_json::Value;
+
 use super::login::{logged_in, STATUS_OUTPUT_LIMIT, STATUS_TIMEOUT};
+use super::settings::{global_config_file, project_entry};
 use crate::accounts::mcp_inventory::{
     failure_detail, query_unavailable, Listing, McpInventoryReader,
 };
 use crate::adapter::account_cli;
+use crate::adapter::files::{read_regular_text, LARGE_FILE_LIMIT};
 use crate::protocol::{
     AgentId, ConnectorState, LocalMcpServer, McpInventoryFailure, McpInventoryUnavailable,
     McpRuntimeState, McpSignInState, PlatformConnector,
@@ -94,6 +98,45 @@ impl McpInventoryReader for ClaudeMcpInventory {
             ));
         }
         Ok(parse_list(&String::from_utf8_lossy(&list.stdout)))
+    }
+
+    fn offers_configured_servers(&self) -> bool {
+        true
+    }
+
+    /// The server's entry in the account's global config file (`.claude.json`): the user scope's
+    /// `mcpServers`, else the home directory's local scope, where `claude mcp list` (run from the
+    /// home directory) finds the others.
+    fn configured_server(
+        &self,
+        shell_env: &HashMap<String, String>,
+        config_dir: Option<&Path>,
+        name: &str,
+        _timeout: Duration,
+        _cancel: &AtomicBool,
+    ) -> Result<Option<Value>, String> {
+        let file = global_config_file(shell_env, config_dir);
+        let text = match read_regular_text(&file, LARGE_FILE_LIMIT) {
+            Ok(text) => text,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(error) => {
+                return Err(format!(
+                    "Claude Code's `.claude.json` could not be read: {error}"
+                ))
+            }
+        };
+        let config: Value = serde_json::from_str(text.trim_start_matches('\u{feff}'))
+            .map_err(|_| "Claude Code's `.claude.json` is not JSON".to_string())?;
+        let home = account_cli::snapshot_home(shell_env);
+        Ok(config
+            .get("mcpServers")
+            .and_then(|servers| servers.get(name))
+            .or_else(|| {
+                project_entry(&config, &home)
+                    .and_then(|entry| entry.get("mcpServers"))
+                    .and_then(|servers| servers.get(name))
+            })
+            .cloned())
     }
 }
 
@@ -251,6 +294,7 @@ fn server_of(line: &Line) -> LocalMcpServer {
         tool_count: None,
         // Octoboard has no way to run Claude Code's sign-in to a server, which is its own prompt.
         oauth_sign_in: false,
+        copyable: false,
     }
 }
 

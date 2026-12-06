@@ -1056,6 +1056,7 @@ mod tests {
                 ]),
                 consoles: true,
                 clone_dir: true,
+                connectors: false,
                 agents: None,
             },
         )
@@ -1181,6 +1182,7 @@ mod tests {
                 }]),
                 consoles: true,
                 clone_dir: true,
+                connectors: false,
                 agents: None,
             },
             Some("accounts".to_string()),
@@ -1235,6 +1237,7 @@ mod tests {
                 }]),
                 consoles: true,
                 clone_dir: true,
+                connectors: false,
                 agents: None,
             },
             Some("existing".to_string()),
@@ -1287,6 +1290,7 @@ mod tests {
                 accounts: Some(Vec::new()),
                 consoles: true,
                 clone_dir: true,
+                connectors: false,
                 agents: None,
             },
         )
@@ -1358,6 +1362,7 @@ mod tests {
                 accounts: Some(Vec::new()),
                 consoles: true,
                 clone_dir: true,
+                connectors: false,
                 agents: None,
             },
         )
@@ -1433,6 +1438,7 @@ mod tests {
                 accounts: Some(Vec::new()),
                 consoles: true,
                 clone_dir: true,
+                connectors: false,
                 agents: None,
             },
         )
@@ -1483,6 +1489,7 @@ mod tests {
                 accounts: Some(Vec::new()),
                 consoles: true,
                 clone_dir: true,
+                connectors: false,
                 agents: None,
             },
         )
@@ -1575,6 +1582,7 @@ mod tests {
                 accounts: None,
                 consoles: true,
                 clone_dir: true,
+                connectors: false,
                 agents: None,
             },
         )
@@ -1596,6 +1604,7 @@ mod tests {
                 accounts: Some(Vec::new()),
                 consoles: true,
                 clone_dir: true,
+                connectors: false,
                 agents: None,
             },
         )
@@ -1661,6 +1670,7 @@ mod tests {
             accounts: Some(Vec::new()),
             consoles: true,
             clone_dir: true,
+            connectors: false,
             agents: Some(agents),
         };
 
@@ -1782,6 +1792,7 @@ mod tests {
                 accounts: Some(Vec::new()),
                 consoles: false,
                 clone_dir: true,
+                connectors: false,
                 agents: Some(Vec::new()),
             },
         )
@@ -1836,6 +1847,7 @@ mod tests {
                 accounts: Some(Vec::new()),
                 consoles: false,
                 clone_dir: true,
+                connectors: false,
                 agents: None,
             },
         )
@@ -1861,6 +1873,7 @@ mod tests {
                 accounts: None,
                 consoles: true,
                 clone_dir: true,
+                connectors: false,
                 agents: None,
             },
         )
@@ -1904,6 +1917,7 @@ mod tests {
                     accounts: Some(resolutions),
                     consoles: true,
                     clone_dir: true,
+                    connectors: false,
                     agents: None,
                 },
             )
@@ -1960,6 +1974,7 @@ mod tests {
                     consoles: export::ConsoleScope::None,
                     settings: Vec::new(),
                     accounts: true,
+                    connectors: false,
                     paths: true,
                 },
             )
@@ -1976,6 +1991,7 @@ mod tests {
                 accounts: Some(Vec::new()),
                 consoles: true,
                 clone_dir: true,
+                connectors: false,
                 agents: None,
             },
         )

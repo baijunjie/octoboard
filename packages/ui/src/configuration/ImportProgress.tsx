@@ -40,7 +40,7 @@ function ItemState({ item }: { item: ItemProgress }): React.ReactElement {
   return hasStatus(item.state) ? <EntryStatus entry={STATUS[item.state]} /> : <></>;
 }
 
-/** The row of a project or an account of the import: its state beside its name, and what it adds to that under it. */
+/** The row of a project, an account or a connector of the import: its state beside its name, and what it adds to that under it. */
 function ItemRow({ name, item }: { name: string; item: ItemProgress }): React.ReactElement {
   const t = useT();
   return (
@@ -56,7 +56,8 @@ function ItemRow({ name, item }: { name: string; item: ItemProgress }): React.Re
 /**
  * A running import, as the daemon's progress events say it: a progress bar of how many items have settled, then the
  * items it announced, grouped and in the order of the review (each console with its projects, the default clone
- * directory, the application settings, the Agent accounts settings, each agent with its accounts), each with its state. A project the
+ * directory, the application settings, the Agent accounts settings, each agent with its accounts, the connectors), each
+ * with its state. A project the
  * import leaves out is not announced and so not listed. The bar is named for the import and its value is read as the
  * count, which is not announced on every step: a status speaks the import when it starts and again when every item has
  * settled. Until the first event there is no count, and the bar is indeterminate, described by the line saying what it
@@ -70,6 +71,10 @@ export function ImportProgressView({ inspection, progress }: { inspection: Inspe
   const agentSettings = progress.get(itemKey({ kind: "agent_settings" }));
   const cloneDir = progress.get(itemKey({ kind: "clone_dir" }));
   const settings = progress.get(itemKey({ kind: "settings" }));
+  const connectorRows = (inspection.connectors ?? []).flatMap((connector, i) => {
+    const state = progress.get(itemKey({ kind: "connector", connector: i }));
+    return state ? [<ItemRow key={i} name={connector.name} item={state} />] : [];
+  });
   const counting = total > 0;
   const count = t("configuration.import.progress.summary", { count: settled, total });
   const label = t("configuration.import.progress.label");
@@ -114,6 +119,11 @@ export function ImportProgressView({ inspection, progress }: { inspection: Inspe
           </ResultCard>
         );
       })}
+      {connectorRows.length > 0 && (
+        <ResultCard name={t("configuration.import.tab.connectors")}>
+          <FlatCard.Rows>{connectorRows}</FlatCard.Rows>
+        </ResultCard>
+      )}
     </>
   );
 }

@@ -86,6 +86,20 @@ export function hasPlanQuota(providers: readonly ProviderInfo[], id: string): bo
   return served === undefined || served.quota_windows.kinds.length > 0;
 }
 
+/** Whether a launch of the provider can make an MCP server the library gives (a connector's or a plugin's) win over the
+ * account's own server of its name; `undefined` where the daemon does not say (one that predates the field). */
+export function overridesAccountServers(providers: readonly ProviderInfo[], id: string): boolean | undefined {
+  const served = servedProvider(providers, id);
+  // The generated type has the field required, but a daemon that predates it does not send it.
+  return served?.capabilities.overrides_account_mcp_servers as boolean | undefined;
+}
+
+/** Whether the provider starts a connector's local server in the working directory the connector names; a provider that
+ * does not leaves such a connector out of its sessions. False where the daemon does not say. */
+export function startsConnectorsInCwd(providers: readonly ProviderInfo[], id: string): boolean {
+  return (servedProvider(providers, id)?.capabilities.connector_cwd as boolean | undefined) === true;
+}
+
 /** Whether the window can sign an account of provider `id` in without a terminal (`capabilities.login_flow`), which is
  * what Log in drives. Where it cannot, an account that is not logged in says how to log in with the agent's own command
  * instead (the provider's `signInHint`). A provider the daemon does not serve offers none. A daemon that predates the

@@ -10,6 +10,8 @@ use serde::{Deserialize, Serialize};
 use super::agents::{AgentId, Launch, PerAgent};
 use super::codes::Code;
 use super::errors::Params;
+use super::extension_rules::ExtensionSessionKinds;
+use super::extensions::ConnectorServer;
 use super::git_workflow::{GitWorkflowOverride, GitWorkflowSettings};
 use super::records::ProjectSource;
 use super::settings::KeepAwakeWhen;
@@ -55,8 +57,52 @@ pub struct ConfigurationDocument {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(optional))]
     pub accounts: Option<DocumentAccounts>,
+    /// The connectors of the extension library, in name order, never a secret's value or a
+    /// sign-in. Present exactly when the export included them, empty when the library has none; a
+    /// reader that does not know the field ignores it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub connectors: Option<Vec<DocumentConnector>>,
     /// The consoles exported, which may be none.
     pub consoles: Vec<DocumentConsole>,
+}
+
+/// One connector of the extension library as a document carries it: its definition, whether it is
+/// turned on and its assignment rules, without its id. A secret is written only as a secret that is
+/// not set (`{"kind":"secret","set":false}`), an OAuth client secret included, and a sign-in not at
+/// all, so an import creates the connector with every secret still to be filled in and signed out.
+#[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DocumentConnector {
+    /// The name its MCP server is given, as `create_connector` takes it.
+    pub name: String,
+    /// What the server offers; absent for none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub description: Option<String>,
+    /// Whether it is turned on.
+    pub enabled: bool,
+    pub server: ConnectorServer,
+    /// Its assignment rules, in order. A rule naming a console the document does not carry is left
+    /// out by the export.
+    pub rules: Vec<DocumentConnectorRule>,
+}
+
+/// One assignment rule of a document's connector: `ExtensionRule` with its console named by its
+/// place in the document's `consoles` rather than by an id.
+#[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DocumentConnectorRule {
+    /// The index in `consoles` of the one console whose sessions the rule matches; absent for
+    /// every console.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub console: Option<usize>,
+    pub session_kinds: ExtensionSessionKinds,
+    /// The agents whose sessions the rule matches; absent for every agent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub agents: Option<Vec<AgentId>>,
 }
 
 /// The account structure of this machine, never a credential: which agents the user has added and
@@ -892,6 +938,10 @@ pub enum ImportItem {
     CloneDir,
     /// The settings of the Agent accounts section, applied after the accounts.
     AgentSettings,
+    /// The `connector`th connector of the document, created after the consoles.
+    Connector {
+        connector: usize,
+    },
     /// The application settings, without the default clone directory.
     Settings,
 }
@@ -1079,6 +1129,58 @@ pub struct ImportedAccounts {
     pub agent_settings_applied: Option<DocumentAgentSettings>,
     /// Why the settings of the Agent accounts section were not applied.
     pub agent_settings_error: Option<ImportFailure>,
+}
+
+/// What importing one connector of the document would do.
+#[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ConnectorImportStatus {
+    /// It would be created.
+    New,
+    /// A connector of the library has its name already, compared without regard to case; it is
+    /// kept as it is and never modified.
+    Existing,
+    /// `create_connector` would refuse it, or an earlier connector of the document has its name.
+    Invalid,
+}
+
+#[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Debug, Clone, Serialize)]
+pub struct InspectedConnector {
+    pub name: String,
+    pub description: Option<String>,
+    pub status: ConnectorImportStatus,
+    /// Why it is `invalid`.
+    pub error: Option<ImportFailure>,
+    /// Whether the document has it turned on.
+    pub enabled: bool,
+    /// How many secrets of its server, an OAuth client secret included, the user is to fill in
+    /// once it is created.
+    pub secrets_to_set: usize,
+    /// Whether its server signs in with OAuth, which the user is to do once it is created.
+    pub signs_in: bool,
+}
+
+#[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ConnectorOutcome {
+    Created,
+    /// A connector of the library had its name; kept as it is.
+    Existing,
+    /// It could not be created; `error` says why.
+    Failed,
+}
+
+#[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Debug, Clone, Serialize)]
+pub struct ImportedConnector {
+    pub name: String,
+    pub status: ConnectorOutcome,
+    /// The id of the connector created, or of the one that existed.
+    pub extension: Option<String>,
+    pub error: Option<ImportFailure>,
 }
 
 /// Reads a pixel size written by another build: a number rounds to the nearest whole pixel, and

@@ -234,14 +234,12 @@ async fn a_claude_code_folder_marketplace_installs_and_updates_beside_a_running_
             .as_deref(),
         Some(installed.id.as_str())
     );
-    assert_eq!(
-        code_of(
-            &install(&state, &marketplace.id, "review-kit")
-                .await
-                .unwrap_err()
-        ),
-        error_code::EXTENSION_NAME_TAKEN
-    );
+    let clash = install(&state, &marketplace.id, "review-kit")
+        .await
+        .unwrap_err();
+    assert_eq!(code_of(&clash), error_code::EXTENSION_NAME_TAKEN);
+    // The refusal names the kind of the package refused, which the wording of the message keys on.
+    assert_eq!(crate::test_support::param_of(&clash, "kind"), "plugin");
 
     // Nothing newer: the update leaves the package as it is.
     assert_eq!(update(&state, &installed.id).await.unwrap(), installed);
@@ -764,4 +762,92 @@ async fn a_marketplace_is_not_added_in_a_provider_format_that_does_not_exist() {
         .await
         .unwrap();
     assert_eq!(added.format, AgentId::CLAUDE);
+}
+
+/// A plugin's MCP servers are listed with its package, one of them turned off stays off through
+/// an update to a version that still declares it and to one that no longer does, and the list
+/// follows the version installed: the servers a version declares are read when it is installed.
+#[tokio::test]
+async fn a_plugins_servers_are_listed_and_a_server_turned_off_stays_off_through_updates() {
+    let (state, _dir) = console_with_project_and_accounts("extensions-marketplace-servers");
+    let market = ScratchDir::new("extensions-marketplace-servers-folder");
+    let servers = |names: &[&str]| {
+        let entries: Vec<String> = names
+            .iter()
+            .map(|name| format!(r#""{name}":{{"command":"run-{name}"}}"#))
+            .collect();
+        format!(r#"{{"mcpServers":{{{}}}}}"#, entries.join(","))
+    };
+    write(
+        &market,
+        &[
+            (
+                ".claude-plugin/marketplace.json",
+                r#"{"name":"team-tools","owner":{"name":"t"},"plugins":[
+                    {"name":"kit","source":"./plugins/kit"}
+                ]}"#,
+            ),
+            (
+                "plugins/kit/.claude-plugin/plugin.json",
+                &plugin_json("kit", Some("1.0.0")),
+            ),
+            ("plugins/kit/.mcp.json", &servers(&["alpha", "beta"])),
+        ],
+    );
+    let marketplace = add(&state, &market.to_string_lossy(), None).await.unwrap();
+    let installed = install(&state, &marketplace.id, "kit").await.unwrap();
+    assert_eq!(installed.servers, ["alpha", "beta"]);
+    assert!(installed.disabled_servers.is_empty());
+
+    let toggle = |server: &str, enabled: bool| RequestBody::SetExtensionEnabled {
+        extension: installed.id.clone(),
+        skill: None,
+        server: Some(server.to_string()),
+        enabled,
+    };
+    assert!(ask(&state, toggle("beta", false)).await.unwrap().is_none());
+    assert_eq!(package(&state, &installed.id).disabled_servers, ["beta"]);
+
+    // A new version that still declares both servers keeps the one turned off.
+    write(
+        &market,
+        &[(
+            "plugins/kit/.claude-plugin/plugin.json",
+            &plugin_json("kit", Some("1.1.0")),
+        )],
+    );
+    let updated = update(&state, &installed.id).await.unwrap();
+    assert_eq!(updated.version.as_deref(), Some("1.1.0"));
+    assert_eq!(updated.servers, ["alpha", "beta"]);
+    assert_eq!(updated.disabled_servers, ["beta"]);
+
+    // A version that names other servers lists them, and the turned-off name that no server of it
+    // bears does nothing but stays recorded, applying again where a later version declares it.
+    write(
+        &market,
+        &[
+            (
+                "plugins/kit/.claude-plugin/plugin.json",
+                &plugin_json("kit", Some("1.2.0")),
+            ),
+            ("plugins/kit/.mcp.json", &servers(&["alpha", "gamma"])),
+        ],
+    );
+    let updated = update(&state, &installed.id).await.unwrap();
+    assert_eq!(updated.version.as_deref(), Some("1.2.0"));
+    assert_eq!(updated.servers, ["alpha", "gamma"]);
+    assert_eq!(package(&state, &installed.id).disabled_servers, ["beta"]);
+    write(
+        &market,
+        &[
+            (
+                "plugins/kit/.claude-plugin/plugin.json",
+                &plugin_json("kit", Some("1.3.0")),
+            ),
+            ("plugins/kit/.mcp.json", &servers(&["alpha", "beta"])),
+        ],
+    );
+    let updated = update(&state, &installed.id).await.unwrap();
+    assert_eq!(updated.servers, ["alpha", "beta"]);
+    assert_eq!(updated.disabled_servers, ["beta"]);
 }

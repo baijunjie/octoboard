@@ -1,0 +1,219 @@
+// @vitest-environment jsdom
+import { act } from "react";
+import { expect, it, vi } from "vitest";
+
+import { errorAlerts } from "../../components/alerts/errorAlerts";
+import type { PlatformAdapter } from "../../platform";
+import type { ClientRequestBody, ExtensionPackage } from "../../protocol";
+import type { ExtensionChangeEvent } from "../../store";
+import { click, withoutIsolates } from "../../test/dom";
+import { daemonError } from "../../test/daemonError";
+import { BROWSER_HOST } from "../../test/hosts";
+import { mountHost } from "../../test/mountHost";
+import { testDaemon } from "../../test/testDaemon";
+import { ConnectorSignInAlerts } from "./ConnectorSignInAlerts";
+import { type ConnectorActions, InstalledConnectors } from "./InstalledConnectors";
+import type { ExtensionLibrary } from "./useExtensionLibrary";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+function connectorOf(id: string, name: string, fields: Partial<ExtensionPackage> = {}): ExtensionPackage {
+  return {
+    id, kind: "connector", origin: "created", name, skills: [], auto_update: false, enabled: true, created_at: 1, current_version: "", versions: [],
+    connector: { type: "remote", url: `https://${name}.example.com/mcp`, transport: "streamable_http", headers: {}, oauth: {} },
+    ...fields,
+  };
+}
+
+function listing<T>(items: readonly T[]) {
+  return { items, status: "ready" as const, failure: undefined, retry: () => {}, retrying: false };
+}
+
+function mount(connectors: ExtensionPackage[], respond: (body: ClientRequestBody) => unknown = () => ({ type: "ack", id: null })) {
+  const sent: ClientRequestBody[] = [];
+  const listeners = new Set<(event: ExtensionChangeEvent) => void>();
+  const opened: string[] = [];
+  const notices: string[] = [];
+  const daemon = testDaemon({
+    showNotice: (message) => void notices.push(message),
+    request: async (body) => {
+      sent.push(body);
+      return respond(body) as never;
+    },
+    onExtensionChange: (listener) => {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+  });
+  const platform: PlatformAdapter = { kind: "browser", host: BROWSER_HOST, links: { open: async (url: string) => void opened.push(url) } } as PlatformAdapter;
+  const library = { packages: listing(connectors), marketplaces: listing([]), catalogues: {} as never, rules: new Map() } satisfies ExtensionLibrary;
+  const actions: ConnectorActions = { onEdit: vi.fn(), onRules: vi.fn(), onDelete: vi.fn(), onNew: vi.fn(), onImportJson: vi.fn() };
+  const container = mountHost(
+    <>
+      <ConnectorSignInAlerts />
+      <InstalledConnectors query="" library={library} actions={actions} />
+    </>,
+    { daemon, platform },
+  );
+  const broadcast = (event: ExtensionChangeEvent) => act(() => listeners.forEach((listener) => listener(event)));
+  return { container, sent, opened, notices, broadcast, daemon };
+}
+
+const settle = async () => {
+  for (let turn = 0; turn < 5; turn++) await act(async () => {});
+};
+const rows = (container: HTMLElement) => [...container.querySelectorAll<HTMLElement>('[role="listitem"]')];
+const buttonLabelled = (root: ParentNode, label: string) =>
+  [...root.querySelectorAll<HTMLButtonElement>("button")].find((element) => withoutIsolates(element.getAttribute("aria-label")) === label);
+
+it("shows where each OAuth connector's sign-in stands, an unknown state read as signed out, and nothing on one without OAuth", () => {
+  const { container } = mount([
+    connectorOf("ext-a", "atlas", { connector_sign_in: { state: "signed_in", signed_in_at: Date.now() } }),
+    connectorOf("ext-b", "beacon", { connector_sign_in: { state: "expired", error: "invalid_grant: the refresh token was revoked" } }),
+    connectorOf("ext-c", "comet", { connector_sign_in: { state: "suspended" } }),
+    connectorOf("ext-d", "delta", { connector: { type: "remote", url: "https://delta.example.com/mcp", transport: "streamable_http", headers: {} } }),
+  ]);
+  const [atlas, beacon, comet, delta] = rows(container).map((row) => withoutIsolates(row.textContent));
+  expect(atlas).toContain("Signed in just now");
+  expect(atlas).toContain("Sign out");
+  expect(beacon).toContain("Sign-in expired");
+  expect(beacon).not.toContain("invalid_grant");
+  expect(beacon).toContain("Sign in again");
+  expect(comet).toContain("Not signed in");
+  expect(comet).toContain("Sessions cannot use this connector until it is signed in.");
+  expect(delta).not.toContain("Sign in");
+  expect(delta).not.toContain("signed in");
+});
+
+it("signs in by opening the page the daemon answers with, waits with Cancel, and tells of the success it hears of", async () => {
+  const { container, sent, opened, notices, broadcast } = mount([connectorOf("ext-a", "atlas")], (body) =>
+    body.type === "sign_in_connector" ? { type: "connector_sign_in_started", id: null, extension: "ext-a", authorization_url: "https://auth.example.com/authorize?x=1", run: 1 } : { type: "ack", id: null });
+  await click(buttonLabelled(container, "Sign in to atlas"));
+  await settle();
+  expect(sent).toEqual([{ type: "sign_in_connector", extension: "ext-a" }]);
+  expect(opened).toEqual(["https://auth.example.com/authorize?x=1"]);
+  expect(container.textContent).toContain("Waiting for the sign-in in your browser…");
+  await click(buttonLabelled(container, "Cancel signing in to atlas"));
+  await settle();
+  expect(sent.at(-1)).toEqual({ type: "cancel_connector_sign_in", extension: "ext-a" });
+  await broadcast({ type: "connector_sign_in_ended", extension: "ext-a", run: 1, outcome: "succeeded" });
+  await settle();
+  expect(container.textContent).not.toContain("Waiting for the sign-in");
+  expect(buttonLabelled(container, "Cancel signing in to atlas")).toBeUndefined();
+  expect(notices.map(withoutIsolates)).toEqual(["Signed in to atlas."]);
+});
+
+it("raises a failed, timed-out or unknown end of a sign-in as an error alert, and says nothing of a cancelled one", async () => {
+  const report = vi.spyOn(errorAlerts, "report").mockImplementation(() => {});
+  const { container, broadcast } = mount([connectorOf("ext-a", "atlas")], (body) =>
+    body.type === "sign_in_connector" ? { type: "connector_sign_in_started", id: null, extension: "ext-a", authorization_url: "https://auth.example.com/a", run: 1 } : { type: "ack", id: null });
+  for (const outcome of ["failed", "timed_out", "later_outcome", "cancelled"]) {
+    await click(buttonLabelled(container, "Sign in to atlas"));
+    await settle();
+    await broadcast({ type: "connector_sign_in_ended", extension: "ext-a", run: 1, outcome, error: "access_denied" });
+    await settle();
+  }
+  const titles = report.mock.calls.map(([alert]) => alert.title);
+  expect(titles).toEqual(["Could not sign in to the connector", "Could not sign in to the connector", "Could not sign in to the connector"]);
+  expect(withoutIsolates(String(report.mock.calls[1]![0].message))).toBe("The sign-in to atlas was not finished in the browser in time.");
+  report.mockRestore();
+});
+
+it("signs out, and raises a refusal of a sign-in without leaving the row waiting", async () => {
+  const report = vi.spyOn(errorAlerts, "report").mockImplementation(() => {});
+  const { container, sent, notices } = mount(
+    [connectorOf("ext-a", "atlas", { connector_sign_in: { state: "signed_in", signed_in_at: 1 } }), connectorOf("ext-b", "beacon")],
+    (body) => {
+      if (body.type === "sign_in_connector") throw daemonError("connector_sign_in_failed", {});
+      return { type: "ack", id: null };
+    },
+  );
+  await click(buttonLabelled(container, "Sign out of atlas"));
+  await settle();
+  expect(sent).toEqual([{ type: "sign_out_connector", extension: "ext-a" }]);
+  expect(notices.map(withoutIsolates)).toEqual(["Signed out of atlas."]);
+  await click(buttonLabelled(container, "Sign in to beacon"));
+  await settle();
+  expect(report).toHaveBeenCalledWith(expect.objectContaining({ title: "Could not sign in to the connector" }));
+  expect(container.textContent).not.toContain("Waiting for the sign-in");
+  report.mockRestore();
+});
+
+it("words the end of a sign-in only in the window that asked for it, and keeps the run when Settings closes", async () => {
+  const report = vi.spyOn(errorAlerts, "report").mockImplementation(() => {});
+  const { container, daemon, broadcast, notices } = mount([connectorOf("ext-a", "atlas")], (body) =>
+    body.type === "sign_in_connector" ? { type: "connector_sign_in_started", id: null, extension: "ext-a", authorization_url: "https://auth.example.com/a", run: 1 } : { type: "ack", id: null });
+  // Another window's sign-in ending: this window recorded no run for it.
+  await broadcast({ type: "connector_sign_in_ended", extension: "ext-a", run: 1, outcome: "failed", error: "access_denied" });
+  expect(report).not.toHaveBeenCalled();
+  await click(buttonLabelled(container, "Sign in to atlas"));
+  await settle();
+  expect([...daemon.store.getState().connectorSignIns.keys()]).toEqual(["ext-a"]);
+  await broadcast({ type: "connector_sign_in_ended", extension: "ext-a", run: 1, outcome: "succeeded" });
+  expect(daemon.store.getState().connectorSignIns.size).toBe(0);
+  expect(notices).toHaveLength(1);
+  report.mockRestore();
+});
+
+it("shows a sign-in the listing says waits, with Cancel, though this window did not start it", async () => {
+  const { container, sent } = mount([connectorOf("ext-a", "atlas", { connector_sign_in: { state: "signed_out", waiting_run: 1 } })]);
+  expect(container.textContent).toContain("Waiting for the sign-in in your browser…");
+  await click(buttonLabelled(container, "Cancel signing in to atlas"));
+  await settle();
+  expect(sent).toEqual([{ type: "cancel_connector_sign_in", extension: "ext-a" }]);
+});
+
+it("sends one cancel for a sign-in however often Cancel is pressed before the daemon answers", async () => {
+  let release: (reply: unknown) => void = () => {};
+  const { container, sent } = mount([connectorOf("ext-a", "atlas")], (body) => {
+    if (body.type === "sign_in_connector") return { type: "connector_sign_in_started", id: null, extension: "ext-a", authorization_url: "https://auth.example.com/a", run: 1 };
+    return new Promise((resolve) => void (release = resolve));
+  });
+  await click(buttonLabelled(container, "Sign in to atlas"));
+  await settle();
+  await click(buttonLabelled(container, "Cancel signing in to atlas"));
+  await click(buttonLabelled(container, "Cancel signing in to atlas"));
+  expect(sent.filter((body) => body.type === "cancel_connector_sign_in")).toHaveLength(1);
+  release({ type: "ack", id: null });
+  await settle();
+});
+
+it("does not take the end of the run a new sign-in replaced for the end of the new one", async () => {
+  const report = vi.spyOn(errorAlerts, "report").mockImplementation(() => {});
+  let answer: (reply: unknown) => void = () => {};
+  const { container, daemon, broadcast } = mount([connectorOf("ext-a", "atlas")], (body) =>
+    body.type === "sign_in_connector" ? new Promise((resolve) => void (answer = resolve)) : { type: "ack", id: null });
+  await click(buttonLabelled(container, "Sign in to atlas"));
+  // The daemon ends the sign-in this one replaces before it answers: the old run's end, before this run has a name.
+  await broadcast({ type: "connector_sign_in_ended", extension: "ext-a", run: 1, outcome: "cancelled" });
+  expect([...daemon.store.getState().connectorSignIns.keys()]).toEqual(["ext-a"]);
+  answer({ type: "connector_sign_in_started", id: null, extension: "ext-a", authorization_url: "https://auth.example.com/a", run: 2 });
+  await settle();
+  expect(container.textContent).toContain("Waiting for the sign-in in your browser…");
+  // An end of an earlier run that still arrives is not this run's either.
+  await broadcast({ type: "connector_sign_in_ended", extension: "ext-a", run: 1, outcome: "failed", error: "late" });
+  expect(container.textContent).toContain("Waiting for the sign-in in your browser…");
+  expect(report).not.toHaveBeenCalled();
+  await broadcast({ type: "connector_sign_in_ended", extension: "ext-a", run: 2, outcome: "succeeded" });
+  expect(daemon.store.getState().connectorSignIns.size).toBe(0);
+  report.mockRestore();
+});
+
+it("marks a connector whose sign-in expired and whose secret is not set once, with both in the mark", async () => {
+  const headers = { Authorization: { kind: "secret" as const, set: false } };
+  const { container } = mount([
+    connectorOf("ext-a", "atlas", {
+      connector: { type: "remote", url: "https://atlas.example.com/mcp", transport: "streamable_http", headers, oauth: {} },
+      connector_sign_in: { state: "expired", error: "invalid_grant" },
+    }),
+    connectorOf("ext-b", "beacon", { connector: { type: "remote", url: "https://beacon.example.com/mcp", transport: "streamable_http", headers } }),
+  ]);
+  const [atlas, beacon] = rows(container);
+  const marks = (row: HTMLElement) => [...row.querySelectorAll("button")].map((element) => withoutIsolates(element.getAttribute("aria-label"))).filter((label) => label?.includes("secret is not set"));
+  expect(marks(atlas!)).toEqual(["Sign-in expired and a secret is not set"]);
+  expect(marks(beacon!)).toEqual(["A secret is not set, so sessions do not get this connector."]);
+  await click([...atlas!.querySelectorAll("button")].find((element) => element.getAttribute("aria-label")?.includes("secret is not set")));
+  expect(document.body.textContent).toContain("The sign-in expired. Sign in again for sessions to use this connector.");
+  expect(document.body.textContent).toContain("A secret is not set, so sessions do not get this connector.");
+  expect(document.body.textContent).not.toContain("Edit the connector to set it");
+});

@@ -386,6 +386,41 @@ pub(crate) fn continue_prompt_after(note: &str, ended: Option<&str>) -> String {
 /// The approval outcome starts a turn whose result the caller may already have received.
 pub(crate) const OUTCOME_OPENING: &str = concat!(notice_prefix!(), ": this concerns your");
 
+/// What a session's request to the connector `connector`'s server is answered with while
+/// Octoboard is not signed in to it: `reason` says why the sign-in no longer holds, absent where
+/// there never was one or it was signed out.
+pub(crate) fn connector_sign_in_needed(connector: &str, reason: Option<&str>) -> String {
+    let state = match reason {
+        Some(reason) => {
+            format!("Octoboard's sign-in to the connector `{connector}` has expired ({reason})")
+        }
+        None => format!("Octoboard is not signed in to the connector `{connector}`"),
+    };
+    format!(
+        "{state}. Ask the user to sign in again in Octoboard's Settings (Skills and plugins, \
+         Connectors, the connector's Sign in), then start a new session or reconnect this MCP \
+         server."
+    )
+}
+
+/// What a session's request to the connector `connector`'s server is answered with where it could
+/// not be forwarded: `reason` says why.
+pub(crate) fn connector_forward_failed(connector: &str, reason: &str) -> String {
+    format!("Octoboard could not forward the request to the connector `{connector}`: {reason}")
+}
+
+/// What a session's request to a connector is answered with where its token is not a live
+/// session's any more.
+pub(crate) fn connector_connection_invalid() -> String {
+    "this session's Octoboard connection is no longer valid".to_string()
+}
+
+/// What a session's request to a connector is answered with where its launch was not given the
+/// connector, or the connector is gone or no longer signs in with OAuth.
+pub(crate) fn connector_not_found() -> String {
+    "Octoboard has no such connector that signs in with OAuth any more".to_string()
+}
+
 /// The outcome written into the caller's session when its tool call may have stopped waiting.
 pub(crate) fn session_request_outcome(tool: &str, note: &str) -> String {
     format!(

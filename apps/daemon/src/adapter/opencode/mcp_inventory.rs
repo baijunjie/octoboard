@@ -83,6 +83,7 @@ fn configured_v2_servers(stdout: &[u8]) -> Option<Vec<LocalMcpServer>> {
                         runtime_message: None,
                         tool_count: None,
                         oauth_sign_in: false,
+                        copyable: false,
                     },
                 );
             }
@@ -143,6 +144,7 @@ fn parse_list(text: &str) -> Option<Vec<LocalMcpServer>> {
                 runtime_message: None,
                 tool_count: None,
                 oauth_sign_in: false,
+                copyable: false,
             })
         })
         .collect();

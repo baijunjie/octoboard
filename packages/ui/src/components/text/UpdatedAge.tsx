@@ -9,7 +9,8 @@ import { useCurrentLanguage, useT } from "../../i18n/react";
 export type UpdatedAgeCopy =
   | { now: "quota.updatedNow"; age: "quota.updated" }
   | { now: "settings.accounts.mcp.updatedNow"; age: "settings.accounts.mcp.updated" }
-  | { now: "settings.updates.lastCheckNow"; age: "settings.updates.lastCheck" };
+  | { now: "settings.updates.lastCheckNow"; age: "settings.updates.lastCheck" }
+  | { now: "settings.extensions.connector.signIn.signedInNow"; age: "settings.extensions.connector.signIn.signedInAge" };
 
 /** When what a surface shows was read (`at`, in milliseconds), as "Updated just now" or "Updated 5 minutes ago" (or, for the
  * last check for an update, "Last checked just now"),

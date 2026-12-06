@@ -20,6 +20,25 @@ export interface TrustPrompt {
   trustDir: string | null;
 }
 
+/** A sign-in to or sign-out of a connector's server that this window asked for and has not seen end. */
+export interface ConnectorSignInRun {
+  action: "sign_in" | "sign_out";
+  /** The connector's name when the run began, for its outcome's wording, which names it by id alone. */
+  name: string;
+  /** The daemon's name for the sign-in (`run` of `connector_sign_in_started`), once it has answered the request: the sign-in
+   * waits for the browser from then on, and `connector_sign_in_ended` names it again. Undefined for a sign-out and
+   * before the answer. */
+  daemonRun: number | undefined;
+  /** A cancel of the sign-in is out. */
+  cancelling: boolean;
+  /** The `snapshotEpoch` the run was first recorded in, set by the store: a listing read after a later snapshot tells
+   * whether a run recorded before it still waits (`reconcileConnectorSignIns`). */
+  epoch: number;
+}
+
+/** What the window notes of a run; the store stamps its `epoch`. */
+export type ConnectorSignInNote = Omit<ConnectorSignInRun, "epoch">;
+
 export interface State {
   connectionState: ConnectionState;
   /** Whether the attempt the connection banner's Retry started is under way. */
@@ -121,6 +140,13 @@ export interface State {
    * refused; a snapshot keeps the agents whose update it shows running or ended as a later run than the one recorded.
    * Client state, which the daemon knows nothing of. */
   cliUpdatesStartedHere: Map<Agent, number | null>;
+  /** The sign-ins to and sign-outs of connectors' servers this window asked for and has not seen end, by connector id.
+   * The window that asked words their outcome (`ConnectorSignInAlerts`), and the connector's row is pending while one
+   * is held; a sign-in another window started is not held here. A snapshot keeps the sign-ins, a start not yet answered
+   * included, as the connection may be the same one; an end the connection lost leaves one that the next library
+   * listing drops, as it names the run that waits (`reconcileConnectorSignIns`). It drops the sign-outs, whose requests
+   * were lost with the connection. Client state, which the daemon knows nothing of. */
+  connectorSignIns: ReadonlyMap<string, ConnectorSignInRun>;
   /** The plan quota of every account of every available agent, as the last `snapshot` or
    * `account_quotas_updated` said. Runtime state of the daemon, so it starts empty and is never
    * kept anywhere else; an account with no entry is one the daemon has not reported on (see
@@ -210,6 +236,7 @@ const initialState: State = {
   nativeAppsUnseen: new Set(),
   agentCliStatuses: new Map(),
   cliUpdatesStartedHere: new Map(),
+  connectorSignIns: new Map(),
   accountQuotas: [],
   accountLogins: [],
   loginsStartedHere: [],

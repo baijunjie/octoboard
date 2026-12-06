@@ -58,7 +58,8 @@ impl IntoResponse for Reply {
 
 /// Runs the helper route `route`, whose path parameter is `param` (the session id, for
 /// [`RelayRoute::Hook`] followed by the launch where the hook names one ([`HookMark`]), or for
-/// [`RelayRoute::Mcp`] the session's token) and whose body is `body`. The hook route can supply an event name separately.
+/// [`RelayRoute::Mcp`] the session's token, or for [`RelayRoute::Connector`] the token and the
+/// connector's package id, joined by `/`) and whose body is `body`. The hook route can supply an event name separately.
 pub(super) async fn handle(
     state: Arc<AppState>,
     route: RelayRoute,
@@ -73,6 +74,7 @@ pub(super) async fn handle(
         RelayRoute::RevertGate => revert_gate(state, param, body).await,
         RelayRoute::Mcp => mcp(state, param, body).await,
         RelayRoute::Channel => channel(state, param, body).await,
+        RelayRoute::Connector => connector(state, param, body).await,
         RelayRoute::Unknown => Reply::status(StatusCode::NOT_FOUND),
     }
 }
@@ -171,6 +173,40 @@ pub(super) async fn mcp_call(
     body: Bytes,
 ) -> Reply {
     handle(state, RelayRoute::Mcp, token, body, None).await
+}
+
+/// MCP messages to a connector that signs in with OAuth, from Octoboard's bridge of the session
+/// the token names (`POST /connector/:token/:id`).
+pub(super) async fn connector_call(
+    Path((token, id)): Path<(String, String)>,
+    State(state): State<Arc<AppState>>,
+    body: Bytes,
+) -> Reply {
+    handle(
+        state,
+        RelayRoute::Connector,
+        format!("{token}/{id}"),
+        body,
+        None,
+    )
+    .await
+}
+
+/// MCP messages forwarded to a connector's server (`crate::coordinator::extensions::forward_to_connector`):
+/// `param` is the launch's MCP token and the connector's package id, joined by `/`. Always answered `200`
+/// with the messages to write back to the agent, a refusal being JSON-RPC errors among them.
+async fn connector(state: Arc<AppState>, param: String, body: Bytes) -> Reply {
+    let Some((token, id)) = param.split_once('/') else {
+        return Reply::status(StatusCode::NOT_FOUND);
+    };
+    let (token, id) = (token.to_string(), id.to_string());
+    if let Some(session_id) = state.session_for_mcp_token(&token) {
+        state.note_launch_shown(&session_id, None);
+    }
+    Reply::json(
+        &crate::coordinator::extensions::forward_to_connector(state, token, id, body.to_vec())
+            .await,
+    )
 }
 
 /// The hook callback. It answers `200` with an empty body at once whatever happens, and applies the

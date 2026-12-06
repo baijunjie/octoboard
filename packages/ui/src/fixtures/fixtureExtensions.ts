@@ -1,9 +1,11 @@
 // What the fixture daemon answers for the extension library: its packages, their files, their assignment rules and their
 // updates, and the plugin marketplaces packages are installed from. Every change is broadcast to the window (`extension_list`,
 // `extension_marketplace_list`, `extension_rules` with no `id`), as the daemon broadcasts it to every client.
-import type { Agent, ExtensionFile, ExtensionKind, ExtensionMarketplace, ExtensionPackage, ExtensionRule, ExtensionSkill, ExtensionUpdate, MarketplacePlugin } from "../protocol";
+import type { Agent, ConnectorServer, ConnectorServerInput, ConnectorValue, ConnectorValueInput, ExtensionFile, ExtensionKind, ExtensionMarketplace, ExtensionPackage, ExtensionRule, ExtensionSkill, ExtensionUpdate, MarketplacePlugin } from "../protocol";
 import type { ExtensionChangeEvent } from "../store";
 import { neverReplied, normalizedPath, type FixtureContext, type Handlers } from "./fixtureContext";
+import { CONNECTOR_NAME, RESERVED_CONNECTOR_NAME } from "../values/connectorName";
+import { parsedMcpServers } from "./mcpJson";
 import type { FixtureError } from "./sampleFiles";
 
 /** One file of a package as the fixture holds it: its path below the package, and its text (none for a file that is not
@@ -44,6 +46,10 @@ export interface ExtensionsFixture {
    * the rules are then at a revision this window has not seen, so a save that names the revision it read is refused with
    * `extension_rules_changed`, as the daemon refuses it, and every window is told of the new rules. */
   rulesChangedElsewhere?: Readonly<Record<string, readonly ExtensionRule[]>>;
+  /** What another client changes on a connector, by package id, the moment this window first saves that connector: the
+   * connector is then at a revision this window has not read, so a save that names the revision it read is refused with
+   * `connector_changed`, as the daemon refuses it, and every window is told of the changed connector. */
+  connectorChangedElsewhere?: Readonly<Record<string, Partial<Pick<ExtensionPackage, "description" | "enabled" | "connector">>>>;
   /** Each package's files, by package id; a package left out holds its manifest and the `SKILL.md` of each skill, made from the package itself. */
   files?: Readonly<Record<string, readonly ExtensionFixtureFile[]>>;
   /** The marketplaces, oldest first. */
@@ -64,6 +70,59 @@ export interface ExtensionsFixture {
   /** `install_extension_update` is never answered, so a package whose Update is pressed stays updating. */
   installPending?: boolean;
 }
+
+/** A value a client sends, as the daemon reports it: a secret only as set (a value given, or kept with `set`) or not. */
+function connectorValueOf(input: ConnectorValueInput): ConnectorValue {
+  if (input.kind !== "secret") return input;
+  return { kind: "secret", set: (input.value !== undefined && input.value !== "") || input.set === true };
+}
+
+function connectorValuesOf(inputs: Readonly<Record<string, ConnectorValueInput>> | undefined): Record<string, ConnectorValue> {
+  return Object.fromEntries(Object.entries(inputs ?? {}).map(([name, input]) => [name, connectorValueOf(input)]));
+}
+
+/** Refuses a secret sent as kept (`set: true`) that the connector holds no set secret for under that name, as the daemon
+ * does; `held` is the server the connector has now, none for a new connector. */
+function refuseUnheldSecrets(fail: FixtureContext["fail"], server: ConnectorServerInput, held: ConnectorServer | undefined): void {
+  const heldValues = (name: "env" | "headers", of: ConnectorServer | undefined): Readonly<Record<string, ConnectorValue | undefined>> =>
+    (of?.type === "local" && name === "env" ? of.env : of?.type === "remote" && name === "headers" ? of.headers : undefined) ?? {};
+  const check = (field: string, inputs: Readonly<Record<string, ConnectorValueInput>> | undefined, kept: Readonly<Record<string, ConnectorValue | undefined>>) => {
+    for (const [name, input] of Object.entries(inputs ?? {})) {
+      const current = kept[name];
+      if (input.kind === "secret" && input.set === true && !(input.value !== undefined && input.value !== "") && !(current?.kind === "secret" && current.set)) {
+        fail({ code: "connector_invalid", params: { field }, message: `${name} has no secret that is set to keep` });
+      }
+    }
+  };
+  if (server.type === "local") check("env", server.env, heldValues("env", held));
+  else {
+    check("headers", server.headers, heldValues("headers", held));
+    const secret = server.oauth?.client_secret;
+    const keptSecret = held?.type === "remote" ? held.oauth?.client_secret : undefined;
+    if (secret?.kind === "secret" && secret.set === true && !(secret.value !== undefined && secret.value !== "") && !(keptSecret?.kind === "secret" && keptSecret.set)) {
+      fail({ code: "connector_invalid", params: { field: "oauth" }, message: "the client has no secret that is set to keep" });
+    }
+  }
+}
+
+/** The server a client sends, as the daemon reports it. */
+function connectorServerOf(input: ConnectorServerInput): ConnectorServer {
+  if (input.type === "local") return { type: "local", command: input.command, args: input.args ?? [], env: connectorValuesOf(input.env), ...(input.cwd !== undefined && { cwd: input.cwd }) };
+  const { oauth } = input;
+  return {
+    type: "remote",
+    url: input.url,
+    transport: input.transport,
+    headers: connectorValuesOf(input.headers),
+    ...(oauth && { oauth: { ...(oauth.client_id && { client_id: oauth.client_id }), ...(oauth.client_secret && { client_secret: connectorValueOf(oauth.client_secret) }) } }),
+  };
+}
+
+/** Whether `server` signs in with OAuth. */
+const signsIn = (server: ConnectorServer): boolean => server.type === "remote" && server.oauth !== undefined;
+
+/** The authorization page a sign-in to the connector's server sends the browser to. */
+const authorizationUrlOf = (server: ConnectorServer): string => `${server.type === "remote" ? new URL(server.url).origin : "https://auth.example.com"}/oauth/authorize?response_type=code&client_id=octoboard`;
 
 /** The most rules a package can have, as the daemon answers it (`EXTENSION_MAX_RULES`). */
 const MAX_RULES = 32;
@@ -124,9 +183,34 @@ export function createExtensionReplies({ scenario, fail }: FixtureContext, deliv
   // Each package's rules with the revision they are at, which every replacement moves on by one.
   const rules = new Map<string, { rules: readonly ExtensionRule[]; revision: number }>(Object.entries(staged?.rules ?? {}).map(([id, held]) => [id, { rules: held, revision: 0 }]));
   const elsewhere = new Map(Object.entries(staged?.rulesChangedElsewhere ?? {}));
+  const connectorElsewhere = new Map(Object.entries(staged?.connectorChangedElsewhere ?? {}));
   const files = new Map<string, readonly ExtensionFixtureFile[]>(Object.entries(staged?.files ?? {}));
   let updates: ExtensionUpdate[] = [...(staged?.updates ?? [])];
   let serial = 0;
+  // The run of each connector's sign-in that waits for the browser; it ends by a cancel or a replacement (nothing here
+  // completes one). A connector the listing already reports as waiting (`connector_sign_in.waiting_run`) is one whose
+  // sign-in began before this window looked.
+  const signingIn = new Map<string, number>(packages.flatMap((held) => (held.connector_sign_in?.waiting_run === undefined ? [] : [[held.id, held.connector_sign_in.waiting_run] as const])));
+  let lastRun = Math.max(0, ...signingIn.values());
+  /** Puts `run` in the connector's listing as `waiting_run` (none for no run waiting), as the daemon reports a browser
+   * sign-in that waits, and tells the window. The daemon ends the waiting before it announces the end. */
+  const reportWaiting = (extension: string, run: number | undefined) => {
+    packages = packages.map((held) => {
+      if (held.id !== extension || !held.connector_sign_in) return held;
+      const { waiting_run: _was, ...rest } = held.connector_sign_in;
+      return { ...held, connector_sign_in: { ...rest, ...(run !== undefined && { waiting_run: run }) } };
+    });
+    announcePackages();
+  };
+  /** Ends the connector's waiting sign-in, if one waits: the listing without it, then its end as `outcome` for its run. */
+  const endWaiting = (extension: string, outcome: "cancelled"): boolean => {
+    const run = signingIn.get(extension);
+    if (run === undefined) return false;
+    signingIn.delete(extension);
+    reportWaiting(extension, undefined);
+    deliver({ type: "connector_sign_in_ended", extension, run, outcome });
+    return true;
+  };
   const newId = (prefix: string) => `${prefix}-new-${++serial}`;
 
   const announcePackages = () => deliver({ type: "extension_list", id: null, extensions: packages });
@@ -142,7 +226,7 @@ export function createExtensionReplies({ scenario, fail }: FixtureContext, deliv
   /** A new package of `origin` from `source`, refused while one of the same name and origin (and marketplace) is held. */
   const add = (source: ExtensionFixtureSource, origin: "import" | "marketplace", marketplace?: ExtensionMarketplace): ExtensionPackage => {
     const taken = packages.some((held) => held.origin === origin && held.marketplace_name === marketplace?.name && held.name.toLowerCase() === source.name.toLowerCase());
-    if (taken) fail({ code: "extension_name_taken", params: { name: source.name }, message: `a package named ${source.name} is held` });
+    if (taken) fail({ code: "extension_name_taken", params: { name: source.name, kind: source.kind ?? "plugin" }, message: `a package named ${source.name} is held` });
     const now = Date.now();
     const id = newId("ext");
     const version = newId("ver");
@@ -283,8 +367,22 @@ export function createExtensionReplies({ scenario, fail }: FixtureContext, deliv
       announcePackages();
       return { type: "ack", id: null };
     },
-    set_extension_enabled: ({ extension, skill, enabled }) => {
+    set_extension_enabled: ({ extension, skill, server, enabled }) => {
       const held = packageOf(extension);
+      if (server !== undefined) {
+        // One MCP server of a plugin, kept as a skill is: listed as turned off, sorted; a name the plugin does not declare
+        // is refused, unless it is one still listed that is being turned back on.
+        const offServers = held.disabled_servers ?? [];
+        if (!(held.kind === "plugin" && (held.servers ?? []).includes(server)) && !(enabled && offServers.includes(server))) unknownExtension(extension);
+        const disabledServers = [...offServers.filter((name) => name !== server), ...(enabled ? [] : [server])].sort();
+        packages = packages.map((other) => {
+          if (other.id !== extension) return other;
+          const { disabled_servers: _off, ...kept } = other;
+          return disabledServers.length > 0 ? { ...kept, disabled_servers: disabledServers } : kept;
+        });
+        announcePackages();
+        return { type: "ack", id: null };
+      }
       // One skill of a plugin is listed as turned off, sorted, as the daemon keeps it; a name the plugin does not hold
       // is refused, unless it is one still listed that is being turned back on.
       const off = held.disabled_skills ?? [];
@@ -297,6 +395,107 @@ export function createExtensionReplies({ scenario, fail }: FixtureContext, deliv
         const { disabled_skills: _off, ...kept } = other;
         return disabled.length > 0 ? { ...kept, disabled_skills: disabled } : kept;
       });
+      announcePackages();
+      return { type: "ack", id: null };
+    },
+    create_connector: ({ name, description, server }) => {
+      const trimmed = name.trim();
+      if (!CONNECTOR_NAME.test(trimmed) || trimmed.toLowerCase() === RESERVED_CONNECTOR_NAME) fail({ code: "connector_invalid", params: { field: "name" }, message: `${name} is not a name a connector can have` });
+      if (packages.some((held) => held.kind === "connector" && held.name.toLowerCase() === trimmed.toLowerCase())) fail({ code: "extension_name_taken", params: { name: trimmed, kind: "connector" }, message: `a connector named ${trimmed} is held` });
+      refuseUnheldSecrets(fail, server, undefined);
+      const stored = connectorServerOf(server);
+      const now = Date.now();
+      const id = newId("ext");
+      const created: ExtensionPackage = {
+        id,
+        kind: "connector",
+        origin: "created",
+        name: trimmed,
+        ...(description?.trim() && { description: description.trim() }),
+        skills: [],
+        auto_update: false,
+        enabled: true,
+        created_at: now,
+        current_version: "",
+        versions: [],
+        connector: stored,
+        connector_revision: 0,
+        ...(signsIn(stored) && { connector_sign_in: { state: "signed_out" as const } }),
+      };
+      packages = [...packages, created];
+      // Like the daemon, give the connector the default rule: every session of every agent.
+      rules.set(id, { rules: [{ session_kinds: "both" }], revision: 0 });
+      announcePackages();
+      return { type: "connector_created", id: null, extension: created };
+    },
+    update_connector: ({ extension, name, description, server, base_revision }) => {
+      let held = packageOf(extension);
+      if (held.kind !== "connector") unknownExtension(extension);
+      // Another client got there first: its change is in, at a revision this window has not read, and every window is told.
+      const other = connectorElsewhere.get(extension);
+      if (other) {
+        connectorElsewhere.delete(extension);
+        held = { ...held, ...other, connector_revision: (held.connector_revision ?? 0) + 1 };
+        packages = packages.map((stored) => (stored.id === extension ? held : stored));
+        announcePackages();
+      }
+      if (base_revision !== undefined && base_revision !== (held.connector_revision ?? 0)) fail({ code: "connector_changed", params: { extension }, message: `the connector ${held.name} was changed since revision ${base_revision}` });
+      const renamed = name?.trim();
+      if (renamed !== undefined) {
+        if (!CONNECTOR_NAME.test(renamed) || renamed.toLowerCase() === RESERVED_CONNECTOR_NAME) fail({ code: "connector_invalid", params: { field: "name" }, message: `${name} is not a name a connector can have` });
+        if (packages.some((other) => other.id !== extension && other.kind === "connector" && other.name.toLowerCase() === renamed.toLowerCase())) fail({ code: "extension_name_taken", params: { name: renamed, kind: "connector" }, message: `a connector named ${renamed} is held` });
+      }
+      const { description: _kept, ...rest } = held;
+      const text = description === undefined ? held.description : description?.trim() || undefined;
+      if (server) refuseUnheldSecrets(fail, server, held.connector);
+      const stored = server ? connectorServerOf(server) : held.connector;
+      // A change of the server's address or of its OAuth sign-in signs the connector out and ends a sign-in that waits.
+      const { connector_sign_in: _signIn, ...unsigned } = rest;
+      const changedSignIn = server !== undefined && (JSON.stringify(held.connector?.type === "remote" ? [held.connector.url, held.connector.oauth?.client_id] : null) !== JSON.stringify(stored?.type === "remote" ? [stored.url, stored.oauth?.client_id] : null) || signsIn(held.connector!) !== signsIn(stored!));
+      const keptSignIn = !changedSignIn && held.connector_sign_in ? { connector_sign_in: held.connector_sign_in } : {};
+      const updated: ExtensionPackage = {
+        ...unsigned,
+        ...(renamed !== undefined && { name: renamed }),
+        ...(text !== undefined && { description: text }),
+        ...(stored && { connector: stored }),
+        connector_revision: (held.connector_revision ?? 0) + 1,
+        ...keptSignIn,
+        ...(stored && signsIn(stored) && !keptSignIn.connector_sign_in && { connector_sign_in: { state: "signed_out" as const } }),
+      };
+      packages = packages.map((other) => (other.id === extension ? updated : other));
+      if (changedSignIn) endWaiting(extension, "cancelled");
+      announcePackages();
+      return { type: "ack", id: null };
+    },
+    parse_mcp_json: ({ text, path }) => {
+      const taken = new Set(packages.filter((held) => held.kind === "connector").map((held) => held.name.toLowerCase()));
+      const servers = text === undefined || path !== undefined ? undefined : parsedMcpServers(text, taken);
+      if (!servers) return fail({ code: "mcp_json_invalid", params: {}, message: "the text is not an MCP JSON" });
+      return { type: "mcp_json_parsed", id: null, servers };
+    },
+    sign_in_connector: ({ extension }) => {
+      const held = packageOf(extension);
+      if (held.kind !== "connector") unknownExtension(extension);
+      if (!held.connector || !signsIn(held.connector)) fail({ code: "connector_invalid", params: { field: "oauth" }, message: "the connector's server does not sign in with OAuth" });
+      // A sign-in already waiting is replaced: the listing names the new run, then the old run's end comes, before this one
+      // is answered, with no listing between that has nothing waiting.
+      const replaced = signingIn.get(extension);
+      lastRun += 1;
+      signingIn.set(extension, lastRun);
+      reportWaiting(extension, lastRun);
+      if (replaced !== undefined) deliver({ type: "connector_sign_in_ended", extension, run: replaced, outcome: "cancelled" });
+      return { type: "connector_sign_in_started", id: null, extension, authorization_url: authorizationUrlOf(held.connector!), run: lastRun };
+    },
+    cancel_connector_sign_in: ({ extension }) => {
+      packageOf(extension);
+      if (!endWaiting(extension, "cancelled")) fail({ code: "connector_sign_in_not_running", params: {}, message: "no sign-in to the connector waits" });
+      return { type: "ack", id: null };
+    },
+    sign_out_connector: ({ extension }) => {
+      const held = packageOf(extension);
+      if (held.kind !== "connector") unknownExtension(extension);
+      if (!held.connector || !signsIn(held.connector)) fail({ code: "connector_invalid", params: { field: "oauth" }, message: "the connector's server does not sign in with OAuth" });
+      packages = packages.map((other) => (other.id === extension ? { ...other, connector_sign_in: { state: "signed_out" as const } } : other));
       announcePackages();
       return { type: "ack", id: null };
     },

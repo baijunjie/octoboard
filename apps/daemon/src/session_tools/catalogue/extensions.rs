@@ -1,5 +1,5 @@
-//! The tools that read and change Octoboard's extension library: the skill and plugin packages
-//! Octoboard keeps for the user and hands to the sessions it launches, and the plugin marketplaces
+//! The tools that read and change Octoboard's extension library: the skill, plugin and connector
+//! packages Octoboard keeps for the user and hands to the sessions it launches, and the plugin marketplaces
 //! it installs them from. Every session reads the library; only a console session changes it, and
 //! each change waits for the user's approval unless the user chose to have extension changes
 //! approved without asking.
@@ -14,14 +14,15 @@ use super::ToolDef;
 /// What every one of these tools says of what the library is.
 macro_rules! about_the_library {
     () => {
-        "Octoboard's extension library holds the skill and plugin packages Octoboard hands to the \
+        "Octoboard's extension library holds the skill, plugin and connector packages Octoboard hands to the \
          sessions it launches, whatever their agent or account, without writing anything into a \
          project or an agent's own configuration. A package reaches the sessions its assignment \
          rules match, and none while it has no rule or is turned off (a package that is imported or \
-         installed starts with one rule matching every session). A package is a `skill` or a \
-         `plugin`; its `origin` is `marketplace` (installed from a plugin marketplace), `import` (imported from \
-         a folder or a zip archive) or `built_in` (shipped with Octoboard, which cannot be \
-         deleted). "
+         installed starts with one rule matching every session). A package is a `skill`, a \
+         `plugin` or a `connector` (one standalone MCP server defined in Octoboard); its `origin` \
+         is `marketplace` (installed from a plugin marketplace), `import` (imported from a folder \
+         or a zip archive), `built_in` (shipped with Octoboard, which cannot be deleted) or \
+         `created` (a connector created in Octoboard). "
     };
 }
 
@@ -53,9 +54,13 @@ macro_rules! package_fields {
          package is ever updated), `enabled` (whether the package is turned on; a package that is \
          turned off reaches no session and keeps its rules), `skills` (for a plugin, each skill it \
          holds as `{name, enabled}`, a skill turned off reaching no session while the plugin is on; \
-         empty for a skill package), `marketplace` (the id of the marketplace it was installed \
+         empty for a skill package), `servers` (for a plugin, each MCP server it declares as \
+         `{name, enabled}`, a server turned off given to no session while the plugin is on; empty \
+         for a skill package or a connector), `marketplace` (the id of the marketplace it was installed \
          from, null for any other package and once that marketplace is removed), \
          `marketplace_name` (the name of that marketplace, kept after it is removed; null for any \
+         other package), `connector` (for a connector, its MCP server, as `create_connector` takes \
+         it, each secret shown only as `{kind: \"secret\", set}`, never its value; null for any \
          other package) and `rules` (its assignment rules, in order)."
     };
 }
@@ -130,7 +135,8 @@ fn optional_rules_schema() -> Value {
 
 pub(super) const EXTENSIONS_GUIDE: ToolDef = ToolDef {
     name: "extensions_guide",
-    description: "Read before you look at or change the user's skill and plugin library \
+    description:
+        "Read before you look at or change the user's skill, plugin and connector library \
                   (Octoboard's extension library): it says what the library is, that a change \
                   reaches only sessions started or restarted afterwards, whether and how a \
                   change waits for the user's approval, and lists the extension tools you are \
@@ -412,11 +418,13 @@ pub(super) const SET_EXTENSION_ENABLED: ToolDef = ToolDef {
          this is the way to stop a package, a built-in one included, without deleting it. A skill \
          package or a whole plugin is turned on or off as one; with `skill`, only that one skill \
          of a plugin is turned on or off (the names are those `skills` of `list_extensions` \
-         shows), its other skills and its MCP servers staying as they are. ",
+         shows), its other skills and its MCP servers staying as they are; with `server`, only \
+         that one MCP server of a plugin (the names are those `servers` of `list_extensions` \
+         shows), the rest of the plugin staying as it is. Name a skill or a server, not both. ",
         new_sessions_only!(),
         asks_first!(),
-        " Returns `{extension, skill, enabled, note}`, `extension` the package's id and `skill` the \
-         skill's name, null for the package as a whole."
+        " Returns `{extension, skill, server, enabled, note}`, `extension` the package's id, \
+         `skill` the skill's name and `server` the server's, each null where not named."
     ),
     schema: || {
         object_schema(
@@ -426,6 +434,11 @@ pub(super) const SET_EXTENSION_ENABLED: ToolDef = ToolDef {
                     "type": "string",
                     "description": "The name of one skill of a plugin to turn on or off on its \
                                     own; leave out for the package as a whole."
+                },
+                "server": {
+                    "type": "string",
+                    "description": "The name of one MCP server of a plugin to turn on or off on \
+                                    its own; leave out for the package as a whole."
                 },
                 "enabled": { "type": "boolean" },
             }),
@@ -470,6 +483,190 @@ pub(super) const SET_EXTENSION_RULES: ToolDef = ToolDef {
                 "rules": rules_schema(),
             }),
             &["extension", "rules"],
+        )
+    },
+};
+
+/// What a connector's server is, as `create_connector` and `update_connector` take it.
+fn connector_server_schema(description: &str) -> Value {
+    let value = json!({
+        "type": "object",
+        "description": "A value: `{kind: \"plain\", text}` passed as written; `{kind: \"env\", \
+                        text}` whose `${NAME}` and `${NAME:-default}` are filled in from the \
+                        launch's environment (`Bearer ${API_TOKEN}`); or `{kind: \"secret\"}`, a \
+                        secret the user fills in Settings, kept in the system's credential \
+                        store. A secret cannot be given a value here: give a token as an `env` \
+                        reference, or as a secret for the user to fill in. In `update_connector`, \
+                        `{kind: \"secret\", set: true}`, as `list_extensions` shows it, keeps the \
+                        secret that is set.",
+        "properties": {
+            "kind": { "type": "string", "enum": ["plain", "env", "secret"] },
+            "text": { "type": "string" },
+            "set": { "type": "boolean" },
+        },
+        "required": ["kind"],
+    });
+    json!({
+        "type": "object",
+        "description": description,
+        "properties": {
+            "type": {
+                "type": "string",
+                "enum": ["local", "remote"],
+                "description": "`local`, a command the agent starts and speaks to over its \
+                                standard input and output; `remote`, a server reached over HTTP.",
+            },
+            "command": {
+                "type": "string",
+                "description": "For `local`: the program, a name on the `PATH` or a path.",
+            },
+            "args": {
+                "type": "array",
+                "items": { "type": "string" },
+                "description": "For `local`: its arguments, in order.",
+            },
+            "env": {
+                "type": "object",
+                "additionalProperties": value.clone(),
+                "description": "For `local`: environment variables by name, besides the \
+                                session's own.",
+            },
+            "cwd": {
+                "type": "string",
+                "description": "For `local`: the absolute directory it starts in; left out for \
+                                the session's own.",
+            },
+            "url": {
+                "type": "string",
+                "description": "For `remote`: its `http` or `https` URL.",
+            },
+            "transport": {
+                "type": "string",
+                "enum": ["streamable_http", "sse"],
+                "description": "For `remote`: MCP's streamable HTTP, or the older SSE transport.",
+            },
+            "headers": {
+                "type": "object",
+                "additionalProperties": value,
+                "description": "For `remote`: request headers by name, sent with every request.",
+            },
+            "oauth": {
+                "type": "object",
+                "description": "For `remote` over `streamable_http` only: the server signs in \
+                                with OAuth, which the user does once in Settings; Octoboard \
+                                holds the sign-in and forwards the sessions' requests, so no \
+                                agent holds a token. Leave out for a server that does not. \
+                                `{}` registers a client at each sign-in, where the server \
+                                offers that. An update that leaves `oauth` out turns OAuth off \
+                                and signs Octoboard out: send it back as `list_extensions` \
+                                shows it to keep it.",
+                "properties": {
+                    "client_id": {
+                        "type": "string",
+                        "description": "The client id the server's operator issued, for a \
+                                        server that offers no dynamic client registration.",
+                    },
+                    "client_secret": {
+                        "type": "object",
+                        "description": "The client's secret, only with a `client_id`: \
+                                        `{kind: \"secret\"}`, for the user to fill in Settings, \
+                                        or `{kind: \"secret\", set: true}` in an update, as \
+                                        `list_extensions` shows it, to keep the one that is \
+                                        set. A value cannot be given here.",
+                        "properties": {
+                            "kind": { "type": "string", "enum": ["secret"] },
+                            "set": { "type": "boolean" },
+                        },
+                        "required": ["kind"],
+                    },
+                },
+            },
+        },
+        "required": ["type"],
+    })
+}
+
+pub(super) const CREATE_CONNECTOR: ToolDef = ToolDef {
+    name: "create_connector",
+    description: concat!(
+        "Create a connector in Octoboard's extension library: one standalone MCP server Octoboard \
+         gives the sessions its rules match, whatever their agent, alongside the agent's own \
+         servers (a connector wins over a plugin's or the account's own server of the same name). \
+         Give `name` and `server`, or `mcp_json`: an MCP configuration such as `{\"mcpServers\": \
+         {...}}` from an MCP server's README, whose server is created under its key (with `name` \
+         to choose one where it defines several, or to rename its only one; call once per \
+         server). In an `mcp_json`, a value holding `${` is an environment reference and any \
+         other is plain text. Never pass a token's value: give it as `${VAR}`, or create the \
+         entry as a secret for the user to fill in Settings. A connector of the same name is \
+         refused: change it with `update_connector`. A new connector is given a default rule, \
+         every console's console and project sessions of every agent: pass `rules` to give it \
+         others in the same approval. ",
+        new_sessions_only!(),
+        asks_first!(),
+        " Returns `{extension, note}`, `extension` the connector as `list_extensions` shows it."
+    ),
+    schema: || {
+        object_schema(
+            json!({
+                "name": {
+                    "type": "string",
+                    "description": "The connector's name, the key its MCP server has in each \
+                                    agent's configuration: 1 to 64 letters, digits, `-` and \
+                                    `_`, not `octoboard`. Required with `server`.",
+                },
+                "description": {
+                    "type": "string",
+                    "description": "What the connector is for, shown in Settings.",
+                },
+                "server": connector_server_schema(
+                    "The connector's MCP server; give this or `mcp_json`."
+                ),
+                "mcp_json": {
+                    "type": "string",
+                    "description": "An MCP JSON configuration defining the server, as text: \
+                                    `{\"mcpServers\": {\"name\": {...}}}`, VS Code's \
+                                    `{\"servers\": {...}}`, or the bare object of servers by \
+                                    name. Give this or `server`.",
+                },
+                "rules": optional_rules_schema(),
+            }),
+            &[],
+        )
+    },
+};
+
+pub(super) const UPDATE_CONNECTOR: ToolDef = ToolDef {
+    name: "update_connector",
+    description: concat!(
+        "Change a connector of Octoboard's extension library: its name, its description or its \
+         MCP server, each left as it is where not given. A `server` replaces the connector's \
+         whole: send back a secret that is set as `list_extensions` shows it (`{kind: \
+         \"secret\", set: true}`) to keep it; one left out is removed. Send `oauth` back too: a \
+         server without it no longer signs in with OAuth, and Octoboard is signed out. A secret \
+         cannot be given a value here. Turning a connector on or off, its rules and its deletion are \
+         `set_extension_enabled`, `set_extension_rules` and `delete_extension`. ",
+        new_sessions_only!(),
+        asks_first!(),
+        " Returns `{extension, note}`, `extension` the connector as `list_extensions` shows it."
+    ),
+    schema: || {
+        object_schema(
+            json!({
+                "extension": extension_id("The connector's id (`list_extensions`)."),
+                "name": {
+                    "type": "string",
+                    "description": "Its new name: 1 to 64 letters, digits, `-` and `_`, not \
+                                    `octoboard`.",
+                },
+                "description": {
+                    "type": ["string", "null"],
+                    "description": "Its new description; null or blank clears it.",
+                },
+                "server": connector_server_schema(
+                    "The MCP server that replaces the connector's, whole."
+                ),
+            }),
+            &["extension"],
         )
     },
 };

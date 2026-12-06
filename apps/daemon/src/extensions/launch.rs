@@ -5,10 +5,18 @@
 //! the MCP configuration it injects. Which of these a provider takes, and how, is its declared
 //! `Capabilities::extensions` ([`LaunchExtensions::for_provider`]).
 //!
+//! A connector is one standalone MCP server defined in Octoboard, given as its record holds it
+//! ([`LaunchExtensions::connectors`]): its values are settled against the launch's environment
+//! where the launch is assembled (`crate::adapter::launch_servers`). Of servers of one name, a
+//! connector's wins over a plugin's, which wins over the account's own; how a provider makes the
+//! launch's win over the account's is its own business.
+//!
 //! A plugin's skills can be turned off one by one (`ResolvedExtension::disabled_skills`): they are
 //! left out of the skills a launch is given, and recorded in the plugin's `omitted_skills`, so
-//! that the launch can give an agent that loads the plugin whole a copy without them. The plugin's
-//! MCP servers are given whatever skills are off.
+//! that the launch can give an agent that loads the plugin whole a copy without them. Its MCP
+//! servers can be turned off one by one alike (`ResolvedExtension::disabled_servers`): they are
+//! left out of the servers a launch is given, the plugin's own included, and recorded in its
+//! `omitted_servers`, for that copy to declare without them ([`server_declarations_without`]).
 //!
 //! The MCP servers come in the common MCP configuration format the compatibility sources use
 //! (`crate::adapter::CompatibilitySource::mcp_servers`): `command`, `args` and `env` for a local
@@ -26,9 +34,10 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{json, Map, Value};
 
-use crate::protocol::ExtensionKind;
+use crate::extensions::secrets::{self, Secrets};
+use crate::protocol::{ConnectorSecretField, ConnectorServer, ConnectorValue, ExtensionKind};
 use crate::providers::{ExtensionDelivery, ExtensionSupport};
-use crate::store::ResolvedExtension;
+use crate::store::{ResolvedExtension, Store};
 
 /// A skill's own file, in its directory.
 const SKILL_FILE: &str = "SKILL.md";
@@ -75,6 +84,23 @@ pub struct LaunchPlugin {
     /// load with the plugin. Where there are any, the launch gives the agent a copy of the plugin
     /// without them (`crate::adapter::trim_plugins`) in place of `dir`.
     pub omitted_skills: Vec<PathBuf>,
+    /// The MCP servers the plugin declares, by name, in the common format (see the module's
+    /// text), but those turned off: what an agent loading the plugin whole starts of it, which its
+    /// provider may have to take out or give in its own place for a server of the same name to
+    /// win.
+    pub mcp_servers: BTreeMap<String, Value>,
+    /// The names of the MCP servers the plugin declares that are turned off, which the agent must
+    /// not start with the plugin. Where there are any, the launch gives the agent a copy of the
+    /// plugin declaring none of them (`crate::adapter::trim_plugins`) in place of `dir`.
+    pub omitted_servers: Vec<String>,
+}
+
+impl LaunchPlugin {
+    /// Whether the agent has to be given a copy of the plugin in place of its own directory: a
+    /// skill or an MCP server of it is turned off.
+    pub fn needs_trimming(&self) -> bool {
+        !self.omitted_skills.is_empty() || !self.omitted_servers.is_empty()
+    }
 }
 
 impl LaunchPlugin {
@@ -123,6 +149,74 @@ pub struct LaunchExtensions {
     /// The MCP servers the plugins declare, by name, in the common format (see the module's text).
     /// Of two plugins declaring one name, the first's is kept.
     pub mcp_servers: BTreeMap<String, Value>,
+    /// The connectors, by name (unique among connectors), as their records hold them, winning over
+    /// a plugin's server of the same name.
+    pub connectors: BTreeMap<String, ConnectorServer>,
+    /// The values of the connectors' secrets, read from the credential store.
+    pub connector_secrets: ConnectorSecrets,
+    /// The package id of each of `connectors`, by name: what a connector forwarded by Octoboard
+    /// (one that signs in with OAuth) is reached by, so that a rename does not break it.
+    pub connector_ids: BTreeMap<String, String>,
+}
+
+/// The values of the launch's connectors' secrets, by connector name, field and entry name. Its
+/// `Debug` shows only which entries it holds, never a value.
+#[derive(Clone, Default, PartialEq, Eq)]
+pub struct ConnectorSecrets(BTreeMap<(String, ConnectorSecretField, String), String>);
+
+impl ConnectorSecrets {
+    /// None read.
+    pub const fn new() -> Self {
+        Self(BTreeMap::new())
+    }
+
+    /// The value of connector `connector`'s secret in its `field` entry `name`, where it was read.
+    pub fn get(&self, connector: &str, field: ConnectorSecretField, name: &str) -> Option<&str> {
+        self.0
+            .get(&(connector.to_string(), field, name.to_string()))
+            .map(String::as_str)
+    }
+
+    /// Records `value` as the secret of connector `connector`'s `field` entry `name`.
+    pub fn insert(
+        &mut self,
+        connector: &str,
+        field: ConnectorSecretField,
+        name: &str,
+        value: String,
+    ) {
+        self.0
+            .insert((connector.to_string(), field, name.to_string()), value);
+    }
+
+    fn remove_connector(&mut self, connector: &str) {
+        self.0.retain(|(name, _, _), _| name != connector);
+    }
+}
+
+impl std::fmt::Debug for ConnectorSecrets {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_set()
+            .entries(
+                self.0.keys().map(|(connector, field, name)| {
+                    format!("{connector}.{}.{name}", field.as_str())
+                }),
+            )
+            .finish()
+    }
+}
+
+/// The entries of a connector's server whose value is a secret, by field and name.
+fn secret_entries(server: &ConnectorServer) -> Vec<(ConnectorSecretField, &String)> {
+    let (field, entries) = match server {
+        ConnectorServer::Local { env, .. } => (ConnectorSecretField::Env, env),
+        ConnectorServer::Remote { headers, .. } => (ConnectorSecretField::Headers, headers),
+    };
+    entries
+        .iter()
+        .filter(|(_, value)| matches!(value, ConnectorValue::Secret { .. }))
+        .map(|(name, _)| (field, name))
+        .collect()
 }
 
 impl LaunchExtensions {
@@ -144,28 +238,112 @@ impl LaunchExtensions {
                     let (omitted, kept): (Vec<_>, Vec<_>) = plugin_skills(&package.dir)
                         .into_iter()
                         .partition(|skill| package.disabled_skills.contains(&skill.name));
+                    let (omitted_servers, servers): (Vec<_>, Vec<_>) = plugin_servers(&package.dir)
+                        .into_iter()
+                        .partition(|(name, _)| package.disabled_servers.contains(name));
+                    let servers: BTreeMap<String, Value> = servers.into_iter().collect();
+                    for (name, server) in &servers {
+                        if gathered.mcp_servers.contains_key(name) {
+                            tracing::warn!(server = %name, plugin = %package.name, "two plugins declare one MCP server name; the first's is kept");
+                            continue;
+                        }
+                        gathered.mcp_servers.insert(name.clone(), server.clone());
+                    }
                     let mut plugin = LaunchPlugin {
                         name: package.name.clone(),
                         plugin_name: package.name.clone(),
                         dir: package.dir.clone(),
                         omitted_skills: omitted.into_iter().map(|skill| skill.dir).collect(),
+                        mcp_servers: servers,
+                        omitted_servers: omitted_servers
+                            .into_iter()
+                            .map(|(name, _)| name)
+                            .collect(),
                     };
                     if let Some(stated) = plugin.stated_name() {
                         plugin.plugin_name = stated;
                     }
                     gathered.plugins.push(plugin);
                     gathered.skills.extend(kept);
-                    for (name, server) in plugin_servers(&package.dir) {
-                        if gathered.mcp_servers.contains_key(&name) {
-                            tracing::warn!(server = %name, plugin = %package.name, "two plugins declare one MCP server name; the first's is kept");
-                            continue;
-                        }
-                        gathered.mcp_servers.insert(name, server);
+                }
+                ExtensionKind::Connector => {
+                    if let Some(server) = &package.connector {
+                        gathered
+                            .connectors
+                            .insert(package.name.clone(), server.clone());
+                        gathered
+                            .connector_ids
+                            .insert(package.name.clone(), package.id.clone());
                     }
                 }
             }
         }
         gathered
+    }
+
+    /// Reads the secrets of the connectors gathered from `resolved` out of the credential store, for
+    /// the launch to put in their places. A connector one of whose secrets is not set or cannot be
+    /// read is left out of the launch, with a warning, leaving its name to a plugin's server.
+    /// Blocks on the credential store.
+    pub fn resolve_connector_secrets(
+        &mut self,
+        resolved: &[ResolvedExtension],
+        store: &Store,
+        secrets: &Secrets,
+    ) {
+        for package in resolved {
+            if package.kind != ExtensionKind::Connector {
+                continue;
+            }
+            let Some(server) = self.connectors.get(&package.name) else {
+                continue;
+            };
+            let read: Result<Vec<_>, _> = secret_entries(server)
+                .into_iter()
+                .map(|(field, name)| {
+                    secrets::resolve(store, secrets, &package.id, field, name)
+                        .map(|value| (field, name.clone(), value))
+                })
+                .collect();
+            match read {
+                Ok(values) => {
+                    for (field, name, value) in values {
+                        self.connector_secrets
+                            .insert(&package.name, field, &name, value);
+                    }
+                }
+                Err(error) => {
+                    tracing::warn!(connector = %package.name, "leaving a connector out of the launch, as a secret of it cannot be read: {error:#}");
+                    self.connectors.remove(&package.name);
+                    self.connector_secrets.remove_connector(&package.name);
+                    self.connector_ids.remove(&package.name);
+                }
+            }
+        }
+    }
+
+    /// The package ids of the connectors this launch reaches through Octoboard's forwarding (the
+    /// remote ones that sign in with OAuth), among the connectors it holds: what the launch is
+    /// granted, taken from what [`Self::for_provider`] left, so that a connector the launch is not
+    /// given is not one it may forward to either. A connector cannot be named for Octoboard's own
+    /// server (`create_connector`, `update_connector` and the imports refuse it), so none is
+    /// left out here for that.
+    pub fn forwarded_connector_ids(&self) -> Vec<String> {
+        self.connectors
+            .iter()
+            .filter(|(_, server)| matches!(server, ConnectorServer::Remote { oauth: Some(_), .. }))
+            .filter_map(|(name, _)| self.connector_ids.get(name).cloned())
+            .collect()
+    }
+
+    /// The names of the connectors that name a working directory of their own, which a provider
+    /// that cannot start a server in one leaves out ([`Self::for_provider`]).
+    pub fn connectors_with_cwd(&self) -> Vec<String> {
+        self.connectors
+            .iter()
+            .filter(|(_, server)| matches!(server, ConnectorServer::Local { cwd: Some(_), .. }))
+            .map(|(name, _)| name.clone())
+            .collect()
     }
 
     /// What a provider declaring `support` is given, and the skills that go into the skill index
@@ -174,7 +352,17 @@ impl LaunchExtensions {
     /// A provider that loads plugins whole is given each plugin with what it holds: the skills
     /// and the MCP servers the plugins hold come with the plugins its agent loads, so they are
     /// taken out of the skills and the servers it is given besides, and nothing is given twice.
-    pub fn for_provider(mut self, support: ExtensionSupport) -> (Self, Vec<LaunchSkill>) {
+    /// The connectors are given beside whole plugins too, and only a provider that takes no
+    /// plugin's MCP server takes no connector either: both go through the MCP configuration its
+    /// launch injects. Where the provider cannot start a server in a working directory
+    /// (`connector_cwd`, its `Capabilities::connector_cwd`), a connector that names one is left
+    /// out with a warning, before the precedence of same-name servers is settled, so that its
+    /// name goes to a plugin's server.
+    pub fn for_provider(
+        mut self,
+        support: ExtensionSupport,
+        connector_cwd: bool,
+    ) -> (Self, Vec<LaunchSkill>) {
         if support.plugins == ExtensionDelivery::Native {
             let plugins = &self.plugins;
             self.skills.retain(|skill| {
@@ -194,9 +382,25 @@ impl LaunchExtensions {
         };
         if support.plugin_mcp_servers == ExtensionDelivery::Unsupported {
             self.mcp_servers.clear();
+            self.connectors.clear();
+            self.connector_secrets = ConnectorSecrets::default();
+            self.connector_ids.clear();
         }
         if support.plugins != ExtensionDelivery::Native {
             self.plugins.clear();
+        }
+        if !connector_cwd {
+            self.connectors.retain(|name, server| {
+                let named = matches!(server, ConnectorServer::Local { cwd: Some(_), .. });
+                if named {
+                    // Said at launch (`session::term`), not here: this runs for every listing of
+                    // a session's skills too.
+                    tracing::debug!(connector = %name, "leaving out a connector with a working directory of its own: the agent cannot start a server in one");
+                    self.connector_secrets.remove_connector(name);
+                    self.connector_ids.remove(name);
+                }
+                !named
+            });
         }
         (self, index)
     }
@@ -252,7 +456,7 @@ pub(super) fn plugin_skills(dir: &Path) -> Vec<LaunchSkill> {
 /// `.mcp.json`. A file's servers are its `mcpServers` object, or the file's whole object. A server
 /// that is not in the common format, or whose name is not letters, digits, `-` and `_`, is left
 /// out.
-fn plugin_servers(dir: &Path) -> Vec<(String, Value)> {
+pub(super) fn plugin_servers(dir: &Path) -> Vec<(String, Value)> {
     let declared = crate::providers::plugin_manifests()
         .into_iter()
         .map(|path| dir.join(path))
@@ -290,19 +494,10 @@ fn plugin_servers(dir: &Path) -> Vec<(String, Value)> {
 
 /// The servers of the file `relative` below the plugin at `dir`; none for a file outside it.
 fn servers_file(dir: &Path, relative: &str) -> Map<String, Value> {
-    let relative = relative.trim_start_matches("./");
-    let path = dir.join(relative);
-    let inside = match (
-        crate::hostfs::canonical(&path),
-        crate::hostfs::canonical(dir),
-    ) {
-        (Ok(path), Ok(dir)) => path.starts_with(dir),
-        _ => false,
-    };
-    if !inside {
+    let Some(path) = file_inside(dir, relative) else {
         return Map::new();
-    }
-    match read_json(&path) {
+    };
+    match read_json(&dir.join(path)) {
         Some(Value::Object(mut object)) => match object.remove("mcpServers") {
             Some(Value::Object(servers)) => servers,
             Some(_) => Map::new(),
@@ -310,6 +505,74 @@ fn servers_file(dir: &Path, relative: &str) -> Map<String, Value> {
         },
         _ => Map::new(),
     }
+}
+
+/// `relative` (a path a plugin's manifest gives, `./` or not) below `dir`, where it names a file
+/// inside it.
+fn file_inside(dir: &Path, relative: &str) -> Option<PathBuf> {
+    let relative = PathBuf::from(relative.trim_start_matches("./"));
+    match (
+        crate::hostfs::canonical(dir.join(&relative)),
+        crate::hostfs::canonical(dir),
+    ) {
+        (Ok(path), Ok(dir)) if path.starts_with(&dir) && path != dir => Some(relative),
+        _ => None,
+    }
+}
+
+/// The files below the plugin at `dir` that declare one of the MCP servers `omitted`, each with
+/// what it is to hold in a copy of the plugin that declares none of them: by its path below the
+/// plugin, the file's JSON with those servers taken out. Every place an agent may read the
+/// plugin's servers from is looked at, whichever agent's: each manifest's `mcpServers` (an
+/// object of servers, or the path of a file of them, or a list of such paths) and `.mcp.json`. A
+/// file of servers keeps them under its `mcpServers`, or as its whole object.
+pub(crate) fn server_declarations_without(dir: &Path, omitted: &[String]) -> Vec<(PathBuf, Value)> {
+    let take_out = |servers: &mut Map<String, Value>| {
+        let before = servers.len();
+        servers.retain(|name, _| !omitted.contains(name));
+        servers.len() != before
+    };
+    let mut declarations = Vec::new();
+    let mut files = Vec::new();
+    for manifest in crate::providers::plugin_manifests() {
+        let Some(Value::Object(mut object)) = read_json(&dir.join(manifest)) else {
+            continue;
+        };
+        match object.get_mut("mcpServers") {
+            Some(Value::Object(servers)) => {
+                if take_out(servers) {
+                    declarations.push((PathBuf::from(manifest), Value::Object(object)));
+                }
+            }
+            Some(Value::String(file)) => files.push(file.clone()),
+            Some(Value::Array(list)) => {
+                files.extend(list.iter().filter_map(Value::as_str).map(str::to_string));
+            }
+            _ => {}
+        }
+    }
+    files.push(PLUGIN_MCP_FILE.to_string());
+    let mut seen = std::collections::BTreeSet::new();
+    for file in files {
+        let Some(path) = file_inside(dir, &file) else {
+            continue;
+        };
+        if !seen.insert(path.clone()) {
+            continue;
+        }
+        let Some(Value::Object(mut object)) = read_json(&dir.join(&path)) else {
+            continue;
+        };
+        let changed = match object.get_mut("mcpServers") {
+            Some(Value::Object(servers)) => take_out(servers),
+            Some(_) => false,
+            None => take_out(&mut object),
+        };
+        if changed {
+            declarations.push((path, Value::Object(object)));
+        }
+    }
+    declarations
 }
 
 /// `raw` in the common format, the plugin's root put in for its reference; `None` for a server of
@@ -388,7 +651,7 @@ fn with_plugin_root(text: &str, root: &str) -> String {
 }
 
 /// A server name of letters, digits, `-` and `_`, as every agent's configuration keys its servers.
-fn is_server_name(name: &str) -> bool {
+pub(crate) fn is_server_name(name: &str) -> bool {
     !name.is_empty()
         && name
             .chars()

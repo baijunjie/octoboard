@@ -1,3 +1,4 @@
+mod connectors;
 mod creating;
 mod failures;
 mod inspecting;
@@ -64,6 +65,7 @@ pub(super) fn document(consoles: Vec<DocumentConsole>) -> serde_json::Value {
         exported_by: None,
         settings: None,
         accounts: None,
+        connectors: None,
         consoles,
     })
     .unwrap()
@@ -115,6 +117,7 @@ async fn import(
             accounts: None,
             consoles: true,
             clone_dir: true,
+            connectors: false,
             agents: None,
         },
     )
@@ -156,6 +159,7 @@ fn export_everything(state: &Arc<AppState>) -> serde_json::Value {
         consoles: export::ConsoleScope::All,
         settings: SettingsSection::ALL.to_vec(),
         accounts: true,
+        connectors: false,
         paths: true,
     };
     serde_json::to_value(export::build(&state.store, &selection).unwrap()).unwrap()
