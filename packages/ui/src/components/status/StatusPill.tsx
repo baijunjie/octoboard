@@ -56,7 +56,7 @@ export function StatusPill({ label, popoverLabel, color, words, children, action
         >
           <DotStatusBadge color={color} separated={false}>
             {words}
-            <ChevronDown aria-hidden="true" className="size-3 shrink-0" />
+            <ChevronDown className="size-3 shrink-0" />
           </DotStatusBadge>
         </Button>
       )}

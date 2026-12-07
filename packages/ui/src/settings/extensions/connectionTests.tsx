@@ -126,7 +126,9 @@ function ConnectionBadge({ connection, running }: { connection: ConnectionCheck 
     return (
       <span className="flex min-w-0 items-center gap-2 whitespace-nowrap">
         <MarkLineBox size="text-xs"><Spinner size="sm" /></MarkLineBox>
-        <span aria-hidden="true" className="truncate">{testing}</span>
+        <span aria-hidden="true" className="flex min-w-0">
+          <FadeOverflow as="span" className="min-w-0">{testing}</FadeOverflow>
+        </span>
         <StatusAnnouncer text={testing} element="span" />
       </span>
     );
