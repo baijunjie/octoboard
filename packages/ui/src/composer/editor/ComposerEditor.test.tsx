@@ -1494,6 +1494,92 @@ describe("the composer's editor", () => {
     expect(text()).toBe(source);
   });
 
+  it.each([
+    ["a quote", "> "],
+    ["nested quotes", "> > "],
+  ])("keeps a quoted line plain while a bullet is typed under it in %s, the line's quote marks hidden", (_name, quote) => {
+    fakeEditorClock();
+    const { field, view, text } = setUp(`${quote}intro`);
+    view.focus();
+    settle();
+    const lines = () => [...field.querySelectorAll<HTMLElement>(".cm-line")];
+    const shown = () => lines().map((line) => shownText(line));
+    const type = (typed: string) => act(() => view.dispatch(view.state.replaceSelection(typed)));
+    const notHeading = () => {
+      expect(field.querySelector(".md-h2")).toBeNull();
+      expect([...field.querySelectorAll(".md-heading")].filter((element) => !element.closest(".md-plain"))).toEqual([]);
+    };
+    setEditorSelection(field, view.state.doc.length);
+    // A lone `-` just typed is a bullet's start, not yet a heading's underline, in a quote too.
+    type(`\n${quote}-`);
+    expect(shown()).toEqual(["intro", "-"]);
+    expect(lines().every((line) => line.classList.contains("md-blockquote"))).toBe(true);
+    notHeading();
+    // `- ` is a heading's underline in Markdown until the item has text; it reads as the bullet that is coming.
+    type(" ");
+    expect(shown()).toEqual(["intro", "\u2022"]);
+    expect(lines()[1]!.classList.contains("md-blockquote")).toBe(true);
+    expect(shownText(field.querySelector(".md-plain"))).toBe("intro");
+    notHeading();
+    // The caret does not rest before the drawn bullet, as with no quote: put at the line's start or inside its marks it goes
+    // to the line's end, and Left from there goes to the end of the line above.
+    const source = text();
+    const head = () => view.state.selection.main.head;
+    const left = () => act(() => view.contentDOM.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", keyCode: 37, bubbles: true, cancelable: true })));
+    const lineStart = `${quote}intro\n`.length;
+    for (const position of [lineStart, lineStart + quote.length - 1, lineStart + quote.length]) {
+      setEditorSelection(field, position);
+      expect(head()).toBe(source.length);
+    }
+    left();
+    expect(head()).toBe(`${quote}intro`.length);
+    setEditorSelection(field, source.length);
+    expect(head()).toBe(source.length);
+    type("a");
+    expect(shown()).toEqual(["intro", "\u2022a"]);
+    expect(lines()[1]!.classList.contains("md-blockquote")).toBe(true);
+    expect(text()).toBe(`${quote}intro\n${quote}- a`);
+  });
+
+  it.each([
+    ["a quote", "> intro\n> -", "> "],
+    ["nested quotes", "> > intro\n> > -", "> > "],
+  ])("makes a quoted line above a typed `-` a level-2 heading in %s once the caret leaves or the editor blurs", (_name, source, quote) => {
+    fakeEditorClock();
+    const { field, view, text } = setUp(source);
+    view.focus();
+    settle();
+    const heading = () => field.querySelector(".md-h2");
+    setEditorSelection(field, source.length);
+    expect(heading()).toBeNull();
+    setEditorSelection(field, 0);
+    expect(shownText(heading())).toBe("intro");
+    expect(heading()!.closest(".cm-line")!.classList.contains("md-blockquote")).toBe(true);
+    // The underline is hidden while the caret is not on its line.
+    expect([...field.querySelectorAll(".cm-line")].map((line) => shownText(line))).toEqual(["intro"]);
+    setEditorSelection(field, source.length);
+    expect(heading()).toBeNull();
+    view.contentDOM.blur();
+    settle();
+    expect(shownText(heading())).toBe("intro");
+    expect(text()).toBe(`${quote}intro\n${quote}-`);
+  });
+
+  it("leaves a lazy `-` under a quoted line as the quote's text, no heading's underline, with the caret at its end or away", () => {
+    fakeEditorClock();
+    const source = "> intro\n-";
+    const { field, view } = setUp(source);
+    view.focus();
+    settle();
+    setEditorSelection(field, source.length);
+    expect(field.querySelector(".md-h1, .md-h2")).toBeNull();
+    setEditorSelection(field, 0);
+    expect(field.querySelector(".md-h1, .md-h2")).toBeNull();
+    view.contentDOM.blur();
+    settle();
+    expect(field.querySelector(".md-h1, .md-h2")).toBeNull();
+  });
+
   it.each(["--", "=", "  --"])("makes the line above a heading at once under %s, the caret right there", (underline) => {
     fakeEditorClock();
     const source = `intro\n${underline}`;

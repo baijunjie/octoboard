@@ -136,6 +136,9 @@ read as the start of a list item rather than part of the text above:
   caret leaves that line or the editor loses focus, the text above is drawn as a level-2 heading. A longer run of `-`s
   (`--`, `---`), or `=`s, makes the heading at once.
 
+Both hold inside a quote too, nested quotes included: under a quoted line, `> -` or `> - ` keeps that line plain the
+same way, the quote's marks on the item's line hidden as on the quote's other lines.
+
 The caret never rests in a line's leading marks: put there (a click, Home, a line up or down), it goes to the start of
 the line's text, and the arrow toward the line's start (Left, or Right in a right-to-left line) from there goes to the
 end of the line before.

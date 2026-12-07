@@ -178,6 +178,14 @@ function render(state: EditorState): DecorationSet {
     else if (line.from > 0) hide(line.from - 1, line.to);
     else hide(line.from, line.to);
   };
+  // The marks of a quote a block left undrawn is in, on its lines after the first: hidden as on the quote's other lines.
+  const hideQuoteMarks = (block: SyntaxNode) => {
+    for (let child = block.firstChild; child; child = child.nextSibling) {
+      if (child.name !== "QuoteMark") continue;
+      const end = quoteMarkEnd(doc, child);
+      if (end !== null) hide(child.from, end);
+    }
+  };
   // A mark and the space after it (`# `, `> `).
   const hideWithSpace = (from: number, to: number) => hide(from, doc.sliceString(to, to + 1) === " " ? to + 1 : to);
 
@@ -193,10 +201,12 @@ function render(state: EditorState): DecorationSet {
           const underline = doc.lineAt(to);
           if (pendingListMark(state, underline)) {
             if (underline.from - 1 > from) ranges.push(plain.range(from, underline.from - 1));
+            hideQuoteMarks(node.node);
             return false;
           }
           if (typingDash(state, underline)) {
             ranges.push(plain.range(from, to));
+            hideQuoteMarks(node.node);
             return false;
           }
         }
@@ -236,13 +246,8 @@ function render(state: EditorState): DecorationSet {
             hideLine(first.from, "after");
             if (closed) hideLine(last.from, "before");
           }
-          // Its inside is code, not Markdown, but for the marks of a quote it is in, hidden as on the quote's other
-          // lines.
-          for (let child = node.node.firstChild; child; child = child.nextSibling) {
-            if (child.name !== "QuoteMark") continue;
-            const end = quoteMarkEnd(doc, child);
-            if (end !== null) hide(child.from, end);
-          }
+          // Its inside is code, not Markdown, but for the marks of a quote it is in.
+          hideQuoteMarks(node.node);
           return false;
         }
         case "Blockquote": {
@@ -365,21 +370,34 @@ function render(state: EditorState): DecorationSet {
 /** A line of a list item's mark and its space only. */
 const EMPTY_ITEM = /^([ \t]*)([-+*]|\d{1,9}[.)]) $/u;
 
-/** A list item's mark and space with nothing after them on a line the caret is on, where Markdown does not take it for a
- * list yet: an empty item cannot interrupt a paragraph, so it reads as the paragraph's text or, a `-`, as a heading's
- * underline, until the item has text. */
+/** Where `line`'s text starts after the marks of the quotes it is in, with the space after each: the line's start
+ * outside a quote. */
+function afterQuoteMarks(state: EditorState, line: Line): number {
+  const tree = syntaxTree(state);
+  let at = line.from;
+  for (;;) {
+    const mark = tree.resolveInner(at + /^[ \t]*/u.exec(state.doc.sliceString(at, line.to))![0].length, 1);
+    if (mark.name !== "QuoteMark") return at;
+    at = quoteMarkEnd(state.doc, mark) ?? mark.to;
+  }
+}
+
+/** A list item's mark and space with nothing after them on a line the caret is on, inside a quote too, where Markdown
+ * does not take it for a list yet: an empty item cannot interrupt a paragraph, so it reads as the paragraph's text or,
+ * a `-`, as a heading's underline, until the item has text. */
 function pendingListMark(state: EditorState, line: Line): { from: number; to: number; kind: "bullet" | "number"; text: string } | null {
-  const typed = EMPTY_ITEM.exec(line.text);
+  const start = afterQuoteMarks(state, line);
+  const typed = EMPTY_ITEM.exec(state.doc.sliceString(start, line.to));
   if (!typed || !state.field(focused) || !state.selection.ranges.some((range) => range.empty && state.doc.lineAt(range.head).number === line.number)) return null;
-  const from = line.from + typed[1]!.length;
+  const from = start + typed[1]!.length;
   if (syntaxTree(state).resolveInner(from, 1).name === "ListMark") return null;
   return { from, to: line.to, kind: /\d/u.test(typed[2]!) ? "number" : "bullet", text: typed[2]! };
 }
 
-/** A lone `-` just typed on a line the caret is at the end of: the start of a bullet more often than a heading's
- * underline, which a longer run of `-`s or `=`s still makes. */
+/** A lone `-` just typed on a line the caret is at the end of, inside a quote too: the start of a bullet more often
+ * than a heading's underline, which a longer run of `-`s or `=`s still makes. */
 function typingDash(state: EditorState, line: Line): boolean {
-  return /^[ \t]*-$/u.test(line.text) && state.field(focused) && state.selection.ranges.some((range) => range.empty && range.head === line.to);
+  return /^[ \t]*-$/u.test(state.doc.sliceString(afterQuoteMarks(state, line), line.to)) && state.field(focused) && state.selection.ranges.some((range) => range.empty && range.head === line.to);
 }
 
 /** The part of `position`'s line its leading marks take where they are drawn or hidden, from the line's start (its
@@ -399,8 +417,9 @@ function leadingMarkSpan(state: EditorState, position: number): { from: number; 
     if (next === null) break;
     at = end = next;
   }
-  if (end !== null) return { from: line.from, to: end };
-  return pendingListMark(state, line) ? { from: line.from, to: line.to } : null;
+  // A list item's mark drawn before Markdown takes it for one, after a quote's marks too, takes the rest of its line.
+  if (pendingListMark(state, line)) return { from: line.from, to: line.to };
+  return end === null ? null : { from: line.from, to: end };
 }
 
 /** A caret never rests in a line's drawn or hidden leading marks, which show no text to be in: wherever it is put there
