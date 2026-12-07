@@ -1440,6 +1440,8 @@ describe("the composer's editor", () => {
     setEditorSelection(field, "intro".length);
     type("\n-");
     expect(lines()).toEqual(["intro", "-"]);
+    // A lone `-` just typed is a bullet's start, not yet a heading's underline.
+    expect(field.querySelector(".md-h2")).toBeNull();
     // `- ` under a line of text is a heading's underline in Markdown, until the item has text.
     type(" ");
     expect(lines()).toEqual(["intro", "•"]);
@@ -1455,6 +1457,54 @@ describe("the composer's editor", () => {
     settle();
     expect(lines()).toEqual(["intro", "•a", "1. "]);
     expect(text()).toBe("intro\n- a\n1. ");
+  });
+
+  it.each([
+    ["a lone `-`", "intro\n-", "intro\n-".length],
+    ["a lone `-` after indentation", "intro\n  -", "intro\n  -".length],
+  ])("keeps the line above plain while %s is typed under it, and makes it a heading once the caret leaves or the editor blurs", (_name, source, end) => {
+    fakeEditorClock();
+    const { field, view, text } = setUp(source);
+    view.focus();
+    settle();
+    const heading = () => field.querySelector(".md-h2");
+    setEditorSelection(field, end);
+    expect(heading()).toBeNull();
+    // The `-` itself reads as typed text too, not as a heading's semibold underline.
+    const dash = field.querySelectorAll(".cm-line")[1]!;
+    expect(shownText(dash.querySelector(".md-plain"))).toBe(source.slice("intro\n".length));
+    expect([...field.querySelectorAll(".md-heading")].filter((element) => !element.closest(".md-plain"))).toEqual([]);
+    // A caret before the `-`, on the same line, gets no exemption: the underline is a heading's, shown while the caret is on it.
+    setEditorSelection(field, "intro\n".length);
+    expect(shownText(heading())).toBe("intro");
+    expect([...field.querySelectorAll(".cm-line")[1]!.querySelectorAll(".md-heading")].map((element) => shownText(element)).join("")).toContain("-");
+    // Back at the end, plain again; off the line, a heading as Markdown reads it.
+    setEditorSelection(field, end);
+    expect(heading()).toBeNull();
+    setEditorSelection(field, 0);
+    expect(shownText(heading())).toBe("intro");
+    // The underline is hidden while the caret is not on its line.
+    expect([...field.querySelectorAll(".cm-line")].map((line) => shownText(line))).toEqual(["intro"]);
+    // The caret at the end, but the editor not focused: a heading too.
+    setEditorSelection(field, end);
+    expect(heading()).toBeNull();
+    view.contentDOM.blur();
+    settle();
+    expect(shownText(heading())).toBe("intro");
+    expect(text()).toBe(source);
+  });
+
+  it.each(["--", "=", "  --"])("makes the line above a heading at once under %s, the caret right there", (underline) => {
+    fakeEditorClock();
+    const source = `intro\n${underline}`;
+    const { field, view } = setUp("intro");
+    view.focus();
+    settle();
+    setEditorSelection(field, "intro".length);
+    act(() => view.dispatch(view.state.replaceSelection(`\n${underline}`)));
+    expect(view.state.doc.toString()).toBe(source);
+    expect(view.state.selection.main.head).toBe(source.length);
+    expect(shownText(field.querySelector(".md-h1, .md-h2"))).toBe("intro");
   });
 
   it("sizes the marker slot so every mark sits 6px before its item's text, a two-digit number reaching out of its start", () => {

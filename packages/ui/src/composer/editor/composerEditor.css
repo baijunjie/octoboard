@@ -97,7 +97,7 @@
 }
 
 /* Text the highlighter took for a heading's or a quote's while it is not drawn as one (`liveMarkdown`'s `plain`): a
-   `>` or `#` with no space typed after it yet reads as typed text. */
+   `>` or `#` with no space typed after it yet, or a lone `-` just typed under a line of text, reads as typed text. */
 .composer-editor .md-plain,
 .composer-editor .md-plain .md-heading,
 .composer-editor .md-heading .md-plain {

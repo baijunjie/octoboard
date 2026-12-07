@@ -187,11 +187,18 @@ function render(state: EditorState): DecorationSet {
       const heading = /^(ATX|Setext)Heading(\d)$/u.exec(name);
       if (heading) {
         // A bullet just typed under a paragraph's line reads as a heading's underline until its item has text: the line
-        // above stays plain text meanwhile.
-        if (name.startsWith("Setext") && pendingListMark(state, doc.lineAt(to))) {
+        // above stays plain text meanwhile, and so does a lone `-` while the caret is at its end (`typingDash`), the
+        // `-` read as typed text too.
+        if (name.startsWith("Setext")) {
           const underline = doc.lineAt(to);
-          if (underline.from - 1 > from) ranges.push(plain.range(from, underline.from - 1));
-          return false;
+          if (pendingListMark(state, underline)) {
+            if (underline.from - 1 > from) ranges.push(plain.range(from, underline.from - 1));
+            return false;
+          }
+          if (typingDash(state, underline)) {
+            ranges.push(plain.range(from, to));
+            return false;
+          }
         }
         if (plainLines.has(doc.lineAt(from).number)) return false;
         // `#`s with no space typed after them yet read as typed, plain text, until that space makes the heading.
@@ -367,6 +374,12 @@ function pendingListMark(state: EditorState, line: Line): { from: number; to: nu
   const from = line.from + typed[1]!.length;
   if (syntaxTree(state).resolveInner(from, 1).name === "ListMark") return null;
   return { from, to: line.to, kind: /\d/u.test(typed[2]!) ? "number" : "bullet", text: typed[2]! };
+}
+
+/** A lone `-` just typed on a line the caret is at the end of: the start of a bullet more often than a heading's
+ * underline, which a longer run of `-`s or `=`s still makes. */
+function typingDash(state: EditorState, line: Line): boolean {
+  return /^[ \t]*-$/u.test(line.text) && state.field(focused) && state.selection.ranges.some((range) => range.empty && range.head === line.to);
 }
 
 /** The part of `position`'s line its leading marks take where they are drawn or hidden, from the line's start (its

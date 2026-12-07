@@ -125,6 +125,17 @@ always, on the caret's line too, so the line's text stays where it is as the car
   the quote. A line with no `>` of its own that Markdown takes into the quote before it (a lazy continuation line) is
   drawn in the quote. A quote's marks on the lines of a fenced code block inside it are hidden as well.
 
+**A line of `-`s or `=`s right under a line of text** is that text's setext heading underline, as CommonMark reads it,
+and the text above is drawn as a heading (level 1 for `=`, level 2 for `-`); the underline is hidden as "Other marks are
+hidden where the caret is not" below says. While the editor has focus, two kinds of line just typed under a line of text
+read as the start of a list item rather than part of the text above:
+
+- an empty list item, its mark and space with nothing after them (`- `, `1. `), on the caret's line: its mark is drawn
+  at once, and the line above stays plain text until the item has text;
+- a lone `-` with the caret right at its end: the `-` shows as typed plain text and the line above stays plain. Once the
+  caret leaves that line or the editor loses focus, the text above is drawn as a level-2 heading. A longer run of `-`s
+  (`--`, `---`), or `=`s, makes the heading at once.
+
 The caret never rests in a line's leading marks: put there (a click, Home, a line up or down), it goes to the start of
 the line's text, and the arrow toward the line's start (Left, or Right in a right-to-left line) from there goes to the
 end of the line before.
