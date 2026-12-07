@@ -16,7 +16,7 @@
   /* `textarea.css` reads this one directly, as the root computed it from the width above. */
   --border-width-field: 1px;
   --field-border-hover: color-mix(in oklab, var(--border) 88%, var(--foreground) 10%);
-  --field-border-focus: color-mix(in oklab, var(--border) 74%, var(--foreground) 22%);
+  --field-border-focus: transparent;
   --field-shadow: 0 0 0 0 transparent inset;
 }
 
