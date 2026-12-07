@@ -74,8 +74,15 @@ included), never sends.
 **Lists and quotes continue on a new line**: the key that starts a new line, in a Markdown list item or quote, starts
 the next one: the same bullet, the next number (the items after it renumbered), `- [ ] ` after a task, `> ` in a quote.
 On an empty item it takes the item's mark away instead, ending the list or quote there. A Backspace right after an
-empty item's marks takes them all away at once, leaving the line at the item's own indentation. Each is one undo step;
-none applies to a key an input method is composing with.
+empty item's marks takes them all away at once, leaving the line at the item's own indentation, except where the line's
+last mark is a quote's with other marks before it (a quote nested in another quote or in a list item, such as `>> ` or
+`- > `): then only that quote's mark goes, so each press removes one level (`- > > `, then `- > `, then `- `, then an
+empty line; on a later line of a quote, `>> `, then a blank line of the quote, then the quote ended). An empty line
+whose last mark is a list item's (such as `> - `) loses all its marks at once. A Backspace right after a quote's only
+character of text, where it follows the mark with no space (`>d`, `>>d`), puts a space in its place instead of deleting
+it, so the line stays an empty quote (`> `, `>> `) for the next press to take a level away: emptying `>>dsa` and
+`>> dsa` goes the same way. A line of code that only looks like marks is code, and Backspace deletes a character there.
+Each is one undo step; none applies to a key an input method is composing with.
 
 **Tab** in a list item moves it a level in, under the item before it (its mark under that item's text, its own lines
 and nested items with it), and **Shift+Tab** a level out; with a selection, every item it touches moves, and numbered
@@ -103,17 +110,48 @@ the window loses it, chips and all.
 
 The editor shows Markdown as a reader sees it, as it is typed: headings larger, bold, italic and struck text, inline
 and fenced code on a code background, list items with their bullet, number or task box (ticked or not) in one column
-and nested items indented by level, quotes behind a rule, links by their text. A task box is named as done or not done
-for screen readers; it is drawn, not pressed.
+and nested items indented by level, quotes behind a rule (one rule per level of a quote inside a quote, up to three),
+links by their text. A task box is named as done or not done for screen readers; it is drawn, not pressed.
 
-Where the caret is not, the marks are hidden. While the editor has focus they show to be edited, element by element:
+**A line's leading marks** — a list item's mark, an ATX heading's opening `#`s, a quote's `>` — are drawn or hidden
+always, on the caret's line too, so the line's text stays where it is as the caret comes and goes:
+
+- a list item's mark is drawn from the moment the space after it is typed;
+- a heading's opening `#`s are hidden from the moment the space after them is typed; until then they show as typed
+  plain text, the line not drawn as a heading;
+- a quote's `>` needs no space after it, as CommonMark reads it: it is hidden, with the space after it if there is one,
+  once a space or text follows it. A lone `>` (or `>>`) on what would be a quote's first line, nothing after it, reads
+  as typed plain text, focused or not, until a space or text follows; on a later line of a quote it is a blank line of
+  the quote. A line with no `>` of its own that Markdown takes into the quote before it (a lazy continuation line) is
+  drawn in the quote. A quote's marks on the lines of a fenced code block inside it are hidden as well.
+
+The caret never rests in a line's leading marks: put there (a click, Home, a line up or down), it goes to the start of
+the line's text, and the arrow toward the line's start (Left, or Right in a right-to-left line) from there goes to the
+end of the line before.
+
+**Backspace right after a line's leading marks** takes away what the line visibly loses:
+
+- after a heading's opening `#`s and their space, them, the line left a paragraph;
+- on the first line of a quote (the innermost quote at the caret starting on that line), one level of its marks, so
+  `> a` then `> > b` becomes `> a` then `> b`;
+- on a later line of the innermost quote at the caret, the marks and the line break, joining the line to the one above;
+  where the line above is a blank line of the quote, that blank line goes instead, the line keeping its marks. On the
+  first code line of a fenced code block inside a quote nothing is deleted: the caret goes to the end of the opening
+  fence;
+- after the marks of an empty list item or quote, all of them, or one level where the last is a nested quote's; after
+  a quote's only character of text with no space before it, a space in its place (see "Lists and quotes continue on a
+  new line" above).
+
+With a selection, Backspace deletes the selection, marks or not.
+
+**Other marks are hidden where the caret is not.** While the editor has focus they show to be edited, element by
+element:
 
 - an inline element's marks (`*`, `_`, `**`, `__`, `~~`, backticks, a link's brackets and its target, an escape's
   backslash) while the caret or a selection is in the element or at its edge, so a space typed after a closing `**`
   hides both;
-- a block's marks (a heading's `#` or its underline, `>`, a rule) on the lines the selection touches, and a fenced code
-  block's fences while the selection is in the block;
-- a list item's mark is drawn always, from the moment the space after it is typed; the caret never rests inside it.
+- a heading's closing `#`s, a setext heading's underline and a rule on the lines the selection touches, and a fenced
+  code block's fences while the selection is in the block.
 
 While the editor has no focus, every line reads rendered. Images (their source shows), tables and HTML are not rendered.
 The rendering holds still while an input method composes. It changes only how the text looks: the text, what is copied

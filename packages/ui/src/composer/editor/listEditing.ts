@@ -1,9 +1,10 @@
 import { insertNewline } from "@codemirror/commands";
 import { deleteMarkupBackward, insertNewlineContinueMarkupCommand } from "@codemirror/lang-markdown";
 import { ensureSyntaxTree, syntaxTree } from "@codemirror/language";
-import { type ChangeSpec, type EditorState, type Line } from "@codemirror/state";
+import { type ChangeSpec, type EditorState, findClusterBreak, type Line } from "@codemirror/state";
 import type { Command } from "@codemirror/view";
 
+import { openingHeaderMarkEnd, quoteMarkEnd } from "./leadingMarks";
 import type { SyntaxNode } from "./syntaxNode";
 
 /** A new line that continues the Markdown list item or quote it breaks (the next bullet, number, task box or quote
@@ -16,24 +17,97 @@ export const newLine: Command = (view) => continueMarkup(view) || insertNewline(
  * the marks, and the space after. */
 const EMPTY_MARKUP = /^(\s*)(?:(?:[-+*]|\d{1,9}[.)])\s+(?:\[[ xX]\]\s+)?|>\s?)+$/u;
 
-/** Backspace right after the marks of an empty list item or quote takes them all away, the line left at the item's own
- * indentation (the list or quote ends there); elsewhere CodeMirror's Markdown takes one level of marks away
- * (`deleteMarkupBackward`), or nothing is done here. */
+/** Backspace right after a line's marks, which the editor hides once typed (`liveMarkdown`), so that it takes away what
+ * the line visibly loses:
+ * - after the marks of an empty list item or quote, all of them, the line left at the item's own indentation (the list
+ *   or quote ends there); after an empty quote's inside another quote or a list item, only its own, so each press
+ *   takes one level away;
+ * - after the only character of a quote's text that follows its mark with no space, a space in its place: the quote
+ *   stays, empty, as when its mark has its space (a mark with nothing after it would read as typed), for the next
+ *   press to take away;
+ * - after a heading's opening `#`s and their space, them, the line left a paragraph;
+ * - after the marks of a quote's line other than its first, them and the line break, joining the line to the one
+ *   above as at any line's start (the marks alone would leave the line in the quote, read into it lazily, unchanged on
+ *   screen); after a blank line of the quote, that line instead, and on a fenced block's first line, nothing;
+ * - elsewhere, one level of marks, by CodeMirror's Markdown (`deleteMarkupBackward`), or nothing here. */
 export const deleteMarkup: Command = (view) => {
   const { state } = view;
   const range = state.selection.main;
+  if (state.selection.ranges.length !== 1 || !range.empty) return deleteMarkupBackward(view);
   const line = state.doc.lineAt(range.head);
-  const empty = state.selection.ranges.length === 1 && range.empty && range.head === line.to ? EMPTY_MARKUP.exec(line.text) : null;
+  const remove = (from: number) => {
+    view.dispatch({ changes: { from, to: range.head }, userEvent: "delete.backward", scrollIntoView: true });
+    return true;
+  };
+  const tree = syntaxTree(state);
+  const empty = range.head === line.to ? EMPTY_MARKUP.exec(line.text) : null;
   if (empty) {
-    const marked = syntaxTree(state).resolveInner(line.to, -1);
-    for (let node: SyntaxNode | null = marked; node; node = node.parent) {
-      if (node.name !== "ListItem" && node.name !== "Blockquote") continue;
-      view.dispatch({ changes: { from: line.from + empty[1].length, to: line.to }, userEvent: "delete.backward", scrollIntoView: true });
+    // None where the line is code, whose text after its quote's marks only looks like marks.
+    let code = false;
+    for (let node: SyntaxNode | null = tree.resolveInner(line.to, -1); node; node = node.parent) {
+      code ||= node.name === "FencedCode" || node.name === "CodeBlock";
+    }
+    const marks = code ? [] : lineMarks(tree, line);
+    const last = marks.at(-1);
+    // An empty quote inside another quote or a list item loses only its own mark, one level a press; a space stays
+    // after the mark before it, so that quote stays an empty one rather than a mark read as typed.
+    if (last?.name === "QuoteMark" && marks.length > 1) {
+      const spaced = /\s/u.test(state.doc.sliceString(last.from - 1, last.from));
+      view.dispatch({ changes: { from: last.from, to: range.head, insert: spaced ? "" : " " }, userEvent: "delete.backward", scrollIntoView: true });
       return true;
+    }
+    if (last) return remove(line.from + empty[1].length);
+  }
+  const lastMark = lineMarks(tree, line).at(-1);
+  const markEnd = lastMark ? lastMark.to - line.from : 0;
+  if (lastMark?.name === "QuoteMark" && range.head === line.to && markEnd < line.length && findClusterBreak(line.text, markEnd) === line.length && /\S/u.test(line.text.slice(markEnd))) {
+    view.dispatch({ changes: { from: lastMark.to, to: range.head, insert: " " }, userEvent: "delete.backward", scrollIntoView: true });
+    return true;
+  }
+  if (range.head > line.from) {
+    const mark = tree.resolveInner(range.head - 1, -1);
+    if (mark.name === "HeaderMark" && openingHeaderMarkEnd(state.doc, mark) === range.head) return remove(mark.from);
+  }
+  if (lastMark?.name === "QuoteMark" && range.head === (quoteMarkEnd(state.doc, lastMark) ?? lastMark.to) && line.from > 0) {
+    let quote: SyntaxNode | null = tree.resolveInner(range.head, 1);
+    let code: SyntaxNode | null = null;
+    while (quote && quote.name !== "Blockquote") {
+      if (quote.name === "FencedCode") code = quote;
+      quote = quote.parent;
+    }
+    if (quote && quote.from < line.from) {
+      const above = state.doc.lineAt(line.from - 1);
+      // A fenced block's first line is not joined into the fence above it, which would make it the fence's info
+      // string: the caret goes to the fence's end, as an arrow would take it.
+      if (code && state.doc.lineAt(code.from).number === above.number) {
+        view.dispatch({ selection: { anchor: above.to }, userEvent: "select", scrollIntoView: true });
+        return true;
+      }
+      // After a blank line of the quote, outside code, that line goes, the line keeping its marks, so the text moves
+      // up into it.
+      if (!code && /^[ \t>]*$/u.test(above.text)) {
+        view.dispatch({ changes: { from: above.from, to: line.from }, userEvent: "delete.backward", scrollIntoView: true });
+        return true;
+      }
+      return remove(line.from - 1);
     }
   }
   return deleteMarkupBackward(view);
 };
+
+/** A line's quote and list item marks, in order, as the syntax tree reads them: not the text of code that looks like
+ * them. */
+function lineMarks(tree: ReturnType<typeof syntaxTree>, line: Line): SyntaxNode[] {
+  const marks: SyntaxNode[] = [];
+  tree.iterate({
+    from: line.from,
+    to: line.to,
+    enter: (node) => {
+      if ((node.name === "QuoteMark" || node.name === "ListMark") && node.from >= line.from) marks.push(node.node);
+    },
+  });
+  return marks;
+}
 
 /** The whole syntax tree of a draft, which is short: parsed to its end, so the items far from the caret are seen. */
 function treeOf(state: EditorState) {

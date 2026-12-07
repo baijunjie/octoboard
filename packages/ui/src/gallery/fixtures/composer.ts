@@ -84,9 +84,9 @@ export const composerScenarios: Scenario[] = [
     ...base,
     id: "composer-draft-chips",
     title: "Message composer with a draft of mention chips and Markdown",
-    description: "The editor holds a half-written message. A file, a folder and a session each stand in the text as one chip, with their glyph and a short name: the file's or folder's name (the full path in the tooltip on hover) and the session's title. A chip is capped in width and fades out where its label is clipped: the file with the long name and the session with the long title, whose full text shows on hover. The editor is not focused, so every line reads rendered and no Markdown mark shows: the heading larger, the bold text bold, the inline code and the fenced code block on a tinted background in the monospace face, the list items led by a bullet, which is always drawn and never shows as source. Click into the heading line to see its ##. Click inside or at the edge of the bold text or the inline code to see its ** or backticks, which show only while the caret is at that element, so the rest of the same line stays rendered. A click in the fenced block shows the fence lines too, and the other lines stay rendered. Press Tab in a list item to indent it and Shift+Tab to outdent it. A new line at the end of a list item continues the list with the next bullet, and one Backspace on that empty item ends it. The caret moves over and deletes a chip as one character.",
-    // The editor is dragged tall enough to hold the whole draft.
-    preferences: { ...preferences, composerHeight: 270 },
+    description: "The editor holds a half-written message. A file, a folder and a session each stand in the text as one chip, with their glyph and a short name: the file's or folder's name (the full path in the tooltip on hover) and the session's title. A chip is capped in width and fades out where its label is clipped: the file with the long name and the session with the long title, whose full text shows on hover. The editor is not focused, so every line reads rendered and no Markdown mark shows: the heading larger, the bold text bold, the inline code and the fenced code block on a tinted background in the monospace face, the list items led by a bullet, which is always drawn and never shows as source, and the quote muted behind a bar at its start, its nested line behind a second bar beside the first. The heading's ## and the quote's > stay hidden when you click into their lines: the caret cannot rest before the text, and Left from the text's start goes to the end of the line above. Backspace at the heading's text start removes its ## and turns it into a plain paragraph; at the text start of the quote's first line it takes off one quote level, and at the start of its second line it joins that line to the one above, removing the marks and the line break. A # typed at a line's start, or a > with nothing after it yet, reads as plain text, with no bar or heading size, until a space (or, after a >, text) follows it. Click inside or at the edge of the bold text or the inline code to see its ** or backticks, which show only while the caret is at that element, so the rest of the same line stays rendered. A click in the fenced block shows the fence lines too, and the other lines stay rendered. Press Tab in a list item to indent it and Shift+Tab to outdent it. A new line at the end of a list item continues the list with the next bullet, and one Backspace on that empty item ends it. The caret moves over and deletes a chip as one character.",
+    // The editor is dragged tall enough to hold the whole draft: 11 lines of 28px and 18px of padding and border.
+    preferences: { ...preferences, composerHeight: 326 },
     state: snapshotState({
       consoles: [console_],
       projects: [web, api],
@@ -96,7 +96,7 @@ export const composerScenarios: Scenario[] = [
       openIdle,
       (ui) => ui.writeInComposer([
         "## Server setup\n\nCheck **the port handling** in ", fileChip("src/server.ts"), " against `loadConfig`, then go through ", { kind: "mention", mention: "directory", label: "docs", content: "docs" },
-        " and ask ", sessionChip("s-api-1", "Add idempotency keys"), ":\n\n- ", fileChip(`src/pricing/components/PlanComparisonTable/${LONG_NAME}`), "\n- ", sessionChip("s-web-4", LONG_TITLE), "\n\n```ts\nconst port = 8080;\n```",
+        " and ask ", sessionChip("s-api-1", "Add idempotency keys"), ":\n\n- ", fileChip(`src/pricing/components/PlanComparisonTable/${LONG_NAME}`), "\n- ", sessionChip("s-web-4", LONG_TITLE), "\n\n> Keep the old port as a fallback until the rollout is done.\n> > Drop it once every client reads the new one.\n\n```ts\nconst port = 8080;\n```",
       ]),
     ],
   },
@@ -215,7 +215,7 @@ export const composerScenarios: Scenario[] = [
     ...base,
     id: "composer-quote",
     title: "Message composer with the conversation view's output quoted",
-    description: "Quote, chosen in the conversation view's menu with output selected, wrote the selection into the composer as a block quote, each line behind a > mark, instead of into the conversation view's input. The editor keeps its height and scrolls to hold it. Quote in the file viewer's text menu does the same.",
+    description: "Quote, chosen in the conversation view's menu with output selected, wrote the selection into the composer as a block quote, each line muted behind a bar at its start (the > marks are hidden), instead of into the conversation view's input. The editor keeps its height and scrolls to hold it. Quote in the file viewer's text menu does the same.",
     state: stateWith([]),
     steps: [
       openIdle,

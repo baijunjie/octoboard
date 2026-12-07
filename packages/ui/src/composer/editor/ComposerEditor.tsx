@@ -184,10 +184,11 @@ export function ComposerEditor({ ref, contentRef, value, attachments = NO_ATTACH
             copy: (event, current) => copyWithChips(event, current, false, latest.current.attachments, latest.current.clipboardOrigin),
             cut: (event, current) => copyWithChips(event, current, true, latest.current.attachments, latest.current.clipboardOrigin),
           })),
-          // Enter and Shift Enter start a new line (`newLine`), whichever of them the send key leaves to the editor; a
-          // Backspace right after a list or quote mark takes the mark away (`deleteMarkup`). Tab and Shift Tab in a list
-          // item move it a level in and out (`listEditing`); elsewhere they move focus on, as in a text area, and after
-          // Escape they do so in a list item too (CodeMirror's tab focus mode), so the editor never holds focus.
+          // Enter and Shift Enter start a new line (`newLine`), whichever of them the send key leaves to the editor;
+          // a Backspace right after a list item's, a quote's or a heading's marks takes them away (`deleteMarkup`).
+          // Tab and Shift Tab in a list item move it a level in and out (`listEditing`); elsewhere they move focus on,
+          // as in a text area, and after Escape they do so in a list item too (CodeMirror's tab focus mode), so the
+          // editor never holds focus.
           keymap.of(unlessComposing([{ key: "Enter", run: newLine, shift: newLine }, { key: "Backspace", run: deleteMarkup }, { key: "Tab", run: indentListItems, shift: outdentListItems }, ...historyKeymap, ...defaultKeymap])),
           compartments.history.of(history()),
           // The caret and selection drawn by the editor, not the browser: WebKit draws a caret beside an inline box (a

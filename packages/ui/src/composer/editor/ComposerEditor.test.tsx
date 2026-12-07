@@ -486,7 +486,7 @@ describe("the composer's editor", () => {
     expect(classed("md-mark")).toEqual([]);
   });
 
-  it("shows an inline element's marks while the selection is in it or at its edge, a block's on its lines, a fenced block's fences while in it", () => {
+  it("shows an inline element's marks while the selection is in it or at its edge, a fenced block's fences while in it", () => {
     fakeEditorClock();
     const source = "# Title\n**bold** [link](https://x.y)\n```\nfenced\n```\nend";
     const { field, view, text } = setUp(source);
@@ -500,13 +500,723 @@ describe("the composer's editor", () => {
     expect(lines()).toEqual(["Title", "bold [link](https://x.y)", "fenced", "end"]);
     setEditorSelection(field, source.indexOf("fenced"));
     expect(lines()).toEqual(["Title", "bold link", "```", "fenced", "```", "end"]);
-    // A selection reaching an element's edge shows its marks; a heading's show on its line.
+    // A selection reaching an element's edge shows its marks; a heading's opening `#` stays hidden on its line.
     setEditorSelection(field, 0, source.indexOf("**bold"));
-    expect(lines()).toEqual(["# Title", "**bold** link", "fenced", "end"]);
+    expect(lines()).toEqual(["Title", "**bold** link", "fenced", "end"]);
     view.contentDOM.blur();
     settle();
     expect(lines()).toEqual(["Title", "bold link", "fenced", "end"]);
     expect(text()).toBe(source);
+  });
+
+  it("hides a quote's marks and a heading's opening `#`s once their space is typed, on the caret's line too, the text unchanged", () => {
+    fakeEditorClock();
+    const { field, view, text } = setUp("intro");
+    view.focus();
+    settle();
+    const lines = () => [...field.querySelectorAll(".cm-line")].map((line) => shownText(line));
+    const type = (typed: string) => act(() => view.dispatch(view.state.replaceSelection(typed)));
+    setEditorSelection(field, "intro".length);
+    // Before the space a lone `>` shows as typed; with it, the quote reads rendered, the mark gone.
+    type("\n>");
+    expect(lines()).toEqual(["intro", ">"]);
+    type(" ");
+    expect(lines()).toEqual(["intro", ""]);
+    expect(field.querySelectorAll(".md-blockquote")).toHaveLength(1);
+    type("quoted");
+    expect(lines()).toEqual(["intro", "quoted"]);
+    // A heading's `#` the same.
+    type("\n\n#");
+    expect(lines().at(-1)).toBe("#");
+    type(" ");
+    expect(lines().at(-1)).toBe("");
+    type("Title");
+    expect(lines().at(-1)).toBe("Title");
+    expect(field.querySelectorAll(".md-h1")).toHaveLength(1);
+    expect(text()).toBe("intro\n> quoted\n\n# Title");
+  });
+
+  it.each([
+    ["a quote", "> a", "a"],
+    ["nested quotes", "> > a", "a"],
+    ["nested quotes with no space between", ">> a", "a"],
+    ["a heading", "# Title", "Title"],
+    ["a deeper heading", "### Title", "Title"],
+    ["a `#` with no space after it", "#Title", "#Title"],
+    ["a heading inside a quote", "> # Title", "Title"],
+  ])("shows %s as %j on the caret's line, hidden marks and all", (_name, source, shown) => {
+    fakeEditorClock();
+    const { field, view, text } = setUp(source);
+    view.focus();
+    settle();
+    setEditorSelection(field, source.length);
+    expect(shownText([...field.querySelectorAll(".cm-line")].at(-1))).toBe(shown);
+    expect(text()).toBe(source);
+  });
+
+  it("hides a list item's mark inside a quote, and shows a heading's closing `#`s, a setext underline and a rule on the lines the selection touches", () => {
+    fakeEditorClock();
+    const source = "> - item\n\nTitle\n===\nx\n\n---\n## Head ##\ny";
+    const { field, view, text } = setUp(source);
+    view.focus();
+    settle();
+    const lines = () => [...field.querySelectorAll(".cm-line")].map((line) => shownText(line));
+    setEditorSelection(field, source.length);
+    expect(lines()).toEqual(["•item", "", "Title", "x", "", "", "Head ", "y"]);
+    // The underline's line appears while the selection is on it, and is gone elsewhere.
+    setEditorSelection(field, source.indexOf("==="));
+    expect(lines()).toEqual(["•item", "", "Title", "===", "x", "", "", "Head ", "y"]);
+    setEditorSelection(field, source.indexOf("---"));
+    expect(lines()).toEqual(["•item", "", "Title", "x", "", "---", "Head ", "y"]);
+    setEditorSelection(field, source.indexOf("Head"));
+    expect(lines()).toEqual(["•item", "", "Title", "x", "", "", "Head ##", "y"]);
+    // A selection reaching into a heading's opening `#`s does not bring them back.
+    setEditorSelection(field, source.indexOf("## Head"), source.indexOf("Head"));
+    expect(lines()[6]).toBe("Head ##");
+    setEditorSelection(field, 0, source.length);
+    expect(lines()).toEqual(["•item", "", "Title", "===", "x", "", "---", "Head ##", "y"]);
+    expect(text()).toBe(source);
+  });
+
+  it.each([
+    ["a quote", "> a", [0, 1], 2],
+    ["nested quotes", "> > a", [0, 1, 2, 3], 4],
+    ["nested quotes with no space between", ">> a", [0, 1, 2], 3],
+    ["a list item in a quote", "> - item", [0, 1, 2, 3], 4],
+    ["a task in a quote", "> - [ ] item", [0, 1, 2, 3, 4, 5, 6, 7], 8],
+    ["a heading", "## Title", [0, 1, 2], 3],
+    ["a heading in a quote", "> # Title", [0, 1, 2, 3], 4],
+    ["an indented quote", "  > a", [0, 1, 2, 3], 4],
+    ["a quote with no space after its mark", ">a", [0], 1],
+    ["a heading in a quote with no space after its mark", "># Title", [0, 1, 2], 3],
+    ["a list item in a quote with no space after its mark", ">- item", [0, 1, 2], 3],
+  ] as const)("keeps the caret off the marks of %s: put anywhere in them, it goes to the line's text", (_name, source, inside, start) => {
+    fakeEditorClock();
+    const { field, view } = setUp(`intro\n${source}`);
+    view.focus();
+    settle();
+    const offset = "intro\n".length;
+    for (const position of inside) {
+      setEditorSelection(field, offset + position);
+      expect(view.state.selection.main.head).toBe(offset + start);
+    }
+    // At the text's start and after it, a caret stays where it is.
+    setEditorSelection(field, offset + start);
+    expect(view.state.selection.main.head).toBe(offset + start);
+    setEditorSelection(field, offset + source.length);
+    expect(view.state.selection.main.head).toBe(offset + source.length);
+    // A selection may still start or end in the marks.
+    setEditorSelection(field, 0, offset + 1);
+    expect([view.state.selection.main.from, view.state.selection.main.to]).toEqual([0, offset + 1]);
+    setEditorSelection(field, offset + source.length, offset);
+    expect([view.state.selection.main.anchor, view.state.selection.main.head]).toEqual([offset + source.length, offset]);
+  });
+
+  it("leaves a caret in a mark whose space is not yet typed, where it is", () => {
+    fakeEditorClock();
+    const source = "intro\n>\n#";
+    const { field, view } = setUp(source);
+    view.focus();
+    settle();
+    for (const position of [source.indexOf(">"), source.indexOf(">") + 1, source.indexOf("#"), source.length]) {
+      setEditorSelection(field, position);
+      expect(view.state.selection.main.head).toBe(position);
+    }
+  });
+
+  it("moves a caret put on the marks' line by Home or a line up or down to the line's text", () => {
+    fakeEditorClock();
+    const source = "plain\n> quoted\n## Title";
+    const { field, view } = setUp(source);
+    view.focus();
+    settle();
+    const press = (key: string, keyCode: number) => act(() => view.contentDOM.dispatchEvent(new KeyboardEvent("keydown", { key, keyCode, bubbles: true, cancelable: true })));
+    setEditorSelection(field, source.indexOf("> quoted") + "> quoted".length);
+    press("Home", 36);
+    expect(view.state.selection.main.head).toBe(source.indexOf("quoted"));
+    setEditorSelection(field, source.indexOf("## Title") + "## Title".length);
+    press("Home", 36);
+    expect(view.state.selection.main.head).toBe(source.indexOf("Title"));
+  });
+
+  it("takes Left from a quote's or heading's text start past its marks to the end of the line before", () => {
+    fakeEditorClock();
+    const source = "intro\n> quoted\n## Title\n> - item";
+    const { field, view } = setUp(source);
+    view.focus();
+    settle();
+    const head = () => view.state.selection.main.head;
+    const left = () => act(() => view.contentDOM.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", keyCode: 37, bubbles: true, cancelable: true })));
+    for (const [text, before] of [["quoted", "intro"], ["Title", "intro\n> quoted"], ["item", "intro\n> quoted\n## Title"]] as const) {
+      setEditorSelection(field, source.indexOf(text));
+      left();
+      expect(head()).toBe(before.length);
+    }
+    // Inside the text, Left moves one character as ever.
+    setEditorSelection(field, source.indexOf("uoted"));
+    left();
+    expect(head()).toBe(source.indexOf("quoted"));
+  });
+
+  it("takes the arrow toward a right-to-left quote's start, Right, past its marks to the line before", () => {
+    fakeEditorClock();
+    const source = "مقدمة\n> اقتباس";
+    const { field, view } = setUp(source);
+    view.focus();
+    settle();
+    // The test has no layout to read a line's direction from.
+    vi.spyOn(view, "textDirectionAt").mockReturnValue(Direction.RTL);
+    setEditorSelection(field, source.indexOf("اقتباس"));
+    act(() => view.contentDOM.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", keyCode: 39, bubbles: true, cancelable: true })));
+    expect(view.state.selection.main.head).toBe("مقدمة".length);
+  });
+
+  it.each([
+    ["a heading", "# Title", "# ".length, "Title"],
+    ["a deeper heading", "### Title", "### ".length, "Title"],
+    ["an empty heading", "## ", "## ".length, ""],
+    ["a closed heading", "# Title #", "# ".length, "Title #"],
+  ])("takes %s's opening `#`s and space away on Backspace right after them, leaving a paragraph, in one undo step", (_name, source, caret, left) => {
+    fakeEditorClock();
+    const { field, view, text, run } = setUp(source);
+    view.focus();
+    settle();
+    setEditorSelection(field, caret);
+    act(() => void field.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", bubbles: true, cancelable: true })));
+    expect(text()).toBe(left);
+    expect(view.state.selection.main.head).toBe(0);
+    expect(field.querySelector(".md-heading")).toBeNull();
+    run(undo);
+    expect(text()).toBe(source);
+  });
+
+  it("deletes a character as ever on Backspace elsewhere in a heading, from a selection, and where the `#` is code", () => {
+    fakeEditorClock();
+    const { field, view, text } = setUp("");
+    view.focus();
+    settle();
+    const backspace = () => act(() => void field.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", bubbles: true, cancelable: true })));
+    const at = (source: string, anchor: number, head = anchor) => {
+      act(() => view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: source } }));
+      setEditorSelection(field, anchor, head);
+    };
+    at("# Title", 5);
+    backspace();
+    expect(text()).toBe("# Tile");
+    // A selection over the marks is deleted as a selection, not as the marks.
+    at("# Title", 1, 4);
+    backspace();
+    expect(text()).toBe("#tle");
+    at("```\n# ", "```\n# ".length);
+    backspace();
+    expect(text()).toBe("```\n#");
+  });
+
+  it("takes one level of quote marks away on Backspace at a quote line's text start", () => {
+    fakeEditorClock();
+    const { field, view, text } = setUp("> dasa");
+    view.focus();
+    settle();
+    const backspace = () => act(() => void field.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", bubbles: true, cancelable: true })));
+    setEditorSelection(field, 2);
+    backspace();
+    expect(text()).toBe("dasa");
+    act(() => view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: "> > dasa" } }));
+    setEditorSelection(field, 4);
+    backspace();
+    expect(text()).toBe("> dasa");
+  });
+
+  it.each([
+    ["> a\n> b", "> a\n> "],
+    ["> a\n>b", "> a\n>"],
+  ])("joins a quote's later line to the line before on Backspace at its text start, taking the marks and the line break away: %j", (source, caret) => {
+    fakeEditorClock();
+    const { field, view, text } = setUp(source);
+    view.focus();
+    settle();
+    setEditorSelection(field, caret.length);
+    act(() => void field.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", bubbles: true, cancelable: true })));
+    expect(text()).toBe("> ab");
+    expect(view.state.selection.main.head).toBe("> a".length);
+  });
+
+  it("continues a quote with no space after its mark on Enter, both lines quoted", () => {
+    fakeEditorClock();
+    const { field, view, text } = setUp(">dsa");
+    view.focus();
+    settle();
+    setEditorSelection(field, ">dsa".length);
+    act(() => void field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })));
+    // The new line carries the quote's mark on (CodeMirror's continuation, spaced as the line it continues is not).
+    expect(text()).toMatch(/^>dsa\n> ?$/u);
+    expect([...field.querySelectorAll<HTMLElement>(".cm-line")].map((line) => [line.classList.contains("md-blockquote"), shownText(line)])).toEqual([[true, "dsa"], [true, ""]]);
+    expect(field.querySelector(".md-plain")).toBeNull();
+  });
+
+  it.each([
+    ["a lone `>`", "intro\n\n>", ">"],
+    ["a lone `>>`", "intro\n\n>>", ">>"],
+    ["a lone `#`", "intro\n\n#", "#"],
+    ["`#`s with no space after them", "intro\n\n###", "###"],
+  ])("reads %s as typed plain text: no quote bar or heading size, the marks shown, with the caret on its line or off it", (_name, source, shown) => {
+    fakeEditorClock();
+    const { field, view, text } = setUp(source);
+    const last = () => [...field.querySelectorAll<HTMLElement>(".cm-line")].at(-1)!;
+    const check = () => {
+      expect(shownText(last())).toBe(shown);
+      expect(last().className).toBe("cm-line");
+      expect(last().querySelector(".md-plain")?.textContent).toBe(shown);
+    };
+    check();
+    view.focus();
+    settle();
+    setEditorSelection(field, source.length);
+    check();
+    setEditorSelection(field, 0);
+    check();
+    expect(field.querySelector("[class*=md-h]:not(.md-heading)")).toBeNull();
+    expect(field.querySelector(".md-marker")).toBeNull();
+    expect(text()).toBe(source);
+  });
+
+  it.each([
+    ["text after it", "intro\n\n>text", "text", ""],
+    ["a heading after it", "intro\n\n># Title", "Title", "md-h1"],
+    ["a list item after it", "intro\n\n>- item", "\u2022item", ""],
+    ["a list item it is in", "intro\n\n- >a\nlazy", "\u2022a", ""],
+  ])("renders a `>` with no space after it as the quote's mark, hidden, with %s", (_name, source, shown, heading) => {
+    fakeEditorClock();
+    const { field, view, text } = setUp(source);
+    const check = () => {
+      const lines = [...field.querySelectorAll<HTMLElement>(".cm-line")].slice(2);
+      expect(shownText(lines[0])).toBe(shown);
+      expect(lines.every((line) => line.classList.contains("md-blockquote"))).toBe(true);
+      if (heading) expect(lines[0]!.classList.contains(heading)).toBe(true);
+      expect(field.querySelector(".md-plain")).toBeNull();
+    };
+    check();
+    view.focus();
+    settle();
+    setEditorSelection(field, source.length);
+    check();
+    expect(text()).toBe(source);
+  });
+
+  it("draws a `>` alone on a line after a quote's first as one of its blank lines, before and after a space is typed, the caret kept off it", () => {
+    fakeEditorClock();
+    const { field, view, text } = setUp("> a");
+    view.focus();
+    settle();
+    const type = (typed: string) => act(() => view.dispatch(view.state.replaceSelection(typed)));
+    const lines = () => [...field.querySelectorAll<HTMLElement>(".cm-line")].map((line) => [line.classList.contains("md-blockquote"), shownText(line)]);
+    setEditorSelection(field, 3);
+    type("\n>");
+    expect(lines()).toEqual([[true, "a"], [true, ""]]);
+    expect(field.querySelector(".md-plain")).toBeNull();
+    // The caret put before the mark goes to the line's end.
+    setEditorSelection(field, "> a\n".length);
+    expect(view.state.selection.main.head).toBe("> a\n>".length);
+    type(" ");
+    expect(lines()).toEqual([[true, "a"], [true, ""]]);
+    expect(field.querySelector(".md-plain")).toBeNull();
+    expect(text()).toBe("> a\n> ");
+  });
+
+  it("keeps a quote's blank `>` line quoted when Backspace takes the empty quote line below it away", () => {
+    fakeEditorClock();
+    const { field, view, text } = setUp("> dsa\n>\n> ");
+    view.focus();
+    settle();
+    setEditorSelection(field, text().length);
+    act(() => void field.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", bubbles: true, cancelable: true })));
+    expect(text()).toBe("> dsa\n>\n");
+    const lines = [...field.querySelectorAll<HTMLElement>(".cm-line")].map((line) => [line.classList.contains("md-blockquote"), shownText(line)]);
+    expect(lines.slice(0, 2)).toEqual([[true, "dsa"], [true, ""]]);
+    expect(field.querySelector(".md-plain")).toBeNull();
+  });
+
+  it.each([
+    ["a `>` with no space above a paragraph", ">dsa\nCheck the port", [[true, "dsa"], [true, "Check the port"]]],
+    ["a `>` with no space above a paragraph of several lines", ">dsa\nCheck\nthe port", [[true, "dsa"], [true, "Check"], [true, "the port"]]],
+    ["a `>` with no space after a quoted line", "> a\n>b\nlazy", [[true, "a"], [true, "b"], [true, "lazy"]]],
+    ["a spaced quote above a paragraph", "> dsa\nCheck the port", [[true, "dsa"], [true, "Check the port"]]],
+  ])("reads the lazy lines after %s as the quote's", (_name, source, expected) => {
+    fakeEditorClock();
+    const { field, view, text } = setUp(source);
+    const lines = () => [...field.querySelectorAll<HTMLElement>(".cm-line")];
+    const check = () => {
+      expect(lines().map((line) => [line.classList.contains("md-blockquote"), shownText(line)])).toEqual(expected);
+      expect(field.querySelector(".md-plain")).toBeNull();
+    };
+    check();
+    view.focus();
+    settle();
+    setEditorSelection(field, 0);
+    check();
+    setEditorSelection(field, source.length);
+    check();
+    expect(text()).toBe(source);
+  });
+
+  it("colors a plain `>` or `#` as the text and weights the plain text normal, through the stylesheet", () => {
+    const css = readFileSync(resolve(import.meta.dirname, "composerEditor.css"), "utf8").replace(/\/\*[\s\S]*?\*\//gu, "");
+    expect(css).toMatch(/\.composer-editor \.md-plain \.md-quote:not\(\.md-link\),\s*\.composer-editor \.md-plain > \.md-heading\.md-mark \{[^}]*color: inherit;/u);
+    expect(css).toMatch(/\.composer-editor \.md-plain,[^{]*\{[^}]*font-weight: normal;/u);
+  });
+
+  it("draws a lone `>` the quote goes on past as a blank line of the quote, its mark hidden and the caret kept off it", () => {
+    fakeEditorClock();
+    const source = "> a\n>\n> b";
+    const { field, view, text } = setUp(source);
+    view.focus();
+    settle();
+    const lines = () => [...field.querySelectorAll<HTMLElement>(".cm-line")].map((line) => [line.classList.contains("md-blockquote"), shownText(line)]);
+    const check = () => {
+      expect(lines()).toEqual([[true, "a"], [true, ""], [true, "b"]]);
+      expect(field.querySelector(".md-plain")).toBeNull();
+    };
+    setEditorSelection(field, source.length);
+    check();
+    // The caret put at the marks' start goes to the line's end.
+    const mark = source.indexOf("\n>\n") + 1;
+    setEditorSelection(field, mark);
+    expect(view.state.selection.main.head).toBe(mark + 1);
+    check();
+    view.contentDOM.blur();
+    settle();
+    check();
+    expect(text()).toBe(source);
+  });
+
+  it.each([
+    ["an unspaced quote and its lazy line after a list mark", "intro\n\n- >a\nlazy", [[true, "•a", null], [true, "lazy", null]]],
+    ["a lone `>` after a quote's `>`, which starts its own quote", "intro\n\n> >", [[true, ">", ">"]]],
+    ["an unspaced quote in a spaced one", "intro\n\n> >a", [[true, "a", null]]],
+  ])("reads each quote line by its own `>`: %s", (_name, source, expected) => {
+    fakeEditorClock();
+    const { field, view } = setUp(source);
+    view.focus();
+    settle();
+    const lines = () => [...field.querySelectorAll<HTMLElement>(".cm-line")].slice(2).map((line) => [line.classList.contains("md-blockquote"), shownText(line), line.querySelector(".md-plain")?.textContent ?? null]);
+    expect(lines()).toEqual(expected);
+    setEditorSelection(field, source.length);
+    expect(lines()).toEqual(expected);
+  });
+
+  it.each([
+    ["one quote", "> a", [""]],
+    ["two quotes with a space between", "> > a", ["md-quote-depth-2"]],
+    ["two quotes with no space between", ">> a", ["md-quote-depth-2"]],
+    ["three quotes", "> > > a", ["md-quote-depth-3"]],
+    ["more than three quotes", "> > > > > a", ["md-quote-depth-3"]],
+    ["a deeper quote after a single-level line", "> a\n> > b", ["", "md-quote-depth-2"]],
+    ["an unspaced quote inside a quote", "> >a", ["md-quote-depth-2"]],
+    ["an unspaced quote", ">a", [""]],
+    ["an unspaced quote in a list item", "- >a", [""]],
+    ["marks alone on the quote's first line, read as plain text", ">>", [null]],
+  ])("draws a rule per level of nested quotes, as the line class for %s", (_name, source, depth) => {
+    fakeEditorClock();
+    const { field, view } = setUp(`intro\n\n${source}`);
+    const lines = () => [...field.querySelectorAll<HTMLElement>(".cm-line")].slice(2);
+    const check = () => {
+      expect(lines().map((line) => line.className.match(/md-quote-depth-\d/gu)?.join(" ") ?? "")).toEqual(depth.map((name) => name ?? ""));
+      // A quoted line is quoted at every depth; one read as plain text has no rule.
+      expect(lines().map((line) => line.classList.contains("md-blockquote"))).toEqual(depth.map((name) => name !== null));
+    };
+    check();
+    view.focus();
+    settle();
+    setEditorSelection(field, 0);
+    check();
+    setEditorSelection(field, "intro\n\n".length + source.length);
+    check();
+  });
+
+  it("draws the extra rules of a nested quote and its extra room through the stylesheet, mirrored in right-to-left lines", () => {
+    const css = readFileSync(resolve(import.meta.dirname, "composerEditor.css"), "utf8").replace(/\/\*[\s\S]*?\*\//gu, "");
+    expect(css).toMatch(/\.md-quote-depth-2 \{[^}]*background-image: [^;]+;[^}]*background-position: left 8px top 0;[^}]*padding-inline-start: 19px;/u);
+    expect(css).toMatch(/\.md-quote-depth-3 \{[^}]*background-image: [^;]+,[^;]+;[^}]*left 8px top 0,\s*left 19px top 0;[^}]*padding-inline-start: 30px;/u);
+    expect(css).toMatch(/\.md-quote-depth-2:dir\(rtl\) \{[^}]*background-position: right 8px top 0;/u);
+    expect(css).toMatch(/\.md-quote-depth-3:dir\(rtl\) \{[^}]*right 8px top 0,\s*right 19px top 0;/u);
+  });
+
+  it.each([
+    ["a nested `>` with no space yet", "> a\n>>", [[true, "a", null, ""], [true, ">", ">", ""]]],
+    ["a nested `>` with text and no space", "> a\n>>dsa", [[true, "a", null, ""], [true, "dsa", null, "md-quote-depth-2"]]],
+    ["a nested quote once its space is typed", "> a\n>> ", [[true, "a", null, ""], [true, "", null, "md-quote-depth-2"]]],
+    ["a nested `>` alone on a line the quote goes on past", "> a\n>>\n> b", [[true, "a", null, ""], [true, ">", ">", ""], [true, "b", null, ""]]],
+  ])("keeps the outer quote's bar and hides its `>` where a nested `>` is typed on a later line: %s", (_name, source, expected) => {
+    fakeEditorClock();
+    const { field, view, text } = setUp(source);
+    const lines = () => [...field.querySelectorAll<HTMLElement>(".cm-line")].map((line) => [line.classList.contains("md-blockquote"), shownText(line), line.querySelector(".md-plain")?.textContent ?? null, line.className.match(/md-quote-depth-\d/u)?.[0] ?? ""]);
+    expect(lines()).toEqual(expected);
+    view.focus();
+    settle();
+    setEditorSelection(field, source.length);
+    expect(lines()).toEqual(expected);
+    setEditorSelection(field, 0);
+    expect(lines()).toEqual(expected);
+    expect(text()).toBe(source);
+  });
+
+  it("turns a nested `>` typed on a quote's later line into a nested quote as text follows it, the line staying the quote's all along", () => {
+    fakeEditorClock();
+    const { field, view } = setUp("> dasd\n");
+    view.focus();
+    settle();
+    const type = (typed: string) => act(() => view.dispatch(view.state.replaceSelection(typed)));
+    const last = () => {
+      const line = [...field.querySelectorAll<HTMLElement>(".cm-line")].at(-1)!;
+      return [line.classList.contains("md-blockquote"), shownText(line), line.className.match(/md-quote-depth-\d/u)?.[0] ?? ""];
+    };
+    setEditorSelection(field, "> dasd\n".length);
+    type(">>");
+    expect(last()).toEqual([true, ">", ""]);
+    // The text after it makes the nested quote at once, as CommonMark reads it.
+    type("dsa");
+    expect(last()).toEqual([true, "dsa", "md-quote-depth-2"]);
+    act(() => view.dispatch({ changes: { from: "> dasd\n>>".length, insert: " " } }));
+    expect(last()).toEqual([true, "dsa", "md-quote-depth-2"]);
+  });
+
+  it.each([
+    ["a quote", "> ```\n> code\n> ```", ""],
+    ["nested quotes", "> > ```\n> > code\n> > ```", " md-quote-depth-2"],
+  ])("hides the marks of %s on the lines of a fenced block in it, and its fences with the caret outside the block", (_name, quoted, depth) => {
+    fakeEditorClock();
+    const source = `before\n\n${quoted}\nafter`;
+    const { field, view, text } = setUp(source);
+    view.focus();
+    settle();
+    const lines = () => [...field.querySelectorAll<HTMLElement>(".cm-line")].map((line) => [line.className, shownText(line)]);
+    setEditorSelection(field, 0);
+    expect(lines()).toEqual([["cm-line", "before"], ["cm-line", ""], [`cm-line md-blockquote md-codeblock md-codeblock-first md-codeblock-last${depth}`, "code"], ["cm-line", "after"]]);
+    // In the block the fences show, their quote marks hidden as the code's are.
+    setEditorSelection(field, source.indexOf("code"));
+    expect(lines()).toEqual([
+      ["cm-line", "before"],
+      ["cm-line", ""],
+      [`cm-line md-blockquote md-codeblock md-codeblock-first${depth}`, "```"],
+      [`cm-line md-blockquote md-codeblock${depth}`, "code"],
+      [`cm-line md-blockquote md-codeblock md-codeblock-last${depth}`, "```"],
+      ["cm-line", "after"],
+    ]);
+    expect(text()).toBe(source);
+  });
+
+  it("takes Backspace at the first code line's text start in a quoted fenced block to the end of the opening fence, the text unchanged", () => {
+    fakeEditorClock();
+    const source = "> ```\n> code\n> ```";
+    const { field, view, text } = setUp(source);
+    view.focus();
+    settle();
+    setEditorSelection(field, source.indexOf("code"));
+    act(() => void field.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", bubbles: true, cancelable: true })));
+    expect(text()).toBe(source);
+    expect(view.state.selection.main.head).toBe("> ```".length);
+  });
+
+  it("joins a later code line of a quoted fenced block to the line before on Backspace at its text start", () => {
+    fakeEditorClock();
+    const source = "> ```\n> a\n> b\n> ```";
+    const { field, view, text } = setUp(source);
+    view.focus();
+    settle();
+    setEditorSelection(field, source.indexOf("b"));
+    act(() => void field.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", bubbles: true, cancelable: true })));
+    expect(text()).toBe("> ```\n> ab\n> ```");
+    expect(view.state.selection.main.head).toBe("> ```\n> a".length);
+  });
+
+  it("shows a last line `> ```` of an unclosed fenced block as code, not as a closing fence, with the caret outside the block", () => {
+    fakeEditorClock();
+    const source = "before\n\n```\ncode\n> ```";
+    const { field, view } = setUp(source);
+    view.focus();
+    settle();
+    setEditorSelection(field, 0);
+    const last = [...field.querySelectorAll<HTMLElement>(".cm-line")].at(-1)!;
+    expect(shownText(last)).toBe("> ```");
+    expect(last.classList.contains("md-codeblock")).toBe(true);
+    expect(last.classList.contains("md-codeblock-last")).toBe(true);
+  });
+
+  it.each([
+    ["`>> `", ">> ", "> "],
+    ["`> > `", "> > ", "> "],
+    ["`>>`", ">>", "> "],
+    ["`> > > `", "> > > ", "> > "],
+  ])("takes only the innermost mark and what follows it away on Backspace at the end of an empty nested quote line %s", (_name, line, once) => {
+    fakeEditorClock();
+    const source = `> dsa\n${line}`;
+    const { field, view, text } = setUp(source);
+    view.focus();
+    settle();
+    setEditorSelection(field, source.length);
+    act(() => void field.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", bubbles: true, cancelable: true })));
+    expect(text()).toBe(`> dsa\n${once}`);
+    expect(view.state.selection.main.head).toBe(text().length);
+  });
+
+  it.each([
+    ["a nested quote's only character", "> a\n>>d", "> a\n>> ", "md-quote-depth-2"],
+    ["a quote's only character", ">d", "> ", ""],
+    ["a quote's only emoji", ">\u{1F600}", "> ", ""],
+    ["a quote's only character in a list item", "- >d", "- > ", ""],
+  ])("keeps the quote as an empty quote on Backspace after %s typed with no space after its mark, a space put in the character's place", (_name, source, left, depth) => {
+    fakeEditorClock();
+    const { field, view, text } = setUp(source);
+    view.focus();
+    settle();
+    setEditorSelection(field, source.length);
+    act(() => void field.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", bubbles: true, cancelable: true })));
+    expect(text()).toBe(left);
+    expect(view.state.selection.main.head).toBe(left.length);
+    const line = [...field.querySelectorAll<HTMLElement>(".cm-line")].at(-1)!;
+    expect(line.classList.contains("md-blockquote")).toBe(true);
+    expect(line.className.match(/md-quote-depth-\d/u)?.[0] ?? "").toBe(depth);
+    expect(field.querySelector(".md-plain")).toBeNull();
+  });
+
+  it("takes `>>dsa` down as `>> dsa` goes: an empty nested quote, the outer blank line, then out of the quote", () => {
+    fakeEditorClock();
+    const source = "> a\n>>dsa";
+    const { field, view, text } = setUp(source);
+    view.focus();
+    settle();
+    setEditorSelection(field, source.length);
+    for (const left of ["> a\n>>ds", "> a\n>>d", "> a\n>> ", "> a\n> ", "> a\n"]) {
+      act(() => void field.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", bubbles: true, cancelable: true })));
+      expect(text()).toBe(left);
+    }
+  });
+
+  it.each([
+    ["`>>dsa` down to nothing", ">>dsa", [[">>ds", "md-quote-depth-2"], [">>d", "md-quote-depth-2"], [">> ", "md-quote-depth-2"], ["> ", ""], ["", null]]],
+    ["`>> ` down to nothing", ">> ", [["> ", ""], ["", null]]],
+    ["`- >>d` down to nothing", "- >>d", [["- >> ", "md-quote-depth-2"], ["- > ", ""], ["- ", null], ["", null]]],
+  ])("keeps the quote's bar at each Backspace on a first line: %s", (_name, source, steps) => {
+    fakeEditorClock();
+    const { field, view, text } = setUp(source);
+    view.focus();
+    settle();
+    setEditorSelection(field, source.length);
+    for (const [left, depth] of steps) {
+      act(() => void field.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", bubbles: true, cancelable: true })));
+      expect(text()).toBe(left);
+      if (depth === null) continue;
+      const line = [...field.querySelectorAll<HTMLElement>(".cm-line")].at(-1)!;
+      expect(line.classList.contains("md-blockquote")).toBe(true);
+      expect(line.className.match(/md-quote-depth-\d/u)?.[0] ?? "").toBe(depth);
+      expect(field.querySelector(".md-plain")).toBeNull();
+    }
+  });
+
+  it("deletes a character after a quote's spaced mark as ever on Backspace", () => {
+    fakeEditorClock();
+    const { field, view, text } = setUp("> d");
+    view.focus();
+    settle();
+    setEditorSelection(field, text().length);
+    act(() => void field.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", bubbles: true, cancelable: true })));
+    expect(text()).toBe("> ");
+  });
+
+  it("takes an empty nested quote line down to the quote's blank line and out of the quote, one Backspace each", () => {
+    fakeEditorClock();
+    const source = "> dsa\n>> ";
+    const { field, view, text } = setUp(source);
+    view.focus();
+    settle();
+    const backspace = () => act(() => void field.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", bubbles: true, cancelable: true })));
+    const last = () => {
+      const element = [...field.querySelectorAll<HTMLElement>(".cm-line")].at(-1)!;
+      return [element.classList.contains("md-blockquote"), shownText(element), element.className.match(/md-quote-depth-\d/u)?.[0] ?? ""];
+    };
+    setEditorSelection(field, source.length);
+    expect(last()).toEqual([true, "", "md-quote-depth-2"]);
+    backspace();
+    expect(text()).toBe("> dsa\n> ");
+    // The quote's blank line: still the quote's, its `>` hidden.
+    expect(last()).toEqual([true, "", ""]);
+    backspace();
+    expect(text()).toBe("> dsa\n");
+    expect(last()).toEqual([false, "", ""]);
+  });
+
+  it.each([
+    ["a fenced block's code line", "```\n> > \n```", "```\n> >\n```", "```\n> > ".length],
+    ["an indented code line", "    > > ", "    > >", "    > > ".length],
+  ])("deletes one character on Backspace at the end of %s that only looks like quote marks", (_name, source, left, caret) => {
+    fakeEditorClock();
+    const { field, view, text } = setUp(source);
+    view.focus();
+    settle();
+    setEditorSelection(field, caret);
+    act(() => void field.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", bubbles: true, cancelable: true })));
+    expect(text()).toBe(left);
+    expect(view.state.selection.main.head).toBe(caret - 1);
+  });
+
+  it.each([
+    ["right after a code line's own `> `", "> ```\n> a\n> > foo\n> ```", "> ```\n> a\n> > ".length, "> ```\n> a\n> >foo\n> ```"],
+    ["at the end of a code line holding only its own `> `", "> ```\n> a\n> > \n> ```", "> ```\n> a\n> > ".length, "> ```\n> a\n> >\n> ```"],
+  ])("deletes one character on Backspace %s in a quoted fenced block, joining nothing", (_name, source, caret, left) => {
+    fakeEditorClock();
+    const { field, view, text } = setUp(source);
+    view.focus();
+    settle();
+    setEditorSelection(field, caret);
+    act(() => void field.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", bubbles: true, cancelable: true })));
+    expect(text()).toBe(left);
+    expect(view.state.selection.main.head).toBe(caret - 1);
+  });
+
+  it("takes an empty code line of a quoted fenced block away on Backspace as any quoted code line, and goes to the fence's end from the first", () => {
+    fakeEditorClock();
+    const { field, view, text } = setUp("> ```\n> a\n> \n> ```");
+    view.focus();
+    settle();
+    const backspace = () => act(() => void field.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", bubbles: true, cancelable: true })));
+    setEditorSelection(field, "> ```\n> a\n> ".length);
+    backspace();
+    expect(text()).toBe("> ```\n> a\n> ```");
+    expect(view.state.selection.main.head).toBe("> ```\n> a".length);
+    act(() => view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: "> ```\n> \n> ```" } }));
+    setEditorSelection(field, "> ```\n> ".length);
+    backspace();
+    expect(text()).toBe("> ```\n> \n> ```");
+    expect(view.state.selection.main.head).toBe("> ```".length);
+  });
+
+  it("takes one quote level away per Backspace inside a list item, then the empty item's mark, and all of a list item's marks in a quote at once", () => {
+    fakeEditorClock();
+    const { field, view, text } = setUp("- > > ");
+    view.focus();
+    settle();
+    const backspace = () => act(() => void field.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", bubbles: true, cancelable: true })));
+    setEditorSelection(field, text().length);
+    for (const left of ["- > ", "- ", ""]) {
+      backspace();
+      expect(text()).toBe(left);
+    }
+    act(() => view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: "> - " }, selection: { anchor: "> - ".length } }));
+    backspace();
+    expect(text()).toBe("");
+  });
+
+  it("takes a blank quote line away on Backspace at the text start of the quote line after it, keeping the line quoted", () => {
+    fakeEditorClock();
+    const source = "> a\n>\n> b";
+    const { field, view, text } = setUp(source);
+    view.focus();
+    settle();
+    setEditorSelection(field, source.indexOf("b"));
+    act(() => void field.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", bubbles: true, cancelable: true })));
+    expect(text()).toBe("> a\n> b");
+    expect(view.state.selection.main.head).toBe("> a\n> ".length);
+    expect([...field.querySelectorAll<HTMLElement>(".cm-line")].map((line) => [line.classList.contains("md-blockquote"), shownText(line)])).toEqual([[true, "a"], [true, "b"]]);
   });
 
   it("marks inline code's outer edges outside its tint and the inside of its closing mark within it, rendered and shown", () => {

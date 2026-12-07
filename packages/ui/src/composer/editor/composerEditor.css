@@ -96,11 +96,17 @@
   @apply font-semibold;
 }
 
-/* Text the highlighter took for a heading's while it is not drawn as one (`liveMarkdown`'s `plain`). */
+/* Text the highlighter took for a heading's or a quote's while it is not drawn as one (`liveMarkdown`'s `plain`): a
+   `>` or `#` with no space typed after it yet reads as typed text. */
 .composer-editor .md-plain,
 .composer-editor .md-plain .md-heading,
 .composer-editor .md-heading .md-plain {
   font-weight: normal;
+}
+
+.composer-editor .md-plain .md-quote:not(.md-link),
+.composer-editor .md-plain > .md-heading.md-mark {
+  color: inherit;
 }
 
 /* A heading's line takes its size; the marks on it, where they show, take the same. Its height is whole pixels, so
@@ -175,6 +181,38 @@
   @apply text-app-muted;
   border-inline-start: 3px solid var(--tint-default-edge);
   padding-inline-start: 8px;
+}
+
+/* A quote inside a quote: one more rule per level, 8px after the one before, the text 8px after the last. */
+.composer-editor .cm-editor .md-quote-depth-2,
+.composer-editor .cm-editor .md-quote-depth-3 {
+  --quote-rule: linear-gradient(var(--tint-default-edge), var(--tint-default-edge));
+  background-repeat: no-repeat;
+  background-size: 3px 100%;
+}
+
+.composer-editor .cm-editor .md-quote-depth-2 {
+  background-image: var(--quote-rule);
+  background-position: left 8px top 0;
+  padding-inline-start: 19px;
+}
+
+.composer-editor .cm-editor .md-quote-depth-3 {
+  background-image: var(--quote-rule), var(--quote-rule);
+  background-position:
+    left 8px top 0,
+    left 19px top 0;
+  padding-inline-start: 30px;
+}
+
+.composer-editor .cm-editor .md-quote-depth-2:dir(rtl) {
+  background-position: right 8px top 0;
+}
+
+.composer-editor .cm-editor .md-quote-depth-3:dir(rtl) {
+  background-position:
+    right 8px top 0,
+    right 19px top 0;
 }
 
 /* Every list item's mark in one marker slot, 20px wide, each kind right-aligned in it so the mark sits 6px before the
