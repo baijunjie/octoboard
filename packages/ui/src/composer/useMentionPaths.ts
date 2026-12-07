@@ -13,10 +13,12 @@ export const MENTION_DEBOUNCE_MS = 150;
 /** The most files and directories the picker lists at once. */
 export const MENTION_PATH_LIMIT = 30;
 
+/** What `@` offers of the project's files and directories. `directory` is the directory a query ending in `/` names, where
+ * the daemon listed it, so the picker can offer that directory itself; held, as `paths` are, while the next answer is out. */
 export type MentionPaths =
-  | { state: "loading"; paths: readonly MentionPath[] }
-  | { state: "loaded"; paths: readonly MentionPath[] }
-  | { state: "error"; paths: readonly MentionPath[] };
+  | { state: "loading"; paths: readonly MentionPath[]; directory?: string }
+  | { state: "loaded"; paths: readonly MentionPath[]; directory?: string }
+  | { state: "error"; paths: readonly MentionPath[]; directory?: string };
 
 const NONE: readonly MentionPath[] = [];
 
@@ -48,7 +50,7 @@ export function useMentionPaths(project: string | undefined, query: string, acti
       return;
     }
     // What was found for the query before is not what this one finds: it shows as still being looked for.
-    if (latest.value.state !== "loading") latest.hold((held) => ({ state: "loading", paths: held.paths }));
+    if (latest.value.state !== "loading") latest.hold((held) => ({ state: "loading", paths: held.paths, directory: held.directory }));
     const timer = setTimeout(() => {
       const { directory, name } = splitMentionPath(query);
       const slot = `mention:${project}`;
@@ -57,10 +59,14 @@ export function useMentionPaths(project: string | undefined, query: string, acti
         slot,
         request: async (current) => {
           const listed = await request({ type: "list_project_dir", project, path: directory, slot }).then(
-            (reply): readonly BrowseEntry[] => (reply.project === project ? treeEntries(reply.entries) : []),
-            (): readonly BrowseEntry[] => [],
+            (reply): readonly BrowseEntry[] | undefined => (reply.project === project ? treeEntries(reply.entries) : undefined),
+            (): undefined => undefined,
           );
-          const sources = { listed: listed.map((entry) => ({ path: directory === "" ? entry.name : `${directory}/${entry.name}`, directory: isDirectory(entry) })), project };
+          const sources = {
+            listed: (listed ?? []).map((entry) => ({ path: directory === "" ? entry.name : `${directory}/${entry.name}`, directory: isDirectory(entry) })),
+            listedDirectory: listed !== undefined && directory !== "" && name === "" ? directory : undefined,
+            project,
+          };
           if (!current()) return sources;
           if (name === "") return sources;
           let held = files.current?.project === project ? files.current : undefined;
@@ -74,9 +80,11 @@ export function useMentionPaths(project: string | undefined, query: string, acti
           const reply = await request({ type: "search_project_files", project, query: name, slot });
           return { ...sources, files: reply.query === name ? [...held.paths, ...reply.paths] : held.paths, project: reply.project };
         },
-        pending: (held) => ({ state: "loading", paths: held.paths }),
+        pending: (held) => ({ state: "loading", paths: held.paths, directory: held.directory }),
         accept: (reply) =>
-          reply.project === project ? () => ({ state: "loaded", paths: mentionPaths(query, reply, MENTION_PATH_LIMIT) }) : undefined,
+          reply.project === project
+            ? () => ({ state: "loaded", paths: mentionPaths(query, reply, MENTION_PATH_LIMIT), directory: reply.listedDirectory })
+            : undefined,
         failed: () => ({ state: "error", paths: NONE }),
       });
     }, MENTION_DEBOUNCE_MS);

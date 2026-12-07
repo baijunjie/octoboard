@@ -4183,6 +4183,7 @@ export const id: Translation<"other"> = {
   "composer.mention.sessions": "Sesi",
   "composer.mention.filesFailed": "Tidak dapat mencari file proyek",
   "composer.mention.noFiles": "Tidak ada file yang cocok",
+  "composer.mention.thisFolder": "Folder ini",
   "composer.mention.none": "Tidak ada sesi yang cocok",
   "composer.mention.skills": "Skill",
   "composer.mention.skillsLoading": "Memuat skill…",

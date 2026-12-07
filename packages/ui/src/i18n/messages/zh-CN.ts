@@ -4448,6 +4448,7 @@ export const zhCN: Translation<"other"> = {
   "composer.mention.sessions": "会话",
   "composer.mention.filesFailed": "无法搜索项目文件",
   "composer.mention.noFiles": "没有匹配的文件",
+  "composer.mention.thisFolder": "此文件夹",
   "composer.mention.none": "没有匹配的会话",
   "composer.mention.skills": "技能",
   "composer.mention.skillsLoading": "正在加载技能…",

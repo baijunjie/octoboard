@@ -250,7 +250,7 @@ export const composerScenarios: Scenario[] = [
     ...base,
     id: "composer-mention-directory",
     title: "Message composer's @ picker inside a folder",
-    description: "A folder picked from the @ list, or a path typed up to its /, makes the list show that folder's entries, folders first, their paths written in full from the project's root. Picking a file there turns the @src/ into its chip; picking a folder goes one level further.",
+    description: "A folder picked from the @ list, or a path typed up to its /, makes the list show that folder's entries, folders first, their paths written in full from the project's root. Under Files the first row is the folder itself, src/ with the folder glyph and a faded \"This folder\" note at its right, ahead of its entries; picking it turns the @src/ into a folder chip and closes the list, the way to mention a folder itself. Picking a file there turns the @src/ into its chip; picking one of the folders under it goes one level further.",
     state: stateWith([]),
     steps: [openIdle, (ui) => ui.focus(ui.t("composer.label")), (ui) => ui.type("Look into @src/"), (ui) => ui.wait(300)],
   },

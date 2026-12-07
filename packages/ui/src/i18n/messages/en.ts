@@ -4681,6 +4681,7 @@ export const en = {
   "composer.mention.sessions": "Sessions",
   "composer.mention.filesFailed": "Could not search project files",
   "composer.mention.noFiles": "No matching files",
+  "composer.mention.thisFolder": "This folder",
   "composer.mention.none": "No matching sessions",
   "composer.mention.skills": "Skills",
   "composer.mention.skillsLoading": "Loading skills…",

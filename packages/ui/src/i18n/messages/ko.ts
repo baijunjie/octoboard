@@ -4363,6 +4363,7 @@ export const ko: Translation<"other"> = {
   "composer.mention.sessions": "세션",
   "composer.mention.filesFailed": "프로젝트 파일을 검색하지 못했습니다",
   "composer.mention.noFiles": "일치하는 파일이 없습니다",
+  "composer.mention.thisFolder": "이 폴더",
   "composer.mention.none": "일치하는 세션이 없습니다",
   "composer.mention.skills": "스킬",
   "composer.mention.skillsLoading": "스킬 로드 중…",

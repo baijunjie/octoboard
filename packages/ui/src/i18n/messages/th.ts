@@ -4361,6 +4361,7 @@ export const th: Translation<"other"> = {
   "composer.mention.sessions": "เซสชัน",
   "composer.mention.filesFailed": "ค้นหาไฟล์โปรเจ็กต์ไม่ได้",
   "composer.mention.noFiles": "ไม่มีไฟล์ที่ตรงกัน",
+  "composer.mention.thisFolder": "โฟลเดอร์นี้",
   "composer.mention.none": "ไม่มีเซสชันที่ตรงกัน",
   "composer.mention.skills": "ทักษะ",
   "composer.mention.skillsLoading": "กำลังโหลดทักษะ…",

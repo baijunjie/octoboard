@@ -4182,6 +4182,7 @@ export const vi: Translation<"other"> = {
   "composer.mention.sessions": "Phiên",
   "composer.mention.filesFailed": "Không tìm được trong tệp dự án",
   "composer.mention.noFiles": "Không có tệp phù hợp",
+  "composer.mention.thisFolder": "Thư mục này",
   "composer.mention.none": "Không có phiên phù hợp",
   "composer.mention.skills": "Kỹ năng",
   "composer.mention.skillsLoading": "Đang tải kỹ năng…",

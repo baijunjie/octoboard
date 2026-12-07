@@ -4183,6 +4183,7 @@ export const ar: Translation<"zero" | "one" | "two" | "few" | "many" | "other"> 
   "composer.mention.sessions": "الجلسات",
   "composer.mention.filesFailed": "تعذر البحث في ملفات المشروع",
   "composer.mention.noFiles": "لا توجد ملفات مطابقة",
+  "composer.mention.thisFolder": "هذا المجلد",
   "composer.mention.none": "لا توجد جلسات مطابقة",
   "composer.mention.skills": "المهارات",
   "composer.mention.skillsLoading": "جارٍ تحميل المهارات…",

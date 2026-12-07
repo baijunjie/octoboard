@@ -19,12 +19,14 @@ import { composerDraft } from "./composerDrafts";
 import { composerSendKey, sessionComposerEnabled } from "./composerSetting";
 import { SessionComposer } from "./SessionComposer";
 import { baseName } from "./mentions";
-import { MENTION_DEBOUNCE_MS } from "./useMentionPaths";
+import { MENTION_DEBOUNCE_MS, MENTION_PATH_LIMIT } from "./useMentionPaths";
 import { AFTER_FOCUS_MOVE_DELAY_MS, FIRST_WRITE_DELAY_MS } from "../components/announce/StatusAnnouncer";
 
 const entry = (name: string, kind: "file" | "directory"): BrowseEntry => ({ name, kind, size: kind === "file" ? 1 : null, version: null, target: null } as BrowseEntry);
 
 const ROOT: BrowseEntry[] = [entry("README.md", "file"), entry("src", "directory")];
+// The hint at the right of the folder row for the folder walked into, read with its label.
+const HERE = "This folder";
 const SRC: BrowseEntry[] = [entry("app.ts", "file"), entry("apple.ts", "file"), entry("zoo.ts", "file")];
 const FILES = ["README.md", "notes/to do.md", "src/app.ts", "src/apple.ts", "src/zoo.ts"];
 
@@ -43,7 +45,7 @@ const SKILLS: SessionSkill[] = [
   { name: "plugin:redeploy", description: "Deploy again" },
 ];
 
-function setUp({ root = ROOT, incomplete = false, session = me, failSearch = false, holdSearch = false, holdSend = false, skills = SKILLS, failSkills = false, holdSkills = false, providers }: { root?: BrowseEntry[]; incomplete?: boolean; holdSkills?: boolean; providers?: ProviderInfo[]; session?: Session; failSearch?: boolean; holdSearch?: boolean; holdSend?: boolean; skills?: SessionSkill[]; failSkills?: boolean } = {}) {
+function setUp({ root = ROOT, src = SRC, incomplete = false, session = me, failSearch = false, failList = false, holdSearch = false, holdSend = false, skills = SKILLS, failSkills = false, holdSkills = false, providers }: { root?: BrowseEntry[]; src?: BrowseEntry[]; incomplete?: boolean; holdSkills?: boolean; providers?: ProviderInfo[]; session?: Session; failSearch?: boolean; failList?: boolean; holdSearch?: boolean; holdSend?: boolean; skills?: SessionSkill[]; failSkills?: boolean } = {}) {
   const sent: ClientRequestBody[] = [];
   const daemon: Daemon = testDaemon({
     state: {
@@ -58,7 +60,8 @@ function setUp({ root = ROOT, incomplete = false, session = me, failSearch = fal
     request: async (body): Promise<Event> => {
       sent.push(body);
       if (body.type === "list_project_dir") {
-        return { type: "project_dir", id: null, project: body.project, worktree: null, path: body.path, root_id: "r", entries: body.path === "" ? root : body.path === "src" ? SRC : body.path === "notes" ? [entry("to do.md", "file")] : [], complete: true };
+        if (failList && body.path !== "") throw daemonError("unknown_project", { project: "p1" });
+        return { type: "project_dir", id: null, project: body.project, worktree: null, path: body.path, root_id: "r", entries: body.path === "" ? root : body.path === "src" ? src : body.path === "notes" ? [entry("to do.md", "file")] : [], complete: true };
       }
       if (body.type === "search_project_files") {
         if (failSearch) throw daemonError("unknown_project", { project: "p1" });
@@ -213,6 +216,7 @@ describe("the composer's @ picker", () => {
     press(field, { key: "ArrowUp" });
     press(field, { key: "ArrowUp" });
     expect(field.getAttribute("aria-activedescendant")).toBe(options().at(-1)!.id);
+    press(field, { key: "ArrowDown" });
     press(field, { key: "ArrowDown" });
     press(field, { key: "ArrowDown" });
     expect(press(field, { key: "Enter" }).defaultPrevented).toBe(true);
@@ -384,7 +388,8 @@ describe("the composer's @ picker", () => {
   it("inserts a picked path with whitespace as a chip that sends it quoted, as a file dropped on the terminal is", async () => {
     const { field, daemon } = setUp();
     await typeText(field, "read @notes/");
-    expect(optionTexts()).toEqual(["notes/to do.md"]);
+    expect(optionTexts()).toEqual([`notes/${HERE}`, "notes/to do.md"]);
+    press(field, { key: "ArrowDown" });
     press(field, { key: "Enter" });
     expect(segmentsOfText(composerDraft(daemon.store, "me").text)).toEqual([{ kind: "text", text: "read " }, { kind: "mention", mention: "file", label: "to do.md", content: "'notes/to do.md'" }, { kind: "text", text: " " }]);
   });
@@ -403,11 +408,82 @@ describe("the composer's @ picker, further", () => {
     await act(async () => {});
     expect(listbox()).not.toBeNull();
     expect(sent).toContainEqual({ type: "list_project_dir", project: "p1", path: "src", slot: "mention:p1" });
-    expect(optionTexts()).toEqual(["src/app.ts", "src/apple.ts", "src/zoo.ts"]);
+    expect(optionTexts()).toEqual([`src/${HERE}`, "src/app.ts", "src/apple.ts", "src/zoo.ts"]);
     expect(field.getAttribute("aria-activedescendant")).toBe(options()[0].id);
+    press(field, { key: "ArrowDown" });
     press(field, { key: "Enter" });
     expect(segmentsOfText(composerDraft(daemon.store, "me").text)).toEqual([{ kind: "text", text: "open " }, { kind: "mention", mention: "file", label: "app.ts", content: "src/app.ts" }, { kind: "text", text: " " }]);
     expect(listbox()).toBeNull();
+  });
+
+  it("leads the files inside a folder with the folder itself, labelled with its trailing slash", async () => {
+    const { field } = setUp();
+    await typeText(field, "@src/");
+    expect(optionTexts()).toEqual([`src/${HERE}`, "src/app.ts", "src/apple.ts", "src/zoo.ts"]);
+    expect(field.getAttribute("aria-activedescendant")).toBe(options()[0].id);
+  });
+
+  it("hints \"This folder\" on the folder itself only, not on the folders listed in it", async () => {
+    const { field } = setUp({ src: [entry("lib", "directory"), entry("app.ts", "file")] });
+    await typeText(field, "@src/");
+    expect(optionTexts()).toEqual([`src/${HERE}`, "src/lib", "src/app.ts"]);
+  });
+
+  it("inserts the folder itself as a directory chip that sends its path and ends the mention, rather than going on into it", async () => {
+    const { field, daemon, sent } = setUp();
+    await typeText(field, "read @src/");
+    press(field, { key: "Enter" });
+    expect(segmentsOfText(composerDraft(daemon.store, "me").text)).toEqual([{ kind: "text", text: "read " }, { kind: "mention", mention: "directory", label: "src", content: "src" }, { kind: "text", text: " " }]);
+    expect(listbox()).toBeNull();
+    expect(sent.filter((body) => body.type === "list_project_dir")).toHaveLength(1);
+  });
+
+  it.each([
+    ["a bare @, which names no folder", "@", ["Near workapp", "Console helperMain's console session", "Far awayother", "src", "README.md"]],
+    ["a query that is not a folder, still being typed", "@src/ap", ["src/app.ts", "src/apple.ts"]],
+  ])("offers no row for the folder itself for %s", async (_name, query, expected) => {
+    const { field } = setUp();
+    await typeText(field, query);
+    expect(optionTexts()).toEqual(expected);
+  });
+
+  it.each([
+    ["a folder the daemon could not list", "@src/", { failList: true }],
+    ["a folder whose path holds a % escape, which is not the path the daemon lists", "@a%20b/", {}],
+  ])("offers no row for the folder itself for %s, once its listing is in", async (_name, query, setUpOptions) => {
+    const { field } = setUp(setUpOptions);
+    await typeText(field, query);
+    expect(document.body.textContent).toContain("No matching files");
+    expect(optionTexts()).toEqual([]);
+  });
+
+  it("counts the folder itself toward the most files listed at once", async () => {
+    const { field } = setUp({ src: Array.from({ length: MENTION_PATH_LIMIT + 5 }, (_, index) => entry(`f${String(index).padStart(2, "0")}.ts`, "file")) });
+    await typeText(field, "@src/");
+    expect(options()).toHaveLength(MENTION_PATH_LIMIT);
+    expect(optionTexts()[0]).toBe(`src/${HERE}`);
+    expect(optionTexts().at(-1)).toBe(`src/f${String(MENTION_PATH_LIMIT - 2).padStart(2, "0")}.ts`);
+  });
+
+  it("says no files match below the folder itself, where the folder walked into is empty", async () => {
+    const { field } = setUp({ src: [] });
+    await typeText(field, "@src/");
+    expect(optionTexts()).toEqual([`src/${HERE}`]);
+    const note = [...listbox()!.querySelectorAll<HTMLElement>("div")].find((element) => element.textContent === "No matching files");
+    expect(note).toBeDefined();
+    const files = listbox()!.querySelector<HTMLElement>("[role=group]")!;
+    expect(files.compareDocumentPosition(note!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(files.contains(note!)).toBe(false);
+  });
+
+  it("offers no row for a folder held from the last query while the next folder's listing is out", async () => {
+    const { field } = setUp();
+    await typeText(field, "@src/");
+    expect(optionTexts()[0]).toBe(`src/${HERE}`);
+    typeInEditor(field, "@notes/");
+    await act(async () => {});
+    expect(optionTexts()).toContain("src/app.ts");
+    expect(optionTexts().filter((text) => text?.endsWith(HERE))).toEqual([]);
   });
 
   it("inserts a picked directory whose path would not read back as a mention as a chip that sends it quoted, and ends the mention", async () => {
@@ -462,6 +538,7 @@ describe("the composer's @ picker, further", () => {
   it("picks on Enter and sends nothing while the picker is open, though Enter is the send key", async () => {
     const { field, sent, daemon } = setUp();
     await typeText(field, "read @src/");
+    press(field, { key: "ArrowDown" });
     expect(press(field, { key: "Enter" }).defaultPrevented).toBe(true);
     expect(segmentsOfText(composerDraft(daemon.store, "me").text)).toEqual([{ kind: "text", text: "read " }, { kind: "mention", mention: "file", label: "app.ts", content: "src/app.ts" }, { kind: "text", text: " " }]);
     expect(sent.some((body) => body.type === "create_queued_message")).toBe(false);

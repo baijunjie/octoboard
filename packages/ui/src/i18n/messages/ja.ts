@@ -4362,6 +4362,7 @@ export const ja: Translation<"other"> = {
   "composer.mention.sessions": "セッション",
   "composer.mention.filesFailed": "プロジェクトのファイルを検索できませんでした",
   "composer.mention.noFiles": "一致するファイルがありません",
+  "composer.mention.thisFolder": "このフォルダ",
   "composer.mention.none": "一致するセッションがありません",
   "composer.mention.skills": "スキル",
   "composer.mention.skillsLoading": "スキルを読み込み中…",

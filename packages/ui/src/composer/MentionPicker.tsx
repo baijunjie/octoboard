@@ -15,8 +15,8 @@ import { sessionChoiceTitle, sessionLocation } from "../sessions/sessionLabel";
 import { pastedPath } from "../terminal/pastedPath";
 import { useDaemonStore } from "../store";
 import { tokenMarker, type MentionChip } from "./draftSegments";
-import { baseName, directoryMention, mentionSessions, mentionSkills, type MentionToken } from "./mentions";
-import { useMentionPaths, type MentionPaths } from "./useMentionPaths";
+import { baseName, directoryMention, mentionSessions, mentionSkills, splitMentionPath, type MentionToken } from "./mentions";
+import { MENTION_PATH_LIMIT, useMentionPaths, type MentionPaths } from "./useMentionPaths";
 import { useSessionSkills, type SessionSkills } from "./useSessionSkills";
 
 /** The most sessions the picker lists at once. */
@@ -32,6 +32,9 @@ export interface MentionOption {
   inserted: string;
   label: string;
   detail?: string;
+  /** The directory being walked through, offered as itself: not one of its entries, so the files' note does not count
+   * it. */
+  walked?: true;
 }
 
 /** What stands behind the picker's options, which sets its notes: the state of the skills for a skill mention; for an
@@ -40,8 +43,10 @@ export type MentionSource = { kind: "skills"; state: SessionSkills["state"] } | 
 
 /** What the picker offers for `mention` in `session`'s composer while `active`. For a skill mention, the skills of the
  * session's agent that `mentionSkills` offers, written with the prefix the token carries. For an `@` mention, the
- * sessions `mentionSessions` offers, then the files and directories of its project (none for a console session). The
- * sessions are read only while the picker is open, so a closed one renders nothing as they change. */
+ * sessions `mentionSessions` offers, then the files and directories of its project (none for a console session),
+ * led, for a query ending in `/` that names a listed directory, by that directory itself, which picking makes a chip
+ * of rather than going on into it. The sessions are read only while the picker is open, so a closed one renders
+ * nothing as they change. */
 export function useMentionOptions(session: Session, mention: MentionToken | undefined, active: boolean): { options: MentionOption[]; source: MentionSource } {
   const t = useT();
   const project = session.project_id ?? undefined;
@@ -75,7 +80,17 @@ export function useMentionOptions(session: Session, mention: MentionToken | unde
     label: title(other),
     detail: consoles && projects ? sessionLocation(t, other, consoles, projects) : undefined,
   }));
-  for (const entry of paths.paths) {
+  // The directory being walked through, offered first to be picked as itself. The query reads as typed, so the path
+  // goes in as it stands; it is offered only for the query it was listed for, not one held while the next is out.
+  // A path whose wire form would read otherwise (a typed `%` escape) is not offered, as such an entry is not walked into.
+  // The directory counts toward the files' limit.
+  const walked = splitMentionPath(query);
+  const here = paths.directory !== undefined && walked.name === "" && paths.directory === walked.directory && displayWirePath(walked.directory) === walked.directory;
+  if (here) {
+    const chip: MentionChip = { kind: "mention", mention: "directory", label: baseName(walked.directory), content: pastedPath(walked.directory) };
+    options.push({ key: `here:${walked.directory}`, kind: "directory", inserted: tokenMarker(chip), label: `${walked.directory}/`, detail: t("composer.mention.thisFolder"), walked: true });
+  }
+  for (const entry of paths.paths.slice(0, here ? MENTION_PATH_LIMIT - 1 : MENTION_PATH_LIMIT)) {
     const shown = displayWirePath(entry.path);
     // A directory goes in as the mention of its entries, so the picker goes on into it, where its path reads back as
     // the one the daemon lists. Otherwise a path with whitespace goes in quoted, as a file dropped on the terminal does:
@@ -178,7 +193,8 @@ export function MentionList({ id, options, source, active, onActive, onPick }: {
   // matching, an alert for a failure. The visible note is hidden from it, so nothing is said twice.
   const noteOf = (content: React.ReactNode) => <div aria-hidden className="flex items-center gap-2 px-2 py-1.5 text-xs text-app-muted">{content}</div>;
   const skillsNoteShown = skills !== undefined && options.length === 0;
-  const filesNoteShown = files !== undefined && fileCount === 0;
+  // An empty directory walked into still says that none of its entries match, below the directory itself.
+  const filesNoteShown = files !== undefined && options.every((option) => (option.kind !== "file" && option.kind !== "directory") || option.walked);
   const sessionsNoteShown = source.kind === "at" && files === undefined && sessionCount === 0;
   const noteText = skillsNoteShown ? skillsNoteText(t, skills) : filesNoteShown ? filesNoteText(t, files) : sessionsNoteShown ? t("composer.mention.none") : undefined;
   const failed = (skillsNoteShown && skills === "error") || (filesNoteShown && files === "error");
@@ -203,13 +219,13 @@ export function MentionList({ id, options, source, active, onActive, onPick }: {
               {options.slice(0, sessionCount).map(row)}
             </div>
           )}
-          {filesNoteShown && noteOf(<>{noteGlyph(files)}{noteText}</>)}
           {fileCount > 0 && (
             <div role="group" aria-labelledby={`${id}-files`}>
               {heading(`${id}-files`, t("composer.mention.files"))}
               {options.slice(sessionCount).map((option, index) => row(option, sessionCount + index))}
             </div>
           )}
+          {filesNoteShown && noteOf(<>{noteGlyph(files)}{noteText}</>)}
         </div>
         {sessionsNoteShown && noteOf(noteText)}
       </FadedScroller>

@@ -4183,6 +4183,7 @@ export const it: Translation<"one" | "many" | "other"> = {
   "composer.mention.sessions": "Sessioni",
   "composer.mention.filesFailed": "Impossibile cercare nei file del progetto",
   "composer.mention.noFiles": "Nessun file corrispondente",
+  "composer.mention.thisFolder": "Questa cartella",
   "composer.mention.none": "Nessuna sessione corrispondente",
   "composer.mention.skills": "Skill",
   "composer.mention.skillsLoading": "Caricamento delle skill…",

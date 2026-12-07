@@ -4450,6 +4450,7 @@ export const tr: Translation<"one" | "other"> = {
   "composer.mention.sessions": "Oturumlar",
   "composer.mention.filesFailed": "Proje dosyaları aranamadı",
   "composer.mention.noFiles": "Eşleşen dosya yok",
+  "composer.mention.thisFolder": "Bu klasör",
   "composer.mention.none": "Eşleşen oturum yok",
   "composer.mention.skills": "Beceriler",
   "composer.mention.skillsLoading": "Beceriler yükleniyor…",

@@ -4182,6 +4182,7 @@ export const hi: Translation<"one" | "other"> = {
   "composer.mention.sessions": "सेशन",
   "composer.mention.filesFailed": "प्रोजेक्ट की फ़ाइलों में खोज नहीं हो सकी",
   "composer.mention.noFiles": "कोई मेल खाने वाली फ़ाइल नहीं",
+  "composer.mention.thisFolder": "यह फ़ोल्डर",
   "composer.mention.none": "कोई मेल खाने वाला सेशन नहीं",
   "composer.mention.skills": "स्किल",
   "composer.mention.skillsLoading": "स्किल लोड हो रहे हैं…",

@@ -4363,6 +4363,7 @@ export const zhTW: Translation<"other"> = {
   "composer.mention.sessions": "工作階段",
   "composer.mention.filesFailed": "無法搜尋專案檔案",
   "composer.mention.noFiles": "沒有符合的檔案",
+  "composer.mention.thisFolder": "此資料夾",
   "composer.mention.none": "沒有符合的工作階段",
   "composer.mention.skills": "技能",
   "composer.mention.skillsLoading": "正在載入技能…",

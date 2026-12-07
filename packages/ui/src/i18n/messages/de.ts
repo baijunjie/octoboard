@@ -4219,6 +4219,7 @@ export const de: Translation<"one" | "other"> = {
   "composer.mention.sessions": "Sitzungen",
   "composer.mention.filesFailed": "Projektdateien konnten nicht durchsucht werden",
   "composer.mention.noFiles": "Keine passenden Dateien",
+  "composer.mention.thisFolder": "Dieser Ordner",
   "composer.mention.none": "Keine passenden Sitzungen",
   "composer.mention.skills": "Skills",
   "composer.mention.skillsLoading": "Skills werden geladen…",

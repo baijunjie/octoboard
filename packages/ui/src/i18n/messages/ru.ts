@@ -4183,6 +4183,7 @@ export const ru: Translation<"one" | "few" | "many" | "other"> = {
   "composer.mention.sessions": "Сеансы",
   "composer.mention.filesFailed": "Не удалось найти файлы проекта",
   "composer.mention.noFiles": "Подходящих файлов нет",
+  "composer.mention.thisFolder": "Эта папка",
   "composer.mention.none": "Подходящих сеансов нет",
   "composer.mention.skills": "Навыки",
   "composer.mention.skillsLoading": "Загрузка навыков…",

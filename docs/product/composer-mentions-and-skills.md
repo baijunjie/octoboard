@@ -15,19 +15,22 @@ heading each, sessions, then the files and directories of the session's project 
   recently started first within each, at most 30, each with where it is. None matching says so.
 - **Files and directories** are asked of the daemon 150 ms after the last keystroke. With nothing after the `@`, the
   picker offers the entries of the project's top directory, directories first; with text ending in `/` (`src/`), the
-  entries of the directory it names, directories first. Otherwise the text is matched against whole paths relative to
-  the project's root: the entries of the directory named before the last `/` (the top directory where there is no `/`),
-  every file of the project, and every directory above one of those files. A path matches where the text's characters
-  all appear in it in order, ignoring case, across its directories (`cmp/menpk` finds `composer/MentionPicker.tsx`). The
-  best matches come first — characters at the start of a directory's or the file's name, at the start of a word within
-  a name (after `-`, `_`, `.`, a space, or a capital following a small letter), within the file's own name and in runs
-  rank higher, characters skipped between them lower — then the shorter path, then in path order. The project's files
-  are searched for once while the picker stays open, with the search Find in files' file-name filter runs (see
-  `docs/product/finding-in-files.md`); where that search stops short of all of them, a file-name search for what follows
-  the last `/` is added. At most 30 are listed. While a search is under way the last results stay, with a note that
-  files are being searched; a failed search says that project files could not be searched, and none found that there
-  are no matching files. A directory that cannot be listed, such as one whose name is still being typed, lists nothing
-  and is no failure.
+  directory it names itself, shown with its `/` (`src/`) and a faded note at its right that it is the folder itself,
+  then its entries, directories first. The directory itself is offered only once it has been listed, so a path still
+  being typed offers none, nor does one typed with a `%` escape. It counts toward the at most 30 listed, and an empty
+  directory offers itself with the note that there are no matching files below it. Otherwise the text is matched against
+  whole paths relative to the project's root: the entries of the directory named before the last `/` (the top directory
+  where there is no `/`), every file of the project, and every directory above one of those files. A path matches where
+  the text's characters all appear in it in order, ignoring case, across its directories (`cmp/menpk` finds
+  `composer/MentionPicker.tsx`). The best matches come first — characters at the start of a directory's or the file's
+  name, at the start of a word within a name (after `-`, `_`, `.`, a space, or a capital following a small letter),
+  within the file's own name and in runs rank higher, characters skipped between them lower — then the shorter path,
+  then in path order. The project's files are searched for once while the picker stays open, with the search Find in
+  files' file-name filter runs (see `docs/product/finding-in-files.md`); where that search stops short of all of them, a
+  file-name search for what follows the last `/` is added. At most 30 are listed. While a search is under way the last
+  results stay, with a note that files are being searched; a failed search says that project files could not be
+  searched, and none found that there are no matching files. A directory that cannot be listed, such as one whose name
+  is still being typed, lists nothing and is no failure.
 
 The Up and Down arrows move through the choices, Enter or Tab picks the one moved to, and Escape closes the picker
 until another `@` is begun; a press picks a choice too, and leaving the editor closes the picker. A picked choice
@@ -39,6 +42,8 @@ the caret after it:
   picker stays open and lists that directory's entries, so the user walks down into it. A directory whose path holds
   whitespace, an `@` or a `%`, which would not read back as the mention of its entries, inserts its chip instead, as a
   file does;
+- **the directory walked into**, the first of the files, inserts that directory's chip, followed by a space, and the
+  picker closes: the way to mention a directory itself;
 - **a session** inserts its chip, followed by a space unless whitespace follows already, and the picker closes.
 
 ## Picking one of the agent's skills
