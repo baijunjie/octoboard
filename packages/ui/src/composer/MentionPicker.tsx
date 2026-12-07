@@ -39,8 +39,8 @@ export interface MentionOption {
 export type MentionSource = { kind: "skills"; state: SessionSkills["state"] } | { kind: "at"; files: MentionPaths["state"] | undefined };
 
 /** What the picker offers for `mention` in `session`'s composer while `active`. For a skill mention, the skills of the
- * session's agent that `mentionSkills` offers, written with the prefix the token carries. For an `@` mention, the files
- * and directories of its project (none for a console session), then the sessions `mentionSessions` offers. The
+ * session's agent that `mentionSkills` offers, written with the prefix the token carries. For an `@` mention, the
+ * sessions `mentionSessions` offers, then the files and directories of its project (none for a console session). The
  * sessions are read only while the picker is open, so a closed one renders nothing as they change. */
 export function useMentionOptions(session: Session, mention: MentionToken | undefined, active: boolean): { options: MentionOption[]; source: MentionSource } {
   const t = useT();
@@ -65,26 +65,24 @@ export function useMentionOptions(session: Session, mention: MentionToken | unde
     }));
     return { options, source: { kind: "skills", state: listed.state } };
   }
-  const options: MentionOption[] = paths.paths.map((entry) => {
+  const title = (other: Session) => sessionChoiceTitle(t, other);
+  const offered = sessions ? mentionSessions(sessions.values(), session, query, title).slice(0, MENTION_SESSION_LIMIT) : [];
+  const options: MentionOption[] = offered.map((other) => ({
+    key: `session:${other.id}`,
+    kind: "session",
+    // The chip shows the title; the agent is sent the id alone, which Octoboard's session tools take.
+    inserted: tokenMarker({ kind: "mention", mention: "session", label: title(other), content: other.id }),
+    label: title(other),
+    detail: consoles && projects ? sessionLocation(t, other, consoles, projects) : undefined,
+  }));
+  for (const entry of paths.paths) {
     const shown = displayWirePath(entry.path);
     // A directory goes in as the mention of its entries, so the picker goes on into it, where its path reads back as
     // the one the daemon lists. Otherwise a path with whitespace goes in quoted, as a file dropped on the terminal does:
     // an agent splits a bare one at the space.
     const into = entry.directory && shown === entry.path ? directoryMention(shown) : undefined;
     const chip: MentionChip = { kind: "mention", mention: entry.directory ? "directory" : "file", label: baseName(shown), content: pastedPath(shown) };
-    return { key: `path:${entry.path}`, kind: entry.directory ? "directory" : "file", inserted: into ?? tokenMarker(chip), label: shown };
-  });
-  const title = (other: Session) => sessionChoiceTitle(t, other);
-  const offered = sessions ? mentionSessions(sessions.values(), session, query, title).slice(0, MENTION_SESSION_LIMIT) : [];
-  for (const other of offered) {
-    options.push({
-      key: `session:${other.id}`,
-      kind: "session",
-      // The chip shows the title; the agent is sent the id alone, which Octoboard's session tools take.
-      inserted: tokenMarker({ kind: "mention", mention: "session", label: title(other), content: other.id }),
-      label: title(other),
-      detail: consoles && projects ? sessionLocation(t, other, consoles, projects) : undefined,
-    });
+    options.push({ key: `path:${entry.path}`, kind: entry.directory ? "directory" : "file", inserted: into ?? tokenMarker(chip), label: shown });
   }
   return { options, source: { kind: "at", files: project === undefined ? undefined : paths.state } };
 }
@@ -114,8 +112,8 @@ function noteGlyph(state: MentionPaths["state"] | SessionSkills["state"]): React
 }
 
 /**
- * The list `@` opens above the composer's text, of the files and directories of the session's project and the other
- * sessions, under a heading each; or, for the agent's skill prefix, of its skills, under one. It is a hand-built
+ * The list `@` opens above the composer's text, of the other sessions and the files and directories of the session's
+ * project, under a heading each; or, for the agent's skill prefix, of its skills, under one. It is a hand-built
  * listbox rather than HeroUI's `ListBox` or react-aria's `Autocomplete`, which cannot meet the picker's need: focus
  * stays in the composer's editor, whose own Enter starts a line and whose Escape must not clear what was written,
  * while the arrow keys, Enter and Tab (taken by the composer while the list is open) move through the options as the
@@ -136,6 +134,7 @@ export function MentionList({ id, options, source, active, onActive, onPick }: {
   useEffect(() => {
     if (activeId) document.getElementById(activeId)?.scrollIntoView?.({ block: "nearest" });
   }, [activeId]);
+  const sessionCount = options.filter((option) => option.kind === "session").length;
   const fileCount = options.filter((option) => option.kind === "file" || option.kind === "directory").length;
   const skills = source.kind === "skills" ? source.state : undefined;
   const files = source.kind === "at" ? source.files : undefined;
@@ -171,17 +170,16 @@ export function MentionList({ id, options, source, active, onActive, onPick }: {
   const heading = (headingId: string, text: string) => (
     <div id={headingId} role="presentation" className="px-2 pt-1.5 pb-1 text-xs font-medium text-app-muted">{text}</div>
   );
-  const sessions = options.filter((option) => option.kind === "session");
-  // A note stands outside the lists, which hold options only: in the files' (or, for a skill mention, the skills')
-  // place, those being looked for or why none are listed; for a console session, which lists no files, that no session
-  // matches.
+  // A note in the files' (or, for a skill mention, the skills') place says those are being looked for or why none are
+  // listed; for a console session, which lists no files, it says that no session matches. Within the listbox the
+  // files' note stays out of the accessibility tree, which keeps the list to its options.
   // Focus stays in the editor, so the note reaches a screen reader on its own: a status mounted with the picker
   // (written after its first-write delay, and at once as it changes) for the files or skills being looked for or none
   // matching, an alert for a failure. The visible note is hidden from it, so nothing is said twice.
   const noteOf = (content: React.ReactNode) => <div aria-hidden className="flex items-center gap-2 px-2 py-1.5 text-xs text-app-muted">{content}</div>;
   const skillsNoteShown = skills !== undefined && options.length === 0;
   const filesNoteShown = files !== undefined && fileCount === 0;
-  const sessionsNoteShown = source.kind === "at" && files === undefined && sessions.length === 0;
+  const sessionsNoteShown = source.kind === "at" && files === undefined && sessionCount === 0;
   const noteText = skillsNoteShown ? skillsNoteText(t, skills) : filesNoteShown ? filesNoteText(t, files) : sessionsNoteShown ? t("composer.mention.none") : undefined;
   const failed = (skillsNoteShown && skills === "error") || (filesNoteShown && files === "error");
   const listLabel = t(skills === undefined ? "composer.mention.label" : "composer.mention.skills");
@@ -191,7 +189,7 @@ export function MentionList({ id, options, source, active, onActive, onPick }: {
       <FadedScroller className="max-h-64 p-1">
         <StatusAnnouncer text={failed ? undefined : noteText} />
         {failed && <SearchFailureAnnouncement text={noteText} />}
-        {(skillsNoteShown || filesNoteShown) && noteOf(<>{noteGlyph(skills ?? files!)}{noteText}</>)}
+        {skillsNoteShown && noteOf(<>{noteGlyph(skills)}{noteText}</>)}
         <div id={id} role="listbox" aria-label={listLabel}>
           {skills !== undefined && options.length > 0 && (
             <div role="group" aria-labelledby={`${id}-skills`}>
@@ -199,16 +197,17 @@ export function MentionList({ id, options, source, active, onActive, onPick }: {
               {options.map(row)}
             </div>
           )}
+          {sessionCount > 0 && (
+            <div role="group" aria-labelledby={`${id}-sessions`}>
+              {heading(`${id}-sessions`, t("composer.mention.sessions"))}
+              {options.slice(0, sessionCount).map(row)}
+            </div>
+          )}
+          {filesNoteShown && noteOf(<>{noteGlyph(files)}{noteText}</>)}
           {fileCount > 0 && (
             <div role="group" aria-labelledby={`${id}-files`}>
               {heading(`${id}-files`, t("composer.mention.files"))}
-              {options.slice(0, fileCount).map(row)}
-            </div>
-          )}
-          {sessions.length > 0 && (
-            <div role="group" aria-labelledby={`${id}-sessions`}>
-              {heading(`${id}-sessions`, t("composer.mention.sessions"))}
-              {sessions.map((option, index) => row(option, fileCount + index))}
+              {options.slice(sessionCount).map((option, index) => row(option, sessionCount + index))}
             </div>
           )}
         </div>

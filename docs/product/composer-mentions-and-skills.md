@@ -8,8 +8,11 @@ skills. How a chip shows and what it sends is in "Chips" in `docs/product/messag
 
 Typing `@` at the start of the text or after whitespace opens a picker above the editor, filtered by what
 follows the `@` up to the caret; an `@` inside a word, as in an email address, opens none. The picker lists, under a
-heading each, the files and directories of the session's project (none for a console session), then sessions.
+heading each, sessions, then the files and directories of the session's project (none for a console session).
 
+- **Sessions** are every unarchived session other than this one whose title as shown contains the text, ignoring
+  case: those of the same project first, then those of the same console, then those of other consoles, the most
+  recently started first within each, at most 30, each with where it is. None matching says so.
 - **Files and directories** are asked of the daemon 150 ms after the last keystroke. With nothing after the `@`, the
   picker offers the entries of the project's top directory, directories first; with text ending in `/` (`src/`), the
   entries of the directory it names, directories first. Otherwise the text is matched against whole paths relative to
@@ -25,9 +28,6 @@ heading each, the files and directories of the session's project (none for a con
   files are being searched; a failed search says that project files could not be searched, and none found that there
   are no matching files. A directory that cannot be listed, such as one whose name is still being typed, lists nothing
   and is no failure.
-- **Sessions** are every unarchived session other than this one whose title as shown contains the text, ignoring
-  case: those of the same project first, then those of the same console, then those of other consoles, the most
-  recently started first within each, at most 30, each with where it is. None matching says so.
 
 The Up and Down arrows move through the choices, Enter or Tab picks the one moved to, and Escape closes the picker
 until another `@` is begun; a press picks a choice too, and leaving the editor closes the picker. A picked choice

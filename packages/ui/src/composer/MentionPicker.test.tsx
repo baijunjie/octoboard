@@ -103,6 +103,21 @@ const listbox = () => document.querySelector<HTMLElement>("[role=listbox]");
 const options = () => [...document.querySelectorAll<HTMLElement>("[role=option]")];
 // The location beside a session is isolated for its reading direction; the marks are left out to compare.
 const optionTexts = () => options().map((option) => option.textContent?.replace(/[\u2068\u2069]/g, ""));
+/** Moves the highlight down to the option whose text starts with `label`, from wherever it is. */
+function highlight(field: HTMLElement, label: string) {
+  const target = options().findIndex((option) => option.textContent?.startsWith(label));
+  expect(target).toBeGreaterThanOrEqual(0);
+  for (let step = 0; step < options().length && field.getAttribute("aria-activedescendant") !== options()[target].id; step++) press(field, { key: "ArrowDown" });
+  expect(field.getAttribute("aria-activedescendant")).toBe(options()[target].id);
+}
+/** The files' note stands in the files' place, after the sessions group and not above the list. */
+function expectNoteBelowSessions(text: string) {
+  const note = [...listbox()!.querySelectorAll<HTMLElement>("div")].find((element) => element.textContent === text);
+  expect(note).toBeDefined();
+  const sessions = listbox()!.querySelector<HTMLElement>("[role=group]")!;
+  expect(sessions.compareDocumentPosition(note!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(sessions.contains(note!)).toBe(false);
+}
 const groups = () => [...document.querySelectorAll<HTMLElement>("[role=listbox] [role=group]")].map((group) => document.getElementById(group.getAttribute("aria-labelledby")!)!.textContent);
 
 beforeEach(() => {
@@ -115,12 +130,15 @@ afterEach(() => {
 });
 
 describe("the composer's @ picker", () => {
-  it("opens on @ with the project's top entries, directories first, then the other unarchived sessions in order", async () => {
+  it("opens on @ with the other unarchived sessions in order, then the project's top entries, directories first", async () => {
     const { field, sent } = setUp();
     await typeText(field, "look at @");
     expect(listbox()).not.toBeNull();
-    expect(groups()).toEqual(["Files", "Sessions"]);
-    expect(optionTexts()).toEqual(["src", "README.md", "Near workapp", "Console helperMain's console session", "Far awayother"]);
+    expect(groups()).toEqual(["Sessions", "Files"]);
+    expect(optionTexts()).toEqual(["Near workapp", "Console helperMain's console session", "Far awayother", "src", "README.md"]);
+    const [sessions, files] = [...document.querySelectorAll<HTMLElement>("[role=listbox] [role=group]")];
+    expect([...sessions.querySelectorAll("[role=option]")]).toHaveLength(3);
+    expect([...files.querySelectorAll("[role=option]")].map((option) => option.textContent)).toEqual(["src", "README.md"]);
     expect(sent).toContainEqual({ type: "list_project_dir", project: "p1", path: "", slot: "mention:p1" });
     expect(field.getAttribute("role")).toBe("textbox");
     expect(field.hasAttribute("aria-expanded")).toBe(false);
@@ -128,6 +146,30 @@ describe("the composer's @ picker", () => {
     expect(field.getAttribute("aria-autocomplete")).toBe("list");
     expect(field.getAttribute("aria-activedescendant")).toBe(options()[0].id);
     expect(options()[0].getAttribute("aria-selected")).toBe("true");
+    expect(options().slice(1).every((option) => option.getAttribute("aria-selected") === "false")).toBe(true);
+  });
+
+  it("moves the highlight from the last session on to the first file with the arrow keys, and back", async () => {
+    const { field } = setUp();
+    await typeText(field, "@");
+    expect(field.getAttribute("aria-activedescendant")).toBe(options()[0].id);
+    press(field, { key: "ArrowDown" });
+    press(field, { key: "ArrowDown" });
+    expect(field.getAttribute("aria-activedescendant")).toBe(options()[2].id);
+    expect(options()[2].textContent).toMatch(/^Far away/);
+    press(field, { key: "ArrowDown" });
+    expect(field.getAttribute("aria-activedescendant")).toBe(options()[3].id);
+    expect(options()[3].textContent).toBe("src");
+    expect(options()[3].getAttribute("aria-selected")).toBe("true");
+    press(field, { key: "ArrowUp" });
+    expect(field.getAttribute("aria-activedescendant")).toBe(options()[2].id);
+  });
+
+  it("picks the first option on Enter, a session, where sessions and files both list", async () => {
+    const { field, daemon } = setUp();
+    await typeText(field, "@");
+    press(field, { key: "Enter" });
+    expect(segmentsOfText(composerDraft(daemon.store, "me").text)).toEqual([{ kind: "mention", mention: "session", label: "Near work", content: "near" }, { kind: "text", text: " " }]);
   });
 
   it("narrows the files by matching the query across each path, the project's files searched for once while it shows", async () => {
@@ -159,7 +201,7 @@ describe("the composer's @ picker", () => {
   it("lists only the project root's entries for an empty @, directories first, asking for nothing else", async () => {
     const { field, sent } = setUp();
     await typeText(field, "@");
-    expect(optionTexts().slice(0, 2)).toEqual(["src", "README.md"]);
+    expect(optionTexts().slice(-2)).toEqual(["src", "README.md"]);
     expect(sent.filter((body) => body.type === "list_project_dir" || body.type === "search_project_files" || body.type === "list_project_changes")).toEqual([{ type: "list_project_dir", project: "p1", path: "", slot: "mention:p1" }]);
   });
 
@@ -260,13 +302,11 @@ describe("the composer's @ picker", () => {
     expect(document.body.textContent).toContain("No matching sessions");
   });
 
-  it("says no files match while sessions still do, in the files' place above the sessions", async () => {
+  it("says no files match while sessions still do, in the files' place below the sessions", async () => {
     const { field } = setUp();
     await typeText(field, "@near");
     expect(groups()).toEqual(["Sessions"]);
-    const note = [...document.querySelectorAll<HTMLElement>("div")].find((element) => element.textContent === "No matching files");
-    expect(note).toBeDefined();
-    expect(note!.compareDocumentPosition(listbox()!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expectNoteBelowSessions("No matching files");
   });
 
   it("does not open while a message is being sent", async () => {
@@ -286,10 +326,13 @@ describe("the composer's @ picker", () => {
     expect(field.hasAttribute("aria-activedescendant")).toBe(false);
   });
 
-  it("says the project's files are being searched while the search is out", async () => {
+  it("says the project's files are being searched while the search is out, below the sessions that already list", async () => {
     const { field } = setUp({ holdSearch: true });
     await typeText(field, "@zz");
     expect(document.body.textContent).toContain("Searching project files");
+    await typeText(field, "@near");
+    expect(optionTexts()).toEqual(["Near workapp"]);
+    expectNoteBelowSessions("Searching project files");
   });
 
   describe("the note, spoken from a status since focus stays in the text area", () => {
@@ -351,7 +394,7 @@ describe("the composer's @ picker, further", () => {
   it("goes on into a picked directory, listing its entries, and ends the mention at a file picked there", async () => {
     const { field, daemon, sent } = setUp();
     await typeText(field, "open @");
-    expect(optionTexts()[0]).toBe("src");
+    highlight(field, "src");
     press(field, { key: "Enter" });
     expect(composerDraft(daemon.store, "me").text).toBe("open @src/");
     await act(async () => {
@@ -370,7 +413,7 @@ describe("the composer's @ picker, further", () => {
   it("inserts a picked directory whose path would not read back as a mention as a chip that sends it quoted, and ends the mention", async () => {
     const { field, daemon } = setUp({ root: [entry("my docs", "directory"), ...ROOT] });
     await typeText(field, "read @");
-    expect(optionTexts()[0]).toBe("my docs");
+    highlight(field, "my docs");
     press(field, { key: "Enter" });
     expect(segmentsOfText(composerDraft(daemon.store, "me").text)).toEqual([{ kind: "text", text: "read " }, { kind: "mention", mention: "directory", label: "my docs", content: "'my docs'" }, { kind: "text", text: " " }]);
     expect(listbox()).toBeNull();
@@ -395,6 +438,7 @@ describe("the composer's @ picker, further", () => {
     await typeText(field, "@near");
     expect(document.body.textContent).toContain("Could not search project files");
     expect(optionTexts()).toEqual(["Near workapp"]);
+    expectNoteBelowSessions("Could not search project files");
   });
 
   it("leaves Tab and Escape to an input method composing, the list staying open", async () => {
@@ -645,7 +689,7 @@ describe("the composer's skill picker", () => {
     await typeText(field, "/");
     expect(listbox()).toBeNull();
     await typeText(field, "@");
-    expect(groups()).toEqual(["Files", "Sessions"]);
+    expect(groups()).toEqual(["Sessions", "Files"]);
   });
 
   it("asks again once the connection is back after the request was lost with it", async () => {
@@ -680,7 +724,7 @@ describe("the composer's skill picker", () => {
   it("offers an @ mention after a skill prefix to the @ picker, which asks for no skills", async () => {
     const { field, sent } = skillSetUp();
     await typeText(field, "/review @");
-    expect(groups()).toEqual(["Files", "Sessions"]);
+    expect(groups()).toEqual(["Sessions", "Files"]);
     expect(sent.filter((body) => body.type === "list_session_skills")).toEqual([]);
   });
 
@@ -690,7 +734,7 @@ describe("the composer's skill picker", () => {
     expect(groups()).toEqual(["Skills"]);
     expect(optionTexts()[0]).toBe("$build-deployBuild, then deploy");
     await typeText(field, "$dep @");
-    expect(groups()).toEqual(["Files", "Sessions"]);
+    expect(groups()).toEqual(["Sessions", "Files"]);
   });
 
   it("does not open already closed for a skill prefix that replaces a closed @ at the same place", async () => {
