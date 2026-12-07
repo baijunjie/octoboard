@@ -111,6 +111,8 @@ export const REPLY_TYPES = {
   parse_mcp_json: "mcp_json_parsed",
   read_account_mcp_server: "account_mcp_server_read",
   update_connector: "ack",
+  update_plugin_server: "ack",
+  test_connector: "connector_tested",
   sign_in_connector: "connector_sign_in_started",
   cancel_connector_sign_in: "ack",
   sign_out_connector: "ack",

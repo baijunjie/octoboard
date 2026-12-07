@@ -95,7 +95,7 @@ fn a_fresh_library_gets_the_plugin_with_its_default_rule_and_a_project_session_i
     assert_eq!(
         state.store.extension_rules(&package.id).unwrap(),
         vec![ExtensionRule {
-            console_id: None,
+            console_ids: None,
             session_kinds: ExtensionSessionKinds::Project,
             agents: None,
         }]
@@ -130,7 +130,7 @@ fn an_upgrade_keeps_the_users_rules_and_the_running_sessions_version() {
     let (state, _dir) = console_with_project_and_accounts("extensions-built-in-upgrade");
     let first = install_orchestration(&state, "1.0.0").unwrap();
     let rules = vec![ExtensionRule {
-        console_id: Some("console-1".to_string()),
+        console_ids: Some(vec!["console-1".to_string()]),
         session_kinds: ExtensionSessionKinds::Both,
         agents: Some(vec![other_agent()]),
     }];

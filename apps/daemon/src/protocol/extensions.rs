@@ -208,6 +208,29 @@ pub enum ConnectorSignInOutcome {
     TimedOut,
 }
 
+/// Why the daemon expired a sign-in by itself.
+#[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SignInExpiry {
+    /// The address the server's URL now settles to is not the one the sign-in was made for
+    /// (`ConnectorSignIn::address_changed_through` says what moved it).
+    AddressChanged,
+}
+
+/// What moved the address a plugin server's sign-in was made for.
+#[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AddressChangedThrough {
+    /// A value given to a variable the URL names (`update_plugin_server`).
+    Variable,
+    /// The plugin's update: another version became current.
+    Update,
+    /// The login shell's environment, as a capture or a launch had it.
+    Environment,
+}
+
 /// The sign-in of a connector whose server signs in with OAuth.
 #[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -221,6 +244,16 @@ pub struct ConnectorSignIn {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(optional))]
     pub error: Option<String>,
+    /// Why the sign-in is `expired` where the daemon expired it for a reason it can say in a code
+    /// (`error` is then absent); absent otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub expiry: Option<SignInExpiry>,
+    /// With `expiry` `address_changed`, what moved the address of a plugin's server that the
+    /// sign-in was for.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub address_changed_through: Option<AddressChangedThrough>,
     /// The run (as `connector_sign_in_started` gives it) of the browser sign-in that waits for its
     /// answer now, whatever the state: a client that reads the library afresh knows to go on
     /// waiting for that run. Absent when none waits.
@@ -270,6 +303,9 @@ pub enum ConnectorSecretField {
     Env,
     /// A request header of a remote server.
     Headers,
+    /// The value given to a variable a plugin's MCP server's definition names (`variables` of
+    /// `update_plugin_server`); only a plugin's server has any.
+    Variables,
     /// The OAuth client secret of a remote server that signs in with OAuth, under the name
     /// [`OAUTH_CLIENT_SECRET`].
     OAuth,
@@ -285,6 +321,7 @@ impl ConnectorSecretField {
         match self {
             Self::Env => "env",
             Self::Headers => "headers",
+            Self::Variables => "variables",
             Self::OAuth => "oauth",
         }
     }
@@ -293,6 +330,7 @@ impl ConnectorSecretField {
         match name {
             "env" => Some(Self::Env),
             "headers" => Some(Self::Headers),
+            "variables" => Some(Self::Variables),
             "oauth" => Some(Self::OAuth),
             _ => None,
         }
@@ -537,6 +575,243 @@ pub struct ExtensionSkill {
     pub description: Option<String>,
 }
 
+/// Where a plugin's MCP server's definition names a variable. A later place may be added; a client
+/// passes over one it does not know.
+#[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PluginServerPlace {
+    /// The command of a local server.
+    Command,
+    /// An argument of a local server.
+    Args,
+    /// The URL of a remote server.
+    Url,
+    /// The value of an environment variable of a local server.
+    Env,
+    /// The value of a request header of a remote server.
+    Headers,
+}
+
+/// A variable (`${NAME}` or `${NAME:-default}`) a plugin's MCP server's definition names, which
+/// can be given a value.
+#[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PluginServerVariable {
+    pub name: String,
+    /// The places the definition names it in, in the order of [`PluginServerPlace`].
+    pub places: Vec<PluginServerPlace>,
+}
+
+/// One MCP server of a plugin as the library lists it: its definition, which is the plugin's, and
+/// what the user gave it.
+#[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PluginServer {
+    pub name: String,
+    /// The server as the current version's files declare it: no `cwd` and no `oauth`, the plugin's
+    /// root put in for a `${..._PLUGIN_ROOT}` reference, and each value of `env` or `headers` an
+    /// `env` value, since a launch expands its references. Absent where it could not be read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub definition: Option<ConnectorServer>,
+    /// The variables the definition names whose name an environment variable can have, sorted by
+    /// name: the only ones that can be given a value. Absent where it names none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(test, ts(optional = nullable))]
+    pub named_variables: Vec<PluginServerVariable>,
+    /// The values given to variables, `plain` or `secret`; absent for none.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    #[cfg_attr(test, ts(optional = nullable))]
+    pub variables: BTreeMap<String, ConnectorValue>,
+    /// The values given to a local server's environment variables; absent for none.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    #[cfg_attr(test, ts(optional = nullable))]
+    pub env: BTreeMap<String, ConnectorValue>,
+    /// The values given to a remote server's request headers; absent for none.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    #[cfg_attr(test, ts(optional = nullable))]
+    pub headers: BTreeMap<String, ConnectorValue>,
+    /// Present where Octoboard signs in to the server.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub oauth: Option<ConnectorOAuth>,
+    /// The sign-in, present with `oauth`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub sign_in: Option<ConnectorSignIn>,
+    /// How many times `update_plugin_server` changed it, from 0; a client names the one it read as
+    /// the `base_revision` of its next `update_plugin_server`.
+    pub revision: i64,
+    /// The variables a launch would find missing, which leaves the server out: the names no value
+    /// given, the login shell's environment as last captured, nor a default fills, sorted. Absent
+    /// where there are none, and while nothing was captured yet.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(test, ts(optional = nullable))]
+    pub missing_variables: Vec<String>,
+    /// The agents' launches this server was left out of because the agent's own configuration
+    /// defines a server of its name, which the agent keeps: see [`ServerOverriddenBy`]. Absent
+    /// where none was.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(test, ts(optional = nullable))]
+    pub overridden_by: Vec<ServerOverriddenBy>,
+    /// The latest connection test of the server (`test_connector`), kept in the daemon's memory
+    /// only; absent until one ran since the daemon started.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub connection: Option<ConnectionCheck>,
+}
+
+/// How a connection test of an MCP server ended.
+#[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ConnectionResult {
+    /// The server answered `initialize` and `tools/list`.
+    Connected,
+    /// The server refused for want of a sign-in or a credential it takes (`401`, `403` or an MCP
+    /// authorisation error).
+    AuthRequired,
+    /// The server could not be reached: the name did not resolve, the connection was refused or
+    /// timed out.
+    Unreachable,
+    /// The server was reached or started but did not complete the handshake (`message` says why).
+    Failed,
+    /// Not tried: a variable nothing fills, or a secret that is not set or cannot be read, which
+    /// leaves the server out of a launch too.
+    LeftOut,
+}
+
+/// Why a connection test did not try a server: what a launch would leave it out for too.
+#[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ConnectionLeftOut {
+    /// The connector has no server to test.
+    NoServer,
+    /// A variable or an `env` reference of the server has no value and no default.
+    VariableNotSet,
+    /// A secret the server takes is not set or cannot be read.
+    SecretNotSet,
+    /// The plugin's definition of the server could not be read.
+    DefinitionUnreadable,
+    /// What was given to the plugin server could not be read.
+    GivenUnreadable,
+}
+
+/// What a connection test that did not connect found, beside its `result`.
+#[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ConnectionFailure {
+    /// The server answered an HTTP status of 400 or more (`status`).
+    HttpStatus,
+    /// Octoboard is not signed in to the server, or the sign-in expired, could not be refreshed or
+    /// is no longer taken.
+    SignInNeeded,
+    /// The test ran out of its time.
+    TimedOut,
+    /// The server could not be reached or the connection broke (`message`: the transport's text).
+    ConnectFailed,
+    /// The server was reached but the exchange failed in another way, such as an answer that broke
+    /// off (`message`: the transport's text).
+    TransportFailed,
+    /// The request could not be sent: the address is not one a sign-in may go to, or the proxy
+    /// the environment names cannot be used.
+    RequestRefused,
+    /// The server ended the session it had given.
+    SessionEnded,
+    /// The server answered no result to a request, or none at all.
+    NoAnswer,
+    /// The server's answer is not JSON.
+    AnswerNotJson,
+    /// The server's tool list is not a list of tools.
+    ToolsNotAList,
+    /// A local server wrote more than the test reads before it answered.
+    OutputTooLarge,
+    /// A server over SSE opened its stream and named no endpoint.
+    NoSseEndpoint,
+    /// A local server's command is not on the `PATH`.
+    CommandNotFound,
+    /// A local server's process could not be started (`message`: the system's text).
+    StartFailed,
+    /// A local server's process ended without answering (`exit_code`, where it ended with one).
+    ProcessExited,
+    /// The server answered a JSON-RPC error (`message`: its words).
+    ServerError,
+    /// The daemon could not carry the test out; its log says why.
+    InternalError,
+}
+
+/// The outcome of the latest connection test of a connector's or a plugin's MCP server: the
+/// server settled as a launch would give it, connected to as an agent would, then let go.
+#[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ConnectionCheck {
+    pub result: ConnectionResult,
+    /// How many tools the server listed, with `connected`; absent where the transport lists none
+    /// (a server over `sse` is only checked to open its stream).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub tools: Option<u32>,
+    /// Why the server was not tried, with `left_out`; absent with any other result.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub reason: Option<ConnectionLeftOut>,
+    /// What a test that did not connect found, with any result but `connected` and `left_out`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub failure: Option<ConnectionFailure>,
+    /// The HTTP status the server answered, with `failure` `http_status`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub status: Option<u16>,
+    /// The code a local server's process ended with, with `failure` `process_exited`, where it
+    /// ended with one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub exit_code: Option<i32>,
+    /// The server's own words or the system's text about why, where the failure carries them,
+    /// never holding a secret's value; absent otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub message: Option<String>,
+    /// When the test ended, in milliseconds since the epoch.
+    pub at: i64,
+}
+
+/// Where an agent's own definition of an MCP server comes from, which the agent keeps in place of
+/// a library server of the same name.
+#[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ServerOverrideSource {
+    /// The account's own configuration file.
+    AccountConfig,
+    /// The project's own configuration file.
+    ProjectConfig,
+}
+
+/// An agent that kept its own MCP server in place of a connector's or a plugin server's of the same
+/// name, as of the last launch of that agent under that account in that project: the library's
+/// server is not in use there. Read again at every launch, so what the user changes in the agent's
+/// configuration shows from the next launch on.
+#[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ServerOverriddenBy {
+    pub agent: AgentId,
+    /// The id of the account the launch ran under; absent for the agent's default account.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub account: Option<String>,
+    pub source: ServerOverrideSource,
+    /// The id of the project the launch was for, where the source is the project's own
+    /// configuration; absent otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub project: Option<String>,
+}
+
 /// A package of the library, with every version it has stored; a connector has none.
 #[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -613,6 +888,28 @@ pub struct ExtensionPackage {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(optional))]
     pub connector_sign_in: Option<ConnectorSignIn>,
+    /// The variables a connector's `env` values name that a launch would find missing, which
+    /// leaves it out: the names with no default that the login shell's environment, as last
+    /// captured, does not hold, sorted. Absent where there are none, while nothing was captured
+    /// yet, for any other package and from a daemon that predates it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(test, ts(optional = nullable))]
+    pub connector_missing_variables: Vec<String>,
+    /// For a connector: the agents that kept their own MCP server of its name in place of it, which
+    /// leaves it unused there (see [`ServerOverriddenBy`]); absent where none did, for any other
+    /// package and from a daemon that predates it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(test, ts(optional = nullable))]
+    pub overridden_by: Vec<ServerOverriddenBy>,
+    /// For a connector: the latest connection test (see [`PluginServer::connection`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub connection: Option<ConnectionCheck>,
+    /// For a plugin whose current version declares MCP servers, one entry for each name of
+    /// `servers`, in that order; absent for any other package and from a daemon that predates it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(test, ts(optional = nullable))]
+    pub plugin_servers: Vec<PluginServer>,
     /// The id of the marketplace a marketplace's package was installed from, while that
     /// marketplace is recorded; absent for any other package, and once the marketplace is
     /// removed, which leaves the package in place but no longer updatable.
@@ -785,7 +1082,8 @@ pub struct ExtensionAsked {
     #[cfg_attr(test, ts(optional))]
     pub skill: Option<String>,
     /// For `set_extension_enabled`, the name of the one MCP server of the plugin it turns on or
-    /// off; absent for the package as a whole and for a skill.
+    /// off; absent for the package as a whole and for a skill. For `update_plugin_server`, the
+    /// server it configures.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(optional))]
     pub server: Option<String>,
@@ -822,6 +1120,39 @@ pub struct ExtensionAsked {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(optional))]
     pub connector: Option<ConnectorServer>,
+    /// For `update_plugin_server`, what the call gives the MCP server `server` of the plugin
+    /// `extension`. A secret is only ever shown as set or not set.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub plugin_server: Option<PluginServerAsked>,
+}
+
+/// What `update_plugin_server` would give a plugin's MCP server, each part left out where the call
+/// does not change it.
+#[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+pub struct PluginServerAsked {
+    /// The values that would replace those given to variables; empty where every one is taken
+    /// back.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub variables: Option<BTreeMap<String, ConnectorValue>>,
+    /// As `variables`, for environment variables.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub env: Option<BTreeMap<String, ConnectorValue>>,
+    /// As `variables`, for request headers.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub headers: Option<BTreeMap<String, ConnectorValue>>,
+    /// The sign-in Octoboard would be given.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub oauth: Option<ConnectorOAuth>,
+    /// `true` where the call leaves signing in to the agent.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[cfg_attr(test, ts(optional = nullable))]
+    pub oauth_off: bool,
 }
 
 #[cfg(test)]
@@ -975,6 +1306,10 @@ mod tests {
             marketplace_name: None,
             connector_revision: None,
             connector_sign_in: None,
+            connector_missing_variables: Vec::new(),
+            overridden_by: Vec::new(),
+            connection: None,
+            plugin_servers: Vec::new(),
         };
         let json = serde_json::to_value(Event::ExtensionList {
             id: None,

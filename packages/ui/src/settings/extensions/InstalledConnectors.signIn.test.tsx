@@ -47,7 +47,7 @@ function mount(connectors: ExtensionPackage[], respond: (body: ClientRequestBody
   });
   const platform: PlatformAdapter = { kind: "browser", host: BROWSER_HOST, links: { open: async (url: string) => void opened.push(url) } } as PlatformAdapter;
   const library = { packages: listing(connectors), marketplaces: listing([]), catalogues: {} as never, rules: new Map() } satisfies ExtensionLibrary;
-  const actions: ConnectorActions = { onEdit: vi.fn(), onRules: vi.fn(), onDelete: vi.fn(), onNew: vi.fn(), onImportJson: vi.fn() };
+  const actions: ConnectorActions = { onEdit: vi.fn(), onConfigure: vi.fn(), onRules: vi.fn(), onDelete: vi.fn(), onNew: vi.fn(), onImportJson: vi.fn() };
   const container = mountHost(
     <>
       <ConnectorSignInAlerts />
@@ -63,10 +63,13 @@ const settle = async () => {
   for (let turn = 0; turn < 5; turn++) await act(async () => {});
 };
 const rows = (container: HTMLElement) => [...container.querySelectorAll<HTMLElement>('[role="listitem"]')];
+/** The status badge, a button named by its status and the details it opens, of the `index`th row to have that status. */
+const statusButton = (root: ParentNode, status: string, index = 0) =>
+  [...root.querySelectorAll<HTMLButtonElement>("button")].filter((element) => withoutIsolates(element.getAttribute("aria-label"))?.startsWith(`${status}. Show details of`))[index];
 const buttonLabelled = (root: ParentNode, label: string) =>
   [...root.querySelectorAll<HTMLButtonElement>("button")].find((element) => withoutIsolates(element.getAttribute("aria-label")) === label);
 
-it("shows where each OAuth connector's sign-in stands, an unknown state read as signed out, and nothing on one without OAuth", () => {
+it("shows where each OAuth connector's sign-in stands, an unknown state read as signed out, and nothing on one without OAuth", async () => {
   const { container } = mount([
     connectorOf("ext-a", "atlas", { connector_sign_in: { state: "signed_in", signed_in_at: Date.now() } }),
     connectorOf("ext-b", "beacon", { connector_sign_in: { state: "expired", error: "invalid_grant: the refresh token was revoked" } }),
@@ -74,13 +77,16 @@ it("shows where each OAuth connector's sign-in stands, an unknown state read as 
     connectorOf("ext-d", "delta", { connector: { type: "remote", url: "https://delta.example.com/mcp", transport: "streamable_http", headers: {} } }),
   ]);
   const [atlas, beacon, comet, delta] = rows(container).map((row) => withoutIsolates(row.textContent));
-  expect(atlas).toContain("Signed in just now");
+  expect(atlas).toContain("Signed in");
   expect(atlas).toContain("Sign out");
+  await click(statusButton(container, "Signed in"));
+  expect(withoutIsolates(document.body.querySelector("[data-status-mark-popover]")!.textContent)).toContain("Signed in just now");
   expect(beacon).toContain("Sign-in expired");
   expect(beacon).not.toContain("invalid_grant");
   expect(beacon).toContain("Sign in again");
   expect(comet).toContain("Not signed in");
-  expect(comet).toContain("Sessions cannot use this connector until it is signed in.");
+  await click(statusButton(container, "Not signed in"));
+  expect([...document.body.querySelectorAll("[data-status-mark-popover]")].map((popover) => popover.textContent).join("")).toContain("Sessions cannot use this connector until it is signed in.");
   expect(delta).not.toContain("Sign in");
   expect(delta).not.toContain("signed in");
 });
@@ -92,13 +98,13 @@ it("signs in by opening the page the daemon answers with, waits with Cancel, and
   await settle();
   expect(sent).toEqual([{ type: "sign_in_connector", extension: "ext-a" }]);
   expect(opened).toEqual(["https://auth.example.com/authorize?x=1"]);
-  expect(container.textContent).toContain("Waiting for the sign-in in your browser…");
+  expect(container.textContent).toContain("Signing in…");
   await click(buttonLabelled(container, "Cancel signing in to atlas"));
   await settle();
   expect(sent.at(-1)).toEqual({ type: "cancel_connector_sign_in", extension: "ext-a" });
   await broadcast({ type: "connector_sign_in_ended", extension: "ext-a", run: 1, outcome: "succeeded" });
   await settle();
-  expect(container.textContent).not.toContain("Waiting for the sign-in");
+  expect(container.textContent).not.toContain("Signing in…");
   expect(buttonLabelled(container, "Cancel signing in to atlas")).toBeUndefined();
   expect(notices.map(withoutIsolates)).toEqual(["Signed in to atlas."]);
 });
@@ -135,7 +141,7 @@ it("signs out, and raises a refusal of a sign-in without leaving the row waiting
   await click(buttonLabelled(container, "Sign in to beacon"));
   await settle();
   expect(report).toHaveBeenCalledWith(expect.objectContaining({ title: "Could not sign in to the connector" }));
-  expect(container.textContent).not.toContain("Waiting for the sign-in");
+  expect(container.textContent).not.toContain("Signing in…");
   report.mockRestore();
 });
 
@@ -157,7 +163,7 @@ it("words the end of a sign-in only in the window that asked for it, and keeps t
 
 it("shows a sign-in the listing says waits, with Cancel, though this window did not start it", async () => {
   const { container, sent } = mount([connectorOf("ext-a", "atlas", { connector_sign_in: { state: "signed_out", waiting_run: 1 } })]);
-  expect(container.textContent).toContain("Waiting for the sign-in in your browser…");
+  expect(container.textContent).toContain("Signing in…");
   await click(buttonLabelled(container, "Cancel signing in to atlas"));
   await settle();
   expect(sent).toEqual([{ type: "cancel_connector_sign_in", extension: "ext-a" }]);
@@ -189,17 +195,17 @@ it("does not take the end of the run a new sign-in replaced for the end of the n
   expect([...daemon.store.getState().connectorSignIns.keys()]).toEqual(["ext-a"]);
   answer({ type: "connector_sign_in_started", id: null, extension: "ext-a", authorization_url: "https://auth.example.com/a", run: 2 });
   await settle();
-  expect(container.textContent).toContain("Waiting for the sign-in in your browser…");
+  expect(container.textContent).toContain("Signing in…");
   // An end of an earlier run that still arrives is not this run's either.
   await broadcast({ type: "connector_sign_in_ended", extension: "ext-a", run: 1, outcome: "failed", error: "late" });
-  expect(container.textContent).toContain("Waiting for the sign-in in your browser…");
+  expect(container.textContent).toContain("Signing in…");
   expect(report).not.toHaveBeenCalled();
   await broadcast({ type: "connector_sign_in_ended", extension: "ext-a", run: 2, outcome: "succeeded" });
   expect(daemon.store.getState().connectorSignIns.size).toBe(0);
   report.mockRestore();
 });
 
-it("marks a connector whose sign-in expired and whose secret is not set once, with both in the mark", async () => {
+it("gives a connector whose sign-in expired and whose secret is not set one status, the secret, with both in its details", async () => {
   const headers = { Authorization: { kind: "secret" as const, set: false } };
   const { container } = mount([
     connectorOf("ext-a", "atlas", {
@@ -209,11 +215,23 @@ it("marks a connector whose sign-in expired and whose secret is not set once, wi
     connectorOf("ext-b", "beacon", { connector: { type: "remote", url: "https://beacon.example.com/mcp", transport: "streamable_http", headers } }),
   ]);
   const [atlas, beacon] = rows(container);
-  const marks = (row: HTMLElement) => [...row.querySelectorAll("button")].map((element) => withoutIsolates(element.getAttribute("aria-label"))).filter((label) => label?.includes("secret is not set"));
-  expect(marks(atlas!)).toEqual(["Sign-in expired and a secret is not set"]);
-  expect(marks(beacon!)).toEqual(["A secret is not set, so sessions do not get this connector."]);
-  await click([...atlas!.querySelectorAll("button")].find((element) => element.getAttribute("aria-label")?.includes("secret is not set")));
+  const statuses = (row: HTMLElement) => [...row.querySelectorAll("button")].map((element) => withoutIsolates(element.getAttribute("aria-label"))).filter((label) => label?.includes("Show details of"));
+  expect(statuses(atlas!)).toEqual(["Secret not set. Show details of atlas"]);
+  expect(statuses(beacon!)).toEqual(["Secret not set. Show details of beacon"]);
+  await click(statusButton(atlas!, "Secret not set"));
   expect(document.body.textContent).toContain("The sign-in expired. Sign in again for sessions to use this connector.");
   expect(document.body.textContent).toContain("A secret is not set, so sessions do not get this connector.");
-  expect(document.body.textContent).not.toContain("Edit the connector to set it");
+  expect(document.body.textContent).toContain("invalid_grant");
+});
+
+it("opens a row's status details on a mouse click as well", async () => {
+  const { container } = mount([connectorOf("ext-a", "atlas", { connector_sign_in: { state: "signed_in", signed_in_at: Date.now() } })]);
+  const badge = statusButton(container, "Signed in")!;
+  const pointer = (type: string) => badge.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerType: "mouse", pointerId: 1, button: 0, isPrimary: true }));
+  await act(async () => {
+    pointer("pointerdown");
+    pointer("pointerup");
+    badge.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }));
+  });
+  expect(document.body.querySelector("[data-status-mark-popover]")).not.toBeNull();
 });

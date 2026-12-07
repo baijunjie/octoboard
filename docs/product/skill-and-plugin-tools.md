@@ -11,8 +11,8 @@ console's: every session reads the same library.
 | Tools | Console session | Project coordinator | Project worker |
 |---|---|---|---|
 | `extensions_guide`, `list_extensions`, `list_extension_files`, `read_extension_file`, `list_extension_marketplaces`, `list_marketplace_plugins` | yes | yes | yes |
-| `refresh_extension_marketplace`, `check_extension_updates` | yes | — | — |
-| `add_extension_marketplace`, `remove_extension_marketplace`, `install_marketplace_plugin`, `import_extension`, `install_extension_update`, `set_extension_auto_update`, `set_extension_enabled`, `delete_extension`, `set_extension_rules`, `create_connector`, `update_connector` | yes, with the user's approval | — | — |
+| `refresh_extension_marketplace`, `check_extension_updates`, `test_connector` | yes | — | — |
+| `add_extension_marketplace`, `remove_extension_marketplace`, `install_marketplace_plugin`, `import_extension`, `install_extension_update`, `set_extension_auto_update`, `set_extension_enabled`, `delete_extension`, `set_extension_rules`, `create_connector`, `update_connector`, `update_plugin_server` | yes, with the user's approval | — | — |
 
 The role descriptions and the console session's instruction file name only `extensions_guide` for the library, and
 leave the rest of the tools to it (see "What is injected on every launch" in `docs/product/launching-agents.md`).
@@ -22,22 +22,36 @@ leave the rest of the tools to it (see "What is injected on every launch" in `do
 Takes no arguments and returns `guide` and `tools`. `guide` says what the library is (packages reaching the sessions
 their rules match, none while a package has no rule or is turned off, an imported, installed or created one starting
 with the rule for every session, and that it is the user's), what a connector is (one standalone MCP server, winning
-over a plugin's or the account's own server of the same name, its secrets never shown, only whether each is set), that a change reaches only sessions started or restarted afterwards,
-and, to a console session, that it changes the library only when the user asked, that each change waits for the user's
-approval unless they chose to have such changes approved automatically, how a refusal or a withdrawal ends, and that a
-token is given only as a `${VAR}` reference or as a secret the user fills in Settings; to a project session, that it
-only reads. `tools` lists the extension tools the caller is offered, each `{tool, when}`.
+over a plugin's or the account's own server of the same name, its secrets never shown, only whether each is set), that a
+plugin's MCP server stays the plugin's and is only given values, that a change reaches only sessions started or
+restarted afterwards, and, to a console session, that it changes the library only when the user asked, that each
+change waits for the user's approval unless they chose to have such changes approved automatically, how a refusal or
+a withdrawal ends, and that a token is given only as a `${VAR}` reference or as a secret the user fills in Settings; to
+a project session, that it only reads. `tools` lists the extension tools the caller is offered, each `{tool, when}`.
 
 ## Reading the library
 
 - **`list_extensions`** (no arguments) returns `extensions`, each `{id, kind, origin, name, description, version,
-  auto_update, enabled, skills, servers, marketplace, marketplace_name, connector, rules}`: `kind` is `skill`, `plugin`
-  or `connector`; `origin` is `marketplace`, `import`, `built_in` or, for a connector, `created`; `skills` is a
-  plugin's skills, each `{name, enabled}` (empty for a standalone skill, which is turned on or off as one, and for a
-  connector); `servers` is the MCP servers a plugin declares, each `{name, enabled}` (empty for any other package);
-  `connector` is a connector's MCP server as `create_connector` takes it, each
-  secret shown only as `{kind: "secret", set}`, never its value (`null` for any other package); and `rules` the
-  package's rules in order (see "Arguments and shapes" below). Optional fields absent are `null`.
+  auto_update, enabled, skills, servers, marketplace, marketplace_name, connector, connector_missing_variables,
+  overridden_by, connection, rules}`: `kind` is `skill`, `plugin` or `connector`; `origin` is `marketplace`, `import`,
+  `built_in` or, for a connector, `created`; `skills` is a plugin's skills, each `{name, enabled}` (empty for a
+  standalone skill, which is turned on or off as one, and for a connector); `servers` is the MCP servers a plugin
+  declares, each `{name, enabled, definition, named_variables, variables, env, headers, oauth, sign_in, revision,
+  missing_variables, overridden_by, connection}` (see "A plugin's MCP servers" below; empty for any other package);
+  `connector` is a connector's MCP server as `create_connector` takes it, each secret shown only as `{kind: "secret",
+  set}`, never its value (`null` for any other package); and `rules` the package's rules in order (see "Arguments and
+  shapes" below). Optional fields absent are `null`.
+- For a connector, `connector_missing_variables` is the variables its references name that the environment, as the
+  daemon last read it, does not set and that have no default, which keep it from sessions (empty where there are none,
+  and until the daemon has read the environment once, and for any other package). Listing the library has the
+  environment read again in the background where the daemon's last reading is over a minute old (see "Configuring a
+  plugin's MCP server" in `docs/product/skills-and-plugins.md`).
+- `overridden_by`, for a connector and for each plugin's server with no connector of its name, is the agents whose own
+  configuration took the place of the server at their last launch, each `{agent, account?, source, project?}` with
+  `account` absent for the agent's default account, `source` `account_config` or `project_config`, and `project` set
+  for the latter only (empty where none did, and for a skill or a plugin; see "MCP servers of one name" in
+  `docs/product/skills-and-plugins.md`); `connection`, for the same, is its latest connection test as `test_connector`
+  returns it, `null` until one has run since the daemon started (and for a skill or a plugin).
 - **`list_extension_files`** takes `extension` and returns `extension` and `files`, each `{path, kind, size}`, of the
   current version.
 - **`read_extension_file`** takes `extension` and `path` and returns `{extension, path, size, content, media_type,
@@ -55,6 +69,17 @@ A console session also has:
 - **`refresh_extension_marketplace`** (`marketplace`; returns `marketplace`) and **`check_extension_updates`** (no
   arguments; returns `updates`, each `{extension, version, latest_version}`, after reading every marketplace again).
   They change no package and run without asking; the check installs nothing.
+- **`test_connector`** (`extension`, `server?`; returns `{result, tools, reason, failure, status, exit_code, message,
+  at}`, those that do not apply `null`) connects to a connector's, or with `server` a plugin's, MCP server as a launch
+  would give it and lists its tools, within twenty seconds (see "Testing a connection" in
+  `docs/product/skills-and-plugins.md`). `result` is `connected` (`tools` the count), `auth_required`, `unreachable`,
+  `failed` or `left_out`; with `left_out`, `reason` says why it was not tried (`no_server`, `variable_not_set`,
+  `secret_not_set`, `definition_unreadable`, `given_unreadable`); with any other result but `connected`, `failure`
+  says what went wrong (`http_status` with `status`, `sign_in_needed`, `timed_out`, `connect_failed`,
+  `transport_failed`, `request_refused`, `session_ended`, `no_answer`, `answer_not_json`, `tools_not_a_list`,
+  `output_too_large`, `no_sse_endpoint`, `command_not_found`, `start_failed`, `process_exited` with `exit_code` where
+  the system gave one, `server_error`, `internal_error`); `message` holds only the server's own words or the system's
+  error text, where there are any. It changes nothing and runs without asking.
 - **The writes**, each asking the user first (see "The user's approval of a change" below):
   - `add_extension_marketplace` (`source`, `format?`; returns `marketplace` and a `note`);
   - `remove_extension_marketplace` (`marketplace`; returns `removed` and a `note`);
@@ -76,10 +101,16 @@ A console session also has:
     `rules`, when given, are set in the same approval, in place of the default rule;
   - `update_connector` (`extension`, `name?`, `description?`, `server?`; returns `extension` and a `note`): changes a
     connector's name, its description (`null` clears it) or its server, which `server` replaces whole; each is left as
-    it is where not given.
+    it is where not given;
+  - `update_plugin_server` (`extension`, `server`, `variables?`, `env?`, `headers?`, `oauth?`; returns `extension` and
+    a `note`):
+    gives one MCP server of a plugin its values and says whether Octoboard signs in to it (see "A plugin's MCP servers"
+    below); each is left as it is where not given.
 
 Turning a connector on and off, its rules and its deletion are `set_extension_enabled`, `set_extension_rules` and
-`delete_extension`, as for any package.
+`delete_extension`, as for any package. A plugin's MCP server is turned on and off with `set_extension_enabled` and its
+`server`; it has no rules and no deletion of its own. Signing in and out, of a connector or of a plugin's server, has no
+tool: the user does it in Settings.
 
 The descriptions and the notes say that a change reaches sessions started or restarted afterwards only.
 
@@ -110,10 +141,44 @@ value, any other a `plain` one; other keys of a server are passed over. The serv
 JSON defining several, `name` picks one, and the call is made once per server; of one defining a single server, `name`
 renames it. The JSON is passed as text (or as an object).
 
+### A plugin's MCP servers
+
+A plugin's MCP server is the plugin's own, and a tool gives it only what Settings does (see "Configuring a plugin's MCP
+server" in `docs/product/skills-and-plugins.md`). `list_extensions` shows each as `{name, enabled, definition,
+named_variables, variables, env, headers, oauth, sign_in, revision, missing_variables, overridden_by, connection}`
+(`overridden_by` and `connection` as for a connector, above):
+
+- `definition` is the server as the plugin's current version declares it, in a connector's shape without `cwd` and
+  `oauth`, each of its own environment and header values an `env` value (`null` where it could not be read);
+- `named_variables` is the variables the definition names (`${NAME}`), each `{name, places}` with `places` among
+  `command`, `args`, `url`, `env` and `headers`, and `variables` the values given to variables, by name, each `plain`
+  or a secret;
+- `env` and `headers` are the values given to its environment variables or headers, by name, as a connector's values
+  are shown; a secret, here and in `variables`, only as `{kind: "secret", set}`;
+- `oauth` is `{}` or `{client_id, client_secret?}` where Octoboard signs in to it and `null` where the agent does, and
+  `sign_in` then `{state, signed_in_at?, error?, expiry?, address_changed_through?, waiting_run?}` as Settings shows
+  it: `state` `signed_out`, `signed_in` or `expired`; `error` why it expired in the server's or the system's words;
+  `expiry` `address_changed` where Octoboard expired it because the server's address changed, with
+  `address_changed_through` `variable`, `update` or `environment`; `waiting_run` while a browser sign-in waits;
+- `revision` is how many times its values have been changed, from 0;
+- `missing_variables` names the variables it still needs that have no value: none given, none in the environment as
+  the daemon last read it, and no default (empty where there are none, and until the daemon has read the environment
+  once).
+
+`update_plugin_server` names the plugin by `extension` and the server by `server`, as `list_extensions` shows them.
+`variables`, `env` (for a local server) and `headers` (for a remote one) each replace the values given whole: an empty
+object takes every value back, a secret that is set is kept by sending it back as `{kind: "secret", set: true}`, and
+one given a `value` is refused before the user is asked. A value of `variables` fills in the variable of that name
+wherever the server names it and is `{kind: "plain", text}` or a secret, never a reference; a value of `env` or
+`headers` replaces the plugin's own for that entry, or adds the entry, and is given as a connector's is. To give what a
+definition asks for as `${NAME}`, set `variables`, not the entry that names it. `oauth`, for a remote server that can
+be signed in to, is `{}` or `{client_id, client_secret?}` to have Octoboard sign in to it, and `null` to leave signing
+in to the agent, which signs Octoboard out. The command, arguments, URL and transport cannot be changed.
+
 ### Arguments and shapes
 
 A package is named by its `id`, a marketplace by its `id`, and a plugin of a marketplace by its name in the catalogue,
-compared without regard to case. A rule is `{console_id?, session_kinds, agents?}`: `console_id` the one console whose
+compared without regard to case. A rule is `{console_ids?, session_kinds, agents?}`: `console_ids` the consoles whose
 sessions it matches (absent for every console), `session_kinds` `console`, `project` or `both`, and `agents` the agent
 ids whose sessions it matches (absent for every agent; an empty list matches none). A `path` to import is absolute or
 starts with `~`.
@@ -130,7 +195,10 @@ answer", "How a request ends" and "The outcome message" in `docs/product/session
 **What can be told to be refused is refused before the user is asked**, with no dialog: an unknown package or
 marketplace; a plugin the marketplace does not offer, whose source Octoboard does not install from, or that is
 installed already; an import path that is not absolute or holds nothing; an update, or automatic updates, for a package
-of no marketplace still added; a skill the plugin does not hold, or a server it does not declare; rules naming a console there is none of, or more than
+of no marketplace still added; a skill the plugin does not hold, or a server it does not declare; values or a sign-in a
+plugin's server cannot be given (a reference as a variable's value, or a variable under a name no environment variable
+can have; environment variables for a remote server; headers or a sign-in for a local one; a sign-in for a server that
+cannot be signed in to; a name Settings would refuse); rules naming a console there is none of, or more than
 32 rules; deleting a built-in package, which can be turned off instead; and for connectors, a name or server the
 Settings section would refuse, a name another connector holds (compared without regard to case), a secret given a value
 or kept where it is not set, a server and an MCP JSON at once, an MCP JSON that defines no server, or several and no
@@ -138,7 +206,8 @@ or kept where it is not set, a server and an MCP JSON at once, an MCP JSON that 
 change is carried out, as the Settings section's would be.
 
 **One request per tool and package.** A request of the same tool for the same package (for
-`remove_extension_marketplace`, the same marketplace) takes the place of the caller's waiting one, which is withdrawn;
+`remove_extension_marketplace`, the same marketplace; for `update_plugin_server`, the same server of the plugin) takes
+the place of the caller's waiting one, which is withdrawn;
 the writes that add something (`add_extension_marketplace`, `install_marketplace_plugin`, `import_extension`,
 `create_connector`) name neither, so they replace nothing and wait side by side.
 
@@ -152,8 +221,8 @@ tool's own. The setting is read once, when the call is made (see "Approving requ
 A plain confirmation, with **Refuse** and a confirm button for what an approval does, and nothing to change. Its title
 and button say what the call asks: to add or remove a marketplace, install a plugin, import a skill or plugin, update a
 plugin, enable or disable automatic updates, enable or disable a skill, a plugin, a plugin's MCP server or a connector,
-delete a skill, plugin or connector (titled by its kind where the request says it), change rules, or create or change a
-connector. Deleting a package and removing a
+delete a skill, plugin or connector (titled by its kind where the request says it), change rules, create or change a
+connector, or configure a plugin's MCP server. Deleting a package and removing a
 marketplace have a destructive confirm button.
 
 - **One sentence says who asks and for what**, naming the requesting session as a request for a session names it (see
@@ -169,9 +238,11 @@ marketplace have a destructive confirm button.
   server, and for a connector's change its new name, its new description (or that it is removed) and its new server,
   where the call changes them — a local server's command line, working directory and environment variables, a remote
   one's URL, transport and headers, each value as written, an `env` value said to come from the environment, and a
-  secret only as set or not set; and for new rules, the package's **current rules**, read from
-  the library as they stand now, beside the **new rules**. Rules are worded as the Settings section words them. A
-  source or path is shown as the call gave it.
+  secret only as set or not set; for a plugin's MCP server, the server and its plugin, the values its variables and
+  its environment variables or headers would be given, worded the same way (or that every value is taken back), and
+  whether the app or each agent signs in to it, with the client id, where the call changes them; and for new rules,
+  the package's **current rules**, read from the library as they stand now, beside the **new rules**. Rules are worded
+  as the Settings section words them. A source or path is shown as the call gave it.
 - **A change that reaches sessions** ends by saying it reaches only new and restarted sessions.
 
 Every value is plain text, and the text wraps anywhere so a long name or source does not widen the dialog.

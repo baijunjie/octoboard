@@ -220,6 +220,8 @@ const CORE_CODES = {
   extension_rules_changed: { origin: "daemon", recovery: "none" },
   // The connector was changed since the editor read it; the editor catches it and offers to reload.
   connector_changed: { origin: "daemon", recovery: "none" },
+  // The plugin server's values were changed since the editor read them; the editor catches it and offers to reload.
+  plugin_server_changed: { origin: "daemon", recovery: "none" },
   extension_package_unsafe: { origin: "daemon", recovery: "none", codeParams: ["entry"] },
   extension_too_large: { origin: "daemon", recovery: "none" },
   // A marketplace's refusals: the source or its catalogue is what has to change, which the sentence names.
@@ -237,7 +239,7 @@ const CORE_CODES = {
   // An account's configuration did not give the definition of a server to copy into the library.
   account_mcp_server_unreadable: { origin: "daemon", recovery: "none", codeParams: ["server"] },
   // A sign-in to a connector's server could not begin: no authorization server found, or it gave no client.
-  connector_sign_in_failed: { origin: "daemon", recovery: "none" },
+  connector_sign_in_failed: { origin: "daemon", recovery: "none", codeParams: ["header"], uiParams: { header: "Authorization" } },
   // Cancelling a connector's sign-in that has already ended.
   connector_sign_in_not_running: { origin: "daemon", recovery: "none" },
   field_required: { origin: "daemon", unexpected: "the window always sends the fields a request needs", codeParams: ["field"] },

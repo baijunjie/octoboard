@@ -1718,4 +1718,61 @@ fn connectors_win_over_plugin_and_source_servers_but_the_accounts_own_is_kept() 
         .iter()
         .any(|o| o.contains("plugin-shared") || o.contains("claude-shared")));
     assert!(!all.iter().any(|o| o.starts_with("mcp_servers.mine.")));
+    // Only the library's server of that name is reported, not a source's.
+    assert_eq!(
+        CodexProvider.plan(&spec).unwrap().overridden_servers,
+        [(
+            "mine".to_string(),
+            crate::protocol::ServerOverrideSource::AccountConfig
+        )]
+    );
+}
+
+/// The library's servers a project's `.codex/config.toml` defines, or that an unreadable one may,
+/// are reported as left out for the project's configuration, nearest first; the others are not.
+#[test]
+fn library_servers_the_projects_codex_config_defines_are_reported_as_overridden() {
+    use std::collections::BTreeMap;
+
+    use crate::protocol::{ConnectorServer, ServerOverrideSource};
+    let mut fixture = spec_fixture();
+    let repo = fixture.scratch.join("repo");
+    std::fs::create_dir_all(repo.join(".git")).unwrap();
+    std::fs::create_dir_all(repo.join(".codex")).unwrap();
+    std::fs::write(
+        repo.join(".codex/config.toml"),
+        "[mcp_servers.near]\ncommand = \"n\"\n",
+    )
+    .unwrap();
+    fixture.cwd = repo.clone();
+    let local = |command: &str| ConnectorServer::Local {
+        command: command.to_string(),
+        args: Vec::new(),
+        env: BTreeMap::new(),
+        cwd: None,
+    };
+    fixture.extensions = crate::extensions::launch::LaunchExtensions {
+        connectors: BTreeMap::from([
+            ("near".to_string(), local("connector-near")),
+            ("free".to_string(), local("connector-free")),
+        ]),
+        ..Default::default()
+    };
+    let plan = CodexProvider.plan(&fixture.spec()).unwrap();
+    assert_eq!(
+        plan.overridden_servers,
+        [("near".to_string(), ServerOverrideSource::ProjectConfig)]
+    );
+    assert!(
+        overrides(&plan.args).contains(&"mcp_servers.free.command=\"connector-free\"".to_string())
+    );
+
+    std::fs::write(repo.join(".codex/config.toml"), "= not toml").unwrap();
+    let plan = CodexProvider.plan(&fixture.spec()).unwrap();
+    let names: Vec<&str> = plan
+        .overridden_servers
+        .iter()
+        .map(|(name, _)| name.as_str())
+        .collect();
+    assert_eq!(names, ["free", "near"]);
 }

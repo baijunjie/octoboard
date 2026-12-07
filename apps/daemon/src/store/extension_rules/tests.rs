@@ -47,6 +47,10 @@ fn add_package(store: &Store, name: &str) {
             marketplace_name: None,
             connector_revision: None,
             connector_sign_in: None,
+            connector_missing_variables: Vec::new(),
+            overridden_by: Vec::new(),
+            connection: None,
+            plugin_servers: Vec::new(),
         })
         .unwrap();
 }
@@ -57,7 +61,7 @@ fn rule(
     agents: Option<Vec<AgentId>>,
 ) -> ExtensionRule {
     ExtensionRule {
-        console_id: console_id.map(str::to_string),
+        console_ids: console_id.map(|console| vec![console.to_string()]),
         session_kinds,
         agents,
     }
@@ -213,6 +217,7 @@ fn a_launch_resolves_the_packages_whose_rules_match_it() {
             disabled_skills: Vec::new(),
             disabled_servers: Vec::new(),
             connector: None,
+            plugin_servers: Default::default(),
         }
     );
 }
@@ -331,6 +336,10 @@ fn a_launch_resolves_a_connector_with_its_server() {
             marketplace_name: None,
             connector_revision: None,
             connector_sign_in: None,
+            connector_missing_variables: Vec::new(),
+            overridden_by: Vec::new(),
+            connection: None,
+            plugin_servers: Vec::new(),
         })
         .unwrap();
     for id in ["acme", "skill"] {
@@ -359,7 +368,177 @@ fn a_launch_resolves_a_connector_with_its_server() {
             disabled_skills: Vec::new(),
             disabled_servers: Vec::new(),
             connector: Some(server),
+            plugin_servers: Default::default(),
         }
     );
     assert_eq!(given[1].name, "skill");
+}
+
+/// A rule for several consoles reaches the sessions of each of them and of no other, and reads back
+/// with its consoles in the order it named them, each once.
+#[test]
+fn a_rule_for_several_consoles_reaches_each_of_them_and_no_other() {
+    let (store, _file) = store_with_consoles("extension-rules-several-consoles");
+    store
+        .insert_console(&Console {
+            id: "c3".to_string(),
+            ..console(None, None, None)
+        })
+        .unwrap();
+    add_package(&store, "lint");
+    let both = ExtensionRule {
+        console_ids: Some(vec!["c2".to_string(), "c1".to_string()]),
+        session_kinds: ExtensionSessionKinds::Both,
+        agents: None,
+    };
+    store
+        .set_extension_rules("lint", std::slice::from_ref(&both))
+        .unwrap();
+    assert_eq!(store.extension_rules("lint").unwrap(), [both]);
+    for (console, reached) in [("c1", true), ("c2", true), ("c3", false)] {
+        assert_eq!(
+            resolved(&store, console, SessionKind::Project, AgentId::TEST) == ["lint"],
+            reached,
+            "{console}"
+        );
+    }
+}
+
+/// A console named twice in a rule is stored once, where it was first named, and a rule naming an
+/// empty list of consoles is refused with nothing changed.
+#[test]
+fn a_rule_names_each_console_once_and_a_rule_for_no_console_is_refused() {
+    let (store, _file) = store_with_consoles("extension-rules-distinct-consoles");
+    add_package(&store, "lint");
+    let named = |consoles: &[&str]| ExtensionRule {
+        console_ids: Some(consoles.iter().map(|id| id.to_string()).collect()),
+        session_kinds: ExtensionSessionKinds::Both,
+        agents: None,
+    };
+    store
+        .set_extension_rules("lint", &[named(&["c2", "c1", "c2", "c1"])])
+        .unwrap();
+    assert_eq!(
+        store.extension_rules("lint").unwrap(),
+        [named(&["c2", "c1"])]
+    );
+
+    let revision = store.extension_rules_at_revision("lint").unwrap().revision;
+    let error = store
+        .set_extension_rules("lint", &[named(&["c1"]), named(&[])])
+        .unwrap_err();
+    let error: anyhow::Error = error.into();
+    assert_eq!(code_of(&error), error_code::FIELD_REQUIRED);
+    assert!(error.to_string().contains("`console_ids`"), "{error}");
+    let held = store.extension_rules_at_revision("lint").unwrap();
+    assert_eq!(held.rules, [named(&["c2", "c1"])]);
+    assert_eq!(held.revision, revision);
+
+    // The first console there is none of is the one named.
+    let error = store
+        .set_extension_rules("lint", &[named(&["c1", "gone", "gone-too"])])
+        .unwrap_err();
+    let error: anyhow::Error = error.into();
+    assert_eq!(code_of(&error), error_code::UNKNOWN_CONSOLE);
+    assert!(error.to_string().contains("gone"), "{error}");
+    assert!(!error.to_string().contains("gone-too"), "{error}");
+}
+
+/// Deleting a console takes it out of every rule naming it, keeps a rule that still names another
+/// console, deletes a rule it was the last console of (which would otherwise match every console),
+/// and moves on the revision of the packages it changed only.
+#[test]
+fn deleting_a_console_leaves_the_rules_of_the_others_and_drops_a_rule_left_with_none() {
+    let (store, _file) = store_with_consoles("extension-rules-delete-console");
+    add_package(&store, "lint");
+    add_package(&store, "fmt");
+    let named = |consoles: &[&str], kinds| ExtensionRule {
+        console_ids: Some(consoles.iter().map(|id| id.to_string()).collect()),
+        session_kinds: kinds,
+        agents: None,
+    };
+    store
+        .set_extension_rules(
+            "lint",
+            &[
+                named(&["c1", "c2"], ExtensionSessionKinds::Both),
+                named(&["c1"], ExtensionSessionKinds::Project),
+                rule(None, ExtensionSessionKinds::Console, None),
+            ],
+        )
+        .unwrap();
+    store
+        .set_extension_rules("fmt", &[named(&["c2"], ExtensionSessionKinds::Both)])
+        .unwrap();
+    let lint_at = store.extension_rules_at_revision("lint").unwrap().revision;
+    let fmt_at = store.extension_rules_at_revision("fmt").unwrap().revision;
+
+    assert_eq!(store.delete_console("c1").unwrap(), ["lint"]);
+    let lint = store.extension_rules_at_revision("lint").unwrap();
+    assert_eq!(
+        lint.rules,
+        [
+            named(&["c2"], ExtensionSessionKinds::Both),
+            rule(None, ExtensionSessionKinds::Console, None),
+        ],
+        "the rule for c1 alone is gone, the rule for both consoles is kept for c2"
+    );
+    assert_eq!(lint.revision, lint_at + 1);
+    assert_eq!(
+        store.extension_rules_at_revision("fmt").unwrap().revision,
+        fmt_at
+    );
+    assert_eq!(
+        resolved(&store, "c2", SessionKind::Project, AgentId::TEST),
+        ["fmt", "lint"]
+    );
+
+    assert_eq!(store.delete_console("c2").unwrap(), ["fmt", "lint"]);
+    assert!(store.extension_rules("fmt").unwrap().is_empty());
+    assert_eq!(
+        store.extension_rules("lint").unwrap(),
+        [rule(None, ExtensionSessionKinds::Console, None)]
+    );
+    let left: i64 = store
+        .lock()
+        .query_row("SELECT COUNT(*) FROM extension_rule_consoles", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    assert_eq!(left, 0);
+}
+
+/// Removing the last console row of a rule deletes the rule, whatever removes it, so that a rule
+/// never ends up with no console row, which would make it match every console.
+#[test]
+fn a_rule_goes_when_its_last_console_row_does() {
+    let (store, _file) = store_with_consoles("extension-rules-trigger");
+    add_package(&store, "lint");
+    let two = ExtensionRule {
+        console_ids: Some(vec!["c1".to_string(), "c2".to_string()]),
+        session_kinds: ExtensionSessionKinds::Both,
+        agents: None,
+    };
+    store
+        .set_extension_rules("lint", std::slice::from_ref(&two))
+        .unwrap();
+    let delete = |console: &str| {
+        store
+            .lock()
+            .execute(
+                "DELETE FROM extension_rule_consoles WHERE console_id = ?1",
+                params![console],
+            )
+            .unwrap();
+    };
+    delete("c1");
+    assert_eq!(
+        store.extension_rules("lint").unwrap(),
+        [ExtensionRule {
+            console_ids: Some(vec!["c2".to_string()]),
+            ..two
+        }]
+    );
+    delete("c2");
+    assert!(store.extension_rules("lint").unwrap().is_empty());
 }

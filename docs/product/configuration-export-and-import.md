@@ -172,8 +172,9 @@ ignores letter case, a directory spelled in another case than the home directory
 ### The connectors
 
 The connectors region is the library's connectors (see "Connectors" in `docs/product/skills-and-plugins.md`), and
-nothing else of the library: skills and plugins stay on their machine. It lists every connector by name, ignoring
-letter case, and each holds:
+nothing else of the library: skills and plugins stay on their machine, and with them what a plugin's MCP servers were
+given (see "Configuring a plugin's MCP server" in the same document), which only an installed plugin could take. It
+lists every connector by name, ignoring letter case, and each holds:
 
 - its **name** and its **description**, if any;
 - whether it is **turned on** (see "Turning skills and plugins on and off" in `docs/product/skills-and-plugins.md`);
@@ -183,8 +184,9 @@ letter case, and each holds:
   OAuth says so and carries its client id; its client secret travels only as not set, and no token or sign-in is in
   any document (see "Connectors that sign in with OAuth" in `docs/product/skills-and-plugins.md`);
 - its **assignment rules** (see "Assignment rules" in `docs/product/skills-and-plugins.md`): each rule's kinds of
-  session and agents as they are, and its console as the place of that console among the document's consoles. A rule
-  scoped to a console the document does not carry is left out, so a connector reaches no session it was not meant to.
+  session and agents as they are, and its consoles as the places of those consoles among the document's consoles. A
+  console the document does not carry is left out of the rule, and a rule left with no console is left out, so a
+  connector reaches no session it was not meant to.
 
 No connector carries its stored id.
 
@@ -235,7 +237,7 @@ counts as released once a `desktop-v*` tag, including a prerelease tag, is on a 
 the first change raises the version once and adds its upgrade step; later changes before the next release fold into
 that version and step.
 
-An import reads **versions 1 to 4**: version 1 is the one the first beta releases wrote, and is upgraded to the current
+An import reads **versions 1 to 5**: version 1 is the one the first beta releases wrote, and is upgraded to the current
 version as it is read, before anything else looks at it, so the inspection and the import see the same document. It
 refuses a document whose format it does not recognize, and one of any other version, older or newer, before it creates
 anything; the refusal names the versions it reads. Upgrading a version 1 document:
@@ -259,6 +261,9 @@ Upgrading a version 3 document to version 4 renames the language its application
 `interface_language` to the tag the current version offers for it: `zh-Hans` becomes `zh-CN` and `zh-Hant` becomes
 `zh-TW`. Any other value is left as it is (see "The application settings an export carries" in
 `docs/product/settings-in-a-configuration.md`).
+
+Upgrading a version 4 document to version 5 gives each connector rule that names a console the list of that one console,
+as a rule now names a set of consoles; a rule that names none still reaches every console.
 
 An export always writes an entry for every agent in `accounts`, `launch` and `project_session_launch`. An import reads
 an agent's entry that is left out as unset: a console's account is then the agent's default account, a project's
@@ -423,9 +428,9 @@ a whole, with no choice per connector. Each connector:
   name an earlier connector of the document already has, whether or not the library has it too — fails on its own,
   with the reason, and the others go on;
 - is otherwise **created** with the document's description, switch and server, every secret not set and, for one that
-  signs in with OAuth, signed out. Its rules are the document's, each rule's console bound to the console the import
-  created from that place of the document; a rule whose console was not created — the consoles were left out, or that
-  console failed — is left out. A connector the document gives no rule gets none, as the document has it.
+  signs in with OAuth, signed out. Its rules are the document's, each rule's consoles bound to the consoles the import
+  created from those places of the document; a console that was not created — the consoles were left out, or that
+  console failed — is left out of its rule, and a rule left with no console is left out. A connector the document gives no rule gets none, as the document has it.
 
 The inspection says, for each connector, whether it would be created, kept as it is, or cannot be created and why, and
 for one it would create how many secrets are left to set and whether it is to be signed in to; the result says which

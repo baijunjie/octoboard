@@ -262,7 +262,7 @@ async fn a_write_is_applied_only_after_the_users_approval() {
         "import_extension",
         json!({
             "path": path,
-            "rules": [{ "session_kinds": "project", "console_id": "console-1", "agents": ["codex"] }],
+            "rules": [{ "session_kinds": "project", "console_ids": ["console-1"], "agents": ["codex"] }],
         }),
     );
     let event = wait_for_request(&state, "a").await;
@@ -270,7 +270,7 @@ async fn a_write_is_applied_only_after_the_users_approval() {
     assert_eq!(action, SessionRequestAction::ImportExtension);
     assert_eq!(what.source.as_deref(), Some(path.as_str()));
     let rule = ExtensionRule {
-        console_id: Some("console-1".to_string()),
+        console_ids: Some(vec!["console-1".to_string()]),
         session_kinds: ExtensionSessionKinds::Project,
         agents: Some(vec![AgentId::CODEX]),
     };
@@ -430,6 +430,78 @@ async fn a_plugins_skill_is_turned_off_after_approval() {
     );
 }
 
+/// `update_plugin_server` gives a plugin's server values after the user approves it: the request
+/// shows a secret only as set, a secret given a value and a server the plugin does not declare are
+/// refused before the user is asked, and `list_extensions` shows what was given and what the server
+/// names.
+#[tokio::test]
+async fn a_plugins_server_is_given_values_after_approval() {
+    let (state, _dir) = shared_console_state("extensions-plugin-server-approval");
+    running(&state, "a");
+    let folder = ScratchDir::new("mcp-extensions-plugin-server-kit");
+    write(
+        &folder,
+        &[
+            (".claude-plugin/plugin.json", r#"{"name":"kit"}"#),
+            (
+                ".mcp.json",
+                r#"{"mcpServers": {"api": {"type": "http", "url": "https://${HOST}/mcp"}}}"#,
+            ),
+        ],
+    );
+    let plugin = match extensions::import(&state, None, folder.to_string_lossy().into_owned())
+        .await
+        .unwrap()
+    {
+        Some(Event::ExtensionImported { extension, .. }) => extension,
+        other => panic!("{other:?}"),
+    };
+    for input in [
+        json!({ "extension": plugin.id, "server": "nope", "variables": {} }),
+        json!({ "extension": plugin.id, "server": "api" }),
+        json!({ "extension": plugin.id, "server": "api",
+                "variables": { "HOST": { "kind": "secret", "value": "x" } } }),
+        json!({ "extension": plugin.id, "server": "api",
+                "variables": { "HOST": { "kind": "secret", "set": true } } }),
+        json!({ "extension": plugin.id, "server": "api",
+                "env": { "A": { "kind": "plain", "text": "1" } } }),
+    ] {
+        call(&state, "a", "update_plugin_server", &arguments(input))
+            .await
+            .expect_err("refused before the user is asked");
+    }
+
+    let waiting = spawn_call(
+        &state,
+        "a",
+        "update_plugin_server",
+        json!({ "extension": plugin.id, "server": "api",
+                "variables": { "HOST": { "kind": "plain", "text": "x.test" } } }),
+    );
+    let event = wait_for_request(&state, "a").await;
+    let (action, what) = asked(&event);
+    assert_eq!(action, SessionRequestAction::UpdatePluginServer);
+    assert_eq!(what.server.as_deref(), Some("api"));
+    assert!(what.plugin_server.as_ref().unwrap().variables.is_some());
+    assert!(state
+        .store
+        .require_extension(&plugin.id)
+        .unwrap()
+        .plugin_servers
+        .iter()
+        .all(|server| server.variables.is_empty()));
+
+    answer(&state, "a", true).await;
+    waiting.await.unwrap().unwrap();
+    let listed = call(&state, "a", "list_extensions", &arguments(json!({})))
+        .await
+        .unwrap();
+    let server = &listed["extensions"][0]["servers"][0];
+    assert_eq!(server["variables"]["HOST"]["text"], "x.test");
+    assert_eq!(server["named_variables"][0]["name"], "HOST");
+    assert_eq!(server["revision"], 1);
+}
+
 /// One MCP server of a plugin is turned off through `set_extension_enabled` with `server`, after
 /// the user approves it: the request names the server, the plugin and its other server stay on, and
 /// `list_extensions` shows each server's state; a server the plugin does not declare, and a call
@@ -494,9 +566,17 @@ async fn a_plugins_server_is_turned_off_after_approval() {
     let listed = call(&state, "a", "list_extensions", &arguments(json!({})))
         .await
         .unwrap();
+    let servers = listed["extensions"][0]["servers"].as_array().unwrap();
+    let shown: Vec<_> = servers
+        .iter()
+        .map(|server| (server["name"].clone(), server["enabled"].clone()))
+        .collect();
     assert_eq!(
-        listed["extensions"][0]["servers"],
-        json!([{ "name": "github", "enabled": false }, { "name": "linear", "enabled": true }])
+        shown,
+        [
+            (json!("github"), json!(false)),
+            (json!("linear"), json!(true))
+        ]
     );
 }
 
@@ -815,6 +895,10 @@ async fn what_could_never_be_carried_out_is_refused_before_the_user_is_asked() {
         marketplace_name: None,
         connector_revision: None,
         connector_sign_in: None,
+        connector_missing_variables: Vec::new(),
+        overridden_by: Vec::new(),
+        connection: None,
+        plugin_servers: Vec::new(),
     };
     state.store.insert_extension(&built_in).unwrap();
     for (tool, input, says) in [
@@ -835,8 +919,13 @@ async fn what_could_never_be_carried_out_is_refused_before_the_user_is_asked() {
         ),
         (
             "set_extension_rules",
-            json!({ "extension": package.id, "rules": [{ "session_kinds": "both", "console_id": "nope" }] }),
+            json!({ "extension": package.id, "rules": [{ "session_kinds": "both", "console_ids": ["nope"] }] }),
             "no console `nope`",
+        ),
+        (
+            "set_extension_rules",
+            json!({ "extension": package.id, "rules": [{ "session_kinds": "both", "console_ids": [] }] }),
+            "names at least one",
         ),
         (
             "set_extension_rules",

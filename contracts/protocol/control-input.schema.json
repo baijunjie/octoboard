@@ -4,7 +4,7 @@
   "title": "Octoboard control socket: client to daemon",
   "description": "One text frame a client sends on `/ws/control`: a request, or a browse request, told apart by `type`. See `apps/daemon/PROTOCOL.md`.",
   "x-octoboard-protocol": {
-    "generation": 6,
+    "generation": 7,
     "channel": "control",
     "direction": "input"
   },
@@ -1008,9 +1008,12 @@
     "ExtensionRule": {
       "type": "object",
       "properties": {
-        "console_id": {
-          "type": "string",
-          "description": "The one console whose sessions the rule matches, so that the package stays invisible to\nevery other console; absent for every console. The rule goes with the console when it is\ndeleted."
+        "console_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The consoles whose sessions the rule matches, so that the package stays invisible to every\nother console; absent for every console. A list names each console once and is never\nempty. A console is taken out of the rule when it is deleted, and the rule goes with its\nlast one."
         },
         "session_kinds": {
           "$ref": "#/$defs/ExtensionSessionKinds",
@@ -3839,6 +3842,26 @@
         {
           "type": "object",
           "properties": {
+            "extension": {
+              "type": "string"
+            },
+            "server": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "test_connector"
+            }
+          },
+          "required": [
+            "type",
+            "extension"
+          ],
+          "description": "Tests the connection to the connector `extension`'s MCP server, or with `server` to that\nMCP server of the plugin `extension`: connects to it as a launch would give it to an agent\n(its values and secrets settled, signed in to where Octoboard signs in to it), lists its\ntools and lets go, within twenty seconds. A test of the server already running is joined, not\nstarted again. Answered with `connector_tested` after the `extension_list` that carries the\nresult. Refused with `unknown_extension` for a package that is no connector, or no plugin\ndeclaring `server`."
+        },
+        {
+          "type": "object",
+          "properties": {
             "type": {
               "type": "string",
               "const": "check_extension_updates"
@@ -4024,6 +4047,69 @@
         {
           "type": "object",
           "properties": {
+            "extension": {
+              "type": "string"
+            },
+            "server": {
+              "type": "string"
+            },
+            "variables": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": {
+                "$ref": "#/$defs/ConnectorValueInput"
+              }
+            },
+            "env": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": {
+                "$ref": "#/$defs/ConnectorValueInput"
+              }
+            },
+            "headers": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": {
+                "$ref": "#/$defs/ConnectorValueInput"
+              }
+            },
+            "oauth": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ConnectorOAuthInput"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "base_revision": {
+              "type": "integer",
+              "format": "int64",
+              "description": "The `revision` of the server's `plugin_servers` entry this changes; absent changes it\nwhatever revision it is at."
+            },
+            "type": {
+              "type": "string",
+              "const": "update_plugin_server"
+            }
+          },
+          "required": [
+            "type",
+            "extension",
+            "server"
+          ],
+          "description": "Configures the MCP server `server` of the plugin `extension`: the values given to its\nvariables, environment variables or request headers, and whether Octoboard signs in to it;\nnothing of its definition, which is the plugin's, is changed. Each of `variables`, `env`\n(a local server) and `headers` (a remote one) replaces the values given whole: absent leaves\nthem alone, and `null` or an empty map takes every one back. `oauth`: absent leaves it\nalone, `null` leaves signing in to the agent, an object has Octoboard sign in to the\nserver. With `base_revision` (the `revision` of the server's `plugin_servers` entry as the\nclient read it), refused with `plugin_server_changed` unless the server is still at that\nrevision. Reaches new and restarted sessions only. Answered with `ack`; refused with\n`unknown_extension` for a package that is no plugin or a server its current version does not\ndeclare, `connector_invalid` for values or a sign-in the server cannot be given, and\n`connector_secret_failed` where the credential store does not keep a secret. Every client\nhears of the library from `extension_list` first."
+        },
+        {
+          "type": "object",
+          "properties": {
             "text": {
               "type": "string"
             },
@@ -4046,6 +4132,9 @@
             "extension": {
               "type": "string"
             },
+            "server": {
+              "type": "string"
+            },
             "type": {
               "type": "string",
               "const": "sign_in_connector"
@@ -4055,12 +4144,15 @@
             "type",
             "extension"
           ],
-          "description": "Signs Octoboard in to the server of the connector `extension`, which signs in with OAuth,\nfor the whole application: finds the server's authorization server, registers a client\nwhere the connector names none, and waits for the browser's sign-in on a loopback address of\nthe daemon's host for up to ten minutes. Answered with `connector_sign_in_started`, carrying\nthe address the client opens in the user's browser; the sign-in's end reaches every client\nas the connector's `connector_sign_in` in `extension_list`. A sign-in already waiting for\nthe connector is cancelled. Refused with `unknown_extension` for a package that is no\nconnector, `connector_invalid` (field `oauth`) for one that does not sign in with OAuth,\nand `connector_sign_in_failed` where the server's authorization server cannot be found or\ngives no client."
+          "description": "Signs Octoboard in to the server of the connector `extension`, which signs in with OAuth,\nfor the whole application: finds the server's authorization server, registers a client\nwhere the connector names none, and waits for the browser's sign-in on a loopback address of\nthe daemon's host for up to ten minutes. Answered with `connector_sign_in_started`, carrying\nthe address the client opens in the user's browser; the sign-in's end reaches every client\nas the connector's `connector_sign_in` in `extension_list`. A sign-in already waiting for\nthe connector is cancelled. Refused with `unknown_extension` for a package that is no\nconnector, `connector_invalid` (field `oauth`) for one that does not sign in with OAuth,\nand `connector_sign_in_failed` where the server's authorization server cannot be found or\ngives no client.\n\nWith `server`, the sign-in is to that MCP server of the plugin `extension`, which Octoboard\nsigns in to, for the address its URL settles to as the request is made; refused with\n`unknown_extension` for a package that is no plugin declaring `server`, and with\n`connector_invalid` (field `oauth`) for a server Octoboard does not sign in to, one whose\nURL names a variable nothing fills, and one whose URL settles to an `http` address other\nthan a loopback one."
         },
         {
           "type": "object",
           "properties": {
             "extension": {
+              "type": "string"
+            },
+            "server": {
               "type": "string"
             },
             "type": {
@@ -4072,12 +4164,15 @@
             "type",
             "extension"
           ],
-          "description": "Ends the sign-in waiting for the connector `extension`'s browser sign-in. Answered with\n`ack`; refused with `connector_sign_in_not_running` where none waits."
+          "description": "Ends the sign-in waiting for the connector `extension`'s browser sign-in. Answered with\n`ack`; refused with `connector_sign_in_not_running` where none waits.\n\nWith `server`, the sign-in of that MCP server of the plugin `extension`."
         },
         {
           "type": "object",
           "properties": {
             "extension": {
+              "type": "string"
+            },
+            "server": {
               "type": "string"
             },
             "type": {
@@ -4089,7 +4184,7 @@
             "type",
             "extension"
           ],
-          "description": "Signs Octoboard out of the server of the connector `extension`: its tokens are removed from\nthe system's credential store, and the sessions' requests to it fail, saying to sign in, from\nthen on. Signing out of a connector not signed in succeeds. Answered with `ack`; refused as\n`sign_in_connector` is for a package that is no OAuth connector."
+          "description": "Signs Octoboard out of the server of the connector `extension`: its tokens are removed from\nthe system's credential store, and the sessions' requests to it fail, saying to sign in, from\nthen on. Signing out of a connector not signed in succeeds. Answered with `ack`; refused as\n`sign_in_connector` is for a package that is no OAuth connector.\n\nWith `server`, signs out of that MCP server of the plugin `extension`."
         },
         {
           "type": "object",

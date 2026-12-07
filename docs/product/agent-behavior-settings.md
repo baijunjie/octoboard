@@ -37,9 +37,9 @@ it says the same of what is happening now. The daemon stores it as `auto_approve
 
 A switch, **off to begin with**: whether a console session's call of a skill and plugin tool that writes — adding or
 removing a marketplace, installing, importing, updating or deleting a skill or plugin, creating, changing or deleting a
-connector, turning a package, a plugin's skill or MCP server, or automatic updates on or off, or changing which
-sessions get a package — is carried out without asking the user (see "The user's approval of a change" in
-`docs/product/skill-and-plugin-tools.md`). While the switch is off the row's description says that,
+connector, configuring a plugin's MCP server, turning a package, a plugin's skill or MCP server, or automatic updates
+on or off, or changing which sessions get a package — is carried out without asking the user (see "The user's
+approval of a change" in `docs/product/skill-and-plugin-tools.md`). While the switch is off the row's description says that,
 once it is on, a console session can do so without asking first; while it is on, it says that a console session can do
 so without asking first. The daemon stores it as `auto_approve_extension_changes`. What the user does in Settings'
 Skills, plugins and connectors section is not affected.

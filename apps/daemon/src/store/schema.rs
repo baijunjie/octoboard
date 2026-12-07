@@ -19,7 +19,7 @@ use rusqlite::Connection;
 /// result with a fresh one. A version is released once a `desktop-v*` tag is on a commit that carries
 /// it; prerelease tags count. The number is also stated in docs/product/files-octoboard-owns.md's
 /// "The database's schema version" section.
-pub(super) const SCHEMA_VERSION: i64 = 10;
+pub(super) const SCHEMA_VERSION: i64 = 11;
 
 /// The `application_id` of an Octoboard database, "OCTB" in ASCII, written into the file's header
 /// when it is created, so that a SQLite file of another program is told apart from one of ours.
@@ -136,11 +136,9 @@ macro_rules! step_5_to_6 {
 /// `crate::extensions::oauth`), whether it is `signed_in` or `expired` (its refresh failed or the
 /// server refused it, with the reason in `error`) and when it was signed in; no row is signed out.
 /// It goes with its package.
-/// `extension_versions` holds each stored version, its directory's absolute path, the version its
-/// manifest states (NULL for none), the skills it holds (`skills`, a JSON list of
-/// `ExtensionSkill`, read when it was stored) and the names of the MCP servers a plugin's version
-/// declares (`servers`, a JSON list, read when it was stored); deleting the package takes them; `rules_revision` counts the changes of the package's rules (`extension_rules`): a
-/// replacement, or a console deletion taking a rule naming it; a replacement names it as its
+/// `extension_versions` is as version 10 had it here (see `extension_versions_table`);
+/// `rules_revision` counts the changes of the package's rules (`extension_rules`): a
+/// replacement, or a console deletion taking a console out of a rule; a replacement names it as its
 /// base. `extension_marketplaces` holds the plugin marketplaces (`format` the id of the provider
 /// whose format the catalogue is read in, `source` as added, `revision` the git commit last read).
 /// `extension_version_uses` records which stored versions each session's launch was given, so
@@ -169,16 +167,6 @@ macro_rules! extension_tables {
 );
 CREATE UNIQUE INDEX extension_packages_origin_name_unique
     ON extension_packages (origin, LOWER(COALESCE(marketplace_name, '')), LOWER(name));
-CREATE TABLE extension_versions (
-    id           TEXT PRIMARY KEY,
-    package_id   TEXT NOT NULL REFERENCES extension_packages(id) ON DELETE CASCADE,
-    version      TEXT,
-    path         TEXT NOT NULL,
-    installed_at INTEGER NOT NULL,
-    skills       TEXT NOT NULL DEFAULT '[]',
-    servers      TEXT NOT NULL DEFAULT '[]'
-);
-CREATE INDEX extension_versions_package_id ON extension_versions (package_id);
 CREATE TABLE connector_secrets (
     package_id TEXT NOT NULL REFERENCES extension_packages(id) ON DELETE CASCADE,
     field      TEXT NOT NULL CHECK (field IN ('env', 'headers', 'oauth')),
@@ -213,25 +201,120 @@ CREATE INDEX extension_version_uses_version_id ON extension_version_uses (versio
     };
 }
 
-/// The assignment rules of the extension library's packages (see
-/// `crate::protocol::ExtensionRule`), created alike by `SCHEMA` and by the step from 9 to 10, after
-/// `extension_tables`. A macro, so that `concat!` can take it.
+/// The table of the stored versions, as version 11 has it (`server_definitions` added), created by
+/// `SCHEMA` and by the step from 10 to 11, which rebuilds the version 10 one (`extension_tables`
+/// creates it as it was). A macro, so that `concat!` can take it.
 ///
-/// One row per rule, in the package's order (`position`): `console_id` is the one console the rule
-/// matches, NULL for every console; `session_kinds` the wire name of `ExtensionSessionKinds`;
-/// `agents` a JSON array of agent ids, NULL for every agent. A rule goes with its package, and a
-/// single-console rule with its console.
+/// `extension_versions` holds each stored version, its directory's absolute path, the version its
+/// manifest states (NULL for none), the skills it holds (`skills`, a JSON list of
+/// `ExtensionSkill`, read when it was stored), the names of the MCP servers a plugin's version
+/// declares (`servers`, a JSON list) and their definitions (`server_definitions`, a JSON object of
+/// `ConnectorServer` by name, read when it was stored; `{}` for a version stored by a build that
+/// did not read them, which the daemon reads at its next start); deleting the package takes them.
+macro_rules! extension_versions_table {
+    () => {
+        "CREATE TABLE extension_versions (
+    id           TEXT PRIMARY KEY,
+    package_id   TEXT NOT NULL REFERENCES extension_packages(id) ON DELETE CASCADE,
+    version      TEXT,
+    path         TEXT NOT NULL,
+    installed_at INTEGER NOT NULL,
+    skills       TEXT NOT NULL DEFAULT '[]',
+    servers      TEXT NOT NULL DEFAULT '[]',
+    server_definitions TEXT NOT NULL DEFAULT '{}'
+);
+CREATE INDEX extension_versions_package_id ON extension_versions (package_id);
+"
+    };
+}
+
+/// What a plugin's MCP servers were given (see `crate::store::plugin_servers`), created by
+/// `SCHEMA` and by the step from 10 to 11. A macro, so that `concat!` can take it.
+///
+/// `plugin_server_settings` holds one row per server of a package that was given anything: the
+/// values given to its variables, environment variables and request headers (`variables`, `env`
+/// and `headers`, JSON objects of `ConnectorValue` by name, a secret only as set or not), the
+/// OAuth settings Octoboard signs in with (`oauth`, the JSON of `ConnectorOAuth`; NULL where the
+/// agent signs in) and how many times it was changed (`revision`). `plugin_server_secrets` holds
+/// the reference each secret that is set is kept under in the system's credential store (`field`
+/// as for `connector_secrets`, with `variables` besides). `plugin_server_sign_ins` holds the
+/// OAuth sign-in of a server: the reference its tokens are kept under (NULL once they were
+/// removed), whether it is `signed_in` or `expired`, when it was signed in, why it expired (`error`,
+/// the words of the server or the daemon; or `address_changed_through`, what moved the address it
+/// was for), and a digest of the address it is for. All go with their package.
+macro_rules! plugin_server_tables {
+    () => {
+        "CREATE TABLE plugin_server_settings (
+    package_id TEXT NOT NULL REFERENCES extension_packages(id) ON DELETE CASCADE,
+    server     TEXT NOT NULL,
+    variables  TEXT NOT NULL DEFAULT '{}',
+    env        TEXT NOT NULL DEFAULT '{}',
+    headers    TEXT NOT NULL DEFAULT '{}',
+    oauth      TEXT,
+    revision   INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (package_id, server)
+);
+CREATE TABLE plugin_server_secrets (
+    package_id TEXT NOT NULL REFERENCES extension_packages(id) ON DELETE CASCADE,
+    server     TEXT NOT NULL,
+    field      TEXT NOT NULL CHECK (field IN ('variables', 'env', 'headers', 'oauth')),
+    name       TEXT NOT NULL,
+    reference  TEXT NOT NULL UNIQUE,
+    PRIMARY KEY (package_id, server, field, name)
+);
+CREATE TABLE plugin_server_sign_ins (
+    package_id     TEXT NOT NULL REFERENCES extension_packages(id) ON DELETE CASCADE,
+    server         TEXT NOT NULL,
+    reference      TEXT UNIQUE,
+    state          TEXT NOT NULL CHECK (state IN ('signed_in', 'expired')),
+    signed_in_at   INTEGER NOT NULL,
+    error          TEXT,
+    address_changed_through TEXT CHECK (address_changed_through IN ('variable', 'update', 'environment')),
+    address_digest TEXT,
+    PRIMARY KEY (package_id, server)
+);
+"
+    };
+}
+
+/// The assignment rules of the extension library's packages (see
+/// `crate::protocol::ExtensionRule`), created alike by `SCHEMA` and by the step from 10 to 11, after
+/// `plugin_server_tables`. A macro, so that `concat!` can take it.
+///
+/// One row per rule, in the package's order (`position`): `session_kinds` is the wire name of
+/// `ExtensionSessionKinds`; `agents` a JSON array of agent ids, NULL for every agent. A rule goes
+/// with its package. `extension_rule_consoles` holds the consoles a rule matches, one row each, in
+/// the order the rule names them (`position`): a rule with no row matches every console, so the
+/// store deletes a rule whose last console row goes (`Store::delete_console`) and never leaves one
+/// with none (a trigger deletes a rule once its last console row goes); a console row goes with its
+/// rule and with its console.
 macro_rules! extension_rule_tables {
     () => {
         "CREATE TABLE extension_rules (
     package_id    TEXT NOT NULL REFERENCES extension_packages(id) ON DELETE CASCADE,
     position      INTEGER NOT NULL,
-    console_id    TEXT REFERENCES consoles(id) ON DELETE CASCADE,
     session_kinds TEXT NOT NULL CHECK (session_kinds IN ('console', 'project', 'both')),
     agents        TEXT,
     PRIMARY KEY (package_id, position)
 );
-CREATE INDEX extension_rules_console_id ON extension_rules (console_id);
+CREATE TABLE extension_rule_consoles (
+    package_id    TEXT NOT NULL,
+    rule_position INTEGER NOT NULL,
+    position      INTEGER NOT NULL,
+    console_id    TEXT NOT NULL REFERENCES consoles(id) ON DELETE CASCADE,
+    PRIMARY KEY (package_id, rule_position, position),
+    FOREIGN KEY (package_id, rule_position)
+        REFERENCES extension_rules(package_id, position) ON DELETE CASCADE
+);
+CREATE INDEX extension_rule_consoles_console_id ON extension_rule_consoles (console_id);
+CREATE TRIGGER delete_rule_without_consoles
+AFTER DELETE ON extension_rule_consoles
+BEGIN
+    DELETE FROM extension_rules
+    WHERE package_id = OLD.package_id AND position = OLD.rule_position
+      AND NOT EXISTS (SELECT 1 FROM extension_rule_consoles
+                      WHERE package_id = OLD.package_id AND rule_position = OLD.rule_position);
+END;
 "
     };
 }
@@ -342,7 +425,7 @@ pub(super) const MIGRATIONS: &[&str] = &[
     // place of its text, images and files; a message queued before is ordered as it would have
     // been sent then: its images first, then its text, then its files on a line of their own,
     // apart from one another by a space. And the extension library's tables (see
-    // `extension_tables` and `extension_rule_tables`), and the switch for approving an agent's
+    // `extension_tables`, and the rules table as it was then), and the switch for approving an agent's
     // change to it without asking.
     concat!(
         "DROP INDEX queued_messages_session_id;
@@ -381,7 +464,54 @@ pub(super) const MIGRATIONS: &[&str] = &[
      DROP TABLE queued_messages_v9;\n",
         "ALTER TABLE settings ADD COLUMN auto_approve_extension_changes INTEGER NOT NULL DEFAULT 0;\n",
         extension_tables!(),
-        extension_rule_tables!()
+        // The versions as this version created them: without the servers' definitions.
+        "CREATE TABLE extension_versions (
+    id           TEXT PRIMARY KEY,
+    package_id   TEXT NOT NULL REFERENCES extension_packages(id) ON DELETE CASCADE,
+    version      TEXT,
+    path         TEXT NOT NULL,
+    installed_at INTEGER NOT NULL,
+    skills       TEXT NOT NULL DEFAULT '[]',
+    servers      TEXT NOT NULL DEFAULT '[]'
+);
+CREATE INDEX extension_versions_package_id ON extension_versions (package_id);
+",
+        // The rules as this version created them: one console, or none, on the row.
+        "CREATE TABLE extension_rules (
+    package_id    TEXT NOT NULL REFERENCES extension_packages(id) ON DELETE CASCADE,
+    position      INTEGER NOT NULL,
+    console_id    TEXT REFERENCES consoles(id) ON DELETE CASCADE,
+    session_kinds TEXT NOT NULL CHECK (session_kinds IN ('console', 'project', 'both')),
+    agents        TEXT,
+    PRIMARY KEY (package_id, position)
+);
+CREATE INDEX extension_rules_console_id ON extension_rules (console_id);
+"
+    ),
+    // 10 to 11: an extension rule names a set of consoles, in the table `extension_rule_consoles`,
+    // in place of the one `console_id` of its row: a rule that named a console names that console
+    // alone, and one that named none still names every console. A stored version keeps the
+    // definitions of the MCP servers it declares (empty for those stored before, read at the
+    // daemon's next start), and a plugin's servers can be given values and a sign-in (see
+    // `plugin_server_tables`).
+    concat!(
+        "DROP INDEX extension_versions_package_id;
+     ALTER TABLE extension_versions RENAME TO extension_versions_v10;\n",
+        extension_versions_table!(),
+        "INSERT INTO extension_versions (id, package_id, version, path, installed_at, skills, servers)
+     SELECT id, package_id, version, path, installed_at, skills, servers
+     FROM extension_versions_v10;
+     DROP TABLE extension_versions_v10;\n",
+        plugin_server_tables!(),
+        "DROP INDEX extension_rules_console_id;
+     ALTER TABLE extension_rules RENAME TO extension_rules_v10;\n",
+        extension_rule_tables!(),
+        "INSERT INTO extension_rules (package_id, position, session_kinds, agents)
+     SELECT package_id, position, session_kinds, agents FROM extension_rules_v10;
+     INSERT INTO extension_rule_consoles (package_id, rule_position, position, console_id)
+     SELECT package_id, position, 0, console_id FROM extension_rules_v10
+     WHERE console_id IS NOT NULL;
+     DROP TABLE extension_rules_v10;\n"
     ),
 ];
 
@@ -857,6 +987,8 @@ CREATE TABLE shell_terminal_titles (
 );
 "#,
     extension_tables!(),
+    extension_versions_table!(),
+    plugin_server_tables!(),
     extension_rule_tables!()
 );
 
@@ -1449,6 +1581,7 @@ mod tests {
         include_str!("schema/v7.sql"),
         include_str!("schema/v8.sql"),
         include_str!("schema/v9.sql"),
+        include_str!("schema/v10.sql"),
     ];
 
     /// The files next to `path` that are backups from before a migration.
@@ -1742,6 +1875,75 @@ mod tests {
                 .get("a")
                 .map(|(session, paths)| (session.as_str(), paths.as_slice())),
             Some(("s", &["/a.png".to_string()][..]))
+        );
+    }
+
+    /// Migrating a version 10 database makes a rule's one console the set of that console alone, and
+    /// leaves a rule that named none naming every console; the rows' other columns and their order
+    /// stay.
+    #[test]
+    fn migrating_a_version_10_database_turns_a_rules_console_into_a_set_of_one() {
+        use crate::protocol::{AgentId, ExtensionRule, ExtensionSessionKinds};
+        let path = temp_db("migrate-rule-consoles-v10");
+        {
+            let conn = Connection::open(&path).expect("version 10 database");
+            conn.execute_batch(PAST_SCHEMAS[9])
+                .expect("version 10 schema");
+            conn.pragma_update(None, "user_version", 10)
+                .expect("version");
+            conn.pragma_update(None, "application_id", APPLICATION_ID)
+                .expect("application id");
+            conn.execute_batch(
+                r#"INSERT INTO consoles (id, name, workdir, default_agent, created_at)
+                   VALUES ('console-1', 'Console', '/work', 'claude', 0),
+                          ('console-2', 'Other', '/other', 'claude', 1);
+                   INSERT INTO extension_packages
+                       (id, kind, origin, name, current_version, created_at, rules_revision)
+                   VALUES ('lint', 'skill', 'import', 'lint', 'lint-v', 1, 4);
+                   INSERT INTO extension_rules
+                       (package_id, position, console_id, session_kinds, agents)
+                   VALUES ('lint', 0, 'console-2', 'project', '["claude"]'),
+                          ('lint', 1, NULL, 'both', NULL),
+                          ('lint', 2, 'console-1', 'console', NULL);"#,
+            )
+            .expect("rows");
+        }
+
+        let store = Store::open(&path).expect("migrated");
+        assert_eq!(user_version(&store.lock()).unwrap(), SCHEMA_VERSION);
+        let rules = store.extension_rules_at_revision("lint").unwrap();
+        assert_eq!(rules.revision, 4);
+        assert_eq!(
+            rules.rules,
+            [
+                ExtensionRule {
+                    console_ids: Some(vec!["console-2".to_string()]),
+                    session_kinds: ExtensionSessionKinds::Project,
+                    agents: Some(vec![AgentId::CLAUDE]),
+                },
+                ExtensionRule {
+                    console_ids: None,
+                    session_kinds: ExtensionSessionKinds::Both,
+                    agents: None,
+                },
+                ExtensionRule {
+                    console_ids: Some(vec!["console-1".to_string()]),
+                    session_kinds: ExtensionSessionKinds::Console,
+                    agents: None,
+                },
+            ]
+        );
+        // The migrated rows behave as stored ones: a console's deletion takes its rule.
+        assert_eq!(store.delete_console("console-2").unwrap(), ["lint"]);
+        let kinds: Vec<_> = store
+            .extension_rules("lint")
+            .unwrap()
+            .iter()
+            .map(|rule| rule.session_kinds)
+            .collect();
+        assert_eq!(
+            kinds,
+            [ExtensionSessionKinds::Both, ExtensionSessionKinds::Console]
         );
     }
 

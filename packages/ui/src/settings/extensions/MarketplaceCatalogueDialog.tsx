@@ -1,5 +1,5 @@
 import { Package } from "lucide-react";
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 
 import { PaneFailure } from "../../components/alerts/PaneFailure";
 import { raiseError } from "../../components/alerts/raiseError";
@@ -14,7 +14,7 @@ import { InlineReference } from "../../i18n/InlineReference";
 import { isolate } from "../../i18n/isolate";
 import { Message, useT } from "../../i18n/react";
 import type { ExtensionMarketplace, ExtensionPackage } from "../../protocol";
-import { Button } from "../../primitives";
+import { Button, partSelector } from "../../primitives";
 import { useDaemon } from "../../store";
 import { SettingRow } from "../SettingRow";
 import { ListItem } from "./ListGroup";
@@ -24,7 +24,9 @@ import { type MarketplaceCatalogue, pluginInstalled } from "./useMarketplaceCata
  * Every plugin one marketplace offers, installed or not: its name, version and description, and for an installed one
  * the Installed mark where the others have Install. A plugin whose source Octoboard cannot install from keeps Install
  * unavailable, saying why. Installing holds that plugin's button pending (one install at a time) and the dialog
- * unclosable; a refusal is the error alert, and `onInstalled` is given the new package once the daemon has it. The
+ * unclosable; a refusal is the error alert, and `onInstalled` is given the new package once the daemon has it, the dialog
+ * staying open with that plugin's row now marked Installed. Focus on the Install that turned into the mark moves to the next
+ * Install still there (else the one before it), or to the dialog's close button when none is left. The
  * catalogue is the one the marketplace's row shows (Try again here and Refresh there update both); a catalogue that could not be read is the pane
  * failure, and one with no plugin says so.
  */
@@ -40,11 +42,26 @@ export function MarketplaceCatalogueDialog({ marketplace, catalogue, packages, o
   const [installing, setInstalling] = useState<string>();
   const listRef = useListMotion<HTMLDivElement>();
   const plugins = catalogue.value ?? [];
+  // Where the dialog puts focus back as its busy period ends (see `Dialog`'s `returnFocusRef`): after an install, in
+  // place of the Install that turned into the Installed mark.
+  const returnFocus = useRef<HTMLElement | null>(null);
+  // The next Install still there after `name`'s that can be pressed (not one unavailable because Octoboard cannot install
+  // that plugin), else the one before it, else the dialog's close button. Read while the install is still running, when
+  // the other buttons are disabled; the dialog focuses it once they are enabled again.
+  const afterInstall = (name: string) => {
+    const list = listRef.current;
+    const buttons = [...(list?.querySelectorAll<HTMLElement>("[data-install]") ?? [])].filter((button) => button.dataset.install !== name && plugins.some((plugin) => plugin.name === button.dataset.install && plugin.installable));
+    const at = plugins.findIndex((plugin) => plugin.name === name);
+    const rank = (button: HTMLElement) => plugins.findIndex((plugin) => plugin.name === button.dataset.install);
+    const next = buttons.find((button) => rank(button) > at) ?? buttons.filter((button) => rank(button) < at).at(-1);
+    return next ?? list?.closest<HTMLElement>("[role=dialog]")?.querySelector<HTMLElement>(partSelector.dialogCloseButton) ?? null;
+  };
 
   const install = (name: string) => {
     setInstalling(name);
     request({ type: "install_marketplace_plugin", marketplace: marketplace.id, plugin: name }).then(
       (reply) => {
+        returnFocus.current = afterInstall(name);
         setInstalling(undefined);
         onInstalled(reply.extension);
       },
@@ -67,6 +84,7 @@ export function MarketplaceCatalogueDialog({ marketplace, catalogue, packages, o
       footer={null}
       size="wide"
       busy={installing !== undefined}
+      returnFocusRef={returnFocus}
     >
       {catalogue.status === "loading" && <LoadingState label={t("settings.extensions.marketplace.plugins.loading")} />}
       {catalogue.status === "failed" && (
@@ -95,6 +113,7 @@ export function MarketplaceCatalogueDialog({ marketplace, catalogue, packages, o
                   <Button
                     size="sm"
                     variant="secondary"
+                    data-install={plugin.name}
                     pending={installing === plugin.name}
                     unavailable={plugin.installable ? "" : t("settings.extensions.marketplace.plugins.notInstallable")}
                     label={t("settings.extensions.marketplace.plugins.installLabel", { plugin: isolate(plugin.name) })}

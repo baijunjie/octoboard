@@ -26,7 +26,7 @@ use super::daemon_update::DaemonUpdateStatus;
 use super::errors::{params, Params};
 use super::extension_rules::ExtensionRule;
 use super::extensions::{
-    ConnectorServer, ConnectorSignInOutcome, ExtensionFile, ExtensionFileContent,
+    ConnectionCheck, ConnectorServer, ConnectorSignInOutcome, ExtensionFile, ExtensionFileContent,
     ExtensionMarketplace, ExtensionPackage, ExtensionUpdate, MarketplacePlugin, ParsedMcpServer,
 };
 use super::fields::is_true;
@@ -786,6 +786,10 @@ pub enum Event {
     ConnectorSignInStarted {
         id: Option<String>,
         extension: String,
+        /// The plugin's MCP server signed in to, where `sign_in_connector` named one.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        server: Option<String>,
         authorization_url: String,
         /// The run of this sign-in, which `connector_sign_in_ended` and the listing's
         /// `waiting_run` name again: what tells it from an earlier or a later run of the connector.
@@ -799,6 +803,10 @@ pub enum Event {
     /// minutes. Not sent for a sign-in whose connector was deleted.
     ConnectorSignInEnded {
         extension: String,
+        /// As `connector_sign_in_started` has it.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        server: Option<String>,
         /// The run that ended, as `connector_sign_in_started` gave it.
         run: u64,
         outcome: ConnectorSignInOutcome,
@@ -849,6 +857,17 @@ pub enum Event {
         id: Option<String>,
         extension: ExtensionPackage,
     },
+    /// The reply to `test_connector`: the outcome of the connection test of the connector
+    /// `extension`, or with `server` of that MCP server of the plugin. The listing carries the same
+    /// result, broadcast as `extension_list` too.
+    ConnectorTested {
+        id: Option<String>,
+        extension: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        server: Option<String>,
+        connection: ConnectionCheck,
+    },
     /// The reply to `check_extension_updates`: each marketplace package whose marketplace offers
     /// another version.
     ExtensionUpdatesChecked {
@@ -857,8 +876,8 @@ pub enum Event {
     },
     /// The assignment rules of the package `extension`, in order: the reply to
     /// `get_extension_rules` and `set_extension_rules`, and broadcast (with no `id`) whenever a
-    /// package's rules change: a replacement, or a console deletion taking a rule naming that
-    /// console (a package's own deletion is not announced here). `revision` moves on at every such
+    /// package's rules change: a replacement, or a console deletion taking that console out of the
+    /// rules naming it (a rule left with no console is deleted; a package's own deletion is not announced here). `revision` moves on at every such
     /// change: a `set_extension_rules` naming it as its `base_revision` replaces these rules and
     /// no later ones, and of two announcements a client keeps the one with the higher revision.
     /// `max_rules` is the most rules a package has; `set_extension_rules` refuses more.
@@ -1294,6 +1313,9 @@ pub enum SessionRequestAction {
     /// description to `extension.description`, its server to `extension.connector`, each where
     /// given.
     UpdateConnector,
+    /// Configures the MCP server `extension.server` of the plugin `extension.extension`, as
+    /// `extension.plugin_server` says.
+    UpdatePluginServer,
 }
 
 /// Why a `session_request` stopped waiting.

@@ -46,6 +46,7 @@ static NO_EXTENSIONS: LaunchExtensions = LaunchExtensions {
     connectors: std::collections::BTreeMap::new(),
     connector_secrets: crate::extensions::launch::ConnectorSecrets::new(),
     connector_ids: std::collections::BTreeMap::new(),
+    plugin_servers: std::collections::BTreeMap::new(),
 };
 
 impl<'a> SkillScope<'a> {

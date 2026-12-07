@@ -201,6 +201,8 @@ interface HoverPopoverTrigger {
  * - `placement` and `offset` default to the tooltip's; `contentClassName` and `bodyClassName` style the
  *   surface and its body; `contentProps` adds `data-*` attributes (a marker for what watches presses outside itself).
  * - `isInside`, `yieldsEscape` and `holdsOpen` are for a surface that holds others (see `useHoverPopover`).
+ * - `clickOpens` is for a trigger that is a pressable control of its own (a status pill, not a mark): a mouse click
+ *   opens the press form as a tap does, where otherwise a mouse click opens nothing.
  * - `onOpenChange` is told when it opens or closes, `onClosed` when it closes and whether it was the press form.
  *   `onClosed` comes before the surface has left the document, and the press form returns focus to its trigger only
  *   once it has: a caller that then moves focus elsewhere waits for the removal first.
@@ -216,6 +218,7 @@ export function PopoverHint({
   isInside,
   yieldsEscape,
   holdsOpen,
+  clickOpens = false,
   onOpenChange,
   onClosed,
   children,
@@ -231,6 +234,7 @@ export function PopoverHint({
   isInside?: (target: EventTarget | null) => boolean;
   yieldsEscape?: (event: KeyboardEvent) => boolean;
   holdsOpen?: () => boolean;
+  clickOpens?: boolean;
   onOpenChange?: (open: boolean) => void;
   onClosed?: (closed: { wasPressed: boolean; trigger: HTMLElement | null }) => void;
   children: (surface: { close: () => void; form: HoverPopoverForm; popupId: string }) => React.ReactNode;
@@ -271,8 +275,8 @@ export function PopoverHint({
 
   const onPress = (press: ButtonPress) => {
     // Where a pointer can hover, the surface is the hover's: a mouse click does nothing (and does not
-    // cancel a pending hover-open).
-    if (press.pointerType === "mouse") return;
+    // cancel a pending hover-open), unless the trigger is a control a click is meant to open.
+    if (press.pointerType === "mouse" && !clickOpens) return;
     if (pressed) {
       close();
       return;

@@ -251,14 +251,14 @@ pub async fn install(
     plugin: String,
     pace: Pace,
 ) -> Result<Option<Event>> {
-    let state = state.clone();
+    let owned = state.clone();
     let extension = on_own_thread("extension-install", move || {
-        install_blocking(&state, &marketplace, &plugin, pace)
+        install_blocking(&owned, &marketplace, &plugin, pace)
     })
     .await?;
     Ok(Some(Event::ExtensionInstalled {
         id: request_id,
-        extension,
+        extension: super::replied(state, extension),
     }))
 }
 
@@ -326,8 +326,15 @@ fn install_blocking(
         marketplace_name: Some(marketplace.name.clone()),
         connector_revision: None,
         connector_sign_in: None,
+        connector_missing_variables: Vec::new(),
+        overridden_by: Vec::new(),
+        connection: None,
+        plugin_servers: Vec::new(),
     };
-    if let Err(err) = state.store.insert_extension(&package) {
+    if let Err(err) = state
+        .store
+        .insert_extension_with_servers(&package, &super::plugin_servers::definitions(&dir))
+    {
         state.extensions.discard(&dir);
         return Err(err.into());
     }
@@ -388,14 +395,14 @@ pub async fn install_update(
     extension: String,
     pace: Pace,
 ) -> Result<Option<Event>> {
-    let state = state.clone();
+    let owned = state.clone();
     let extension = on_own_thread("extension-update", move || {
-        update_blocking(&state, &extension, pace)
+        update_blocking(&owned, &extension, pace)
     })
     .await?;
     Ok(Some(Event::ExtensionInstalled {
         id: request_id,
-        extension,
+        extension: super::replied(state, extension),
     }))
 }
 
@@ -442,9 +449,10 @@ fn update_blocking(state: &Arc<AppState>, extension: &str, pace: Pace) -> Result
         if let Some(stored) = stored {
             // A version still kept for an unarchived session is offered again: it becomes current
             // as it is.
-            state
+            let removed = state
                 .store
                 .set_extension_current_version(&package.id, &stored.id)?;
+            super::plugin_servers::after_version_change(state, &package.id, removed);
         } else {
             let skills = fetched.staged.manifest().skills.clone();
             let servers = fetched.staged.manifest().servers.clone();
@@ -461,12 +469,17 @@ fn update_blocking(state: &Arc<AppState>, extension: &str, pace: Pace) -> Result
                 path: dir.to_string_lossy().into_owned(),
                 ..version
             };
-            match state
-                .store
-                .add_extension_version(&package.id, &version, &skills, &servers)
-            {
-                Ok(true) => {}
-                Ok(false) => {
+            match state.store.add_extension_version(
+                &package.id,
+                &version,
+                &skills,
+                &servers,
+                &super::plugin_servers::definitions(&dir),
+            ) {
+                Ok(Some(removed)) => {
+                    super::plugin_servers::after_version_change(state, &package.id, Some(removed))
+                }
+                Ok(None) => {
                     state.extensions.discard(&dir);
                     return Err(crate::store::unknown_extension(extension));
                 }

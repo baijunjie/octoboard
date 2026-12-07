@@ -15,7 +15,7 @@ import { updatable } from "./extensionModel";
 /** A package's versions and how it is kept up to date. The stored versions are listed newest first, the one new
  * sessions are given marked current and the others marked as kept for the sessions that still use them. A package from
  * a marketplace still added has the automatic-update switch and Update now, which checks the marketplace and installs
- * what it offers (nothing, when the package is up to date); `onUpdate` does it and says what happened, while `updating` says the package is being updated (from here or from its menu), which holds Update now. A built-in package, or one whose marketplace was removed, says why it
+ * what it offers (nothing, when the package is up to date); `onUpdate` does it and says what happened, while `updating` says the package is being updated (from here or by Update all), which holds Update now. A built-in package, or one whose marketplace was removed, says why it
  * is not updated here (an imported package has no versions to show, so it never opens this dialog). A failed change is the error alert; the dialog follows the package as the library changes. */
 export function ExtensionVersionsDialog({ pkg, updating, onUpdate, onClose }: {
   pkg: ExtensionPackage;

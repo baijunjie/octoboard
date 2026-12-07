@@ -27,6 +27,8 @@ export const partSelector = {
   /** A `Disclosure`, and its trigger. */
   disclosure: "[data-slot=disclosure]",
   disclosureTrigger: "[data-slot=disclosure-trigger]",
+  /** The close button of a dialog (`ModalCloseButton`). */
+  dialogCloseButton: "[data-slot$=close-trigger]",
   /** The footer of a dialog or alert dialog (`ModalFooter`). */
   dialogFooter: "[data-slot=modal-footer], [data-slot=alert-dialog-footer]",
   /** A control the library marks disabled without a native `disabled` (a menu item, a list option). */

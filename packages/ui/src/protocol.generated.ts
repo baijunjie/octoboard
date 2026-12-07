@@ -3,7 +3,7 @@
 // The UI imports it only through `protocol.ts`, which re-exports it.
 
 /** The protocol generation this file describes; see `hello`. */
-export const PROTOCOL_GENERATION = 6;
+export const PROTOCOL_GENERATION = 7;
 
 /**
  * A value of a string enum as the daemon sends it: one of the values of `T`, or one a newer daemon
@@ -296,6 +296,11 @@ export type AccountTrashOutcome = {
  * What `AccountTrashOutcome::Shared` shares the directory with.
  */
 export type AccountTrashSharing = "account" | "default_account" | "project";
+
+/**
+ * What moved the address a plugin server's sign-in was made for.
+ */
+export type AddressChangedThrough = "variable" | "update" | "environment";
 
 /**
  * A provider's id: the id of one of the registered providers, so it is only ever made from the
@@ -1230,6 +1235,45 @@ export type ConfigurationDocument = {
 export type ConflictKind = "both_modified" | "both_added" | "both_deleted" | "added_by_us" | "added_by_them" | "deleted_by_us" | "deleted_by_them";
 
 /**
+ * The outcome of the latest connection test of a connector's or a plugin's MCP server: the
+ * server settled as a launch would give it, connected to as an agent would, then let go.
+ */
+export type ConnectionCheck = {
+  result: Received<ConnectionResult>,
+  /**
+   * How many tools the server listed, with `connected`; absent where the transport lists none
+   * (a server over `sse` is only checked to open its stream).
+   */
+  tools?: number,
+  /**
+   * Why the server was not tried, with `left_out`; absent with any other result.
+   */
+  reason?: Received<ConnectionLeftOut>,
+  /**
+   * What a test that did not connect found, with any result but `connected` and `left_out`.
+   */
+  failure?: Received<ConnectionFailure>,
+  /**
+   * The HTTP status the server answered, with `failure` `http_status`.
+   */
+  status?: number,
+  /**
+   * The code a local server's process ended with, with `failure` `process_exited`, where it
+   * ended with one.
+   */
+  exit_code?: number,
+  /**
+   * The server's own words or the system's text about why, where the failure carries them,
+   * never holding a secret's value; absent otherwise.
+   */
+  message?: string,
+  /**
+   * When the test ended, in milliseconds since the epoch.
+   */
+  at: number,
+};
+
+/**
  * The connection details of a daemon: what another device needs to reach it over SSH, with no
  * secret (see "Printing the connection details" in `docs/product/daemon-command-line.md`).
  */
@@ -1247,6 +1291,21 @@ export type ConnectionDetails = {
    */
   qr: Array<string>,
 };
+
+/**
+ * What a connection test that did not connect found, beside its `result`.
+ */
+export type ConnectionFailure = "http_status" | "sign_in_needed" | "timed_out" | "connect_failed" | "transport_failed" | "request_refused" | "session_ended" | "no_answer" | "answer_not_json" | "tools_not_a_list" | "output_too_large" | "no_sse_endpoint" | "command_not_found" | "start_failed" | "process_exited" | "server_error" | "internal_error";
+
+/**
+ * Why a connection test did not try a server: what a launch would leave it out for too.
+ */
+export type ConnectionLeftOut = "no_server" | "variable_not_set" | "secret_not_set" | "definition_unreadable" | "given_unreadable";
+
+/**
+ * How a connection test of an MCP server ended.
+ */
+export type ConnectionResult = "connected" | "auth_required" | "unreachable" | "failed" | "left_out";
 
 /**
  * What importing one connector of the document would do.
@@ -1375,6 +1434,16 @@ export type ConnectorSignIn = {
    * Why the sign-in is `expired`, in the words of the server or the daemon; absent otherwise.
    */
   error?: string,
+  /**
+   * Why the sign-in is `expired` where the daemon expired it for a reason it can say in a code
+   * (`error` is then absent); absent otherwise.
+   */
+  expiry?: Received<SignInExpiry>,
+  /**
+   * With `expiry` `address_changed`, what moved the address of a plugin's server that the
+   * sign-in was for.
+   */
+  address_changed_through?: Received<AddressChangedThrough>,
   /**
    * The run (as `connector_sign_in_started` gives it) of the browser sign-in that waits for its
    * answer now, whatever the state: a client that reads the library afresh knows to go on
@@ -2008,22 +2077,22 @@ export type DocumentConnector = {
   enabled: boolean,
   server: ConnectorServer,
   /**
-   * Its assignment rules, in order. A rule naming a console the document does not carry is left
-   * out by the export.
+   * Its assignment rules, in order. The export leaves out of a rule a console the document does
+   * not carry, and a rule left with no console.
    */
   rules: Array<DocumentConnectorRule>,
 };
 
 /**
- * One assignment rule of a document's connector: `ExtensionRule` with its console named by its
- * place in the document's `consoles` rather than by an id.
+ * One assignment rule of a document's connector: `ExtensionRule` with its consoles named by their
+ * places in the document's `consoles` rather than by ids.
  */
 export type DocumentConnectorRule = {
   /**
-   * The index in `consoles` of the one console whose sessions the rule matches; absent for
-   * every console.
+   * The indices in `consoles` of the consoles whose sessions the rule matches; absent for every
+   * console.
    */
-  console?: number,
+  consoles?: Array<number>,
   session_kinds: Received<ExtensionSessionKinds>,
   /**
    * The agents whose sessions the rule matches; absent for every agent.
@@ -2958,6 +3027,10 @@ export type Event = {
   "type": "connector_sign_in_started",
   id: string | null,
   extension: string,
+  /**
+   * The plugin's MCP server signed in to, where `sign_in_connector` named one.
+   */
+  server?: string,
   authorization_url: string,
   /**
    * The run of this sign-in, which `connector_sign_in_ended` and the listing's
@@ -2968,6 +3041,10 @@ export type Event = {
 | {
   "type": "connector_sign_in_ended",
   extension: string,
+  /**
+   * As `connector_sign_in_started` has it.
+   */
+  server?: string,
   /**
    * The run that ended, as `connector_sign_in_started` gave it.
    */
@@ -3012,6 +3089,13 @@ export type Event = {
   "type": "extension_installed",
   id: string | null,
   extension: ExtensionPackage,
+}
+| {
+  "type": "connector_tested",
+  id: string | null,
+  extension: string,
+  server?: string,
+  connection: ConnectionCheck,
 }
 | {
   "type": "extension_updates_checked",
@@ -3351,7 +3435,8 @@ export type ExtensionAsked = {
   skill?: string,
   /**
    * For `set_extension_enabled`, the name of the one MCP server of the plugin it turns on or
-   * off; absent for the package as a whole and for a skill.
+   * off; absent for the package as a whole and for a skill. For `update_plugin_server`, the
+   * server it configures.
    */
   server?: string,
   /**
@@ -3387,6 +3472,11 @@ export type ExtensionAsked = {
    * is only ever shown as set or not set: a tool cannot give one a value.
    */
   connector?: ConnectorServer,
+  /**
+   * For `update_plugin_server`, what the call gives the MCP server `server` of the plugin
+   * `extension`. A secret is only ever shown as set or not set.
+   */
+  plugin_server?: PluginServerAsked,
 };
 
 /**
@@ -3586,6 +3676,28 @@ export type ExtensionPackage = {
    */
   connector_sign_in?: ConnectorSignIn,
   /**
+   * The variables a connector's `env` values name that a launch would find missing, which
+   * leaves it out: the names with no default that the login shell's environment, as last
+   * captured, does not hold, sorted. Absent where there are none, while nothing was captured
+   * yet, for any other package and from a daemon that predates it.
+   */
+  connector_missing_variables?: Array<string>,
+  /**
+   * For a connector: the agents that kept their own MCP server of its name in place of it, which
+   * leaves it unused there (see [`ServerOverriddenBy`]); absent where none did, for any other
+   * package and from a daemon that predates it.
+   */
+  overridden_by?: Array<ServerOverriddenBy>,
+  /**
+   * For a connector: the latest connection test (see [`PluginServer::connection`]).
+   */
+  connection?: ConnectionCheck,
+  /**
+   * For a plugin whose current version declares MCP servers, one entry for each name of
+   * `servers`, in that order; absent for any other package and from a daemon that predates it.
+   */
+  plugin_servers?: Array<PluginServer>,
+  /**
    * The id of the marketplace a marketplace's package was installed from, while that
    * marketplace is recorded; absent for any other package, and once the marketplace is
    * removed, which leaves the package in place but no longer updatable.
@@ -3604,11 +3716,12 @@ export type ExtensionPackage = {
  */
 export type ExtensionRule = {
   /**
-   * The one console whose sessions the rule matches, so that the package stays invisible to
-   * every other console; absent for every console. The rule goes with the console when it is
-   * deleted.
+   * The consoles whose sessions the rule matches, so that the package stays invisible to every
+   * other console; absent for every console. A list names each console once and is never
+   * empty. A console is taken out of the rule when it is deleted, and the rule goes with its
+   * last one.
    */
-  console_id?: string,
+  console_ids?: Array<string>,
   /**
    * The kind of session the rule matches.
    */
@@ -4993,6 +5106,125 @@ export type PlatformConnector = {
    * The plugins that bring the connector (Codex); empty for Claude Code.
    */
   plugins: Array<string>,
+};
+
+/**
+ * One MCP server of a plugin as the library lists it: its definition, which is the plugin's, and
+ * what the user gave it.
+ */
+export type PluginServer = {
+  name: string,
+  /**
+   * The server as the current version's files declare it: no `cwd` and no `oauth`, the plugin's
+   * root put in for a `${..._PLUGIN_ROOT}` reference, and each value of `env` or `headers` an
+   * `env` value, since a launch expands its references. Absent where it could not be read.
+   */
+  definition?: ConnectorServer,
+  /**
+   * The variables the definition names whose name an environment variable can have, sorted by
+   * name: the only ones that can be given a value. Absent where it names none.
+   */
+  named_variables?: Array<PluginServerVariable>,
+  /**
+   * The values given to variables, `plain` or `secret`; absent for none.
+   */
+  variables?: {
+    [key in string]: ConnectorValue
+  },
+  /**
+   * The values given to a local server's environment variables; absent for none.
+   */
+  env?: {
+    [key in string]: ConnectorValue
+  },
+  /**
+   * The values given to a remote server's request headers; absent for none.
+   */
+  headers?: {
+    [key in string]: ConnectorValue
+  },
+  /**
+   * Present where Octoboard signs in to the server.
+   */
+  oauth?: ConnectorOAuth,
+  /**
+   * The sign-in, present with `oauth`.
+   */
+  sign_in?: ConnectorSignIn,
+  /**
+   * How many times `update_plugin_server` changed it, from 0; a client names the one it read as
+   * the `base_revision` of its next `update_plugin_server`.
+   */
+  revision: number,
+  /**
+   * The variables a launch would find missing, which leaves the server out: the names no value
+   * given, the login shell's environment as last captured, nor a default fills, sorted. Absent
+   * where there are none, and while nothing was captured yet.
+   */
+  missing_variables?: Array<string>,
+  /**
+   * The agents' launches this server was left out of because the agent's own configuration
+   * defines a server of its name, which the agent keeps: see [`ServerOverriddenBy`]. Absent
+   * where none was.
+   */
+  overridden_by?: Array<ServerOverriddenBy>,
+  /**
+   * The latest connection test of the server (`test_connector`), kept in the daemon's memory
+   * only; absent until one ran since the daemon started.
+   */
+  connection?: ConnectionCheck,
+};
+
+/**
+ * What `update_plugin_server` would give a plugin's MCP server, each part left out where the call
+ * does not change it.
+ */
+export type PluginServerAsked = {
+  /**
+   * The values that would replace those given to variables; empty where every one is taken
+   * back.
+   */
+  variables?: {
+    [key in string]: ConnectorValue
+  },
+  /**
+   * As `variables`, for environment variables.
+   */
+  env?: {
+    [key in string]: ConnectorValue
+  },
+  /**
+   * As `variables`, for request headers.
+   */
+  headers?: {
+    [key in string]: ConnectorValue
+  },
+  /**
+   * The sign-in Octoboard would be given.
+   */
+  oauth?: ConnectorOAuth,
+  /**
+   * `true` where the call leaves signing in to the agent.
+   */
+  oauth_off?: boolean,
+};
+
+/**
+ * Where a plugin's MCP server's definition names a variable. A later place may be added; a client
+ * passes over one it does not know.
+ */
+export type PluginServerPlace = "command" | "args" | "url" | "env" | "headers";
+
+/**
+ * A variable (`${NAME}` or `${NAME:-default}`) a plugin's MCP server's definition names, which
+ * can be given a value.
+ */
+export type PluginServerVariable = {
+  name: string,
+  /**
+   * The places the definition names it in, in the order of [`PluginServerPlace`].
+   */
+  places: Array<Received<PluginServerPlace>>,
 };
 
 /**
@@ -6486,6 +6718,11 @@ export type Request = {
   plugin: string,
 }
   | {
+  "type": "test_connector",
+  extension: string,
+  server?: string,
+}
+  | {
   "type": "check_extension_updates"
 }
   | {
@@ -6548,6 +6785,26 @@ export type Request = {
   base_revision?: number,
 }
   | {
+  "type": "update_plugin_server",
+  extension: string,
+  server: string,
+  variables?: {
+    [key in string]: ConnectorValueInput
+  } | null,
+  env?: {
+    [key in string]: ConnectorValueInput
+  } | null,
+  headers?: {
+    [key in string]: ConnectorValueInput
+  } | null,
+  oauth?: ConnectorOAuthInput | null,
+  /**
+   * The `revision` of the server's `plugin_servers` entry this changes; absent changes it
+   * whatever revision it is at.
+   */
+  base_revision?: number,
+}
+  | {
   "type": "parse_mcp_json",
   text?: string,
   path?: string,
@@ -6555,14 +6812,17 @@ export type Request = {
   | {
   "type": "sign_in_connector",
   extension: string,
+  server?: string,
 }
   | {
   "type": "cancel_connector_sign_in",
   extension: string,
+  server?: string,
 }
   | {
   "type": "sign_out_connector",
   extension: string,
+  server?: string,
 }
   | {
   "type": "submit_page",
@@ -7875,6 +8135,11 @@ export type RequestBody = {
   plugin: string,
 }
 | {
+  "type": "test_connector",
+  extension: string,
+  server?: string,
+}
+| {
   "type": "check_extension_updates"
 }
 | {
@@ -7937,6 +8202,26 @@ export type RequestBody = {
   base_revision?: number,
 }
 | {
+  "type": "update_plugin_server",
+  extension: string,
+  server: string,
+  variables?: {
+    [key in string]: ConnectorValueInput
+  } | null,
+  env?: {
+    [key in string]: ConnectorValueInput
+  } | null,
+  headers?: {
+    [key in string]: ConnectorValueInput
+  } | null,
+  oauth?: ConnectorOAuthInput | null,
+  /**
+   * The `revision` of the server's `plugin_servers` entry this changes; absent changes it
+   * whatever revision it is at.
+   */
+  base_revision?: number,
+}
+| {
   "type": "parse_mcp_json",
   text?: string,
   path?: string,
@@ -7944,14 +8229,17 @@ export type RequestBody = {
 | {
   "type": "sign_in_connector",
   extension: string,
+  server?: string,
 }
 | {
   "type": "cancel_connector_sign_in",
   extension: string,
+  server?: string,
 }
 | {
   "type": "sign_out_connector",
   extension: string,
+  server?: string,
 }
 | {
   "type": "submit_page",
@@ -8788,6 +9076,32 @@ export type SecretLoginText = string;
  */
 export type SendMode = "now" | "when_idle" | "manual";
 
+/**
+ * An agent that kept its own MCP server in place of a connector's or a plugin server's of the same
+ * name, as of the last launch of that agent under that account in that project: the library's
+ * server is not in use there. Read again at every launch, so what the user changes in the agent's
+ * configuration shows from the next launch on.
+ */
+export type ServerOverriddenBy = {
+  agent: Agent,
+  /**
+   * The id of the account the launch ran under; absent for the agent's default account.
+   */
+  account?: string,
+  source: Received<ServerOverrideSource>,
+  /**
+   * The id of the project the launch was for, where the source is the project's own
+   * configuration; absent otherwise.
+   */
+  project?: string,
+};
+
+/**
+ * Where an agent's own definition of an MCP server comes from, which the agent keeps in place of
+ * a library server of the same name.
+ */
+export type ServerOverrideSource = "account_config" | "project_config";
+
 export type Session = {
   id: string,
   agent: Agent,
@@ -9110,7 +9424,7 @@ export type SessionRecordPresence = "present" | "absent" | "unknown";
 /**
  * What approving a `session_request` does.
  */
-export type SessionRequestAction = "start" | "reopen" | "resume" | "resume_record" | "claim_branches" | "switch" | "handoff" | "create_scheduled_task" | "update_scheduled_task" | "set_scheduled_task_enabled" | "delete_scheduled_task" | "run_scheduled_task" | "add_extension_marketplace" | "remove_extension_marketplace" | "install_marketplace_plugin" | "import_extension" | "install_extension_update" | "set_extension_auto_update" | "set_extension_enabled" | "delete_extension" | "set_extension_rules" | "create_connector" | "update_connector";
+export type SessionRequestAction = "start" | "reopen" | "resume" | "resume_record" | "claim_branches" | "switch" | "handoff" | "create_scheduled_task" | "update_scheduled_task" | "set_scheduled_task_enabled" | "delete_scheduled_task" | "run_scheduled_task" | "add_extension_marketplace" | "remove_extension_marketplace" | "install_marketplace_plugin" | "import_extension" | "install_extension_update" | "set_extension_auto_update" | "set_extension_enabled" | "delete_extension" | "set_extension_rules" | "create_connector" | "update_connector" | "update_plugin_server";
 
 /**
  * Why a `session_request` stopped waiting.
@@ -9614,6 +9928,11 @@ export type SideVersion = {
 | {
   "state": "absent"
 };
+
+/**
+ * Why the daemon expired a sign-in by itself.
+ */
+export type SignInExpiry = "address_changed";
 
 /**
  * How a message names a skill: `prefix` and then the skill's name.

@@ -254,7 +254,9 @@ which opens on hover and on keyboard focus (see "Tooltips on indicators" below, 
 
 An explanation can be split: the part of either kind above goes into the help tip, and the rest stays visible. The help
 tip sits at the end of the line it explains, beside the label rather than inside it, so the name announced for that
-label or field does not include it. A section heading carries no help tip.
+label or field does not include it. A section heading carries no help tip, except the heading of a group of
+values in an editor whose explanation covers every entry of the group (the connector editor's Environment variables and
+Headers, the plugin server editor's one section when it has no tabs).
 
 Help tips are used in these places:
 
@@ -281,7 +283,12 @@ Help tips are used in these places:
   account's directory, what is never shared and what happens when sharing is turned off (see "Sharing the default
   configuration" in `docs/product/agent-accounts.md`);
 - the **Disable** heading of Settings' accounts table (see "Turning an account off" in
-  `docs/product/agent-accounts.md`).
+  `docs/product/agent-accounts.md`);
+- the connector editor's **Environment variables** or **Headers** title and its **Sign in with OAuth** switch, and in
+  the plugin server editor the end of its tab strip (about the selected tab), the heading of its one part where it has
+  no strip, and the Sign-in tab's OAuth switch: what each kind of value is for, and what signing in through the app
+  means (see "The connector editor" and "The plugin server editor" in
+  `docs/product/skills-and-plugins-settings.md`).
 
 ## Two-state icon toggles
 
@@ -379,6 +386,10 @@ These are:
   name (see "The top status" in `docs/product/session-statuses.md`). The rail's console avatar selects a badge only
   among sessions waiting for the user, paused, done or awaiting instructions (see "The console switcher" in
   `docs/product/console-switcher.md`); that decorative badge has no tooltip of its own;
+- the connection state badge in the footer of the connector and plugin server editors (Connected, Needs sign-in or
+  credentials, Unreachable, Test failed, Not tried), whose tooltip holds what the badge leaves out: the tools the server
+  listed, what the test found in the app's words with the server's or the system's own words after it, and when the
+  test ended (see "Connection and override marks" in `docs/product/skills-and-plugins-settings.md`);
 - the binding badge, the coloured dot on a project session's row bound to a console session, whose tooltip names that
   console session (see "The binding badge" in `docs/product/sidebar-session-rows.md`);
 - a session's agent icon on its row, on a focus mode's card or archived row, on the archive view's row and on each

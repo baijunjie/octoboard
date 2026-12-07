@@ -24,7 +24,7 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Mutex;
+use std::sync::{Mutex, OnceLock};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -129,6 +129,9 @@ pub struct Cache {
     /// Whether a background retake is running, so a burst of launches starts one login shell
     /// rather than one each.
     retaking: AtomicBool,
+    /// Called, outside every lock, after a capture that differs from the one before it (or the
+    /// first) was stored; set once.
+    on_changed: OnceLock<Box<dyn Fn() + Send + Sync>>,
 }
 
 /// Marks a background retake as running for as long as it lives, so that it is cleared on every
@@ -150,14 +153,49 @@ impl Cache {
             }),
             taking: Mutex::new(()),
             retaking: AtomicBool::new(false),
+            on_changed: OnceLock::new(),
         }
+    }
+
+    /// Has `hook` called after each capture that differs from the one before it, the first
+    /// included: for what is judged against the environment (a listing's marks). Only the first
+    /// hook set is kept.
+    pub fn on_changed(&self, hook: impl Fn() + Send + Sync + 'static) {
+        let _ = self.on_changed.set(Box::new(hook));
     }
 
     /// Records a snapshot just taken, whoever took it, and forgets any failure before it.
     pub fn store(&self, env: &Env) {
-        let mut stored = self.stored.lock().expect("shell env cache lock poisoned");
-        stored.capture = Some(Capture::new(env.clone()));
-        stored.failure = None;
+        let changed = {
+            let mut stored = self.stored.lock().expect("shell env cache lock poisoned");
+            let changed = stored
+                .capture
+                .as_ref()
+                .is_none_or(|capture| capture.env != *env);
+            stored.capture = Some(Capture::new(env.clone()));
+            stored.failure = None;
+            changed
+        };
+        if changed {
+            if let Some(hook) = self.on_changed.get() {
+                hook();
+            }
+        }
+    }
+
+    /// Starts a background retake when the last capture is [`BACKGROUND_RETAKE_FLOOR`] old or
+    /// older, or there is none, and returns at once.
+    pub fn retake_if_old(&'static self, take: fn() -> Result<Env>) {
+        let old = {
+            let stored = self.stored.lock().expect("shell env cache lock poisoned");
+            stored
+                .capture
+                .as_ref()
+                .is_none_or(|capture| capture.age() >= BACKGROUND_RETAKE_FLOOR)
+        };
+        if old {
+            self.retake_in_background(take);
+        }
     }
 
     /// The last capture, however old: what a launch falls back on when its snapshot failed.
@@ -307,6 +345,26 @@ mod tests {
         HashMap::from([("PATH".to_string(), path.to_string())])
     }
 
+    /// The hook set by `on_changed` runs for the first capture and for one that differs from the
+    /// capture before it, not for one that is the same.
+    #[test]
+    fn the_changed_hook_runs_only_for_a_capture_that_differs() {
+        use std::sync::atomic::AtomicUsize;
+        use std::sync::Arc;
+
+        let cache = Cache::new();
+        let calls = Arc::new(AtomicUsize::new(0));
+        let counted = calls.clone();
+        cache.on_changed(move || {
+            counted.fetch_add(1, Ordering::SeqCst);
+        });
+        cache.store(&env_with_path("/a"));
+        cache.store(&env_with_path("/a"));
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+        cache.store(&env_with_path("/b"));
+        assert_eq!(calls.load(Ordering::SeqCst), 2);
+    }
+
     fn aged(env: Env, age: Duration) -> Capture {
         let mut capture = Capture::new(env);
         capture.taken_at = Instant::now() - age;
@@ -360,6 +418,59 @@ mod tests {
         assert_eq!(TAKEN.load(Ordering::SeqCst), 2);
         // The retake landed, so the next launch gets it.
         assert_eq!(CACHE.launch(take).unwrap()["N"], "1");
+    }
+
+    /// `retake_if_old` returns at once and starts a background capture only where there is none or
+    /// the last one is a minute old or older; a younger capture is left as it is. A capture that
+    /// differs from the one before it runs the changed hook, and the retake of an identical one does
+    /// not.
+    #[test]
+    fn a_retake_if_old_runs_only_for_no_capture_or_an_old_one_and_tells_a_changed_capture() {
+        use std::sync::atomic::AtomicUsize;
+
+        static CACHE: Cache = Cache::new();
+        static TAKEN: AtomicUsize = AtomicUsize::new(0);
+        static CHANGED: AtomicUsize = AtomicUsize::new(0);
+        fn take() -> Result<Env> {
+            let n = TAKEN.fetch_add(1, Ordering::SeqCst);
+            // The second capture is the one the old capture below holds.
+            Ok(HashMap::from([("N".to_string(), n.min(1).to_string())]))
+        }
+        fn settled() {
+            let deadline = Instant::now() + PATIENCE;
+            while CACHE.retaking.load(Ordering::SeqCst) && Instant::now() < deadline {
+                thread::sleep(Duration::from_millis(10));
+            }
+        }
+        CACHE.on_changed(|| {
+            CHANGED.fetch_add(1, Ordering::SeqCst);
+        });
+
+        // None yet: one capture is taken, and it is a change.
+        CACHE.retake_if_old(take);
+        assert!(CACHE.retaking.load(Ordering::SeqCst));
+        settled();
+        assert_eq!(TAKEN.load(Ordering::SeqCst), 1);
+        assert_eq!(CHANGED.load(Ordering::SeqCst), 1);
+
+        // Young: nothing starts.
+        CACHE.retake_if_old(take);
+        assert!(!CACHE.retaking.load(Ordering::SeqCst));
+        assert_eq!(TAKEN.load(Ordering::SeqCst), 1);
+
+        // Old: one starts, and finds the environment as it was, so nothing is told.
+        CACHE.stored.lock().unwrap().capture = Some(aged(
+            HashMap::from([("N".to_string(), "1".to_string())]),
+            BACKGROUND_RETAKE_FLOOR,
+        ));
+        CACHE.retake_if_old(take);
+        CACHE.retake_if_old(take);
+        settled();
+        assert_eq!(TAKEN.load(Ordering::SeqCst), 2);
+        assert_eq!(CHANGED.load(Ordering::SeqCst), 1);
+        assert!(
+            CACHE.stored.lock().unwrap().capture.as_ref().unwrap().age() < BACKGROUND_RETAKE_FLOOR
+        );
     }
 
     #[test]

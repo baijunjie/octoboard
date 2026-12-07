@@ -40,8 +40,9 @@ pub(super) fn check_connectors(
         if let Some(console) = connector
             .rules
             .iter()
-            .filter_map(|rule| rule.console)
-            .find(|console| *console >= document.consoles.len())
+            .filter_map(|rule| rule.consoles.as_deref())
+            .flatten()
+            .find(|console| **console >= document.consoles.len())
         {
             return Err(format!(
                 "a rule of the connector {:?} names the console at {console}, which the document \
@@ -159,12 +160,21 @@ async fn create(
         .rules
         .iter()
         .filter_map(|rule| {
-            let console_id = match rule.console {
+            let console_ids = match &rule.consoles {
                 None => None,
-                Some(console) => Some(consoles.get(console).cloned().flatten()?),
+                Some(places) => {
+                    let ids: Vec<String> = places
+                        .iter()
+                        .filter_map(|place| consoles.get(*place).cloned().flatten())
+                        .collect();
+                    if ids.is_empty() {
+                        return None;
+                    }
+                    Some(ids)
+                }
             };
             Some(ExtensionRule {
-                console_id,
+                console_ids,
                 session_kinds: rule.session_kinds,
                 agents: rule.agents.clone(),
             })

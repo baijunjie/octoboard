@@ -42,6 +42,7 @@ pub(super) fn router(helpers: Arc<Helpers>) -> Router {
         .route("/mcp/:token", post(ask_mcp))
         .route("/channel/:session", post(ask_channel))
         .route("/connector/:token/:id", post(ask_connector))
+        .route("/connector/:token/:id/:server", post(ask_plugin_server))
         // Inside the key check, so that only a request it lets in has its body held; on the routes
         // alone, so that a path none of them takes is not held either.
         .route_layer(axum::middleware::from_fn(crate::request_body::buffer))
@@ -199,6 +200,21 @@ async fn ask_connector(
         &helpers,
         RelayRoute::Connector,
         format!("{token}/{id}"),
+        body,
+    )
+    .await
+}
+
+/// [`ask_connector`] for a plugin's MCP server.
+async fn ask_plugin_server(
+    State(helpers): State<Arc<Helpers>>,
+    Path((token, id, server)): Path<(String, String, String)>,
+    body: Bytes,
+) -> Response {
+    asked(
+        &helpers,
+        RelayRoute::Connector,
+        format!("{token}/{id}/{server}"),
         body,
     )
     .await

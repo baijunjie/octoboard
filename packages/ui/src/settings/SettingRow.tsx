@@ -91,11 +91,14 @@ export function SettingSwitch({
   onChange,
   describedBy,
   unavailable,
+  tooltip,
   opensFocused,
 }: {
   label: string;
   isSelected: boolean;
   onChange: SwitchChange;
+  /** The switch's tooltip while it is available (see `Switch`); a reason it is unavailable replaces it. */
+  tooltip?: React.ReactNode;
   /** The ids of the notes that describe the switch. */
   describedBy?: string;
   /** The switch cannot be changed now: for a reason, which is its tooltip and description (see `Switch`), or, given
@@ -121,6 +124,7 @@ export function SettingSwitch({
       label={label}
       describedBy={describedBy}
       unavailable={unavailable}
+      tooltip={tooltip}
       opensFocused={opensFocused}
       selected={isSelected}
       onSelectedChange={change}

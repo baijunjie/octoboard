@@ -10,6 +10,11 @@
 //!   written, an `env` one with its references expanded, a secret one as the credential store
 //!   gave it (`LaunchExtensions::connector_secrets`).
 //!
+//! A plugin's server the user gave values or a sign-in (`LaunchExtensions::plugin_servers`) is
+//! settled with them (`crate::extensions::plugin_servers::settle`): an entry given a value replaces
+//! the plugin's own, every reference is filled from the values given to the variables, then the
+//! environment, then its default, and a server Octoboard signs in to is given as the bridge.
+//!
 //! A server naming a variable the environment lacks, with no default, or a connector whose secret
 //! was not read, is left out with a warning, as it could not be started.
 //!
@@ -26,6 +31,29 @@ use super::LaunchSpec;
 use crate::protocol::ConnectorSecretField;
 use crate::protocol::{ConnectorServer, ConnectorTransport, ConnectorValue};
 use crate::session_tools::catalogue::SERVER_KEY;
+
+/// What settling a plugin's server needs of a launch: where Octoboard's bridge is reached, and the
+/// environment references are filled from. A launch's [`LaunchSpec`] has it all; the copy of a
+/// plugin an agent is given whole is settled before the spec is built.
+pub(crate) struct Settling<'a> {
+    pub self_exe: &'a str,
+    pub daemon_port: u16,
+    pub key_file: &'a std::path::Path,
+    pub mcp_token: &'a str,
+    pub shell_env: &'a HashMap<String, String>,
+}
+
+impl<'a> Settling<'a> {
+    pub(crate) fn of(spec: &LaunchSpec<'a>) -> Self {
+        Self {
+            self_exe: spec.self_exe,
+            daemon_port: spec.daemon_port,
+            key_file: spec.key_file,
+            mcp_token: spec.mcp_token,
+            shell_env: spec.shell_env,
+        }
+    }
+}
 
 /// An MCP server of the launch's with its values settled.
 #[derive(Clone, Debug, PartialEq)]
@@ -119,11 +147,12 @@ pub(crate) fn launch_servers(spec: &LaunchSpec<'_>) -> Vec<(String, LaunchServer
         .collect();
     let given: BTreeSet<String> = servers.iter().map(|(name, _)| name.clone()).collect();
     servers.extend(plugin_servers(
+        spec,
         spec.extensions
             .mcp_servers
             .iter()
-            .filter(|(name, _)| !given.contains(name.as_str())),
-        spec.shell_env,
+            .filter(|(name, _)| !given.contains(name.as_str()))
+            .map(|(name, raw)| (name, raw, spec.extensions.plugin_servers.get(name))),
     ));
     servers
 }
@@ -133,32 +162,115 @@ pub(crate) fn launch_servers(spec: &LaunchSpec<'_>) -> Vec<(String, LaunchServer
 /// configuration in place of the plugin's registration, for them to win over the account's own.
 pub(crate) fn whole_plugin_servers(spec: &LaunchSpec<'_>) -> Vec<(String, LaunchServer)> {
     let mut seen = BTreeSet::new();
-    let declared: Vec<(&String, &Value)> = spec
+    let declared: Vec<_> = spec
         .extensions
         .plugins
         .iter()
-        .flat_map(|plugin| plugin.mcp_servers.iter())
-        .filter(|(name, _)| seen.insert(name.as_str()))
+        .flat_map(|plugin| {
+            plugin
+                .mcp_servers
+                .iter()
+                .map(|(name, raw)| (name, raw, plugin.configured.get(name)))
+        })
+        .filter(|(name, _, _)| seen.insert(name.as_str()))
         .collect();
-    plugin_servers(declared.into_iter(), spec.shell_env)
+    plugin_servers(spec, declared.into_iter())
 }
 
-/// `declared` plugin servers settled, Octoboard's own name and those that cannot be settled left
-/// out.
+/// The MCP servers of the plugin `plugin` as settled for the copy of it an agent that loads the
+/// plugin whole is given (`crate::adapter::settle_plugins`): by name, the server as the launch
+/// settled it in the common format, or `None` for one the copy leaves out (one that cannot be
+/// settled, or whose settled values hold `${`, which the agent would read as a variable of its
+/// own). Only the servers given values or a sign-in are listed.
+pub(crate) fn settled_for_copy(
+    spec: &Settling<'_>,
+    plugin: &crate::extensions::launch::LaunchPlugin,
+) -> std::collections::BTreeMap<String, Option<Value>> {
+    plugin
+        .configured
+        .iter()
+        .map(|(name, configured)| {
+            let settled = settle_configured(name, configured, spec)
+                .and_then(|server| server.common());
+            if settled.is_none() {
+                tracing::warn!(server = %name, plugin = %plugin.name, "leaving a plugin's MCP server out of the plugin's copy: it cannot be settled, or its settled values hold `${{`");
+            }
+            (name.clone(), settled)
+        })
+        .collect()
+}
+
+/// `declared` plugin servers settled, each with what the user gave it where it was given anything,
+/// Octoboard's own name and those that cannot be settled left out.
 fn plugin_servers<'a>(
-    declared: impl Iterator<Item = (&'a String, &'a Value)>,
-    env: &HashMap<String, String>,
+    spec: &LaunchSpec<'_>,
+    declared: impl Iterator<
+        Item = (
+            &'a String,
+            &'a Value,
+            Option<&'a crate::extensions::launch::PluginServerLaunch>,
+        ),
+    >,
 ) -> Vec<(String, LaunchServer)> {
+    let settling = Settling::of(spec);
     declared
-        .filter(|(name, _)| name.as_str() != SERVER_KEY)
-        .filter_map(|(name, raw)| match settle(raw, env) {
-            Some(server) => Some((name.clone(), server)),
-            None => {
-                tracing::warn!(server = %name, "skipping a plugin's MCP server that names a variable the launch lacks");
-                None
+        .filter(|(name, _, _)| name.as_str() != SERVER_KEY)
+        .filter_map(|(name, raw, configured)| {
+            let settled = match configured {
+                Some(configured) => settle_configured(name, configured, &settling),
+                None => settle(raw, spec.shell_env),
+            };
+            match settled {
+                Some(server) => Some((name.clone(), server)),
+                None => {
+                    tracing::warn!(server = %name, "skipping a plugin's MCP server that names a variable the launch lacks");
+                    None
+                }
             }
         })
         .collect()
+}
+
+/// The plugin server `name` settled with what the user gave it, or as Octoboard's bridge where
+/// Octoboard signs in to it; `None` where a variable is filled by nothing.
+fn settle_configured(
+    name: &str,
+    configured: &crate::extensions::launch::PluginServerLaunch,
+    spec: &Settling<'_>,
+) -> Option<LaunchServer> {
+    if configured.oauth {
+        return Some(bridge(spec, &configured.package_id, Some(name)));
+    }
+    Some(
+        match crate::extensions::plugin_servers::settle(
+            &configured.definition,
+            &configured.values,
+            &configured.secrets,
+            spec.shell_env,
+        )? {
+            crate::extensions::plugin_servers::Settled::Local { command, args, env } => {
+                LaunchServer::Local {
+                    command,
+                    args,
+                    env: env
+                        .into_iter()
+                        .map(|(key, value)| (key, Value::String(value)))
+                        .collect(),
+                    cwd: None,
+                }
+            }
+            crate::extensions::plugin_servers::Settled::Remote { url, headers, sse } => {
+                LaunchServer::Remote {
+                    url,
+                    headers: headers
+                        .into_iter()
+                        .map(|(key, value)| (key, Value::String(value)))
+                        .collect(),
+                    sse,
+                }
+            }
+        },
+    )
 }
 
 /// The server a session is given for a connector whose remote server signs in with OAuth:
@@ -168,12 +280,18 @@ fn plugin_servers<'a>(
 /// id the launch does not hold (left out then, as it could not be reached).
 fn forwarded(name: &str, spec: &LaunchSpec<'_>) -> Option<LaunchServer> {
     let id = spec.extensions.connector_ids.get(name)?;
-    Some(LaunchServer::Local {
-        command: spec.self_exe.to_string(),
-        args: [
-            "connector",
-            "--id",
-            id,
+    Some(bridge(&Settling::of(spec), id, None))
+}
+
+/// Octoboard's bridge (`octoboardd connector`) for the connector of package `id`, or for the MCP
+/// server `server` of the plugin of package `id`.
+fn bridge(spec: &Settling<'_>, id: &str, server: Option<&str>) -> LaunchServer {
+    let mut args: Vec<String> = ["connector", "--id", id].map(str::to_string).to_vec();
+    if let Some(server) = server {
+        args.extend(["--server".to_string(), server.to_string()]);
+    }
+    args.extend(
+        [
             "--port",
             &spec.daemon_port.to_string(),
             "--key-file",
@@ -181,11 +299,14 @@ fn forwarded(name: &str, spec: &LaunchSpec<'_>) -> Option<LaunchServer> {
             "--token",
             spec.mcp_token,
         ]
-        .map(str::to_string)
-        .to_vec(),
+        .map(str::to_string),
+    );
+    LaunchServer::Local {
+        command: spec.self_exe.to_string(),
+        args,
         env: Map::new(),
         cwd: None,
-    })
+    }
 }
 
 /// The connector `name`'s server settled against the launch's environment and its secrets;
@@ -280,25 +401,7 @@ fn settle(raw: &Value, env: &HashMap<String, String>) -> Option<LaunchServer> {
 /// `text` with `${NAME}` and `${NAME:-default}` replaced from `env`; `None` where a variable is
 /// not set and has no default.
 pub(crate) fn expand(text: &str, env: &HashMap<String, String>) -> Option<String> {
-    let mut out = String::new();
-    let mut rest = text;
-    while let Some(start) = rest.find("${") {
-        out.push_str(&rest[..start]);
-        let after = &rest[start + 2..];
-        let Some(end) = after.find('}') else {
-            out.push_str(&rest[start..]);
-            return Some(out);
-        };
-        let inner = &after[..end];
-        let (name, default) = match inner.split_once(":-") {
-            Some((name, default)) => (name, Some(default)),
-            None => (inner, None),
-        };
-        out.push_str(env.get(name).map(String::as_str).or(default)?);
-        rest = &after[end + 1..];
-    }
-    out.push_str(rest);
-    Some(out)
+    crate::extensions::plugin_servers::fill(text, &Default::default(), env)
 }
 
 #[cfg(test)]

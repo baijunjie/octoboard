@@ -1149,6 +1149,35 @@ fn a_version_3_document_has_its_chinese_language_tag_renamed() {
     }
 }
 
+/// A version 4 document names a connector rule's one console by `console`; the upgrade turns it
+/// into the one-element list `consoles`, and leaves a rule for every console without one. Parsing
+/// reads the upgraded document.
+#[test]
+fn a_version_4_document_names_a_connector_rules_console_as_a_list() {
+    let mut older = document(Vec::new());
+    older["version"] = json!(4);
+    older["connectors"] = json!([{
+        "name": "Alpha",
+        "description": null,
+        "enabled": true,
+        "server": { "transport": "local", "command": "npx", "args": [], "env": {}, "cwd": null },
+        "rules": [
+            { "console": 1, "session_kinds": "project", "agents": ["claude"] },
+            { "session_kinds": "both" },
+        ],
+    }]);
+    let mut raw = older.as_object().unwrap().clone();
+    crate::config_document::upgrade::upgrade(&mut raw, 4);
+    assert_eq!(raw["version"], json!(CONFIGURATION_VERSION));
+    assert_eq!(
+        raw["connectors"][0]["rules"],
+        json!([
+            { "consoles": [1], "session_kinds": "project", "agents": ["claude"] },
+            { "session_kinds": "both" },
+        ])
+    );
+}
+
 /// The Chinese rename is the last step of every older document's chain, so a version 1 or 2 export
 /// holding a script tag is read with the region tag too, and a document that names no language, a
 /// null one or no settings region is left as it is. An inspection and an import read the upgraded
@@ -1316,7 +1345,7 @@ async fn a_version_3_document_keeps_its_language_and_settings_through_import() {
         "consoles": [],
     });
     let parsed = parse(&older).unwrap();
-    assert_eq!(parsed.version, 4);
+    assert_eq!(parsed.version, CONFIGURATION_VERSION);
     let settings = parsed.settings.unwrap();
     assert_eq!(settings.interface_language.as_deref(), Some("ko"));
     assert_eq!(settings.auto_pull_repositories, Some(true));

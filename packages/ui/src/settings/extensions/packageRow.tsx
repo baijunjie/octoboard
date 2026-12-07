@@ -47,7 +47,7 @@ export function PackageDetails({ pkg, rules }: { pkg: ExtensionPackage; rules: r
  * of `name`: `name` with its badges, one line of where it came from and what it is, each clipped, the details under it
  * where there are any, and the row's switch (`children`) and menu at its end. A row with no menu keeps the menu's column
  * with a spacer the size of its trigger, so the switches of one list form one column. */
-export function ExtensionRow({ rowKey, label, name, badges, source, sourceDir = "auto", description, details, extra, menu, onOpen, children }: {
+export function ExtensionRow({ rowKey, label, name, badges, source, sourceDir = "auto", description, details, menu, onOpen, children }: {
   rowKey: string;
   /** The press area's name; the files of `name` where absent. */
   label?: string;
@@ -58,8 +58,6 @@ export function ExtensionRow({ rowKey, label, name, badges, source, sourceDir = 
   sourceDir?: "auto" | "ltr";
   description: string | undefined;
   details?: React.ReactNode;
-  /** `PressableListRow`'s `extra`. */
-  extra?: React.ReactNode;
   menu?: React.ReactNode;
   onOpen: () => void;
   children: React.ReactNode;
@@ -87,7 +85,6 @@ export function ExtensionRow({ rowKey, label, name, badges, source, sourceDir = 
           {details}
         </span>
       }
-      extra={extra}
       onPress={onOpen}
     >
       {children}
@@ -104,6 +101,7 @@ export function PackageSwitch({ pkg }: { pkg: ExtensionPackage }): React.ReactEl
     <SettingSwitch
       label={t("settings.extensions.enabled.label", { name: isolate(pkg.name) })}
       isSelected={pkg.enabled}
+      tooltip={t(pkg.enabled ? "settings.extensions.switch.disable" : "settings.extensions.switch.enable")}
       onChange={(enabled) =>
         request({ type: "set_extension_enabled", extension: pkg.id, enabled }).catch((error: unknown) => {
           raiseError(error, { title: t(`settings.extensions.enabled.failedTitle.${wordedKind(pkg)}`) });
@@ -116,4 +114,26 @@ export function PackageSwitch({ pkg }: { pkg: ExtensionPackage }): React.ReactEl
 export function DisabledBadge(): React.ReactElement {
   const t = useT();
   return <StatusBadge variant="soft">{t("settings.extensions.disabled.badge")}</StatusBadge>;
+}
+
+/** Whether one MCP server of a plugin is turned off on its own (whatever the plugin's own switch says). */
+export const serverTurnedOff = (pkg: ExtensionPackage, server: string): boolean => (pkg.disabled_servers ?? []).includes(server);
+
+/** The switch that turns one MCP server of a plugin on or off, at the end of its row on the Connectors tab: as a skill's
+ * switch, it shows off, cannot be changed and says why while the plugin is off. A failure is the error alert. */
+export function PluginServerSwitch({ pkg, server }: { pkg: ExtensionPackage; server: string }): React.ReactElement {
+  const t = useT();
+  const { request } = useDaemon();
+  return (
+    <SettingSwitch
+      label={t("settings.extensions.server.enabledLabel", { name: isolate(server) })}
+      isSelected={pkg.enabled && !serverTurnedOff(pkg, server)}
+      tooltip={t(serverTurnedOff(pkg, server) ? "settings.extensions.switch.enable" : "settings.extensions.switch.disable")}
+      unavailable={pkg.enabled ? "" : t("settings.extensions.server.pluginOff", { plugin: isolate(pkg.name) })}
+      onChange={(enabled) =>
+        request({ type: "set_extension_enabled", extension: pkg.id, server, enabled }).catch((error: unknown) => {
+          raiseError(error, { title: t("settings.extensions.enabled.failedTitle.pluginServer") });
+        })}
+    />
+  );
 }

@@ -49,6 +49,9 @@ async function mount() {
   daemon = createFixtureDaemon({ state: snapshotState({}), extensions: library });
   const container = mountHost(<ThemeProvider><ExtensionsSection /></ThemeProvider>, { daemon });
   await act(async () => void (await vi.advanceTimersByTimeAsync(0)));
+  // The section opens on Connectors, which has no Update all: the user turns to Skills.
+  await click(tab("Skills"));
+  await advance(0);
   return container;
 }
 

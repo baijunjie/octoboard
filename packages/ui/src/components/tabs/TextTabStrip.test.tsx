@@ -81,3 +81,14 @@ it("takes the room of one row control for the trailing control by default, and m
   const plain = mount("hairline");
   expect(plain.querySelector("[data-trailing-control]")).toBeNull();
 });
+
+it("names a tab that needs attention so in its label, with the tab's own name in it", () => {
+  const container = mountHost(
+    <Tabs defaultSelectedKey="a">
+      <TextTabStrip label="Ways in" tabs={[{ id: "a", label: "First", attention: true }, { id: "b", label: "Second", attention: false }]} />
+      <TabPanel id="a">panel a</TabPanel>
+      <TabPanel id="b">panel b</TabPanel>
+    </Tabs>,
+  );
+  expect(tabs(container).map((tab) => tab.getAttribute("aria-label"))).toEqual(["First, needs attention", null]);
+});

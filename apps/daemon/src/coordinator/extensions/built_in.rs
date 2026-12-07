@@ -15,7 +15,7 @@ use std::sync::Arc;
 
 use anyhow::Result;
 
-use super::{announce, lock_library_writes, remove_unused_versions};
+use super::{announce, lock_library_writes, plugin_servers, remove_unused_versions};
 use crate::extensions::{built_in, Manifest};
 use crate::protocol::{
     ExtensionOrigin, ExtensionPackage, ExtensionRule, ExtensionSessionKinds, ExtensionVersion,
@@ -29,7 +29,7 @@ use crate::time::now_millis;
 /// project themselves.
 fn orchestration_default_rules() -> Vec<ExtensionRule> {
     vec![ExtensionRule {
-        console_id: None,
+        console_ids: None,
         session_kinds: ExtensionSessionKinds::Project,
         agents: None,
     }]
@@ -153,8 +153,15 @@ fn install_fresh(state: &AppState, version: &str) -> Result<ExtensionPackage> {
         marketplace_name: None,
         connector_revision: None,
         connector_sign_in: None,
+        connector_missing_variables: Vec::new(),
+        overridden_by: Vec::new(),
+        connection: None,
+        plugin_servers: Vec::new(),
     };
-    if let Err(err) = state.store.insert_extension(&package) {
+    if let Err(err) = state
+        .store
+        .insert_extension_with_servers(&package, &plugin_servers::definitions(&dir))
+    {
         state.extensions.discard(&dir);
         return Err(err.into());
     }
@@ -182,9 +189,10 @@ fn upgrade(state: &AppState, package: &ExtensionPackage, version: &str) -> Resul
         .find(|stored| stored.version.as_deref() == Some(version));
     if let Some(stored) = stored {
         if !is_gone(Path::new(&stored.path)) {
-            state
+            let removed = state
                 .store
                 .set_extension_current_version(&package.id, &stored.id)?;
+            plugin_servers::after_version_change(state, &package.id, removed);
             return Ok(true);
         }
         // Its files are gone, so the version is installed afresh under a new record. The store
@@ -205,9 +213,12 @@ fn upgrade(state: &AppState, package: &ExtensionPackage, version: &str) -> Resul
         &fresh,
         &manifest.skills,
         &manifest.servers,
+        &plugin_servers::definitions(&dir),
     ) {
-        Ok(true) => {}
-        Ok(false) => {
+        Ok(Some(removed)) => {
+            plugin_servers::after_version_change(state, &package.id, Some(removed))
+        }
+        Ok(None) => {
             state.extensions.discard(&dir);
             return Err(crate::store::unknown_extension(&package.id));
         }

@@ -445,9 +445,12 @@ pub(crate) enum Command {
     /// its MCP messages to the daemon, which adds the sign-in's token. This is what a launch gives
     /// the session in place of the connector's server; it is not meant to be run by hand.
     Connector {
-        /// The connector's package id.
+        /// The connector's package id, or a plugin's.
         #[arg(long)]
         id: String,
+        /// The plugin's MCP server the bridge is for, where `id` is a plugin's package id.
+        #[arg(long)]
+        server: Option<String>,
         #[arg(long)]
         port: u16,
         /// The owner-only file holding the key the daemon requires of every connection.
@@ -640,10 +643,11 @@ pub(crate) fn run(command: Command) -> Result<()> {
         // Its stdout belongs to the protocol too.
         Command::Connector {
             id,
+            server,
             port,
             key_file,
             token,
-        } => mcp::connector_bridge::run(&id, port, &key_file, &token),
+        } => mcp::connector_bridge::run(&id, server.as_deref(), port, &key_file, &token),
     }
 }
 

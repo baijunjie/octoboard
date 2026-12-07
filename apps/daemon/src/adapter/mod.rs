@@ -66,7 +66,7 @@ pub(crate) use account_cli::snapshot_home;
 pub use account_cli::{
     account_command_of, account_dir, default_account_dir, resolve_account_binary, Unstartable,
 };
-pub(crate) use extension_dirs::trim_plugins;
+pub(crate) use extension_dirs::{settle_plugins, trim_plugins};
 pub use helper::helper_command;
 pub use hooks::{
     add_guard_group, guard_command, hook_command, hook_script_path, hook_url, write_guard_script,
@@ -536,6 +536,12 @@ pub struct LaunchPlan {
     /// daemon that starts after this one adopts the launch: those are objects of this process, and
     /// the launch outlives it. `None` for a launch that has neither.
     pub adoption: Option<serde_json::Value>,
+    /// The names of the extension library's MCP servers ([`LaunchSpec::extensions`]) the launch
+    /// could not give the agent in place of its own server of the name, with where the agent's own
+    /// comes from; only for an agent that cannot be made to prefer the library's
+    /// (`Capabilities::overrides_account_mcp_servers` false). The coordinator records them so that
+    /// the Connectors tab shows the library server as overridden.
+    pub overridden_servers: Vec<(String, crate::protocol::ServerOverrideSource)>,
 }
 
 /// What a daemon that adopts a launch knows of it, for [`AgentProvider::rebuild_launch`].
@@ -2114,6 +2120,7 @@ pub mod tests {
                 dir: plugin_dir.clone(),
                 omitted_skills: Vec::new(),
                 omitted_servers: Vec::new(),
+                configured: Default::default(),
                 mcp_servers: Default::default(),
             }],
             mcp_servers: std::collections::BTreeMap::from([(
@@ -2131,6 +2138,7 @@ pub mod tests {
             )]),
             connector_secrets: Default::default(),
             connector_ids: Default::default(),
+            plugin_servers: Default::default(),
         };
         let mut checked = 0;
         for (agent, provider) in super::PROVIDERS.iter() {

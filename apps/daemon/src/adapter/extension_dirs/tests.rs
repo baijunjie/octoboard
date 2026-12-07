@@ -103,6 +103,7 @@ fn a_plugin_is_given_with_a_manifest_where_the_agent_reads_one() {
             dir: claude.clone(),
             omitted_skills: Vec::new(),
             omitted_servers: Vec::new(),
+            configured: Default::default(),
             mcp_servers: Default::default(),
         },
         LaunchPlugin {
@@ -111,6 +112,7 @@ fn a_plugin_is_given_with_a_manifest_where_the_agent_reads_one() {
             dir: codex.clone(),
             omitted_skills: Vec::new(),
             omitted_servers: Vec::new(),
+            configured: Default::default(),
             mcp_servers: Default::default(),
         },
         LaunchPlugin {
@@ -119,6 +121,7 @@ fn a_plugin_is_given_with_a_manifest_where_the_agent_reads_one() {
             dir: other_codex.clone(),
             omitted_skills: Vec::new(),
             omitted_servers: Vec::new(),
+            configured: Default::default(),
             mcp_servers: Default::default(),
         },
     ];
@@ -182,6 +185,7 @@ fn a_plugin_with_skills_turned_off_is_given_as_a_copy_without_them() {
         dir: plugin.clone(),
         omitted_skills: Vec::new(),
         omitted_servers: Vec::new(),
+        configured: Default::default(),
         mcp_servers: Default::default(),
     };
     let untouched = LaunchPlugin {
@@ -190,6 +194,7 @@ fn a_plugin_with_skills_turned_off_is_given_as_a_copy_without_them() {
         dir: library.join("other/v-1"),
         omitted_skills: Vec::new(),
         omitted_servers: Vec::new(),
+        configured: Default::default(),
         mcp_servers: Default::default(),
     };
     let scratch = ScratchDir::new("extension-dirs-trimmed-scratch");
@@ -198,6 +203,7 @@ fn a_plugin_with_skills_turned_off_is_given_as_a_copy_without_them() {
             LaunchPlugin {
                 omitted_skills: vec![plugin.join("skills/drop")],
                 omitted_servers: Vec::new(),
+                configured: Default::default(),
                 mcp_servers: Default::default(),
                 ..whole.clone()
             },
@@ -225,6 +231,7 @@ fn a_plugin_with_skills_turned_off_is_given_as_a_copy_without_them() {
         plugins: vec![LaunchPlugin {
             omitted_skills: vec![plugin.join("skills/keep")],
             omitted_servers: Vec::new(),
+            configured: Default::default(),
             mcp_servers: Default::default(),
             ..whole
         }],
@@ -273,6 +280,7 @@ fn a_plugin_with_servers_turned_off_is_copied_without_them() {
             dir: plugin.clone(),
             omitted_skills: Vec::new(),
             omitted_servers: vec!["drop".to_string()],
+            configured: Default::default(),
             mcp_servers: Default::default(),
         }],
         ..Default::default()
@@ -325,6 +333,7 @@ fn a_plugin_with_servers_turned_off_is_copied_without_them() {
             dir: plugin.clone(),
             omitted_skills: Vec::new(),
             omitted_servers: vec!["drop".to_string()],
+            configured: Default::default(),
             mcp_servers: Default::default(),
         }],
         ..Default::default()
@@ -341,4 +350,120 @@ fn a_plugin_with_servers_turned_off_is_copied_without_them() {
     assert!(std::fs::read_to_string(plugin.join(MANIFEST))
         .unwrap()
         .contains("drop"));
+}
+
+/// A plugin with a server given values is given as a copy in which the file declaring it holds it
+/// as settled, readable by the user alone; the server given nothing stays as declared, one that
+/// cannot be settled is taken out, and the library's own file is untouched.
+#[test]
+fn a_plugin_server_given_values_is_written_settled_into_a_private_copy() {
+    use crate::extensions::launch::PluginServerLaunch;
+    use crate::extensions::plugin_servers::{Secrets, Values};
+    use crate::protocol::{ConnectorServer, ConnectorTransport, ConnectorValue};
+    use std::collections::BTreeMap;
+
+    let library = ScratchDir::new("extension-dirs-settled-library");
+    let plugin = library.join("kit");
+    write(&plugin.join(MANIFEST), r#"{"name": "kit"}"#);
+    let declared = r#"{"mcpServers": {"api": {"type": "http", "url": "https://${HOST}/mcp"}, "own": {"command": "own"}, "gone": {"type": "http", "url": "https://${NOPE}/mcp"}}}"#;
+    write(&plugin.join(".mcp.json"), declared);
+    let remote = |url: &str| ConnectorServer::Remote {
+        url: url.to_string(),
+        transport: ConnectorTransport::StreamableHttp,
+        headers: BTreeMap::new(),
+        oauth: None,
+    };
+    let configured = BTreeMap::from([
+        (
+            "api".to_string(),
+            PluginServerLaunch {
+                package_id: "kit-id".to_string(),
+                definition: remote("https://${HOST}/mcp"),
+                values: Values {
+                    variables: BTreeMap::from([(
+                        "HOST".to_string(),
+                        ConnectorValue::Plain {
+                            text: "x.test".to_string(),
+                        },
+                    )]),
+                    env: BTreeMap::new(),
+                    headers: BTreeMap::from([(
+                        "Authorization".to_string(),
+                        ConnectorValue::Secret { set: true },
+                    )]),
+                },
+                secrets: Secrets {
+                    headers: BTreeMap::from([(
+                        "Authorization".to_string(),
+                        "Bearer t0k".to_string(),
+                    )]),
+                    ..Secrets::default()
+                },
+                oauth: false,
+            },
+        ),
+        (
+            "gone".to_string(),
+            PluginServerLaunch {
+                package_id: "kit-id".to_string(),
+                definition: remote("https://${NOPE}/mcp"),
+                values: Values::default(),
+                secrets: Secrets::default(),
+                oauth: false,
+            },
+        ),
+    ]);
+    let scratch = ScratchDir::new("extension-dirs-settled-scratch");
+    let mut extensions = LaunchExtensions {
+        plugins: vec![LaunchPlugin {
+            name: "kit".to_string(),
+            plugin_name: "kit".to_string(),
+            dir: plugin.clone(),
+            omitted_skills: Vec::new(),
+            omitted_servers: Vec::new(),
+            configured,
+            mcp_servers: BTreeMap::from([
+                ("api".to_string(), json!({})),
+                ("own".to_string(), json!({})),
+                ("gone".to_string(), json!({})),
+            ]),
+        }],
+        ..Default::default()
+    };
+    let env = std::collections::HashMap::new();
+    settle_plugins(
+        &mut extensions,
+        &Settling {
+            self_exe: "octoboardd",
+            daemon_port: 1,
+            key_file: Path::new("key"),
+            mcp_token: "t",
+            shell_env: &env,
+        },
+        &scratch,
+    );
+    let copy = scratch.join("octoboard-settled-plugins/1/kit");
+    assert_eq!(extensions.plugins[0].dir, copy);
+    assert!(!extensions.plugins[0].mcp_servers.contains_key("gone"));
+    let written: Value =
+        serde_json::from_str(&std::fs::read_to_string(copy.join(".mcp.json")).unwrap()).unwrap();
+    let servers = &written["mcpServers"];
+    assert_eq!(servers["api"]["url"], "https://x.test/mcp");
+    assert_eq!(servers["api"]["headers"]["Authorization"], "Bearer t0k");
+    assert_eq!(servers["own"], json!({"command": "own"}));
+    assert!(servers.get("gone").is_none());
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = std::fs::metadata(copy.join(".mcp.json"))
+            .unwrap()
+            .permissions()
+            .mode();
+        assert_eq!(mode & 0o077, 0, "readable by the user alone");
+    }
+    assert_eq!(
+        std::fs::read_to_string(plugin.join(".mcp.json")).unwrap(),
+        declared,
+        "the library is untouched"
+    );
 }

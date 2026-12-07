@@ -604,7 +604,9 @@ pub(super) async fn delete_project(
     // The project's sessions cascade with it, so their saved output is collected first.
     let session_ids = session_ids_where(state, in_project)?;
     state.store.delete_project(&id)?;
-    state.forget_deleted_projects(&[id.as_str()]);
+    if state.forget_deleted_projects(&[id.as_str()]) {
+        super::extensions::announce_off_thread(state).await;
+    }
     state.forget_cascaded_sessions(&session_ids);
     if admission.still_covered().is_ok() {
         crate::terminal::shell::close_project(state, &id).await;

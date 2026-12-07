@@ -80,6 +80,7 @@ fn a_grant_runs_out_a_minute_before_it_says() {
             secret_in_form: false,
         },
         resource: "https://a.example/mcp".to_string(),
+        address: None,
     };
     assert!(!grant.runs_out(100_000 - REFRESH_MARGIN_MILLIS - 1));
     assert!(grant.runs_out(100_000 - REFRESH_MARGIN_MILLIS));

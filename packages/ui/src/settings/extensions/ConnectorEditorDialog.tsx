@@ -1,9 +1,7 @@
-import { Plus, Trash2 } from "lucide-react";
-import React, { useId, useRef, useState } from "react";
+import React, { useRef, useState } from "react";
 
 import { servedAgents } from "../../agents/agents";
 import { providerLabel, startsConnectorsInCwd } from "../../agents/providers";
-import { FlatCard } from "../../components/card/FlatCard";
 import { ChangedElsewhere } from "../../components/dialog/ChangedElsewhere";
 import { Dialog } from "../../components/dialog/Dialog";
 import { useDirectoryBrowse } from "../../components/dialog/DirectoryPicker";
@@ -12,31 +10,27 @@ import { OptionSelect } from "../../components/form/OptionSelect";
 import { TextAreaInput } from "../../components/form/TextAreaInput";
 import { TextInput } from "../../components/form/TextInput";
 import { useHandoffAfterRemoval } from "../../components/focus/HandoffOnUnmount";
-import { StatusBadge } from "../../components/status/StatusBadge";
 import { CodedError } from "../../errors/codedError";
-import type { PlainMessageKey } from "../../i18n/catalog";
-import { InlineReference } from "../../i18n/InlineReference";
 import { joinValues } from "../../i18n/joinPhrases";
-import { Message, useCurrentLanguage, useT } from "../../i18n/react";
+import { useCurrentLanguage, useT } from "../../i18n/react";
 import type { ConnectorServer, ConnectorTransport, ExtensionPackage } from "../../protocol";
-import { Button, Switch } from "../../primitives";
 import { useDaemon, useProviders } from "../../store";
 import {
   blankDraft,
-  blankEntry,
   type ConnectorDraft,
   draftOf,
   entryProblem,
   type EntryDraft,
   HEADER_NAME,
-  holdsStored,
   isConnectorUrl,
   nameProblem,
   serverInput,
-  VALUE_KINDS,
-  type ValueKind,
   VARIABLE_NAME,
 } from "./connectorDraft";
+import { ConnectorEntries, OAuthFields } from "./connectorFields";
+import { MissingVariables } from "./ServerAttention";
+import { ConnectionFooter } from "./connectionTests";
+import { OverriddenAlert } from "./OverriddenNote";
 
 /** What the editor starts from: a connector to edit, or a new one, blank or filled in (from an account's server). */
 export type ConnectorEditorSubject =
@@ -92,6 +86,8 @@ export function ConnectorEditorDialog({ subject, onSaved, onClose }: { subject: 
   const nameError = nameFault && t(`settings.extensions.connector.${nameFault}`);
   const commandError = draft.type === "local" && draft.command === "" ? t("settings.extensions.connector.commandRequired") : undefined;
   const urlError = draft.type === "remote" && !isConnectorUrl(draft.url) ? t("settings.extensions.connector.urlInvalid") : undefined;
+  // The variables the connector as saved names that the environment does not set, not what is being typed.
+  const missingVariables = editing?.connector_missing_variables ?? [];
   const entries = draft.type === "local" ? draft.env : draft.headers;
   const pattern = draft.type === "local" ? VARIABLE_NAME : HEADER_NAME;
   const entryErrors = entries.map((_, index) => {
@@ -135,9 +131,12 @@ export function ConnectorEditorDialog({ subject, onSaved, onClose }: { subject: 
         busy={busy}
         submitDisabled={changed}
         onSubmit={submit}
+        footerStartWide
+        footerStart={editing && editing.connector !== undefined ? <ConnectionFooter extension={editing.id} connection={editing.connection} /> : undefined}
         size="lg"
       >
         <div className="flex flex-col gap-4">
+          {editing && <OverriddenAlert overriddenBy={editing.overridden_by} />}
           {subject.kind === "new" && subject.intro && <p className="text-sm">{subject.intro}</p>}
           <ChangedElsewhere changed={changed} text={t("settings.extensions.connector.changed")} reloadLabel={t("settings.extensions.connector.reload")} onReload={reload} handoffFrom={handoffFrom} />
           <div ref={nameBox} className="grid gap-4 tablet:grid-cols-2">
@@ -217,11 +216,19 @@ export function ConnectorEditorDialog({ subject, onSaved, onClose }: { subject: 
               />
             </div>
           )}
-          {draft.type === "remote" && <OAuthFields draft={draft} onChange={change} />}
+          {draft.type === "remote" && (
+            <OAuthFields
+              draft={draft}
+              unavailable={draft.transport === "streamable_http" ? undefined : t("settings.extensions.connector.oauth.sseUnavailable")}
+              onDescription="settings.extensions.connector.oauth.description.on"
+              onChange={change}
+            />
+          )}
           <ConnectorEntries
             kind={draft.type === "local" ? "variable" : "header"}
             entries={entries}
             errors={entryErrors.map(shown)}
+            note={missingVariables.length > 0 ? <p className="text-sm text-(--tint-warning-fg)"><MissingVariables pluginServer={false} names={missingVariables} /></p> : undefined}
             onChange={setEntries}
           />
         </div>
@@ -242,269 +249,3 @@ function CwdNote(): React.ReactElement {
   return <>{t("settings.extensions.connector.cwdNote", { agents: joinValues(language, starting.map((agent) => providerLabel(t, providers, agent))) })}</>;
 }
 
-type NumberedKey = "settings.extensions.connector.entry.variableTitle" | "settings.extensions.connector.entry.headerTitle" | "settings.extensions.connector.entry.removeVariable" | "settings.extensions.connector.entry.removeHeader";
-
-/** `nameExample` and `valueExample` are literals shown as examples (`common.example`), not words. */
-const ENTRY_COPY: Record<"variable" | "header", { heading: PlainMessageKey; title: NumberedKey; add: PlainMessageKey; remove: NumberedKey; empty: PlainMessageKey; nameExample: string; valueExample: string }> = {
-  variable: {
-    heading: "settings.extensions.connector.env",
-    title: "settings.extensions.connector.entry.variableTitle",
-    add: "settings.extensions.connector.entry.addVariable",
-    remove: "settings.extensions.connector.entry.removeVariable",
-    empty: "settings.extensions.connector.envEmpty",
-    nameExample: "LOG_LEVEL",
-    valueExample: "info",
-  },
-  header: {
-    heading: "settings.extensions.connector.headers",
-    title: "settings.extensions.connector.entry.headerTitle",
-    add: "settings.extensions.connector.entry.addHeader",
-    remove: "settings.extensions.connector.entry.removeHeader",
-    empty: "settings.extensions.connector.headersEmpty",
-    nameExample: "Accept",
-    valueExample: "application/json",
-  },
-};
-
-const KIND_LABEL: Record<ValueKind, PlainMessageKey> = {
-  plain: "settings.extensions.connector.kind.plain",
-  env: "settings.extensions.connector.kind.env",
-  secret: "settings.extensions.connector.kind.secret",
-};
-
-/** The environment variables or request headers, each a card, with Add under them and what the kinds of value mean. When
- * a card is removed, focus on its Remove button moves to the Remove button of the card that took its place (the one before
- * it for the last), else to Add. */
-function ConnectorEntries({ kind, entries, errors, onChange }: { kind: "variable" | "header"; entries: EntryDraft[]; errors: (string | undefined)[]; onChange: (entries: EntryDraft[]) => void }): React.ReactElement {
-  const t = useT();
-  const copy = ENTRY_COPY[kind];
-  const headingId = useId();
-  const removePrefix = `${useId()}-remove-`;
-  const section = useRef<HTMLElement>(null);
-  const addButton = useRef<HTMLButtonElement>(null);
-  const removedAt = useRef(0);
-  const handoffFrom = useHandoffAfterRemoval(() => {
-    const buttons = section.current?.querySelectorAll<HTMLElement>(`[id^="${CSS.escape(removePrefix)}"]`) ?? [];
-    return buttons[Math.min(removedAt.current, buttons.length - 1)] ?? addButton.current;
-  });
-  return (
-    <section ref={section} aria-labelledby={headingId} className="flex flex-col gap-3">
-      <div className="flex flex-col gap-1">
-        <h3 id={headingId} className="text-sm font-semibold text-foreground">{t(copy.heading)}</h3>
-        <p className="text-sm text-app-muted">
-          <Message id="settings.extensions.connector.kindsNote" params={{ reference: <InlineReference monospace>{"${VAR}"}</InlineReference> }} />
-        </p>
-      </div>
-      {entries.length === 0 && <p className="text-sm text-app-muted">{t(copy.empty)}</p>}
-      {entries.map((entry, index) => (
-        <React.Fragment key={entry.key}>
-          {handoffFrom(`#${CSS.escape(removePrefix + entry.key)}`)}
-          <EntryCard
-            title={t(copy.title, { number: index + 1 })}
-            removeId={removePrefix + entry.key}
-            removeLabel={t(copy.remove, { number: index + 1 })}
-            nameExample={copy.nameExample}
-            valueExample={copy.valueExample}
-            entry={entry}
-            error={errors[index]}
-            onChange={(changed) => onChange(entries.map((held) => (held.key === entry.key ? { ...held, ...changed } : held)))}
-            onRemove={() => {
-              removedAt.current = index;
-              onChange(entries.filter((held) => held.key !== entry.key));
-            }}
-          />
-        </React.Fragment>
-      ))}
-      <div>
-        <Button ref={addButton} size="sm" variant="secondary" onPress={() => onChange([...entries, blankEntry()])}>
-          <Plus className="size-4" />
-          {t(copy.add)}
-        </Button>
-      </div>
-    </section>
-  );
-}
-
-/** One variable or header: its name, how its value is kept, and the value. A secret the connector keeps reads as set,
- * with Replace and Clear; Replace gives a field for the new value, with Keep current to leave the stored one. */
-function EntryCard({ title, removeId, removeLabel, nameExample, valueExample, entry, error, onChange, onRemove }: {
-  title: string;
-  removeId: string;
-  removeLabel: string;
-  nameExample: string;
-  valueExample: string;
-  entry: EntryDraft;
-  error: string | undefined;
-  onChange: (changed: Partial<EntryDraft>) => void;
-  onRemove: () => void;
-}): React.ReactElement {
-  const t = useT();
-  const example = (value: string) => t("common.example", { example: value });
-  return (
-    <FlatCard>
-      <FlatCard.Header compact className="flex items-center justify-between gap-4">
-        <FlatCard.Heading quiet>{title}</FlatCard.Heading>
-        <Button id={removeId} iconOnly size="sm" variant="danger-soft" tooltip={removeLabel} label={removeLabel} onPress={onRemove}>
-          <Trash2 className="size-4" />
-        </Button>
-      </FlatCard.Header>
-      <div className="flex flex-col gap-4 p-4">
-        <div className="grid gap-4 tablet:grid-cols-2">
-          <TextInput label={t("settings.extensions.connector.entry.name")} value={entry.name} onChange={(name) => onChange({ name })} placeholder={example(nameExample)} errorMessage={error} dir="ltr" />
-          <OptionSelect<ValueKind>
-            label={t("settings.extensions.connector.entry.kind")}
-            value={entry.kind}
-            onChange={(kind) => onChange({ kind, text: kind === "secret" ? entry.text : "" })}
-            options={VALUE_KINDS.map((value) => ({ value, label: t(KIND_LABEL[value]) }))}
-          />
-        </div>
-        {entry.kind === "secret" ? (
-          <SecretField
-            label={t("settings.extensions.connector.entry.value")}
-            valueLabel={t("settings.extensions.connector.secret.value")}
-            newValueLabel={t("settings.extensions.connector.secret.newValue")}
-            entry={entry}
-            onChange={onChange}
-          />
-        ) : (
-          <TextInput
-            label={t("settings.extensions.connector.entry.value")}
-            value={entry.text}
-            onChange={(text) => onChange({ text })}
-            placeholder={example(entry.kind === "env" ? "${API_TOKEN}" : valueExample)}
-            dir="ltr"
-          />
-        )}
-      </div>
-    </FlatCard>
-  );
-}
-
-/** A secret's value: one the connector keeps reads as set (under `label`), with Clear and Replace; Replace gives a field
- * for the new value (`newValueLabel`), with Keep current to leave the stored one. Without one kept (never stored, cleared,
- * or its entry renamed), a field for its value (`valueLabel`), which left blank makes a secret that is not set. Focus on a
- * button that goes moves to the field that takes its place (Clear, Replace) or to Replace (Keep current). */
-function SecretField({ label, valueLabel, newValueLabel, entry, onChange }: {
-  label: string;
-  valueLabel: string;
-  newValueLabel: string;
-  entry: EntryDraft;
-  onChange: (changed: Partial<EntryDraft>) => void;
-}): React.ReactElement {
-  const t = useT();
-  const id = useId();
-  const controlsId = `${id}-controls`;
-  const keepId = `${id}-keep`;
-  const replaceId = `${id}-replace`;
-  const fieldBox = useRef<HTMLDivElement>(null);
-  const handoffTo = useRef<"field" | "replace">("field");
-  const handoffFrom = useHandoffAfterRemoval(() => (handoffTo.current === "replace" ? document.getElementById(replaceId) : fieldBox.current?.querySelector("input")));
-  const held = holdsStored(entry);
-  if (held && !entry.replacing) {
-    return (
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="flex items-center gap-2 text-sm">
-          {label}
-          <StatusBadge variant="soft" color="success">{t("settings.extensions.connector.secret.set")}</StatusBadge>
-        </span>
-        {handoffFrom(`#${CSS.escape(controlsId)}`)}
-        <span id={controlsId} className="flex items-center gap-2">
-          <Button
-            size="sm"
-            variant="secondary"
-            onPress={() => {
-              handoffTo.current = "field";
-              onChange({ stored: false, text: "" });
-            }}
-          >
-            {t("settings.extensions.connector.secret.clear")}
-          </Button>
-          <Button
-            id={replaceId}
-            size="sm"
-            variant="secondary"
-            onPress={() => {
-              handoffTo.current = "field";
-              onChange({ replacing: true, text: "" });
-            }}
-          >
-            {t("settings.extensions.connector.secret.replace")}
-          </Button>
-        </span>
-      </div>
-    );
-  }
-  return (
-    <div ref={fieldBox}>
-      {held && handoffFrom(`#${CSS.escape(keepId)}`)}
-      <TextInput
-        label={held ? newValueLabel : valueLabel}
-        value={entry.text}
-        onChange={(text) => onChange({ text })}
-        placeholder={t(held ? "settings.extensions.connector.secret.keepsCurrent" : "settings.extensions.connector.secret.notSet")}
-        type="password"
-        dir="ltr"
-        trailing={held ? (
-          <Button
-            id={keepId}
-            variant="secondary"
-            onPress={() => {
-              handoffTo.current = "replace";
-              onChange({ replacing: false, text: "" });
-            }}
-          >
-            {t("settings.extensions.connector.secret.keep")}
-          </Button>
-        ) : undefined}
-      />
-    </div>
-  );
-}
-
-/** Whether the remote server signs in with OAuth, on a switch with what that means in its state, unavailable over SSE;
- * while it is on, the optional client id its operator issued and, once one is given, that client's secret. */
-function OAuthFields({ draft, onChange }: { draft: ConnectorDraft; onChange: (changed: Partial<ConnectorDraft>) => void }): React.ReactElement {
-  const t = useT();
-  const headingId = useId();
-  const descriptionId = useId();
-  const sse = draft.transport !== "streamable_http";
-  const on = draft.oauth && !sse;
-  return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-3">
-      <div className="flex items-start justify-between gap-4">
-        <div className="flex flex-col gap-1">
-          <h3 id={headingId} className="text-sm font-semibold text-foreground">{t("settings.extensions.connector.oauth.title")}</h3>
-          <p id={descriptionId} className="text-sm text-app-muted">{t(sse ? "settings.extensions.connector.oauth.sseUnavailable" : on ? "settings.extensions.connector.oauth.description.on" : "settings.extensions.connector.oauth.description.off")}</p>
-        </div>
-        <Switch
-          label={t("settings.extensions.connector.oauth.title")}
-          describedBy={descriptionId}
-          selected={on}
-          onSelectedChange={(oauth) => onChange({ oauth })}
-          unavailable={sse ? t("settings.extensions.connector.oauth.sseUnavailable") : undefined}
-        />
-      </div>
-      {on && (
-        <>
-          <TextInput
-            label={t("settings.extensions.connector.oauth.clientId")}
-            value={draft.clientId}
-            onChange={(clientId) => onChange({ clientId })}
-            placeholder={t("settings.extensions.connector.oauth.clientIdPlaceholder")}
-            description={t("settings.extensions.connector.oauth.clientIdDescription")}
-            dir="ltr"
-          />
-          {draft.clientId !== "" && (
-            <SecretField
-              label={t("settings.extensions.connector.oauth.clientSecret")}
-              valueLabel={t("settings.extensions.connector.oauth.clientSecret")}
-              newValueLabel={t("settings.extensions.connector.oauth.newClientSecret")}
-              entry={draft.clientSecret}
-              onChange={(changed) => onChange({ clientSecret: { ...draft.clientSecret, ...changed } })}
-            />
-          )}
-        </>
-      )}
-    </section>
-  );
-}

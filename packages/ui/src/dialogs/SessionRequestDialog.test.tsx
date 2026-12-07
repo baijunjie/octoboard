@@ -1133,7 +1133,7 @@ it.each([
   { asked: { action: "add_extension_marketplace", source: "acme/agent-plugins", format: "codex" }, title: "Add a marketplace?", confirm: "Add marketplace", texts: ["acme/agent-plugins", "Codex"] },
   { asked: { action: "remove_extension_marketplace", marketplace: "m-1", marketplaceName: "acme-plugins", source: "acme/agent-plugins" }, title: "Remove a marketplace?", confirm: "Remove marketplace", texts: ["asks to remove the marketplace acme-plugins.", "can no longer be updated", "acme/agent-plugins"] },
   { asked: { action: "install_marketplace_plugin", marketplace: "m-1", marketplaceName: "acme-plugins", plugin: "test-writer", rules: [{ session_kinds: "both" }] }, title: "Install a plugin?", confirm: "Install plugin", texts: ["asks to install the plugin test-writer from the marketplace acme-plugins.", "Console and project sessions · Every console · Every agent", "Changes reach new and restarted sessions."] },
-  { asked: { action: "import_extension", source: "/Users/dev/Downloads/pr-summary.zip", rules: [{ console_id: "c-1", session_kinds: "project" }] }, title: "Import a skill or plugin?", confirm: "Import", texts: ["asks to import a skill or a plugin.", "/Users/dev/Downloads/pr-summary.zip", "Project sessions · Main · Every agent"] },
+  { asked: { action: "import_extension", source: "/Users/dev/Downloads/pr-summary.zip", rules: [{ console_ids: ["c-1"], session_kinds: "project" }] }, title: "Import a skill or plugin?", confirm: "Import", texts: ["asks to import a skill or a plugin.", "/Users/dev/Downloads/pr-summary.zip", "Project sessions · Main · Every agent"] },
   { asked: { action: "install_extension_update", extension: "e-1", name: "docs-writer", packageKind: "plugin", marketplaceName: "acme-plugins" }, title: "Update a plugin?", confirm: "Update", texts: ["asks to update the plugin docs-writer to the version its marketplace offers.", "Plugin", "acme-plugins"] },
   { asked: { action: "set_extension_auto_update", extension: "e-1", name: "docs-writer", autoUpdate: true }, title: "Enable automatic updates?", confirm: "Enable updates", texts: ["asks to enable automatic updates of the plugin docs-writer.", "installed at daemon start and once a day"] },
   { asked: { action: "set_extension_auto_update", extension: "e-1", name: "docs-writer", autoUpdate: false }, title: "Disable automatic updates?", confirm: "Disable updates", texts: ["asks to disable automatic updates of the plugin docs-writer.", "only when you update the plugin yourself"] },
@@ -1177,6 +1177,30 @@ it.each([
     confirm: "Change connector",
     texts: ["asks to change the connector acme.", "acme-two", "Removed", "https://mcp.acme.dev/sse", "SSE", "Authorization: Secret, set", "Sign in with OAuth", "Off"],
   },
+  {
+    asked: {
+      action: "update_plugin_server",
+      extension: "e-2",
+      name: "docs-writer",
+      packageKind: "plugin",
+      server: "github",
+      asked: {
+        variables: { HOST: { kind: "plain", text: "mcp.acme.dev" }, API_KEY: { kind: "secret", set: false } },
+        env: {},
+        headers: { Authorization: { kind: "secret", set: true } },
+        oauth: { client_id: "octoboard-app" },
+      },
+    },
+    title: "Change an MCP server’s settings?",
+    confirm: "Change settings",
+    texts: ["asks to change the settings of the MCP server github of the plugin docs-writer.", "Variables", "HOST: mcp.acme.dev", "API_KEY: Secret, not set", "Environment variables", "None: every value given before is taken back.", "Headers", "Authorization: Secret, set", "Sign in with OAuth", "On", "Client ID", "octoboard-app", "Changes reach new and restarted sessions."],
+  },
+  {
+    asked: { action: "update_plugin_server", extension: "e-2", name: "docs-writer", packageKind: "plugin", server: "github", asked: { oauth_off: true } },
+    title: "Change an MCP server’s settings?",
+    confirm: "Change settings",
+    texts: ["asks to change the settings of the MCP server github of the plugin docs-writer.", "Sign in with OAuth", "Off"],
+  },
 ])("a request to $asked.action says what it asks, and approves with no edits", async ({ asked, title, confirm, texts }) => {
   const dialog = mountExtension(extensionRequest(asked));
   expect(document.body.querySelector("[role=alertdialog] [slot=title]")?.textContent).toBe(title);
@@ -1204,11 +1228,11 @@ it("a package the daemon gives no name or kind for is named by its id, as a skil
 });
 
 it("a rules change shows the package's current rules, read from the library, beside the new ones", async () => {
-  const dialog = mountExtension(extensionRequest({ action: "set_extension_rules", extension: "e-1", name: "docs-writer", rules: [{ console_id: "c-1", session_kinds: "console" }] }));
+  const dialog = mountExtension(extensionRequest({ action: "set_extension_rules", extension: "e-1", name: "docs-writer", rules: [{ console_ids: ["c-1"], session_kinds: "console" }] }));
   await act(async () => {});
   expect(dialog.sent()).toContainEqual({ type: "get_extension_rules", extension: "e-1" });
   const rows = [...document.body.querySelectorAll("[role=alertdialog] dt")].map((dt) => [dt.textContent, dt.nextElementSibling?.textContent]);
-  expect(rows).toEqual([["Current rules", "Console and project sessions · Every console · Every agent"], ["New rules", "Console sessions · Main · Every agent"]]);
+  expect(rows).toEqual([["Current rules", "Console and project sessions · Every console · Every agent"], ["New rules", "Console sessions · ⁨Main⁩ · Every agent"]]);
   expect(dialogText()).toContain("asks to replace the rules of the skill or plugin docs-writer");
   expect(dialogText()).toContain("Changes reach new and restarted sessions.");
   await pressButton("Change rules");

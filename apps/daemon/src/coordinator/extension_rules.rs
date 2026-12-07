@@ -1,7 +1,7 @@
 //! The client requests on the assignment rules of the extension library's packages
 //! (`crate::protocol::ExtensionRule`): reading a package's rules and replacing them. A replacement
 //! reaches new and restarted sessions only, and every client hears of it, and of a console
-//! deletion taking rules naming the console, from an `extension_rules` broadcast.
+//! deletion taking the console out of the rules naming it, from an `extension_rules` broadcast.
 
 use std::sync::Arc;
 
@@ -48,7 +48,7 @@ pub async fn set(
 }
 
 /// Tells every client the rules of each package of `packages` as they now stand, after a change
-/// that was no replacement of them (a console deleted with the rules naming it). A package read
+/// that was no replacement of them (a console deleted, which is taken out of the rules naming it). A package read
 /// in vain is logged.
 pub(super) fn announce(state: &AppState, packages: &[String]) {
     for package in packages {

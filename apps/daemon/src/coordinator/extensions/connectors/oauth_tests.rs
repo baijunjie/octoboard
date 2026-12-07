@@ -4,7 +4,7 @@
 //! answering the session's requests with the text saying to sign in again, and the sign-in
 //! cancelled.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
 use serde_json::{json, Value};
@@ -14,7 +14,8 @@ use super::*;
 use crate::coordinator::handle;
 use crate::extensions::oauth::test_server::{self, StandIn};
 use crate::protocol::{
-    ConnectorSignInOutcome, ConnectorSignInState, ConnectorTransport, RequestBody,
+    AddressChangedThrough, ConnectorSignInOutcome, ConnectorSignInState, ConnectorTransport,
+    RequestBody, SignInExpiry,
 };
 use crate::test_support::{app_state, code_of};
 
@@ -67,6 +68,7 @@ async fn forwarded(state: &Arc<AppState>, token: &str, id: &str, message: Value)
         state.clone(),
         token.to_string(),
         id.to_string(),
+        None,
         message.to_string().into_bytes(),
     )
     .await;
@@ -314,6 +316,7 @@ async fn a_connector_is_signed_in_forwarded_to_refreshed_expired_and_signed_out(
         None,
         RequestBody::SignOutConnector {
             extension: created.id.clone(),
+            server: None,
         },
     )
     .await
@@ -352,9 +355,16 @@ async fn a_waiting_sign_in_is_served_as_waiting_and_a_replaced_one_ends_as_cance
 
     let mut events = state.subscribe();
     let start = |state: Arc<AppState>, id: String| async move {
-        match handle(&state, None, RequestBody::SignInConnector { extension: id })
-            .await
-            .unwrap()
+        match handle(
+            &state,
+            None,
+            RequestBody::SignInConnector {
+                extension: id,
+                server: None,
+            },
+        )
+        .await
+        .unwrap()
         {
             Some(Event::ConnectorSignInStarted { run, .. }) => run,
             other => panic!("answered with connector_sign_in_started, not {other:?}"),
@@ -391,6 +401,7 @@ async fn a_waiting_sign_in_is_served_as_waiting_and_a_replaced_one_ends_as_cance
         None,
         RequestBody::CancelConnectorSignIn {
             extension: created.id.clone(),
+            server: None,
         },
     )
     .await
@@ -460,6 +471,7 @@ async fn start_sign_in(state: &Arc<AppState>, id: &str) -> (u64, String) {
         None,
         RequestBody::SignInConnector {
             extension: id.to_string(),
+            server: None,
         },
     )
     .await
@@ -638,6 +650,7 @@ async fn a_sign_in_is_cancelled_and_a_connector_without_oauth_or_registration_is
         None,
         RequestBody::SignInConnector {
             extension: created.id.clone(),
+            server: None,
         },
     )
     .await
@@ -647,6 +660,7 @@ async fn a_sign_in_is_cancelled_and_a_connector_without_oauth_or_registration_is
         None,
         RequestBody::CancelConnectorSignIn {
             extension: created.id.clone(),
+            server: None,
         },
     )
     .await
@@ -663,6 +677,7 @@ async fn a_sign_in_is_cancelled_and_a_connector_without_oauth_or_registration_is
         None,
         RequestBody::CancelConnectorSignIn {
             extension: created.id.clone(),
+            server: None,
         },
     )
     .await
@@ -676,6 +691,7 @@ async fn a_sign_in_is_cancelled_and_a_connector_without_oauth_or_registration_is
         None,
         RequestBody::SignInConnector {
             extension: created.id.clone(),
+            server: None,
         },
     )
     .await
@@ -727,6 +743,7 @@ async fn a_sign_in_is_cancelled_and_a_connector_without_oauth_or_registration_is
         None,
         RequestBody::SignInConnector {
             extension: created.id.clone(),
+            server: None,
         },
     )
     .await
@@ -770,6 +787,7 @@ async fn a_sign_in_is_cancelled_and_a_connector_without_oauth_or_registration_is
         None,
         RequestBody::SignOutConnector {
             extension: plain.id.clone(),
+            server: None,
         },
     )
     .await
@@ -966,4 +984,398 @@ async fn a_launch_forwards_only_to_the_connectors_it_was_given() {
         answered.last().unwrap().get("result").is_some(),
         "{answered:?}"
     );
+}
+
+/// A plugin's server that Octoboard signs in to is signed in through the same flow as a
+/// connector's, bound to the address its URL settles to: a session's request to it is forwarded with
+/// the token (to the stored address only), and moving the address by a value given to its variable
+/// signs it out with the reason, whereupon a request is answered with the text saying to sign in.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_plugins_server_is_signed_in_forwarded_to_and_expired_when_its_address_moves() {
+    use crate::coordinator::extensions::plugin_servers::{recheck_addresses, update};
+    use crate::extensions::oauth::target_key;
+    use crate::protocol::{
+        ConnectorServer, ConnectorValueInput, ExtensionKind, ExtensionOrigin, ExtensionVersion,
+    };
+
+    let stand_in: StandIn = test_server::serve().await;
+    let (state, _dir) = app_state("plugin-server-oauth");
+    let host = stand_in.base.trim_start_matches("http://").to_string();
+    let plugin = ExtensionPackage {
+        id: "p".to_string(),
+        kind: ExtensionKind::Plugin,
+        origin: ExtensionOrigin::Import,
+        name: "p".to_string(),
+        description: None,
+        skills: Vec::new(),
+        version: None,
+        auto_update: false,
+        enabled: true,
+        servers: vec!["docs".to_string()],
+        disabled_skills: Vec::new(),
+        disabled_servers: Vec::new(),
+        created_at: 1,
+        current_version: "p-v1".to_string(),
+        connector: None,
+        versions: vec![ExtensionVersion {
+            id: "p-v1".to_string(),
+            version: None,
+            path: "/library/p".to_string(),
+            installed_at: 1,
+        }],
+        marketplace: None,
+        marketplace_name: None,
+        connector_revision: None,
+        connector_sign_in: None,
+        connector_missing_variables: Vec::new(),
+        overridden_by: Vec::new(),
+        connection: None,
+        plugin_servers: Vec::new(),
+    };
+    let definition = ConnectorServer::Remote {
+        url: "http://${HOST}/mcp".to_string(),
+        transport: ConnectorTransport::StreamableHttp,
+        headers: BTreeMap::new(),
+        oauth: None,
+    };
+    state
+        .store
+        .insert_extension_with_servers(&plugin, &BTreeMap::from([("docs".to_string(), definition)]))
+        .unwrap();
+    update(
+        &state,
+        "p".to_string(),
+        "docs".to_string(),
+        Some(Some(BTreeMap::from([(
+            "HOST".to_string(),
+            ConnectorValueInput::Plain { text: host },
+        )]))),
+        None,
+        None,
+        Some(Some(ConnectorOAuthInput::default())),
+        None,
+    )
+    .await
+    .unwrap();
+
+    let key = target_key("p", Some("docs"));
+    let token = launched(&state, "s1", [key.clone()]);
+    let forward = |message: Value| {
+        let (state, token) = (state.clone(), token.clone());
+        async move {
+            crate::coordinator::extensions::forward_to_connector(
+                state,
+                token,
+                "p".to_string(),
+                Some("docs".to_string()),
+                message.to_string().into_bytes(),
+            )
+            .await["messages"]
+                .as_array()
+                .cloned()
+                .unwrap_or_default()
+        }
+    };
+    let text = error_text(&forward(initialize()).await);
+    assert!(text.contains("not signed in"), "{text}");
+
+    let run = match handle(
+        &state,
+        None,
+        RequestBody::SignInConnector {
+            extension: "p".to_string(),
+            server: Some("docs".to_string()),
+        },
+    )
+    .await
+    .unwrap()
+    {
+        Some(Event::ConnectorSignInStarted {
+            authorization_url,
+            server,
+            ..
+        }) => {
+            assert_eq!(server.as_deref(), Some("docs"));
+            authorization_url
+        }
+        other => panic!("{other:?}"),
+    };
+    let shown = come_back_with(run, "code=the-code").await;
+    assert!(shown.contains("signed in"), "{shown}");
+    let listed = state.store.require_extension("p").unwrap().plugin_servers;
+    assert_eq!(
+        listed[0].sign_in.as_ref().map(|sign_in| sign_in.state),
+        Some(ConnectorSignInState::SignedIn)
+    );
+
+    let answered = forward(initialize()).await;
+    assert!(answered[0].get("result").is_some(), "{answered:?}");
+    assert_eq!(
+        stand_in
+            .seen
+            .lock()
+            .unwrap()
+            .mcp_authorizations
+            .last()
+            .map(String::as_str),
+        Some("Bearer access-1")
+    );
+
+    // Another value for the variable moves the address: the sign-in is gone, with the reason.
+    update(
+        &state,
+        "p".to_string(),
+        "docs".to_string(),
+        Some(Some(BTreeMap::from([(
+            "HOST".to_string(),
+            ConnectorValueInput::Plain {
+                text: "127.0.0.1:9".to_string(),
+            },
+        )]))),
+        None,
+        None,
+        None,
+        None,
+    )
+    .await
+    .unwrap();
+    // A launch's recheck, with the environment it captured, is what expires it.
+    assert!(recheck_addresses(
+        &state,
+        &HashMap::new(),
+        AddressChangedThrough::Variable
+    ));
+    let expired = state.store.require_extension("p").unwrap().plugin_servers;
+    let sign_in = expired[0]
+        .sign_in
+        .as_ref()
+        .expect("the sign-in is kept as expired");
+    assert_eq!(sign_in.state, ConnectorSignInState::Expired);
+    assert_eq!(sign_in.expiry, Some(SignInExpiry::AddressChanged));
+    assert_eq!(
+        sign_in.address_changed_through,
+        Some(AddressChangedThrough::Variable)
+    );
+    assert_eq!(sign_in.error, None);
+    let text = error_text(&forward(initialize()).await);
+    assert!(text.contains("sign in"), "{text}");
+    assert!(
+        !recheck_addresses(&state, &HashMap::new(), AddressChangedThrough::Variable),
+        "an expired sign-in is not expired again"
+    );
+}
+
+/// A server Octoboard signs in to is tested with its token: one that answers an error is a
+/// failure to answer with its status, not an unreachable server; one that does not take the
+/// token any more is a sign-in needed.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_signed_in_connectors_test_tells_a_refusal_from_a_server_that_is_down() {
+    use crate::protocol::{ConnectionFailure, ConnectionResult};
+
+    let stand_in: StandIn = test_server::serve().await;
+    let (state, _dir) = app_state("connector-oauth-test");
+    let created = create(
+        &state,
+        oauth_server(&stand_in.mcp_url(), ConnectorOAuthInput::default()),
+    )
+    .await;
+    sign_in(&state, &created.id).await;
+
+    let check = crate::coordinator::extensions::test_connector_now(&state, &created.id, None)
+        .await
+        .unwrap();
+    assert_eq!(check.result, ConnectionResult::Connected, "{check:?}");
+
+    stand_in.seen.lock().unwrap().mcp_status = Some(500);
+    let check = crate::coordinator::extensions::test_connector_now(&state, &created.id, None)
+        .await
+        .unwrap();
+    assert_eq!(check.result, ConnectionResult::Failed, "{check:?}");
+    assert_eq!(check.failure, Some(ConnectionFailure::HttpStatus));
+    assert_eq!(check.status, Some(500));
+    assert_eq!(check.message, None);
+}
+
+/// A plugin `p` declaring one remote server `docs` at `http://${HOST}/mcp`, given `host` for the
+/// variable and a sign-in with OAuth.
+async fn plugin_at(state: &Arc<AppState>, host: &str) {
+    use crate::coordinator::extensions::plugin_servers::update;
+    use crate::protocol::{
+        ConnectorServer, ConnectorValueInput, ExtensionKind, ExtensionOrigin, ExtensionVersion,
+    };
+
+    let plugin = ExtensionPackage {
+        id: "p".to_string(),
+        kind: ExtensionKind::Plugin,
+        origin: ExtensionOrigin::Import,
+        name: "p".to_string(),
+        description: None,
+        skills: Vec::new(),
+        version: None,
+        auto_update: false,
+        enabled: true,
+        servers: vec!["docs".to_string()],
+        disabled_skills: Vec::new(),
+        disabled_servers: Vec::new(),
+        created_at: 1,
+        current_version: "p-v1".to_string(),
+        connector: None,
+        versions: vec![ExtensionVersion {
+            id: "p-v1".to_string(),
+            version: None,
+            path: "/library/p".to_string(),
+            installed_at: 1,
+        }],
+        marketplace: None,
+        marketplace_name: None,
+        connector_revision: None,
+        connector_sign_in: None,
+        connector_missing_variables: Vec::new(),
+        overridden_by: Vec::new(),
+        connection: None,
+        plugin_servers: Vec::new(),
+    };
+    let definition = ConnectorServer::Remote {
+        url: "http://${HOST}/mcp".to_string(),
+        transport: ConnectorTransport::StreamableHttp,
+        headers: BTreeMap::new(),
+        oauth: None,
+    };
+    state
+        .store
+        .insert_extension_with_servers(&plugin, &BTreeMap::from([("docs".to_string(), definition)]))
+        .unwrap();
+    update(
+        state,
+        "p".to_string(),
+        "docs".to_string(),
+        Some(Some(BTreeMap::from([(
+            "HOST".to_string(),
+            ConnectorValueInput::Plain {
+                text: host.to_string(),
+            },
+        )]))),
+        None,
+        None,
+        Some(Some(ConnectorOAuthInput::default())),
+        None,
+    )
+    .await
+    .unwrap();
+}
+
+/// A browser that comes back after the server's address moved is not signed in: the tokens it
+/// was given are removed, and the sign-in ends as cancelled, not as a failure. The record is
+/// changed directly, as the change that races a callback is one that has not yet cancelled the
+/// wait.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_sign_in_that_comes_back_after_the_address_moved_is_not_kept() {
+    use crate::protocol::ConnectorValue;
+    use crate::store::PluginServerChange;
+
+    let stand_in: StandIn = test_server::serve().await;
+    let (state, _dir) = app_state("plugin-server-moved-callback");
+    plugin_at(&state, stand_in.base.trim_start_matches("http://")).await;
+    let mut events = state.subscribe();
+    let authorization_url = match handle(
+        &state,
+        None,
+        RequestBody::SignInConnector {
+            extension: "p".to_string(),
+            server: Some("docs".to_string()),
+        },
+    )
+    .await
+    .unwrap()
+    {
+        Some(Event::ConnectorSignInStarted {
+            authorization_url, ..
+        }) => authorization_url,
+        other => panic!("{other:?}"),
+    };
+    let items = state.secrets.memory().items().len();
+    let (status, location, _) = browse(authorization_url).await;
+    assert_eq!(status, 302);
+    let mut given = state
+        .store
+        .plugin_server_given("p", "docs")
+        .unwrap()
+        .unwrap();
+    given.variables.insert(
+        "HOST".to_string(),
+        ConnectorValue::Plain {
+            text: "127.0.0.1:9".to_string(),
+        },
+    );
+    state
+        .store
+        .update_plugin_server(
+            "p",
+            "docs",
+            PluginServerChange {
+                given: &given,
+                references: &[],
+                base_revision: None,
+                sign_out: false,
+            },
+        )
+        .unwrap();
+    let (status, _, shown) = browse(location.expect("sent back")).await;
+    assert_eq!(status, 200);
+    assert!(shown.contains("changed"), "{shown}");
+    let ended: Vec<_> = heard(&mut events)
+        .into_iter()
+        .filter_map(|heard| match heard {
+            Heard::Ended(_, outcome, error) => Some((outcome, error)),
+            Heard::Listing(_) => None,
+        })
+        .collect();
+    assert_eq!(ended, [(ConnectorSignInOutcome::Cancelled, None)]);
+    let listed = state.store.require_extension("p").unwrap().plugin_servers;
+    assert_ne!(
+        listed[0].sign_in.as_ref().map(|sign_in| sign_in.state),
+        Some(ConnectorSignInState::SignedIn)
+    );
+    assert_eq!(
+        state.secrets.memory().items().len(),
+        items,
+        "no tokens kept"
+    );
+}
+
+/// What a sign-in may be started at is no part of which address it is for: an address a sign-in
+/// would be refused at is still settled, so that a moved one is known to have moved.
+#[tokio::test]
+async fn an_address_is_settled_without_being_held_to_what_a_sign_in_may_start_at() {
+    use super::sign_in::{settled_address, settled_url};
+
+    let (state, _dir) = app_state("plugin-server-settled-address");
+    plugin_at(&state, "unused").await;
+    let mut given = state
+        .store
+        .plugin_server_given("p", "docs")
+        .unwrap()
+        .unwrap();
+    given.variables.clear();
+    state
+        .store
+        .update_plugin_server(
+            "p",
+            "docs",
+            crate::store::PluginServerChange {
+                given: &given,
+                references: &[],
+                base_revision: None,
+                sign_out: false,
+            },
+        )
+        .unwrap();
+    let package = state.store.require_extension("p").unwrap();
+    let definition = package.plugin_servers[0].definition.clone().unwrap();
+    let env = HashMap::from([("HOST".to_string(), "example.test".to_string())]);
+    assert_eq!(
+        settled_address(&state, "p", "docs", &definition, &env).unwrap(),
+        "http://example.test/mcp"
+    );
+    assert!(settled_url(&state, "p", "docs", &definition, &env).is_err());
 }

@@ -105,10 +105,11 @@ catalogue gives no version of, the version a fetch would install), when that dif
   while running sessions keep theirs; a version still stored is made current again rather than fetched;
 - a package that is up to date is left as it is, and so is one whose current version and the offered one both state no
   version: nothing tells them apart, so **a plugin with no version is always up to date** and never updates;
-- the package's rules, and which of its skills are turned off, are kept.
+- the package's rules, and which of its skills and MCP servers are turned off, are kept, and so is what its MCP servers
+  were given, by name (see "Configuring a plugin's MCP server" in `docs/product/skills-and-plugins.md`).
 
 A check alone, which installs nothing, is offered to console sessions' tools (see
-`docs/product/skill-and-plugin-tools.md`); in Settings, every Update checks and installs (see "Updating" in
+`docs/product/skill-and-plugin-tools.md`); in Settings, every Update (Update all, and Update now in a package's Versions dialog) checks and installs (see "Updating" in
 `docs/product/skills-and-plugins-settings.md`).
 
 ### Automatic updates

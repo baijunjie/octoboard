@@ -18,6 +18,7 @@ export type Action =
   | { kind: "track_account_login"; key: string; tracked: boolean }
   | { kind: "track_agent_cli_update"; agent: Agent; from: number | null | undefined }
   | { kind: "track_connector_sign_in"; extension: string; run: ConnectorSignInNote | undefined }
+  | { kind: "track_connection_test"; key: string; test: "started" | "ended" }
   | { kind: "reconcile_connector_sign_ins"; waitingRuns: ReadonlyMap<string, number>; epoch: number }
   | { kind: "track_pages_listing"; session: string; listing: boolean }
   | { kind: "dismiss_account_login"; login: AccountLogin }
@@ -232,6 +233,12 @@ export function reducer(state: State, action: Action): State {
       if (run === undefined) connectorSignIns.delete(action.extension);
       else connectorSignIns.set(action.extension, run);
       return { ...state, connectorSignIns };
+    }
+    case "track_connection_test": {
+      const runningConnectionTests = new Set(state.runningConnectionTests);
+      if (action.test === "started") runningConnectionTests.add(action.key);
+      else runningConnectionTests.delete(action.key);
+      return { ...state, runningConnectionTests };
     }
     case "reconcile_connector_sign_ins": {
       // A run recorded since the listing was asked for is newer than it, and stays. One whose start was answered goes when

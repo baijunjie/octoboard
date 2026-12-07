@@ -275,6 +275,7 @@ fn the_servers_of_plugins_loaded_whole_go_to_the_first_plugin() {
         dir: std::path::PathBuf::from(format!("/library/{name}")),
         omitted_skills: Vec::new(),
         omitted_servers: Vec::new(),
+        configured: Default::default(),
         mcp_servers: servers
             .iter()
             .map(|(name, server)| (name.to_string(), server.clone()))
@@ -307,6 +308,76 @@ fn the_servers_of_plugins_loaded_whole_go_to_the_first_plugin() {
             ("dup".to_string(), "first-dup".to_string()),
             ("own".to_string(), "second-own".to_string()),
         ]
+    );
+}
+
+/// A plugin's server the user gave values is settled with them, ahead of the environment and a
+/// default; one Octoboard signs in to is given as the bridge naming the plugin and the server, and
+/// a secret that was not read leaves the server unsettled.
+#[test]
+fn a_plugin_server_is_settled_with_what_the_user_gave_it() {
+    use crate::extensions::launch::PluginServerLaunch;
+    use crate::extensions::plugin_servers::{Secrets, Values};
+    use crate::protocol::{ConnectorServer, ConnectorTransport, ConnectorValue};
+
+    let fixture = super::super::tests::spec_fixture();
+    let mut spec = fixture.spec();
+    let remote = ConnectorServer::Remote {
+        url: "https://${HOST:-default.test}/mcp".to_string(),
+        transport: ConnectorTransport::StreamableHttp,
+        headers: Default::default(),
+        oauth: None,
+    };
+    let given = |oauth: bool, host: Option<&str>| PluginServerLaunch {
+        package_id: "pkg".to_string(),
+        definition: remote.clone(),
+        values: Values {
+            variables: host
+                .map(|host| {
+                    [(
+                        "HOST".to_string(),
+                        ConnectorValue::Plain {
+                            text: host.to_string(),
+                        },
+                    )]
+                    .into()
+                })
+                .unwrap_or_default(),
+            ..Values::default()
+        },
+        secrets: Secrets::default(),
+        oauth,
+    };
+    let declared = json!({"type": "http", "url": "https://${HOST:-default.test}/mcp"});
+    let extensions = LaunchExtensions {
+        mcp_servers: [("docs".to_string(), declared)].into(),
+        plugin_servers: [("docs".to_string(), given(false, Some("given.test")))].into(),
+        ..Default::default()
+    };
+    spec.extensions = &extensions;
+    let url_of = |spec: &LaunchSpec<'_>| match launch_servers(spec).remove(0).1 {
+        LaunchServer::Remote { url, .. } => url,
+        other => panic!("expected a remote server, got {other:?}"),
+    };
+    assert_eq!(url_of(&spec), "https://given.test/mcp");
+
+    let bridged = LaunchExtensions {
+        plugin_servers: [("docs".to_string(), given(true, None))].into(),
+        ..extensions.clone()
+    };
+    spec.extensions = &bridged;
+    match launch_servers(&spec).remove(0).1 {
+        LaunchServer::Local { args, .. } => {
+            let at = args.iter().position(|arg| arg == "--id").unwrap();
+            assert_eq!(args[at + 1], "pkg");
+            let at = args.iter().position(|arg| arg == "--server").unwrap();
+            assert_eq!(args[at + 1], "docs");
+        }
+        other => panic!("expected the bridge, got {other:?}"),
+    }
+    assert_eq!(
+        bridged.forwarded_plugin_server_keys(),
+        [crate::extensions::oauth::target_key("pkg", Some("docs"))]
     );
 }
 

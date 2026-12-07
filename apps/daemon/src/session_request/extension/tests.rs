@@ -118,3 +118,26 @@ fn a_change_of_a_package_without_its_id_names_nothing() {
         );
     }
 }
+
+/// A configuration of a plugin's MCP server is named by the plugin and the server, so that a second
+/// request on the same server replaces the first and one on its other server does not; it is called
+/// a request to configure a plugin's MCP server in what the call is told, and one that names no
+/// server names nothing.
+#[test]
+fn a_plugin_servers_change_is_named_by_the_plugin_and_the_server() {
+    let on_server = |package: &str, server: &str| ExtensionAsked {
+        server: Some(server.to_string()),
+        ..on_package(package)
+    };
+    let action = SessionRequestAction::UpdatePluginServer;
+    let api = change(action, on_server("ext-1", "api")).slot();
+    assert!(api.is_some());
+    assert_eq!(api, change(action, on_server("ext-1", "api")).slot());
+    assert_ne!(api, change(action, on_server("ext-1", "docs")).slot());
+    assert_ne!(api, change(action, on_server("ext-2", "api")).slot());
+    assert_eq!(change(action, on_package("ext-1")).slot(), None);
+    assert_eq!(
+        change(action, on_server("ext-1", "api")).what(),
+        "request to configure a plugin's MCP server"
+    );
+}

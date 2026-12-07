@@ -147,6 +147,11 @@ export interface State {
    * listing drops, as it names the run that waits (`reconcileConnectorSignIns`). It drops the sign-outs, whose requests
    * were lost with the connection. Client state, which the daemon knows nothing of. */
   connectorSignIns: ReadonlyMap<string, ConnectorSignInRun>;
+  /** The connection tests of connectors' and plugin servers' MCP servers this window asked for that have not answered, by
+   * `signInKey` of the server. Held here, not by one dialog or row, so that a test started from a row's details shows
+   * running in an editor of the same server, and the other way round. What a test found is not held: the daemon broadcasts
+   * the library's listing when it ends. Client state, which the daemon knows nothing of. */
+  runningConnectionTests: ReadonlySet<string>;
   /** The plan quota of every account of every available agent, as the last `snapshot` or
    * `account_quotas_updated` said. Runtime state of the daemon, so it starts empty and is never
    * kept anywhere else; an account with no entry is one the daemon has not reported on (see
@@ -237,6 +242,7 @@ const initialState: State = {
   agentCliStatuses: new Map(),
   cliUpdatesStartedHere: new Map(),
   connectorSignIns: new Map(),
+  runningConnectionTests: new Set(),
   accountQuotas: [],
   accountLogins: [],
   loginsStartedHere: [],

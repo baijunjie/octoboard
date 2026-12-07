@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 
-import type { ConnectorServer, ExtensionPackage } from "../protocol";
+import type { ConnectorServer, ExtensionPackage, PluginServer } from "../protocol";
 import type { ExtensionChangeEvent } from "../store";
 import { createFixtureDaemon } from "./fixtureDaemon";
 import type { FixtureDaemon } from "./fixtureDaemon";
@@ -133,5 +133,80 @@ describe("the fixture daemon's connectors", () => {
     const { daemon } = daemonOf([], { accountMcpDefinitions: { notes: local } });
     await expect(daemon.request({ type: "read_account_mcp_server", agent: "claude", account: null, server: "notes" })).resolves.toMatchObject({ type: "account_mcp_server_read", definition: local });
     await expect(daemon.request({ type: "read_account_mcp_server", agent: "claude", account: null, server: "gone" })).rejects.toMatchObject({ code: "account_mcp_server_unreadable", params: { server: "gone" } });
+  });
+});
+
+const pluginOf = (servers: PluginServer[]): ExtensionPackage => ({
+  id: "p1",
+  kind: "plugin",
+  origin: "marketplace",
+  name: "docs-writer",
+  skills: [],
+  auto_update: false,
+  enabled: true,
+  created_at: 1,
+  current_version: "v1",
+  versions: [],
+  servers: servers.map((server) => server.name),
+  plugin_servers: servers,
+});
+const indexServer: PluginServer = {
+  name: "docs-index",
+  revision: 0,
+  definition: { type: "local", command: "node", args: ["${ROOT}"], env: {} },
+  named_variables: [{ name: "ROOT", places: ["args"] }],
+  missing_variables: ["ROOT"],
+};
+const wikiServer: PluginServer = { name: "wiki", revision: 1, definition: { type: "remote", url: "https://wiki.example.com/mcp", transport: "streamable_http", headers: {} }, oauth: {}, sign_in: { state: "signed_out" } };
+
+describe("the fixture daemon's plugin servers and connection tests", () => {
+  it("gives a plugin server values, moving its revision and the variables it still misses", async () => {
+    const { daemon, heard } = daemonOf([pluginOf([indexServer])]);
+    await daemon.request({ type: "update_plugin_server", extension: "p1", server: "docs-index", variables: { ROOT: { kind: "plain", text: "/docs" } }, env: { TOKEN: { kind: "secret", value: "x" } }, base_revision: 0 });
+    expect(heard.at(-1)).toMatchObject({ type: "extension_list", extensions: [{ plugin_servers: [{ name: "docs-index", revision: 1, variables: { ROOT: { kind: "plain", text: "/docs" } }, env: { TOKEN: { kind: "secret", set: true } } }] }] });
+    expect(JSON.stringify(heard.at(-1))).not.toContain("missing_variables");
+    await daemon.request({ type: "update_plugin_server", extension: "p1", server: "docs-index", variables: {}, env: {} });
+    const listed = await daemon.request({ type: "list_extensions" });
+    expect(listed.type === "extension_list" && listed.extensions[0]?.plugin_servers?.[0]).toMatchObject({ revision: 2 });
+    expect(JSON.stringify(listed)).toContain("missing_variables");
+  });
+
+  it("refuses a save that names a revision the server has left, after another client's change is in", async () => {
+    const { daemon, heard } = daemonOf([pluginOf([indexServer])], { extensions: { packages: [pluginOf([indexServer])], pluginServerChangedElsewhere: { "p1/docs-index": { variables: { ROOT: { kind: "plain", text: "/elsewhere" } } } } } });
+    await expect(daemon.request({ type: "update_plugin_server", extension: "p1", server: "docs-index", variables: {}, base_revision: 0 })).rejects.toMatchObject({ code: "plugin_server_changed" });
+    expect(heard.at(-1)).toMatchObject({ type: "extension_list", extensions: [{ plugin_servers: [{ revision: 1, variables: { ROOT: { text: "/elsewhere" } } }] }] });
+  });
+
+  it("turns a plugin server's sign-in on and off, and refuses an unknown server", async () => {
+    const { daemon } = daemonOf([pluginOf([indexServer])]);
+    await daemon.request({ type: "update_plugin_server", extension: "p1", server: "docs-index", oauth: null });
+    await expect(daemon.request({ type: "update_plugin_server", extension: "p1", server: "gone" })).rejects.toMatchObject({ code: "unknown_extension" });
+    await expect(daemon.request({ type: "sign_in_connector", extension: "p1", server: "docs-index" })).rejects.toMatchObject({ code: "connector_invalid" });
+  });
+
+  it("signs in to and out of a plugin's server, naming the server in the run it ends", async () => {
+    const { daemon, heard } = daemonOf([pluginOf([wikiServer])]);
+    const started = (await daemon.request({ type: "sign_in_connector", extension: "p1", server: "wiki" })) as { run: number; server?: string };
+    expect(started.server).toBe("wiki");
+    expect(heard.at(-1)).toMatchObject({ type: "extension_list", extensions: [{ plugin_servers: [{ sign_in: { waiting_run: started.run } }] }] });
+    await daemon.request({ type: "cancel_connector_sign_in", extension: "p1", server: "wiki" });
+    expect(heard.at(-1)).toEqual({ type: "connector_sign_in_ended", extension: "p1", server: "wiki", run: started.run, outcome: "cancelled" });
+    await daemon.request({ type: "sign_out_connector", extension: "p1", server: "wiki" });
+    expect(heard.at(-1)).toMatchObject({ extensions: [{ plugin_servers: [{ sign_in: { state: "signed_out" } }] }] });
+  });
+
+  it("tests a connector or a plugin's server, answering the staged result or a connection, and lists it", async () => {
+    const extensions = { packages: [connectorOf("c1", "files", local), pluginOf([indexServer])], connectionTests: { c1: { result: "unreachable" as const, message: "refused" } } };
+    const { daemon, heard } = daemonOf([], { extensions });
+    await expect(daemon.request({ type: "test_connector", extension: "c1" })).resolves.toMatchObject({ type: "connector_tested", extension: "c1", connection: { result: "unreachable", message: "refused" } });
+    await expect(daemon.request({ type: "test_connector", extension: "p1", server: "docs-index" })).resolves.toMatchObject({ type: "connector_tested", server: "docs-index", connection: { result: "connected", tools: 3 } });
+    expect(heard.at(-1)).toMatchObject({ extensions: [{ connection: { result: "unreachable" } }, { plugin_servers: [{ connection: { result: "connected" } }] }] });
+    await expect(daemon.request({ type: "test_connector", extension: "p1", server: "gone" })).rejects.toMatchObject({ code: "unknown_extension" });
+  });
+
+  it("never answers a test while one is staged as pending", async () => {
+    const { daemon } = daemonOf([], { extensions: { packages: [connectorOf("c1", "files", local)], testPending: true } });
+    const outcome = await Promise.race([daemon.request({ type: "test_connector", extension: "c1" }).then(() => "answered"), new Promise((resolve) => setTimeout(() => resolve("pending"), 20))]);
+    expect(outcome).toBe("pending");
   });
 });

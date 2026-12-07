@@ -248,6 +248,7 @@ fn the_tools_offered_follow_from_kind_and_binding() {
             "list_marketplace_plugins",
             "refresh_extension_marketplace",
             "check_extension_updates",
+            "test_connector",
             "add_extension_marketplace",
             "remove_extension_marketplace",
             "install_marketplace_plugin",
@@ -258,7 +259,8 @@ fn the_tools_offered_follow_from_kind_and_binding() {
             "delete_extension",
             "set_extension_rules",
             "create_connector",
-            "update_connector"
+            "update_connector",
+            "update_plugin_server"
         ]
     );
     // The reads every role has, with one definition each, so that their descriptions cannot

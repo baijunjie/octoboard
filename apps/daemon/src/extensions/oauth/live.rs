@@ -13,6 +13,9 @@ pub struct Waiting {
     pub generation: u64,
     /// Ends the task waiting on the sign-in's loopback address.
     pub task: tokio::task::AbortHandle,
+    /// For a plugin's server, the address its URL settled to as the sign-in began, which the
+    /// sign-in is for.
+    pub address: Option<String>,
 }
 
 /// The session a connector's server gave one launch, and the protocol version it answered with.
@@ -63,6 +66,21 @@ impl Live {
         locked(&self.waiting)
             .get(extension)
             .map(|waiting| waiting.generation)
+    }
+
+    /// The plugin `package`'s servers whose sign-in waits for the browser, each with the address
+    /// that sign-in is for.
+    pub fn waiting_servers(&self, package: &str) -> Vec<(String, Option<String>)> {
+        let prefix = format!("{package}/");
+        locked(&self.waiting)
+            .iter()
+            .filter_map(|(key, waiting)| {
+                Some((
+                    key.strip_prefix(&prefix)?.to_string(),
+                    waiting.address.clone(),
+                ))
+            })
+            .collect()
     }
 
     /// Ends the connector `extension`'s waiting sign-in; its run (generation), if one was waiting.

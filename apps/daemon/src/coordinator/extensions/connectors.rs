@@ -15,6 +15,7 @@ use anyhow::Result;
 
 use super::{announce, announce_off_thread, give_default_rules, lock_library_writes};
 use crate::coordinator::validate;
+use crate::extensions::plugin_servers::is_variable_name;
 use crate::extensions::secrets;
 use crate::protocol::{
     error_code, CodedError, ConnectorOAuth, ConnectorOAuthInput, ConnectorSecretField,
@@ -38,14 +39,14 @@ pub async fn create(
     description: Option<String>,
     server: ConnectorServerInput,
 ) -> Result<Option<Event>> {
-    let state = state.clone();
+    let owned = state.clone();
     let created = tokio::task::spawn_blocking(move || {
-        create_blocking(&state, &name, description.as_deref(), server)
+        create_blocking(&owned, &name, description.as_deref(), server)
     })
     .await??;
     Ok(Some(Event::ConnectorCreated {
         id: request_id,
-        extension: created,
+        extension: super::replied(state, created),
     }))
 }
 
@@ -119,9 +120,15 @@ fn create_with(
             state: ConnectorSignInState::SignedOut,
             signed_in_at: None,
             error: None,
+            expiry: None,
+            address_changed_through: None,
             waiting_run: None,
         }),
         connector: Some(planned.server.clone()),
+        connector_missing_variables: Vec::new(),
+        overridden_by: Vec::new(),
+        connection: None,
+        plugin_servers: Vec::new(),
         marketplace: None,
         marketplace_name: None,
     };
@@ -141,6 +148,7 @@ fn create_with(
         }
     }
     announce(state);
+    super::connection_test::test_in_background(state, &package.id, None);
     Ok(package)
 }
 
@@ -224,6 +232,7 @@ fn update_blocking(
         sign_in::drop_sign_in(state, extension);
     }
     announce(state);
+    super::connection_test::test_in_background(state, extension, None);
     Ok(())
 }
 
@@ -257,48 +266,7 @@ fn plan_secrets(
     let mut plan = |field: ConnectorSecretField,
                     entries: BTreeMap<String, ConnectorValueInput>|
      -> Result<BTreeMap<String, ConnectorValue>> {
-        entries
-            .into_iter()
-            .map(|(name, value)| {
-                let value = match value {
-                    ConnectorValueInput::Plain { text } => ConnectorValue::Plain { text },
-                    ConnectorValueInput::Env { text } => ConnectorValue::Env { text },
-                    ConnectorValueInput::Secret {
-                        value: Some(value), ..
-                    } => {
-                        let reference = secrets::new_reference();
-                        references.push(ConnectorSecretReference {
-                            field,
-                            name: name.clone(),
-                            reference: reference.clone(),
-                        });
-                        to_keep.push((field, name.clone(), reference, value));
-                        ConnectorValue::Secret { set: true }
-                    }
-                    ConnectorValueInput::Secret {
-                        value: None,
-                        set: true,
-                    } => {
-                        let Some(kept) = current
-                            .iter()
-                            .find(|entry| entry.field == field && entry.name == name)
-                        else {
-                            return Err(invalid(
-                                field.as_str(),
-                                &format!("keeps a secret `{name}` that is not set"),
-                            ));
-                        };
-                        references.push(kept.clone());
-                        ConnectorValue::Secret { set: true }
-                    }
-                    ConnectorValueInput::Secret {
-                        value: None,
-                        set: false,
-                    } => ConnectorValue::Secret { set: false },
-                };
-                Ok((name, value))
-            })
-            .collect()
+        plan_entries(field, entries, current, &mut references, &mut to_keep)
     };
     let server = match server {
         ConnectorServerInput::Local {
@@ -355,19 +323,80 @@ fn plan_secrets(
     })
 }
 
+/// `entries` of `field` with each secret value given a fresh reference (recorded in `references`
+/// and, with its value, in `to_keep`), a secret sent as kept taking the one its entry has in
+/// `current`. Refused with `connector_invalid` for a secret sent as kept that its entry does not
+/// have.
+pub(super) fn plan_entries(
+    field: ConnectorSecretField,
+    entries: BTreeMap<String, ConnectorValueInput>,
+    current: &[ConnectorSecretReference],
+    references: &mut Vec<ConnectorSecretReference>,
+    to_keep: &mut Vec<(ConnectorSecretField, String, String, String)>,
+) -> Result<BTreeMap<String, ConnectorValue>> {
+    entries
+        .into_iter()
+        .map(|(name, value)| {
+            let value = match value {
+                ConnectorValueInput::Plain { text } => ConnectorValue::Plain { text },
+                ConnectorValueInput::Env { text } => ConnectorValue::Env { text },
+                ConnectorValueInput::Secret {
+                    value: Some(value), ..
+                } => {
+                    let reference = secrets::new_reference();
+                    references.push(ConnectorSecretReference {
+                        field,
+                        name: name.clone(),
+                        reference: reference.clone(),
+                    });
+                    to_keep.push((field, name.clone(), reference, value));
+                    ConnectorValue::Secret { set: true }
+                }
+                ConnectorValueInput::Secret {
+                    value: None,
+                    set: true,
+                } => {
+                    let Some(kept) = current
+                        .iter()
+                        .find(|entry| entry.field == field && entry.name == name)
+                    else {
+                        return Err(invalid(
+                            field.as_str(),
+                            &format!("keeps a secret `{name}` that is not set"),
+                        ));
+                    };
+                    references.push(kept.clone());
+                    ConnectorValue::Secret { set: true }
+                }
+                ConnectorValueInput::Secret {
+                    value: None,
+                    set: false,
+                } => ConnectorValue::Secret { set: false },
+            };
+            Ok((name, value))
+        })
+        .collect()
+}
+
 /// Keeps each value `planned` holds in the credential store, labelled with the connector's name
 /// and the entry's; where one is not kept, removes those kept before it and refuses with
 /// `connector_secret_failed`.
 fn keep_secrets(state: &AppState, connector: &str, planned: &Planned) -> Result<()> {
-    for (index, (field, name, reference, value)) in planned.to_keep.iter().enumerate() {
-        let label = format!(
-            "{} connector {connector}: {} {name}",
-            crate::APP_NAME,
-            field.as_str()
-        );
+    keep_values(state, &format!("connector {connector}"), &planned.to_keep)
+}
+
+/// [`keep_secrets`] for `to_keep` (`(field, name, reference, value)` each) of `subject` (`connector
+/// <name>`, `plugin <name> server <name>`), which the store's own manager shows in the label.
+pub(super) fn keep_values(
+    state: &AppState,
+    subject: &str,
+    to_keep: &[(ConnectorSecretField, String, String, String)],
+) -> Result<()> {
+    for (index, (field, name, reference, value)) in to_keep.iter().enumerate() {
+        let label = format!("{} {subject}: {} {name}", crate::APP_NAME, field.as_str());
         if let Err(error) = state.secrets.put(reference, &label, value) {
             state.secrets.remove_all(
-                planned.to_keep[..index]
+                to_keep[..index]
                     .iter()
                     .map(|(_, _, reference, _)| reference.clone()),
             );
@@ -378,7 +407,7 @@ fn keep_secrets(state: &AppState, connector: &str, planned: &Planned) -> Result<
 }
 
 /// `unknown_extension` for a package that is there but is no connector.
-fn not_a_connector(extension: &str) -> anyhow::Error {
+pub(super) fn not_a_connector(extension: &str) -> anyhow::Error {
     CodedError::raised(
         error_code::UNKNOWN_EXTENSION,
         format!(
@@ -389,7 +418,7 @@ fn not_a_connector(extension: &str) -> anyhow::Error {
     )
 }
 
-fn invalid(field: &str, rule: &str) -> anyhow::Error {
+pub(super) fn invalid(field: &str, rule: &str) -> anyhow::Error {
     CodedError::raised(
         error_code::CONNECTOR_INVALID,
         format!("the connector's `{field}` {rule}"),
@@ -512,6 +541,12 @@ fn checked_oauth(
     if let Err(reason) = crate::extensions::oauth::check_endpoint(url) {
         return Err(invalid("oauth", &format!("cannot be used: {reason}")));
     }
+    checked_oauth_client(oauth)
+}
+
+/// The client id and secret of `oauth`, refused with `connector_invalid` (field `oauth`) for a
+/// client secret that is not a secret or has no client id to go with it. A blank client id is none.
+pub(super) fn checked_oauth_client(oauth: ConnectorOAuthInput) -> Result<ConnectorOAuthInput> {
     let client_id = trimmed_or_none(oauth.client_id.as_deref());
     if let Some(id) = &client_id {
         check_text("oauth", id)?;
@@ -562,7 +597,7 @@ fn check_text(field: &str, text: &str) -> Result<()> {
     Ok(())
 }
 
-fn check_entries(
+pub(super) fn check_entries(
     field: &str,
     entries: &BTreeMap<String, ConnectorValueInput>,
     valid_name: fn(&str) -> bool,
@@ -576,6 +611,23 @@ fn check_entries(
             ));
         }
         check_text(field, name)?;
+        if field == "headers" {
+            let text = match value {
+                ConnectorValueInput::Plain { text } | ConnectorValueInput::Env { text } => {
+                    Some(text)
+                }
+                ConnectorValueInput::Secret { value, .. } => value.as_ref(),
+            };
+            if text.is_some_and(|text| has_control_character(text)) {
+                return Err(invalid(
+                    field,
+                    &format!(
+                        "has a value for `{name}` with a control character (a line break, for \
+                         one), which an agent drops the header for"
+                    ),
+                ));
+            }
+        }
         match value {
             ConnectorValueInput::Plain { text } | ConnectorValueInput::Env { text } => {
                 check_text(field, text)?
@@ -597,16 +649,15 @@ fn check_entries(
     Ok(())
 }
 
-/// An environment variable's name: letters, digits and `_`, starting with no digit.
-fn is_variable_name(name: &str) -> bool {
-    name.chars()
-        .next()
-        .is_some_and(|first| first.is_ascii_alphabetic() || first == '_')
-        && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+/// Whether `text` holds a character below U+0020 other than a tab, or U+007F: what an HTTP header
+/// value may not hold.
+pub(super) fn has_control_character(text: &str) -> bool {
+    text.chars()
+        .any(|c| (c < ' ' && c != '\t') || c == '\u{7f}')
 }
 
 /// A request header's name: an HTTP token (letters, digits and ``!#$%&'*+-.^_`|~``).
-fn is_header_name(name: &str) -> bool {
+pub(super) fn is_header_name(name: &str) -> bool {
     !name.is_empty()
         && name
             .chars()

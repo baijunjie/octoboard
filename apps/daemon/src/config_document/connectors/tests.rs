@@ -134,17 +134,17 @@ pub(in crate::config_document) async fn library_with_connectors(
             &alpha,
             &[
                 ExtensionRule {
-                    console_id: Some("console-2".to_string()),
+                    console_ids: Some(vec!["console-2".to_string(), "console-1".to_string()]),
                     session_kinds: ExtensionSessionKinds::Project,
                     agents: Some(vec![AgentId::CLAUDE]),
                 },
                 ExtensionRule {
-                    console_id: Some("console-1".to_string()),
+                    console_ids: Some(vec!["console-1".to_string()]),
                     session_kinds: ExtensionSessionKinds::Both,
                     agents: None,
                 },
                 ExtensionRule {
-                    console_id: None,
+                    console_ids: None,
                     session_kinds: ExtensionSessionKinds::Console,
                     agents: Some(Vec::new()),
                 },
@@ -206,22 +206,23 @@ async fn connectors_travel_with_their_definition_switch_and_rules_and_never_a_se
             cwd: None,
         }
     );
-    // The consoles by their place in the document: `console-1` first, as created.
+    // The consoles by their place in the document, `console-1` first as created, in the order the
+    // rule names them.
     assert_eq!(
         alpha_doc.rules,
         vec![
             DocumentConnectorRule {
-                console: Some(1),
+                consoles: Some(vec![1, 0]),
                 session_kinds: ExtensionSessionKinds::Project,
                 agents: Some(vec![AgentId::CLAUDE]),
             },
             DocumentConnectorRule {
-                console: Some(0),
+                consoles: Some(vec![0]),
                 session_kinds: ExtensionSessionKinds::Both,
                 agents: None,
             },
             DocumentConnectorRule {
-                console: None,
+                consoles: None,
                 session_kinds: ExtensionSessionKinds::Console,
                 agents: Some(Vec::new()),
             },
@@ -264,7 +265,7 @@ async fn connectors_travel_with_their_definition_switch_and_rules_and_never_a_se
     assert_eq!(
         zeta_doc.rules,
         vec![DocumentConnectorRule {
-            console: None,
+            consoles: None,
             session_kinds: ExtensionSessionKinds::Both,
             agents: None,
         }]
@@ -285,7 +286,8 @@ async fn connectors_travel_with_their_definition_switch_and_rules_and_never_a_se
 }
 
 #[tokio::test]
-async fn a_rule_naming_a_console_the_document_does_not_carry_is_left_out() {
+async fn a_console_the_document_does_not_carry_is_left_out_of_a_rule_and_a_rule_left_with_none_goes(
+) {
     let (state, _dir) = app_state("config-export-connectors-one-console");
     library_with_connectors(&state).await;
 
@@ -298,12 +300,12 @@ async fn a_rule_naming_a_console_the_document_does_not_carry_is_left_out() {
         one.connectors.unwrap()[0].rules,
         vec![
             DocumentConnectorRule {
-                console: Some(0),
+                consoles: Some(vec![0]),
                 session_kinds: ExtensionSessionKinds::Project,
                 agents: Some(vec![AgentId::CLAUDE]),
             },
             DocumentConnectorRule {
-                console: None,
+                consoles: None,
                 session_kinds: ExtensionSessionKinds::Console,
                 agents: Some(Vec::new()),
             },
@@ -315,7 +317,7 @@ async fn a_rule_naming_a_console_the_document_does_not_carry_is_left_out() {
     assert_eq!(
         none.connectors.unwrap()[0].rules,
         vec![DocumentConnectorRule {
-            console: None,
+            consoles: None,
             session_kinds: ExtensionSessionKinds::Console,
             agents: Some(Vec::new()),
         }]
@@ -358,6 +360,104 @@ async fn connectors_are_written_only_when_asked_for_and_are_something_to_export(
     )
     .expect_err("nothing chosen");
     assert_eq!(code_of(&nothing), error_code::EXPORT_EMPTY);
+}
+
+/// What a plugin's MCP servers were given (values, a secret's reference, a sign-in) stays on the
+/// machine with the plugin: an export writes the library's connectors and nothing of a plugin's
+/// server settings, the plugin's id or its servers' names.
+#[tokio::test]
+async fn nothing_a_plugins_servers_were_given_is_in_an_export() {
+    use crate::protocol::{ExtensionOrigin, ExtensionPackage, ExtensionVersion};
+    use crate::store::{PluginServerChange, PluginServerGiven};
+
+    let (state, _dir) = app_state("config-export-plugin-servers");
+    library_with_connectors(&state).await;
+    let package = ExtensionPackage {
+        id: "plugin-id-for-export".to_string(),
+        kind: ExtensionKind::Plugin,
+        origin: ExtensionOrigin::Import,
+        name: "plugin-name-for-export".to_string(),
+        description: None,
+        skills: Vec::new(),
+        version: None,
+        auto_update: false,
+        enabled: true,
+        servers: vec!["plugin-server-for-export".to_string()],
+        disabled_skills: Vec::new(),
+        disabled_servers: Vec::new(),
+        created_at: 1,
+        current_version: "v1".to_string(),
+        connector: None,
+        versions: vec![ExtensionVersion {
+            id: "v1".to_string(),
+            version: None,
+            path: "/library/plugin".to_string(),
+            installed_at: 1,
+        }],
+        marketplace: None,
+        marketplace_name: None,
+        connector_revision: None,
+        connector_sign_in: None,
+        connector_missing_variables: Vec::new(),
+        overridden_by: Vec::new(),
+        connection: None,
+        plugin_servers: Vec::new(),
+    };
+    let definitions = BTreeMap::from([(
+        "plugin-server-for-export".to_string(),
+        ConnectorServer::Local {
+            command: "plugin-command-for-export".to_string(),
+            args: vec!["${PLUGIN_VARIABLE_FOR_EXPORT}".to_string()],
+            env: BTreeMap::new(),
+            cwd: None,
+        },
+    )]);
+    state
+        .store
+        .insert_extension_with_servers(&package, &definitions)
+        .unwrap();
+    state
+        .store
+        .update_plugin_server(
+            "plugin-id-for-export",
+            "plugin-server-for-export",
+            PluginServerChange {
+                given: &PluginServerGiven {
+                    variables: BTreeMap::from([(
+                        "PLUGIN_VARIABLE_FOR_EXPORT".to_string(),
+                        ConnectorValue::Plain {
+                            text: "plugin-given-value-for-export".to_string(),
+                        },
+                    )]),
+                    ..Default::default()
+                },
+                references: &[],
+                base_revision: Some(0),
+                sign_out: false,
+            },
+        )
+        .unwrap();
+
+    let document = export::build(&state.store, &selection(ConsoleScope::All, true)).unwrap();
+    let names: Vec<&str> = document
+        .connectors
+        .as_ref()
+        .expect("connectors were asked for")
+        .iter()
+        .map(|connector| connector.name.as_str())
+        .collect();
+    assert_eq!(names, ["Alpha", "zeta"]);
+    let text = serde_json::to_string(&document).unwrap();
+    for absent in [
+        "plugin-id-for-export",
+        "plugin-name-for-export",
+        "plugin-server-for-export",
+        "plugin-command-for-export",
+        "PLUGIN_VARIABLE_FOR_EXPORT",
+        "plugin-given-value-for-export",
+    ] {
+        assert!(!text.contains(absent), "{absent:?} is in {text}");
+    }
 }
 
 #[tokio::test]

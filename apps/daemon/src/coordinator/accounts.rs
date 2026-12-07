@@ -511,7 +511,9 @@ async fn forget_run_homes(agent: AgentId, config_dir: String, run_homes: std::pa
     }
 }
 
-fn delete_account(state: &Arc<AppState>, id: &str) -> Result<()> {
+/// Deletes the account `id` and tells the clients; whether it held server overrides, which the
+/// library's listing carried, so that the caller announces the library.
+fn delete_account(state: &Arc<AppState>, id: &str) -> Result<bool> {
     let account = state.store.require_account(id)?;
     let affected_consoles: Vec<String> = state
         .store
@@ -529,6 +531,7 @@ fn delete_account(state: &Arc<AppState>, id: &str) -> Result<()> {
         .collect();
     let cleared_tasks = state.store.delete_account(id)?;
     state.account_quotas.forget_account(state, id);
+    let overrides_dropped = state.forget_server_overrides_of_account(id);
     state.publish_account_sharing();
     let _ = state
         .account_logins
@@ -544,7 +547,7 @@ fn delete_account(state: &Arc<AppState>, id: &str) -> Result<()> {
         super::scheduled_tasks::broadcast_task(state, task);
     }
     broadcast_settings(state)?;
-    Ok(())
+    Ok(overrides_dropped)
 }
 
 /// Deletes `account` as a `delete_account` request asks, with `trash_directory` moving its
@@ -593,7 +596,9 @@ async fn delete_account_requested_in(
         // The directory goes first, so a failure keeps the account for a retry.
         crate::accounts::trash::move_directory(state, &account).await?;
     }
-    delete_account(state, &account)?;
+    if delete_account(state, &account)? {
+        super::extensions::announce_off_thread(state).await;
+    }
     Ok(())
 }
 

@@ -1,9 +1,10 @@
-//! The connectors' part of the clean-up before Octoboard is uninstalled
+//! The connectors' and the plugins' MCP servers' part of the clean-up before Octoboard is uninstalled
 //! (`crate::coordinator::system_changes`): every item they keep in the system's credential store
 //! (service [`crate::extensions::secrets::SERVICE`]: the secrets of environment variables and
 //! headers, OAuth client secrets and OAuth tokens), which deleting the application does not remove.
 //!
-//! One item of the clean-up is one connector, however many items of the store it has. Clearing
+//! One item of the clean-up is one connector, or one plugin whose MCP servers were given secrets or a
+//! sign-in, however many items of the store it has. Clearing
 //! removes each item of the connector from the store and then records what is gone: a secret
 //! removed reads as not set and an OAuth sign-in whose tokens are removed reads as signed out, so
 //! the connector is left as a user who had cleared its secrets by hand would find it, to be filled
@@ -15,11 +16,12 @@ use std::sync::Arc;
 
 use anyhow::Result;
 
+use super::sign_in::Subject;
 use super::{announce, lock_library_writes};
 use crate::coordinator::system_changes::{
     ClearAll, Exception, SystemChange, SystemChangeFailure, SystemChangeResult,
 };
-use crate::protocol::{error_parts, ConnectorSignInOutcome, Event};
+use crate::protocol::{error_parts, ConnectorSignInOutcome};
 use crate::state::AppState;
 use crate::store::{ConnectorStoredSecrets, Store};
 
@@ -38,12 +40,28 @@ fn change_of(connector: &ConnectorStoredSecrets) -> SystemChange {
     }
 }
 
-/// The connectors that have an item in the credential store, read from the database alone.
-fn in_effect(store: &Store) -> Result<Vec<SystemChange>> {
-    Ok(store
+/// Every connector and plugin that has an item in the credential store, each with whether it is a
+/// plugin, read from the database alone.
+fn with_items(store: &Store) -> Result<Vec<(ConnectorStoredSecrets, bool)>> {
+    let mut all: Vec<(ConnectorStoredSecrets, bool)> = store
         .connectors_with_stored_secrets()?
+        .into_iter()
+        .map(|connector| (connector, false))
+        .collect();
+    all.extend(
+        store
+            .plugins_with_stored_secrets()?
+            .into_iter()
+            .map(|plugin| (plugin, true)),
+    );
+    Ok(all)
+}
+
+/// The connectors and plugins that have an item in the credential store.
+fn in_effect(store: &Store) -> Result<Vec<SystemChange>> {
+    Ok(with_items(store)?
         .iter()
-        .map(change_of)
+        .map(|(connector, _)| change_of(connector))
         .collect())
 }
 
@@ -57,21 +75,19 @@ fn clear_all_boxed(state: &Arc<AppState>) -> ClearAll<'_> {
 async fn clear_all(state: &Arc<AppState>) -> Result<Vec<SystemChangeResult>> {
     let connectors = {
         let state = state.clone();
-        tokio::task::spawn_blocking(move || state.store.connectors_with_stored_secrets()).await??
+        tokio::task::spawn_blocking(move || with_items(&state.store)).await??
     };
     let mut results = Vec::with_capacity(connectors.len());
-    for connector in connectors {
+    for (connector, is_plugin) in connectors {
         // Held while the connector's items are read and removed, so that a refresh of its token
         // does not swap a fresh item in between: it would be left behind with a record to match.
         let _refreshing = state.connector_auth.refreshing.lock().await;
         let state = state.clone();
         let found = tokio::task::spawn_blocking(move || -> Result<Option<SystemChangeResult>> {
-            let now = state
-                .store
-                .connectors_with_stored_secrets()?
+            let now = with_items(&state.store)?
                 .into_iter()
-                .find(|now| now.id == connector.id);
-            Ok(now.map(|now| clear(&state, &now)))
+                .find(|(now, plugin)| now.id == connector.id && *plugin == is_plugin);
+            Ok(now.map(|(now, plugin)| clear(&state, &now, plugin)))
         })
         .await??;
         results.extend(found);
@@ -79,15 +95,30 @@ async fn clear_all(state: &Arc<AppState>) -> Result<Vec<SystemChangeResult>> {
     Ok(results)
 }
 
-fn clear(state: &Arc<AppState>, connector: &ConnectorStoredSecrets) -> SystemChangeResult {
-    if let Some(run) = state.connector_auth.cancel_waiting(&connector.id) {
-        announce(state);
-        state.broadcast(Event::ConnectorSignInEnded {
-            extension: connector.id.clone(),
-            run,
-            outcome: ConnectorSignInOutcome::Cancelled,
-            error: None,
-        });
+fn clear(
+    state: &Arc<AppState>,
+    connector: &ConnectorStoredSecrets,
+    is_plugin: bool,
+) -> SystemChangeResult {
+    let subjects: Vec<Subject> = if is_plugin {
+        state
+            .store
+            .get_extension(&connector.id)
+            .ok()
+            .flatten()
+            .map(|package| package.servers)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|server| Subject::new(connector.id.clone(), Some(server)))
+            .collect()
+    } else {
+        vec![Subject::new(connector.id.clone(), None)]
+    };
+    for subject in &subjects {
+        if let Some(run) = state.connector_auth.cancel_waiting(&subject.key()) {
+            announce(state);
+            state.broadcast(subject.ended(run, ConnectorSignInOutcome::Cancelled, None));
+        }
     }
     let mut removed = Vec::new();
     let mut failure: Option<anyhow::Error> = None;
@@ -101,13 +132,19 @@ fn clear(state: &Arc<AppState>, connector: &ConnectorStoredSecrets) -> SystemCha
     }
     if !removed.is_empty() {
         let _writes = lock_library_writes();
-        if let Err(err) = state
-            .store
-            .forget_connector_secrets(&connector.id, &removed)
-        {
+        let forgotten = if is_plugin {
+            state.store.forget_plugin_secrets(&connector.id, &removed)
+        } else {
+            state
+                .store
+                .forget_connector_secrets(&connector.id, &removed)
+        };
+        if let Err(err) = forgotten {
             failure.get_or_insert(err.into());
         }
-        state.connector_auth.forget_sessions(&connector.id);
+        for subject in &subjects {
+            state.connector_auth.forget_sessions(&subject.key());
+        }
         announce(state);
     }
     SystemChangeResult {

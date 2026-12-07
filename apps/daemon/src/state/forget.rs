@@ -26,8 +26,10 @@ impl AppState {
     }
 
     /// What follows projects' records being deleted, on their own or with their console: dropping
-    /// what the daemon holds for each and stopping the watch on its repository.
-    pub fn forget_deleted_projects(&self, ids: &[impl AsRef<str>]) {
+    /// what the daemon holds for each and stopping the watch on its repository. Whether it held
+    /// server overrides for them, which the library's listing carries: the caller announces it.
+    #[must_use]
+    pub fn forget_deleted_projects(&self, ids: &[impl AsRef<str>]) -> bool {
         for id in ids {
             let id = id.as_ref();
             self.remove_git_status(id);
@@ -35,6 +37,7 @@ impl AppState {
             self.path_link_roots.forget(id);
             self.git_watch.untrack(id);
         }
+        self.forget_server_overrides_of_projects(ids)
     }
 
     /// What the daemon holds in memory for a session whose record is gone, whichever way it went.

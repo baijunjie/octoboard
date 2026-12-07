@@ -31,6 +31,21 @@ struct Configured {
     url: Option<String>,
 }
 
+/// The names of the servers the account's `mcp.json` defines, none where there is no file or it
+/// cannot be read: Pi keeps such a server in place of a registered one of the same name.
+pub(super) fn configured_names(
+    config_dir: Option<&Path>,
+    shell_env: &HashMap<String, String>,
+) -> Vec<String> {
+    let file = account_dir(AgentId::PI, config_dir, shell_env).join("mcp.json");
+    let Ok(text) = read_regular_text(&file, SMALL_FILE_LIMIT) else {
+        return Vec::new();
+    };
+    serde_json::from_str::<Configuration>(text.trim_start_matches('\u{feff}'))
+        .map(|config| config.servers.into_keys().collect())
+        .unwrap_or_default()
+}
+
 impl McpInventoryReader for PiMcpInventory {
     fn read(
         &self,

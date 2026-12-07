@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use serde_json::{json, Value};
 
-use crate::http_client::{exchange, Request};
+use crate::http_client::{exchange_typed, ExchangeError, Request, TransportError, TransportKind};
 
 /// The protocol version a request names before the server's `initialize` answer has said one.
 pub const PROTOCOL_VERSION: &str = "2025-06-18";
@@ -56,6 +56,8 @@ pub struct Outgoing<'a> {
     pub protocol_version: Option<&'a str>,
     /// What the agent wrote: one JSON-RPC message or a batch of them.
     pub body: &'a [u8],
+    /// How long the request, the answer included, may take.
+    pub timeout: Duration,
 }
 
 /// What the server answered.
@@ -75,9 +77,66 @@ pub enum Answer {
     Refused { status: u16, text: String },
 }
 
-/// Sends `outgoing` through the proxy `env` names, and reads the answer.
-pub fn send(env: &HashMap<String, String>, outgoing: &Outgoing<'_>) -> Result<Answer, String> {
-    super::check_endpoint(outgoing.url)?;
+/// Why a request got no answer to read, or an answer that could not be read.
+#[derive(Debug, PartialEq, Eq)]
+pub enum SendFailure {
+    /// The request was not sent: the address is not one a sign-in may go to, or the proxy the
+    /// environment names cannot be used.
+    NotSent(String),
+    /// The exchange ran out of its time.
+    TimedOut(String),
+    /// The server could not be reached, or the connection broke.
+    Unreachable(String),
+    /// Any other failure of the transport.
+    Transport(String),
+    /// The server's answer is not JSON.
+    AnswerNotJson(String),
+}
+
+impl SendFailure {
+    fn of(err: ExchangeError<SendFailure>) -> Self {
+        match err {
+            ExchangeError::Reader(failure) => failure,
+            ExchangeError::Transport(TransportError { kind, text }) => {
+                Self::of_transport(kind, text)
+            }
+        }
+    }
+
+    pub fn of_transport(kind: TransportKind, text: String) -> Self {
+        match kind {
+            TransportKind::TimedOut => Self::TimedOut(text),
+            TransportKind::Unreachable => Self::Unreachable(text),
+            TransportKind::Other => Self::Transport(text),
+        }
+    }
+
+    fn of_read(err: &std::io::Error) -> Self {
+        let TransportError { kind, text } = TransportError::of_read(err);
+        Self::of_transport(kind, text)
+    }
+}
+
+impl std::fmt::Display for SendFailure {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let (Self::NotSent(text)
+        | Self::TimedOut(text)
+        | Self::Unreachable(text)
+        | Self::Transport(text)
+        | Self::AnswerNotJson(text)) = self;
+        f.write_str(text)
+    }
+}
+
+/// Sends `outgoing` through the proxy `env` names, and reads the answer. An empty `access_token`
+/// means the server is not one Octoboard signs in to: the connector's own headers are sent as
+/// they are (an `Authorization` of theirs included), and the address is not held to the OAuth
+/// endpoint rule, as an agent that reaches the server itself is not.
+pub fn send(env: &HashMap<String, String>, outgoing: &Outgoing<'_>) -> Result<Answer, SendFailure> {
+    let signed_in = !outgoing.access_token.is_empty();
+    if signed_in {
+        super::check_endpoint(outgoing.url).map_err(SendFailure::NotSent)?;
+    }
     let awaited = request_ids(outgoing.body);
     let authorization = format!("Bearer {}", outgoing.access_token);
     let mut headers: Vec<(&str, &str)> = outgoing
@@ -85,32 +144,35 @@ pub fn send(env: &HashMap<String, String>, outgoing: &Outgoing<'_>) -> Result<An
         .iter()
         // The forwarding sets these itself.
         .filter(|(name, _)| {
-            !["authorization", "content-type", "accept", "mcp-session-id"]
-                .contains(&name.to_ascii_lowercase().as_str())
+            let lower = name.to_ascii_lowercase();
+            !["content-type", "accept", "mcp-session-id"].contains(&lower.as_str())
+                && !(signed_in && lower == "authorization")
         })
         .map(|(name, value)| (name.as_str(), value.as_str()))
         .collect();
     headers.extend([
         ("Content-Type", "application/json"),
         ("Accept", "application/json, text/event-stream"),
-        ("Authorization", authorization.as_str()),
         (
             "MCP-Protocol-Version",
             outgoing.protocol_version.unwrap_or(PROTOCOL_VERSION),
         ),
     ]);
+    if signed_in {
+        headers.push(("Authorization", authorization.as_str()));
+    }
     if let Some(session_id) = outgoing.session_id {
         headers.push(("Mcp-Session-Id", session_id));
     }
     let request = Request {
         method: "POST",
-        timeout: FORWARD_TIMEOUT,
+        timeout: outgoing.timeout,
         https_only: false,
         headers: &headers,
         body: outgoing.body,
     };
-    let proxy = crate::env_shell::proxy_for_url(env, outgoing.url)?;
-    exchange(outgoing.url, proxy, &request, ANSWER_LIMIT, |head, body| {
+    let proxy = crate::env_shell::proxy_for_url(env, outgoing.url).map_err(SendFailure::NotSent)?;
+    exchange_typed(outgoing.url, proxy, &request, ANSWER_LIMIT, |head, body| {
         let status = head.status;
         if status == 401 {
             return Ok(Answer::Unauthorized);
@@ -135,7 +197,7 @@ pub fn send(env: &HashMap<String, String>, outgoing: &Outgoing<'_>) -> Result<An
         } else {
             let mut bytes = Vec::new();
             body.read_to_end(&mut bytes)
-                .map_err(|err| format!("the server's answer could not be read: {err}"))?;
+                .map_err(|err| SendFailure::of_read(&err))?;
             read_json(&bytes)?
         };
         Ok(Answer::Messages {
@@ -143,6 +205,7 @@ pub fn send(env: &HashMap<String, String>, outgoing: &Outgoing<'_>) -> Result<An
             session_id,
         })
     })
+    .map_err(SendFailure::of)
 }
 
 /// The ids of the requests among the messages of `body`, whose responses the forwarding waits for.
@@ -160,24 +223,29 @@ fn request_ids(body: &[u8]) -> BTreeSet<String> {
 }
 
 /// The messages of a JSON body: one message or a batch; none for an empty body.
-fn read_json(bytes: &[u8]) -> Result<Vec<Value>, String> {
+fn read_json(bytes: &[u8]) -> Result<Vec<Value>, SendFailure> {
     if bytes.iter().all(u8::is_ascii_whitespace) {
         return Ok(Vec::new());
     }
     match serde_json::from_slice::<Value>(bytes) {
         Ok(Value::Array(messages)) => Ok(messages),
         Ok(message) => Ok(vec![message]),
-        Err(err) => Err(format!("the server's answer is not JSON: {err}")),
+        Err(err) => Err(SendFailure::AnswerNotJson(format!(
+            "the server's answer is not JSON: {err}"
+        ))),
     }
 }
 
 /// The messages of the server-sent events of `body`, read until the stream ends or every request
 /// of `awaited` has its response.
-fn read_events(body: &mut dyn Read, mut awaited: BTreeSet<String>) -> Result<Vec<Value>, String> {
+fn read_events(
+    body: &mut dyn Read,
+    mut awaited: BTreeSet<String>,
+) -> Result<Vec<Value>, SendFailure> {
     let mut messages = Vec::new();
     let mut data = String::new();
     for line in BufReader::new(body).lines() {
-        let line = line.map_err(|err| format!("the server's stream could not be read: {err}"))?;
+        let line = line.map_err(|err| SendFailure::of_read(&err))?;
         if line.is_empty() {
             if !data.is_empty() {
                 if let Ok(message) = serde_json::from_str::<Value>(&data) {

@@ -3,7 +3,7 @@ import React from "react";
 import { providerLabel } from "../agents/providers";
 import { Message, useT } from "../i18n/react";
 import type { Translate } from "../i18n/catalog";
-import type { ConnectorServer, ConnectorValue, Console, ExtensionRule, ProviderInfo } from "../protocol";
+import type { ConnectorServer, ConnectorValue, Console, ExtensionRule, PluginServerAsked, ProviderInfo } from "../protocol";
 import { commandLine, isKnownServer } from "../settings/extensions/connectorWords";
 import { kindWords, ruleWords } from "../settings/extensions/extensionWords";
 import { usePackageRules } from "../settings/extensions/usePackageRules";
@@ -81,15 +81,41 @@ function serverRows(server: ConnectorServer, t: Translate, replaces = false): { 
   return rows;
 }
 
+/** The rows that show what a request gives a plugin's MCP server (`asked`): the values of its variables, and of its
+ * environment variables or headers, each map whole as the call gives it, so an empty one takes every value back; and its
+ * sign-in with OAuth, on with the client, or off. A part the call leaves out is not a row. */
+function pluginServerRows(asked: PluginServerAsked, t: Translate): { label: string; value: React.ReactNode }[] {
+  const rows: { label: string; value: React.ReactNode }[] = [];
+  const maps: [string, Record<string, ConnectorValue> | undefined][] = [
+    [t("settings.extensions.pluginServer.variables"), asked.variables],
+    [t("dialog.sessionRequest.extension.environment"), asked.env],
+    [t("dialog.sessionRequest.extension.headers"), asked.headers],
+  ];
+  for (const [label, values] of maps) {
+    if (values === undefined) continue;
+    rows.push({ label, value: Object.keys(values).length > 0 ? <ServerEntries entries={values} t={t} /> : t("dialog.sessionRequest.extension.valuesTakenBack") });
+  }
+  if (asked.oauth) {
+    const { client_id: clientId, client_secret: clientSecret } = asked.oauth;
+    rows.push({ label: t("settings.extensions.connector.oauth.title"), value: t("dialog.sessionRequest.extension.oauth.on") });
+    rows.push({ label: t("settings.extensions.connector.oauth.clientId"), value: clientId ? <Source>{clientId}</Source> : t("settings.extensions.connector.oauth.clientIdPlaceholder") });
+    if (clientSecret) rows.push({ label: t("settings.extensions.connector.oauth.clientSecret"), value: <ServerValue value={clientSecret} t={t} /> });
+  } else if (asked.oauth_off) {
+    rows.push({ label: t("settings.extensions.connector.oauth.title"), value: t("dialog.sessionRequest.extension.oauth.off") });
+  }
+  return rows;
+}
+
 /** What a request to change the extension library says: a sentence naming the requesting session (as the `start`
  * dialog names it) and what it asks — to add a marketplace, remove one, install one of its plugins, import a package,
  * or update, turn automatic updates or the package itself (or one skill of a plugin) on or off, delete or give new rules to a package, or create or change a
- * connector — then, where there is more,
+ * connector or configure a plugin's MCP server — then, where there is more,
  * a line on what follows (a removed marketplace's packages stay without updates; turning automatic updates on or off),
  * and a key and value list: a marketplace's source and format, an import's folder or archive, a package's kind and
  * marketplace, the rules an install or an import gives the package (those the call gave, else the daemon's default, which it always tells), and for new rules
  * the package's current rules beside them, read from the library as they stand now; for a connector, its name, description
- * and server as the call gives them (a secret only as set or not set). A change that reaches sessions ends
+ * and server as the call gives them (a secret only as set or not set); for a plugin's server, the values and the sign-in the
+ * call gives it. A change that reaches sessions ends
  * by saying it reaches only new and restarted ones. A package or marketplace the daemon names is shown by its name, else
  * its id; a source or path as the call gave it. Every value is plain text: references stand only in the sentence. */
 export function ExtensionRequestMessage({ request }: { request: ExtensionRequest }): React.ReactElement {
@@ -140,6 +166,11 @@ export function ExtensionRequestMessage({ request }: { request: ExtensionRequest
       if (request.description) rows.push({ label: t("dialog.sessionRequest.extension.description"), value: <span dir="auto">{request.description}</span> });
       else if (request.descriptionCleared) rows.push({ label: t("dialog.sessionRequest.extension.description"), value: t("dialog.sessionRequest.extension.descriptionCleared") });
       if (request.server) rows.push(...serverRows(request.server, t, true));
+      reaches = true;
+      break;
+    case "update_plugin_server":
+      question = <Message id="dialog.sessionRequest.question.updatePluginServer" params={{ requester, server: recordReference(request.server, request.server), plugin: recordReference(request.name, request.extension) }} />;
+      rows.push(...pluginServerRows(request.asked, t));
       reaches = true;
       break;
     default: {

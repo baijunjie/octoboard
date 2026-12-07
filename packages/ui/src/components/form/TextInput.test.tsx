@@ -83,3 +83,52 @@ it("tells its form the field was left, and then shows the trimmed value", () => 
   expect(field.value).toBe("my site");
   act(() => root.unmount());
 });
+
+/** The button after the field of a password input, named by what pressing it does next. */
+const revealButton = (container: HTMLElement) => container.querySelector<HTMLButtonElement>("button")!;
+
+it("hides what a password field holds, and shows or hides it with a toggle named for what pressing it does next", () => {
+  const container = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(container);
+  const Form = () => {
+    const [value, setValue] = useState("s3cret");
+    return <TextInput label="Token" type="password" value={value} onChange={setValue} />;
+  };
+  act(() => root.render(<Form />));
+  const input = () => container.querySelector("input")!;
+  expect(input().type).toBe("password");
+  expect(revealButton(container).getAttribute("aria-label")).toBe("Show value");
+  // The toggle comes after the field.
+  expect(input().compareDocumentPosition(revealButton(container)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+  act(() => revealButton(container).click());
+  expect(input().type).toBe("text");
+  expect(input().value).toBe("s3cret");
+  expect(revealButton(container).getAttribute("aria-label")).toBe("Hide value");
+
+  act(() => revealButton(container).click());
+  expect(input().type).toBe("password");
+  expect(revealButton(container).getAttribute("aria-label")).toBe("Show value");
+  act(() => root.unmount());
+});
+
+it("gives no toggle to a field that is not a password", () => {
+  const container = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(container);
+  act(() => root.render(<TextInput label="Name" value="x" onChange={() => {}} />));
+  expect(container.querySelector("button")).toBeNull();
+  act(() => root.unmount());
+});
+
+it("disables the toggle with the field, and keeps a trailing control after it", () => {
+  const container = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(container);
+  act(() => root.render(<TextInput label="Token" type="password" isDisabled value="x" onChange={() => {}} trailing={<button type="button">Cancel replacing</button>} />));
+  const buttons = [...container.querySelectorAll<HTMLButtonElement>("button")];
+  expect(buttons.map((button) => button.getAttribute("aria-label") ?? button.textContent)).toEqual(["Show value", "Cancel replacing"]);
+  expect(container.querySelector("input")!.disabled).toBe(true);
+  expect(buttons[0]!.disabled).toBe(true);
+  act(() => buttons[0]!.click());
+  expect(container.querySelector("input")!.type).toBe("password");
+  act(() => root.unmount());
+});

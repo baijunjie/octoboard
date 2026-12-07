@@ -28,12 +28,13 @@
 //! Reading blocks on the file system; whatever cannot be read is left out with a warning, so a
 //! broken package never stops a launch.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
 use serde_json::{json, Map, Value};
 
+use crate::extensions::plugin_servers as pure;
 use crate::extensions::secrets::{self, Secrets};
 use crate::protocol::{ConnectorSecretField, ConnectorServer, ConnectorValue, ExtensionKind};
 use crate::providers::{ExtensionDelivery, ExtensionSupport};
@@ -69,6 +70,23 @@ impl LaunchSkill {
     }
 }
 
+/// What the user gave a plugin's MCP server, with the server's definition, for a launch to settle
+/// the server with (`crate::adapter::launch_servers`): present only for a server given something,
+/// and for one Octoboard signs in to.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PluginServerLaunch {
+    /// The plugin's package id.
+    pub package_id: String,
+    /// The definition, read from the plugin's current version's files.
+    pub definition: ConnectorServer,
+    /// The values given, a secret only as set or not.
+    pub values: pure::Values,
+    /// The values of the secrets that are set, read from the credential store.
+    pub secrets: pure::Secrets,
+    /// Whether Octoboard signs in to the server, which a launch is given as Octoboard's bridge.
+    pub oauth: bool,
+}
+
 /// One plugin a launch is given, for an agent that loads a plugin whole.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LaunchPlugin {
@@ -93,6 +111,10 @@ pub struct LaunchPlugin {
     /// not start with the plugin. Where there are any, the launch gives the agent a copy of the
     /// plugin declaring none of them (`crate::adapter::trim_plugins`) in place of `dir`.
     pub omitted_servers: Vec<String>,
+    /// The plugin's MCP servers that are given, by name, that were given values or a sign-in: what
+    /// the launch settles them with. The agent that loads the plugin whole is given a copy of it in
+    /// which the files declaring them hold them as settled (`crate::adapter::settle_plugins`).
+    pub configured: BTreeMap<String, PluginServerLaunch>,
 }
 
 impl LaunchPlugin {
@@ -157,6 +179,9 @@ pub struct LaunchExtensions {
     /// The package id of each of `connectors`, by name: what a connector forwarded by Octoboard
     /// (one that signs in with OAuth) is reached by, so that a rename does not break it.
     pub connector_ids: BTreeMap<String, String>,
+    /// What the user gave the plugin servers of `mcp_servers`, by name, which the launch settles
+    /// them with; a server given nothing has no entry.
+    pub plugin_servers: BTreeMap<String, PluginServerLaunch>,
 }
 
 /// The values of the launch's connectors' secrets, by connector name, field and entry name. Its
@@ -242,12 +267,18 @@ impl LaunchExtensions {
                         .into_iter()
                         .partition(|(name, _)| package.disabled_servers.contains(name));
                     let servers: BTreeMap<String, Value> = servers.into_iter().collect();
+                    let configured = configured_servers(package, &servers);
                     for (name, server) in &servers {
                         if gathered.mcp_servers.contains_key(name) {
                             tracing::warn!(server = %name, plugin = %package.name, "two plugins declare one MCP server name; the first's is kept");
                             continue;
                         }
                         gathered.mcp_servers.insert(name.clone(), server.clone());
+                        if let Some(configured) = configured.get(name) {
+                            gathered
+                                .plugin_servers
+                                .insert(name.clone(), configured.clone());
+                        }
                     }
                     let mut plugin = LaunchPlugin {
                         name: package.name.clone(),
@@ -259,6 +290,7 @@ impl LaunchExtensions {
                             .into_iter()
                             .map(|(name, _)| name)
                             .collect(),
+                        configured,
                     };
                     if let Some(stated) = plugin.stated_name() {
                         plugin.plugin_name = stated;
@@ -322,6 +354,85 @@ impl LaunchExtensions {
         }
     }
 
+    /// Reads the secrets given to the plugin servers gathered from `resolved` out of the credential
+    /// store. A server one of whose secrets is not set or cannot be read is left out of the launch,
+    /// with a warning (an agent that loads the plugin whole is given it without that server).
+    /// Blocks on the credential store.
+    pub fn resolve_plugin_secrets(&mut self, store: &Store, secrets: &Secrets) {
+        // A server a plugin gives a launch whole is also one the launch settles for itself, and
+        // its secrets are read from the credential store once.
+        let mut cache: HashMap<(String, String), Option<pure::Secrets>> = HashMap::new();
+        let mut read_once = |configured: &PluginServerLaunch, name: &str| {
+            cache
+                .entry((configured.package_id.clone(), name.to_string()))
+                .or_insert_with(|| {
+                    match pure::read_secrets(
+                        store,
+                        secrets,
+                        &configured.package_id,
+                        name,
+                        &configured.values,
+                    ) {
+                        Ok(read) => Some(read),
+                        Err(error) => {
+                            tracing::warn!(server = %name, "leaving a plugin's MCP server out of the launch, as a secret given to it cannot be read: {error:#}");
+                            None
+                        }
+                    }
+                })
+                .clone()
+        };
+        let mut broken: Vec<String> = Vec::new();
+        for plugin in &mut self.plugins {
+            for (name, configured) in &mut plugin.configured {
+                match read_once(configured, name) {
+                    Some(read) => configured.secrets = read,
+                    None => broken.push(name.clone()),
+                }
+            }
+            plugin.configured.retain(|name, _| !broken.contains(name));
+            for name in &broken {
+                if plugin.mcp_servers.remove(name).is_some() {
+                    plugin.omitted_servers.push(name.clone());
+                }
+            }
+        }
+        for (name, configured) in &mut self.plugin_servers {
+            if broken.contains(name) {
+                continue;
+            }
+            match read_once(configured, name) {
+                Some(read) => configured.secrets = read,
+                None => broken.push(name.clone()),
+            }
+        }
+        for name in &broken {
+            self.mcp_servers.remove(name);
+            self.plugin_servers.remove(name);
+        }
+    }
+
+    /// The keys (`crate::extensions::oauth::target_key`) of the plugin servers this launch is given
+    /// as Octoboard's bridge (those Octoboard signs in to), among those it holds, whichever way the
+    /// agent is given the plugin: what the launch is granted to forward to.
+    pub fn forwarded_plugin_server_keys(&self) -> Vec<String> {
+        let own = self
+            .plugin_servers
+            .iter()
+            .filter(|(name, _)| self.mcp_servers.contains_key(*name));
+        let whole = self
+            .plugins
+            .iter()
+            .flat_map(|plugin| plugin.configured.iter())
+            .filter(|(name, _)| !self.plugin_servers.contains_key(*name));
+        own.chain(whole)
+            .filter(|(_, configured)| configured.oauth)
+            .map(|(name, configured)| {
+                crate::extensions::oauth::target_key(&configured.package_id, Some(name))
+            })
+            .collect()
+    }
+
     /// The package ids of the connectors this launch reaches through Octoboard's forwarding (the
     /// remote ones that sign in with OAuth), among the connectors it holds: what the launch is
     /// granted, taken from what [`Self::for_provider`] left, so that a connector the launch is not
@@ -371,6 +482,7 @@ impl LaunchExtensions {
                     .any(|plugin| skill.dir.starts_with(&plugin.dir))
             });
             self.mcp_servers.clear();
+            self.plugin_servers.clear();
         }
         let index = match support.skills {
             ExtensionDelivery::Native => Vec::new(),
@@ -385,6 +497,10 @@ impl LaunchExtensions {
             self.connectors.clear();
             self.connector_secrets = ConnectorSecrets::default();
             self.connector_ids.clear();
+            self.plugin_servers.clear();
+            for plugin in &mut self.plugins {
+                plugin.configured.clear();
+            }
         }
         if support.plugins != ExtensionDelivery::Native {
             self.plugins.clear();
@@ -404,6 +520,41 @@ impl LaunchExtensions {
         }
         (self, index)
     }
+}
+
+/// The servers of `package` among `servers` (the common format, by name) that were given values or
+/// a sign-in, with their definitions read from `servers`.
+fn configured_servers(
+    package: &ResolvedExtension,
+    servers: &BTreeMap<String, Value>,
+) -> BTreeMap<String, PluginServerLaunch> {
+    servers
+        .iter()
+        .filter_map(|(name, raw)| {
+            let given = package.plugin_servers.get(name)?;
+            if given.variables.is_empty()
+                && given.env.is_empty()
+                && given.headers.is_empty()
+                && given.oauth.is_none()
+            {
+                return None;
+            }
+            Some((
+                name.clone(),
+                PluginServerLaunch {
+                    package_id: package.id.clone(),
+                    definition: pure::definition_of(raw)?,
+                    values: pure::Values {
+                        variables: given.variables.clone(),
+                        env: given.env.clone(),
+                        headers: given.headers.clone(),
+                    },
+                    secrets: pure::Secrets::default(),
+                    oauth: given.oauth.is_some(),
+                },
+            ))
+        })
+        .collect()
 }
 
 /// The skill in `dir`, `None` for a directory without a readable `SKILL.md`; named
@@ -456,7 +607,7 @@ pub(super) fn plugin_skills(dir: &Path) -> Vec<LaunchSkill> {
 /// `.mcp.json`. A file's servers are its `mcpServers` object, or the file's whole object. A server
 /// that is not in the common format, or whose name is not letters, digits, `-` and `_`, is left
 /// out.
-pub(super) fn plugin_servers(dir: &Path) -> Vec<(String, Value)> {
+pub(crate) fn plugin_servers(dir: &Path) -> Vec<(String, Value)> {
     let declared = crate::providers::plugin_manifests()
         .into_iter()
         .map(|path| dir.join(path))
@@ -527,10 +678,35 @@ fn file_inside(dir: &Path, relative: &str) -> Option<PathBuf> {
 /// object of servers, or the path of a file of them, or a list of such paths) and `.mcp.json`. A
 /// file of servers keeps them under its `mcpServers`, or as its whole object.
 pub(crate) fn server_declarations_without(dir: &Path, omitted: &[String]) -> Vec<(PathBuf, Value)> {
+    let replaced: BTreeMap<String, Option<Value>> =
+        omitted.iter().map(|name| (name.clone(), None)).collect();
+    server_declarations_replacing(dir, &replaced)
+}
+
+/// [`server_declarations_without`] for servers some of which are written in a copy as `replaced`
+/// says instead of taken out: each name of `replaced` is taken out where it maps to `None`, and
+/// given the server it maps to otherwise.
+pub(crate) fn server_declarations_replacing(
+    dir: &Path,
+    replaced: &BTreeMap<String, Option<Value>>,
+) -> Vec<(PathBuf, Value)> {
     let take_out = |servers: &mut Map<String, Value>| {
-        let before = servers.len();
-        servers.retain(|name, _| !omitted.contains(name));
-        servers.len() != before
+        let mut changed = false;
+        for (name, with) in replaced {
+            if !servers.contains_key(name) {
+                continue;
+            }
+            match with {
+                None => {
+                    servers.remove(name);
+                }
+                Some(with) => {
+                    servers.insert(name.clone(), with.clone());
+                }
+            }
+            changed = true;
+        }
+        changed
     };
     let mut declarations = Vec::new();
     let mut files = Vec::new();

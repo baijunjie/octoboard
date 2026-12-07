@@ -1,9 +1,8 @@
-import { TriangleAlert } from "lucide-react";
-import React, { useRef, useState } from "react";
+import React from "react";
 
-import { Tab, TabList, TabListContainer, TabPanel, Tabs, Tooltip, useKeyboardModality } from "../primitives";
+import { TabList, TabListContainer, TabPanel, Tabs } from "../primitives";
+import { AttentionTab } from "../components/tabs/AttentionTab";
 import { useListMotion } from "../components/motion/useListMotion";
-import { useT } from "../i18n/react";
 
 export type Region = "consoles" | "settings" | "accounts" | "connectors";
 
@@ -67,38 +66,7 @@ export function RegionTabs({
   );
 }
 
-/**
- * One region's tab. One that needs attention is named so (see `RegionTabs`) and a tooltip beside the tab says it, an
- * anchored `Tooltip` placed against the tab itself, since the tab is the control and nothing can be nested in it, so
- * the glyph is decorative. It opens while the pointer is on the tab and while the tab has keyboard focus (by
- * react-aria's input modality, not `:focus-visible`, so a press with the mouse that focuses the tab does not). The
- * tab's accessible name already says it needs attention, so the tooltip is not linked to the tab.
- */
+/** One region's tab: an `AttentionTab`, which says that its panel needs attention in its name and in a tooltip beside it. */
 function RegionTab({ region }: { region: RegionPanel }): React.ReactElement {
-  const t = useT();
-  const ref = useRef<HTMLDivElement>(null);
-  const [hovered, setHovered] = useState(false);
-  const [focused, setFocused] = useState(false);
-  const isFocusVisible = useKeyboardModality();
-  return (
-    <Tab
-      ref={ref}
-      id={region.id}
-      data-list-motion={region.id}
-      label={region.attention ? t("configuration.import.tab.attention", { tab: region.label }) : undefined}
-      onHoverChange={setHovered}
-      onFocus={() => setFocused(true)}
-      onBlur={() => setFocused(false)}
-      size="content"
-      className="gap-2"
-    >
-      {region.label}
-      {region.attention && (
-        <>
-          <TriangleAlert className="size-3.5 shrink-0 text-warning-soft-foreground" />
-          <Tooltip trigger="anchored" content={t("configuration.import.tab.attentionTip")} anchor={ref} placement="end" hovered={hovered || (focused && isFocusVisible)} immediate={focused} />
-        </>
-      )}
-    </Tab>
-  );
+  return <AttentionTab id={region.id} data-list-motion={region.id} label={region.label} attention={region.attention} size="content" className="gap-2" />;
 }

@@ -8,7 +8,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::{AgentId, SessionKind};
+use super::{error_code, AgentId, CodedError, SessionKind};
 
 /// The most rules one package has.
 pub const EXTENSION_MAX_RULES: usize = 32;
@@ -42,12 +42,13 @@ impl ExtensionSessionKinds {
 #[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ExtensionRule {
-    /// The one console whose sessions the rule matches, so that the package stays invisible to
-    /// every other console; absent for every console. The rule goes with the console when it is
-    /// deleted.
+    /// The consoles whose sessions the rule matches, so that the package stays invisible to every
+    /// other console; absent for every console. A list names each console once and is never
+    /// empty. A console is taken out of the rule when it is deleted, and the rule goes with its
+    /// last one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(optional))]
-    pub console_id: Option<String>,
+    pub console_ids: Option<Vec<String>>,
     /// The kind of session the rule matches.
     pub session_kinds: ExtensionSessionKinds,
     /// The agents whose sessions the rule matches; absent for every agent. An empty list matches
@@ -60,14 +61,33 @@ pub struct ExtensionRule {
 impl ExtensionRule {
     /// Whether the rule matches a session of `kind` and `agent` in the console `console_id`.
     pub fn matches(&self, console_id: &str, kind: SessionKind, agent: AgentId) -> bool {
-        self.console_id
-            .as_deref()
-            .is_none_or(|own| own == console_id)
+        self.console_ids
+            .as_ref()
+            .is_none_or(|own| own.iter().any(|own| own == console_id))
             && self.session_kinds.matches(kind)
             && self
                 .agents
                 .as_ref()
                 .is_none_or(|agents| agents.contains(&agent))
+    }
+
+    /// The rule with each of its consoles named once, in the order they were first named. Refused
+    /// with `field_required` (`field` `console_ids`) when it names an empty list, since a rule for
+    /// no console matches nothing.
+    pub fn checked_consoles(mut self) -> anyhow::Result<Self> {
+        if let Some(consoles) = &mut self.console_ids {
+            if consoles.is_empty() {
+                return Err(CodedError::raised(
+                    error_code::FIELD_REQUIRED,
+                    "a rule that names consoles names at least one; leave `console_ids` out for \
+                     every console",
+                    &[("field", "console_ids")],
+                ));
+            }
+            let mut seen = std::collections::HashSet::new();
+            consoles.retain(|console| seen.insert(console.clone()));
+        }
+        Ok(self)
     }
 }
 
@@ -88,7 +108,7 @@ mod tests {
         let body: RequestBody = serde_json::from_str(&format!(
             r#"{{"type":"set_extension_rules","extension":"e","rules":[
                 {{"session_kinds":"both"}},
-                {{"console_id":"c1","session_kinds":"project","agents":["{}"]}}
+                {{"console_ids":["c1","c2"],"session_kinds":"project","agents":["{}"]}}
             ]}}"#,
             agent.wire_name()
         ))
@@ -107,12 +127,12 @@ mod tests {
             rules,
             vec![
                 ExtensionRule {
-                    console_id: None,
+                    console_ids: None,
                     session_kinds: ExtensionSessionKinds::Both,
                     agents: None,
                 },
                 ExtensionRule {
-                    console_id: Some("c1".to_string()),
+                    console_ids: Some(vec!["c1".to_string(), "c2".to_string()]),
                     session_kinds: ExtensionSessionKinds::Project,
                     agents: Some(vec![agent]),
                 },
@@ -137,7 +157,7 @@ mod tests {
             id: None,
             extension: "e".to_string(),
             rules: vec![ExtensionRule {
-                console_id: None,
+                console_ids: None,
                 session_kinds: ExtensionSessionKinds::Console,
                 agents: None,
             }],
@@ -154,12 +174,36 @@ mod tests {
         );
     }
 
+    /// A rule names each console once, keeping the order they were first named, and a list with no
+    /// console is refused.
+    #[test]
+    fn a_rule_names_each_console_once_and_never_none() {
+        let rule = |consoles: &[&str]| ExtensionRule {
+            console_ids: Some(consoles.iter().map(|id| id.to_string()).collect()),
+            session_kinds: ExtensionSessionKinds::Both,
+            agents: None,
+        };
+        let distinct = rule(&["b", "a", "b", "c", "a"]).checked_consoles().unwrap();
+        assert_eq!(distinct, rule(&["b", "a", "c"]));
+        let every = ExtensionRule {
+            console_ids: None,
+            ..distinct
+        };
+        assert_eq!(every.clone().checked_consoles().unwrap(), every);
+        let error = rule(&[]).checked_consoles().unwrap_err();
+        assert_eq!(
+            crate::test_support::code_of(&error),
+            error_code::FIELD_REQUIRED
+        );
+        assert!(error.to_string().contains("`console_ids`"), "{error}");
+    }
+
     /// A rule matches by all three dimensions at once: its console (or every console), its kind of
     /// session, and its agents (or every agent).
     #[test]
     fn a_rule_matches_by_console_session_kind_and_agent() {
         let every = ExtensionRule {
-            console_id: None,
+            console_ids: None,
             session_kinds: ExtensionSessionKinds::Both,
             agents: None,
         };
@@ -167,11 +211,18 @@ mod tests {
         assert!(every.matches("c2", SessionKind::Project, AgentId::TEST));
 
         let one_console = ExtensionRule {
-            console_id: Some("c1".to_string()),
+            console_ids: Some(vec!["c1".to_string()]),
             ..every.clone()
         };
         assert!(one_console.matches("c1", SessionKind::Project, AgentId::TEST));
         assert!(!one_console.matches("c2", SessionKind::Project, AgentId::TEST));
+        let two_consoles = ExtensionRule {
+            console_ids: Some(vec!["c1".to_string(), "c2".to_string()]),
+            ..every.clone()
+        };
+        assert!(two_consoles.matches("c1", SessionKind::Project, AgentId::TEST));
+        assert!(two_consoles.matches("c2", SessionKind::Project, AgentId::TEST));
+        assert!(!two_consoles.matches("c3", SessionKind::Project, AgentId::TEST));
 
         let projects = ExtensionRule {
             session_kinds: ExtensionSessionKinds::Project,

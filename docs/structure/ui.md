@@ -334,6 +334,14 @@ their cascade order does not depend on which screen opened first.
   filled in), worded by `connectorWords.ts`; signing in to a connector's server is `ConnectorSignIn.tsx` (badge, line and actions) over
   `useConnectorSignIns.tsx`, with the runs this window asked for in the store's `connectorSignIns`, and their outcomes are worded
   by `ConnectorSignInAlerts.tsx`, mounted in `App.tsx` for the window's life;
+  the MCP servers a plugin declares are listed under their plugin as `PluginServerRow.tsx` and configured in
+  `PluginServerEditorDialog.tsx` (its edits held in `pluginServerDraft.ts`, which turns them into what `update_plugin_server` takes; the
+  variable, environment and header cards in `pluginServerRows.tsx`, the definition as the plugin wrote it in `pluginServerDefinition.tsx`),
+  with the entry and secret fields it shares with the connector editor in `connectorFields.tsx`; a server's one status is picked by
+  `mainStatus.ts` and shown by `ServerStatusBadge.tsx` (a `StatusPill` with its details), with `ServerAttention.tsx` the notes on
+  variables the environment does not set, `OverriddenNote.tsx` the note that an agent kept its own server of the name, and the
+  connection test is `connectionTests.tsx` (the test run, its line and its editor footer) over `connectionResult.ts`, the one
+  wording of a test's outcome;
   the dialogs are `ImportExtensionDialog.tsx` (a folder or a zip archive on the daemon's host), `AddMarketplaceDialog.tsx`,
   `MarketplaceCatalogueDialog.tsx`, `ExtensionFilesDialog.tsx`, `ExtensionVersionsDialog.tsx` (versions, automatic updates, Update),
   `ExtensionRulesDialog.tsx` (a package's assignment rules, saved against the revision it read) and `AgentSupportDialog.tsx` with
@@ -510,6 +518,8 @@ are the helper list; the rules that go beyond "use helper X" are in `docs/conven
 | A tooltip, on a control, a mark that is no control, or something that cannot be a trigger | `Tooltip` (`src/primitives/Tooltip.tsx`), the one tooltip component, with `trigger` `control` (the default), `mark` or `anchored`; a `Button`, a `Switch` and a `Checkbox` are never wrapped in one, as they carry their own through `tooltip` (an internal `box` tooltip on a switch's track or a checkbox's box). Its internal parts are in `src/primitives/tooltipParts.tsx` |
 | A control that is unavailable for a reason the user is told (it stays focusable, fades, takes no press and says the reason as its tooltip and description) | the `unavailable` prop of `Button`, `Switch` and `Checkbox`, whose shared handling is `src/primitives/unavailable.tsx`; `restartBlockedReason` (`src/updates/restartBlockedReason.ts`) is such a reason |
 | A floating panel with something to press or select in it, opened by hover | `PopoverHint` (`src/components/hint/hintPopover.tsx`); a tooltip never holds content to interact with |
+| A state a row shows as a pill that opens its details and what to do about it (a click, a tap or the keyboard; a resting mouse too) | `StatusPill` (`src/components/status/StatusPill.tsx`), over `PopoverHint` with its `clickOpens`; an action that opens a dialog goes through the `openDialog` it is given, which puts focus back on the pill first so the dialog's close returns there. A glyph that stays a quiet note is `StatusMark`; the popover content of both is `MarkBody` (`src/components/status/MarkBody.tsx`), which scrolls with the fade and is a tab stop only while it overflows |
+| A tab, in a `Tabs` strip, that may need attention (a warning mark, named in its label, with a tooltip on the mark) | `AttentionTab` (`src/components/tabs/AttentionTab.tsx`), drawn by `RegionTabs` and by `TextTabStrip`'s entries that carry `attention` |
 | The sentence saying why a process tree cannot be kept | `unkeepableMessage` over `UNKEEPABLE_MESSAGES` (`src/process/processes.ts`), the sentence of the daemon's refusal for that `unkeepable_reason` |
 | A tooltip with a heading, a divider and a body | `HeadedTooltip` (`src/components/hint/HeadedTooltip.tsx`), which builds the content only; it is given to a `Tooltip` |
 | Whether an account switch holds a session, the daemon's or one this window queued | `holdsAccountSwitch` (`src/sessions/sessionStatus.ts`), or `useAccountSwitchHeld` in a component |

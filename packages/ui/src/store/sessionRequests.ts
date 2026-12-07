@@ -1,4 +1,4 @@
-import type { Agent, ConnectorServer, ConnectorTransport, ConnectorValue, Event, ExtensionKind, ExtensionRule, Schedule, ScheduledTaskLaunch, ScheduledTaskScript, ScriptCondition, SessionKind, SessionRequestAction } from "../protocol";
+import type { Agent, ConnectorServer, ConnectorTransport, ConnectorValue, Event, ExtensionKind, ExtensionRule, PluginServerAsked, Schedule, ScheduledTaskLaunch, ScheduledTaskScript, ScriptCondition, SessionKind, SessionRequestAction } from "../protocol";
 import { isSessionKind } from "../sessions/sessionKind";
 import { knownValues } from "../values/knownValue";
 import { isKnownScheduleKind } from "../values/scheduleKind";
@@ -20,7 +20,7 @@ const isRequestAction = knownValues<SessionRequestAction>({
   create_scheduled_task: true, update_scheduled_task: true, set_scheduled_task_enabled: true, delete_scheduled_task: true, run_scheduled_task: true,
   add_extension_marketplace: true, remove_extension_marketplace: true, install_marketplace_plugin: true, import_extension: true,
   install_extension_update: true, set_extension_auto_update: true, set_extension_enabled: true, delete_extension: true, set_extension_rules: true,
-  create_connector: true, update_connector: true,
+  create_connector: true, update_connector: true, update_plugin_server: true,
 });
 
 /** What every session request says, whatever an approval does. */
@@ -181,6 +181,14 @@ export type SessionRequest = SessionRequestBase & (
     /** The MCP server that would replace its own, where the call replaces it. */
     server?: ConnectorServer;
   })
+  | (AskedPackage & {
+    action: "update_plugin_server";
+    /** The plugin's MCP server it configures. */
+    server: string;
+    /** What the call gives the server, each part left out where the call does not change it; each secret only as set or not
+     * set. */
+    asked: PluginServerAsked;
+  })
 );
 
 /** What a request about one package of the extension library says of it. */
@@ -213,7 +221,7 @@ const TASK_ACTIONS = ["create_scheduled_task", "update_scheduled_task", "set_sch
 const EXTENSION_ACTIONS = [
   "add_extension_marketplace", "remove_extension_marketplace", "install_marketplace_plugin", "import_extension",
   "install_extension_update", "set_extension_auto_update", "set_extension_enabled", "delete_extension", "set_extension_rules",
-  "create_connector", "update_connector",
+  "create_connector", "update_connector", "update_plugin_server",
 ] as const satisfies readonly SessionRequestAction[];
 
 /** The requests that change the extension library. */
@@ -235,6 +243,11 @@ function serverKnown(server: ConnectorServer): boolean {
   if (!isServerType(server.type)) return false;
   const values = server.type === "local" ? server.env : server.headers;
   return (server.type === "local" || isTransport(server.transport)) && Object.values(values ?? {}).every((value) => isValueKind(value.kind));
+}
+
+/** Whether every value of the maps `asked` gives is of a kind this client can show: a newer daemon's are not. */
+function askedKnown(asked: PluginServerAsked): boolean {
+  return [asked.variables, asked.env, asked.headers].every((values) => Object.values(values ?? {}).every((value) => isValueKind(value.kind)));
 }
 
 /** The requests that act on a scheduled task, whose `kind`, `console` and `project` are the task's target after the change. */
@@ -346,6 +359,18 @@ export function sessionRequestOf(event: Extract<Event, { type: "session_request"
         description: extension.description,
         descriptionCleared: extension.description_cleared ?? false,
         server: extension.connector,
+      };
+    }
+    case "update_plugin_server": {
+      if (!extension?.extension || !extension.server || !extension.plugin_server || !askedKnown(extension.plugin_server)) return undefined;
+      return {
+        ...base,
+        action,
+        extension: extension.extension,
+        name: extension.name,
+        packageKind: isExtensionKind(extension.kind) ? extension.kind : undefined,
+        server: extension.server,
+        asked: extension.plugin_server,
       };
     }
     default:

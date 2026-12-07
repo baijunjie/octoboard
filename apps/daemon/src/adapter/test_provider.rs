@@ -236,6 +236,7 @@ impl AgentProvider for TestProvider {
             carried_trust: None,
             after_exit: None,
             adoption: None,
+            overridden_servers: Vec::new(),
         })
     }
 

@@ -2342,6 +2342,7 @@ command = "x"
                 dir: std::path::PathBuf::from("/library/kit"),
                 omitted_skills: Vec::new(),
                 omitted_servers: Vec::new(),
+                configured: Default::default(),
                 mcp_servers: BTreeMap::from([(
                     "remote".to_string(),
                     json!({"command": "plugin-remote"}),

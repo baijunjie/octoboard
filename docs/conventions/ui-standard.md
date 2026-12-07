@@ -113,7 +113,9 @@ reduced motion.
   trailing edge; a start-aligned or centred group (an empty state's row, a status strip) puts the primary first. A
   group has at most one primary, and a centred row at most two buttons.
 - **A dialog's footer holds at most two buttons.** With two actions besides dismissing, the dialog's × dismisses it and
-  the footer drops Cancel. Quiet status about the dialog's content (a count) goes in `footerStart`, text only.
+  the footer drops Cancel. Quiet status about the dialog's content (a count) goes in `footerStart`, text only, except
+  one action on that status beside it (Test connection beside its result), which does not count towards the two. The
+  trailing buttons wrap together, never one without the other.
 - **Every button is the wrapper layer's `Button`**; a band or row that is itself the control is `BareButton`; a native
   `<button>` only where neither can serve, with the reason in a comment. Tree chevrons are `TreeExpandButton`.
 - **A running action holds its button `pending`**: content hidden in place, a spinner over it, `aria-busy`, no further
@@ -216,8 +218,8 @@ showing one piece of content in a modal layer (the file viewer) keeps that conte
   group and its rows; groups are ordered by how often each is used, the section's ungrouped rows first.
 - **Within a Settings page, switching between views of the page is the underline tab strip** (`AgentTabList`,
   `TextTabStrip` with `underline="hairline"`), never a segmented control, with the page's actions as icon buttons in the
-  strip's `trailing`; the filled strip is the Settings dialog's own sections at narrow widths and tabs inside a dialog's
-  frame.
+  strip's `trailing`; so are tabs inside a dialog's frame, which keep the strip's hairline without adding a gap of
+  their own above or below it. The filled strip is only the Settings dialog's own sections at narrow widths.
 
 ### Menus
 

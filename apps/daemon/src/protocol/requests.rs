@@ -15,7 +15,7 @@ use super::configuration::{
 };
 use super::daemon_update::DaemonUpdateChannel;
 use super::extension_rules::ExtensionRule;
-use super::extensions::ConnectorServerInput;
+use super::extensions::{ConnectorOAuthInput, ConnectorServerInput, ConnectorValueInput};
 use super::fields::{default_true, present_option};
 use super::git_workflow::{
     GitWorkflowOverride, GitWorkflowOverrideChanges, GitWorkflowSettingsChanges,
@@ -1202,6 +1202,19 @@ pub enum RequestBody {
         marketplace: String,
         plugin: String,
     },
+    /// Tests the connection to the connector `extension`'s MCP server, or with `server` to that
+    /// MCP server of the plugin `extension`: connects to it as a launch would give it to an agent
+    /// (its values and secrets settled, signed in to where Octoboard signs in to it), lists its
+    /// tools and lets go, within twenty seconds. A test of the server already running is joined, not
+    /// started again. Answered with `connector_tested` after the `extension_list` that carries the
+    /// result. Refused with `unknown_extension` for a package that is no connector, or no plugin
+    /// declaring `server`.
+    TestConnector {
+        extension: String,
+        #[serde(default)]
+        #[cfg_attr(test, ts(optional))]
+        server: Option<String>,
+    },
     /// Reads every marketplace's catalogue again and tells which marketplace packages it offers
     /// another version of. Installs nothing. Answered with `extension_updates_checked`.
     CheckExtensionUpdates,
@@ -1304,6 +1317,40 @@ pub enum RequestBody {
         #[cfg_attr(test, ts(optional))]
         base_revision: Option<i64>,
     },
+    /// Configures the MCP server `server` of the plugin `extension`: the values given to its
+    /// variables, environment variables or request headers, and whether Octoboard signs in to it;
+    /// nothing of its definition, which is the plugin's, is changed. Each of `variables`, `env`
+    /// (a local server) and `headers` (a remote one) replaces the values given whole: absent leaves
+    /// them alone, and `null` or an empty map takes every one back. `oauth`: absent leaves it
+    /// alone, `null` leaves signing in to the agent, an object has Octoboard sign in to the
+    /// server. With `base_revision` (the `revision` of the server's `plugin_servers` entry as the
+    /// client read it), refused with `plugin_server_changed` unless the server is still at that
+    /// revision. Reaches new and restarted sessions only. Answered with `ack`; refused with
+    /// `unknown_extension` for a package that is no plugin or a server its current version does not
+    /// declare, `connector_invalid` for values or a sign-in the server cannot be given, and
+    /// `connector_secret_failed` where the credential store does not keep a secret. Every client
+    /// hears of the library from `extension_list` first.
+    UpdatePluginServer {
+        extension: String,
+        server: String,
+        #[serde(default, deserialize_with = "present_option")]
+        #[cfg_attr(test, ts(optional), schemars(transform = super::schema::nullable))]
+        variables: Option<Option<BTreeMap<String, ConnectorValueInput>>>,
+        #[serde(default, deserialize_with = "present_option")]
+        #[cfg_attr(test, ts(optional), schemars(transform = super::schema::nullable))]
+        env: Option<Option<BTreeMap<String, ConnectorValueInput>>>,
+        #[serde(default, deserialize_with = "present_option")]
+        #[cfg_attr(test, ts(optional), schemars(transform = super::schema::nullable))]
+        headers: Option<Option<BTreeMap<String, ConnectorValueInput>>>,
+        #[serde(default, deserialize_with = "present_option")]
+        #[cfg_attr(test, ts(optional), schemars(transform = super::schema::nullable))]
+        oauth: Option<Option<ConnectorOAuthInput>>,
+        /// The `revision` of the server's `plugin_servers` entry this changes; absent changes it
+        /// whatever revision it is at.
+        #[serde(default)]
+        #[cfg_attr(test, ts(optional))]
+        base_revision: Option<i64>,
+    },
     /// Reads the MCP servers an MCP JSON holds as connector definitions, without storing them, so
     /// a client can show what `create_connector` would create: `text`, pasted, or the file at `path`
     /// on the daemon's host (absolute, or starting with `~`), exactly one of the two, at most
@@ -1331,20 +1378,40 @@ pub enum RequestBody {
     /// connector, `connector_invalid` (field `oauth`) for one that does not sign in with OAuth,
     /// and `connector_sign_in_failed` where the server's authorization server cannot be found or
     /// gives no client.
+    ///
+    /// With `server`, the sign-in is to that MCP server of the plugin `extension`, which Octoboard
+    /// signs in to, for the address its URL settles to as the request is made; refused with
+    /// `unknown_extension` for a package that is no plugin declaring `server`, and with
+    /// `connector_invalid` (field `oauth`) for a server Octoboard does not sign in to, one whose
+    /// URL names a variable nothing fills, and one whose URL settles to an `http` address other
+    /// than a loopback one.
     SignInConnector {
         extension: String,
+        #[serde(default)]
+        #[cfg_attr(test, ts(optional))]
+        server: Option<String>,
     },
     /// Ends the sign-in waiting for the connector `extension`'s browser sign-in. Answered with
     /// `ack`; refused with `connector_sign_in_not_running` where none waits.
+    ///
+    /// With `server`, the sign-in of that MCP server of the plugin `extension`.
     CancelConnectorSignIn {
         extension: String,
+        #[serde(default)]
+        #[cfg_attr(test, ts(optional))]
+        server: Option<String>,
     },
     /// Signs Octoboard out of the server of the connector `extension`: its tokens are removed from
     /// the system's credential store, and the sessions' requests to it fail, saying to sign in, from
     /// then on. Signing out of a connector not signed in succeeds. Answered with `ack`; refused as
     /// `sign_in_connector` is for a package that is no OAuth connector.
+    ///
+    /// With `server`, signs out of that MCP server of the plugin `extension`.
     SignOutConnector {
         extension: String,
+        #[serde(default)]
+        #[cfg_attr(test, ts(optional))]
+        server: Option<String>,
     },
     /// What a report panel form was submitted with. The page it came from is named rather than the
     /// console session, because that is what the panel knows and it is also what decides whether the
@@ -2302,6 +2369,7 @@ impl RequestBody {
             | Self::ListMarketplacePlugins { .. }
             | Self::InstallMarketplacePlugin { .. }
             | Self::CheckExtensionUpdates
+            | Self::TestConnector { .. }
             | Self::InstallExtensionUpdate { .. }
             | Self::SetExtensionAutoUpdate { .. }
             | Self::SetExtensionEnabled { .. }
@@ -2309,6 +2377,7 @@ impl RequestBody {
             | Self::SetExtensionRules { .. }
             | Self::CreateConnector { .. }
             | Self::UpdateConnector { .. }
+            | Self::UpdatePluginServer { .. }
             | Self::ParseMcpJson { .. }
             | Self::SignInConnector { .. }
             | Self::CancelConnectorSignIn { .. }

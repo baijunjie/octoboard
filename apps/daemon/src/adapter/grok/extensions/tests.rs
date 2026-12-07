@@ -40,6 +40,7 @@ fn skills_and_plugins_are_given_through_the_sessions_home() {
             dir: plugin.clone(),
             omitted_skills: Vec::new(),
             omitted_servers: Vec::new(),
+            configured: Default::default(),
             mcp_servers: Default::default(),
         },
         LaunchPlugin {
@@ -48,6 +49,7 @@ fn skills_and_plugins_are_given_through_the_sessions_home() {
             dir: plugin.clone(),
             omitted_skills: Vec::new(),
             omitted_servers: Vec::new(),
+            configured: Default::default(),
             mcp_servers: Default::default(),
         },
     ];

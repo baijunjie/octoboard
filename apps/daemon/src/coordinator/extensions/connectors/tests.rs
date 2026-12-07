@@ -241,7 +241,7 @@ async fn a_connector_is_created_edited_switched_given_rules_listed_and_deleted()
 
     // Given rules of its own.
     let rule = ExtensionRule {
-        console_id: None,
+        console_ids: None,
         session_kinds: ExtensionSessionKinds::Project,
         agents: None,
     };
@@ -504,6 +504,44 @@ fn a_server_is_checked_field_by_field() {
         checked_server(remote(" HTTP://x.test/sse ", &[("X-Api-Key", "${K}")])).unwrap(),
         remote("HTTP://x.test/sse", &[("X-Api-Key", "${K}")])
     );
+}
+
+/// A header value holding a control character other than a tab is refused, plain, env or secret,
+/// naming the field; a tab passes.
+#[test]
+fn a_header_value_with_a_control_character_is_refused() {
+    let with = |value: ConnectorValueInput| ConnectorServerInput::Remote {
+        url: "https://x.test/mcp".to_string(),
+        transport: ConnectorTransport::StreamableHttp,
+        headers: BTreeMap::from([("X-Key".to_string(), value)]),
+        oauth: None,
+    };
+    for text in ["abc\n", "a\rb", "a\u{7f}", "a\u{1}"] {
+        for value in [
+            ConnectorValueInput::Plain {
+                text: text.to_string(),
+            },
+            ConnectorValueInput::Env {
+                text: text.to_string(),
+            },
+            ConnectorValueInput::Secret {
+                value: Some(text.to_string()),
+                set: true,
+            },
+        ] {
+            let err = checked_server(with(value)).unwrap_err();
+            let coded = err.downcast_ref::<CodedError>().expect("a coded refusal");
+            assert_eq!(coded.code, error_code::CONNECTOR_INVALID, "{text:?}");
+            assert_eq!(
+                coded.params.get("field").map(String::as_str),
+                Some("headers")
+            );
+        }
+    }
+    assert!(checked_server(with(ConnectorValueInput::Plain {
+        text: "a\tb".to_string()
+    }))
+    .is_ok());
 }
 
 fn secret(value: &str) -> ConnectorValueInput {
@@ -823,6 +861,7 @@ async fn a_launch_reads_the_connectors_secrets_and_leaves_out_one_it_cannot() {
             disabled_skills: Vec::new(),
             disabled_servers: Vec::new(),
             connector: package.connector.clone(),
+            plugin_servers: Default::default(),
         })
         .collect();
 

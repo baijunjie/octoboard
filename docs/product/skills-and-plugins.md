@@ -14,7 +14,7 @@ launch" in `docs/product/launching-agents.md`), so one installed package reaches
 rules allow. Octoboard fetches and installs packages itself; it never runs an agent's own plugin or marketplace
 command. The library lives under `~/.octoboard/extensions/` (see `docs/product/files-octoboard-owns.md`).
 
-The user manages the library in Settings' **Skills and plugins** section (see
+The user manages the library in Settings' **Skills, plugins and connectors** section (see
 `docs/product/skills-and-plugins-settings.md`); a console session can too, through its tools and with the user's
 approval (see `docs/product/skill-and-plugin-tools.md`). Marketplaces, versions and updates are in
 `docs/product/plugin-marketplaces-and-updates.md`.
@@ -68,8 +68,10 @@ An imported package keeps the version it was imported with: it has no updates.
 
 Deleting a package removes it whole: its record, its rules and every stored version, at once, the versions running
 sessions were given included; for a connector, its record, its rules, and its secrets and OAuth sign-in in the system's
-credential store. Sessions launched afterwards are no longer given it. A built-in package cannot be deleted;
-turning it off stops it reaching sessions instead (see "Turning skills and plugins on and off" below).
+credential store; for a plugin, also what its MCP servers were given, their values, secrets and sign-ins (see
+"Configuring a plugin's MCP server" below). Sessions launched afterwards are no longer given it. A built-in package
+cannot be deleted; turning it off stops it reaching sessions instead (see "Turning skills and plugins on and off"
+below).
 
 ## Turning skills and plugins on and off
 
@@ -99,7 +101,7 @@ sessions" below).
 
 A package reaches the sessions its **rules** match. Each rule matches sessions on three counts:
 
-- **Console**: every console, or one console. A package whose only rules name one console is invisible to the others.
+- **Console**: every console, or any set of consoles. A package whose only rules name some consoles is invisible to the others.
 - **Sessions**: console sessions, project sessions, or both.
 - **Agents**: every agent, or a chosen set of agents.
 
@@ -118,8 +120,8 @@ each change. A save that was based on rules since changed elsewhere is refused, 
 dialog keeps the user's edits and offers to reload the current rules (see "The Rules dialog" in
 `docs/product/skills-and-plugins-settings.md`).
 
-**Deleting a console removes the rules that name it**, and moves the revision of each package that had one on, as a
-change of its rules does. A package whose every rule named that console is then left with none, reaching no session.
+**Deleting a console takes it out of the rules that name it**, and moves the revision of each package that had one on, as a
+change of its rules does. A rule that named only that console is deleted, so a package whose every rule did is then left with none, reaching no session.
 A rule naming a console that is gone (one held in an open rules dialog) is shown as a deleted console.
 
 ## When a change reaches sessions
@@ -127,8 +129,9 @@ A rule naming a console that is gone (one held in an open rules dialog) is shown
 Every launch of a session — a new one, a resume, a restart for an account switch or a model change — resolves the
 packages its rules match afresh and gives the session the current version of each. A running session keeps what its
 launch was given: a change to the library (an import, an install, an update, a deletion, turning something on or off,
-new rules, creating or changing a connector, setting or clearing its secret) reaches **new and restarted sessions
-only**; signing a connector in is the exception (see "Connectors that sign in with OAuth" below). A session launched with an earlier version keeps that version's
+new rules, creating or changing a connector, setting or clearing its secret, configuring a plugin's MCP server) reaches
+**new and restarted sessions only**; signing a connector or a plugin's server in is the exception (see "Connectors that
+sign in with OAuth" below). A session launched with an earlier version keeps that version's
 files until it is archived (see "Versions" in `docs/product/plugin-marketplaces-and-updates.md`); a deletion is the
 exception, which removes them at once.
 
@@ -159,8 +162,10 @@ commands have no fallback.
 
 **Overrides the account's server** says whether a launch can make a server the library gives win over a server of the
 same name in the agent's own configuration (see "MCP servers of one name" below). Codex merges a launch's server into the
-account's entry key by key, so the account's environment, working directory and tool list would stay in it; Pi always
-prefers the user's own. For these two the account's server is kept, and the library's of that name is not started.
+account's entry key by key (measured: a `-c` override can add or change a key of the account's table, never remove one,
+so a URL over a command is refused), so the account's environment, working directory and tool list would stay in it;
+Pi always prefers the user's own. For these two the account's server is kept, and the library's of that name is not
+started.
 OpenCode's **Yes** is measured on OpenCode 1; how OpenCode 2 handles an entry of the same name has not been measured.
 
 Where an agent loads plugins whole, a plugin's skills and servers come with the plugin and are given nowhere else, so
@@ -198,15 +203,16 @@ Octoboard's own server:
   prefix.
 - **Variables are expanded against the launch's environment**: `${NAME}` and `${NAME:-default}`, a default standing in
   for a variable that is not set. A server naming a variable the environment lacks, with no default, is left out with a
-  warning in the daemon's log, since it could not start.
+  warning in the daemon's log, since it could not start; a value the user gives the variable lifts that (see
+  "Configuring a plugin's MCP server" below).
 - An agent that loads plugins whole starts a plugin's servers itself, with the plugin; where one of them has to give way
   to a connector, or to win over the agent's own, the launch does that in the agent's own terms (the table above).
 - **A server turned off** (see "Turning skills and plugins on and off" above) is left out. For an agent that loads the
   plugin whole, the launch gives a copy of the plugin in the session's scratch space in place of its own directory, as
   it does for a skill turned off: every file that declares the server (a manifest's `mcpServers`, a file it names,
   `.mcp.json`) is written there without it, and the rest is linked; the library's own files are never changed.
-- The names of the servers a plugin declares are read when a version is stored and listed with the package, so that
-  Settings can show them before any launch.
+- The servers a plugin declares, each with its definition, are read when a version is stored and listed with the
+  package, so that Settings can show them before any launch.
 
 ### Connectors
 
@@ -233,6 +239,12 @@ server in the MCP configuration the launch injects, whatever its agent.
   `${NAME}` and `${NAME:-default}` are expanded against the launch's environment, as a plugin server's are; or a
   **secret**. A connector with a value naming a variable the environment lacks, with no default, is left out of the
   launch with a warning in the daemon's log; a plugin server of its name, if any, takes its place.
+- **Settings marks a connector that names such a variable**, by name, as it marks a plugin's server, and the mark follows
+  the environment as a plugin's server's does (see "Configuring a plugin's MCP server" below); the console session's
+  tools read the same names (see `docs/product/skill-and-plugin-tools.md`).
+- **A header's value holds no control character** other than a tab (a line break, say, or U+007F), whether plain,
+  a reference or a secret, and Settings and the tools refuse one when saving, naming the header: an agent drops a
+  header with one, without a word. This holds for a plugin server's headers too.
 - **A plain value reaches the server as written**, whichever way the agent itself treats `${` and `$` in its
   configuration. Where the agent would read a `${` in the value as a variable of its own and cannot be told otherwise —
   Claude Code and Codex in any value, Grok Build in the command, an argument or the URL — the connector is left out of
@@ -245,7 +257,9 @@ server in the MCP configuration the launch injects, whatever its agent.
   clearing a secret, removing its entry, or deleting the connector removes its item from the store.
 - **Values that may be secrets stay off the agent's command line**: where the agent's configuration is an argument
   (Claude Code) or a file Octoboard writes for it (Grok Build), each environment and header value is carried in a
-  variable of the agent's process and the configuration refers to it.
+  variable of the agent's process and the configuration refers to it. The values given to a plugin's server are
+  carried the same way; in a plugin's copy they are in a file only the user can read, gone with the session's scratch
+  space.
 - **A working directory** is given to the agents whose server configuration names one (Codex, GitHub Copilot CLI,
   Qwen Code, Pi). For the others (Claude Code, Grok Build, OpenCode, Antigravity CLI) a connector with a working
   directory is left out with a warning, before servers of one name are settled, so a plugin server of its name, if
@@ -286,12 +300,141 @@ every session the connector is given to, whatever its agent and account, and wha
   answered with an error telling the agent to ask the user to sign in again in Settings. As the bridge reads the
   sign-in at every request, signing in reaches running sessions too, once the agent connects to the server again.
 
+### Configuring a plugin's MCP server
+
+A plugin's MCP server stays the plugin's: its command, arguments, URL and transport are what the plugin's current
+version declares, and change only with the plugin. The user gives it its switch (see "Turning skills and plugins on and
+off" above), values, and, for a remote server, whether **Octoboard signs in to it**, each kept by plugin and server
+name. It has no rules and no deletion of its own: it reaches the sessions its plugin reaches, and goes with its plugin.
+Settings lists it beside the connectors (see "The Connectors tab" in `docs/product/skills-and-plugins-settings.md`), and
+a console session's tool configures it too (see `docs/product/skill-and-plugin-tools.md`).
+
+Values are given to two different things:
+
+- **a variable** is a name the plugin's definition asks for, written `${NAME}`, wherever it stands; a value given to it
+  fills in what the plugin wrote;
+- **an environment variable** of a local server, or **a request header** of a remote one, is an entry the server is
+  started or called with; a value given to it replaces what the plugin wrote for that entry, or adds an entry the
+  plugin does not declare.
+
+So a plugin that passes `"API_KEY": "${MY_API_KEY}"` is configured by giving the variable `MY_API_KEY` its value. The
+entry `API_KEY` is given a value only to change one the plugin wrote out, and an entry is added for a variable or
+header the plugin leaves to the environment without declaring it.
+
+- **A variable** is each `${NAME}` or `${NAME:-default}` of the definition: in its command, an argument, its URL, or
+  the value of an environment variable or a header (the plugin's root aside, which the launch fills in). Its value is
+  **plain** or a **secret**, and the server has it wherever it names the variable, ahead of the launch's environment
+  and of a default; a variable given nothing comes from the environment as before. The value is taken as written, a
+  `${` in it included: a variable has no reference kind, since one given nothing already is a reference, to the
+  environment. Only a name an environment variable can have (letters, digits and `_`, not starting with a digit) can
+  be given a value; a server is given at most 100.
+- **An environment variable or a request header** is given a value by name, plain, a reference or a secret, as a
+  connector's is (see "Connectors" above); a server is given at most 100. It takes the place of the plugin's own value
+  of that name, whole, and adds the variable or header where the plugin declares none; header names are matched
+  without regard to case. A reference given here is expanded as the plugin's own are: from the values given to the
+  server's variables, then from the environment. An entry given nothing stays the plugin's own.
+- **A secret**, a variable's or an entry's, is kept in the system's credential store as a connector's is, never shown
+  again, and removed from the store when it is replaced or cleared, when its value is taken back, and with its plugin.
+  A variable's secret is as hidden at a launch as the place the plugin names it in: in the value of an environment
+  variable or a header it is carried as a connector's values are (see "Connectors" above); in the command, an argument
+  or the URL it is written wherever the launch writes those, which is the server's own command line for a command or
+  an argument, and for some agents their own as well. Settings says so on such a variable.
+- **Left out of a launch**, with a warning in the daemon's log: a server that, with all of this in place, still names
+  a variable that was given no value, is not in the environment and has no default, and one given a secret that is not
+  set or that the store cannot give. Settings marks both on the server's row.
+- **The marks follow the environment.** What the environment holds is judged by Octoboard's last capture of the login
+  shell's environment (see "The launch environment" in `docs/product/launching-agents.md`): taken at the daemon's
+  start and at launches, and, in the background, whenever the library is listed (Settings opening the section, or a
+  session's `list_extensions`) while the capture in hand is over a minute old. Whenever a capture changes which variables are missing, or the address a sign-in is for (below), every
+  open window shows it at once, without reopening Settings.
+- **Every agent is given the server with its values in place.** Where the launch writes the server into the agent's
+  MCP configuration, the values are written as a connector's are. An agent that loads the plugin whole is given a
+  copy of the plugin in the session's scratch space, as for a server turned off: each file declaring a configured
+  server is written there with the server as the launch settled it, readable by the user alone, so the server keeps
+  the name the agent gives a plugin's server; a server given nothing stays as the plugin declares it, for the agent
+  to start as before. A value that reaches the server as written and holds `${` (a plain one, a variable's) leaves the
+  server out of the launches it would leave a connector out of, and out of a plugin's copy, since an agent reads a
+  `${` in a plugin's files as a variable of its own.
+- **Octoboard signs in to it** only where the user turns that on, server by server. It is off to begin with, and the
+  agent then signs in to the server on its own where it can, each agent and account for itself. It can be turned on
+  for a remote server over Streamable HTTP whose address is `https`, or `http` at a loopback address, as a
+  connector's has to be. Turned on, the server is signed in to as a connector that signs in with OAuth is (see
+  "Connectors that sign in with OAuth" above): once for the whole application, with an optional client id and client
+  secret, the token in the system's credential store, and every session given Octoboard's bridge under the server's
+  name in place of the server, in a plugin's copy too. The sign-in belongs to the plugin and the server's name;
+  turning it off, or changing the client id, removes it.
+- **A sign-in is for one address**: the server's URL as it stands when the user signs in, its variables filled in from
+  the values given and the environment, whichever fills them. A URL naming a variable that nothing fills cannot be
+  signed in to until it is filled, and Settings says which variable. The token is sent to that address and to no
+  other. Once the URL stands otherwise (other than in case, a query or a trailing `/`), because a value given to a
+  variable changed, a plugin update changed it, or the environment now gives a variable another value, the token is
+  removed and the sign-in reads as expired, saying that the address changed and through which of the three, until the
+  user signs in again. Octoboard looks at each launch given the server and whenever one of the three happens; a URL
+  that cannot be filled in at that moment, and a launch running on a fallback environment, decide nothing. Meanwhile
+  the server is still given to sessions as the bridge, as a connector whose sign-in expired is: each request is
+  answered with an error telling the agent to ask the user to sign in again, and the server is never handed to the
+  agent to sign in to on its own.
+- **A plugin update keeps what the user gave**, by server name and by the name of the variable, environment variable
+  or header, and it applies to whatever the new version declares under those names: an entry's value under a name the
+  new version no longer declares still adds it, a variable's value does nothing until a version names the variable
+  again, and both stay in the server's editor to be taken back. What the new version leaves no place for is removed
+  with the update, secrets included: the values and sign-in of a server it no longer declares (its switch alone is
+  kept by name, as above), the environment variables of a server now remote, and the headers and sign-in of one now
+  local. A value is the user's own, shown and taken back whatever the plugin declares, while a server that is gone has
+  no row left to show a secret on. A server whose address the update changed keeps its values and its switches, and
+  its sign-in expires as above; one that can no longer be signed in to this way, now local or over SSE, has that
+  turned off.
+- **A connector of the same name still wins** (see "MCP servers of one name" below): the plugin's server, and what it
+  was given, stay out of the sessions the connector reaches.
+- **None of it travels in a configuration export**, as no plugin does (see "The connectors" in
+  `docs/product/configuration-export-and-import.md`).
+
+### Testing a connection
+
+**Test connection** (the `test_connector` request, and the tool of the same name for a console session) connects to a
+connector's or a plugin's MCP server as a launch would give it to an agent, and keeps what came of it, with the time,
+for the listing. The server is settled first as a launch settles it: values, `env` references and secrets filled in.
+A server a launch would leave out (a variable with no value, a secret not set) is **left out** and not tried.
+
+- A remote server over streamable HTTP is sent `initialize`, then `tools/list`; one Octoboard signs in to is sent
+  Octoboard's token, refreshed as a forwarding refreshes it. A server over SSE is only checked for opening its stream and
+  naming an endpoint (no tool count).
+- A local server is started with its settled command, arguments and environment in a safe working directory (its own
+  where it has one), in a process group of its own, asked `initialize` then `tools/list`, and ended.
+- A test has one deadline of twenty seconds for the whole of it, not for each request. The result is **connected**
+  (with the tool count), **auth required** (a 401 or 403, or an authentication error from the server), **unreachable**
+  (the name, connection or time failed), **failed** (a handshake, protocol or start-up failure) or **left out**.
+- **What a test found is a code**, which clients word in their own language: for a server left out, why (it has no
+  server, a variable has no value, a secret is not set or cannot be read, the plugin's definition of it or what was
+  given to it cannot be read); for one that did not connect, what went wrong (the server answered an HTTP status, with
+  the status; an Octoboard sign-in is missing or no longer taken; no answer in time; it could not be reached, or the
+  connection broke; it was reached but the exchange failed otherwise; the daemon would not send the request; the
+  session ended; an answer was missing, was not JSON, or held no list of tools; the output was too large; an SSE
+  stream named no endpoint; the command was not found or could not be started; the process ended, with its exit code
+  where the system gave one; the server answered an error; the test failed inside the daemon). Beside the code, only
+  words that are not the daemon's own come along: the server's account of why or the system's error text, short and
+  never holding a secret's value.
+- One test of a server runs at a time: a request made meanwhile joins it. At most four tests run at once across the
+  daemon; one more waits its turn. The latest result is kept in the daemon's memory only: it describes the network
+  and the credentials a moment ago, which a restart makes stale, so the listing shows none until a test has run since
+  the daemon started.
+- A test runs by itself after a connector is created or changed, a plugin server's configuration changes, and a sign-in
+  finishes; the result reaches clients with the listing.
+
 ### MCP servers of one name
 
 Of servers of one name, a session runs one: a **connector**'s, else a **plugin**'s, else the **agent's own** (from its
 account's configuration, a project's configuration, or a compatibility source). The launch makes the library's win only
 in what it gives the agent for that launch: the agent's configuration files are never written. Each agent's way is in
 "Overrides the account's server" in the table above; where an agent cannot override, the account's server is kept.
+
+A launch records which library servers an agent's own configuration took the place of: the agent, its account, and where
+the entry came from (the account's configuration or a project's configuration, with the project). The listing
+shows it on the connector or plugin server as **overridden by**, so the user sees that a server of the library is not
+the one running in that agent's sessions, and is told again when a later launch finds it otherwise. It is kept in the
+daemon's memory only, each launch replacing what the one before it of the same agent, account and project recorded, and
+it matches by server name. Where a connector and a plugin's server share a name, only the connector, which wins, carries
+it. Pi reads the account's `mcp.json` only; its project file is not read.
 Settings' Support by agent dialog shows each agent's support, connectors given wherever plugin MCP servers are, and
 this column as **Overrides account** (see "The Support by agent dialog" in
 `docs/product/skills-and-plugins-settings.md`).

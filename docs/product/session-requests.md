@@ -31,8 +31,8 @@ starts, its brief and the branches it is handed does not apply to it.
 
 A console session's call of a skill and plugin tool that writes — `add_extension_marketplace`,
 `remove_extension_marketplace`, `install_marketplace_plugin`, `import_extension`, `install_extension_update`,
-`set_extension_auto_update`, `set_extension_enabled`, `delete_extension`, `set_extension_rules`, `create_connector` or
-`update_connector` — is a session request in the same way, while **Automatically approve skill, plugin and connector changes** is off (see "The user's approval of a change"
+`set_extension_auto_update`, `set_extension_enabled`, `delete_extension`, `set_extension_rules`, `create_connector`,
+`update_connector` or `update_plugin_server` — is a session request in the same way, while **Automatically approve skill, plugin and connector changes** is off (see "The user's approval of a change"
 and "The confirmation of a change" in `docs/product/skill-and-plugin-tools.md`). It shares the wait, the ways a request
 ends, the outcome message and how the dialog behaves; what this doc says of the session an approval starts, its brief
 and the branches it is handed does not apply to it.

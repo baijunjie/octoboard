@@ -820,7 +820,7 @@ async fn an_imported_package_is_given_the_default_rule() {
     .unwrap();
     let rules = state.store.extension_rules(&package.id).unwrap();
     assert_eq!(rules.len(), 1);
-    assert_eq!(rules[0].console_id, None);
+    assert_eq!(rules[0].console_ids, None);
     assert_eq!(
         rules[0].session_kinds,
         crate::protocol::ExtensionSessionKinds::Both

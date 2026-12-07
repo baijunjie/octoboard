@@ -1209,6 +1209,10 @@ async fn handle_inner(
             plugin,
         } => extensions::install_plugin(state, request_id, marketplace, plugin, Pace::Person).await,
 
+        RequestBody::TestConnector { extension, server } => {
+            extensions::test_connector(state, request_id, extension, server).await
+        }
+
         RequestBody::CheckExtensionUpdates => {
             extensions::check_updates(state, request_id, Pace::Person).await
         }
@@ -1271,21 +1275,44 @@ async fn handle_inner(
             Ok(None)
         }
 
+        RequestBody::UpdatePluginServer {
+            extension,
+            server,
+            variables,
+            env,
+            headers,
+            oauth,
+            base_revision,
+        } => {
+            extensions::update_plugin_server(
+                state,
+                extension,
+                server,
+                variables,
+                env,
+                headers,
+                oauth,
+                base_revision,
+            )
+            .await?;
+            Ok(None)
+        }
+
         RequestBody::ParseMcpJson { text, path } => {
             extensions::parse_mcp_json(state, request_id, text, path).await
         }
 
-        RequestBody::SignInConnector { extension } => {
-            extensions::sign_in_connector(state, request_id, extension).await
+        RequestBody::SignInConnector { extension, server } => {
+            extensions::sign_in_connector(state, request_id, extension, server).await
         }
 
-        RequestBody::CancelConnectorSignIn { extension } => {
-            extensions::cancel_connector_sign_in(state, &extension).await?;
+        RequestBody::CancelConnectorSignIn { extension, server } => {
+            extensions::cancel_connector_sign_in(state, &extension, server).await?;
             Ok(None)
         }
 
-        RequestBody::SignOutConnector { extension } => {
-            extensions::sign_out_connector(state, extension).await?;
+        RequestBody::SignOutConnector { extension, server } => {
+            extensions::sign_out_connector(state, extension, server).await?;
             Ok(None)
         }
 

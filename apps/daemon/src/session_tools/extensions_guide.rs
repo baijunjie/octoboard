@@ -49,6 +49,11 @@ pub(crate) const GUIDED_TOOLS: &[GuidedTool] = &[
                and asks nothing",
     },
     GuidedTool {
+        name: "test_connector",
+        when: "check that a connector's or a plugin's MCP server connects and lists its tools, as \
+               a launch would give it; changes nothing and asks nothing",
+    },
+    GuidedTool {
         name: "add_extension_marketplace",
         when: "add a marketplace (a folder, a git URL or `owner/repo`) to install plugins from",
     },
@@ -87,7 +92,8 @@ pub(crate) const GUIDED_TOOLS: &[GuidedTool] = &[
     },
     GuidedTool {
         name: "set_extension_rules",
-        when: "set which sessions a package reaches (console or project sessions, of a console, \
+        when:
+            "set which sessions a package reaches (console or project sessions, of some consoles, \
                of an agent); no rule reaches none",
     },
     GuidedTool {
@@ -100,6 +106,12 @@ pub(crate) const GUIDED_TOOLS: &[GuidedTool] = &[
         name: "update_connector",
         when: "change a connector's name, description or server; on, off, rules and deletion are \
                the package tools above",
+    },
+    GuidedTool {
+        name: "update_plugin_server",
+        when: "configure an MCP server a plugin declares: values for the variables it names, its \
+               environment variables or headers, or have Octoboard sign in to it; a token only as \
+               `${VAR}` or a secret the user fills in",
     },
 ];
 
@@ -198,7 +210,7 @@ mod tests {
                 .as_array()
                 .unwrap()
                 .len(),
-            18
+            20
         );
         assert_eq!(
             read(SessionKind::Project, true)["tools"]

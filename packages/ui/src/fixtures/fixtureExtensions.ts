@@ -1,7 +1,7 @@
 // What the fixture daemon answers for the extension library: its packages, their files, their assignment rules and their
 // updates, and the plugin marketplaces packages are installed from. Every change is broadcast to the window (`extension_list`,
 // `extension_marketplace_list`, `extension_rules` with no `id`), as the daemon broadcasts it to every client.
-import type { Agent, ConnectorServer, ConnectorServerInput, ConnectorValue, ConnectorValueInput, ExtensionFile, ExtensionKind, ExtensionMarketplace, ExtensionPackage, ExtensionRule, ExtensionSkill, ExtensionUpdate, MarketplacePlugin } from "../protocol";
+import type { Agent, ConnectionCheck, ConnectorOAuth, ConnectorOAuthInput, ConnectorServer, ConnectorSignIn, ConnectorServerInput, ConnectorValue, ConnectorValueInput, ExtensionFile, ExtensionKind, ExtensionMarketplace, ExtensionPackage, ExtensionRule, ExtensionSkill, ExtensionUpdate, MarketplacePlugin, PluginServer } from "../protocol";
 import type { ExtensionChangeEvent } from "../store";
 import { neverReplied, normalizedPath, type FixtureContext, type Handlers } from "./fixtureContext";
 import { CONNECTOR_NAME, RESERVED_CONNECTOR_NAME } from "../values/connectorName";
@@ -50,6 +50,15 @@ export interface ExtensionsFixture {
    * connector is then at a revision this window has not read, so a save that names the revision it read is refused with
    * `connector_changed`, as the daemon refuses it, and every window is told of the changed connector. */
   connectorChangedElsewhere?: Readonly<Record<string, Partial<Pick<ExtensionPackage, "description" | "enabled" | "connector">>>>;
+  /** What another client changes on a plugin's MCP server, by `<plugin id>/<server name>`, the moment this window first saves
+   * that server's values: the server is then at a revision this window has not read, so a save that names the revision it
+   * read is refused with `plugin_server_changed`, as the daemon refuses it, and every window is told of the changed server. */
+  pluginServerChangedElsewhere?: Readonly<Record<string, Partial<Pick<PluginServer, "variables" | "env" | "headers">>>>;
+  /** What `test_connector` finds, by connector id or `<plugin id>/<server name>`, without the time it ran; a server left out
+   * connects, listing three tools. */
+  connectionTests?: Readonly<Record<string, Omit<ConnectionCheck, "at">>>;
+  /** `test_connector` is never answered, so a server whose Test connection is pressed stays testing. */
+  testPending?: boolean;
   /** Each package's files, by package id; a package left out holds its manifest and the `SKILL.md` of each skill, made from the package itself. */
   files?: Readonly<Record<string, readonly ExtensionFixtureFile[]>>;
   /** The marketplaces, oldest first. */
@@ -116,6 +125,14 @@ function connectorServerOf(input: ConnectorServerInput): ConnectorServer {
     headers: connectorValuesOf(input.headers),
     ...(oauth && { oauth: { ...(oauth.client_id && { client_id: oauth.client_id }), ...(oauth.client_secret && { client_secret: connectorValueOf(oauth.client_secret) }) } }),
   };
+}
+
+/** The MCP server `name` of the plugin `plugin`, if it declares one. */
+const pluginServerOf = (plugin: ExtensionPackage, name: string): PluginServer | undefined => plugin.plugin_servers?.find((entry) => entry.name === name);
+
+/** The sign-in a client asks for, as the daemon reports it: the client id, and a secret only as set or not. */
+function pluginOAuthOf(input: ConnectorOAuthInput): ConnectorOAuth {
+  return { ...(input.client_id && { client_id: input.client_id }), ...(input.client_secret && { client_secret: connectorValueOf(input.client_secret) }) };
 }
 
 /** Whether `server` signs in with OAuth. */
@@ -187,31 +204,44 @@ export function createExtensionReplies({ scenario, fail }: FixtureContext, deliv
   const files = new Map<string, readonly ExtensionFixtureFile[]>(Object.entries(staged?.files ?? {}));
   let updates: ExtensionUpdate[] = [...(staged?.updates ?? [])];
   let serial = 0;
-  // The run of each connector's sign-in that waits for the browser; it ends by a cancel or a replacement (nothing here
-  // completes one). A connector the listing already reports as waiting (`connector_sign_in.waiting_run`) is one whose
+  // The run of each server's sign-in that waits for the browser, by `serverKey`; it ends by a cancel or a replacement
+  // (nothing here completes one). A server the listing already reports as waiting (`waiting_run` of its sign-in) is one whose
   // sign-in began before this window looked.
-  const signingIn = new Map<string, number>(packages.flatMap((held) => (held.connector_sign_in?.waiting_run === undefined ? [] : [[held.id, held.connector_sign_in.waiting_run] as const])));
+  const serverKey = (extension: string, server?: string) => (server === undefined ? extension : `${extension}\u0000${server}`);
+  const signingIn = new Map<string, number>(
+    packages.flatMap((held) => [
+      ...(held.connector_sign_in?.waiting_run === undefined ? [] : [[serverKey(held.id), held.connector_sign_in.waiting_run] as const]),
+      ...(held.plugin_servers ?? []).flatMap((server) => (server.sign_in?.waiting_run === undefined ? [] : [[serverKey(held.id, server.name), server.sign_in.waiting_run] as const])),
+    ]),
+  );
   let lastRun = Math.max(0, ...signingIn.values());
-  /** Puts `run` in the connector's listing as `waiting_run` (none for no run waiting), as the daemon reports a browser
-   * sign-in that waits, and tells the window. The daemon ends the waiting before it announces the end. */
-  const reportWaiting = (extension: string, run: number | undefined) => {
+  /** Changes the sign-in a connector (no `server`) or a plugin's server has in the listing. */
+  const changeSignIn = (extension: string, server: string | undefined, change: (signIn: ConnectorSignIn) => ConnectorSignIn) => {
     packages = packages.map((held) => {
-      if (held.id !== extension || !held.connector_sign_in) return held;
-      const { waiting_run: _was, ...rest } = held.connector_sign_in;
-      return { ...held, connector_sign_in: { ...rest, ...(run !== undefined && { waiting_run: run }) } };
+      if (held.id !== extension) return held;
+      if (server === undefined) return held.connector_sign_in ? { ...held, connector_sign_in: change(held.connector_sign_in) } : held;
+      return { ...held, plugin_servers: held.plugin_servers?.map((entry) => (entry.name === server && entry.sign_in ? { ...entry, sign_in: change(entry.sign_in) } : entry)) };
     });
+  };
+  /** Puts `run` in the server's listing as `waiting_run` (none for no run waiting), as the daemon reports a browser
+   * sign-in that waits, and tells the window. The daemon ends the waiting before it announces the end. */
+  const reportWaiting = (extension: string, server: string | undefined, run: number | undefined) => {
+    changeSignIn(extension, server, ({ waiting_run: _was, ...rest }) => ({ ...rest, ...(run !== undefined && { waiting_run: run }) }));
     announcePackages();
   };
-  /** Ends the connector's waiting sign-in, if one waits: the listing without it, then its end as `outcome` for its run. */
-  const endWaiting = (extension: string, outcome: "cancelled"): boolean => {
-    const run = signingIn.get(extension);
+  /** Ends the server's waiting sign-in, if one waits: the listing without it, then its end as `outcome` for its run. */
+  const endWaiting = (extension: string, server: string | undefined, outcome: "cancelled"): boolean => {
+    const run = signingIn.get(serverKey(extension, server));
     if (run === undefined) return false;
-    signingIn.delete(extension);
-    reportWaiting(extension, undefined);
-    deliver({ type: "connector_sign_in_ended", extension, run, outcome });
+    signingIn.delete(serverKey(extension, server));
+    reportWaiting(extension, server, undefined);
+    deliver({ type: "connector_sign_in_ended", extension, ...(server !== undefined && { server }), run, outcome });
     return true;
   };
   const newId = (prefix: string) => `${prefix}-new-${++serial}`;
+  const pluginElsewhere = new Map(Object.entries(staged?.pluginServerChangedElsewhere ?? {}));
+  // The variables each plugin server's launch found missing as staged: a value given to one takes it off the list.
+  const missingVariables = new Map<string, readonly string[]>(packages.flatMap((held) => (held.plugin_servers ?? []).map((server) => [`${held.id}/${server.name}`, server.missing_variables ?? []] as const)));
 
   const announcePackages = () => deliver({ type: "extension_list", id: null, extensions: packages });
   const announceMarketplaces = () => deliver({ type: "extension_marketplace_list", id: null, marketplaces });
@@ -219,6 +249,17 @@ export function createExtensionReplies({ scenario, fail }: FixtureContext, deliv
   const packageOf = (extension: string): ExtensionPackage => packages.find((held) => held.id === extension) ?? unknownExtension(extension);
   const marketplaceOf = (marketplace: string): ExtensionMarketplace =>
     marketplaces.find((held) => held.id === marketplace) ?? fail({ code: "unknown_extension_marketplace", params: { marketplace }, message: `unknown marketplace ${marketplace}` });
+  /** The server a sign-in is to, whose address the sign-in page is of: the connector's, or the plugin server's definition. */
+  const oauthTargetOf = (extension: string, server: string | undefined): ConnectorServer => {
+    const held = packageOf(extension);
+    const notOAuth = () => fail({ code: "connector_invalid", params: { field: "oauth" }, message: "the server does not sign in with OAuth" });
+    if (server === undefined) {
+      if (held.kind !== "connector") unknownExtension(extension);
+      return held.connector && signsIn(held.connector) ? held.connector : notOAuth();
+    }
+    const entry = pluginServerOf(held, server) ?? unknownExtension(extension);
+    return entry.oauth !== undefined && entry.definition ? entry.definition : notOAuth();
+  };
   const filesOf = (held: ExtensionPackage) => files.get(held.id) ?? defaultFilesOf(held, marketplaces);
   const rulesOf = (extension: string) => rules.get(extension) ?? { rules: [], revision: 0 };
   const rulesReply = (extension: string, id: string | null = null) => ({ type: "extension_rules" as const, id, extension, rules: [...rulesOf(extension).rules], revision: rulesOf(extension).revision, max_rules: MAX_RULES });
@@ -463,7 +504,7 @@ export function createExtensionReplies({ scenario, fail }: FixtureContext, deliv
         ...(stored && signsIn(stored) && !keptSignIn.connector_sign_in && { connector_sign_in: { state: "signed_out" as const } }),
       };
       packages = packages.map((other) => (other.id === extension ? updated : other));
-      if (changedSignIn) endWaiting(extension, "cancelled");
+      if (changedSignIn) endWaiting(extension, undefined, "cancelled");
       announcePackages();
       return { type: "ack", id: null };
     },
@@ -473,29 +514,74 @@ export function createExtensionReplies({ scenario, fail }: FixtureContext, deliv
       if (!servers) return fail({ code: "mcp_json_invalid", params: {}, message: "the text is not an MCP JSON" });
       return { type: "mcp_json_parsed", id: null, servers };
     },
-    sign_in_connector: ({ extension }) => {
-      const held = packageOf(extension);
-      if (held.kind !== "connector") unknownExtension(extension);
-      if (!held.connector || !signsIn(held.connector)) fail({ code: "connector_invalid", params: { field: "oauth" }, message: "the connector's server does not sign in with OAuth" });
+    sign_in_connector: ({ extension, server }) => {
+      const target = oauthTargetOf(extension, server);
       // A sign-in already waiting is replaced: the listing names the new run, then the old run's end comes, before this one
       // is answered, with no listing between that has nothing waiting.
-      const replaced = signingIn.get(extension);
+      const replaced = signingIn.get(serverKey(extension, server));
       lastRun += 1;
-      signingIn.set(extension, lastRun);
-      reportWaiting(extension, lastRun);
-      if (replaced !== undefined) deliver({ type: "connector_sign_in_ended", extension, run: replaced, outcome: "cancelled" });
-      return { type: "connector_sign_in_started", id: null, extension, authorization_url: authorizationUrlOf(held.connector!), run: lastRun };
+      signingIn.set(serverKey(extension, server), lastRun);
+      reportWaiting(extension, server, lastRun);
+      if (replaced !== undefined) deliver({ type: "connector_sign_in_ended", extension, ...(server !== undefined && { server }), run: replaced, outcome: "cancelled" });
+      return { type: "connector_sign_in_started", id: null, extension, ...(server !== undefined && { server }), authorization_url: authorizationUrlOf(target), run: lastRun };
     },
-    cancel_connector_sign_in: ({ extension }) => {
+    cancel_connector_sign_in: ({ extension, server }) => {
       packageOf(extension);
-      if (!endWaiting(extension, "cancelled")) fail({ code: "connector_sign_in_not_running", params: {}, message: "no sign-in to the connector waits" });
+      if (!endWaiting(extension, server, "cancelled")) fail({ code: "connector_sign_in_not_running", params: {}, message: "no sign-in to the connector waits" });
       return { type: "ack", id: null };
     },
-    sign_out_connector: ({ extension }) => {
+    sign_out_connector: ({ extension, server }) => {
+      oauthTargetOf(extension, server);
+      changeSignIn(extension, server, () => ({ state: "signed_out" }));
+      announcePackages();
+      return { type: "ack", id: null };
+    },
+    test_connector: ({ extension, server }) => {
       const held = packageOf(extension);
-      if (held.kind !== "connector") unknownExtension(extension);
-      if (!held.connector || !signsIn(held.connector)) fail({ code: "connector_invalid", params: { field: "oauth" }, message: "the connector's server does not sign in with OAuth" });
-      packages = packages.map((other) => (other.id === extension ? { ...other, connector_sign_in: { state: "signed_out" as const } } : other));
+      if (server === undefined ? held.kind !== "connector" : pluginServerOf(held, server) === undefined) unknownExtension(extension);
+      if (staged?.testPending) return neverReplied();
+      const key = server === undefined ? extension : `${extension}/${server}`;
+      const connection: ConnectionCheck = { ...(staged?.connectionTests?.[key] ?? { result: "connected", tools: 3 }), at: Date.now() };
+      packages = packages.map((other) => {
+        if (other.id !== extension) return other;
+        if (server === undefined) return { ...other, connection };
+        return { ...other, plugin_servers: other.plugin_servers?.map((entry) => (entry.name === server ? { ...entry, connection } : entry)) };
+      });
+      announcePackages();
+      return { type: "connector_tested", id: null, extension, ...(server !== undefined && { server }), connection };
+    },
+    update_plugin_server: ({ extension, server: name, variables, env, headers, oauth, base_revision }) => {
+      const plugin = packageOf(extension);
+      let current = pluginServerOf(plugin, name) ?? unknownExtension(extension);
+      const replaceServer = (next: PluginServer) => {
+        packages = packages.map((other) => (other.id === extension ? { ...other, plugin_servers: other.plugin_servers?.map((entry) => (entry.name === name ? next : entry)) } : other));
+      };
+      // Another client got there first: its values are in, at a revision this window has not read, and every window is told.
+      const other = pluginElsewhere.get(`${extension}/${name}`);
+      if (other) {
+        pluginElsewhere.delete(`${extension}/${name}`);
+        current = { ...current, ...other, revision: current.revision + 1 };
+        replaceServer(current);
+        announcePackages();
+      }
+      if (base_revision !== undefined && base_revision !== current.revision) fail({ code: "plugin_server_changed", params: {}, message: `the server ${name} was changed since revision ${base_revision}` });
+      const local = current.definition?.type === "local";
+      const given = (inputs: Readonly<Record<string, ConnectorValueInput>> | null | undefined, held: PluginServer["variables"]) => (inputs === undefined ? held : inputs === null ? undefined : connectorValuesOf(inputs));
+      const nextVariables = given(variables, current.variables);
+      const nextEntries = local ? given(env, current.env) : given(headers, current.headers);
+      const { variables: _variables, env: _env, headers: _headers, oauth: _oauth, sign_in: _signIn, missing_variables: _missing, ...rest } = current;
+      const stillMissing = (missingVariables.get(`${extension}/${name}`) ?? []).filter((variable) => nextVariables?.[variable] === undefined);
+      const nextOAuth = oauth === undefined ? current.oauth : oauth === null ? undefined : pluginOAuthOf(oauth);
+      replaceServer({
+        ...rest,
+        ...(nextVariables && Object.keys(nextVariables).length > 0 && { variables: nextVariables }),
+        ...(local && nextEntries && Object.keys(nextEntries).length > 0 && { env: nextEntries }),
+        ...(!local && nextEntries && Object.keys(nextEntries).length > 0 && { headers: nextEntries }),
+        ...(nextOAuth && { oauth: nextOAuth, sign_in: current.oauth ? current.sign_in : { state: "signed_out" as const } }),
+        ...(stillMissing.length > 0 && { missing_variables: stillMissing }),
+        revision: current.revision + 1,
+      });
+      if (!nextOAuth) endWaiting(extension, name, "cancelled");
       announcePackages();
       return { type: "ack", id: null };
     },

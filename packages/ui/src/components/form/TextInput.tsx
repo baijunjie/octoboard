@@ -1,10 +1,12 @@
-import React from "react";
+import { Eye, EyeOff } from "lucide-react";
+import React, { useState } from "react";
 
 import { useTrimmedField } from "./useTrimmedField";
 import { FieldErrorMessage, hasErrorMessage } from "./FieldErrorMessage";
 import { FieldRow } from "./FieldRow";
 import { TextFieldDescription, TextLengthHint } from "./TextFieldDescription";
-import { Input, Label, TextField } from "../../primitives";
+import { useT } from "../../i18n/react";
+import { Input, Label, TextField, ToggleButton, Tooltip } from "../../primitives";
 
 /** A labelled single-line text field, in HeroUI's variant for a field on a surface, since it is always on one (a
  * dialog, or a card). `ltr` lays out a value that always reads left to right (a path, a URL) whatever the UI's
@@ -15,7 +17,8 @@ import { Input, Label, TextField } from "../../primitives";
  * input. `endAdornment` is a decoration inside the field's frame at its end (a spinner), seated by
  * HeroUI's input group; it is not interactive. The field keeps one structure for as long as
  * `endAdornment` is given at all (`null` for "nothing at the moment"), so an adornment that comes
- * and goes while the user types does not remount the input and drop its focus. */
+ * and goes while the user types does not remount the input and drop its focus. A `password` field gets a toggle after
+ * it (before `trailing`) that shows or hides what is typed, named and drawn for what pressing it does next. */
 export function TextInput({
   label,
   labelContent,
@@ -53,11 +56,14 @@ export function TextInput({
   dir?: "ltr";
   isDisabled?: boolean;
   characterLimit?: number;
-  /** `password` for a secret: its characters are hidden and the browser is told not to remember it. */
+  /** `password` for a secret: its characters are hidden, until the toggle beside it shows them, and the browser is told
+   * not to remember it. */
   type?: "password";
   /** Called as the field loses focus, after it has shown its trimmed value. */
   onBlur?: () => void;
 }): React.ReactElement {
+  const t = useT();
+  const [shown, setShown] = useState(false);
   const trimmed = useTrimmedField(value, onChange);
   const field = { ...trimmed, onBlur: () => { trimmed.onBlur(); onBlur?.(); } };
   const invalid = hasErrorMessage(errorMessage);
@@ -67,8 +73,19 @@ export function TextInput({
   const input = endAdornment !== undefined ? (
     <Input data-1p-ignore variant="secondary" fullWidth dir={dir} placeholder={placeholder} end={endAdornment} className={trailing ? "min-w-0 flex-1" : undefined} />
   ) : (
-    <Input data-1p-ignore dir={dir} placeholder={placeholder} autoComplete={type === "password" ? "off" : undefined} className={trailing ? "min-w-0 flex-1" : undefined} />
+    <Input data-1p-ignore dir={dir} placeholder={placeholder} autoComplete={type === "password" ? "off" : undefined} className={trailing || type === "password" ? "min-w-0 flex-1" : undefined} />
   );
+  const revealLabel = t(shown ? "common.secret.hide" : "common.secret.show");
+  // The toggle is a standard filled button at the default size, as tall as the field; `.icon-toggle` keeps its pressed
+  // state from taking a fill, since the icon tells it.
+  const reveal = type === "password" ? (
+    <Tooltip content={revealLabel}>
+      <ToggleButton iconOnly variant="default" className="icon-toggle" label={revealLabel} selected={shown} onSelectedChange={setShown} disabled={isDisabled} focusOnPress={false}>
+        {shown ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+      </ToggleButton>
+    </Tooltip>
+  ) : null;
+  const after = reveal || trailing ? <>{reveal}{trailing}</> : null;
   return (
     <TextField
       fullWidth
@@ -78,7 +95,7 @@ export function TextInput({
       autoFocus={autoFocus}
       disabled={isDisabled}
       invalid={invalid}
-      type={type}
+      type={type === "password" && !shown ? "password" : undefined}
     >
       {/* The visible text is hidden from the name and the plain label stands in for it, so the name
           is exactly `label` and not the two put together (react-aria names the input by the label
@@ -96,10 +113,10 @@ export function TextInput({
           its input by descendant selector, so a row of its own around them changes nothing.
           HeroUI's own `InputGroup` would seat the control inside the field's frame, which is a
           different control from the secondary button the project dialog browses with. */}
-      {trailing ? (
+      {after ? (
         <FieldRow>
           {input}
-          {trailing}
+          {after}
         </FieldRow>
       ) : (
         input

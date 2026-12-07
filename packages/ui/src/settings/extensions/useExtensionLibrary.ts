@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 
-import type { ExtensionMarketplace, ExtensionPackage, ExtensionRule } from "../../protocol";
+import type { ConnectorSignIn, ExtensionMarketplace, ExtensionPackage, ExtensionRule } from "../../protocol";
 import { reconcileConnectorSignIns, useDaemon, useDaemonStore } from "../../store";
+import { signInKey } from "./useConnectorSignIns";
 import { type MarketplaceCatalogues, useMarketplaceCatalogues } from "./useMarketplaceCatalogue";
 
 /** Where a listing stands: asked for and not answered yet, held, or refused before anything was held. */
@@ -87,10 +88,31 @@ export interface ExtensionLibrary {
   rules: ReadonlyMap<string, readonly ExtensionRule[]>;
 }
 
-/** `connector` as its listing says no sign-in waits. */
-function withoutWaitingRun(connector: ExtensionPackage): ExtensionPackage {
-  const { waiting_run: _run, ...signIn } = connector.connector_sign_in!;
-  return { ...connector, connector_sign_in: signIn };
+/** `signIn` as its listing says no sign-in waits. */
+function withoutWaiting(signIn: ConnectorSignIn): ConnectorSignIn {
+  const { waiting_run: _run, ...rest } = signIn;
+  return rest;
+}
+
+/** The sign-ins of `pkg` a listing says wait now, by `signInKey`: its connector's, and each plugin server's. */
+function waitingRuns(pkg: ExtensionPackage): [string, number][] {
+  const waiting: [string, number][] = [];
+  if (pkg.connector_sign_in?.waiting_run !== undefined) waiting.push([pkg.id, pkg.connector_sign_in.waiting_run]);
+  for (const server of pkg.plugin_servers ?? []) {
+    if (server.sign_in?.waiting_run !== undefined) waiting.push([signInKey(pkg.id, server.name), server.sign_in.waiting_run]);
+  }
+  return waiting;
+}
+
+/** `pkg` as its listing says the sign-in `run` of its connector, or of its plugin server `server`, no longer waits; `pkg`
+ * itself where that run is not the one it lists. */
+function withoutWaitingRun(pkg: ExtensionPackage, server: string | undefined, run: number): ExtensionPackage {
+  if (server === undefined) {
+    return pkg.connector_sign_in?.waiting_run === run ? { ...pkg, connector_sign_in: withoutWaiting(pkg.connector_sign_in) } : pkg;
+  }
+  const held = pkg.plugin_servers ?? [];
+  if (!held.some((one) => one.name === server && one.sign_in?.waiting_run === run)) return pkg;
+  return { ...pkg, plugin_servers: held.map((one) => (one.name === server && one.sign_in ? { ...one, sign_in: withoutWaiting(one.sign_in) } : one)) };
 }
 
 /** The extension library as the Skills and plugins section shows it, kept current for as long as the caller is mounted:
@@ -105,7 +127,7 @@ export function useExtensionLibrary(): ExtensionLibrary {
       const epoch = store.getState().snapshotEpoch;
       return request({ type: "list_extensions" }).then((reply) => {
         // The listing says which sign-ins wait now: a run kept across a snapshot whose end was lost is dropped.
-        reconcileConnectorSignIns(store, new Map(reply.extensions.flatMap((held) => (held.connector_sign_in?.waiting_run === undefined ? [] : [[held.id, held.connector_sign_in.waiting_run] as const]))), epoch);
+        reconcileConnectorSignIns(store, new Map(reply.extensions.flatMap(waitingRuns)), epoch);
         return reply.extensions;
       });
     },
@@ -113,7 +135,7 @@ export function useExtensionLibrary(): ExtensionLibrary {
       onExtensionChange((event) => {
         if (event.type === "extension_list") take(event.extensions);
         // The daemon ends the waiting before it announces the end, but a listing held from before says the run still waits.
-        else if (event.type === "connector_sign_in_ended") edit((held) => held.map((one) => (one.id === event.extension && one.connector_sign_in?.waiting_run === event.run ? withoutWaitingRun(one) : one)));
+        else if (event.type === "connector_sign_in_ended") edit((held) => held.map((one) => (one.id === event.extension ? withoutWaitingRun(one, event.server, event.run) : one)));
       }),
   );
   const marketplaces = useKeptListing<ExtensionMarketplace>(
@@ -138,8 +160,8 @@ export function useExtensionLibrary(): ExtensionLibrary {
   useEffect(() => {
     asked.current = new Set();
   }, [snapshotEpoch]);
-  // Deleting a console deletes the rules that name it without a broadcast of them, so every package's rules are asked
-  // for again once a console is gone.
+  // Deleting a console takes it out of the rules that name it (and a rule left with none goes), so every package's rules
+  // are asked for again once a console is gone.
   const consoleIds = useDaemonStore((s) => [...s.consoles.keys()].join("\n"));
   const [gone, setGone] = useState(0);
   const heldConsoles = useRef(consoleIds);

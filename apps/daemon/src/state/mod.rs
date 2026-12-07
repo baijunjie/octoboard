@@ -63,6 +63,7 @@ mod left_for_limit;
 mod live;
 #[cfg(test)]
 pub(crate) use live::ENDED_LAUNCHES_KEPT;
+pub mod connection_checks;
 mod mcp_tokens;
 mod process_exit;
 mod record_watch;
@@ -71,6 +72,7 @@ pub(crate) mod refusals;
 mod requests;
 pub(crate) mod restart_screens;
 mod scripts_running;
+mod server_overrides;
 pub(crate) mod session_as_left;
 mod sessions;
 mod sharing_lock;
@@ -475,6 +477,19 @@ pub struct AppState {
     /// The connectors' OAuth sign-ins waiting for the browser, and the sessions their servers gave
     /// the launches forwarding to them (`crate::extensions::oauth::live`).
     pub connector_auth: crate::extensions::oauth::live::Live,
+    /// The latest connection test of each connector and plugin MCP server, and the tests running
+    /// now (`connection_checks`).
+    connection_checks:
+        std::sync::Mutex<std::collections::HashMap<String, crate::protocol::ConnectionCheck>>,
+    connection_tests_running: connection_checks::Running,
+    /// The library's MCP servers an agent kept its own of at its last launch, per agent, account
+    /// and project (`server_overrides`).
+    server_overrides: std::sync::Mutex<
+        std::collections::HashMap<
+            server_overrides::OverrideKey,
+            Vec<(String, crate::protocol::ServerOverrideSource)>,
+        >,
+    >,
     /// The colours last reported by any client, which a terminal answers its program's colour
     /// queries with when no client of its own has reported and its launch appearance is not newer
     /// (`crate::terminal::display`). Seeded from the store at start and stored on each change
@@ -576,6 +591,9 @@ impl AppState {
             extensions: crate::extensions::Library::new(extensions_dir),
             secrets: Default::default(),
             connector_auth: Default::default(),
+            server_overrides: Default::default(),
+            connection_checks: Default::default(),
+            connection_tests_running: Default::default(),
             browse_gate: Arc::new(crate::browse::lane::Gate::with_budget()),
             pasted_image_uploads: crate::session::upload::UploadBudget::images(),
             attachment_uploads: crate::session::upload::UploadBudget::attachments(),

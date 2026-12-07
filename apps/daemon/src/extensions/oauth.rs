@@ -50,6 +50,10 @@ pub struct Grant {
     pub client: Client,
     /// The server's canonical URL, sent as the token's `resource`.
     pub resource: String,
+    /// For a plugin's MCP server, the address its URL settled to when the user signed in, to which
+    /// the tokens are sent and to no other; absent for a connector's, whose URL is its own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub address: Option<String>,
 }
 
 impl Grant {
@@ -84,6 +88,16 @@ pub struct Endpoints {
     pub resource: String,
     /// The scopes to ask for, separated by spaces; absent to ask for none by name.
     pub scope: Option<String>,
+}
+
+/// The key under which the daemon's memory (`live::Live`) holds the sign-in of a connector (its
+/// package id) or of a plugin's MCP server (the plugin's package id, `/` and the server's name:
+/// neither a package id nor a server's name holds a `/`).
+pub fn target_key(id: &str, server: Option<&str>) -> String {
+    match server {
+        Some(server) => format!("{id}/{server}"),
+        None => id.to_string(),
+    }
 }
 
 /// The environment a sign-in's and a forwarding's requests go through a proxy by, and a header of
@@ -538,6 +552,7 @@ pub fn exchange_code(
         token_endpoint: sign_in.endpoints.token_endpoint.clone(),
         client: sign_in.client.clone(),
         resource: sign_in.endpoints.resource.clone(),
+        address: None,
     })
 }
 

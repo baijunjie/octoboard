@@ -42,6 +42,7 @@ mod hosts;
 mod kept_messages;
 mod memory;
 mod pages;
+mod plugin_servers;
 mod projects;
 mod provider_settings;
 mod queued_messages;
@@ -74,6 +75,7 @@ pub use failure::{Result, StoreError};
 pub use held_terminals::{HeldKind, HeldTerminalRecord};
 pub use memory::MemorySave;
 pub use pages::PageMark;
+pub use plugin_servers::{plugin_server_changed, PluginServerChange, PluginServerGiven};
 pub use scheduled_tasks::ScheduledTaskEdit;
 pub use sessions::{cuts_turn_short, RecordUpdate};
 

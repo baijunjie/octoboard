@@ -6,6 +6,8 @@ import { servedAgents } from "../../agents/agents";
 import { providerLabel } from "../../agents/providers";
 import { t } from "../../i18n/language";
 import type { ClientRequestBody, ConnectorServer, ExtensionPackage, ProviderInfo } from "../../protocol";
+import { fakeTimers, runPendingTimers } from "../../test/clock";
+import { enter, openTooltip } from "../../components/hint/tooltipTestSupport";
 import { click, inputLabelled, type } from "../../test/dom";
 import { daemonError } from "../../test/daemonError";
 import { mountHost } from "../../test/mountHost";
@@ -13,19 +15,28 @@ import { testDaemon } from "../../test/testDaemon";
 import { TEST_PROVIDERS } from "../../test/testProviders";
 import { ConnectorEditorDialog, type ConnectorEditorSubject } from "./ConnectorEditorDialog";
 
+/** Rests the mouse on the footer's connection badge, named `name`, and returns the text of the tooltip it opens. */
+const badgeTooltip = (root: ParentNode, name: string): string => {
+  enter(root.querySelector<HTMLElement>(`[role="img"][aria-label="${name}"]`)!);
+  runPendingTimers();
+  return openTooltip()!.textContent!;
+};
+
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 function connectorOf(server: ConnectorServer, fields: Partial<ExtensionPackage> = {}): ExtensionPackage {
   return { id: "ext-github", kind: "connector", origin: "import", name: "github", skills: [], auto_update: false, enabled: true, created_at: 1, current_version: "ext-github-v1", versions: [], connector: server, ...fields };
 }
 
-function mount(subject: ConnectorEditorSubject, refuse?: Error) {
+function mount(subject: ConnectorEditorSubject, refuse?: Error, respond?: (body: ClientRequestBody) => unknown) {
   const sent: ClientRequestBody[] = [];
   const onSaved = vi.fn();
   const daemon = testDaemon({
     request: async (body) => {
       sent.push(body);
       if (refuse && body.type === "update_connector") throw refuse;
+      const answer = respond?.(body);
+      if (answer !== undefined) return answer as never;
       if (body.type === "create_connector") return { type: "connector_created", id: null, extension: connectorOf({ type: "local", command: "npx", args: [], env: {} }, { name: body.name }) };
       return { type: "ack", id: null };
     },
@@ -119,7 +130,7 @@ it("edits a remote connector, keeping a stored secret unseen unless it is replac
   await submit(dialog);
   expect((sent.at(-1) as { server: { headers: object } }).server.headers).toEqual({ Authorization: { kind: "secret", value: "Bearer new" }, "X-Team": { kind: "env", text: "${TEAM}" } });
 
-  await click(button(dialog, "Keep current"));
+  await click(dialog.querySelector("button[aria-label=\"Cancel replacing\"]"));
   await click(button(dialog, "Clear"));
   type(inputLabelled("Description", dialog), " ");
   await submit(dialog);
@@ -279,4 +290,189 @@ it("keeps the edits and offers Reload when the daemon refuses the save as change
   expect(dialog.textContent).toContain(CHANGED);
   expect(inputLabelled("URL", dialog).value).toBe("https://b.example.com/mcp");
   expect(button(dialog, "Reload")).toBeDefined();
+});
+
+/** The text of each reference chip (`InlineReference`) under `scope`. */
+const references = (scope: ParentNode) => [...scope.querySelectorAll("[data-inline-reference]")].map((reference) => reference.textContent);
+const pickValueType = async (dialog: HTMLElement, from: string, to: string) => {
+  await click([...dialog.querySelectorAll<HTMLElement>("button[aria-haspopup]")].find((trigger) => trigger.textContent?.includes(from)));
+  await click([...document.body.querySelectorAll<HTMLElement>('[role="option"]')].find((option) => option.textContent === to));
+};
+/** The note under the entry card named by the text it starts with. */
+const noteStarting = (dialog: HTMLElement, start: string) => [...dialog.querySelectorAll<HTMLElement>("p")].find((note) => note.textContent?.startsWith(start));
+
+/** Opens the "?" named `label` and answers its popover (closing it again with a second press, as it toggles). */
+const helpPopover = async (dialog: HTMLElement, label: string) => {
+  const tip = [...dialog.querySelectorAll<HTMLElement>("button")].find((element) => element.getAttribute("aria-label") === label)!;
+  await click(tip);
+  const popover = [...document.body.querySelectorAll<HTMLElement>(`[role="dialog"][aria-label="${label}"]`)].at(-1)!;
+  return { popover, close: () => click(tip) };
+};
+
+it("says in the help beside the values what each kind of value is for, with the examples", async () => {
+  const { dialog } = mount({ kind: "new" });
+  await click(button(dialog, "Add variable"));
+  // Nothing on a card says what the kinds are for.
+  expect(noteStarting(dialog, "For a value that is not private.")).toBeUndefined();
+  const { popover } = await helpPopover(dialog, "About the kinds of value");
+  const paragraph = (start: string) => [...popover.querySelectorAll("p")].find((note) => note.textContent?.startsWith(start))!;
+  expect(paragraph("For a value that is not private.").textContent).toBe("For a value that is not private. It is sent as typed and shown here.");
+  const reference = paragraph("For a value you already keep in your login shell");
+  expect(reference.textContent).toContain("It is read when a session starts, so it is never stored.");
+  expect(reference.textContent).toContain("Write it as ${NAME}, as in ${LOG_LEVEL}.");
+  expect(references(reference)).toEqual(["${NAME}", "${LOG_LEVEL}"]);
+  expect(paragraph("For a token, password or key.").textContent).toBe("For a token, password or key. It is kept in the system’s credential store, sent as typed and never shown again.");
+});
+
+it("gives a header's reference the example of a header in the help, and notes that a header's value is sent as typed", async () => {
+  const { dialog } = mount({ kind: "new", name: "api", server: { type: "remote", url: "https://mcp.example.com/mcp", transport: "streamable_http", headers: { Authorization: { kind: "env", text: "Bearer ${API_TOKEN}" } } } });
+  const { popover } = await helpPopover(dialog, "About the kinds of value");
+  const headersNote = noteStarting(popover, "A header’s value is sent exactly as typed")!;
+  expect(headersNote.textContent).toBe("A header’s value is sent exactly as typed, so a token usually needs its scheme in front, as in Bearer <token> for an Authorization header.");
+  expect(references(headersNote)).toEqual(["Bearer <token>", "Authorization"]);
+  expect(references(noteStarting(popover, "For a value you already keep")!)).toEqual(["${NAME}", "Bearer ${API_TOKEN}"]);
+});
+
+it("has no header note on a local command, whose entries are environment variables", async () => {
+  const { dialog } = mount({ kind: "new" });
+  const { popover } = await helpPopover(dialog, "About the kinds of value");
+  expect(popover.textContent).not.toContain("A header’s value is sent exactly as typed");
+});
+
+it("says in the OAuth help, in either state of the switch, what it does and that it is not for a token, and asks for a client ID only while on", async () => {
+  const { dialog } = mount({ kind: "new", name: "atlas", server: { type: "remote", url: "https://atlas.example.com/mcp", transport: "streamable_http", headers: {} } });
+  const off = "The server’s definition goes to each agent as it is. If the server needs a sign-in, each agent signs in on its own, per account, and some agents cannot.";
+  const tokenNote = "Not for a server that gave you a token or API key: leave this off and send it in an Authorization header as a Secret.";
+  const clientNote = "Usually leave blank. Enter one only when the server’s operator asked you to register an app and gave you a client ID.";
+  const switchOf = () => dialog.querySelector<HTMLInputElement>('input[aria-label="Sign in with OAuth"]')!;
+  expect(switchOf().checked).toBe(false);
+  expect(dialog.textContent).not.toContain(off);
+  const closed = await helpPopover(dialog, "About OAuth sign-in");
+  expect(closed.popover.textContent).toContain(off);
+  expect(closed.popover.textContent).toContain(tokenNote);
+  expect(closed.popover.textContent).not.toContain(clientNote);
+  await closed.close();
+  expect(inputLabelled("Client ID", dialog)).toBeUndefined();
+
+  await click(switchOf());
+  const open = await helpPopover(dialog, "About OAuth sign-in");
+  expect(open.popover.textContent).not.toContain(off);
+  expect(open.popover.textContent).toContain("The app signs in to this server once, in your browser.");
+  expect(open.popover.textContent).toContain("Once the connector is saved, sign in from its row.");
+  expect(open.popover.textContent).toContain(tokenNote);
+  expect(references(noteStarting(open.popover, "Not for a server that gave you a token")!)).toEqual(["Authorization", "Secret"]);
+  expect(open.popover.textContent).toContain(clientNote);
+  await open.close();
+  expect(inputLabelled("Client ID", dialog).placeholder).toBe("Registered automatically");
+  expect(inputLabelled("Client secret", dialog)).toBeUndefined();
+
+  type(inputLabelled("Client ID", dialog), "octoboard-app");
+  expect(inputLabelled("Client secret", dialog)).toBeDefined();
+});
+
+it("keeps a stored secret and discards what was typed to replace it when Cancel replacing, an icon-only button, is pressed", async () => {
+  const connector = connectorOf({ type: "remote", url: "https://mcp.example.com/mcp", transport: "streamable_http", headers: { Authorization: { kind: "secret", set: true } } });
+  const { dialog, sent } = mount({ kind: "edit", connector });
+  await click(button(dialog, "Replace"));
+  const typed = dialog.querySelector<HTMLInputElement>('input[type="password"]')!;
+  expect(typed.labels?.[0]?.textContent).toBe("New secret value");
+  type(typed, "Bearer typed");
+
+  const cancel = dialog.querySelector<HTMLButtonElement>('button[aria-label="Cancel replacing"]')!;
+  expect(cancel.textContent).toBe("");
+  expect(cancel.querySelector("svg")).not.toBeNull();
+  // It sits after the field's show/hide toggle.
+  const toggle = dialog.querySelector<HTMLButtonElement>('button[aria-label="Show value"]')!;
+  expect(toggle.compareDocumentPosition(cancel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+  await click(cancel);
+  expect(dialog.querySelector('input[type="password"]')).toBeNull();
+  expect(dialog.textContent).toContain("Set");
+  expect(button(dialog, "Replace")).toBeDefined();
+  await submit(dialog);
+  expect((sent.at(-1) as { server: { headers: object } }).server.headers).toEqual({ Authorization: { kind: "secret", set: true } });
+  expect(JSON.stringify(sent)).not.toContain("Bearer typed");
+});
+
+it("shows and hides a secret's typed value with the toggle beside its field", async () => {
+  const { dialog } = mount({ kind: "new" });
+  await click(button(dialog, "Add variable"));
+  await pickValueType(dialog, "Plain text", "Secret");
+  const field = () => dialog.querySelector<HTMLInputElement>('input[placeholder="Not set if left blank"]')!;
+  type(field(), "hunter2");
+  expect(field().type).toBe("password");
+  await click(dialog.querySelector('button[aria-label="Show value"]'));
+  expect(field().type).toBe("text");
+  await click(dialog.querySelector('button[aria-label="Hide value"]'));
+  expect(field().type).toBe("password");
+});
+
+it("names, under a connector's editor that holds a variable the environment does not set, the variables, and goes by the connector as saved", async () => {
+  const connector = connectorOf({ type: "local", command: "serve", args: [], env: { TOKEN: { kind: "env", text: "${API_TOKEN}" } } }, { connector_missing_variables: ["API_TOKEN", "REGION"] });
+  const { dialog } = mount({ kind: "edit", connector });
+  const note = noteStarting(dialog, "Not set in your login shell’s environment")!;
+  expect(references(note)).toEqual(["API_TOKEN", "REGION"]);
+  expect(note.textContent).toContain("Sessions do not get this connector until they are set there, or the value is kept another way.");
+  await click(button(dialog, "Add variable"));
+  type(inputLabelled("Value", dialog), "typed");
+  expect(references(noteStarting(dialog, "Not set in your login shell’s environment")!)).toEqual(["API_TOKEN", "REGION"]);
+});
+
+it.each([
+  ["a new connector", { kind: "new" } as ConnectorEditorSubject],
+  ["a connector that has none", { kind: "edit", connector: connectorOf({ type: "local", command: "serve", args: [], env: {} }) } as ConnectorEditorSubject],
+])("has no note of missing variables for %s", (_, subject) => {
+  expect(noteStarting(mount(subject).dialog, "Not set in your login shell’s environment")).toBeUndefined();
+});
+
+it("offers no connection test for a connector not yet saved", () => {
+  expect(button(mount({ kind: "new" }).dialog, "Test connection")).toBeUndefined();
+});
+
+it("tests a saved connector's connection from its editor, showing the result and disabling the button meanwhile", async () => {
+  const now = Date.UTC(2026, 5, 1, 12);
+  fakeTimers({ now });
+  const connector = connectorOf(REMOTE("https://a.example.com/mcp"));
+  let answer!: (reply: unknown) => void;
+  const { dialog, sent, show } = mount({ kind: "edit", connector }, undefined, (body) => (body.type === "test_connector" ? new Promise((resolve) => void (answer = resolve)) : undefined));
+  await click(button(dialog, "Test connection"));
+  expect(sent.at(-1)).toEqual({ type: "test_connector", extension: "ext-github" });
+  expect(dialog.textContent).toContain("Testing the connection…");
+  expect(button(dialog, "Test connection")!.getAttribute("aria-disabled") === "true" || button(dialog, "Test connection")!.disabled).toBe(true);
+
+  const connection = { result: "connected" as const, tools: 4, at: now };
+  await act(async () => answer({ type: "connector_tested", id: null, connection }));
+  // What the test found comes with the library's listing, which the daemon broadcasts as it ends.
+  show({ kind: "edit", connector: { ...connector, connection } });
+  expect(dialog.textContent).not.toContain("Testing the connection…");
+  // The footer holds the state; the tools and the time are in the popover of its badge.
+  expect(dialog.textContent).toContain("Connected");
+  expect(dialog.textContent).not.toContain("4 tools");
+  const details = badgeTooltip(dialog, "Connected");
+  expect(details).toContain("Connected, 4 tools");
+  expect(details).toContain("Just now");
+});
+
+it("tests the saved definition, not the edits: the test names the connector alone", async () => {
+  fakeTimers({ now: Date.UTC(2026, 5, 1, 12) });
+  const connector = connectorOf(REMOTE("https://a.example.com/mcp"));
+  const connection = { result: "unreachable" as const, failure: "connect_failed" as const, message: "connection refused", at: Date.UTC(2026, 5, 1, 12) };
+  const { dialog, sent, show } = mount({ kind: "edit", connector }, undefined, (body) => (body.type === "test_connector" ? { type: "connector_tested", id: null, connection } : undefined));
+  type(inputLabelled("URL", dialog), "https://b.example.com/mcp");
+  await click(button(dialog, "Test connection"));
+  expect(sent).toEqual([{ type: "test_connector", extension: "ext-github" }]);
+  show({ kind: "edit", connector: { ...connector, connection } });
+  expect(dialog.textContent).toContain("Unreachable");
+  expect(badgeTooltip(dialog, "Unreachable")).toContain("connection refused");
+});
+
+it("labels in a connector's editor the agents that use their own server of its name instead, with the account and project named where known", () => {
+  const connector = connectorOf(REMOTE("https://a.example.com/mcp"), {
+    overridden_by: [
+      { agent: "claude", source: "account_config" },
+    ],
+  });
+  const { dialog } = mount({ kind: "edit", connector });
+  expect(dialog.textContent).toContain("This agent uses its own server of this name instead");
+  expect(dialog.textContent).toContain("its account’s configuration");
 });

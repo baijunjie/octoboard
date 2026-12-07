@@ -6,8 +6,10 @@ Where an error is shown is in `docs/conventions/ui-standard.md`; the wire shape 
 
 ## General principles
 
-- **Every failure told to a person is a stable code with params, worded only in the catalogs.** The daemon's English
-  text is for the log and the alert's details, and a code read by every client cannot change meaning.
+- **Every failure told to a person is a stable code with params, worded only in the catalogs**, whether it comes in
+  `error` or `session_notice` or in a field of a record (a test's outcome, a sign-in's state). The daemon's English
+  text, and a server's own words, are for the log and a detail line only, and a code read by every client cannot
+  change meaning.
 - **A refusal the user can fix carries a remedy.** A code whose record gives none is shown as an unexpected failure,
   which tells the user to file an Issue.
 - **A failure's `cause` is read only through its normaliser.** A daemon newer than the client may send a cause it does

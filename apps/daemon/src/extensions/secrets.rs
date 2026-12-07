@@ -112,6 +112,30 @@ pub fn resolve(
     }
 }
 
+/// The value of the secret of the plugin `extension`'s MCP server `server`, in its `field` entry
+/// `name`; as [`resolve`] refuses.
+pub fn resolve_plugin(
+    store: &Store,
+    secrets: &Secrets,
+    extension: &str,
+    server: &str,
+    field: ConnectorSecretField,
+    name: &str,
+) -> Result<String> {
+    let reference = store
+        .plugin_server_secret_references(extension, server)?
+        .into_iter()
+        .find(|entry| entry.field == field && entry.name == name)
+        .map(|entry| entry.reference);
+    match reference {
+        Some(reference) => secrets.resolve(&reference),
+        None => Err(store_failed(&format!(
+            "the plugin server's `{}` entry `{name}` holds no secret that is set",
+            field.as_str()
+        ))),
+    }
+}
+
 fn store_failed(reason: &str) -> anyhow::Error {
     CodedError::raised(
         error_code::CONNECTOR_SECRET_FAILED,

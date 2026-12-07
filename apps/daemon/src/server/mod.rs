@@ -109,6 +109,10 @@ fn routes(state: Arc<AppState>) -> Router {
         )
         .route("/mcp/:token", post(callbacks::mcp_call))
         .route("/connector/:token/:id", post(callbacks::connector_call))
+        .route(
+            "/connector/:token/:id/:server",
+            post(callbacks::plugin_server_call),
+        )
         .route("/channel/:session", post(callbacks::channel_poll))
         .route("/shutdown", post(callbacks::shutdown))
         .route("/restart", post(callbacks::restart))

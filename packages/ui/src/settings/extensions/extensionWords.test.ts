@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { expect, it } from "vitest";
 
+import { isolate } from "../../i18n/isolate";
 import { t } from "../../i18n/language";
 import { consoleOf } from "../../fixtures/builders";
 import { TEST_PROVIDERS } from "../../test/testProviders";
@@ -36,11 +37,28 @@ it("words a rule as its sessions, console and agents, naming a console that is g
   const work = consoleOf("c-work", "Work");
   const consoles = new Map([[work.id, work]]);
   expect(ruleWords(t, { session_kinds: "both" }, consoles, TEST_PROVIDERS)).toBe("Console and project sessions · Every console · Every agent");
-  expect(ruleWords(t, { console_id: "c-work", session_kinds: "project", agents: [] }, consoles, TEST_PROVIDERS)).toBe("Project sessions · Work · No agent");
-  expect(ruleWords(t, { console_id: "c-deleted", session_kinds: "console" }, consoles, TEST_PROVIDERS)).toBe("Console sessions · Deleted console · Every agent");
+  expect(ruleWords(t, { console_ids: ["c-work"], session_kinds: "project", agents: [] }, consoles, TEST_PROVIDERS)).toBe(`Project sessions · ${isolate("Work")} · No agent`);
+  expect(ruleWords(t, { console_ids: ["c-deleted"], session_kinds: "console" }, consoles, TEST_PROVIDERS)).toBe("Console sessions · Deleted console · Every agent");
   const [first, second] = TEST_PROVIDERS;
   const words = ruleWords(t, { session_kinds: "both", agents: [first!.id, second!.id] }, consoles, TEST_PROVIDERS);
   expect(words.split(" · ")[2]!.split(", ")).toHaveLength(2);
+});
+
+it("words a rule's consoles as the names of those it lists, with Deleted console once however many are gone", () => {
+  const work = consoleOf("c-work", "Work");
+  const home = consoleOf("c-home", "Home");
+  const consoles = new Map([[work.id, work], [home.id, home]]);
+  const consolesPart = (console_ids: string[]) => ruleWords(t, { console_ids, session_kinds: "both" }, consoles, TEST_PROVIDERS).split(" · ")[1];
+  expect(consolesPart(["c-work", "c-home"])).toBe(`${isolate("Work")}, ${isolate("Home")}`);
+  expect(consolesPart(["c-home", "c-gone-1", "c-work", "c-gone-2"])).toBe(`${isolate("Home")}, ${isolate("Work")}, Deleted console`);
+  expect(consolesPart(["c-gone-1", "c-gone-2"])).toBe("Deleted console");
+});
+
+it("names two different consoles that share a name, both", () => {
+  const first = consoleOf("c-1", "Work");
+  const second = consoleOf("c-2", "Work");
+  const consoles = new Map([[first.id, first], [second.id, second]]);
+  expect(ruleWords(t, { console_ids: ["c-1", "c-2"], session_kinds: "both" }, consoles, TEST_PROVIDERS).split(" · ")[1]).toBe(`${isolate("Work")}, ${isolate("Work")}`);
 });
 
 it("words how an agent takes a kind of content, reading one this build does not know as not supported", () => {

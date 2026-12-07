@@ -45,6 +45,18 @@ pub fn snapshot() -> Result<HashMap<String, String>> {
     CACHE.refresh(snapshot::take)
 }
 
+/// Has `hook` called after each capture of the login shell that differs from the one before it.
+pub fn on_capture_changed(hook: impl Fn() + Send + Sync + 'static) {
+    CACHE.on_changed(hook);
+}
+
+/// Starts a retake of the login shell's environment in the background when the last capture is a
+/// minute old or older, and returns at once; see [`cache::Cache::retake_if_old`].
+#[cfg_attr(test, allow(dead_code))]
+pub fn retake_if_old() {
+    CACHE.retake_if_old(snapshot::take);
+}
+
 /// The environment an agent launch runs with; see [`cache::Cache::launch`].
 pub fn launch_snapshot() -> Result<HashMap<String, String>> {
     CACHE.launch(snapshot::take)

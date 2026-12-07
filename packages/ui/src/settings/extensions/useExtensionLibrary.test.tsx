@@ -44,10 +44,10 @@ function mount(answerRules: (asked: number) => Promise<readonly ExtensionRule[]>
 }
 
 it("asks for each package's rules once, and again once a console is deleted, since its rules go with it unannounced", async () => {
-  const { daemon, seen, rulesAsked } = mount(async (asked) => (asked === 1 ? [{ console_id: clients.id, session_kinds: "both" }] : []));
+  const { daemon, seen, rulesAsked } = mount(async (asked) => (asked === 1 ? [{ console_ids: [clients.id], session_kinds: "both" }] : []));
   await settle();
   expect(rulesAsked()).toBe(1);
-  expect(seen.rules?.get(skill.id)).toEqual([{ console_id: clients.id, session_kinds: "both" }]);
+  expect(seen.rules?.get(skill.id)).toEqual([{ console_ids: [clients.id], session_kinds: "both" }]);
 
   act(() => daemon.store.setState({ consoles: new Map([[work.id, work]]) }));
   await settle();

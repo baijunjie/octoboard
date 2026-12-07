@@ -167,6 +167,8 @@ it.each([
   { action: "create_connector", asked: { name: "acme", kind: "connector", connector: localServer, rules }, expected: { name: "acme", server: localServer, rules } },
   { action: "update_connector", asked: { extension: "e-1", name: "acme", kind: "connector", new_name: "acme-two" }, expected: { extension: "e-1", name: "acme", packageKind: "connector", newName: "acme-two", descriptionCleared: false } },
   { action: "update_connector", asked: { extension: "e-1", description_cleared: true, connector: remoteServer }, expected: { extension: "e-1", descriptionCleared: true, server: remoteServer } },
+  { action: "update_plugin_server", asked: { extension: "e-1", name: "docs-writer", kind: "plugin", server: "github", plugin_server: { variables: { TOKEN: { kind: "secret", set: false } }, oauth_off: true } }, expected: { extension: "e-1", name: "docs-writer", packageKind: "plugin", server: "github", asked: { variables: { TOKEN: { kind: "secret", set: false } }, oauth_off: true } } },
+  { action: "update_plugin_server", asked: { extension: "e-1", server: "github", plugin_server: { variables: {} } }, expected: { extension: "e-1", server: "github", asked: { variables: {} } } },
 ])("offers $action with what it acts on", ({ action, asked, expected }) => {
   const request = sessionRequestOf(extensionEvent(action, asked));
   expect(request).toMatchObject({ action, requestId: "r", session: "requester", ...expected });
@@ -203,6 +205,10 @@ it.each([
   { name: "a connector creation with a value kind not known", action: "create_connector", asked: { name: "acme", connector: { ...localServer, env: { K: { kind: "vault", path: "x" } } }, rules } },
   { name: "a connector change of a transport not known", action: "update_connector", asked: { extension: "e-1", connector: { ...remoteServer, transport: "websocket" } } },
   { name: "a connector change that changes nothing", action: "update_connector", asked: { extension: "e-1", name: "acme" } },
+  { name: "a plugin server change without its plugin", action: "update_plugin_server", asked: { server: "github", plugin_server: { variables: {} } } },
+  { name: "a plugin server change without its server", action: "update_plugin_server", asked: { extension: "e-1", plugin_server: { variables: {} } } },
+  { name: "a plugin server change without what it gives", action: "update_plugin_server", asked: { extension: "e-1", server: "github" } },
+  { name: "a plugin server change with a value kind not known", action: "update_plugin_server", asked: { extension: "e-1", server: "github", plugin_server: { headers: { K: { kind: "vault", path: "x" } } } } },
 ])("does not offer $name", ({ action, asked }) => {
   expect(sessionRequestOf(extensionEvent(action, asked))).toBeUndefined();
 });

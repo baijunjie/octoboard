@@ -27,7 +27,17 @@ export interface EntryDraft {
   replacing: boolean;
 }
 
-export interface ConnectorDraft {
+/** What the OAuth fields edit: whether the app signs in to the server, and the client the server's operator issued. */
+export interface OAuthDraft {
+  /** The remote server signs in with OAuth (streamable HTTP only). */
+  oauth: boolean;
+  /** The client id its operator issued; blank to register a client at each sign-in. */
+  clientId: string;
+  /** That client's secret, always of the secret kind; sent only with a client id. */
+  clientSecret: EntryDraft;
+}
+
+export interface ConnectorDraft extends OAuthDraft {
   name: string;
   description: string;
   type: "local" | "remote";
@@ -42,12 +52,6 @@ export interface ConnectorDraft {
   url: string;
   transport: ConnectorTransport;
   headers: EntryDraft[];
-  /** The remote server signs in with OAuth (streamable HTTP only). */
-  oauth: boolean;
-  /** The client id its operator issued; blank to register a client at each sign-in. */
-  clientId: string;
-  /** That client's secret, always of the secret kind; sent only with a client id. */
-  clientSecret: EntryDraft;
 }
 
 let nextKey = 0;
@@ -60,16 +64,19 @@ export function blankEntry(): EntryDraft {
 
 const isKnownTransport = knownValues<ConnectorTransport>({ streamable_http: true, sse: true });
 
-/** The entries of a server's map, as the editor holds them; a value of a kind this build does not know is held as an unset
- * secret, so that saving cannot write a guess in its place. */
+/** The entry named `name` holding `value`, as the editor holds it; a value of a kind this build does not know is held as an
+ * unset secret, so that saving cannot write a guess in its place. */
+export function entryOf(name: string, value: ConnectorValue | undefined, scope: "env" | "header" | "variable"): EntryDraft {
+  // Keyed by the name it is stored under, so that rebuilding the draft from the same record keeps every card mounted.
+  const entry = { ...blankEntry(), key: `${scope}:${name}`, name };
+  if (value?.kind === "plain" || value?.kind === "env") return { ...entry, kind: value.kind, text: value.text };
+  const stored = value?.kind === "secret" && value.set;
+  return { ...entry, kind: "secret", stored, storedName: stored ? name : "" };
+}
+
+/** The entries of a server's map, as the editor holds them. */
 function entriesOf(values: Record<string, ConnectorValue | undefined>, scope: "env" | "header"): EntryDraft[] {
-  return Object.entries(values).map(([name, value]) => {
-    // Keyed by the name it is stored under, so that rebuilding the draft from the same record keeps every card mounted.
-    const entry = { ...blankEntry(), key: `${scope}:${name}`, name };
-    if (value?.kind === "plain" || value?.kind === "env") return { ...entry, kind: value.kind, text: value.text };
-    const stored = value?.kind === "secret" && value.set;
-    return { ...entry, kind: "secret", stored, storedName: stored ? name : "" };
-  });
+  return Object.entries(values).map(([name, value]) => entryOf(name, value, scope));
 }
 
 /** A blank draft for a new connector. */
@@ -121,7 +128,8 @@ export function holdsStored(entry: EntryDraft): boolean {
   return entry.stored && entry.name === entry.storedName;
 }
 
-function valueOf(entry: EntryDraft): ConnectorValueInput {
+/** The value `entry` holds, as the daemon takes it: a stored secret not replaced, cleared or renamed is kept (`set: true`). */
+export function valueOf(entry: EntryDraft): ConnectorValueInput {
   if (entry.kind !== "secret") return { kind: entry.kind, text: entry.text };
   const held = holdsStored(entry);
   if ((!held || entry.replacing) && entry.text !== "") return { kind: "secret", value: entry.text };
@@ -145,7 +153,7 @@ export function serverInput(draft: ConnectorDraft): ConnectorServerInput {
 
 /** How the remote server of `draft` signs in with OAuth: its client id where one is given, and that client's secret where
  * it is kept or typed (left out, a secret the connector held is removed). */
-function oauthInput(draft: ConnectorDraft): ConnectorOAuthInput {
+export function oauthInput(draft: OAuthDraft): ConnectorOAuthInput {
   const clientId = draft.clientId;
   if (clientId === "") return {};
   const secret = draft.clientSecret;

@@ -1375,6 +1375,8 @@ mod first_message {
                 notices_at: 0,
                 first_message: first_message.map(str::to_string),
                 record_root: None,
+                overridden_servers: Vec::new(),
+                captured_environment: None,
             },
             crate::coordinator::launch::Asked::plain(),
         )
@@ -1592,6 +1594,8 @@ async fn a_launch_keeps_the_records_directory_its_environment_selected() {
             notices_at: 0,
             first_message: None,
             record_root: Some(selected.clone()),
+            overridden_servers: Vec::new(),
+            captured_environment: None,
         },
         crate::coordinator::launch::Asked::plain(),
     )
@@ -1648,6 +1652,8 @@ mod notices_and_tool_listing {
                 notices_at: 0,
                 first_message: first_message.map(str::to_string),
                 record_root: None,
+                overridden_servers: Vec::new(),
+                captured_environment: None,
             },
             crate::coordinator::launch::Asked::plain(),
         )
@@ -1717,6 +1723,8 @@ mod notices_and_tool_listing {
                 notices_at: 7,
                 first_message: None,
                 record_root: None,
+                overridden_servers: Vec::new(),
+                captured_environment: None,
             },
             crate::coordinator::launch::Asked::plain(),
         )

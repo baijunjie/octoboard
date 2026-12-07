@@ -9,6 +9,7 @@ import type { ExtensionsFixture } from "../../fixtures/fixtureExtensions";
 import type { ExtensionMarketplace } from "../../protocol";
 import { fakeTimers } from "../../test/clock";
 import { click, type } from "../../test/dom";
+import { partSelector } from "../../primitives";
 import { mountHost } from "../../test/mountHost";
 import { ExtensionsSection } from "./ExtensionsSection";
 
@@ -104,7 +105,7 @@ it("keeps Install unavailable for a plugin whose source cannot be installed from
   expect(dialog()?.textContent).toContain("Its source is not one the app can install from.");
 });
 
-it("installs a plugin from the dialog, closes it and says so, the plugin holding the default rule", async () => {
+it("installs a plugin from the dialog, leaves it open with the row marked Installed and says so, the plugin holding the default rule", async () => {
   const { container, daemon } = await mount();
   const notice = vi.spyOn(daemon, "showNotice");
   // The section reads `showNotice` when it renders: opening the dialog renders it again, with the spy.
@@ -114,9 +115,90 @@ it("installs a plugin from the dialog, closes it and says so, the plugin holding
   await settle();
   const [installed] = (await daemon.request({ type: "list_extensions" })).extensions;
   expect(installed).toMatchObject({ name: "test-writer", origin: "marketplace", marketplace: acme.id, auto_update: false });
-  expect(dialog()).toBeNull();
+  expect(dialog()).not.toBeNull();
+  const row = rowOf(dialog()!, "test-writer");
+  expect(strip(row.textContent)).toContain("Installed");
+  expect(installButton("test-writer")).toBeUndefined();
+  expect(installButton("from-npm")).toBeDefined();
   expect(strip(notice.mock.calls[0]?.[0])).toBe("Installed test-writer");
   expect(await daemon.request({ type: "get_extension_rules", extension: installed!.id })).toMatchObject({ rules: [{ session_kinds: "both" }] });
+});
+
+it("leaves the section on the tab it was on behind the dialog an install leaves open", async () => {
+  const { container } = await mount();
+  const selectedTab = () => [...container.querySelectorAll<HTMLElement>('[role="tab"][aria-selected="true"]')].map((tab) => tab.textContent);
+  expect(selectedTab()).toEqual(["Marketplace"]);
+  await click(opener(rowOf(container, "acme-plugins")));
+  await settle();
+  await click(installButton("test-writer"));
+  await settle();
+  expect(dialog()).not.toBeNull();
+  expect(selectedTab()).toEqual(["Marketplace"]);
+});
+
+const trio: ExtensionsFixture = {
+  marketplaces: [acme],
+  plugins: { [acme.id]: ["first", "second", "third"].map((name) => ({ name, installable: true })) },
+};
+
+/** Installs `name` from the open dialog with focus on its Install button, as a keyboard user does. */
+async function installFocused(name: string) {
+  installButton(name).focus();
+  await click(installButton(name));
+  await settle();
+}
+
+it("moves focus from an Install that turned into the mark to the next plugin's Install", async () => {
+  const { container } = await mount(trio);
+  await click(opener(rowOf(container, "acme-plugins")));
+  await settle();
+  await installFocused("second");
+  expect(document.activeElement).toBe(installButton("third"));
+});
+
+it("moves focus to the previous plugin's Install when none after the one installed is left", async () => {
+  const { container } = await mount(trio);
+  await click(opener(rowOf(container, "acme-plugins")));
+  await settle();
+  await installFocused("third");
+  expect(document.activeElement).toBe(installButton("second"));
+});
+
+it("moves focus to the dialog's close button when no Install is left", async () => {
+  const { container, daemon } = await mount(trio);
+  await daemon.request({ type: "install_marketplace_plugin", marketplace: acme.id, plugin: "first" });
+  await daemon.request({ type: "install_marketplace_plugin", marketplace: acme.id, plugin: "second" });
+  await settle();
+  await click(opener(rowOf(container, "acme-plugins")));
+  await settle();
+  await installFocused("third");
+  const close = dialog()!.querySelector<HTMLElement>(partSelector.dialogCloseButton)!;
+  expect(close).not.toBeNull();
+  expect(document.activeElement).toBe(close);
+});
+
+/** A marketplace listing `plugins` in order, each installable unless named in `notInstallable`. */
+const listing = (plugins: string[], notInstallable: string[]): ExtensionsFixture => ({
+  marketplaces: [acme],
+  plugins: { [acme.id]: plugins.map((name) => ({ name, installable: !notInstallable.includes(name) })) },
+});
+
+it("skips an Install that is unavailable when moving focus on: to the next installable plugin's", async () => {
+  const { container } = await mount(listing(["first", "second", "third", "fourth"], ["third"]));
+  await click(opener(rowOf(container, "acme-plugins")));
+  await settle();
+  await installFocused("second");
+  expect(document.activeElement).toBe(installButton("fourth"));
+});
+
+it("skips an Install that is unavailable when moving focus on: to the previous installable plugin's when none after is installable", async () => {
+  const { container } = await mount(listing(["first", "second", "third", "fourth"], ["first", "fourth"]));
+  await click(opener(rowOf(container, "acme-plugins")));
+  await settle();
+  await installFocused("third");
+  expect(document.activeElement).toBe(installButton("second"));
+  await installFocused("second");
+  expect(document.activeElement).toBe(dialog()!.querySelector(partSelector.dialogCloseButton));
 });
 
 it("shows the failure of a catalogue in the dialog, with Try again", async () => {

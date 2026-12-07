@@ -110,7 +110,7 @@ use super::{
     AgentProvider, LaunchPlan, LaunchSpec, COMMAND_HOOK_TIMEOUT_SECS, GUARD_HOOK_TIMEOUT_SECS,
 };
 use crate::platform::shell::{self, ResolvedBinary};
-use crate::protocol::{error_code, AgentId, CodedError};
+use crate::protocol::{error_code, AgentId, CodedError, ServerOverrideSource};
 use crate::providers::{codex, ProviderDescriptor};
 use crate::session::screen::ScreenReader;
 use crate::session_tools;
@@ -598,14 +598,18 @@ fn planned(spec: &LaunchSpec<'_>, left_out: Option<&LeftOut>) -> anyhow::Result<
     // The extension library's connectors and plugin servers, settled and in the common format,
     // and the compatibility source's MCP servers (Claude Code's), for the session's working
     // directory; the library's wins over a source's of the same name. A server of the same name
-    // in the account's own `config.toml` or the project's `.codex/config.toml` stays as it is,
-    // since an override would be merged into it key by key (0.167.1, measured), and an unreadable
-    // one leaves nothing to compare with, so then none is added. One call for all, so that the
-    // variables carrying their values are numbered once.
+    // in the account's own `config.toml` or the project's `.codex/config.toml` stays as it is:
+    // Codex merges a `-c` override into the entry of the name key by key and cannot replace it
+    // (0.167.1, probed), and an unreadable one leaves nothing to compare with, so then none is
+    // added. Each library server left out so is reported in `overridden_servers`, with where the
+    // agent's own is. One call for all, so that the variables carrying their values are numbered
+    // once.
     let source = spec.compatibility_source(AgentId::CLAUDE);
     let library = super::launch_servers::launch_servers(spec);
+    let mut overridden_servers = Vec::new();
     if source.is_some() || !library.is_empty() {
         let mut offered = std::collections::BTreeMap::new();
+        let library_names: Vec<String> = library.iter().map(|(name, _)| name.clone()).collect();
         for (name, server) in library {
             match server.common() {
                 Some(server) => {
@@ -623,16 +627,28 @@ fn planned(spec: &LaunchSpec<'_>, left_out: Option<&LeftOut>) -> anyhow::Result<
             offered.entry(name).or_insert(server);
         }
         let project_names = project_server_names(&canonical_project(spec.cwd), &home);
-        let taken = |name: &str| {
-            project_names
+        // Where Codex's own configuration defines a server of the name, nearest first.
+        let taken_by = |name: &str| {
+            if project_names
                 .as_ref()
                 .is_none_or(|names| names.contains(name))
-                || match &config {
-                    ConfigFile::Absent => false,
-                    ConfigFile::Unreadable => true,
-                    ConfigFile::Parsed(parsed) => server_names(parsed).contains(name),
-                }
+            {
+                return Some(ServerOverrideSource::ProjectConfig);
+            }
+            match &config {
+                ConfigFile::Absent => None,
+                ConfigFile::Unreadable => Some(ServerOverrideSource::AccountConfig),
+                ConfigFile::Parsed(parsed) => server_names(parsed)
+                    .contains(name)
+                    .then_some(ServerOverrideSource::AccountConfig),
+            }
         };
+        let taken = |name: &str| taken_by(name).is_some();
+        overridden_servers.extend(
+            library_names
+                .iter()
+                .filter_map(|name| taken_by(name).map(|source| (name.clone(), source))),
+        );
         let servers =
             claude_mcp::codex_servers(offered, spec.shell_env, &env, &reserved_env, &taken);
         for server_override in servers.overrides {
@@ -751,6 +767,7 @@ fn planned(spec: &LaunchSpec<'_>, left_out: Option<&LeftOut>) -> anyhow::Result<
         first_message,
         env,
         resolves_approvals_itself: resolves_approvals_itself(mode, &config),
+        overridden_servers,
         ..LaunchPlan::default()
     })
 }

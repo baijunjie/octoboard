@@ -2,29 +2,29 @@ import { FileJson, Pencil, Plug, Plus, SearchX, SquarePen, Trash2 } from "lucide
 import React from "react";
 
 import { StatusAnnouncer } from "../../components/announce/StatusAnnouncer";
-import { DiagnosticBlock } from "../../components/alerts/DiagnosticBlock";
 import { PaneFailure } from "../../components/alerts/PaneFailure";
 import { ActionMenu } from "../../components/menus/ActionMenu";
 import { useListMotion } from "../../components/motion/useListMotion";
 import { EmptyPanel } from "../../components/panel/EmptyPanel";
 import { LoadingState } from "../../components/panel/LoadingState";
 import { StatusBadge } from "../../components/status/StatusBadge";
-import { StatusMark } from "../../components/status/StatusMark";
 import { errorPresentation } from "../../errors/errorPresentation";
 import { isolate } from "../../i18n/isolate";
 import { InlineReference } from "../../i18n/InlineReference";
 import { Message, useT } from "../../i18n/react";
-import { Button } from "../../primitives";
-import type { ExtensionPackage } from "../../protocol";
-import { connectorTarget, hasUnsetSecret, isKnownServer } from "./connectorWords";
-import { ConnectorSignInActions, ConnectorSignInBadge, ConnectorSignInLine } from "./ConnectorSignIn";
+import type { ExtensionPackage, PluginServer } from "../../protocol";
+import { connectorTarget, hasUnsetSecret, isKnownServer, knownDefinition } from "./connectorWords";
+import { ConnectorSignInActions } from "./ConnectorSignIn";
 import { ListGroup } from "./ListGroup";
-import { DisabledBadge, ExtensionRow, PackageDetails, PackageSwitch, textMatches } from "./packageRow";
-import { signInStateOf, signsInWithOAuth, useConnectorSignIns } from "./useConnectorSignIns";
+import { ExtensionRow, PackageDetails, PackageSwitch, textMatches } from "./packageRow";
+import { PluginServerRow, type PluginServerActions } from "./PluginServerRow";
+import { useConnectionTests } from "./connectionTests";
+import { ServerStatusBadge } from "./ServerStatusBadge";
+import { connectorSignInTarget, signsInWithOAuth, useConnectorSignIns } from "./useConnectorSignIns";
 import type { ExtensionLibrary } from "./useExtensionLibrary";
 
-/** What a connector's row and the empty list open, handed down by the section that holds the dialogs. */
-export interface ConnectorActions {
+/** What a connector's row, a plugin server's row and the empty list open, handed down by the section that holds the dialogs. */
+export interface ConnectorActions extends PluginServerActions {
   onEdit: (connector: ExtensionPackage) => void;
   onRules: (connector: ExtensionPackage) => void;
   onDelete: (connector: ExtensionPackage) => void;
@@ -33,24 +33,28 @@ export interface ConnectorActions {
 }
 
 /**
- * The connectors of the library, one group under the Connectors heading with its count, those that match `query` by
- * name, description or target. A row is a package row's frame: the name with a badge for its transport (a local command
- * or a remote server) and Disabled while it is off, then its target (the command with its arguments, or the URL) and
- * description in one line, each clipped, and under them its rules; its switch turns it on or off, and its menu holds
- * Edit, Rules and Delete. A connector with a secret that is not set, which no session is given, has a warning mark after
- * its badges saying so. Pressing the row opens Edit. A connector whose kind of server this build does not know shows
- * neither a kind nor a target and has no Edit; pressing its row opens its rules. A connector whose server signs in with OAuth also shows where its
- * sign-in stands (a badge, and a line saying since when it is signed in, why it expired, or that it waits for the browser)
- * with Sign in, Sign in again or Sign out beside its switch, and Cancel while a sign-in waits (the outcome of a sign-in is
- * worded for the window's life by `ConnectorSignInAlerts`). With no connector the list offers New connector and Import MCP JSON;
- * a search matching nothing says so, silently on screen and announced. A listing still loading, or that failed before
- * anything was held, is the state of the whole list.
+ * The MCP servers the library gives to sessions, in two groups under a heading with its count (an empty group is left out):
+ * the connectors, those that match `query` by name, description or target, and the MCP servers the installed plugins
+ * declare, From plugins (`PluginServerRow`), by name, target or plugin name. A connector's row is a package row's frame: the
+ * name with a badge for its transport (a local command or a remote server) and ONE status badge (`ServerStatusBadge`: the
+ * most pressing of turned off, a secret or variables not set, a sign-in missing or expired, a connection test that failed,
+ * an agent's own server in its place, connected), then its target (the command with its arguments, or the URL) and
+ * description in one line, each clipped, and under them its rules. The status opens a popover with every fact (the
+ * sign-in, the latest connection test, the overriding agents) and its actions (Test connection, Edit). Its switch turns it
+ * on or off, Sign in, Sign in again, Sign out (and Cancel while a sign-in waits; the outcome of a sign-in is worded for the
+ * window's life by `ConnectorSignInAlerts`) stand beside it for a server that signs in with OAuth, and its menu holds Edit,
+ * Rules and Delete. Pressing the row opens Edit. A connector whose kind of server this build does not know
+ * shows neither a kind nor a target and has no Edit; pressing its row opens its rules. With neither a connector nor a
+ * plugin's server the list offers New
+ * connector and Import MCP JSON; a search matching nothing says so, silently on screen and announced. A listing still
+ * loading, or that failed before anything was held, is the state of the whole list.
  */
 export function InstalledConnectors({ query, library, actions }: { query: string; library: ExtensionLibrary; actions: ConnectorActions }): React.ReactElement {
   const t = useT();
   const listRef = useListMotion<HTMLDivElement>();
   const { packages, rules } = library;
   const signIns = useConnectorSignIns();
+  const tests = useConnectionTests();
   if (packages.status === "loading") return <div className="py-4"><LoadingState label={t("settings.extensions.packages.loading")} /></div>;
   if (packages.status === "failed") {
     return (
@@ -60,7 +64,8 @@ export function InstalledConnectors({ query, library, actions }: { query: string
     );
   }
   const connectors = packages.items.filter((pkg) => pkg.kind === "connector" && textMatches(query, pkg.name, pkg.description, pkg.connector && connectorTarget(pkg.connector)));
-  if (connectors.length === 0) {
+  const pluginServers = pluginServersOf(packages.items).filter(({ plugin, server }) => textMatches(query, server.name, plugin.name, knownTarget(server)));
+  if (connectors.length === 0 && pluginServers.length === 0) {
     const noMatch = query.trim() !== "" ? t("settings.extensions.search.none") : undefined;
     return (
       <div className="py-4">
@@ -81,76 +86,86 @@ export function InstalledConnectors({ query, library, actions }: { query: string
   }
   return (
     <div ref={listRef} className="relative">
-      <ListGroup motionKey="group:connectors" title={t("settings.extensions.tab.connectors")} count={connectors.length}>
-        {connectors.map((connector) => {
-          const name = isolate(connector.name);
-          const server = connector.connector;
-          // A kind of server this build does not know is listed neutrally: no kind, no target, and no Edit.
-          const known = server !== undefined && isKnownServer(server);
-          const oauth = signsInWithOAuth(connector);
-          // One mark for what keeps the connector from sessions that the record shows: an expired sign-in and a secret not
-          // set, in the more severe tone with both in its popover.
-          const unset = known && hasUnsetSecret(server);
-          const expired = oauth && signInStateOf(connector) === "expired";
-          return (
-            <ExtensionRow
-              key={connector.id}
-              rowKey={connector.id}
-              label={t(known ? "settings.extensions.connector.editLabel" : "settings.extensions.rules.openLabel", { name })}
-              name={connector.name}
-              badges={
-                <>
-                  {known && <StatusBadge>{t(server.type === "local" ? "settings.extensions.connector.badge.local" : "settings.extensions.connector.badge.remote")}</StatusBadge>}
-                  {oauth && <ConnectorSignInBadge connector={connector} markless={unset && expired} />}
-                  {!connector.enabled && <DisabledBadge />}
-                  {unset && (
-                    <StatusMark
-                      inline
-                      tone={expired ? "danger" : "warning"}
-                      label={t(expired ? "settings.extensions.connector.attention" : "settings.extensions.connector.secretNotSet")}
-                      actions={(close) => (
-                        <Button size="sm" variant="secondary" focusOnPress={false} onPress={() => { close(); actions.onEdit(connector); }}>{t("settings.extensions.connector.edit")}</Button>
-                      )}
-                    >
-                      {expired && (
-                        <>
-                          <p>{t("settings.extensions.connector.signIn.expiredNoWhy")}</p>
-                          {connector.connector_sign_in?.error && <DiagnosticBlock>{connector.connector_sign_in.error}</DiagnosticBlock>}
-                          <p>{t("settings.extensions.connector.secretNotSet")}</p>
-                        </>
-                      )}
-                    </StatusMark>
-                  )}
-                </>
-              }
-              source={known ? connectorTarget(server) : ""}
-              sourceDir="ltr"
-              description={connector.description}
-              details={
-                <>
-                  {oauth && <ConnectorSignInLine connector={connector} signIns={signIns} />}
-                  <PackageDetails pkg={connector} rules={rules.get(connector.id)} />
-                </>
-              }
-              menu={
-                <ActionMenu
-                  label={t("settings.extensions.actions", { name })}
-                  items={[
-                    ...(known ? [{ label: t("settings.extensions.connector.edit"), icon: SquarePen, onClick: () => actions.onEdit(connector) }] : []),
-                    { label: t("settings.extensions.rules.button"), icon: Pencil, onClick: () => actions.onRules(connector) },
-                    "separator",
-                    { label: t("common.delete"), icon: Trash2, destructive: true, onClick: () => actions.onDelete(connector) },
-                  ]}
-                />
-              }
-              onOpen={() => (known ? actions.onEdit(connector) : actions.onRules(connector))}
-            >
-              {oauth && <ConnectorSignInActions connector={connector} signIns={signIns} />}
-              <PackageSwitch pkg={connector} />
-            </ExtensionRow>
-          );
-        })}
-      </ListGroup>
+      {connectors.length > 0 && (
+        <ListGroup motionKey="group:connectors" title={t("settings.extensions.tab.connectors")} count={connectors.length}>
+          {connectors.map((connector) => {
+            const name = isolate(connector.name);
+            const server = connector.connector;
+            // A kind of server this build does not know is listed neutrally: no kind, no target, and no Edit.
+            const known = server !== undefined && isKnownServer(server);
+            const oauth = signsInWithOAuth(connector);
+            const unset = known && hasUnsetSecret(server);
+            const signInTarget = connectorSignInTarget(connector);
+            return (
+              <ExtensionRow
+                key={connector.id}
+                rowKey={connector.id}
+                label={t(known ? "settings.extensions.connector.editLabel" : "settings.extensions.rules.openLabel", { name })}
+                name={connector.name}
+                badges={
+                  <>
+                    {known && <StatusBadge>{t(server.type === "local" ? "settings.extensions.connector.badge.local" : "settings.extensions.connector.badge.remote")}</StatusBadge>}
+                    <ServerStatusBadge
+                      details={{
+                        name: connector.name,
+                        pluginServer: false,
+                        facts: { off: !connector.enabled, secretNotSet: unset, missingVariables: connector.connector_missing_variables ?? [], overridden: (connector.overridden_by?.length ?? 0) > 0 },
+                        signIn: oauth ? signInTarget : undefined,
+                        signIns,
+                        extension: connector.id,
+                        tests,
+                        connection: connector.connection,
+                        overriddenBy: connector.overridden_by,
+                        configure: known ? { label: t("settings.extensions.connector.edit"), onPress: () => actions.onEdit(connector) } : undefined,
+                      }}
+                    />
+                  </>
+                }
+                source={known ? connectorTarget(server) : ""}
+                sourceDir="ltr"
+                description={connector.description}
+                details={<PackageDetails pkg={connector} rules={rules.get(connector.id)} />}
+                menu={
+                  <ActionMenu
+                    label={t("settings.extensions.actions", { name })}
+                    items={[
+                      ...(known ? [{ label: t("settings.extensions.connector.edit"), icon: SquarePen, onClick: () => actions.onEdit(connector) }] : []),
+                      { label: t("settings.extensions.rules.button"), icon: Pencil, onClick: () => actions.onRules(connector) },
+                      "separator",
+                      { label: t("common.delete"), icon: Trash2, destructive: true, onClick: () => actions.onDelete(connector) },
+                    ]}
+                  />
+                }
+                onOpen={() => (known ? actions.onEdit(connector) : actions.onRules(connector))}
+              >
+                {oauth && <ConnectorSignInActions target={signInTarget} signIns={signIns} />}
+                <PackageSwitch pkg={connector} />
+              </ExtensionRow>
+            );
+          })}
+        </ListGroup>
+      )}
+      {pluginServers.length > 0 && (
+        <ListGroup motionKey="group:plugin-servers" title={t("settings.extensions.group.fromPlugins")} count={pluginServers.length}>
+          {pluginServers.map(({ plugin, server }) => (
+            <PluginServerRow key={`${plugin.id}:${server.name}`} plugin={plugin} server={server} signIns={signIns} tests={tests} actions={actions} />
+          ))}
+        </ListGroup>
+      )}
     </div>
   );
+}
+
+/** The MCP servers the installed plugins declare, sorted by plugin and then by name. */
+function pluginServersOf(packages: readonly ExtensionPackage[]): { plugin: ExtensionPackage; server: PluginServer }[] {
+  return packages
+    .filter((pkg) => pkg.kind === "plugin")
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .flatMap((plugin) => [...(plugin.plugin_servers ?? [])].sort((a, b) => a.name.localeCompare(b.name)).map((server) => ({ plugin, server })));
+}
+
+/** The target of a plugin's server as a row shows it; nothing where its definition cannot be shown. */
+function knownTarget(server: PluginServer): string {
+  const definition = knownDefinition(server);
+  return definition ? connectorTarget(definition) : "";
 }

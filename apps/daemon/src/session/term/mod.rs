@@ -48,6 +48,11 @@ pub struct Launch {
     /// The records directory the launch's environment selected instead of the account's, for the
     /// session to keep (`protocol::Session::record_roots`); `None` for none.
     pub record_root: Option<PathBuf>,
+    /// The library's MCP servers the agent kept its own of (`adapter::LaunchPlan::overridden_servers`).
+    pub overridden_servers: Vec<(String, crate::protocol::ServerOverrideSource)>,
+    /// The login shell's environment the launch ran with, where it was captured (not a fallback
+    /// for a failed capture): what the library's plugin servers' sign-ins are judged against.
+    pub captured_environment: Option<HashMap<String, String>>,
 }
 
 impl Launch {
@@ -432,7 +437,20 @@ pub fn launch(request: LaunchRequest) -> Result<Launch> {
     // installed, decides how some adapters inject.
     let agent_version =
         adapter::version_of_program(agent, &version_program, config_dir.as_deref(), &shell_env);
-    let (extensions, skill_index) = extensions_for(extensions, adapter.descriptor(), &scratch);
+    let (mut extensions, skill_index) = extensions_for(extensions, adapter.descriptor(), &scratch);
+    // Settled here, not in `extensions_for`: a server Octoboard signs in to is given as the bridge,
+    // which names the daemon's port, the key file and the launch's token.
+    adapter::settle_plugins(
+        &mut extensions,
+        &adapter::launch_servers::Settling {
+            self_exe: &helpers.exe,
+            daemon_port: helpers.port,
+            key_file: &key_file,
+            mcp_token: &mcp_token,
+            shell_env: &shell_env,
+        },
+        &scratch,
+    );
     let spec = LaunchSpec {
         session_id,
         kind,
@@ -743,6 +761,8 @@ pub fn launch(request: LaunchRequest) -> Result<Launch> {
         notices_at,
         first_message: plan.first_message,
         record_root,
+        overridden_servers: plan.overridden_servers,
+        captured_environment: shell_fallback.is_none().then(|| shell_env.clone()),
     })
 }
 

@@ -8,6 +8,10 @@
 //! in one item of the system's credential store; the store records the item's reference and that
 //! the connector is signed in. The item is kept before the record that refers to it is written,
 //! and the one a record no longer refers to is removed after, as for the connector's secrets.
+//!
+//! The same requests sign in to a plugin's MCP server that Octoboard signs in to (`server` given;
+//! see `plugin_servers`): the sign-in is for the address the server's URL settles to as the user
+//! signs in, kept with the tokens, and the tokens go to that address alone.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -22,12 +26,15 @@ use axum::Router;
 use super::{announce, announce_off_thread, invalid, not_a_connector};
 use crate::extensions::oauth::live::Waiting;
 use crate::extensions::oauth::{self, Grant, Net, SignIn};
+use crate::extensions::plugin_servers as pure;
 use crate::extensions::secrets;
 use crate::protocol::{
-    error_code, CodedError, ConnectorSecretField, ConnectorServer, ConnectorSignInOutcome, Event,
+    error_code, AddressChangedThrough, CodedError, ConnectorOAuth, ConnectorSecretField,
+    ConnectorServer, ConnectorSignInOutcome, ConnectorSignInState, ConnectorTransport, Event,
     ExtensionKind, ExtensionPackage, OAUTH_CLIENT_SECRET,
 };
 use crate::state::AppState;
+use crate::store::Store;
 
 use crate::time::now_millis;
 
@@ -36,17 +43,122 @@ pub const SIGN_IN_WAIT: Duration = Duration::from_secs(600);
 /// The path of the loopback address the browser comes back to.
 const CALLBACK_PATH: &str = "/callback";
 
-/// `sign_in_connector`: begins the sign-in of the connector `extension` and answers with the
-/// address of its sign-in page.
+/// What a sign-in is to: a connector (`server` absent) or the MCP server `server` of a plugin,
+/// both by the package's id.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Subject {
+    pub id: String,
+    pub server: Option<String>,
+}
+
+impl Subject {
+    pub fn new(id: impl Into<String>, server: Option<String>) -> Self {
+        Self {
+            id: id.into(),
+            server,
+        }
+    }
+
+    /// The key the daemon's memory holds its sign-in, grants and sessions under.
+    pub fn key(&self) -> String {
+        oauth::target_key(&self.id, self.server.as_deref())
+    }
+
+    /// `connector_sign_in_ended` for this subject's run `run`.
+    pub fn ended(&self, run: u64, outcome: ConnectorSignInOutcome, error: Option<String>) -> Event {
+        Event::ConnectorSignInEnded {
+            extension: self.id.clone(),
+            server: self.server.clone(),
+            run,
+            outcome,
+            error,
+        }
+    }
+}
+
+/// A sign-in as the records hold it, for either kind of subject.
+pub(super) struct Recorded {
+    /// The reference its tokens are kept under; absent once they were removed.
+    pub reference: Option<String>,
+    pub state: ConnectorSignInState,
+    pub error: Option<String>,
+    /// For a plugin's server whose sign-in expired because its address changed: what moved it.
+    pub address_changed_through: Option<AddressChangedThrough>,
+}
+
+/// The records of `subject`'s sign-in; `None` while it is signed out.
+pub(super) fn recorded(store: &Store, subject: &Subject) -> Result<Option<Recorded>> {
+    Ok(match &subject.server {
+        None => store
+            .connector_sign_in(&subject.id)?
+            .map(|(reference, state)| Recorded {
+                reference: Some(reference),
+                state,
+                error: None,
+                address_changed_through: None,
+            }),
+        Some(server) => store
+            .plugin_server_sign_in(&subject.id, server)?
+            .map(|record| Recorded {
+                reference: record.reference,
+                state: record.state,
+                error: record.error,
+                address_changed_through: record.address_changed_through,
+            }),
+    })
+}
+
+/// Marks `subject`'s sign-in whose tokens are kept under `reference` as expired for `reason`.
+pub(super) fn expire_recorded(
+    store: &Store,
+    subject: &Subject,
+    reference: &str,
+    reason: &str,
+) -> Result<bool> {
+    Ok(match &subject.server {
+        None => store.expire_connector_sign_in(&subject.id, reference, reason)?,
+        Some(server) => {
+            store.expire_plugin_server_sign_in(&subject.id, server, reference, reason)?
+        }
+    })
+}
+
+/// Moves `subject`'s sign-in from the tokens' reference `from` to `to`.
+pub(super) fn replace_reference(
+    store: &Store,
+    subject: &Subject,
+    from: &str,
+    to: &str,
+) -> Result<bool> {
+    Ok(match &subject.server {
+        None => store.replace_connector_sign_in_reference(&subject.id, from, to)?,
+        Some(server) => {
+            store.replace_plugin_server_sign_in_reference(&subject.id, server, from, to)?
+        }
+    })
+}
+
+/// Signs `subject` out; the reference its tokens were kept under, if it had any.
+fn delete_recorded(store: &Store, subject: &Subject) -> Result<Option<String>> {
+    Ok(match &subject.server {
+        None => store.delete_connector_sign_in(&subject.id)?,
+        Some(server) => store.delete_plugin_server_sign_in(&subject.id, server)?,
+    })
+}
+
+/// `sign_in_connector`: begins the sign-in of the connector `extension`, or with `server` of that
+/// MCP server of the plugin `extension`, and answers with the address of its sign-in page.
 pub async fn sign_in(
     state: &Arc<AppState>,
     request_id: Option<String>,
     extension: String,
+    server: Option<String>,
 ) -> Result<Option<Event>> {
+    let subject = Subject::new(extension, server);
     let prepared = {
         let state = state.clone();
-        let extension = extension.clone();
-        tokio::task::spawn_blocking(move || prepare(&state, &extension)).await??
+        let subject = subject.clone();
+        tokio::task::spawn_blocking(move || prepare(&state, &subject)).await??
     };
     let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0)).await?;
     let redirect_uri = format!(
@@ -58,6 +170,7 @@ pub async fn sign_in(
         endpoints,
         client,
         env,
+        address,
     } = prepared;
     let exchange_env = env.clone();
     let sign_in = tokio::task::spawn_blocking(move || -> Result<SignIn> {
@@ -71,10 +184,12 @@ pub async fn sign_in(
     .await??;
     let authorization_url = sign_in.authorization_url();
     let generation = state.connector_auth.next_generation();
+    let waiting_address = address.clone();
     let task = tokio::spawn(wait_for_browser(
         state.clone(),
-        extension.clone(),
+        subject.clone(),
         name,
+        address,
         exchange_env,
         listener,
         sign_in,
@@ -83,58 +198,62 @@ pub async fn sign_in(
     // A sign-in replaced here is ended as a cancelled one, so that the client that started it stops
     // waiting; the client that started this one hears of it from the answer.
     let replaced = state.connector_auth.start_waiting(
-        &extension,
+        &subject.key(),
         Waiting {
             generation,
             task: task.abort_handle(),
+            address: waiting_address,
         },
     );
     // The library as clients are served it says the sign-in waits.
     announce_off_thread(state).await;
     if let Some(earlier) = replaced {
-        state.broadcast(Event::ConnectorSignInEnded {
-            extension: extension.clone(),
-            run: earlier,
-            outcome: ConnectorSignInOutcome::Cancelled,
-            error: None,
-        });
+        state.broadcast(subject.ended(earlier, ConnectorSignInOutcome::Cancelled, None));
     }
     Ok(Some(Event::ConnectorSignInStarted {
         id: request_id,
-        extension,
+        extension: subject.id,
+        server: subject.server,
         authorization_url,
         run: generation,
     }))
 }
 
-/// `cancel_connector_sign_in`: ends the connector `extension`'s waiting sign-in.
-pub async fn cancel(state: &Arc<AppState>, extension: &str) -> Result<()> {
-    let Some(run) = state.connector_auth.cancel_waiting(extension) else {
+/// `cancel_connector_sign_in`: ends the connector `extension`'s waiting sign-in, or with `server`
+/// that of the plugin's MCP server.
+pub async fn cancel(state: &Arc<AppState>, extension: &str, server: Option<String>) -> Result<()> {
+    let subject = Subject::new(extension, server);
+    let Some(run) = state.connector_auth.cancel_waiting(&subject.key()) else {
+        let mut params = vec![("extension", extension)];
+        if let Some(server) = subject.server.as_deref() {
+            params.push(("server", server));
+        }
         return Err(CodedError::raised(
             error_code::CONNECTOR_SIGN_IN_NOT_RUNNING,
-            format!("no sign-in to the connector `{extension}` waits for the browser"),
-            &[("extension", extension)],
+            format!("no sign-in to `{extension}`'s server waits for the browser"),
+            &params,
         ));
     };
     announce_off_thread(state).await;
-    state.broadcast(Event::ConnectorSignInEnded {
-        extension: extension.to_string(),
-        run,
-        outcome: ConnectorSignInOutcome::Cancelled,
-        error: None,
-    });
+    state.broadcast(subject.ended(run, ConnectorSignInOutcome::Cancelled, None));
     Ok(())
 }
 
-/// `sign_out_connector`: signs the connector `extension` out.
-pub async fn sign_out(state: &Arc<AppState>, extension: String) -> Result<()> {
+/// `sign_out_connector`: signs the connector `extension` out, or with `server` that MCP server of
+/// the plugin.
+pub async fn sign_out(
+    state: &Arc<AppState>,
+    extension: String,
+    server: Option<String>,
+) -> Result<()> {
     let state = state.clone();
+    let subject = Subject::new(extension, server);
     tokio::task::spawn_blocking(move || {
-        oauth_connector(&state, &extension)?;
-        if let Some(reference) = state.store.delete_connector_sign_in(&extension)? {
+        oauth_subject(&state, &subject)?;
+        if let Some(reference) = delete_recorded(&state.store, &subject)? {
             state.secrets.remove_all([reference]);
         }
-        state.connector_auth.forget_sessions(&extension);
+        state.connector_auth.forget_sessions(&subject.key());
         announce(&state);
         Ok(())
     })
@@ -167,21 +286,17 @@ pub(super) fn same_sign_in(before: &ConnectorServer, after: &ConnectorServer) ->
 /// Signs the connector `extension` out and ends its waiting sign-in, as a change to its server
 /// that the sign-in no longer holds for does; what fails is logged, as the change is made.
 pub(super) fn drop_sign_in(state: &Arc<AppState>, extension: &str) {
-    if let Some(run) = state.connector_auth.cancel_waiting(extension) {
+    let subject = Subject::new(extension, None);
+    if let Some(run) = state.connector_auth.cancel_waiting(&subject.key()) {
         // The change that called this announces the library once it is made.
-        state.broadcast(Event::ConnectorSignInEnded {
-            extension: extension.to_string(),
-            run,
-            outcome: ConnectorSignInOutcome::Cancelled,
-            error: None,
-        });
+        state.broadcast(subject.ended(run, ConnectorSignInOutcome::Cancelled, None));
     }
-    match state.store.delete_connector_sign_in(extension) {
+    match delete_recorded(&state.store, &subject) {
         Ok(Some(reference)) => state.secrets.remove_all([reference]),
         Ok(None) => {}
         Err(err) => tracing::warn!(extension, "could not sign a changed connector out: {err}"),
     }
-    state.connector_auth.forget_sessions(extension);
+    state.connector_auth.forget_sessions(&subject.key());
 }
 
 /// What a sign-in starts from, read before it waits on anything.
@@ -191,6 +306,45 @@ struct Prepared {
     /// The connector's own client, where it names one.
     client: Option<oauth::Client>,
     env: HashMap<String, String>,
+    /// For a plugin's server, the address its URL settled to, which the sign-in is for.
+    address: Option<String>,
+}
+
+/// The subject's OAuth settings, refused unless it is a connector, or a plugin's MCP server,
+/// that signs in with OAuth.
+fn oauth_subject(state: &AppState, subject: &Subject) -> Result<()> {
+    match &subject.server {
+        None => oauth_connector(state, &subject.id).map(|_| ()),
+        Some(server) => plugin_oauth(state, &subject.id, server).map(|_| ()),
+    }
+}
+
+/// The plugin `extension`'s MCP server `server` with the OAuth settings Octoboard signs in to it
+/// by, refused with `unknown_extension` for a package that is no plugin declaring it and with
+/// `connector_invalid` (field `oauth`) for a server Octoboard does not sign in to.
+fn plugin_oauth(
+    state: &AppState,
+    extension: &str,
+    server: &str,
+) -> Result<(ExtensionPackage, ConnectorServer, ConnectorOAuth)> {
+    let package = state.store.require_extension(extension)?;
+    let definition = super::super::plugin_servers::require_server(&package, server)?;
+    let given = state.store.plugin_server_given(extension, server)?;
+    match (definition, given.and_then(|given| given.oauth)) {
+        (
+            Some(
+                definition @ ConnectorServer::Remote {
+                    transport: ConnectorTransport::StreamableHttp,
+                    ..
+                },
+            ),
+            Some(oauth),
+        ) => Ok((package, definition, oauth)),
+        _ => Err(invalid(
+            "oauth",
+            "is not set: Octoboard does not sign in to this server",
+        )),
+    }
 }
 
 /// The connector `extension`, refused unless it is a connector whose server signs in with OAuth.
@@ -215,22 +369,47 @@ pub(super) fn oauth_connector(
     }
 }
 
-fn prepare(state: &AppState, extension: &str) -> Result<Prepared> {
-    let (package, url, settings) = oauth_connector(state, extension)?;
+fn prepare(state: &AppState, subject: &Subject) -> Result<Prepared> {
     let env = oauth::network_env();
+    let (name, url, settings, address) = match &subject.server {
+        None => {
+            let (package, url, settings) = oauth_connector(state, &subject.id)?;
+            (package.name, url, settings, None)
+        }
+        Some(server) => {
+            let (package, definition, settings) = plugin_oauth(state, &subject.id, server)?;
+            let url = settled_url(state, &subject.id, server, &definition, &env)?;
+            (
+                format!("{} {server}", package.name),
+                url.clone(),
+                settings,
+                Some(url),
+            )
+        }
+    };
     let net = Net { env: &env };
     let endpoints = oauth::discover(&net, &url).map_err(sign_in_failed)?;
     let client = match settings.client_id {
         Some(id) => {
             let secret = match settings.client_secret {
                 Some(crate::protocol::ConnectorValue::Secret { set: true }) => {
-                    Some(secrets::resolve(
-                        &state.store,
-                        &state.secrets,
-                        extension,
-                        ConnectorSecretField::OAuth,
-                        OAUTH_CLIENT_SECRET,
-                    )?)
+                    Some(match &subject.server {
+                        None => secrets::resolve(
+                            &state.store,
+                            &state.secrets,
+                            &subject.id,
+                            ConnectorSecretField::OAuth,
+                            OAUTH_CLIENT_SECRET,
+                        )?,
+                        Some(server) => secrets::resolve_plugin(
+                            &state.store,
+                            &state.secrets,
+                            &subject.id,
+                            server,
+                            ConnectorSecretField::OAuth,
+                            OAUTH_CLIENT_SECRET,
+                        )?,
+                    })
                 }
                 _ => None,
             };
@@ -243,11 +422,74 @@ fn prepare(state: &AppState, extension: &str) -> Result<Prepared> {
         None => None,
     };
     Ok(Prepared {
-        name: package.name,
+        name,
         endpoints,
         client,
         env,
+        address,
     })
+}
+
+/// The address the URL of the plugin `extension`'s server `server` settles to in `env`, with the
+/// values given to its variables: refused with `connector_invalid` (field `oauth`) where it names a
+/// variable nothing fills, or settles to an `http` address other than a loopback one, and with
+/// `connector_secret_failed` where a secret of a variable it names cannot be read.
+pub(crate) fn settled_url(
+    state: &AppState,
+    extension: &str,
+    server: &str,
+    definition: &ConnectorServer,
+    env: &HashMap<String, String>,
+) -> Result<String> {
+    let url = settled_address(state, extension, server, definition, env)?;
+    oauth::check_endpoint(&url)
+        .map_err(|reason| invalid("oauth", &format!("cannot be used: {reason}")))?;
+    Ok(url)
+}
+
+/// The address the URL of the plugin `extension`'s server `server` settles to, as `settled_url`
+/// has it but without holding it to what a sign-in may be started at: that is no part of which
+/// address it is, which is what a sign-in already begun is compared by.
+pub(crate) fn settled_address(
+    state: &AppState,
+    extension: &str,
+    server: &str,
+    definition: &ConnectorServer,
+    env: &HashMap<String, String>,
+) -> Result<String> {
+    let given = state
+        .store
+        .plugin_server_given(extension, server)?
+        .unwrap_or_default();
+    let Some(url) = pure::settle_url(
+        &state.store,
+        &state.secrets,
+        extension,
+        server,
+        definition,
+        &given.variables,
+        env,
+    )?
+    else {
+        let values = pure::Values {
+            variables: given.variables,
+            env: given.env,
+            headers: given.headers,
+        };
+        let missing = pure::missing_variables(definition, &values, env);
+        return Err(invalid(
+            "oauth",
+            &format!(
+                "cannot be signed in to until its URL is filled in: {} has no value",
+                if missing.is_empty() {
+                    "a variable".to_string()
+                } else {
+                    missing.join(", ")
+                }
+            ),
+        ));
+    };
+    Ok(url)
 }
 
 fn sign_in_failed(reason: String) -> anyhow::Error {
@@ -261,8 +503,9 @@ fn sign_in_failed(reason: String) -> anyhow::Error {
 /// What the loopback address's handler works with.
 struct Callback {
     state: Arc<AppState>,
-    extension: String,
+    subject: Subject,
     name: String,
+    address: Option<String>,
     env: HashMap<String, String>,
     sign_in: Arc<SignIn>,
     generation: u64,
@@ -286,8 +529,9 @@ struct Answer {
 /// [`SIGN_IN_WAIT`] runs out; the task is aborted where the sign-in is cancelled or replaced.
 async fn wait_for_browser(
     state: Arc<AppState>,
-    extension: String,
+    subject: Subject,
     name: String,
+    address: Option<String>,
     env: HashMap<String, String>,
     listener: tokio::net::TcpListener,
     sign_in: SignIn,
@@ -296,8 +540,9 @@ async fn wait_for_browser(
     let (done, ended) = tokio::sync::oneshot::channel();
     let callback = Arc::new(Callback {
         state: state.clone(),
-        extension: extension.clone(),
+        subject: subject.clone(),
         name,
+        address,
         env,
         sign_in: Arc::new(sign_in),
         generation,
@@ -313,14 +558,9 @@ async fn wait_for_browser(
     match tokio::time::timeout(SIGN_IN_WAIT, serving).await {
         Ok(_) => {}
         Err(_) => {
-            if state.connector_auth.end_waiting(&extension, generation) {
+            if state.connector_auth.end_waiting(&subject.key(), generation) {
                 announce_off_thread(&state).await;
-                state.broadcast(Event::ConnectorSignInEnded {
-                    extension,
-                    run: generation,
-                    outcome: ConnectorSignInOutcome::TimedOut,
-                    error: None,
-                });
+                state.broadcast(subject.ended(generation, ConnectorSignInOutcome::TimedOut, None));
             }
         }
     }
@@ -345,13 +585,15 @@ async fn come_back(
             let finishing = callback.clone();
             tokio::task::spawn_blocking(move || finish(&finishing, &code))
                 .await
-                .unwrap_or_else(|err| Err(err.to_string()))
+                .unwrap_or_else(|err| Err(NotFinished::Failed(err.to_string())))
         }
-        (_, error) => Err(match (error, answer.error_description) {
-            (Some(error), Some(description)) => format!("{error}: {description}"),
-            (Some(error), None) => error,
-            (None, _) => "the server sent no code".to_string(),
-        }),
+        (_, error) => Err(NotFinished::Failed(
+            match (error, answer.error_description) {
+                (Some(error), Some(description)) => format!("{error}: {description}"),
+                (Some(error), None) => error,
+                (None, _) => "the server sent no code".to_string(),
+            },
+        )),
     };
     let _ = done.send(());
     let ended_by_finish = callback
@@ -361,7 +603,7 @@ async fn come_back(
         && callback
             .state
             .connector_auth
-            .end_waiting(&callback.extension, callback.generation);
+            .end_waiting(&callback.subject.key(), callback.generation);
     // Announced where the wait ended here, and where `finish` ended it but its outcome is a
     // failure (it announces only a sign-in it recorded).
     if ended_here || (ended_by_finish && outcome.is_err()) {
@@ -370,17 +612,23 @@ async fn come_back(
     let still_waiting = ended_by_finish || ended_here;
     let (outcome, error) = match &outcome {
         Ok(()) => (ConnectorSignInOutcome::Succeeded, None),
-        Err(error) => (ConnectorSignInOutcome::Failed, Some(error.clone())),
+        Err(NotFinished::Failed(error)) => (ConnectorSignInOutcome::Failed, Some(error.clone())),
+        Err(NotFinished::AddressMoved) => (ConnectorSignInOutcome::Cancelled, None),
     };
+    let moved = matches!(outcome, ConnectorSignInOutcome::Cancelled);
     if still_waiting {
-        callback.state.broadcast(Event::ConnectorSignInEnded {
-            extension: callback.extension.clone(),
-            run: callback.generation,
+        callback.state.broadcast(callback.subject.ended(
+            callback.generation,
             outcome,
-            error: error.clone(),
-        });
+            error.clone(),
+        ));
     }
     match error {
+        None if moved => page(&format!(
+            "The address of {} changed while you signed in, so Octoboard did not keep the \
+             sign-in. Start it again in Octoboard.",
+            callback.name
+        )),
         None => page(&format!(
             "Octoboard is signed in to {}. You can close this window.",
             callback.name
@@ -392,13 +640,30 @@ async fn come_back(
     }
 }
 
+/// Why a sign-in that came back did not finish.
+enum NotFinished {
+    /// The sign-in failed, for the reason given.
+    Failed(String),
+    /// The server's address moved while the browser was away, so the sign-in is for an address it
+    /// no longer has: it ends as cancelled, like one a change of the address ends as it waits.
+    AddressMoved,
+}
+
 /// Exchanges `code` for the tokens, keeps them and records the connector as signed in.
-fn finish(callback: &Callback, code: &str) -> Result<(), String> {
+fn finish(callback: &Callback, code: &str) -> Result<(), NotFinished> {
     let state = &callback.state;
     let net = Net { env: &callback.env };
-    let grant = oauth::exchange_code(&net, &callback.sign_in, code, now_millis())?;
+    let mut grant = oauth::exchange_code(&net, &callback.sign_in, code, now_millis())
+        .map_err(NotFinished::Failed)?;
+    grant.address = callback.address.clone();
     let reference = secrets::new_reference();
-    keep_grant(state, &callback.name, &reference, &grant).map_err(|err| format!("{err:#}"))?;
+    keep_grant(
+        state,
+        &named(&callback.subject, &callback.name),
+        &reference,
+        &grant,
+    )
+    .map_err(|err| NotFinished::Failed(format!("{err:#}")))?;
     // Under the library's lock, as every change to a connector's record is: a delete, or an edit
     // of its server that the sign-in no longer holds for, cancels the waiting sign-in under the
     // same lock, so a sign-in still waiting here is one the connector still holds for.
@@ -407,20 +672,22 @@ fn finish(callback: &Callback, code: &str) -> Result<(), String> {
     // the sign-in waits.
     let still_waiting = state
         .connector_auth
-        .end_waiting(&callback.extension, callback.generation);
+        .end_waiting(&callback.subject.key(), callback.generation);
     callback
         .ended_by_finish
         .store(still_waiting, std::sync::atomic::Ordering::SeqCst);
-    let recorded = if still_waiting {
-        state
-            .store
-            .set_connector_sign_in(&callback.extension, &reference, now_millis())
-            .map_err(|err| err.to_string())
+    let recorded = if still_waiting && address_moved(state, callback) {
+        Err(NotFinished::AddressMoved)
+    } else if still_waiting {
+        record_signed_in(state, callback, &reference)
+            .map_err(|err| NotFinished::Failed(err.to_string()))
             .and_then(|earlier| {
-                earlier.ok_or_else(|| "the connector was deleted meanwhile".to_string())
+                earlier.ok_or_else(|| {
+                    NotFinished::Failed("the connector was deleted meanwhile".to_string())
+                })
             })
     } else {
-        Err("the sign-in was cancelled".to_string())
+        Err(NotFinished::Failed("the sign-in was cancelled".to_string()))
     };
     match recorded {
         Ok(earlier) => {
@@ -433,19 +700,78 @@ fn finish(callback: &Callback, code: &str) -> Result<(), String> {
             return Err(error);
         }
     }
-    state.connector_auth.forget_sessions(&callback.extension);
+    state
+        .connector_auth
+        .forget_sessions(&callback.subject.key());
     announce(state);
+    super::super::connection_test::test_in_background(
+        &callback.state,
+        &callback.subject.id,
+        callback.subject.server.as_deref(),
+    );
     Ok(())
 }
 
-/// Keeps `grant` under `reference` in the credential store, replacing what was kept there.
-pub(super) fn keep_grant(
+/// `connector <name>`, or `plugin <name>` for a plugin's server, as the credential store's manager
+/// labels the items.
+pub(super) fn named(subject: &Subject, name: &str) -> String {
+    match subject.server {
+        None => format!("connector {name}"),
+        Some(_) => format!("plugin {name}"),
+    }
+}
+
+/// Whether the URL of the plugin server this sign-in is for settles, as of now, to another address
+/// than the one the sign-in began at: a value given to a variable, a new version or the
+/// environment moved it while the browser was away. A URL that cannot be settled decides nothing.
+fn address_moved(state: &AppState, callback: &Callback) -> bool {
+    let (Some(server), Some(address)) = (&callback.subject.server, &callback.address) else {
+        return false;
+    };
+    let env = super::super::last_captured_environment().unwrap_or_else(|| callback.env.clone());
+    let Ok(package) = state.store.require_extension(&callback.subject.id) else {
+        return false;
+    };
+    let Some(definition) = package
+        .plugin_servers
+        .iter()
+        .find(|entry| &entry.name == server)
+        .and_then(|entry| entry.definition.as_ref())
+    else {
+        return false;
+    };
+    match settled_address(state, &callback.subject.id, server, definition, &env) {
+        Ok(now) => pure::address_digest(&now) != pure::address_digest(address),
+        Err(_) => false,
+    }
+}
+
+/// Records the callback's subject as signed in, its tokens kept under `reference`; the reference
+/// the sign-in it replaced kept its tokens under, or `None` where the subject is gone.
+fn record_signed_in(
     state: &AppState,
-    connector: &str,
+    callback: &Callback,
     reference: &str,
-    grant: &Grant,
-) -> Result<()> {
-    let label = format!("{} connector {connector}: OAuth sign-in", crate::APP_NAME);
+) -> Result<Option<Option<String>>> {
+    Ok(match &callback.subject.server {
+        None => state
+            .store
+            .set_connector_sign_in(&callback.subject.id, reference, now_millis())?,
+        Some(server) => state.store.set_plugin_server_sign_in(
+            &callback.subject.id,
+            server,
+            reference,
+            now_millis(),
+            &pure::address_digest(callback.address.as_deref().unwrap_or_default()),
+        )?,
+    })
+}
+
+/// Keeps `grant` under `reference` in the credential store, replacing what was kept there; `of`
+/// names the connector or the plugin's server (`connector <name>`, `plugin <name>`), which the
+/// store's manager shows.
+pub(super) fn keep_grant(state: &AppState, of: &str, reference: &str, grant: &Grant) -> Result<()> {
+    let label = format!("{} {of}: OAuth sign-in", crate::APP_NAME);
     let value = serde_json::to_string(grant)?;
     state.secrets.put(reference, &label, &value)
 }

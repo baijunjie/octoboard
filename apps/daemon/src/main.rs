@@ -316,6 +316,15 @@ async fn run_daemon(
     if started_as.clean_up_run {
         state.set_clean_up_run();
     }
+    coordinator::extensions::announce_environment_changes(&state);
+    // The servers of the plugin versions an earlier build stored without them, read once.
+    {
+        let state = state.clone();
+        let _ = tokio::task::spawn_blocking(move || {
+            coordinator::extensions::read_missing_definitions(&state)
+        })
+        .await;
+    }
     // The built-in packages at the application's version, before any launch resolves packages.
     if state.does(StartWork::BuiltInExtensions) {
         coordinator::extensions::built_in::install_at_start(&state).await;

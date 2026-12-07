@@ -55,21 +55,30 @@ macro_rules! package_fields {
          turned off reaches no session and keeps its rules), `skills` (for a plugin, each skill it \
          holds as `{name, enabled}`, a skill turned off reaching no session while the plugin is on; \
          empty for a skill package), `servers` (for a plugin, each MCP server it declares as \
-         `{name, enabled}`, a server turned off given to no session while the plugin is on; empty \
-         for a skill package or a connector), `marketplace` (the id of the marketplace it was installed \
+         `{name, enabled, definition, named_variables, variables, env, headers, oauth, sign_in, \
+         revision, missing_variables, overridden_by, connection}`: a server turned off given to no \
+         session while the plugin is on, `definition` what the plugin declares, `variables`, `env`, \
+         `headers` and `oauth` what the user gave it (a secret only as set or not), \
+         `missing_variables` what the login shell's environment lacks for it, `overridden_by` the \
+         agents that keep their own server of its name, `connection` its latest connection test \
+         (see `test_connector`; null until one ran since the daemon started); empty for a skill \
+         package or a connector), `marketplace` (the id of the marketplace it was installed \
          from, null for any other package and once that marketplace is removed), \
          `marketplace_name` (the name of that marketplace, kept after it is removed; null for any \
          other package), `connector` (for a connector, its MCP server, as `create_connector` takes \
          it, each secret shown only as `{kind: \"secret\", set}`, never its value; null for any \
-         other package) and `rules` (its assignment rules, in order)."
+         other package), `connector_missing_variables` (for a connector, the variables its `env` \
+         references lack), `overridden_by` and `connection` (as for a plugin's server, for a \
+         connector) and `rules` (its assignment rules, in order)."
     };
 }
 
 /// What a rule is, as the reads show it and `set_extension_rules` takes it.
 macro_rules! about_rules {
     () => {
-        "A rule is `{console_id?, session_kinds, agents?}`: `console_id` the one console whose \
-         sessions it matches (an id from `list_consoles`), left out for every console; \
+        "A rule is `{console_ids?, session_kinds, agents?}`: `console_ids` the consoles whose \
+         sessions it matches (ids from `list_consoles`, at least one; a console named twice counts once), left \
+         out for every console; \
          `session_kinds` `console`, `project` or `both`; `agents` the agents whose sessions it \
          matches, left out for every agent. A package reaches a session that any of its rules \
          matches. "
@@ -100,9 +109,11 @@ fn rules_schema() -> Value {
         "items": {
             "type": "object",
             "properties": {
-                "console_id": {
-                    "type": "string",
-                    "description": "The one console whose sessions the rule matches, by id \
+                "console_ids": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": { "type": "string" },
+                    "description": "The consoles whose sessions the rule matches, by id \
                                     (`list_consoles`); left out for every console.",
                 },
                 "session_kinds": {
@@ -256,6 +267,39 @@ pub(super) const CHECK_EXTENSION_UPDATES: ToolDef = ToolDef {
                   `{extension, version, latest_version}`: the package's id, the version it is at \
                   and the version offered (each null where none is stated).",
     schema: || object_schema(json!({}), &[]),
+};
+
+pub(super) const TEST_CONNECTOR: ToolDef = ToolDef {
+    name: "test_connector",
+    description: "Test the connection to a connector's MCP server, or to an MCP server a plugin \
+                  declares: Octoboard connects to it as a launch would give it to an agent (its \
+                  values and secrets settled, signed in to where Octoboard signs in to it), lists \
+                  its tools and lets go, within twenty seconds. Changes nothing and does not ask \
+                  the user; the result is also what `list_extensions` shows as `connection`. \
+                  Returns `{result, tools?, reason?, failure?, status?, exit_code?, message?, \
+                  at}`: `result` is `connected` (`tools` the count), `auth_required`, \
+                  `unreachable`, `failed` or `left_out` (not tried, `reason` saying why: \
+                  `no_server`, `variable_not_set`, `secret_not_set`, `definition_unreadable` or \
+                  `given_unreadable`); for any other result than `connected`, `failure` says what \
+                  was found (`http_status` with `status`, `sign_in_needed`, `timed_out`, \
+                  `connect_failed`, `transport_failed`, `request_refused`, `session_ended`, `no_answer`, \
+                  `answer_not_json`, `tools_not_a_list`, `output_too_large`, `no_sse_endpoint`, \
+                  `command_not_found`, `start_failed`, `process_exited` with `exit_code`, \
+                  `server_error` or `internal_error`), and `message` holds the server's own words \
+                  or the system's where there are any.",
+    schema: || {
+        object_schema(
+            json!({
+                "extension": extension_id("The connector's or the plugin's id (`list_extensions`)."),
+                "server": {
+                    "type": "string",
+                    "description": "For a plugin: the name of its MCP server (`servers` of the \
+                                    plugin). Left out for a connector.",
+                },
+            }),
+            &["extension"],
+        )
+    },
 };
 
 pub(super) const ADD_EXTENSION_MARKETPLACE: ToolDef = ToolDef {
@@ -631,6 +675,75 @@ pub(super) const CREATE_CONNECTOR: ToolDef = ToolDef {
                 "rules": optional_rules_schema(),
             }),
             &[],
+        )
+    },
+};
+
+pub(super) const UPDATE_PLUGIN_SERVER: ToolDef = ToolDef {
+    name: "update_plugin_server",
+    description: concat!(
+        "Configure an MCP server a plugin of Octoboard's extension library declares (`servers` of \
+         the plugin in `list_extensions`, which also shows what the server names in \
+         `named_variables`, what is given, and `missing_variables`). A plugin defines its server; \
+         the user configures it: `variables` gives values to the `${NAME}` references the \
+         definition names, used ahead of the launch's environment and the reference's default; \
+         `env` (local server) and `headers` (remote server) replace or add entries; `oauth` has \
+         Octoboard sign in to a remote server over streamable HTTP, which the user does once in \
+         Settings. Each is left as it is where not given, taken back where null, and replaces the \
+         whole where an object: send back a secret that is set as `list_extensions` shows it \
+         (`{kind: \"secret\", set: true}`) to keep it; one left out is removed. A secret cannot be \
+         given a value here, and a variable's value is plain text or a secret, not a reference. \
+         A server left with a variable nothing fills is not given to sessions. ",
+        new_sessions_only!(),
+        asks_first!(),
+        " Returns `{extension, note}`, `extension` the plugin as `list_extensions` shows it."
+    ),
+    schema: || {
+        let value = json!({
+            "type": "object",
+            "description": "A value: `{kind: \"plain\", text}`; `{kind: \"env\", text}` whose \
+                            `${NAME}` is filled in from the launch's environment (not for \
+                            `variables`); or `{kind: \"secret\"}`, a secret the user fills in \
+                            Settings. `{kind: \"secret\", set: true}` keeps the secret that is \
+                            set.",
+            "properties": {
+                "kind": { "type": "string", "enum": ["plain", "env", "secret"] },
+                "text": { "type": "string" },
+                "set": { "type": "boolean" },
+            },
+            "required": ["kind"],
+        });
+        let entries = |description: &str| {
+            json!({
+                "type": ["object", "null"],
+                "additionalProperties": value.clone(),
+                "description": description,
+            })
+        };
+        object_schema(
+            json!({
+                "extension": extension_id("The plugin's id (`list_extensions`)."),
+                "server": {
+                    "type": "string",
+                    "description": "The name of the plugin's MCP server (`servers` of the plugin).",
+                },
+                "variables": entries(
+                    "Values by variable name, for the names `named_variables` lists."
+                ),
+                "env": entries("For a local server: values by environment variable name."),
+                "headers": entries("For a remote server: values by header name."),
+                "oauth": {
+                    "type": ["object", "null"],
+                    "description": "For a remote server over streamable HTTP: Octoboard signs in \
+                                    to it. `client_id` and `client_secret` (a secret value) are \
+                                    for a server with no dynamic client registration.",
+                    "properties": {
+                        "client_id": { "type": "string" },
+                        "client_secret": value,
+                    },
+                },
+            }),
+            &["extension", "server"],
         )
     },
 };

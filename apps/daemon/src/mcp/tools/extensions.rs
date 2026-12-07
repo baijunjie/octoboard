@@ -37,6 +37,8 @@ use super::CallFuture;
 
 mod connectors;
 pub(in crate::mcp) use connectors::{create_connector, update_connector};
+mod plugin_servers;
+pub(in crate::mcp) use plugin_servers::update_plugin_server;
 
 /// `package` as the tools show it, with its `rules`. A connector's `connector` is its server as
 /// the protocol reports it, a secret only as set or not set.
@@ -58,10 +60,18 @@ fn describe_package(package: &ExtensionPackage, rules: &[ExtensionRule]) -> Valu
                 .servers
                 .iter()
                 .map(|server| {
-                    json!({
+                    let mut shown = json!({
                         "name": server,
                         "enabled": !package.disabled_servers.contains(server),
-                    })
+                    });
+                    if let Some(entry) = package
+                        .plugin_servers
+                        .iter()
+                        .find(|entry| &entry.name == server)
+                    {
+                        plugin_servers::describe(entry, &mut shown);
+                    }
+                    shown
                 })
                 .collect(),
         ),
@@ -81,6 +91,9 @@ fn describe_package(package: &ExtensionPackage, rules: &[ExtensionRule]) -> Valu
         "marketplace": package.marketplace,
         "marketplace_name": package.marketplace_name,
         "connector": package.connector,
+        "connector_missing_variables": package.connector_missing_variables,
+        "overridden_by": package.overridden_by,
+        "connection": package.connection,
         "rules": rules,
     })
 }
@@ -113,9 +126,8 @@ const DEFAULT_RULE: &str = "It was given the default rule, every console's conso
                             changes it.";
 
 pub(in crate::mcp) fn list_extensions(state: &Arc<AppState>) -> Result<Value> {
-    let extensions = state
-        .store
-        .list_extensions()?
+    extensions::retake_environment_if_old();
+    let extensions = crate::coordinator::extensions::served(state, state.store.list_extensions()?)
         .iter()
         .map(|package| {
             let rules = state.store.extension_rules(&package.id)?;
@@ -236,6 +248,25 @@ pub(in crate::mcp) async fn check_extension_updates(state: &Arc<AppState>) -> Re
     }
 }
 
+pub(in crate::mcp) async fn test_connector(
+    state: &Arc<AppState>,
+    arguments: &Map<String, Value>,
+) -> Result<Value> {
+    let extension = required_str(arguments, "extension")?;
+    let server = optional_text(arguments, "server")?;
+    let check = extensions::test_connector_now(state, extension, server.as_deref()).await?;
+    Ok(json!({
+        "result": check.result,
+        "tools": check.tools,
+        "reason": check.reason,
+        "failure": check.failure,
+        "status": check.status,
+        "exit_code": check.exit_code,
+        "message": check.message,
+        "at": check.at,
+    }))
+}
+
 /// Carries out `operation`, the write `tool` asks for as `asked` says: at once when the user chose
 /// to have extension changes approved without asking, else after the user approves it.
 async fn submit(
@@ -267,7 +298,15 @@ fn rules_argument(state: &Arc<AppState>, value: &Value) -> Result<Vec<ExtensionR
     if rules.len() > EXTENSION_MAX_RULES {
         bail!("a package has at most {EXTENSION_MAX_RULES} rules");
     }
-    for console in rules.iter().filter_map(|rule| rule.console_id.as_deref()) {
+    let rules = rules
+        .into_iter()
+        .map(ExtensionRule::checked_consoles)
+        .collect::<Result<Vec<_>>>()?;
+    for console in rules
+        .iter()
+        .filter_map(|rule| rule.console_ids.as_deref())
+        .flatten()
+    {
         if state.store.get_console(console)?.is_none() {
             return Err(CodedError::raised(
                 error_code::UNKNOWN_CONSOLE,

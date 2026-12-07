@@ -214,6 +214,7 @@ const ACTION_TEXT: Record<Exclude<SessionRequest["action"], "set_scheduled_task_
   set_extension_rules: { title: "dialog.sessionRequest.extensionRules.title", confirm: "dialog.sessionRequest.extensionRules.confirm" },
   create_connector: { title: "dialog.sessionRequest.createConnector.title", confirm: "dialog.sessionRequest.createConnector.confirm" },
   update_connector: { title: "dialog.sessionRequest.updateConnector.title", confirm: "dialog.sessionRequest.updateConnector.confirm" },
+  update_plugin_server: { title: "dialog.sessionRequest.updatePluginServer.title", confirm: "dialog.sessionRequest.updatePluginServer.confirm" },
 };
 
 /** The title and the confirm button of the dialog for `request`; a request to turn a task, a package or a package's automatic

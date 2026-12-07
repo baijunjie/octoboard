@@ -31,6 +31,12 @@ export function trackConnectorSignIn(store: StoreApi<State>, extension: string, 
   store.setState((state) => reducer(state, { kind: "track_connector_sign_in", extension, run }));
 }
 
+/** Notes that this window started the connection test of the server `key` (`signInKey`), or that it ended, answered or
+ * refused. */
+export function trackConnectionTest(store: StoreApi<State>, key: string, test: "started" | "ended"): void {
+  store.setState((state) => reducer(state, { kind: "track_connection_test", key, test }));
+}
+
 /** Drops the sign-ins this window held from before the snapshot numbered `epoch` that a library listing read since says
  * no longer wait (`waitingRuns`, the `connector_sign_in.waiting_run` of each connector that has one, by connector id):
  * their end was lost with the connection. A run recorded in `epoch` or later is newer than the listing and stays. */

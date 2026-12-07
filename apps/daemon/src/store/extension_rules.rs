@@ -1,10 +1,12 @@
 //! The assignment rules of the extension library's packages (`crate::protocol::ExtensionRule`), and
 //! which packages a launch resolves from them.
 
+use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 
 use rusqlite::{params, Connection, OptionalExtension};
 
+use super::plugin_servers::PluginServerGiven;
 use super::Result;
 use super::Store;
 use crate::protocol::{
@@ -33,10 +35,13 @@ pub struct ResolvedExtension {
     /// A connector's MCP server, read in the same transaction as the rules that select it;
     /// `None` for a skill or a plugin.
     pub connector: Option<ConnectorServer>,
+    /// What a plugin's MCP servers were given, by server name, read in the same transaction;
+    /// empty for any other package and for a server given nothing.
+    pub plugin_servers: BTreeMap<String, PluginServerGiven>,
 }
 
 /// A package's rules, in order, with the revision they are at: how many times they changed, by a
-/// replacement or by a console deletion taking a rule naming it.
+/// replacement or by a console deletion taking a console out of a rule.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PackageRules {
     pub rules: Vec<ExtensionRule>,
@@ -74,12 +79,14 @@ impl Store {
     /// the revision they are now at, one past the one they were at. With `base_revision`, refused
     /// with `extension_rules_changed` unless the rules are at that revision. Refused with
     /// `unknown_extension` when there is no such package, `unknown_console` for a rule naming a
-    /// console there is none of, and `limit_exceeded` past [`EXTENSION_MAX_RULES`].
+    /// console there is none of, `field_required` for a rule naming an empty list of consoles, and
+    /// `limit_exceeded` past [`EXTENSION_MAX_RULES`]. A rule naming a console twice keeps its first
+    /// mention ([`ExtensionRule::checked_consoles`]).
     ///
     /// The revision is a column of the package, not a field version of `crate::state::field_versions`
     /// (`checked_write`): the rules are a whole list replaced in the store, read and replaced in one
-    /// transaction with the check, and changed by the store itself too (a deleted console takes
-    /// the rules naming it), which the in-memory versions of published form fields would not see.
+    /// transaction with the check, and changed by the store itself too (a deleted console is taken
+    /// out of the rules naming it), which the in-memory versions of published form fields would not see.
     pub fn replace_extension_rules(
         &self,
         package_id: &str,
@@ -94,6 +101,11 @@ impl Store {
             )
             .into());
         }
+        let rules = rules
+            .iter()
+            .cloned()
+            .map(ExtensionRule::checked_consoles)
+            .collect::<anyhow::Result<Vec<_>>>()?;
         let mut conn = self.lock();
         let tx = conn.transaction()?;
         let Some(revision) = rules_revision(&tx, package_id)? else {
@@ -111,7 +123,11 @@ impl Store {
             )
             .into());
         }
-        for console in rules.iter().filter_map(|rule| rule.console_id.as_deref()) {
+        for console in rules
+            .iter()
+            .filter_map(|rule| rule.console_ids.as_deref())
+            .flatten()
+        {
             let known = tx
                 .query_row(
                     "SELECT 1 FROM consoles WHERE id = ?1",
@@ -139,16 +155,23 @@ impl Store {
                 .expect("a list of strings serializes")
             });
             tx.execute(
-                "INSERT INTO extension_rules (package_id, position, console_id, session_kinds, agents)
-                 VALUES (?1, ?2, ?3, ?4, ?5)",
+                "INSERT INTO extension_rules (package_id, position, session_kinds, agents)
+                 VALUES (?1, ?2, ?3, ?4)",
                 params![
                     package_id,
                     position as i64,
-                    rule.console_id,
                     kinds_name(rule.session_kinds),
                     agents,
                 ],
             )?;
+            for (at, console) in rule.console_ids.iter().flatten().enumerate() {
+                tx.execute(
+                    "INSERT INTO extension_rule_consoles
+                         (package_id, rule_position, position, console_id)
+                     VALUES (?1, ?2, ?3, ?4)",
+                    params![package_id, position as i64, at as i64, console],
+                )?;
+            }
         }
         tx.execute(
             "UPDATE extension_packages SET rules_revision = rules_revision + 1 WHERE id = ?1",
@@ -206,8 +229,14 @@ fn resolve(
     agent: AgentId,
 ) -> Result<Vec<ResolvedExtension>> {
     let mut statement = conn.prepare(
-        "SELECT DISTINCT package_id FROM extension_rules
-         WHERE console_id IS NULL OR console_id = ?1",
+        "SELECT DISTINCT package_id FROM extension_rules AS rule
+         WHERE NOT EXISTS (SELECT 1 FROM extension_rule_consoles AS named
+                           WHERE named.package_id = rule.package_id
+                             AND named.rule_position = rule.position)
+            OR EXISTS (SELECT 1 FROM extension_rule_consoles AS named
+                       WHERE named.package_id = rule.package_id
+                         AND named.rule_position = rule.position
+                         AND named.console_id = ?1)",
     )?;
     let candidates = statement
         .query_map(params![console_id], |row| row.get::<_, String>(0))?
@@ -281,6 +310,11 @@ fn resolve(
             // rather than misread.
             _ => continue,
         };
+        let plugin_servers = if kind == ExtensionKind::Plugin {
+            super::plugin_servers::read_given(conn, &package_id)?
+        } else {
+            BTreeMap::new()
+        };
         resolved.push(ResolvedExtension {
             id: package_id,
             kind,
@@ -291,6 +325,7 @@ fn resolve(
             disabled_skills: serde_json::from_str(&disabled_skills).unwrap_or_default(),
             disabled_servers: serde_json::from_str(&disabled_servers).unwrap_or_default(),
             connector,
+            plugin_servers,
         });
     }
     resolved.sort_by(|a, b| {
@@ -315,13 +350,25 @@ fn rules_revision(conn: &Connection, package_id: &str) -> Result<Option<i64>> {
 
 fn rules_of(conn: &Connection, package_id: &str) -> Result<Vec<ExtensionRule>> {
     let mut statement = conn.prepare(
-        "SELECT console_id, session_kinds, agents FROM extension_rules
+        "SELECT rule_position, console_id FROM extension_rule_consoles
+         WHERE package_id = ?1 ORDER BY rule_position, position",
+    )?;
+    let mut consoles: HashMap<i64, Vec<String>> = HashMap::new();
+    for row in statement.query_map(params![package_id], |row| {
+        Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?))
+    })? {
+        let (position, console) = row?;
+        consoles.entry(position).or_default().push(console);
+    }
+    drop(statement);
+    let mut statement = conn.prepare(
+        "SELECT position, session_kinds, agents FROM extension_rules
          WHERE package_id = ?1 ORDER BY position",
     )?;
     let rows = statement
         .query_map(params![package_id], |row| {
             Ok((
-                row.get::<_, Option<String>>(0)?,
+                row.get::<_, i64>(0)?,
                 row.get::<_, String>(1)?,
                 row.get::<_, Option<String>>(2)?,
             ))
@@ -329,9 +376,9 @@ fn rules_of(conn: &Connection, package_id: &str) -> Result<Vec<ExtensionRule>> {
         .collect::<rusqlite::Result<Vec<_>>>()?;
     Ok(rows
         .into_iter()
-        .filter_map(|(console_id, kinds, agents)| {
+        .filter_map(|(position, kinds, agents)| {
             Some(ExtensionRule {
-                console_id,
+                console_ids: consoles.remove(&position),
                 session_kinds: kinds_of(&kinds)?,
                 // An id this build does not register is left out of the list: no session of it
                 // can be launched here.

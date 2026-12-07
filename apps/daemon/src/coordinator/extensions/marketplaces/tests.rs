@@ -211,7 +211,7 @@ async fn a_claude_code_folder_marketplace_installs_and_updates_beside_a_running_
     // An install gives the package the default rule: every console, console and project sessions,
     // every agent.
     let everything = vec![crate::protocol::ExtensionRule {
-        console_id: None,
+        console_ids: None,
         session_kinds: crate::protocol::ExtensionSessionKinds::Both,
         agents: None,
     }];

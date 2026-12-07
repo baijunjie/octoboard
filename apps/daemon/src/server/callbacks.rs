@@ -192,20 +192,46 @@ pub(super) async fn connector_call(
     .await
 }
 
-/// MCP messages forwarded to a connector's server (`crate::coordinator::extensions::forward_to_connector`):
-/// `param` is the launch's MCP token and the connector's package id, joined by `/`. Always answered `200`
+/// MCP messages to a plugin's MCP server that Octoboard signs in to, from the bridge of the
+/// session the token names (`POST /connector/:token/:id/:server`).
+pub(super) async fn plugin_server_call(
+    Path((token, id, server)): Path<(String, String, String)>,
+    State(state): State<Arc<AppState>>,
+    body: Bytes,
+) -> Reply {
+    handle(
+        state,
+        RelayRoute::Connector,
+        format!("{token}/{id}/{server}"),
+        body,
+        None,
+    )
+    .await
+}
+
+/// MCP messages forwarded to a connector's server, or a plugin's MCP server that Octoboard signs
+/// in to (`crate::coordinator::extensions::forward_to_connector`): `param` is the launch's MCP
+/// token, the package id and, for a plugin's server, its name, joined by `/`. Always answered `200`
 /// with the messages to write back to the agent, a refusal being JSON-RPC errors among them.
 async fn connector(state: Arc<AppState>, param: String, body: Bytes) -> Reply {
-    let Some((token, id)) = param.split_once('/') else {
+    let mut parts = param.splitn(3, '/');
+    let (Some(token), Some(id)) = (parts.next(), parts.next()) else {
         return Reply::status(StatusCode::NOT_FOUND);
     };
+    let server = parts.next().map(str::to_string);
     let (token, id) = (token.to_string(), id.to_string());
     if let Some(session_id) = state.session_for_mcp_token(&token) {
         state.note_launch_shown(&session_id, None);
     }
     Reply::json(
-        &crate::coordinator::extensions::forward_to_connector(state, token, id, body.to_vec())
-            .await,
+        &crate::coordinator::extensions::forward_to_connector(
+            state,
+            token,
+            id,
+            server,
+            body.to_vec(),
+        )
+        .await,
     )
 }
 

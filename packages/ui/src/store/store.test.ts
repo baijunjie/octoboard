@@ -8,7 +8,7 @@ import { BRIEF_RECONNECT, ENDLESS_RECONNECT, type ConnectionState, type Reconnec
 import type { Event, Project, ProviderInfo, ShellTerminal } from "../protocol";
 import { TEST_PROVIDERS } from "../test/testProviders";
 import { accountQuotaOf } from "../accounts/accountQuotaOf";
-import { createDaemon, dismissAccountLogin, reconcileConnectorSignIns, setAccountSwitchesQueued, trackAccountLogin, trackAgentCliUpdate, trackConnectorSignIn, trackPagesListing } from ".";
+import { createDaemon, dismissAccountLogin, reconcileConnectorSignIns, setAccountSwitchesQueued, trackAccountLogin, trackAgentCliUpdate, trackConnectionTest, trackConnectorSignIn, trackPagesListing } from ".";
 
 const client = vi.hoisted(() => ({
   onEvent: undefined as ((event: Event) => void) | undefined,
@@ -801,5 +801,16 @@ describe("whether the daemon shares this machine", () => {
 
   it("is not in the window the shell opened on a daemon elsewhere, though it is reached at a loopback address through the connection the application holds", () => {
     expect(createDaemon({ origin: "ws://127.0.0.1:4242", key: "k" }, { remote: true }).isLocal).toBe(false);
+  });
+});
+
+describe("the connection tests this window has running", () => {
+  it("hold a test as running from its start to its end, for a server of one extension apart from another's", () => {
+    const daemon = createDaemon({ origin: "http://localhost:1234", key: "k" });
+    trackConnectionTest(daemon.store, "e-1/db", "started");
+    trackConnectionTest(daemon.store, "e-2/db", "started");
+    expect([...daemon.store.getState().runningConnectionTests]).toEqual(["e-1/db", "e-2/db"]);
+    trackConnectionTest(daemon.store, "e-1/db", "ended");
+    expect([...daemon.store.getState().runningConnectionTests]).toEqual(["e-2/db"]);
   });
 });

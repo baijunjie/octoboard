@@ -33,8 +33,9 @@ pub const CONFIGURATION_FORMAT: &str = "octoboard-configuration";
 /// version, so an export made by the release stays importable. Version 1 is what the beta releases
 /// wrote; 2 moved the Agent accounts settings into the accounts region and dropped an account's
 /// sharing flag; 3 dropped the sidebar order setting; 4 keeps the one language as
-/// `interface_language`, so a document of 3 already has the current shape.
-pub const CONFIGURATION_VERSION: u32 = 4;
+/// `interface_language`; 5 names a connector rule's consoles as the list `consoles` in place of
+/// the one `console`.
+pub const CONFIGURATION_VERSION: u32 = 5;
 
 #[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -83,21 +84,21 @@ pub struct DocumentConnector {
     /// Whether it is turned on.
     pub enabled: bool,
     pub server: ConnectorServer,
-    /// Its assignment rules, in order. A rule naming a console the document does not carry is left
-    /// out by the export.
+    /// Its assignment rules, in order. The export leaves out of a rule a console the document does
+    /// not carry, and a rule left with no console.
     pub rules: Vec<DocumentConnectorRule>,
 }
 
-/// One assignment rule of a document's connector: `ExtensionRule` with its console named by its
-/// place in the document's `consoles` rather than by an id.
+/// One assignment rule of a document's connector: `ExtensionRule` with its consoles named by their
+/// places in the document's `consoles` rather than by ids.
 #[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DocumentConnectorRule {
-    /// The index in `consoles` of the one console whose sessions the rule matches; absent for
-    /// every console.
+    /// The indices in `consoles` of the consoles whose sessions the rule matches; absent for every
+    /// console.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(optional))]
-    pub console: Option<usize>,
+    pub consoles: Option<Vec<usize>>,
     pub session_kinds: ExtensionSessionKinds,
     /// The agents whose sessions the rule matches; absent for every agent.
     #[serde(default, skip_serializing_if = "Option::is_none")]

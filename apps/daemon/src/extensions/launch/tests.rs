@@ -17,6 +17,7 @@ fn package(kind: ExtensionKind, name: &str, dir: &Path) -> ResolvedExtension {
         disabled_skills: Vec::new(),
         disabled_servers: Vec::new(),
         connector: None,
+        plugin_servers: Default::default(),
     }
 }
 
@@ -77,6 +78,7 @@ fn the_packages_content_is_gathered_for_a_launch() {
             dir: plugin.clone(),
             omitted_skills: Vec::new(),
             omitted_servers: Vec::new(),
+            configured: Default::default(),
             mcp_servers: gathered.mcp_servers.clone(),
         }]
     );
@@ -168,6 +170,7 @@ fn a_provider_is_given_what_it_declares() {
         dir: PathBuf::from("/library/tools"),
         omitted_skills: Vec::new(),
         omitted_servers: Vec::new(),
+        configured: Default::default(),
         mcp_servers: Default::default(),
     };
     let all = LaunchExtensions {
@@ -177,6 +180,7 @@ fn a_provider_is_given_what_it_declares() {
         connectors: BTreeMap::from([("c".to_string(), connector_server())]),
         connector_secrets: Default::default(),
         connector_ids: Default::default(),
+        plugin_servers: Default::default(),
     };
 
     let (given, index) = all.clone().for_provider(ExtensionSupport::FALLBACK, true);
@@ -301,6 +305,7 @@ fn a_connector_is_gathered_with_its_server() {
         version_id: String::new(),
         dir: PathBuf::new(),
         connector: Some(connector_server()),
+        plugin_servers: Default::default(),
         ..package(ExtensionKind::Connector, "acme", Path::new(""))
     };
     let gathered =

@@ -106,6 +106,7 @@ mod tests {
             dir: std::path::PathBuf::from(format!("/library/{name}")),
             omitted_skills: Vec::new(),
             omitted_servers: Vec::new(),
+            configured: Default::default(),
             mcp_servers: servers
                 .iter()
                 .map(|server| (server.to_string(), json!({"command": "x"})))

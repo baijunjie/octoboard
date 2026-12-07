@@ -9,7 +9,7 @@ use crate::coordinator::extensions::connectors::oauth_tests::{heard, Heard};
 use crate::coordinator::handle;
 use crate::protocol::{
     error_code, ConnectorOAuthInput, ConnectorServer, ConnectorServerInput, ConnectorSignInOutcome,
-    ConnectorSignInState, ConnectorTransport, ConnectorValue, ConnectorValueInput,
+    ConnectorSignInState, ConnectorTransport, ConnectorValue, ConnectorValueInput, Event,
     ExtensionPackage, RequestBody,
 };
 use crate::test_support::app_state;
@@ -105,6 +105,104 @@ async fn a_connector_whose_items_the_store_will_not_remove_stays_as_it_was_and_l
     );
 }
 
+/// A plugin whose server was given a secret is one item of the clean-up, however many items it has;
+/// clearing removes them and leaves the server reading as not set, to be filled in again.
+#[tokio::test]
+async fn a_plugin_with_a_servers_secret_is_listed_and_cleared_to_not_set() {
+    use crate::protocol::{ExtensionKind, ExtensionOrigin};
+
+    let (state, _dir) = app_state("plugin-clean-up");
+    let plugin = ExtensionPackage {
+        id: "p".to_string(),
+        kind: ExtensionKind::Plugin,
+        origin: ExtensionOrigin::Import,
+        name: "kit".to_string(),
+        description: None,
+        skills: Vec::new(),
+        version: None,
+        auto_update: false,
+        enabled: true,
+        servers: vec!["tool".to_string()],
+        disabled_skills: Vec::new(),
+        disabled_servers: Vec::new(),
+        created_at: 1,
+        current_version: "p-v1".to_string(),
+        connector: None,
+        versions: vec![crate::protocol::ExtensionVersion {
+            id: "p-v1".to_string(),
+            version: None,
+            path: "/library/p".to_string(),
+            installed_at: 1,
+        }],
+        marketplace: None,
+        marketplace_name: None,
+        connector_revision: None,
+        connector_sign_in: None,
+        connector_missing_variables: Vec::new(),
+        overridden_by: Vec::new(),
+        connection: None,
+        plugin_servers: Vec::new(),
+    };
+    state
+        .store
+        .insert_extension_with_servers(
+            &plugin,
+            &BTreeMap::from([(
+                "tool".to_string(),
+                ConnectorServer::Local {
+                    command: "tool".to_string(),
+                    args: vec!["${KEY}".to_string()],
+                    env: BTreeMap::new(),
+                    cwd: None,
+                },
+            )]),
+        )
+        .unwrap();
+    crate::coordinator::extensions::plugin_servers::update(
+        &state,
+        "p".to_string(),
+        "tool".to_string(),
+        Some(Some(BTreeMap::from([(
+            "KEY".to_string(),
+            ConnectorValueInput::Secret {
+                value: Some("s3cret".to_string()),
+                set: true,
+            },
+        )]))),
+        None,
+        None,
+        None,
+        None,
+    )
+    .await
+    .unwrap();
+    assert_eq!(state.secrets.memory().items().len(), 1);
+    assert_eq!(
+        in_effect(&state.store).unwrap(),
+        [SystemChange::ConnectorSecrets {
+            extension: "p".to_string(),
+            name: "kit".to_string(),
+            items: 1,
+        }]
+    );
+
+    let results = clear_all(&state).await.unwrap();
+    assert_eq!(results.len(), 1);
+    assert!(results[0].failure.is_none());
+    assert!(state.secrets.memory().items().is_empty());
+    assert!(in_effect(&state.store).unwrap().is_empty());
+    let server = state
+        .store
+        .require_extension("p")
+        .unwrap()
+        .plugin_servers
+        .remove(0);
+    assert_eq!(
+        server.variables["KEY"],
+        ConnectorValue::Secret { set: false }
+    );
+}
+
 /// A token refresh holds `refreshing` while it swaps the connector's sign-in for a fresh item; the
 /// clean-up waits for it and then clears what the connector holds after the swap, so that no item
 /// is left in the store with a record to match.
@@ -186,6 +284,7 @@ async fn a_waiting_sign_in_is_cancelled_by_the_clean_up() {
         Waiting {
             generation,
             task: task.abort_handle(),
+            address: None,
         },
     );
     let mut events = state.subscribe();

@@ -21,6 +21,10 @@
 //!   servers written without them, which stands in the launch for the plugin's own directory (the
 //!   plugin's root, which an agent resolves `${…_PLUGIN_ROOT}` against, is then the copy).
 //!
+//! - [`settle_plugins`]: a copy of each plugin that has MCP servers given values or a sign-in, in
+//!   which the files declaring them hold them as the launch settled them, readable by the user
+//!   alone, standing in for the plugin's directory as the trimmed copy does.
+//!
 //! Two plugins of one name (from two marketplaces) each get a directory of their own: a copy or a
 //! directory of links lies in a directory named after the plugin's place among the launch's
 //! plugins, `<dir>/<position>/<name>`, so that the directory itself still bears the plugin's name,
@@ -34,10 +38,11 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{json, Map, Value};
 
+use super::launch_servers::{settled_for_copy, Settling};
 use super::LaunchSpec;
 use crate::extensions::launch::{
-    server_declarations_without, stated_name, LaunchExtensions, LaunchPlugin, LaunchSkill,
-    PLUGIN_SKILLS,
+    server_declarations_replacing, server_declarations_without, stated_name, LaunchExtensions,
+    LaunchPlugin, LaunchSkill, PLUGIN_SKILLS,
 };
 
 /// The scratch directory of the skill links, and of the plugin holding them.
@@ -54,6 +59,10 @@ const PLUGINS_DIR: &str = "octoboard-plugins";
 /// The scratch directory holding the copy of each plugin that has skills or MCP servers turned
 /// off.
 const TRIMMED_PLUGINS_DIR: &str = "octoboard-trimmed-plugins";
+
+/// The scratch directory holding the copy of each plugin that has MCP servers given values or a
+/// sign-in.
+const SETTLED_PLUGINS_DIR: &str = "octoboard-settled-plugins";
 
 /// Puts in the place of each plugin of `extensions` that has skills or MCP servers turned off
 /// ([`LaunchPlugin::omitted_skills`], [`LaunchPlugin::omitted_servers`]) a copy of it,
@@ -102,6 +111,88 @@ pub(crate) fn trim_plugins(extensions: &mut LaunchExtensions, scratch: &Path) {
     });
 }
 
+/// Puts in the place of each plugin of `extensions` that has MCP servers given values or a sign-in
+/// ([`LaunchPlugin::configured`]) a copy of it, `<scratch>/octoboard-settled-plugins/<position>/<name>`,
+/// built afresh: a link to each entry, and each file declaring such a server written with the
+/// server as the launch settled it (`settle` names what a launch is given), readable by the user
+/// alone, a server that cannot be settled taken out. A plugin whose copy cannot be made is left
+/// out of the launch with a warning, as giving it as it is would give the server without what the
+/// user gave it. Run after the plugin's skills and servers turned off were taken out of it
+/// ([`trim_plugins`]), which a copy of that copy keeps; the copies go with the session's scratch
+/// directory, and those of an earlier launch of the session are cleared, needed or not.
+pub(crate) fn settle_plugins(
+    extensions: &mut LaunchExtensions,
+    settling: &Settling<'_>,
+    scratch: &Path,
+) {
+    let copies = scratch.join(SETTLED_PLUGINS_DIR);
+    let needed = extensions
+        .plugins
+        .iter()
+        .any(|plugin| !plugin.configured.is_empty());
+    if let Err(err) = crate::hostfs::remove_any(&copies) {
+        if needed {
+            tracing::warn!(path = %copies.display(), %err, "could not clear the settled plugins directory; the plugins with servers given values are not given");
+            extensions
+                .plugins
+                .retain(|plugin| plugin.configured.is_empty());
+        } else {
+            tracing::warn!(path = %copies.display(), %err, "could not clear the settled plugins directory");
+        }
+        return;
+    }
+    if !needed {
+        return;
+    }
+    let mut position = 0;
+    extensions.plugins.retain_mut(|plugin| {
+        position += 1;
+        if plugin.configured.is_empty() {
+            return true;
+        }
+        let settled = settled_for_copy(settling, plugin);
+        match settled_plugin(&copies.join(position.to_string()), plugin, &settled) {
+            Ok(dir) => {
+                plugin.dir = dir;
+                for (name, server) in &settled {
+                    if server.is_none() {
+                        plugin.mcp_servers.remove(name);
+                    }
+                }
+                true
+            }
+            Err(err) => {
+                tracing::warn!(plugin = %plugin.name, %err, "could not copy a plugin with its servers settled; it is not given");
+                false
+            }
+        }
+    });
+}
+
+/// `<copies>/<name>`: `plugin`'s entries linked, and the files declaring a server of `settled`
+/// written with it, or without it where it maps to `None`.
+fn settled_plugin(
+    copies: &Path,
+    plugin: &LaunchPlugin,
+    settled: &std::collections::BTreeMap<String, Option<Value>>,
+) -> std::io::Result<PathBuf> {
+    if !is_entry_name(&plugin.plugin_name) {
+        return Err(std::io::Error::other(
+            "the plugin's name cannot name a directory",
+        ));
+    }
+    let dir = copies.join(&plugin.plugin_name);
+    std::fs::create_dir_all(&dir)?;
+    for entry in std::fs::read_dir(&plugin.dir)? {
+        let entry = entry?;
+        link_entry(&entry.path(), &dir.join(entry.file_name()))?;
+    }
+    for (path, declared) in server_declarations_replacing(&plugin.dir, settled) {
+        write_over(&dir, &plugin.dir, &path, &declared, true)?;
+    }
+    Ok(dir)
+}
+
 /// `<copies>/<name>`: `plugin`'s entries linked but its `skills/`, whose entries are linked but
 /// the omitted ones, and the files declaring an omitted server written without it.
 fn trimmed_plugin(copies: &Path, plugin: &LaunchPlugin) -> std::io::Result<PathBuf> {
@@ -133,7 +224,7 @@ fn trimmed_plugin(copies: &Path, plugin: &LaunchPlugin) -> std::io::Result<PathB
     }
     if !plugin.omitted_servers.is_empty() {
         for (path, declared) in server_declarations_without(&plugin.dir, &plugin.omitted_servers) {
-            write_over(&dir, &plugin.dir, &path, &declared)?;
+            write_over(&dir, &plugin.dir, &path, &declared, false)?;
         }
     }
     Ok(dir)
@@ -141,8 +232,15 @@ fn trimmed_plugin(copies: &Path, plugin: &LaunchPlugin) -> std::io::Result<PathB
 
 /// Writes `content` at `path` below the copy `dir` of the plugin at `source`, in place of the link
 /// to the plugin's file there: each directory above it that is a link to the plugin's own is made
-/// a directory of links to that one's entries first, so nothing is written into the library.
-fn write_over(dir: &Path, source: &Path, path: &Path, content: &Value) -> std::io::Result<()> {
+/// a directory of links to that one's entries first, so nothing is written into the library. The
+/// file is readable by its owner alone where `private`, as one holding values the user gave is.
+fn write_over(
+    dir: &Path,
+    source: &Path,
+    path: &Path,
+    content: &Value,
+    private: bool,
+) -> std::io::Result<()> {
     let mut below = PathBuf::new();
     if let Some(parent) = path.parent() {
         for part in parent.components() {
@@ -162,7 +260,15 @@ fn write_over(dir: &Path, source: &Path, path: &Path, content: &Value) -> std::i
     }
     let at = dir.join(path);
     crate::hostfs::remove_any(&at)?;
-    std::fs::write(at, content.to_string())
+    if !private {
+        return std::fs::write(at, content.to_string());
+    }
+    use std::io::Write;
+    let mut file = crate::platform::fs::create_private(
+        &at,
+        std::fs::OpenOptions::new().write(true).create_new(true),
+    )?;
+    file.write_all(content.to_string().as_bytes())
 }
 
 /// Builds `<scratch>/<within>` afresh with a link to each of the launch's skills, named after the

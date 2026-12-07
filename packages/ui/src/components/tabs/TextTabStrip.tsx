@@ -1,6 +1,7 @@
 import React from "react";
 
 import { Tab, TabList, TabListContainer } from "../../primitives";
+import { AttentionTab } from "./AttentionTab";
 
 /** The strip of text-only tabs for the `Tabs` it sits in, one per entry of `tabs`, from the strip's start at their
  * content's width; it scrolls with its edge labels when they do not fit. `label` is the tab list's accessible name.
@@ -18,7 +19,8 @@ import { Tab, TabList, TabListContainer } from "../../primitives";
  */
 export function TextTabStrip({ label, tabs, underline, trailing, trailingWidth = "var(--row-control-size)" }: {
   label: string;
-  tabs: readonly { id: string; label: React.ReactNode }[];
+  /** A tab with `attention` (a string label then) shows a warning glyph and says so while its panel needs it (`AttentionTab`). */
+  tabs: readonly ({ id: string; label: React.ReactNode } | { id: string; label: string; attention: boolean })[];
   underline?: "hairline" | "groove";
   trailing?: React.ReactNode;
   trailingWidth?: string;
@@ -32,7 +34,9 @@ export function TextTabStrip({ label, tabs, underline, trailing, trailingWidth =
       after={trailing ? <div className="absolute inset-y-0 end-0 z-3 flex items-center">{trailing}</div> : undefined}
     >
       <TabList label={label} fit="content" className={underline ? "relative" : undefined}>
-        {tabs.map((tab) => (
+        {tabs.map((tab) => "attention" in tab ? (
+          <AttentionTab key={tab.id} id={tab.id} label={tab.label} attention={tab.attention} size="content" className="gap-1" indicatorClassName={underline ? "-bottom-1" : undefined} />
+        ) : (
           <Tab key={tab.id} id={tab.id} size="content" indicatorClassName={underline ? "-bottom-1" : undefined}>
             {tab.label}
           </Tab>

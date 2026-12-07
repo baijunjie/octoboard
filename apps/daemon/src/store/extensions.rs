@@ -4,6 +4,9 @@
 
 use rusqlite::{params, Connection, OptionalExtension};
 
+use std::collections::BTreeMap;
+
+use super::plugin_servers::{definitions_json, read_plugin_servers, read_server_definitions};
 use super::Result;
 use super::Store;
 use crate::protocol::{
@@ -16,16 +19,36 @@ impl Store {
     /// Records `package` with its versions, in one transaction. Refused with
     /// `extension_name_taken` when a package of the same origin, and for a marketplace's package
     /// of the same marketplace, has the same name, compared without regard to case.
+    #[cfg(test)]
     pub fn insert_extension(&self, package: &ExtensionPackage) -> Result<()> {
-        self.insert_connector(package, &[])
+        self.insert_package(package, &[], &BTreeMap::new())
     }
 
-    /// [`Store::insert_extension`] for a connector whose secrets that are set are kept under
+    /// Records `package` as a library package, for a plugin whose current version declares MCP servers with
+    /// the definitions `definitions`, by name.
+    pub fn insert_extension_with_servers(
+        &self,
+        package: &ExtensionPackage,
+        definitions: &BTreeMap<String, ConnectorServer>,
+    ) -> Result<()> {
+        self.insert_package(package, &[], definitions)
+    }
+
+    /// Records `package` as a library package, for a connector whose secrets that are set are kept under
     /// `references`, recorded in the same transaction.
     pub fn insert_connector(
         &self,
         package: &ExtensionPackage,
         references: &[ConnectorSecretReference],
+    ) -> Result<()> {
+        self.insert_package(package, references, &BTreeMap::new())
+    }
+
+    fn insert_package(
+        &self,
+        package: &ExtensionPackage,
+        references: &[ConnectorSecretReference],
+        definitions: &BTreeMap<String, ConnectorServer>,
     ) -> Result<()> {
         let mut conn = self.lock();
         let tx = conn.transaction()?;
@@ -63,15 +86,18 @@ impl Store {
             ],
         )?;
         for version in &package.versions {
-            let (skills, servers) = if version.id == package.current_version {
+            let none = BTreeMap::new();
+            let current = version.id == package.current_version;
+            let (skills, servers) = if current {
                 (package.skills.as_slice(), package.servers.as_slice())
             } else {
                 (&[][..], &[][..])
             };
             tx.execute(
                 "INSERT INTO extension_versions
-                     (id, package_id, version, path, installed_at, skills, servers)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                     (id, package_id, version, path, installed_at, skills, servers,
+                      server_definitions)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
                 params![
                     version.id,
                     package.id,
@@ -80,6 +106,7 @@ impl Store {
                     version.installed_at,
                     skills_json(skills),
                     names_json(servers),
+                    definitions_json(if current { definitions } else { &none }),
                 ],
             )?;
         }
@@ -410,16 +437,20 @@ impl Store {
     }
 
     /// Records `version`, which holds `skills` and, for a plugin, declares the MCP servers named
-    /// `servers`, as a stored version of the package `id` and makes it the current one, in one
-    /// transaction; whether the package was there to take it. The package's turned-off skills and
-    /// servers are kept.
+    /// `servers` with the definitions `definitions`, as a stored version of the package `id` and
+    /// makes it the current one, in one transaction. The package's turned-off skills and servers
+    /// are kept, and so is what its servers were given, but what the new version leaves no place
+    /// for is removed (`Store::prune_plugin_servers`). Answers the references of the credential
+    /// store's items that removed, to be removed, or `None` where the package was not there to
+    /// take it.
     pub fn add_extension_version(
         &self,
         id: &str,
         version: &ExtensionVersion,
         skills: &[ExtensionSkill],
         servers: &[String],
-    ) -> Result<bool> {
+        definitions: &BTreeMap<String, ConnectorServer>,
+    ) -> Result<Option<Vec<String>>> {
         let mut conn = self.lock();
         let tx = conn.transaction()?;
         let updated = tx.execute(
@@ -427,12 +458,12 @@ impl Store {
             params![id, version.id],
         )?;
         if updated == 0 {
-            return Ok(false);
+            return Ok(None);
         }
         tx.execute(
             "INSERT INTO extension_versions
-                 (id, package_id, version, path, installed_at, skills, servers)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                 (id, package_id, version, path, installed_at, skills, servers, server_definitions)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
             params![
                 version.id,
                 id,
@@ -441,10 +472,12 @@ impl Store {
                 version.installed_at,
                 skills_json(skills),
                 names_json(servers),
+                definitions_json(definitions),
             ],
         )?;
+        let removed = Store::prune_plugin_servers(&tx, id, servers, definitions)?;
         tx.commit()?;
-        Ok(true)
+        Ok(Some(removed))
     }
 
     /// Removes the record of the stored version `version` of the package `id`, and the launches'
@@ -468,15 +501,36 @@ impl Store {
         Ok(deleted > 0)
     }
 
-    /// Makes the stored version `version` the current one of the package `id`; whether the
-    /// package holds it.
-    pub fn set_extension_current_version(&self, id: &str, version: &str) -> Result<bool> {
-        Ok(self.lock().execute(
-            "UPDATE extension_packages SET current_version = ?2
-             WHERE id = ?1
-               AND EXISTS (SELECT 1 FROM extension_versions WHERE id = ?2 AND package_id = ?1)",
+    /// Makes the stored version `version` the current one of the package `id`, pruning what its
+    /// servers were given as [`Store::add_extension_version`] does. Answers the references of the
+    /// credential store's items that removed, or `None` where the package does not hold it.
+    pub fn set_extension_current_version(
+        &self,
+        id: &str,
+        version: &str,
+    ) -> Result<Option<Vec<String>>> {
+        let mut conn = self.lock();
+        let tx = conn.transaction()?;
+        let row = tx
+            .query_row(
+                "SELECT servers, server_definitions FROM extension_versions
+                 WHERE id = ?2 AND package_id = ?1",
+                params![id, version],
+                |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)),
+            )
+            .optional()?;
+        let Some((servers, definitions)) = row else {
+            return Ok(None);
+        };
+        tx.execute(
+            "UPDATE extension_packages SET current_version = ?2 WHERE id = ?1",
             params![id, version],
-        )? > 0)
+        )?;
+        let servers: Vec<String> = serde_json::from_str(&servers).unwrap_or_default();
+        let removed =
+            Store::prune_plugin_servers(&tx, id, &servers, &read_server_definitions(&definitions))?;
+        tx.commit()?;
+        Ok(Some(removed))
     }
 
     /// Sets whether the package `id` is brought up to date by itself; whether there was one.
@@ -905,11 +959,12 @@ fn read_extension(conn: &Connection, id: &str) -> Result<Option<ExtensionPackage
         _ => None,
     };
     let mut statement = conn.prepare(
-        "SELECT id, version, path, installed_at, skills, servers FROM extension_versions
-         WHERE package_id = ?1 ORDER BY installed_at, id",
+        "SELECT id, version, path, installed_at, skills, servers, server_definitions
+         FROM extension_versions WHERE package_id = ?1 ORDER BY installed_at, id",
     )?;
     let mut skills = Vec::new();
-    let mut servers = Vec::new();
+    let mut servers: Vec<String> = Vec::new();
+    let mut definitions = BTreeMap::new();
     let versions = statement
         .query_map(params![id], |row| {
             let version = ExtensionVersion {
@@ -918,14 +973,20 @@ fn read_extension(conn: &Connection, id: &str) -> Result<Option<ExtensionPackage
                 path: row.get(2)?,
                 installed_at: row.get(3)?,
             };
-            Ok((version, row.get::<_, String>(4)?, row.get::<_, String>(5)?))
+            Ok((
+                version,
+                row.get::<_, String>(4)?,
+                row.get::<_, String>(5)?,
+                row.get::<_, String>(6)?,
+            ))
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?
         .into_iter()
-        .map(|(version, listed, declared)| {
+        .map(|(version, listed, declared, defined)| {
             if version.id == current_version {
                 skills = serde_json::from_str(&listed).unwrap_or_default();
                 servers = serde_json::from_str(&declared).unwrap_or_default();
+                definitions = read_server_definitions(&defined);
             }
             version
         })
@@ -934,6 +995,11 @@ fn read_extension(conn: &Connection, id: &str) -> Result<Option<ExtensionPackage
         .iter()
         .find(|stored| stored.id == current_version)
         .and_then(|stored| stored.version.clone());
+    let plugin_servers = if kind == ExtensionKind::Plugin {
+        read_plugin_servers(conn, id, &servers, &definitions)?
+    } else {
+        Vec::new()
+    };
     Ok(Some(ExtensionPackage {
         id: id.to_string(),
         kind,
@@ -953,6 +1019,10 @@ fn read_extension(conn: &Connection, id: &str) -> Result<Option<ExtensionPackage
         connector_revision: connector.as_ref().map(|_| connector_revision),
         connector,
         connector_sign_in,
+        connector_missing_variables: Vec::new(),
+        overridden_by: Vec::new(),
+        connection: None,
+        plugin_servers,
         marketplace,
         marketplace_name,
     }))
@@ -979,12 +1049,16 @@ fn read_sign_in(conn: &Connection, id: &str) -> Result<ConnectorSignIn> {
             state: sign_in_state_of(&state),
             signed_in_at: Some(signed_in_at),
             error,
+            expiry: None,
+            address_changed_through: None,
             waiting_run: None,
         },
         None => ConnectorSignIn {
             state: ConnectorSignInState::SignedOut,
             signed_in_at: None,
             error: None,
+            expiry: None,
+            address_changed_through: None,
             waiting_run: None,
         },
     })
@@ -1069,6 +1143,10 @@ mod tests {
             marketplace_name: None,
             connector_revision: None,
             connector_sign_in: None,
+            connector_missing_variables: Vec::new(),
+            overridden_by: Vec::new(),
+            connection: None,
+            plugin_servers: Vec::new(),
         }
     }
 
@@ -1281,8 +1359,9 @@ mod tests {
             installed_at: 20,
         };
         assert!(store
-            .add_extension_version("e1", &newer, &[], &["alpha".to_string()])
-            .unwrap());
+            .add_extension_version("e1", &newer, &[], &["alpha".to_string()], &BTreeMap::new())
+            .unwrap()
+            .is_some());
         let updated = store.require_extension("e1").unwrap();
         assert_eq!(updated.servers, ["alpha"]);
         assert_eq!(updated.disabled_servers, ["beta"], "kept across the update");
@@ -1397,8 +1476,9 @@ mod tests {
             },
         ];
         assert!(store
-            .add_extension_version("e1", &newer, &skills, &[])
-            .unwrap());
+            .add_extension_version("e1", &newer, &skills, &[], &BTreeMap::new())
+            .unwrap()
+            .is_some());
         assert_eq!(store.require_extension("e1").unwrap().skills, skills);
         store.set_extension_current_version("e1", "e1-v").unwrap();
         assert_eq!(store.require_extension("e1").unwrap().skills.len(), 1);

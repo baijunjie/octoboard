@@ -34,6 +34,9 @@ pub struct Seen {
     pub expires_in: i64,
     /// Whether the registration endpoint is offered.
     pub no_registration: bool,
+    /// The status the MCP endpoint answers a request that carries the valid token with, in place
+    /// of serving it.
+    pub mcp_status: Option<u16>,
 }
 
 pub struct StandIn {
@@ -195,6 +198,12 @@ async fn mcp(
             [(header::WWW_AUTHENTICATE, challenge)],
         )
             .into_response();
+    }
+    if let Some(status) = seen
+        .mcp_status
+        .and_then(|status| StatusCode::from_u16(status).ok())
+    {
+        return status.into_response();
     }
     let Some(id) = message.get("id").cloned() else {
         return StatusCode::ACCEPTED.into_response();

@@ -147,6 +147,11 @@ Clearing removes the connector's items from the store and then leaves the connec
 hand: each secret removed reads as not set, ready to be filled in again, and a sign-in whose tokens are removed reads as
 signed out. The connector, its server and its rules stay.
 
+A plugin whose MCP servers were given a secret or a sign-in (see "Configuring a plugin's MCP server" in
+`docs/product/skills-and-plugins.md`) is an item of the same kind, named by the plugin and counting the items of all
+its servers, undone in each server's editor and on its row, and cleared the same way: the plugin and the other values
+its servers were given stay.
+
 ### Once confirmed
 
 It removes every item, whatever becomes of the others, and an item that cannot be removed does not stop the rest. A

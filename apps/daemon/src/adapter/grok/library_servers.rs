@@ -182,6 +182,7 @@ mod tests {
                 dir: std::path::PathBuf::from("/library/plug"),
                 omitted_skills: Vec::new(),
                 omitted_servers: Vec::new(),
+                configured: Default::default(),
                 mcp_servers: BTreeMap::from([
                     ("dup".to_string(), json!({"command": "plugin-dup"})),
                     ("shared".to_string(), json!({"command": "plugin-shared"})),

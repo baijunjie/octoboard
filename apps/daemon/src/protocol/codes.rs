@@ -444,7 +444,7 @@ pub mod error_code {
     /// it cannot be updated.
     pub const EXTENSION_NOT_UPDATABLE: Code = Code("extension_not_updatable");
     /// A connector's name or server breaks the library's rules. `params` names the offending field
-    /// as `field` (`name`, `command`, `args`, `env`, `cwd`, `url`, `headers` or `oauth`); the English text says
+    /// as `field` (`name`, `command`, `args`, `env`, `cwd`, `url`, `headers`, `variables` or `oauth`); the English text says
     /// which rule: a name of 1 to 64 letters, digits, `-` and `_` other than `octoboard`, a command
     /// that is not blank, an `http` or `https` URL, variable names of letters, digits and `_` not
     /// starting with a digit, header names that are HTTP tokens, at most 100 entries in each list
@@ -453,6 +453,10 @@ pub mod error_code {
     /// A change to the connector `extension` named a revision other than the one it is at: it was
     /// changed since the client read it, and is left as it is.
     pub const CONNECTOR_CHANGED: Code = Code("connector_changed");
+    /// An `update_plugin_server` named a `base_revision` the plugin's MCP server `server` of the
+    /// plugin `extension` is no longer at: what it was given was changed since the client read it,
+    /// and it is left as it is.
+    pub const PLUGIN_SERVER_CHANGED: Code = Code("plugin_server_changed");
     /// The system's credential store (the login keychain, the Credential Manager, Secret Service)
     /// did not keep, read or remove a connector's secret: it is locked, the user dismissed its
     /// prompt, or the host has none. The English text gives the store's own reason.

@@ -1629,7 +1629,8 @@ describe("a dialog's footerStart", () => {
     const { named, status } = mountFooter({ footerStart: <span>3 of 200 entries</span> });
     const cancel = named("Cancel")!;
     expect(status).toBeDefined();
-    const footer = cancel.parentElement!;
+    // Cancel and Save are one group, so they wrap together and the status keeps the room before them.
+    const footer = cancel.parentElement!.parentElement!;
     expect(status!.closest("div")!.parentElement).toBe(footer);
     expect(footer.firstElementChild).toBe(status!.closest("div"));
     expect(status!.compareDocumentPosition(cancel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

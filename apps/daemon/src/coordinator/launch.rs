@@ -556,6 +556,7 @@ async fn launch_extensions(
     Ok(tokio::task::spawn_blocking(move || {
         let mut gathered = crate::extensions::launch::LaunchExtensions::gather(&resolved);
         gathered.resolve_connector_secrets(&resolved, &state.store, &state.secrets);
+        gathered.resolve_plugin_secrets(&state.store, &state.secrets);
         gathered
     })
     .await?)
@@ -673,11 +674,12 @@ pub(super) async fn start_process(
     // holds the token but is never given a bridge to it, and the connector is one the session's
     // rules assign it.
     let capabilities = &session.agent.descriptor().capabilities;
-    let granted = extensions
+    let granted_extensions = extensions
         .clone()
         .for_provider(capabilities.extensions, capabilities.connector_cwd)
-        .0
-        .forwarded_connector_ids();
+        .0;
+    let mut granted = granted_extensions.forwarded_connector_ids();
+    granted.extend(granted_extensions.forwarded_plugin_server_keys());
     state.connector_auth.grant(&mcp_token, granted, |token| {
         state.session_for_mcp_token(token).is_some()
     });
@@ -816,6 +818,24 @@ fn register_launched(
     // An operation that watches the process come up relaunches it itself after an early exit.
     if claim.follows_launch() {
         launched.session.follow_under_claim();
+    }
+    if let Ok(session) = state.session_record(session_id) {
+        super::extensions::record_overrides(
+            state,
+            &session,
+            std::mem::take(&mut launched.overridden_servers),
+        );
+    }
+    // A plugin server's sign-in is for the address its URL settled to in the environment the
+    // launch ran with; one the launch's environment moves expires. Judged off the runtime's
+    // threads, as it reads the store and the credential store.
+    if let Some(env) = launched.captured_environment.take() {
+        let state = state.clone();
+        tokio::task::spawn_blocking(move || {
+            if super::extensions::plugin_servers_recheck(&state, &env) {
+                super::extensions::announce_now(&state);
+            }
+        });
     }
     let Asked { mut asked, window } = asked;
     let follows_early_exit = asked.early_exit.is_some();

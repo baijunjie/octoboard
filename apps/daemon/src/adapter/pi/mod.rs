@@ -253,10 +253,20 @@ impl AgentProvider for PiProvider {
 
         let first_message = place_task(&mut args, spec);
 
+        // The servers the extension registers that the account's own `mcp.json` defines too, which
+        // Pi keeps in place of them. A trusted project's `mcp.json` is not read.
+        let own = mcp_inventory::configured_names(spec.config_dir, spec.shell_env);
+        let overridden_servers = super::launch_servers::launch_servers(spec)
+            .into_iter()
+            .filter(|(name, _)| own.contains(name))
+            .map(|(name, _)| (name, crate::protocol::ServerOverrideSource::AccountConfig))
+            .collect();
+
         Ok(LaunchPlan {
             args,
             env,
             first_message,
+            overridden_servers,
             ..LaunchPlan::default()
         })
     }
@@ -1427,6 +1437,43 @@ mod tests {
         assert_eq!(config_of("side")["command"], "plugin-side");
         assert_eq!(config_of("web")["url"], "https://y.test/mcp");
         assert_eq!(config_of("web")["headers"], json!({"X-Key": "web-key"}));
+    }
+
+    /// The library's servers of a name the account's own `mcp.json` defines are reported as left
+    /// out for the account's configuration, since Pi keeps the account's; the others are not.
+    #[test]
+    fn a_library_server_the_accounts_mcp_json_defines_is_reported_as_overridden() {
+        use std::collections::BTreeMap;
+
+        use crate::protocol::{ConnectorServer, ServerOverrideSource};
+        let mut fixture = spec_fixture();
+        let dir = fixture.scratch.join("pi-account");
+        std::fs::create_dir_all(&dir).expect("config dir");
+        std::fs::write(
+            dir.join("mcp.json"),
+            json!({"mcpServers": {"mine": {"command": "own"}}}).to_string(),
+        )
+        .expect("mcp.json");
+        fixture.config_dir = Some(dir);
+        let local = |command: &str| ConnectorServer::Local {
+            command: command.to_string(),
+            args: Vec::new(),
+            env: BTreeMap::new(),
+            cwd: None,
+        };
+        fixture.extensions = crate::extensions::launch::LaunchExtensions {
+            mcp_servers: BTreeMap::from([("plugin".to_string(), json!({"command": "p"}))]),
+            connectors: BTreeMap::from([
+                ("mine".to_string(), local("connector-mine")),
+                ("free".to_string(), local("connector-free")),
+            ]),
+            ..Default::default()
+        };
+        let plan = PiProvider.plan(&fixture.spec()).expect("plan");
+        assert_eq!(
+            plan.overridden_servers,
+            [("mine".to_string(), ServerOverrideSource::AccountConfig)]
+        );
     }
 
     /// Pi rejects the legacy SSE transport, so a connector over it is not registered while the

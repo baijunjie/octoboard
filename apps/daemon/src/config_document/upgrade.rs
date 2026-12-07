@@ -15,7 +15,7 @@ type Document = Map<String, Value>;
 
 /// The steps that bring a document up one version: `STEPS[n - OLDEST_VERSION]` takes a document of
 /// version `n` to `n + 1`.
-const STEPS: [fn(&mut Document); 3] = [from_v1, from_v2, from_v3];
+const STEPS: [fn(&mut Document); 4] = [from_v1, from_v2, from_v3, from_v4];
 
 /// Upgrades `document`, of `version`, to the current version, which it then names. The caller has
 /// checked that `version` lies between [`OLDEST_VERSION`] and [`CONFIGURATION_VERSION`].
@@ -115,6 +115,35 @@ fn from_v3(document: &mut Document) {
                 _ => return,
             };
             *language = json!(renamed);
+        }
+    }
+}
+
+/// Version 4 to 5.
+///
+/// - A connector rule's `console`, the index of its one console, becomes `consoles`, the list of
+///   the consoles' indices: `[n]` for `n`, and a rule with no `console` still has no `consoles`.
+fn from_v4(document: &mut Document) {
+    for connector in document
+        .get_mut("connectors")
+        .and_then(Value::as_array_mut)
+        .into_iter()
+        .flatten()
+    {
+        for rule in connector
+            .get_mut("rules")
+            .and_then(Value::as_array_mut)
+            .into_iter()
+            .flatten()
+        {
+            let Some(rule) = rule.as_object_mut() else {
+                continue;
+            };
+            if let Some(console) = rule.remove("console") {
+                if !console.is_null() {
+                    rule.insert("consoles".to_string(), json!([console]));
+                }
+            }
         }
     }
 }

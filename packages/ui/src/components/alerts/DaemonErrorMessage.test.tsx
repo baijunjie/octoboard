@@ -1516,3 +1516,11 @@ describe("the files of a drop that were refused", () => {
     expect(hasErrorDetails(refused())).toBe(true);
   });
 });
+
+it("words a refused sign-in to a connector in the user's language, with the Authorization header as a reference of its own", () => {
+  const { body } = mountApart(new CodedError("plain diagnostic", "connector_sign_in_failed", {}));
+  expect(body.textContent).toContain("Could not sign in: this server does not offer OAuth sign-in, or it needs a client ID.");
+  expect(body.textContent).toContain("as a Secret in an Authorization header, as Bearer followed by the token.");
+  const references = Array.from(body.querySelectorAll("[data-inline-reference]"), (reference) => reference.textContent);
+  expect(references).toEqual(["Authorization"]);
+});

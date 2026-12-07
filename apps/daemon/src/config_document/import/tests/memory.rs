@@ -114,7 +114,7 @@ async fn memory_travels_with_its_console_but_for_the_local_entries() {
     );
     let value = serde_json::to_value(&document).unwrap();
     // Carrying memory does not raise the document's version.
-    assert_eq!(value["version"], 4);
+    assert_eq!(value["version"], crate::protocol::CONFIGURATION_VERSION);
     assert_eq!(
         value["consoles"][0]["memories"][0],
         json!({

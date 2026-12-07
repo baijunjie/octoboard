@@ -30,6 +30,7 @@ import { InstalledConnectors } from "./InstalledConnectors";
 import { InstalledExtensions, type PackageDialog } from "./InstalledExtensions";
 import { MarketplaceExtensions } from "./MarketplaceExtensions";
 import { MarketplaceCatalogueDialog } from "./MarketplaceCatalogueDialog";
+import { PluginServerEditorDialog } from "./PluginServerEditorDialog";
 import { wordedKind } from "./extensionWords";
 import { useExtensionLibrary } from "./useExtensionLibrary";
 import { useExtensionUpdates } from "./useExtensionUpdates";
@@ -40,16 +41,17 @@ import { useMarketplaceRefresh } from "./useMarketplaceRefresh";
 type Open =
   | { kind: "import" | "add-marketplace" | "support" | "new-connector" | "import-json" }
   | { kind: "edit-connector"; extension: string }
+  | { kind: "configure-server"; extension: string; server: string }
   | { kind: "marketplace-plugins" | "remove-marketplace"; marketplace: string }
   | { kind: PackageDialog; extension: string; skill?: ExtensionSkill };
 
-type Tab = "skills" | "plugins" | "connectors" | "marketplace";
+type Tab = "connectors" | "skills" | "plugins" | "marketplace";
 
 /**
  * The Skills, plugins and connectors section: the skills, plugins and connectors of the extension library, and the plugin
  * marketplaces they are installed from.
  *
- * - One underline tab strip, Skills, Plugins, Connectors and Marketplace, across the row with its actions at its end:
+ * - One underline tab strip, Connectors (where the section opens), Skills, Plugins and Marketplace, across the row with its actions at its end:
  *   the support by agent table (what each agent takes of skills, MCP servers and whole plugins), on the Skills and
  *   Plugins tabs Update all (checks every package whose marketplace is still added and installs what is newer; its icon
  *   turns for at least `MIN_SPIN_MS`), on the Marketplace tab Refresh all marketplaces (an icon button that reads every
@@ -60,12 +62,14 @@ type Tab = "skills" | "plugins" | "connectors" | "marketplace";
  *   install in one; nothing here only checks.
  * - Skills and Plugins: what is installed, grouped by where it came from (`InstalledExtensions`).
  * - Connectors: the connectors (`InstalledConnectors`), each edited in `ConnectorEditorDialog`, given rules and deleted
- *   as any package is; `ImportMcpJsonDialog` creates several from MCP JSON.
+ *   as any package is; `ImportMcpJsonDialog` creates several from MCP JSON. Beside them, From plugins, the MCP servers of
+ *   the installed plugins, each configured in `PluginServerEditorDialog`.
  * - Marketplace: the added marketplaces, to refresh or remove, each opening a dialog of all the plugins it offers, to
  *   install (`MarketplaceExtensions`, `MarketplaceCatalogueDialog`).
  *
- * A package imported or installed (from the marketplace's plugins dialog too, which it replaces) is given the default
- * rule by the daemon, so it reaches every session at once; the section shows its tab and says so as a notice. The lead
+ * A package imported, created or installed is given the default rule by the daemon, so it reaches every session at once,
+ * and a notice says so. An import or a creation closes its dialog and the section shows the tab of what it added; an
+ * install leaves the marketplace's plugins dialog open, with the section on the tab it was on. The lead
  * says that a change reaches new and restarted sessions only.
  */
 export function ExtensionsSection(): React.ReactElement {
@@ -73,7 +77,7 @@ export function ExtensionsSection(): React.ReactElement {
   const { request, showNotice } = useDaemon();
   const library = useExtensionLibrary();
   const { packages, marketplaces, catalogues } = library;
-  const [tab, setTab] = useState<Tab>("skills");
+  const [tab, setTab] = useState<Tab>("connectors");
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<Open>();
   useSectionRefocus([packages.items.length, marketplaces.items.length]);
@@ -81,18 +85,23 @@ export function ExtensionsSection(): React.ReactElement {
   const close = () => setOpen(undefined);
   const openedMarketplace = open && "marketplace" in open ? marketplaces.items.find((held) => held.id === open.marketplace) : undefined;
   const openedPackage = open && "extension" in open ? packages.items.find((pkg) => pkg.id === open.extension) : undefined;
-  const added = (how: "installed" | "imported" | "created") => (pkg: ExtensionPackage) => {
+  const openedServer = open?.kind === "configure-server" ? openedPackage?.plugin_servers?.find((held) => held.name === open.server) : undefined;
+  // An import or a creation closes its dialog and turns to the tab of what it added.
+  const added = (how: "imported" | "created") => (pkg: ExtensionPackage) => {
     setTab(pkg.kind === "plugin" ? "plugins" : pkg.kind === "connector" ? "connectors" : "skills");
     close();
     showNotice(t(`settings.extensions.${how}`, { name: isolate(pkg.name) }));
   };
+  // A plugin installed from a marketplace's catalogue leaves the catalogue open, its row now marked Installed, so that
+  // more of its plugins can be installed, and the section stays on the tab it was on.
+  const onInstalled = (pkg: ExtensionPackage) => showNotice(t("settings.extensions.installed", { name: isolate(pkg.name) }));
 
   const { updatePackage, updateAll: runUpdateAll } = useExtensionUpdates(packages.items);
   const [updating, setUpdating] = useState<ReadonlySet<string>>(new Set());
   // The packages being updated as of now, which a press reads whatever render it was made in.
   const running = useRef(new Set<string>());
   // Marks a package as updating until the returned function is called; `undefined` where it already is, so one update of
-  // a package runs at a time, whichever of the menu, the Versions dialog and Update all asks.
+  // a package runs at a time, whichever of the Versions dialog and Update all asks.
   const hold = (id: string) => {
     if (running.current.has(id)) return undefined;
     running.current.add(id);
@@ -135,7 +144,7 @@ export function ExtensionsSection(): React.ReactElement {
       kind={kind}
       query={query}
       library={library}
-      actions={{ updating, onUpdate: updateNow, onOpen: (dialog, pkg, skill) => setOpen({ kind: dialog, extension: pkg.id, skill }), onImport: () => setOpen({ kind: "import" }), onMarketplace: () => setTab("marketplace") }}
+      actions={{ updating, onOpen: (dialog, pkg, skill) => setOpen({ kind: dialog, extension: pkg.id, skill }), onImport: () => setOpen({ kind: "import" }), onMarketplace: () => setTab("marketplace") }}
     />
   );
 
@@ -153,9 +162,9 @@ export function ExtensionsSection(): React.ReactElement {
             underline="hairline"
             label={t("settings.section.extensions")}
             tabs={[
+              { id: "connectors", label: t("settings.extensions.tab.connectors") },
               { id: "skills", label: t("settings.extensions.tab.skills") },
               { id: "plugins", label: t("settings.extensions.tab.plugins") },
-              { id: "connectors", label: t("settings.extensions.tab.connectors") },
               { id: "marketplace", label: t("settings.extensions.tab.marketplace") },
             ]}
             trailingWidth="calc(3 * var(--row-control-size) + 0.5rem)"
@@ -180,6 +189,7 @@ export function ExtensionsSection(): React.ReactElement {
               actions={{
                 onEdit: (connector) => setOpen({ kind: "edit-connector", extension: connector.id }),
                 onRules: (connector) => setOpen({ kind: "rules", extension: connector.id }),
+                onConfigure: (plugin, server) => setOpen({ kind: "configure-server", extension: plugin.id, server: server.name }),
                 onDelete: (connector) => setOpen({ kind: "delete", extension: connector.id }),
                 onNew: () => setOpen({ kind: "new-connector" }),
                 onImportJson: () => setOpen({ kind: "import-json" }),
@@ -195,6 +205,7 @@ export function ExtensionsSection(): React.ReactElement {
       {open?.kind === "import" && <ImportExtensionDialog onImported={added("imported")} onClose={close} />}
       {open?.kind === "new-connector" && <ConnectorEditorDialog subject={{ kind: "new" }} onSaved={(created) => created && added("created")(created)} onClose={close} />}
       {open?.kind === "edit-connector" && openedPackage && <ConnectorEditorDialog subject={{ kind: "edit", connector: openedPackage }} onSaved={close} onClose={close} />}
+      {open?.kind === "configure-server" && openedPackage && openedServer && <PluginServerEditorDialog plugin={openedPackage} server={openedServer} onSaved={close} onClose={close} />}
       {open?.kind === "import-json" && (
         <ImportMcpJsonDialog
           onCreated={(count) => {
@@ -206,7 +217,7 @@ export function ExtensionsSection(): React.ReactElement {
         />
       )}
       {open?.kind === "add-marketplace" && <AddMarketplaceDialog onAdded={() => { setTab("marketplace"); close(); }} onClose={close} />}
-      {open?.kind === "marketplace-plugins" && openedMarketplace && <MarketplaceCatalogueDialog marketplace={openedMarketplace} catalogue={catalogues.of(openedMarketplace)} packages={packages.items} onInstalled={added("installed")} onClose={close} />}
+      {open?.kind === "marketplace-plugins" && openedMarketplace && <MarketplaceCatalogueDialog marketplace={openedMarketplace} catalogue={catalogues.of(openedMarketplace)} packages={packages.items} onInstalled={onInstalled} onClose={close} />}
       {open?.kind === "remove-marketplace" && openedMarketplace && (
         <ConfirmDialog
           title={t("settings.extensions.marketplace.remove.title")}

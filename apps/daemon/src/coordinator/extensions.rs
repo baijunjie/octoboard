@@ -58,8 +58,85 @@ fn refuse_once_stop_asked(state: &AppState) -> Result<()> {
     Ok(())
 }
 
+/// Has a capture of the login shell's environment that differs from the one before it judge the
+/// plugin servers' sign-ins against the new address their URLs settle to, and tell every client,
+/// since what a listing marks follows the environment. Set once, at the daemon's start.
+pub fn announce_environment_changes(state: &Arc<AppState>) {
+    let state = state.clone();
+    let runtime = tokio::runtime::Handle::current();
+    crate::env_shell::on_capture_changed(move || {
+        let state = state.clone();
+        runtime.spawn_blocking(move || {
+            if let Some(env) = last_captured_environment() {
+                plugin_servers::recheck_addresses(
+                    &state,
+                    &env,
+                    crate::protocol::AddressChangedThrough::Environment,
+                );
+            }
+            announce(&state);
+        });
+    });
+}
+
+/// [`plugin_servers::recheck_addresses`] for a launch's environment; whether a sign-in changed.
+pub(crate) fn plugin_servers_recheck(
+    state: &AppState,
+    env: &std::collections::HashMap<String, String>,
+) -> bool {
+    plugin_servers::recheck_addresses(
+        state,
+        env,
+        crate::protocol::AddressChangedThrough::Environment,
+    )
+}
+
+/// [`announce`] for a caller outside this module.
+pub(crate) fn announce_now(state: &Arc<AppState>) {
+    announce(state);
+}
+
+/// Records which library servers the launch of the session `session` could not give its agent in
+/// place of the agent's own server of the name (`term::Launch::overridden_servers`), and tells
+/// every client where what the listing shows of it changed.
+pub fn record_overrides(
+    state: &Arc<AppState>,
+    session: &crate::protocol::Session,
+    overridden: Vec<(String, crate::protocol::ServerOverrideSource)>,
+) {
+    let account = session.config_dir.as_deref().and_then(|dir| {
+        state
+            .store
+            .list_accounts()
+            .ok()?
+            .into_iter()
+            .find(|account| {
+                account.agent == session.agent
+                    && crate::hostfs::dir_key(&account.config_dir) == crate::hostfs::dir_key(dir)
+            })
+            .map(|account| account.id)
+    });
+    if state.record_server_overrides(
+        session.agent,
+        account,
+        session.project_id.clone(),
+        overridden,
+    ) {
+        let state = state.clone();
+        tokio::task::spawn_blocking(move || announce(&state));
+    }
+}
+
+/// Starts a retake of the login shell's environment in the background where the last capture is a
+/// minute old or older, so that what a listing marks of it is not stale; the listing does not wait.
+pub fn retake_environment_if_old() {
+    #[cfg(not(test))]
+    crate::env_shell::retake_if_old();
+}
+
 /// Answers `list_extensions`.
 pub fn list(state: &Arc<AppState>, request_id: Option<String>) -> Result<Option<Event>> {
+    retake_environment_if_old();
     Ok(Some(Event::ExtensionList {
         id: request_id,
         extensions: served(state, state.store.list_extensions()?),
@@ -68,10 +145,74 @@ pub fn list(state: &Arc<AppState>, request_id: Option<String>) -> Result<Option<
 
 /// `extensions` as clients are served them: a connector's sign-in says whether it waits for the
 /// browser (and which run), which only the daemon's memory knows.
-fn served(state: &AppState, mut extensions: Vec<ExtensionPackage>) -> Vec<ExtensionPackage> {
+pub(crate) fn served(state: &AppState, extensions: Vec<ExtensionPackage>) -> Vec<ExtensionPackage> {
+    served_with(state, extensions, last_captured_environment().as_ref())
+}
+
+/// `package` as the reply to the request that recorded it: read again from the store, so that what
+/// the store derives (a plugin's servers) is in it, then served as a listing's are.
+pub(crate) fn replied(state: &AppState, package: ExtensionPackage) -> ExtensionPackage {
+    let read = state
+        .store
+        .require_extension(&package.id)
+        .unwrap_or(package);
+    served(state, vec![read]).remove(0)
+}
+
+/// The login shell's environment as last captured, `None` while none was (and in a test, which
+/// supplies its own to [`served_with`]).
+fn last_captured_environment() -> Option<std::collections::HashMap<String, String>> {
+    #[cfg(not(test))]
+    return crate::env_shell::last_captured();
+    #[cfg(test)]
+    return None;
+}
+
+/// [`served`] with the environment the marks that follow it are judged against.
+pub(crate) fn served_with(
+    state: &AppState,
+    mut extensions: Vec<ExtensionPackage>,
+    env: Option<&std::collections::HashMap<String, String>>,
+) -> Vec<ExtensionPackage> {
     for package in &mut extensions {
+        if package.kind == ExtensionKind::Connector {
+            package.connection = state.connection_check(&package.id);
+        }
         if let Some(sign_in) = package.connector_sign_in.as_mut() {
             sign_in.waiting_run = state.connector_auth.waiting_run(&package.id);
+        }
+        for server in &mut package.plugin_servers {
+            server.connection = state.connection_check(&crate::extensions::oauth::target_key(
+                &package.id,
+                Some(&server.name),
+            ));
+            if let Some(sign_in) = server.sign_in.as_mut() {
+                sign_in.waiting_run =
+                    state
+                        .connector_auth
+                        .waiting_run(&crate::extensions::oauth::target_key(
+                            &package.id,
+                            Some(&server.name),
+                        ));
+            }
+        }
+    }
+    plugin_servers::mark(&mut extensions, env);
+    // A connector wins over a plugin's server of its name, so only the connector says it was
+    // overridden where there is one.
+    let connectors: std::collections::HashSet<String> = extensions
+        .iter()
+        .filter(|package| package.kind == ExtensionKind::Connector)
+        .map(|package| package.name.clone())
+        .collect();
+    for package in &mut extensions {
+        if package.kind == ExtensionKind::Connector {
+            package.overridden_by = state.overridden_by(&package.name);
+        }
+        for server in &mut package.plugin_servers {
+            if !connectors.contains(&server.name) {
+                server.overridden_by = state.overridden_by(&server.name);
+            }
         }
     }
     extensions
@@ -94,7 +235,7 @@ pub async fn import(
     };
     Ok(Some(Event::ExtensionImported {
         id: request_id,
-        extension: imported,
+        extension: replied(state, imported),
     }))
 }
 
@@ -152,8 +293,15 @@ fn import_blocking(
         marketplace_name: None,
         connector_revision: None,
         connector_sign_in: None,
+        connector_missing_variables: Vec::new(),
+        overridden_by: Vec::new(),
+        connection: None,
+        plugin_servers: Vec::new(),
     };
-    if let Err(err) = state.store.insert_extension(&package) {
+    if let Err(err) = state
+        .store
+        .insert_extension_with_servers(&package, &plugin_servers::definitions(&dir))
+    {
         library.discard(&dir);
         return Err(err.into());
     }
@@ -229,6 +377,7 @@ fn delete_blocking(state: &Arc<AppState>, extension: &str) -> Result<()> {
         .collect();
     let secrets = state.store.connector_secret_references(extension)?;
     let signed_in = state.store.connector_sign_in(extension)?;
+    let plugin_items = state.store.plugin_credential_references(extension)?;
     let removal = state.extensions.begin_removal(&dirs)?;
     match state.store.delete_extension(extension) {
         Ok(_) => removal.finish(),
@@ -242,10 +391,18 @@ fn delete_blocking(state: &Arc<AppState>, extension: &str) -> Result<()> {
         secrets
             .into_iter()
             .map(|entry| entry.reference)
-            .chain(signed_in.map(|(reference, _)| reference)),
+            .chain(signed_in.map(|(reference, _)| reference))
+            .chain(plugin_items),
     );
+    for server in &package.servers {
+        let target = crate::extensions::oauth::target_key(extension, Some(server));
+        state.connector_auth.cancel_waiting(&target);
+        state.connector_auth.forget_sessions(&target);
+        state.forget_connection_check(&target);
+    }
     state.connector_auth.cancel_waiting(extension);
     state.connector_auth.forget_sessions(extension);
+    state.forget_connection_check(&crate::extensions::oauth::target_key(extension, None));
     announce(state);
     Ok(())
 }
@@ -311,7 +468,7 @@ fn set_enabled_blocking(
 /// that names rules of its own replaces it, and an update keeps whatever rules the package has.
 pub(crate) fn default_rules() -> Vec<ExtensionRule> {
     vec![ExtensionRule {
-        console_id: None,
+        console_ids: None,
         session_kinds: ExtensionSessionKinds::Both,
         agents: None,
     }]
@@ -411,7 +568,7 @@ fn announce(state: &Arc<AppState>) {
 }
 
 /// [`announce`] off the async threads: it reads the whole library from the store.
-async fn announce_off_thread(state: &Arc<AppState>) {
+pub(crate) async fn announce_off_thread(state: &Arc<AppState>) {
     let state = state.clone();
     if let Err(err) = tokio::task::spawn_blocking(move || announce(&state)).await {
         tracing::warn!("announcing the extension library failed: {err}");
@@ -419,6 +576,7 @@ async fn announce_off_thread(state: &Arc<AppState>) {
 }
 
 pub mod built_in;
+mod connection_test;
 mod connectors;
 pub use crate::extensions::mcp_json::{parse_mcp_json_servers, McpJsonServer};
 pub(crate) use connectors::clean_up::EXCEPTION as CONNECTOR_SECRETS_EXCEPTION;
@@ -433,6 +591,12 @@ pub(crate) use connectors::{
     checked_server as checked_connector_server,
 };
 pub use connectors::{create as create_connector, parse_mcp_json, update as update_connector};
+pub(crate) mod plugin_servers;
+pub use connection_test::{test as test_connector_now, test_connector};
+pub(crate) use plugin_servers::{
+    check as check_plugin_server_change, require_server as plugin_server_definition,
+};
+pub use plugin_servers::{read_missing_definitions, update as update_plugin_server};
 mod marketplaces;
 use marketplaces::remove_unused_versions;
 pub use marketplaces::{
@@ -482,10 +646,17 @@ pub(crate) fn grant_adopted_connectors(
     };
     state.connector_auth.grant(
         token,
-        resolved
-            .into_iter()
-            .filter(|package| package.connector.is_some())
-            .map(|package| package.id),
+        resolved.into_iter().flat_map(|package| {
+            // A connector, or each MCP server of a plugin that Octoboard signs in to.
+            let servers: Vec<String> = package
+                .plugin_servers
+                .iter()
+                .filter(|(_, given)| given.oauth.is_some())
+                .map(|(name, _)| crate::extensions::oauth::target_key(&package.id, Some(name)))
+                .collect();
+            let connector = package.connector.is_some().then_some(package.id);
+            connector.into_iter().chain(servers)
+        }),
         |token| state.session_for_mcp_token(token).is_some(),
     );
 }

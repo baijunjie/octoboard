@@ -90,6 +90,78 @@ impl Head<'_> {
     }
 }
 
+/// How a transport failure came about, for a caller that tells them apart.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TransportKind {
+    /// The exchange ran out of its time.
+    TimedOut,
+    /// The server could not be reached or the connection broke: the name did not resolve, the
+    /// connection was refused or lost, or the secure channel could not be set up.
+    Unreachable,
+    /// Anything else (a request that could not be built, a protocol error, an answer over the
+    /// limit).
+    Other,
+}
+
+/// A failure of the transport, with the text the library gave it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TransportError {
+    pub kind: TransportKind,
+    pub text: String,
+}
+
+impl TransportError {
+    fn of(err: ureq::Error) -> Self {
+        let kind = match &err {
+            ureq::Error::Timeout(_) => TransportKind::TimedOut,
+            ureq::Error::Io(io) => Self::kind_of_io(io),
+            ureq::Error::HostNotFound
+            | ureq::Error::ConnectionFailed
+            | ureq::Error::Tls(_)
+            | ureq::Error::Rustls(_) => TransportKind::Unreachable,
+            _ => TransportKind::Other,
+        };
+        Self {
+            kind,
+            text: err.to_string(),
+        }
+    }
+
+    /// A failure to read the body of an answer: a server that answered is not one that cannot
+    /// be reached, so only running out of time is told apart.
+    pub fn of_read(err: &std::io::Error) -> Self {
+        let kind = match Self::kind_of_io(err) {
+            TransportKind::TimedOut => TransportKind::TimedOut,
+            _ => TransportKind::Other,
+        };
+        Self {
+            kind,
+            text: err.to_string(),
+        }
+    }
+
+    fn kind_of_io(err: &std::io::Error) -> TransportKind {
+        use std::io::ErrorKind::{
+            BrokenPipe, ConnectionAborted, ConnectionRefused, ConnectionReset, NotConnected,
+            TimedOut, UnexpectedEof, WouldBlock,
+        };
+        match err.kind() {
+            TimedOut | WouldBlock => TransportKind::TimedOut,
+            ConnectionRefused | ConnectionReset | ConnectionAborted | NotConnected | BrokenPipe
+            | UnexpectedEof => TransportKind::Unreachable,
+            _ => TransportKind::Other,
+        }
+    }
+}
+
+/// Why an [`exchange_typed`] did not end in what its reader made of the answer: the transport's
+/// failure, or the reader's own.
+#[derive(Debug, PartialEq, Eq)]
+pub enum ExchangeError<E> {
+    Transport(TransportError),
+    Reader(E),
+}
+
 /// Sends `request` to `url` through `proxy`, and answers what `read` makes of the answer's head and
 /// at most `body_limit` bytes of its body, read as it arrives. The error is the transport's own,
 /// which carries no request header, or `read`'s.
@@ -100,6 +172,27 @@ pub fn exchange<T>(
     body_limit: u64,
     read: impl FnOnce(&Head<'_>, &mut dyn Read) -> Result<T, String>,
 ) -> Result<T, String> {
+    exchange_typed(url, proxy, request, body_limit, read).map_err(|err| match err {
+        ExchangeError::Transport(failure) => failure.text,
+        ExchangeError::Reader(text) => text,
+    })
+}
+
+/// [`exchange`] for a caller that tells a transport failure of one kind from another, and has its
+/// reader fail with an error of its own.
+pub fn exchange_typed<T, E>(
+    url: &str,
+    proxy: Option<ureq::Proxy>,
+    request: &Request<'_>,
+    body_limit: u64,
+    read: impl FnOnce(&Head<'_>, &mut dyn Read) -> Result<T, E>,
+) -> Result<T, ExchangeError<E>> {
+    let other = |text: String| {
+        ExchangeError::Transport(TransportError {
+            kind: TransportKind::Other,
+            text,
+        })
+    };
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .timeout_global(Some(request.timeout))
         .https_only(request.https_only)
@@ -121,13 +214,15 @@ pub fn exchange<T>(
     }
     let built = builder
         .body(request.body.to_vec())
-        .map_err(|err| err.to_string())?;
-    let response = agent.run(built).map_err(|err| err.to_string())?;
+        .map_err(|err| other(err.to_string()))?;
+    let response = agent
+        .run(built)
+        .map_err(|err| ExchangeError::Transport(TransportError::of(err)))?;
     let (parts, mut body) = response.into_parts();
     let head = Head {
         status: parts.status.as_u16(),
         headers: &parts.headers,
     };
     let mut reader = body.with_config().limit(body_limit).reader();
-    read(&head, &mut reader)
+    read(&head, &mut reader).map_err(ExchangeError::Reader)
 }

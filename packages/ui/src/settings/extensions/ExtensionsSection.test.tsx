@@ -1,12 +1,16 @@
 // @vitest-environment jsdom
 import { act } from "react";
-import { afterAll, beforeAll, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { consoleOf, SAMPLE, snapshotState } from "../../fixtures/builders";
 import { createFixtureDaemon } from "../../fixtures/fixtureDaemon";
 import type { ExtensionsFixture } from "../../fixtures/fixtureExtensions";
-import type { ClientRequestBody, ExtensionPackage } from "../../protocol";
+import type { ClientRequestBody, ExtensionPackage, PluginServer } from "../../protocol";
 import { DEFAULT_SETTINGS } from "../../store";
+import { framesAsTimers, settleFrames } from "../../components/dialog/dialogTestSupport";
+import { CONTROL_TOOLTIP_DELAY_MS, enter, leave, openTooltip, tooltipsCooledDown } from "../../components/hint/tooltipTestSupport";
+import { partSelector } from "../../primitives";
+import { fakeTimers } from "../../test/clock";
 import { click, type } from "../../test/dom";
 import { ThemeProvider } from "../../preferences/theme";
 import { mountHost } from "../../test/mountHost";
@@ -18,6 +22,11 @@ const clients = consoleOf("c-clients", "Client work");
 
 function packageOf(id: string, name: string, fields: Partial<ExtensionPackage> = {}): ExtensionPackage {
   return { id, kind: "skill", origin: "import", name, skills: [{ name, dir: "" }], auto_update: false, enabled: true, created_at: 1, current_version: `${id}-v1`, versions: [{ id: `${id}-v1`, path: `/lib/${id}/v1`, installed_at: 1 }], ...fields };
+}
+
+/** A plugin's MCP server as the library lists it: a remote one, given no values. */
+function serverOf(name: string): PluginServer {
+  return { name, revision: 0, definition: { type: "remote", url: `https://${name}.example.com/mcp`, transport: "streamable_http", headers: {} } };
 }
 
 const builtIn = packageOf("ext-built-in", "octoboard-sessions", { origin: "built_in", version: "1.0.0" });
@@ -33,7 +42,7 @@ const docs = packageOf("ext-docs", "docs-writer", {
 
 const library: ExtensionsFixture = {
   packages: [builtIn, review, docs],
-  rules: { [docs.id]: [{ console_id: clients.id, session_kinds: "project", agents: ["claude"] }] },
+  rules: { [docs.id]: [{ console_ids: [clients.id], session_kinds: "project", agents: ["claude"] }] },
   marketplaces: [{ id: "mkt-acme", name: "acme-plugins", format: "claude", source: "acme/agent-plugins", refreshed_at: 1, created_at: 1 }],
   plugins: { "mkt-acme": [{ name: "test-writer", version: "1.3.0", installable: true, installs: { kind: "plugin", name: "test-writer" } }] },
   updates: [{ extension: docs.id, version: "2.1.0", latest_version: "2.2.0" }],
@@ -44,16 +53,22 @@ const library: ExtensionsFixture = {
 vi.mock("../../viewer/code/CodeSurface", () => ({
   CodeSurface: (props: { text: string }) => <pre data-code-surface="">{props.text}</pre>,
 }));
-beforeAll(() => void vi.stubGlobal("matchMedia", (media: string) => ({ media, matches: false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} })));
-afterAll(() => void vi.unstubAllGlobals());
+beforeEach(() => void vi.stubGlobal("matchMedia", (media: string) => ({ media, matches: false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} })));
+afterEach(() => void vi.unstubAllGlobals());
 
-async function mount(extensions: ExtensionsFixture = library) {
+/** The section mounted and, unless `opening` is `null` (the tab the section opens on), turned to the tab `opening`
+ * names, as a user does; most tests here are about the Skills list. */
+async function mount(extensions: ExtensionsFixture = library, opening: string | null = "Skills") {
   const daemon = createFixtureDaemon({
     state: { ...snapshotState({ consoles: [SAMPLE.console, clients] }), settings: { ...DEFAULT_SETTINGS, added_agents: ["claude", "codex"] } },
     extensions,
   });
   const container = mountHost(<ThemeProvider><ExtensionsSection /></ThemeProvider>, { daemon });
   await settle();
+  if (opening !== null) {
+    await click([...document.body.querySelectorAll<HTMLElement>('[role="tab"]')].find((element) => element.textContent === opening));
+    await settle();
+  }
   return { container, daemon };
 }
 
@@ -72,6 +87,13 @@ const packageRows = (container: HTMLElement) => [...container.querySelectorAll<H
 const tab = (name: string) => [...document.body.querySelectorAll<HTMLElement>('[role="tab"]')].find((element) => element.textContent === name);
 const headings = (container: HTMLElement) => [...container.querySelectorAll("h3")].map((heading) => strip(heading.textContent));
 const strip = (text: string | null | undefined) => (text ?? "").replace(/[⁨⁩]/g, "");
+
+it("opens on the Connectors tab, the first of the tabs Connectors, Skills, Plugins and Marketplace", async () => {
+  await mount(library, null);
+  const tabs = [...document.body.querySelectorAll<HTMLElement>('[role="tab"]')];
+  expect(tabs.map((element) => element.textContent)).toEqual(["Connectors", "Skills", "Plugins", "Marketplace"]);
+  expect(selectedTab()).toEqual(["Connectors"]);
+});
 
 it("lists every skill grouped by where it came from, those of a plugin with its plugin named, and says a skill with no rules reaches no session", async () => {
   const { container } = await mount();
@@ -165,6 +187,38 @@ it("imports a package from a typed path, says so, and shows its default rule", a
   expect(packageRows(container).map((row) => strip(row.textContent)).some((text) => text.includes("pr-summary"))).toBe(true);
 });
 
+const selectedTab = () => [...document.body.querySelectorAll<HTMLElement>('[role="tab"][aria-selected="true"]')].map((element) => element.textContent);
+
+it("turns to the Skills tab when an import adds a skill from another tab", async () => {
+  await mount();
+  await click(tab("Plugins"));
+  await settle();
+  expect(selectedTab()).toEqual(["Plugins"]);
+  await click(byLabel("Add"));
+  await click([...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((item) => item.textContent === "Import a folder or zip archive"));
+  await settle();
+  type(dialog()!.querySelector<HTMLInputElement>("input")!, "/downloads/pr-summary.zip");
+  await click(button(dialog()!, "Import"));
+  await settle();
+  expect(dialog()).toBeUndefined();
+  expect(selectedTab()).toEqual(["Skills"]);
+});
+
+it("turns to the Connectors tab when a created connector is saved from another tab", async () => {
+  await mount();
+  expect(selectedTab()).toEqual(["Skills"]);
+  await click(byLabel("Add"));
+  await click([...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((item) => item.textContent === "New connector"));
+  await settle();
+  const field = (label: string) => [...dialog()!.querySelectorAll<HTMLInputElement>("input")].find((input) => input.labels?.[0]?.textContent === label)!;
+  type(field("Name"), "atlas");
+  type(field("Command"), "npx");
+  await click(button(dialog()!, "Create"));
+  await settle();
+  expect(dialog()).toBeUndefined();
+  expect(selectedTab()).toEqual(["Connectors"]);
+});
+
 it("deletes a package once confirmed", async () => {
   const { container } = await mount();
   await click(byLabel("More actions for ⁨code-review⁩") ?? byLabel("More actions for code-review"));
@@ -209,26 +263,38 @@ it("says everything is up to date when Update all finds nothing newer", async ()
   expect(notice).toHaveBeenCalledWith("All skills and plugins are up to date");
 });
 
-it("updates one package from its menu, installing what its marketplace offers and saying so", async () => {
+/** Opens the Versions dialog of the package and presses Update now in it. */
+const updateInVersions = async (name: string) => {
+  await click(byLabel(`More actions for ⁨${name}⁩`) ?? byLabel(`More actions for ${name}`));
+  await click([...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((item) => item.textContent === "Versions"));
+  await settle();
+  await click(button(dialog()!, "Update now"));
+  await settle();
+};
+const closeDialog = async () => {
+  await click(byLabel("Close") ?? [...dialog()!.querySelectorAll<HTMLElement>("button")].find((element) => element.getAttribute("aria-label") === "Close"));
+  await settle();
+};
+
+it("updates one package from its Versions dialog, installing what its marketplace offers and saying so", async () => {
   const { container, daemon } = await mount();
   const notice = vi.spyOn(daemon, "showNotice");
   await click(tab("Plugins"));
   await settle();
   await click(byLabel("More actions for ⁨docs-writer⁩") ?? byLabel("More actions for docs-writer"));
-  expect(menuItems()).toEqual(["Rules", "Update", "Versions", "Delete"]);
-  await click([...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((item) => item.textContent === "Update"));
-  await settle();
+  expect(menuItems()).toEqual(["Rules", "Versions", "Delete"]);
+  await click(byLabel("Close") ?? document.body);
+  await updateInVersions("docs-writer");
   expect(strip(notice.mock.calls[0]?.[0])).toBe("Updated docs-writer to 2.2.0");
   expect((await daemon.request({ type: "list_extensions" })).extensions.find((pkg) => pkg.id === docs.id)?.version).toBe("2.2.0");
   expect(packageRows(container)[0]!.textContent).toContain("2.2.0");
   // Nothing newer is offered any more.
-  await click(byLabel("More actions for ⁨docs-writer⁩") ?? byLabel("More actions for docs-writer"));
-  await click([...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')].filter((item) => item.textContent === "Update").at(-1));
+  await click(button(dialog()!, "Update now"));
   await settle();
   expect(strip(notice.mock.calls[1]?.[0])).toBe("docs-writer is up to date");
 });
 
-it("shows a spinner after a package's badges while it is being updated from its menu", async () => {
+it("shows a spinner after a package's badges while it is being updated from its Versions dialog", async () => {
   const { container, daemon } = await mount();
   const request = daemon.request.bind(daemon);
   let release!: () => void;
@@ -242,16 +308,15 @@ it("shows a spinner after a package's badges while it is being updated from its 
   await settle();
   const spinner = () => packageRows(container)[0]!.querySelector('[role="status"][aria-label="Updating"]');
   expect(spinner()).toBeNull();
-  await click(byLabel("More actions for ⁨docs-writer⁩") ?? byLabel("More actions for docs-writer"));
-  await click([...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((item) => item.textContent === "Update"));
-  await settle();
+  await updateInVersions("docs-writer");
+  await closeDialog();
   expect(spinner()).not.toBeNull();
   await act(async () => release());
   await settle();
   expect(spinner()).toBeNull();
 });
 
-it("offers Update only for a package a marketplace still added keeps up to date", async () => {
+it("has no Update in a package's menu, whichever marketplace keeps it up to date", async () => {
   await mount();
   await click(byLabel("More actions for ⁨code-review⁩") ?? byLabel("More actions for code-review"));
   expect(menuItems()).not.toContain("Update");
@@ -322,17 +387,19 @@ it("shows a plugin's Disabled badge on its skill rows, whose switches cannot be 
 
 const serverSwitchOf = (name: string) => document.body.querySelector<HTMLInputElement>(`input[role="switch"][aria-label="Enable MCP server ${name}"], input[role="switch"][aria-label="Enable MCP server ⁨${name}⁩"]`);
 
-it("lists a plugin's MCP servers in its row on the Plugins tab, each turned off and on with its own switch, the plugin staying on", async () => {
-  const tools = packageOf("ext-tools", "tool-kit", { kind: "plugin", skills: [], servers: ["github", "linear"], disabled_servers: ["linear"] });
-  const { container, daemon } = await mount({ ...library, packages: [tools] });
-  await click(tab("Plugins"));
-  await settle();
-  const row = strip(packageRows(container)[0]!.textContent);
-  expect(row).toContain("MCP servers");
-  expect(row).toContain("github");
-  expect(row).toContain("linear");
-  const serverList = [...document.body.querySelectorAll<HTMLElement>('[role="list"][aria-labelledby]')].find((list) => document.getElementById(list.getAttribute("aria-labelledby")!)?.textContent === "MCP servers");
-  expect(serverList?.querySelectorAll('[role="listitem"]')).toHaveLength(2);
+it("lists a plugin's MCP servers under From plugins on the Connectors tab, each turned off and on with its own switch, the plugin staying on", async () => {
+  const tools = packageOf("ext-tools", "tool-kit", { kind: "plugin", skills: [], servers: ["github", "linear"], plugin_servers: [serverOf("github"), serverOf("linear")], disabled_servers: ["linear"] });
+  const { container, daemon } = await mount({ ...library, packages: [tools] }, "Connectors");
+  expect(headings(container)).toEqual(["From plugins2"]);
+  const rows = packageRows(container).map((row) => strip(row.textContent));
+  expect(rows).toHaveLength(2);
+  expect(rows[0]).toContain("github");
+  expect(rows[0]).toContain("Plugin: tool-kit");
+  expect(rows[0]).toContain("Remote");
+  expect(rows[0]).toContain("https://github.example.com/mcp");
+  expect(rows[0]).not.toContain("Disabled");
+  expect(rows[1]).toContain("linear");
+  expect(rows[1]).toContain("Disabled");
   expect(serverSwitchOf("github")!.checked).toBe(true);
   expect(serverSwitchOf("linear")!.checked).toBe(false);
 
@@ -342,7 +409,6 @@ it("lists a plugin's MCP servers in its row on the Plugins tab, each turned off 
   expect(held.disabled_servers).toEqual(["github", "linear"]);
   expect(held.enabled).toBe(true);
   expect(serverSwitchOf("github")!.checked).toBe(false);
-  expect(switchOf("tool-kit")!.checked).toBe(true);
 
   await click(serverSwitchOf("linear"));
   await settle();
@@ -351,15 +417,114 @@ it("lists a plugin's MCP servers in its row on the Plugins tab, each turned off 
   expect(serverSwitchOf("linear")!.checked).toBe(true);
 });
 
-it("shows a plugin's servers off and unchangeable, saying why, while the plugin is off, and lists none for a plugin without servers", async () => {
-  const tools = packageOf("ext-tools", "tool-kit", { kind: "plugin", skills: [], servers: ["github"], enabled: false });
-  const { container } = await mount({ ...library, packages: [tools, docs] });
-  await click(tab("Plugins"));
-  await settle();
+it("shows a plugin server's latest connection test and the agents using their own server of its name instead", async () => {
+  const connection = { result: "connected" as const, tools: 3, at: Date.now() };
+  const tools = packageOf("ext-tools", "tool-kit", { kind: "plugin", skills: [], servers: ["github"], plugin_servers: [{ ...serverOf("github"), connection, overridden_by: [{ agent: "claude", source: "account_config" as const }] }] });
+  const { container } = await mount({ ...library, packages: [tools] }, "Connectors");
+  // The row carries the one most pressing status, and the rest is in the popover it opens.
+  const row = strip(packageRows(container)[0]!.textContent);
+  expect(row).toContain("Overridden");
+  expect(row).not.toContain("Connected");
+  expect(row).not.toContain("its account’s configuration");
+  await click(statusButton(container, "Overridden"));
+  const details = strip(document.body.querySelector("[data-status-mark-popover]")!.textContent);
+  expect(details).toContain("Connected, 3 tools");
+  expect(details).toContain("Just now");
+  expect(details).toContain("its account’s configuration");
+});
+
+it("shows a plugin's servers off and unchangeable, with Disabled, while the plugin is off", async () => {
+  const tools = packageOf("ext-tools", "tool-kit", { kind: "plugin", skills: [], servers: ["github"], plugin_servers: [serverOf("github")], enabled: false });
+  const { container } = await mount({ ...library, packages: [tools, docs] }, "Connectors");
   expect(serverSwitchOf("github")!.checked).toBe(false);
   expect(serverSwitchOf("github")!.getAttribute("aria-disabled")).toBe("true");
+  expect(strip(packageRows(container)[0]!.textContent)).toContain("Disabled");
+});
+
+it("does not list a plugin's MCP servers in its row on the Plugins tab, which only counts them", async () => {
+  const tools = packageOf("ext-tools", "tool-kit", { kind: "plugin", skills: [], servers: ["github", "linear"], plugin_servers: [serverOf("github"), serverOf("linear")] });
+  const { container } = await mount({ ...library, packages: [tools, docs] }, "Plugins");
   const rows = packageRows(container).map((row) => strip(row.textContent));
-  expect(rows.find((row) => row.includes("docs-writer"))).not.toContain("MCP servers");
+  expect(rows).toHaveLength(2);
+  expect(rows.find((row) => row.includes("tool-kit"))).toContain("2 MCP servers");
+  expect(rows.find((row) => row.includes("tool-kit"))).not.toContain("github");
+  expect(serverSwitchOf("github")).toBeNull();
+  expect(rows.find((row) => row.includes("docs-writer"))).not.toContain("MCP server");
+});
+
+/** The text of the tooltip a switch shows when hovered, once the control tooltip delay has run out; `null` for none. */
+function tooltipOfSwitch(input: HTMLInputElement | null): string | null {
+  const box = input?.closest("label")?.querySelector(partSelector.toggleBox);
+  expect(box).toBeTruthy();
+  enter(box!);
+  act(() => void vi.advanceTimersByTime(CONTROL_TOOLTIP_DELAY_MS));
+  const text = strip(openTooltip()?.textContent ?? null) || null;
+  leave(box!);
+  return text;
+}
+
+it("tells on a package's switch what pressing it does: Disable while it is on, Enable while it is off", async () => {
+  await tooltipsCooledDown();
+  fakeTimers();
+  const off = packageOf("ext-off", "old-skill", { enabled: false });
+  await mount({ ...library, packages: [review, off] });
+  expect(tooltipOfSwitch(switchOf("code-review"))).toBe("Disable");
+  expect(tooltipOfSwitch(switchOf("old-skill"))).toBe("Enable");
+});
+
+it("tells the same on a plugin's switch on the Plugins tab", async () => {
+  await tooltipsCooledDown();
+  fakeTimers();
+  const off = packageOf("ext-off", "old-plugin", { kind: "plugin", skills: [], enabled: false });
+  await mount({ ...library, packages: [docs, off] });
+  await click(tab("Plugins"));
+  await settle();
+  expect(tooltipOfSwitch(switchOf("docs-writer"))).toBe("Disable");
+  expect(tooltipOfSwitch(switchOf("old-plugin"))).toBe("Enable");
+});
+
+it("tells on a plugin's skill switch what pressing it does: Disable while the skill is on, Enable while it is turned off on its own", async () => {
+  await tooltipsCooledDown();
+  fakeTimers();
+  const { container } = await mount({ ...library, packages: [{ ...docs, disabled_skills: ["doc-check"] }] });
+  expect(tooltipOfSwitch(switchOf("doc-draft"))).toBe("Disable");
+  expect(tooltipOfSwitch(switchOf("doc-check"))).toBe("Enable");
+  expect(packageRows(container)).toHaveLength(2);
+});
+
+it("tells the plugin is off on its skill switches' tooltip, in place of Enable or Disable", async () => {
+  await tooltipsCooledDown();
+  fakeTimers();
+  await mount({ ...library, packages: [{ ...docs, enabled: false, disabled_skills: ["doc-check"] }] });
+  expect(tooltipOfSwitch(switchOf("doc-draft"))).toBe("The plugin docs-writer is off. Turn it on to change this skill.");
+  expect(tooltipOfSwitch(switchOf("doc-check"))).toBe("The plugin docs-writer is off. Turn it on to change this skill.");
+});
+
+it("tells on a plugin's MCP server switch what pressing it does: Disable while the server is on, Enable while it is turned off on its own", async () => {
+  await tooltipsCooledDown();
+  fakeTimers();
+  const tools = packageOf("ext-tools", "tool-kit", { kind: "plugin", skills: [], servers: ["github", "linear"], plugin_servers: [serverOf("github"), serverOf("linear")], disabled_servers: ["linear"] });
+  await mount({ ...library, packages: [tools] }, "Connectors");
+  expect(tooltipOfSwitch(serverSwitchOf("github"))).toBe("Disable");
+  expect(tooltipOfSwitch(serverSwitchOf("linear"))).toBe("Enable");
+});
+
+it("tells the plugin is off on its MCP server switches' tooltip, in place of Enable or Disable", async () => {
+  await tooltipsCooledDown();
+  fakeTimers();
+  const tools = packageOf("ext-tools", "tool-kit", { kind: "plugin", skills: [], servers: ["github"], plugin_servers: [serverOf("github")], enabled: false });
+  await mount({ ...library, packages: [tools] }, "Connectors");
+  expect(tooltipOfSwitch(serverSwitchOf("github"))).toBe("The plugin tool-kit is off. Turn it on to change this MCP server.");
+});
+
+it("marks a plugin's MCP server Disabled while it is turned off on its own or the plugin is off, and not while both are on", async () => {
+  const tools = packageOf("ext-tools", "tool-kit", { kind: "plugin", skills: [], servers: ["github", "linear"], plugin_servers: [serverOf("github"), serverOf("linear")], disabled_servers: ["linear"] });
+  const idle = packageOf("ext-idle", "idle-kit", { kind: "plugin", skills: [], servers: ["sentry"], plugin_servers: [serverOf("sentry")], enabled: false });
+  const { container } = await mount({ ...library, packages: [tools, idle] }, "Connectors");
+  const rowOf = (name: string) => strip(packageRows(container).find((row) => strip(row.textContent).includes(name))!.textContent);
+  expect(rowOf("github")).not.toContain("Disabled");
+  expect(rowOf("linear")).toContain("Disabled");
+  expect(rowOf("sentry")).toContain("Disabled");
 });
 
 it("offers Update all on the skills and plugins tabs, and Refresh all marketplaces on the Marketplace tab", async () => {
@@ -460,7 +625,7 @@ it("tells a search that matches nothing under Marketplace", async () => {
   expect(headings(container)).toEqual([]);
 });
 
-// A package is updated by one run at a time, whichever of its menu, its Versions dialog and Update all asks.
+// A package is updated by one run at a time, whichever of its Versions dialog and Update all asks.
 const lint = packageOf("ext-lint", "lint-rules", { ...docs, id: "ext-lint", name: "lint-rules", current_version: "ext-lint-v1", versions: [{ id: "ext-lint-v1", path: "/lib/ext-lint/v1", installed_at: 1 }] });
 const twoOffered: ExtensionsFixture = {
   ...library,
@@ -498,7 +663,7 @@ const pressInMenu = async (name: string, item: string) => {
   await click([...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')].filter((entry) => entry.textContent === item).at(-1));
 };
 
-it("marks each package Update all installs as updating while it runs, and holds that package's own Update, which then starts no second install", async () => {
+it("marks each package Update all installs as updating while it runs, and holds that package's Update now, which then starts no second install", async () => {
   const { container, installs, release } = await mountWithInstallsHeld();
   await click(byLabel("Update all")!);
   await settle();
@@ -506,9 +671,13 @@ it("marks each package Update all installs as updating while it runs, and holds 
   expect(updatingSpinner(rowOf(container, "docs-writer"))).not.toBeNull();
   expect(updatingSpinner(rowOf(container, "lint-rules"))).not.toBeNull();
 
-  await pressInMenu("docs-writer", "Update");
+  await pressInMenu("docs-writer", "Versions");
+  await settle();
+  const held = [...dialog()!.querySelectorAll<HTMLButtonElement>("button")].find((element) => (element.querySelector(".app-button__content") ?? element).textContent === "Update now")!;
+  await click(held);
   await settle();
   expect(installs).toHaveLength(2);
+  await closeDialog();
 
   await release();
   await settle();
@@ -516,10 +685,10 @@ it("marks each package Update all installs as updating while it runs, and holds 
   expect(updatingSpinner(rowOf(container, "lint-rules"))).toBeNull();
 });
 
-it("leaves out of Update all a package already being updated from its menu, and installs the others", async () => {
+it("leaves out of Update all a package already being updated from its Versions dialog, and installs the others", async () => {
   const { container, installs, release } = await mountWithInstallsHeld();
-  await pressInMenu("docs-writer", "Update");
-  await settle();
+  await updateInVersions("docs-writer");
+  await closeDialog();
   expect(installs).toEqual([docs.id]);
 
   await click(byLabel("Update all")!);
@@ -534,8 +703,8 @@ it("leaves out of Update all a package already being updated from its menu, and 
 
 it("holds a package's Update now in its Versions dialog only while that package is updated, not while another is", async () => {
   const { installs, release } = await mountWithInstallsHeld();
-  await pressInMenu("docs-writer", "Update");
-  await settle();
+  await updateInVersions("docs-writer");
+  await closeDialog();
   expect(installs).toEqual([docs.id]);
 
   await pressInMenu("lint-rules", "Versions");
@@ -619,4 +788,101 @@ it("shows in the support table whether each agent gives connectors and lets the 
   const rowText = (agent: string) => strip([...table.querySelectorAll<HTMLElement>('[role="row"]')].find((row) => row.textContent?.includes(agent))?.textContent);
   expect(rowText("Claude Code")).toMatch(/Yes$/u);
   expect(rowText("Codex")).toMatch(/No$/u);
+});
+
+/** A plugin with one MCP server that names `${TOKEN}` in its URL and has no value for it. */
+const kitServer: PluginServer = {
+  name: "api",
+  revision: 0,
+  definition: { type: "remote", url: "https://api.example.com/${TOKEN}/mcp", transport: "streamable_http", headers: {} },
+  named_variables: [{ name: "TOKEN", places: ["url"] }],
+  missing_variables: ["TOKEN"],
+};
+const kit = packageOf("ext-kit", "tool-kit", { kind: "plugin", skills: [], servers: ["api"], plugin_servers: [kitServer] });
+/** The status badge of a row, a button named by its status and the details it opens. */
+const statusButton = (container: HTMLElement, status: string) => [...container.querySelectorAll<HTMLElement>("button")].find((element) => strip(element.getAttribute("aria-label")).startsWith(`${status}. Show details of`));
+const valueFieldOf = (name: string) => [...dialog()!.querySelectorAll<HTMLInputElement>("input")].find((input) => strip(input.labels?.[0]?.textContent) === `Value of ${name}`)!;
+
+it("opens Configure from a plugin server's row and from its menu, and Plugin rules from the menu", async () => {
+  const { container } = await mount({ ...library, packages: [kit] }, "Connectors");
+  await click(byLabel("Configure ⁨api⁩") ?? byLabel("Configure api"));
+  await settle();
+  expect(strip(dialog()?.querySelector("h2")?.textContent)).toBe("Configure api");
+  expect(strip(dialog()!.textContent)).toContain("From the plugin tool-kit · Remote server");
+  await click(button(dialog()!, "Cancel"));
+  await settle();
+
+  await click(byLabel("More actions for ⁨api⁩") ?? byLabel("More actions for api"));
+  expect(menuItems()).toEqual(["Configure", "Plugin rules"]);
+  await click([...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((item) => item.textContent === "Configure"));
+  await settle();
+  expect(strip(dialog()?.querySelector("h2")?.textContent)).toBe("Configure api");
+  await click(button(dialog()!, "Cancel"));
+  await settle();
+
+  await click(byLabel("More actions for ⁨api⁩") ?? byLabel("More actions for api"));
+  await click([...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((item) => item.textContent === "Plugin rules"));
+  await settle();
+  expect(dialog()?.querySelector("h2")?.textContent).toContain("Rules of the plugin");
+  expect(strip(dialog()!.textContent)).toContain("tool-kit");
+  expect(container.textContent).toContain("api");
+});
+
+it("gives a plugin server's variable a value in Configure, which closes on Save and takes the warning mark off the row", async () => {
+  const { container, daemon } = await mount({ ...library, packages: [kit] }, "Connectors");
+  const status = "Variables not set";
+  expect(statusButton(container, status)).toBeDefined();
+  framesAsTimers();
+  await click(statusButton(container, status));
+  await click([...document.body.querySelectorAll<HTMLElement>("button")].find((element) => element.textContent === "Configure" && !element.closest('[role="listitem"]')));
+  await settleFrames();
+  await settle();
+  expect(strip(dialog()?.querySelector("h2")?.textContent)).toBe("Configure api");
+
+  const kind = [...dialog()!.querySelectorAll<HTMLElement>("button[aria-haspopup]")].find((trigger) => trigger.textContent?.includes("From environment"))!;
+  await click(kind);
+  await click([...document.body.querySelectorAll<HTMLElement>('[role="option"]')].find((option) => option.textContent === "Plain text"));
+  type(valueFieldOf("TOKEN"), "abc123");
+  await act(async () => dialog()!.querySelector("form")!.requestSubmit());
+  await settle();
+
+  expect(dialog()).toBeUndefined();
+  const held = (await daemon.request({ type: "list_extensions" })).extensions.find((pkg) => pkg.id === kit.id)!.plugin_servers![0]!;
+  expect(held.variables).toEqual({ TOKEN: { kind: "plain", text: "abc123" } });
+  expect(statusButton(container, status)).toBeUndefined();
+});
+
+it("keeps the edits and says the values were changed elsewhere when another client saved the server first", async () => {
+  const { daemon } = await mount({ ...library, packages: [kit], pluginServerChangedElsewhere: { "ext-kit/api": { variables: { TOKEN: { kind: "plain", text: "theirs" } } } } }, "Connectors");
+  await click(byLabel("Configure ⁨api⁩") ?? byLabel("Configure api"));
+  await settle();
+  const kind = [...dialog()!.querySelectorAll<HTMLElement>("button[aria-haspopup]")].find((trigger) => trigger.textContent?.includes("From environment"))!;
+  await click(kind);
+  await click([...document.body.querySelectorAll<HTMLElement>('[role="option"]')].find((option) => option.textContent === "Plain text"));
+  const valueInput = () => valueFieldOf("TOKEN");
+  type(valueInput(), "mine");
+  await act(async () => dialog()!.querySelector("form")!.requestSubmit());
+  await settle();
+  expect(dialog()).toBeDefined();
+  expect(dialog()!.textContent).toContain("The MCP server’s values were changed elsewhere while you were editing.");
+  expect(valueInput().value).toBe("mine");
+  const held = (await daemon.request({ type: "list_extensions" })).extensions.find((pkg) => pkg.id === kit.id)!.plugin_servers![0]!;
+  expect(held.variables).toEqual({ TOKEN: { kind: "plain", text: "theirs" } });
+  await click(button(dialog()!, "Reload"));
+  expect(valueInput().value).toBe("theirs");
+});
+
+it("tests a plugin server's connection from its status details with the plugin's id and the server's name, and shows the answer there", async () => {
+  const { container, daemon } = await mount({ ...library, packages: [kit], connectionTests: { "ext-kit/api": { result: "unreachable", message: "connection refused" } } }, "Connectors");
+  await click(byLabel("More actions for ⁨api⁩") ?? byLabel("More actions for api"));
+  expect(menuItems()).toEqual(["Configure", "Plugin rules"]);
+  await click(byLabel("Close") ?? document.body);
+  // The variable the server still needs is the more pressing status; the test's result is in its details.
+  await click(statusButton(container, "Variables not set"));
+  await click(button(document.body.querySelector<HTMLElement>("[data-status-mark-popover]")!, "Test connection"));
+  await settle();
+  const details = strip(document.body.querySelector("[data-status-mark-popover]")!.textContent);
+  expect(details).toContain("Unreachable");
+  expect(details).toContain("connection refused");
+  expect((await daemon.request({ type: "list_extensions" })).extensions.find((pkg) => pkg.id === kit.id)!.plugin_servers![0]!.connection?.result).toBe("unreachable");
 });

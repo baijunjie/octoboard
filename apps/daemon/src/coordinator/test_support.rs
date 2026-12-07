@@ -143,6 +143,8 @@ pub(super) async fn archive_during_relaunch(switching: bool, succeeds: bool) {
                 notices_at: 0,
                 first_message: None,
                 record_root: None,
+                overridden_servers: Vec::new(),
+                captured_environment: None,
             }),
             None => Err(anyhow::anyhow!("delayed launch failure")),
         }

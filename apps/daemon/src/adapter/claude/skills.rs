@@ -479,6 +479,7 @@ mod tests {
                 dir: plugin.clone(),
                 omitted_skills: vec![plugin.join("skills/off")],
                 omitted_servers: Vec::new(),
+                configured: Default::default(),
                 mcp_servers: Default::default(),
             }],
             ..Default::default()

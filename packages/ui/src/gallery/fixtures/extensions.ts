@@ -1,7 +1,7 @@
 import { DEFAULT_SETTINGS } from "../../store/defaultSettings";
 import type { ExtensionsFixture } from "../../fixtures/fixtureExtensions";
 import { describing, type Step } from "../../fixtures/interact";
-import type { ConnectorServer, ExtensionPackage, ExtensionSkill } from "../../protocol";
+import type { ConnectionCheck, ConnectorServer, ExtensionPackage, ExtensionSkill, PluginServer } from "../../protocol";
 import { consoleOf, SAMPLE, snapshotState } from "../../fixtures/builders";
 import type { Scenario } from "../scenario";
 import { ORCHESTRATE_CHILD_SESSIONS_SKILL, PLUGIN_ICON_PNG, WRITE_PRODUCT_DOCS_SKILL } from "./extensionFiles";
@@ -10,9 +10,12 @@ const GROUP = "Settings";
 
 const { console: console_, web, api, sessions } = SAMPLE;
 const clients = consoleOf("c-clients", "Client work");
+const internal = consoleOf("c-internal", "Internal tools");
+/** A console a rule still names after it was deleted. */
+const RETIRED_CONSOLE = "c-retired";
 
 const state: Scenario["state"] = {
-  ...snapshotState({ consoles: [console_, clients], projects: [web, api], sessions }),
+  ...snapshotState({ consoles: [console_, clients, internal], projects: [web, api], sessions }),
   settings: { ...DEFAULT_SETTINGS, added_agents: ["claude", "codex", "copilot"] },
 };
 
@@ -23,6 +26,18 @@ const NOW = Date.UTC(2026, 11, 1, 9, 0);
 /** A skill a plugin holds, in its own folder `skills/<name>` as a plugin keeps them. */
 function skillOf(name: string, description: string): ExtensionSkill {
   return { name, dir: `skills/${name}`, description };
+}
+
+const HOUR = 60 * 60 * 1000;
+const MINUTE = 60 * 1000;
+/** The directory a plugin's current version is unpacked to, which a server's definition names for `${CLAUDE_PLUGIN_ROOT}`. */
+const pluginRoot = (id: string, version: string) => `/Users/dev/.octoboard/extensions/${id}/${id}-${version}`;
+/** A connection test that ended `ago` ago. */
+const testedAgo = (ago: number, check: Omit<ConnectionCheck, "at">): ConnectionCheck => ({ ...check, at: Date.now() - ago });
+/** One MCP server of a plugin as the library lists it: its definition and what the user gave it; the revision is not what
+ * a scenario is about. */
+function pluginServerOf(name: string, fields: Omit<PluginServer, "name" | "revision"> & { revision?: number }): PluginServer {
+  return { name, revision: 0, ...fields };
 }
 
 function packageOf(id: string, fields: Omit<ExtensionPackage, "id" | "created_at" | "current_version" | "versions" | "auto_update" | "skills" | "enabled"> & { auto_update?: boolean; enabled?: boolean; skills?: ExtensionPackage["skills"] }, versions: readonly (string | undefined)[]): ExtensionPackage {
@@ -57,6 +72,34 @@ const docsPlugin = packageOf(
     disabled_skills: ["update-changelog"],
     servers: ["docs-index", "link-checker"],
     disabled_servers: ["link-checker"],
+    plugin_servers: [
+      // A local server whose arguments and environment name variables: one has no value (and no default), so a launch leaves
+      // the server out; one is given a plain value, one a secret, one still left to the environment, and one value
+      // is for a variable the plugin no longer names.
+      pluginServerOf("docs-index", {
+        definition: {
+          type: "local",
+          command: "node",
+          args: [`${pluginRoot("ext-docs", "v2")}/servers/index.js`, "--root", "${DOCS_ROOT}", "--workspace", "${WORKSPACE_ID}", "--token", "${INDEX_TOKEN}"],
+          env: { LOG_LEVEL: { kind: "env", text: "info" }, INDEX_REGION: { kind: "env", text: "${INDEX_REGION:-eu}" }, CACHE_DIR: { kind: "env", text: "${DOCS_ROOT}/.cache" } },
+        },
+        named_variables: [
+          { name: "DOCS_ROOT", places: ["args", "env"] },
+          { name: "INDEX_REGION", places: ["env"] },
+          { name: "INDEX_TOKEN", places: ["args"] },
+          { name: "WORKSPACE_ID", places: ["args"] },
+        ],
+        variables: { DOCS_ROOT: { kind: "plain", text: "/Users/dev/docs" }, INDEX_TOKEN: { kind: "secret", set: true }, OLD_FLAG: { kind: "plain", text: "1" } },
+        env: { INDEX_REGION: { kind: "plain", text: "us" }, NO_COLOR: { kind: "plain", text: "1" } },
+        revision: 2,
+        missing_variables: ["WORKSPACE_ID"],
+        connection: testedAgo(12 * MINUTE, { result: "left_out", reason: "variable_not_set" }),
+      }),
+      pluginServerOf("link-checker", {
+        definition: { type: "local", command: "npx", args: ["-y", "link-checker-mcp", "--timeout", "30"], env: {} },
+        connection: testedAgo(3 * HOUR, { result: "failed", failure: "process_exited", exit_code: 1 }),
+      }),
+    ],
     marketplace: "mkt-acme",
     marketplace_name: "acme-plugins",
     skills: [
@@ -75,6 +118,32 @@ const lintPlugin = packageOf(
     name: "lint-fixer",
     description: "Runs the project's linters and fixes what they report.",
     version: "0.9.2",
+    servers: ["lint-rules", "lint-service"],
+    plugin_servers: [
+      pluginServerOf("lint-rules", {
+        definition: { type: "local", command: "uvx", args: ["lint-rules-mcp"], env: {} },
+        connection: testedAgo(2 * HOUR, { result: "connected", tools: 1 }),
+      }),
+      // A remote server the app signs in to, whose address names a variable with no value: the sign-in it made expired because
+      // the address is no longer the one it was made for, and cannot be made again until the variable has a value.
+      pluginServerOf("lint-service", {
+        definition: {
+          type: "remote",
+          url: "https://${LINT_HOST}/mcp",
+          transport: "streamable_http",
+          headers: { Authorization: { kind: "env", text: "Bearer ${LINT_TOKEN}" }, "X-Client": { kind: "env", text: "octoboard" } },
+        },
+        named_variables: [
+          { name: "LINT_HOST", places: ["url"] },
+          { name: "LINT_TOKEN", places: ["headers"] },
+        ],
+        variables: { LINT_TOKEN: { kind: "secret", set: true } },
+        oauth: { client_id: "lint-client-33a1" },
+        sign_in: { state: "expired", signed_in_at: Date.now() - 6 * 24 * HOUR, expiry: "address_changed", address_changed_through: "variable" },
+        revision: 1,
+        missing_variables: ["LINT_HOST"],
+      }),
+    ],
     marketplace: "mkt-acme",
     marketplace_name: "acme-plugins",
     skills: [
@@ -94,6 +163,17 @@ const teamPlugin = packageOf(
     version: "1.2.0",
     enabled: false,
     servers: ["team-wiki"],
+    plugin_servers: [
+      // A server over SSE that three agents keep their own server of its name in place of.
+      pluginServerOf("team-wiki", {
+        definition: { type: "remote", url: "https://wiki.example.com/sse", transport: "sse", headers: { "X-Team": { kind: "env", text: "platform" } } },
+        overridden_by: [
+          { agent: "claude", source: "account_config" },
+          { agent: "codex", source: "project_config", project: web.id },
+          { agent: "copilot", source: "account_config" },
+        ],
+      }),
+    ],
     marketplace: "mkt-local",
     marketplace_name: "team-tools",
     skills: [skillOf("follow-team-conventions", "Applies the team's branch naming, commit style and review checklist.")],
@@ -111,8 +191,8 @@ const library: ExtensionsFixture = {
   rules: {
     // The orchestration plugin is first given project sessions only (a coordinator branches a project; a console session never does).
     [builtIn.id]: [{ session_kinds: "project" }],
-    [reviewSkill.id]: [{ console_id: console_.id, session_kinds: "project", agents: ["claude", "codex"] }],
-    [docsPlugin.id]: [{ session_kinds: "project" }, { console_id: clients.id, session_kinds: "console", agents: ["claude"] }],
+    [reviewSkill.id]: [{ console_ids: [console_.id], session_kinds: "project", agents: ["claude", "codex"] }],
+    [docsPlugin.id]: [{ session_kinds: "project" }, { console_ids: [clients.id, internal.id, RETIRED_CONSOLE], session_kinds: "console", agents: ["claude"] }],
     [teamPlugin.id]: [{ session_kinds: "both" }],
   },
   files: {
@@ -177,11 +257,10 @@ const library: ExtensionsFixture = {
 };
 
 /** A connector of the library: it has no stored versions, and its server is the package's content. */
-function connectorOf(id: string, name: string, connector: ConnectorServer, fields: Partial<Pick<ExtensionPackage, "description" | "enabled" | "connector_sign_in">> = {}): ExtensionPackage {
+function connectorOf(id: string, name: string, connector: ConnectorServer, fields: Partial<Pick<ExtensionPackage, "description" | "enabled" | "connector_sign_in" | "connector_missing_variables" | "connection" | "overridden_by">> = {}): ExtensionPackage {
   return { id, kind: "connector", origin: "created", name, skills: [], auto_update: false, enabled: true, created_at: NOW - 3 * DAY, current_version: "", versions: [], connector, connector_revision: 1, ...fields };
 }
 
-const HOUR = 60 * 60 * 1000;
 /** A local server whose environment holds a value of each kind, with a working directory. */
 const filesystem = connectorOf(
   "con-files",
@@ -190,13 +269,14 @@ const filesystem = connectorOf(
     type: "local",
     command: "npx",
     args: ["-y", "@modelcontextprotocol/server-filesystem", "/Users/dev/code"],
-    env: { LOG_LEVEL: { kind: "plain", text: "info" }, ROOT_DIRECTORY: { kind: "env", text: "${HOME}/code" }, API_TOKEN: { kind: "secret", set: true } },
+    env: { LOG_LEVEL: { kind: "plain", text: "info" }, ROOT_DIRECTORY: { kind: "env", text: "${CODE_ROOT}/code" }, API_TOKEN: { kind: "secret", set: true } },
     cwd: "/Users/dev/code",
   },
-  { description: "Reads and writes the files of the code folder." },
+  // CODE_ROOT is not set in the login shell's environment, so a launch leaves the connector out of sessions.
+  { description: "Reads and writes the files of the code folder.", connector_missing_variables: ["CODE_ROOT"] },
 );
 /** Remote servers that sign in with OAuth: signed in, expired and signed out. */
-const linear = connectorOf("con-linear", "linear", { type: "remote", url: "https://mcp.linear.app/mcp", transport: "streamable_http", headers: {}, oauth: {} }, { description: "Issues and projects of the team.", connector_sign_in: { state: "signed_in", signed_in_at: Date.now() - 2 * HOUR } });
+const linear = connectorOf("con-linear", "linear", { type: "remote", url: "https://mcp.linear.app/mcp", transport: "streamable_http", headers: {}, oauth: {} }, { description: "Issues and projects of the team.", connector_sign_in: { state: "signed_in", signed_in_at: Date.now() - 2 * HOUR }, connection: testedAgo(5 * MINUTE, { result: "connected", tools: 18 }) });
 const sentry = connectorOf(
   "con-sentry",
   "sentry",
@@ -207,7 +287,16 @@ const sentry = connectorOf(
     headers: { Authorization: { kind: "secret", set: true }, "X-Api-Key": { kind: "secret", set: true } },
     oauth: { client_id: "sentry-client-8f2a41", client_secret: { kind: "secret", set: true } },
   },
-  { description: "Errors and releases of the production projects.", connector_sign_in: { state: "expired", signed_in_at: Date.now() - 9 * 24 * HOUR, error: "The refresh token was revoked by the server." } },
+  {
+    description: "Errors and releases of the production projects.",
+    connector_sign_in: { state: "expired", signed_in_at: Date.now() - 9 * 24 * HOUR, error: "The refresh token was revoked by the server." },
+    connection: testedAgo(HOUR, { result: "auth_required", failure: "http_status", status: 401 }),
+    // Two agents keep their own server of its name: one from a project's configuration, one from its account's.
+    overridden_by: [
+      { agent: "codex", source: "project_config", project: web.id },
+      { agent: "copilot", source: "account_config" },
+    ],
+  },
 );
 const notion = connectorOf("con-notion", "notion", { type: "remote", url: "https://mcp.notion.com/mcp", transport: "streamable_http", headers: {}, oauth: {} }, { connector_sign_in: { state: "signed_out" } });
 /** A local server turned off, and a remote one over SSE, which cannot sign in with OAuth. */
@@ -216,7 +305,7 @@ const internalDocs = connectorOf(
   "con-docs",
   "internal-docs",
   { type: "remote", url: "https://docs.internal.example.com/sse", transport: "sse", headers: { Authorization: { kind: "secret", set: true }, "X-Team": { kind: "plain", text: "platform" } } },
-  { description: "Searches the internal handbook." },
+  { description: "Searches the internal handbook.", connection: testedAgo(2 * 24 * HOUR, { result: "unreachable", failure: "connect_failed", message: "Connection refused (os error 61)" }) },
 );
 
 /** A remote server whose sign-in expired and that has a secret header not set: its row has one danger mark for both. */
@@ -237,7 +326,7 @@ const bridge = connectorOf("con-bridge", "legacy-bridge", { type: "websocket", u
 const connectorLibrary: ExtensionsFixture = {
   ...library,
   packages: [...library.packages!, filesystem, linear, sentry, notion, postgres, datadog, internalDocs, bridge],
-  rules: { ...library.rules, [filesystem.id]: [{ session_kinds: "project" }], [linear.id]: [{ session_kinds: "both" }, { console_id: clients.id, session_kinds: "console", agents: ["claude"] }], [sentry.id]: [{ session_kinds: "both" }], [datadog.id]: [{ session_kinds: "project" }], [internalDocs.id]: [] },
+  rules: { ...library.rules, [filesystem.id]: [{ session_kinds: "project" }], [linear.id]: [{ session_kinds: "both" }, { console_ids: [clients.id], session_kinds: "console", agents: ["claude"] }], [sentry.id]: [{ session_kinds: "both" }], [datadog.id]: [{ session_kinds: "project" }], [internalDocs.id]: [] },
 };
 
 /** The MCP JSON the import dialog's review is made from: two servers that can be created, one whose name the library has
@@ -252,8 +341,11 @@ const MCP_JSON = JSON.stringify({
 });
 
 const openSection: Step[] = [(ui) => ui.press(ui.t("rail.settings")), (ui) => ui.press(ui.t("settings.section.extensions.menu"))];
+const openSkills: Step[] = [...openSection, (ui) => ui.pressTab(ui.t("settings.extensions.tab.skills"))];
 const openPlugins: Step[] = [...openSection, (ui) => ui.pressTab(ui.t("settings.extensions.tab.plugins"))];
-const openConnectors: Step[] = [...openSection, (ui) => ui.pressTab(ui.t("settings.extensions.tab.connectors"))];
+/** The section opens on its Connectors tab. */
+const openConnectors: Step[] = openSection;
+const configureServer = (name: string): Step => (ui) => ui.press(ui.t("settings.extensions.pluginServer.configureLabel", { name }));
 const editConnector = (name: string): Step => (ui) => ui.press(ui.t("settings.extensions.connector.editLabel", { name }));
 const openMarketplace: Step[] = [...openSection, (ui) => ui.pressTab(ui.t("settings.extensions.tab.marketplace"))];
 const openAddMenu: Step[] = [...openSection, (ui) => ui.press(ui.t("settings.extensions.add.label"))];
@@ -268,10 +360,10 @@ export const extensionsScenarios: Scenario[] = [
     category: "normal",
     title: "Skills, plugins and connectors, Skills tab",
     description:
-      "The section after Memory, led by a sentence that rule changes reach only new and restarted sessions, then one underline tab strip, Skills (selected), Plugins, Connectors and Marketplace, with three icon buttons at its end (Support by agent, Update all and the Add menu) and the search field on its own row below; the strip and the buttons stay on one row in a narrow window. Under it the skills in three groups with sticky headings, each with its count: Built in (orchestrate-child-sessions, with a Plugin: octoboard-orchestration badge), Imported (code-review) and From marketplaces (the skills of docs-writer, lint-fixer and team-conventions with their plugin's badge, and release-notes, from a removed marketplace). Every row reads source · description on one line that truncates, and is pressable: it opens the files of its package. A skill of a plugin carries only what is its own, its name, the Plugin: badge, a Disabled badge where it applies, that line and a switch (Enable plus its name); it has no rules, no automatic-update line and no menu, and an empty space where the menu would be keeps its switch in one column with those of the rows that have a menu. update-changelog of docs-writer is turned off on its own, so its row has a Disabled badge and its switch off while its siblings are on, and the skills of team-conventions, whose plugin is turned off, carry a Disabled badge with their switches off and unavailable. Pressing one opens the files of that skill alone. A standalone skill keeps its rules and its menu: code-review, imported, and release-notes, from a removed marketplace, which also shows its own version, end with a switch and then the menu, and under the line say the Rules: label with one rule a line, or that there are no rules and it reaches no session. The menu of code-review has Rules and Delete, that of release-notes Rules, Versions and Delete. release-notes is turned off, so its row carries a Disabled badge and its switch is off (turning a switch on or off reaches new and restarted sessions only).",
+      "The section after Memory, led by a sentence that rule changes reach only new and restarted sessions, then one underline tab strip, Connectors, Skills (selected), Plugins and Marketplace, with three icon buttons at its end (Support by agent, Update all and the Add menu) and the search field on its own row below; the strip and the buttons stay on one row in a narrow window. Under it the skills in three groups with sticky headings, each with its count: Built in (orchestrate-child-sessions, with a Plugin: octoboard-orchestration badge), Imported (code-review) and From marketplaces (the skills of docs-writer, lint-fixer and team-conventions with their plugin's badge, and release-notes, from a removed marketplace). Every row reads source · description on one line that truncates, and is pressable: it opens the files of its package. A skill of a plugin carries only what is its own, its name, the Plugin: badge, a Disabled badge where it applies, that line and a switch (Enable plus its name); it has no rules, no automatic-update line and no menu, and an empty space where the menu would be keeps its switch in one column with those of the rows that have a menu. update-changelog of docs-writer is turned off on its own, so its row has a Disabled badge and its switch off while its siblings are on, and the skills of team-conventions, whose plugin is turned off, carry a Disabled badge with their switches off and unavailable. Pressing one opens the files of that skill alone. A standalone skill keeps its rules and its menu: code-review, imported, and release-notes, from a removed marketplace, which also shows its own version, end with a switch and then the menu, and under the line say the Rules: label with one rule a line, or that there are no rules and it reaches no session. The menu of code-review has Rules and Delete, that of release-notes Rules, Versions and Delete. release-notes is turned off, so its row carries a Disabled badge and its switch is off (turning a switch on or off reaches new and restarted sessions only).",
     state,
     extensions: library,
-    steps: openSection,
+    steps: openSkills,
   },
   {
     id: "settings-extensions-plugins",
@@ -279,7 +371,7 @@ export const extensionsScenarios: Scenario[] = [
     category: "normal",
     title: "Skills, plugins and connectors, Plugins tab",
     description:
-      "The Plugins tab: the same three groups, now of plugins, each row, pressable to open the plugin's files, with its version badge, an N skills badge and a switch (Enable plus its name) before the menu. A plugin that declares MCP servers lists them under its rules, below an \"MCP servers\" label on a line of its own, each server on a line (at least as tall as a switch) with its name at the left and its switch of its own in the same column as the row's switch above it: docs-writer's docs-index is on and link-checker is off, while team-conventions, which is turned off, lists team-wiki with its switch off and unavailable, the way its skills' switches are. octoboard-orchestration is built in with a long description that truncates and no Delete in its menu; docs-writer, lint-fixer and team-conventions come from marketplaces, docs-writer updating automatically, lint-fixer with no rules so its line says it reaches no session; team-conventions is turned off, so its row carries a Disabled badge and its switch is off. Skill-only items are not listed here. Update all, the second icon button of the strip, checks the marketplaces and installs what is newer: pressing it installs 2.2.0 of docs-writer, which the row's version badge then shows, and a success notice says Updated 1 skill or plugin (a second press says everything is up to date). The notice goes away by itself, so it is not part of the initial view.",
+      "The Plugins tab: the same groups, now of plugins, each row, pressable to open the plugin's files, with its version badge, an N skills badge and a switch (Enable plus its name) before the menu. A plugin that declares MCP servers has only a count badge for them, N MCP servers (docs-writer 2, lint-fixer 2, team-conventions 1), after its skills badge: its servers are not listed or switched here but on the Connectors tab. docs-writer's second rule names several consoles, so its Rules line reads \"Console sessions · Client work, Internal tools, Deleted console · Claude Code\", the console that no longer exists named once as Deleted console. octoboard-orchestration is built in with a long description that truncates and no Delete in its menu; docs-writer, lint-fixer and team-conventions come from marketplaces, docs-writer updating automatically, lint-fixer with no rules so its line says it reaches no session; team-conventions is turned off, so its row carries a Disabled badge and its switch is off. Skill-only items are not listed here. Update all, the second icon button of the strip, checks the marketplaces and installs what is newer: pressing it installs 2.2.0 of docs-writer, which the row's version badge then shows, and a success notice says Updated 1 skill or plugin (a second press says everything is up to date). The notice goes away by itself, so it is not part of the initial view.",
     state,
     extensions: library,
     steps: openPlugins,
@@ -289,7 +381,7 @@ export const extensionsScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Skills, plugins and connectors, menu of a plugin from a marketplace",
-    description: "The menu of docs-writer on the Plugins tab, open under its icon: Rules, Update, Versions and, after a separator, a red Delete, each with its icon. Update checks its marketplace and installs what is newer, saying so in a notice; it is only in the menu of a skill or plugin whose marketplace is still added, so neither an imported package nor release-notes (on the Skills tab) have it, and a built-in plugin has no Delete. A plugin's own skills have no menu at all.",
+    description: "The menu of docs-writer on the Plugins tab, open under its icon: Rules, Versions and, after a separator, a red Delete, each with its icon. Versions is the entry point for updating the one package (its Update now button, and the auto-update switch); Update all stays in the tab's toolbar. Neither an imported package nor release-notes (on the Skills tab) has Versions' update controls, and a built-in plugin has no Delete. A plugin's own skills have no menu at all.",
     state,
     extensions: library,
     steps: [...openPlugins, ...openMenuOf("docs-writer")],
@@ -299,18 +391,17 @@ export const extensionsScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Skills, plugins and connectors, a plugin being updated",
-    description: "Update was chosen in the menu of docs-writer on the Plugins tab and its install has not finished: a small spinner stands after the name and badges of the row, in the row's own line, and the rest of the row reads as before. The notice that says what the update did comes with the answer.",
+    description: "Update now was pressed in the Versions dialog of docs-writer (opened from its menu on the Plugins tab) and its install has not finished: the Update now button is pending (a spinner over its label) and the dialog stays closable; behind it, once it is closed, the row of docs-writer shows a small spinner after its name and badges. The notice that says what the update did comes with the answer.",
     state,
     extensions: { ...library, installPending: true },
-    steps: [...openPlugins, ...openMenuOf("docs-writer"), (ui) => ui.pressMenuItem(ui.t("settings.extensions.update.button"))],
+    steps: [...openPlugins, ...openMenuOf("docs-writer"), (ui) => ui.pressMenuItem(ui.t("settings.extensions.versions.open")), (ui) => ui.press(ui.t("settings.extensions.update.now"))],
   },
   {
     id: "settings-extensions-connectors",
     group: GROUP,
     category: "normal",
     title: "Skills, plugins and connectors, Connectors tab",
-    description:
-      "The Connectors tab, selected, with a search field that names connectors and the strip's icon buttons (Support by agent and the Add menu; there is no Update all here). One group, Connectors, with its count, holds eight rows, each pressable to edit the connector: a name with a Local or Remote badge, the target in one line that truncates (the command with its arguments, or the URL) and the description, then the Rules: label with one rule a line, or that there are none and it reaches no session (internal-docs), a switch (Enable plus its name) and a menu with Edit, Rules and Delete. The four remote servers that sign in with OAuth also carry a sign-in badge and a line saying where the sign-in stands, with a button beside the switch: linear is Signed in (a green badge, \"Signed in 2 hours ago\", Sign out), sentry is Sign-in expired (a red badge followed by a red mark whose popover says to sign in again and gives the server's reason, the refresh token was revoked; the reason is not written in the row; the button reads Sign in again); datadog is Sign-in expired too but also has a secret header that is not set, so it has one red mark after its badge, named \"Sign-in expired and a secret is not set\", whose popover lists both (the expiry with the server's reason, and that sessions do not get the connector until the secret is set) and ends in an Edit button; and notion is Not signed in (a warning badge, saying that sessions cannot use it until it is signed in, Sign in). postgres is turned off, so its row has a Disabled badge and its switch is off, and a warning mark after its badges (its popover says a secret is not set, so sessions do not get this connector, and ends in an Edit button); a secret that is not set marks an enabled connector the same way. legacy-bridge is of a kind of server this version does not know: its row has no Local or Remote badge and no target (only the description, with no separator dot before it), its menu has Rules and Delete but no Edit, and pressing the row opens its Rules instead of the editor. The target of each row reads left to right whatever the language. A server that does not sign in with OAuth has no sign-in line. The list scrolls inside the dialog, so postgres, datadog, internal-docs and legacy-bridge are below the first screen in a short window. The section's entry in the settings menu reads Extensions (a short label), while the page's own title stays Skills, plugins and connectors.",
+    description: "The Connectors tab, the one the section opens on, with a search field that names connectors and servers and the strip's icon buttons (Support by agent and the Add menu; there is no Update all here). Two groups, each with its count: Connectors, with eight rows, and below them From plugins, with the five MCP servers of the installed plugins (below the first screen in a short window). A connector row is pressable to edit it: a name with a Local or Remote badge and ONE status badge (a button ending in a chevron that opens a details popover), the target in one line that truncates and the description, then the Rules: label with one rule a line, or that there are none (internal-docs), then, at the end, a switch (Enable plus its name) and a menu with Edit, Rules and Delete. A remote connector that signs in with OAuth also has a button beside the switch. The status is the most pressing of what is known: linear Connected, 18 tools (Sign out beside the switch), sentry Overridden (Sign in again), datadog Secret not set (its sign-in has expired too, and its details hold both), notion Not signed in (Sign in), internal-docs Unreachable, postgres Disabled (its switch off), filesystem Variables not set (the login shell does not set CODE_ROOT), and a connector never tested Not tested in the neutral colour. The popover (resting the mouse on the badge, or a tap or the keyboard) holds the sign-in state, the connection test with its age, the account of why in the app's words and the server's or system's own words under it as a diagnostic, the agents that use their own server of the name instead with where theirs comes from (a project's configuration, named; an account's), the values not set, and the actions Test connection and Edit. legacy-bridge is of a kind of server this version does not know: no Local or Remote badge, no target, no Edit, and pressing the row opens its Rules. The From plugins rows are one MCP server each, sorted by plugin then name: its name, a Plugin: badge naming its plugin, Local or Remote, one status badge, the target, and no description or rules line (those are its plugin's). docs-index reads Variables not set (WORKSPACE_ID has no value); link-checker is Disabled; lint-rules is Connected, 1 tool; lint-service is a remote server whose address names a variable with no value, so it reads Variables not set and its Sign in again is unavailable; team-conventions is off, so team-wiki reads Disabled with its switch off and unavailable. A plugin server's menu has Configure and Plugin rules, with no Delete (Test connection is in the status details). The target of each row reads left to right whatever the language. The entry in the settings menu reads Extensions (a short label), while the page's own title stays Skills, plugins and connectors.",
     state,
     extensions: connectorLibrary,
     steps: openConnectors,
@@ -320,9 +411,9 @@ export const extensionsScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Skills, plugins and connectors, no connectors",
-    description: "The Connectors tab with no connector (the library holds a skill and a plugin only, which this tab does not list): an empty state, \"No connectors yet\", saying how one is added, with New connector as its primary button and Import MCP JSON beside it. The search field and the strip stay as on the other tabs.",
+    description: "The Connectors tab with no connector (the library holds a skill and a plugin that declares no MCP server, which this tab does not list): an empty state, \"No connectors yet\", saying how one is added, with New connector as its primary button and Import MCP JSON beside it. The search field and the strip stay as on the other tabs.",
     state,
-    extensions: { packages: [reviewSkill, docsPlugin], importable: library.importable, addable: library.addable },
+    extensions: { packages: [reviewSkill, builtIn], importable: library.importable, addable: library.addable },
     steps: openConnectors,
   },
   {
@@ -330,7 +421,7 @@ export const extensionsScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Connector waiting for its sign-in in the browser",
-    description: "The daemon's listing reports a browser sign-in to notion as waiting, begun before this window looked (nothing here finishes it): the row's badge still reads Not signed in, its line is a spinner with \"Waiting for the sign-in in your browser…\" in place of the sign-in note, and beside the switch stand Cancel and Sign in, which is pending. Cancel ends the wait and puts the row back as it was, saying nothing.",
+    description: "The daemon's listing reports a browser sign-in to notion as waiting, begun before this window looked (nothing here finishes it): the row's status badge reads Signing in… (accent colour, announced) in place of Not signed in, and beside the switch stand Cancel and Sign in, which is pending. Cancel ends the wait and puts the row back as it was, saying nothing.",
     state,
     extensions: { ...connectorLibrary, packages: connectorLibrary.packages!.map((held) => (held.id === notion.id ? { ...held, connector_sign_in: { state: "signed_out" as const, waiting_run: 1 } } : held)) },
     steps: openConnectors,
@@ -340,7 +431,7 @@ export const extensionsScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Connector editor, a local server with its environment",
-    description: "Edit of the local connector filesystem: its name, description, Command, Arguments one to a line and Working directory filled in, with the note under the working directory naming the agents that start a server there (Codex, GitHub Copilot CLI, Qwen Code and Pi). The Environment variables section, which scrolls into view in a short window, holds three cards, each with a name, a Value type select and a value: LOG_LEVEL as written (plain text), ROOT_DIRECTORY as a ${VAR} reference filled in from the session's environment (with the reference's own placeholder) and API_TOKEN as a secret the connector keeps, which is never shown: it reads Set with Clear and Replace.",
+    description: "Edit of the local connector filesystem. In the footer, at the start, its Test connection button with no result beside it (the connector has not been tested since the daemon started; the button's tooltip says it tests the server as last saved). Then its name, description, Command, Arguments one to a line and Working directory filled in, with the note under the working directory naming the agents that start a server there (Codex, GitHub Copilot CLI, Qwen Code and Pi). The Environment variables section, which scrolls into view in a short window, starts with a warning line naming CODE_ROOT, a variable its values name that the login shell does not set, and saying the connector reaches no session until it is set there or the value is kept another way. Under it three cards, each with a name, a Value type select and a value: LOG_LEVEL as written (plain text), ROOT_DIRECTORY as a ${VAR} reference filled in from the session's environment (with the reference's own placeholder) and API_TOKEN as a secret the connector keeps, which is never shown: it reads Set with Clear and Replace. (Help tips: the OAuth switch's title and each section of values carry a \"?\" help tip that holds the explanations of the switch, the Client ID and the kinds of value, so the cards show no explanatory line.)",
     state,
     extensions: connectorLibrary,
     steps: [...openConnectors, editConnector("filesystem")],
@@ -350,7 +441,7 @@ export const extensionsScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Connector editor, a remote server with OAuth and stored secrets",
-    description: "Edit of the remote connector sentry: its Server select reads Remote server, then URL and the Transport select (Streamable HTTP), then the OAuth section, whose switch is on, with the explanation that one sign-in serves every session and that the sign-in is done from the connector's row once saved, then the optional Client ID (its empty placeholder says it is registered automatically) and, since one is given, the client's secret as a stored one reading Set with Clear and Replace. Under it the Request headers section holds two cards whose values are stored secrets that are never shown, Authorization and X-Api-Key, each reading Set with Clear and Replace.",
+    description: "Edit of the remote connector sentry. In the footer, at the start, Test connection with the state of its latest result as a badge on the same row (Needs sign-in or credentials; the account of why in the app's words, The server answered with HTTP status 401, and when it was tested are in the tooltip of the badge, a plain badge with no tab stop; the button's tooltip says it tests the server as last saved). At the top of the body a block saying that these agents use their own server of this name instead, one a line with where theirs comes from (the configuration of the project Website; the agent's account's configuration). Then the Server select (Remote server), the name and description, URL and the Transport select (Streamable HTTP), then the OAuth section, whose switch is on, with the explanation that one sign-in serves every session and that the sign-in is done from the connector's row once saved, and the line that the switch is not for a server that gave a token or API key (send it in an Authorization header as a secret instead), then the optional Client ID with the description under it saying when to give one, and, since one is given, the client's secret as a stored one reading Set with Clear and Replace. Under it the Headers section, led by the note that a header's value is sent exactly as typed, holds two cards whose values are stored secrets that are never shown, Authorization and X-Api-Key, each reading Set with Clear and Replace. (Help tips: the OAuth switch's title and each section of values carry a \"?\" help tip that holds the explanations of the switch, the Client ID and the kinds of value, so the cards show no explanatory line.)",
     state,
     extensions: connectorLibrary,
     steps: [...openConnectors, editConnector("sentry")],
@@ -360,7 +451,7 @@ export const extensionsScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Connector editor, a remote server over SSE",
-    description: "Edit of the remote connector internal-docs, whose Transport is SSE: the OAuth switch is off and unavailable, and the sentence under the OAuth heading is the explanation that only a server over streamable HTTP can sign in with OAuth (there is no hint besides it); the OAuth fields are not shown. In the Request headers section Replace was pressed on the stored secret of Authorization, so it shows a password field named New secret value, whose placeholder says the current value is kept if left blank, with Keep current beside it, in place of Set; the second header, X-Team, is plain text.",
+    description: "Edit of the remote connector internal-docs, whose Transport is SSE, with its latest connection test, Unreachable (Could not connect to the server, with the system's own text, Connection refused (os error 61), muted under it), beside Test connection in the footer: the OAuth switch is off and unavailable, and the sentence under the OAuth heading is the explanation that only a server over streamable HTTP can sign in with OAuth (there is no hint besides it); the OAuth fields are not shown. In the Headers section Replace was pressed on the stored secret of Authorization, so it shows a password field named New secret value, whose placeholder says the current value is kept if left blank, with the show/hide (eye) toggle and, after it, an icon-only X button named Cancel replacing, in place of Set; the section is below the first screen in a short window. The second header, X-Team, is plain text. (Help tips: the OAuth switch's title and each section of values carry a \"?\" help tip that holds the explanations of the switch, the Client ID and the kinds of value, so the cards show no explanatory line.)",
     state,
     extensions: connectorLibrary,
     steps: [...openConnectors, editConnector("internal-docs"), (ui) => ui.press(ui.t("settings.extensions.connector.secret.replace"))],
@@ -374,6 +465,46 @@ export const extensionsScenarios: Scenario[] = [
     state,
     extensions: connectorLibrary,
     steps: [...openConnectors, (ui) => ui.press(ui.t("settings.extensions.add.label")), (ui) => ui.pressMenuItem(ui.t("settings.extensions.connector.newTitle"))],
+  },
+  {
+    id: "settings-extensions-connection-testing",
+    group: GROUP,
+    category: "normal",
+    title: "Connector editor, connection test running",
+    description: "Test connection was pressed in the editor of linear, whose test has not answered: in the footer the button is pending (a spinner over its label) and beside it a line with a spinner says Testing the connection…, in place of the result of the earlier test, announced to a screen reader. The same line, without the button, shows in the details popover of a connector's or plugin server's row while Test connection from its menu runs.",
+    state,
+    extensions: { ...connectorLibrary, testPending: true },
+    steps: [...openConnectors, editConnector("linear"), (ui) => ui.press(ui.t("settings.extensions.connection.test"))],
+  },
+  {
+    id: "settings-extensions-plugin-server-edit-local",
+    group: GROUP,
+    category: "normal",
+    title: "Plugin server editor, a local server with variables",
+    description: "Configure docs-index, a local MCP server of the plugin docs-writer, opened from its row under From plugins. The title names the server and under it reads From the plugin docs-writer · Local command. The plugin's definition is a disclosure, closed to begin with (open it to see the command line, with each ${VAR} reference marked). The footer starts with Test connection and the latest result, Not tried, as a badge on the same row. On the Variables tab (selected, with a warning mark in its label because WORKSPACE_ID has no value; the Environment variables tab follows, unmarked), one compact row for each variable the plugin names, its name (monospace) with tags for where it is named (Argument, Environment variable), the kind select (From environment, Plain text or Secret) and the value inline, each control named with the variable's name: DOCS_ROOT as plain text, INDEX_REGION from the environment (Read from your login shell’s environment), INDEX_TOKEN as a stored secret (Set, Clear, Replace) with the hint that the secret appears on the command line, WORKSPACE_ID from the environment with the hint that it is not set there so sessions do not get this server yet, and OLD_FLAG, a value given earlier for a variable the plugin no longer names, a row saying so with an X Remove button. The Environment variables tab holds a row for each variable the plugin declares, its name fixed, with the Plugin's value kind, which shows the plugin's own value read only (LOG_LEVEL, CACHE_DIR) or Plain text (INDEX_REGION, replaced with us), then, under the subheading Added by you, a row for one the user added (NO_COLOR: an editable name in place of the fixed one, the kind and the value, and an X Remove button), and Add environment variable. The dialog scrolls in a short window. The panels of the tabs lie one over another, so the dialog is as tall for the shorter tab as for the taller. The explanations sit in \"?\" help tip at the end of the tab strip (named for the selected tab; the kinds of value, the variables, a value given here replaces the plugin's own) and beside the OAuth switch, not in the body; no paragraph of explanation shows.",
+    state,
+    extensions: connectorLibrary,
+    steps: [...openConnectors, configureServer("docs-index")],
+  },
+  {
+    id: "settings-extensions-plugin-server-edit-remote",
+    group: GROUP,
+    category: "normal",
+    title: "Plugin server editor, a remote server with OAuth and a variable in its address",
+    description: "Configure lint-service, a remote MCP server of the plugin lint-fixer, opened from its row under From plugins. Under the title, From the plugin lint-fixer · Remote server; the plugin's definition (URL, which names a variable, and Streamable HTTP) is a disclosure, closed to begin with. The footer starts with Test connection with no result (not tested yet). On the Variables tab (selected, marked with a warning), LINT_HOST (tagged URL) from the environment with the hint that it has no value, and LINT_TOKEN (tagged Header) as a stored secret. The Headers tab holds a row each for Authorization and X-Client with the Plugin's value kind showing the plugin's own value, and Add header. The Sign-in tab (also marked, as sign-in waits for LINT_HOST) holds Sign in with OAuth, its switch on: the explanation, the line that it is not for a server that gave a token, the line that the sign-in is for the address as it stands when signing in and is made again when it changes, and, since LINT_HOST has no value, that sign-in cannot be made until a value is given for it; the optional Client ID filled in with its description and the Client secret as an empty password field with a show/hide toggle. The dialog scrolls in a short window. The dialog keeps its height between the tabs. The explanations sit in \"?\" help tip at the end of the tab strip (named for the selected tab; the kinds of value, the variables, a value given here replaces the plugin's own) and beside the OAuth switch, not in the body; no paragraph of explanation shows. The Sign-in tab shows the switch with its help tip, and the one visible line, in the warning colour, that sign-in cannot be made until LINT_HOST has a value.",
+    state,
+    extensions: connectorLibrary,
+    steps: [...openConnectors, configureServer("lint-service")],
+  },
+  {
+    id: "settings-extensions-plugin-server-edit-single",
+    group: GROUP,
+    category: "normal",
+    title: "Plugin server editor, a local server whose plugin names no variables",
+    description: "Configure lint-rules, a local MCP server of the plugin lint-fixer that names no variable: with only the Environment variables part left, no tab strip is drawn (a strip of one tab has nothing to switch), and the part stands directly under the plugin's definition, which is one line (the command, uvx lint-rules-mcp) and so shows inline, with no disclosure, under its own heading, Environment variables, with its \"?\" help tip beside it. The spacing between the disclosure, the heading and the rows is the dialog's own, one step.",
+    state,
+    extensions: connectorLibrary,
+    steps: [...openConnectors, configureServer("lint-rules")],
   },
   {
     id: "settings-extensions-import-json",
@@ -426,7 +557,7 @@ export const extensionsScenarios: Scenario[] = [
     category: "normal",
     title: "Marketplace plugins dialog",
     description:
-      "The dialog titled Marketplace plugins, opened from the row of acme-plugins, with the subtitle naming it. It lists all four plugins it offers: docs-writer and lint-fixer with an Installed badge, test-writer with Install, and cloud-deploy, whose long description truncates and whose Install is unavailable since the app cannot install from its source. Installing test-writer closes the dialog, switches to the Plugins tab, says Installed test-writer in a notice and gives it the default rule, every session of every agent, with no Rules dialog.",
+      "The dialog titled Marketplace plugins, opened from the row of acme-plugins, with the subtitle naming it. It lists all four plugins it offers: docs-writer and lint-fixer with an Installed badge, test-writer with Install, and cloud-deploy, whose long description truncates and whose Install is unavailable since the app cannot install from its source. Installing test-writer keeps the dialog open and its row says Installed in place of Install, so more plugins can be installed; the section behind it stays on the Marketplace tab, an Installed test-writer notice shows, and the plugin gets the default rule, every session of every agent, with no Rules dialog. Keyboard focus moves to the next Install that can be pressed (an unavailable one is skipped), else the previous one, else the dialog's close button.",
     state,
     extensions: library,
     steps: [...openMarketplace, openCatalogueOf("acme-plugins")],
@@ -534,7 +665,7 @@ export const extensionsScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Rules dialog",
-    description: "The rules of docs-writer: a note that changes reach only new and restarted sessions, then two rule cards. Rule 1 takes project sessions in every console from every agent; rule 2 takes console sessions in Client work from Claude Code only, its agent checkboxes shown. Each card has a Console, a Sessions and an Agents select and a remove button. Add rule adds a card taking every session; choosing Chosen agents with none ticked says to choose at least one. Save sends the rules and the row's rule lines follow.",
+    description: "The rules of docs-writer: a note that changes reach only new and restarted sessions, then two rule cards. Rule 1 takes project sessions in every console from every agent; rule 2 takes console sessions in chosen consoles from Claude Code only. Each card has a Consoles, a Sessions and an Agents select and a remove button. Rule 2's Consoles select says Chosen consoles, and under it, in the left column beside the Sessions select, the group \"Consoles to include\" lists Main (unticked), Client work and Internal tools (ticked) and one ticked Deleted console standing for every console the rule names that no longer exists; its agent checkboxes are shown below both selects. Add rule adds a card taking every session; choosing Chosen consoles or Chosen agents with none ticked and pressing Save says to choose at least one under that group. Save sends the rules and the row's rule lines follow.",
     state,
     extensions: library,
     steps: [...openPlugins, ...openMenuOf("docs-writer"), (ui) => ui.pressMenuItem(ui.t("settings.extensions.rules.button"))],
@@ -592,6 +723,25 @@ export const extensionsScenarios: Scenario[] = [
     ],
   },
   {
+    id: "settings-extensions-plugin-server-changed",
+    group: GROUP,
+    category: "exceptional",
+    title: "Plugin server editor, changed elsewhere",
+    description: "A variable was added under Environment variables in the Configure dialog of link-checker, a server of docs-writer, and Save pressed after another window had given the server a value: the dialog stays open with the added variable still in it, a line at its top says the MCP server's values were changed elsewhere while editing and that the edits are kept, with Reload beside it, and Save is unavailable. Reload drops the edit for the values as the other window left them (a LOG_LEVEL variable of its own).",
+    state,
+    extensions: { ...connectorLibrary, pluginServerChangedElsewhere: { [`${docsPlugin.id}/link-checker`]: { env: { LOG_LEVEL: { kind: "plain", text: "debug" } } } } },
+    steps: [
+      ...openConnectors,
+      configureServer("link-checker"),
+      (ui) => ui.press(ui.t("settings.extensions.connector.entry.addVariable")),
+      (ui) => ui.focus(ui.t("settings.extensions.connector.entry.name")),
+      (ui) => ui.type("NO_COLOR"),
+      (ui) => ui.focus(ui.t("settings.extensions.connector.entry.value")),
+      (ui) => ui.type("1"),
+      (ui) => ui.press(ui.t("common.save")),
+    ],
+  },
+  {
     id: "settings-extensions-files",
     group: GROUP,
     category: "normal",
@@ -609,7 +759,7 @@ export const extensionsScenarios: Scenario[] = [
     description: "Files of the skill, opened by pressing the row of write-product-docs, a skill of docs-writer, on the Skills tab: the title is Files of the skill and the subtitle says the files of write-product-docs in the plugin docs-writer, read only. Only that skill's folder is listed on the left, as its two files by path inside it (SKILL.md and references/style-guide.md) with no sections, and on the right its SKILL.md is preselected, its long text in the code surface scrolling within the pane.",
     state,
     extensions: library,
-    steps: [...openSection, openFilesOf("write-product-docs")],
+    steps: [...openSkills, openFilesOf("write-product-docs")],
   },
   {
     id: "settings-extensions-files-image",
@@ -629,7 +779,7 @@ export const extensionsScenarios: Scenario[] = [
     description: "Files of the skill code-review, opened by pressing its row (a skill's own files, not a plugin's), with assets/inter.woff2, a font, picked from the flat list of the skill's files, each shown by its path in the skill: the pane's heading gives its path and size, and the viewer says the file cannot be displayed.",
     state,
     extensions: library,
-    steps: [...openSection, openFilesOf("code-review"), (ui) => ui.press(describing("the assets/inter.woff2 file", (name) => name.startsWith("assets/inter.woff2")))],
+    steps: [...openSkills, openFilesOf("code-review"), (ui) => ui.press(describing("the assets/inter.woff2 file", (name) => name.startsWith("assets/inter.woff2")))],
   },
   {
     id: "settings-extensions-versions",
@@ -649,7 +799,7 @@ export const extensionsScenarios: Scenario[] = [
     description: "The confirmation titled Delete skill names code-review, says it is deleted with every version it holds and that sessions launched from now on are no longer given it, with a destructive Delete button. Deleting removes the row; a plugin's confirmation reads the same, titled Delete plugin.",
     state,
     extensions: library,
-    steps: [...openSection, ...openMenuOf("code-review"), (ui) => ui.pressMenuItem(ui.t("common.delete"))],
+    steps: [...openSkills, ...openMenuOf("code-review"), (ui) => ui.pressMenuItem(ui.t("common.delete"))],
   },
   {
     id: "settings-extensions-empty",
@@ -659,7 +809,7 @@ export const extensionsScenarios: Scenario[] = [
     description: "Nothing imported or installed and no marketplace: the Skills tab says \"No skills yet\", that a skill or a plugin can be imported or installed from a marketplace, with Import and Marketplace buttons; the Plugins tab says the same of plugins. Import with /Users/dev/Downloads/pr-summary.zip imports a skill, shown on the Skills tab with the default rule, and says Imported pr-summary in a notice.",
     state,
     extensions: { importable: library.importable, addable: library.addable },
-    steps: openSection,
+    steps: openSkills,
   },
   {
     id: "settings-extensions-loading",
@@ -669,7 +819,7 @@ export const extensionsScenarios: Scenario[] = [
     description: "The skills and plugins are still being asked for: the tab strip and search are shown as usual and the list is a single loading line, \"Loading skills and plugins\".",
     state,
     extensions: { ...library, listing: "pending" },
-    steps: openSection,
+    steps: openSkills,
   },
   {
     id: "settings-extensions-failed",
@@ -679,6 +829,6 @@ export const extensionsScenarios: Scenario[] = [
     description: "The listing was refused, so the Skills tab shows a failure, \"Could not load skills and plugins\", with the reason in the app's own words and Try again, which fails again here.",
     state,
     extensions: { ...library, listing: { code: "store_write_failed", params: { cause: "other", detail: "disk I/O error: Error code 10: SQLITE_IOERR" }, message: "The app could not read or write its own data: disk I/O error: Error code 10: SQLITE_IOERR" } },
-    steps: openSection,
+    steps: openSkills,
   },
 ];

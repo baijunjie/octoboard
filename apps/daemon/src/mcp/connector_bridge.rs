@@ -3,7 +3,8 @@
 //!
 //! It holds no state and speaks no MCP of its own. Each JSON-RPC message the agent writes on its
 //! standard input (one per line, as MCP's stdio transport has it) is posted as it is to the daemon,
-//! or the holder that runs the session (`POST /connector/:token/:id`), which forwards it to the
+//! or the holder that runs the session (`POST /connector/:token/:id`, with `/:server` for a plugin's
+//! MCP server, started with `--server`), which forwards it to the
 //! connector's server with Octoboard's sign-in and answers with the messages to write back
 //! (`crate::coordinator::extensions::forward_to_connector`). So the agent reaches the server signed
 //! in, whatever its own OAuth support, and never holds or refreshes the token. A stdio child
@@ -30,15 +31,26 @@ const BRIDGE_TIMEOUT: Duration =
     Duration::from_secs(crate::extensions::oauth::forward::FORWARD_TIMEOUT.as_secs() + 60);
 
 /// Runs the bridge until the agent closes its standard input.
-pub fn run(id: &str, port: u16, key_file: &Path, token: &str) -> anyhow::Result<()> {
+pub fn run(
+    id: &str,
+    server: Option<&str>,
+    port: u16,
+    key_file: &Path,
+    token: &str,
+) -> anyhow::Result<()> {
     // A key file that cannot be read is a key the daemon refuses, which every message is then
     // answered with.
     let key = Arc::new(crate::key_file::read(key_file).unwrap_or_default());
-    let path = Arc::new(format!(
+    let mut path = format!(
         "/connector/{}/{}",
         crate::text::percent_encode(token, ""),
         crate::text::percent_encode(id, "")
-    ));
+    );
+    if let Some(server) = server {
+        path.push('/');
+        path.push_str(&crate::text::percent_encode(server, ""));
+    }
+    let path = Arc::new(path);
     let out = Arc::new(Mutex::new(std::io::stdout()));
     let mut forwarding = Vec::new();
     for line in std::io::stdin().lock().lines() {

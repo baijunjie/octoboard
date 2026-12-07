@@ -63,6 +63,11 @@ impl ExtensionChange {
             | SessionRequestAction::DeleteExtension
             | SessionRequestAction::SetExtensionRules
             | SessionRequestAction::UpdateConnector => asked.extension.clone(),
+            SessionRequestAction::UpdatePluginServer => {
+                let package = asked.extension.as_deref()?;
+                let server = asked.server.as_deref()?;
+                Some(format!("{package}\0{server}"))
+            }
             _ => None,
         }
     }
@@ -82,6 +87,9 @@ impl ExtensionChange {
             SessionRequestAction::DeleteExtension => "request to delete a package",
             SessionRequestAction::CreateConnector => "request to create a connector",
             SessionRequestAction::UpdateConnector => "request to change a connector",
+            SessionRequestAction::UpdatePluginServer => {
+                "request to configure a plugin's MCP server"
+            }
             _ => "request to change a package's rules",
         }
     }

@@ -222,6 +222,7 @@ async fn dispatch(
             extensions::refresh_extension_marketplace(state, arguments).await
         }
         "check_extension_updates" => extensions::check_extension_updates(state).await,
+        "test_connector" => extensions::test_connector(state, arguments).await,
         "add_extension_marketplace" => {
             extensions::add_extension_marketplace(state, &session, arguments).await
         }
@@ -245,6 +246,9 @@ async fn dispatch(
         "set_extension_rules" => extensions::set_extension_rules(state, &session, arguments).await,
         "create_connector" => extensions::create_connector(state, &session, arguments).await,
         "update_connector" => extensions::update_connector(state, &session, arguments).await,
+        "update_plugin_server" => {
+            extensions::update_plugin_server(state, &session, arguments).await
+        }
         // Unreachable while the catalogue and this dispatch agree; a tool added to one and not the
         // other should say so rather than look like a refusal.
         _ => bail!("`{tool}` is announced but not implemented"),
