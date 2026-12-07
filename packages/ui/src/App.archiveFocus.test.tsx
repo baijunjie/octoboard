@@ -15,6 +15,7 @@ import { consoleOf, projectOf, sessionOf, snapshotState } from "./fixtures/build
 import { isolate } from "./i18n/isolate";
 import type { Console, Session } from "./protocol";
 import type { PlatformAdapter } from "./platform";
+import { fakeTimers } from "./test/clock";
 import { MAC_HOST } from "./test/hosts";
 import { matchesWidthQuery } from "./test/viewport";
 
@@ -80,14 +81,18 @@ it("keeps the terminal inert while the archive view is open, and reachable again
 });
 
 it("makes the terminal reachable as soon as the view starts to leave, while its exit animation still runs", async () => {
-  // With motion allowed the layer keeps the closing view on screen until its animation ends.
+  // With motion allowed the layer keeps the closing view on screen until its animation ends. The clock is faked, after
+  // `stubWindow` and before the mount, so that the layer's fallback timer cannot remove the view first: on the real
+  // clock it fires in the macrotask `act` yields once `EXIT_FALLBACK_MS` has passed, which a loaded machine reaches.
   mount({
     window: () => {
+      fakeTimers();
       vi.stubGlobal("matchMedia", (media: string) => ({ media, matches: media !== "(prefers-reduced-motion: reduce)" && matchesWidthQuery(media, 1400), addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }));
     },
   });
   await pressElement(row(live.title));
   await openArchive();
+  act(() => archiveSection()!.focus());
   press(closeButton(), "mouse");
   await act(async () => {});
   expect(archiveSection()?.parentElement?.getAttribute("data-state")).toBe("closing");
