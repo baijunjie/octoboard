@@ -392,6 +392,20 @@ pub(crate) fn strip_image_placeholders(text: &str) -> String {
     rest
 }
 
+/// What follows the `[Image #<n>]` placeholders `text` starts with, and the whitespace around
+/// them, where it starts with at least one, for a provider that draws that form.
+pub(crate) fn without_leading_image_placeholders(text: &str) -> Option<&str> {
+    let start = text.len() - text.trim_start().len();
+    let mut from = start;
+    for span in image_placeholder_spans(text) {
+        if span.start != from {
+            break;
+        }
+        from = span.end + (text[span.end..].len() - text[span.end..].trim_start().len());
+    }
+    (from > start).then(|| &text[from..])
+}
+
 /// Whether the provider of `reader` has a way to clear its input box: Ctrl-U a line a press
 /// ([`ScreenReader::clears_input_box_with_ctrl_u`]), or a key that empties it at once at the idle
 /// prompt ([`ScreenReader::input_box_clearing_key`]).

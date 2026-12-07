@@ -37,9 +37,21 @@ impl ScreenReader for ClaudeScreen {
     /// by rules of its own (a joiner between letters of a script that needs it), while a task is
     /// passed to it as the user wrote it; comparing with all of them taken out matches whichever
     /// of them it removed. A message Octoboard writes holds none, so nothing changes for one.
+    ///
+    /// A message whose images all go before its text is recorded as the text alone, while Claude
+    /// Code reports it as its box held it, each image's `[Image #<n>]` first, numbered across the
+    /// session (`[Image #9] [Image #10]look at these`, observed on 2.1.337 in a session's
+    /// `UserPromptSubmit` and transcript): a report that starts with placeholders is also compared
+    /// without them and the spaces between them. A paste wrapper after them is taken off too, as a
+    /// guard only: none was observed there.
     fn same_as_submitted(&self, typed: &str, reported: &str) -> bool {
+        use crate::session::screen::without_leading_image_placeholders;
         use crate::session::term::without_invisible;
-        without_invisible(crate::text::without_paste_wrapper(typed)) == without_invisible(reported)
+        let typed = without_invisible(crate::text::without_paste_wrapper(typed));
+        let same = |reported: &str| without_invisible(reported) == typed;
+        same(reported)
+            || without_leading_image_placeholders(reported)
+                .is_some_and(|text| same(crate::text::without_paste_wrapper(text)))
     }
 
     fn pasted_image_path_loses_enter(&self) -> bool {
@@ -475,6 +487,26 @@ mod tests {
     #[test]
     fn an_image_pasted_between_texts_is_kept_where_it_was_pasted() {
         assert!(ClaudeScreen.keeps_pasted_images_in_place());
+    }
+
+    /// A message whose images go before its text is recorded as the text alone, and Claude Code
+    /// reports it with each image's placeholder first, numbered across the session: the report
+    /// still matches, so a message it queued mid-turn is not told as not taken.
+    #[test]
+    fn a_prompt_reported_with_its_images_placeholders_first_matches_its_text() {
+        let typed = "这个符合预期吗？等于配置了mcp后，还是无法使用？";
+        let same = |reported: &str| ClaudeScreen.same_as_submitted(typed, reported);
+        assert!(same(&format!("[Image #9] [Image #10]{typed}")));
+        assert!(same(&format!("[Image #1] {typed}")));
+        assert!(same(typed));
+        // Another text after the placeholders, a placeholder after the text, and placeholders
+        // alone are not the message.
+        assert!(!same("[Image #1] something else"));
+        assert!(!same(&format!("{typed} [Image #1]")));
+        assert!(!same("[Image #1] [Image #2]"));
+        // Text the placeholders do not open is compared whole.
+        assert!(!same(&format!("look [Image #1] {typed}")));
+        assert!(!same(&format!("[Image #] {typed}")));
     }
 
     const WIDTH: usize = 100;

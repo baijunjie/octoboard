@@ -421,6 +421,11 @@ notification. Observed on 2.1.295, where the pieces a hook sees are:
 over in `prompt` as `<pasted_content id="…">` on its own line, after a leading blank line, then the pasted text, then a
 closing `</pasted_content id="…">`. Observed on 2.1.295.
 
+**A prompt with images reaches `UserPromptSubmit` with their placeholders.** The prompt keeps each image's
+`[Image #<n>]` as the box held it, numbered across the session, and the transcript records the same text: two images
+pasted before a text, queued mid-turn, came as `[Image #9] [Image #10]<text>`. Octoboard records such a message as its
+text alone and matches a report without the placeholders it opens with. Observed on 2.1.337 in a real session.
+
 **An appended system prompt is recorded once per conversation** and replayed verbatim on every resume, because
 `--system-prompt-snapshot` defaults to `on`; different text passed on a later launch is silently ignored. It must still
 be passed on every launch, because after a compaction the snapshot is re-rendered from whatever *that* launch passed.

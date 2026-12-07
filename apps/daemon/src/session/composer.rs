@@ -189,13 +189,14 @@ impl LiveSession {
     ) -> Result<(), PartialWrite> {
         let first = paste_of(&pieces[0]);
         // The prompt the agent is expected to report is the text alone where it follows every
-        // image, which is what the agent reports of it; a message with text before an image, or
-        // of images alone, records none. The prompt an agent reports for text with its images'
-        // placeholders among it was never measured (only the box and the model's request were,
-        // `docs/agent-cli-reference.md`, "Images in the order they were placed"), and each agent
-        // draws its own placeholder (Grok Build a space after it, GitHub Copilot CLI the file's
-        // name), so no expected prompt can be built for it: such a message written mid-turn and
-        // never taken is not told as `message_not_taken`, as one of images alone is not.
+        // image; an agent that reports it with the images' placeholders before the text matches
+        // it without them (`ScreenReader::same_as_submitted`). A message with text before an
+        // image, or of images alone, records none. The prompt an agent reports for text with its
+        // images' placeholders among it was never measured (only the box and the model's request
+        // were, `docs/agent-cli-reference.md`, "Images in the order they were placed"), and each
+        // agent draws its own placeholder (Grok Build a space after it, GitHub Copilot CLI the
+        // file's name), so no expected prompt can be built for it: such a message written mid-turn
+        // and never taken is not told as `message_not_taken`, as one of images alone is not.
         let prompt = match pieces {
             [images @ .., Piece::Text(text)]
                 if images.iter().all(|piece| matches!(piece, Piece::Image(_))) =>
