@@ -486,7 +486,7 @@ async fn current_grant(
                         }
                         Err(err) => {
                             state.secrets.remove_all([fresh]);
-                            Err(err.into())
+                            Err(err)
                         }
                     }
                 })

@@ -412,7 +412,10 @@ async fn a_listing_says_which_agents_kept_their_own_server_of_a_library_servers_
     listed.push(connector.clone());
     let listed = crate::coordinator::extensions::served_with(&state, listed, None);
     let (plugin, connector) = (&listed[0], &listed[1]);
-    assert_eq!(plugin.plugin_servers[0].overridden_by, [by.clone()]);
+    assert_eq!(
+        plugin.plugin_servers[0].overridden_by,
+        std::slice::from_ref(&by)
+    );
     assert!(
         plugin.plugin_servers[1].overridden_by.is_empty(),
         "the connector of the name wins over it"

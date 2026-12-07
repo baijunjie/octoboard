@@ -527,6 +527,7 @@ struct Answer {
 
 /// Serves the loopback address until the browser comes back with this sign-in's answer, or
 /// [`SIGN_IN_WAIT`] runs out; the task is aborted where the sign-in is cancelled or replaced.
+#[allow(clippy::too_many_arguments)]
 async fn wait_for_browser(
     state: Arc<AppState>,
     subject: Subject,

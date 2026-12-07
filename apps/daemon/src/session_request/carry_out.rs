@@ -18,7 +18,7 @@ use super::outcome::{
     ResumeAction,
 };
 use super::request::{Action, Ask, Request};
-use super::{not_waiting, outcome_message, Edits, ExtensionChange, Performed, TaskChange};
+use super::{not_waiting, outcome_message, Edits, Performed, TaskChange};
 
 /// An approval carried out: the call's result, and the same outcome as a message for the session
 /// that asked.
@@ -104,8 +104,12 @@ where
             let note = result["note"].as_str().unwrap_or_default().to_string();
             (Some(session), result, note)
         }
-        Ask::Extension(ExtensionChange { perform, .. })
-        | Ask::ScheduledTask(TaskChange { perform, .. }) => {
+        Ask::Extension(change) => {
+            let result = change.perform.start(())?.await?;
+            let note = result["note"].as_str().unwrap_or_default().to_string();
+            (None, result, note)
+        }
+        Ask::ScheduledTask(TaskChange { perform, .. }) => {
             let result = perform.start(())?.await?;
             let note = result["note"].as_str().unwrap_or_default().to_string();
             (None, result, note)

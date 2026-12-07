@@ -68,7 +68,7 @@ pub(crate) enum Ask {
     Session(Action),
     Change(Change),
     ScheduledTask(TaskChange),
-    Extension(ExtensionChange),
+    Extension(Box<ExtensionChange>),
 }
 
 /// One request: what the dialog is told of it, and what an approval does.

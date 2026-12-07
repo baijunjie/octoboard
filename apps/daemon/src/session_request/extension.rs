@@ -111,7 +111,7 @@ pub(crate) async fn ask_to_change_extension(
         caller.agent,
         caller.console_id.clone(),
         caller.project_id.clone(),
-        Ask::Extension(change),
+        Ask::Extension(Box::new(change)),
         false,
     );
     wait_for_answer(state, caller, request, limit).await
