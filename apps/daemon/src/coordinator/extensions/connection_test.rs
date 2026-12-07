@@ -793,3 +793,6 @@ fn test_local(
         .said(err.root_cause().to_string())),
     }
 }
+
+#[cfg(test)]
+mod tests;
