@@ -3090,7 +3090,6 @@ export const zhCN: Translation<"other"> = {
   "settings.extensions.connection.testedAge": "{age}",
   "settings.extensions.connection.test": "测试连接",
   "settings.extensions.connection.testFailedTitle": "无法测试连接",
-  "settings.extensions.connection.savedNote": "按上次保存的样子测试此服务器。",
   "settings.extensions.overridden.badge": "已被覆盖",
   "settings.extensions.overridden.title": { other: "以下智能体改用自己的同名服务器" },
   "settings.extensions.overridden.account": "{agent}：其账户的配置",

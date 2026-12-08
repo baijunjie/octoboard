@@ -3036,7 +3036,6 @@ export const zhTW: Translation<"other"> = {
   "settings.extensions.connection.testedAge": "{age}",
   "settings.extensions.connection.test": "測試連線",
   "settings.extensions.connection.testFailedTitle": "無法測試連線",
-  "settings.extensions.connection.savedNote": "依上次儲存的樣子測試此伺服器。",
   "settings.extensions.overridden.badge": "已被覆寫",
   "settings.extensions.overridden.title": { other: "以下代理程式改用自己的同名伺服器" },
   "settings.extensions.overridden.account": "{agent}：其帳號的設定",

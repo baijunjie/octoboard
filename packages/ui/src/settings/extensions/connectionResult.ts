@@ -1,5 +1,5 @@
 // How the result of a connection test of an MCP server reads: one normaliser and one set of words for every place that
-// shows it (the row's status, its details, an editor's footer).
+// shows it (the row's status, and its details).
 import type { StatusBadgeColor } from "../../components/status/StatusBadge";
 import type { Translate } from "../../i18n/catalog";
 import type { ConnectionCheck, ConnectionFailure, ConnectionResult } from "../../protocol";

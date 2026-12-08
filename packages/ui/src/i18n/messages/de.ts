@@ -2914,7 +2914,6 @@ export const de: Translation<"one" | "other"> = {
   "settings.extensions.connection.testedAge": "{age}",
   "settings.extensions.connection.test": "Verbindung testen",
   "settings.extensions.connection.testFailedTitle": "Verbindung konnte nicht getestet werden",
-  "settings.extensions.connection.savedNote": "Testet den Server, wie er zuletzt gespeichert wurde.",
   "settings.extensions.overridden.badge": "Überschrieben",
   "settings.extensions.overridden.title": { one: "Dieser Agent nutzt stattdessen seinen eigenen Server mit diesem Namen", other: "Diese Agenten nutzen stattdessen ihren eigenen Server mit diesem Namen" },
   "settings.extensions.overridden.account": "{agent}: die Konfiguration seines Kontos",

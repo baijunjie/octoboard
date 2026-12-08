@@ -2884,7 +2884,6 @@ export const ru: Translation<"one" | "few" | "many" | "other"> = {
   "settings.extensions.connection.testedAge": "{age}",
   "settings.extensions.connection.test": "Проверить подключение",
   "settings.extensions.connection.testFailedTitle": "Не удалось проверить подключение",
-  "settings.extensions.connection.savedNote": "Проверяет сервер в том виде, в каком он был сохранён в последний раз.",
   "settings.extensions.overridden.badge": "Заменён",
   "settings.extensions.overridden.title": { one: "Этот агент вместо него использует собственный сервер с таким именем", few: "Эти агенты вместо него используют собственный сервер с таким именем", many: "Эти агенты вместо него используют собственный сервер с таким именем", other: "Эти агенты вместо него используют собственный сервер с таким именем" },
   "settings.extensions.overridden.account": "{agent}: конфигурация его учётной записи",

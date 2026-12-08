@@ -148,8 +148,8 @@ export interface State {
    * were lost with the connection. Client state, which the daemon knows nothing of. */
   connectorSignIns: ReadonlyMap<string, ConnectorSignInRun>;
   /** The connection tests of connectors' and plugin servers' MCP servers this window asked for that have not answered, by
-   * `signInKey` of the server. Held here, not by one dialog or row, so that a test started from a row's details shows
-   * running in an editor of the same server, and the other way round. What a test found is not held: the daemon broadcasts
+   * `signInKey` of the server. Held here, not by one popover or row, so that a running test outlives the row's popover
+   * closing and the row remounting (a tab switch, a filter). What a test found is not held: the daemon broadcasts
    * the library's listing when it ends. Client state, which the daemon knows nothing of. */
   runningConnectionTests: ReadonlySet<string>;
   /** The plan quota of every account of every available agent, as the last `snapshot` or

@@ -3036,7 +3036,6 @@ export const ko: Translation<"other"> = {
   "settings.extensions.connection.testedAge": "{age}",
   "settings.extensions.connection.test": "연결 테스트",
   "settings.extensions.connection.testFailedTitle": "연결을 테스트하지 못했습니다",
-  "settings.extensions.connection.savedNote": "마지막으로 저장된 서버를 테스트합니다.",
   "settings.extensions.overridden.badge": "대체됨",
   "settings.extensions.overridden.title": { other: "다음 에이전트는 대신 이 이름의 자체 서버를 사용합니다" },
   "settings.extensions.overridden.account": "{agent}: 계정 설정",

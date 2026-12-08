@@ -153,15 +153,10 @@ neither a kind nor a target and no Configure; pressing its row opens its plugin'
   set, a definition or given values that cannot be read), with the reason in the app's language (a reason the app does
   not know is shown by its code). A test that did not connect is also the row's status where nothing more pressing is
   known (see "The status badge"). The details have **Test connection**, which runs a test now and shows that it runs,
-  announced (the row's menu has none); each editor has it at the start of its footer, disabled while one runs and
-  testing the server as last saved, with the state of the latest result ("Connected", "Needs sign-in or credentials",
-  "Not tried") as a badge on the same row; its tools, what the test found, the server's own words (muted, after it) and
-  its age are in the badge's tooltip (a plain badge, no tab stop: the mouse resting on it shows it, a tap opens it as a
-  popover, and it is the badge's description for assistive technology). Where the footer is too narrow for Test
-  connection and the badge beside Cancel and Save, the two take a row of their own above the buttons, which wrap
-  together; the badge is cut short only where even that row is too narrow. The app also tests once after a connector
-  is saved, a plugin server's values change, or a sign-in finishes. For a server not tested since the daemon started,
-  the details say it has not been tested yet and the editor's footer shows no badge.
+  announced (the row's menu has none). The editors carry neither the state of the latest result nor Test connection:
+  a server is tested from its row's details, and the app also tests once after a connector is saved, a plugin server's
+  values change, or a sign-in finishes. For a server not tested since the daemon started, the details say it has not
+  been tested yet.
 - **Overridden.** A server an agent's own configuration took the place of reads **Overridden** as the row's status
   where nothing more pressing is known, and its details list, one line for each agent that ran its own server, the
   agent and where it came from: the account's configuration (with the account's name where known), a project's (with
@@ -174,8 +169,7 @@ Titled **New connector** or **Edit connector**, it holds the connector's **Name*
 64 letters, digits, hyphens and underscores, never the app's own server's name), whether it is a **Local command** or a
 **Remote server**, and an optional **Description**.
 
-Editing a saved connector, the footer starts with **Test connection** and the state of the latest result, as the plugin server
-editor's does (see "Connection and override marks" above), and the dialog lists the agents that use their own server of the name instead in a warning alert at the top of its body.
+Editing a saved connector, the dialog lists the agents that use their own server of the name instead in a warning alert at the top of its body.
 
 - **A local command**: the **Command**, its **Arguments** one per line, and an optional **Working directory**, which
   Browse picks. A note under the working directory names the agents that start the server in it (from
@@ -236,8 +230,7 @@ holds something needing attention (a variable or secret not set, an invalid entr
 waiting for a variable its address names) shows a warning mark in its label (the tab's name and that it needs attention in one name, with a tooltip on the mark, as the import dialog's tabs do). The dialog
 opens on the first tab that needs attention, else on the first, with focus on the first text field of that tab, else on Save, and no focus ring until the keyboard is used; a definition this build cannot read leaves no kind in the subtitle, no tabs and nothing to save; a Save refused by validation selects the first tab with
 an error and puts focus on its field. The panels stay laid out one over another, so the dialog keeps its height from tab
-to tab. The footer starts with **Test connection** and the state of the latest result (see "Connection and override marks"), before
-Cancel and Save.
+to tab. The footer holds Cancel and Save; the connection is tested from the row's details, not here (see "Connection and override marks").
 
 - **Variables** tab: one compact row for each variable the plugin names (`${NAME}`): its name (monospace) with small
   tags for where the plugin uses it (**Command**, **Argument**, **URL**, **Environment variable**, **Header**), the kind

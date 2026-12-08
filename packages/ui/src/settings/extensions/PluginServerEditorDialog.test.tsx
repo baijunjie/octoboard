@@ -4,19 +4,10 @@ import { describe, expect, it, vi } from "vitest";
 
 import { daemonError } from "../../test/daemonError";
 import { click, inputLabelled, type, withoutIsolates } from "../../test/dom";
-import { fakeTimers, runPendingTimers } from "../../test/clock";
-import { enter, openTooltip } from "../../components/hint/tooltipTestSupport";
 import { mountHost } from "../../test/mountHost";
 import { testDaemon } from "../../test/testDaemon";
 import type { ClientRequestBody, ExtensionPackage, PluginServer } from "../../protocol";
 import { PluginServerEditorDialog } from "./PluginServerEditorDialog";
-
-/** Rests the mouse on the footer's connection badge, named `name`, and returns the text of the tooltip it opens. */
-const badgeTooltip = (root: ParentNode, name: string): string => {
-  enter(root.querySelector<HTMLElement>(`[role="img"][aria-label="${name}"]`)!);
-  runPendingTimers();
-  return openTooltip()!.textContent!;
-};
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -436,23 +427,6 @@ it("keeps the edits when a plugin update changes what the dialog shows of the pl
   expect(cardNamed(dialog, "ZONE")).toBeDefined();
 });
 
-it("tests the saved server's connection from the dialog, naming the plugin and the server, and shows the result", async () => {
-  const now = Date.UTC(2026, 5, 1, 12);
-  fakeTimers({ now });
-  const connection = { result: "auth_required" as const, failure: "server_error" as const, message: "bad token", at: now };
-  const { dialog, sent, show } = mount(LOCAL, { respond: (body) => (body.type === "test_connector" ? { type: "connector_tested", id: null, connection } : undefined) });
-  await click(button(dialog, "Test connection"));
-  expect(sent.at(-1)).toEqual({ type: "test_connector", extension: "ext-tools", server: "db" });
-  // What the test found comes with the library's listing, which the daemon broadcasts as it ends.
-  show({ ...LOCAL, connection });
-  expect(dialog.textContent).toContain("Needs sign-in or credentials");
-  expect(dialog.textContent).not.toContain("bad token");
-  const details = badgeTooltip(dialog, "Needs sign-in or credentials");
-  expect(details).toContain("The server answered with an error.");
-  expect(details).toContain("bad token");
-  expect(details).toContain("Just now");
-});
-
 it("lists in the dialog the agents that use their own server of the name instead", () => {
   const { dialog } = mount({ ...LOCAL, overridden_by: [{ agent: "claude", source: "account_config" }, { agent: "codex", source: "project_config" }] });
   expect(dialog.textContent).toContain("These agents use their own server of this name instead");
@@ -466,15 +440,11 @@ it("opens with focus on Save, in the footer", async () => {
   expect(document.activeElement).toBe(button(dialog, "Save"));
 });
 
-it("makes the footer's state badge no stop of the keyboard, and no button", () => {
-  const now = Date.UTC(2026, 5, 1, 12);
-  const { dialog } = mount({ ...LOCAL, connection: { result: "connected", tools: 3, at: now } });
-  const badge = dialog.querySelector<HTMLElement>('[role="img"][aria-label="Connected"]')!;
-  expect(badge).not.toBeNull();
-  expect(badge.closest("button")).toBeNull();
-  expect(badge.tabIndex).toBeLessThan(0);
-  // The state alone is on screen; the tool count is in the badge's tooltip.
-  expect(dialog.textContent).not.toContain("3 tools");
+it("shows no connection state or Test connection", () => {
+  const { dialog } = mount({ ...LOCAL, connection: { result: "connected", tools: 3, at: Date.UTC(2026, 5, 1, 12) } });
+  expect(button(dialog, "Save")).toBeDefined();
+  expect(button(dialog, "Test connection")).toBeUndefined();
+  expect(dialog.textContent).not.toMatch(/Connected|Testing the connection/);
 });
 
 describe("the tabs", () => {

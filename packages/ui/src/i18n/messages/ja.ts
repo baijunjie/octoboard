@@ -3035,7 +3035,6 @@ export const ja: Translation<"other"> = {
   "settings.extensions.connection.testedAge": "{age}",
   "settings.extensions.connection.test": "接続をテスト",
   "settings.extensions.connection.testFailedTitle": "接続をテストできませんでした",
-  "settings.extensions.connection.savedNote": "最後に保存した状態のサーバーをテストします。",
   "settings.extensions.overridden.badge": "置き換えられています",
   "settings.extensions.overridden.title": { other: "次のエージェントは、代わりにこの名前の独自のサーバーを使います" },
   "settings.extensions.overridden.account": "{agent}: アカウントの設定",

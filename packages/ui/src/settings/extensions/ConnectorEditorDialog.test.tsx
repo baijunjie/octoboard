@@ -6,21 +6,12 @@ import { servedAgents } from "../../agents/agents";
 import { providerLabel } from "../../agents/providers";
 import { t } from "../../i18n/language";
 import type { ClientRequestBody, ConnectorServer, ExtensionPackage, ProviderInfo } from "../../protocol";
-import { fakeTimers, runPendingTimers } from "../../test/clock";
-import { enter, openTooltip } from "../../components/hint/tooltipTestSupport";
 import { click, inputLabelled, type } from "../../test/dom";
 import { daemonError } from "../../test/daemonError";
 import { mountHost } from "../../test/mountHost";
 import { testDaemon } from "../../test/testDaemon";
 import { TEST_PROVIDERS } from "../../test/testProviders";
 import { ConnectorEditorDialog, type ConnectorEditorSubject } from "./ConnectorEditorDialog";
-
-/** Rests the mouse on the footer's connection badge, named `name`, and returns the text of the tooltip it opens. */
-const badgeTooltip = (root: ParentNode, name: string): string => {
-  enter(root.querySelector<HTMLElement>(`[role="img"][aria-label="${name}"]`)!);
-  runPendingTimers();
-  return openTooltip()!.textContent!;
-};
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -425,45 +416,15 @@ it.each([
   expect(noteStarting(mount(subject).dialog, "Not set in your login shell’s environment")).toBeUndefined();
 });
 
-it("offers no connection test for a connector not yet saved", () => {
-  expect(button(mount({ kind: "new" }).dialog, "Test connection")).toBeUndefined();
-});
-
-it("tests a saved connector's connection from its editor, showing the result and disabling the button meanwhile", async () => {
-  const now = Date.UTC(2026, 5, 1, 12);
-  fakeTimers({ now });
-  const connector = connectorOf(REMOTE("https://a.example.com/mcp"));
-  let answer!: (reply: unknown) => void;
-  const { dialog, sent, show } = mount({ kind: "edit", connector }, undefined, (body) => (body.type === "test_connector" ? new Promise((resolve) => void (answer = resolve)) : undefined));
-  await click(button(dialog, "Test connection"));
-  expect(sent.at(-1)).toEqual({ type: "test_connector", extension: "ext-github" });
-  expect(dialog.textContent).toContain("Testing the connection…");
-  expect(button(dialog, "Test connection")!.getAttribute("aria-disabled") === "true" || button(dialog, "Test connection")!.disabled).toBe(true);
-
-  const connection = { result: "connected" as const, tools: 4, at: now };
-  await act(async () => answer({ type: "connector_tested", id: null, connection }));
-  // What the test found comes with the library's listing, which the daemon broadcasts as it ends.
-  show({ kind: "edit", connector: { ...connector, connection } });
-  expect(dialog.textContent).not.toContain("Testing the connection…");
-  // The footer holds the state; the tools and the time are in the popover of its badge.
-  expect(dialog.textContent).toContain("Connected");
-  expect(dialog.textContent).not.toContain("4 tools");
-  const details = badgeTooltip(dialog, "Connected");
-  expect(details).toContain("Connected, 4 tools");
-  expect(details).toContain("Just now");
-});
-
-it("tests the saved definition, not the edits: the test names the connector alone", async () => {
-  fakeTimers({ now: Date.UTC(2026, 5, 1, 12) });
-  const connector = connectorOf(REMOTE("https://a.example.com/mcp"));
-  const connection = { result: "unreachable" as const, failure: "connect_failed" as const, message: "connection refused", at: Date.UTC(2026, 5, 1, 12) };
-  const { dialog, sent, show } = mount({ kind: "edit", connector }, undefined, (body) => (body.type === "test_connector" ? { type: "connector_tested", id: null, connection } : undefined));
-  type(inputLabelled("URL", dialog), "https://b.example.com/mcp");
-  await click(button(dialog, "Test connection"));
-  expect(sent).toEqual([{ type: "test_connector", extension: "ext-github" }]);
-  show({ kind: "edit", connector: { ...connector, connection } });
-  expect(dialog.textContent).toContain("Unreachable");
-  expect(badgeTooltip(dialog, "Unreachable")).toContain("connection refused");
+it("shows no connection state or Test connection, for a saved connector or a new one", () => {
+  const connection = { result: "connected" as const, tools: 4, at: Date.UTC(2026, 5, 1, 12) };
+  const saved = mount({ kind: "edit", connector: { ...connectorOf(REMOTE("https://a.example.com/mcp")), connection } }).dialog;
+  expect(button(saved, "Save")).toBeDefined();
+  expect(button(saved, "Test connection")).toBeUndefined();
+  expect(saved.textContent).not.toMatch(/Connected|Testing the connection/);
+  const created = mount({ kind: "new" }).dialog;
+  expect(button(created, "Save")).toBeDefined();
+  expect(button(created, "Test connection")).toBeUndefined();
 });
 
 it("labels in a connector's editor the agents that use their own server of its name instead, with the account and project named where known", () => {

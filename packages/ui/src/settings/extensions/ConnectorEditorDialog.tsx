@@ -29,7 +29,6 @@ import {
 } from "./connectorDraft";
 import { ConnectorEntries, OAuthFields } from "./connectorFields";
 import { MissingVariables } from "./ServerAttention";
-import { ConnectionFooter } from "./connectionTests";
 import { OverriddenAlert } from "./OverriddenNote";
 
 /** What the editor starts from: a connector to edit, or a new one, blank or filled in (from an account's server). */
@@ -131,8 +130,6 @@ export function ConnectorEditorDialog({ subject, onSaved, onClose }: { subject: 
         busy={busy}
         submitDisabled={changed}
         onSubmit={submit}
-        footerStartWide
-        footerStart={editing && editing.connector !== undefined ? <ConnectionFooter extension={editing.id} connection={editing.connection} /> : undefined}
         size="lg"
       >
         <div className="flex flex-col gap-4">

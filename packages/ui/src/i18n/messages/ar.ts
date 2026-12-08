@@ -2884,7 +2884,6 @@ export const ar: Translation<"zero" | "one" | "two" | "few" | "many" | "other"> 
   "settings.extensions.connection.testedAge": "{age}",
   "settings.extensions.connection.test": "اختبار الاتصال",
   "settings.extensions.connection.testFailedTitle": "تعذّر اختبار الاتصال",
-  "settings.extensions.connection.savedNote": "يختبر الخادم كما حُفظ آخر مرة.",
   "settings.extensions.overridden.badge": "مُستبدَل",
   "settings.extensions.overridden.title": { zero: "هذه الوكلاء تستخدم بدلًا منه خادمها الخاص بهذا الاسم", one: "هذا الوكيل يستخدم بدلًا منه خادمه الخاص بهذا الاسم", two: "هذان الوكيلان يستخدمان بدلًا منه خادمهما الخاص بهذا الاسم", few: "هؤلاء الوكلاء يستخدمون بدلًا منه خادمهم الخاص بهذا الاسم", many: "هؤلاء الوكلاء يستخدمون بدلًا منه خادمهم الخاص بهذا الاسم", other: "هؤلاء الوكلاء يستخدمون بدلًا منه خادمهم الخاص بهذا الاسم" },
   "settings.extensions.overridden.account": "{agent}: إعدادات حسابه",

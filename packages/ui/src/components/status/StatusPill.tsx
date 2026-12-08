@@ -9,6 +9,7 @@ import { PopoverHint } from "../hint/hintPopover";
 import { usePopoverOwnerProps } from "../hint/popoverOwner";
 import { DotStatusBadge } from "./DotStatusBadge";
 import { MarkBody } from "./MarkBody";
+import { NO_TINT_CLASS } from "./noTintClass";
 import type { StatusBadgeColor } from "./StatusBadge";
 
 /** The frames the popover's own focus restore (one after it has left the document) takes before the pill is focused. */
@@ -52,7 +53,7 @@ export function StatusPill({ label, popoverLabel, color, words, children, action
           data-status-mark=""
           variant="ghost"
           label={label}
-          className="-mx-1 h-auto min-h-0 w-auto min-w-0 shrink-0 rounded-full px-1 py-0.5 align-baseline text-[length:inherit] leading-[inherit] font-normal whitespace-nowrap"
+          className={`${NO_TINT_CLASS} -mx-1 h-auto min-h-0 w-auto min-w-0 shrink-0 rounded-full px-1 py-0.5 align-baseline text-[length:inherit] leading-[inherit] font-normal whitespace-nowrap`}
         >
           <DotStatusBadge color={color} separated={false}>
             {words}

@@ -33,7 +33,6 @@ import {
 } from "./pluginServerDraft";
 import { PluginEntries, secretUnset, VariablesSection } from "./pluginServerRows";
 import { urlVariablesMissing, UrlVariablesNote } from "./ServerAttention";
-import { ConnectionFooter } from "./connectionTests";
 import { OverriddenAlert } from "./OverriddenNote";
 
 /**
@@ -50,8 +49,7 @@ import { OverriddenAlert } from "./OverriddenNote";
  * shows a warning mark in its label; the dialog opens on the first such tab, else the first, and a Save the validation
  * refuses selects the tab of the first error and focuses its field. The panels stay mounted, one over another, so the
  * dialog keeps its height between tabs. A secret a row keeps reads as set, with Replace and Clear, as in the connector
- * editor. The footer starts with Test connection and the state of the latest result. Agents that run a server of their own
- * of this name instead are told in a warning Alert at the top.
+ * editor. Agents that run a server of their own of this name instead are told in a warning Alert at the top.
  *
  * Until the first edit the draft follows the library; an edit keeps the server's `revision` it began from, so a change made
  * elsewhere meanwhile is told, never replaced unseen (a refusal of the daemon, `plugin_server_changed`, says the same).
@@ -192,8 +190,6 @@ export function PluginServerEditorDialog({ plugin, server, onSaved, onClose }: {
       busy={busy}
       submitDisabled={changed || !definition}
       onSubmit={submit}
-      footerStartWide
-      footerStart={definition ? <ConnectionFooter extension={plugin.id} server={server.name} connection={server.connection} /> : undefined}
       size="lg"
     >
       <div ref={content} className="flex flex-col gap-4">

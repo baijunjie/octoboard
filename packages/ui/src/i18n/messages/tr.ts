@@ -3109,7 +3109,6 @@ export const tr: Translation<"one" | "other"> = {
   "settings.extensions.connection.testedAge": "{age}",
   "settings.extensions.connection.test": "Bağlantıyı test et",
   "settings.extensions.connection.testFailedTitle": "Bağlantı test edilemedi",
-  "settings.extensions.connection.savedNote": "Sunucuyu en son kaydedildiği hâliyle test eder.",
   "settings.extensions.overridden.badge": "Geçersiz kılındı",
   "settings.extensions.overridden.title": { one: "Bu aracı, bunun yerine bu adlı kendi sunucusunu kullanıyor", other: "Bu araçlar, bunun yerine bu adlı kendi sunucularını kullanıyor" },
   "settings.extensions.overridden.account": "{agent}: hesabının yapılandırması",

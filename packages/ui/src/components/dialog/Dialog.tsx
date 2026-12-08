@@ -89,7 +89,6 @@ function DialogFrame({
   children,
   footer,
   footerStart,
-  footerStartWide = false,
   submitLabel,
   busy = false,
   submitDisabled,
@@ -112,12 +111,9 @@ function DialogFrame({
   headerLeading?: React.ReactNode;
   /** Quiet status at the start of the footer (a count), before its buttons, which stay at the end in their order. It
    * takes the room the buttons leave (`flex-1 basis-56`), so a status too long for it is cut short by its own content
-   * and wraps the buttons to a row of their own. Cancel and Save wrap together. Not for controls, but for one action on
-   * the status beside it (Test connection beside the result it refreshes): the footer's actions are its buttons. */
+   * and wraps the buttons to a row of their own. Cancel and Save wrap together. Not for controls: the footer's actions
+   * are its buttons. */
   footerStart?: React.ReactNode;
-  /** For a `footerStart` that holds an action and a typical state: it asks for more room (`basis-104`), so where that much
-   * does not fit beside the buttons it takes a row of its own above them instead of being cut short. */
-  footerStartWide?: boolean;
   /** A line under the title that belongs to it (where a compared change is from): in the header, so
    * it reads after the title and is never clipped by the body's scroller. It brings its own height. */
   subtitle?: React.ReactElement;
@@ -267,7 +263,7 @@ function DialogFrame({
       </ModalBody>
       {footer !== null && (
         <ModalFooter className="flex-wrap">
-          {footerStart !== undefined && footerStart !== null && footerStart !== false && <div className={`me-auto min-w-0 flex-1 ${footerStartWide ? "basis-104" : "basis-56"}`}>{footerStart}</div>}
+          {footerStart !== undefined && footerStart !== null && footerStart !== false && <div className="me-auto min-w-0 flex-1 basis-56">{footerStart}</div>}
           {footer ?? (
             // Cancel and Save wrap together, never one without the other.
             <div className="flex shrink-0 gap-2">

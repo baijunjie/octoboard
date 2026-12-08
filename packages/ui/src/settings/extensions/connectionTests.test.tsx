@@ -8,22 +8,14 @@ import { accountOf, consoleOf, projectOf, snapshotState } from "../../fixtures/b
 import { t } from "../../i18n/language";
 import type { ClientRequestBody, ConnectionCheck, ServerOverriddenBy } from "../../protocol";
 import { DEFAULT_SETTINGS } from "../../store";
-import { fakeTimers, runPendingTimers } from "../../test/clock";
-import { enter, openTooltip } from "../../components/hint/tooltipTestSupport";
+import { fakeTimers } from "../../test/clock";
 import { click, withoutIsolates } from "../../test/dom";
 import { daemonError } from "../../test/daemonError";
 import { mountHost } from "../../test/mountHost";
 import { testDaemon } from "../../test/testDaemon";
 import { TEST_PROVIDERS } from "../../test/testProviders";
-import { ConnectionFooter, ConnectionLine, useConnectionTests } from "./connectionTests";
+import { ConnectionLine, useConnectionTests } from "./connectionTests";
 import { OverriddenNote } from "./OverriddenNote";
-
-/** Rests the mouse on the footer's connection badge, named `name`, and returns the text of the tooltip it opens. */
-const badgeTooltip = (root: ParentNode, name: string): string => {
-  enter(root.querySelector<HTMLElement>(`[role="img"][aria-label="${name}"]`)!);
-  runPendingTimers();
-  return openTooltip()!.textContent!;
-};
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -103,14 +95,6 @@ it("says only the result for a failure this build does not know, with the server
   expect(lineText(container)).toContain("odd");
 });
 
-it("words the failure in the footer badge's tooltip, with the server's words after it", () => {
-  fakeTimers({ now: NOW });
-  const container = mountHost(<ConnectionFooter extension="ext-a" connection={check({ result: "auth_required", failure: "http_status", status: 401, message: "Unauthorized" })} />);
-  const tip = badgeTooltip(container, "Needs sign-in or credentials");
-  expect(tip).toContain("The server answered with HTTP status 401.");
-  expect(tip).toContain("Unauthorized");
-});
-
 it("says how long ago the test ended", () => {
   fakeTimers({ now: NOW });
   const container = mountHost(<ConnectionLine connection={check({ result: "connected", tools: 2, at: NOW - 5 * MINUTE })} running={false} />);
@@ -123,13 +107,14 @@ it("shows nothing for a server not tested, and a result this build does not know
   expect(lineText(mountHost(<ConnectionLine connection={check({ result: "later_result" as never })} running={false} />))).toContain("Test failed");
 });
 
-it("says a test is running, with a spinner and announced, in place of the last result", () => {
+it("says a test is running, announced and without a spinner of its own, in place of the last result", () => {
   fakeTimers({ now: NOW });
   const container = mountHost(<ConnectionLine connection={check({ result: "failed", message: "old" })} running />);
   expect(lineText(container)).toContain("Testing the connection…");
   expect(lineText(container)).not.toContain("Test failed");
   expect(lineText(container)).not.toContain("old");
   expect(container.querySelector('[role="status"], [aria-live]')).not.toBeNull();
+  expect(container.querySelector('[role="progressbar"], svg')).toBeNull();
 });
 
 /** One connector's connection as the listing gives it, with the button that tests it and whether one runs. */
@@ -190,22 +175,6 @@ it("raises a refused test as an error alert, and stops saying it runs", async ()
   expect(container.querySelector("[data-running]")!.textContent).toBe("false");
   expect(container.textContent).not.toContain("Testing the connection");
   report.mockRestore();
-});
-
-it("has Test connection in an editor's footer pending while a test runs", async () => {
-  fakeTimers({ now: NOW });
-  let answer!: (reply: unknown) => void;
-  const daemon = testDaemon({ request: async () => new Promise((resolve) => void (answer = resolve as (reply: unknown) => void)) });
-  const container = mountHost(<ConnectionFooter extension="ext-a" server="api" connection={check({ result: "unreachable", message: "refused" })} />, { daemon });
-  const press = () => [...container.querySelectorAll<HTMLButtonElement>("button")].find((element) => element.textContent?.includes("Test connection"))!;
-  expect(lineText(container)).toContain("Unreachable");
-  await click(press());
-  expect(lineText(container)).toContain("Testing the connection…");
-  expect(press().getAttribute("aria-disabled") === "true" || press().disabled || press().getAttribute("data-pending") === "true").toBe(true);
-  await act(async () => answer(tested(check({ result: "connected", tools: 1 }))));
-  // The test has ended: the badge is the listing's again, until the daemon broadcasts the new result.
-  expect(lineText(container)).toContain("Unreachable");
-  expect(lineText(container)).not.toContain("Testing the connection…");
 });
 
 const claude = providerLabel(t, TEST_PROVIDERS, "claude");

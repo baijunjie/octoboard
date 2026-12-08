@@ -113,8 +113,7 @@ reduced motion.
   trailing edge; a start-aligned or centred group (an empty state's row, a status strip) puts the primary first. A
   group has at most one primary, and a centred row at most two buttons.
 - **A dialog's footer holds at most two buttons.** With two actions besides dismissing, the dialog's × dismisses it and
-  the footer drops Cancel. Quiet status about the dialog's content (a count) goes in `footerStart`, text only, except
-  one action on that status beside it (Test connection beside its result), which does not count towards the two. The
+  the footer drops Cancel. Quiet status about the dialog's content (a count) goes in `footerStart`, text only. The
   trailing buttons wrap together, never one without the other.
 - **Every button is the wrapper layer's `Button`**; a band or row that is itself the control is `BareButton`; a native
   `<button>` only where neither can serve, with the reason in a comment. Tree chevrons are `TreeExpandButton`.
@@ -323,6 +322,9 @@ Where an error or a warning is shown follows from how it arises, not from the sc
 - **A mark is a `StatusMark`: a button opening a `PopoverHint`, never also a tooltip**, named for what it is about,
   its 14px glyph a circled `!` for an error, a triangle for a warning, a circled `i` for a note. A mark that draws a
   word beside its glyph with nothing more to say is plain text.
+- **A tinted layer around the trigger under the pointer, pressed or open belongs only to a standalone icon-only trigger
+  opening a popover** (a mark's glyph, a help tip's "?"); a badge, status word or glyph-and-word that opens one draws no
+  layer around itself in any state, only the keyboard focus ring, so a status never reads as a selected control.
 - **A mark stands right after the name, heading or line it qualifies** (in a `MarkLineBox`, centred on that line), for
   a field after its label or inside its group before its own trailing buttons, for a setting in the row's control area;
   never at a row's trailing edge, so a long name clips and the mark stays visible.

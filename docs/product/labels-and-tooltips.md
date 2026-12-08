@@ -386,10 +386,6 @@ These are:
   name (see "The top status" in `docs/product/session-statuses.md`). The rail's console avatar selects a badge only
   among sessions waiting for the user, paused, done or awaiting instructions (see "The console switcher" in
   `docs/product/console-switcher.md`); that decorative badge has no tooltip of its own;
-- the connection state badge in the footer of the connector and plugin server editors (Connected, Needs sign-in or
-  credentials, Unreachable, Test failed, Not tried), whose tooltip holds what the badge leaves out: the tools the server
-  listed, what the test found in the app's words with the server's or the system's own words after it, and when the
-  test ended (see "Connection and override marks" in `docs/product/skills-and-plugins-settings.md`);
 - the binding badge, the coloured dot on a project session's row bound to a console session, whose tooltip names that
   console session (see "The binding badge" in `docs/product/sidebar-session-rows.md`);
 - a session's agent icon on its row, on a focus mode's card or archived row, on the archive view's row and on each

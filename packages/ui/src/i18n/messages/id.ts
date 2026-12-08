@@ -2884,7 +2884,6 @@ export const id: Translation<"other"> = {
   "settings.extensions.connection.testedAge": "{age}",
   "settings.extensions.connection.test": "Uji koneksi",
   "settings.extensions.connection.testFailedTitle": "Tidak dapat menguji koneksi",
-  "settings.extensions.connection.savedNote": "Menguji server seperti yang terakhir disimpan.",
   "settings.extensions.overridden.badge": "Digantikan",
   "settings.extensions.overridden.title": { other: "Agen berikut menggunakan server mereka sendiri dengan nama ini sebagai gantinya" },
   "settings.extensions.overridden.account": "{agent}: konfigurasi akunnya",

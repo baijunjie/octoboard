@@ -120,7 +120,7 @@ it("shows a connector's latest connection test in its details with its age, and 
   expect(details).toContain("3 minutes ago");
 });
 
-it("tests a connector's connection from its details, showing the result, and the button is pending while the test runs; the menu has no test", async () => {
+it("tests a connector's connection from its details, showing the result, and the button is busy while the test runs, the line saying so without a spinner; the menu has no test", async () => {
   fakeTimers({ now: NOW });
   let answer!: (reply: unknown) => void;
   const { container, sent, show } = mount([connectorOf("atlas")], (body) => (body.type === "test_connector" ? new Promise((resolve) => void (answer = resolve)) : { type: "ack", id: null }));
@@ -134,7 +134,13 @@ it("tests a connector's connection from its details, showing the result, and the
   await click(test());
   expect(sent).toEqual([{ type: "test_connector", extension: "ext-atlas" }]);
   expect(withoutIsolates(popover().textContent)).toContain("Testing the connection…");
-  expect(test().getAttribute("aria-busy") === "true" || test().getAttribute("aria-disabled") === "true" || test().disabled).toBe(true);
+  expect(test().getAttribute("aria-busy")).toBe("true");
+  // The innermost section holding the line: an outer one also holds the button's spinner.
+  const line = [...popover().querySelectorAll<HTMLElement>("section")].filter((section) => withoutIsolates(section.textContent)?.includes("Testing the connection…")).at(-1);
+  expect(line).toBeDefined();
+  expect(line!.querySelector("svg, .app-spinner")).toBeNull();
+  expect(popover().querySelectorAll(".app-spinner")).toHaveLength(1);
+  expect(test().querySelector(".app-spinner")).not.toBeNull();
   const connection = { result: "auth_required" as const, failure: "http_status" as const, status: 401, at: NOW };
   await act(async () => answer({ type: "connector_tested", id: null, extension: "ext-atlas", connection }));
   // What the test found comes with the library's listing, which the daemon broadcasts as it ends.

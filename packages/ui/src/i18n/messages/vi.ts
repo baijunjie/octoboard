@@ -2883,7 +2883,6 @@ export const vi: Translation<"other"> = {
   "settings.extensions.connection.testedAge": "{age}",
   "settings.extensions.connection.test": "Kiểm tra kết nối",
   "settings.extensions.connection.testFailedTitle": "Không thể kiểm tra kết nối",
-  "settings.extensions.connection.savedNote": "Kiểm tra máy chủ như lần lưu gần nhất.",
   "settings.extensions.overridden.badge": "Bị thay thế",
   "settings.extensions.overridden.title": { other: "Các tác tử sau dùng máy chủ riêng cùng tên này thay cho nó" },
   "settings.extensions.overridden.account": "{agent}: cấu hình tài khoản của nó",

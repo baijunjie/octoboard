@@ -3285,7 +3285,6 @@ export const en = {
   "settings.extensions.connection.testedAge": "{age}",
   "settings.extensions.connection.test": "Test connection",
   "settings.extensions.connection.testFailedTitle": "Could not test the connection",
-  "settings.extensions.connection.savedNote": "Tests the server as last saved.",
   "settings.extensions.overridden.badge": "Overridden",
   "settings.extensions.overridden.title": { one: "This agent uses its own server of this name instead", other: "These agents use their own server of this name instead" },
   "settings.extensions.overridden.account": "{agent}: its account’s configuration",

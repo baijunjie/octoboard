@@ -3034,7 +3034,6 @@ export const th: Translation<"other"> = {
   "settings.extensions.connection.testedAge": "{age}",
   "settings.extensions.connection.test": "ทดสอบการเชื่อมต่อ",
   "settings.extensions.connection.testFailedTitle": "ทดสอบการเชื่อมต่อไม่ได้",
-  "settings.extensions.connection.savedNote": "ทดสอบเซิร์ฟเวอร์ตามที่บันทึกไว้ล่าสุด",
   "settings.extensions.overridden.badge": "ถูกแทนที่",
   "settings.extensions.overridden.title": { other: "เอเจนต์ต่อไปนี้ใช้เซิร์ฟเวอร์ของตัวเองที่ชื่อนี้แทน" },
   "settings.extensions.overridden.account": "{agent}: การตั้งค่าบัญชีของเอเจนต์",

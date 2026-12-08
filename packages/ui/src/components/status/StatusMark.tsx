@@ -6,6 +6,7 @@ import { DiagnosticBlock } from "../alerts/DiagnosticBlock";
 import { PopoverHint } from "../hint/hintPopover";
 import { usePopoverOwnerProps } from "../hint/popoverOwner";
 import { MarkBody } from "./MarkBody";
+import { NO_TINT_CLASS } from "./noTintClass";
 import { Button } from "../../primitives";
 
 /** Marks the popover of a status mark, so that a panel it is shown from can tell it is part of that panel: it is
@@ -76,8 +77,8 @@ export function StatusMark(props: StatusMarkProps): React.ReactElement {
   return <PopoverMark label={label} tone={tone} line={props.line} detail={props.detail} glyph={glyph} inline={inline} inHeader={props.inHeader ?? false} text={text} markId={props.markId} actions={props.actions}>{children}</PopoverMark>;
 }
 
-/** The mark's trigger, the same for every tone: an icon button, or the glyph and its word, ghost, so it
- * is tinted under the pointer like any icon button. The rest of its props are the trigger wiring of
+/** The mark's trigger, the same for every tone: an icon button, ghost, tinted under the pointer like any icon button, or the
+ * glyph and its word, which draws no layer and so no tint (`docs/conventions/ui-standard.md`, "Alerts and marks"). The rest of its props are the trigger wiring of
  * the hint that wraps it. */
 function MarkButton({
   label,
@@ -93,7 +94,7 @@ function MarkButton({
         data-status-mark=""
         variant="ghost"
         label={label}
-        className="-mx-1 -my-0.5 h-auto min-h-0 w-auto min-w-0 shrink-0 gap-1.5 rounded-full px-1 py-0.5 align-baseline text-[length:inherit] leading-[inherit] font-normal text-inherit whitespace-nowrap [&_svg]:m-0"
+        className={`${NO_TINT_CLASS} -mx-1 -my-0.5 h-auto min-h-0 w-auto min-w-0 shrink-0 gap-1.5 rounded-full px-1 py-0.5 align-baseline text-[length:inherit] leading-[inherit] font-normal text-inherit whitespace-nowrap [&_svg]:m-0`}
       >
         {glyph}
         {text}

@@ -2883,7 +2883,6 @@ export const pt: Translation<"one" | "many" | "other"> = {
   "settings.extensions.connection.testedAge": "{age}",
   "settings.extensions.connection.test": "Testar conexão",
   "settings.extensions.connection.testFailedTitle": "Não foi possível testar a conexão",
-  "settings.extensions.connection.savedNote": "Testa o servidor como foi salvo pela última vez.",
   "settings.extensions.overridden.badge": "Substituído",
   "settings.extensions.overridden.title": { one: "Este agente usa, em vez dele, seu próprio servidor com este nome", many: "Estes agentes usam, em vez dele, o próprio servidor com este nome", other: "Estes agentes usam, em vez dele, o próprio servidor com este nome" },
   "settings.extensions.overridden.account": "{agent}: a configuração da sua conta",

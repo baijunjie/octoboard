@@ -2883,7 +2883,6 @@ export const hi: Translation<"one" | "other"> = {
   "settings.extensions.connection.testedAge": "{age}",
   "settings.extensions.connection.test": "कनेक्शन जाँचें",
   "settings.extensions.connection.testFailedTitle": "कनेक्शन की जाँच नहीं हो सकी",
-  "settings.extensions.connection.savedNote": "सर्वर को वैसे जाँचता है जैसा वह आख़िरी बार सहेजा गया था।",
   "settings.extensions.overridden.badge": "बदला गया",
   "settings.extensions.overridden.title": { one: "यह एजेंट इसकी जगह इस नाम का अपना सर्वर इस्तेमाल करता है", other: "ये एजेंट इसकी जगह इस नाम का अपना सर्वर इस्तेमाल करते हैं" },
   "settings.extensions.overridden.account": "{agent}: उसके खाते का कॉन्फ़िगरेशन",
