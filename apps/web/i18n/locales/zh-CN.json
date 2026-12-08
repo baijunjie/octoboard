@@ -245,6 +245,8 @@
   "crossProjectWorkFeatureDescription": "把需求交给一个统筹智能体，由它向各项目的智能体分派任务、跟进进展并汇总报告。",
   "nativeProjectSessionsFeatureTitle": "每个项目，沿用自己的配置。",
   "nativeProjectSessionsFeatureDescription": "每个项目都在独立的原生 CLI 会话中工作，加载自己的项目指令、技能、钩子和 MCP 配置。",
+  "consoleExtensionsFeatureTitle": "跨智能体共用扩展",
+  "consoleExtensionsFeatureDescription": "集中管理连接器、技能和插件。配置一次，就能在不同智能体中使用，各自的用户级设置保持原样。",
   "sessionInterventionFeatureTitle": "哪条会话需要你，直接进去处理。",
   "sessionInterventionFeatureDescription": "查看各会话是在工作还是在等你，直接进入对应的项目会话回答问题或调整要求。",
   "messageComposerFeatureTitle": "消息编辑框",

@@ -245,6 +245,8 @@
   "crossProjectWorkFeatureDescription": "Gửi yêu cầu cho tác tử điều phối để phân công cho tác tử của từng dự án, theo dõi tiến độ và tổng hợp báo cáo.",
   "nativeProjectSessionsFeatureTitle": "Mỗi dự án giữ thiết lập riêng.",
   "nativeProjectSessionsFeatureDescription": "Làm việc trong các phiên CLI gốc riêng biệt, mỗi phiên tải hướng dẫn, kỹ năng, hook và cấu hình MCP của dự án tương ứng.",
+  "consoleExtensionsFeatureTitle": "Dùng chung tiện ích mở rộng giữa các tác tử",
+  "consoleExtensionsFeatureDescription": "Thiết lập trình kết nối, kỹ năng và plugin ở một nơi. Các tác tử tương thích có thể dùng chung cấu hình và giữ nguyên cài đặt cấp người dùng riêng.",
   "sessionInterventionFeatureTitle": "Xem phiên nào cần bạn để trực tiếp tham gia.",
   "sessionInterventionFeatureDescription": "Xem phiên nào đang làm việc hoặc chờ bạn, rồi mở phiên dự án để trực tiếp trả lời câu hỏi hoặc điều chỉnh hướng dẫn.",
   "messageComposerFeatureTitle": "Trình soạn tin nhắn",

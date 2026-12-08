@@ -16,10 +16,11 @@ Paths below are relative to the website's deployment root. Every page address en
   languages" in `docs/product/language.md`, the same 17 languages as the application and the website. Simplified Chinese
   is `/docs/zh-CN/`, Traditional Chinese `/docs/zh-TW/`.
 
-The pages of the Start here, Installation and Remote connections groups exist in all 17 languages. The Features pages
-exist in English and Simplified Chinese only. A page a language does not have shows the English page at that language's
-address, marked as not translated yet; it is still listed in that language's sidebar and in the sitemap. Arabic pages
-are laid out right to left; commands and code read left to right in every language.
+The pages of the Start here, Installation and Remote connections groups and the Extensions guide exist in all
+17 languages. The other Features pages exist in English and Simplified Chinese. A page a language does not have shows
+the English page at that language's address, marked as not translated yet. It is still listed in that language's
+sidebar and in the sitemap. Arabic pages are laid out right to left. Commands and code read left to right in every
+language.
 
 A language selector names each language in that language and opens the current page in the chosen one. The docs open
 in the language their address names: they do not follow the language the website remembers or detects. The website's
@@ -58,6 +59,7 @@ The sidebar has four groups, in this order. The Features group holds three subgr
 | Features › Context and continuity | Shared memory | `features/shared-memory/` |
 | Features › Agents and projects | Cross-project coordination | `features/cross-project-work/` |
 | Features › Agents and projects | Native project sessions | `features/native-project-sessions/` |
+| Features › Agents and projects | Extensions | `features/console-extensions/` |
 | Features › Agents and projects | Session status and intervention | `features/session-intervention/` |
 | Features › Agents and projects | Message composer | `features/message-composer/` |
 | Features › Agents and projects | Scheduled tasks | `features/scheduled-tasks/` |
@@ -65,11 +67,9 @@ The sidebar has four groups, in this order. The Features group holds three subgr
 | Features › Agents and projects | Prevent sleep | `features/keep-awake/` |
 | Features › Agents and projects | Reviewing changes | `features/review-changes/` |
 
-Group and subgroup labels are translated; each page's entry is its title in the language being read. The Features group
-and its three subgroups carry, in every language, the same words as the website's Features navigation label and the
-titles of its feature wall's three groups (see "Homepage and navigation" in `docs/product/website.md`), and its 18
-pages follow the feature wall's 18 cards in the same order. The website does not link to the Features pages. The pages
-cover:
+Each page's sidebar entry uses its title in the language being read. The Features group and its three subgroups use
+the website's translated group labels. Its 19 pages follow the website's feature card order (see "Homepage and
+navigation" in `docs/product/website.md`). The pages cover:
 
 - **Introduction**: what Octoboard is, that it runs the user's own coding agents rather than including one, that it
   leaves the user's system as it found it (one sentence linking **Your system stays as it was**), and which guide to read
@@ -165,6 +165,9 @@ cover:
     touches, follows them and brings their reports together.
   - **Native project sessions**: each session being the agent's own command-line program in one project, so the
     project's instructions, skills, hooks and MCP servers load as usual.
+  - **Extensions** covers configuring connectors, skills and plugins in one place for supported agents while
+    preserving their user-level settings. The guide shows the Extensions settings, explains how rules select
+    sessions and when changes apply, and shows how to limit an extension to one console and check agent support.
   - **Session status and intervention**: telling which sessions are working, waiting or at rest, being called to the
     ones waiting for the user, with the switch that turns the notification of a waiting session off, and typing
     straight into their conversation view.
@@ -197,8 +200,9 @@ Each Features page opens with a paragraph stating what the feature is for, follo
 feature has design choices a reader might not expect or could take for a defect, a "Why it works this way" section
 giving each choice with its reason; the how-to sections of numbered steps, a single "How to use it" or one section per
 task (Account continuity has switching by hand and switching automatically; Agent handoff adds using the other agent's
-setup); and a "Next" list of related Features pages. Each language uses the same headings, in its own words. The screenshots show the application in English, in its
-light theme, with fictional sample data: every language's page shows the same English images, with the images'
+setup); and a "Next" section with links into the documentation. Each language uses the same headings, in its own
+words. The screenshots show the application in English, in its light theme, with fictional sample data: every
+language's page shows the same English images, with the images'
 descriptions in the page's language. A screenshot is shown at the size the interface really has, never enlarged, and
 shrinks only to fit a narrower column. Some show the whole window; others show one element alone, mostly set on a
 transparent margin so its rounded corners and shadow show whole.

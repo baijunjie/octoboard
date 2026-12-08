@@ -1,0 +1,47 @@
+---
+title: "Extensions"
+description: "Configurez les connecteurs, skills et plugins au même endroit. Les agents compatibles peuvent partager cette configuration et conserver leurs propres paramètres utilisateur."
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Configurez les connecteurs, skills et plugins au même endroit. Les agents compatibles peuvent partager cette configuration et conserver leurs propres paramètres utilisateur.
+
+<Screenshot id="extension-settings" alt="Les réglages des extensions avec les onglets Connecteurs, Skills, Plugins et Marketplace." />
+
+## Fonctionnement
+
+Vous pouvez ajouter et gérer trois types d’extensions au même endroit.
+
+- <strong>Connecteurs</strong> donnent aux agents accès aux outils des serveurs MCP locaux ou distants.
+- <strong>Skills</strong> fournissent des instructions pour les tâches récurrentes, par exemple la revue d’une pull request.
+- <strong>Plugins</strong> peuvent regrouper des skills et des serveurs MCP pour les ajouter ensemble.
+
+<strong>Limites.</strong> Certains chargent seulement les skills et serveurs MCP d’un plugin. Les hooks et commandes nécessitent la prise en charge du plugin complet. Consultez <strong>Prise en charge par agent</strong> pour les détails. Les modes de transport et les options des connecteurs pris en charge varient aussi selon l’agent.
+
+## Pourquoi ce fonctionnement
+
+Si deux agents configurent le même connecteur de revue de code dans leurs paramètres utilisateur, un changement d’adresse du serveur oblige à modifier les deux configurations. {productName} conserve une seule configuration du connecteur et la fournit aux agents compatibles au démarrage de leurs sessions. Une seule modification suffit pour que les sessions nouvelles ou redémarrées utilisent la nouvelle adresse.
+
+## Ajouter une extension
+
+Ouvrez <strong>Réglages › Extensions</strong>. Dans <strong>Connecteurs</strong>, utilisez <strong>Ajouter</strong> pour créer un connecteur MCP local ou distant, ou importer du JSON MCP. Dans <strong>Skills</strong> ou <strong>Plugins</strong>, importez un dossier ou une archive ZIP. Vous pouvez aussi installer des plugins depuis <strong>Marketplace</strong>.
+
+## Limiter une extension à une console
+
+Chaque règle sélectionne des consoles, des types de session et des agents. Une seule règle correspondante suffit pour qu’une session reçoive l’extension. Une nouvelle extension s’applique généralement à toutes les sessions. Les modifications prennent effet dans les sessions nouvelles ou redémarrées.
+
+Les skills et serveurs MCP inclus dans un plugin suivent ses règles. Pour les modifier, ouvrez <strong>Règles</strong> dans le menu du plugin concerné, sous <strong>Plugins</strong>.
+
+<Steps>
+
+1. Dans le menu de l’extension, ouvrez <strong>Règles</strong>. Sous <strong>Consoles</strong>, sélectionnez <strong>Consoles choisies</strong> et cochez uniquement la console voulue. Choisissez <strong>Sessions de console et de projet</strong> et <strong>Tous les agents</strong> pour inclure toutes ses sessions d’agent.
+2. Modifiez ou supprimez toute autre règle qui inclut d’autres consoles, puis choisissez <strong>Enregistrer</strong>. Lancez une nouvelle session ou redémarrez une session existante.
+
+</Steps>
+
+## Et ensuite
+
+[Revenir à l’accueil de la documentation](../../)

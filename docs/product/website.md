@@ -55,7 +55,7 @@ The site has a homepage, a download page and a privacy page. Paths below are rel
   documentation site's Connect over SSH guide in that language (`zh` and `zh-Hant` to `zh-CN` and `zh-TW`), so links to
   the remote connections guide the site used to have keep working; they do not carry the query or fragment.
 
-All 17 languages have complete website translations, including navigation, all 18 feature cards, preview
+All 17 languages have complete website translations, including navigation, all 19 feature cards, preview
 controls, the illustrative workflow, the remote connections overview, the developer's motivation, questions and answers, the download page, privacy
 text, client error messages, and page metadata: Arabic, German, English, Spanish, French, Hindi, Indonesian, Italian,
 Japanese, Korean, Portuguese, Russian, Thai, Turkish, Vietnamese, Simplified Chinese, and Traditional
@@ -91,7 +91,7 @@ example, an overview of remote connections, the developer's motivation, local da
 platform availability, and questions. These seven sections share a numbered heading, a short label marked by a red square, and a title. Section and
 workflow-step numbers are prominent visual markers.
 
-The first numbered section presents 18 feature cards in three groups, in this order:
+The first numbered section presents 19 feature cards in three groups, in this order:
 
 - Accounts and usage (six cards): adding and organizing accounts and checking their sign-in status; switching
   accounts of the same agent and continuing the conversation, manually or automatically at the usage limit; new
@@ -106,22 +106,23 @@ The first numbered section presents 18 feature cards in three groups, in this or
   remaining work; opening a stopped session in its agent's own desktop app, where that app is available; and one
   memory shared by every agent, where sessions save what they learn for later sessions to read whichever agent or
   account they use, every entry can be read, edited and deleted, and which stays off until turned on.
-- Agents and projects (eight cards): giving one request to a coordinator that assigns work to each project's agents,
-  follows progress and brings their reports together; separate native CLI sessions loading each project's
-  instructions, skills, hooks and MCP configuration; seeing which sessions are working or waiting and opening one to
-  answer or adjust instructions directly; editing multiline instructions below the terminal, attaching files and
-  choosing when to send; starting a session with a written prompt at a chosen time, once or on a repeating schedule, seeing each task's next run and recent runs, and running it by hand, with an agent also able to
-  set a task up, each change taking effect once the user approves it; seeing agent-started processes with their memory, listening ports and local
-  web links, with Octoboard trying to stop the leftovers not chosen to be kept when a session ends; keeping the
-  computer running the agents from sleeping and its screen from turning off or locking, with support varying by
-  system; and browsing project files and Git diffs beside the session.
+- Agents and projects (nine cards) begins with a coordinator assigning one request across projects, following
+  progress and bringing the reports together. Native project sessions load each project's instructions, skills,
+  hooks and MCP configuration. The extensions card covers configuring connectors, skills and plugins in one place
+  so supported agents can share them while keeping their own user-level settings. Other cards cover seeing which
+  sessions are working or waiting and opening them to intervene, and composing multiline messages with attachments and send
+  controls. Scheduled tasks start sessions with a written prompt on a chosen schedule and show the next and
+  recent runs. They can run by hand, and agents can propose changes for approval. Process monitoring shows the
+  memory, ports and local web links of agent-started processes. Octoboard tries to stop processes that the user
+  has not chosen to keep when a session ends. The last two cards cover keeping the computer awake, including its
+  display where supported, and browsing project files and Git diffs beside a session.
 
 Every card has a title, description and a focused visual, identified as illustrative sample data.
-Ten cards illustrate their features with wordless pixel art in the silver, black and red of the mechanical octopus
+Eleven cards illustrate their features with wordless pixel art in the silver, black and red of the mechanical octopus
 logo. A dial marks the start of a usage window, a railway switch shows a conversation continuing on another account,
 and two mechanical claws pass a cartridge to illustrate an agent handoff. The other illustrations depict quota
 recovery, shared account configuration, continuing in a fresh session or in the agent's own app, cross-project
-coordination, project-specific configuration and keeping the computer awake.
+coordination, project-specific configuration, extensions and keeping the computer awake.
 
 Eight cards show details from the application. The account and usage views show sign-in states, remaining quota and
 reset times. The memory view shows two entries with their summaries and who updated them and when. The sessions view

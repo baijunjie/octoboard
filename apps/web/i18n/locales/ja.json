@@ -245,6 +245,8 @@
   "crossProjectWorkFeatureDescription": "コーディネーターに依頼を渡すと、各プロジェクトのエージェントに作業を割り振り、進捗を確認して報告をまとめます。",
   "nativeProjectSessionsFeatureTitle": "プロジェクトごとに自分の設定を使う。",
   "nativeProjectSessionsFeatureDescription": "互いに独立したネイティブ CLI セッションが、それぞれのプロジェクトの指示、スキル、フック、MCP 設定を読み込みます。",
+  "consoleExtensionsFeatureTitle": "エージェント間で拡張機能を共有",
+  "consoleExtensionsFeatureDescription": "コネクタ、スキル、プラグインを一か所で設定できます。一度設定すれば、エージェントごとのユーザー単位の設定を保ったまま共有できます。",
   "sessionInterventionFeatureTitle": "対応が必要なセッションに直接入る。",
   "sessionInterventionFeatureDescription": "作業中と待機中のセッションを確認し、対象のプロジェクトセッションを開いて質問に答えたり指示を調整したりできます。",
   "messageComposerFeatureTitle": "メッセージ作成欄",

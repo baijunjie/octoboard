@@ -245,6 +245,8 @@
   "crossProjectWorkFeatureDescription": "Envie um pedido a um coordenador que atribui tarefas aos agentes dos projetos, acompanha o progresso e reúne os relatórios.",
   "nativeProjectSessionsFeatureTitle": "Cada projeto mantém sua própria configuração.",
   "nativeProjectSessionsFeatureDescription": "Trabalhe em sessões nativas de CLI separadas, que carregam as instruções, habilidades, hooks e configuração MCP de cada projeto.",
+  "consoleExtensionsFeatureTitle": "Compartilhe extensões entre agentes",
+  "consoleExtensionsFeatureDescription": "Configure conectores, skills e plugins em um só lugar. Os agentes compatíveis podem compartilhar a configuração e manter suas próprias configurações de usuário.",
   "sessionInterventionFeatureTitle": "Veja quais sessões precisam de você e intervenha.",
   "sessionInterventionFeatureDescription": "Confira quais sessões trabalham ou aguardam e abra a sessão do projeto para responder a uma pergunta ou ajustar as instruções.",
   "messageComposerFeatureTitle": "Editor de mensagens",

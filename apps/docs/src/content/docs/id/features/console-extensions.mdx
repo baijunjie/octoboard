@@ -1,0 +1,47 @@
+---
+title: "Ekstensi"
+description: "Siapkan konektor, skill, dan plugin di satu tempat. Agen yang kompatibel dapat memakai konfigurasi yang sama sambil mempertahankan pengaturan tingkat pengguna masing-masing."
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Siapkan konektor, skill, dan plugin di satu tempat. Agen yang kompatibel dapat memakai konfigurasi yang sama sambil mempertahankan pengaturan tingkat pengguna masing-masing.
+
+<Screenshot id="extension-settings" alt="Pengaturan ekstensi dengan tab konektor, skill, plugin, dan marketplace." />
+
+## Cara kerja
+
+Anda dapat menambahkan dan mengelola tiga jenis ekstensi di satu tempat.
+
+- <strong>Konektor</strong> memberi agen akses ke alat dari server MCP lokal atau jarak jauh.
+- <strong>Skill</strong> menyediakan petunjuk untuk tugas berulang, seperti meninjau pull request.
+- <strong>Plugin</strong> dapat menggabungkan skill dan server MCP agar bisa ditambahkan sekaligus.
+
+<strong>Batasan.</strong> Beberapa agen hanya memuat skill dan server MCP dari plugin. Hook dan perintah memerlukan dukungan plugin lengkap. Lihat <strong>Dukungan per agen</strong> untuk perinciannya. Transport dan opsi konektor yang didukung juga berbeda menurut agen.
+
+## Alasan desain ini
+
+Jika dua agen menyiapkan konektor peninjauan kode yang sama di pengaturan pengguna masing-masing, perubahan alamat server harus dibuat di kedua tempat. {productName} menyimpan satu konfigurasi konektor dan menyediakannya untuk agen yang kompatibel saat sesi dimulai. Ubah alamat sekali, lalu sesi baru atau yang dimulai ulang akan memakai alamat baru.
+
+## Menambahkan ekstensi
+
+Buka <strong>Pengaturan › Ekstensi</strong>. Di <strong>Konektor</strong>, gunakan <strong>Tambah</strong> untuk membuat konektor MCP lokal atau jarak jauh, atau mengimpor MCP JSON. Di <strong>Skill</strong> atau <strong>Plugin</strong>, impor folder atau arsip ZIP. Anda juga dapat memasang plugin dari <strong>Marketplace</strong>.
+
+## Membatasi ekstensi ke satu konsol
+
+Setiap aturan memilih konsol, jenis sesi, dan agen. Sesi mendapat ekstensi jika cocok dengan salah satu aturan. Ekstensi baru umumnya berlaku untuk semua sesi. Perubahan berlaku untuk sesi baru atau yang dimulai ulang.
+
+Skill dan server MCP yang disertakan dalam plugin mengikuti aturan plugin tersebut. Untuk mengubahnya, buka <strong>Aturan</strong> dari menu plugin terkait di <strong>Plugin</strong>.
+
+<Steps>
+
+1. Buka <strong>Aturan</strong> dari menu ekstensi. Di <strong>Konsol</strong>, pilih <strong>Konsol pilihan</strong> lalu centang hanya konsol yang diinginkan. Pilih <strong>Sesi konsol dan proyek</strong> dan <strong>Semua agen</strong> untuk menyertakan semua sesi agen di konsol itu.
+2. Ubah atau hapus aturan lain yang mencakup konsol lain, lalu pilih <strong>Simpan</strong>. Mulai sesi baru atau mulai ulang sesi yang ada.
+
+</Steps>
+
+## Selanjutnya
+
+[Kembali ke beranda dokumentasi](../../)

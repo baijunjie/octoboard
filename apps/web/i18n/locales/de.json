@@ -245,6 +245,8 @@
   "crossProjectWorkFeatureDescription": "Gib einem Koordinator einen Auftrag. Er verteilt die Arbeit an die Agenten der Projekte, verfolgt den Fortschritt und bündelt ihre Berichte.",
   "nativeProjectSessionsFeatureTitle": "Jedes Projekt behält seine eigene Einrichtung.",
   "nativeProjectSessionsFeatureDescription": "Arbeite in getrennten nativen CLI-Sitzungen, die die Anweisungen, Skills, Hooks und MCP-Konfiguration des jeweiligen Projekts laden.",
+  "consoleExtensionsFeatureTitle": "Erweiterungen agentenübergreifend teilen",
+  "consoleExtensionsFeatureDescription": "Richte Konnektoren, Skills und Plugins an einer Stelle ein. Unterstützte Agenten können dieselbe Konfiguration nutzen und ihre Benutzereinstellungen beibehalten.",
   "sessionInterventionFeatureTitle": "Sieh, wo du gebraucht wirst, und greif direkt ein.",
   "sessionInterventionFeatureDescription": "Sieh, welche Sitzungen arbeiten oder warten, und öffne die Projektsitzung, um direkt Fragen zu beantworten oder Anweisungen anzupassen.",
   "messageComposerFeatureTitle": "Nachrichteneditor",

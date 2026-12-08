@@ -245,6 +245,8 @@
   "crossProjectWorkFeatureDescription": "將需求交給一個協調者，由它向各專案的智慧代理程式分派任務、追蹤進度並彙整報告。",
   "nativeProjectSessionsFeatureTitle": "每個專案，沿用自己的設定。",
   "nativeProjectSessionsFeatureDescription": "在各自的原生 CLI 工作階段中工作，載入每個專案的指示、技能、掛鉤和 MCP 設定。",
+  "consoleExtensionsFeatureTitle": "跨代理程式共用擴充功能",
+  "consoleExtensionsFeatureDescription": "集中管理連接器、技能和外掛。設定一次，就能供不同代理程式共用，各自的使用者層級設定維持原樣。",
   "sessionInterventionFeatureTitle": "知道哪個工作階段需要你，直接介入。",
   "sessionInterventionFeatureDescription": "查看各工作階段正在工作還是在等待，直接開啟對應的專案工作階段回答問題或調整指示。",
   "messageComposerFeatureTitle": "訊息編輯框",

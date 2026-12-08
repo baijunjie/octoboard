@@ -1,0 +1,47 @@
+---
+title: "Extensions"
+description: "Configure connectors, skills and plugins in one place. Supported agents can share the same setup while keeping their own user-level settings."
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../commands.ts";
+import Screenshot from "../../../components/Screenshot.astro";
+
+Configure connectors, skills and plugins in one place. Supported agents can share the same setup while keeping their own user-level settings.
+
+<Screenshot id="extension-settings" alt="The Extensions settings with the Connectors, Skills, Plugins and Marketplace tabs." />
+
+## What it does
+
+You can add and manage three kinds of extensions in one place.
+
+- <strong>Connectors</strong> give agents access to tools from local or remote MCP servers.
+- <strong>Skills</strong> provide instructions for recurring tasks, such as reviewing a pull request.
+- <strong>Plugins</strong> can bundle skills and MCP servers so you can add them together.
+
+<strong>Limits.</strong> Some agents load a plugin’s skills and MCP servers individually. Whole-plugin components such as hooks and commands require support from the agent. Open <strong>Support by agent</strong> to check what each agent can use. Supported connector transports and options also vary by agent.
+
+## Why it works this way
+
+If two agents each use their own settings for the same code review connector, a change to the server address means editing both configurations. {productName} keeps a single connector configuration and supplies it to the agents that can use it when their sessions start. Change the address once and new or restarted sessions pick it up.
+
+## Add an extension
+
+Open <strong>Settings › Extensions</strong>. In <strong>Connectors</strong>, use <strong>Add</strong> to create a local or remote MCP connector or import MCP JSON. In <strong>Skills</strong> or <strong>Plugins</strong>, import a folder or ZIP archive. In <strong>Marketplace</strong>, add a marketplace and install plugins from it.
+
+## Limit an extension to one console
+
+Each rule selects consoles, session types and agents. A session receives the extension when it matches any rule. A newly added extension normally has a rule that matches all sessions. Changes apply to new and restarted sessions.
+
+Skills and MCP servers that come with a plugin follow the plugin’s rules. To change them, open <strong>Rules</strong> from the parent plugin’s row in <strong>Plugins</strong>.
+
+<Steps>
+
+1. Open <strong>Rules</strong> from the extension’s row menu. Under <strong>Consoles</strong>, pick <strong>Chosen consoles</strong> and tick just the console you want. Choose <strong>Console and project sessions</strong> and <strong>Every agent</strong> to give it to all agent sessions in that console.
+2. Edit or remove any other rule that matches sessions outside that console, then choose <strong>Save</strong>. Start a new session or restart an existing one to apply the rules.
+
+</Steps>
+
+## Next
+
+[Back to the documentation](../../)

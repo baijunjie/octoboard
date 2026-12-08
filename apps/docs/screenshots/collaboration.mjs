@@ -1,6 +1,7 @@
 // Screenshots of the collaboration features. Entry fields are described in `entries.mjs`.
 /** @type {import("./manifest.d.mts").ScreenshotEntry[]} */
 export default [
+  { id: "extension-settings", scenario: "settings-extensions-connectors-empty", width: 1180, height: 760, clip: '[role=dialog][aria-label="Settings"]' },
   { id: "console-sessions-sidebar", scenario: "console-sessions-section", width: 1100, height: 640, clip: { selector: "[data-region=\"sidebar\"]:visible >> nth=0", padding: 0 } },
   { id: "report-interactive", scenario: "report-two-console-sessions", width: 1280, height: 800, clip: { selector: "#panel-report", padding: 8 } },
   { id: "native-session-terminal", scenario: "terminal-native-session", width: 1100, height: 640, scale: 1 },

@@ -1,0 +1,47 @@
+---
+title: "Uzantılar"
+description: "Bağlayıcıları, becerileri ve eklentileri tek bir yerden ayarlayın. Uyumlu ajanlar kendi kullanıcı düzeyindeki ayarlarını koruyarak aynı yapılandırmayı kullanabilir."
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Bağlayıcıları, becerileri ve eklentileri tek bir yerden ayarlayın. Uyumlu ajanlar kendi kullanıcı düzeyindeki ayarlarını koruyarak aynı yapılandırmayı kullanabilir.
+
+<Screenshot id="extension-settings" alt="Bağlayıcılar, beceriler, eklentiler ve pazar yeri sekmelerini gösteren uzantı ayarları." />
+
+## Nasıl çalışır
+
+Üç tür uzantıyı tek bir yerden ekleyip yönetebilirsiniz.
+
+- <strong>Bağlayıcılar</strong> ajanlara yerel veya uzak MCP sunucularının araçlarına erişim sağlar.
+- <strong>Beceriler</strong> bir pull request’i incelemek gibi tekrarlanan işler için talimatlar sağlar.
+- <strong>Eklentiler</strong> becerileri ve MCP sunucularını tek seferde ekleyebilmeniz için bir araya getirebilir.
+
+<strong>Sınırlar.</strong> Bazı ajanlar eklentiden yalnızca becerileri ve MCP sunucularını yükler. Kancalar ve komutlar için tam eklenti desteği gerekir. Ayrıntılar için <strong>Ajanlara göre destek</strong> bölümüne bakın. Desteklenen bağlayıcı taşıma yöntemleri ve seçenekleri de ajana göre değişir.
+
+## Neden böyle çalışır
+
+İki ajan aynı kod inceleme bağlayıcısını kendi kullanıcı ayarlarında yapılandırırsa sunucu adresi değiştiğinde her iki ayarı da düzenlemeniz gerekir. {productName} bağlayıcı için tek bir yapılandırma saklar ve oturumlar başlarken bunu uyumlu ajanlara sağlar. Adresi bir kez güncellediğinizde yeni ve yeniden başlatılan oturumlar yeni adresi kullanır.
+
+## Uzantı ekleme
+
+<strong>Ayarlar › Uzantılar</strong> bölümünü açın. <strong>Bağlayıcılar</strong> sekmesinde <strong>Ekle</strong> ile yerel veya uzak MCP bağlayıcısı oluşturun ya da MCP JSON içe aktarın. <strong>Beceriler</strong> veya <strong>Eklentiler</strong> sekmesinde klasör ya da ZIP arşivi içe aktarın. <strong>Pazar</strong> üzerinden eklenti kurabilirsiniz.
+
+## Uzantıyı tek bir konsolla sınırlama
+
+Her kural konsolları, oturum türlerini ve ajanları seçer. Kurallardan biriyle eşleşen oturum uzantıyı alır. Yeni eklenen uzantılar genellikle tüm oturumları kapsar. Değişiklikler yeni ve yeniden başlatılan oturumlarda geçerli olur.
+
+Bir eklentiyle gelen beceriler ve MCP sunucuları o eklentinin kurallarına uyar. Kuralları değiştirmek için <strong>Eklentiler</strong> sekmesinde ilgili eklentinin menüsünden <strong>Kurallar</strong> seçeneğini açın.
+
+<Steps>
+
+1. Uzantının menüsünden <strong>Kurallar</strong> seçeneğini açın. <strong>Konsollar</strong> altında <strong>Seçilen konsollar</strong> seçeneğini seçin ve sadece istediğiniz konsolu işaretleyin. O konsoldaki tüm ajan oturumlarını dahil etmek için <strong>Konsol ve proje oturumları</strong> ve <strong>Tüm ajanlar</strong> seçeneklerini seçin.
+2. Başka konsolları kapsayan kuralları düzenleyin veya kaldırın ve <strong>Kaydet</strong> seçeneğini seçin. Yeni bir oturum başlatın ya da mevcut oturumu yeniden başlatın.
+
+</Steps>
+
+## Sonraki adım
+
+[Dokümantasyon ana sayfasına dönün](../../)

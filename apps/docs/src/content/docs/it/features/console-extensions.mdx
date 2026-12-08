@@ -1,0 +1,47 @@
+---
+title: "Estensioni"
+description: "Configura connettori, skill e plugin in un unico posto. Gli agenti compatibili possono condividere la configurazione mantenendo le proprie impostazioni utente."
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Configura connettori, skill e plugin in un unico posto. Gli agenti compatibili possono condividere la configurazione mantenendo le proprie impostazioni utente.
+
+<Screenshot id="extension-settings" alt="Le impostazioni delle estensioni con le schede per connettori, skill, plugin e marketplace." />
+
+## Come funziona
+
+Puoi aggiungere e gestire tre tipi di estensioni in un unico posto.
+
+- <strong>Connettori</strong> danno agli agenti accesso agli strumenti dei server MCP locali o remoti.
+- <strong>Skill</strong> forniscono istruzioni per attività ricorrenti come la revisione di una pull request.
+- <strong>Plugin</strong> possono raggruppare skill e server MCP per aggiungerli insieme.
+
+<strong>Limiti.</strong> Alcuni caricano solo le skill e i server MCP di un plugin. Hook e comandi richiedono il supporto dei plugin completi. Verifica i dettagli in <strong>Supporto per agente</strong>. Anche i trasporti e le opzioni dei connettori supportati variano in base all’agente.
+
+## Perché funziona così
+
+Se due agenti configurano lo stesso connettore di revisione del codice nelle rispettive impostazioni utente, un cambio di indirizzo del server richiede di modificarle entrambe. {productName} conserva una sola configurazione del connettore e la fornisce agli agenti compatibili all’avvio delle sessioni. Modifica l’indirizzo una volta sola e le sessioni nuove o riavviate useranno quello aggiornato.
+
+## Aggiungere un’estensione
+
+Apri <strong>Impostazioni › Estensioni</strong>. In <strong>Connettori</strong>, usa <strong>Aggiungi</strong> per creare un connettore MCP locale o remoto o per importare MCP JSON. In <strong>Skill</strong> o <strong>Plugin</strong>, importa una cartella o un archivio ZIP. Puoi installare i plugin da <strong>Marketplace</strong>.
+
+## Limitare un’estensione a una console
+
+Ogni regola seleziona console, tipi di sessione e agenti. È sufficiente una regola corrispondente perché la sessione riceva l’estensione. Una nuova estensione è in genere disponibile per tutte le sessioni. Le modifiche si applicano alle sessioni nuove o riavviate.
+
+Le skill e i server MCP inclusi in un plugin ne seguono le regole. Per modificarle, apri <strong>Regole</strong> dal menu del plugin corrispondente in <strong>Plugin</strong>.
+
+<Steps>
+
+1. Apri <strong>Regole</strong> dal menu dell’estensione. In <strong>Console</strong>, scegli <strong>Console scelte</strong> e seleziona solo la console desiderata. Scegli <strong>Sessioni di console e di progetto</strong> e <strong>Tutti gli agenti</strong> per includerne tutte le sessioni degli agenti.
+2. Modifica o rimuovi le altre regole che includono altre console, poi scegli <strong>Salva</strong>. Avvia una nuova sessione o riavviane una esistente.
+
+</Steps>
+
+## Passaggi successivi
+
+[Torna alla documentazione](../../)

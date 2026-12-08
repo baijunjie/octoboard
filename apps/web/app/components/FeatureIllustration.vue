@@ -9,6 +9,7 @@ import agentHandoff from "../assets/feature-art/agent-handoff.webp";
 import openAgentApp from "../assets/feature-art/open-agent-app.webp";
 import crossProjectWork from "../assets/feature-art/cross-project-work.webp";
 import nativeProjectSessions from "../assets/feature-art/native-project-sessions.webp";
+import consoleExtensions from "../assets/feature-art/console-extensions.webp";
 import keepAwake from "../assets/feature-art/keep-awake.webp";
 
 type Feature = (typeof featureGroups)[number]["features"][number];
@@ -23,6 +24,7 @@ const artwork: Record<Feature, string | null> = {
   openAgentApp,
   crossProjectWork,
   nativeProjectSessions,
+  consoleExtensions,
   keepAwake,
   managedAccounts: null,
   usageMonitor: null,

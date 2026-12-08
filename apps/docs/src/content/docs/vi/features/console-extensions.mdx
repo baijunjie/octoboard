@@ -1,0 +1,47 @@
+---
+title: "Tiện ích mở rộng"
+description: "Thiết lập trình kết nối, kỹ năng và plugin ở một nơi. Các tác tử tương thích có thể dùng chung cấu hình và giữ nguyên cài đặt cấp người dùng riêng."
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Thiết lập trình kết nối, kỹ năng và plugin ở một nơi. Các tác tử tương thích có thể dùng chung cấu hình và giữ nguyên cài đặt cấp người dùng riêng.
+
+<Screenshot id="extension-settings" alt="Phần cài đặt tiện ích mở rộng với các tab trình kết nối, kỹ năng, plugin và chợ plugin." />
+
+## Cách hoạt động
+
+Bạn có thể thêm và quản lý ba loại tiện ích mở rộng ở cùng một nơi.
+
+- <strong>Trình kết nối</strong> giúp tác tử sử dụng công cụ từ máy chủ MCP cục bộ hoặc từ xa.
+- <strong>Kỹ năng</strong> cung cấp hướng dẫn cho công việc lặp lại, chẳng hạn như xem xét pull request.
+- <strong>Plugin</strong> có thể đóng gói kỹ năng và máy chủ MCP để bạn thêm cùng lúc.
+
+<strong>Giới hạn.</strong> Một số tác tử chỉ tải kỹ năng và máy chủ MCP từ plugin. Hook và lệnh cần tác tử hỗ trợ toàn bộ plugin. Xem <strong>Hỗ trợ theo tác tử</strong> để biết chi tiết. Phương thức truyền tải và tùy chọn trình kết nối được hỗ trợ cũng khác nhau tùy theo tác tử.
+
+## Lý do thiết kế như vậy
+
+Nếu hai tác tử cấu hình cùng một trình kết nối để xem xét mã trong cài đặt người dùng riêng, bạn phải sửa cả hai nơi khi địa chỉ máy chủ thay đổi. {productName} lưu một bản cấu hình trình kết nối và cung cấp cho các tác tử tương thích khi phiên bắt đầu. Chỉ cần sửa địa chỉ một lần để phiên mới hoặc phiên khởi động lại dùng địa chỉ cập nhật.
+
+## Thêm tiện ích mở rộng
+
+Mở <strong>Cài đặt › Tiện ích mở rộng</strong>. Trong <strong>Trình kết nối</strong>, dùng <strong>Thêm</strong> để tạo trình kết nối MCP cục bộ hoặc từ xa, hoặc nhập MCP JSON. Trong <strong>Kỹ năng</strong> hoặc <strong>Plugin</strong>, nhập thư mục hoặc tệp ZIP. Bạn cũng có thể cài plugin từ <strong>Chợ plugin</strong>.
+
+## Giới hạn tiện ích mở rộng trong một bảng điều khiển
+
+Mỗi quy tắc chọn bảng điều khiển, loại phiên và tác tử. Phiên nhận được tiện ích mở rộng khi khớp với bất kỳ quy tắc nào. Tiện ích mới thường áp dụng cho mọi phiên. Thay đổi có hiệu lực khi tạo phiên mới hoặc khởi động lại phiên.
+
+Kỹ năng và máy chủ MCP đi kèm plugin tuân theo quy tắc của plugin đó. Để thay đổi, mở <strong>Quy tắc</strong> từ menu của plugin tương ứng trong <strong>Plugin</strong>.
+
+<Steps>
+
+1. Mở <strong>Quy tắc</strong> trong menu của tiện ích. Trong <strong>Bảng điều khiển</strong>, chọn <strong>Bảng điều khiển được chọn</strong> rồi chỉ đánh dấu bảng điều khiển mong muốn. Chọn <strong>Phiên bảng điều khiển và phiên dự án</strong> và <strong>Mọi tác tử</strong> để áp dụng cho mọi phiên tác tử trong bảng điều khiển đó.
+2. Sửa hoặc xóa các quy tắc vẫn áp dụng cho bảng điều khiển khác, rồi chọn <strong>Lưu</strong>. Tạo phiên mới hoặc khởi động lại phiên hiện có.
+
+</Steps>
+
+## Bước tiếp theo
+
+[Quay lại trang chủ tài liệu](../../)

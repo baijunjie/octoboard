@@ -1,0 +1,47 @@
+---
+title: "Extensões"
+description: "Configure conectores, skills e plugins em um só lugar. Os agentes compatíveis podem compartilhar a configuração e manter suas próprias configurações de usuário."
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Configure conectores, skills e plugins em um só lugar. Os agentes compatíveis podem compartilhar a configuração e manter suas próprias configurações de usuário.
+
+<Screenshot id="extension-settings" alt="As configurações de extensões com as abas de conectores, skills, plugins e marketplace." />
+
+## O que faz
+
+Você pode adicionar e gerenciar três tipos de extensões em um só lugar.
+
+- <strong>Conectores</strong> dão aos agentes acesso às ferramentas de servidores MCP locais ou remotos.
+- <strong>Skills</strong> fornecem instruções para tarefas recorrentes, como revisar um pull request.
+- <strong>Plugins</strong> podem reunir skills e servidores MCP para que você os adicione de uma vez.
+
+<strong>Limites.</strong> Alguns carregam apenas skills e servidores MCP dos plugins. Hooks e comandos exigem suporte a plugins completos. Confira os detalhes em <strong>Suporte por agente</strong>. Os transportes e as opções de conectores compatíveis também variam conforme o agente.
+
+## Por que funciona assim
+
+Se dois agentes configurarem o mesmo conector de revisão de código em suas configurações de usuário, uma mudança de endereço do servidor exige editar as duas configurações. {productName} guarda uma única configuração do conector e a disponibiliza aos agentes compatíveis ao iniciar as sessões. Basta alterar o endereço uma vez para que sessões novas ou reiniciadas usem o endereço atualizado.
+
+## Adicionar uma extensão
+
+Abra <strong>Ajustes › Extensões</strong>. Em <strong>Conectores</strong>, use <strong>Adicionar</strong> para criar um conector MCP local ou remoto ou importar MCP JSON. Em <strong>Skills</strong> ou <strong>Plugins</strong>, importe uma pasta ou um arquivo ZIP. Em <strong>Marketplace</strong>, você pode instalar plugins.
+
+## Limitar uma extensão a um console
+
+Cada regra seleciona consoles, tipos de sessão e agentes. Uma sessão recebe a extensão se corresponder a qualquer regra. Uma nova extensão costuma se aplicar a todas as sessões. As mudanças valem para sessões novas e reiniciadas.
+
+As skills e os servidores MCP de um plugin seguem as regras dele. Para alterá-las, abra <strong>Regras</strong> no menu do plugin correspondente em <strong>Plugins</strong>.
+
+<Steps>
+
+1. Abra <strong>Regras</strong> no menu da extensão. Em <strong>Consoles</strong>, escolha <strong>Consoles escolhidos</strong> e marque apenas o console desejado. Escolha <strong>Sessões de console e de projeto</strong> e <strong>Todos os agentes</strong> para incluir todas as sessões de agentes desse console.
+2. Edite ou remova as outras regras que incluam outros consoles e escolha <strong>Salvar</strong>. Inicie uma sessão nova ou reinicie uma existente.
+
+</Steps>
+
+## Próximos passos
+
+[Voltar ao início da documentação](../../)
