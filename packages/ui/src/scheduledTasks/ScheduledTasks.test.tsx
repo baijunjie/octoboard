@@ -785,6 +785,14 @@ it("creates a task that is off with it off from the start", async () => {
   expect(rows(container)[1].textContent).toContain("Off");
 });
 
+it("shows the automatic-archiving switch before Advanced in the task form", async () => {
+  const { container } = await mount();
+  const form = page(container)!;
+  const archive = named(form, "Archive sessions automatically")!;
+  const advanced = buttonNamed(form, "Advanced")!;
+  expect(archive.compareDocumentPosition(advanced) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
 it("creates a task that archives its sessions with the switch on, and sends nothing of it with the switch off", async () => {
   const { container } = await mount();
   await press(named(sidebar(container), "New scheduled task"));

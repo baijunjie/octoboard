@@ -167,13 +167,13 @@ export function ScheduledTaskForm({ draft, consoles, projects, actionBar, onCanc
           errorMessage={shownError("prompt")}
           rows={5}
         />
-        <LaunchSettingsFields {...launchPickers.settings} isDisabled={launchPickers.gone} note={t(projectTask ? "dialog.session.launchInheritanceNote" : "dialog.consoleSession.launchInheritanceNote")} />
         {/* The row's own padding is the card's. */}
         {draft.scriptStepOffered && <>{handoffFrom("[data-task-offered=archive]")}<div className="-my-4" data-task-offered="archive">
           <SettingRow label={t("scheduledTasks.form.autoArchive")} description={t(fields.autoArchive ? "scheduledTasks.form.autoArchive.descriptionOn" : "scheduledTasks.form.autoArchive.descriptionOff")} compact>
             <Switch label={t("scheduledTasks.form.autoArchive")} selected={fields.autoArchive} onSelectedChange={(autoArchive) => change({ autoArchive })} />
           </SettingRow>
         </div></>}
+        <LaunchSettingsFields {...launchPickers.settings} isDisabled={launchPickers.gone} note={t(projectTask ? "dialog.session.launchInheritanceNote" : "dialog.consoleSession.launchInheritanceNote")} />
       </FormCard>
       {/* Kept in a box of no layout of its own, so that focus inside it is handed on when it leaves. */}
       {draft.scriptStepOffered && <>{handoffFrom("[data-task-offered=script]")}<div className="contents" data-task-offered="script"><FormCard title={t("scheduledTasks.form.section.script")}>

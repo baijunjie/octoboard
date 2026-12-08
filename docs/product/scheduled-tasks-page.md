@@ -190,15 +190,16 @@ they stay in view while the form scrolls.
   field previews the session's default name, saying it names the task and the sessions it starts; **Agent** with its
   account picker; **Report to**, for a project task only (see below); **Prompt**, with an example as its placeholder and
   saying it is handed to each session as its opening task, required except while the Script card holds a script whose
-  Start a session is Never, when its description adds that it is optional; the **Advanced**
-  section of the session dialog, with its note on what is inherited (see "The session dialog" in
-  `docs/product/opening-sessions.md`); and last **Archive sessions automatically**, a switch, off for a new task, shown,
-  as the Script group is, only to a daemon that has them ("A version mismatch" in `docs/product/remote-daemons.md`; see
-  "Archiving the sessions a run starts" in `docs/product/scheduled-tasks.md`). Its description depends on its state:
-  off, it says that once it is on each session a run starts is archived once its first turn ends; on, it says that each
-  such session is archived once its first turn ends, a turn that stopped to wait for the user and went on once answered
-  included, that a session whose first turn is cancelled, fails, is declined or stops at the usage limit is not
-  archived, and that a session that reports to a session archives itself when it reports done.
+  Start a session is Never, when its description adds that it is optional. The prompt is followed by **Archive
+  sessions automatically**, a switch that is off for a new task. The switch and the Script card are shown only when
+  the daemon supports them (see "A version mismatch" in `docs/product/remote-daemons.md` and "Archiving the sessions
+  a run starts" in `docs/product/scheduled-tasks.md`).
+  While off, its description says that turning it on archives each session a run starts once its first turn ends.
+  While on, it says that each such session is archived once its first turn ends, a turn that stopped to wait for the
+  user and went on once answered included, that a session whose first turn is cancelled, fails, is declined or stops
+  at the usage limit is not archived, and that a session that reports to a session archives itself when it reports
+  done. The card ends with the session dialog's **Advanced** section and its note on what is inherited (see
+  "The session dialog" in `docs/product/opening-sessions.md`).
 - **Script**, the task's script step (see "The script step" in `docs/product/scheduled-tasks.md`), shown only to a daemon
   that has it ("A version mismatch" in `docs/product/remote-daemons.md`): **Source**, **None**
   for a task without one, the choice for a new task, **Script text** or **File**. Script text shows a multi-line
