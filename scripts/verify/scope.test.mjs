@@ -107,7 +107,7 @@ const CASES = [
   ["apps/web/public/wordmark.png", ["verify", "web", "docs"]],
   ["apps/web/i18n/locales/ja.json", ["verify", "web", "docs"]],
   ["packages/ui/src/test/failedFilesReporter.ts", ["verify", "ui"]],
-  ["apps/desktop/src-tauri/icons/128x128.png", ["verify", "ui", "web", "native"], ["ui"]],
+  ["apps/desktop/src-tauri/icons/128x128.png", ["verify", "ui", "web", "daemon", "native"], ["ui"]],
   ["apps/daemon/src/adapter/claude/compatibility.md", ["verify", "daemon"]],
   ["apps/daemon/src/adapter/codex/compatibility.md", ["verify", "daemon"]],
   ["packages/ui/vite.config.ts", ["ui"], ["ui"]],

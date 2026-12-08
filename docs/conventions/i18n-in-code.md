@@ -22,6 +22,11 @@ How code produces text the user reads, in the UI and on the website. How copy is
   Windows installer's own text is an NSIS `LangString` per language in `windows/installer-hooks.nsh`, or Tauri's.
   These catalogs have no plural selection, so a count there is worded as a label form (`More: {count}`) in every
   language, never with a noun that agrees with it.
+- **A page the daemon serves straight to a browser, with no UI to word it, keeps its few strings in a table beside
+  it**, one row per tag of `languages.ts`, in the language the user picked for the interface (English when none is
+  picked or it has no row), with the same terms as the UI's catalogs, a `platformTerms.ts` word chosen by the daemon's
+  host system (the browser runs there) and the direction `languages.ts` gives: the browser page a connector's or plugin
+  server's OAuth sign-in comes back to (`apps/daemon/src/coordinator/extensions/connectors/callback_page.rs`).
 - **A language is identified everywhere by its tag in `languages.ts`** (Chinese is `zh-CN` and `zh-TW`); only the macOS
   bundle maps them to Apple's identifiers, in `apps/desktop/scripts/native-localizations.mjs`.
 - **Only what the user reads in Octoboard's own UI is translated.** Text aimed at an agent (a console session's

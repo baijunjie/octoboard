@@ -188,7 +188,10 @@ async fn a_connector_is_signed_in_forwarded_to_refreshed_expired_and_signed_out(
 
     // Signed in: discovery through the server's 401, a registered client, PKCE and the resource.
     let (authorization_url, shown) = sign_in(&state, &created.id).await;
-    assert!(shown.contains("signed in to remote"), "{shown}");
+    assert!(
+        shown.contains("glyph success") && shown.contains(">remote<"),
+        "{shown}"
+    );
     {
         let seen = stand_in.seen.lock().unwrap();
         assert_eq!(seen.authorization["client_id"], "registered-client");
@@ -596,6 +599,27 @@ async fn a_sign_in_the_server_refuses_ends_as_failed_after_the_library_is_announ
     );
 }
 
+/// The page the browser lands on is in the language the user chose for the interface.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_page_the_browser_comes_back_to_is_in_the_chosen_interface_language() {
+    let stand_in = test_server::serve().await;
+    let (state, _dir) = app_state("connector-oauth-page-language");
+    state.store.set_interface_language("ja").unwrap();
+    let created = create(
+        &state,
+        oauth_server(&stand_in.mcp_url(), ConnectorOAuthInput::default()),
+    )
+    .await;
+    let (_run, authorization_url) = start_sign_in(&state, &created.id).await;
+
+    let shown = come_back_with(authorization_url, "error=access_denied").await;
+    assert!(shown.contains("lang=\"ja\" dir=\"ltr\""), "{shown}");
+    assert!(
+        shown.contains("glyph error") && shown.contains(">remote<"),
+        "{shown}"
+    );
+}
+
 /// A connector gone from the store without the waiting sign-in being cancelled (as a delete does)
 /// is one `finish` ends the wait of but cannot record the sign-in for: the browser's answer then
 /// announces the library itself, since `finish` announces only a sign-in it recorded.
@@ -614,7 +638,7 @@ async fn a_sign_in_that_cannot_be_recorded_ends_as_failed_after_the_library_is_a
     assert!(state.store.delete_extension(&created.id).unwrap());
 
     let shown = come_back_with(authorization_url, "code=the-code").await;
-    assert!(shown.contains("could not sign in"), "{shown}");
+    assert!(shown.contains("glyph error"), "{shown}");
 
     let heard = heard(&mut events);
     let listing = heard
@@ -1101,7 +1125,7 @@ async fn a_plugins_server_is_signed_in_forwarded_to_and_expired_when_its_address
         other => panic!("{other:?}"),
     };
     let shown = come_back_with(run, "code=the-code").await;
-    assert!(shown.contains("signed in"), "{shown}");
+    assert!(shown.contains("glyph success"), "{shown}");
     let listed = state.store.require_extension("p").unwrap().plugin_servers;
     assert_eq!(
         listed[0].sign_in.as_ref().map(|sign_in| sign_in.state),
@@ -1322,7 +1346,10 @@ async fn a_sign_in_that_comes_back_after_the_address_moved_is_not_kept() {
         .unwrap();
     let (status, _, shown) = browse(location.expect("sent back")).await;
     assert_eq!(status, 200);
-    assert!(shown.contains("changed"), "{shown}");
+    assert!(
+        shown.contains("glyph warning") && shown.contains(">p docs<"),
+        "{shown}"
+    );
     let ended: Vec<_> = heard(&mut events)
         .into_iter()
         .filter_map(|heard| match heard {

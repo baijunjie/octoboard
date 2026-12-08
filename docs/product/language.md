@@ -117,6 +117,13 @@ What follows the current language:
   tooltip — follows the language too (see "The icon's look" and "The notification-area icon on Windows" in
   `docs/product/menu-bar-icon.md`); without a quota it is the product name alone. The product name and the agents' names
   are never translated;
+- the browser page an OAuth sign-in comes back to, when Octoboard signs in to a connector or a plugin's MCP server (see
+  "Connectors that sign in with OAuth" in `docs/product/skills-and-plugins.md`). The daemon serves it in the language it
+  holds, and in English while it holds none. The page shows the application's icon, a glyph for how the sign-in ended,
+  a title and one line, for each of five outcomes: signed in; not kept, the server's address having changed while
+  signing in; failed; an answer that belongs to another sign-in; and a sign-in that had already ended. In Arabic it runs
+  right to left. The connector's or server's name and the product name are shown as they are, and a failure's own words
+  — the server's or the system's — are never translated: they are shown apart, in a muted line below the rest;
 - the document's language and writing direction. Arabic (`ar`) is the one right-to-left language, and choosing it
   mirrors the window (see `docs/product/right-to-left-layout.md`).
 
@@ -222,8 +229,9 @@ The language changes:
 ## What is translated so far
 
 **All 17 offered languages are complete**: under each, all the text listed in "What follows the language" above —
-the UI's own text, the notifications it composes, the daemon's errors and notices, the macOS application menu and the
-menu bar icon's menu — is in that language. Arabic combines translated text with the mirrored window.
+the UI's own text, the notifications it composes, the daemon's errors and notices, the macOS application menu, the
+menu bar icon's menu and the browser page an OAuth sign-in comes back to — is in that language. Arabic combines
+translated text with the mirrored window.
 
 English remains the fallback for a missing translation; a daemon report the UI cannot word keeps the daemon's own
 English, as described above.

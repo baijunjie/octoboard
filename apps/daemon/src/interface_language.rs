@@ -26,6 +26,20 @@ const LANGUAGES: &[(&str, &str)] = &[
     ("zh-TW", "Traditional Chinese"),
 ];
 
+/// The languages written right to left, as `RIGHT_TO_LEFT` in `languages.ts` lists them.
+const RIGHT_TO_LEFT: &[&str] = &["ar"];
+
+/// The tags the interface offers, in the order it lists them.
+#[cfg(test)]
+pub fn tags() -> impl Iterator<Item = &'static str> {
+    LANGUAGES.iter().map(|(tag, _)| *tag)
+}
+
+/// Whether `tag` is written right to left.
+pub fn is_right_to_left(tag: &str) -> bool {
+    RIGHT_TO_LEFT.contains(&tag)
+}
+
 /// The language as sessions are told it, such as `Simplified Chinese (zh-CN)`; `None` for a tag
 /// the interface does not offer.
 pub fn display_name(tag: &str) -> Option<String> {
@@ -82,25 +96,47 @@ mod tests {
         assert!(!is_offered("en-GB"));
     }
 
+    /// The tags of a list in `languages.ts`, between `opener` and `closer`.
+    fn ts_list<'a>(source: &'a str, opener: &str, closer: &str) -> Vec<&'a str> {
+        let list = source
+            .split(opener)
+            .nth(1)
+            .and_then(|rest| rest.split(closer).next())
+            .unwrap_or_else(|| panic!("`{opener}` in languages.ts"));
+        let mut tags: Vec<&str> = list
+            .split(',')
+            .map(|item| item.trim().trim_matches('"'))
+            .filter(|tag| !tag.is_empty())
+            .collect();
+        tags.sort_unstable();
+        tags
+    }
+
     /// The table must not drift from the interface's own list: a language added there and not here
     /// could be picked but never reach a session.
     #[test]
     fn the_table_offers_the_tags_the_interface_does() {
         let source = include_str!("../../../packages/ui/src/i18n/languages.ts");
-        let list = source
-            .split("export const LANGUAGES = [")
-            .nth(1)
-            .and_then(|rest| rest.split("] as const").next())
-            .expect("LANGUAGES list in languages.ts");
-        let mut ui: Vec<&str> = list
-            .split(',')
-            .map(|item| item.trim().trim_matches('"'))
-            .filter(|tag| !tag.is_empty())
-            .collect();
-        let mut daemon: Vec<&str> = LANGUAGES.iter().map(|(tag, _)| *tag).collect();
-        ui.sort_unstable();
+        let ui = ts_list(source, "export const LANGUAGES = [", "] as const");
+        let mut daemon: Vec<&str> = tags().collect();
         daemon.sort_unstable();
         assert_eq!(ui, daemon);
+    }
+
+    /// The right-to-left set is the interface's, so a page the daemon serves runs the way the
+    /// interface does.
+    #[test]
+    fn the_right_to_left_languages_are_the_interfaces() {
+        let source = include_str!("../../../packages/ui/src/i18n/languages.ts");
+        let ui = ts_list(
+            source,
+            "const RIGHT_TO_LEFT: ReadonlySet<Language> = new Set<Language>([",
+            "])",
+        );
+        let mut daemon: Vec<&str> = tags().filter(|tag| is_right_to_left(tag)).collect();
+        daemon.sort_unstable();
+        assert_eq!(ui, daemon);
+        assert!(!is_right_to_left("xx"));
     }
 
     #[test]

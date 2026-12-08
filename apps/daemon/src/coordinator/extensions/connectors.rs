@@ -674,6 +674,7 @@ fn is_http_url(url: &str) -> bool {
     }) && !url.chars().any(char::is_whitespace)
 }
 
+mod callback_page;
 mod parse;
 pub use parse::parse_mcp_json;
 

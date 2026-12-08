@@ -23,6 +23,7 @@ use axum::response::Html;
 use axum::routing::get;
 use axum::Router;
 
+use super::callback_page::{outcome_page, Outcome};
 use super::{announce, announce_off_thread, invalid, not_a_connector};
 use crate::extensions::oauth::live::Waiting;
 use crate::extensions::oauth::{self, Grant, Net, SignIn};
@@ -573,13 +574,22 @@ async fn come_back(
     State(callback): State<Arc<Callback>>,
     Query(answer): Query<Answer>,
 ) -> Html<String> {
+    let language = interface_language(&callback.state).await;
     if answer.state.as_deref() != Some(callback.sign_in.state.as_str()) {
-        return page(
-            "This is not the sign-in Octoboard is waiting for. Start it again in Octoboard.",
+        return outcome_page(
+            language.as_deref(),
+            Outcome::NotThisSignIn,
+            &callback.name,
+            None,
         );
     }
     let Some(done) = callback.done.lock().ok().and_then(|mut done| done.take()) else {
-        return page("This sign-in has already ended.");
+        return outcome_page(
+            language.as_deref(),
+            Outcome::AlreadyEnded,
+            &callback.name,
+            None,
+        );
     };
     let outcome = match (answer.code, answer.error) {
         (Some(code), None) => {
@@ -592,7 +602,7 @@ async fn come_back(
             match (error, answer.error_description) {
                 (Some(error), Some(description)) => format!("{error}: {description}"),
                 (Some(error), None) => error,
-                (None, _) => "the server sent no code".to_string(),
+                (None, _) => NO_CODE.to_string(),
             },
         )),
     };
@@ -624,21 +634,27 @@ async fn come_back(
             error.clone(),
         ));
     }
-    match error {
-        None if moved => page(&format!(
-            "The address of {} changed while you signed in, so Octoboard did not keep the \
-             sign-in. Start it again in Octoboard.",
-            callback.name
-        )),
-        None => page(&format!(
-            "Octoboard is signed in to {}. You can close this window.",
-            callback.name
-        )),
-        Some(error) => page(&format!(
-            "Octoboard could not sign in to {}: {error}",
-            callback.name
-        )),
-    }
+    let outcome = match (&error, moved) {
+        (Some(_), _) => Outcome::Failed,
+        (None, true) => Outcome::AddressMoved,
+        (None, false) => Outcome::SignedIn,
+    };
+    // The page shows what the server or the system said, not the daemon's own note that no code came.
+    let detail = error.as_deref().filter(|error| *error != NO_CODE);
+    outcome_page(language.as_deref(), outcome, &callback.name, detail)
+}
+
+/// The failure of an answer with neither a code nor an error, for the ended event.
+const NO_CODE: &str = "the server sent no code";
+
+/// The language the user chose for the interface, if one has been chosen (the page the browser
+/// lands on is in it); read off the async thread, like the module's other store work.
+async fn interface_language(state: &Arc<AppState>) -> Option<String> {
+    let state = state.clone();
+    tokio::task::spawn_blocking(move || state.store.interface_language().ok().flatten())
+        .await
+        .ok()
+        .flatten()
 }
 
 /// Why a sign-in that came back did not finish.
@@ -781,17 +797,4 @@ pub(super) fn keep_grant(state: &AppState, of: &str, reference: &str, grant: &Gr
 pub(super) fn read_grant(state: &AppState, reference: &str) -> Result<Grant> {
     let value = state.secrets.resolve(reference)?;
     Ok(serde_json::from_str(&value)?)
-}
-
-/// A small page for the browser that came back, which tells the user what happened.
-fn page(text: &str) -> Html<String> {
-    let text = text
-        .replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;");
-    Html(format!(
-        "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>{}</title></head>\
-         <body style=\"font-family: system-ui, sans-serif; margin: 3em\"><p>{text}</p></body></html>",
-        crate::APP_NAME
-    ))
 }

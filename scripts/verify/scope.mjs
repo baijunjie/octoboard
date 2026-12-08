@@ -104,8 +104,9 @@ export const DAEMON_READS_MARKDOWN = [
 // Files another package reads: from disk in a test, or through its bundler's imports. Found by searching for
 // `include_str!`, `readFileSync(new URL(...))`, relative imports and relative paths that leave a package root;
 // `scope.test.mjs` fails when a new read of that kind is not named here.
-// A daemon test (`interface_language.rs`) parses the UI's language list.
-export const DAEMON_READS_UI = ["packages/ui/src/i18n/languages.ts"];
+// Daemon tests parse the UI's language list (`interface_language.rs`) and hold the copies the sign-in callback page
+// keeps to the UI's window words and surface colours (`connectors/callback_page.rs`).
+export const DAEMON_READS_UI = ["packages/ui/src/i18n/languages.ts", "packages/ui/src/i18n/platformTerms.ts", "packages/ui/src/styles/surfaces.css"];
 // A UI test (`bundleLocalizations.test.ts`) compares the bundle's languages with the shell's Info.plist template, and
 // another (`commandLineTool.test.ts`) holds the directories the command-line tool's row names to the ones the shell
 // links in.
@@ -120,8 +121,10 @@ export const UI_READS_NATIVE = ["apps/desktop/src-tauri/Info.template.plist", "a
 // of the clean-up before the uninstall (`system_changes/headless.rs`).
 export const DESKTOP_READS_NATIVE = ["apps/desktop/src-tauri/src/launch_at_login/windows.rs", "apps/desktop/src-tauri/src/menu/jump_list.rs", "apps/desktop/src-tauri/src/system_changes/headless.rs", "apps/desktop/src-tauri/localizations/", "apps/desktop/src-tauri/Info.template.plist", "apps/desktop/src-tauri/tauri.macos.conf.json", "apps/desktop/src-tauri/tauri.conf.json", "apps/desktop/src-tauri/tauri.windows.conf.json", "apps/desktop/src-tauri/windows/installer-hooks.nsh"];
 // A daemon test (`platform/build_files.rs`) holds the name the Windows installer hooks give a file they move aside to
-// the one the daemon removes, and another (`self_update/tests.rs`) holds the daemon's update key to the updater's.
-export const DAEMON_READS_NATIVE = ["apps/desktop/src-tauri/windows/installer-hooks.nsh", "apps/desktop/src-tauri/tauri.conf.json"];
+// the one the daemon removes, and another (`self_update/tests.rs`) holds the daemon's update key to the updater's. The
+// daemon compiles the app icon into the page its connector sign-in callback serves (`include_bytes!` in
+// `connectors/callback_page.rs`).
+export const DAEMON_READS_NATIVE = ["apps/desktop/src-tauri/windows/installer-hooks.nsh", "apps/desktop/src-tauri/tauri.conf.json", "apps/desktop/src-tauri/icons/128x128.png"];
 // A desktop shell test (`system_changes/daemon.rs`) reads the bodies of the daemon's clean-up routes that a daemon test
 // (`coordinator/system_changes/wire.rs`) writes them as, and others (`sidecar/mod.rs`) hold the shell's copies of the
 // clean-up run option and the instance lock's exit status to the values daemon tests (`cli/mod.rs`,
@@ -212,7 +215,7 @@ export const RULES = [
   { match: UI_READS_NATIVE, consumers: ["verify", "ui", "native"], why: "a UI test reads it" },
   { match: DESKTOP_READS_UI, consumers: ["verify", "ui", "desktop"], why: "a desktop script test holds the installer's languages to the UI's language list and catalogs" },
   { match: DESKTOP_READS_NATIVE, consumers: ["verify", "desktop", "native"], why: "desktop script tests read the native permission catalogs, template, the macOS bundle resource mappings, and the Windows installer hooks with the configurations whose files they list" },
-  { match: DAEMON_READS_NATIVE, consumers: ["verify", "daemon", "native"], why: "a daemon test reads it" },
+  { match: DAEMON_READS_NATIVE, consumers: ["verify", "daemon", "native"], why: "read by the daemon (include_str!/include_bytes! or a test)" },
   { match: NATIVE_READS_DAEMON, consumers: ["verify", "daemon", "native"], why: "desktop shell tests read the bodies a daemon test writes and the values daemon tests pin for the shell" },
   { match: WEB_READS_NATIVE, consumers: ["verify", "web", "native"], why: "a website test holds the install script's key to the updater's" },
   { match: WEB_READS_DAEMON, consumers: ["verify", "web", "daemon"], why: "a website test holds the example unit's port to the install script's and verifies the daemon's signed update fixtures" },
