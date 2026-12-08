@@ -1,9 +1,9 @@
-# The Skills, plugins and connectors section of Settings
+# The Extensions section of Settings
 
-Settings' **Skills, plugins and connectors** section, between **Memory** and **Git** (see `docs/product/settings.md`),
-listed in Settings' list of sections as **Extensions** and headed by its full name,
-manages Octoboard's library of skills, plugins and connectors (see `docs/product/skills-and-plugins.md`) and the plugin
-marketplaces it installs from (see `docs/product/plugin-marketplaces-and-updates.md`). The UI's words never call a
+Settings' **Extensions** section, between **Memory** and **Git** (see `docs/product/settings.md`), named the same in
+Settings' list of sections and in its heading, manages Octoboard's library of skills, plugins and connectors (see
+`docs/product/skills-and-plugins.md`) and the plugin marketplaces it installs from (see
+`docs/product/plugin-marketplaces-and-updates.md`). The UI's words never call a
 skill, plugin or connector a "package" or the library a "library": each thing is named by its kind.
 
 A paragraph under the heading says that skills, plugins and connectors are given to the sessions their rules match, and
@@ -18,9 +18,11 @@ One underline tab strip runs across the section, with four tabs, **Connectors**,
 - On the Skills and Plugins tabs, **Update all** (see "Updating" below); on the Marketplace tab, **Refresh all
   marketplaces**, which reads every marketplace's catalogue again while every marketplace row's Refresh icon turns with
   it. The Connectors tab has neither: a connector has no versions.
-- **Add**, a menu: **Import a folder or zip archive** (see "The Import dialog" below), **Add marketplace** (see "The
-  Add marketplace dialog" below), and after a separator **New connector** (see "The connector editor" below) and
-  **Import MCP JSON** (see "The Import MCP JSON dialog" below).
+- **Add** (a plus icon), offering only what adds to the tab shown: on the Connectors tab a menu of **New connector**
+  (see "The connector editor" below) and **Import MCP JSON** (see "The Import MCP JSON dialog" below); on the Skills
+  and Plugins tabs a button, named **Import a folder or zip archive**, that opens the Import dialog directly (see "The
+  Import dialog" below); on the Marketplace tab a button, named **Add marketplace**, that opens the Add marketplace
+  dialog directly (see "The Add marketplace dialog" below).
 
 Under the strip, a search field filters the tab shown: the Skills and Plugins tabs by name and description, the
 Connectors tab by name, description and target (a plugin's server also by its plugin's name), the Marketplace tab by
@@ -42,8 +44,9 @@ a tooltip. Under that, for a standalone skill or a plugin: "Updates automaticall
 and its rules, one a line (sessions · console · agents), or that it has no rules and so reaches no session. At the row's
 end are its switch and its menu. Pressing the row opens its files (see "The Files dialog" below).
 
-- **Badges**: a standalone skill's and a plugin's version; a plugin's number of skills and, where it declares any, of
-  MCP servers; for a plugin's skill, a badge naming its plugin; **Disabled** for a package turned off, and for a
+- **Badges**: a standalone skill's and a plugin's version; a plugin's number of skills, where it holds any, and of MCP
+  servers, where it declares any; for a plugin's skill, a badge naming its plugin; **Disabled** for a package turned
+  off, and for a
   plugin's skill turned off or whose plugin is off; and a small spinner while the package is being updated.
 - **The switch** (named "Enable" with the name) turns a standalone skill or a whole plugin on or off, and on a plugin's
   skill row that skill alone. While a plugin is off, its skills' switches show off and cannot be changed, saying that
@@ -86,12 +89,14 @@ the background, where the last capture is over a minute old, and the status chan
 capture finds otherwise); **Signing in…**, **Sign-in expired** or **Not signed in** for a server the app signs in to (a
 state the app does not know reads as not signed in); a connection test that did not connect (**Needs sign-in or
 credentials**, **Unreachable**, **Test failed**, **Not tried**); **Overridden** (an agent runs its own server of the
-name); **Connected, N tools**; **Signed in**. A server of which nothing is known reads **Not tested**, in the neutral
+name); **Connected**; **Signed in**. A server of which nothing is known reads **Not tested**, in the neutral
 colour, so that its details can always be opened. The colours are the neutral one for Disabled, Not tried and Not
 tested, the warning one for values not set, Not signed in, Needs sign-in or credentials and Overridden, the danger one
 for an expired sign-in, Unreachable and Test failed, the accent one for Signing in…, and the success one for Connected
 and Signed in. The badge ends in a disclosure chevron and is a button named by the status and the server, saying that
-it opens the details ("Disabled. Show details of github").
+it opens the details ("Disabled. Show details of github"). Where the status is Connected and the latest connection test
+counted one or more tools, a plain badge with that number (**N tools**) follows it; at none, or with no count known, there
+is no such badge.
 
 The badge opens a **details popover** (a resting mouse opens it; a tap, assistive technology or the keyboard open it
 with focus inside) that holds every fact, not only the most pressing: that the server is off; a secret not set and the
@@ -101,8 +106,9 @@ to a variable, a plugin update or a change in the login shell's environment, eac
 expired, with the server's or the system's own words, where given, in a diagnostic block) or that sessions cannot use
 the server until it is signed in (the state only: Sign in, Sign in again, Sign out and Cancel are the row's own
 buttons, not repeated here); the latest **connection test** (see "Connection and override marks" below), or that it
-has not been tested yet; the agents that use their own server of the name; and **Test connection** and **Edit**
-(**Configure** for a plugin's server), which opens the editor. Test connection leaves the popover open, to show the test
+has not been tested yet; the agents that use their own server of the name; and, under a divider across the popover's
+full width, **Test connection** and **Edit** (**Configure** for a plugin's server), which opens the editor. Test
+connection leaves the popover open, to show the test
 running; Edit and Configure close it before the editor opens, and closing the editor returns focus to the badge.
 
 A connector whose kind of server this app does not know (one a newer daemon sent) shows neither its kind nor its
@@ -142,16 +148,19 @@ neither a kind nor a target and no Configure; pressing its row opens its plugin'
 
 ### Connection and override marks
 
-- **Connection.** The details of a connector's or plugin server's row show the latest connection test, as the result
-  and when it ran: **Connected** (and with how many tools), **Needs sign-in or credentials**, **Unreachable**, **Test
-  failed**, each with what the test found in the app's own words (the server answered with an HTTP status, and which;
-  the sign-in is missing; no answer in time; could not connect; the server was reached but the exchange broke down; the
-  command was not found or could not be started; the process ended, with its exit code where known; the server answered
-  with an error; and the like; a finding the app does not know is left to the result's words), and under it, as a
-  diagnostic, the server's own words or the system's text where the daemon passed them on (never holding a secret's
-  value), or **Not tried**, left out as a launch would leave the server out (a variable with no value, a secret not
-  set, a definition or given values that cannot be read), with the reason in the app's language (a reason the app does
-  not know is shown by its code). A test that did not connect is also the row's status where nothing more pressing is
+- **Connection.** The details of a connector's or plugin server's row show the latest connection test on one line: a
+  badge holding the result alone (**Connected**, **Needs sign-in or credentials**, **Unreachable**, **Test failed** or
+  **Not tried**), then as plain text joined by middle dots the number of tools the server listed, for a connected one
+  where it is known (**0 tools** included), the short reason where there is one, and when the test ended ("Connected ·
+  18 tools · 5 minutes ago"). The reason of a test that did not connect is what it found, in the app's own words (the
+  server answered with an HTTP status, and which; the sign-in is missing; no answer in time; could not connect; the
+  server was reached but the exchange broke down; the command was not found or could not be started; the process ended,
+  with its exit code where known; the server answered with an error; and the like; a finding the app does not know is
+  left to the result's words); under the line, as a diagnostic, stand the server's own words or the system's text where
+  the daemon passed them on (never holding a secret's value). **Not tried** means a launch would leave the server out
+  (a variable with no value, a secret not set, a definition or given values that cannot be read), and its reason is
+  given in the app's language (a reason the app does not know is shown by its code). A test that did not connect is
+  also the row's status where nothing more pressing is
   known (see "The status badge"). The details have **Test connection**, which runs a test now and shows that it runs,
   announced (the row's menu has none). The editors carry neither the state of the latest result nor Test connection:
   a server is tested from its row's details, and the app also tests once after a connector is saved, a plugin server's

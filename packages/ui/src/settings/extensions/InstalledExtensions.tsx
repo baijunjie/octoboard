@@ -200,7 +200,8 @@ function SkillRow({ entry, rules, actions }: { entry: SkillEntry; rules: readonl
   );
 }
 
-/** A plugin package, with the number of skills it holds and of MCP servers it declares, which the Connectors tab lists. */
+/** A plugin package, with the number of skills it holds and of MCP servers it declares, which the Connectors tab lists;
+ * a count of none is left out. */
 function PackageRow({ pkg, rules, actions }: { pkg: ExtensionPackage; rules: readonly ExtensionRule[] | undefined; actions: PackageActions }): React.ReactElement {
   const t = useT();
   const name = isolate(pkg.name);
@@ -211,7 +212,7 @@ function PackageRow({ pkg, rules, actions }: { pkg: ExtensionPackage; rules: rea
       badges={
         <>
           {pkg.version !== undefined && <StatusBadge dir="ltr">{pkg.version}</StatusBadge>}
-          <StatusBadge>{t("settings.extensions.plugin.skills", { count: pkg.skills.length })}</StatusBadge>
+          {pkg.skills.length > 0 && <StatusBadge>{t("settings.extensions.plugin.skills", { count: pkg.skills.length })}</StatusBadge>}
           {(pkg.servers ?? []).length > 0 && <StatusBadge>{t("settings.extensions.plugin.servers", { count: pkg.servers!.length })}</StatusBadge>}
           {actions.updating.has(pkg.id) && <UpdatingSpinner />}
           {!pkg.enabled && <DisabledBadge />}

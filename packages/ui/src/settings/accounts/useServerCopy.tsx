@@ -23,7 +23,7 @@ export interface ServerCopy {
  * true): its definition is read from the account's configuration (`read_account_mcp_server`), one at a time, and the
  * connector editor opens over the dialog filled in with it, saying where it came from, so the user can mark a value as a
  * secret or rename it before Create. A failure to read is the error alert; once created, a notice names the connector,
- * which is on the Connectors tab of Skills, plugins and connectors.
+ * which is on the Connectors tab of Extensions.
  */
 export function useServerCopy(agent: Agent, account: string | null): ServerCopy {
   const t = useT();

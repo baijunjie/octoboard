@@ -42,7 +42,7 @@ on or off, or changing which sessions get a package — is carried out without a
 approval of a change" in `docs/product/skill-and-plugin-tools.md`). While the switch is off the row's description says that,
 once it is on, a console session can do so without asking first; while it is on, it says that a console session can do
 so without asking first. The daemon stores it as `auto_approve_extension_changes`. What the user does in Settings'
-Skills, plugins and connectors section is not affected.
+Extensions section is not affected.
 
 ## Automatically approve account switches
 

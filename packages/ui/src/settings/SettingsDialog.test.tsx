@@ -52,6 +52,7 @@ vi.mock("./GitSection", () => ({ GitSection: () => <p>Git section</p> }));
 vi.mock("./TrustedFoldersSection", () => ({ TrustedFoldersSection: () => <p>Trusted</p> }));
 vi.mock("./PermissionsSection", () => ({ PermissionsSection: () => <p>Permissions</p> }));
 vi.mock("./CleanupSection", () => ({ CleanupSection: () => <p>Cleanup section</p> }));
+vi.mock("./extensions/ExtensionsSection", () => ({ ExtensionsSection: () => <p>Extensions section</p> }));
 vi.mock("./MemorySection", () => ({ MemorySection: () => <p>Memory section</p> }));
 vi.mock("./AgentBehaviorSection", () => ({ AgentBehaviorSection: () => <p>Agent behavior</p> }));
 vi.mock("./NotificationsSection", () => ({ NotificationsSection: () => <p>Notifications</p> }));
@@ -318,6 +319,15 @@ it("lists Agent behavior before Agent accounts and Git and opens on it", async (
   const tabs = [...document.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent);
   expect(tabs.indexOf("Agent behavior")).toBe(tabs.indexOf("Appearance") + 1);
   expect(tabs).toEqual(["General", "Appearance", "Agent behavior", "Agent accounts", "Memory", "Extensions", "Git", "Trusted folders", "Permissions", "Notifications", "Keyboard shortcuts", "Cleanup", "Configuration", "About"]);
+});
+
+it("names the Extensions section the same in its menu entry and in its page heading", async () => {
+  const { selected } = mount({ nonce: 1, section: "extensions", addAgent: false });
+  await act(async () => {});
+  expect(selected()?.textContent).toBe("Extensions");
+  const headings = [...document.querySelectorAll("h2")].map((heading) => heading.textContent);
+  expect(headings).toContain("Extensions");
+  expect(headings).not.toContain("Skills, plugins and connectors");
 });
 
 it.each([

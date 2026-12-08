@@ -23,13 +23,14 @@ export interface PluginServerActions {
 
 /**
  * One MCP server of an installed plugin, on the Connectors tab: its name with a badge naming its plugin, a Local or Remote
- * badge and ONE status badge (`ServerStatusBadge`, as on a connector's row: turned off, with the server's or its plugin's
- * switch, a secret or variables not set, a sign-in missing or expired, a failed connection test, an agent's own server in
- * its place, connected), which opens the details and Test connection and Configure; its target on one line. It has no
- * description and no rules line, those being its plugin's. Its switch turns that server alone on or off; its menu holds
- * Configure and the plugin's rules; Sign in (or Sign in again, Sign out, Cancel) is a connector's,
- * unavailable while a variable its URL names has no value. Pressing the row opens Configure. A server whose definition
- * this build cannot show has neither a kind nor a target and no Configure; pressing its row opens its plugin's rules.
+ * badge and ONE status badge (`ServerStatusBadge`, as on a connector's row: turned off, with the server's or its
+ * plugin's switch, a secret or variables not set, a sign-in missing or expired, a failed connection test, an agent's
+ * own server in its place, connected; a connected server's tool count in a badge after it), which opens the details and
+ * Test connection and Configure; its target on one line. It has no description and no rules line, those being its
+ * plugin's. Its switch turns that server alone on or off; its menu holds Configure and the plugin's rules; Sign in (or
+ * Sign in again, Sign out, Cancel) is a connector's, unavailable while a variable its URL names has no value. Pressing
+ * the row opens Configure. A server whose definition this build cannot show has neither a kind nor a target and no
+ * Configure; pressing its row opens its plugin's rules.
  */
 export function PluginServerRow({ plugin, server, signIns, tests, actions }: { plugin: ExtensionPackage; server: PluginServer; signIns: ConnectorSignIns; tests: ConnectionTests; actions: PluginServerActions }): React.ReactElement {
   const t = useT();

@@ -53,7 +53,7 @@ Some parts of Settings are found differently:
 - **Agent accounts**: its three app-wide switches are rows like any other. The agents and their accounts — the agent
   tabs with every account under them, or the empty state when no agent is added — are one block, found only by the
   section's name or by "Agents" (in the current language), never by an agent's or an account's name.
-- **Skills, plugins and connectors**: the tab strip with its actions and the lists under it are one block, found by the
+- **Extensions**: the tab strip with its actions and the lists under it are one block, found by the
   section's name or by the words of its tabs, its actions and menus (importing, adding a marketplace, New connector,
   Update all, Rules, Update automatically), its heading of added marketplaces and its support table's columns and
   legend, never by a skill's, plugin's, connector's or marketplace's name (see

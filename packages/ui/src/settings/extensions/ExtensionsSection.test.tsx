@@ -125,6 +125,19 @@ it("lists the plugins with the number of skills each holds, on their own tab", a
   expect(headings(container)).toEqual(["From marketplaces1"]);
 });
 
+it("leaves the skills badge out of a plugin row that holds no skills, and keeps its other badges", async () => {
+  const bare = packageOf("ext-bare", "bare-kit", { kind: "plugin", version: "0.3.0", skills: [], servers: ["github"], plugin_servers: [serverOf("github")] });
+  const single = packageOf("ext-single", "single-kit", { kind: "plugin", skills: [{ name: "only", dir: "skills/only" }] });
+  const { container } = await mount({ ...library, packages: [bare, single, docs] }, "Plugins");
+  const rows = packageRows(container).map((row) => strip(row.textContent));
+  const rowOf = (name: string) => rows.find((row) => row.includes(name))!;
+  expect(rowOf("bare-kit")).not.toMatch(/\d+ skills?/);
+  expect(rowOf("bare-kit")).toContain("0.3.0");
+  expect(rowOf("bare-kit")).toContain("1 MCP server");
+  expect(rowOf("single-kit")).toContain("1 skill");
+  expect(rowOf("docs-writer")).toContain("2 skills");
+});
+
 it("filters the list by name and description", async () => {
   const { container } = await mount();
   type(container.querySelector<HTMLInputElement>('input[type="search"]')!, "checks");
@@ -175,8 +188,7 @@ it("imports a package from a typed path, says so, and shows its default rule", a
   // The section reads `showNotice` when it renders: a tab change renders it again, with the spy.
   await click(tab("Skills"));
   await settle();
-  await click(byLabel("Add"));
-  await click([...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((item) => item.textContent === "Import a folder or zip archive"));
+  await click(byLabel("Import a folder or zip archive"));
   await settle();
   const field = dialog()!.querySelector<HTMLInputElement>("input")!;
   type(field, "/downloads/pr-summary.zip");
@@ -194,8 +206,7 @@ it("turns to the Skills tab when an import adds a skill from another tab", async
   await click(tab("Plugins"));
   await settle();
   expect(selectedTab()).toEqual(["Plugins"]);
-  await click(byLabel("Add"));
-  await click([...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((item) => item.textContent === "Import a folder or zip archive"));
+  await click(byLabel("Import a folder or zip archive"));
   await settle();
   type(dialog()!.querySelector<HTMLInputElement>("input")!, "/downloads/pr-summary.zip");
   await click(button(dialog()!, "Import"));
@@ -204,9 +215,12 @@ it("turns to the Skills tab when an import adds a skill from another tab", async
   expect(selectedTab()).toEqual(["Skills"]);
 });
 
-it("turns to the Connectors tab when a created connector is saved from another tab", async () => {
-  await mount();
-  expect(selectedTab()).toEqual(["Skills"]);
+it("creates a connector from the Add menu on the Connectors tab, closing the dialog, saying so and staying on that tab", async () => {
+  const { daemon } = await mount();
+  const notice = vi.spyOn(daemon, "showNotice");
+  // The section reads `showNotice` when it renders: a tab change renders it again, with the spy.
+  await click(tab("Connectors"));
+  await settle();
   await click(byLabel("Add"));
   await click([...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((item) => item.textContent === "New connector"));
   await settle();
@@ -217,6 +231,7 @@ it("turns to the Connectors tab when a created connector is saved from another t
   await settle();
   expect(dialog()).toBeUndefined();
   expect(selectedTab()).toEqual(["Connectors"]);
+  expect(strip(notice.mock.calls[0]?.[0])).toBe("Created atlas");
 });
 
 it("deletes a package once confirmed", async () => {
@@ -425,11 +440,17 @@ it("shows a plugin server's latest connection test and the agents using their ow
   const row = strip(packageRows(container)[0]!.textContent);
   expect(row).toContain("Overridden");
   expect(row).not.toContain("Connected");
+  expect(row).not.toMatch(/\d tools?/);
   expect(row).not.toContain("its account’s configuration");
   await click(statusButton(container, "Overridden"));
   const details = strip(document.body.querySelector("[data-status-mark-popover]")!.textContent);
-  expect(details).toContain("Connected, 3 tools");
-  expect(details).toContain("Just now");
+  // The badge holds the result alone; the count of tools and the age follow it as plain text.
+  expect(details).toMatch(/Connected\s*·\s*3 tools\s*·\s*Just now/);
+  expect(details).not.toContain("Connected, 3 tools");
+  // The popover's actions stand in a row of their own, set apart from the details by a divider.
+  const testButton = [...document.body.querySelectorAll<HTMLElement>("[data-status-mark-popover] button")].find((button) => button.textContent === "Test connection")!;
+  expect(testButton.parentElement!.classList.contains("groove-t")).toBe(true);
+  expect(testButton.parentElement!.textContent).toBe("Test connectionConfigure");
   expect(details).toContain("its account’s configuration");
 });
 
@@ -450,6 +471,7 @@ it("does not list a plugin's MCP servers in its row on the Plugins tab, which on
   expect(rows.find((row) => row.includes("tool-kit"))).not.toContain("github");
   expect(serverSwitchOf("github")).toBeNull();
   expect(rows.find((row) => row.includes("docs-writer"))).not.toContain("MCP server");
+  expect(rows.find((row) => row.includes("tool-kit"))).not.toMatch(/\d+ skills?/);
 });
 
 /** The text of the tooltip a switch shows when hovered, once the control tooltip delay has run out; `null` for none. */
@@ -586,8 +608,8 @@ it("lists the added marketplaces first under Marketplace: their name, format and
   expect(text).toContain("Claude Code");
   expect(text).toContain("acme/agent-plugins");
   expect(byLabel("Refresh acme-plugins") ?? byLabel("Refresh ⁨acme-plugins⁩")).not.toBeNull();
-  await click(byLabel("Add"));
-  expect(menuItems()).toEqual(["Import a folder or zip archive", "Add marketplace", "New connector", "Import MCP JSON"]);
+  expect(byLabel("Add")).toBeNull();
+  expect(byLabel("Add marketplace")).not.toBeNull();
 });
 
 it("removes a marketplace once confirmed, keeping the plugins installed from it", async () => {
@@ -775,7 +797,40 @@ it("offers New connector and Import MCP JSON with no connector, and in the Add m
   await click(button(dialog()!, "Cancel"));
   await settle();
   await click(byLabel("Add"));
-  expect(menuItems()).toEqual(expect.arrayContaining(["New connector", "Import MCP JSON"]));
+  expect(menuItems()).toEqual(["New connector", "Import MCP JSON"]);
+});
+
+it("offers Add on the Connectors tab as a menu of New connector and Import MCP JSON, each opening its dialog", async () => {
+  await mount(library, null);
+  expect(selectedTab()).toEqual(["Connectors"]);
+  expect(byLabel("Import a folder or zip archive")).toBeNull();
+  expect(byLabel("Add marketplace")).toBeNull();
+  await click(byLabel("Add"));
+  expect(menuItems()).toEqual(["New connector", "Import MCP JSON"]);
+  await click([...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((item) => item.textContent === "Import MCP JSON"));
+  await settle();
+  expect(dialog()?.querySelector("h2")?.textContent).toBe("Import MCP JSON");
+});
+
+it.each(["Skills", "Plugins"])("offers a single import button, no menu, on the %s tab, opening the import dialog", async (name) => {
+  await mount(library, name);
+  expect(selectedTab()).toEqual([name]);
+  expect(byLabel("Add")).toBeNull();
+  expect(byLabel("Add marketplace")).toBeNull();
+  await click(byLabel("Import a folder or zip archive"));
+  await settle();
+  expect(document.body.querySelector('[role="menuitem"]')).toBeNull();
+  expect(dialog()?.querySelector("h2")?.textContent).toBe("Import a skill or plugin");
+});
+
+it("offers a single Add marketplace button, no menu, on the Marketplace tab, opening the add-marketplace dialog", async () => {
+  await mount(library, "Marketplace");
+  expect(byLabel("Add")).toBeNull();
+  expect(byLabel("Import a folder or zip archive")).toBeNull();
+  await click(byLabel("Add marketplace"));
+  await settle();
+  expect(document.body.querySelector('[role="menuitem"]')).toBeNull();
+  expect(dialog()?.textContent).toContain("Folder or repository");
 });
 
 it("shows in the support table whether each agent gives connectors and lets the library's server win over the account's", async () => {

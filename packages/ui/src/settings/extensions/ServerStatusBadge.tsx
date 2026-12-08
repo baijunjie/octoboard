@@ -2,6 +2,7 @@ import React from "react";
 
 import { StatusAnnouncer } from "../../components/announce/StatusAnnouncer";
 import { DiagnosticBlock } from "../../components/alerts/DiagnosticBlock";
+import { StatusBadge } from "../../components/status/StatusBadge";
 import { StatusPill } from "../../components/status/StatusPill";
 import { isolate } from "../../i18n/isolate";
 import { type Translate } from "../../i18n/catalog";
@@ -32,7 +33,7 @@ function statusWords(t: Translate, status: MainStatus): string {
     case "failed": return resultWords(t, "failed");
     case "leftOut": return resultWords(t, "left_out");
     case "overridden": return t("settings.extensions.overridden.badge");
-    case "connected": return status.tools === undefined ? resultWords(t, "connected") : t("settings.extensions.connection.connectedTools", { count: status.tools });
+    case "connected": return resultWords(t, "connected");
     case "notTested": return t("settings.extensions.serverStatus.notTested");
   }
 }
@@ -64,7 +65,8 @@ export interface ServerDetails {
  * inside). The status is the most pressing fact (`mainStatus`); the popover holds them all: a server turned off, a secret
  * or variables not set, the sign-in (its state, since when, why it expired; the row has its own Sign in and Sign out), the
  * latest connection test with Test connection, the agents that use their own server of its name instead, and Configure
- * or Edit. The button is named by the status and the server, and says that it opens details.
+ * or Edit. The button is named by the status and the server, and says that it opens details. A connected server's number
+ * of tools follows the pill as a badge of its own, left out at none, as a plugin's counts are.
  */
 export function ServerStatusBadge({ details }: { details: ServerDetails }): React.ReactElement {
   const t = useT();
@@ -118,6 +120,9 @@ export function ServerStatusBadge({ details }: { details: ServerDetails }): Reac
           <OverriddenNote overriddenBy={details.overriddenBy} />
         </div>
       </StatusPill>
+      {status.kind === "connected" && status.tools !== undefined && status.tools > 0 && (
+        <StatusBadge>{t("settings.accounts.mcp.toolCount", { count: status.tools })}</StatusBadge>
+      )}
     </>
   );
 }

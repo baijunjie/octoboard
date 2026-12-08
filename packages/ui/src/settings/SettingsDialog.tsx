@@ -50,9 +50,6 @@ import { useRemoteUpdatePreferences, useUpdateStore } from "../updates/UpdatesPr
 
 interface Section {
   label: PlainMessageKey;
-  /** The name the section's menu entry shows where `label` is too long for the menu's column; the section's heading and the
-   * search keep `label`. */
-  menuLabel?: PlainMessageKey;
   Icon: LucideIcon;
   Content: () => React.ReactElement;
   /** The height of a heading the section pins to the top of its scroller, if it has one. */
@@ -66,7 +63,7 @@ const SECTIONS: Record<SettingsSectionId, Section> = {
   git: { label: "settings.section.git", Icon: GitBranch, Content: GitSection, stickyHeadingHeight: STICKY_HEADING_HEIGHT.group },
   accounts: { label: "settings.section.accounts", Icon: KeyRound, Content: AgentAccountsSection, stickyHeadingHeight: AGENT_STRIP_HEIGHT },
   memory: { label: "settings.section.memory", Icon: Brain, Content: MemorySection },
-  extensions: { label: "settings.section.extensions", menuLabel: "settings.section.extensions.menu", Icon: Blocks, Content: ExtensionsSection, stickyHeadingHeight: STICKY_HEADING_HEIGHT.group },
+  extensions: { label: "settings.section.extensions", Icon: Blocks, Content: ExtensionsSection, stickyHeadingHeight: STICKY_HEADING_HEIGHT.group },
   "agent-permissions": { label: "settings.section.agentPermissions", Icon: ShieldUser, Content: AgentBehaviorSection },
   "trusted-folders": { label: "settings.section.trustedFolders", Icon: FolderCheck, Content: TrustedFoldersSection },
   permissions: { label: "settings.section.permissions", Icon: ShieldCheck, Content: PermissionsSection },
@@ -376,8 +373,7 @@ function SettingsDialogContent({ initialSection = SETTINGS_SECTION_IDS[0], navig
                 simply shown in its tab. This is the exception that keeps the selected tab filled while list motion
                 moves tabs, by the user's decision. The wide menu has no indicator to get stuck. */}
             {tabIds.map((id) => {
-              const { Icon } = SECTIONS[id];
-              const label = SECTIONS[id].menuLabel ?? SECTIONS[id].label;
+              const { Icon, label } = SECTIONS[id];
               return (
                 <Tab
                   key={id}

@@ -36,18 +36,18 @@ export interface ConnectorActions extends PluginServerActions {
  * The MCP servers the library gives to sessions, in two groups under a heading with its count (an empty group is left out):
  * the connectors, those that match `query` by name, description or target, and the MCP servers the installed plugins
  * declare, From plugins (`PluginServerRow`), by name, target or plugin name. A connector's row is a package row's frame: the
- * name with a badge for its transport (a local command or a remote server) and ONE status badge (`ServerStatusBadge`: the
- * most pressing of turned off, a secret or variables not set, a sign-in missing or expired, a connection test that failed,
- * an agent's own server in its place, connected), then its target (the command with its arguments, or the URL) and
- * description in one line, each clipped, and under them its rules. The status opens a popover with every fact (the
- * sign-in, the latest connection test, the overriding agents) and its actions (Test connection, Edit). Its switch turns it
- * on or off, Sign in, Sign in again, Sign out (and Cancel while a sign-in waits; the outcome of a sign-in is worded for the
- * window's life by `ConnectorSignInAlerts`) stand beside it for a server that signs in with OAuth, and its menu holds Edit,
- * Rules and Delete. Pressing the row opens Edit. A connector whose kind of server this build does not know
- * shows neither a kind nor a target and has no Edit; pressing its row opens its rules. With neither a connector nor a
- * plugin's server the list offers New
- * connector and Import MCP JSON; a search matching nothing says so, silently on screen and announced. A listing still
- * loading, or that failed before anything was held, is the state of the whole list.
+ * name with a badge for its transport (a local command or a remote server) and ONE status badge (`ServerStatusBadge`:
+ * the most pressing of turned off, a secret or variables not set, a sign-in missing or expired, a connection test that
+ * failed, an agent's own server in its place, connected; a connected server's tool count in a badge after it), then its
+ * target (the command with its arguments, or the URL) and description in one line, each clipped, and under them its
+ * rules. The status opens a popover with every fact (the sign-in, the latest connection test, the overriding agents)
+ * and its actions (Test connection, Edit). Its switch turns it on or off, Sign in, Sign in again, Sign out (and Cancel
+ * while a sign-in waits; the outcome of a sign-in is worded for the window's life by `ConnectorSignInAlerts`) stand
+ * beside it for a server that signs in with OAuth, and its menu holds Edit, Rules and Delete. Pressing the row opens
+ * Edit. A connector whose kind of server this build does not know shows neither a kind nor a target and has no Edit;
+ * pressing its row opens its rules. With neither a connector nor a plugin's server the list offers New connector and
+ * Import MCP JSON; a search matching nothing says so, silently on screen and announced. A listing still loading, or
+ * that failed before anything was held, is the state of the whole list.
  */
 export function InstalledConnectors({ query, library, actions }: { query: string; library: ExtensionLibrary; actions: ConnectorActions }): React.ReactElement {
   const t = useT();

@@ -14,7 +14,7 @@ launch" in `docs/product/launching-agents.md`), so one installed package reaches
 rules allow. Octoboard fetches and installs packages itself; it never runs an agent's own plugin or marketplace
 command. The library lives under `~/.octoboard/extensions/` (see `docs/product/files-octoboard-owns.md`).
 
-The user manages the library in Settings' **Skills, plugins and connectors** section (see
+The user manages the library in Settings' **Extensions** section (see
 `docs/product/skills-and-plugins-settings.md`); a console session can too, through its tools and with the user's
 approval (see `docs/product/skill-and-plugin-tools.md`). Marketplaces, versions and updates are in
 `docs/product/plugin-marketplaces-and-updates.md`.

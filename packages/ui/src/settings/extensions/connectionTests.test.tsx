@@ -27,8 +27,6 @@ const lineText = (container: HTMLElement) => withoutIsolates(container.textConte
 
 it.each([
   ["connected without a tool count", check({ result: "connected" }), "Connected"],
-  ["connected with one tool", check({ result: "connected", tools: 1 }), "Connected, 1 tool"],
-  ["connected with tools", check({ result: "connected", tools: 3 }), "Connected, 3 tools"],
   ["a server that needs a sign-in or credentials", check({ result: "auth_required", message: "HTTP 401" }), "Needs sign-in or credentials"],
   ["a server that could not be reached", check({ result: "unreachable", message: "connection refused" }), "Unreachable"],
   ["a failed test", check({ result: "failed", message: "the server sent no tools list" }), "Test failed"],
@@ -39,6 +37,49 @@ it.each([
   expect(lineText(container)).toContain(label);
   if (connection.message) expect(lineText(container)).toContain(connection.message);
   expect(lineText(container)).toContain("Just now");
+});
+
+/** The deepest elements whose whole text is `text`: the part of the line that says it. */
+const partsSaying = (container: HTMLElement, text: string) =>
+  [...container.querySelectorAll("*")].filter((element) => withoutIsolates(element.textContent) === text && ![...element.children].some((child) => withoutIsolates(child.textContent) === text));
+/** The part of the line that says `text`, found by its words. */
+const partSaying = (container: HTMLElement, text: string) => {
+  const found = partsSaying(container, text);
+  expect(found, `a part saying "${text}"`).toHaveLength(1);
+  return found[0]!;
+};
+const precedes = (first: Element, second: Element) => Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+it.each([
+  ["one tool", check({ result: "connected", tools: 1 }), "1 tool"],
+  ["tools", check({ result: "connected", tools: 3 }), "3 tools"],
+  ["no tools", check({ result: "connected", tools: 0 }), "0 tools"],
+] as const)("words the connection test of connected with %s: the badge says Connected, and the count follows it as plain text", (_, connection, count) => {
+  fakeTimers({ now: NOW });
+  const container = mountHost(<ConnectionLine connection={connection} running={false} />);
+  const badge = partSaying(container, "Connected");
+  const tools = partSaying(container, count);
+  const age = partSaying(container, "Just now");
+  expect(badge.contains(tools)).toBe(false);
+  expect(precedes(badge, tools)).toBe(true);
+  expect(precedes(tools, age)).toBe(true);
+  expect(withoutIsolates(container.textContent)).toMatch(new RegExp(`Connected\\s*·\\s*${count}\\s*·\\s*Just now`));
+});
+
+it("joins the tool count, the note and the age of a connected test by middle dots, in that order", () => {
+  fakeTimers({ now: NOW });
+  const container = mountHost(<ConnectionLine connection={check({ result: "connected", tools: 2, at: NOW - 5 * MINUTE })} running={false} />);
+  expect(withoutIsolates(container.textContent)).toMatch(/Connected\s*·\s*2 tools\s*·\s*5 minutes ago/);
+});
+
+it("keeps the result words alone in the badge and has no tool count where the test did not connect", () => {
+  fakeTimers({ now: NOW });
+  const failed = mountHost(<ConnectionLine connection={check({ result: "failed", tools: 3, message: "the server sent no tools list" })} running={false} />);
+  expect(partSaying(failed, "Test failed")).toBeDefined();
+  expect(lineText(failed)).not.toMatch(/\d tools?\b/);
+  const withoutCount = mountHost(<ConnectionLine connection={check({ result: "connected" })} running={false} />);
+  expect(lineText(withoutCount)).not.toMatch(/\d tools?\b/);
+  expect(withoutIsolates(withoutCount.textContent)).toMatch(/^\W*Connected\s*·\s*Just now$/);
 });
 
 it.each([

@@ -69,11 +69,11 @@ export function useConnectionTests(): ConnectionTests {
 }
 
 /**
- * The latest connection test of a server on one line: a badge with the result (connected with the tools it listed, needs a
- * sign-in or credentials, unreachable, failed, or not tried because a launch would leave the server out), the short
- * account of why in the app's words where there is one, the server's or the system's own words under it as a diagnostic, and
- * when the test ended. While a test runs the line says so, announced, with no spinner: the pending Test connection button
- * shows the only one. Nothing where no test has run.
+ * The latest connection test of a server on one line: a badge with the result alone (connected, needs a sign-in or
+ * credentials, unreachable, failed, or not tried because a launch would leave the server out), then as plain text joined by
+ * middle dots the number of tools it listed, the short account of why in the app's words where there is one, and when the
+ * test ended; the server's or the system's own words stand under it as a diagnostic. While a test runs the line says so,
+ * announced, with no spinner: the pending Test connection button shows the only one. Nothing where no test has run.
  */
 export function ConnectionLine({ connection, running }: { connection: ConnectionCheck | undefined; running: boolean }): React.ReactElement | null {
   const t = useT();
@@ -90,11 +90,17 @@ export function ConnectionLine({ connection, running }: { connection: Connection
   const result = connectionResult(connection);
   const note = connectionNote(t, connection);
   const detail = connectionDetail(connection);
-  const label = result === "connected" && connection.tools !== undefined ? t("settings.extensions.connection.connectedTools", { count: connection.tools }) : resultWords(t, result);
+  const tools = result === "connected" && connection.tools !== undefined ? t("settings.accounts.mcp.toolCount", { count: connection.tools }) : undefined;
   return (
     <div className="flex flex-col gap-1">
       <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-        <DotStatusBadge color={RESULT_COLOR[result]}>{label}</DotStatusBadge>
+        <DotStatusBadge color={RESULT_COLOR[result]}>{resultWords(t, result)}</DotStatusBadge>
+        {tools && (
+          <>
+            <span aria-hidden="true">·</span>
+            <span>{tools}</span>
+          </>
+        )}
         {note && (
           <>
             <span aria-hidden="true">·</span>

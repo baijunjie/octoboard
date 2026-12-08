@@ -6,7 +6,7 @@ import { useMinimumSpin } from "../../components/controls/useMinimumSpin";
 import { FieldClearButton } from "../../components/controls/FieldClearButton";
 import { ConfirmDialog } from "../../components/dialog/ConfirmDialog";
 import { ActionMenu } from "../../components/menus/ActionMenu";
-import type { ActionMenuEntry } from "../../components/menus/menuEntries";
+import type { ActionMenuItem } from "../../components/menus/menuEntries";
 import { TextTabStrip } from "../../components/tabs/TextTabStrip";
 import { InlineReference } from "../../i18n/InlineReference";
 import { isolate } from "../../i18n/isolate";
@@ -48,15 +48,16 @@ type Open =
 type Tab = "connectors" | "skills" | "plugins" | "marketplace";
 
 /**
- * The Skills, plugins and connectors section: the skills, plugins and connectors of the extension library, and the plugin
+ * The Extensions section: the skills, plugins and connectors of the extension library, and the plugin
  * marketplaces they are installed from.
  *
  * - One underline tab strip, Connectors (where the section opens), Skills, Plugins and Marketplace, across the row with its actions at its end:
  *   the support by agent table (what each agent takes of skills, MCP servers and whole plugins), on the Skills and
  *   Plugins tabs Update all (checks every package whose marketplace is still added and installs what is newer; its icon
  *   turns for at least `MIN_SPIN_MS`), on the Marketplace tab Refresh all marketplaces (an icon button that reads every
- *   catalogue again and turns every row's Refresh with it), and Add, a menu to import a folder or zip archive, add a
- *   marketplace, create a connector or import connectors from MCP JSON. Under it a search over the list of the tab shown,
+ *   catalogue again and turns every row's Refresh with it), and Add, which offers what adds to the tab shown: on Connectors
+ *   a menu to create a connector or import connectors from MCP JSON, on Skills and Plugins a button that imports a folder
+ *   or zip archive, on Marketplace one that adds a marketplace. Under it a search over the list of the tab shown,
  *   by name and description (and a connector's target). Update all says what it did
  *   as a notice (each failure is its own alert). Update is always a check and an
  *   install in one; nothing here only checks.
@@ -132,13 +133,17 @@ export function ExtensionsSection(): React.ReactElement {
   const { spinning: refreshingAll, spin: spinAll } = useMinimumSpin();
   const refreshAll = () => spinAll(Promise.all(marketplaces.items.map(refreshMarketplace)));
 
-  const addEntries: ActionMenuEntry[] = [
-    { label: t("settings.extensions.add.import"), icon: FolderInput, onClick: () => setOpen({ kind: "import" }) },
-    { label: t("settings.extensions.marketplace.add.title"), icon: Store, onClick: () => setOpen({ kind: "add-marketplace" }) },
-    "separator",
-    { label: t("settings.extensions.connector.newTitle"), icon: SquarePlus, onClick: () => setOpen({ kind: "new-connector" }) },
-    { label: t("settings.extensions.mcpJson.title"), icon: FileJson, onClick: () => setOpen({ kind: "import-json" }) },
-  ];
+  // The strip's Add offers only what adds to the tab shown: a menu where that is more than one thing, otherwise a button
+  // that does the one thing and is named by it.
+  const addEntries: ActionMenuItem[] =
+    tab === "connectors"
+      ? [
+        { label: t("settings.extensions.connector.newTitle"), icon: SquarePlus, onClick: () => setOpen({ kind: "new-connector" }) },
+        { label: t("settings.extensions.mcpJson.title"), icon: FileJson, onClick: () => setOpen({ kind: "import-json" }) },
+      ]
+      : tab === "marketplace"
+        ? [{ label: t("settings.extensions.marketplace.add.title"), icon: Store, onClick: () => setOpen({ kind: "add-marketplace" }) }]
+        : [{ label: t("settings.extensions.add.import"), icon: FolderInput, onClick: () => setOpen({ kind: "import" }) }];
   const installed = (kind: "skills" | "plugins") => (
     <InstalledExtensions
       kind={kind}
@@ -173,7 +178,11 @@ export function ExtensionsSection(): React.ReactElement {
                 <IconAction label={t("settings.extensions.group.support")} icon={Table2} onPress={() => setOpen({ kind: "support" })} />
                 {tab === "marketplace" && <IconAction label={t("settings.extensions.marketplace.refreshAll")} icon={RefreshCw} spinning={refreshingAll} onPress={refreshAll} />}
                 {(tab === "skills" || tab === "plugins") && <IconAction label={t("settings.extensions.updates.all")} icon={RefreshCw} spinning={updatingAll} onPress={updateAll} />}
-                <ActionMenu label={t("settings.extensions.add.label")} tooltip={t("settings.extensions.add.label")} trigger={<Plus className="size-4" />} items={addEntries} placement="bottom end" />
+                {addEntries.length === 1 ? (
+                  <IconAction label={addEntries[0].label} icon={Plus} onPress={addEntries[0].onClick} />
+                ) : (
+                  <ActionMenu label={t("settings.extensions.add.label")} tooltip={t("settings.extensions.add.label")} trigger={<Plus className="size-4" />} items={addEntries} placement="bottom end" />
+                )}
               </div>
             }
           />
@@ -209,14 +218,13 @@ export function ExtensionsSection(): React.ReactElement {
       {open?.kind === "import-json" && (
         <ImportMcpJsonDialog
           onCreated={(count) => {
-            setTab("connectors");
             close();
             showNotice(t("settings.extensions.mcpJson.created", { count }));
           }}
           onClose={close}
         />
       )}
-      {open?.kind === "add-marketplace" && <AddMarketplaceDialog onAdded={() => { setTab("marketplace"); close(); }} onClose={close} />}
+      {open?.kind === "add-marketplace" && <AddMarketplaceDialog onAdded={close} onClose={close} />}
       {open?.kind === "marketplace-plugins" && openedMarketplace && <MarketplaceCatalogueDialog marketplace={openedMarketplace} catalogue={catalogues.of(openedMarketplace)} packages={packages.items} onInstalled={onInstalled} onClose={close} />}
       {open?.kind === "remove-marketplace" && openedMarketplace && (
         <ConfirmDialog

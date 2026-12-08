@@ -233,9 +233,10 @@ Where to start, by question:
   Development and Protection.
 - [Agent behavior settings](product/agent-behavior-settings.md) — the auto-approval switches and Ask questions as
   choices.
-- [Skills and plugins settings](product/skills-and-plugins-settings.md) — the Skills and plugins section: its tabs
-  (Skills · Plugins · Marketplace) and actions, the rows, Update all, and its dialogs (Import, Add marketplace, Files,
-  Rules, Versions, Support by agent, the confirmations).
+- [Extensions settings](product/skills-and-plugins-settings.md) — the Extensions section: its tabs (Connectors ·
+  Skills · Plugins · Marketplace) and actions, the rows and their status badges, Update all, and its dialogs (connector
+  and plugin server editors, Import MCP JSON, Import, Add marketplace, Files, Rules, Versions, Support by agent, the
+  confirmations).
 - [Notification settings](product/notification-settings.md) — the System notifications row per client, asking a
   browser, opening the system's notification settings, and the Sessions and Scheduled tasks groups of switches for
   which events notify.

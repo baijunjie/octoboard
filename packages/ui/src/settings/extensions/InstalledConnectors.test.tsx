@@ -111,13 +111,49 @@ it("shows a connector's latest connection test in its details with its age, and 
     connectorOf("comet"),
   ]);
   const [atlas, beacon, comet] = rows(container);
-  expect(statusOf(atlas!)).toBe("Connected, 12 tools");
+  // The pill says the result alone; the number of tools is a badge of its own after it.
+  expect(statusOf(atlas!)).toBe("Connected");
+  expect(text(atlas!)).toContain("12 tools");
+  expect(badgeOf(atlas!).textContent).not.toContain("tools");
+  const count = [...atlas!.querySelectorAll("*")].filter((element) => element.textContent === "12 tools" && element.children.length === 0);
+  expect(count).toHaveLength(1);
+  expect(badgeOf(atlas!).contains(count[0]!)).toBe(false);
+  for (const row of [beacon!, comet!]) expect(text(row)).not.toMatch(/\d tools?\b/);
   expect(statusOf(beacon!)).toBe("Not tried");
   expect(statusOf(comet!)).toBe("Not tested");
   expect(await detailsOf(atlas!)).toContain("Just now");
   const details = await detailsOf(beacon!);
   expect(details).toContain("A variable of this server has no value.");
   expect(details).toContain("3 minutes ago");
+});
+
+it("shows a connected connector's single tool in the singular, and no count for a connected one that listed none", () => {
+  fakeTimers({ now: NOW });
+  const { container } = mount([
+    connectorOf("atlas", { connection: { result: "connected", tools: 1, at: NOW } }),
+    connectorOf("beacon", { connection: { result: "connected", at: NOW } }),
+  ]);
+  const [atlas, beacon] = rows(container);
+  expect(statusOf(atlas!)).toBe("Connected");
+  expect(text(atlas!)).toContain("1 tool");
+  expect(statusOf(beacon!)).toBe("Connected");
+  expect(text(beacon!)).not.toMatch(/\d tools?\b/);
+});
+
+it("shows no tool count on the row of a connected connector that listed none, and says so in its details", async () => {
+  fakeTimers({ now: NOW });
+  const { container } = mount([connectorOf("atlas", { connection: { result: "connected", tools: 0, at: NOW } })]);
+  const [atlas] = rows(container);
+  expect(statusOf(atlas!)).toBe("Connected");
+  expect(text(atlas!)).not.toMatch(/\d tools?\b/);
+  expect(await detailsOf(atlas!)).toContain("0 tools");
+});
+
+it("shows no tool count beside a status other than Connected, though the last test listed tools", () => {
+  fakeTimers({ now: NOW });
+  const { container } = mount([connectorOf("atlas", { enabled: false, connection: { result: "connected", tools: 4, at: NOW } })]);
+  expect(statusOf(rows(container)[0]!)).not.toBe("Connected");
+  expect(text(rows(container)[0]!)).not.toMatch(/\d tools?\b/);
 });
 
 it("tests a connector's connection from its details, showing the result, and the button is busy while the test runs, the line saying so without a spinner; the menu has no test", async () => {
