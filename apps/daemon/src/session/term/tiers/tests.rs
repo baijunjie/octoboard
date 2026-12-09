@@ -72,10 +72,12 @@ fn every_provider_falls_to_its_bare_plan_with_the_failure_nested() {
         );
         assert!(launch.plan.private_server.is_none(), "{agent:?}");
         assert!(launch.plan.adoption.is_none(), "{agent:?}");
-        assert!(
-            launch.plan.env.is_empty(),
-            "{agent:?}: {:?}",
-            launch.plan.env
+        // The fixture pins no directory, so what the launch carries is what the provider's bare
+        // plan keeps.
+        assert_eq!(
+            launch.plan.env,
+            adapter::provider(agent).bare_plan(&fixture.spec()).env,
+            "{agent:?}"
         );
         assert!(!launch.plan.resolves_approvals_itself, "{agent:?}");
     }

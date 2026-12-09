@@ -27,7 +27,9 @@ definition; which test helper to use for what is in the "Shared entry points" ta
   keep a default takes them from the source the preview gate feeds, never from a literal list: in the daemon
   `providers::released`, in the UI `FIXTURE_PROVIDERS`. A test of one provider's own behaviour may name that provider,
   and sits in that provider's own files (its descriptor, adapter or presentation module test), never as a row in a
-  shared test's table, since adding or changing a provider must not edit a shared test. A test of
+  shared test's table, since adding or changing a provider must not edit a shared test; the one exception is the case
+  tables of screen recognition in `session/dialogs.rs`, which check that each screen is recognised for its own agent
+  only and so hold a row per provider screen. A test of
   what generic code does with a declaration the registered providers do not make takes a switch from the test-only
   provider's two modules: a descriptor variant from `providers::test_provider`, a behaviour (a trust screen, an
   interrupt key, a hook interpreter, what a screen reader declares, the signals a provider reports beside its hooks)

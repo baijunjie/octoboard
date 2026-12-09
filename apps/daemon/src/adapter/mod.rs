@@ -459,10 +459,16 @@ pub enum FirstHook {
 /// the conversation to resume, the model and the task, in the CLI's own spelling, and nothing
 /// else. The account is not its business: generic code exports the pinned directory through the
 /// layout. It carries no approval mode: the CLI's own configuration decides what the session may
-/// do.
+/// do. The one exception to "nothing of Octoboard's" is an environment entry a provider needs for
+/// even a bare launch to work as the session expects ([`BarePlan::env`]).
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct BarePlan {
     pub args: Vec<String>,
+    /// Environment entries the bare launch keeps, which only a provider with a reason to keep one
+    /// fills: a bare launch is where a relaunch after an early exit falls to, and a behavior the
+    /// entry switches off would otherwise come back there. Never an argument, so it cannot make
+    /// the launch fail.
+    pub env: Vec<(String, String)>,
     /// See [`LaunchPlan::shaped_prompt`].
     pub shaped_prompt: Option<String>,
     /// See [`LaunchPlan::first_message`].
@@ -474,6 +480,7 @@ impl BarePlan {
     pub fn into_launch_plan(self) -> LaunchPlan {
         LaunchPlan {
             args: self.args,
+            env: self.env,
             shaped_prompt: self.shaped_prompt,
             first_message: self.first_message,
             ..LaunchPlan::default()
@@ -1740,12 +1747,13 @@ pub mod tests {
         assert_eq!(super::FirstHook::default(), super::FirstHook::Never);
     }
 
-    /// A bare plan becomes a launch plan carrying its arguments, shaped prompt and first message and
-    /// nothing else: no environment, hooks, MCP server or notice.
+    /// A bare plan becomes a launch plan carrying its arguments, environment, shaped prompt and
+    /// first message and nothing else: no hooks, MCP server or notice.
     #[test]
     fn a_bare_plan_becomes_a_launch_plan_with_only_what_it_names() {
         let plan = super::BarePlan {
             args: vec!["--resume".to_string(), "c-1".to_string()],
+            env: vec![("KEPT".to_string(), "1".to_string())],
             shaped_prompt: Some(" update".to_string()),
             first_message: Some("hello".to_string()),
         }
@@ -1753,7 +1761,7 @@ pub mod tests {
         assert_eq!(plan.args, ["--resume", "c-1"]);
         assert_eq!(plan.shaped_prompt.as_deref(), Some(" update"));
         assert_eq!(plan.first_message.as_deref(), Some("hello"));
-        assert!(plan.env.is_empty());
+        assert_eq!(plan.env, [("KEPT".to_string(), "1".to_string())]);
         assert!(plan.notice.is_none());
         assert!(plan.private_server.is_none());
     }

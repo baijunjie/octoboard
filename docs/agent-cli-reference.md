@@ -575,7 +575,8 @@ direct terminal resume, the picker, `/resume` and non-interactive resume.
 ### Dialogs at a resume and in an idle session
 
 Measured on 2.1.307, read from the executable and reproduced with fake subscription credentials against a local stub.
-None runs a hook, and `idle_prompt` is not sent while one is up.
+Most run no hook (`SessionStart` fires at a resume under the first and the last below), and `idle_prompt` is not sent
+while one is up.
 
 - **"Resume this conversation?" at launch.** After `--resume` or `--continue` with **no prompt on the command line**,
   Claude Code can ask before the first prompt, at the same moment `SessionStart` with `resume` fires: "This
@@ -598,6 +599,24 @@ None runs a hook, and `idle_prompt` is not sent while one is up.
   tokens." with "1. Resume from summary (recommended)", "2. Resume full session as-is", "3. Don't ask me again" and
   "Enter to confirm · Esc to cancel" (from 70 minutes and 100k tokens, adjustable with
   `CLAUDE_CODE_RESUME_THRESHOLD_MINUTES` and `CLAUDE_CODE_RESUME_TOKEN_THRESHOLD`). A blind Enter runs `/compact`.
+- **"This session belongs to another account".** The dialog is read from the 2.1.337 executable and its screens were
+  measured on 2.1.340 against a local stub with fake accounts. A conversation resumed under a different login than the
+  one that started its transcript, which is what an Octoboard account switch does, can raise a dialog at the start:
+  "This session belongs to another account" (or "another organization"), "Started as" the other account (or the email,
+  when the logged-in account knows it) and "Logged in as" the current one, rows "Exit Claude Code", "Change login",
+  "Copy to <account> and continue", and, when the current account knows the old one, "Continue, and don't ask again
+  for A → B", footer "Enter to confirm · Esc to exit". It is behind the server flag `tengu_serene_hammock` and, read
+  in 2.1.337's gate, is skipped when `CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG` is set (the name is in 2.1.339 and 2.1.340
+  too; not run with it set). The focus starts on Exit, and `SessionStart` with `resume` fires and bracketed paste is
+  on while it is up, so a queued message's paste is dropped and its Enter exits Claude Code. "Copy … and continue"
+  opens "Copy this session to <account>?" with "Continue" and "Go Back" (focused), footer "Enter to confirm · Esc to
+  cancel"; Continue forks the conversation in place (`SessionEnd`, then `SessionStart` with `fork` and a new session
+  id) and shows "Copied to <account>. The original stays with the account that started it." The fork is named after
+  the old session with " (Branch)". Octoboard sets the variable on every Claude launch, the bare one included: an
+  account switch whose relaunch exits once as it starts is relaunched one tier down, which for Claude Code is the bare
+  launch, and the bare plan otherwise carries nothing of Octoboard's (the variable is an environment entry, no
+  argument, so it cannot make the launch fail). Both screens are also recognised as dialogs, should the flag change
+  meaning. Captures: `apps/daemon/testdata/claude-interaction-captures.md`.
 
 What Octoboard does about the dialogs above and the screens below, the notice that waits for Enter, the auto-mode nudge,
 the computer-use access request and the views of background agents, is in "Messages held until a session can take them"

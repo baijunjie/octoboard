@@ -321,6 +321,7 @@ impl AgentProvider for AntigravityProvider {
         }
         super::BarePlan {
             args,
+            env: Vec::new(),
             shaped_prompt: None,
             first_message: first_message(spec),
         }

@@ -19,7 +19,8 @@ impl ScreenReader for ClaudeScreen {
     }
 
     /// Claude Code's input box is read wherever it sits at its prompt (`input_box_rows`): empty or
-    /// showing a hint, holding a draft, and under the rule labelled with a place in the history.
+    /// showing a hint, holding a draft, and under the rule labelled with a place in the history or
+    /// the one that names the session.
     fn reads_input_box(&self) -> bool {
         true
     }
@@ -281,7 +282,7 @@ const STASH_WORD: &str = "stashed";
 /// stash) and never the user's text.
 fn indicator_row(screen: &str) -> Option<&str> {
     let rows: Vec<&str> = screen.lines().map(str::trim_end).collect();
-    let above = box_start(&rows)?.checked_sub(2)?;
+    let above = box_bounds(&rows)?.0.checked_sub(2)?;
     Some(rows[above])
 }
 
@@ -294,22 +295,54 @@ fn box_start(rows: &[&str]) -> Option<usize> {
 }
 
 /// The rows of Claude Code's input box: from the last one starting with `❯` right below a
-/// horizontal rule, plain or labelled with a place in the prompt history ([`is_top_rule`]), up to
-/// the next rule.
+/// horizontal rule, plain or labelled ([`is_top_rule`]), up to the next rule.
 pub(super) fn input_box_rows(screen: &str) -> Option<Vec<String>> {
     let rows: Vec<&str> = screen.lines().map(str::trim_end).collect();
     let (start, end) = box_bounds(&rows)?;
     Some(box_rows(rows[start..end].iter().copied(), PROMPT_MARK))
 }
 
-/// Where the input box's rows start (the prompt row) and end (the rule below them) among `rows`.
+/// The hollow main row of the task list, whitespace left out, in a background agent's view and
+/// when the row is selected there (2.1.309): the main row is filled while the conversation is
+/// shown.
+const HOLLOW_MAIN_ROWS: [&str; 2] = ["\u{25EF}main", "\u{276F}\u{25EF}main"];
+
+/// Whether the rows under an input box are those of a background agent's view (see
+/// [`CLAUDE_SUBAGENT_VIEW`]): the box there writes to the agent, not to the session, and Claude Code
+/// 2.1.340 draws the agent's name in the rule above it the way a session's name is drawn, so the
+/// hollow `◯ main` row of the task list below it is what tells the two apart (see
+/// `testdata/claude-input-box.md`).
+fn in_subagent_view(below: &[&str]) -> bool {
+    below.iter().any(|row| {
+        let row: String = row.chars().filter(|c| !c.is_whitespace()).collect();
+        HOLLOW_MAIN_ROWS.contains(&row.as_str())
+    })
+}
+
+/// Where the session's input box's rows start (the prompt row) and end (the rule below them)
+/// among `rows`; none for the box of a background agent's view.
 fn box_bounds(rows: &[&str]) -> Option<(usize, usize)> {
     let start = box_start(rows)?;
     let end = start + 1 + rows[start + 1..].iter().position(|row| is_rule(row))?;
-    // A labelled rule spans the box as the plain rule below it does.
-    let width = |row: &str| row.trim().chars().count();
-    if !is_rule(rows[start - 1]) && width(rows[start - 1]) != width(rows[end]) {
+    if in_subagent_view(&rows[end + 1..]) {
         return None;
+    }
+    // A labelled rule spans the box as the plain rule below it does. A session name may hold wide
+    // characters, each one character here and two cells wide, so that rule may be short of the
+    // one below by at most one character per non-ASCII character in it.
+    // The cut name's row starts with a space that counts.
+    let width = |row: &str| row.trim_end().chars().count();
+    let top = rows[start - 1];
+    if !is_rule(top) {
+        let (above, below) = (width(top), width(rows[end]));
+        let wide = top
+            .chars()
+            .filter(|&c| !c.is_ascii() && c != '\u{2500}' && c != '\u{2026}')
+            .count();
+        let short = if is_named_rule(top) { wide } else { 0 };
+        if above > below || below - above > short {
+            return None;
+        }
     }
     Some((start, end))
 }
@@ -362,9 +395,10 @@ fn is_placeholder(row: &str) -> bool {
 /// a prompt brought back from its history with Up, one that says where in the history it is,
 /// `─── History 100/100 ───…` (2.1.322; see `testdata/claude-input-box.md`). Claude Code writes
 /// that label faint and the spaces around it plain, so on a screen with faint cells blanked the
-/// label is a gap of spaces as wide as it was.
+/// label is a gap of spaces as wide as it was. A session that has a name (`--name`, `/rename`) has
+/// it drawn into the rule, [`is_named_rule`].
 fn is_top_rule(row: &str) -> bool {
-    if is_rule(row) {
+    if is_rule(row) || is_named_rule(row) {
         return true;
     }
     let row = row.trim();
@@ -397,6 +431,27 @@ fn is_top_rule(row: &str) -> bool {
     };
     // Claude Code draws the label two cells in from the rule's start, after the corner's place.
     lead == "\u{2500}\u{2500}\u{2500}" && rule(tail, 3) && is_label
+}
+
+/// Whether a row is the rule above the input box with the session's name in it (2.1.340; see
+/// `testdata/claude-input-box.md`): the rule's run of `─`, one space, the name, and ` ─` at the
+/// right edge. A name too long to fit is cut with `…` right before that ` ─`, and then the run is
+/// empty and the row starts with that one space. The rule is drawn in one colour, none of it
+/// faint.
+fn is_named_rule(row: &str) -> bool {
+    let row = row.trim_end();
+    if row.chars().count() < 20 {
+        return false;
+    }
+    let Some(rest) = row.strip_suffix(" \u{2500}") else {
+        return false;
+    };
+    let name = rest.trim_start_matches('\u{2500}');
+    let cut = name.len() == rest.len();
+    let Some(name) = name.strip_prefix(' ') else {
+        return false;
+    };
+    name.chars().next().is_some_and(|c| !c.is_whitespace()) && (!cut || name.ends_with('\u{2026}'))
 }
 
 /// Whether a row is one of the horizontal rules around Claude Code's input box.
@@ -463,6 +518,24 @@ const DIALOGS: &[DialogPattern] = &[
         WrittenMessage::Discarded,
         &["Entertocontinue\u{B7}Esctocancel"],
     ),
+    // Raised when a conversation is resumed under a login other than the one that started it
+    // (2.1.337 and later, behind a server flag; Octoboard sets `ACCOUNT_DIALOG_OFF` to keep it
+    // away), as an account switch does: Exit has the focus, so a paste is dropped and the Enter
+    // ends the session. Its Copy row opens a confirmation whose Go Back row has the focus, and
+    // whose Continue forks the conversation in place under a new session id. The footers are
+    // rows of their own.
+    DialogPattern::all_of(
+        "claude_account_owner",
+        WrittenMessage::Discarded,
+        &["Thissessionbelongstoanother"],
+    )
+    .with_row("Entertoconfirm\u{B7}Esctoexit"),
+    DialogPattern::all_of(
+        "claude_account_copy_confirm",
+        WrittenMessage::Discarded,
+        &["Copythissessionto", "GoBack"],
+    )
+    .with_row("Entertoconfirm\u{B7}Esctocancel"),
     // Offered once an account's settings name a default mode other than auto, at a launch or once a
     // turn ends: a paste is dropped and the Enter picks the focused Yes, which writes auto into the
     // account's settings. It has no footer, so its Yes option, which does not vary with the mode,
@@ -544,13 +617,13 @@ const DIALOGS: &[DialogPattern] = &[
     DialogPattern::on_row(
         CLAUDE_SUBAGENT_VIEW,
         WrittenMessage::Diverted,
-        "\u{25EF}main",
+        HOLLOW_MAIN_ROWS[0],
     )
     .of_kind(DialogKind::AgentsView),
     DialogPattern::on_row(
         CLAUDE_SUBAGENT_VIEW,
         WrittenMessage::Diverted,
-        "\u{276F}\u{25EF}main",
+        HOLLOW_MAIN_ROWS[1],
     )
     .of_kind(DialogKind::AgentsView),
     // The agents view (`claude agents`), which ← at an empty prompt opens after moving the
@@ -1010,5 +1083,290 @@ mod tests {
         assert!(before.contains("draft text"), "{before}");
         assert!(!ClaudeScreen.stash_shown(&before), "{before}");
         assert!(ClaudeScreen.stash_shown(&replayed(capture)));
+    }
+
+    /// Replays `capture` and returns its screen with the faint cells blanked, as the daemon reads it.
+    fn replayed_undimmed(capture: &[u8]) -> String {
+        let mut terminal = crate::terminal::snapshot::TerminalSnapshot::new(40, 120);
+        terminal.process(capture);
+        terminal.visible_text_undimmed()
+    }
+
+    /// 2.1.340 draws a session's name into the rule above the input box, whether it was set with
+    /// `--name` or `/rename`, in the default and the fullscreen TUI alike (see
+    /// `testdata/claude-input-box.md`).
+    #[test]
+    fn the_box_under_a_rule_that_names_the_session_reads() {
+        macro_rules! capture {
+            ($name:literal) => {
+                &include_bytes!(concat!("../../../testdata/", $name))[..]
+            };
+        }
+        for (name, empty, draft) in [
+            (
+                "a short name",
+                capture!("claude_named_short_empty_2.1.340.bin"),
+                capture!("claude_named_short_draft_2.1.340.bin"),
+            ),
+            (
+                "a long name, cut short",
+                capture!("claude_named_long_empty_2.1.340.bin"),
+                capture!("claude_named_long_draft_2.1.340.bin"),
+            ),
+            (
+                "a long name in the fullscreen TUI",
+                capture!("claude_named_long_fullscreen_empty_2.1.340.bin"),
+                capture!("claude_named_long_fullscreen_draft_2.1.340.bin"),
+            ),
+        ] {
+            let text = replayed_undimmed(empty);
+            assert_eq!(
+                ClaudeScreen.input_box_rows(&text),
+                Some(vec![String::new()]),
+                "{name}: empty\n{text}"
+            );
+            let text = replayed_undimmed(draft);
+            assert_eq!(
+                ClaudeScreen.input_box_rows(&text),
+                Some(vec!["draft words".to_string()]),
+                "{name}: draft\n{text}"
+            );
+        }
+    }
+
+    /// Up in a named session brings the last prompt back, and the history label takes the place of
+    /// the name in the rule (`testdata/claude-input-box.md`).
+    #[test]
+    fn the_box_of_a_named_session_reads_a_prompt_brought_back_with_up() {
+        let text = replayed_undimmed(include_bytes!(
+            "../../../testdata/claude_named_history_2.1.340.bin"
+        ));
+        assert_eq!(
+            ClaudeScreen.input_box_rows(&text),
+            Some(vec!["first prompt".to_string()]),
+            "{text}"
+        );
+    }
+
+    /// A background agent's view on 2.1.340, in a session with a name and in one without: the
+    /// agent's name is in the rule above its box, which fills the width as a session's name does,
+    /// and `◯ main` is hollow in the task list below. What is typed there goes to the agent, so no
+    /// box of the session is on the screen.
+    #[test]
+    fn the_box_of_a_background_agents_view_is_not_the_sessions() {
+        for (name, capture) in [
+            (
+                "unnamed",
+                &include_bytes!("../../../testdata/claude_subagent_view_2.1.340.bin")[..],
+            ),
+            (
+                "named",
+                &include_bytes!("../../../testdata/claude_named_subagent_view_2.1.340.bin")[..],
+            ),
+        ] {
+            let text = replayed_undimmed(capture);
+            assert!(
+                text.contains(" Slow probe agent \u{2500}"),
+                "{name}\n{text}"
+            );
+            assert_eq!(ClaudeScreen.input_box_rows(&text), None, "{name}\n{text}");
+        }
+        // The same box with the task list's main row filled reads.
+        let text = replayed_undimmed(include_bytes!(
+            "../../../testdata/claude_subagent_view_2.1.340.bin"
+        ))
+        .replace("\u{25EF} main", "\u{23FA} main");
+        assert!(ClaudeScreen.input_box_rows(&text).is_some(), "{text}");
+    }
+
+    /// The box of a background agent's view has no indicator row either: what is above it is the
+    /// agent's.
+    #[test]
+    fn no_stash_indicator_is_read_in_a_background_agents_view() {
+        let text = replayed_undimmed(include_bytes!(
+            "../../../testdata/claude_subagent_view_2.1.340.bin"
+        ));
+        assert_eq!(ClaudeScreen.stash_indicator_row(&text), None, "{text}");
+        assert!(!ClaudeScreen.stash_shown(&text), "{text}");
+    }
+
+    /// The rule above the box as 2.1.340 draws it for a named session: `lead` rule characters,
+    /// then the name.
+    fn named(lead: usize, name: &str) -> String {
+        format!("{} {name} \u{2500}", "\u{2500}".repeat(lead))
+    }
+
+    /// A screen with `top` above a box holding `typed`, and the plain rule below it.
+    fn box_under(top: &str, typed: &str) -> String {
+        let rule = "\u{2500}".repeat(WIDTH);
+        format!("{top}\n{PROMPT_MARK}\u{A0}{typed}\n{rule}")
+    }
+
+    #[test]
+    fn a_rule_naming_the_session_is_the_top_rule_only_as_drawn() {
+        let run = "\u{2500}".repeat(60);
+        for top in [
+            named(WIDTH - 18, "renamed session"),
+            named(WIDTH - 20, "\u{884C}\u{519B}\u{91CD}\u{5EFA} (Branch)"),
+            // Cut short to fit: no rule before the name, a space at the start of the row.
+            format!(" {}\u{2026} \u{2500}", "n".repeat(WIDTH - 4)),
+        ] {
+            assert_eq!(
+                ClaudeScreen.input_box_rows(&box_under(&top, "")),
+                Some(vec![String::new()]),
+                "{top}"
+            );
+        }
+        for (why, top) in [
+            ("no name", format!("{run} \u{2500}")),
+            ("a blank name", format!("{run}   \u{2500}")),
+            (
+                "no space before the name",
+                format!("{run}name here \u{2500}"),
+            ),
+            (
+                "a short row",
+                format!("{} n \u{2500}", "\u{2500}".repeat(3)),
+            ),
+            (
+                "text only",
+                "an answer that ends in a rule char \u{2500}".to_string(),
+            ),
+            (
+                "text before the rule chars",
+                format!("some text {run} name \u{2500}"),
+            ),
+            (
+                "no space before the last rule char",
+                format!("{run} a session name\u{2500}"),
+            ),
+            (
+                "several spaces where the cut name starts",
+                format!("   {}\u{2026} \u{2500}", "n".repeat(WIDTH - 6)),
+            ),
+            (
+                "a rule run and more spaces before the name",
+                format!("{run}  a name \u{2500}"),
+            ),
+            (
+                "no ellipsis on a name with no rule run",
+                format!(" {} \u{2500}", "n".repeat(WIDTH - 3)),
+            ),
+        ] {
+            assert_eq!(
+                ClaudeScreen.input_box_rows(&box_under(&top, "typed")),
+                None,
+                "{why}"
+            );
+        }
+    }
+
+    /// The named rule is drawn in one colour with no faint cell, so the screen as shown (faint
+    /// cells kept) reads the same as the one with them blanked.
+    #[test]
+    fn the_box_under_a_named_rule_reads_without_blanking_faint_cells() {
+        let mut terminal = crate::terminal::snapshot::TerminalSnapshot::new(40, 120);
+        terminal.process(include_bytes!(
+            "../../../testdata/claude_named_short_draft_2.1.340.bin"
+        ));
+        assert_eq!(
+            ClaudeScreen.input_box_rows(&terminal.visible_text()),
+            Some(vec!["draft words".to_string()])
+        );
+    }
+
+    /// The row fills the rule below it, a wide character being two cells but one character: it
+    /// may be short of it by the wide characters it holds and no more, nor wider.
+    #[test]
+    fn a_named_rule_is_as_wide_as_the_rule_below_in_cells() {
+        // `name` is four characters and cells: the row is `lead + 7` wide. Three wide characters
+        // are three characters and six cells: `lead + 6` characters, `lead + 9` cells.
+        let wide = "\u{884C}\u{519B}\u{91CD}";
+        for (lead, name, read) in [
+            (WIDTH - 7, "name", true),
+            (WIDTH - 8, "name", false),
+            (WIDTH - 30, "name", false),
+            (WIDTH - 6, "name", false),
+            (WIDTH, "name", false),
+            (WIDTH - 9, wide, true),
+            (WIDTH - 12, wide, false),
+        ] {
+            let rows = ClaudeScreen.input_box_rows(&box_under(&named(lead, name), "typed"));
+            assert_eq!(
+                rows,
+                read.then(|| vec!["typed".to_string()]),
+                "{lead} of {WIDTH}: {name}"
+            );
+        }
+    }
+
+    /// The marker Claude Code draws in the row above its top rule is read with a session name in
+    /// that rule as it is with a plain one.
+    #[test]
+    fn a_stash_marker_above_a_named_rule_is_shown() {
+        let rule = "\u{2500}".repeat(WIDTH);
+        let top = named(WIDTH - 9, "a name");
+        let screen = |marker: String| format!("{marker}\n{top}\n{PROMPT_MARK}\u{A0}\n{rule}");
+        assert!(ClaudeScreen.stash_shown(&screen(right_aligned("draft stashed"))));
+        assert!(!ClaudeScreen.stash_shown(&screen(right_aligned("medium"))));
+    }
+
+    #[test]
+    fn the_plain_and_the_history_rules_still_frame_a_box_with_a_draft() {
+        let rule = "\u{2500}".repeat(WIDTH);
+        let history = format!(
+            "\u{2500}\u{2500}\u{2500} History 3/9 {}",
+            "\u{2500}".repeat(WIDTH - 16)
+        );
+        for top in [&rule, &history] {
+            let screen = format!("{top}\n{PROMPT_MARK}\u{A0}a draft\n  second line\n{rule}");
+            assert_eq!(
+                ClaudeScreen.input_box_rows(&screen),
+                Some(vec!["a draft".to_string(), "second line".to_string()]),
+                "{top}"
+            );
+        }
+    }
+
+    /// 2.1.340 asks whose a resumed conversation is when another login started it, with fake
+    /// accounts (`testdata/claude-input-box.md`): the dialog and its confirmation are recognised
+    /// and read as no input box, and the fork that Copy makes reads as the prompt again.
+    #[test]
+    fn the_dialogs_about_the_owner_of_a_resumed_session_are_recognised() {
+        use crate::protocol::AgentId;
+        use crate::session::dialogs::recognise;
+        for (name, capture, code) in [
+            (
+                "the owner dialog",
+                &include_bytes!("../../../testdata/claude_account_owner_dialog_2.1.340.bin")[..],
+                "claude_account_owner",
+            ),
+            (
+                "the owner dialog with a known account",
+                &include_bytes!("../../../testdata/claude_account_owner_dialog_known_2.1.340.bin")
+                    [..],
+                "claude_account_owner",
+            ),
+            (
+                "the confirmation",
+                &include_bytes!("../../../testdata/claude_account_copy_confirm_2.1.340.bin")[..],
+                "claude_account_copy_confirm",
+            ),
+        ] {
+            let text = replayed_undimmed(capture);
+            let dialog =
+                recognise(AgentId::CLAUDE, &text).unwrap_or_else(|| panic!("{name}\n{text}"));
+            assert_eq!(dialog.code, code, "{name}");
+            assert_eq!(ClaudeScreen.input_box_rows(&text), None, "{name}\n{text}");
+        }
+        let forked = replayed_undimmed(include_bytes!(
+            "../../../testdata/claude_account_copy_continue_2.1.340.bin"
+        ));
+        assert_eq!(recognise(AgentId::CLAUDE, &forked).map(|d| d.code), None);
+        assert_eq!(
+            ClaudeScreen.input_box_rows(&forked),
+            Some(vec![String::new()]),
+            "{forked}"
+        );
     }
 }

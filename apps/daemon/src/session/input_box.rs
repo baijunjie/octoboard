@@ -208,10 +208,6 @@ mod tests {
         );
         for (near_miss, bottom) in [
             (labelled(3, " History of zero ", 40), 40),
-            (
-                "\u{2500}\u{2500}\u{2500}\u{2500} Slow probe agent \u{2500}".to_string(),
-                40,
-            ),
             // A gap narrower or wider than any History label leaves.
             (labelled(3, &" ".repeat(8), 40), 40),
             (labelled(3, &" ".repeat(22), 40), 40),
@@ -222,6 +218,19 @@ mod tests {
         ] {
             assert_eq!(read(&near_miss, bottom), None, "{near_miss}");
         }
+        // A background agent's view draws the agent's name in the rule above its box as wide as
+        // the rule below it, and the session's own box is not the one on the screen
+        // (`testdata/claude_subagent_view_2.1.340.bin`).
+        let view = format!(
+            "{} Slow probe agent \u{2500}\n\u{276F} text\n{}\n  \u{25EF} main\n",
+            dashes(21),
+            dashes(40)
+        );
+        assert_eq!(input_box(AgentId::CLAUDE, &view), None, "{view}");
+        assert_eq!(
+            input_box(AgentId::CLAUDE, &view.replace("\u{25EF}", "\u{23FA}")).as_deref(),
+            Some("text")
+        );
         assert_eq!(
             input_box(AgentId::CLAUDE, DRAFT).as_deref(),
             Some("draft words")

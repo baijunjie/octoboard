@@ -1092,6 +1092,22 @@ mod tests {
             .collect()
     }
 
+    /// 2.1.340 in a session with a name, which it draws below the dialog and not in a rule above a
+    /// box: the dialog is no input box, and is read.
+    #[test]
+    fn a_permission_prompt_in_a_named_session_is_read() {
+        let capture = include_bytes!("../../../testdata/claude_named_permission_2.1.340.bin");
+        let screen = screen_of(capture, capture.len());
+        assert_eq!(input_box_rows(&screen), None, "{screen}");
+        let call = call(
+            "Bash",
+            json!({"command": "touch probe-file", "description": "Create a file"}),
+        );
+        let (index, prompt) = permission(read(&screen, &[call]));
+        assert_eq!(index, 0);
+        assert_eq!(prompt.tool, "Bash");
+    }
+
     #[test]
     fn only_a_main_agents_pre_tool_use_starts_a_call() {
         let payload = json!({"tool_use_id": "t1", "tool_name": "Bash",

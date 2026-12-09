@@ -14,6 +14,10 @@ pub(super) struct Draft {
     edited: u64,
     submitted: u64,
     submissions: VecDeque<(Option<u64>, String)>,
+    /// The edit counts of the Enters pressed while the box text was unknown, oldest first: each
+    /// may have submitted a prompt whose text the mirror cannot match, which the agent's report
+    /// of a prompt no known submission matches then acknowledges ([`Self::prompt_sent`]).
+    unknown_submissions: VecDeque<u64>,
     text: Option<Vec<u8>>,
     started: bool,
     paste: bool,
@@ -136,6 +140,10 @@ const DOUBLE_ESCAPE: Duration = Duration::from_secs(2);
 /// may have been drawn before the agent read it.
 const KEY_SETTLE: Duration = Duration::from_millis(500);
 
+/// How many Enters pressed over unknown box text are kept ([`Draft::unknown_submissions`]); past
+/// it the oldest is forgotten.
+const UNKNOWN_ENTERS_KEPT: usize = 256;
+
 /// How many of the prompts last reported sent are kept, for telling one sent again apart.
 const RECENTLY_SENT: usize = 32;
 /// How many bytes of them are kept, the same budget as the submissions'; here a long prompt pushes
@@ -228,13 +236,18 @@ impl Draft {
                     {
                         self.keys.inserted_at = Some(self.edited);
                     }
-                    if let Some(text) = self
-                        .text
-                        .take()
-                        .and_then(|text| String::from_utf8(text).ok())
-                    {
-                        if !text.is_empty() && !text.starts_with('/') {
-                            self.submission(Some(self.edited), text);
+                    match self.text.take().map(|text| String::from_utf8(text).ok()) {
+                        Some(Some(text)) => {
+                            if !text.is_empty() && !text.starts_with('/') {
+                                self.submission(Some(self.edited), text);
+                            }
+                        }
+                        // Unknown text: this Enter may have submitted a prompt.
+                        _ => {
+                            if self.unknown_submissions.len() >= UNKNOWN_ENTERS_KEPT {
+                                self.unknown_submissions.pop_front();
+                            }
+                            self.unknown_submissions.push_back(self.edited);
                         }
                     }
                     // If this Enter did not submit, the next candidate will not match the hook's
@@ -302,6 +315,7 @@ impl Draft {
         let Some(text) = text else {
             return Vec::new();
         };
+        let was_message = self.wrote_message(text, agent);
         let ran = self.take_reported_message(Instant::now(), text, agent);
         if text.len() <= RECENTLY_SENT_BYTES {
             while self.recently_sent.len() >= RECENTLY_SENT
@@ -322,6 +336,16 @@ impl Draft {
             .map(|(_, candidate)| candidate.as_str())
             .collect();
         let Some(taken) = reported_as(agent, &texts, text) else {
+            // No submission the mirror knows is this prompt, so it is the one the oldest Enter
+            // pressed over unknown text submitted, unless it is a message of Octoboard's. An
+            // Enter that submitted nothing (a dialog took it) is never reported, and is passed
+            // over once a known submission matches a later prompt or the box is seen empty.
+            if !was_message {
+                self.unknown_submissions.retain(|at| *at > self.submitted);
+                if let Some(generation) = self.unknown_submissions.pop_front() {
+                    self.submitted = self.submitted.max(generation);
+                }
+            }
             return ran;
         };
         let latest = self
@@ -331,6 +355,7 @@ impl Draft {
             .max();
         if let Some(generation) = latest {
             self.submitted = self.submitted.max(generation);
+            self.unknown_submissions.retain(|at| *at > generation);
         }
         ran
     }
@@ -919,14 +944,19 @@ fn reported_as_joined(agent: AgentId, messages: &[&str], reported: &str) -> Opti
 /// text in the box that the mirror cannot know: a prompt from history (Up, Down, Ctrl-P, Ctrl-N,
 /// Ctrl-R), a completion (Tab), a suggestion taken (Right, End, Ctrl-E, Ctrl-F), a yank (Ctrl-Y,
 /// Alt-Y), a paste or a stash brought back (Ctrl-V, Ctrl-S), an undo, an editor's text. Only keys
-/// known to move the cursor back, remove text or do nothing are not; any other key counts as one
-/// that may.
+/// known to move the cursor back, remove text or do nothing, a mouse report included, are not; any
+/// other key counts as one that may.
 fn may_insert(key: &[u8]) -> bool {
     let removes_or_moves_back = match key {
         // Ctrl-A, Ctrl-B, Ctrl-C, Ctrl-D, Backspace, Ctrl-K, Ctrl-L, Ctrl-W, Delete.
         [0x01..=0x04 | 0x08 | 0x0b | 0x0c | 0x17 | 0x7f] => true,
         // Alt-B, Alt-D, Alt-Backspace.
         [0x1b, b'b' | b'd' | 0x08 | 0x7f] => true,
+        // A mouse report (`CSI < b;x;y M` or `m`): a click or wheel turn the agent may answer by
+        // moving the cursor, which is not known to put text in.
+        [0x1b, b'[', b'<', params @ .., b'M' | b'm'] => {
+            !params.is_empty() && params.iter().all(|b| b.is_ascii_digit() || *b == b';')
+        }
         // Left and Home, plain or modified.
         [0x1b, b'O', b'D' | b'H'] => true,
         [0x1b, b'[', params @ .., last]
@@ -1305,7 +1335,6 @@ mod tests {
             b"/mo\r",
             b"see @fi\r",
             b"\x1b[Z",
-            b"\x1b[<0;10;5M",
         ] {
             let mut draft = Draft::default();
             draft.typed(keys, 10, typed);
@@ -1546,10 +1575,160 @@ mod tests {
         let mut draft = Draft::default();
         draft.input(b"\r/model\rhello\x1b[A\r");
         draft.prompt_sent(Some("a recalled prompt"), AgentId::GROK);
-        assert!(draft.holds());
+        assert!(
+            !draft.holds(),
+            "the Enter over the recalled prompt was taken"
+        );
         draft.input(b"a simple prompt\r");
         draft.prompt_sent(Some("a simple prompt"), AgentId::GROK);
         assert!(!draft.holds());
+    }
+
+    #[test]
+    fn an_enter_over_unknown_text_is_acknowledged_by_the_prompt_the_agent_reports() {
+        let typed = Instant::now();
+        let mut draft = Draft::default();
+        draft.typed(b"\x1b[A\t", 10, typed);
+        assert!(draft.may_hold_unknown_text());
+        draft.typed(b"\r", 11, typed);
+        assert!(
+            draft.may_hold_unknown_text(),
+            "an Enter nothing reported taken does not end it"
+        );
+        draft.prompt_sent(Some("whatever the box held"), AgentId::CLAUDE);
+        assert!(!draft.may_hold_unknown_text());
+        assert!(!draft.holds());
+    }
+
+    #[test]
+    fn each_report_no_known_submission_matches_takes_the_oldest_enter_over_unknown_text() {
+        let typed = Instant::now();
+        let mut draft = Draft::default();
+        draft.typed(b"\x1b[A\r", 10, typed);
+        draft.typed(b"\x1b[A\r", 11, typed);
+        draft.prompt_sent(Some("the first recalled prompt"), AgentId::CLAUDE);
+        assert!(draft.holds(), "the second Enter is still unaccounted for");
+        assert!(draft.may_hold_unknown_text());
+        draft.prompt_sent(Some("the second recalled prompt"), AgentId::CLAUDE);
+        assert!(!draft.holds());
+        assert!(!draft.may_hold_unknown_text());
+    }
+
+    #[test]
+    fn a_report_without_a_prompt_text_acknowledges_no_enter_over_unknown_text() {
+        let typed = Instant::now();
+        let mut draft = Draft::default();
+        draft.typed(b"\t\r", 10, typed);
+        draft.prompt_sent(None, AgentId::CLAUDE);
+        assert!(draft.holds());
+        assert!(draft.may_hold_unknown_text());
+    }
+
+    #[test]
+    fn a_message_of_octoboards_the_agent_reports_is_not_taken_for_an_enter_over_unknown_text() {
+        let typed = Instant::now();
+        let mut draft = Draft::default();
+        draft.typed(b"\x1b[A\r", 10, typed);
+        draft.message_written_mid_turn(typed + KEY_SETTLE * 2, "a message", true);
+        draft.prompt_sent(Some("a message"), AgentId::CLAUDE);
+        assert!(draft.holds(), "the Enter is still unaccounted for");
+        draft.prompt_sent(Some("what the user sent"), AgentId::CLAUDE);
+        assert!(!draft.holds());
+    }
+
+    #[test]
+    fn a_known_submission_a_report_matches_discards_the_older_enters_over_unknown_text() {
+        let typed = Instant::now();
+        let mut draft = Draft::default();
+        // This Enter submitted nothing (a dialog took it): no prompt is ever reported for it.
+        draft.typed(b"\x1b[A\r", 10, typed);
+        draft.typed(b"hello\r", 11, typed);
+        draft.prompt_sent(Some("hello"), AgentId::CLAUDE);
+        assert!(!draft.holds());
+        // A later Enter over unknown text is taken by the next prompt no known submission
+        // matches, which the discarded one cannot have taken.
+        draft.typed(b"\x1b[A\r", 12, typed);
+        assert!(draft.holds());
+        draft.prompt_sent(Some("a recalled prompt"), AgentId::CLAUDE);
+        assert!(!draft.holds());
+        assert!(!draft.may_hold_unknown_text());
+    }
+
+    #[test]
+    fn a_known_submission_leaves_a_later_enter_over_unknown_text_to_be_taken() {
+        let typed = Instant::now();
+        let mut draft = Draft::default();
+        draft.typed(b"hello\r", 10, typed);
+        draft.typed(b"\x1b[A\r", 11, typed);
+        draft.prompt_sent(Some("hello"), AgentId::CLAUDE);
+        assert!(draft.holds());
+        draft.prompt_sent(Some("a recalled prompt"), AgentId::CLAUDE);
+        assert!(!draft.holds());
+    }
+
+    #[test]
+    fn an_enter_over_known_command_text_is_not_one_over_unknown_text() {
+        let typed = Instant::now();
+        let mut draft = Draft::default();
+        draft.typed(b"/model\r", 10, typed);
+        draft.prompt_sent(Some("a prompt of something else"), AgentId::CLAUDE);
+        assert!(draft.holds(), "no Enter is left for the report to take");
+    }
+
+    #[test]
+    fn enters_over_unknown_text_are_remembered_up_to_a_bound() {
+        let typed = Instant::now();
+        let mut draft = Draft::default();
+        for _ in 0..UNKNOWN_ENTERS_KEPT + 44 {
+            draft.typed(b"\x1b[A\r", 10, typed);
+        }
+        for at in 0..UNKNOWN_ENTERS_KEPT - 1 {
+            draft.prompt_sent(Some(&format!("prompt {at}")), AgentId::CLAUDE);
+        }
+        assert!(
+            draft.holds(),
+            "the oldest Enters past the bound were forgotten"
+        );
+        draft.prompt_sent(Some("the last"), AgentId::CLAUDE);
+        assert!(!draft.holds());
+    }
+
+    #[test]
+    fn a_mouse_report_in_any_form_inserts_nothing_and_leaves_the_text_unknown() {
+        let typed = Instant::now();
+        for report in [
+            &b"\x1b[<0;10;5M"[..],
+            b"\x1b[<0;10;5m",
+            b"\x1b[<64;120;40M",
+            b"\x1b[<32;7;9M",
+        ] {
+            let mut draft = Draft::default();
+            draft.typed(report, 10, typed);
+            assert!(!draft.may_hold_unknown_text(), "{report:?}");
+            let mut draft = Draft::default();
+            draft.typed(b"hi", 10, typed);
+            draft.typed(report, 11, typed);
+            assert!(!draft.may_hold_unknown_text(), "{report:?}");
+            assert!(!draft.knows_text(), "{report:?}");
+        }
+        let mut draft = Draft::default();
+        draft.typed(b"hi", 10, typed);
+        draft.typed(b"\x1b[<0;1", 11, typed);
+        draft.typed(b"0;5M", 12, typed);
+        assert!(!draft.may_hold_unknown_text(), "split across writes");
+    }
+
+    #[test]
+    fn an_enter_a_view_took_is_passed_over_once_the_box_is_seen_empty() {
+        let typed = Instant::now();
+        let mut draft = Draft::default();
+        draft.typed(b"\x1b[<0;1;1M\r", 10, typed);
+        draft.shown_empty(11, typed + KEY_SETTLE * 4);
+        draft.typed(b"\x1b[<0;1;1M\r", 12, typed + KEY_SETTLE * 5);
+        assert!(draft.holds());
+        draft.prompt_sent(Some("a recalled prompt"), AgentId::CLAUDE);
+        assert!(!draft.holds());
+        assert!(!draft.may_hold_unknown_text());
     }
 
     #[test]

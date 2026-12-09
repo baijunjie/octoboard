@@ -481,6 +481,18 @@ mod tests {
                 AUTO_DEFAULT_NO_FOCUSED,
                 "claude_auto_mode_default",
             ),
+            (AgentId::CLAUDE, ACCOUNT_OWNER, "claude_account_owner"),
+            (AgentId::CLAUDE, ACCOUNT_OWNER_KNOWN, "claude_account_owner"),
+            (
+                AgentId::CLAUDE,
+                ACCOUNT_OWNER_ORGANIZATION,
+                "claude_account_owner",
+            ),
+            (
+                AgentId::CLAUDE,
+                ACCOUNT_COPY_CONFIRM,
+                "claude_account_copy_confirm",
+            ),
         ] {
             assert_eq!(recognise(agent, screen).map(|d| d.code), Some(code));
             for other in [AgentId::CLAUDE, AgentId::CODEX, AgentId::GROK] {
@@ -509,6 +521,14 @@ mod tests {
         assert_eq!(written(COMPUTER_USE_ACCESS), WrittenMessage::Discarded);
         assert_eq!(written(COMPUTER_USE_PERMISSIONS), WrittenMessage::Discarded);
         for screen in [
+            ACCOUNT_OWNER,
+            ACCOUNT_OWNER_KNOWN,
+            ACCOUNT_OWNER_ORGANIZATION,
+            ACCOUNT_COPY_CONFIRM,
+        ] {
+            assert_eq!(written(screen), WrittenMessage::Discarded, "{screen}");
+        }
+        for screen in [
             COMPUTER_USE_ACCESS_ONE_APP,
             COMPUTER_USE_ACCESS_SEVERAL_APPS,
             COMPUTER_USE_ACCESS_NO_APP,
@@ -536,6 +556,48 @@ mod tests {
     fn words_split_by_cursor_moves_and_wrapping_still_match() {
         let screen = "R e s u m e\nthis   conver\nsation ?\nEnter  to\nconfirm·Esc to resume";
         assert!(recognise(AgentId::CLAUDE, screen).is_some());
+    }
+
+    // Claude Code 2.1.340's dialog about whose a resumed conversation is, with Exit focused, in the
+    // two forms it has (the other account unnamed; named, with the extra row), as its title says
+    // account or organization, and the confirmation that Copy opens, with Go Back focused.
+    const ACCOUNT_OWNER: &str = " This session belongs to another account\n\n Started as    another account\n\n \u{276F} 1. Exit Claude Code\n   2. Change login\n   3. Copy to user-b@example.invalid and continue\n\n Enter to confirm \u{B7} Esc to exit\n";
+    const ACCOUNT_OWNER_KNOWN: &str = " This session belongs to another account\n\n Started as    user-a@example.invalid (Org A)\n Logged in as  user-b@example.invalid (Org B)\n\n \u{276F} 1. Exit Claude Code\n   2. Change login\n   3. Copy to user-b@example.invalid and continue\n   4. Continue, and don't ask again for user-a@example.invalid (Org A) \u{2192} user-b@example.invalid (Org B)\n\n Enter to confirm \u{B7} Esc to exit\n";
+    const ACCOUNT_OWNER_ORGANIZATION: &str = " This session belongs to another organization\n\n \u{276F} 1. Exit Claude Code\n   2. Change login\n   3. Copy to user-b@example.invalid and continue\n\n Enter to confirm \u{B7} Esc to exit\n";
+    const ACCOUNT_COPY_CONFIRM: &str = " Copy this session to user-b@example.invalid?\n\n   1. Continue\n \u{276F} 2. Go Back\n\n Enter to confirm \u{B7} Esc to cancel\n";
+
+    /// The dialogs about the owner of a resumed conversation wait for the user: they are no usage
+    /// limit and no view of the agents.
+    #[test]
+    fn the_account_dialogs_are_waits_for_the_user() {
+        for screen in [
+            ACCOUNT_OWNER,
+            ACCOUNT_OWNER_KNOWN,
+            ACCOUNT_OWNER_ORGANIZATION,
+            ACCOUNT_COPY_CONFIRM,
+        ] {
+            let dialog = recognise(AgentId::CLAUDE, screen).unwrap_or_else(|| panic!("{screen}"));
+            assert!(is_a_wait_for_the_user(&dialog), "{}", dialog.code);
+            assert!(
+                !dialog.is_agents_view() && !dialog.is_usage_limit(),
+                "{}",
+                dialog.code
+            );
+        }
+    }
+
+    /// A transcript that quotes the dialogs' titles, or the footer alone, is no dialog.
+    #[test]
+    fn a_transcript_quoting_the_account_dialogs_is_not_one() {
+        for screen in [
+            "> what does \"This session belongs to another account\" mean\nIt says the login changed.",
+            "This session belongs to another account\nEnter to confirm",
+            "> why \"Copy this session to\" a login?\n",
+            "Copy this session to user-b@example.invalid?\n Enter to confirm \u{B7} Esc to exit\n",
+            " Enter to confirm \u{B7} Esc to exit\n",
+        ] {
+            assert_eq!(recognise(AgentId::CLAUDE, screen), None, "{screen}");
+        }
     }
 
     #[test]

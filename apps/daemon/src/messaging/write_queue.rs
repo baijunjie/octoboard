@@ -1537,6 +1537,85 @@ mod tests {
         assert_eq!(state.outbox.len("s"), 0);
     }
 
+    /// Claude Code's dialog about whose a resumed conversation is has Exit focused, so a write would
+    /// have the Enter pick Exit and end the session: while it, or the confirmation of Copy, is on
+    /// the screen (real captures of 2.1.340), nothing is written, the session reads as waiting for
+    /// the user, and once Continue has forked the conversation and the prompt is back both messages
+    /// are written into the fork's box, one terminal write each.
+    #[test]
+    fn the_account_dialogs_hold_the_queue_until_the_fork_shows_its_prompt() {
+        for (name, capture, code) in [
+            (
+                "the owner dialog",
+                &include_bytes!("../../testdata/claude_account_owner_dialog_2.1.340.bin")[..],
+                "claude_account_owner",
+            ),
+            (
+                "the owner dialog with a known account",
+                &include_bytes!("../../testdata/claude_account_owner_dialog_known_2.1.340.bin")[..],
+                "claude_account_owner",
+            ),
+            (
+                "the confirmation",
+                &include_bytes!("../../testdata/claude_account_copy_confirm_2.1.340.bin")[..],
+                "claude_account_copy_confirm",
+            ),
+        ] {
+            let (state, dir) = app_state("state-claude-account-dialog");
+            insert_record(&state, &dir, "s", SessionStatus::Idle);
+            let live = fake_live_session("s", AgentId::CLAUDE, 120, 40, "sleep 30");
+            state.register_live(live.clone());
+            assert_eq!(state.write_hold("s"), None, "{name}");
+
+            live.on_output(capture);
+            let hold = state
+                .write_hold("s")
+                .unwrap_or_else(|| panic!("{name}: not held"));
+            assert_eq!(hold.code(), "agent_dialog", "{name}");
+            assert_eq!(hold.dialog(), Some(code), "{name}");
+            assert_eq!(
+                state
+                    .wire_session(state.session_record("s").unwrap())
+                    .status,
+                SessionStatus::WaitingUser,
+                "{name}"
+            );
+            assert!(live.waits_for_user(), "{name}");
+
+            state.queue_message("s", "first");
+            state.queue_message("s", "second");
+            let before = live.input_writes();
+            assert_eq!(
+                state.flush_outbox("s", SessionStatus::Idle),
+                Drain::Pending,
+                "{name}"
+            );
+            assert_eq!(
+                live.input_writes(),
+                before,
+                "{name}: written into the dialog"
+            );
+            assert_eq!(state.outbox.len("s"), 2, "{name}");
+
+            live.on_output(CLEAR_SCREEN.as_bytes());
+            live.on_output(include_bytes!(
+                "../../testdata/claude_account_copy_continue_2.1.340.bin"
+            ));
+            assert_eq!(state.write_hold("s"), None, "{name}: the fork's prompt");
+            assert_eq!(
+                state.flush_outbox("s", SessionStatus::Idle),
+                Drain::Clear,
+                "{name}"
+            );
+            assert_eq!(
+                live.input_writes(),
+                before + 2,
+                "{name}: each message is pasted into the fork's box"
+            );
+            assert_eq!(state.outbox.len("s"), 0, "{name}");
+        }
+    }
+
     /// The watch publishes the session when a dialog comes and goes, and writes out what waited.
     #[tokio::test]
     async fn the_dialog_watch_raises_the_hand_and_releases_the_queue() {

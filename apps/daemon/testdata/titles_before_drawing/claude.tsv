@@ -12,3 +12,12 @@ claude_title_cancel.bin	*
 claude_title_idle.bin	*
 claude_title_permission.bin	*
 claude_trust_dismissed.bin	*
+# Claude Code 2.1.340 sets its title as it starts, before it draws anything and with no glyph: `Claude Code`,
+# or the name of a session named with `--name`.
+claude_named_long_*	Report from the parent session, the project session `00000000-0000-4000-8000-000000000000` ("行军重建 第1 (Branch) and a long tail of words that overflow the rule 行军重建行军重建	
+claude_named_history_*	Report from the parent session, the project session `00000000-0000-4000-8000-000000000000` ("行军重建 第1 (Branch) and a long tail of words that overflow the rule 行军重建行军重建	
+claude_named_permission_*	Report from the parent session, the project session `00000000-0000-4000-8000-000000000000` ("行军重建 第1 (Branch) and a long tail of words that overflow the rule 行军重建行军重建	
+claude_named_subagent_view_*	Report from the parent session, the project session `00000000-0000-4000-8000-000000000000` ("行军重建 第1 (Branch) and a long tail of words that overflow the rule 行军重建行军重建	
+claude_named_short_*	short name	
+claude_subagent_view_2.1.340.bin	Claude Code	
+claude_account_*	Claude Code	

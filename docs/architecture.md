@@ -513,11 +513,15 @@ decisions behind it.
   of that CLI, so `bare_plan` has no default: a default could only start the CLI without the conversation a resume
   names, silently opening a new one. It returns a value, not a `Result`, because it reads and writes nothing and names
   only arguments every measured version takes. It carries no approval mode: an option-free floor is worth more than
-  carrying the mode, and the CLI's own configuration decides what the session may do.
+  carrying the mode, and the CLI's own configuration decides what the session may do. A provider may also name
+  environment entries a bare launch needs (`BarePlan::env`): Claude Code's switch for its account dialog, because an
+  account switch's relaunch after an early exit is bare, and the dialog would otherwise come up there with Exit
+  focused. A variable cannot make a CLI exit, so the floor stays infallible.
 - **A bare launch is read as a launch of a provider with no integration.** Generic code answers the per-launch
   questions itself (status from the program's reports, no cancel that drops messages, no native stash, no tool-listing
   wait, no extension channel, no private server, no start hook to wait for) instead of asking the provider. What generic
-  code sets through the environment stays, since a variable cannot make a CLI exit. A bare session has no Octoboard
+  code sets through the environment stays, and so do the entries the provider's bare plan names, since a variable
+  cannot make a CLI exit. A bare session has no Octoboard
   tools, so an owner is not told; only the user is, through the terminal banner.
 - **A launcher that cannot be replaced is a degradation, not a refusal.** When `native_binary` or `terminal_binary`
   fails, the ordinary launcher is used and the launch is bare, since the enhanced arguments are what that launcher

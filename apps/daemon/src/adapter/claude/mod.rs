@@ -624,6 +624,17 @@ impl AgentProvider for ClaudeProvider {
         let (first_message, shaped_prompt) = place_task(&mut args, spec);
 
         let mut env = source_servers.env;
+        // Octoboard resumes a conversation under whichever account the session is switched to,
+        // and Claude Code answers a transcript that another login started with a dialog that has
+        // Exit focused (from 2.1.337, behind a server flag; the screens measured on 2.1.340): the
+        // next queued message's paste and Enter would pick it and end the session. Octoboard
+        // handles the transcript itself, so the dialog is never wanted. The variable's effect is
+        // read from the 2.1.337 gate in the executable and its name found in 2.1.339 and 2.1.340;
+        // it was not run with the variable set (`ACCOUNT_DIALOG_OFF`).
+        env.push((
+            ACCOUNT_DIALOG_OFF.0.to_string(),
+            ACCOUNT_DIALOG_OFF.1.to_string(),
+        ));
         if let Some(dir) = pinned {
             let (var, value) = claude::LAYOUT
                 .config_dir_export(dir)
@@ -674,8 +685,16 @@ impl AgentProvider for ClaudeProvider {
             args.push(model.to_string());
         }
         let (first_message, shaped_prompt) = place_task(&mut args, spec);
+        // The one entry a bare launch keeps (see `ACCOUNT_DIALOG_OFF`): an account switch whose
+        // relaunch exits once as it starts is relaunched one tier down, which for Claude Code is
+        // this one, and the dialog about whose the conversation is would otherwise come up there
+        // with Exit focused. An environment entry, no argument, so it cannot make the launch fail.
         super::BarePlan {
             args,
+            env: vec![(
+                ACCOUNT_DIALOG_OFF.0.to_string(),
+                ACCOUNT_DIALOG_OFF.1.to_string(),
+            )],
             shaped_prompt,
             first_message,
         }
@@ -710,6 +729,10 @@ impl AgentProvider for ClaudeProvider {
         }
     }
 }
+
+/// The environment entry that stops Claude Code asking whose a resumed conversation is (the
+/// "This session belongs to another account" dialog; see `docs/agent-cli-reference.md`).
+const ACCOUNT_DIALOG_OFF: (&str, &str) = ("CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG", "1");
 
 /// The environment entry that turns Claude Code's auto memory off for one launch.
 const AUTO_MEMORY_OFF: (&str, &str) = ("CLAUDE_CODE_DISABLE_AUTO_MEMORY", "1");
@@ -764,6 +787,7 @@ fn prompt_argument(text: &str) -> String {
 mod tests {
     use super::*;
     use crate::adapter::tests::spec_fixture;
+    use crate::adapter::{EarlyExit, LaunchTier};
     use crate::providers::{ProviderSettings, SettingValue};
 
     /// A background command's processes are found by the `eval '<command>'` the shell Claude Code
@@ -1116,24 +1140,228 @@ mod tests {
         }
     }
 
+    /// The environment entries of a plan other than `CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG`, which
+    /// every Claude launch carries, the bare one included (`ACCOUNT_DIALOG_OFF`).
+    fn env_besides_the_account_dialog_switch(plan: &LaunchPlan) -> Vec<(String, String)> {
+        plan.env
+            .iter()
+            .filter(|(key, _)| key != ACCOUNT_DIALOG_OFF.0)
+            .cloned()
+            .collect()
+    }
+
+    /// Every launch turns off the dialog about the owner of a resumed conversation, which an
+    /// account switch would raise with Exit focused (`ACCOUNT_DIALOG_OFF`): the enhanced plan and
+    /// the bare one both, since a relaunch after an early exit falls to the bare one. The bare
+    /// plan's other environment stays empty and its arguments carry none of the entry.
+    #[test]
+    fn every_launch_turns_off_the_account_dialog() {
+        let mut fixture = spec_fixture();
+        let entry = (
+            "CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG".to_string(),
+            "1".to_string(),
+        );
+        assert_eq!(
+            ClaudeProvider.plan(&fixture.spec()).expect("plan").env,
+            vec![entry.clone()]
+        );
+        let dir = fixture.scratch.join("claude-alt");
+        std::fs::create_dir_all(&dir).expect("config dir");
+        fixture.config_dir = Some(dir);
+        let plan = ClaudeProvider.plan(&fixture.spec()).expect("plan");
+        assert!(plan.env.contains(&entry), "{:?}", plan.env);
+
+        let bare = ClaudeProvider.bare_plan(&fixture.spec());
+        assert_eq!(bare.env, vec![entry.clone()]);
+        assert!(
+            !bare.args.iter().any(|arg| arg.contains("ACCOUNT_DIALOG")),
+            "{:?}",
+            bare.args
+        );
+        assert_eq!(bare.into_launch_plan().env, vec![entry]);
+    }
+
+    /// A resume under another account's directory, which is what an account switch relaunches,
+    /// carries `CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG=1` beside `CLAUDE_CONFIG_DIR`: without it Claude
+    /// Code asks whose the transcript is, with Exit focused.
+    #[test]
+    fn a_resume_under_another_account_turns_off_the_account_dialog() {
+        let mut fixture = spec_fixture();
+        let dir = fixture.scratch.join("claude-switched-to");
+        std::fs::create_dir_all(&dir).expect("config dir");
+        fixture.config_dir = Some(dir.clone());
+        let mut spec = fixture.spec();
+        spec.resume_agent_session_id = Some("agent-side-id");
+        let plan = ClaudeProvider.plan(&spec).expect("plan");
+        assert!(
+            plan.args
+                .windows(2)
+                .any(|pair| pair == ["--resume", "agent-side-id"]),
+            "{:?}",
+            plan.args
+        );
+        assert!(
+            plan.env.contains(&(
+                "CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG".to_string(),
+                "1".to_string()
+            )),
+            "{:?}",
+            plan.env
+        );
+        assert!(
+            plan.env.contains(&(
+                "CLAUDE_CONFIG_DIR".to_string(),
+                dir.to_string_lossy().into_owned()
+            )),
+            "{:?}",
+            plan.env
+        );
+        // The entry is there once, whatever else the plan carries.
+        let entries = plan
+            .env
+            .iter()
+            .filter(|(key, _)| key == "CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG")
+            .count();
+        assert_eq!(entries, 1, "{:?}", plan.env);
+    }
+
+    /// The entry is Claude Code's: no other agent's launch carries it, the bare one included. A
+    /// provider whose enhanced plan cannot be built from the fixture is checked by its bare plan.
+    #[test]
+    fn no_other_agents_launch_turns_off_the_account_dialog() {
+        use crate::protocol::AgentId;
+        for agent in AgentId::ALL {
+            if agent == AgentId::CLAUDE {
+                continue;
+            }
+            let provider = crate::adapter::provider(agent);
+            let mut fixture = spec_fixture();
+            fixture.agent_version = provider.launch_fixture_version();
+            let mut envs = vec![provider.bare_plan(&fixture.spec()).env];
+            if let Ok(plan) = provider.plan(&fixture.spec()) {
+                envs.push(plan.env);
+            }
+            for env in envs {
+                assert!(
+                    !env.iter()
+                        .any(|(key, _)| key == "CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG"),
+                    "{agent:?}: {env:?}"
+                );
+            }
+        }
+    }
+
+    /// A Claude resume planned through the tier decision at `highest`. Every tier turns off the
+    /// dialog about the owner of a resumed conversation: an account switch resumes under another
+    /// login, and the dialog's Exit row has the focus, so a queued message's Enter would end the
+    /// session.
+    fn resume_planned_at(
+        fixture: &crate::adapter::tests::SpecFixture,
+        highest: LaunchTier,
+        early_exit: Option<&EarlyExit>,
+        prepared: anyhow::Result<()>,
+    ) -> crate::session::term::PlannedLaunch {
+        let mut spec = fixture.spec();
+        spec.resume_agent_session_id = Some("conversation-1");
+        let launch = crate::session::term::plan_launch(
+            AgentId::CLAUDE,
+            &ClaudeProvider,
+            &spec,
+            &ResolvedBinary::default(),
+            highest,
+            early_exit,
+            prepared,
+        )
+        .expect("planned");
+        assert!(
+            launch.plan.args.iter().any(|arg| arg == "conversation-1"),
+            "{:?}",
+            launch.plan.args
+        );
+        launch
+    }
+
+    fn account_dialog_off() -> (String, String) {
+        (
+            ACCOUNT_DIALOG_OFF.0.to_string(),
+            ACCOUNT_DIALOG_OFF.1.to_string(),
+        )
+    }
+
+    /// The enhanced launch of a Claude resume turns off the account dialog.
+    #[test]
+    fn an_enhanced_claude_resume_turns_off_the_account_dialog() {
+        let launch = resume_planned_at(&spec_fixture(), LaunchTier::Enhanced, None, Ok(()));
+        assert_eq!(launch.tier, LaunchTier::Enhanced);
+        assert!(
+            launch.plan.env.contains(&account_dialog_off()),
+            "{:?}",
+            launch.plan.env
+        );
+    }
+
+    /// A Claude resume that starts bare, however it got there (held to the bare tier, a
+    /// preparation that failed, a retry after an early exit), still turns off the account dialog:
+    /// the relaunch of an account switch that exited at its start falls to this tier, and the
+    /// dialog would come back there. The entry is carried once, beside the pinned account
+    /// directory.
+    #[test]
+    fn a_bare_claude_resume_carries_the_account_dialog_switch_beside_the_pinned_directory() {
+        let mut fixture = spec_fixture();
+        let account = fixture.scratch.join("claude-switched-to");
+        std::fs::create_dir_all(&account).expect("account");
+        fixture.config_dir = Some(account.clone());
+        let pinned = (
+            "CLAUDE_CONFIG_DIR".to_string(),
+            account.to_string_lossy().into_owned(),
+        );
+        let exit = EarlyExit {
+            output: "error: unexpected argument '--hooks'".to_string(),
+            status: Some(2),
+        };
+        for (what, launch) in [
+            (
+                "held to bare",
+                resume_planned_at(&fixture, LaunchTier::Bare, None, Ok(())),
+            ),
+            (
+                "the preparation failed",
+                resume_planned_at(
+                    &fixture,
+                    LaunchTier::Enhanced,
+                    None,
+                    Err(anyhow::anyhow!("the scratch directory could not be made")),
+                ),
+            ),
+            (
+                "after an early exit",
+                resume_planned_at(&fixture, LaunchTier::Reduced, Some(&exit), Ok(())),
+            ),
+        ] {
+            assert_eq!(launch.tier, LaunchTier::Bare, "{what}");
+            let mut env = launch.plan.env.clone();
+            env.sort();
+            assert_eq!(env, [account_dialog_off(), pinned.clone()], "{what}");
+        }
+    }
+
     /// A console's setting reaches Claude Code only as an environment entry in the plan; with none
     /// set the plan adds nothing, so the shell snapshot's own value stays in force. Layering the
     /// entry over the snapshot is `term::launch`'s job, not the adapter's.
     #[test]
     fn a_pinned_config_dir_is_exported_and_an_unpinned_launch_adds_nothing() {
         let mut fixture = spec_fixture();
-        assert!(ClaudeProvider
-            .plan(&fixture.spec())
-            .expect("plan")
-            .env
-            .is_empty());
+        assert!(env_besides_the_account_dialog_switch(
+            &ClaudeProvider.plan(&fixture.spec()).expect("plan")
+        )
+        .is_empty());
 
         let dir = fixture.scratch.join("claude-alt");
         std::fs::create_dir_all(&dir).expect("config dir");
         fixture.config_dir = Some(dir.clone());
         let plan = ClaudeProvider.plan(&fixture.spec()).expect("plan");
         assert_eq!(
-            plan.env,
+            env_besides_the_account_dialog_switch(&plan),
             vec![(
                 "CLAUDE_CONFIG_DIR".to_string(),
                 dir.to_string_lossy().into_owned()
@@ -2186,7 +2414,7 @@ command = "x"
                    "headers": {"Authorization": "Bearer ${TOKEN_VAR}",
                                "X-Plain": "${OCTOBOARD_CODEX_MCP_4_0}"}})
         );
-        let mut env = plan.env.clone();
+        let mut env = env_besides_the_account_dialog_switch(&plan);
         env.sort();
         assert_eq!(
             env,
@@ -2284,7 +2512,7 @@ command = "x"
         assert!(!value_after(&plan.args, "--append-system-prompt")
             .unwrap()
             .contains("Codex"));
-        assert!(plan.env.is_empty());
+        assert!(env_besides_the_account_dialog_switch(&plan).is_empty());
         assert!(!fixture.scratch.join("codex-compat").exists());
     }
 
@@ -2298,7 +2526,7 @@ command = "x"
         let config: serde_json::Value =
             serde_json::from_str(&value_after(&plan.args, "--mcp-config").unwrap()).unwrap();
         assert_eq!(config["mcpServers"].as_object().unwrap().len(), 1);
-        assert!(plan.env.is_empty());
+        assert!(env_besides_the_account_dialog_switch(&plan).is_empty());
     }
 
     #[test]

@@ -185,7 +185,8 @@ keys left it empty, and a view that hides the composer, such as a picker, would 
 it waits on can put unknown text into the composer (keys that typed text, a bracketed paste included, removed it or moved
 the cursor), the wait is one for text that cannot be cleared, and ends as "When the composer cannot be cleared" below
 says. Claude Code's
-composer is read while it shows a prompt recalled from history under its `History` rule.
+composer is read while it shows a prompt recalled from history under its `History` rule, and while it sits under the
+rule that names the session (set with `--name` or `/rename`, Claude Code 2.1.340).
 
 Draft protection therefore does not wait indefinitely for an ordinary prompt or a new process, nor for text in the
 composer that cannot be cleared: past 30 seconds of that the message goes in with the text (see "When the composer cannot
@@ -384,8 +385,13 @@ twice within two seconds with no message of Octoboard's written between the pres
 prompt to edit), Enter on text that begins with `/` or contains `@` (it can take a completion the agent's menu offers),
 and any other key not known to only remove text, move the cursor back or do nothing. The keys known to do only that are
 Ctrl-A, Ctrl-B, Ctrl-C, Ctrl-D, Ctrl-K, Ctrl-L, Ctrl-U, Ctrl-W, Backspace, Delete, Alt-B, Alt-D, Alt-Backspace, Left and
-Home (plain or with modifiers), and a single Esc. Text pasted through the terminal's bracketed paste is text Octoboard
-knows, and holds as typed text does.
+Home (plain or with modifiers), a single Esc, and the terminal's mouse reports (a click, drag or wheel turn), which
+put no text in but leave what the composer holds unknown. Text pasted through the terminal's bracketed paste is text Octoboard knows, and holds as typed text does.
+
+An Enter pressed while the composer's text is unknown may have sent a prompt Octoboard cannot match. The first prompt
+the agent reports that matches no typed prompt and no message of Octoboard's is taken for the oldest such Enter, ending
+the hold up to it. Such an Enter that sent nothing, because a view took it, is passed over once a later typed prompt is
+matched or the composer is seen empty.
 
 ## A message only partly written while the draft is stashed
 

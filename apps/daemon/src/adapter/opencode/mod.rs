@@ -339,6 +339,7 @@ impl AgentProvider for OpenCodeProvider {
         }
         super::BarePlan {
             args,
+            env: Vec::new(),
             shaped_prompt: None,
             first_message: spec
                 .task

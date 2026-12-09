@@ -343,6 +343,8 @@ the session is queued as above. Each has a code, which the owners' tools report 
 | Claude Code | "Resume this conversation?" at a launch that resumes a conversation with no prompt | `claude_resume_at_launch` |
 | Claude Code | "Resume this conversation?" coming up by itself in an idle session | `claude_resume_idle` |
 | Claude Code | "Resume from summary", offered at a resume | `claude_resume_from_summary` |
+| Claude Code | "This session belongs to another account", raised at a resume under another login than the one that started the conversation (Octoboard turns it off with `CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG`, set on every Claude launch, the bare one included, since an account switch's relaunch falls to the bare one after an early exit); a message's Enter would pick the focused Exit and end the session | `claude_account_owner` |
+| Claude Code | "Copy this session to …?", its confirmation after "Copy … and continue"; a message's Enter would pick the focused Go Back | `claude_account_copy_confirm` |
 | Claude Code | A notice that waits for Enter, ending "Enter to continue · Esc to cancel" | `claude_notice` |
 | Claude Code | "Make auto mode your default permission mode?", offered once when the account's settings name a default permission mode other than auto, after the prompt box at a launch or once a turn ends; its focused answer, picked by a message's Enter, would make auto the account's default | `claude_auto_mode_default` |
 | Claude Code | The access request of its computer-use MCP server — titled "Claude wants to use" followed by the one app's name or by "these apps", or "Claude wants these permissions" when it asks for no app (from Claude Code 2.1.328), and "Computer Use wants to control these apps" before that — with "Enter to confirm · Esc to cancel" as a row of its own under it; raised mid-turn from inside the tool call with no permission hook; a message's paste is dropped and its Enter picks the focused answer: by default it refuses the access, or grants it if the focus was moved to Allow | `claude_computer_use_access` |
@@ -839,7 +841,8 @@ goes in is seen even if the message's own Enter has taken it down again by the e
 reported the prompt sent in time and such a screen came up meanwhile, what became of the message depends on the
 screen:
 
-- **A dialog that throws the message away** — "Resume this conversation?" at a launch, "Resume from summary", a notice
+- **A dialog that throws the message away** — "Resume this conversation?" at a launch, "Resume from summary", the dialogs
+  about the account a resumed conversation belongs to, a notice
   that waits for Enter, "Make auto mode your default permission mode?", the computer-use access request or its macOS
   permissions screen, or the focused list of background agents. Nothing of the message is in the input box. It goes back
   to the front of the session's queue and is written again once the dialog is gone, and, being written again, it is

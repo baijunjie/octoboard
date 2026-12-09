@@ -193,6 +193,7 @@ impl AgentProvider for PiProvider {
         let first_message = place_task(&mut args, spec);
         super::BarePlan {
             args,
+            env: Vec::new(),
             shaped_prompt: None,
             first_message,
         }

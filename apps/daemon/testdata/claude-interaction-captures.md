@@ -85,3 +85,21 @@ question up.
 | `…_36x14.bin` | 2826 | the same with the solid rule left out and no mark drawn: `☐ Colour` is the top row |
 | `…_36x13.bin` | 2752 | the same, with the options cut down too: `❯ 1. Red` and `↓ 2. Blue`, with no `Type something` row, and still no mark |
 | `…_36x12.bin` | 3484 | cut further: the chip row left out too, `↑ 1 more line` under `4. Chat about this`, and the options cut down as at 36x13 |
+
+## Dialogs about the account a resumed session belongs to
+
+Raw output captured on 2026-12-09 from Claude Code 2.1.340 in a 120×40 PTY, with two fake accounts against a local
+stand-in endpoint (`example.invalid` addresses; the working directory in the banner overwritten with a string of the
+same length). A conversation started under one account was resumed under another, which raises the dialog about whose
+the session is:
+
+- `claude_account_owner_dialog_2.1.340.bin`: "This session belongs to another account", Exit focused, the other account
+  unnamed (`Started as    another account`).
+- `claude_account_owner_dialog_known_2.1.340.bin`: the same where the logged-in account knows the old one: the account
+  is named and the extra row `Continue, and don't ask again for A → B` is there.
+- `claude_account_copy_confirm_2.1.340.bin`: "Copy this session to …?" after choosing "Copy … and continue", with
+  "Continue" and "Go Back" (focused).
+- `claude_account_copy_continue_2.1.340.bin`: Continue chosen: the fork shows "Copied to …" and the input box is back,
+  empty, under a rule naming the fork `say ping (Branch)`.
+
+No input box is on the screen while either dialog is up.
