@@ -356,10 +356,14 @@ session is responsible for cannot be transferred.
 
 A process tree comprises a top process and its attributed descendants, so one tree may cover several processes. Its
 information includes the top process's command and working directory, whether that directory has been deleted, its
-age, the tree's resident memory, its process count and the TCP ports it listens on, with, where it is listed, which of
-those serve web pages (see "Ports that serve web pages" below). Command and directory information
-may be unavailable. Trees within a session are oldest first. Requests for the same scope within **2 seconds** may share
-a daemon answer; a stop or keep invalidates that cached answer.
+age, the tree's memory footprint, its process count and the TCP ports it listens on, with, where it is listed, which of
+those serve web pages (see "Ports that serve web pages" below). Command and directory information may be unavailable.
+A process's memory footprint is the memory it takes from the system whether resident, compressed or swapped out,
+without what it shares with others: on macOS the physical footprint Activity Monitor and the system's low-memory warning
+show, on Linux its anonymous resident memory plus its swap, on Windows its private bytes, which also count memory
+committed and not yet touched. So a process that has pushed most of its memory out under pressure still shows all of
+it. Trees within a session are oldest first. Requests for the same scope within **2 seconds** may share a daemon
+answer; a stop or keep invalidates that cached answer.
 
 Stopping a tree applies the stopping rules in "Automatic stopping and its boundaries" above. A kept tree the user stops
 is the user's no more while the stop runs: what starts from it meanwhile is stopped as a finished launch's. Each of its

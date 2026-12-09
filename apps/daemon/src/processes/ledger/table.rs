@@ -280,7 +280,8 @@ pub fn cwd_report(id: Identity) -> Option<CwdReport> {
     platform::cwd_report(id.pid.0 as i32)
 }
 
-/// How much memory `id` holds resident, in bytes, or `None` when it cannot be read.
+/// How much memory `id` takes from the system (its footprint, see [`platform::memory`]), in bytes,
+/// or `None` when it cannot be read.
 pub fn memory(id: Identity) -> Option<u64> {
     platform::memory(id.pid.0 as i32)
 }

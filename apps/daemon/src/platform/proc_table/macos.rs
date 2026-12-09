@@ -316,21 +316,23 @@ impl CwdReport {
     }
 }
 
-/// How much memory `pid` holds resident, in bytes, or `None` when it cannot be read.
+/// How much memory `pid` takes from the system, in bytes, or `None` when it cannot be read: its
+/// physical footprint, the figure Activity Monitor and the system's own low-memory warning give.
+/// Unlike the resident size, it counts the process's own memory compressed or swapped out, which
+/// a runaway process filling memory with the same bytes over and over mostly is, and leaves out
+/// the pages it shares with others, which summing the processes of a tree would count again
+/// for each.
 pub(crate) fn memory(pid: i32) -> Option<u64> {
-    // SAFETY: a zeroed `proc_taskinfo` is a valid buffer of the size given; it is only read once
-    // the call filled all of it.
+    // SAFETY: a zeroed `rusage_info_v2` is a valid buffer for this flavor, which fills all of it;
+    // it is only read once the call succeeded.
     unsafe {
-        let mut info: libc::proc_taskinfo = std::mem::zeroed();
-        let size = std::mem::size_of::<libc::proc_taskinfo>() as libc::c_int;
-        let filled = libc::proc_pidinfo(
+        let mut info: libc::rusage_info_v2 = std::mem::zeroed();
+        let filled = libc::proc_pid_rusage(
             pid,
-            libc::PROC_PIDTASKINFO,
-            0,
-            (&mut info as *mut libc::proc_taskinfo).cast(),
-            size,
+            libc::RUSAGE_INFO_V2,
+            (&mut info as *mut libc::rusage_info_v2).cast(),
         );
-        (filled == size).then_some(info.pti_resident_size)
+        (filled == 0).then_some(info.ri_phys_footprint)
     }
 }
 

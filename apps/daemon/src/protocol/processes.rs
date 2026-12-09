@@ -24,7 +24,8 @@ pub struct ProcessTree {
     /// When the top process started, in milliseconds since the Unix epoch.
     pub started_at: i64,
     pub process_count: usize,
-    /// The resident memory of every process in the tree, summed.
+    /// The memory every process in the tree takes from the system (its footprint, see "Process
+    /// trees" in PROTOCOL.md), summed.
     pub memory_bytes: u64,
     /// The TCP ports the tree's processes listen on, sorted.
     pub ports: Vec<u16>,
@@ -70,7 +71,8 @@ pub struct ProcessCount {
     pub session_id: Option<String>,
     /// How many trees, at least one.
     pub trees: usize,
-    /// The resident memory of every process in those trees, summed.
+    /// The memory every process in those trees takes from the system (its footprint, see "Process
+    /// trees" in PROTOCOL.md), summed.
     pub memory_bytes: u64,
 }
 

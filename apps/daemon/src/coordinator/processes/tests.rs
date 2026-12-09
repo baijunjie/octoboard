@@ -68,8 +68,8 @@ async fn trees_when(
 }
 
 /// [`trees_when`] once every tree runs the `sleep` image its stand-in command ends in. On Unix a
-/// stand-in command is a `perl` that writes its pid and then becomes `sleep`, whose resident
-/// memory is a fraction of `perl`'s, so a tree is measured only once it has settled in the image
+/// stand-in command is a `perl` that writes its pid and then becomes `sleep`, whose memory
+/// footprint is a fraction of `perl`'s, so a tree is measured only once it has settled in the image
 /// it keeps; a count read after it then measures the same processes as the listing.
 async fn sleeping_trees_when(
     state: &Arc<AppState>,
@@ -917,7 +917,7 @@ async fn the_global_count_has_an_entry_per_project_and_console_session() {
 /// The memory of an entry of the global count is that of the trees the listings describe for the
 /// same project or console session, every member process summed: a project's trees (a session's,
 /// a kept one, and on Unix one left behind) together, and a console session's alone.
-/// A process's resident memory moves a little between two reads, so the sums agree within a
+/// A process's memory footprint moves a little between two reads, so the sums agree within a
 /// quarter, which still tells one tree's memory from two trees' or none.
 #[tokio::test(flavor = "multi_thread")]
 async fn the_global_count_carries_the_memory_of_the_trees_it_counts() {

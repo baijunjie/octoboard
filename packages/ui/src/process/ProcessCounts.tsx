@@ -29,7 +29,7 @@ export interface ProcessRow {
   /** What the title sits in: the console of the project or console session. */
   context?: string;
   count: number;
-  /** The resident memory of the row's processes, summed; absent from a daemon that does not send it. */
+  /** The memory footprint of the row's processes, summed; absent from a daemon that does not send it. */
   memoryBytes?: number;
   target: ProcessJump;
 }

@@ -126,7 +126,7 @@ impl ProcessLedger {
         trees
     }
 
-    /// How many trees each project and each console session has, and the resident memory of their
+    /// How many trees each project and each console session has, and the memory footprint of their
     /// processes, from one read of the table and without describing any tree: one entry per
     /// project of `projects` (by id, in this order, with its directory when it is local) that has
     /// any, then one per console session of `sessions` (by id, with its project, `None` for a
@@ -917,7 +917,7 @@ impl ProcessLedger {
     }
 }
 
-/// The trees counted under one project or console session, and their resident memory summed.
+/// The trees counted under one project or console session, and their memory footprints summed.
 #[derive(Default)]
 struct Tally {
     trees: usize,
@@ -932,7 +932,7 @@ impl Tally {
     }
 }
 
-/// The resident memory of `members`, summed; a process whose memory cannot be read adds nothing.
+/// The memory footprint of `members`, summed; a process whose memory cannot be read adds nothing.
 fn tree_memory(members: &[Identity]) -> u64 {
     members.iter().filter_map(|id| table::memory(*id)).sum()
 }

@@ -21,7 +21,7 @@ boundaries" in `docs/product/background-processes.md`), are not counted, and nei
 window no longer knows, so the button's count is always the sum of the popover's rows. The count makes no distinction
 between session processes and project processes, or between kept trees and trees left behind.
 
-Each row's **memory** is the resident memory of every process in the trees counted for it, summed; a process whose
+Each row's **memory** is the memory footprint of every process in the trees counted for it, summed; a process whose
 memory cannot be read adds nothing, as in a tree card's memory fact (see "A tree's card" in
 `docs/product/processes-panel.md`).
 

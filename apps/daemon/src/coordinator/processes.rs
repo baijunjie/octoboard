@@ -151,7 +151,7 @@ pub async fn list(state: &Arc<AppState>, target: ProcessTarget) -> Result<Vec<Pr
     }
 }
 
-/// How many trees each project and each console session has, and the resident memory of their
+/// How many trees each project and each console session has, and the memory footprint of their
 /// processes: one entry per project the store lists that has any, in the store's order, then one
 /// per console session that has any. Only counted, never described, but counting still reads the
 /// whole table, the memory of every counted process and the working directory of every process

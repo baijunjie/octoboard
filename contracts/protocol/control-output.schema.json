@@ -11590,7 +11590,7 @@
           "type": "integer",
           "format": "uint64",
           "minimum": 0,
-          "description": "The resident memory of every process in those trees, summed."
+          "description": "The memory every process in those trees takes from the system (its footprint, see \"Process\ntrees\" in PROTOCOL.md), summed."
         }
       },
       "required": [
@@ -11642,7 +11642,7 @@
           "type": "integer",
           "format": "uint64",
           "minimum": 0,
-          "description": "The resident memory of every process in the tree, summed."
+          "description": "The memory every process in the tree takes from the system (its footprint, see \"Process\ntrees\" in PROTOCOL.md), summed."
         },
         "ports": {
           "type": "array",

@@ -235,13 +235,31 @@ impl CwdReport {
     }
 }
 
-/// How much memory `pid` holds resident, in bytes, or `None` when it cannot be read.
+/// How much memory `pid` takes from the system, in bytes, or `None` when it cannot be read: its
+/// own memory (`RssAnon`), resident or swapped out (`VmSwap`, which takes in what zswap and zram
+/// hold). As the physical footprint on macOS, it counts what a runaway process has pushed out of
+/// memory and leaves out the pages it shares with others (file pages and shared memory), which
+/// summing the processes of a tree would count again for each. A kernel thread lists neither and
+/// counts as nothing.
 pub(crate) fn memory(pid: i32) -> Option<u64> {
-    let statm = std::fs::read_to_string(format!("/proc/{pid}/statm")).ok()?;
-    let resident: u64 = statm.split_ascii_whitespace().nth(1)?.parse().ok()?;
-    // SAFETY: `sysconf` only reads.
-    let page = unsafe { libc::sysconf(libc::_SC_PAGESIZE) };
-    (page > 0).then_some(resident * page as u64)
+    let status = std::fs::read_to_string(format!("/proc/{pid}/status")).ok()?;
+    Some(footprint_of_status(&status))
+}
+
+/// The sum of the `RssAnon` and `VmSwap` lines of a `/proc/<pid>/status`, in bytes; a line that
+/// is missing or unreadable adds nothing.
+fn footprint_of_status(status: &str) -> u64 {
+    status
+        .lines()
+        .filter_map(|line| {
+            let (key, value) = line.split_once(':')?;
+            if key != "RssAnon" && key != "VmSwap" {
+                return None;
+            }
+            let kib: u64 = value.trim().strip_suffix("kB")?.trim().parse().ok()?;
+            Some(kib * 1024)
+        })
+        .sum()
 }
 
 /// A reader of each process's children, for a walk down the tree from `top`: from the kernel's
@@ -366,3 +384,6 @@ fn socket_inodes(fd_dir: &Path) -> Vec<u64> {
         })
         .collect()
 }
+
+#[cfg(test)]
+mod tests;

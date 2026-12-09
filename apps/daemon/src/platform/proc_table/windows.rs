@@ -506,8 +506,11 @@ impl CwdReport {
     }
 }
 
-/// How much memory `pid` holds resident (its working set), in bytes, or `None` when it cannot be
-/// read.
+/// How much memory `pid` takes from the system, in bytes, or `None` when it cannot be read: its
+/// private bytes (`PagefileUsage`, the commit charge), resident, paged out, or committed and not
+/// yet touched. As the physical footprint on macOS, it counts what a runaway process has pushed
+/// out of memory and leaves out the pages it shares with others, which summing the processes of a
+/// tree would count again for each.
 pub(crate) fn memory(pid: i32) -> Option<u64> {
     let process = Process::query(pid as u32)?;
     // SAFETY: a zeroed `PROCESS_MEMORY_COUNTERS` is a valid buffer of the size given.
@@ -515,7 +518,7 @@ pub(crate) fn memory(pid: i32) -> Option<u64> {
         let mut counters: PROCESS_MEMORY_COUNTERS = zeroed();
         let size = size_of::<PROCESS_MEMORY_COUNTERS>() as u32;
         (K32GetProcessMemoryInfo(process.raw(), &mut counters, size) != 0)
-            .then_some(counters.WorkingSetSize as u64)
+            .then_some(counters.PagefileUsage as u64)
     }
 }
 

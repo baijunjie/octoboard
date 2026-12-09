@@ -5245,7 +5245,8 @@ export type ProcessCount = {
    */
   trees: number,
   /**
-   * The resident memory of every process in those trees, summed.
+   * The memory every process in those trees takes from the system (its footprint, see "Process
+   * trees" in PROTOCOL.md), summed.
    */
   memory_bytes: number,
 };
@@ -5283,7 +5284,8 @@ export type ProcessTree = {
   started_at: number,
   process_count: number,
   /**
-   * The resident memory of every process in the tree, summed.
+   * The memory every process in the tree takes from the system (its footprint, see "Process
+   * trees" in PROTOCOL.md), summed.
    */
   memory_bytes: number,
   /**
