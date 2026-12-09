@@ -122,7 +122,7 @@ export function TagsInput({
           data-list-motion="input"
           placeholder={placeholder}
           // The group's box carries the frame, background and focus ring; these undo the input's own.
-          className="h-7 min-w-24 border-0 bg-transparent px-1 py-0 shadow-none hover:bg-transparent focus:bg-transparent focus:ring-0"
+          className="h-7 min-w-24 border-0 bg-transparent px-1 py-0 shadow-none hover:bg-transparent focus:bg-transparent focus:[box-shadow:none] focus:outline-none"
           onBlur={() => add(input)}
           onKeyDown={(e) => {
             if (
