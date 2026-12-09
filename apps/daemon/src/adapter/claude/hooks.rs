@@ -132,6 +132,13 @@ impl HookInterpreter for ClaudeHooks {
         ))
     }
 
+    /// Claude Code posts `UserPromptSubmit` for a message written mid-turn as it queues it.
+    /// On 2.1.339, two writes sent back to back can give one hook with both messages joined
+    /// by a line break. See `apps/daemon/testdata/claude-hook-captures.md`.
+    fn reports_prompt_when_queued(&self) -> bool {
+        true
+    }
+
     /// A background task's or subagent's completion, which Claude Code reports to the session as a
     /// prompt of its own: one opening a `<task-notification>`, or a subagent's final report handed
     /// back as an `<agent-message from="…">` block marked `[Subagent hand-back]` (2.1.322, for a

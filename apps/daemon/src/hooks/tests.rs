@@ -1227,6 +1227,8 @@ fn a_provider_with_no_hook_interpreter_does_not_infer_edit_targets_or_a_denial()
     assert_eq!(hooks.edit_targets(&payload), (Vec::new(), None));
     assert_eq!(hooks.deny_edit("refused"), None);
     assert!(!hooks.starts_conversation("UserPromptSubmit", &payload));
+    // Nor does it report a message as it queues it, so nothing waits for such a report.
+    assert!(!hooks.reports_prompt_when_queued());
 }
 
 /// The three agents read the session id in either spelling, a non-empty string only.

@@ -119,6 +119,9 @@ async fn the_watch_writes_a_message_held_for_typing_once_the_box_is_drawn_empty(
         live.input_box(&live.screen_text_undimmed()).as_deref(),
         Some("")
     );
+    // Written mid-turn, where Claude Code reports it as it queues it.
+    let queued =
+        crate::test_support::report_prompts_once_written(&state, &live, &["peer message"], None);
     state.queue_message("s", "peer message");
     crate::session::dialogs::watch(&state, &live);
     live.write_terminal_input(b"\x15").unwrap();
@@ -138,6 +141,7 @@ async fn the_watch_writes_a_message_held_for_typing_once_the_box_is_drawn_empty(
         "the box drawn empty did not release the message at the watch's next look"
     );
     assert!(!live.draft.lock().unwrap().holds());
+    queued.join().unwrap();
 }
 
 /// A frame read in part can show the box cleared and not yet drawn again: inside an open
@@ -819,6 +823,14 @@ async fn the_watch_releases_no_draft_hold_for_a_held_message_alone() {
     );
     assert_eq!(state.outbox.len("s"), 1);
 
+    // The new message is written first and releases the held one behind it. Claude Code
+    // redraws its empty box and reports each message as it queues it mid-turn.
+    let queued = crate::test_support::report_prompts_once_written(
+        &state,
+        &live,
+        &["peer message", "given back"],
+        Some(&[b"\x1b[2J\x1b[H".as_slice(), &empty_box(AgentId::CLAUDE)].concat()),
+    );
     state.queue_message("s", "peer message");
     for _ in 0..4 {
         tokio::time::sleep(std::time::Duration::from_millis(250)).await;
@@ -830,4 +842,5 @@ async fn the_watch_releases_no_draft_hold_for_a_held_message_alone() {
         !live.draft.lock().unwrap().holds(),
         "a message queued beside the held one did not have the watch release the hold"
     );
+    queued.join().unwrap();
 }

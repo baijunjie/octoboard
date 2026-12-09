@@ -3771,6 +3771,12 @@ fn adopted_with_a_message(name: &str) -> (Arc<AppState>, ScratchDir, StandIn) {
     (state, dir, live)
 }
 
+/// The message [`adopted_with_a_message`] queues reported as Claude Code reports one it queues,
+/// since the session is working when the release writes it.
+fn reported_as_queued(state: &Arc<AppState>, live: &StandIn) -> std::thread::JoinHandle<()> {
+    crate::test_support::report_prompts_once_written(state, live, &["peer message"], None)
+}
+
 /// An adopted agent that draws its input box only after the adoption, as one the daemon found
 /// running does, has what is held for it released by a poll that finds the box on the screen. The
 /// screen is looked at once output has moved, so output that shows no box keeps the hold, and the
@@ -3779,6 +3785,7 @@ fn adopted_with_a_message(name: &str) -> (Arc<AppState>, ScratchDir, StandIn) {
 #[tokio::test(start_paused = true)]
 async fn an_adopted_agent_that_draws_its_input_box_later_has_its_held_messages_released() {
     let (state, _dir, live) = adopted_with_a_message("trust-adopted-later");
+    let queued = reported_as_queued(&state, &live);
     release_when_the_adopted_agent_reads_input(&state, &live);
 
     live.on_output(b"\x1b[2J\x1b[HStarting up...\r\n");
@@ -3806,6 +3813,7 @@ async fn an_adopted_agent_that_draws_its_input_box_later_has_its_held_messages_r
         0,
         "the box drawn after the adoption did not release the held message"
     );
+    queued.join().unwrap();
 }
 
 /// A box already on the screen when the session is adopted, as one restored from a saved screen
@@ -3814,6 +3822,7 @@ async fn an_adopted_agent_that_draws_its_input_box_later_has_its_held_messages_r
 #[tokio::test(start_paused = true)]
 async fn an_adopted_session_whose_box_is_already_drawn_is_released_at_the_first_look() {
     let (state, _dir, live) = adopted_with_a_message("trust-adopted-restored");
+    let queued = reported_as_queued(&state, &live);
     live.on_output(&drawn_input_box());
     release_when_the_adopted_agent_reads_input(&state, &live);
 
@@ -3827,4 +3836,5 @@ async fn an_adopted_session_whose_box_is_already_drawn_is_released_at_the_first_
         tokio::time::sleep(RELEASE_POLL).await;
     }
     assert_eq!(state.outbox.len("s"), 0);
+    queued.join().unwrap();
 }

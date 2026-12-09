@@ -189,6 +189,19 @@ pub trait PromptSignal {
     }
     /// Records that a message went into the agent in the middle of a turn.
     fn note_written_mid_turn(&self) {}
+    /// Whether the agent reports a message written in the middle of a turn as a prompt sent the
+    /// moment it queues it (`crate::hooks::HookInterpreter::reports_prompt_when_queued`), and
+    /// this launch's hooks can report it: the next message then waits for that report
+    /// ([`Self::wait_for_queued_report`]). Not for a session that reports none.
+    fn reports_prompt_when_queued(&self) -> bool {
+        false
+    }
+    /// Waits, for a bounded time, for the agent to report taking the message written mid-turn
+    /// under `ticket`. Returns whether it arrived. Asked only where
+    /// [`Self::reports_prompt_when_queued`].
+    fn wait_for_queued_report(&self, _ticket: Ticket) -> bool {
+        false
+    }
     /// Whether a write the agent did not report sending went elsewhere: its provider declares that
     /// an empty box then means so, and the box reads empty off a whole frame now. `false` where
     /// the box cannot be read so, and for every provider that declares nothing.
@@ -1291,6 +1304,24 @@ impl Outbox {
                 Ok(Route::Terminal) if !checked || prompts.wait_past(before) => {
                     self.mark_written(ticket);
                     tell(ComposerLeft::Written);
+                    // Written mid-turn into an agent that reports such a message as it queues it:
+                    // nothing more is written until it has, so the agent has read this message
+                    // whole before the next one comes, which written straight after can reach it
+                    // as one prompt with this one. Waited for here, under the claim, so that a
+                    // drain started for a message pushed meanwhile waits too. Past the bound the
+                    // queue goes on as it would without the report. A message of another shape
+                    // (images, a command) may report no prompt, so it is not waited on.
+                    if mid_turn
+                        && !shaped
+                        && prompts.reports_prompt_when_queued()
+                        && !prompts.wait_for_queued_report(ticket)
+                    {
+                        tracing::warn!(
+                            session = %id,
+                            "the agent did not report queuing a message written mid-turn in time; \
+                             the next one is written all the same"
+                        );
+                    }
                 }
                 Ok(Route::Terminal) => {
                     let now = prompts.sighting();

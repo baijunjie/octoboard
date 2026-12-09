@@ -633,26 +633,12 @@ impl LiveSession {
     }
 
     /// Notes that the message `text`, written under `id`, has just been told as not carried out,
-    /// as `told`: a report of it sent a while after still finds it ([`Self::take_told_lost`]).
+    /// as `told`: a later prompt report can still find it ([`Self::note_prompt_sent`]).
     pub(crate) fn note_told_lost(&self, told: ToldLost, id: Option<String>, text: String) {
         self.draft
             .lock()
             .expect("draft lock poisoned")
             .note_told_lost(Instant::now(), told, id, text);
-    }
-
-    /// The message told as not carried out ([`Self::note_told_lost`]) that `reported`, a prompt
-    /// the agent reports sending, is, as what it was told, the identity the queue wrote it under
-    /// and its text: it ran after all. Taken off, so it is found once.
-    pub(crate) fn take_told_lost(
-        &self,
-        reported: &str,
-    ) -> Option<(ToldLost, Option<String>, String)> {
-        self.draft
-            .lock()
-            .expect("draft lock poisoned")
-            .take_told_lost(Instant::now(), reported, self.agent)
-            .map(|(told, message)| (told, message.id, message.text))
     }
 
     /// Whether `reported`, a prompt the agent reports sending, is a message Octoboard wrote that

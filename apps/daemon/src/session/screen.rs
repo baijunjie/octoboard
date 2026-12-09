@@ -5,6 +5,8 @@
 //! say. Every answer has a default that recognises nothing, so a provider implements only what has
 //! been measured of its screens.
 
+use std::ops::Range;
+
 use super::dialogs::DialogPattern;
 use super::title_activity::Shown;
 use super::trust::Screen as TrustScreen;
@@ -51,6 +53,14 @@ pub trait ScreenReader: Send + Sync {
     /// taking it and reporting it; then what it changes is ignored on both sides.
     fn same_as_submitted(&self, typed: &str, reported: &str) -> bool {
         typed == reported
+    }
+
+    /// The first run of two or more contiguous messages in `typed` the agent joined into the
+    /// prompt `reported`. Each then counts as taken (`crate::session::draft`). Only a run that
+    /// accounts for the whole prompt counts, since a message wrongly counted taken is never
+    /// told as not sent. Defaults to `None` for a provider whose join is not known.
+    fn joined_messages(&self, _typed: &[&str], _reported: &str) -> Option<Range<usize>> {
+        None
     }
 
     /// Whether a pasted piece that ends in an image file's extension is read as an image, and the

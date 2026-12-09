@@ -1781,6 +1781,59 @@ mod tests {
         assert!(!matches("## Goal\n\nsomething else now"));
     }
 
+    /// Claude Code reports a message written mid-turn as a prompt as soon as it queues it, so the
+    /// queue waits for that report before it writes the next message.
+    #[test]
+    fn a_message_written_mid_turn_is_reported_as_it_is_queued() {
+        use crate::hooks::HookInterpreter;
+        assert!(hooks::ClaudeHooks.reports_prompt_when_queued());
+    }
+
+    /// The prompt Claude Code 2.1.339 queued for two messages written back to back mid-turn
+    /// (`testdata/claude-hook-captures.md`), handed to the reader as the hook gives it: neither
+    /// message alone, both joined in the order they were written. The same two with the long
+    /// one first, whose wrapper the hook then takes the opening tag off, are found too.
+    #[test]
+    fn two_messages_queued_as_one_prompt_are_found_in_the_captured_prompt() {
+        use crate::hooks::HookInterpreter;
+        let capture: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../testdata/claude_queued_joined_prompt_2.1.339.json"
+        ))
+        .expect("the capture is JSON");
+        let content = capture["content"].as_str().expect("its queued content");
+        // The messages as Octoboard wrote them: the reminder up to the empty row, and the report
+        // the paste wrapper holds.
+        let (first, wrapped) = content.split_once("\n\n").expect("two messages");
+        let second = wrapped
+            .strip_prefix("<pasted_content id=\"ca8e\">\n")
+            .and_then(|rest| rest.strip_suffix("\n</pasted_content id=\"ca8e\">"))
+            .expect("the report in its paste wrapper");
+        let screen = ClaudeProvider.screen();
+        let hook_prompt = |prompt: &str| {
+            let payload = json!({ "hook_event_name": "UserPromptSubmit", "prompt": prompt });
+            hooks::ClaudeHooks
+                .submitted_prompt(&payload)
+                .expect("a prompt")
+                .to_string()
+        };
+
+        let reported = hook_prompt(content);
+        assert!(!screen.same_as_submitted(first, &reported));
+        assert!(!screen.same_as_submitted(second, &reported));
+        assert_eq!(
+            screen.joined_messages(&[first, second], &reported),
+            Some(0..2)
+        );
+        assert_eq!(screen.joined_messages(&[second, first], &reported), None);
+
+        let reported = hook_prompt(&format!("{wrapped}\n\n{first}"));
+        assert_eq!(
+            screen.joined_messages(&[second, first], &reported),
+            Some(0..2)
+        );
+        assert_eq!(screen.joined_messages(&[first, second], &reported), None);
+    }
+
     /// The one-word guard holds for a word wrapped in invisible characters only where the word
     /// itself is the whole argument: wrapped, it names no subcommand and is passed as written.
     #[test]

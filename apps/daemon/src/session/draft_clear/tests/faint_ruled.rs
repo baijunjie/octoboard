@@ -36,35 +36,50 @@ struct FaintRuled {
     /// Whether an empty box after a write the agent did not report sending means the message went
     /// elsewhere.
     elsewhere: bool,
+    /// Whether two messages that reach the agent together are one prompt, the second after the
+    /// first and a blank line.
+    joins: bool,
 }
 
 static HOLDING: FaintRuled = FaintRuled {
     gives_back: true,
     drops: false,
     elsewhere: false,
+    joins: false,
 };
 static PLAIN: FaintRuled = FaintRuled {
     gives_back: false,
     drops: false,
     elsewhere: false,
+    joins: false,
 };
 /// A provider whose cancel drops what it held, with nothing put back.
 static DROPPING: FaintRuled = FaintRuled {
     gives_back: false,
     drops: true,
     elsewhere: false,
+    joins: false,
 };
 /// A provider whose empty box after an unreported write means the message went elsewhere.
 static ELSEWHERE: FaintRuled = FaintRuled {
     gives_back: false,
     drops: false,
     elsewhere: true,
+    joins: false,
 };
 /// A provider one of whose cancel keys gives the held messages back and another drops them.
 static EITHER: FaintRuled = FaintRuled {
     gives_back: true,
     drops: true,
     elsewhere: false,
+    joins: false,
+};
+/// A provider whose agent takes messages that reach it together as one prompt.
+static JOINING: FaintRuled = FaintRuled {
+    gives_back: false,
+    drops: false,
+    elsewhere: false,
+    joins: true,
 };
 
 fn is_rule(row: &str) -> bool {
@@ -111,6 +126,16 @@ impl ScreenReader for FaintRuled {
 
     fn collapsed_paste(&self, text: &str) -> bool {
         text.starts_with("[Pasted text #") && text.ends_with(']')
+    }
+
+    fn joined_messages(&self, typed: &[&str], reported: &str) -> Option<std::ops::Range<usize>> {
+        if !self.joins {
+            return None;
+        }
+        typed
+            .windows(2)
+            .position(|pair| pair.join("\n\n") == reported)
+            .map(|at| at..at + 2)
     }
 }
 
@@ -1699,6 +1724,71 @@ async fn a_late_report_withdraws_the_not_taken_notice_and_tells_the_sender() {
         .state
         .note_prompt_sent(&fixture.live(), Some("first"));
     assert!(Fixture::withdrawn(&mut events, notice_code::MESSAGE_NOT_TAKEN).is_empty());
+}
+
+/// Messages told as not taken that the agent then reports as one prompt it took together have
+/// each notice withdrawn and each sender told it ran; where the agent has no such join, the prompt
+/// is neither message and withdraws nothing.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_late_report_of_messages_taken_together_withdraws_each_notice_and_tells_each_sender() {
+    for (reader, joins) in [(&JOINING, true), (&PLAIN, false)] {
+        let _reader = declaring_screen(reader);
+        let _confirms = crate::providers::test_provider::with_confirmation_by_reported_prompt();
+        let fixture = Fixture::new(&format!("not-taken-joined-{joins}"), AgentId::TEST);
+        fixture.interrupted_sender();
+        let mut events = fixture.state.subscribe();
+        fixture.state.outbox.note_sender(7, "sender");
+        fixture.state.outbox.note_sender(8, "sender");
+        fixture.hold(&["first", "second", "third"]);
+        fixture.turn_ends_past_its_grace();
+        assert_eq!(
+            Fixture::not_taken(&mut events),
+            ["first", "second", "third"],
+            "joins {joins}"
+        );
+        fixture.sender_told(1).await;
+
+        fixture
+            .state
+            .note_prompt_sent(&fixture.live(), Some("first\n\nsecond"));
+        let withdrawn = Fixture::withdrawn(&mut events, notice_code::MESSAGE_NOT_TAKEN);
+        if joins {
+            assert_eq!(
+                withdrawn,
+                [Some("first".to_string()), Some("second".to_string())]
+            );
+            let kept = fixture.sender_told(2).await;
+            let note = &kept[1];
+            assert!(note.contains("ran after all"), "{kept:?}");
+            assert!(note.contains("> first"), "{kept:?}");
+            assert!(note.contains("> second"), "{kept:?}");
+            assert!(!note.contains("> third"), "{kept:?}");
+            // Found once.
+            fixture
+                .state
+                .note_prompt_sent(&fixture.live(), Some("first\n\nsecond"));
+            assert!(Fixture::withdrawn(&mut events, notice_code::MESSAGE_NOT_TAKEN).is_empty());
+        } else {
+            assert!(withdrawn.is_empty(), "{withdrawn:?}");
+        }
+    }
+}
+
+/// Messages written while a turn ran that the agent reports as one prompt taking them together are
+/// taken: the turn's end tells none of them as not taken, and a message the prompt is not part of
+/// is.
+#[tokio::test(flavor = "multi_thread")]
+async fn messages_the_agent_took_together_are_not_told_as_not_taken() {
+    let _reader = declaring_screen(&JOINING);
+    let _confirms = crate::providers::test_provider::with_confirmation_by_reported_prompt();
+    let fixture = Fixture::new("not-taken-joined-held", AgentId::TEST);
+    let mut events = fixture.state.subscribe();
+    fixture.hold(&["first", "second", "third"]);
+    fixture
+        .state
+        .note_prompt_sent(&fixture.live(), Some("first\n\nsecond"));
+    fixture.turn_ends_past_its_grace();
+    assert_eq!(Fixture::not_taken(&mut events), ["third"]);
 }
 
 /// What a turn's end left untaken is told at once when the session's process ends within the

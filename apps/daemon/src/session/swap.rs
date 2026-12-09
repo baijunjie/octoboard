@@ -50,7 +50,6 @@ fn swap_now() -> Instant {
 /// How long the screen may still show a message written into an empty composer as if it were
 /// typed there: Claude Code draws a pasted message in its box before it takes the Enter after it
 /// (some 20 ms in 2.1.316).
-#[cfg_attr(test, allow(dead_code))]
 const OWN_MESSAGE_SETTLE: Duration = Duration::from_millis(500);
 
 /// Ends the wait a write makes for the message written before it to leave the box
@@ -87,6 +86,24 @@ fn own_message_settle() -> Duration {
     }
     #[cfg(not(test))]
     OWN_MESSAGE_SETTLE
+}
+
+/// How long an empty box read before the agent has drawn anything since the message written into
+/// it is not taken as empty ([`LiveSession::settled_composer`]): [`OWN_MESSAGE_SETTLE`], under test
+/// too, where a stand-in that never draws would otherwise hold every second message for as long as
+/// a test allows, unless a test on the writer's thread lengthens it with
+/// `DRAWN_SINCE_WAIT_OVERRIDE`.
+fn drawn_since_wait() -> Duration {
+    #[cfg(test)]
+    if let Some(wait) = DRAWN_SINCE_WAIT_OVERRIDE.with(std::cell::Cell::get) {
+        return wait;
+    }
+    OWN_MESSAGE_SETTLE
+}
+
+#[cfg(test)]
+thread_local! {
+    pub(super) static DRAWN_SINCE_WAIT_OVERRIDE: std::cell::Cell<Option<Duration>> = const { std::cell::Cell::new(None) };
 }
 
 #[cfg(test)]
@@ -177,11 +194,12 @@ pub(super) struct InputSwap {
     allow_dialog_input: bool,
     pending_since: Option<Instant>,
     ended_reported: bool,
-    /// When `write_empty_message_input` last wrote a message, until the composer is next read for a
-    /// message. A write past the draft's grace sets it too, since its paste can still be on screen
-    /// when the next message is decided on; a message written after a stash does not, the restored
-    /// draft being what the box then holds. Only a write that checks the composer waits on it.
-    message_written: Option<Instant>,
+    /// When `write_empty_message_input` last wrote a message, and how many bytes the agent had
+    /// printed by then, until the composer is next read for a message. A write past the draft's
+    /// grace sets it too, since its paste can still be on screen when the next message is decided
+    /// on; a message written after a stash does not, the restored draft being what the box then
+    /// holds. Only a write that checks the composer waits on it.
+    message_written: Option<MessageWritten>,
     /// The count of prompts the agent had reported sent when a stash went unsettled (a stash key
     /// the agent did not confirm, a restore it did not confirm, a protection window run out): no
     /// stash key is pressed again until the agent reports a prompt sent after that. A stash taken
@@ -221,6 +239,14 @@ pub(super) fn blocked(message: &str) -> PartialWrite {
         written: 0,
         error: io::Error::new(io::ErrorKind::WouldBlock, message.to_string()),
     }
+}
+
+/// When a message was written into an empty composer, and how many bytes the agent had printed by
+/// then ([`LiveSession::note_message_written`]).
+#[derive(Clone, Copy, Debug)]
+struct MessageWritten {
+    at: Instant,
+    output: u64,
 }
 
 /// What marks the refusal of a write that found in the input box only the message Octoboard wrote
@@ -478,15 +504,19 @@ impl LiveSession {
     }
 
     pub(super) fn note_message_written(&self) {
+        let written = MessageWritten {
+            at: Instant::now(),
+            output: self.output_total(),
+        };
         self.swap
             .lock()
             .expect("input swap lock poisoned")
-            .message_written = Some(Instant::now());
+            .message_written = Some(written);
     }
 
     /// When a message was last written into an empty composer, if one was since the composer was
     /// last read for a message: taken, so that only the next message waits on it.
-    fn take_message_written(&self) -> Option<Instant> {
+    fn take_message_written(&self) -> Option<MessageWritten> {
         self.swap
             .lock()
             .expect("input swap lock poisoned")
@@ -494,21 +524,30 @@ impl LiveSession {
             .take()
     }
 
-    /// [`Self::composer`], read once the message written into an empty composer at `written` has
+    /// [`Self::composer`], read once the message written into an empty composer (`written`) has
     /// had time to leave it: until then the screen can show that message where a draft would be,
-    /// and stashing it would hold the message back instead of a draft.
-    fn settled_composer(&self, written: Option<Instant>) -> Option<String> {
+    /// and stashing it would hold the message back instead of a draft. An empty box counts only
+    /// off a whole frame drawn from output the agent printed after that message went in: one
+    /// read before the agent has drawn anything since shows the box from before the message, and
+    /// a message written on it can reach the agent before it has read the one before, which it
+    /// can then take with it as one prompt. Past [`drawn_since_wait`] with nothing drawn, an
+    /// empty box is taken as it reads, and past the window, any box.
+    fn settled_composer(&self, written: Option<MessageWritten>) -> Option<String> {
         let settle = own_message_settle();
         loop {
-            let composer = self.composer();
+            let (composer, whole, _) = self.read_box();
             #[cfg(test)]
             AFTER_SETTLE_READ.with(|next| {
                 if let Some(next) = next.borrow_mut().as_mut() {
                     next(composer.as_deref());
                 }
             });
-            if composer.as_deref() == Some("")
-                || written.is_none_or(|at| at.elapsed() >= settle)
+            let drawn_since = written.is_none_or(|written| {
+                whole.is_some_and(|output| output > written.output)
+                    || written.at.elapsed() >= drawn_since_wait()
+            });
+            if (composer.as_deref() == Some("") && drawn_since)
+                || written.is_none_or(|written| written.at.elapsed() >= settle)
                 || self.is_frozen()
                 || self.poll_exit()
             {
@@ -772,23 +811,27 @@ impl LiveSession {
     }
 
     /// [`Self::write_empty_message_input`] into a box [`Self::settled_composer`] read empty after
-    /// the message written into it at `written`. The agent can draw that message only after that
-    /// reading, and take its Enter only after this write looked again, which then finds the message
-    /// in the box and is refused ([`MessageStillShown`]): within the same window the write waits for
-    /// the box to settle again and, once it reads empty, off a whole frame where one comes, is tried
-    /// again, rather than left to the session watch's retry seconds later. A message still shown
-    /// when the window runs out keeps the refusal.
+    /// the message written into it (`written`), off a frame the agent drew after that message went
+    /// in. That frame can still predate the agent reading the message: it may draw the message
+    /// only after that reading, and take its Enter only after this write looked again, which then
+    /// finds the message in the box and is refused ([`MessageStillShown`]). Within the same window
+    /// the write waits for the box to settle again and, once it reads empty, off a whole frame
+    /// where one comes, is tried again, rather than left to the session watch's retry seconds
+    /// later. A message still shown when the window runs out keeps the refusal. Nothing here
+    /// shows the agent has taken the message before this one goes in; for an agent that reports
+    /// a message as it queues it mid-turn, the queue waits for that report between two messages
+    /// (`crate::messaging::outbox`).
     fn write_past_message_written(
         &self,
         message: &[Input],
         prompt: &str,
         past_grace: bool,
         finish: super::Finish<'_>,
-        written: Option<Instant>,
+        written: Option<MessageWritten>,
     ) -> Result<(), PartialWrite> {
         loop {
             let result = self.write_empty_message_input(message, prompt, past_grace, finish);
-            let within = written.is_some_and(|at| at.elapsed() < own_message_settle());
+            let within = written.is_some_and(|written| written.at.elapsed() < own_message_settle());
             match &result {
                 Err(refusal) if within && message_still_shown(refusal) => {}
                 _ => return result,
@@ -1488,16 +1531,115 @@ mod tests {
         }
     }
 
+    /// A box read empty off a screen the agent has drawn nothing on since the message before went
+    /// in shows the box from before that message: the next message waits for a frame drawn after
+    /// it, so that it never reaches the agent ahead of the agent reading the one before, which
+    /// could then take both as one prompt.
+    #[test]
+    fn an_empty_box_counts_only_off_output_drawn_after_the_message_before() {
+        let live = crate::test_support::fake_live_session(
+            "drawn-since",
+            AgentId::CLAUDE,
+            120,
+            40,
+            "sleep 30",
+        )
+        .with_composer();
+        live.on_output(&draw("", false, AgentId::CLAUDE));
+        crate::session::term::send_message(&live, "first").unwrap();
+        // The agent draws its empty box again only at the third look.
+        let readings = std::rc::Rc::new(std::cell::Cell::new(0));
+        let (agent, counted) = (live.clone(), readings.clone());
+        AFTER_SETTLE_READ.with(|next| {
+            *next.borrow_mut() = Some(Box::new(move |_| {
+                counted.set(counted.get() + 1);
+                if counted.get() == 3 {
+                    agent.on_output(&draw("", false, AgentId::CLAUDE));
+                }
+            }));
+        });
+        DRAWN_SINCE_WAIT_OVERRIDE.with(|wait| wait.set(Some(crate::test_support::PATIENCE)));
+        let framed = crate::session::term::frame_message(AgentId::CLAUDE, "second");
+        let written = live.write_message_input(&framed, "second", false);
+        AFTER_SETTLE_READ.with(|next| next.borrow_mut().take());
+        DRAWN_SINCE_WAIT_OVERRIDE.with(|wait| wait.set(None));
+        written.unwrap();
+        assert!(
+            readings.get() > 3,
+            "the second message went in on the box as it stood before the first ({} looks)",
+            readings.get()
+        );
+        assert_eq!(live.input_writes(), 2, "two payloads");
+    }
+
+    /// A live session with `first` written into its empty box and nothing drawn since.
+    fn first_message_written(name: &str) -> crate::test_support::StandIn {
+        let live =
+            crate::test_support::fake_live_session(name, AgentId::CLAUDE, 120, 40, "sleep 30")
+                .with_composer();
+        live.on_output(&draw("", false, AgentId::CLAUDE));
+        crate::session::term::send_message(&live, "first").unwrap();
+        live
+    }
+
+    /// Where the agent draws nothing after a message, the box read empty is taken as empty once
+    /// [`drawn_since_wait`], which is [`OWN_MESSAGE_SETTLE`] unless a test shortens it, has
+    /// passed: the next message is held back that long and then goes in.
+    #[test]
+    fn an_empty_box_with_nothing_drawn_since_counts_once_the_short_window_ends() {
+        assert_eq!(drawn_since_wait(), OWN_MESSAGE_SETTLE);
+        let live = first_message_written("drawn-since-fallback");
+        let wait = OWN_MESSAGE_SETTLE / 10;
+        DRAWN_SINCE_WAIT_OVERRIDE.with(|wait_for| wait_for.set(Some(wait)));
+        let framed = crate::session::term::frame_message(AgentId::CLAUDE, "second");
+        let started = Instant::now();
+        let written = live.write_message_input(&framed, "second", false);
+        let took = started.elapsed();
+        DRAWN_SINCE_WAIT_OVERRIDE.with(|wait_for| wait_for.set(None));
+        written.unwrap();
+        assert!(took >= wait, "went in after {took:?}, before the window");
+        assert_eq!(live.input_writes(), 2, "two payloads");
+    }
+
+    /// An empty box drawn after the message before went in counts at once, without the short
+    /// window being waited out.
+    #[test]
+    fn an_empty_box_drawn_after_the_message_before_counts_at_once() {
+        let live = first_message_written("drawn-since-at-once");
+        live.on_output(&draw("", false, AgentId::CLAUDE));
+        live.settle_input();
+        let readings = std::rc::Rc::new(std::cell::Cell::new(0));
+        let counted = readings.clone();
+        AFTER_SETTLE_READ.with(|next| {
+            *next.borrow_mut() = Some(Box::new(move |_| {
+                counted.set(counted.get() + 1);
+                assert_eq!(counted.get(), 1, "an already redrawn box was read again");
+            }));
+        });
+        OWN_MESSAGE_SETTLE_OVERRIDE.with(|wait| wait.set(Some(crate::test_support::PATIENCE)));
+        DRAWN_SINCE_WAIT_OVERRIDE.with(|wait| wait.set(Some(crate::test_support::PATIENCE)));
+        let framed = crate::session::term::frame_message(AgentId::CLAUDE, "second");
+        let written = live.write_message_input(&framed, "second", false);
+        AFTER_SETTLE_READ.with(|next| next.borrow_mut().take());
+        DRAWN_SINCE_WAIT_OVERRIDE.with(|wait| wait.set(None));
+        OWN_MESSAGE_SETTLE_OVERRIDE.with(|wait| wait.set(None));
+        written.unwrap();
+        assert_eq!(readings.get(), 1);
+        assert_eq!(live.input_writes(), 2, "two payloads");
+    }
+
     /// The wait on a message the agent drew after the next write looked is bounded by the window a
     /// message just written has to leave the box: where the agent never takes its Enter, the write
-    /// is refused as before once the window runs out, and nothing more goes in.
+    /// is refused once the window runs out, the box then read as holding that message, which past
+    /// the grace is not cleared, and nothing more goes in.
     #[test]
     fn a_message_drawn_late_and_never_taken_keeps_the_refusal_once_the_window_ends() {
         for (past_grace, reason) in [
             (false, "the session's composer is not known to be empty"),
             (
                 true,
-                "the session's input box holds text, which a message is never written with",
+                "the session's input box holds only the message written before, which is not \
+                 cleared",
             ),
         ] {
             OWN_MESSAGE_SETTLE_OVERRIDE.with(|settle| settle.set(Some(Duration::from_millis(50))));

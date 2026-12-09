@@ -434,6 +434,33 @@ pub(crate) fn output_containing(live: &LiveSession, needle: &str) -> String {
     }
 }
 
+/// Reports each prompt in write order as an agent's hook does when it queues a mid-turn
+/// message. The optional redraw comes before the report, so the next write can read the new
+/// frame. The reporter runs on its own thread because the writer may block a paused runtime.
+/// Join the handle to confirm that every expected write was reported.
+pub(crate) fn report_prompts_once_written(
+    state: &Arc<AppState>,
+    live: &Arc<LiveSession>,
+    texts: &[&str],
+    redraw: Option<&[u8]>,
+) -> std::thread::JoinHandle<()> {
+    let (state, live) = (Arc::clone(state), Arc::clone(live));
+    let texts: Vec<String> = texts.iter().map(|text| text.to_string()).collect();
+    let redraw = redraw.map(<[u8]>::to_vec);
+    std::thread::spawn(move || {
+        for text in texts {
+            assert!(
+                crate::session::wait::wait_for(PATIENCE, || live.wrote_message(&text)),
+                "the stand-in did not receive {text:?}"
+            );
+            if let Some(redraw) = &redraw {
+                live.on_output(redraw);
+            }
+            state.note_prompt_sent(&live, Some(&text));
+        }
+    })
+}
+
 /// What a stand-in session has heard once a marker written to it now has arrived, so that an
 /// absence asserted in it is one of a reader that has caught up (its reader thread fills the output
 /// some time after a write). The session must have a process that takes messages.

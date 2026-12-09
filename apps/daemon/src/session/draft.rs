@@ -4,6 +4,7 @@
 //! agent's output has done lately is `output_pace`'s.
 
 use std::collections::VecDeque;
+use std::ops::Range;
 use std::time::{Duration, Instant};
 
 use crate::protocol::AgentId;
@@ -38,6 +39,9 @@ pub(super) struct Draft {
     /// The identity the queue wrote that message under, where it wrote it
     /// ([`Self::message_written_as`]).
     written_as: Option<String>,
+    /// Whether a reported prompt matched the latest queued write. A turn can also clear held
+    /// messages by itself, so this is set only when a matching prompt arrives.
+    written_reported: bool,
     /// The edit count when that message was cleared from the box and queued to be written again,
     /// if it was ([`Self::message_queued_again`]).
     queued_again: Option<u64>,
@@ -65,7 +69,7 @@ pub(super) struct Draft {
 pub(crate) const HELD_KEPT: usize = 16;
 
 /// How long a message told as not carried out is kept for a late report of it
-/// ([`Draft::take_told_lost`]): a report later than this is no longer matched to it, and the
+/// ([`Draft::take_reported_message`]): a report later than this is no longer matched to it, and the
 /// notice stands.
 pub(crate) const TOLD_KEPT_FOR: Duration = Duration::from_secs(10 * 60);
 
@@ -290,25 +294,16 @@ impl Draft {
         }
     }
 
-    pub(super) fn prompt_sent(&mut self, text: Option<&str>, agent: AgentId) {
-        // A message written while the turn ran that the agent reports sending is held no longer:
-        // a cancel after this neither gives it back nor drops it.
-        if let Some(at) = text.and_then(|text| {
-            self.held
-                .iter()
-                .position(|held| same_prompt(agent, &held.text, text))
-        }) {
-            self.held.remove(at);
-        }
-        // One the turn that ended had not taken, which the agent takes now, as a turn of its own.
-        if let Some(at) = text.and_then(|text| {
-            self.untaken
-                .iter()
-                .position(|(_, held)| same_prompt(agent, &held.text, text))
-        }) {
-            self.untaken.remove(at);
-        }
-        if let Some(text) = text.filter(|text| text.len() <= RECENTLY_SENT_BYTES) {
+    pub(super) fn prompt_sent(
+        &mut self,
+        text: Option<&str>,
+        agent: AgentId,
+    ) -> Vec<(ToldLost, HeldMessage)> {
+        let Some(text) = text else {
+            return Vec::new();
+        };
+        let ran = self.take_reported_message(Instant::now(), text, agent);
+        if text.len() <= RECENTLY_SENT_BYTES {
             while self.recently_sent.len() >= RECENTLY_SENT
                 || self.recently_sent.iter().map(String::len).sum::<usize>() + text.len()
                     > RECENTLY_SENT_BYTES
@@ -318,18 +313,26 @@ impl Draft {
             self.recently_sent.push_back(text.to_string());
         }
         if self.overflowed {
-            return;
+            return ran;
         }
-        let Some(at) = text.and_then(|text| {
-            self.submissions
-                .iter()
-                .position(|(_, candidate)| same_prompt(agent, candidate, text))
-        }) else {
-            return;
+        // Several submissions the agent took together as one prompt each go.
+        let texts: Vec<&str> = self
+            .submissions
+            .iter()
+            .map(|(_, candidate)| candidate.as_str())
+            .collect();
+        let Some(taken) = reported_as(agent, &texts, text) else {
+            return ran;
         };
-        if let Some((Some(generation), _)) = self.submissions.remove(at) {
+        let latest = self
+            .submissions
+            .drain(taken)
+            .filter_map(|(generation, _)| generation)
+            .max();
+        if let Some(generation) = latest {
             self.submitted = self.submitted.max(generation);
         }
+        ran
     }
 
     /// Marks that `fragment`, a message Octoboard wrote, reached the input only in part. Its own
@@ -358,20 +361,21 @@ impl Draft {
     /// whose text is unknown counts as later, and so does one submitted before the mark that an
     /// overflowing record had already lost or that was too long to keep.
     ///
+    /// Several prompts remembered one after another that the agent sent as one are found as
+    /// that prompt where its reader tells the join ([`reported_as`]), and are each taken off.
+    ///
     /// Two misreadings are accepted: a later prompt with the same text as one remembered is taken
-    /// for it, once, which only delays the end of a hold; and an agent that sends several prompts
-    /// from before the mark as one is reported as one text none of them matches, which counts as
-    /// later.
+    /// for it, once, which only delays the end of a hold; and an agent whose reader cannot tell
+    /// several prompts from before the mark sent as one reports one text none of them matches,
+    /// which counts as later.
     pub(super) fn sent_after_fragment(&mut self, text: Option<&str>, agent: AgentId) -> bool {
         let (Some(before), Some(text)) = (self.before_fragment.as_mut(), text) else {
             return true;
         };
-        match before
-            .iter()
-            .position(|candidate| same_prompt(agent, candidate, text))
-        {
-            Some(at) => {
-                before.remove(at);
+        let texts: Vec<&str> = before.iter().map(String::as_str).collect();
+        match reported_as(agent, &texts, text) {
+            Some(taken) => {
+                before.drain(taken);
                 false
             }
             None => true,
@@ -496,6 +500,7 @@ impl Draft {
         self.written = Some((self.edited, prompt.to_string()));
         self.written_mid_turn = false;
         self.written_as = None;
+        self.written_reported = false;
         self.queued_again = None;
         self.queued_again_text = None;
         // Written at the prompt: the agent holds nothing for the end of a turn any more.
@@ -547,6 +552,10 @@ impl Draft {
     /// The identity the queue wrote the latest message of Octoboard's under, if it wrote it.
     pub(super) fn message_id(&self) -> Option<&str> {
         self.written_as.as_deref()
+    }
+
+    pub(super) fn message_reported(&self, id: &str) -> bool {
+        self.written_reported && self.message_id() == Some(id)
     }
 
     /// [`Self::message_written`] for a message that went in while a turn ran, which an agent that
@@ -621,7 +630,8 @@ impl Draft {
     }
 
     /// Notes that the message `text`, written under `id`, was told as not carried out, as `told`,
-    /// at `now`: a report of it sent within [`TOLD_KEPT_FOR`] finds it ([`Self::take_told_lost`]).
+    /// at `now`: a report of it sent within [`TOLD_KEPT_FOR`] finds it
+    /// ([`Self::take_reported_message`]).
     pub(super) fn note_told_lost(
         &mut self,
         now: Instant,
@@ -643,34 +653,99 @@ impl Draft {
         ));
     }
 
-    /// Takes off the oldest message told as not carried out within [`TOLD_KEPT_FOR`] of `now`
-    /// that `reported`, a prompt the agent reports sending, is: it ran after all. Messages told
-    /// longer ago are let go.
-    pub(super) fn take_told_lost(
+    /// Takes what this prompt reports from one history. A single exact match is preferred over a
+    /// joined one. The hook carries no write identity, so among competing matches the older
+    /// history wins and a late report cannot also confirm a newer write of the same text.
+    fn take_reported_message(
         &mut self,
         now: Instant,
         reported: &str,
         agent: AgentId,
-    ) -> Option<(ToldLost, HeldMessage)> {
+    ) -> Vec<(ToldLost, HeldMessage)> {
         self.told
             .retain(|(told, _, _)| now.saturating_duration_since(*told) < TOLD_KEPT_FOR);
-        let at = self
-            .told
-            .iter()
-            .position(|(_, _, message)| same_prompt(agent, &message.text, reported))?;
-        self.told
-            .remove(at)
-            .map(|(_, told, message)| (told, message))
+        #[derive(Clone, Copy)]
+        enum History {
+            Told,
+            Untaken,
+            Held,
+        }
+        let histories: [(History, Vec<&str>); 3] = [
+            (
+                History::Told,
+                self.told
+                    .iter()
+                    .map(|(_, _, held)| held.text.as_str())
+                    .collect(),
+            ),
+            (
+                History::Untaken,
+                self.untaken
+                    .iter()
+                    .map(|(_, held)| held.text.as_str())
+                    .collect(),
+            ),
+            (
+                History::Held,
+                self.held.iter().map(|held| held.text.as_str()).collect(),
+            ),
+        ];
+        let find = |matcher: fn(AgentId, &[&str], &str) -> Option<Range<usize>>| {
+            histories.iter().find_map(|(history, texts)| {
+                matcher(agent, texts, reported).map(|range| (*history, range))
+            })
+        };
+        let Some((history, taken)) = find(reported_as_single).or_else(|| find(reported_as_joined))
+        else {
+            return Vec::new();
+        };
+        let written_as = self.written_as.as_deref();
+        let was_written = |message: &HeldMessage| {
+            message.records_prompt && written_as.is_some() && message.id.as_deref() == written_as
+        };
+        match history {
+            History::Told => {
+                return self
+                    .told
+                    .drain(taken)
+                    .map(|(_, told, held)| (told, held))
+                    .collect()
+            }
+            History::Untaken => {
+                self.written_reported |= self
+                    .untaken
+                    .drain(taken)
+                    .any(|(_, held)| was_written(&held));
+            }
+            History::Held => {
+                self.written_reported |= self.held.drain(taken).any(|held| was_written(&held));
+            }
+        }
+        Vec::new()
     }
 
     /// Whether `reported`, a prompt the agent reports sending, is a message of Octoboard's the
     /// agent may still take or have taken unseen: one written while a turn ran and not reported
-    /// sent since, or one told as not carried out ([`Self::take_told_lost`]).
+    /// sent since, or one told as not carried out ([`Self::take_reported_message`]).
+    /// Several such messages one after another that the agent took together as one prompt
+    /// ([`reported_as`]) are that prompt too.
     pub(super) fn wrote_message(&self, reported: &str, agent: AgentId) -> bool {
-        let is = |message: &HeldMessage| same_prompt(agent, &message.text, reported);
-        self.held.iter().any(is)
-            || self.untaken.iter().any(|(_, message)| is(message))
-            || self.told.iter().any(|(_, _, message)| is(message))
+        let is = |texts: Vec<&str>| reported_as(agent, &texts, reported).is_some();
+        is(self
+            .held
+            .iter()
+            .map(|message| message.text.as_str())
+            .collect())
+            || is(self
+                .untaken
+                .iter()
+                .map(|(_, message)| message.text.as_str())
+                .collect())
+            || is(self
+                .told
+                .iter()
+                .map(|(_, _, message)| message.text.as_str())
+                .collect())
     }
 
     /// [`Self::message_queued_again`] for the `count` latest messages written while the turn
@@ -817,6 +892,29 @@ fn same_prompt(agent: AgentId, candidate: &str, text: &str) -> bool {
         .same_as_submitted(candidate, text)
 }
 
+/// Where in `messages`, the texts of Octoboard's messages kept in the order they were written,
+/// `reported`, a prompt the agent reported sending, is found: the first message it is
+/// ([`same_prompt`]), or else the first run of two or more of them one after another that the
+/// agent took together as that one prompt
+/// (`crate::session::screen::ScreenReader::joined_messages`). `None` where it is none of them.
+fn reported_as(agent: AgentId, messages: &[&str], reported: &str) -> Option<Range<usize>> {
+    reported_as_single(agent, messages, reported)
+        .or_else(|| reported_as_joined(agent, messages, reported))
+}
+
+fn reported_as_single(agent: AgentId, messages: &[&str], reported: &str) -> Option<Range<usize>> {
+    messages
+        .iter()
+        .position(|message| same_prompt(agent, message, reported))
+        .map(|at| at..at + 1)
+}
+
+fn reported_as_joined(agent: AgentId, messages: &[&str], reported: &str) -> Option<Range<usize>> {
+    crate::adapter::provider(agent)
+        .screen()
+        .joined_messages(messages, reported)
+}
+
 /// Whether `key`, a control byte or a complete escape sequence the mirror does not follow, may put
 /// text in the box that the mirror cannot know: a prompt from history (Up, Down, Ctrl-P, Ctrl-N,
 /// Ctrl-R), a completion (Tab), a suggestion taken (Right, End, Ctrl-E, Ctrl-F), a yank (Ctrl-Y,
@@ -860,6 +958,38 @@ fn incomplete_escape(sequence: &[u8]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_old_report_does_not_acknowledge_a_newer_write_of_the_same_text() {
+        for turn_ended in [false, true] {
+            let mut draft = Draft::default();
+            let now = Instant::now();
+            draft.message_written_mid_turn(now, "same message", true);
+            draft.message_written_as(Some("launch:1".into()));
+            if turn_ended {
+                assert!(draft.turn_ended(now).0);
+            }
+            draft.message_written_mid_turn(now, "same message", true);
+            draft.message_written_as(Some("launch:2".into()));
+
+            draft.prompt_sent(Some("same message"), AgentId::TEST);
+            assert!(!draft.message_reported("launch:2"));
+            assert_eq!(draft.held_messages().count(), 1);
+            draft.prompt_sent(Some("same message"), AgentId::TEST);
+            assert!(draft.message_reported("launch:2"));
+            assert_eq!(draft.held_messages().count(), 0);
+        }
+    }
+
+    #[test]
+    fn a_write_cleared_at_a_turn_boundary_never_counts_as_reported() {
+        let mut draft = Draft::default();
+        draft.message_written_mid_turn(Instant::now(), "message", true);
+        draft.message_written_as(Some("launch:1".into()));
+        draft.turn_began();
+        draft.prompt_sent(Some("unrelated prompt"), AgentId::TEST);
+        assert!(!draft.message_reported("launch:1"));
+    }
 
     /// A message no report can show taken (a slash command, images alone) is never among the
     /// untaken: a turn's end leaves it out, and a turn whose messages were all such moves none.
@@ -911,19 +1041,24 @@ mod tests {
         );
         draft.note_told_lost(told, ToldLost::NotDelivered, None, "second".to_string());
         assert!(draft.wrote_message("first", AgentId::TEST));
-        assert!(draft.take_told_lost(told, "other", AgentId::TEST).is_none());
-        let (as_what, message) = draft
-            .take_told_lost(told, "first", AgentId::TEST)
-            .expect("found");
-        assert_eq!(as_what, ToldLost::NotTaken);
+        assert!(draft
+            .take_reported_message(told, "other", AgentId::TEST)
+            .is_empty());
+        let [(as_what, message)] = &draft.take_reported_message(told, "first", AgentId::TEST)[..]
+        else {
+            panic!("the message is found, alone");
+        };
+        assert_eq!(*as_what, ToldLost::NotTaken);
         assert_eq!(message.id.as_deref(), Some("l:7"));
         assert!(
-            draft.take_told_lost(told, "first", AgentId::TEST).is_none(),
+            draft
+                .take_reported_message(told, "first", AgentId::TEST)
+                .is_empty(),
             "once"
         );
         assert!(draft
-            .take_told_lost(told + TOLD_KEPT_FOR, "second", AgentId::TEST)
-            .is_none());
+            .take_reported_message(told + TOLD_KEPT_FOR, "second", AgentId::TEST)
+            .is_empty());
         assert!(!draft.wrote_message("second", AgentId::TEST));
     }
 
@@ -1518,5 +1653,223 @@ mod tests {
         draft.submission(None, "a\u{200C}b".to_string());
         draft.prompt_sent(Some("ab"), AgentId::GROK);
         assert_eq!(draft.submissions.len(), 1);
+    }
+
+    /// A reader that tells messages joined into one prompt as the agent of a joining provider
+    /// would: each message whole, in order, a blank line between two.
+    struct Joining;
+
+    impl crate::session::screen::ScreenReader for Joining {
+        fn joined_messages(
+            &self,
+            typed: &[&str],
+            reported: &str,
+        ) -> Option<std::ops::Range<usize>> {
+            typed
+                .windows(2)
+                .position(|pair| pair.join("\n\n") == reported)
+                .map(|at| at..at + 2)
+        }
+    }
+
+    static JOINING: Joining = Joining;
+
+    /// Has the test-only provider read prompts with [`Joining`], on this thread while it lives.
+    fn joining() -> crate::test_support::test_provider::Declared<
+        &'static dyn crate::session::screen::ScreenReader,
+    > {
+        crate::test_support::test_provider::declaring_screen(&JOINING)
+    }
+
+    /// Two messages written mid-turn that the agent took together as one prompt are each taken:
+    /// held no longer, so its turn's end tells neither as not taken. A message the prompt is not
+    /// part of stays held.
+    #[test]
+    fn messages_the_agent_joined_into_one_prompt_are_each_taken() {
+        let joined = "first\n\nsecond";
+        let now = Instant::now();
+        {
+            let _joining = joining();
+            let mut draft = Draft::default();
+            for text in ["zeroth", "first", "second", "third"] {
+                draft.message_written_mid_turn(now, text, true);
+                draft.message_written_as(Some(format!("launch:{text}")));
+            }
+            assert!(draft.wrote_message(joined, AgentId::TEST));
+            draft.prompt_sent(Some(joined), AgentId::TEST);
+            let held: Vec<_> = draft
+                .held_messages()
+                .map(|held| held.text.as_str())
+                .collect();
+            assert_eq!(held, ["zeroth", "third"]);
+            assert!(!draft.message_reported("launch:third"));
+            // Untaken at the turn's end, they are taken off by the joined prompt reported later.
+            let mut draft = Draft::default();
+            draft.message_written_mid_turn(now, "first", true);
+            draft.message_written_as(Some("launch:1".to_string()));
+            draft.message_written_mid_turn(now, "second", true);
+            draft.message_written_as(Some("launch:2".to_string()));
+            assert!(draft.turn_ended(now).0);
+            draft.prompt_sent(Some(joined), AgentId::TEST);
+            assert!(draft.take_untaken(now).is_empty());
+            assert!(draft.message_reported("launch:2"));
+        }
+        // A reader that cannot tell a join counts none of them taken.
+        let mut draft = Draft::default();
+        draft.message_written_mid_turn(now, "first", true);
+        draft.message_written_mid_turn(now, "second", true);
+        draft.prompt_sent(Some(joined), AgentId::TEST);
+        assert_eq!(draft.held_messages().count(), 2);
+    }
+
+    /// Messages told as not carried out that a later prompt shows the agent took together are
+    /// each found by it, in their order, and only once.
+    #[test]
+    fn messages_told_lost_are_found_by_a_late_prompt_that_joined_them() {
+        let _joining = joining();
+        let joined = "first\n\nsecond";
+        let mut draft = Draft::default();
+        let told = Instant::now();
+        draft.note_told_lost(
+            told,
+            ToldLost::NotTaken,
+            Some("l:1".to_string()),
+            "first".to_string(),
+        );
+        draft.note_told_lost(
+            told,
+            ToldLost::NotTaken,
+            Some("l:2".to_string()),
+            "second".to_string(),
+        );
+        assert!(draft.wrote_message(joined, AgentId::TEST));
+        let found: Vec<_> = draft
+            .take_reported_message(told, joined, AgentId::TEST)
+            .into_iter()
+            .map(|(as_what, message)| (as_what, message.id))
+            .collect();
+        assert_eq!(
+            found,
+            [
+                (ToldLost::NotTaken, Some("l:1".to_string())),
+                (ToldLost::NotTaken, Some("l:2".to_string()))
+            ]
+        );
+        assert!(draft
+            .take_reported_message(told, joined, AgentId::TEST)
+            .is_empty());
+    }
+
+    #[test]
+    fn a_prompt_that_joins_messages_in_an_older_history_prefers_a_current_single_match() {
+        let _joining = joining();
+        let prompt = "first\n\nsecond";
+        let now = Instant::now();
+        for told in [false, true] {
+            let mut draft = Draft::default();
+            for text in ["first", "second"] {
+                if told {
+                    draft.note_told_lost(now, ToldLost::NotTaken, None, text.into());
+                } else {
+                    draft.message_written_mid_turn(now, text, true);
+                }
+            }
+            if !told {
+                assert!(draft.turn_ended(now).0);
+            }
+            draft.message_written_mid_turn(now, prompt, true);
+            draft.message_written_as(Some("launch:3".into()));
+
+            assert!(draft.prompt_sent(Some(prompt), AgentId::TEST).is_empty());
+            assert!(draft.message_reported("launch:3"));
+            assert_eq!(draft.told.len() + draft.untaken.len(), 2);
+        }
+    }
+
+    /// Only messages one after another, whole and in their order, are taken together: a prompt
+    /// that joins two that are not next to each other in what is held, in another order, or with
+    /// one only in part, takes none of them, and a prompt that is one message alone takes just it.
+    #[test]
+    fn a_prompt_that_joins_messages_not_next_to_each_other_takes_none_of_them() {
+        let _joining = joining();
+        let joined = |first: &str, second: &str| format!("{first}\n\n{second}");
+        let now = Instant::now();
+        let held = |texts: &[&str]| {
+            let mut draft = Draft::default();
+            for text in texts {
+                draft.message_written_mid_turn(now, text, true);
+            }
+            draft
+        };
+        let left = |draft: &Draft| -> Vec<String> {
+            draft
+                .held_messages()
+                .map(|held| held.text.clone())
+                .collect()
+        };
+
+        // Not next to each other.
+        let mut draft = held(&["first", "between", "second"]);
+        let prompt = joined("first", "second");
+        assert!(!draft.wrote_message(&prompt, AgentId::TEST));
+        draft.prompt_sent(Some(&prompt), AgentId::TEST);
+        assert_eq!(left(&draft), ["first", "between", "second"]);
+
+        // In another order than they were written.
+        let mut draft = held(&["first", "second"]);
+        let prompt = joined("second", "first");
+        assert!(!draft.wrote_message(&prompt, AgentId::TEST));
+        draft.prompt_sent(Some(&prompt), AgentId::TEST);
+        assert_eq!(left(&draft), ["first", "second"]);
+
+        // One of them in part, or with text added.
+        for prompt in [joined("first", "seco"), joined("first", "second and more")] {
+            let mut draft = held(&["first", "second"]);
+            assert!(!draft.wrote_message(&prompt, AgentId::TEST), "{prompt}");
+            draft.prompt_sent(Some(&prompt), AgentId::TEST);
+            assert_eq!(left(&draft), ["first", "second"], "{prompt}");
+        }
+
+        // Two next to each other in the middle, and the ones around them stay.
+        let mut draft = held(&["a", "first", "second", "z"]);
+        draft.prompt_sent(Some(&joined("first", "second")), AgentId::TEST);
+        assert_eq!(left(&draft), ["a", "z"]);
+
+        // A prompt that is one message takes that one alone, even if two before it join to it.
+        let prompt = joined("first", "second");
+        let mut draft = held(&["first", "second", &prompt]);
+        draft.prompt_sent(Some(&prompt), AgentId::TEST);
+        assert_eq!(left(&draft), ["first", "second"]);
+    }
+
+    /// Submissions the agent took together as one prompt each go, and the latest edit among them
+    /// counts as acknowledged; prompts remembered before a fragment that it sent as one are found
+    /// as that prompt, so it does not count as sent after the fragment.
+    #[test]
+    fn submissions_and_prompts_before_a_fragment_joined_into_one_prompt_are_each_found() {
+        let _joining = joining();
+        let mut draft = Draft::default();
+        draft.submission(Some(3), "first".to_string());
+        draft.submission(Some(5), "second".to_string());
+        draft.submission(None, "third".to_string());
+        draft.prompt_sent(Some("first\n\nsecond"), AgentId::TEST);
+        let left: Vec<_> = draft
+            .submissions
+            .iter()
+            .map(|(_, text)| text.as_str())
+            .collect();
+        assert_eq!(left, ["third"]);
+        assert_eq!(draft.submitted, 5);
+
+        let mut draft = Draft::default();
+        draft.submission(None, "first".to_string());
+        draft.submission(None, "second".to_string());
+        draft.submission(None, "part".to_string());
+        draft.mark_fragment("part");
+        assert!(!draft.sent_after_fragment(Some("first\n\nsecond"), AgentId::TEST));
+        assert!(
+            draft.sent_after_fragment(Some("first"), AgentId::TEST),
+            "each is found once"
+        );
     }
 }

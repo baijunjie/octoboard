@@ -17,6 +17,12 @@ the turn still running, and Codex steers one written into its terminal into the 
 "Messages through Codex's own queue" below) runs it as a turn of its own after the running one. What becomes of such
 messages when an owner interrupts the turn is in "Messages during an interrupt" in `docs/product/interrupting-turns.md`.
 
+**A mid-turn text write to Claude Code can briefly hold later messages.** With hooks active, Claude Code reports a
+message as it queues it. After writing a text-only message into the terminal mid-turn, Octoboard waits up to one
+second for a report matching that write. Once the report arrives or the wait expires, later writes can proceed under
+the other holds below. Any notice about an unconfirmed message follows the rules below. Slash commands and messages
+with images bypass this wait.
+
 **Text in the session's input box holds a message too.** Octoboard does not write a message into a terminal together
 with a draft the session's input box shows: it sets the draft aside with the agent's native stash where it can, and
 otherwise waits a grace period of three seconds for the user; past it, the input box is cleared first and the user is
@@ -138,12 +144,14 @@ error alert titled "Message not taken", and the session that sent it, where a se
 It is not written again: it may still be in the input box. A message the agent reported taking, at any time before
 that, is never told so, nor is a slash command or a message of images alone, for which the agent reports no prompt,
 nor a message whose images are pasted among its text rather than all before it (see "Sending images with a message" in
-`docs/product/slash-commands-and-image-messages.md`), for which Octoboard has no prompt to match what the agent reports; a
-prompt that looks like one the agent sends itself (a task notification it quotes, say) but is a message Octoboard wrote
-counts as that message taken. Where the agent reports taking it later after all, within 10 minutes of the notice, the
-notice about that message is withdrawn (`session_notice_withdrawn` naming its text) and its sender told that it ran,
-so neither sends it again. What is still untaken when the session's process ends, or when its terminal is handed to
-the next daemon, is told at once, as nothing would tell it after.
+`docs/product/slash-commands-and-image-messages.md`), for which Octoboard has no prompt to match what the agent reports.
+A prompt that looks like one the agent sends itself (a task notification it quotes, say) counts if it matches a message
+Octoboard wrote. For Claude Code, a report matching a single message takes priority. A report matching several
+complete consecutive messages joined in the order they were written counts each as taken. If the report arrives
+within 10 minutes of a notice, Octoboard withdraws the notice for each matched message
+(`session_notice_withdrawn` naming its text) and tells its sender that it ran, so neither the user nor the sender sends
+it again. What is still untaken when the session's process ends, or when its terminal is handed to the next daemon,
+is told at once, as nothing would tell it after.
 
 **A launch may hold its first message until the agent can offer Octoboard's tools.** Some agents offer the tools of
 Octoboard's MCP server to their model only once that server has answered a listing of its tools, which can be later
@@ -669,10 +677,10 @@ about nine seconds, since the launch's first hook starts cold there; later messa
 shared information, a report panel form submission, the instruction `resume_session` hands over or the prompt to
 continue after an account switch when it is written rather than given as the launch prompt, the messages of a
 transfer or a handoff, and a client's own `send_message` request. A message that was queued is checked the same way
-when it is finally written. When several queued messages are written in one go, each is checked on its own, against the
-agent's status at the moment it is written: once the first is sent the agent reads as working, so the rest are written
-unchecked, as mid-turn messages; if the agent is at its prompt again by then — after a very short turn, say — the next
-one is checked too.
+when it is finally written. When several queued messages are written in one go, the agent's status at each write
+determines which check applies. Once the agent reads as working, the mid-turn queue report wait in "Messages held
+until a session can take them" applies to later text writes. If the agent is already back at its prompt when the next
+message is written, that message gets the prompt check described here.
 
 - With the report in time, the message counts as delivered.
 - Without it, the message is taken to be waiting in the session's input box: it is **left unsent** — unless one of the
@@ -800,10 +808,8 @@ every client, gets the `message_not_sent` notice.
 
 **What is not checked:**
 
-- A message written while the agent is mid-turn. The agent queues it and sends it only when the turn ends, which no
-  short wait can see, so a mid-turn message Claude Code holds back is not detected and counts as delivered. One an
-  agent gives back at a cancel and Octoboard then clears is written again (see "Messages held until a session can take
-  them" above).
+- A message written mid-turn follows the queue report, end-of-turn notice and cancel rules in "Messages held until a
+  session can take them" above.
 - Grok Build sessions, and Codex sessions outside a Windows daemon host: a message counts as delivered once it has been
   written. A Codex message written into the terminal on a Windows daemon host is checked only as "Codex on a Windows
   daemon host" above says. A message Codex's own queue takes counts as delivered once the queue has accepted it, with
@@ -859,5 +865,5 @@ screen:
 - **"Resume this conversation?" coming up by itself in an idle session** keeps the message as a draft in the input box
   and starts no turn: that is a message left unsent, as above.
 
-Only a message the check covers — one written into a Claude Code session at its prompt — is told apart this way. Codex
-and Grok Build screens, and anything written mid-turn, are only held for before the write, never checked after it.
+This screen check applies to a message written into a Claude Code session at its prompt. The screen holds above apply
+before writes to Codex, Grok Build, and sessions mid-turn.

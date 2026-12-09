@@ -433,9 +433,14 @@ async fn a_message_left_unsent_holds_what_follows_until_a_prompt_is_sent() {
         "nothing is written behind the unsent message"
     );
 
+    // The prompt hook turns the session to working, so the second message goes in mid-turn,
+    // where Claude Code reports it as it queues it.
+    let queued =
+        crate::test_support::report_prompts_once_written(&state, &live, &["second message"], None);
     apply_hook(&state, "s", &claude_hook("UserPromptSubmit", &path), None);
     let heard = crate::test_support::output_containing(&live, "second message");
     assert!(heard.contains("second message"), "{heard}");
+    queued.join().unwrap();
 }
 
 /// A background task's completion arrives as a prompt the agent sends itself, which leaves
@@ -530,14 +535,17 @@ async fn a_message_the_agent_sends_is_delivered() {
     assert_eq!(delivery, crate::messaging::delivery::Delivery::Written);
 }
 
-/// A write that lands mid-turn is queued by the agent and sent only when its turn ends, so it
-/// is not waited on.
+/// A write that lands mid-turn counts as delivered when the agent reports it queued for a
+/// later turn.
 #[tokio::test]
-async fn a_message_written_mid_turn_is_not_waited_on() {
-    let (state, _dir, _live, _path) = checked_claude_session("server-mid-turn");
+async fn a_mid_turn_message_is_delivered_when_the_agent_reports_it_queued() {
+    let (state, _dir, live, _path) = checked_claude_session("server-mid-turn");
     state
         .apply_hook_status("s", SessionStatus::Working)
         .unwrap();
+    // Claude Code reports the message as it queues it, which is all the write waits for.
+    let queued =
+        crate::test_support::report_prompts_once_written(&state, &live, &["a message"], None);
     let delivery = crate::messaging::delivery::write_message(
         &state,
         "s",
@@ -546,6 +554,7 @@ async fn a_message_written_mid_turn_is_not_waited_on() {
     )
     .unwrap();
     assert_eq!(delivery, crate::messaging::delivery::Delivery::Written);
+    queued.join().unwrap();
 }
 
 /// A session bound to an owner that raises the agent's hand at a permission prompt tells the

@@ -243,6 +243,19 @@ impl HookPrompts<'_> {
     }
 }
 
+/// The queue looks for a prompt report every 10 ms so it can go on soon after the report arrives.
+fn wait_for_report(bound: Duration, reported: impl Fn() -> bool) -> bool {
+    let deadline = Instant::now() + bound;
+    while !reported() {
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        if remaining.is_zero() {
+            return false;
+        }
+        std::thread::sleep(remaining.min(Duration::from_millis(10)));
+    }
+    true
+}
+
 /// How long a message written when `before` prompts had been reported is given to be reported
 /// sent, `wait` being what a later prompt of a launch is given: the first prompt's report comes
 /// from the launch's first hook, which some hosts start cold
@@ -255,7 +268,45 @@ fn send_wait(wait: Duration, before: u64) -> Duration {
     }
 }
 
+/// How long a message written mid-turn is given to be reported queued before the next message is
+/// written all the same ([`PromptSignal::wait_for_queued_report`]). Claude Code 2.1.339 posted its
+/// `UserPromptSubmit` 1.2–3.1 ms after Enter in a local PTY probe. A second leaves room for a
+/// loaded host and bounds the delay if the report never arrives.
+const QUEUED_REPORT_WAIT: Duration = Duration::from_secs(1);
+
+/// [`QUEUED_REPORT_WAIT`], unless a test on the waiting thread sets
+/// `QUEUED_REPORT_WAIT_OVERRIDE`: a short bound to see it run out, a long one where the report
+/// comes from another thread a loaded machine can hold up.
+fn queued_report_wait() -> Duration {
+    #[cfg(test)]
+    if let Some(wait) = QUEUED_REPORT_WAIT_OVERRIDE.with(std::cell::Cell::get) {
+        return wait;
+    }
+    QUEUED_REPORT_WAIT
+}
+
+#[cfg(test)]
+thread_local! {
+    static QUEUED_REPORT_WAIT_OVERRIDE: std::cell::Cell<Option<Duration>> =
+        const { std::cell::Cell::new(None) };
+}
+
 impl PromptSignal for HookPrompts<'_> {
+    /// Asked of the provider's hooks; nothing reports while the launch's hooks are absent.
+    fn reports_prompt_when_queued(&self) -> bool {
+        crate::adapter::provider(self.live.agent)
+            .hooks()
+            .reports_prompt_when_queued()
+            && !self.live.hooks_absent()
+    }
+
+    fn wait_for_queued_report(&self, ticket: Ticket) -> bool {
+        let logical_id = format!("{}:{ticket}", self.live.launch_id);
+        wait_for_report(queued_report_wait(), || {
+            self.live.queued_message_reported(&logical_id)
+        })
+    }
+
     fn composer_outcome(&self, ticket: Ticket, left: ComposerLeft) {
         let (id, agent) = (&self.live.id, self.live.agent);
         // As the notice the session is told with, its English text included.
@@ -361,14 +412,9 @@ impl PromptSignal for HookPrompts<'_> {
                 on_wait();
             }
         });
-        let deadline = Instant::now() + send_wait(self.wait().unwrap_or_default(), before);
-        while self.live.prompts_sent() <= before {
-            if Instant::now() >= deadline {
-                return false;
-            }
-            std::thread::sleep(Duration::from_millis(50));
-        }
-        true
+        wait_for_report(send_wait(self.wait().unwrap_or_default(), before), || {
+            self.live.prompts_sent() > before
+        })
     }
 
     fn mark_unsent(&self, before: u64) {
@@ -455,9 +501,10 @@ impl AppState {
     pub fn note_prompt_sent(&self, live: &LiveSession, prompt: Option<&str>) {
         if let Some(prompt) = prompt {
             self.withdraw_dropped_message(live, prompt);
-            self.ran_after_all(live, prompt);
         }
-        if live.note_prompt_sent(prompt) {
+        let report = live.note_prompt_sent(prompt);
+        self.ran_after_all(live, report.ran_after_all);
+        if report.withdraw_unsent_notice {
             self.broadcast(Event::SessionNoticeWithdrawn {
                 session: live.id.clone(),
                 code: notice_code::MESSAGE_NOT_SENT,
@@ -467,37 +514,35 @@ impl AppState {
         }
     }
 
-    /// Where `prompt`, a prompt the agent of `live` reports sending, is a message told as not
-    /// carried out a while ago (`message_not_taken`, `message_not_delivered`;
-    /// [`LiveSession::take_told_lost`]), withdraws that message's notice, by its text, and tells the
-    /// session that sent it that it ran after all, so neither the user nor the sender sends it
-    /// again.
-    fn ran_after_all(&self, live: &LiveSession, prompt: &str) {
-        let Some((told, logical_id, text)) = live.take_told_lost(prompt) else {
+    /// Withdraws each notice a prompt report found by its text. The senders are told their
+    /// messages ran after all, so neither the user nor a sender sends one again.
+    fn ran_after_all(&self, live: &LiveSession, ran: Vec<(ToldLost, Option<String>, String)>) {
+        if ran.is_empty() {
             return;
-        };
-        let code = match told {
-            ToldLost::NotTaken => notice_code::MESSAGE_NOT_TAKEN,
-            ToldLost::NotDelivered => notice_code::MESSAGE_NOT_DELIVERED,
-        };
+        }
         tracing::info!(
             session = %live.id,
-            "the agent reported sending a message told as not carried out; its notice is withdrawn"
+            messages = ran.len(),
+            "the agent reported sending messages told as not carried out; their notices are \
+             withdrawn"
         );
-        self.broadcast(Event::SessionNoticeWithdrawn {
-            session: live.id.clone(),
-            code,
-            detail: Some(text.clone()),
-        });
+        let mut senders_told = Vec::with_capacity(ran.len());
+        for (told, logical_id, text) in ran {
+            let code = match told {
+                ToldLost::NotTaken => notice_code::MESSAGE_NOT_TAKEN,
+                ToldLost::NotDelivered => notice_code::MESSAGE_NOT_DELIVERED,
+            };
+            self.broadcast(Event::SessionNoticeWithdrawn {
+                session: live.id.clone(),
+                code,
+                detail: Some(text.clone()),
+            });
+            senders_told.push((logical_id, text));
+        }
         // Reached from the hooks' path, which holds no handle of the state to tell the sender
         // from: the session's own is used.
         if let Some(state) = live.app_state() {
-            state.tell_senders_of(
-                &live.id,
-                live.agent,
-                SenderNote::RanAfterAll,
-                &[(logical_id, text)],
-            );
+            state.tell_senders_of(&live.id, live.agent, SenderNote::RanAfterAll, &senders_told);
         }
     }
 
@@ -1280,6 +1325,92 @@ mod tests {
         );
     }
 
+    /// Hooks that report a message written mid-turn as a prompt the moment the agent queues it.
+    struct QueuingHooks;
+
+    impl crate::hooks::HookInterpreter for QueuingHooks {
+        fn past_startup(&self, _event: &str, _payload: &serde_json::Value) -> bool {
+            true
+        }
+
+        fn reports_prompt_when_queued(&self) -> bool {
+            true
+        }
+    }
+
+    static QUEUING_HOOKS: QueuingHooks = QueuingHooks;
+
+    /// The queue waits for a message queued mid-turn to be reported only where the provider's
+    /// hooks report one as it queues it and the launch's hooks are there to report it.
+    #[test]
+    fn a_queued_report_is_waited_for_only_where_the_launchs_hooks_give_one() {
+        let (state, _dir) = app_state("queued-report-agents");
+        let reports = |live: &LiveSession| {
+            HookPrompts {
+                state: &state,
+                live,
+            }
+            .reports_prompt_when_queued()
+        };
+        let live = fake_live_session("s", AgentId::TEST, 120, 40, "sleep 30");
+        assert!(!reports(&live), "hooks that declare nothing");
+        let _hooks = crate::test_support::test_provider::declaring_hooks(&QUEUING_HOOKS);
+        assert!(reports(&live));
+        let bare = crate::test_support::bare_stand_in_of("s", AgentId::TEST, 120, 40);
+        assert!(bare.hooks_absent());
+        assert!(!reports(&bare), "a launch without hooks reports nothing");
+    }
+
+    /// A delayed report of the previous write or an unrelated prompt does not release the wait
+    /// for the current write. The current report releases it even if it beats the waiter.
+    #[test]
+    fn the_wait_for_a_queued_report_follows_its_own_message() {
+        let (state, dir) = app_state("queued-report-wait");
+        insert_record(&state, &dir, "s", SessionStatus::Working);
+        let live = fake_live_session("s", AgentId::TEST, 120, 40, "sleep 30");
+        state.register_live(live.clone());
+        let prompts = HookPrompts {
+            state: &state,
+            live: &live,
+        };
+        live.note_told_lost(
+            ToldLost::NotTaken,
+            Some(format!("{}:0", live.launch_id)),
+            "two".into(),
+        );
+        for (ticket, text) in [(1, "one"), (2, "two")] {
+            let logical_id = format!("{}:{ticket}", live.launch_id);
+            crate::session::term::send_message_with_id(&live, text, &logical_id, false, &|| false)
+                .unwrap();
+        }
+        QUEUED_REPORT_WAIT_OVERRIDE.with(|wait| wait.set(Some(Duration::ZERO)));
+        state.note_prompt_sent(&live, Some("one"));
+        assert!(!prompts.wait_for_queued_report(2), "the previous write");
+        state.note_prompt_sent(&live, Some("another prompt"));
+        assert!(!prompts.wait_for_queued_report(2), "an unrelated prompt");
+        state.note_prompt_sent(&live, Some("two"));
+        assert!(
+            !prompts.wait_for_queued_report(2),
+            "the older write told as lost"
+        );
+
+        // The test's bound gives the reporting thread time to run under load.
+        let state = state.clone();
+        let agent = live.clone();
+        QUEUED_REPORT_WAIT_OVERRIDE.with(|wait| wait.set(Some(crate::test_support::PATIENCE)));
+        let reporting = std::thread::spawn(move || state.note_prompt_sent(&agent, Some("two")));
+        let reported = prompts.wait_for_queued_report(2);
+        reporting.join().unwrap();
+        assert!(reported);
+
+        QUEUED_REPORT_WAIT_OVERRIDE.with(|wait| wait.set(Some(Duration::ZERO)));
+        assert!(
+            prompts.wait_for_queued_report(2),
+            "the report was already in"
+        );
+        QUEUED_REPORT_WAIT_OVERRIDE.with(|wait| wait.set(None));
+    }
+
     #[test]
     fn submit_retry_respects_hook_permissions_and_lifecycle_holds() {
         let (state, dir) = app_state("submit-retry-permissions");
@@ -1344,6 +1475,13 @@ mod tests {
         live.on_output(include_bytes!("../../testdata/claude_input_restored.bin"));
         live.write_terminal_input(b"typed\r").unwrap();
         live.note_prompt_sent(Some("typed"));
+        // Written mid-turn once released, where Claude Code reports it as it queues it.
+        let queued = crate::test_support::report_prompts_once_written(
+            &state,
+            &live,
+            &["peer message"],
+            None,
+        );
         state.queue_message("s", "peer message");
         assert_eq!(
             state.flush_outbox("s", SessionStatus::Working),
@@ -1362,6 +1500,7 @@ mod tests {
             );
             tokio::time::sleep(Duration::from_millis(10)).await;
         }
+        queued.join().unwrap();
     }
 
     const LAUNCH_DIALOG: &str = "  Resume this conversation?\r\n  \u{276f} 1. Resume\r\n    2. Start a new conversation\r\n  Enter to confirm \u{b7} Esc to resume\r\n";

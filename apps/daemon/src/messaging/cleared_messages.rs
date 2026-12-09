@@ -276,7 +276,7 @@ mod tests {
     fn a_cleared_message_is_queued_again_as_it_was_written() {
         let (state, dir) = app_state("cleared-message-again");
         insert_record(&state, &dir, "s", SessionStatus::Working);
-        let live = fake_live_session("s", AgentId::CLAUDE, 120, 40, "sleep 30");
+        let live = fake_live_session("s", AgentId::TEST, 120, 40, "sleep 30");
         state.register_live(live.clone());
         let ticket = state
             .queue_message("s", "Report from your child session")

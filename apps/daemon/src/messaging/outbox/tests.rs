@@ -2424,3 +2424,186 @@ fn a_composers_message_put_back_by_a_drain_stays_held() {
     assert!(outbox.holds_composer("s", ticket));
     assert!(watch.told.borrow().is_empty());
 }
+
+/// An agent mid-turn that reports each message written then as it queues it, where `reports`,
+/// and whose report of each message comes in time where `in_time`: it records each write and each
+/// wait for the report of one ticket.
+struct QueuesMidTurn {
+    reports: bool,
+    in_time: bool,
+    /// Whether the agent is mid-turn; where not, it is at its prompt and each write is checked
+    /// against its report ([`PromptSignal::expects_send`]), which comes at once.
+    mid_turn: bool,
+    log: std::cell::RefCell<Vec<String>>,
+}
+
+impl QueuesMidTurn {
+    fn new(reports: bool, in_time: bool) -> Self {
+        Self {
+            reports,
+            in_time,
+            mid_turn: true,
+            log: std::cell::RefCell::new(Vec::new()),
+        }
+    }
+
+    /// The agent at its prompt rather than mid-turn.
+    fn at_prompt(mut self) -> Self {
+        self.mid_turn = false;
+        self
+    }
+
+    /// Writes what is queued for `s` through this agent, logging each message written.
+    fn drain(&self, outbox: &Outbox) -> Drain {
+        outbox.drain_with(
+            "s",
+            &mut |_, text, _| {
+                self.log.borrow_mut().push(format!("write {text}"));
+                Ok(Route::Terminal)
+            },
+            self,
+        )
+    }
+}
+
+impl PromptSignal for QueuesMidTurn {
+    fn sent(&self) -> u64 {
+        0
+    }
+    fn expects_send(&self) -> bool {
+        !self.mid_turn
+    }
+    fn wait_past(&self, _before: u64) -> bool {
+        assert!(!self.mid_turn, "nothing written mid-turn is checked");
+        self.log.borrow_mut().push("wait".to_string());
+        true
+    }
+    fn mark_unsent(&self, _before: u64) {
+        unreachable!("nothing written mid-turn is checked")
+    }
+    fn mark_not_submitted(&self, _before: u64) {
+        unreachable!("nothing written mid-turn is checked")
+    }
+    fn unsent_waiting(&self) -> bool {
+        false
+    }
+    fn sighting(&self) -> Sighting {
+        Sighting::default()
+    }
+    fn watch_screen(&self, _on: bool) {}
+    fn trust_holds_writes(&self) -> bool {
+        false
+    }
+    fn mid_turn(&self) -> bool {
+        self.mid_turn
+    }
+    fn reports_prompt_when_queued(&self) -> bool {
+        self.reports
+    }
+    fn wait_for_queued_report(&self, ticket: Ticket) -> bool {
+        self.log.borrow_mut().push(format!("wait for {ticket}"));
+        self.in_time
+    }
+}
+
+/// Messages written mid-turn into an agent that reports each as it queues it go in one at a time:
+/// each is followed by a wait for its report before the next is written, so that two never reach
+/// the agent as one prompt.
+#[test]
+fn a_message_written_mid_turn_waits_for_the_report_of_the_one_before() {
+    let outbox = Outbox::default();
+    let [one, two, three] =
+        ["one", "two", "three"].map(|text| outbox.push("s", text).expect("accepted"));
+    let agent = QueuesMidTurn::new(true, true);
+    assert_eq!(agent.drain(&outbox), Drain::Clear);
+    assert_eq!(
+        *agent.log.borrow(),
+        [
+            "write one",
+            &format!("wait for {one}"),
+            "write two",
+            &format!("wait for {two}"),
+            "write three",
+            &format!("wait for {three}"),
+        ]
+    );
+}
+
+/// A report that does not come in time holds the queue only for the wait's bound: the next message
+/// is written all the same, as it was before the wait existed.
+#[test]
+fn a_message_written_mid_turn_is_followed_after_the_bound_without_its_report() {
+    let outbox = Outbox::default();
+    let [one, two] = ["one", "two"].map(|text| outbox.push("s", text).expect("accepted"));
+    let agent = QueuesMidTurn::new(true, false);
+    assert_eq!(agent.drain(&outbox), Drain::Clear);
+    assert_eq!(
+        *agent.log.borrow(),
+        [
+            "write one",
+            &format!("wait for {one}"),
+            "write two",
+            &format!("wait for {two}")
+        ]
+    );
+}
+
+/// Nothing is waited for from an agent that does not report a message as it queues it, nor after
+/// a message of another shape, which may report no prompt at all.
+#[test]
+fn no_report_is_waited_for_from_an_agent_that_gives_none_or_after_a_shaped_message() {
+    let outbox = Outbox::default();
+    for text in ["one", "two"] {
+        outbox.push("s", text).expect("accepted");
+    }
+    let agent = QueuesMidTurn::new(false, true);
+    assert_eq!(agent.drain(&outbox), Drain::Clear);
+    assert_eq!(*agent.log.borrow(), ["write one", "write two"]);
+
+    outbox
+        .push_shaped(
+            "s",
+            "/a.png",
+            Shape::Images(vec![crate::session::term::Piece::Image("/a.png".into())]),
+            true,
+        )
+        .expect("accepted");
+    let three = outbox.push("s", "three").expect("accepted");
+    let agent = QueuesMidTurn::new(true, true);
+    assert_eq!(agent.drain(&outbox), Drain::Clear);
+    assert_eq!(
+        *agent.log.borrow(),
+        ["write /a.png", "write three", &format!("wait for {three}")]
+    );
+}
+
+/// A message written at the agent's prompt is checked by its own wait for the agent's report, not
+/// by the wait for a queued one; a slash command, which is no prompt, is waited on by neither.
+#[test]
+fn a_message_written_at_the_prompt_or_a_command_is_not_waited_on_for_a_queued_report() {
+    let outbox = Outbox::default();
+    for text in ["one", "two"] {
+        outbox.push("s", text).expect("accepted");
+    }
+    let agent = QueuesMidTurn::new(true, true).at_prompt();
+    assert_eq!(agent.drain(&outbox), Drain::Clear);
+    assert_eq!(
+        *agent.log.borrow(),
+        ["write one", "wait", "write two", "wait"]
+    );
+
+    outbox
+        .push_shaped("s", "/compact", Shape::Command, false)
+        .expect("accepted");
+    let three = outbox.push("s", "three").expect("accepted");
+    let agent = QueuesMidTurn::new(true, true);
+    assert_eq!(agent.drain(&outbox), Drain::Clear);
+    assert_eq!(
+        *agent.log.borrow(),
+        [
+            "write /compact",
+            "write three",
+            &format!("wait for {three}")
+        ]
+    );
+}

@@ -84,6 +84,11 @@ use title_activity::TitleActivity;
 
 pub use crate::terminal::pty::spawn_reader_thread;
 
+pub(crate) struct PromptReport {
+    pub(crate) withdraw_unsent_notice: bool,
+    pub(crate) ran_after_all: Vec<(ToldLost, Option<String>, String)>,
+}
+
 /// How long an agent's error holds its session's writes ([`LiveSession::agent_error`]). Every flush
 /// looks at the screen afresh, so this covers what a look can miss: the PTY reader getting the
 /// modal's bytes into the parsed screen (`on_output` can block behind a slow client), and a version
@@ -1295,13 +1300,12 @@ impl LiveSession {
 
     /// Counts a prompt the agent's hooks reported it sending, which also ends the hold an agent
     /// error put on the session's writes, and, for a prompt submitted after a partly written
-    /// message, the hold a takeover keeps on them. Returns whether the prompt confirms a message
-    /// the user was told was not sent ([`Self::notice_unsent`]), whose notice is then withdrawn.
-    pub fn note_prompt_sent(&self, prompt: Option<&str>) -> bool {
-        let after_fragment = {
+    /// message, the hold a takeover keeps on them. Returns the notices this report withdraws.
+    pub(crate) fn note_prompt_sent(&self, prompt: Option<&str>) -> PromptReport {
+        let (after_fragment, ran_after_all) = {
             let mut draft = self.draft.lock().expect("draft lock poisoned");
-            draft.prompt_sent(prompt, self.agent);
-            draft.sent_after_fragment(prompt, self.agent)
+            let ran = draft.prompt_sent(prompt, self.agent);
+            (draft.sent_after_fragment(prompt, self.agent), ran)
         };
         if after_fragment {
             self.end_input_takeover();
@@ -1312,11 +1316,19 @@ impl LiveSession {
             .agent_error_at
             .lock()
             .expect("agent error lock poisoned") = None;
-        self.unsent_notice
+        let withdraw_unsent_notice = self
+            .unsent_notice
             .lock()
             .expect("unsent notice lock poisoned")
             .take_if(|before| self.prompts_sent() > *before)
-            .is_some()
+            .is_some();
+        PromptReport {
+            withdraw_unsent_notice,
+            ran_after_all: ran_after_all
+                .into_iter()
+                .map(|(told, message)| (told, message.id, message.text))
+                .collect(),
+        }
     }
 
     /// Records that the agent stopped on an error.
@@ -1343,6 +1355,14 @@ impl LiveSession {
     /// How many prompts the agent's hooks have reported it sending so far.
     pub fn prompts_sent(&self) -> u64 {
         self.prompts_sent.load(Ordering::Acquire)
+    }
+
+    /// Whether the agent reported taking the message written mid-turn under this queue identity.
+    /// The waiter polls this rather than blocking on a concurrent terminal write or report.
+    pub(crate) fn queued_message_reported(&self, logical_id: &str) -> bool {
+        self.draft
+            .try_lock()
+            .is_ok_and(|draft| draft.message_reported(logical_id))
     }
 
     /// Records that a message written when the count stood at `before` was not sent.

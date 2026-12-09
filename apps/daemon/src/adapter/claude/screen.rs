@@ -2,6 +2,8 @@
 //! draft stash, its folder-trust confirmation, the glyphs its terminal title starts with, and its
 //! interrupt key. The measurements are in `docs/agent-cli-reference.md`, section "Claude Code".
 
+use std::ops::Range;
+
 use crate::adapter::{LaunchPlan, LaunchSpec};
 use crate::session::dialogs::{DialogKind, DialogPattern, WrittenMessage};
 use crate::session::input_box::box_rows;
@@ -52,6 +54,35 @@ impl ScreenReader for ClaudeScreen {
         same(reported)
             || without_leading_image_placeholders(reported)
                 .is_some_and(|text| same(crate::text::without_paste_wrapper(text)))
+    }
+
+    /// Two messages written back to back while a turn ran reached Claude Code 2.1.339 as one
+    /// queued prompt, the first one's Enter taken as a line break: the first message's text, an
+    /// empty row, and the second, a long paste, in its paste wrapper (`<pasted_content id="…">`,
+    /// the text and `</pasted_content id="…">`, each on rows of their own). That form is the
+    /// queued content the session's transcript recorded
+    /// (`testdata/claude_queued_joined_prompt_2.1.339.json`). A controlled submission of text
+    /// followed by a long paste on 2.1.339 produced the same wrapper form in `UserPromptSubmit`. Each
+    /// message is looked for in turn, in their order, as its text alone or in such a wrapper whose
+    /// two tags name the same id, with whitespace holding at least one line break between two and
+    /// whitespace alone after the last. The hook's prompt has a wrapper that opens it taken off
+    /// (`super::hooks`), which leaves the first message's closing tag with no opening one, and,
+    /// where the last message is wrapped too, its opening tag with no closing one. An unmatched
+    /// opening tag only counts when the first message had an unmatched closing tag. Invisible
+    /// characters are ignored, as in [`Self::same_as_submitted`].
+    fn joined_messages(&self, typed: &[&str], reported: &str) -> Option<Range<usize>> {
+        use crate::session::term::without_invisible;
+        if typed.len() < 2 || !reported.contains('\n') {
+            return None;
+        }
+        let reported = without_invisible(reported);
+        let typed: Vec<_> = typed
+            .iter()
+            .map(|message| without_invisible(message))
+            .collect();
+        (0..typed.len() - 1).find_map(|start| {
+            joined_count(&typed[start..], &reported).map(|count| start..start + count)
+        })
     }
 
     fn pasted_image_path_loses_enter(&self) -> bool {
@@ -150,6 +181,69 @@ impl ScreenReader for ClaudeScreen {
     fn interrupt(&self) -> Option<&'static Interrupt> {
         Some(&INTERRUPT)
     }
+}
+
+/// How a paste wrapper opens and closes, each tag followed by an optional id and `>`.
+const PASTE_OPEN_TAG_PREFIX: &str = "<pasted_content";
+const PASTE_CLOSE_TAG_PREFIX: &str = "</pasted_content";
+
+/// How many messages starting at the first one in `typed` make the whole reported prompt.
+/// Consume each matching prefix once, even if the run fails on a later message.
+fn joined_count(typed: &[String], mut rest: &str) -> Option<usize> {
+    let mut stripped_first_opening = false;
+    for (at, part) in typed.iter().enumerate() {
+        let part = part.trim();
+        let start = rest.trim_start();
+        // The Enter of the message before, taken as a line break, is between the two.
+        if part.is_empty() || (at > 0 && !rest[..rest.len() - start.len()].contains('\n')) {
+            return None;
+        }
+        let (after, stripped_opening) = joined_part(start, part, at == 0, stripped_first_opening)?;
+        stripped_first_opening |= stripped_opening;
+        if after.trim().is_empty() {
+            return (at > 0).then_some(at + 1);
+        }
+        rest = after;
+    }
+    None
+}
+
+/// What follows `part`, its text alone or wrapped in a paste whose tags agree on the id. Also
+/// reports an unmatched first closing tag, evidence that the hook stripped the outer tags
+/// (`super::hooks`). Only that case can leave an unmatched opening tag at the end.
+fn joined_part<'a>(
+    rest: &'a str,
+    part: &str,
+    first: bool,
+    stripped_first_opening: bool,
+) -> Option<(&'a str, bool)> {
+    let (opening, body) = match paste_tag(rest, PASTE_OPEN_TAG_PREFIX) {
+        Some((id, body)) => (Some(id), body.trim_start()),
+        None => (None, rest),
+    };
+    let after = body.strip_prefix(part)?;
+    match (
+        opening,
+        paste_tag(after.trim_start(), PASTE_CLOSE_TAG_PREFIX),
+    ) {
+        (Some(opening), Some((closing, rest))) if opening == closing => Some((rest, false)),
+        (None, Some((_, rest))) if first => Some((rest, true)),
+        (None, None) => Some((after, false)),
+        (Some(_), None) if stripped_first_opening && after.trim().is_empty() => {
+            Some((after, false))
+        }
+        _ => None,
+    }
+}
+
+/// The optional id and what follows a literal paste tag.
+fn paste_tag<'a>(text: &'a str, name: &str) -> Option<(&'a str, &'a str)> {
+    let rest = text.strip_prefix(name)?;
+    if let Some(body) = rest.strip_prefix('>') {
+        return Some(("", body));
+    }
+    let (id, body) = rest.strip_prefix(" id=\"")?.split_once("\">")?;
+    (!id.is_empty() && id.bytes().all(|byte| byte.is_ascii_alphanumeric())).then_some((id, body))
 }
 
 /// Esc stops a turn. Ctrl-C is never sent: a single one arms "press again to exit". Claude Code
@@ -507,6 +601,164 @@ mod tests {
         // Text the placeholders do not open is compared whole.
         assert!(!same(&format!("look [Image #1] {typed}")));
         assert!(!same(&format!("[Image #] {typed}")));
+    }
+
+    /// The prompt Claude Code 2.1.339 queued for two messages written back to back mid-turn, the
+    /// second a long paste, as its `UserPromptSubmit` reports it: each message's report is matched
+    /// by neither alone, and by the two joined in their order.
+    #[test]
+    fn two_messages_run_together_into_one_prompt_are_both_found_in_it() {
+        let first = "Message from Octoboard: the project session `ed49` has been idle for 10 \
+                     minutes. You are not reminded again until it reports again.";
+        let second = "Report from your child session `8e4b`\nStatus: needs_decision\n\n> done";
+        let wrapped = |id: &str, text: &str| {
+            format!("<pasted_content id=\"{id}\">\n{text}\n</pasted_content id=\"{id}\">")
+        };
+        let joined = |typed: &[&str], reported: &str| {
+            ClaudeScreen.joined_messages(typed, reported) == Some(0..typed.len())
+        };
+        let observed = format!("{first}\n\n{}", wrapped("ca8e", second));
+        assert!(!ClaudeScreen.same_as_submitted(first, &observed));
+        assert!(!ClaudeScreen.same_as_submitted(second, &observed));
+        assert!(joined(&[first, second], &observed));
+        assert_eq!(
+            ClaudeScreen.joined_messages(&["earlier", first, second, "later"], &observed),
+            Some(1..3)
+        );
+        assert!(joined(&[first, second], &format!("{observed}\n")));
+        // Without the wrapper, a line break between the two; but never with no line break.
+        assert!(joined(&[first, second], &format!("{first}\n{second}")));
+        assert!(!joined(&[first, second], &format!("{first}{second}")));
+        assert!(!joined(&[first, second], &format!("{first} {second}")));
+        // Three messages, the middle one wrapped.
+        assert!(joined(
+            &[first, second, "third"],
+            &format!("{observed}\n\nthird")
+        ));
+
+        // A long first message: the hook's prompt comes with its opening tag taken off
+        // (`super::hooks`), leaving its closing tag, and that of a long last one too.
+        let reported = |prompt: &str| {
+            use crate::hooks::HookInterpreter;
+            let payload =
+                serde_json::json!({ "hook_event_name": "UserPromptSubmit", "prompt": prompt });
+            super::super::hooks::ClaudeHooks
+                .submitted_prompt(&payload)
+                .expect("a prompt")
+                .to_string()
+        };
+        let first_long = reported(&format!("{}\n\n{first}", wrapped("a1", second)));
+        assert!(joined(&[second, first], &first_long));
+        let both_long = reported(&format!(
+            "{}\n\n{}",
+            wrapped("a1", second),
+            wrapped("b2", first)
+        ));
+        assert!(joined(&[second, first], &both_long));
+    }
+
+    /// Only the messages themselves, whole and in their order, make a joined prompt: one message
+    /// alone, the wrong order, a part missing or altered, text around them, or a wrapper whose tags
+    /// do not belong together is no join, so no message is counted taken on a guess.
+    #[test]
+    fn a_prompt_that_is_not_exactly_the_messages_joined_is_no_join() {
+        let joined = |typed: &[&str], reported: &str| {
+            ClaudeScreen.joined_messages(typed, reported).is_some()
+        };
+        assert!(!joined(&["one"], "one"), "a single message is no join");
+        assert!(!joined(&["one", "two"], "two\n\none"), "the wrong order");
+        assert!(!joined(&["one", "two"], "one"), "the second missing");
+        assert!(!joined(&["one", "two", "three"], "one\ntwo\nthr"));
+        assert!(!joined(&["one", "two"], "one\ntwo!"), "text after them");
+        assert!(!joined(&["one", "two"], "hi one\ntwo"), "text before them");
+        assert!(
+            !joined(&["one", "two"], "one\nseven\ntwo"),
+            "text between them"
+        );
+        assert!(!joined(&["one", ""], "one\n"), "an empty message");
+        assert!(
+            !joined(
+                &["one", "two"],
+                "one\n<pasted_content id=\"a\">\ntwo\n</pasted_content id=\"b\">"
+            ),
+            "tags naming two ids"
+        );
+        assert!(
+            !joined(
+                &["one", "two"],
+                "one\n<pasted_content id=\"a\">\ntwo\n</pasted_content>"
+            ),
+            "a closing tag naming no id against an opening tag that names one"
+        );
+        assert!(
+            !joined(
+                &["one", "two", "three"],
+                "one\n<pasted_content id=\"a\">\ntwo\nthree"
+            ),
+            "a wrapper left open before the last message"
+        );
+        assert!(
+            !joined(&["one", "two"], "one\ntwo\n</pasted_content id=\"a\">"),
+            "a closing tag after the last message with no opening one"
+        );
+        for reported in [
+            "one\n<pasted_content_extra id=\"a\">\ntwo\n</pasted_content_extra id=\"a\">",
+            "one\n<pasted_content title=\"a\">\ntwo\n</pasted_content title=\"a\">",
+            "one\n<pasted_content id=\"\">\ntwo\n</pasted_content id=\"\">",
+        ] {
+            assert!(!joined(&["one", "two"], reported), "{reported:?}");
+        }
+        let literal = "<pasted_content_extra id=\"a\">\ntwo\n</pasted_content_extra id=\"a\">";
+        assert!(!joined(&["one", literal], "one\ntwo"));
+        assert!(joined(&["one", literal], &format!("one\n{literal}")));
+    }
+
+    /// A wrapper's orphan tags are accepted only where the hook leaves them: a closing tag with no
+    /// opening one after the first message, an opening tag with no closing one before the last
+    /// message's end. Anywhere else, or with other text in the wrapper, they are no join; and the
+    /// text of a message is not a join with a part of another.
+    #[test]
+    fn orphan_tags_extra_text_and_partial_messages_are_no_join() {
+        let joined = |typed: &[&str], reported: &str| {
+            ClaudeScreen.joined_messages(typed, reported).is_some()
+        };
+        // What the hook leaves of a long first and a long last message is a join.
+        assert!(joined(
+            &["one", "two"],
+            "one\n</pasted_content id=\"a\">\n\n<pasted_content id=\"b\">\ntwo"
+        ));
+        assert!(!joined(
+            &["one", "two"],
+            "one\n\n<pasted_content id=\"b\">\ntwo"
+        ));
+        assert!(!joined(
+            &["one", "two", "three"],
+            "one\n\ntwo\n</pasted_content id=\"a\">\n\nthree"
+        ));
+        assert!(joined(
+            &["one", "two", "three"],
+            "one\n</pasted_content id=\"a\">\n\n<pasted_content id=\"b\">\ntwo\n\
+             </pasted_content id=\"b\">\n\n<pasted_content id=\"c\">\nthree"
+        ));
+        assert!(!joined(
+            &["one", "two"],
+            "<pasted_content id=\"a\">\none\n\ntwo"
+        ));
+        assert!(!joined(
+            &["one", "two"],
+            "one\n\n<pasted_content id=\"a\">\ntwo\nextra\n</pasted_content id=\"a\">"
+        ));
+        assert!(!joined(
+            &["one", "two"],
+            "one\n\n<pasted_content id=\"a\">\nextra two\n</pasted_content id=\"a\">"
+        ));
+        // Part of a message.
+        assert!(!joined(&["one", "two"], "one\n\ntw"));
+        assert!(!joined(&["one", "two"], "ne\n\ntwo"));
+        assert!(!joined(&["one", "two", "three"], "one\n\ntwo\n\nthr"));
+        // Three messages where the prompt is only the first and the third.
+        assert!(!joined(&["one", "two", "three"], "one\n\nthree"));
+        assert!(!joined(&["one", "two", "three"], "three\n\ntwo\n\none"));
     }
 
     const WIDTH: usize = 100;

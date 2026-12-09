@@ -213,6 +213,15 @@ pub trait HookInterpreter: Send + Sync {
         false
     }
 
+    /// Whether the agent reports a message written while a turn runs as a prompt submitted
+    /// ([`Self::starts_conversation`]) the moment it queues it, rather than only once a turn
+    /// takes it: the queue then waits for that report before it writes the next message, so that
+    /// two writes never reach the agent as one (`crate::messaging::outbox`). None does, by
+    /// default, and the queue writes such messages back to back.
+    fn reports_prompt_when_queued(&self) -> bool {
+        false
+    }
+
     /// Whether a submitted prompt is the agent reporting finished background work to itself rather
     /// than a prompt anyone sent it, which a turn's bookkeeping counts. None is, by default.
     fn is_completion_notice(&self, _prompt: &str) -> bool {

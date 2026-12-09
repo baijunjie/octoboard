@@ -8322,11 +8322,11 @@ each failing silently or destructively if ignored:
   unassigned code points, and format characters outside the list such as U+0600, pass untouched. The UI's bidirectional
   isolates (U+2068, U+2069), which an agent copies into what it writes, are the usual trigger. Octoboard's own handling
   of these characters is in `apps/daemon/src/session/term/invisible.rs` and in "Messages held until a session can take
-  them" in `docs/product/message-delivery.md`. Because a held prompt fires no `UserPromptSubmit`, that hook is also how
-  Octoboard notices a write to an idle Claude Code session that was not sent, whatever held it; a write mid-turn cannot
-  be checked that way, since the agent sends nothing until its turn ends (the behaviour is in "A message written but not
-  sent" in `docs/product/message-delivery.md`). Codex and Grok Build were not measured: neither executable carries any
-  wording about such a hold, but neither was run against one.
+  them" in `docs/product/message-delivery.md`. Because a held prompt fires no `UserPromptSubmit`, Octoboard uses that
+  hook to detect an idle write left unsent, as described in "A message written but not sent" in the same document.
+  Claude Code also fires the hook when it queues a mid-turn message. Those reports pace later writes according to
+  "Messages held until a session can take them". For Codex and Grok Build, an executable strings search found no
+  wording about such a hold. There were no corresponding PTY measurements.
 - Claude Code reads a pasted piece that ends in an image extension as an image and loses the `CR` that follows
   (measured on 2.1.310, 2026-10-25, a real `claude` in a PTY against a stub endpoint). Its paste handler splits the text
   on newlines and on a space right before `/` or a Windows drive path; a piece whose trimmed, quote-stripped and
