@@ -1,8 +1,8 @@
 //! The latest connection test of each connector and plugin MCP server, and the tests running now,
 //! in memory only: a result says what the network, the server and the credentials were a moment
 //! ago, and one kept across a restart would show a state that no longer holds, so the listing shows
-//! none until a test (the one run after a save or a sign-in, or the user's) has run since the
-//! daemon started.
+//! none until a test (the one run at start, after a save or a sign-in, or the user's) has run
+//! since the daemon started.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};

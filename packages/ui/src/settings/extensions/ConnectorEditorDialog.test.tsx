@@ -434,6 +434,6 @@ it("labels in a connector's editor the agents that use their own server of its n
     ],
   });
   const { dialog } = mount({ kind: "edit", connector });
-  expect(dialog.textContent).toContain("This agent uses its own server of this name instead");
+  expect(dialog.textContent).toContain("This agent’s own configuration defines an MCP server of this name, which it uses instead of this one:");
   expect(dialog.textContent).toContain("its account’s configuration");
 });

@@ -391,7 +391,8 @@ which the Linux release archive ships and the website's `install.sh` installs wi
   connectors' items of the clean-up before uninstalling; `plugin_servers.rs` configuring the MCP servers a plugin declares
   (`update_plugin_server`, what a new version does to what the user gave) and the listing's marks that follow the login
   shell's environment (`on_capture_changed` is hooked here); `connection_test.rs` the connection test of a connector's or a
-  plugin's server (`test_connector`), which connects as an agent would and keeps the outcome in `state/connection_checks.rs`;
+  plugin's server (`test_connector`), which connects as an agent would and keeps the outcome in `state/connection_checks.rs`, and
+  `spawn_start_tests`, the daemon task `main.rs` starts (`StartWork::ConnectionTests`) to test each enabled server with no result yet;
   `marketplaces.rs`
   the plugin marketplaces and what is installed from them: add, refresh and remove a marketplace, list its plugins, install
   one, check for and install updates, and the removal of a version no unarchived session was launched with, with every fetch

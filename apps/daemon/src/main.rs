@@ -603,6 +603,9 @@ async fn run_daemon(
     if state.does(StartWork::ExtensionUpdates) {
         coordinator::extensions::spawn_automatic_updates(&state);
     }
+    if state.does(StartWork::ConnectionTests) {
+        coordinator::extensions::spawn_start_connection_tests(&state);
+    }
     // Resuming the interrupted sessions and stopping what the previous run's agents left, unless
     // a holder that could not be linked to may run a session no record places: then both wait
     // until it is linked to or gone.

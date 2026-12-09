@@ -444,9 +444,16 @@ it("shows a plugin server's latest connection test and the agents using their ow
   expect(row).not.toContain("its account’s configuration");
   await click(statusButton(container, "Overridden"));
   const details = strip(document.body.querySelector("[data-status-mark-popover]")!.textContent);
-  // The badge holds the result alone; the count of tools and the age follow it as plain text.
-  expect(details).toMatch(/Connected\s*·\s*3 tools\s*·\s*Just now/);
-  expect(details).not.toContain("Connected, 3 tools");
+  // The age is on the heading's line; the badge holds the result alone, and the count of tools is a badge of its own after it.
+  const popover = document.body.querySelector("[data-status-mark-popover]")!;
+  const heading = [...popover.querySelectorAll("h4")].find((h) => h.textContent === "Connection test")!;
+  expect(heading.parentElement!.textContent).toContain("Just now");
+  const badges = [...popover.querySelectorAll('[data-slot="chip"]')].map((chip) => strip(chip.textContent));
+  expect(badges).toEqual(expect.arrayContaining(["Connected", "3 tools"]));
+  expect(details).not.toContain("·");
+  // The agents that keep their own server are under a heading of their own, in the title's words.
+  expect([...popover.querySelectorAll("h4")].map((h) => h.textContent)).toContain("Overridden");
+  expect(details).toContain("This agent’s own configuration defines an MCP server of this name, which it uses instead of this one:");
   // The popover's actions stand in a row of their own, set apart from the details by a divider.
   const testButton = [...document.body.querySelectorAll<HTMLElement>("[data-status-mark-popover] button")].find((button) => button.textContent === "Test connection")!;
   expect(testButton.parentElement!.classList.contains("groove-t")).toBe(true);

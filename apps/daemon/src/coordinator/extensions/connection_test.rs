@@ -3,8 +3,9 @@
 //! `tools/list`; a remote server over its transport, a local one started in a process group of its
 //! own and ended after), within [`TEST_TIMEOUT`], and what it came to kept for the listing
 //! (`state::connection_checks`). A server a launch would leave out (a variable nothing fills, a
-//! secret that is not set) is not tried. One test of a server runs at a time: a request made while
-//! one runs joins it; at most [`MAX_RUNNING`] servers are tested at once.
+//! secret that is not set) is not tried. A daemon tests at start each server that is on, since no
+//! result outlives it. One test of a server runs at a time: a request made while one runs joins
+//! it; at most [`MAX_RUNNING`] servers are tested at once.
 //!
 //! A test that does not connect says why in a code (`ConnectionFailure`, classified from the
 //! typed failure of the transport, never from the words of one), with the server's own words or
@@ -147,6 +148,88 @@ pub(crate) fn test_in_background(state: &Arc<AppState>, extension: &str, server:
             tracing::debug!(%extension, "the connection test after a change was not run: {err:#}");
         }
     });
+}
+
+/// Tests, in the background, every server that is on and has no result yet: results live only in
+/// memory (`state::connection_checks`), so a daemon that just started knows none, and the library
+/// would read Not tested and show no tool counts until each was tested by hand. At most
+/// [`MAX_RUNNING`] are in flight, each claiming its server only as it starts, so a save, a sign-in
+/// or the user's test meanwhile runs a test of its own rather than joining one that read the server
+/// before the change; a server that got a result while the pass waited is left out.
+pub fn spawn_start_tests(state: &Arc<AppState>) {
+    let state = state.clone();
+    tokio::spawn(async move {
+        let listed = state.clone();
+        let extensions =
+            match tokio::task::spawn_blocking(move || listed.store.list_extensions()).await {
+                Ok(Ok(extensions)) => extensions,
+                Ok(Err(err)) => {
+                    tracing::warn!("the connection tests at start were not run: {err:#}");
+                    return;
+                }
+                Err(err) => {
+                    tracing::warn!("the connection tests at start were not run: {err}");
+                    return;
+                }
+            };
+        let mut pending =
+            untested(&extensions, |key| state.connection_check(key).is_some()).into_iter();
+        let mut running = tokio::task::JoinSet::new();
+        loop {
+            while running.len() < MAX_RUNNING {
+                let Some((extension, server)) = pending.next() else {
+                    break;
+                };
+                let key = crate::extensions::oauth::target_key(&extension, server.as_deref());
+                if state.connection_check(&key).is_some() {
+                    continue;
+                }
+                let state = state.clone();
+                running.spawn(async move {
+                    if let Err(err) = test(&state, &extension, server.as_deref()).await {
+                        tracing::debug!(
+                            %extension,
+                            "the connection test at start was not run: {err:#}"
+                        );
+                    }
+                });
+            }
+            if running.join_next().await.is_none() {
+                return;
+            }
+        }
+    });
+}
+
+/// The servers of `extensions` a start tests: each connector that is on, and each MCP server of a
+/// plugin that is on that is not turned off itself, leaving out those `tested` (by the server's
+/// key) already holds a result for. Each as the package's id and, for a plugin's, the server's
+/// name.
+fn untested(
+    extensions: &[ExtensionPackage],
+    tested: impl Fn(&str) -> bool,
+) -> Vec<(String, Option<String>)> {
+    let mut found = Vec::new();
+    for package in extensions.iter().filter(|package| package.enabled) {
+        match package.kind {
+            ExtensionKind::Connector => found.push((package.id.clone(), None)),
+            ExtensionKind::Plugin => found.extend(
+                package
+                    .plugin_servers
+                    .iter()
+                    .filter(|server| !package.disabled_servers.contains(&server.name))
+                    .map(|server| (package.id.clone(), Some(server.name.clone()))),
+            ),
+            _ => {}
+        }
+    }
+    found.retain(|(extension, server)| {
+        !tested(&crate::extensions::oauth::target_key(
+            extension,
+            server.as_deref(),
+        ))
+    });
+    found
 }
 
 /// The environment a launch would settle the server in: the login shell's as last captured, else

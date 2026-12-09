@@ -202,10 +202,10 @@ it("reads Overridden for a connector an agent's own server took the place of, wi
   expect(statusOf(atlas!)).toBe("Overridden");
   expect(statusOf(beacon!)).toBe("Not tested");
   const details = await detailsOf(atlas!);
-  expect(details).toContain("These agents use their own server of this name instead");
+  expect(details).toContain("These agents’ own configurations define an MCP server of this name, which they use instead of this one:");
   expect(details).toContain("a project’s configuration");
   expect(details).toContain("its account’s configuration");
-  expect(text(beacon!)).not.toContain("use their own server");
+  expect(text(beacon!)).not.toContain("define an MCP server of this name");
 });
 
 it("keeps the word connector in a connector's sign-in copy", async () => {

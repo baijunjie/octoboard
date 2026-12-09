@@ -339,8 +339,8 @@ their cascade order does not depend on which screen opened first.
   variable, environment and header cards in `pluginServerRows.tsx`, the definition as the plugin wrote it in `pluginServerDefinition.tsx`),
   with the entry and secret fields it shares with the connector editor in `connectorFields.tsx`; a server's one status is picked by
   `mainStatus.ts` and shown by `ServerStatusBadge.tsx` (a `StatusPill` with its details), with `ServerAttention.tsx` the notes on
-  variables the environment does not set, `OverriddenNote.tsx` the note that an agent kept its own server of the name, and the
-  connection test is `connectionTests.tsx` (the test run and its line) over `connectionResult.ts`, the one
+  variables the environment does not set, `OverriddenNote.tsx` the section that says an agent kept its own server of the name, and the
+  connection test is `connectionTests.tsx` (the test run and `ConnectionSection`, the details' Connection test section) over `connectionResult.ts`, the one
   wording of a test's outcome;
   the dialogs are `ImportExtensionDialog.tsx` (a folder or a zip archive on the daemon's host), `AddMarketplaceDialog.tsx`,
   `MarketplaceCatalogueDialog.tsx`, `ExtensionFilesDialog.tsx`, `ExtensionVersionsDialog.tsx` (versions, automatic updates, Update),

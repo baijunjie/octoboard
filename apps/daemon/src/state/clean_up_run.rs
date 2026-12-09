@@ -64,6 +64,9 @@ pub enum StartWork {
     /// The automatic updates of the extension library's marketplace packages, and the removal of
     /// the versions no running session uses.
     ExtensionUpdates,
+    /// Testing the connection of each connector and plugin MCP server at start: nobody reads the
+    /// results, and a test starts a local server's process.
+    ConnectionTests,
     /// Installing or upgrading the extension library's built-in packages to the application's
     /// version: a daemon there for a moment launches no session that would be given them.
     BuiltInExtensions,

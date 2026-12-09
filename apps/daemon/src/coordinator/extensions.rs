@@ -600,7 +600,9 @@ pub(crate) use connectors::{
 };
 pub use connectors::{create as create_connector, parse_mcp_json, update as update_connector};
 pub(crate) mod plugin_servers;
-pub use connection_test::{test as test_connector_now, test_connector};
+pub use connection_test::{
+    spawn_start_tests as spawn_start_connection_tests, test as test_connector_now, test_connector,
+};
 pub(crate) use plugin_servers::{
     check as check_plugin_server_change, require_server as plugin_server_definition,
 };

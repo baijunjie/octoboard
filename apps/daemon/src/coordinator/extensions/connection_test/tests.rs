@@ -362,3 +362,131 @@ async fn a_request_joins_the_running_test_and_the_result_reaches_the_listing() {
     assert!(state.connection_check("other").is_none());
     assert!(matches!(state.begin_connection_test("c"), Test::Started(_)));
 }
+
+fn listed(id: &str, kind: ExtensionKind, enabled: bool, servers: &[&str]) -> ExtensionPackage {
+    use crate::protocol::{ExtensionOrigin, PluginServer};
+    ExtensionPackage {
+        id: id.to_string(),
+        kind,
+        origin: ExtensionOrigin::Import,
+        name: id.to_string(),
+        description: None,
+        skills: Vec::new(),
+        version: None,
+        auto_update: false,
+        enabled,
+        servers: servers.iter().map(|name| name.to_string()).collect(),
+        disabled_skills: Vec::new(),
+        disabled_servers: Vec::new(),
+        created_at: 1,
+        current_version: String::new(),
+        connector: None,
+        versions: Vec::new(),
+        marketplace: None,
+        marketplace_name: None,
+        connector_revision: None,
+        connector_sign_in: None,
+        connector_missing_variables: Vec::new(),
+        overridden_by: Vec::new(),
+        connection: None,
+        plugin_servers: servers
+            .iter()
+            .map(|name| PluginServer {
+                name: name.to_string(),
+                definition: None,
+                named_variables: Vec::new(),
+                variables: BTreeMap::new(),
+                env: BTreeMap::new(),
+                headers: BTreeMap::new(),
+                oauth: None,
+                sign_in: None,
+                revision: 0,
+                missing_variables: Vec::new(),
+                overridden_by: Vec::new(),
+                connection: None,
+            })
+            .collect(),
+    }
+}
+
+/// A start tests each connector that is on and each MCP server of a plugin that is on that is not
+/// turned off itself; a package that is off, a skill, and a turned-off server are left out.
+#[test]
+fn a_start_tests_the_servers_that_are_on() {
+    let mut plugin = listed(
+        "plugin",
+        ExtensionKind::Plugin,
+        true,
+        &["docs", "tool", "off"],
+    );
+    plugin.disabled_servers = vec!["off".to_string()];
+    let extensions = [
+        listed("connector", ExtensionKind::Connector, true, &[]),
+        listed("connector-off", ExtensionKind::Connector, false, &[]),
+        listed("skill", ExtensionKind::Skill, true, &[]),
+        plugin,
+        listed("plugin-off", ExtensionKind::Plugin, false, &["docs"]),
+        listed("plugin-bare", ExtensionKind::Plugin, true, &[]),
+    ];
+    assert_eq!(
+        untested(&extensions, |_| false),
+        vec![
+            ("connector".to_string(), None),
+            ("plugin".to_string(), Some("docs".to_string())),
+            ("plugin".to_string(), Some("tool".to_string())),
+        ]
+    );
+}
+
+/// A server that already has a result is left out, by its key: the connector's id, or the plugin's
+/// id and the server's name.
+#[test]
+fn a_start_leaves_out_the_servers_that_have_a_result() {
+    let extensions = [
+        listed("c1", ExtensionKind::Connector, true, &[]),
+        listed("c2", ExtensionKind::Connector, true, &[]),
+        listed("p", ExtensionKind::Plugin, true, &["docs", "tool"]),
+    ];
+    let has = ["c1", "p/docs"];
+    assert_eq!(
+        untested(&extensions, |key| has.contains(&key)),
+        vec![
+            ("c2".to_string(), None),
+            ("p".to_string(), Some("tool".to_string())),
+        ]
+    );
+    assert!(untested(&extensions, |_| true).is_empty());
+}
+
+/// A daemon that just started tests the connector it holds in the background, and its result
+/// reaches the listing without a request for it.
+#[tokio::test]
+async fn a_start_tests_a_connector_in_the_background() {
+    let (state, _dir) = app_state("connection-test-start");
+    let (url, _keys) = serve().await;
+    let id = connector(
+        &state,
+        "at-start",
+        remote(
+            &url,
+            ConnectorValueInput::Plain {
+                text: "sesame".to_string(),
+            },
+        ),
+    )
+    .await;
+    let key = Subject::new(&id, None).key();
+    assert!(state.connection_check(&key).is_none());
+
+    spawn_start_tests(&state);
+
+    let reached = crate::test_support::within(crate::test_support::PATIENCE, {
+        let (state, key) = (state.clone(), key.clone());
+        move || state.connection_check(&key).is_some()
+    })
+    .await;
+    assert!(reached, "the start tested the connector");
+    let check = state.connection_check(&key).unwrap();
+    assert_eq!(check.result, ConnectionResult::Connected, "{check:?}");
+    assert_eq!(check.tools, Some(2));
+}

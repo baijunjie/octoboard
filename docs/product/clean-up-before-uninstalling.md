@@ -312,7 +312,8 @@ are restarted does not hold here: they end), no session is switched to another a
 agent's command line is run in the background to read quotas, no archived session is deleted, no agent's records
 are collected, no project's repository is fetched or pulled, the messages a planned stop left queued for a session
 are not delivered, no skill or plugin is installed or updated (the built-in ones included) and no stored version of
-one is removed (see `docs/product/plugin-marketplaces-and-updates.md`), remote access is not opened, and the machine is
+one is removed (see `docs/product/plugin-marketplaces-and-updates.md`), no connector's or plugin's MCP server is
+tested, remote access is not opened, and the machine is
 not kept awake. It answers every request a
 daemon answers on its loopback port, since the agents it took over still report to it, but it **launches no
 agent**, whoever asks (a session's tool, a hook): a new session, a resume or a relaunch is refused as a stopping

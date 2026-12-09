@@ -436,7 +436,7 @@ it("keeps the edits when a plugin update changes what the dialog shows of the pl
 
 it("lists in the dialog the agents that use their own server of the name instead", () => {
   const { dialog } = mount({ ...LOCAL, overridden_by: [{ agent: "claude", source: "account_config" }, { agent: "codex", source: "project_config" }] });
-  expect(dialog.textContent).toContain("These agents use their own server of this name instead");
+  expect(dialog.textContent).toContain("These agents’ own configurations define an MCP server of this name, which they use instead of this one:");
   expect(dialog.textContent).toContain("its account’s configuration");
   expect(dialog.textContent).toContain("a project’s configuration");
 });
@@ -526,7 +526,7 @@ describe("the dialog opening, and a definition this build cannot read", () => {
 
   it("says under the dialog's body, in a warning, that an agent uses its own server of the name instead", () => {
     const { dialog } = mount({ ...LOCAL, overridden_by: [{ agent: "claude", source: "account_config" }] });
-    expect(dialog.textContent).toContain("This agent uses its own server of this name instead");
+    expect(dialog.textContent).toContain("This agent’s own configuration defines an MCP server of this name, which it uses instead of this one:");
     expect(dialog.querySelector("[role=alert], [data-alert]") ?? dialog.querySelector("[class*=warning]")).not.toBeNull();
   });
 

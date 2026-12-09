@@ -14,7 +14,7 @@ import { daemonError } from "../../test/daemonError";
 import { mountHost } from "../../test/mountHost";
 import { testDaemon } from "../../test/testDaemon";
 import { TEST_PROVIDERS } from "../../test/testProviders";
-import { ConnectionLine, useConnectionTests } from "./connectionTests";
+import { ConnectionSection, useConnectionTests } from "./connectionTests";
 import { OverriddenNote } from "./OverriddenNote";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -33,7 +33,7 @@ it.each([
   ["a server left out", check({ result: "left_out", reason: "variable_not_set" }), "Not tried"],
 ] as const)("words the connection test of %s", (_, connection, label) => {
   fakeTimers({ now: NOW });
-  const container = mountHost(<ConnectionLine connection={connection} running={false} />);
+  const container = mountHost(<ConnectionSection connection={connection} running={false} />);
   expect(lineText(container)).toContain(label);
   if (connection.message) expect(lineText(container)).toContain(connection.message);
   expect(lineText(container)).toContain("Just now");
@@ -50,36 +50,62 @@ const partSaying = (container: HTMLElement, text: string) => {
 };
 const precedes = (first: Element, second: Element) => Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
 
+/** The badge (`StatusBadge`'s chip) whose words are `text`, as the row list draws its tool count. */
+const chipSaying = (container: HTMLElement, text: string) => {
+  const found = [...container.querySelectorAll('[data-slot="chip"]')].filter((chip) => withoutIsolates(chip.textContent) === text);
+  expect(found, `a badge saying "${text}"`).toHaveLength(1);
+  return found[0]!;
+};
+
 it.each([
   ["one tool", check({ result: "connected", tools: 1 }), "1 tool"],
   ["tools", check({ result: "connected", tools: 3 }), "3 tools"],
   ["no tools", check({ result: "connected", tools: 0 }), "0 tools"],
-] as const)("words the connection test of connected with %s: the badge says Connected, and the count follows it as plain text", (_, connection, count) => {
+] as const)("words the connection test of connected with %s: the badge says Connected, and the count follows it as a badge of its own with no dot before it", (_, connection, count) => {
   fakeTimers({ now: NOW });
-  const container = mountHost(<ConnectionLine connection={connection} running={false} />);
-  const badge = partSaying(container, "Connected");
-  const tools = partSaying(container, count);
-  const age = partSaying(container, "Just now");
+  const container = mountHost(<ConnectionSection connection={connection} running={false} />);
+  const badge = chipSaying(container, "Connected");
+  const tools = chipSaying(container, count);
   expect(badge.contains(tools)).toBe(false);
+  expect(tools.contains(badge)).toBe(false);
   expect(precedes(badge, tools)).toBe(true);
-  expect(precedes(tools, age)).toBe(true);
-  expect(withoutIsolates(container.textContent)).toMatch(new RegExp(`Connected\\s*·\\s*${count}\\s*·\\s*Just now`));
+  expect(tools.querySelector('[aria-hidden="true"]')).toBeNull();
+  expect(lineText(container)).not.toContain("·");
 });
 
-it("joins the tool count, the note and the age of a connected test by middle dots, in that order", () => {
+it("shows the age of a test in the heading's line, not in the result line", () => {
   fakeTimers({ now: NOW });
-  const container = mountHost(<ConnectionLine connection={check({ result: "connected", tools: 2, at: NOW - 5 * MINUTE })} running={false} />);
-  expect(withoutIsolates(container.textContent)).toMatch(/Connected\s*·\s*2 tools\s*·\s*5 minutes ago/);
+  const container = mountHost(<ConnectionSection connection={check({ result: "connected", tools: 2, at: NOW - 5 * MINUTE })} running={false} />);
+  const heading = container.querySelector("h4")!;
+  expect(heading.textContent).toBe("Connection test");
+  const age = partSaying(container, "5 minutes ago");
+  expect(heading.parentElement!.contains(age)).toBe(true);
+  expect(precedes(heading, age)).toBe(true);
+  const result = chipSaying(container, "Connected").parentElement!;
+  expect(result.contains(age)).toBe(false);
+  expect(heading.parentElement!.contains(result)).toBe(false);
+});
+
+it("puts the reason note in a paragraph of its own under the badge line, with no middle dot", () => {
+  fakeTimers({ now: NOW });
+  const container = mountHost(<ConnectionSection connection={check({ result: "failed", failure: "server_error", message: "x" })} running={false} />);
+  const note = container.querySelector("p")!;
+  expect(note.textContent).toBe("The server answered with an error.");
+  const badges = chipSaying(container, "Test failed").parentElement!;
+  expect(badges.contains(note)).toBe(false);
+  expect(badges.nextElementSibling).toBe(note);
+  expect(lineText(container)).not.toContain("·");
 });
 
 it("keeps the result words alone in the badge and has no tool count where the test did not connect", () => {
   fakeTimers({ now: NOW });
-  const failed = mountHost(<ConnectionLine connection={check({ result: "failed", tools: 3, message: "the server sent no tools list" })} running={false} />);
-  expect(partSaying(failed, "Test failed")).toBeDefined();
+  const failed = mountHost(<ConnectionSection connection={check({ result: "failed", tools: 3, message: "the server sent no tools list" })} running={false} />);
+  expect(chipSaying(failed, "Test failed")).toBeDefined();
   expect(lineText(failed)).not.toMatch(/\d tools?\b/);
-  const withoutCount = mountHost(<ConnectionLine connection={check({ result: "connected" })} running={false} />);
+  const withoutCount = mountHost(<ConnectionSection connection={check({ result: "connected" })} running={false} />);
   expect(lineText(withoutCount)).not.toMatch(/\d tools?\b/);
-  expect(withoutIsolates(withoutCount.textContent)).toMatch(/^\W*Connected\s*·\s*Just now$/);
+  expect(chipSaying(withoutCount, "Connected")).toBeDefined();
+  expect(withoutCount.querySelectorAll('[data-slot="chip"]')).toHaveLength(1);
 });
 
 it.each([
@@ -91,7 +117,7 @@ it.each([
   ["from_a_newer_daemon", "Not tried: from_a_newer_daemon"],
 ])("words the reason %s a server was left out for", (reason, words) => {
   fakeTimers({ now: NOW });
-  const container = mountHost(<ConnectionLine connection={check({ result: "left_out", reason })} running={false} />);
+  const container = mountHost(<ConnectionSection connection={check({ result: "left_out", reason })} running={false} />);
   expect(lineText(container)).toContain(words);
 });
 
@@ -117,20 +143,20 @@ it.each([
   [{ failure: "transport_failed", message: "unexpected end of file" }, "The server was reached, but the exchange with it broke down."],
 ] as const)("words the failure %j in the app's own words", (fields, words) => {
   fakeTimers({ now: NOW });
-  const container = mountHost(<ConnectionLine connection={check({ result: "failed", ...fields })} running={false} />);
+  const container = mountHost(<ConnectionSection connection={check({ result: "failed", ...fields })} running={false} />);
   expect(lineText(container)).toContain(words);
 });
 
 it("puts the server's or the system's own words under the account, as a diagnostic, not in its place", () => {
   fakeTimers({ now: NOW });
-  const container = mountHost(<ConnectionLine connection={check({ result: "failed", failure: "server_error", message: "invalid_token: expired" })} running={false} />);
+  const container = mountHost(<ConnectionSection connection={check({ result: "failed", failure: "server_error", message: "invalid_token: expired" })} running={false} />);
   expect(container.querySelector(".diagnostic-block")?.textContent).toContain("invalid_token: expired");
-  expect(container.querySelector("span.min-w-0")?.textContent).toBe("The server answered with an error.");
+  expect(container.querySelector("p")?.textContent).toBe("The server answered with an error.");
 });
 
 it("says only the result for a failure this build does not know, with the server's words as the detail", () => {
   fakeTimers({ now: NOW });
-  const container = mountHost(<ConnectionLine connection={check({ result: "failed", failure: "from_a_newer_daemon", message: "odd" })} running={false} />);
+  const container = mountHost(<ConnectionSection connection={check({ result: "failed", failure: "from_a_newer_daemon", message: "odd" })} running={false} />);
   expect(lineText(container)).toContain("Test failed");
   expect(lineText(container)).not.toContain("from_a_newer_daemon");
   expect(lineText(container)).toContain("odd");
@@ -138,22 +164,27 @@ it("says only the result for a failure this build does not know, with the server
 
 it("says how long ago the test ended", () => {
   fakeTimers({ now: NOW });
-  const container = mountHost(<ConnectionLine connection={check({ result: "connected", tools: 2, at: NOW - 5 * MINUTE })} running={false} />);
+  const container = mountHost(<ConnectionSection connection={check({ result: "connected", tools: 2, at: NOW - 5 * MINUTE })} running={false} />);
   expect(lineText(container)).toContain("5 minutes ago");
 });
 
-it("shows nothing for a server not tested, and a result this build does not know as failed", () => {
+it("says a server not tested has not been, with no age, and reads a result this build does not know as failed", () => {
   fakeTimers({ now: NOW });
-  expect(mountHost(<ConnectionLine connection={undefined} running={false} />).textContent).toBe("");
-  expect(lineText(mountHost(<ConnectionLine connection={check({ result: "later_result" as never })} running={false} />))).toContain("Test failed");
+  const untested = mountHost(<ConnectionSection connection={undefined} running={false} />);
+  expect(untested.querySelector("h4")!.textContent).toBe("Connection test");
+  expect(lineText(untested)).toBe("Connection testNot tested yet.");
+  expect(lineText(mountHost(<ConnectionSection connection={check({ result: "later_result" as never })} running={false} />))).toContain("Test failed");
 });
 
 it("says a test is running, announced and without a spinner of its own, in place of the last result", () => {
   fakeTimers({ now: NOW });
-  const container = mountHost(<ConnectionLine connection={check({ result: "failed", message: "old" })} running />);
+  const container = mountHost(<ConnectionSection connection={check({ result: "failed", message: "old" })} running />);
   expect(lineText(container)).toContain("Testing the connection…");
   expect(lineText(container)).not.toContain("Test failed");
   expect(lineText(container)).not.toContain("old");
+  expect(lineText(container)).not.toContain("Just now");
+  expect(lineText(container)).not.toContain("Not tested yet.");
+  expect(container.querySelector("h4")!.textContent).toBe("Connection test");
   expect(container.querySelector('[role="status"], [aria-live]')).not.toBeNull();
   expect(container.querySelector('[role="progressbar"], svg')).toBeNull();
 });
@@ -165,7 +196,7 @@ function Probe({ listed, server }: { listed: ConnectionCheck | undefined; server
     <>
       <button type="button" onClick={() => tests.test("ext-a", server)}>test</button>
       <span data-running>{String(tests.running("ext-a", server))}</span>
-      <ConnectionLine connection={listed} running={tests.running("ext-a", server)} />
+      <ConnectionSection connection={listed} running={tests.running("ext-a", server)} />
     </>
   );
 }
@@ -244,7 +275,9 @@ it("names the agent and where its own server comes from, the account or the proj
     { agent: "claude", source: "account_config" },
     { agent: "codex", project: "p-web", source: "project_config" },
   ]);
-  expect(lineText(container)).toContain("These agents use their own server of this name instead");
+  expect(container.querySelector("h4")!.textContent).toBe("Overridden");
+  expect(container.querySelector("p")!.textContent).toBe("These agents’ own configurations define an MCP server of this name, which they use instead of this one:");
+  expect(container.querySelector("ul")!.previousElementSibling).toBe(container.querySelector("p"));
   const lines = [...container.querySelectorAll("li")].map((item) => withoutIsolates(item.textContent));
   expect(lines).toEqual([
     `${claude}: the configuration of the account Work`,
@@ -268,5 +301,6 @@ it("leaves an account or project the window no longer holds unnamed", () => {
 });
 
 it("says one agent in the singular", () => {
-  expect(lineText(mountOverridden([{ agent: "claude", source: "account_config" }]))).toContain("This agent uses its own server of this name instead");
+  const container = mountOverridden([{ agent: "claude", source: "account_config" }]);
+  expect(container.querySelector("p")!.textContent).toBe("This agent’s own configuration defines an MCP server of this name, which it uses instead of this one:");
 });

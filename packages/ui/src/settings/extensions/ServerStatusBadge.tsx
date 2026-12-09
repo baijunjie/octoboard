@@ -11,7 +11,7 @@ import { Button } from "../../primitives";
 import type { ConnectionCheck, ServerOverriddenBy } from "../../protocol";
 import { ConnectorSignInLine, signInExpiryWords } from "./ConnectorSignIn";
 import { MissingVariables } from "./ServerAttention";
-import { ConnectionLine, type ConnectionTests } from "./connectionTests";
+import { ConnectionSection, type ConnectionTests } from "./connectionTests";
 import { resultWords } from "./connectionResult";
 import { OverriddenNote } from "./OverriddenNote";
 import { type MainStatus, mainStatus, type ServerFacts } from "./mainStatus";
@@ -113,10 +113,7 @@ export function ServerStatusBadge({ details }: { details: ServerDetails }): Reac
               )}
             </section>
           )}
-          <section className="flex flex-col gap-1">
-            <h4 className="text-xs font-medium text-app-muted">{t("settings.extensions.serverStatus.section.connection")}</h4>
-            {connection || running ? <ConnectionLine connection={connection} running={running} /> : <p>{t("settings.extensions.serverStatus.notTestedYet")}</p>}
-          </section>
+          <ConnectionSection connection={connection} running={running} />
           <OverriddenNote overriddenBy={details.overriddenBy} />
         </div>
       </StatusPill>

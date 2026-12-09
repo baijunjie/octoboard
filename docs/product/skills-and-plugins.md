@@ -416,10 +416,13 @@ A server a launch would leave out (a variable with no value, a secret not set) i
   never holding a secret's value.
 - One test of a server runs at a time: a request made meanwhile joins it. At most four tests run at once across the
   daemon; one more waits its turn. The latest result is kept in the daemon's memory only: it describes the network
-  and the credentials a moment ago, which a restart makes stale, so the listing shows none until a test has run since
-  the daemon started.
-- A test runs by itself after a connector is created or changed, a plugin server's configuration changes, and a sign-in
-  finishes; the result reaches clients with the listing.
+  and the credentials a moment ago, which a restart makes stale, so the listing shows none for a server until a test
+  of it has run since the daemon started.
+- **At start**, the daemon tests in the background every connector that is on and every MCP server of a plugin that is
+  on, the server itself not turned off, that has no result yet, within the same limit of four at once; a server that
+  got a result meanwhile is skipped. A daemon started for a clean-up run tests none.
+- A test also runs by itself after a connector is created or changed, a plugin server's configuration changes, and a
+  sign-in finishes. Whatever started it, the result reaches clients with the listing.
 
 ### MCP servers of one name
 

@@ -4,6 +4,7 @@ import { StatusAnnouncer } from "../../components/announce/StatusAnnouncer";
 import { DiagnosticBlock } from "../../components/alerts/DiagnosticBlock";
 import { raiseError } from "../../components/alerts/raiseError";
 import { DotStatusBadge } from "../../components/status/DotStatusBadge";
+import { StatusBadge } from "../../components/status/StatusBadge";
 import { UpdatedAge } from "../../components/text/UpdatedAge";
 import { useT } from "../../i18n/react";
 import type { ConnectionCheck, ConnectionLeftOut } from "../../protocol";
@@ -69,24 +70,42 @@ export function useConnectionTests(): ConnectionTests {
 }
 
 /**
- * The latest connection test of a server on one line: a badge with the result alone (connected, needs a sign-in or
- * credentials, unreachable, failed, or not tried because a launch would leave the server out), then as plain text joined by
- * middle dots the number of tools it listed, the short account of why in the app's words where there is one, and when the
- * test ended; the server's or the system's own words stand under it as a diagnostic. While a test runs the line says so,
- * announced, with no spinner: the pending Test connection button shows the only one. Nothing where no test has run.
+ * The connection section of a server's details: its heading, with when the latest test ended on the same line at its end in
+ * smaller type, then the result on one line: a badge with the result alone (connected, needs a sign-in or credentials,
+ * unreachable, failed, or not tried because a launch would leave the server out), the number of tools it listed as a badge
+ * of its own as the row shows it; the short account of why in the app's words, where there is one, on a line of its own
+ * under it, and the server's or the system's own words under that as a diagnostic. While a test runs the line says so, announced, with
+ * no spinner (the pending Test connection button shows the only one) and no time; where no test has run, it says so.
  */
-export function ConnectionLine({ connection, running }: { connection: ConnectionCheck | undefined; running: boolean }): React.ReactElement | null {
+export function ConnectionSection({ connection, running }: { connection: ConnectionCheck | undefined; running: boolean }): React.ReactElement {
   const t = useT();
-  if (running) {
-    const testing = t("settings.extensions.connection.testing");
-    return (
-      <span>
-        <span aria-hidden="true">{testing}</span>
-        <StatusAnnouncer text={testing} element="span" />
-      </span>
-    );
-  }
-  if (!connection) return null;
+  return (
+    <section className="flex flex-col gap-1">
+      <div className="flex items-baseline justify-between gap-3">
+        <h4 className="text-xs font-medium text-app-muted">{t("settings.extensions.serverStatus.section.connection")}</h4>
+        {connection && !running && (
+          <span className="text-xs text-app-muted">
+            <UpdatedAge at={connection.at} copy={{ now: "settings.extensions.connection.testedNow", age: "settings.extensions.connection.testedAge" }} />
+          </span>
+        )}
+      </div>
+      {running ? <Testing /> : connection ? <ConnectionLine connection={connection} /> : <p>{t("settings.extensions.serverStatus.notTestedYet")}</p>}
+    </section>
+  );
+}
+
+function Testing(): React.ReactElement {
+  const testing = useT()("settings.extensions.connection.testing");
+  return (
+    <span>
+      <span aria-hidden="true">{testing}</span>
+      <StatusAnnouncer text={testing} element="span" />
+    </span>
+  );
+}
+
+function ConnectionLine({ connection }: { connection: ConnectionCheck }): React.ReactElement {
+  const t = useT();
   const result = connectionResult(connection);
   const note = connectionNote(t, connection);
   const detail = connectionDetail(connection);
@@ -95,21 +114,9 @@ export function ConnectionLine({ connection, running }: { connection: Connection
     <div className="flex flex-col gap-1">
       <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
         <DotStatusBadge color={RESULT_COLOR[result]}>{resultWords(t, result)}</DotStatusBadge>
-        {tools && (
-          <>
-            <span aria-hidden="true">·</span>
-            <span>{tools}</span>
-          </>
-        )}
-        {note && (
-          <>
-            <span aria-hidden="true">·</span>
-            <span className="min-w-0 wrap-break-word">{note}</span>
-          </>
-        )}
-        <span aria-hidden="true">·</span>
-        <UpdatedAge at={connection.at} copy={{ now: "settings.extensions.connection.testedNow", age: "settings.extensions.connection.testedAge" }} />
+        {tools && <StatusBadge>{tools}</StatusBadge>}
       </span>
+      {note && <p className="min-w-0 wrap-break-word">{note}</p>}
       {detail && <DiagnosticBlock dir="auto" wrap>{detail}</DiagnosticBlock>}
     </div>
   );

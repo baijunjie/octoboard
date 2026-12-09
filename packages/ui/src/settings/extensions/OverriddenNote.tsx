@@ -40,8 +40,9 @@ function useOverriddenLines(overriddenBy: readonly ServerOverriddenBy[]): React.
 }
 
 /**
- * Which agents run their own MCP server of a library server's name in its place, and where theirs comes from: a line
- * saying so, then one line for each of them, the agent by its provider's label with the account and the project named
+ * Which agents run their own MCP server of a library server's name in its place, and where theirs comes from, as a section
+ * of the server's details under its own heading: a line saying that those agents do not use this server, then one line for
+ * each of them, the agent by its provider's label with the account and the project named
  * where the daemon gave them (an account or project the window no longer holds is left unnamed). Nothing where none did.
  */
 export function OverriddenNote({ overriddenBy }: { overriddenBy: readonly ServerOverriddenBy[] | undefined }): React.ReactElement | null {
@@ -49,12 +50,13 @@ export function OverriddenNote({ overriddenBy }: { overriddenBy: readonly Server
   const lines = useOverriddenLines(overriddenBy ?? []);
   if (!overriddenBy || overriddenBy.length === 0) return null;
   return (
-    <span className="flex flex-col gap-0.5">
-      <span>{t("settings.extensions.overridden.title", { count: overriddenBy.length })}</span>
+    <section className="flex flex-col gap-1">
+      <h4 className="text-xs font-medium text-app-muted">{t("settings.extensions.serverStatus.section.overridden")}</h4>
+      <p>{t("settings.extensions.overridden.title", { count: overriddenBy.length })}</p>
       <ul className="flex flex-col gap-0.5 ps-4">
         {lines.map((line, index) => <li key={index} className="list-disc">{line}</li>)}
       </ul>
-    </span>
+    </section>
   );
 }
 

@@ -148,28 +148,33 @@ neither a kind nor a target and no Configure; pressing its row opens its plugin'
 
 ### Connection and override marks
 
-- **Connection.** The details of a connector's or plugin server's row show the latest connection test on one line: a
-  badge holding the result alone (**Connected**, **Needs sign-in or credentials**, **Unreachable**, **Test failed** or
-  **Not tried**), then as plain text joined by middle dots the number of tools the server listed, for a connected one
-  where it is known (**0 tools** included), the short reason where there is one, and when the test ended ("Connected ·
-  18 tools · 5 minutes ago"). The reason of a test that did not connect is what it found, in the app's own words (the
-  server answered with an HTTP status, and which; the sign-in is missing; no answer in time; could not connect; the
-  server was reached but the exchange broke down; the command was not found or could not be started; the process ended,
-  with its exit code where known; the server answered with an error; and the like; a finding the app does not know is
-  left to the result's words); under the line, as a diagnostic, stand the server's own words or the system's text where
-  the daemon passed them on (never holding a secret's value). **Not tried** means a launch would leave the server out
-  (a variable with no value, a secret not set, a definition or given values that cannot be read), and its reason is
-  given in the app's language (a reason the app does not know is shown by its code). A test that did not connect is
-  also the row's status where nothing more pressing is
-  known (see "The status badge"). The details have **Test connection**, which runs a test now and shows that it runs,
-  announced (the row's menu has none). The editors carry neither the state of the latest result nor Test connection:
-  a server is tested from its row's details, and the app also tests once after a connector is saved, a plugin server's
-  values change, or a sign-in finishes. For a server not tested since the daemon started, the details say it has not
-  been tested yet.
-- **Overridden.** A confirmed same-name entry in an agent's current configuration shows as **Overridden** where
-  nothing more pressing is known. The details list the agents and their sources, with the account or project name
-  where known. An unrecognized source is shown as the agent's own configuration. The editors show the same list
-  as a warning at the top of the dialog. The Extensions section checks for overrides when it opens, when its window
+- **Connection.** The details of a connector's or plugin server's row show the latest connection test in a section
+  headed **Connection test**. At the right end of the heading's line, in smaller muted type, stands when the test ended
+  ("5 minutes ago"); there is none while a test runs or where none has run. Under the heading, one line holds a badge
+  with the result alone (**Connected**, **Needs sign-in or credentials**, **Unreachable**, **Test failed** or **Not
+  tried**) and, for a connected server where it is known, the number of tools the server listed as a badge of its own,
+  as on the row (**0 tools** included here). A test that did not connect gives its short reason on a line of its own
+  beneath: what it found, in the app's own words (the server answered with an HTTP status, and which; the sign-in is
+  missing; no answer in time; could not connect; the server was reached but the exchange broke down; the command was
+  not found or could not be started; the process ended, with its exit code where known; the server answered with an
+  error; and the like; a finding the app does not know is left to the result's words); under that, as a diagnostic,
+  stand the server's own words or the system's text where the daemon passed them on (never holding a secret's value).
+  **Not tried** means a launch would leave the server out (a variable with no value, a secret not set, a definition or
+  given values that cannot be read), and its reason is given in the app's language (a reason the app does not know is
+  shown by its code). A test that did not connect is also the row's status where nothing more pressing is known (see
+  "The status badge"). The details have **Test connection**, which runs a test now; while one runs, the section says
+  so, announced (the row's menu has none). The editors carry neither the state of the latest result nor Test
+  connection: a server is tested from its row's details, and the app also tests by itself (see "Testing a connection"
+  in `docs/product/skills-and-plugins.md`). Where no test has run since the daemon started, the details say the server
+  has not been tested yet.
+- **Overridden.** A server an agent's own configuration took the place of reads **Overridden** as the row's status
+  where nothing more pressing is known, and its details hold a section headed **Overridden**: a sentence saying that
+  these agents' own configurations (for one, this agent's own configuration) define an MCP server of this name, which
+  they use instead of this one, then one line for each such agent, naming the agent and where its server came from:
+  the account's configuration (with the account's name where known), a project's (with the project's name where
+  known), or, for a source the app does not know, the agent's own configuration. The editors show the same as a
+  warning alert at the top of the dialog's body, the sentence as its title and the lines under it.
+  The Extensions section checks for overrides when it opens, when its window
   regains focus while the section is open, and when the open section receives a new snapshot from the daemon, including
   after reconnecting. See "MCP servers of one name" in `docs/product/skills-and-plugins.md` for which configurations are checked.
 
