@@ -208,7 +208,7 @@ export function EntryValue({ entry, valueExample, names, onChange }: {
   return (
     <TextInput
       label={valueLabel}
-      labelContent={compact ? <span /> : undefined}
+      hideLabel={compact}
       value={entry.text}
       onChange={(text) => onChange({ text })}
       placeholder={t("common.example", { example: entry.kind === "env" ? "${API_TOKEN}" : valueExample })}
@@ -309,7 +309,7 @@ export function SecretField({ label, valueLabel, newValueLabel, compact = false,
       {held && handoffFrom(`#${CSS.escape(keepId)}`)}
       <TextInput
         label={held ? newValueLabel : valueLabel}
-        labelContent={compact ? <span /> : undefined}
+        hideLabel={compact}
         value={entry.text}
         onChange={(text) => onChange({ text })}
         placeholder={t(held ? "settings.extensions.connector.secret.keepsCurrent" : "settings.extensions.connector.secret.notSet")}

@@ -64,7 +64,7 @@ function ValueRow({ name, nameField, groupLabel, tags, remove, kind, value, hint
   /** The fixed name of a row the plugin declares; a row the user added has `nameField` instead, an editable one, and the
    * `groupLabel` that names the row. */
   name?: string;
-  nameField?: React.ReactNode;
+  nameField?: (removeButton: React.ReactNode) => React.ReactNode;
   groupLabel?: string;
   tags?: React.ReactNode;
   remove?: { id: string; label: string; onPress: () => void };
@@ -73,19 +73,24 @@ function ValueRow({ name, nameField, groupLabel, tags, remove, kind, value, hint
   hint?: React.ReactNode;
 }): React.ReactElement {
   const nameId = useId();
+  const removeButton = remove && (
+    <Button id={remove.id} iconOnly size={nameField ? undefined : "xs"} variant="ghost" tooltip={remove.label} label={remove.label} onPress={remove.onPress}>
+      <X className="size-4" />
+    </Button>
+  );
   return (
     <div role="group" aria-labelledby={groupLabel === undefined ? nameId : undefined} aria-label={groupLabel} className="hairline-t flex flex-col gap-1 pt-2 first:border-t-0 first:pt-0">
       {/* Wraps rather than clips: where the dialog is wide the name and the kind share a line, and the value takes the rest of
           it or, where it cannot have 16rem there (a secret's Set, Clear and Replace), a line of its own; on a phone the kind
           goes under the name, so a name is never broken to make room for it. */}
-      <div className="flex flex-wrap items-start gap-x-2 gap-y-1">
-        <div className={`flex min-w-0 flex-[1_1_6rem] items-center gap-1.5 ${nameField ? "[&>:first-child]:min-w-0 [&>:first-child]:flex-1" : "flex-wrap pt-1.5"}`}>
-          {nameField ?? <span id={nameId} dir="ltr" className="font-mono text-sm font-medium [overflow-wrap:anywhere]">{name}</span>}
-          {tags}
-          {remove && (
-            <Button id={remove.id} iconOnly size="xs" variant="ghost" tooltip={remove.label} label={remove.label} onPress={remove.onPress}>
-              <X className="size-4" />
-            </Button>
+      <div className="flex flex-wrap items-start gap-(--field-row-gap)">
+        <div className={`min-w-0 flex-[1_1_6rem] ${nameField ? "" : "flex flex-wrap items-center gap-1.5 pt-1.5"}`}>
+          {nameField ? nameField(removeButton) : (
+            <>
+              <span id={nameId} dir="ltr" className="font-mono text-sm font-medium [overflow-wrap:anywhere]">{name}</span>
+              {tags}
+              {removeButton}
+            </>
           )}
         </div>
         <div className="w-full tablet:w-48 tablet:shrink-0">{kind}</div>
@@ -252,17 +257,18 @@ export function PluginEntries({ local, cards, plugins, errors, onChange, onRemov
             {handoffFrom(`#${CSS.escape(removePrefix + entry.key)}`)}
             <ValueRow
               groupLabel={unnamed ? t("settings.extensions.pluginServer.added.unnamed") : entry.name}
-              nameField={
+              nameField={(removeButton) => (
                 <TextInput
                   label={t("settings.extensions.pluginServer.added.nameLabel")}
-                  labelContent={<span />}
+                  hideLabel
                   value={entry.name}
                   onChange={(name) => update({ ...card, entry: { ...entry, name } })}
                   placeholder={t("common.example", { example: copy.nameExample })}
                   errorMessage={errors[index]}
                   dir="ltr"
+                  trailing={removeButton}
                 />
-              }
+              )}
               remove={{
                 id: removePrefix + entry.key,
                 label: unnamed ? t("settings.extensions.pluginServer.added.removeUnnamed") : t("settings.extensions.pluginServer.added.remove", { name: isolate(entry.name) }),

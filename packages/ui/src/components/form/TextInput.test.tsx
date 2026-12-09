@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 
 import { accessibleName } from "../dialog/dialogTestSupport";
+import { mountHost } from "../../test/mountHost";
 import { TextInput } from "./TextInput";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -61,6 +62,15 @@ it("names a field with a rich label by its plain label alone, and points its vis
   expect(label.querySelector("[aria-hidden=true]")!.textContent).toBe("Directory");
   expect(label.htmlFor).toBe(input.id);
   act(() => root.unmount());
+});
+
+it("names a field without drawing a label row and describes its validation error", () => {
+  const container = mountHost(<TextInput label="Header name" hideLabel value="" onChange={() => {}} errorMessage="Enter a name." />);
+  const input = container.querySelector("input")!;
+  expect(accessibleName(input) || input.getAttribute("aria-label")).toBe("Header name");
+  expect(container.querySelector("label")).toBeNull();
+  expect(input.getAttribute("aria-invalid")).toBe("true");
+  expect(document.getElementById(input.getAttribute("aria-describedby")!)?.textContent).toBe("Enter a name.");
 });
 
 it("tells its form the field was left, and then shows the trimmed value", () => {

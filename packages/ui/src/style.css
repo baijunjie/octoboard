@@ -468,6 +468,7 @@ body {
 @import "./sidebar/ConsoleView.css";
 
 @import "./primitives/Tabs.css";
+@import "./settings/extensions/PluginServerTabStrip.css";
 
 @import "./panels/panelSwitch.css";
 

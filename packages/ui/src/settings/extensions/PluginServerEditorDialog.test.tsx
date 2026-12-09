@@ -2,6 +2,7 @@
 import { act } from "react";
 import { describe, expect, it, vi } from "vitest";
 
+import { accessibleName } from "../../components/dialog/dialogTestSupport";
 import { daemonError } from "../../test/daemonError";
 import { click, inputLabelled, type, withoutIsolates } from "../../test/dom";
 import { mountHost } from "../../test/mountHost";
@@ -55,9 +56,11 @@ const submit = async (dialog: HTMLElement) => {
 /** The section (a group of rows or cards), one card, or one row (a group named by its variable) whose heading or name reads `name`. */
 const sectionNamed = (dialog: HTMLElement, name: string) =>
   [...dialog.querySelectorAll<HTMLElement>("section, [role=group]")].find((section) => (section.getAttribute("aria-label") ?? document.getElementById(section.getAttribute("aria-labelledby") ?? "")?.textContent) === name)!;
+const compactInput = (row: HTMLElement, label: string) =>
+  Array.from(row.querySelectorAll<HTMLInputElement>("input")).find((input) => withoutIsolates(accessibleName(input) || input.getAttribute("aria-label")) === label)!;
 /** The value field of the row of the variable or entry `name`, which labels it by that name. */
 const valueInput = (row: HTMLElement, name: string) =>
-  Array.from(row.querySelectorAll<HTMLInputElement>("input")).find((element) => withoutIsolates(element.labels?.[0]?.textContent) === `Value of ${name}`)!;
+  compactInput(row, `Value of ${name}`);
 const cardNamed = (dialog: HTMLElement, name: string) => sectionNamed(dialog, name);
 const headings = (dialog: HTMLElement) => [...dialog.querySelectorAll("h3")].map((heading) => heading.textContent);
 /** The strip's tabs, each with its accessible name and whether it is selected. */
@@ -226,7 +229,7 @@ it("lists the plugin's environment variables with its own value read only, and s
   expect(level.querySelector("button[aria-haspopup]")!.textContent).toContain("Plugin’s value");
   expect(level.textContent).toContain("Plugin’s value: info");
   expect(valueInput(level, "LOG_LEVEL")).toBeUndefined();
-  expect(inputLabelled("Name", level)).toBeUndefined();
+  expect(compactInput(level, "Name")).toBeUndefined();
   expect(await optionsOf(level)).toEqual(["Plugin’s value", "Plain text", "Variable reference", "Secret"]);
 });
 
@@ -242,7 +245,7 @@ it("replaces the plugin's own value with one given here, and takes it back by ch
   expect(sent.at(-1)).toMatchObject({ env: {} });
 });
 
-const nameField = (row: HTMLElement) => inputLabelled("Name", row)!;
+const nameField = (row: HTMLElement) => compactInput(row, "Name");
 const valueOf = (row: HTMLElement, name: string) => valueInput(row, name);
 
 it("adds an environment variable of the user's own as a row under Added by you, with an editable name and a Remove button, and sends it", async () => {
@@ -287,8 +290,12 @@ it("gives a remote server's declared headers, its note in the help, and Add head
   expect(cardNamed(dialog, "Accept").textContent).toContain("Plugin’s value: application/json");
   await click(button(section, "Add header"));
   const row = sectionNamed(dialog, "New entry");
-  type(nameField(row), "X-Team");
-  type(valueOf(row, "X-Team"), "blue");
+  const name = nameField(row);
+  expect(name.labels).toHaveLength(0);
+  type(name, "X-Team");
+  const value = valueOf(row, "X-Team");
+  expect(value.labels).toHaveLength(0);
+  type(value, "blue");
   await submit(dialog);
   expect(sent.at(-1)).toEqual({ type: "update_plugin_server", extension: "ext-tools", server: "api", variables: {}, headers: { "X-Team": { kind: "plain", text: "blue" } }, oauth: null, base_revision: 2 });
 });
@@ -448,6 +455,19 @@ it("shows no connection state or Test connection", () => {
 });
 
 describe("the tabs", () => {
+  it("uses Left Arrow from Sign-in to select Headers and reveal its panel", async () => {
+    const { dialog } = mount(remote("https://mcp.example.com/mcp"));
+    await selectTab(dialog, "Sign-in");
+    const [headers, signIn] = dialog.querySelectorAll<HTMLElement>('[role="tab"]');
+    await act(async () => {
+      signIn!.focus();
+      signIn!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true, cancelable: true }));
+    });
+    expect(document.activeElement).toBe(headers);
+    expect(tabsOf(dialog)).toEqual([{ name: "Headers", selected: true }, { name: "Sign-in", selected: false }]);
+    expect(sectionNamed(dialog, "Headers").closest('[role="tabpanel"]')).toBe(dialog.querySelector('[role="tabpanel"]:not([inert])'));
+  });
+
   it("has one help tip at the end of the strip, which follows the selected tab, and no heading in a panel that repeats the tab's name", async () => {
     const { dialog } = mount(LOCAL);
     const tips = () => [...dialog.querySelectorAll<HTMLElement>("button")].map((element) => element.getAttribute("aria-label")).filter((label) => label?.startsWith("About"));

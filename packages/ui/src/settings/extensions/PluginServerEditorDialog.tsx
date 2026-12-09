@@ -9,7 +9,6 @@ import { InlineReference } from "../../i18n/InlineReference";
 import { isolate } from "../../i18n/isolate";
 import { Message, useT } from "../../i18n/react";
 import { TextDisclosure } from "../../components/disclosure/TextDisclosure";
-import { TextTabStrip } from "../../components/tabs/TextTabStrip";
 import { HelpTip } from "../../components/hint/HelpTip";
 import { Tabs, TabPanel } from "../../primitives";
 import type { ExtensionPackage, PluginServer } from "../../protocol";
@@ -17,6 +16,7 @@ import { useDaemon } from "../../store";
 import { OAuthFields, ValuesHelpBody } from "./connectorFields";
 import { knownDefinition } from "./connectorWords";
 import { DefinitionDetails, definitionHoldsMore } from "./pluginServerDefinition";
+import { PluginServerTabStrip } from "./PluginServerTabStrip";
 import {
   declaredEntries,
   entryProblems,
@@ -214,8 +214,8 @@ export function PluginServerEditorDialog({ plugin, server, onSaved, onClose }: {
           </div>
         ) : (
           <Tabs variant="underline" selectedKey={activeTab} onSelectionChange={setSelectedTab} className="grid grid-cols-[minmax(0,1fr)] gap-4">
-            <TextTabStrip
-              underline="hairline"
+            <PluginServerTabStrip
+              selectedKey={activeTab}
               trailing={activeTab === TAB_VARIABLES ? variablesHelp : activeTab === TAB_ENTRIES ? entriesHelp : undefined}
               label={t("settings.extensions.pluginServer.tabs")}
               tabs={tabs}

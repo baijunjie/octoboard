@@ -7,7 +7,7 @@ import { createFixtureDaemon } from "../../fixtures/fixtureDaemon";
 import type { ExtensionsFixture } from "../../fixtures/fixtureExtensions";
 import type { ClientRequestBody, ExtensionPackage, PluginServer } from "../../protocol";
 import { DEFAULT_SETTINGS } from "../../store";
-import { framesAsTimers, settleFrames } from "../../components/dialog/dialogTestSupport";
+import { accessibleName, framesAsTimers, settleFrames } from "../../components/dialog/dialogTestSupport";
 import { CONTROL_TOOLTIP_DELAY_MS, enter, leave, openTooltip, tooltipsCooledDown } from "../../components/hint/tooltipTestSupport";
 import { partSelector } from "../../primitives";
 import { fakeTimers } from "../../test/clock";
@@ -856,7 +856,7 @@ const kitServer: PluginServer = {
 const kit = packageOf("ext-kit", "tool-kit", { kind: "plugin", skills: [], servers: ["api"], plugin_servers: [kitServer] });
 /** The status badge of a row, a button named by its status and the details it opens. */
 const statusButton = (container: HTMLElement, status: string) => [...container.querySelectorAll<HTMLElement>("button")].find((element) => strip(element.getAttribute("aria-label")).startsWith(`${status}. Show details of`));
-const valueFieldOf = (name: string) => [...dialog()!.querySelectorAll<HTMLInputElement>("input")].find((input) => strip(input.labels?.[0]?.textContent) === `Value of ${name}`)!;
+const valueFieldOf = (name: string) => [...dialog()!.querySelectorAll<HTMLInputElement>("input")].find((input) => strip(accessibleName(input) || input.getAttribute("aria-label")) === `Value of ${name}`)!;
 
 it("opens Configure from a plugin server's row and from its menu, and Plugin rules from the menu", async () => {
   const { container } = await mount({ ...library, packages: [kit] }, "Connectors");

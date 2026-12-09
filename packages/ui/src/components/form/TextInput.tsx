@@ -22,6 +22,7 @@ import { Input, Label, TextField, ToggleButton, Tooltip } from "../../primitives
 export function TextInput({
   label,
   labelContent,
+  hideLabel,
   value,
   onChange,
   placeholder,
@@ -42,6 +43,8 @@ export function TextInput({
    * input is named by `label` alone. `label` must contain the visible text verbatim, so the label stays
    * in the name (WCAG 2.5.3), and this is hidden from assistive technology, so it holds nothing interactive. */
   labelContent?: React.ReactNode;
+  /** Use `label` as the accessible name without drawing a label above the field. */
+  hideLabel?: boolean;
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
@@ -89,6 +92,7 @@ export function TextInput({
   return (
     <TextField
       fullWidth
+      label={hideLabel ? label : undefined}
       describedBy={describedBy}
       variant="secondary"
       {...field}
@@ -100,14 +104,14 @@ export function TextInput({
       {/* The visible text is hidden from the name and the plain label stands in for it, so the name
           is exactly `label` and not the two put together (react-aria names the input by the label
           element). The name is not selectable, so copying across the label takes only what is drawn. */}
-      {labelContent ? (
+      {!hideLabel && (labelContent ? (
         <Label>
           <span aria-hidden="true">{labelContent}</span>
           <span className="sr-only select-none">{label}</span>
         </Label>
       ) : (
         <Label>{label}</Label>
-      )}
+      ))}
       {/* The row keeps the trailing control level with the input while the description and the
           error stay under both: HeroUI's text field is a plain flex column whose styling reaches
           its input by descendant selector, so a row of its own around them changes nothing.
