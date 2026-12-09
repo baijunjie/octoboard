@@ -738,10 +738,10 @@ export const extensionsScenarios: Scenario[] = [
     steps: [
       ...openConnectors,
       configureServer("link-checker"),
-      (ui) => ui.press(ui.t("settings.extensions.connector.entry.addVariable")),
-      (ui) => ui.focus(ui.t("settings.extensions.connector.entry.name")),
+      (ui) => ui.press(ui.t("settings.extensions.pluginServer.added.addVariable")),
+      (ui) => ui.focus(ui.t("settings.extensions.pluginServer.added.nameLabel")),
       (ui) => ui.type("NO_COLOR"),
-      (ui) => ui.focus(ui.t("settings.extensions.connector.entry.value")),
+      (ui) => ui.focus(ui.t("settings.extensions.pluginServer.variable.valueLabel", { name: "NO_COLOR" })),
       (ui) => ui.type("1"),
       (ui) => ui.press(ui.t("common.save")),
     ],
