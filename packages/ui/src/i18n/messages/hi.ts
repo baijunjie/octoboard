@@ -2541,7 +2541,7 @@ export const hi: Translation<"one" | "other"> = {
   "settings.section.agentPermissions": "एजेंट का व्यवहार",
   "settings.section.memory": "मेमोरी",
   "settings.section.extensions": "एक्सटेंशन",
-  "settings.extensions.lead": "स्किल, प्लगइन और कनेक्टर उन सेशन को दिए जाते हैं जिनसे उनके नियम मेल खाते हैं। बदलाव नए और फिर से शुरू किए गए सेशन पर लागू होता है; चल रहे सेशन शुरू होते समय मिली चीज़ें ही रखते हैं।",
+  "settings.extensions.lead": "कनेक्टर, स्किल और प्लगइन उन सेशन को दिए जाते हैं जिनसे उनके नियम मेल खाते हैं। बदलाव नए और फिर से शुरू किए गए सेशन पर लागू होता है; चल रहे सेशन शुरू होते समय मिली चीज़ें ही रखते हैं। मार्केटप्लेस में प्लगइन खोजें और इंस्टॉल करें।",
   "settings.extensions.tab.skills": "स्किल",
   "settings.extensions.tab.plugins": "प्लगइन",
   "settings.extensions.tab.marketplace": "मार्केटप्लेस",

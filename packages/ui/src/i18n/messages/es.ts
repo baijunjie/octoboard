@@ -2542,7 +2542,7 @@ export const es: Translation<"one" | "many" | "other"> = {
   "settings.section.agentPermissions": "Comportamiento de los agentes",
   "settings.section.memory": "Memoria",
   "settings.section.extensions": "Extensiones",
-  "settings.extensions.lead": "Los skills, los plugins y los conectores se dan a las sesiones con las que coinciden sus reglas. Un cambio se aplica a las sesiones nuevas y reiniciadas; las sesiones en curso conservan lo que recibieron al iniciarse.",
+  "settings.extensions.lead": "Los conectores, los skills y los plugins se dan a las sesiones con las que coinciden sus reglas. Un cambio se aplica a las sesiones nuevas y reiniciadas; las sesiones en curso conservan lo que recibieron al iniciarse. Busca e instala plugins en el marketplace.",
   "settings.extensions.tab.skills": "Skills",
   "settings.extensions.tab.plugins": "Plugins",
   "settings.extensions.tab.marketplace": "Marketplace",

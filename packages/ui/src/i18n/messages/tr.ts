@@ -2767,7 +2767,7 @@ export const tr: Translation<"one" | "other"> = {
   "settings.section.agentPermissions": "Ajan davranışı",
   "settings.section.memory": "Bellek",
   "settings.section.extensions": "Uzantılar",
-  "settings.extensions.lead": "Beceriler, eklentiler ve bağlayıcılar, kurallarının eşleştiği oturumlara verilir. Bir değişiklik yeni ve yeniden başlatılan oturumlarda geçerli olur; çalışan oturumlar başlarken aldıklarını korur.",
+  "settings.extensions.lead": "Bağlayıcılar, beceriler ve eklentiler, kurallarının eşleştiği oturumlara verilir. Bir değişiklik yeni ve yeniden başlatılan oturumlarda geçerli olur; çalışan oturumlar başlarken aldıklarını korur. Pazarda eklentileri bulabilir ve yükleyebilirsiniz.",
   "settings.extensions.tab.skills": "Beceriler",
   "settings.extensions.tab.plugins": "Eklentiler",
   "settings.extensions.tab.marketplace": "Pazar",

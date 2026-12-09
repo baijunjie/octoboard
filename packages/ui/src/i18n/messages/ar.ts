@@ -2542,7 +2542,7 @@ export const ar: Translation<"zero" | "one" | "two" | "few" | "many" | "other"> 
   "settings.section.agentPermissions": "سلوك الوكلاء",
   "settings.section.memory": "الذاكرة",
   "settings.section.extensions": "الامتدادات",
-  "settings.extensions.lead": "تُعطى المهارات والإضافات والموصّلات للجلسات التي تطابقها قواعدها. يسري التغيير على الجلسات الجديدة والمُعاد تشغيلها؛ وتحتفظ الجلسات الجارية بما حصلت عليه عند بدئها.",
+  "settings.extensions.lead": "تُعطى الموصّلات والمهارات والإضافات للجلسات التي تطابقها قواعدها. يسري التغيير على الجلسات الجديدة والمُعاد تشغيلها؛ وتحتفظ الجلسات الجارية بما حصلت عليه عند بدئها. تصفّح السوق للعثور على الإضافات وتثبيتها.",
   "settings.extensions.tab.skills": "المهارات",
   "settings.extensions.tab.plugins": "الإضافات",
   "settings.extensions.tab.marketplace": "السوق",

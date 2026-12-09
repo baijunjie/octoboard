@@ -1,13 +1,14 @@
 # The Extensions section of Settings
 
 Settings' **Extensions** section, between **Memory** and **Git** (see `docs/product/settings.md`), named the same in
-Settings' list of sections and in its heading, manages Octoboard's library of skills, plugins and connectors (see
+Settings' list of sections and in its heading, manages Octoboard's library of connectors, skills and plugins (see
 `docs/product/skills-and-plugins.md`) and the plugin marketplaces it installs from (see
 `docs/product/plugin-marketplaces-and-updates.md`). The UI's words never call a
 skill, plugin or connector a "package" or the library a "library": each thing is named by its kind.
 
-A paragraph under the heading says that skills, plugins and connectors are given to the sessions their rules match, and
-that a change reaches new and restarted sessions while running sessions keep what they were launched with.
+The paragraph under the heading follows the tab order. It explains that connectors, skills and plugins are available
+in sessions that match their rules. Changes take effect when a session starts or restarts, and running sessions keep
+their launch configuration. The paragraph also points to the marketplace for finding and installing plugins.
 
 ## The tab strip and its actions
 

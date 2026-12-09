@@ -246,7 +246,7 @@
   "nativeProjectSessionsFeatureTitle": "Her proje kendi ayarlarını kullanır.",
   "nativeProjectSessionsFeatureDescription": "Her projenin yönergelerini, becerilerini, kancalarını ve MCP yapılandırmasını yükleyen ayrı yerel CLI oturumlarında çalışın.",
   "consoleExtensionsFeatureTitle": "Uzantıları ajanlar arasında paylaşın",
-  "consoleExtensionsFeatureDescription": "Bağlayıcıları, becerileri ve eklentileri tek bir yerden ayarlayın. Uyumlu ajanlar kendi kullanıcı düzeyindeki ayarlarını koruyarak aynı yapılandırmayı kullanabilir.",
+  "consoleExtensionsFeatureDescription": "Bağlayıcıları, becerileri ve eklentileri tek bir yerden ayarlayın. Uyumlu ajanlar kendi kullanıcı düzeyindeki ayarlarını koruyarak aynı yapılandırmayı kullanabilir. Pazarda eklentileri bulabilir ve yükleyebilirsiniz.",
   "sessionInterventionFeatureTitle": "Sizi bekleyen oturumu görün ve doğrudan katılın.",
   "sessionInterventionFeatureDescription": "Hangi oturumların çalıştığını veya beklediğini görün, ardından soruyu yanıtlamak ya da talimatları ayarlamak için proje oturumunu açın.",
   "messageComposerFeatureTitle": "Mesaj düzenleyici",

@@ -246,7 +246,7 @@
   "nativeProjectSessionsFeatureTitle": "Jedes Projekt behält seine eigene Einrichtung.",
   "nativeProjectSessionsFeatureDescription": "Arbeite in getrennten nativen CLI-Sitzungen, die die Anweisungen, Skills, Hooks und MCP-Konfiguration des jeweiligen Projekts laden.",
   "consoleExtensionsFeatureTitle": "Erweiterungen agentenübergreifend teilen",
-  "consoleExtensionsFeatureDescription": "Richte Konnektoren, Skills und Plugins an einer Stelle ein. Unterstützte Agenten können dieselbe Konfiguration nutzen und ihre Benutzereinstellungen beibehalten.",
+  "consoleExtensionsFeatureDescription": "Richte Konnektoren, Skills und Plugins an einer Stelle ein. Unterstützte Agenten können dieselbe Konfiguration nutzen und ihre Benutzereinstellungen beibehalten. Auf dem Marktplatz findest und installierst du Plugins.",
   "sessionInterventionFeatureTitle": "Sieh, wo du gebraucht wirst, und greif direkt ein.",
   "sessionInterventionFeatureDescription": "Sieh, welche Sitzungen arbeiten oder warten, und öffne die Projektsitzung, um direkt Fragen zu beantworten oder Anweisungen anzupassen.",
   "messageComposerFeatureTitle": "Nachrichteneditor",

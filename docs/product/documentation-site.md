@@ -166,8 +166,9 @@ navigation" in `docs/product/website.md`). The pages cover:
   - **Native project sessions**: each session being the agent's own command-line program in one project, so the
     project's instructions, skills, hooks and MCP servers load as usual.
   - **Extensions** covers configuring connectors, skills and plugins in one place for supported agents while
-    preserving their user-level settings. The guide shows the Extensions settings, explains how rules select
-    sessions and when changes apply, and shows how to limit an extension to one console and check agent support.
+    preserving their user-level settings, and finding and installing plugins in the marketplace. The guide shows
+    the Extensions settings, explains how rules select sessions and when changes apply, and shows how to limit an
+    extension to one console and check agent support.
   - **Session status and intervention**: telling which sessions are working, waiting or at rest, being called to the
     ones waiting for the user, with the switch that turns the notification of a waiting session off, and typing
     straight into their conversation view.

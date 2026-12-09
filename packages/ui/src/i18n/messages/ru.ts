@@ -2542,7 +2542,7 @@ export const ru: Translation<"one" | "few" | "many" | "other"> = {
   "settings.section.agentPermissions": "Поведение агентов",
   "settings.section.memory": "Память",
   "settings.section.extensions": "Расширения",
-  "settings.extensions.lead": "Навыки, плагины и коннекторы передаются сеансам, которым соответствуют их правила. Изменение действует для новых и перезапущенных сеансов; работающие сеансы сохраняют то, что получили при запуске.",
+  "settings.extensions.lead": "Коннекторы, навыки и плагины передаются сеансам, которым соответствуют их правила. Изменение действует для новых и перезапущенных сеансов; работающие сеансы сохраняют то, что получили при запуске. Плагины можно найти и установить на маркетплейсе.",
   "settings.extensions.tab.skills": "Навыки",
   "settings.extensions.tab.plugins": "Плагины",
   "settings.extensions.tab.marketplace": "Маркетплейс",

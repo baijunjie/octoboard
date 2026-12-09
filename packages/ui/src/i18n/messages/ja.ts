@@ -2693,7 +2693,7 @@ export const ja: Translation<"other"> = {
   "settings.section.agentPermissions": "エージェントの動作",
   "settings.section.memory": "メモリー",
   "settings.section.extensions": "拡張機能",
-  "settings.extensions.lead": "スキル、プラグイン、コネクタは、ルールに一致するセッションに渡されます。変更は新しいセッションと再起動したセッションに反映され、実行中のセッションは起動時に渡されたものを使い続けます。",
+  "settings.extensions.lead": "コネクタ、スキル、プラグインは、ルールに一致するセッションに渡されます。変更は新しいセッションと再起動したセッションに反映され、実行中のセッションは起動時に渡されたものを使い続けます。マーケットプレイスではプラグインを探してインストールできます。",
   "settings.extensions.tab.skills": "スキル",
   "settings.extensions.tab.plugins": "プラグイン",
   "settings.extensions.tab.marketplace": "マーケットプレイス",

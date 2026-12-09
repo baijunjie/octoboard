@@ -2748,7 +2748,7 @@ export const zhCN: Translation<"other"> = {
   "settings.section.agentPermissions": "智能体行为",
   "settings.section.memory": "记忆",
   "settings.section.extensions": "扩展",
-  "settings.extensions.lead": "技能、插件与连接器会交给其规则匹配的会话。更改只对新建和重启的会话生效，运行中的会话保留启动时获得的内容。",
+  "settings.extensions.lead": "连接器、技能和插件会交给其规则匹配的会话。更改只对新建和重启的会话生效，运行中的会话保留启动时获得的内容。可在市场中查找并安装插件。",
   "settings.extensions.tab.skills": "技能",
   "settings.extensions.tab.plugins": "插件",
   "settings.extensions.tab.marketplace": "市场",

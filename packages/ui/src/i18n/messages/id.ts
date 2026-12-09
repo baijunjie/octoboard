@@ -2542,7 +2542,7 @@ export const id: Translation<"other"> = {
   "settings.section.agentPermissions": "Perilaku agen",
   "settings.section.memory": "Memori",
   "settings.section.extensions": "Ekstensi",
-  "settings.extensions.lead": "Skill, plugin, dan konektor diberikan ke sesi yang cocok dengan aturannya. Perubahan berlaku untuk sesi baru dan yang dimulai ulang; sesi yang sedang berjalan tetap memakai apa yang didapatnya saat dimulai.",
+  "settings.extensions.lead": "Konektor, skill, dan plugin diberikan ke sesi yang cocok dengan aturannya. Perubahan berlaku untuk sesi baru dan yang dimulai ulang; sesi yang sedang berjalan tetap memakai apa yang didapatnya saat dimulai. Cari dan instal plugin di Marketplace.",
   "settings.extensions.tab.skills": "Skill",
   "settings.extensions.tab.plugins": "Plugin",
   "settings.extensions.tab.marketplace": "Marketplace",

@@ -246,7 +246,7 @@
   "nativeProjectSessionsFeatureTitle": "Chaque projet garde sa configuration.",
   "nativeProjectSessionsFeatureDescription": "Travaillez dans des sessions CLI natives distinctes qui chargent les instructions, compétences, hooks et paramètres MCP de chaque projet.",
   "consoleExtensionsFeatureTitle": "Partagez vos extensions entre agents",
-  "consoleExtensionsFeatureDescription": "Configurez les connecteurs, skills et plugins au même endroit. Les agents compatibles peuvent partager cette configuration et conserver leurs propres paramètres utilisateur.",
+  "consoleExtensionsFeatureDescription": "Configurez les connecteurs, skills et plugins au même endroit. Les agents compatibles peuvent partager cette configuration et conserver leurs propres paramètres utilisateur. La marketplace permet de trouver et d’installer des plugins.",
   "sessionInterventionFeatureTitle": "Repérez les sessions qui ont besoin de vous et intervenez.",
   "sessionInterventionFeatureDescription": "Voyez quelles sessions travaillent ou attendent, puis ouvrez la session du projet pour répondre à une question ou modifier les instructions.",
   "messageComposerFeatureTitle": "Éditeur de message",

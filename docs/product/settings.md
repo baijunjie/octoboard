@@ -290,7 +290,7 @@ travels in a configuration export.
 
 ## Extensions
 
-Octoboard's library of skills, plugins and connectors and the plugin marketplaces it installs from, under a tab strip
+Octoboard's library of connectors, skills and plugins and the plugin marketplaces it installs from, under a tab strip
 of **Connectors**, **Skills**, **Plugins** and **Marketplace** with the section's actions at its end. The section, its dialogs and what
 updating does there are in `docs/product/skills-and-plugins-settings.md`; what the library is and how its skills and
 plugins reach sessions are in `docs/product/skills-and-plugins.md`. A console session can read the library and, with

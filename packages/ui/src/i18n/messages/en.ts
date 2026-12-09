@@ -2943,7 +2943,7 @@ export const en = {
   "settings.section.agentPermissions": "Agent behavior",
   "settings.section.memory": "Memory",
   "settings.section.extensions": "Extensions",
-  "settings.extensions.lead": "Skills, plugins and connectors are given to the sessions their rules match. A change reaches new and restarted sessions; running sessions keep what they were launched with.",
+  "settings.extensions.lead": "Connectors, skills and plugins are given to the sessions their rules match. A change reaches new and restarted sessions. Running sessions keep what they were launched with. Browse the marketplace to find and install plugins.",
   "settings.extensions.tab.skills": "Skills",
   "settings.extensions.tab.plugins": "Plugins",
   "settings.extensions.tab.marketplace": "Marketplace",

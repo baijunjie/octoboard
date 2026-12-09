@@ -2694,7 +2694,7 @@ export const ko: Translation<"other"> = {
   "settings.section.agentPermissions": "에이전트 동작",
   "settings.section.memory": "메모리",
   "settings.section.extensions": "확장 기능",
-  "settings.extensions.lead": "스킬, 플러그인, 커넥터는 규칙이 일치하는 세션에 전달됩니다. 변경 사항은 새 세션과 다시 시작한 세션에 적용되며, 실행 중인 세션은 시작할 때 받은 것을 계속 사용합니다.",
+  "settings.extensions.lead": "커넥터, 스킬, 플러그인은 규칙이 일치하는 세션에 전달됩니다. 변경 사항은 새 세션과 다시 시작한 세션에 적용되며, 실행 중인 세션은 시작할 때 받은 것을 계속 사용합니다. 마켓플레이스에서 플러그인을 찾아 설치할 수 있습니다.",
   "settings.extensions.tab.skills": "스킬",
   "settings.extensions.tab.plugins": "플러그인",
   "settings.extensions.tab.marketplace": "마켓플레이스",

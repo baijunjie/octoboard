@@ -246,7 +246,7 @@
   "nativeProjectSessionsFeatureTitle": "हर प्रोजेक्ट अपना सेटअप रखता है।",
   "nativeProjectSessionsFeatureDescription": "अलग-अलग मूल CLI सेशनों में काम करें जो हर प्रोजेक्ट के निर्देश, स्किल, हुक और MCP कॉन्फ़िगरेशन लोड करते हैं।",
   "consoleExtensionsFeatureTitle": "एजेंटों के बीच एक्सटेंशन साझा करें",
-  "consoleExtensionsFeatureDescription": "कनेक्टर, स्किल और प्लगइन एक ही जगह सेट करें। समर्थित एजेंट अपनी उपयोगकर्ता-स्तर की सेटिंग बनाए रखते हुए एक ही कॉन्फ़िगरेशन साझा कर सकते हैं।",
+  "consoleExtensionsFeatureDescription": "कनेक्टर, स्किल और प्लगइन एक ही जगह सेट करें। समर्थित एजेंट अपनी उपयोगकर्ता-स्तर की सेटिंग बनाए रखते हुए एक ही कॉन्फ़िगरेशन साझा कर सकते हैं। मार्केटप्लेस में प्लगइन खोजें और इंस्टॉल करें।",
   "sessionInterventionFeatureTitle": "देखें किस सेशन को आपकी ज़रूरत है और सीधे मदद करें।",
   "sessionInterventionFeatureDescription": "देखें कौन से सेशन काम कर रहे हैं या इंतज़ार में हैं, फिर जवाब देने या निर्देश बदलने के लिए प्रोजेक्ट सेशन खोलें।",
   "messageComposerFeatureTitle": "संदेश संपादक",

@@ -246,7 +246,7 @@
   "nativeProjectSessionsFeatureTitle": "Each project keeps its own setup.",
   "nativeProjectSessionsFeatureDescription": "Work in separate native CLI sessions that load each project’s instructions, skills, hooks and MCP configuration.",
   "consoleExtensionsFeatureTitle": "Share extensions across agents",
-  "consoleExtensionsFeatureDescription": "Configure connectors, skills and plugins in one place. Supported agents can share the same setup while keeping their own user-level settings.",
+  "consoleExtensionsFeatureDescription": "Configure connectors, skills and plugins in one place. Supported agents can share the same setup while keeping their own user-level settings. Browse the marketplace to find and install plugins.",
   "sessionInterventionFeatureTitle": "See which sessions need you. Step in directly.",
   "sessionInterventionFeatureDescription": "See which sessions are working or waiting, then open the project session to answer a question or adjust instructions directly.",
   "messageComposerFeatureTitle": "Message composer",

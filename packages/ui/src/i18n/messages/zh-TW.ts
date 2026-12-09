@@ -2694,7 +2694,7 @@ export const zhTW: Translation<"other"> = {
   "settings.section.agentPermissions": "代理程式行為",
   "settings.section.memory": "記憶",
   "settings.section.extensions": "擴充功能",
-  "settings.extensions.lead": "技能、外掛與連接器會交給其規則相符的工作階段。變更只對新建和重新啟動的工作階段生效，執行中的工作階段保留啟動時取得的內容。",
+  "settings.extensions.lead": "連接器、技能與外掛會交給其規則相符的工作階段。變更只對新建和重新啟動的工作階段生效，執行中的工作階段保留啟動時取得的內容。可在市集中尋找並安裝外掛。",
   "settings.extensions.tab.skills": "技能",
   "settings.extensions.tab.plugins": "外掛",
   "settings.extensions.tab.marketplace": "市集",

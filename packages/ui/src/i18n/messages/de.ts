@@ -2572,7 +2572,7 @@ export const de: Translation<"one" | "other"> = {
   "settings.section.agentPermissions": "Agentenverhalten",
   "settings.section.memory": "Gedächtnis",
   "settings.section.extensions": "Erweiterungen",
-  "settings.extensions.lead": "Skills, Plugins und Konnektoren gehen an die Sitzungen, auf die ihre Regeln passen. Eine Änderung gilt für neue und neu gestartete Sitzungen; laufende Sitzungen behalten, womit sie gestartet wurden.",
+  "settings.extensions.lead": "Konnektoren, Skills und Plugins gehen an die Sitzungen, auf die ihre Regeln passen. Eine Änderung gilt für neue und neu gestartete Sitzungen; laufende Sitzungen behalten, womit sie gestartet wurden. Auf dem Marktplatz findest und installierst du Plugins.",
   "settings.extensions.tab.skills": "Skills",
   "settings.extensions.tab.plugins": "Plugins",
   "settings.extensions.tab.marketplace": "Marktplatz",

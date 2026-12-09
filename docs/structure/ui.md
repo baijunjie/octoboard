@@ -323,8 +323,8 @@ their cascade order does not depend on which screen opened first.
   `cliVersion.ts` judging whether an update exists), both on `agentDialogSubject.tsx` (the heading and the closing of
   a dialog whose agent has gone), and `AgentCliUpdateAlerts.tsx`, mounted in `App.tsx` for the window's life, raises the
   alert of an update this window started that ended unfinished.
-  `extensions/` the Skills and plugins section, the UI of the daemon's extension library: `ExtensionsSection.tsx` the section (four tabs,
-  Skills, Plugins, Connectors and Marketplace, and the one dialog open over it about one package), `InstalledExtensions.tsx` the installed packages
+  `extensions/` the Extensions section, the UI of the daemon's extension library: `ExtensionsSection.tsx` the section (four tabs,
+  Connectors, Skills, Plugins and Marketplace, and the one dialog open over it about one package), `InstalledExtensions.tsx` the installed packages
   grouped by origin (the Skills and Plugins tabs), `InstalledConnectors.tsx` the connectors (the Connectors tab) and `MarketplaceExtensions.tsx` the added marketplaces, made of `ListGroup.tsx`, `PressableListRow.tsx`
   and `packageRow.tsx` (the row parts the lists of skills, plugins and connectors share);
   a connector is edited in `ConnectorEditorDialog.tsx` (its edits held in the draft of `connectorDraft.ts`, which also turns them into the

@@ -2692,7 +2692,7 @@ export const th: Translation<"other"> = {
   "settings.section.agentPermissions": "พฤติกรรมเอเจนต์",
   "settings.section.memory": "หน่วยความจำ",
   "settings.section.extensions": "ส่วนขยาย",
-  "settings.extensions.lead": "สกิล ปลั๊กอิน และคอนเนคเตอร์จะส่งให้เซสชันที่ตรงกับกฎของมัน การเปลี่ยนแปลงมีผลกับเซสชันใหม่และเซสชันที่เริ่มใหม่ เซสชันที่กำลังทำงานจะใช้สิ่งที่ได้รับตอนเริ่มต่อไป",
+  "settings.extensions.lead": "คอนเนคเตอร์ สกิล และปลั๊กอินจะส่งให้เซสชันที่ตรงกับกฎของมัน การเปลี่ยนแปลงมีผลกับเซสชันใหม่และเซสชันที่เริ่มใหม่ เซสชันที่กำลังทำงานจะใช้สิ่งที่ได้รับตอนเริ่มต่อไป ค้นหาและติดตั้งปลั๊กอินได้ในมาร์เก็ตเพลส",
   "settings.extensions.tab.skills": "สกิล",
   "settings.extensions.tab.plugins": "ปลั๊กอิน",
   "settings.extensions.tab.marketplace": "มาร์เก็ตเพลส",

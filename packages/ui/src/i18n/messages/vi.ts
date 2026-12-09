@@ -2541,7 +2541,7 @@ export const vi: Translation<"other"> = {
   "settings.section.agentPermissions": "Hành vi tác tử",
   "settings.section.memory": "Bộ nhớ",
   "settings.section.extensions": "Tiện ích mở rộng",
-  "settings.extensions.lead": "Kỹ năng, plugin và trình kết nối được cấp cho các phiên khớp với quy tắc của chúng. Thay đổi áp dụng cho phiên mới và phiên khởi động lại; phiên đang chạy giữ nguyên những gì đã nhận khi khởi động.",
+  "settings.extensions.lead": "Trình kết nối, kỹ năng và plugin được cấp cho các phiên khớp với quy tắc của chúng. Thay đổi áp dụng cho phiên mới và phiên khởi động lại; phiên đang chạy giữ nguyên những gì đã nhận khi khởi động. Tìm và cài đặt plugin trong chợ plugin.",
   "settings.extensions.tab.skills": "Kỹ năng",
   "settings.extensions.tab.plugins": "Plugin",
   "settings.extensions.tab.marketplace": "Chợ plugin",

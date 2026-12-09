@@ -246,7 +246,7 @@
   "nativeProjectSessionsFeatureTitle": "Cada proyecto conserva su configuración.",
   "nativeProjectSessionsFeatureDescription": "Trabaja en sesiones nativas de CLI independientes que cargan las instrucciones, habilidades, hooks y configuración MCP de cada proyecto.",
   "consoleExtensionsFeatureTitle": "Comparte extensiones entre agentes",
-  "consoleExtensionsFeatureDescription": "Configura conectores, skills y plugins en un solo lugar. Los agentes compatibles pueden compartir la configuración y conservar sus propios ajustes de usuario.",
+  "consoleExtensionsFeatureDescription": "Configura conectores, skills y plugins en un solo lugar. Los agentes compatibles pueden compartir la configuración y conservar sus propios ajustes de usuario. Busca e instala plugins en el marketplace.",
   "sessionInterventionFeatureTitle": "Ve qué sesiones te necesitan e intervén directamente.",
   "sessionInterventionFeatureDescription": "Ve cuáles trabajan o esperan y abre la sesión del proyecto para responder una pregunta o ajustar instrucciones.",
   "messageComposerFeatureTitle": "Editor de mensajes",
