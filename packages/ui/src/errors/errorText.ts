@@ -16,8 +16,8 @@ export function errorText(error: ErrorPresentation | Error): string {
  * (a status region), for a failure whose summary is a single catalogue sentence: not the raw text, the remedy or the
  * details. A failure the application has no words for is its generic sentence (see `uncataloguedSummaryKey`). Not for the failures whose plain
  * wording carries more than that sentence (`daemonMessage` appends a sharing failure's items, cause and detail, and
- * `project_branches_not_determined`'s detail; a `launch_failed` fills its reason with the nested failure's full
- * message, a trust diagnostic with the whole trust reason). */
+ * `project_branches_not_determined`'s detail; a trust diagnostic fills its reason with the whole trust reason). A
+ * `launch_failed` fills its reason with the nested failure's summary. */
 export function failureSummaryText(t: Translate, language: Language, error: ErrorPresentation, records: RecordNames): string {
   if (typeof error !== "string" && isUncataloguedFailure(error)) return t(uncataloguedSummaryKey(error));
   if (typeof error === "string") return error;

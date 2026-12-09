@@ -76,3 +76,26 @@ it("words each file a drop could not attach, an uncatalogued failure as the appl
     `${isolate("b.txt")} could not be attached. The connection closed.`,
   ]);
 });
+
+it("words a failed launch's reason by the nested failure's summary, leaving its recovery line out", () => {
+  const error = new CodedError("raw", "launch_failed", { title: "Hub", codex: "Codex", reason_code: "provider.codex.native_program_missing", reason: "raw" });
+  const text = failureSummaryText(t, "en", error, records);
+  expect(text).toContain("installation is missing its native program.");
+  expect(text).not.toContain("Reinstall");
+  expect(daemonMessage("en", "launch_failed", error.params, "raw", records)).toContain("Reinstall");
+});
+
+it("words a failed launch's unworded reason by the generic sentence that stands for it, not by the daemon's text", () => {
+  const error = new CodedError("raw", "launch_failed", { title: "Hub", reason_code: "provider.codex.from_the_future", reason: "Some English text." });
+  const text = failureSummaryText(t, "en", error, records);
+  expect(text).not.toContain("Some English text.");
+  expect(text).toBe(`Could not start ${isolate("Hub")}: Something unexpected went wrong.`);
+  expect(daemonMessage("en", "launch_failed", error.params, "raw", records)).toContain("Some English text.");
+});
+
+it("words a failed launch's reason that the daemon sent without a code by the generic sentence, not by its English text", () => {
+  const error = new CodedError("raw", "launch_failed", { title: "Hub", reason_code: "internal_error", detail: "the English text of it", reason: "the English text of it" });
+  const text = failureSummaryText(t, "en", error, records);
+  expect(text).toBe(`Could not start ${isolate("Hub")}: Something unexpected went wrong.`);
+  expect(daemonMessage("en", "launch_failed", error.params, "raw", records)).toContain("the English text of it");
+});

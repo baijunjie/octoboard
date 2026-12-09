@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { EXAMPLE_CONVERSATION_ID } from "../agents/conversationId";
 import { daemonMessage, daemonParams, hasWordedParams, messageCode, richMessageCode } from "./daemonMessage";
@@ -201,6 +201,93 @@ it("words a launch that fell back to a plain terminal with the failure it nests 
   expect(text).toContain("started as it does in a plain terminal");
   expect(text).toContain("Reason: ");
   expect(text).toContain("did not finish within");
+});
+
+describe("a nested failure's reason in a summary", () => {
+  const nesting = { agent: "Codex", codex: "Codex", reason_code: "provider.codex.native_program_missing" };
+
+  it("is the nested failure's own summary, without its recovery line", () => {
+    const text = daemonMessage("en", "launch_enhancements_unavailable", nesting, "x", records, true);
+    expect(text).toContain("Reason: ");
+    expect(text).toContain("installation is missing its native program.");
+    expect(text).not.toContain("Reinstall");
+  });
+
+  it("is the nested failure's whole plain message in the plain wording, which is unchanged", () => {
+    const text = daemonMessage("en", "launch_enhancements_unavailable", nesting, "x", records);
+    expect(text).toContain("Reason: ");
+    expect(text).toContain("installation is missing its native program. Reinstall");
+  });
+
+  it("is the plain sentence of a nested worded failure that has no recovery line", () => {
+    const params = { agent: "OpenCode", reason_code: "provider.opencode.migration_required" };
+    const summary = daemonMessage("en", "launch_enhancements_unavailable", params, "x", records, true);
+    expect(summary).toContain("Reason: ");
+    expect(summary).toContain("has yet to migrate its own configuration to its new version.");
+    expect(summary).toBe(daemonMessage("en", "launch_enhancements_unavailable", params, "x", records));
+  });
+
+  describe("of a nested shell environment that timed out", () => {
+    const params = { agent: "Codex", reason_code: "shell_environment_timeout", shell: "/bin/zsh", command: "env -0", timeout: "10s" };
+
+    it("is its cause alone", () => {
+      const summary = daemonMessage("en", "launch_enhancements_unavailable", params, "x", records, true);
+      expect(summary).toContain("A shell startup file is probably blocked");
+      expect(summary).not.toContain("env -0");
+      expect(summary).not.toContain("did not finish within");
+    });
+
+    it("keeps the command and the cause in the plain wording", () => {
+      const plain = daemonMessage("en", "launch_enhancements_unavailable", params, "x", records);
+      expect(plain).toContain("env -0");
+      expect(plain).toContain("did not finish within");
+      expect(plain).toContain("A shell startup file is probably blocked");
+    });
+  });
+
+  describe("of a nested failure the window has no words for", () => {
+    const params = { agent: "Codex", reason_code: "provider.codex.from_the_future", reason: "Some English text." };
+
+    it("keeps the daemon's text where the caller gives no sentence of its own", () => {
+      const summary = daemonMessage("en", "launch_enhancements_unavailable", params, "x", records, true);
+      expect(summary).toContain(`Reason: ${isolate("Some English text.")}`);
+    });
+
+    it("is the sentence the caller words it by, asked about the nested failure, and never the daemon's text", () => {
+      const uncatalogued = vi.fn(() => "The caller's sentence.");
+      const summary = daemonMessage("en", "launch_enhancements_unavailable", params, "x", records, true, uncatalogued);
+      expect(uncatalogued).toHaveBeenCalledWith(expect.objectContaining({ code: "provider.codex.from_the_future", message: "Some English text." }));
+      expect(summary).toContain("Reason: The caller's sentence.");
+      expect(summary).not.toContain("Some English text.");
+    });
+
+    it("keeps the nested failure's own words where the caller has no sentence for it", () => {
+      const nesting = { agent: "OpenCode", reason_code: "provider.opencode.migration_required" };
+      const summary = daemonMessage("en", "launch_enhancements_unavailable", nesting, "x", records, true, () => undefined);
+      expect(summary).toBe(daemonMessage("en", "launch_enhancements_unavailable", nesting, "x", records));
+    });
+
+    it("keeps the daemon's text in the plain wording", () => {
+      expect(daemonMessage("en", "launch_enhancements_unavailable", params, "x", records)).toContain("Some English text.");
+    });
+  });
+
+  // The daemon sends `internal_error` for any failure that has no code, its English text as `detail` and as `reason`.
+  describe("of a nested failure the daemon sent without a code of its own", () => {
+    const params = { agent: "Codex", reason_code: "internal_error", detail: "the English text of it", reason: "the English text of it" };
+
+    it("is the sentence the caller words it by, never the English text", () => {
+      const uncatalogued = vi.fn(() => "The generic sentence.");
+      const summary = daemonMessage("en", "launch_enhancements_unavailable", params, "x", records, true, uncatalogued);
+      expect(uncatalogued).toHaveBeenCalledWith(expect.objectContaining({ code: "internal_error", message: "the English text of it" }));
+      expect(summary).toContain("Reason: The generic sentence.");
+      expect(summary).not.toContain("the English text of it");
+    });
+
+    it("keeps the English text in the plain wording", () => {
+      expect(daemonMessage("en", "launch_enhancements_unavailable", params, "x", records)).toContain("the English text of it");
+    });
+  });
 });
 
 it("names the console whose avatar an import refuses, and words the same refusal of a lone console without a name", () => {

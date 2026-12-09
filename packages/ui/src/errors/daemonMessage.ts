@@ -193,13 +193,15 @@ function paramText(records: RecordNames, name: string, value: string, code: stri
  * `daemon.<code>` message, with the failure's params that arrive beside it and that code's `uiParams`. With
  * `mark`, a param the message sets apart (`codeParams` or `nameParams`) is what `mark` makes of its displayed
  * value instead, and a product name the message names (see `referenceNameParams`) what it makes of it as `plain` text:
- * isolated as an element, with no chip. */
+ * isolated as an element, with no chip. With `summary`, a nested failure's `reason` is that failure's summary, as
+ * `DaemonErrorMessage` shows it, its remedy and details being shown apart. */
 export function daemonParams<V = never>(
   language: Language,
   code: string,
   params: MessageParams,
   records: RecordNames,
   mark?: (value: string, monospace: boolean, plain?: boolean) => V,
+  summary = false,
 ): Record<string, string | number | V> {
   // A failed launch or move carries its failure's params, which take the UI's own for the failure's code, and the
   // code's own beside them for a name the failure's lack (a `binary_not_found` nesting a snapshot failure shows its
@@ -252,9 +254,10 @@ export function daemonParams<V = never>(
   const failure = nestedFailureParams(all.reason_code ?? "", all);
   const failureKey = messageKey(messageCode(all.reason_code ?? "", failure));
   if (nested && all.reason_code !== code && isMessageKey(failureKey)) {
+    // A summary says only why it timed out, as `DaemonErrorMessage` does; what did not finish is its details.
     shown.reason = timedOutSnapshot(all.reason_code, failure)
-      ? timedOutSnapshotReason(language, failure)
-      : daemonMessage(language, all.reason_code, failure, String(shown.reason ?? shown.detail ?? ""), records);
+      ? summary ? format(language, "daemon.shell_environment_timeout.cause", {}) : timedOutSnapshotReason(language, failure)
+      : daemonMessage(language, all.reason_code, failure, String(shown.reason ?? shown.detail ?? ""), records, summary);
   }
   if (!mark) return shown;
   const marked: Record<string, string | number | V> = { ...shown };
@@ -308,7 +311,9 @@ function timedOutSnapshotReason(language: Language, params: MessageParams): stri
  * shows the daemon's own English `fallback`, as does a code missing a param its sentence shows (see `hasWordedParams`). The params are shaped by `daemonParams`. With `summary`
  * a code whose rich sentence leaves out a raw diagnostic (`richMessageCode`) is worded as that sentence
  * alone, for a plain-text line that has no Details behind it for the raw text; a code with no summary
- * (`noSummary`) then says nothing, its plain message being the title again with the raw text. */
+ * (`noSummary`) then says nothing, its plain message being the title again with the raw text. A summary words a
+ * nested failure by its own summary, and one this window has no words for by what `uncatalogued` gives for it (the
+ * daemon's English text where it gives nothing); only the first level of nesting asks `uncatalogued`. */
 export function daemonMessage(
   language: Language,
   code: string,
@@ -325,7 +330,15 @@ export function daemonMessage(
   if (code === CODE.shell_environment_timeout && !["shell", "command", "timeout"].every((name) => !!params[name])) return fallback;
   // A sentence with a placeholder the failure lacks would show it as it stands, `{name}`; the daemon's text stands.
   if (!placeholdersFilled(key, code, params)) return fallback;
-  const shown = daemonParams(language, code, params, records);
+  const shown = daemonParams(language, code, params, records, undefined, summary);
+  // A summary says a nested failure this window has no words for by the generic sentence `uncatalogued` gives for it, as
+  // `DaemonErrorMessage` does, the daemon's English text being its details.
+  const reasonCode = params.reason_code;
+  if (summary && uncatalogued && codeRecord(code)?.nested && reasonCode && reasonCode !== code) {
+    const failure = nestedFailureParams(reasonCode, params);
+    const generic = uncatalogued({ code: reasonCode, params: failure, message: params.reason ?? "" });
+    if (generic !== undefined) shown.reason = generic;
+  }
   // A single group of leftovers is said by its own lead, without the line over the groups.
   const left = leftBranchItems(code, params);
   if (left && leftBranchGroups(left).length === 1) return String(shown.items);

@@ -74,7 +74,7 @@ Where focus lands in each region:
 | Remote devices page, Scheduled tasks page | its first control |
 | Sidebar | the selected session's row, or the sidebar's first control when that row is not on screen |
 | Archive view | its first control |
-| Standing notices' banner | its Details button (All notices while there are several); when the banner goes while one of its controls holds focus, focus returns to the conversation view |
+| Standing notices' banner | its Details button (All notices while there are several), or its Dismiss notice button when it offers neither (see "The banner" in `docs/product/standing-session-notices.md`); when the banner goes while one of its controls holds focus, focus returns to the conversation view |
 | Upload notice | its Cancel button; when the notice goes while Cancel holds focus, focus returns to the conversation view |
 | Queued messages' line | its View button; when the line goes while one of its controls holds focus, focus returns to the conversation view |
 | Conversation view | the conversation view itself, so typing reaches the agent; instead its cover while the session's process cannot be reached (see "While the session's process cannot be reached" in `docs/product/conversation-view-reconnecting-and-loading.md`), or the button its area offers in the conversation view's place while there is one — its cover's Reconnect, or its empty state's Add project, New session or New console session (see "Reconnecting" in `docs/product/conversation-view-reconnecting-and-loading.md` and "A console with nothing in it" in `docs/product/conversation-view-with-no-session-selected.md`); for an archived session, its history in the conversation view's place (see "Keyboard focus" in `docs/product/session-history.md`) |

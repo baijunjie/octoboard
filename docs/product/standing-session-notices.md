@@ -16,14 +16,20 @@ that predates standing notices" below for one that does not).
   is. It leads with a warning mark, so its kind is not told by colour alone. The upload notice of dropped files, which
   shares the top edge, stacks under it (see "The upload notice" in
   `docs/product/dropping-files-onto-a-terminal.md`).
-- **What it says**: the newest notice's sentence, on one line however narrow the conversation view; a sentence too long for it
-  fades where it is clipped, and the whole sentence shows as its tooltip.
+- **What it says**: the newest notice's summary, on one line however narrow the conversation view; a summary too long
+  for it fades where it is clipped, and the whole summary shows as its tooltip. The summary is the notice's sentence
+  without its remedy or its details. Where the notice nests a failure, that failure is worded by its own summary; a
+  nested shell-environment capture that timed out, by why it timed out alone; a nested failure the window has no words
+  for, by the sentence Octoboard opens such a failure with ("A failure Octoboard has no message of its own for" under
+  "Failures shown on the screen" in `docs/product/error-alerts.md`).
 - **Details**, or **All notices** while the session has more than one, opens a popover listing every notice of the
   session, newest first: each with its sentence, then, where it has them, its remedy, the failure it nests and that
   failure's remedy, and its details (the agent's own output, a path), laid out as a failure's details are elsewhere
   (see "Names and diagnostic details" in `docs/product/error-alerts.md`), with the link a remedy offers where it has
   one. A notice whose sentence already carries its step (an account read as logged out says to log in in the
-  conversation view) gets no further remedy line.
+  conversation view) gets no further remedy line. While the session has a single notice, **Details** is offered only
+  when that notice has a remedy or details; a lone notice with neither has no Details, the banner's line already
+  showing all it says.
 - **The close button** (named "Dismiss notice") hides the notice the banner shows, in this window only; the next newest
   then shows, and the banner goes with the last. Nothing is sent to the daemon: other windows keep showing it, and it
   shows again in this window after a reload. A notice raised again — by a later launch, or with a new reading — is a
@@ -31,15 +37,18 @@ that predates standing notices" below for one that does not).
 - **Not shown** for an archived session, whose history covers its conversation view (see `docs/product/session-history.md`),
   nor for a session with no process, which has no standing notices.
 - **A notice of a kind the window has no words for**, such as one a newer daemon sends, is shown by the daemon's own
-  English text, in that text's own direction, and listed the same way with nothing else.
+  English text, in that text's own direction, and listed the same way with nothing else; alone, it has no Details.
 
-Its two controls are compact and take no keyboard focus when pressed, so typing goes on reaching the conversation view. From
+Its controls are compact and take no keyboard focus when pressed, so typing goes on reaching the conversation view. From
 the keyboard the banner is a stop of the `F6` cycle while it shows (see "Moving focus between regions with F6" in
-`docs/product/moving-focus-between-regions.md`), landing on **Details** or **All notices**; when the banner goes while
-one of its controls has focus, focus goes back to the conversation view.
+`docs/product/moving-focus-between-regions.md`), landing on its first control: **Details** or **All notices** where it
+has one, otherwise the close button; when the banner goes while one of its controls has focus, focus goes back to the
+conversation view.
 
 **Assistive technology** hears each notice once, as it arrives for the session on screen, through a status
-announcement; the banner's own sentence is hidden from it, so nothing is said twice. Notices the session already has
+announcement of its whole message, its remedy and details included. The banner's own line is hidden from it, so
+nothing is said twice; the close button is described by the summary the line shows, so a screen reader that reaches
+the button hears what it dismisses. Notices the session already has
 when it is selected, or when the window connects, are read with the conversation view and not announced apart. An arrival is
 held while the conversation view is out of reach (a maximized panel, or one floating over it at 768 px and below) or while its
 session's process cannot be reached, and said once it is back unless it was said already; one dismissed or withdrawn

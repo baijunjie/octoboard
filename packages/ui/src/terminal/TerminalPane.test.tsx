@@ -2687,7 +2687,7 @@ describe("the standing notices' banner", () => {
     const bar = banner(container)!;
     expect(bar.textContent).toContain(HOOKS);
     expect(bar.querySelector("span[aria-hidden=true]")!.textContent).toContain(HOOKS);
-    expect(button("Details")).toBeDefined();
+    expect(button("Details")).toBeUndefined();
     expect(errorAlerts.getSnapshot()).toEqual([]);
   });
 
@@ -2736,6 +2736,20 @@ describe("the standing notices' banner", () => {
     render(root, sessionOf("s-2", "c-1", undefined, "Other", "working", { standing_notices: [hooks] }));
     advance(AFTER_FOCUS_MOVE_DELAY_MS * 2);
     expect(spoken(container, HOOKS)).toBe(0);
+  });
+
+  // The bar shows the summary; the announcement is the whole plain message, with the recovery line of the failure the
+  // notice nests, as nothing else says it to a screen reader.
+  it("speaks the whole plain message of a notice whose bar shows its summary", () => {
+    const missing = standingNoticeOf("launch_enhancements_unavailable", { agent: "Codex", codex: "Codex", reason_code: "provider.codex.native_program_missing" }, "Could not prepare.", 3);
+    const { container, root } = mount();
+    render(root, { ...session, standing_notices: [] });
+    render(root, { ...session, standing_notices: [missing] });
+    advance(AFTER_FOCUS_MOVE_DELAY_MS);
+    expect(banner(container)!.querySelector("span[aria-hidden=true]")!.textContent).not.toContain("Reinstall");
+    const said = statusRegions(container).map((region) => region.textContent ?? "").filter((text) => text.includes("native program"));
+    expect(said).toHaveLength(1);
+    expect(said[0]).toContain("Reinstall");
   });
 
   it("holds the sentence of a notice that arrives while the pane is out of reach until it is exposed again", () => {
