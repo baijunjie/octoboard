@@ -131,7 +131,15 @@ async fn a_turn_end_reads_idle_with_no_report_and_no_pause() {
     let _settle = without_settle();
     draw_prompt(&fixture.live);
     replay(&fixture.live, GROK_TURN_END_TITLES);
-    assert!(reaches(&fixture.state, SessionStatus::Idle).await);
+    // The store starts at Idle and publishes Idle again before the turn's end is recorded.
+    let state = fixture.state.clone();
+    assert!(
+        within(crate::test_support::PATIENCE, move || state.turn_ends("s")
+            == 1)
+        .await,
+        "the title settles and ends the turn"
+    );
+    assert_eq!(status(&fixture.state), Some(SessionStatus::Idle));
     assert!(!fixture.state.turn_is_open("s"));
     assert_eq!(fixture.state.turn_ends("s"), 1);
     assert!(

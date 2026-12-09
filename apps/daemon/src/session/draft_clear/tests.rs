@@ -1741,43 +1741,59 @@ async fn a_prompt_reported_ends_the_hold_of_a_message_left_unsent() {
 /// what the text was.
 #[tokio::test(flavor = "multi_thread")]
 async fn the_log_of_a_message_sent_with_a_draft_is_a_warning_with_no_text() {
-    #[derive(Clone, Default)]
-    struct Log(Arc<std::sync::Mutex<Vec<u8>>>);
-    impl std::io::Write for Log {
-        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
-            self.0.lock().unwrap().extend_from_slice(bytes);
-            Ok(bytes.len())
-        }
-        fn flush(&mut self) -> std::io::Result<()> {
-            Ok(())
-        }
+    const ISOLATED_LOG_TEST: &str = "OCTOBOARD_TEST_DRAFT_WARNING_CHILD";
+    if std::env::var_os(ISOLATED_LOG_TEST).is_none() {
+        // Tracing caches callsite interest process-wide. Use a process with its own subscriber so
+        // a test without a subscriber cannot register this callsite while the log is captured.
+        let mut command = std::process::Command::new(std::env::current_exe().unwrap());
+        command
+            .args([
+                "--exact",
+                "session::draft_clear::tests::the_log_of_a_message_sent_with_a_draft_is_a_warning_with_no_text",
+                "--nocapture",
+            ])
+            .env(ISOLATED_LOG_TEST, "1");
+        let output = crate::processes::subprocess::run_with_timeout(&mut command, PATIENCE)
+            .expect("the isolated log test ran");
+        let logged = String::from_utf8(output.stderr).unwrap();
+        assert!(
+            output.status.success(),
+            "{}\n{logged}",
+            String::from_utf8_lossy(&output.stdout)
+        );
+        let chars = format!("chars={}", CJK_DRAFT.chars().count());
+        assert!(
+            logged.lines().any(|line| {
+                line.contains("WARN")
+                    && line.contains("wrote a message into it as it stood")
+                    && line.split_ascii_whitespace().any(|field| field == chars)
+            }),
+            "{logged}"
+        );
+        assert!(
+            !logged.contains(CJK_DRAFT) && !logged.contains("peer"),
+            "{logged}"
+        );
+        return;
     }
+
+    tracing::subscriber::set_global_default(
+        tracing_subscriber::fmt()
+            .with_writer(std::io::stderr)
+            .with_max_level(tracing::Level::WARN)
+            .with_ansi(false)
+            .finish(),
+    )
+    .expect("this process has its own subscriber");
     let fixture = Fixture::new("log", AgentId::CLAUDE);
     let live = fixture.live();
     fixture.type_draft(AgentId::CLAUDE, &[CJK_DRAFT]);
-    PRESS_OVERRIDE.with(|shown| shown.set(Some(Duration::from_millis(200))));
+    begin_wait(&live, "peer", super::UNCLEARABLE_DRAFT_WAIT);
+    // The stand-in never redraws after a clear key, and the clear timeout is not under test.
+    PRESS_OVERRIDE.with(|shown| shown.set(Some(Duration::ZERO)));
     let framed = crate::session::term::frame_message(AgentId::CLAUDE, "peer");
-    assert!(live.write_message_input(&framed, "peer", true).is_err());
+    live.write_message_input(&framed, "peer", true).unwrap();
     PRESS_OVERRIDE.with(|shown| shown.set(None));
-    age_unclearable_wait(&live, "peer");
-
-    let log = Log::default();
-    let subscriber = tracing_subscriber::fmt()
-        .with_writer({
-            let log = log.clone();
-            move || log.clone()
-        })
-        .with_ansi(false)
-        .finish();
-    tracing::subscriber::with_default(subscriber, || {
-        live.write_message_input(&framed, "peer", true).unwrap();
-    });
-    let logged = String::from_utf8(log.0.lock().unwrap().clone()).unwrap();
-    assert!(logged.contains("WARN"), "{logged}");
-    assert!(
-        !logged.contains(CJK_DRAFT) && !logged.contains("peer"),
-        "{logged}"
-    );
 }
 
 /// Codex's composer, as Claude Code's, takes one press for a collapsed paste: the placeholder it
