@@ -181,8 +181,10 @@ interaction conventions are `docs/conventions/ui-standard.md`; what each view do
   (`docs/product/labels-and-tooltips.md`, "Tooltips on icon-only controls"); a control whose hover opens a panel showing
   what its tooltip would say, a stepper's − and +, and a tree chevron carry only the name. Inside a react-aria
   collection row the name is the bare verb, as react-aria composes it with the row's.
-- **What a tooltip says reaches a screen reader by another route**: a tooltip answers the pointer (and a control's
-  keyboard focus) only, and an anchored one is linked to nothing.
+- **What a tooltip says, or visible text hidden from assistive technology because an announcer speaks it once,
+  reaches a screen reader by another route it can return to** (the control the region lands on described by it, say):
+  a tooltip answers the pointer (and a control's keyboard focus) only, an anchored one is linked to nothing, and an
+  announcement is said once, as it arrives.
 - **A visual heading is an `<h1>`-`<h6>` that also looks like one and never outranks the one above it**
   (`EmptyPanel`'s `headingLevel`); a menu's group heading is the menu's `<header>`, and Markdown inside a view with its
   own heading is rendered `embedded`.
