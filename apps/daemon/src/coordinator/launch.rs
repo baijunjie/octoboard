@@ -820,11 +820,7 @@ fn register_launched(
         launched.session.follow_under_claim();
     }
     if let Ok(session) = state.session_record(session_id) {
-        super::extensions::record_overrides(
-            state,
-            &session,
-            std::mem::take(&mut launched.overridden_servers),
-        );
+        super::extensions::record_overrides(state, &session, launched.server_override_check.take());
     }
     // A plugin server's sign-in is for the address its URL settled to in the environment the
     // launch ran with; one the launch's environment moves expires. Judged off the runtime's

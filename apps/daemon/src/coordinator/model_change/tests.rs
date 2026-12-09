@@ -327,7 +327,7 @@ async fn a_model_change_whose_relaunch_does_not_come_up_keeps_the_model_it_had()
             notices_at: 0,
             first_message: None,
             record_root: None,
-            overridden_servers: Vec::new(),
+            server_override_check: None,
             captured_environment: None,
         })
     };
@@ -541,7 +541,7 @@ async fn a_model_change_that_relaunches_nothing_drops_the_queue_quietly() {
             notices_at: 0,
             first_message: None,
             record_root: None,
-            overridden_servers: Vec::new(),
+            server_override_check: None,
             captured_environment: None,
         })
     };

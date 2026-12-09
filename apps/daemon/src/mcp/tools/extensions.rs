@@ -125,9 +125,13 @@ const DEFAULT_RULE: &str = "It was given the default rule, every console's conso
                             sessions of every agent, so it reaches them; `set_extension_rules` \
                             changes it.";
 
-pub(in crate::mcp) fn list_extensions(state: &Arc<AppState>) -> Result<Value> {
-    extensions::retake_environment_if_old();
-    let extensions = crate::coordinator::extensions::served(state, state.store.list_extensions()?)
+pub(in crate::mcp) async fn list_extensions(state: &Arc<AppState>) -> Result<Value> {
+    let state = state.clone();
+    tokio::task::spawn_blocking(move || list_extensions_blocking(&state)).await?
+}
+
+fn list_extensions_blocking(state: &AppState) -> Result<Value> {
+    let extensions = extensions::read_listing(state)?
         .iter()
         .map(|package| {
             let rules = state.store.extension_rules(&package.id)?;

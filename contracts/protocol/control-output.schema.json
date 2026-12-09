@@ -8518,7 +8518,7 @@
           "items": {
             "$ref": "#/$defs/ServerOverriddenBy"
           },
-          "description": "For a connector: the agents that kept their own MCP server of its name in place of it, which\nleaves it unused there (see [`ServerOverriddenBy`]); absent where none did, for any other\npackage and from a daemon that predates it."
+          "description": "For a connector: the agents whose own configuration currently takes precedence for this\nserver name (see [`ServerOverriddenBy`]); absent where no conflict was confirmed, for any\nother package and from a daemon that predates it."
         },
         "connection": {
           "description": "For a connector: the latest connection test (see [`PluginServer::connection`]).",
@@ -11471,7 +11471,7 @@
           "items": {
             "$ref": "#/$defs/ServerOverriddenBy"
           },
-          "description": "The agents' launches this server was left out of because the agent's own configuration\ndefines a server of its name, which the agent keeps: see [`ServerOverriddenBy`]. Absent\nwhere none was."
+          "description": "The agents whose own configuration currently takes precedence for this server name:\nsee [`ServerOverriddenBy`]. Absent where no conflict was confirmed."
         },
         "connection": {
           "description": "The latest connection test of the server (`test_connector`), kept in the daemon's memory\nonly; absent until one ran since the daemon started.",
@@ -13437,7 +13437,7 @@
         "agent",
         "source"
       ],
-      "description": "An agent that kept its own MCP server in place of a connector's or a plugin server's of the same\nname, as of the last launch of that agent under that account in that project: the library's\nserver is not in use there. Read again at every launch, so what the user changes in the agent's\nconfiguration shows from the next launch on."
+      "description": "An agent whose current MCP configuration would take precedence over an offered library server\nof the same name. The listing rechecks the configuration used for the last launch of each\nagent, account and project."
     },
     "ServerOverrideSource": {
       "oneOf": [

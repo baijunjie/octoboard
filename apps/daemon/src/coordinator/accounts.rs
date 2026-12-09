@@ -377,13 +377,14 @@ pub(crate) fn insert_new_account(
 
 /// Renames or repoints an account. Returns the agent and the directory the account was pointed
 /// away from, where it was: what the provider kept for that directory is the caller's to forget
-/// ([`forget_run_homes`]), off the runtime and outside the lock taken here.
+/// ([`forget_run_homes`]), off the runtime and outside the lock taken here. The caller also
+/// announces the extension library if the old directory had override checks.
 fn update_account(
     state: &Arc<AppState>,
     id: &str,
     name: Option<String>,
     config_dir: Option<String>,
-) -> Result<Option<(AgentId, String)>> {
+) -> Result<Option<(AgentId, String, bool)>> {
     let repointed = {
         // Reading the account, the checks and the write are one step: another create or update
         // cannot slip between them.
@@ -413,11 +414,17 @@ fn update_account(
             return Ok(None);
         }
         state.store.update_account(&account)?;
-        left.map(|left| (account.agent, left))
+        left.map(|left| {
+            (
+                account.agent,
+                left,
+                state.forget_server_overrides_of_account(id),
+            )
+        })
     };
     // A reading belongs to the directory it was taken under, and a login or an MCP sign-in signs in
     // to it; a rename leaves all valid.
-    if let Some((agent, _)) = &repointed {
+    if let Some((agent, _, _)) = &repointed {
         state.account_quotas.forget_account(state, id);
         let _ = state.account_logins.cancel(*agent, Some(id.to_string()));
         state.mcp_server_auths.cancel_account(*agent, id);
@@ -489,7 +496,10 @@ async fn update_account_requested_in(
     let left = update_account(state, &account, name, config_dir)?;
     // What a provider kept for its background runs under the directory the account has left
     // holds a copy of that directory's configuration, and nothing reads it again.
-    if let Some((agent, left)) = left {
+    if let Some((agent, left, overrides_dropped)) = left {
+        if overrides_dropped {
+            super::extensions::announce_off_thread(state).await;
+        }
         forget_run_homes(agent, left, run_homes.to_path_buf()).await;
     }
     Ok(())
@@ -529,9 +539,12 @@ fn delete_account(state: &Arc<AppState>, id: &str) -> Result<bool> {
         .filter(|project| project_references_account(project, id))
         .map(|project| project.id)
         .collect();
-    let cleared_tasks = state.store.delete_account(id)?;
+    let (cleared_tasks, overrides_dropped) = {
+        let _writes = state.lock_account_writes();
+        let tasks = state.store.delete_account(id)?;
+        (tasks, state.forget_server_overrides_of_account(id))
+    };
     state.account_quotas.forget_account(state, id);
-    let overrides_dropped = state.forget_server_overrides_of_account(id);
     state.publish_account_sharing();
     let _ = state
         .account_logins

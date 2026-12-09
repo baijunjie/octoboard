@@ -1,41 +1,78 @@
-//! Which of the extension library's MCP servers an agent kept its own server of the name in place
-//! of, as of its last launch per account and project, for the library's listing to show
-//! (`protocol::ServerOverriddenBy`). Memory only: a launch reads the agent's own configuration
-//! again, so the record is made anew by the next launch and a daemon that restarts shows none until
-//! then.
+//! Remembers which launch contexts a listing can check against the current provider configuration.
+
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::{Arc, Condvar, Mutex};
+use std::time::Duration;
+
+use anyhow::{bail, Result};
 
 use super::AppState;
+use crate::adapter::ServerOverrideCheck;
+use crate::blocking_pass::{within_deadline, StalledPasses};
 use crate::protocol::{AgentId, ServerOverriddenBy, ServerOverrideSource};
 
 /// An agent's launches are told apart by account and project.
 pub(super) type OverrideKey = (AgentId, Option<String>, Option<String>);
 
+struct Check {
+    input: Arc<ServerOverrideCheck>,
+    latest: Vec<(String, ServerOverrideSource)>,
+}
+
+#[derive(Default)]
+pub(super) struct ServerOverrides {
+    checks: Mutex<HashMap<OverrideKey, Check>>,
+    refreshing: Mutex<bool>,
+    refreshed: Condvar,
+    stalled: StalledPasses<(PathBuf, PathBuf)>,
+}
+
+const READ_DEADLINE: Duration = Duration::from_secs(1);
+
+struct Refresh<'a>(&'a ServerOverrides);
+
+impl Drop for Refresh<'_> {
+    fn drop(&mut self) {
+        let mut refreshing = self
+            .0
+            .refreshing
+            .lock()
+            .expect("server overrides refresh lock poisoned");
+        *refreshing = false;
+        self.0.refreshed.notify_all();
+    }
+}
+
 impl AppState {
-    /// Records the servers the launch of `agent` under `account` for `project` (the id of the
-    /// project of a project session) kept its own of, in place of what the previous launch of that
-    /// agent, account and project recorded. Answers whether what the listing shows changed.
+    /// Replaces the check for the last launch in the same agent, account and project.
     pub fn record_server_overrides(
         &self,
         agent: AgentId,
         account: Option<String>,
         project: Option<String>,
-        overridden: Vec<(String, ServerOverrideSource)>,
+        check: Option<ServerOverrideCheck>,
     ) -> bool {
         let mut records = self
             .server_overrides
+            .checks
             .lock()
             .expect("server overrides lock poisoned");
         let key = (agent, account, project);
-        let before = records.get(&key).cloned().unwrap_or_default();
-        if before == overridden {
-            return false;
+        match check {
+            Some(check) if records.get(&key).is_none_or(|entry| *entry.input != check) => {
+                records.insert(
+                    key,
+                    Check {
+                        input: Arc::new(check),
+                        latest: Vec::new(),
+                    },
+                );
+                true
+            }
+            Some(_) => false,
+            None => records.remove(&key).is_some(),
         }
-        if overridden.is_empty() {
-            records.remove(&key);
-        } else {
-            records.insert(key, overridden);
-        }
-        true
     }
 
     /// Drops what is recorded for the projects `ids`, whose records are gone; whether it held any,
@@ -60,6 +97,7 @@ impl AppState {
     ) -> bool {
         let mut records = self
             .server_overrides
+            .checks
             .lock()
             .expect("server overrides lock poisoned");
         let before = records.len();
@@ -68,43 +106,104 @@ impl AppState {
         records.len() != before
     }
 
-    /// The agents that kept their own server named `name`, sorted and without repeats; a project
-    /// is named only for its own configuration's.
-    pub fn overridden_by(&self, name: &str) -> Vec<ServerOverriddenBy> {
-        let records = self
-            .server_overrides
+    /// Reads current configuration on demand. Overlapping reads share the in-flight result.
+    pub fn refresh_server_overrides(
+        &self,
+        read: impl Fn(AgentId, &ServerOverrideCheck) -> Vec<(String, ServerOverrideSource)>
+            + Send
+            + Sync
+            + 'static,
+    ) -> Result<bool> {
+        let overrides = &self.server_overrides;
+        let mut refreshing = overrides
+            .refreshing
             .lock()
-            .expect("server overrides lock poisoned");
-        let mut found: Vec<ServerOverriddenBy> = Vec::new();
-        let all = records
-            .iter()
-            .flat_map(|((agent, account, project), overridden)| {
-                overridden
-                    .iter()
-                    .filter(|(server, _)| server == name)
-                    .map(|(_, source)| ServerOverriddenBy {
-                        agent: *agent,
-                        account: account.clone(),
-                        source: *source,
-                        project: project
-                            .clone()
-                            .filter(|_| *source == ServerOverrideSource::ProjectConfig),
-                    })
-            });
-        for entry in all {
-            if !found.contains(&entry) {
-                found.push(entry);
+            .expect("server overrides refresh lock poisoned");
+        if *refreshing {
+            let (_refreshing, waited) = overrides
+                .refreshed
+                .wait_timeout_while(refreshing, READ_DEADLINE * 2, |active| *active)
+                .expect("server overrides refresh lock poisoned");
+            if waited.timed_out() {
+                bail!("timed out waiting for the MCP server configuration check");
+            }
+            return Ok(false);
+        }
+        *refreshing = true;
+        drop(refreshing);
+        let _refresh = Refresh(overrides);
+        let mut due: HashMap<_, Vec<_>> = HashMap::new();
+        for (key, entry) in &*self
+            .server_overrides
+            .checks
+            .lock()
+            .expect("server overrides lock poisoned")
+        {
+            let paths = (entry.input.config_home.clone(), entry.input.cwd.clone());
+            due.entry(paths)
+                .or_default()
+                .push((key.clone(), Arc::clone(&entry.input)));
+        }
+        let pass = within_deadline(
+            &self.server_overrides.stalled,
+            due,
+            READ_DEADLINE,
+            move |(key, input)| Some(read(key.0, input)),
+        );
+        let mut changed = false;
+        for ((key, input), latest) in pass.found {
+            let mut records = self
+                .server_overrides
+                .checks
+                .lock()
+                .expect("server overrides lock poisoned");
+            if let Some(entry) = records
+                .get_mut(&key)
+                .filter(|entry| Arc::ptr_eq(&entry.input, &input))
+            {
+                if entry.latest != latest {
+                    entry.latest = latest;
+                    changed = true;
+                }
             }
         }
-        found.sort_by_key(|entry| {
-            (
-                format!("{:?}", entry.agent),
-                entry.account.clone(),
-                entry.source,
-                entry.project.clone(),
-            )
-        });
-        found
+        Ok(changed)
+    }
+
+    pub fn current_server_overrides(&self) -> HashMap<String, Vec<ServerOverriddenBy>> {
+        let records = self
+            .server_overrides
+            .checks
+            .lock()
+            .expect("server overrides lock poisoned");
+        let mut all: HashMap<String, Vec<ServerOverriddenBy>> = HashMap::new();
+        for ((agent, account, project), check) in &*records {
+            for (server, source) in &check.latest {
+                let entry = ServerOverriddenBy {
+                    agent: *agent,
+                    account: account.clone(),
+                    source: *source,
+                    project: project
+                        .clone()
+                        .filter(|_| *source == ServerOverrideSource::ProjectConfig),
+                };
+                let found = all.entry(server.clone()).or_default();
+                if !found.contains(&entry) {
+                    found.push(entry);
+                }
+            }
+        }
+        for found in all.values_mut() {
+            found.sort_by_key(|entry| {
+                (
+                    format!("{:?}", entry.agent),
+                    entry.account.clone(),
+                    entry.source,
+                    entry.project.clone(),
+                )
+            });
+        }
+        all
     }
 }
 

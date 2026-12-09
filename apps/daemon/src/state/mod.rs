@@ -482,14 +482,8 @@ pub struct AppState {
     connection_checks:
         std::sync::Mutex<std::collections::HashMap<String, crate::protocol::ConnectionCheck>>,
     connection_tests_running: connection_checks::Running,
-    /// The library's MCP servers an agent kept its own of at its last launch, per agent, account
-    /// and project (`server_overrides`).
-    server_overrides: std::sync::Mutex<
-        std::collections::HashMap<
-            server_overrides::OverrideKey,
-            Vec<(String, crate::protocol::ServerOverrideSource)>,
-        >,
-    >,
+    /// The configuration and library MCP server names to check, per agent, account and project.
+    server_overrides: server_overrides::ServerOverrides,
     /// The colours last reported by any client, which a terminal answers its program's colour
     /// queries with when no client of its own has reported and its launch appearance is not newer
     /// (`crate::terminal::display`). Seeded from the store at start and stored on each change

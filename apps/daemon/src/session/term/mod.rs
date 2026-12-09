@@ -48,8 +48,8 @@ pub struct Launch {
     /// The records directory the launch's environment selected instead of the account's, for the
     /// session to keep (`protocol::Session::record_roots`); `None` for none.
     pub record_root: Option<PathBuf>,
-    /// The library's MCP servers the agent kept its own of (`adapter::LaunchPlan::overridden_servers`).
-    pub overridden_servers: Vec<(String, crate::protocol::ServerOverrideSource)>,
+    /// The configuration behind the launch's library MCP servers, for later collision checks.
+    pub server_override_check: Option<adapter::ServerOverrideCheck>,
     /// The login shell's environment the launch ran with, where it was captured (not a fallback
     /// for a failed capture): what the library's plugin servers' sign-ins are judged against.
     pub captured_environment: Option<HashMap<String, String>>,
@@ -761,7 +761,7 @@ pub fn launch(request: LaunchRequest) -> Result<Launch> {
         notices_at,
         first_message: plan.first_message,
         record_root,
-        overridden_servers: plan.overridden_servers,
+        server_override_check: plan.server_override_check,
         captured_environment: shell_fallback.is_none().then(|| shell_env.clone()),
     })
 }

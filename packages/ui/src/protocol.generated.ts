@@ -3683,9 +3683,9 @@ export type ExtensionPackage = {
    */
   connector_missing_variables?: Array<string>,
   /**
-   * For a connector: the agents that kept their own MCP server of its name in place of it, which
-   * leaves it unused there (see [`ServerOverriddenBy`]); absent where none did, for any other
-   * package and from a daemon that predates it.
+   * For a connector: the agents whose own configuration currently takes precedence for this
+   * server name (see [`ServerOverriddenBy`]); absent where no conflict was confirmed, for any
+   * other package and from a daemon that predates it.
    */
   overridden_by?: Array<ServerOverriddenBy>,
   /**
@@ -5163,9 +5163,8 @@ export type PluginServer = {
    */
   missing_variables?: Array<string>,
   /**
-   * The agents' launches this server was left out of because the agent's own configuration
-   * defines a server of its name, which the agent keeps: see [`ServerOverriddenBy`]. Absent
-   * where none was.
+   * The agents whose own configuration currently takes precedence for this server name:
+   * see [`ServerOverriddenBy`]. Absent where no conflict was confirmed.
    */
   overridden_by?: Array<ServerOverriddenBy>,
   /**
@@ -9077,10 +9076,9 @@ export type SecretLoginText = string;
 export type SendMode = "now" | "when_idle" | "manual";
 
 /**
- * An agent that kept its own MCP server in place of a connector's or a plugin server's of the same
- * name, as of the last launch of that agent under that account in that project: the library's
- * server is not in use there. Read again at every launch, so what the user changes in the agent's
- * configuration shows from the next launch on.
+ * An agent whose current MCP configuration would take precedence over an offered library server
+ * of the same name. The listing rechecks the configuration used for the last launch of each
+ * agent, account and project.
  */
 export type ServerOverriddenBy = {
   agent: Agent,

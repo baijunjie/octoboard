@@ -198,6 +198,24 @@ impl AgentProvider for PiProvider {
         }
     }
 
+    fn overridden_servers(
+        &self,
+        check: &super::ServerOverrideCheck,
+    ) -> Vec<(String, crate::protocol::ServerOverrideSource)> {
+        let own = mcp_inventory::configured_names(&check.config_home);
+        check
+            .names
+            .iter()
+            .filter(|name| own.contains(name))
+            .map(|name| {
+                (
+                    name.clone(),
+                    crate::protocol::ServerOverrideSource::AccountConfig,
+                )
+            })
+            .collect()
+    }
+
     fn plan(&self, spec: &LaunchSpec<'_>) -> Result<LaunchPlan> {
         let agent = AgentId::PI;
         // Set only for a pinned directory; otherwise the shell snapshot's own value, if any,
@@ -253,20 +271,21 @@ impl AgentProvider for PiProvider {
 
         let first_message = place_task(&mut args, spec);
 
-        // The servers the extension registers that the account's own `mcp.json` defines too, which
-        // Pi keeps in place of them. A trusted project's `mcp.json` is not read.
-        let own = mcp_inventory::configured_names(spec.config_dir, spec.shell_env);
-        let overridden_servers = super::launch_servers::launch_servers(spec)
+        let names: Vec<_> = super::launch_servers::launch_servers(spec)
             .into_iter()
-            .filter(|(name, _)| own.contains(name))
-            .map(|(name, _)| (name, crate::protocol::ServerOverrideSource::AccountConfig))
+            .map(|(name, _)| name)
             .collect();
+        let server_override_check = (!names.is_empty()).then(|| super::ServerOverrideCheck {
+            config_home: super::account_dir(AgentId::PI, spec.config_dir, spec.shell_env),
+            cwd: spec.cwd.to_path_buf(),
+            names,
+        });
 
         Ok(LaunchPlan {
             args,
             env,
             first_message,
-            overridden_servers,
+            server_override_check,
             ..LaunchPlan::default()
         })
     }
@@ -1454,7 +1473,7 @@ mod tests {
             json!({"mcpServers": {"mine": {"command": "own"}}}).to_string(),
         )
         .expect("mcp.json");
-        fixture.config_dir = Some(dir);
+        fixture.config_dir = Some(dir.clone());
         let local = |command: &str| ConnectorServer::Local {
             command: command.to_string(),
             args: Vec::new(),
@@ -1470,9 +1489,23 @@ mod tests {
             ..Default::default()
         };
         let plan = PiProvider.plan(&fixture.spec()).expect("plan");
+        let check = plan.server_override_check.expect("check library servers");
         assert_eq!(
-            plan.overridden_servers,
+            PiProvider.overridden_servers(&check),
             [("mine".to_string(), ServerOverrideSource::AccountConfig)]
+        );
+
+        std::fs::remove_file(dir.join("mcp.json")).expect("remove mcp.json");
+        assert!(PiProvider.overridden_servers(&check).is_empty());
+
+        std::fs::write(
+            dir.join("mcp.json"),
+            json!({"mcpServers": {"free": {"command": "own"}}}).to_string(),
+        )
+        .expect("write new mcp.json");
+        assert_eq!(
+            PiProvider.overridden_servers(&check),
+            [("free".to_string(), ServerOverrideSource::AccountConfig)]
         );
     }
 

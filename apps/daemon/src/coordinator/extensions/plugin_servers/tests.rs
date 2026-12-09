@@ -386,21 +386,32 @@ async fn deleting_a_plugin_takes_its_servers_secrets_records_and_test_results_wi
 async fn a_listing_says_which_agents_kept_their_own_server_of_a_library_servers_name() {
     use crate::protocol::{AgentId, ServerOverriddenBy, ServerOverrideSource};
 
-    let (state, _dir) = app_state("server-overridden-by");
+    let (state, dir) = app_state("server-overridden-by");
     plugin(&state);
     let mut connector = state.store.list_extensions().unwrap().remove(0);
     connector.id = "c".to_string();
     connector.kind = ExtensionKind::Connector;
     connector.name = "tool".to_string();
     connector.plugin_servers.clear();
+    let config_home = dir.join("account");
+    let cwd = dir.join("project");
+    std::fs::create_dir_all(&config_home).unwrap();
+    std::fs::create_dir_all(&cwd).unwrap();
+    let config = config_home.join("config.toml");
+    std::fs::write(
+        &config,
+        "[mcp_servers.docs]\ncommand = \"docs\"\n[mcp_servers.tool]\ncommand = \"tool\"\n",
+    )
+    .unwrap();
     state.record_server_overrides(
         AgentId::CODEX,
         None,
         None,
-        vec![
-            ("docs".to_string(), ServerOverrideSource::AccountConfig),
-            ("tool".to_string(), ServerOverrideSource::AccountConfig),
-        ],
+        Some(crate::adapter::ServerOverrideCheck {
+            config_home,
+            cwd,
+            names: vec!["docs".to_string(), "tool".to_string()],
+        }),
     );
     let by = ServerOverriddenBy {
         agent: AgentId::CODEX,
@@ -410,8 +421,16 @@ async fn a_listing_says_which_agents_kept_their_own_server_of_a_library_servers_
     };
     let mut listed = state.store.list_extensions().unwrap();
     listed.push(connector.clone());
-    let listed = crate::coordinator::extensions::served_with(&state, listed, None);
-    let (plugin, connector) = (&listed[0], &listed[1]);
+    let refresh = || {
+        state
+            .refresh_server_overrides(|agent, check| {
+                crate::adapter::provider(agent).overridden_servers(check)
+            })
+            .unwrap()
+    };
+    assert!(refresh());
+    let with_collision = crate::coordinator::extensions::served_with(&state, listed.clone(), None);
+    let (plugin, connector) = (&with_collision[0], &with_collision[1]);
     assert_eq!(
         plugin.plugin_servers[0].overridden_by,
         std::slice::from_ref(&by)
@@ -420,8 +439,14 @@ async fn a_listing_says_which_agents_kept_their_own_server_of_a_library_servers_
         plugin.plugin_servers[1].overridden_by.is_empty(),
         "the connector of the name wins over it"
     );
-    assert_eq!(connector.overridden_by, [by]);
+    assert_eq!(connector.overridden_by, std::slice::from_ref(&by));
     assert!(plugin.overridden_by.is_empty());
+
+    std::fs::write(&config, "[mcp_servers.docs]\ncommand = \"docs\"\n").unwrap();
+    assert!(refresh());
+    let after_edit = crate::coordinator::extensions::served_with(&state, listed, None);
+    assert_eq!(after_edit[0].plugin_servers[0].overridden_by, [by]);
+    assert!(after_edit[1].overridden_by.is_empty());
 }
 
 /// A sign-in is for one address: once a value given to a variable moves it, the tokens are removed

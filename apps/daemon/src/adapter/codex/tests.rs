@@ -1711,7 +1711,8 @@ fn connectors_win_over_plugin_and_source_servers_but_the_accounts_own_is_kept() 
     };
     let mut spec = fixture.spec();
     spec.compatibility_sources = claude_sources();
-    let all = overrides(&CodexProvider.plan(&spec).unwrap().args);
+    let plan = CodexProvider.plan(&spec).unwrap();
+    let all = overrides(&plan.args);
     assert!(all.contains(&"mcp_servers.shared.command=\"connector-shared\"".to_string()));
     assert!(all.contains(&"mcp_servers.shared.cwd=\"/srv\"".to_string()));
     assert!(!all
@@ -1720,7 +1721,7 @@ fn connectors_win_over_plugin_and_source_servers_but_the_accounts_own_is_kept() 
     assert!(!all.iter().any(|o| o.starts_with("mcp_servers.mine.")));
     // Only the library's server of that name is reported, not a source's.
     assert_eq!(
-        CodexProvider.plan(&spec).unwrap().overridden_servers,
+        CodexProvider.overridden_servers(&plan.server_override_check.unwrap()),
         [(
             "mine".to_string(),
             crate::protocol::ServerOverrideSource::AccountConfig
@@ -1728,8 +1729,8 @@ fn connectors_win_over_plugin_and_source_servers_but_the_accounts_own_is_kept() 
     );
 }
 
-/// The library's servers a project's `.codex/config.toml` defines, or that an unreadable one may,
-/// are reported as left out for the project's configuration, nearest first; the others are not.
+/// A project collision is reported only while its configuration confirms it. An unreadable
+/// project configuration still prevents a launch from injecting library servers.
 #[test]
 fn library_servers_the_projects_codex_config_defines_are_reported_as_overridden() {
     use std::collections::BTreeMap;
@@ -1759,8 +1760,9 @@ fn library_servers_the_projects_codex_config_defines_are_reported_as_overridden(
         ..Default::default()
     };
     let plan = CodexProvider.plan(&fixture.spec()).unwrap();
+    let check = plan.server_override_check.unwrap();
     assert_eq!(
-        plan.overridden_servers,
+        CodexProvider.overridden_servers(&check),
         [("near".to_string(), ServerOverrideSource::ProjectConfig)]
     );
     assert!(
@@ -1769,10 +1771,12 @@ fn library_servers_the_projects_codex_config_defines_are_reported_as_overridden(
 
     std::fs::write(repo.join(".codex/config.toml"), "= not toml").unwrap();
     let plan = CodexProvider.plan(&fixture.spec()).unwrap();
-    let names: Vec<&str> = plan
-        .overridden_servers
+    assert!(CodexProvider.overridden_servers(&check).is_empty());
+    let all = overrides(&plan.args);
+    assert!(!all
         .iter()
-        .map(|(name, _)| name.as_str())
-        .collect();
-    assert_eq!(names, ["free", "near"]);
+        .any(|value| value.starts_with("mcp_servers.free.")));
+    assert!(!all
+        .iter()
+        .any(|value| value.starts_with("mcp_servers.near.")));
 }

@@ -414,7 +414,7 @@ impl Launches {
                 notices_at: 0,
                 first_message: None,
                 record_root: None,
-                overridden_servers: Vec::new(),
+                server_override_check: None,
                 captured_environment: None,
             })
         }
@@ -2924,7 +2924,7 @@ async fn a_message_sent_to_a_session_being_restarted_is_held_for_its_resumed_pro
                     notices_at: 0,
                     first_message: None,
                     record_root: None,
-                    overridden_servers: Vec::new(),
+                    server_override_check: None,
                     captured_environment: None,
                 })
             },

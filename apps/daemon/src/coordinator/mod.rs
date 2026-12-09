@@ -1168,7 +1168,10 @@ async fn handle_inner(
 
         RequestBody::ListPages { session } => list_pages(state, request_id, session),
 
-        RequestBody::ListExtensions => extensions::list(state, request_id),
+        RequestBody::ListExtensions => {
+            let state = state.clone();
+            tokio::task::spawn_blocking(move || extensions::list(&state, request_id)).await?
+        }
 
         RequestBody::ImportExtension { path } => extensions::import(state, request_id, path).await,
 

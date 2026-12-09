@@ -46,12 +46,12 @@ a project session, that it only reads. `tools` lists the extension tools the cal
   and until the daemon has read the environment once, and for any other package). Listing the library has the
   environment read again in the background where the daemon's last reading is over a minute old (see "Configuring a
   plugin's MCP server" in `docs/product/skills-and-plugins.md`).
-- `overridden_by`, for a connector and for each plugin's server with no connector of its name, is the agents whose own
-  configuration took the place of the server at their last launch, each `{agent, account?, source, project?}` with
-  `account` absent for the agent's default account, `source` `account_config` or `project_config`, and `project` set
-  for the latter only (empty where none did, and for a skill or a plugin; see "MCP servers of one name" in
-  `docs/product/skills-and-plugins.md`); `connection`, for the same, is its latest connection test as `test_connector`
-  returns it, `null` until one has run since the daemon started (and for a skill or a plugin).
+- `overridden_by`, for a connector and for each plugin's server with no connector of its name, lists the agents whose
+  current configuration takes precedence, each `{agent, account?, source, project?}`. The listing rechecks the
+  configurations described in "MCP servers of one name" in `docs/product/skills-and-plugins.md`. The default account
+  omits `account`. The `source` is `account_config` or `project_config`, with `project` set for the latter.
+  An empty list means no conflict was confirmed. `connection`, for the same servers, is the latest result as
+  `test_connector` returns it. It is `null` until a test runs after the daemon starts, and for a skill or plugin.
 - **`list_extension_files`** takes `extension` and returns `extension` and `files`, each `{path, kind, size}`, of the
   current version.
 - **`read_extension_file`** takes `extension` and `path` and returns `{extension, path, size, content, media_type,

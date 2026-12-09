@@ -649,9 +649,8 @@ pub struct PluginServer {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[cfg_attr(test, ts(optional = nullable))]
     pub missing_variables: Vec<String>,
-    /// The agents' launches this server was left out of because the agent's own configuration
-    /// defines a server of its name, which the agent keeps: see [`ServerOverriddenBy`]. Absent
-    /// where none was.
+    /// The agents whose own configuration currently takes precedence for this server name:
+    /// see [`ServerOverriddenBy`]. Absent where no conflict was confirmed.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[cfg_attr(test, ts(optional = nullable))]
     pub overridden_by: Vec<ServerOverriddenBy>,
@@ -792,10 +791,9 @@ pub enum ServerOverrideSource {
     ProjectConfig,
 }
 
-/// An agent that kept its own MCP server in place of a connector's or a plugin server's of the same
-/// name, as of the last launch of that agent under that account in that project: the library's
-/// server is not in use there. Read again at every launch, so what the user changes in the agent's
-/// configuration shows from the next launch on.
+/// An agent whose current MCP configuration would take precedence over an offered library server
+/// of the same name. The listing rechecks the configuration used for the last launch of each
+/// agent, account and project.
 #[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ServerOverriddenBy {
@@ -895,9 +893,9 @@ pub struct ExtensionPackage {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[cfg_attr(test, ts(optional = nullable))]
     pub connector_missing_variables: Vec<String>,
-    /// For a connector: the agents that kept their own MCP server of its name in place of it, which
-    /// leaves it unused there (see [`ServerOverriddenBy`]); absent where none did, for any other
-    /// package and from a daemon that predates it.
+    /// For a connector: the agents whose own configuration currently takes precedence for this
+    /// server name (see [`ServerOverriddenBy`]); absent where no conflict was confirmed, for any
+    /// other package and from a daemon that predates it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[cfg_attr(test, ts(optional = nullable))]
     pub overridden_by: Vec<ServerOverriddenBy>,

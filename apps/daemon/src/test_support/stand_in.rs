@@ -756,7 +756,7 @@ fn launch_with(
             notices_at: 0,
             first_message: None,
             record_root: None,
-            overridden_servers: Vec::new(),
+            server_override_check: None,
             captured_environment: None,
         })
     }
@@ -825,7 +825,7 @@ pub(crate) fn tiered_stand_in_launch(
             notices_at: 0,
             first_message: None,
             record_root: None,
-            overridden_servers: Vec::new(),
+            server_override_check: None,
             captured_environment: None,
         })
     })

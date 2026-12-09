@@ -88,9 +88,9 @@ variables follow the login shell's environment as the app captures it: opening t
 the background, where the last capture is over a minute old, and the status changes in every open window as soon as a
 capture finds otherwise); **Signing in…**, **Sign-in expired** or **Not signed in** for a server the app signs in to (a
 state the app does not know reads as not signed in); a connection test that did not connect (**Needs sign-in or
-credentials**, **Unreachable**, **Test failed**, **Not tried**); **Overridden** (an agent runs its own server of the
-name); **Connected**; **Signed in**. A server of which nothing is known reads **Not tested**, in the neutral
-colour, so that its details can always be opened. The colours are the neutral one for Disabled, Not tried and Not
+credentials**, **Unreachable**, **Test failed**, **Not tried**); **Overridden** (an agent's current configuration
+takes precedence for the server name); **Connected**; **Signed in**. A server of which nothing is known reads **Not
+tested**, in the neutral colour, so that its details can always be opened. The colours are the neutral one for Disabled, Not tried and Not
 tested, the warning one for values not set, Not signed in, Needs sign-in or credentials and Overridden, the danger one
 for an expired sign-in, Unreachable and Test failed, the accent one for Signing in…, and the success one for Connected
 and Signed in. The badge ends in a disclosure chevron and is a button named by the status and the server, saying that
@@ -166,11 +166,12 @@ neither a kind nor a target and no Configure; pressing its row opens its plugin'
   a server is tested from its row's details, and the app also tests once after a connector is saved, a plugin server's
   values change, or a sign-in finishes. For a server not tested since the daemon started, the details say it has not
   been tested yet.
-- **Overridden.** A server an agent's own configuration took the place of reads **Overridden** as the row's status
-  where nothing more pressing is known, and its details list, one line for each agent that ran its own server, the
-  agent and where it came from: the account's configuration (with the account's name where known), a project's (with
-  the project's name where known), or, for a source the app does not know, the agent's own configuration. The editors
-  show the same list as a warning alert at the top of the dialog's body.
+- **Overridden.** A confirmed same-name entry in an agent's current configuration shows as **Overridden** where
+  nothing more pressing is known. The details list the agents and their sources, with the account or project name
+  where known. An unrecognized source is shown as the agent's own configuration. The editors show the same list
+  as a warning at the top of the dialog. The Extensions section checks for overrides when it opens, when its window
+  regains focus while the section is open, and when the open section receives a new snapshot from the daemon, including
+  after reconnecting. See "MCP servers of one name" in `docs/product/skills-and-plugins.md` for which configurations are checked.
 
 ## The connector editor
 
@@ -397,8 +398,8 @@ A table of what each agent Settings lists, in Settings' order, takes of the libr
 or **Not supported**, as each agent's provider declares it (see "Support by agent" in
 `docs/product/skills-and-plugins.md`); and **Overrides account**, a badge **Yes** or **No** (**Unknown**, as plain text,
 with a daemon that does not say), whether a connector or a plugin's server takes the place of the account's own server
-of the same name; where it is **No**, a server of the library that an agent's own configuration took the place of is
-labelled on its row (see "Connection and override marks" above). The table scrolls sideways only in a dialog narrower
+of the same name; where it is **No**, a confirmed same-name entry in the agent's own configuration is shown on the
+library server's row (see "Connection and override marks" above). The table scrolls sideways only in a dialog narrower
 than 40rem.
 
 Under the table, a legend of the states, one line each, led by the badge the table shows for it: native means the agent

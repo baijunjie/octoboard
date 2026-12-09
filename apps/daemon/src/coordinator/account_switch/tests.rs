@@ -1039,7 +1039,7 @@ async fn a_switch_that_fails_keeps_what_the_process_started_under_its_project() 
                 notices_at: 0,
                 first_message: None,
                 record_root: None,
-                overridden_servers: Vec::new(),
+                server_override_check: None,
                 captured_environment: None,
             })
         };

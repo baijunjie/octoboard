@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 
+import { useLatest } from "../../components/hooks/useLatest";
+import { onWindowFocusReturn } from "../../components/hooks/windowFocus";
 import type { ConnectorSignIn, ExtensionMarketplace, ExtensionPackage, ExtensionRule } from "../../protocol";
 import { reconcileConnectorSignIns, useDaemon, useDaemonStore } from "../../store";
+import { sameValue } from "../../values/sameValue";
 import { signInKey } from "./useConnectorSignIns";
 import { type MarketplaceCatalogues, useMarketplaceCatalogues } from "./useMarketplaceCatalogue";
 
@@ -20,7 +23,11 @@ export interface KeptListing<T> {
 /** A listing the daemon does not send in `snapshot`, asked for at mount and after every `snapshot`, and replaced by each
  * broadcast of it (`hear` subscribes `take` to them). A broadcast that arrives while a listing is out is newer than that
  * reply, which is then dropped. A failure after one listing succeeded leaves what is held. */
-function useKeptListing<T>(ask: () => Promise<readonly T[]>, hear: (take: (items: readonly T[]) => void, edit: (change: (items: readonly T[]) => readonly T[]) => void) => () => void): KeptListing<T> {
+function useKeptListing<T>(
+  ask: () => Promise<readonly T[]>,
+  hear: (take: (items: readonly T[]) => void, edit: (change: (items: readonly T[]) => readonly T[]) => void) => () => void,
+  refreshOnFocus = false,
+): KeptListing<T> {
   const snapshotEpoch = useDaemonStore((s) => s.snapshotEpoch);
   const [items, setItems] = useState<readonly T[]>([]);
   const [status, setStatus] = useState<ListingStatus>("loading");
@@ -28,6 +35,7 @@ function useKeptListing<T>(ask: () => Promise<readonly T[]>, hear: (take: (items
   const [attempt, setAttempt] = useState(0);
   const [retrying, setRetrying] = useState(false);
   const broadcast = useRef(0);
+  const latest = useLatest({ items, status, failure, retrying });
 
   useEffect(
     () =>
@@ -46,27 +54,49 @@ function useKeptListing<T>(ask: () => Promise<readonly T[]>, hear: (take: (items
 
   useEffect(() => {
     let current = true;
-    const seen = broadcast.current;
-    ask().then(
-      (listed) => {
+    let asking = false;
+    let queued = false;
+    const askAgain = (retryAfterBroadcast: boolean) => {
+      if (asking) {
+        queued = true;
+        return;
+      }
+      asking = true;
+      const seen = broadcast.current;
+      const accept = () => {
+        if (current && latest.current.retrying) setRetrying(false);
+        return current && broadcast.current === seen;
+      };
+      void ask().then(
+        (listed) => {
+          if (!accept()) return;
+          if (!sameValue(latest.current.items, listed)) setItems(listed);
+          if (latest.current.failure !== undefined) setFailure(undefined);
+          if (latest.current.status !== "ready") setStatus("ready");
+        },
+        (error: unknown) => {
+          if (!accept() || latest.current.status === "ready") return;
+          if (latest.current.failure !== error) setFailure(error);
+          if (latest.current.status !== "failed") setStatus("failed");
+        },
+      ).then(() => {
+        asking = false;
         if (!current) return;
-        setRetrying(false);
-        if (broadcast.current !== seen) return;
-        setItems(listed);
-        setFailure(undefined);
-        setStatus("ready");
-      },
-      (error: unknown) => {
-        if (!current) return;
-        setRetrying(false);
-        setFailure(error);
-        setStatus((now) => (now === "ready" ? "ready" : "failed"));
-      },
-    );
+        if (queued) {
+          queued = false;
+          askAgain(refreshOnFocus);
+        } else if (retryAfterBroadcast && broadcast.current !== seen) {
+          askAgain(false);
+        }
+      });
+    };
+    askAgain(refreshOnFocus);
+    const stop = refreshOnFocus ? onWindowFocusReturn(() => askAgain(true)) : undefined;
     return () => {
       current = false;
+      stop?.();
     };
-  }, [snapshotEpoch, attempt]);
+  }, [snapshotEpoch, attempt, refreshOnFocus, latest]);
 
   return {
     items,
@@ -116,7 +146,8 @@ function withoutWaitingRun(pkg: ExtensionPackage, server: string | undefined, ru
 }
 
 /** The extension library as the Skills and plugins section shows it, kept current for as long as the caller is mounted:
- * its packages and its marketplaces (each listed at mount and after every `snapshot`, and replaced by each broadcast),
+ * its packages and its marketplaces (listed at mount and after every `snapshot`, and replaced by broadcasts),
+ * its packages also rechecked when the window regains focus,
  * each package's assignment rules (asked for once per package, kept by the broadcasts of each package's rules, and
  * `undefined` for a package whose rules have not been read). */
 export function useExtensionLibrary(): ExtensionLibrary {
@@ -137,6 +168,7 @@ export function useExtensionLibrary(): ExtensionLibrary {
         // The daemon ends the waiting before it announces the end, but a listing held from before says the run still waits.
         else if (event.type === "connector_sign_in_ended") edit((held) => held.map((one) => (one.id === event.extension ? withoutWaitingRun(one, event.server, event.run) : one)));
       }),
+    true,
   );
   const marketplaces = useKeptListing<ExtensionMarketplace>(
     () => request({ type: "list_extension_marketplaces" }).then((reply) => reply.marketplaces),

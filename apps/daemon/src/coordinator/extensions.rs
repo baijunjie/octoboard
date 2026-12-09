@@ -96,51 +96,53 @@ pub(crate) fn announce_now(state: &Arc<AppState>) {
     announce(state);
 }
 
-/// Records which library servers the launch of the session `session` could not give its agent in
-/// place of the agent's own server of the name (`term::Launch::overridden_servers`), and tells
-/// every client where what the listing shows of it changed.
+/// Records the configuration a listing can check for the session's library MCP servers.
 pub fn record_overrides(
     state: &Arc<AppState>,
     session: &crate::protocol::Session,
-    overridden: Vec<(String, crate::protocol::ServerOverrideSource)>,
+    check: Option<crate::adapter::ServerOverrideCheck>,
 ) {
-    let account = session.config_dir.as_deref().and_then(|dir| {
-        state
-            .store
-            .list_accounts()
-            .ok()?
-            .into_iter()
-            .find(|account| {
-                account.agent == session.agent
-                    && crate::hostfs::dir_key(&account.config_dir) == crate::hostfs::dir_key(dir)
+    let _accounts = state.lock_account_writes();
+    if let Some(id) = session.account_id.as_deref() {
+        // A resumed session can still use a directory its account used to point to.
+        if !state.store.require_account(id).is_ok_and(|account| {
+            session.config_dir.as_deref().is_some_and(|dir| {
+                crate::hostfs::dir_key(dir) == crate::hostfs::dir_key(&account.config_dir)
             })
-            .map(|account| account.id)
-    });
-    if state.record_server_overrides(
-        session.agent,
-        account,
-        session.project_id.clone(),
-        overridden,
-    ) {
-        let state = state.clone();
-        tokio::task::spawn_blocking(move || announce(&state));
+        }) {
+            return;
+        }
     }
+    state.record_server_overrides(
+        session.agent,
+        session.account_id.clone(),
+        session.project_id.clone(),
+        check,
+    );
 }
 
 /// Starts a retake of the login shell's environment in the background where the last capture is a
 /// minute old or older, so that what a listing marks of it is not stale; the listing does not wait.
-pub fn retake_environment_if_old() {
+fn retake_environment_if_old() {
     #[cfg(not(test))]
     crate::env_shell::retake_if_old();
 }
 
 /// Answers `list_extensions`.
 pub fn list(state: &Arc<AppState>, request_id: Option<String>) -> Result<Option<Event>> {
-    retake_environment_if_old();
     Ok(Some(Event::ExtensionList {
         id: request_id,
-        extensions: served(state, state.store.list_extensions()?),
+        extensions: read_listing(state)?,
     }))
+}
+
+/// Reads the library and refreshes configuration-derived override status on a blocking thread.
+pub(crate) fn read_listing(state: &AppState) -> Result<Vec<ExtensionPackage>> {
+    retake_environment_if_old();
+    state.refresh_server_overrides(|agent, check| {
+        crate::adapter::provider(agent).overridden_servers(check)
+    })?;
+    Ok(served(state, state.store.list_extensions()?))
 }
 
 /// `extensions` as clients are served them: a connector's sign-in says whether it waits for the
@@ -205,13 +207,14 @@ pub(crate) fn served_with(
         .filter(|package| package.kind == ExtensionKind::Connector)
         .map(|package| package.name.clone())
         .collect();
+    let overridden = state.current_server_overrides();
     for package in &mut extensions {
         if package.kind == ExtensionKind::Connector {
-            package.overridden_by = state.overridden_by(&package.name);
+            package.overridden_by = overridden.get(&package.name).cloned().unwrap_or_default();
         }
         for server in &mut package.plugin_servers {
             if !connectors.contains(&server.name) {
-                server.overridden_by = state.overridden_by(&server.name);
+                server.overridden_by = overridden.get(&server.name).cloned().unwrap_or_default();
             }
         }
     }
@@ -570,7 +573,12 @@ fn announce(state: &Arc<AppState>) {
 /// [`announce`] off the async threads: it reads the whole library from the store.
 pub(crate) async fn announce_off_thread(state: &Arc<AppState>) {
     let state = state.clone();
-    if let Err(err) = tokio::task::spawn_blocking(move || announce(&state)).await {
+    if let Err(err) = tokio::task::spawn_blocking(move || {
+        let _writes = lock_library_writes();
+        announce(&state);
+    })
+    .await
+    {
         tracing::warn!("announcing the extension library failed: {err}");
     }
 }

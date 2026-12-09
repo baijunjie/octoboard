@@ -536,12 +536,16 @@ pub struct LaunchPlan {
     /// daemon that starts after this one adopts the launch: those are objects of this process, and
     /// the launch outlives it. `None` for a launch that has neither.
     pub adoption: Option<serde_json::Value>,
-    /// The names of the extension library's MCP servers ([`LaunchSpec::extensions`]) the launch
-    /// could not give the agent in place of its own server of the name, with where the agent's own
-    /// comes from; only for an agent that cannot be made to prefer the library's
-    /// (`Capabilities::overrides_account_mcp_servers` false). The coordinator records them so that
-    /// the Connectors tab shows the library server as overridden.
-    pub overridden_servers: Vec<(String, crate::protocol::ServerOverrideSource)>,
+    /// What the library can recheck against the configuration used for this launch.
+    pub server_override_check: Option<ServerOverrideCheck>,
+}
+
+/// The configuration locations and library server names a provider can check for collisions.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ServerOverrideCheck {
+    pub config_home: PathBuf,
+    pub cwd: PathBuf,
+    pub names: Vec<String>,
 }
 
 /// What a daemon that adopts a launch knows of it, for [`AgentProvider::rebuild_launch`].
@@ -678,6 +682,14 @@ pub fn native_app_unavailable(detail: &str) -> anyhow::Error {
 pub trait AgentProvider: Send + Sync {
     /// The provider's static facts.
     fn descriptor(&self) -> &'static ProviderDescriptor;
+
+    /// The library servers currently confirmed to collide with the provider's own configuration.
+    fn overridden_servers(
+        &self,
+        _check: &ServerOverrideCheck,
+    ) -> Vec<(String, crate::protocol::ServerOverrideSource)> {
+        Vec::new()
+    }
 
     /// How the provider's hook events are read.
     fn hooks(&self) -> &'static dyn HookInterpreter {

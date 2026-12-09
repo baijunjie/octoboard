@@ -389,7 +389,7 @@ async fn the_first_native_submission_has_the_completed_handoff_context() {
                 notices_at: 0,
                 first_message: None,
                 record_root: None,
-                overridden_servers: Vec::new(),
+                server_override_check: None,
                 captured_environment: None,
             })
         })

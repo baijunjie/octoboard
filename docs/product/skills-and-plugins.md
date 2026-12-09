@@ -428,13 +428,13 @@ account's configuration, a project's configuration, or a compatibility source). 
 in what it gives the agent for that launch: the agent's configuration files are never written. Each agent's way is in
 "Overrides the account's server" in the table above; where an agent cannot override, the account's server is kept.
 
-A launch records which library servers an agent's own configuration took the place of: the agent, its account, and where
-the entry came from (the account's configuration or a project's configuration, with the project). The listing
-shows it on the connector or plugin server as **overridden by**, so the user sees that a server of the library is not
-the one running in that agent's sessions, and is told again when a later launch finds it otherwise. It is kept in the
-daemon's memory only, each launch replacing what the one before it of the same agent, account and project recorded, and
-it matches by server name. Where a connector and a plugin's server share a name, only the connector, which wins, carries
-it. Pi reads the account's `mcp.json` only; its project file is not read.
+The listing marks a library server as **overridden by** an agent when its current configuration defines the same
+server name and takes precedence. It checks the library server names offered on the most recent launch of each
+agent, account and project since the daemon started. A mark identifies the agent and the confirmed source, either
+the account's configuration or the project's configuration. Each listing rechecks these configurations, so removing
+a same-name entry clears its mark once the other configurations checked for that source also have no match.
+Running sessions keep the MCP configuration they received at launch. Where a connector and a plugin's server share
+a name, the connector carries the mark. For Pi, the check uses the account's `mcp.json`.
 Settings' Support by agent dialog shows each agent's support, connectors given wherever plugin MCP servers are, and
 this column as **Overrides account** (see "The Support by agent dialog" in
 `docs/product/skills-and-plugins-settings.md`).

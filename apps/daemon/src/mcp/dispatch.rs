@@ -213,7 +213,7 @@ async fn dispatch(
             session.kind,
             session.is_worker(),
         )),
-        "list_extensions" => extensions::list_extensions(state),
+        "list_extensions" => extensions::list_extensions(state).await,
         "list_extension_files" => extensions::list_extension_files(state, arguments).await,
         "read_extension_file" => extensions::read_extension_file(state, arguments).await,
         "list_extension_marketplaces" => extensions::list_extension_marketplaces(state),

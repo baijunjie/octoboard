@@ -32,7 +32,7 @@ fn launch_after(
             notices_at: 0,
             first_message: None,
             record_root: None,
-            overridden_servers: Vec::new(),
+            server_override_check: None,
             captured_environment: None,
         })
     }
@@ -527,7 +527,7 @@ async fn a_session_opened_with_a_task_shows_as_prompting_until_it_is_launched() 
                     notices_at: 0,
                     first_message: None,
                     record_root: None,
-                    overridden_servers: Vec::new(),
+                    server_override_check: None,
                     captured_environment: None,
                 })
             },
@@ -771,7 +771,7 @@ async fn the_users_own_open_on_a_signed_out_account_opens_and_says_so_until_a_re
                     notices_at: 7,
                     first_message: None,
                     record_root: None,
-                    overridden_servers: Vec::new(),
+                    server_override_check: None,
                     captured_environment: None,
                 })
             }
@@ -865,7 +865,7 @@ async fn an_open_for_someone_else_is_refused_a_signed_out_account_and_a_signed_i
                     notices_at: 0,
                     first_message: None,
                     record_root: None,
-                    overridden_servers: Vec::new(),
+                    server_override_check: None,
                     captured_environment: None,
                 })
             }

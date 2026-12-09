@@ -469,6 +469,31 @@ impl AgentProvider for CodexProvider {
         }
     }
 
+    fn overridden_servers(
+        &self,
+        check: &super::ServerOverrideCheck,
+    ) -> Vec<(String, ServerOverrideSource)> {
+        let project = project_server_names(&canonical_project(&check.cwd), &check.config_home);
+        let account = match read_config(&check.config_home) {
+            ConfigFile::Parsed(config) => server_names(&config),
+            ConfigFile::Absent | ConfigFile::Unreadable => Default::default(),
+        };
+        check
+            .names
+            .iter()
+            .filter_map(|name| {
+                let source = if project.as_ref().is_some_and(|names| names.contains(name)) {
+                    ServerOverrideSource::ProjectConfig
+                } else if account.contains(name) {
+                    ServerOverrideSource::AccountConfig
+                } else {
+                    return None;
+                };
+                Some((name.clone(), source))
+            })
+            .collect()
+    }
+
     fn plan(&self, spec: &LaunchSpec<'_>) -> anyhow::Result<LaunchPlan> {
         planned(spec, None)
     }
@@ -601,12 +626,10 @@ fn planned(spec: &LaunchSpec<'_>, left_out: Option<&LeftOut>) -> anyhow::Result<
     // in the account's own `config.toml` or the project's `.codex/config.toml` stays as it is:
     // Codex merges a `-c` override into the entry of the name key by key and cannot replace it
     // (0.167.1, probed), and an unreadable one leaves nothing to compare with, so then none is
-    // added. Each library server left out so is reported in `overridden_servers`, with where the
-    // agent's own is. One call for all, so that the variables carrying their values are numbered
-    // once.
+    // added. One call for all, so that the variables carrying their values are numbered once.
     let source = spec.compatibility_source(AgentId::CLAUDE);
     let library = super::launch_servers::launch_servers(spec);
-    let mut overridden_servers = Vec::new();
+    let mut server_override_check = None;
     if source.is_some() || !library.is_empty() {
         let mut offered = std::collections::BTreeMap::new();
         let library_names: Vec<String> = library.iter().map(|(name, _)| name.clone()).collect();
@@ -628,27 +651,26 @@ fn planned(spec: &LaunchSpec<'_>, left_out: Option<&LeftOut>) -> anyhow::Result<
         }
         let project_names = project_server_names(&canonical_project(spec.cwd), &home);
         // Where Codex's own configuration defines a server of the name, nearest first.
-        let taken_by = |name: &str| {
-            if project_names
+        let account_names = match &config {
+            ConfigFile::Absent => Some(std::collections::BTreeSet::new()),
+            ConfigFile::Unreadable => None,
+            ConfigFile::Parsed(parsed) => Some(server_names(parsed)),
+        };
+        let taken = |name: &str| {
+            project_names
                 .as_ref()
                 .is_none_or(|names| names.contains(name))
-            {
-                return Some(ServerOverrideSource::ProjectConfig);
-            }
-            match &config {
-                ConfigFile::Absent => None,
-                ConfigFile::Unreadable => Some(ServerOverrideSource::AccountConfig),
-                ConfigFile::Parsed(parsed) => server_names(parsed)
-                    .contains(name)
-                    .then_some(ServerOverrideSource::AccountConfig),
-            }
+                || account_names
+                    .as_ref()
+                    .is_none_or(|names| names.contains(name))
         };
-        let taken = |name: &str| taken_by(name).is_some();
-        overridden_servers.extend(
-            library_names
-                .iter()
-                .filter_map(|name| taken_by(name).map(|source| (name.clone(), source))),
-        );
+        if !library_names.is_empty() {
+            server_override_check = Some(super::ServerOverrideCheck {
+                config_home: home.clone(),
+                cwd: spec.cwd.to_path_buf(),
+                names: library_names,
+            });
+        }
         let servers =
             claude_mcp::codex_servers(offered, spec.shell_env, &env, &reserved_env, &taken);
         for server_override in servers.overrides {
@@ -767,7 +789,7 @@ fn planned(spec: &LaunchSpec<'_>, left_out: Option<&LeftOut>) -> anyhow::Result<
         first_message,
         env,
         resolves_approvals_itself: resolves_approvals_itself(mode, &config),
-        overridden_servers,
+        server_override_check,
         ..LaunchPlan::default()
     })
 }
