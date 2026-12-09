@@ -11,15 +11,12 @@ import { isolate } from "../i18n/isolate";
 import { Message, useT } from "../i18n/react";
 import type { Session } from "../protocol";
 import { accountQuotaOf } from "../accounts/accountQuotaOf";
-import { quotaUsedUpMessage } from "../quota/quotaCopy";
-import { exhaustedQuotaWindow, quotaNaming, quotaUsedUpSentence } from "../accounts/quotaFormat";
 import { errorAlerts } from "../components/alerts/errorAlerts";
 import { sessionDisplayTitle } from "../sessions/sessionLabel";
 import { sessionWithDescendants } from "../sessions/order";
 import { holdsAccountSwitch } from "../sessions/sessionStatus";
 import { useDaemon, useDaemonStore, useProviders, type State } from "../store";
 import { ProviderName } from "../components/text/ProviderName";
-import { useNow } from "../format/useNow";
 import { ConfirmDialog } from "../components/dialog/ConfirmDialog";
 import { useConfirmIncompleteLaunch } from "./useConfirmIncompleteLaunch";
 import { Radio, RadioGroup } from "../primitives";
@@ -50,13 +47,11 @@ export function SwitchAccountDialog({
   const accounts = useDaemonStore((s) => s.settings.accounts);
   const agentAvailability = useDaemonStore((s) => s.agentAvailability);
   const disabledDefaults = useDaemonStore((s) => s.settings.disabled_default_accounts);
-  const now = useNow();
-  // The account being switched to may have been turned off, found not logged in, or have no quota left, since the dialog opened: the
+  // The account being switched to may have been turned off or found not logged in since the dialog opened. The
   // daemon would refuse the switch either way, so Confirm says why in the error alert dialog and leaves the dialog
   // open.
   const disabled = accountDisabled(accounts, disabledDefaults, session.agent, account);
   const quota = accountQuotaOf(quotas, session.agent, account);
-  const exhaustedBy = exhaustedQuotaWindow(quota, now);
   const signedOut = quotaSignedOut(quota);
   const signIn = { providers, agent: session.agent, dir: accountConfigDir(accounts, agentAvailability, providers, session.agent, account) };
   // Where the provider has no login flow and the directory is known, the way to log in is its own.
@@ -104,7 +99,7 @@ export function SwitchAccountDialog({
                 : accountRefusalMessage("accountChoice.signedOut.description", accountName, signIn),
               recovery: logsIn ? "accountNotSignedIn" as const : "none" as const,
             }
-            : quota && exhaustedBy && { message: quotaUsedUpSentence(t, quotaNaming(quota, providers), accountName, exhaustedBy, now), content: quotaUsedUpMessage(t, quotaNaming(quota, providers), accountName, exhaustedBy, now), recovery: "none" as const };
+            : undefined;
         if (refusal) {
           errorAlerts.report({ ...refusal, title: <Message id="dialog.switchAccount.failedTitle" />, details: null });
           return Promise.resolve();

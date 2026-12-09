@@ -412,11 +412,9 @@ and caller. An explicit agent or account wins; automatic selection can change an
 `handoff_session` always names its receiving agent and keeps it. With automatic selection on, its left-out account is
 chosen as above for a session of that agent the caller starts where the handed-off session is, and is never another
 agent's: the receiving session is always in the caller's own console, so the caller's own account takes its place in
-that order when the receiving agent is the caller's. A used-up account settled this way is not opened on, since a
-handoff's receiving session refuses one: see "Which account a session uses" in `docs/product/opening-sessions.md`. With
-it off, its left-out account follows "Handing off from an
-owner's tool" in `docs/product/handing-off-sessions.md`. Resuming a conversation and switching a session's account
-likewise keep their specified agent.
+that order when the receiving agent is the caller's. With automatic selection off, its left-out account follows
+"Handing off from an owner's tool" in `docs/product/handing-off-sessions.md`. Resuming a conversation and switching a
+session's account likewise keep their specified agent.
 
 ## Which sessions an owner drives
 

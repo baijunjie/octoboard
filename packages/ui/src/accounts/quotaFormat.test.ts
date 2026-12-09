@@ -6,7 +6,7 @@ import { translatorFor, type KeyOf, type Translate } from "../i18n/catalog";
 import type { QuotaWindow } from "../protocol";
 import type { AccountQuota } from "../protocol";
 import { TEST_PROVIDERS } from "../test/testProviders";
-import { nextResetCredit, expiryLine, exhaustedQuotaWindow, knownQuotaWindows, orderedQuotaWindows, loginStateOf, primaryQuotaWindow, planLabel, quotaHeadline, quotaNaming, quotaResetsIn, quotaUsedUpDetail, quotaUsedUpSentence, quotaUsedUpShort, quotaWindowLabel, quotaWindowPhrase, remainingPercentAt, resetCreditsSummary, twoLayerWindows, usageBarSummary, usageBarWindows } from "./quotaFormat";
+import { nextResetCredit, expiryLine, exhaustedQuotaWindow, knownQuotaWindows, orderedQuotaWindows, loginStateOf, primaryQuotaWindow, planLabel, quotaHeadline, quotaNaming, quotaResetsIn, quotaUsedUpDetail, quotaUsedUpShort, quotaWindowLabel, quotaWindowPhrase, remainingPercentAt, resetCreditsSummary, twoLayerWindows, usageBarSummary, usageBarWindows } from "./quotaFormat";
 
 const t: Translate = translatorFor("en");
 const MINUTE = 60_000;
@@ -295,11 +295,6 @@ describe("exhaustedQuotaWindow", () => {
   it("words the reason in full for assistive technology", () => {
     expect(quotaUsedUpDetail(t, codex, window({ used_percent: 100, resets_at: NOW + 117 * MINUTE }), NOW)).toBe("Reached 5h limit · resets in 1h 57m");
     expect(quotaUsedUpDetail(t, codex, window({ kind: "weekly", used_percent: 100 }), NOW)).toBe("Reached weekly limit");
-  });
-
-  it("words the reason as a sentence, naming a credit pool as its credit limit and a window in lower case", () => {
-    expect(quotaUsedUpSentence(t, codex, "Work", window({ kind: "weekly", used_percent: 100, resets_at: NOW + 117 * MINUTE }), NOW)).toContain(`${isolate("Work")} cannot be used for now because it has reached its weekly limit. It resets in 1h 57m.`);
-    expect(quotaUsedUpSentence(t, codex, "Work", window({ kind: "credit_period", used_percent: 100 }), NOW)).toContain("has reached its credit limit.");
   });
 
   it("names a window inside a sentence in lower case, a credit pool by its period", () => {

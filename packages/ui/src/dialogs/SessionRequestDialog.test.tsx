@@ -7,7 +7,7 @@ import { CodedError } from "../errors/codedError";
 import { setLanguage } from "../i18n/language";
 import { accountOf, consoleOf, projectOf, sessionOf, snapshotState } from "../fixtures/builders";
 import { CODE } from "../errors/codes";
-import type { Session, SessionStatus } from "../protocol";
+import type { AccountQuota, Agent, Session, SessionStatus } from "../protocol";
 import type { SessionRequest, TrustPrompt } from "../store";
 import { press } from "../components/alerts/detailsTestSupport";
 import { findButton, mountPendingQuestionDialog, pressButton } from "./pendingQuestionTestSupport";
@@ -701,12 +701,36 @@ it("a handoff marks an unfinished sharing change of the account its form is on, 
   expect(document.body.querySelector('[data-slot="alert-root"]')).toBeNull();
 });
 
-it("a handoff onto an account whose quota is used up cannot be confirmed, though a new session may open on one", () => {
+const spentQuota = (agent: Agent, account: string): AccountQuota => ({
+  agent, account, fetched_at: 0, plan: null, unavailable: null, email: null,
+  windows: [{ kind: "session", label: null, used_percent: 100, resets_at: null, window_minutes: 300 }],
+});
+
+it("approves a handoff onto the requested account at its quota limit", async () => {
   const codexSpent = accountOf("a-codex", "codex", "Spent", "/a/codex");
-  const spent = { agent: "codex" as const, account: "a-codex", fetched_at: 0, plan: null, unavailable: null, windows: [{ kind: "session" as const, label: null, used_percent: 100, resets_at: Date.now() + 3_600_000, window_minutes: 300 }], email: null };
-  mountWith({ ...request, action: "handoff", agent: "codex", target: "s-held", account: "a-codex" }, owned, [codexSpent] as never, { accountQuotas: [spent] });
-  expect(document.querySelector('[data-slot="field-error"] [role="alert"]')?.textContent).toContain("cannot be used for now because it has reached its 5h limit.");
-  expect(findButton("Hand off session")?.disabled).toBe(true);
+  const dialog = mountWith({ ...request, action: "handoff", agent: "codex", target: "s-held", account: codexSpent.id }, owned, [codexSpent] as never, {
+    accountQuotas: [spentQuota("codex", codexSpent.id)],
+  });
+  expect(document.querySelector('[data-slot="field-error"] [role="alert"]')).toBeNull();
+  expect(findButton("Hand off session")?.disabled).toBe(false);
+  await pressButton("Hand off session");
+  expect(dialog.sent()).toEqual([{ type: "answer_session_request", request_id: "r-1", approve: true, agent: "codex", account: codexSpent.id }]);
+});
+
+it("offers and approves a switch onto the account the user picks at its quota limit", async () => {
+  const dialog = mountWith({ ...switching, account: null }, owned, claudeAccounts, {
+    accountQuotas: [spentQuota("claude", "a-two")],
+  });
+  const trigger = document.body.querySelector<HTMLElement>('[role=alertdialog] [data-slot="select-trigger"]')!;
+  await act(async () => trigger.click());
+  const option = [...document.body.querySelectorAll<HTMLElement>('[role="option"]')].find((item) => item.textContent?.includes("Two"))!;
+  expect(option.textContent).toContain("Limit reached");
+  expect(option.getAttribute("aria-disabled")).not.toBe("true");
+  await act(async () => option.click());
+  expect(document.querySelector('[data-slot="field-error"] [role="alert"]')).toBeNull();
+  expect(findButton("Switch account")?.disabled).toBe(false);
+  await pressButton("Switch account");
+  expect(dialog.sent()).toEqual([{ type: "answer_session_request", request_id: "r-1", approve: true, account: "a-two" }]);
 });
 
 it("a switch approves with the account the user picked instead", async () => {

@@ -3978,8 +3978,6 @@ export const zhCN: Translation<"other"> = {
   "quota.usedUp": "已达上限",
   "quota.usedUpDetail": "已达到 {quota}",
   "quota.usedUpDetailResets": "已达到 {quota} · {resets}",
-  "quota.accountUsedUp": "{account} 暂时无法使用：已达到 {quota}。",
-  "quota.accountUsedUp.resets": "{account} 暂时无法使用：已达到 {quota}，{resets}。",
   "quota.usageSummary": "{main}，{thin}",
   "quota.resetCredits.available": {
     other: "{count} 次用量限额重置可用",

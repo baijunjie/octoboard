@@ -139,9 +139,9 @@ at once; while **Automatically approve handoffs** is on, its `handoff_session` c
 while **Automatically approve skill, plugin and connector changes** is on, a skill and plugin tool that writes makes its change at
 once:
 no dialog is shown, the caller raises no hand, no notification is fired, and the call does not wait for an answer. What
-the switch, the handoff or the change refuses is refused at that moment, an account whose quota is used up included for
-a switch or a handoff (see "When a switch fails" in `docs/product/switching-session-accounts.md`, "What can be handed
-off" in `docs/product/handing-off-sessions.md` and "Saving a task" in `docs/product/scheduled-tasks.md`). The result is
+the switch, handoff or change refuses is refused at that moment (see "When a switch fails" in
+`docs/product/switching-session-accounts.md`, "What can be handed off" in `docs/product/handing-off-sessions.md` and
+"Saving a task" in `docs/product/scheduled-tasks.md`). The result is
 the tool's own and says nothing of an approval. The setting is read once, when the call is made, and a request the
 caller has waiting to make the same change — to switch the same session's account, to hand the same session off, or to
 make a change of the same tool to the same task, or to the same skill, plugin or marketplace — is withdrawn first. Once the call has started the switch, the handoff

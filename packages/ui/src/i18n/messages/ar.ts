@@ -3727,8 +3727,6 @@ export const ar: Translation<"zero" | "one" | "two" | "few" | "many" | "other"> 
   "quota.usedUp": "بلغ الحد",
   "quota.usedUpDetail": "بلغ {quota}",
   "quota.usedUpDetailResets": "بلغ {quota} · {resets}",
-  "quota.accountUsedUp": "لا يمكن استخدام {account} حالياً لأنه بلغ {quota}.",
-  "quota.accountUsedUp.resets": "لا يمكن استخدام {account} حالياً لأنه بلغ {quota}. {resets}.",
   "quota.usageSummary": "{main}، {thin}",
   "quota.resetCredits.available": { "zero": "عمليات إعادة تعيين حد الاستخدام المتاحة: {count}", "one": "عمليات إعادة تعيين حد الاستخدام المتاحة: {count}", "two": "عمليات إعادة تعيين حد الاستخدام المتاحة: {count}", "few": "عمليات إعادة تعيين حد الاستخدام المتاحة: {count}", "many": "عمليات إعادة تعيين حد الاستخدام المتاحة: {count}", "other": "عمليات إعادة تعيين حد الاستخدام المتاحة: {count}" },
   "quota.resetCredits.summary": "{available} · {expiry}",

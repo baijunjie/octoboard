@@ -98,7 +98,7 @@ function isSessionNamed(naming: QuotaNaming): boolean {
 }
 
 /** The phrase of a model's own 5-hour window, by what the provider calls its short window. */
-export function modelFiveHourPhraseKey(naming: QuotaNaming): "quota.windowPhrase.sessionModel" | "quota.windowPhrase.fiveHourModel" {
+function modelFiveHourPhraseKey(naming: QuotaNaming): "quota.windowPhrase.sessionModel" | "quota.windowPhrase.fiveHourModel" {
   return isSessionNamed(naming) ? "quota.windowPhrase.sessionModel" : "quota.windowPhrase.fiveHourModel";
 }
 
@@ -218,8 +218,7 @@ function isExhaustingKind(kind: string): boolean {
   return kind === "session" || kind === "weekly" || kind === "credit_period";
 }
 
-/** The window that keeps `quota` from being used right now, mirroring the daemon's refusal of a session on an
- * account whose quota is used up: a session, weekly or credit window used to 100% or more whose reset time is
+/** The window that marks a quota as exhausted, using the same criteria as the daemon: a session, weekly or credit window used to 100% or more whose reset time is
  * not in the past (or is not given). A model-specific weekly limit never counts. A reading that has not
  * landed, or has no windows, blocks nothing, and a failed re-read still applies the windows it kept. Of
  * several used-up windows, the one that resets last is returned, since that is when the account is usable
@@ -274,14 +273,6 @@ export function quotaUsedUpDetail(t: Translate, naming: QuotaNaming, window: Quo
   const resets = quotaResetsIn(t, window, now);
   const quota = quotaWindowPhrase(t, naming, window);
   return resets ? t("quota.usedUpDetailResets", { quota, resets }) : t("quota.usedUpDetail", { quota });
-}
-
-/** Why `account` cannot be used, as a sentence: "Work cannot be used for now because it has reached its 5h
- * limit. It resets in 2h." */
-export function quotaUsedUpSentence(t: Translate, naming: QuotaNaming, account: string, window: QuotaWindow, now: number): string {
-  const resets = quotaResetsIn(t, window, now);
-  const params = { account: isolate(account), quota: quotaWindowPhrase(t, naming, window) };
-  return resets ? t("quota.accountUsedUp.resets", { ...params, resets }) : t("quota.accountUsedUp", params);
 }
 
 /** The two layers of a combined meter: the 5-hour window and the account-wide weekly one beneath it. The weekly

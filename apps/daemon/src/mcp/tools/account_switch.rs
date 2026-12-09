@@ -526,13 +526,32 @@ mod tests {
 
     /// With the user not having waived the dialog, the call waits, naming the session and the
     /// account asked for, with the caller's hand up; the account the user picks instead is the one
-    /// the session is moved to, the model and effort they set become the session's own, and the
-    /// result names what was done.
+    /// the session is moved to even at its usage limit. The model and effort they set become the
+    /// session's own, and the result names what was done.
     #[tokio::test]
-    async fn a_switch_waits_for_the_user_and_moves_the_session_where_the_user_chose() {
+    async fn a_switch_waits_for_the_user_and_moves_to_the_chosen_account_at_its_limit() {
         let (state, dir) = shared_console_state("switch-asks");
         let snapshot = prepare(&state, &dir, "of-a");
         add_second_account(&state, &dir);
+        state.account_quotas.hold_in_dir_for_test(
+            &crate::protocol::AccountQuota {
+                reset_credits: None,
+                agent: AgentId::CLAUDE,
+                account: Some("claude-b".into()),
+                fetched_at: 1,
+                plan: None,
+                email: None,
+                windows: vec![crate::protocol::QuotaWindow {
+                    kind: crate::protocol::QuotaWindowKind::Session,
+                    label: None,
+                    used_percent: 100.0,
+                    resets_at: None,
+                    window_minutes: None,
+                }],
+                unavailable: None,
+            },
+            &dir.join("claude-b").to_string_lossy(),
+        );
         let _caller = running(&state, "a");
         let _original = live_and_watched(&state, "of-a");
         let (launches, started, resumed): (Launches, Started, Resumed) = Default::default();

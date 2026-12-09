@@ -3973,8 +3973,6 @@ export const tr: Translation<"one" | "other"> = {
   "quota.usedUp": "Sınıra ulaşıldı",
   "quota.usedUpDetail": "Ulaşılan sınır: {quota}",
   "quota.usedUpDetailResets": "Ulaşılan sınır: {quota} · {resets}",
-  "quota.accountUsedUp": "Kullanım sınırına ulaşıldığından {account} şimdilik kullanılamaz ({quota}).",
-  "quota.accountUsedUp.resets": "Kullanım sınırına ulaşıldığından {account} şimdilik kullanılamaz ({quota}). {resets}.",
   "quota.usageSummary": "{main}, {thin}",
   "quota.resetCredits.available": {
     "one": "{count} kullanım sınırı sıfırlaması kullanılabilir",

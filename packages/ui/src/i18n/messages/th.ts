@@ -3891,8 +3891,6 @@ export const th: Translation<"other"> = {
   "quota.usedUp": "ถึงขีดจำกัดแล้ว",
   "quota.usedUpDetail": "ถึง{quota}แล้ว",
   "quota.usedUpDetailResets": "ถึง{quota}แล้ว · {resets}",
-  "quota.accountUsedUp": "ขณะนี้ใช้ {account} ไม่ได้เนื่องจากถึง{quota}แล้ว",
-  "quota.accountUsedUp.resets": "ขณะนี้ใช้ {account} ไม่ได้เนื่องจากถึง{quota}แล้ว โดยจะ{resets}",
   "quota.usageSummary": "{main}, {thin}",
   "quota.resetCredits.available": {
     "other": "มีสิทธิ์รีเซ็ตขีดจำกัดการใช้งาน {count} ครั้ง",

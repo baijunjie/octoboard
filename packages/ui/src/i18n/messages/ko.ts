@@ -3893,8 +3893,6 @@ export const ko: Translation<"other"> = {
   "quota.usedUp": "한도 도달",
   "quota.usedUpDetail": "{quota}에 도달",
   "quota.usedUpDetailResets": "{quota}에 도달 · {resets}",
-  "quota.accountUsedUp": "{account}이(가) {quota}에 도달하여 지금은 사용할 수 없습니다.",
-  "quota.accountUsedUp.resets": "{account}이(가) {quota}에 도달하여 지금은 사용할 수 없습니다. {resets}.",
   "quota.usageSummary": "{main}, {thin}",
   "quota.resetCredits.available": {
     "other": "사용 한도 초기화 {count}회 사용 가능",

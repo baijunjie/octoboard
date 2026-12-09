@@ -55,9 +55,8 @@ changed, when:
 - the receiving agent is not available (`agent_not_available`), is not added (`agent_not_added`; see "When the agent or
   the account cannot open a session" in `docs/product/opening-sessions.md` for when that applies), the account named is
   not one of that agent's (`unknown_account`), the receiving session's account, once resolved, is turned off
-  (`account_disabled`), used up (`account_quota_exhausted`, though a new session could open on it) or not logged in
-  (`account_not_signed_in`; see "When the agent or the account cannot open a session" in
-  `docs/product/opening-sessions.md` for all three), or the model or
+  (`account_disabled`) or not logged in (`account_not_signed_in`; see "When the agent or the account cannot open a
+  session" in `docs/product/opening-sessions.md`), or the model or
   reasoning effort is not one the agent offers (`invalid_launch_setting`);
 - a change of the sharing of the default configuration runs for the session's account or for the receiving session's
   (`account_sharing_in_progress`; see "When a change is carried out" in
@@ -135,14 +134,10 @@ Then come the fields:
   agent's account ranked as in "Which account a session uses" in `docs/product/opening-sessions.md`, or, when none of
   its accounts can be used, the one that becomes usable soonest; otherwise, or when none ranks, the account the project
   or console resolves (see "Which account a session uses" in `docs/product/opening-sessions.md`). The account the field
-  shows is sent as the receiving session's own account choice. Unlike the session dialog's field, it does not take a
-  used-up account: one is listed with its grey usage bar and its note but cannot be picked, is passed over when the
-  field opens, and, when the chosen account is used up all the same, the field says under it, marked invalid, that the
-  account cannot be used for now, naming the quota it has reached and when it resets, and **Hand off** cannot be
-  pressed. An account whose sharing of the default configuration is being changed, and an account that is not logged
-  in, are treated as in the session dialog's field (see the **Agent** field in "The session dialog" in
-  `docs/product/opening-sessions.md`); a turned-off account is left out unless the field ends on it, as in the session
-  dialog.
+  shows is sent as the receiving session's own account choice. An account at its limit can be chosen and shows its quota
+  status (see "A used-up account" in `docs/product/account-quotas.md`). Accounts with a sharing change in progress and
+  accounts that are not logged in follow the **Agent** field rules in "The session dialog" in
+  `docs/product/opening-sessions.md`. A turned-off account appears only when it is the field's current value.
 - The collapsed **Advanced** section — the receiving session's model, reasoning effort and compatibility switches,
   showing what a new session of the chosen agent and account would inherit, as in the session dialog (see "The Advanced section" in
   `docs/product/model-and-reasoning-effort.md`). Only values the user changed are sent with the request; the rest are
@@ -212,16 +207,15 @@ Refused before the user is asked, with the reason in prose (as a tool error) and
   handed off" above);
 - what opening the receiving session would refuse (see "What can be handed off" above) — an agent that is not available
   or not added, a model or reasoning effort the agent does not offer, a change of sharing running for the receiving
-  account, for a reporting session an owner that could not take it — except an account whose quota is used up or that is
-  not logged in, which the user can replace in the form.
+  account, for a reporting session an owner that could not take it. The user can replace a signed-out account in the
+  form.
 
 Refused when the handoff is made — on approval, or at once when the handoff is made without asking — with nothing
 changed:
 
 - a session that stopped being the caller's after the call was checked and before the handoff took hold of it,
   transferred to another owner meanwhile;
-- everything a handoff refuses (see "What can be handed off" above), an account whose quota is used up or that is
-  not logged in included.
+- everything a handoff refuses (see "What can be handed off" above), including an account that is not logged in.
 
 What fails after that is answered as in "When a handoff fails" below.
 
@@ -246,11 +240,10 @@ folded away below the form, under "Note written by the session" (see "The confir
 - **Hand off to** — the agent picker joined to an account picker of the handoff dialog (see "Handing off from the
   window" above), the session's own agent never offered, starting on the agent and the account the call asked for.
   Another agent the user switches to, without picking one of its accounts, opens on the account the handoff dialog
-  would open on. An account whose quota is used up, that is not logged in, or whose sharing change runs, is treated as
-  in the handoff dialog: the field says
-  why under it, marked invalid, and Confirm cannot be pressed. So is an account turned off while the request waits
-  (a call naming one is refused before the user is asked): the field says that it is turned off, and Confirm cannot be
-  pressed.
+  would open on. As in the handoff dialog, an account at its limit can be chosen. For an account that is not
+  logged in or whose sharing change runs, the field explains the problem and is marked invalid. Confirmation is
+  disabled. The same applies to an account turned off while the request waits. A call naming a turned-off account
+  is refused before the user is asked.
 - The collapsed **Advanced** section — the receiving session's model, reasoning effort and compatibility switches,
   starting on those the call asked for, else on what a new session of that agent and account would inherit (see "The
   Advanced section" in `docs/product/model-and-reasoning-effort.md`). The values the call asked for belong to the agent

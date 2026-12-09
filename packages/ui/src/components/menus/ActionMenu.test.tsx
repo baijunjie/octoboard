@@ -516,6 +516,24 @@ describe("Escape with a label's tooltip open", () => {
   });
 });
 
+it("lets a menu choice with a quota note run and describes the limit", async () => {
+  const pick = vi.fn();
+  const description = "Reached 5h limit · resets in 2h";
+  await openMenu([
+    { label: "Default", icon: Trash2, selected: true, onClick: () => {} },
+    { label: "Work", icon: Trash2, selected: false, note: { state: "Limit reached", detail: "resets in 2h" }, description, onClick: pick },
+  ]);
+
+  const item = [...document.querySelectorAll<HTMLElement>('[role="menuitemradio"]')]
+    .find((candidate) => candidate.textContent?.startsWith("Work"))!;
+  expect(item.getAttribute("aria-disabled")).not.toBe("true");
+  expect([...item.querySelectorAll('[aria-hidden="true"].text-xs span')].map((line) => line.textContent))
+    .toEqual(["Limit reached", "resets in 2h"]);
+  expect(document.getElementById(item.getAttribute("aria-describedby")!)?.textContent).toBe(description);
+  await act(async () => item.click());
+  expect(pick).toHaveBeenCalledOnce();
+});
+
 describe("a disabled item", () => {
   const key = (target: Element, name: string) =>
     act(async () => {

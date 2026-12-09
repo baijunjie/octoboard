@@ -3893,8 +3893,6 @@ export const zhTW: Translation<"other"> = {
   "quota.usedUp": "已達上限",
   "quota.usedUpDetail": "已達到 {quota}",
   "quota.usedUpDetailResets": "已達到 {quota} · {resets}",
-  "quota.accountUsedUp": "{account} 暫時無法使用：已達到 {quota}。",
-  "quota.accountUsedUp.resets": "{account} 暫時無法使用：已達到 {quota}，{resets}。",
   "quota.usageSummary": "{main}，{thin}",
   "quota.resetCredits.available": {
     "other": "{count} 次用量限制重置可用",

@@ -609,11 +609,10 @@ const LIST_AGENTS_FROM_WEEKLY: &str =
     the epoch) and `window_minutes`; no absolute token or dollar amount is \
     available. `exhausted` says the account's plan quota is used up until it \
     resets, and `exhausted_until` is when (milliseconds since the epoch; null when \
-    it is not exhausted or the reset time is unknown). A new session can still be \
-    opened on an exhausted account by naming it, but it will stop on the usage \
-    limit until the reset. `can_open` says the account is usable now: automatic \
-    account selection may choose it, and a session can be switched or handed off \
-    to it; when it is false `cannot_open_reason` says why (used up, not logged \
+    it is not exhausted or the reset time is unknown). A session can open, switch \
+    or hand off onto an exhausted account by naming it. The agent still enforces \
+    its usage limit. `can_open` says the account is usable now for automatic \
+    account selection. When it is false `cannot_open_reason` says why (used up, not logged \
     in, or a change of its sharing settings is running). An agent whose usage \
     Octoboard does not read lists its accounts with `plan` null, `windows` empty \
     and `exhausted` false, and its `can_open` follows only whether the account is \

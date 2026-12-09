@@ -3726,8 +3726,6 @@ export const hi: Translation<"one" | "other"> = {
   "quota.usedUp": "सीमा पूरी",
   "quota.usedUpDetail": "{quota} पूरी हो गई",
   "quota.usedUpDetailResets": "{quota} पूरी हो गई · {resets}",
-  "quota.accountUsedUp": "{account} की {quota} पूरी हो गई है, इसलिए अभी इसे इस्तेमाल नहीं कर सकते।",
-  "quota.accountUsedUp.resets": "{account} की {quota} पूरी हो गई है, इसलिए अभी इसे इस्तेमाल नहीं कर सकते। यह {resets}।",
   "quota.usageSummary": "{main}, {thin}",
   "quota.resetCredits.available": { "one": "इस्तेमाल की सीमा का {count} रीसेट उपलब्ध है", "other": "इस्तेमाल की सीमा के {count} रीसेट उपलब्ध हैं" },
   "quota.resetCredits.summary": "{available} · {expiry}",

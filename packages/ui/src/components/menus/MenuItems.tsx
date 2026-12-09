@@ -146,6 +146,7 @@ export function MenuItems({ entries: source, autoFocus, noMatch }: { entries: Ac
   // by the user's decision.
   const renderItem = (entry: ActionMenuItem, index: number) => {
     const disabled = isDisabledItem(entry);
+    const note = entry.reason ?? entry.note;
     return (
       <MenuItem
         key={index}
@@ -154,7 +155,7 @@ export function MenuItems({ entries: source, autoFocus, noMatch }: { entries: Ac
         ref={(node) => rememberItem(node, index)}
         shortcut={entry.commandShortcut?.label ?? entry.shortcut}
         data-marquee-scope
-        label={entry.reason && !entry.description ? t("menu.nameWithReason", { name: isolate(entry.ariaLabel ?? entry.label), reason: reasonText(entry.reason) }) : entry.ariaLabel}
+        label={note && !entry.description ? t("menu.nameWithReason", { name: isolate(entry.ariaLabel ?? entry.label), reason: reasonText(note) }) : entry.ariaLabel}
         className={disabled ? DISABLED_ROW_CLASS : undefined}
         danger={entry.destructive}
         disabled={disabled}
@@ -176,7 +177,7 @@ export function MenuItems({ entries: source, autoFocus, noMatch }: { entries: Ac
             {entry.content ?? <FadeOverflow as="span" className="block" dir="auto" titleWhenClipped={entry.label}>{entry.label}</FadeOverflow>}
           </Label>
           {entry.description && <Description className="sr-only">{entry.description}</Description>}
-          {entry.reason && <span aria-hidden="true" className="text-xs text-app-muted"><ReasonText reason={entry.reason} /></span>}
+          {note && <span aria-hidden="true" className="text-xs text-app-muted"><ReasonText reason={note} /></span>}
         </span>
         {!entry.reason && (entry.shortcut ? (filtered ? null : <MenuShortcut letter={entry.shortcut} />) : entry.end)}
         {entry.selected !== undefined && <MenuItemCheck />}

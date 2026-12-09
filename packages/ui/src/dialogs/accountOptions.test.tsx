@@ -19,91 +19,81 @@ const usedUp = (extra: Partial<ChoiceEntry> = {}): ChoiceEntry => entry({
 
 describe("accountOption", () => {
   it("offers an account that is free", () => {
-    const option = accountOption(t, TEST_PROVIDERS, entry(), 0, false, true);
+    const option = accountOption(t, TEST_PROVIDERS, entry(), 0, false);
     expect(option.isDisabled).toBe(false);
     expect(option.reason).toBeUndefined();
   });
 
   it("draws no usage bar for an account of a provider that declares no plan quota, and still says it is not logged in", () => {
     const own = (extra: Partial<ChoiceEntry> = {}) => entry({ agent: "test_agent", key: "test_agent:w", ...extra });
-    const free = accountOption(t, TEST_PROVIDERS, own(), 0, false, true);
+    const free = accountOption(t, TEST_PROVIDERS, own(), 0, false);
     expect(free.icon).toBeUndefined();
     expect(free.detail).toBeUndefined();
     expect(free.isDisabled).toBe(false);
-    const signedOut = accountOption(t, TEST_PROVIDERS, own({ signedOut: true }), 0, false, true);
+    const signedOut = accountOption(t, TEST_PROVIDERS, own({ signedOut: true }), 0, false);
     expect(signedOut.icon).toBeUndefined();
     expect(signedOut.reason).toEqual({ state: "Not logged in" });
     expect(signedOut.isDisabled).toBe(true);
-    expect(accountOption(t, TEST_PROVIDERS, entry(), 0, false, true).icon).toBeDefined();
+    expect(accountOption(t, TEST_PROVIDERS, entry(), 0, false).icon).toBeDefined();
   });
 
   it("lists an account whose sharing change runs as unavailable, without a reason", () => {
-    const option = accountOption(t, TEST_PROVIDERS, entry({ changingSharing: true }), 0, false, true);
+    const option = accountOption(t, TEST_PROVIDERS, entry({ changingSharing: true }), 0, false);
     expect(option.isDisabled).toBe(true);
     expect(option.reason).toBeUndefined();
     expect(option.detail).toBeUndefined();
   });
 
   it("lists a disabled account as unavailable, with why in short and in full, ahead of a running sharing change", () => {
-    const option = accountOption(t, TEST_PROVIDERS, entry({ disabled: true, changingSharing: true }), 0, false, true);
+    const option = accountOption(t, TEST_PROVIDERS, entry({ disabled: true, changingSharing: true }), 0, false);
     expect(option.isDisabled).toBe(true);
     expect(option.reason).toEqual({ state: "Disabled" });
     expect(option.detail).toBe("Unavailable while this account is disabled");
   });
 
   it("lists an account that is not logged in as unavailable, with why in short and in full, ahead of a running sharing change", () => {
-    const option = accountOption(t, TEST_PROVIDERS, entry({ signedOut: true, changingSharing: true }), 0, false, true);
+    const option = accountOption(t, TEST_PROVIDERS, entry({ signedOut: true, changingSharing: true }), 0, false);
     expect(option.isDisabled).toBe(true);
     expect(option.reason).toEqual({ state: "Not logged in" });
     expect(option.detail).toBe("Unavailable until it is logged in");
   });
 
   it("offers an account that is not logged in where it may be chosen all the same, still saying so, and keeps a disabled one or one changing its sharing unavailable", () => {
-    const option = accountOption(t, TEST_PROVIDERS, entry({ signedOut: true }), 0, false, false, true);
+    const option = accountOption(t, TEST_PROVIDERS, entry({ signedOut: true }), 0, false, true);
     expect(option.isDisabled).toBe(false);
     expect(option.reason).toEqual({ state: "Not logged in" });
     expect(option.detail).toBe("Last read as logged out: a session may ask you to log in");
-    expect(accountOption(t, TEST_PROVIDERS, entry({ signedOut: true, changingSharing: true }), 0, false, false, true).isDisabled).toBe(true);
-    expect(accountOption(t, TEST_PROVIDERS, entry({ signedOut: true, disabled: true }), 0, false, false, true).isDisabled).toBe(true);
+    expect(accountOption(t, TEST_PROVIDERS, entry({ signedOut: true, changingSharing: true }), 0, false, true).isDisabled).toBe(true);
+    expect(accountOption(t, TEST_PROVIDERS, entry({ signedOut: true, disabled: true }), 0, false, true).isDisabled).toBe(true);
   });
 
   it("gives the used-up quota as the reason when a sharing change runs as well", () => {
-    const option = accountOption(t, TEST_PROVIDERS, usedUp({ changingSharing: true }), 0, false, true);
+    const option = accountOption(t, TEST_PROVIDERS, usedUp({ changingSharing: true }), 0, false);
     expect(option.isDisabled).toBe(true);
     expect(option.reason).toEqual({ state: "Limit reached" });
   });
 
-  it("lists an account whose quota is used up as unavailable when used-up accounts are refused", () => {
-    const option = accountOption(t, TEST_PROVIDERS, usedUp(), 0, false, true);
-    expect(option.isDisabled).toBe(true);
-    expect(option.reason).toEqual({ state: "Limit reached" });
-  });
-
-  it("offers an account whose quota is used up, still saying so, when used-up accounts are not refused", () => {
-    const option = accountOption(t, TEST_PROVIDERS, usedUp(), 0, false, false);
+  it("offers an account whose quota is used up and shows its limit", () => {
+    const option = accountOption(t, TEST_PROVIDERS, usedUp(), 0, false);
     expect(option.isDisabled).toBe(false);
     expect(option.reason).toEqual({ state: "Limit reached" });
   });
 
-  it("keeps an account that is disabled, not logged in or changing its sharing unavailable whether or not used-up accounts are refused", () => {
+  it("keeps other account restrictions in effect when the quota is used up", () => {
     for (const extra of [{ disabled: true }, { signedOut: true }, { changingSharing: true }]) {
-      for (const refuseUsedUp of [false, true]) {
-        expect(accountOption(t, TEST_PROVIDERS, usedUp(extra), 0, false, refuseUsedUp).isDisabled).toBe(true);
-      }
+      expect(accountOption(t, TEST_PROVIDERS, usedUp(extra), 0, false).isDisabled).toBe(true);
     }
   });
 
-  it("draws a used-up option's bar grey whether or not it is refused, and a free one's in the provider's fill", () => {
+  it("draws a used-up option's bar grey and a free one's in the provider's fill", () => {
     const iconOf = (option: ReturnType<typeof accountOption>) => renderToStaticMarkup(option.icon as React.ReactElement);
-    for (const refuseUsedUp of [false, true]) {
-      expect(iconOf(accountOption(t, TEST_PROVIDERS, usedUp(), 0, false, refuseUsedUp))).toContain("quota-meter--used-up");
-    }
-    expect(iconOf(accountOption(t, TEST_PROVIDERS, entry(), 0, false, false))).toContain("quota-meter--provider");
+    expect(iconOf(accountOption(t, TEST_PROVIDERS, usedUp(), 0, false))).toContain("quota-meter--used-up");
+    expect(iconOf(accountOption(t, TEST_PROVIDERS, entry(), 0, false))).toContain("quota-meter--provider");
   });
 
   it("disables every account when the picker as a whole is, used up or not", () => {
-    for (const refuseUsedUp of [false, true]) {
-      expect(accountOption(t, TEST_PROVIDERS, entry(), 0, true, refuseUsedUp).isDisabled).toBe(true);
+    for (const account of [entry(), usedUp()]) {
+      expect(accountOption(t, TEST_PROVIDERS, account, 0, true).isDisabled).toBe(true);
     }
   });
 });

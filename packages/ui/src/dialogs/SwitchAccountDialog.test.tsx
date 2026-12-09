@@ -47,6 +47,19 @@ it("omits redundant scope controls for one session and switches it directly", as
   expect(onClose).toHaveBeenCalledOnce();
 });
 
+it("confirms a switch when the chosen account reaches its quota limit after the dialog opens", async () => {
+  const { store, onSwitchAccounts, onClose } = mount([parent]);
+  act(() => store.setState({ accountQuotas: [{
+    agent: target.agent, account: target.id, fetched_at: 0, plan: null, unavailable: null, email: null,
+    windows: [{ kind: "session", label: null, used_percent: 100, resets_at: null, window_minutes: 300 }],
+  }] }));
+  expect(confirm().disabled).toBe(false);
+  await click(confirm());
+  expect(onSwitchAccounts).toHaveBeenCalledExactlyOnceWith([parent.id], target.id, target.name);
+  expect(onClose).toHaveBeenCalledOnce();
+  expect(errorAlerts.getSnapshot()).toEqual([]);
+});
+
 it("shows the descendant scope and count as information when both scopes contain the same eligible sessions", async () => {
   const archived = { ...child, id: "archived", status: "archived" as const };
   const grandchild = { ...child, id: "grandchild", bound_to: archived.id };

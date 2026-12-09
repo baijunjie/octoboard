@@ -5,7 +5,7 @@ import { InlineReference } from "../i18n/InlineReference";
 import type { Translate } from "../i18n/catalog";
 import { Message } from "../i18n/react";
 import type { QuotaWindow } from "../protocol";
-import { modelFiveHourLabelKey, modelFiveHourPhraseKey, quotaResetsIn, quotaWindowLabel, quotaWindowPhrase, type QuotaNaming } from "../accounts/quotaFormat";
+import { modelFiveHourLabelKey, quotaWindowLabel, type QuotaNaming } from "../accounts/quotaFormat";
 
 /** Whether the window is a model's own and names its model (`weekly_model`, `session_model`, `monthly_model` with a
  * label). */
@@ -52,21 +52,4 @@ export function QuotaWindowName({ naming, window, t, oneLine }: { naming: QuotaN
   const literal = oneLine ? piece : undefined;
   if (window.kind === "session_model") return <Message id={modelFiveHourLabelKey(naming)} params={{ model }} literal={literal} />;
   return <Message id={window.kind === "monthly_model" ? "quota.window.monthlyModel" : "quota.window.weeklyModel"} params={{ model }} literal={literal} />;
-}
-
-/** Rich visible counterpart to the plain `quotaUsedUpSentence`: one sentence saying the account cannot be used for
- * now and why, for the error text under the field that holds the account and for the content of an error alert
- * that refuses the account. */
-export function quotaUsedUpMessage(t: Translate, naming: QuotaNaming, account: string, window: QuotaWindow, now: number): React.ReactNode {
-  const resets = quotaResetsIn(t, window, now);
-  const model = modelReference(window);
-  const quota = !model
-    ? quotaWindowPhrase(t, naming, window)
-    : window.kind === "session_model"
-      ? <Message id={modelFiveHourPhraseKey(naming)} params={{ model }} />
-      : <Message id={window.kind === "monthly_model" ? "quota.windowPhrase.monthlyModel" : "quota.windowPhrase.weeklyModel"} params={{ model }} />;
-  const name = <InlineReference dir="auto" wrap>{account}</InlineReference>;
-  return resets
-    ? <Message id="quota.accountUsedUp.resets" params={{ account: name, quota, resets }} />
-    : <Message id="quota.accountUsedUp" params={{ account: name, quota }} />;
 }

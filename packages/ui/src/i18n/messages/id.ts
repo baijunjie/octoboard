@@ -3727,8 +3727,6 @@ export const id: Translation<"other"> = {
   "quota.usedUp": "Batas tercapai",
   "quota.usedUpDetail": "Mencapai {quota}",
   "quota.usedUpDetailResets": "Mencapai {quota} · {resets}",
-  "quota.accountUsedUp": "{account} belum dapat digunakan karena sudah mencapai {quota}.",
-  "quota.accountUsedUp.resets": "{account} belum dapat digunakan karena sudah mencapai {quota}. Batas {resets}.",
   "quota.usageSummary": "{main}, {thin}",
   "quota.resetCredits.available": { "other": "{count} reset batas penggunaan tersedia" },
   "quota.resetCredits.summary": "{available} · {expiry}",

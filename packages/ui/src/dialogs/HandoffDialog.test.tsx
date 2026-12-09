@@ -287,21 +287,28 @@ it("shows the receiving agent's only account in an account picker, its usage dra
   expect(document.body.querySelectorAll('[class*="quota-meter--"]')).toHaveLength(1);
 });
 
-it("refuses a handoff onto the receiving agent's account whose quota is used up, though a new session may open on one", async () => {
+it("offers a receiving account at its quota limit and hands off when picked", async () => {
   const session = sessionOf("s-1", parentConsole.id, project.id, "Fix search", "idle");
+  const spent = accountOf("a-spent", "codex", "Spent", "/accounts/spent");
   const quota: AccountQuota = {
-    agent: "codex", account: null, fetched_at: Date.now(), plan: null, unavailable: null,
-    windows: [{ kind: "session", label: null, used_percent: 100, resets_at: Date.now() + 3_600_000, window_minutes: 300 }], email: null,
+    agent: "codex", account: spent.id, fetched_at: 0, plan: null, unavailable: null,
+    windows: [{ kind: "session", label: null, used_percent: 100, resets_at: null, window_minutes: 300 }], email: null,
   };
-  const { request, onHandedOff } = mount(session, [], [], { claude: "unavailable", codex: "available", grok: "unavailable" }, null, [quota]);
+  const { request, onHandedOff } = mount(session, [], [], { claude: "unavailable", codex: "available", grok: "unavailable" }, null, [quota], { accounts: [spent] });
   await settle();
-  expect(document.body.querySelector('[data-slot="field-error"] [role="alert"]')?.textContent).toContain("cannot be used for now because it has reached its 5h limit.");
-  const handOff = buttons().find((button) => button.textContent === "Hand off")!;
-  expect(handOff.hasAttribute("disabled") || handOff.getAttribute("aria-disabled") === "true").toBe(true);
-  await act(async () => handOff.click());
-  await settle();
-  expect(request.mock.calls.some(([body]) => body.type === "handoff_session")).toBe(false);
-  expect(onHandedOff).not.toHaveBeenCalled();
+  const accountPicker = [...document.body.querySelectorAll<HTMLElement>('[data-slot="select-trigger"]')]
+    .find((trigger) => withoutIsolates(trigger.getAttribute("aria-label"))?.includes("Codex account"))!;
+  expect(accountPicker.textContent).toContain("Default");
+  await act(async () => accountPicker.click());
+  const option = [...document.body.querySelectorAll<HTMLElement>('[role="option"]')]
+    .find((item) => item.textContent?.includes("Spent"))!;
+  expect(option.textContent).toContain("Limit reached");
+  expect(option.getAttribute("aria-disabled")).not.toBe("true");
+  await act(async () => option.click());
+  expect(document.body.querySelector('[data-slot="field-error"] [role="alert"]')).toBeNull();
+  await act(async () => buttons().find((button) => button.textContent === "Hand off")!.click());
+  expect(request.mock.calls.find(([body]) => body.type === "handoff_session")?.[0]).toMatchObject({ account: spent.id });
+  expect(onHandedOff).toHaveBeenCalledExactlyOnceWith("s-new");
 });
 
 // A handoff is not the user opening a session of their own: the daemon still refuses it onto an account last read as
@@ -324,24 +331,24 @@ it("refuses a handoff onto the receiving agent's account last read as logged out
   expect(onHandedOff).not.toHaveBeenCalled();
 });
 
-it("still refuses a handoff when the receiving account it would start on is kept off by something else and only a used-up one is left", async () => {
+it("falls back to a used-up receiving account when the inherited account is turned off", async () => {
   const session = sessionOf("s-1", parentConsole.id, project.id, "Fix search", "idle");
   const quota: AccountQuota = {
-    agent: "codex", account: "a-x", fetched_at: Date.now(), plan: null, unavailable: null,
-    windows: [{ kind: "session", label: null, used_percent: 100, resets_at: Date.now() + 3_600_000, window_minutes: 300 }], email: null,
+    agent: "codex", account: "a-x", fetched_at: 0, plan: null, unavailable: null,
+    windows: [{ kind: "session", label: null, used_percent: 100, resets_at: null, window_minutes: 300 }], email: null,
   };
   const { request, onHandedOff } = mount(session, [], [], { claude: "unavailable", codex: "available", grok: "unavailable" }, null, [quota], {
     disabled_default_accounts: ["codex"],
     accounts: [accountOf("a-x", "codex", "Spare", "/tmp/codex-x")],
   });
   await settle();
-  expect(document.body.querySelector('[data-slot="field-error"] [role="alert"]')?.textContent).toContain("Spare cannot be used for now because it has reached its 5h limit.");
+  expect(document.body.querySelector('[data-slot="field-error"] [role="alert"]')).toBeNull();
   const handOff = buttons().find((button) => button.textContent === "Hand off")!;
-  expect(handOff.hasAttribute("disabled") || handOff.getAttribute("aria-disabled") === "true").toBe(true);
+  expect(handOff.hasAttribute("disabled") || handOff.getAttribute("aria-disabled") === "true").toBe(false);
   await act(async () => handOff.click());
   await settle();
-  expect(request.mock.calls.some(([body]) => body.type === "handoff_session")).toBe(false);
-  expect(onHandedOff).not.toHaveBeenCalled();
+  expect(request.mock.calls.find(([body]) => body.type === "handoff_session")?.[0]).toMatchObject({ account: "a-x" });
+  expect(onHandedOff).toHaveBeenCalledExactlyOnceWith("s-new");
 });
 
 it.each([["en", "handed off. A new session"], ["zh-CN", "移交。另一个智能体的新会话"]] as const)("joins the two sentences as %s does", (language, joined) => {

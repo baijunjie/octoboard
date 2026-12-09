@@ -35,9 +35,11 @@ export interface ActionMenuItem {
    * label (`ariaLabel` if set) followed by the reason, unless the item has a `description`, which then
    * carries the reason in full and leaves the name the label. */
   reason?: Reason;
+  /** Status shown beneath the label. Omit a refusal reason to keep the item selectable. */
+  note?: Reason;
   /** A note that assistive technology reads as the item's description and that is not drawn (what
    * remains of an account's quota, which the usage bar in `icon` shows only to the eye; for an item
-   * with a `reason`, the reason in full). */
+   * with a `reason` or `note`, its full wording). */
   description?: string;
   /** Makes the item one of a single-selection group (consecutive items that set it): HeroUI marks
    * the chosen one (`true`) with its check and announces it as checked. */

@@ -106,9 +106,9 @@ fn prepare_switch(
 /// `account` is the target by id, `None` for the default account. Refused, with nothing recorded
 /// and (where it can be told beforehand) the process left running: a launch, resume or switch of
 /// the session under way, an archived session, the account it is on already, an account that is
-/// not one of the session's agent, a disabled account, an account whose plan quota is used up, an
-/// account the last quota reading found not logged in, a Grok target that is not an initialized
-/// home, a conversation record that is not where it is expected, and a source or target whose
+/// not one of the session's agent, a disabled account, an account the last quota reading found
+/// not logged in, a Grok target that is not an initialized home, a missing conversation record,
+/// and a source or target whose
 /// sharing is being changed (`account_sharing_in_progress`). Once the process has been ended, a
 /// relocation that does not complete or a relaunch that is refused or does not come up leaves the
 /// session interrupted on the account it had, with the conversation still in both directories.
@@ -322,7 +322,11 @@ pub(crate) async fn switch_session_account_if(
         before.agent,
         target_account.as_deref(),
         target_dir.as_deref(),
-        AccountGate::Full,
+        if only_if.usage_limited {
+            AccountGate::Full
+        } else {
+            AccountGate::SignedIn
+        },
     )?;
     // Asked under the claim, which a change of the source's sharing counts as a session starting.
     crate::accounts::shared_config::refuse_if_changing(state, before.account_id.as_deref())?;

@@ -193,14 +193,11 @@ pub(crate) fn refuse_if_account_disabled(
 /// Which of an account's states keep a session off it, for [`refuse_unless_account_usable`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum AccountGate {
-    /// Turned off, used up or found logged out: an existing session moving onto the account (a
-    /// switch, a handoff's receiving session).
+    /// Turned off, used up or found logged out: a scheduled run or automatic quota recovery.
     Full,
-    /// Turned off or found logged out: a new session opened for someone other than the user at a
-    /// window (an agent's `open_session` tool, an approved session request, a scheduled run, a
-    /// handoff's receiving session), which nobody may be at to sign in. A used-up account is not
-    /// refused: a new session may open on one all the same.
-    NewSession,
+    /// Turned off or found logged out: a session opened by an agent, an approved request,
+    /// a handoff's receiving session, or an explicit account switch.
+    SignedIn,
     /// Turned off only: a new session the user opens from a window. An account found logged out is
     /// not refused, since the reading may be wrong and the user is at the terminal to sign in; the
     /// session is told instead (`account_sign_in_unconfirmed`, raised by the opening).
@@ -225,7 +222,7 @@ pub(crate) fn refuse_unless_account_usable(
     refuse_if_account_disabled(state, agent, account_id)?;
     let (quota, signed_out) = match gate {
         AccountGate::Full => (true, true),
-        AccountGate::NewSession => (false, true),
+        AccountGate::SignedIn => (false, true),
         AccountGate::OwnOpen | AccountGate::DisabledOnly => (false, false),
     };
     if quota {

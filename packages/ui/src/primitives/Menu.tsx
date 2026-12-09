@@ -100,7 +100,7 @@ export function MenuPopover({ at, placement, filtered, className, children, ...d
   );
 }
 
-// A disabled item stays in the arrow-key walk (react-aria's default skips it), so a reason under it (a quota used up)
+// A disabled item stays in the arrow-key walk (react-aria's default skips it), so a reason under it (a signed-out account)
 // can be reached and read from the keyboard while the item still refuses to run. react-stately reads
 // `disabledBehavior` from the menu's tree state and from a single-selection section's own selection state, but neither
 // one's props declare it, hence the casts.

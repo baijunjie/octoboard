@@ -30,7 +30,7 @@ const settings: Settings = {
   accounts,
 };
 
-/** The name of Work in the one menu that shows a disabled account's label clipped by the menu's width. */
+/** The name of Work in the menu that shows the account's label clipped by the menu's width. */
 const longWorkName = "Work account for the Acme Corporation engagement";
 const longWorkNameSettings: Settings = {
   ...settings,
@@ -129,8 +129,7 @@ const claudeTurnedOff: Settings = {
   accounts: accounts.map((account) => (account.id === "a-work" ? { ...account, disabled: true } : account)),
 };
 
-/** Codex's Team turned off, its default account left on: with the default account's own window used up, no Codex account
- * can open a session, for two different reasons. */
+/** Codex's Team turned off. The quick-create scenario gives its default account a signed-out reading. */
 const codexTeamOff: Settings = {
   ...settings,
   accounts: accounts.map((account) => (account.id === "a-team" ? { ...account, disabled: true } : account)),
@@ -343,7 +342,7 @@ export const quotaGatingScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Switch account menu, an account at its limit",
-    description: "The row's Switch account submenu lists Default (current), Work, Personal and Client; each account shows its compact usage bar in place of the key icon, as in the account picker. Work, whose session limit is reached, is greyed out and cannot be chosen, with its reason on two lines under its name, \"Limit reached\" and when it resets (arrow keys still reach it, and its accessible name carries the reason); Personal, nearly spent, and Client, not read yet (an empty track), can be chosen. Work's name is long enough to be clipped at the menu's edge, and with the pointer resting on it a tooltip (drawn over the Default row) carries the full name while the greyed-out row stays unlit. An account whose sharing change is running is greyed out the same way, without a reason.",
+    description: "The row's Switch account submenu lists Default (current), Work, Personal and Client; each account shows its compact usage bar in place of the key icon, as in the account picker. Work remains selectable and shows \"Limit reached\" and the reset time under its name. Its accessible description gives the usage status. Work's name clips at the menu's edge and the tooltip shows its full name. Personal is nearly spent and Client's empty track shows it has yet to be read.",
     state: { ...switchState(claudeQuotas), settings: longWorkNameSettings },
     steps: [
       (ui) => ui.press(ui.t("sidebar.session.actions", { title: "Review the release checklist" })),
@@ -356,7 +355,7 @@ export const quotaGatingScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Switch account menu, an account at its limit, nothing hovered",
-    description: "The row's Switch account submenu lists Default (current), Work, Personal and Client, each with its compact usage bar. Work, whose session limit is reached, is greyed out and cannot be chosen, with \"Limit reached\" and when it resets under its name; Personal, nearly spent, and Client, not read yet, can be chosen. Unlike \"Switch account menu, an account at its limit\", whose Work name is clipped and shows a tooltip over the list, every name here is plain and the pointer rests on no row, so no tooltip is drawn.",
+    description: "The row's Switch account submenu lists Default (current), Work, Personal and Client, each with its compact usage bar. Work remains selectable and shows \"Limit reached\" and the reset time under its name. Personal is nearly spent and Client's reading has yet to arrive. Choosing Work opens the switch confirmation.",
     state: switchState(claudeQuotas),
     steps: [
       (ui) => ui.press(ui.t("sidebar.session.actions", { title: "Review the release checklist" })),
@@ -368,7 +367,7 @@ export const quotaGatingScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Switch account menu, accounts not logged in",
-    description: "The row's Switch account submenu lists Default (current), Work, Personal and Client. Work and Client, whose last reading found them not logged in, are greyed out and cannot be chosen, with the short reason \"Not logged in\" under each name, in the style of an account at its limit (arrow keys still reach them; the accessible name stays the account's name and its description reads \"Unavailable until it is logged in\"); Personal can be chosen.",
+    description: "The row's Switch account submenu lists Default (current), Work, Personal and Client. Work and Client, whose last reading found them not logged in, are greyed out and cannot be chosen, with the short reason \"Not logged in\" under each name. Arrow keys reach both with the account name and an accessible description saying it is unavailable until logged in. Personal can be chosen.",
     state: switchState(signedOutQuotas),
     steps: [
       (ui) => ui.press(ui.t("sidebar.session.actions", { title: "Review the release checklist" })),
@@ -438,37 +437,16 @@ export const quotaGatingScenarios: Scenario[] = [
     steps: [...openSwitchTo("Client"), settingsUpdated((settings) => ({ ...settings, accounts: settings.accounts.map((account) => account.id === "a-client" ? { ...account, disabled: true } : account) })), (ui) => ui.confirm()],
   },
   {
-    id: "dialog-switch-account-quota-used-up",
-    group: GROUP,
-    category: "exceptional",
-    title: "Switch account, the account turned out to be at its limit",
-    description: "The menu offered Work, and its reading landed after: the dialog shows no Alert and Switch is enabled. Pressing it is refused here, and the refusal is an error alert dialog over the switch dialog, saying Work cannot be used for now, with the limit reason and reset time. The switch dialog stays open behind it.",
-    state: switchState([]),
-    steps: [...openSwitchTo("Work"), (ui) => ui.setAccountQuotas(claudeQuotas), (ui) => ui.confirm()],
-  },
-  {
     id: "dialog-handoff-quota-picker",
     group: GROUP,
     category: "normal",
     title: "Hand off, the inherited Codex account has reached its limit",
-    description: "Hub hands off to Codex, whose default account has reached its limit: the field opens on Team, the account with usage left, and the open picker lists the default account unselectable, its name in the secondary text colour, its bars grey and its reason under the name on two lines, \"Limit reached\" and when it resets.",
+    description: "Hub hands off to Codex, whose default account has reached its limit: the field opens on Team, which has usage left. The picker also offers Default, whose grey bars and two-line note show \"Limit reached\" and the reset time.",
     state: launchState([], handoffQuotas),
     steps: [
       (ui) => ui.press(ui.t("sidebar.session.actions", { title: hub.title })),
       (ui) => ui.press(ui.t("sidebar.session.handoff")),
       (ui) => ui.press(accountField(ui, "Codex")),
-    ],
-  },
-  {
-    id: "dialog-handoff-quota-all-used-up",
-    group: GROUP,
-    category: "exceptional",
-    title: "Hand off, the only Codex account has reached its limit",
-    description: "Hub hands off to Codex, which has only its default account, and that has reached its limit: Hand off is disabled and the Hand off to field is marked invalid, with its own error under the pair naming the unavailable account and giving the limit reason and reset time. The account picker beside the agent select holds that one account, Default, with its two-layer usage bar drawn grey, the 5h bar empty over the part-filled weekly one, and the picker stays closed.",
-    state: { ...launchState([], [codexSpent[0]]), settings: { ...settings, accounts: accounts.filter((account) => account.agent === "claude") } },
-    steps: [
-      (ui) => ui.press(ui.t("sidebar.session.actions", { title: hub.title })),
-      (ui) => ui.press(ui.t("sidebar.session.handoff")),
     ],
   },
   {

@@ -4,8 +4,8 @@ use crate::accounts::choice::*;
 use crate::coordinator::account_switch::switch_session_account;
 use crate::coordinator::accounts::{set_account_disabled, AccountGate};
 use crate::coordinator::open::{
-    check_handoff_open, check_handoff_open_asking, check_open, open_session, open_session_detached,
-    resolve_open, resolve_open_with, OpenRequest,
+    check_handoff_open_asking, check_open, open_session, open_session_detached, resolve_open,
+    resolve_open_with, OpenRequest,
 };
 use crate::coordinator::test_support::{
     console, console_workdir_in, open_request, pins, project_of, shell_env, state_for_opening,
@@ -948,7 +948,7 @@ fn each_account_gate_refuses_its_own_states() {
     let signed_out = Some(error_code::ACCOUNT_NOT_SIGNED_IN);
     for (gate, expected) in [
         (AccountGate::Full, [disabled, used_up, signed_out, None]),
-        (AccountGate::NewSession, [disabled, None, signed_out, None]),
+        (AccountGate::SignedIn, [disabled, None, signed_out, None]),
         (AccountGate::OwnOpen, [disabled, None, None, None]),
         (AccountGate::DisabledOnly, [disabled, None, None, None]),
     ] {
@@ -957,11 +957,9 @@ fn each_account_gate_refuses_its_own_states() {
     }
 }
 
-/// A session request is checked as a new session, which a used-up account does not refuse; a
-/// handoff's receiving session is checked on the full gate, which does, and a handoff that waits
-/// on the user's choice is refused only for a turned-off account.
+/// A session or handoff request can name a used-up account and still refuses a turned-off account.
 #[tokio::test]
-async fn the_checks_of_a_request_refuse_a_used_up_account_only_for_a_handoff() {
+async fn request_checks_accept_a_used_up_account_and_refuse_a_turned_off_one() {
     let (state, _dir) = state_for_opening("check-open-used-up");
     insert_claude_account(&state, "spent", false);
     insert_claude_account(&state, "off", true);
@@ -975,8 +973,6 @@ async fn the_checks_of_a_request_refuse_a_used_up_account_only_for_a_handoff() {
         check_open(&state, &on("spent")).await.unwrap(),
         AgentId::CLAUDE
     );
-    let refused = check_handoff_open(&state, &on("spent")).await.unwrap_err();
-    assert_eq!(code_of(&refused), error_code::ACCOUNT_QUOTA_EXHAUSTED);
     assert_eq!(
         check_handoff_open_asking(&state, &on("spent"))
             .await
@@ -986,10 +982,6 @@ async fn the_checks_of_a_request_refuse_a_used_up_account_only_for_a_handoff() {
 
     assert_eq!(
         code_of(&check_open(&state, &on("off")).await.unwrap_err()),
-        error_code::ACCOUNT_DISABLED
-    );
-    assert_eq!(
-        code_of(&check_handoff_open(&state, &on("off")).await.unwrap_err()),
         error_code::ACCOUNT_DISABLED
     );
     assert_eq!(
@@ -1488,9 +1480,8 @@ fn hold_sign_in_readings(state: &Arc<AppState>, readings: &[(&str, bool)]) {
     }
 }
 
-/// An account of a provider with no quota has no window to be used up, so it passes every gate a
-/// used-up account would fail (a switch and a handoff's receiving session use the full one) and is
-/// refused only as signed out; with automatic selection on it keeps its place in the saved order.
+/// An account of a provider with no quota can be opened on when signed in. Automatic selection
+/// uses the saved order among signed-in accounts of that provider.
 #[tokio::test]
 async fn an_account_with_no_quota_is_never_used_up_and_keeps_its_place_in_the_saved_order() {
     let (state, _dir) = state_for_opening("no-quota-never-used-up");
@@ -1508,12 +1499,12 @@ async fn an_account_with_no_quota_is_never_used_up_and_keeps_its_place_in_the_sa
     };
     for gate in [
         AccountGate::Full,
-        AccountGate::NewSession,
+        AccountGate::SignedIn,
         AccountGate::DisabledOnly,
     ] {
         assert_eq!(refusal("first", gate), None, "{gate:?}");
     }
-    for gate in [AccountGate::Full, AccountGate::NewSession] {
+    for gate in [AccountGate::Full, AccountGate::SignedIn] {
         assert_eq!(
             refusal("out", gate),
             Some(error_code::ACCOUNT_NOT_SIGNED_IN),
@@ -1522,17 +1513,16 @@ async fn an_account_with_no_quota_is_never_used_up_and_keeps_its_place_in_the_sa
     }
     assert_eq!(refusal("out", AccountGate::DisabledOnly), None);
 
-    // A handoff's receiving session is held to the full gate.
     let on = |account: &str| OpenRequest {
         agent: Some(AgentId::TEST),
         account: Some(Some(account.to_string())),
         ..open_request()
     };
     assert_eq!(
-        check_handoff_open(&state, &on("first")).await.unwrap(),
+        check_open(&state, &on("first")).await.unwrap(),
         AgentId::TEST
     );
-    let refused = check_handoff_open(&state, &on("out")).await.unwrap_err();
+    let refused = check_open(&state, &on("out")).await.unwrap_err();
     assert_eq!(code_of(&refused), error_code::ACCOUNT_NOT_SIGNED_IN);
 
     // The saved order decides among accounts of no quota, and a signed-out one is passed over.

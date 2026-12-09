@@ -111,7 +111,7 @@ pub(crate) async fn open_session_with(
     request: OpenRequest,
     launch: impl FnOnce(term::LaunchRequest) -> Result<term::Launch> + Send + 'static,
 ) -> Result<Session> {
-    let starting = begin_open(state, request, AccountGate::NewSession).await?;
+    let starting = begin_open(state, request, AccountGate::SignedIn).await?;
     finish_open(state, starting, launch)
         .await
         .map_err(OpenError::into_error)
@@ -213,7 +213,7 @@ pub(super) struct ResolvedOpen {
 /// is not refused: a session may open on one all the same.
 #[cfg(test)]
 pub(super) fn resolve_open(state: &Arc<AppState>, request: &OpenRequest) -> Result<ResolvedOpen> {
-    resolve_open_with(state, request, AccountGate::NewSession)
+    resolve_open_with(state, request, AccountGate::SignedIn)
 }
 
 /// [`resolve_open`], refusing the account's states that `gate` names.
@@ -691,22 +691,14 @@ fn settle_started(
 /// carried out is refused to the asker rather than put to the user. Returns the agent the session
 /// would be of.
 pub async fn check_open(state: &Arc<AppState>, request: &OpenRequest) -> Result<AgentId> {
-    Ok(check_open_with(state, request, AccountGate::NewSession)
-        .await?
-        .agent)
-}
-
-/// [`check_open`] for a handoff's receiving session, which moves an existing conversation and so
-/// is refused an account whose plan quota is used up as well.
-pub async fn check_handoff_open(state: &Arc<AppState>, request: &OpenRequest) -> Result<AgentId> {
-    Ok(check_open_with(state, request, AccountGate::Full)
+    Ok(check_open_with(state, request, AccountGate::SignedIn)
         .await?
         .agent)
 }
 
 /// [`check_open`] for a handoff whose opening waits on the user's choice of account, which is not
-/// refused for an account whose quota is used up or that is not logged in (the user can pick
-/// another; the refusal comes at approval). Returns the account the session would open on.
+/// refused for an account that is not logged in (the user can pick another; the refusal comes
+/// at approval). Returns the account the session would open on.
 pub async fn check_handoff_open_asking(
     state: &Arc<AppState>,
     request: &OpenRequest,

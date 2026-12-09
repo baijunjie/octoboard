@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { avoidUnavailableAccount, settledInitialChoice } from "./openingChoice";
-import { choiceSignedOut, choiceChangingSharing, choiceDisabled, choiceExhaustion, choiceGroups, incompleteAccount, isOnlyUsedUp, isUsable } from "./choiceEntries";
+import { choiceSignedOut, choiceChangingSharing, choiceDisabled, choiceGroups, incompleteAccount, isOnlyUsedUp, isUsable } from "./choiceEntries";
 import { switchEntryBlock, switchEntries } from "./switchEntries";
 import { preferExpiringWeekly, soonestAvailable } from "./accountRanking";
 import { consoleOf, sessionOf } from "../fixtures/builders";
@@ -184,7 +184,6 @@ describe("an account whose quota is used up", () => {
     const groups = choiceGroups(stored, availability({}), null, BASELINE_PROVIDERS, () => "Default", { quotas: [usedUp("claude", "w")], now: NOW });
     const claude = groups.find((group) => group.agent === "claude")!;
     expect(claude.entries.map((entry) => entry.exhaustedBy?.kind)).toEqual([undefined, "session", undefined]);
-    expect(choiceExhaustion({ agent: "claude", account: "w" }, groups)?.kind).toBe("session");
   });
 
   it("moves the opening choice to the first other account of the agent, the default account first", () => {
@@ -197,8 +196,6 @@ describe("an account whose quota is used up", () => {
     const settled = open(quotas);
     expect(settled).toEqual({ choice: { agent: "claude", account: "w" }, changingSharing: false, signedOut: false, disabled: false });
     expect(settled).not.toHaveProperty("exhaustedBy");
-    const groups = choiceGroups(stored, availability({}), null, BASELINE_PROVIDERS, () => "Default", { quotas, now: NOW });
-    expect(choiceExhaustion(settled.choice, groups)?.kind).toBe("session");
   });
 
   it("never moves to another agent", () => {

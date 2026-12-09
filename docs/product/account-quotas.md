@@ -7,10 +7,10 @@ agent whose plan quota Octoboard does not read shows none (see "Agents whose quo
 shown in Settings' **Agent accounts** section, in the rail's account quota panel (see
 `docs/product/account-quota-panel.md`), in a compact indicator for the selected session (see "The selected session's
 quota indicator" below) and, in the macOS application, on the menu bar icon and in its quota submenus (see "The icon's
-menu" in `docs/product/menu-bar-icon.md`). An account whose quota is used up cannot have a session switched or handed
-off onto it, though a new session can still be opened on it (see "A used-up account" below). Octoboard can also start a window that has reset but not begun counting, at the
-user's choice (see `docs/product/starting-usage-windows.md`), and, for a Codex account, shows the usage limit resets it
-holds and lets the user redeem one (see `docs/product/usage-limit-resets.md`).
+menu" in `docs/product/menu-bar-icon.md`). See "A used-up account" below for how quota affects account choices.
+At the user's choice Octoboard can start a window that has reset but not begun counting (see
+`docs/product/starting-usage-windows.md`). For Codex it shows the usage limit resets the account holds and lets the
+user redeem one (see `docs/product/usage-limit-resets.md`).
 
 How and when a quota is read, and what a reading leaves behind, is in `docs/product/account-quota-readings.md`; how a
 session reads quotas is in `docs/product/listing-agents-from-a-session.md`.
@@ -86,8 +86,7 @@ Inside a sentence — a used-up account's reason, an alert — a window is named
 all models**), "Fable weekly limit", "monthly limit", and a credit pool named **Credits** as "credit limit". Every place
 that names a window follows this: the meters in Settings and the rail's quota panel, the account pickers' and the Switch
 account submenu's descriptions of an account, the selected session's quota indicator, the menu bar icon and its quota
-submenus, the used-up errors in dialogs, and the daemon's refusal of a used-up account (see "When the agent or the
-account cannot open a session" in `docs/product/opening-sessions.md`). The UI's other languages name the windows by the
+submenus and quota errors for scheduled runs and automatic switches. The UI's other languages name the windows by the
 same rule, in their own words.
 
 In Settings, the rail's quota panel and the native menu's account details, windows appear in this order: the
@@ -233,40 +232,22 @@ same way:
 - Windows kept **out of date** after a failed reading (see "Quota states" above) still count, by what they say.
 - It is judged on the reading already held, at the moment it matters: nothing reads the quota afresh for it or waits
   for a reading.
-- With several windows used up, the one named is the one that resets last, since the account cannot be used until
-  then; one with no reset time counts as resetting last.
+- With several windows used up, the one named is the one that resets last, since the agent enforces all usage limits. A
+  window with no reset time counts as resetting last.
 
-A session cannot be switched onto a used-up account (see "When a switch fails" in
-`docs/product/switching-session-accounts.md`), nor can a handoff's receiving session open on it (see "When the agent or
-the account cannot open a session" in `docs/product/opening-sessions.md`), by anyone, the user included. Any other new
-session can open on it, named or chosen automatically, and stops on its usage limit until that limit resets; automatic
-choices prefer a usable account and fall to a used-up one only when there is none (see "Which account a session uses"
-in `docs/product/opening-sessions.md`). A session already running on it keeps running, and
-resuming, restarting or reopening a session is never refused for this. Octoboard never moves a session off it because
-it reads as used up; only a turn that stops on the usage limit can, while the user has turned automatic switching on
-(see `docs/product/automatic-account-switch.md`).
-
-The window marks a used-up account and does not offer what the daemon would refuse:
-
-- the session dialog lists a used-up account and lets it be picked, opens on a usable account of the agent instead when
-  there is one, and submits on a used-up one without marking anything invalid (see the **Agent** field in "The session
-  dialog" in `docs/product/opening-sessions.md`);
-- the handoff dialog lists a used-up account but does not let it be picked, opens on another account instead, and
-  refuses to hand off when the chosen account is used up (see "Handing off from the window" in
-  `docs/product/handing-off-sessions.md`);
-- opening a session with defaults opens on a used-up account its fallback rules settle on; it is unavailable only for
-  the other reasons an account cannot be used (see "Opening a session with defaults" in
-  `docs/product/opening-sessions.md`);
-- a session row's **Switch account** submenu disables a used-up account (see "Session rows" in
-  `docs/product/sidebar-session-rows.md`), and the switch confirmation refuses one on Confirm, in an error alert (see
-  "Confirming a switch" in `docs/product/switching-session-accounts.md`).
+An account at its limit can be chosen when opening, switching or handing off a session, including when approving an
+owner's request. The agent still enforces its usage limit. The pickers and the **Switch account** submenu show the
+limit and any known reset time. Automatic account choices for a new session prefer an account with quota left and fall
+back to a used-up account when needed (see "Which account a session uses" in `docs/product/opening-sessions.md`).
+Automatic switches after a usage limit check the target account's quota (see "Which account it is switched to" in
+`docs/product/automatic-account-switch.md`). Scheduled runs check quota when they start (see "Running a task" in
+`docs/product/scheduled-tasks.md`).
 
 Where it is said in short, under an account's name in a picker or a menu, it is shown on two lines: "Limit reached", and
 beneath it the countdown to the window's reset as in "How an account's quota is shown" above ("resets in 1h 57m"), with
 "Limit reached" alone when the agent gives no reset time. The short form is only drawn; assistive technology reads the
-full form, as the account's description. Said in full, it names the account, the limit it has reached (the window named
-as in "Quota windows" above) and when it resets. In an open dialog the judgement follows the clock, so an account
-becomes usable again within 30 seconds of its reset time passing, without waiting for a newer reading. The new-session
+full form, as the account's description. It names the limit reached and when it resets. In an open dialog the
+quota status updates within 30 seconds of the reset, using the held reading. The new-session
 dialog and the handoff dialog use that same clock when they show the account whose weekly quota resets soonest (see
 "Which account a session uses" in `docs/product/opening-sessions.md`): for up to one tick after a weekly reset, either
 can still show an account whose reset has passed, and a session opened or handed off from the dialog while it still

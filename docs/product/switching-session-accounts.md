@@ -9,9 +9,8 @@ the same switch, described from "What a switch does" on. Octoboard makes that sw
 the user has **Automatically switch accounts at the usage limit** on, a session whose turn stops on its account's usage
 limit is switched to another account, or waits for fresh quota evidence when none qualifies (see "When no account
 qualifies" in `docs/product/automatic-account-switch.md`); otherwise a switch is made only when the user or an owner
-asks for one, and never because an account reads as used up. A session cannot be switched onto a used-up account (see "A
-used-up account" in `docs/product/account-quotas.md`), onto one that is not logged in (see "An account that is not
-logged in" there), nor onto a turned-off one (see "Turning an account off" in `docs/product/agent-accounts.md`).
+asks for one. A user or owner can choose an account at its usage limit (see "A used-up account" in
+`docs/product/account-quotas.md`). A switch refuses a target that is turned off or was found signed out by its last reading.
 
 ## Confirming a switch
 
@@ -33,18 +32,14 @@ several, the scope and count are shown as plain information. The counts and whet
 date while the confirmation is open. Confirm is disabled while the selected scope has no eligible sessions, including
 when the options are hidden. Neither scope changes the console's or projects' account defaults for future sessions.
 
-The submenu disables a used-up account and one that is not logged in, and leaves out a turned-off one (see "Session
-rows" in `docs/product/sidebar-session-rows.md`), so the target account can only become unusable after the
-confirmation has opened. Confirm stays available all the same, and pressing it then switches nothing: an error alert
-titled that the account could not be switched opens over the confirmation, which stays open. For a turned-off account
-it says that the account is disabled, so a session cannot use it, and to choose another account or turn it back on;
+If the selected account is turned off or found not logged in after the menu opens, Confirm still appears enabled.
+Pressing it opens an error alert over the confirmation and leaves the session on its current account. For a turned-off
+account it says that the account is disabled, so a session cannot use it, and to choose another account or turn it back on;
 for one found not logged in, that the account is not logged in, so a session cannot use it, and to choose another
 account or log in to it; either has a **Manage accounts** button (see "Recovery and unexpected errors" in
 `docs/product/error-alerts.md`), except that for an agent Octoboard cannot log in the alert says how to log in with the
 agent's own CLI in place of that advice and has no button (see "Agents Octoboard cannot log in" in
-`docs/product/logging-accounts-in.md`). For a used-up account (see "A used-up account" in `docs/product/account-quotas.md`) it
-says that the account cannot be used for now, naming the quota it has reached and when it resets, and is a plain alert.
-Each is a known refusal, with no request to report an issue.
+`docs/product/logging-accounts-in.md`). Both are known refusals.
 
 When the target account's last change of sharing is incomplete, Confirm first asks the user whether to start on it,
 and nothing is switched when that is cancelled (see "Starting a session on an account whose last change is incomplete"
@@ -167,8 +162,8 @@ changed:
 
 - a session that stopped being the caller's after the call was checked and before the switch took hold of it,
   transferred to another owner meanwhile;
-- everything a switch refuses (see "When a switch fails" below), such as a target account whose quota is used up or
-  that is not logged in, which is not refused before the user is asked since the user can choose another account.
+- everything a switch refuses (see "When a switch fails" below), such as a target account that is not logged in. The
+  user can choose another account in the form.
 
 What fails after that is answered as in "When a switch fails" below, as a tool error.
 
@@ -191,13 +186,13 @@ stopped on a usage limit included, nor the exceptions (see "Continuing after a s
 
 - **Switch to** — the accounts of the session's own agent, by the rules of the row's Switch account submenu (see
   "Session rows" in `docs/product/sidebar-session-rows.md`): in the saved display order, the account the session is on
-  marked as current and not offered, an account whose quota is used up listed with its usage but not offered, an account
+  marked as current and not offered, an account at its limit listed as selectable with its quota status, an account
   that is not logged in listed with "Not logged in" under its name and not offered, an account the user turned off left
   out, unless it is the one chosen, when it is listed with its reason and not offered (the call is refused before the
   dialog when the account it asks for is turned off then, so this is an account turned off while the dialog is open),
   and an account whose sharing change runs — or every other account while the session's own account's sharing changes or
-  a switch holds the session — listed with its usage, with no reason under its name, and not offered; a used-up account
-  or one not logged in keeps its reason over these brief holds. It starts on the account the call asked for.
+  a switch holds the session — listed with its usage and unavailable. An exhausted account keeps its quota note and a
+  signed-out account keeps its refusal reason during these holds. The picker starts on the account the call asked for.
 - The collapsed **Advanced** section — the session's model, reasoning effort and compatibility switches, starting on
   what the session would be launched with (see "The Advanced section" in `docs/product/model-and-reasoning-effort.md`
   and "Where the switches are set in the window" in `docs/product/compatibility-switches-in-launch-settings.md`), the
@@ -214,8 +209,6 @@ wrong with the account chosen is said under the **Switch to** picker, which is m
   another account or turn it back on in Settings;
 - the account chosen is not logged in — that the account is not logged in, so a session cannot use it, and to choose
   another account or log in to it;
-- the account chosen is used up — that the account cannot be used for now, naming the quota it has reached and when
-  it resets;
 - the account chosen has a sharing change running.
 
 What holds the session itself, whichever account is chosen — a switch already holding it, its own account's sharing
@@ -397,8 +390,6 @@ like any message once it can take one.
 recorded, when the session is being launched, resumed, handed off, switched already or having its owner changed at that
 moment, when it is archived, when it is on that account already, when the target account is turned off
 (`account_disabled`, carrying what "When the agent or the account cannot open a session" in
-`docs/product/opening-sessions.md` describes for it), when the target account is used up by the reading the daemon holds
-at that moment (`account_quota_exhausted`, carrying what "When the agent or the account cannot open a session" in
 `docs/product/opening-sessions.md` describes for it), when the reading the daemon holds found the target account not
 logged in (`account_not_signed_in`, likewise), when the target is a Grok Build directory that is not an initialized Grok
 home, when the conversation record is not where it should be (the default account's directory, and for Codex where

@@ -3727,8 +3727,6 @@ export const ru: Translation<"one" | "few" | "many" | "other"> = {
   "quota.usedUp": "Лимит достигнут",
   "quota.usedUpDetail": "Достигнут {quota}",
   "quota.usedUpDetailResets": "Достигнут {quota} · {resets}",
-  "quota.accountUsedUp": "{account} пока недоступна, поскольку достигнут {quota}.",
-  "quota.accountUsedUp.resets": "{account} пока недоступна, поскольку достигнут {quota}. Предстоит {resets}.",
   "quota.usageSummary": "{main}, {thin}",
   "quota.resetCredits.available": { "one": "Доступно сбросов лимита использования: {count}", "few": "Доступно сбросов лимита использования: {count}", "many": "Доступно сбросов лимита использования: {count}", "other": "Доступно сбросов лимита использования: {count}" },
   "quota.resetCredits.summary": "{available} · {expiry}",

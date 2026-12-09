@@ -3726,8 +3726,6 @@ export const pt: Translation<"one" | "many" | "other"> = {
   "quota.usedUp": "Limite atingido",
   "quota.usedUpDetail": "Atingiu o {quota}",
   "quota.usedUpDetailResets": "Atingiu o {quota} · {resets}",
-  "quota.accountUsedUp": "{account} não pode ser usada por enquanto porque atingiu seu {quota}.",
-  "quota.accountUsedUp.resets": "{account} não pode ser usada por enquanto porque atingiu seu {quota}. Ele {resets}.",
   "quota.usageSummary": "{main}, {thin}",
   "quota.resetCredits.available": { "one": "{count} redefinição de limite de uso disponível", "many": "{count} redefinições de limite de uso disponíveis", "other": "{count} redefinições de limite de uso disponíveis" },
   "quota.resetCredits.summary": "{available} · {expiry}",

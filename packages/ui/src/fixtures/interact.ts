@@ -9,7 +9,7 @@ import { maxWidthQuery } from "../components/hooks/breakpoint";
 import { tokenMarker, type MentionChip } from "../composer/draftSegments";
 import { panelId } from "../panels/stackState";
 import type { PanelKind } from "../layout/panelKind";
-import type { AccountQuota, Agent, AgentAvailability, Event as DaemonEvent, GitStatus } from "../protocol";
+import type { Agent, AgentAvailability, Event as DaemonEvent, GitStatus } from "../protocol";
 import { statusLabel } from "../sessions/sessionLabel";
 import { type ShownStatusKind } from "../sessions/sessionStatus";
 import { eventKey, type Binding, type ModifierHost } from "../shortcuts/binding";
@@ -593,10 +593,6 @@ export interface Ui {
    * dialog reaches (a console session archived from a second window while a new session was being set up to report
    * to it). Fails if the window has no such session. */
   archiveSession: (id: string) => Promise<void>;
-  /** Replaces the readings of the accounts' quotas while the window shows something, for what only a reading that
-   * lands under an open dialog reaches (the account being switched to turns out to be used up after the menu that
-   * offered it was read). */
-  setAccountQuotas: (accountQuotas: AccountQuota[]) => Promise<void>;
   /** Applies daemon events to the store, in order, as the connection does for those the daemon broadcasts, so a
    * collection changes under an open view the way another window or the machine changes it (an account added, a
    * terminal closed there). An event may be written as a function of the store's state by then, for a whole-list
@@ -1075,11 +1071,6 @@ export function createUi(doc: Document, language: Language, daemon?: Daemon | Fi
       const session = daemon.store.getState().sessions.get(id);
       if (!session) throw new Error(`The window has no session ${id} to archive`);
       daemon.store.setState({ sessions: new Map(daemon.store.getState().sessions).set(id, { ...session, status: "archived", ended_at: Date.now() }) });
-      await wait(300);
-    },
-    async setAccountQuotas(accountQuotas) {
-      if (!daemon) throw new Error("This scenario has no daemon behind it to change the usage readings of");
-      daemon.store.setState({ accountQuotas });
       await wait(300);
     },
     async daemonEvents(...events) {

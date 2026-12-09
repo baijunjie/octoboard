@@ -82,7 +82,7 @@ describe("the Switch account entry", () => {
     expect((claude[0]!.icon as React.ReactElement<{ className?: string }>).props.className).not.toBe("w-8 shrink-0");
   });
 
-  it("disables an account whose quota is used up at the time given, with why, and never the current one", () => {
+  it("offers an account at its quota limit with a reset countdown and leaves the current one unmarked", () => {
     const spent = (accountId: string | null) => ({
       agent: "claude" as const, account: accountId, fetched_at: 0, plan: null, unavailable: null,
       windows: [{ kind: "session" as const, label: null, used_percent: 100, resets_at: 7_200_000, window_minutes: 300 }], email: null,
@@ -90,12 +90,14 @@ describe("the Switch account entry", () => {
     const menu = (quotas: ReturnType<typeof spent>[], now: number) => {
       const entry = sessionMenu(t, {} as SidebarHandlers, project(), [account("w", "claude")], {}, { host: BROWSER_HOST, providers: TEST_PROVIDERS, switching: false, quota: { quotas, now } })
         .find((candidate) => typeof candidate === "object" && "items" in candidate && candidate.label === "Switch account") as ActionMenuSubmenu;
-      return entry.items.slice(0, 2) as { reason?: { state: string; detail?: string } }[];
+      return entry.items.slice(0, 2) as ActionMenuItem[];
     };
     const [current, other] = menu([spent("w"), spent(null)], 0);
-    expect(current.reason).toBeUndefined();
-    expect(other.reason).toEqual({ state: "Limit reached", detail: "resets in 2h 0m" });
-    expect(menu([spent("w")], 7_200_000)[1].reason).toBeUndefined();
+    expect(current.note).toBeUndefined();
+    expect(other.disabled).not.toBe(true);
+    expect(other.reason).toBeUndefined();
+    expect(other.note).toEqual({ state: "Limit reached", detail: "resets in 2h 0m" });
+    expect(menu([spent("w"), spent(null)], 7_200_000)[1].note).toBeUndefined();
   });
 
   it("disables an account whose sharing change runs, without a reason, whatever its quota, and never the current one", () => {

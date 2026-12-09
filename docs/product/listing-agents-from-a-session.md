@@ -37,9 +37,8 @@ and an optional `refresh` (below), and answers:
 
 Each account entry gives its `agent`, `account`, `account_name`, `plan`, `fetched_at` (milliseconds since the epoch,
 `null` for an account not read yet), `exhausted` (whether the account is used up until its reset, by the rule in "A
-used-up account" in `docs/product/account-quotas.md`; a session that names it can still be opened on it, but stops on
-its usage limit until the reset) and `exhausted_until` (when the window that keeps it used up resets, in milliseconds
-since the epoch; `null` when it is not used up or the agent gives no reset time), `unavailable` (the reason a reading is
+used-up account" in `docs/product/account-quotas.md`) and `exhausted_until` (the reset in milliseconds since the
+epoch, or `null` when the account has quota or the reset time is unknown), `unavailable` (the reason a reading is
 missing or could not be refreshed, else `null`), `can_open` and `cannot_open_reason` (below), and its `windows`, each
 with `kind` (`session` for the five-hour window, whichever agent's it is; `weekly` for the account-wide weekly window;
 `credit_period` for a credit pool; and for a model-specific window — see "Quota windows" in
@@ -48,17 +47,18 @@ window, the model, model group or plan named by `label`), `label`,
 `used_percent`, `remaining_percent` (100 less the used share, never below 0), `resets_at` and `window_minutes`. Values
 are percentages only; no absolute token or money amount is given, and no account's sign-in email.
 
-- **`can_open`** says whether the account is usable now: automatic account selection may choose it, and a session can
-  be switched or handed off onto it. When it is `false`, `cannot_open_reason`
+- **`can_open`** reports whether automatic account selection considers the account usable. When it is `false`,
+  `cannot_open_reason`
   says why in prose: the account is used up (see "A used-up account" in `docs/product/account-quotas.md`), it is not
   logged in (see "An account that is not logged in" in `docs/product/account-quotas.md`), or a change of its sharing
   of the default configuration is running — the reasons, besides being turned off, that automatic account selection
-  passes an account over for. It is `null` when `can_open` is `true`.
+  passes an account over for. It is `null` when `can_open` is `true`. If the only reason is quota, the account can still
+  be named when opening, switching or handing off a session.
 
 The accounts of an agent whose quota Octoboard does not read (see "Agents whose quota Octoboard does not read" in
 `docs/product/account-quotas.md`) are listed with `plan` `null`, `windows` empty and `exhausted` `false`: they have no
-quota to weigh, so being used up is never why one cannot open, and whether it is logged in comes from its sign-in
-reading. The tool's description tells the agent so.
+quota to weigh in automatic selection. Their sign-in state comes from the sign-in reading. The tool's
+description tells the agent so.
 
 By default it answers from the readings already held and takes no new one, so an entry is as old as its `fetched_at`
 and a call spends nothing. With `refresh` set to `true` it first reads again the accounts it lists — every agent's, or

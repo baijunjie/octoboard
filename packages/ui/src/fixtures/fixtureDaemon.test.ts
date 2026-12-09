@@ -1894,7 +1894,7 @@ describe("the fixture daemon's account sharing", () => {
     expect(sharing(daemon, "same")).toMatchObject({ share_default_config: false, share_default_config_incomplete: false });
   });
 
-  it("refuses opening, resuming, switching and handing off from an account whose change runs", async () => {
+  it("blocks opening and moving sessions when the relevant account is changing its sharing", async () => {
     const hub = sessionOf("hub", "c", undefined, "Hub", "idle", { account_id: "claude", config_dir: "/Users/dev/.claude-work" });
     const stopped = sessionOf("stopped", "c", undefined, "Stopped", "interrupted", { account_id: "claude", config_dir: "/Users/dev/.claude-work" });
     const other = sessionOf("other", "c", undefined, "Other", "idle");
@@ -1903,7 +1903,10 @@ describe("the fixture daemon's account sharing", () => {
       state: {
         ...snapshotState({ consoles: [consoleOf("c", "Main")], sessions: [hub, stopped, other], settings: { ...scenario.state.settings!, added_agents: ["claude", "codex"] } }),
         agentAvailability: scenario.state.agentAvailability,
-        accountSharing: accountSharingOf([{ account: "claude", progress: { share: true, phase: "changing", done: 1, total: 9, item: "skills/" } }]),
+        accountSharing: accountSharingOf([
+          { account: "claude", progress: { share: true, phase: "changing", done: 1, total: 9, item: "skills/" } },
+          { account: "codex", progress: { share: true, phase: "changing", done: 1, total: 4 } },
+        ]),
       },
     });
     const refused = { code: "account_sharing_in_progress", params: { account: "claude", name: "Work" } };
@@ -1912,6 +1915,9 @@ describe("the fixture daemon's account sharing", () => {
     await expect(daemon.request({ type: "switch_session_account", session: "hub", account: null })).rejects.toMatchObject(refused);
     await expect(daemon.request({ type: "switch_session_account", session: "other", account: "claude" })).rejects.toMatchObject(refused);
     await expect(daemon.request({ type: "handoff_session", session: "hub", agent: "codex" })).rejects.toMatchObject(refused);
+    await expect(daemon.request({ type: "handoff_session", session: "other", agent: "codex", account: "codex" })).rejects.toMatchObject({
+      code: "account_sharing_in_progress", params: { account: "codex", name: "Personal" },
+    });
     await expect(daemon.request({ type: "open_session", console_id: "c", agent: "claude", account: null })).resolves.toMatchObject({ type: "session_opened" });
   });
 
@@ -2589,94 +2595,49 @@ describe("the fixture daemon's shell terminals", () => {
   });
 });
 
-describe("the fixture daemon's quota gate", () => {
+describe("the fixture daemon's moves onto exhausted accounts", () => {
   const accounts = [
-    accountOf("a-spent", "claude", "Work", "/Users/dev/.claude-work"),
-    accountOf("a-free", "claude", "Personal", "/Users/dev/.claude-personal"),
-    accountOf("a-unread", "claude", "Client", "/Users/dev/.claude-client"),
-    accountOf("a-model", "claude", "Model", "/Users/dev/.claude-model"),
-    accountOf("a-stale", "claude", "Stale", "/Users/dev/.claude-stale"),
+    accountOf("a-work", "claude", "Work", "/Users/dev/.claude-work"),
+    accountOf("a-team", "codex", "Team", "/Users/dev/.codex-team"),
   ];
   const readings = [
-    quotaOf("claude", "a-spent", "pro", [quotaWindow("session", 100, 30), quotaWindow("weekly", 100, 90)]),
-    quotaOf("claude", "a-free", "pro", [quotaWindow("session", 99, 30)]),
-    quotaOf("claude", "a-model", "pro", [quotaWindow("weekly_model", 100, 30, "Fable")]),
-    quotaOf("claude", "a-stale", "pro", [quotaWindow("session", 100, -5)]),
+    quotaOf("claude", "a-work", "pro", [quotaWindow("session", 100, 30), quotaWindow("weekly", 100, 90)]),
     quotaOf("claude", null, "max", [quotaWindow("session", 100, null)]),
+    quotaOf("codex", "a-team", "pro", [quotaWindow("weekly", 100, 90)]),
+    quotaOf("codex", null, "plus", [quotaWindow("session", 100, 30)]),
   ];
-  const daemon = (withAccounts = accounts, withReadings = readings) => createFixtureDaemon({
+  const daemon = () => createFixtureDaemon({
     state: snapshotState({
       consoles: [consoleOf("c", "Main")],
       projects: [projectOf("p", "c", "Website")],
-      // `s` runs on the default account, `moved` on Personal, so either can be switched onto the account a test names.
-      sessions: [sessionOf("s", "c", "p", "Work", "idle"), sessionOf("moved", "c", "p", "Moved", "idle", { account_id: "a-free", config_dir: "/Users/dev/.claude-personal" })],
-      settings: { ...DEFAULT_SETTINGS, added_agents: ["claude", "codex", "grok"], default_clone_dir: "/Users/dev/Projects", accounts: withAccounts },
-      accountQuotas: withReadings,
+      sessions: [
+        sessionOf("s", "c", "p", "Default", "idle"),
+        sessionOf("moved", "c", "p", "Work", "idle", { account_id: "a-work", config_dir: "/Users/dev/.claude-work" }),
+      ],
+      settings: { ...DEFAULT_SETTINGS, added_agents: ["claude", "codex"], accounts },
+      accountQuotas: readings,
     }),
   });
 
-  /** A session moved onto `account`, the one a refusal of the quota gate is read from. */
-  const switchOnto = (account: string | null, fixture = daemon()) => fixture.request({ type: "switch_session_account", session: account === null ? "moved" : "s", account });
+  it.each(["a-work", null])("switches to an exhausted account (%s)", async (account) => {
+    const fixture = daemon();
+    const session = account === null ? "moved" : "s";
+    await expect(fixture.request({ type: "switch_session_account", session, account })).resolves.toEqual({ type: "ack", id: null });
+    expect(fixture.store.getState().sessions.get(session)).toMatchObject({ account_id: account });
+  });
 
-  it("refuses a switch onto an account whose window is used up, naming the window that resets last and when", async () => {
-    const reading = readings[0].windows[1];
-    await expect(switchOnto("a-spent")).rejects.toMatchObject({
-      code: "account_quota_exhausted",
-      params: { agent: "Claude Code", account: "Work", window: "Weekly", window_kind: "weekly", window_minutes: String(reading.window_minutes), resets_at: String(reading.resets_at) },
+  it.each(["a-work", null])("opens a new session on an exhausted account (%s)", async (account) => {
+    await expect(daemon().request({ type: "open_session", console_id: "c", project_id: "p", account })).resolves.toMatchObject({
+      type: "session_opened", session: { account_id: account },
     });
   });
 
-  it("names the default account, and leaves out a reset time the agent did not give", async () => {
-    const refused = await switchOnto(null).catch((error) => error);
-    expect(refused).toMatchObject({
-      code: "account_quota_exhausted",
-      params: { agent: "Claude Code", account: "Default", window: "5-hour" },
+  it.each(["a-team", null])("hands off to an exhausted account (%s)", async (account) => {
+    const fixture = daemon();
+    await expect(fixture.request({ type: "handoff_session", session: "s", agent: "codex", account })).resolves.toMatchObject({
+      type: "session_opened", session: { agent: "codex", account_id: account },
     });
-    expect(refused.params).not.toHaveProperty("resets_at");
-  });
-
-  it("keeps the session window's wire name `5-hour` and words the refusal as each agent's own interface does", async () => {
-    const codex = [quotaOf("codex", null, "plus", [quotaWindow("session", 100, 30)])];
-    const claudeRefusal = await switchOnto(null).catch((error) => error);
-    expect(claudeRefusal).toMatchObject({ params: { agent: "Claude Code", window: "5-hour", window_kind: "session" } });
-    expect(claudeRefusal.message).toContain("session limit");
-    const codexRefusal = await daemon([], codex).request({ type: "handoff_session", session: "s", agent: "codex" }).catch((error) => error);
-    expect(codexRefusal).toMatchObject({ params: { agent: "Codex", window: "5-hour", window_kind: "session", window_minutes: "300" } });
-    expect(codexRefusal.message).toContain("5h limit");
-  });
-
-  it("carries the window's kind and length, and `model_weekly` only when the same reading has a model's own weekly window", async () => {
-    const refusal = (windows: ReturnType<typeof quotaWindow>[]) =>
-      switchOnto(null, daemon([], [quotaOf("claude", null, "max", windows)])).catch((error) => error);
-    const beside = await refusal([quotaWindow("weekly", 100, 30), quotaWindow("weekly_model", 10, 30, "Fable")]);
-    expect(beside.params).toMatchObject({ window: "Weekly", window_kind: "weekly", window_minutes: "10080", model_weekly: "true" });
-    expect(beside.message).toContain("its weekly limit for all models.");
-    const alone = await refusal([quotaWindow("weekly", 100, 30)]);
-    expect(alone.params).toMatchObject({ window: "Weekly", window_kind: "weekly" });
-    expect(alone.params).not.toHaveProperty("model_weekly");
-    expect(alone.message).toContain("its weekly limit.");
-    const unknownLength = await refusal([{ ...quotaWindow("session", 100, 30), window_minutes: null }]);
-    expect(unknownLength.params).toMatchObject({ window_kind: "session" });
-    expect(unknownLength.params).not.toHaveProperty("window_minutes");
-  });
-
-  it("lets through an account nearly spent, one never read, one with only a model's window used up, and one whose window has reset", async () => {
-    for (const account of ["a-free", "a-unread", "a-model", "a-stale"]) {
-      await expect(switchOnto(account)).resolves.toEqual({ type: "ack", id: null });
-    }
-  });
-
-  it("opens a new session on a used-up account all the same", async () => {
-    for (const account of ["a-spent", null]) {
-      await expect(daemon().request({ type: "open_session", console_id: "c", project_id: "p", account })).resolves.toMatchObject({ type: "session_opened" });
-    }
-  });
-
-  it("refuses a handoff onto a used-up account with the same code as a switch onto one", async () => {
-    await expect(switchOnto("a-spent")).rejects.toMatchObject({ code: "account_quota_exhausted" });
-    await expect(switchOnto("a-unread")).resolves.toEqual({ type: "ack", id: null });
-    const grok = [quotaOf("grok", null, "SuperGrok", [quotaWindow("credit_period", 100, 60)])];
-    await expect(daemon([], grok).request({ type: "handoff_session", session: "s", agent: "grok" })).rejects.toMatchObject({ code: "account_quota_exhausted", params: { window: "Weekly", window_kind: "credit_period", window_minutes: "10080" } });
+    expect(fixture.store.getState().sessions.get("s")?.status).toBe("archived");
   });
 });
 

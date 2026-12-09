@@ -49,11 +49,13 @@ async fn a_switch_onto_a_disabled_account_is_refused() {
     assert_eq!(after.status, SessionStatus::Interrupted);
 }
 
-/// A switch onto an account whose quota is used up is refused, though a new session may open on
-/// one, before anything is recorded or stopped.
+/// An explicit switch relaunches the session on the chosen account even at its usage limit.
 #[tokio::test]
-async fn a_switch_onto_an_account_whose_quota_is_used_up_is_refused() {
+async fn an_explicit_switch_can_use_an_account_whose_quota_is_used_up() {
     let (state, dir) = console_with_project_and_accounts("coordinator-switch-used-up");
+    let mut project = state.store.require_project("project-1").unwrap();
+    project.path = dir.to_string_lossy().into_owned();
+    state.store.update_project(&project).unwrap();
     state
         .store
         .insert_session(&project_session(
@@ -79,7 +81,7 @@ async fn a_switch_onto_an_account_whose_quota_is_used_up_is_refused() {
                 kind: crate::protocol::QuotaWindowKind::Weekly,
                 label: None,
                 used_percent: 100.0,
-                resets_at: Some(crate::time::now_millis() + 60_000),
+                resets_at: None,
                 window_minutes: None,
             }],
             unavailable: None,
@@ -87,19 +89,28 @@ async fn a_switch_onto_an_account_whose_quota_is_used_up_is_refused() {
         &account_dir,
     );
 
-    let err = switch_session_account(
+    std::fs::create_dir_all(&account_dir).unwrap();
+    let (started, launches) = (Default::default(), Default::default());
+    switch_session_account_with(
         &state,
         "s",
         Some(Some("claude-a".to_string())),
         None,
+        None,
+        LaunchEdit::default(),
         shell_env(&dir),
+        crate::test_support::stand_in_launch(&started, &launches, || {}),
     )
     .await
-    .expect_err("refused");
-    assert_eq!(code_of(&err), error_code::ACCOUNT_QUOTA_EXHAUSTED);
-    let after = state.store.get_session("s").unwrap().unwrap();
-    assert_eq!(after.account_id, None);
-    assert_eq!(after.status, SessionStatus::Interrupted);
+    .expect("switched onto the chosen account");
+
+    let after = state.session_record("s").unwrap();
+    assert_eq!(after.account_id.as_deref(), Some("claude-a"));
+    assert_eq!(after.config_dir.as_deref(), Some(account_dir.as_str()));
+    assert_eq!(launches.lock().unwrap().len(), 1);
+    stop_process(&state, state.live_session("s").expect("relaunched"))
+        .await
+        .unwrap();
 }
 
 /// Every refusal that can be told before the process is ended names its reason and records

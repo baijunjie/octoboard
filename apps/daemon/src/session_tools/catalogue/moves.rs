@@ -133,8 +133,8 @@ pub(super) const HANDOFF_SESSION: ToolDef = ToolDef {
                   work running in the background is handed off, and the new session is told of \
                   those tasks and that they may have stopped with the original's process; the \
                   sessions the session owns move to the new session, which gets their reports, \
-                  whatever they are doing. An account whose quota is used up, or that is not logged \
-                  in, is refused only once the user has approved (they can pick another in the \
+                  whatever they are doing. An account that is not logged in is refused only once the \
+                  user has approved (they can pick another in the \
                   form), or at once when handoffs are approved without asking. Returns the new \
                   session's id, its agent, account and, where set, model, effort and held \
                   `compatibility` switches, the branches that moved and the sessions it now owns. \
@@ -219,8 +219,8 @@ pub(super) const SWITCH_SESSION_ACCOUNT: ToolDef = ToolDef {
                   answer in time, comes back as an error and changes nothing. Refused at once, \
                   before the user is asked and changing nothing, for an account of another agent, \
                   an account the user turned off, the account the session is on already, and an \
-                  archived session; other refusals (an account whose quota is used up or that is \
-                  not logged in, say) can come after the user has chosen. Returns the session with \
+                  archived session. An account that is not logged in can be refused after the \
+                  user has chosen. Returns the session with \
                   the account it is now on and its model and reasoning effort where it has its \
                   own. `account` in `get_session` shows the account a session is on, to match \
                   against `list_agents`.",

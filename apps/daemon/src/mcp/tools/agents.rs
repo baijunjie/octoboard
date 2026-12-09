@@ -44,8 +44,7 @@ const SHARING_IN_PROGRESS: &str = "A change of its sharing settings is in progre
 /// selection weighs them (`account_candidates` in `accounts::choice`): the order the user keeps
 /// them in, the ones it does not name after it. An account the user turned off is left out, the
 /// caller's own included: it is shown on the account settings page alone. An account is judged
-/// exhausted by the rule that keeps a switch or a handoff off it (`AccountQuotas::exhausted`; a new
-/// session may still open on it), and `can_open` also takes in an account the last reading found
+/// exhausted by the rule in `AccountQuotas::exhausted`. The `can_open` flag also takes in an account the last reading found
 /// not logged in and a running change of its sharing, the reasons automatic account selection
 /// passes an account over for. `auto_select_account` is the setting, so a caller that cannot read
 /// the settings knows whether an account it leaves out is chosen for it.
@@ -360,8 +359,7 @@ mod tests {
         );
     }
 
-    /// An account is exhausted by the rule that keeps a switch or a handoff off it: a used-up
-    /// window that has not reset. One that has reset is not.
+    /// An account is exhausted while it has a used-up window that has yet to reset.
     #[tokio::test]
     async fn an_account_with_a_used_up_window_that_has_not_reset_is_exhausted() {
         let (state, _dir) = shared_console_state("quotas-exhausted");

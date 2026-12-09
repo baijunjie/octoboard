@@ -338,6 +338,15 @@ export const noticeScenarios: Scenario[] = [
     steps: [(ui) => ui.press(ui.t("dialog.agentSettings.advanced"))],
   },
   {
+    id: "session-request-switch-used-up",
+    group: TRUST,
+    category: "normal",
+    title: "Request to switch to an account whose usage limit is reached",
+    description: "The Switch to picker is open on Work. Its bars and note show the reached session limit and reset time. Work stays selectable. The Switch account button can confirm the request with Work selected.",
+    state: moveState(switchRequestTo("a-work")),
+    steps: [(ui) => ui.press(ui.t("dialog.sessionRequest.switch.account"))],
+  },
+  {
     id: "session-request-handoff",
     group: TRUST,
     category: "normal",
@@ -345,6 +354,15 @@ export const noticeScenarios: Scenario[] = [
     description: "The console session asks to hand off Verify the migration, which is idle with a dev server still running in the background, to a new Codex session on the account Team. Under the question, a warning alert titled \"Background tasks may stop\" says the session has 1 background task running, which may end when it is handed off, and that the new session is told of it, with no list of tasks; then the agent and account picker, which stands on Codex and Team, with the Advanced section open on the model GPT-5.6-Sol and the reasoning effort the call asked for, and under them Claude compatibility, the switch Codex has, reading On, the value the call asked for, with no badge. Below the form, a text disclosure \"Note written by the session\", opened here (its triangle turned down), shows the note the session passed with the call as plain text in a block of its own. Confirm reads Hand off session and is enabled.",
     state: moveState({ ...handoffRequest, prompt: "Pick this up on Codex: the migration is half done. Start with the failing importer test, then re-run the ranking fixtures and report back to me when they pass." }, { target: watchingOwnedSession }),
     steps: [(ui) => ui.press(ui.t("dialog.agentSettings.advanced")), (ui) => ui.press(ui.t("dialog.sessionRequest.prompt.note"))],
+  },
+  {
+    id: "session-request-handoff-used-up",
+    group: TRUST,
+    category: "normal",
+    title: "Request to hand off to an account whose usage limit is reached",
+    description: "The account picker is open on Team. Its bars and note show the reached session limit and reset time. Team stays selectable. The Hand off session button can confirm the request with Team selected.",
+    state: moveState(handoffRequestOn("a-team"), { target: idleOwnedSession, quotas: teamUsedUpQuotas }),
+    steps: [(ui) => ui.press(ui.t("dialog.agentSettings.account", { agent: "Codex" }))],
   },
   {
     id: "session-request-create-task",
@@ -738,14 +756,6 @@ export const noticeScenarios: Scenario[] = [
     })),
   },
   {
-    id: "session-request-switch-used-up",
-    group: TRUST,
-    category: "exceptional",
-    title: "Request to switch to an account whose usage limit is reached",
-    description: "The account asked for, Work, has its session limit reached. The picker still stands on Work and the Switch to field is marked invalid, with its own error under the picker saying the usage limit is reached and when it resets. Confirm is disabled until another account is chosen. An account that is not logged in, turned off, having its sharing changed, or the one the session is on already is refused in the same place with its own sentence; one removed since leaves the picker empty with its placeholder and the sentence asks to choose another.",
-    state: moveState(switchRequestTo("a-work")),
-  },
-  {
     id: "session-request-switch-incomplete",
     group: TRUST,
     category: "exceptional",
@@ -776,14 +786,6 @@ export const noticeScenarios: Scenario[] = [
     title: "Request to switch a session that was archived",
     description: "The session to switch was archived while the request waited. The dialog itself turns into a failure modal: a danger icon in the header, the title Cannot switch the account, a sentence saying an archived session cannot be switched, and OK as its only footer button, which refuses the request; the close button in the header does the same, and Escape and a click outside do nothing. Like any question the user did not ask for, it opens with focus on the dialog itself, not on OK or the close button.",
     state: moveState(switchRequestTo("a-personal"), { target: archivedOwnedSession }),
-  },
-  {
-    id: "session-request-handoff-used-up",
-    group: TRUST,
-    category: "exceptional",
-    title: "Request to hand off to an account whose usage limit is reached",
-    description: "The account asked for, Team, has its session limit reached. The picker still stands on Team and the Hand off to field is marked invalid, with its own error under the agent and account pair saying the usage limit is reached and when it resets. Confirm is disabled until another account is chosen. An agent or account removed since leaves both pickers empty with their placeholders, and the sentence asks to choose again.",
-    state: moveState(handoffRequestOn("a-team"), { target: idleOwnedSession, quotas: teamUsedUpQuotas }),
   },
   {
     id: "session-request-handoff-working",

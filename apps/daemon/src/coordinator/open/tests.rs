@@ -135,7 +135,7 @@ async fn a_launch_that_fails_deletes_the_session_and_says_why() {
 async fn a_session_opened_by_a_caller_that_waits_reports_a_failed_launch_as_its_error() {
     let (state, _dir) = state_for_opening("coordinator-open-waits");
     let mut events = state.subscribe();
-    let starting = begin_open(&state, open_request(), AccountGate::NewSession)
+    let starting = begin_open(&state, open_request(), AccountGate::SignedIn)
         .await
         .expect("recorded");
     let id = starting.session.id.clone();
@@ -573,7 +573,7 @@ async fn a_refused_launch_claim_leaves_no_session_row() {
     let (state, _dir) = state_for_opening("coordinator-open-claim-refused");
     state.stop_all_sessions().await;
 
-    let err = match begin_open(&state, open_request(), AccountGate::NewSession).await {
+    let err = match begin_open(&state, open_request(), AccountGate::SignedIn).await {
         Ok(_) => panic!("opened while shutting down"),
         Err(err) => err,
     };
@@ -590,7 +590,7 @@ async fn a_clean_up_run_refuses_an_open_before_any_row_or_publish() {
     state.set_clean_up_run();
     let mut events = state.subscribe();
 
-    let err = match begin_open(&state, open_request(), AccountGate::NewSession).await {
+    let err = match begin_open(&state, open_request(), AccountGate::SignedIn).await {
         Ok(_) => panic!("opened in a clean-up run"),
         Err(err) => err,
     };

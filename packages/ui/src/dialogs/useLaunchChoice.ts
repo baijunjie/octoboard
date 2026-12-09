@@ -3,7 +3,7 @@ import { useState } from "react";
 import type { CompatibilityChanges } from "../agents/launchCompatibility";
 import type { LaunchOverrides } from "../agents/agentLaunchSettings";
 import { agentOpeningChoice, currentChoice, openingChoice } from "../accounts/openingChoice";
-import { choiceChangingSharing, choiceDisabled, choiceExhaustion, choiceGroups, choiceSignedOut, choiceKey, findEntry, type AccountChoice, type ChoiceGroup } from "../accounts/choiceEntries";
+import { choiceChangingSharing, choiceDisabled, choiceGroups, choiceSignedOut, choiceKey, findEntry, type AccountChoice, type ChoiceGroup } from "../accounts/choiceEntries";
 import { agentsInListingOrder, defaultAccountName, inheritedSessionLaunch, launchWithOverrides, pickableAgents, projectSessionAgent, servedAgents } from "../agents/agents";
 import { providerLabel, providerModelDisplay } from "../agents/providers";
 import { agentIconPickerOptions } from "../components/icons/AgentIcon";
@@ -11,8 +11,6 @@ import { isolate } from "../i18n/isolate";
 import { useT } from "../i18n/react";
 import type { Agent, Console, Project } from "../protocol";
 import { accountConfigDir } from "../accounts/accountDir";
-import { quotaNaming } from "../accounts/quotaFormat";
-import { quotaUsedUpMessage } from "../quota/quotaCopy";
 import { useDaemonStore, useProviders } from "../store";
 import { useNow } from "../format/useNow";
 import { accountOption } from "./accountOptions";
@@ -59,8 +57,7 @@ function presetLaunchSettings(preset: LaunchPreset | undefined): Partial<Record<
  *
  * Agents whose accounts are all turned off and accounts that are turned off are not listed. An account whose
  * sharing change runs or that is not logged in is listed disabled with why; one whose quota is used up is listed
- * with why, and disabled only with `refuseUsedUp` (a handoff, which moves a conversation onto the account; a new
- * session may be opened on a used-up account all the same). With `allowSignedOut` (a session the user opens, which the
+ * with its limit and can be chosen. With `allowSignedOut` (a session the user opens, which the
  * daemon opens on such an account and tells of the reading) one that is not logged in is listed with why and may be
  * chosen: `signInWarning` then says what choosing it means, for a `ChoiceWarning` under the field, in place of a
  * refusal. The initial choice still moves off it, as the daemon's automatic choices do. The choice opens on another account of the agent when
@@ -81,7 +78,7 @@ function presetLaunchSettings(preset: LaunchPreset | undefined): Partial<Record<
  * longer among that agent's accounts, and nothing has been picked since: the dialog then shows the
  * pickers empty rather than a fallback the user never chose.
  */
-export function useLaunchChoice(parentConsole: Console, project: Project | undefined, exclude?: Agent, forced?: AccountChoice, preset?: LaunchPreset, projectSession?: boolean, { refuseUsedUp = false, allowSignedOut = false }: { refuseUsedUp?: boolean; allowSignedOut?: boolean } = {}) {
+export function useLaunchChoice(parentConsole: Console, project: Project | undefined, exclude?: Agent, forced?: AccountChoice, preset?: LaunchPreset, projectSession?: boolean, { allowSignedOut = false }: { allowSignedOut?: boolean } = {}) {
   const t = useT();
   const isProjectSession = projectSession ?? (project !== undefined);
   const agentAvailability = useDaemonStore((s) => s.agentAvailability);
@@ -129,7 +126,6 @@ export function useLaunchChoice(parentConsole: Console, project: Project | undef
   const inherited = inheritedSessionLaunch(parentConsole, project, choice.agent, providerModelDisplay(providers, choice.agent), isProjectSession);
   const { model, effort } = launchWithOverrides(inherited, overrides);
   const blocked = selectable.length === 0;
-  const exhaustedBy = refuseUsedUp ? choiceExhaustion(choice, groups) : undefined;
   const chosenEntry = findEntry(groups, choiceKey(choice));
   const changingSharing = choiceChangingSharing(choice, groups);
   const signedOut = choiceSignedOut(choice, groups);
@@ -152,17 +148,14 @@ export function useLaunchChoice(parentConsole: Console, project: Project | undef
     blocked,
     /** The preset's agent or account can no longer be picked, and the user has not picked since. */
     presetGone,
-    /** Why the chosen account cannot run a session, when it is disabled, not logged in, its quota is used up (with
-     * `refuseUsedUp`) or its sharing change runs: the error text of the account field. */
+    /** The account field error for a disabled or signed-out account, or a sharing change in progress. */
     unavailable: disabled && chosenEntry
       ? accountRefusalMessage("accountChoice.disabled.description", chosenEntry.name)
       : signedOut && chosenEntry && !allowSignedOut
         ? accountRefusalMessage("accountChoice.signedOut.description", chosenEntry.name, { providers, agent: choice.agent, dir: accountConfigDir(accounts, agentAvailability, providers, choice.agent, choice.account) })
-        : exhaustedBy && chosenEntry?.quota
-          ? quotaUsedUpMessage(t, quotaNaming(chosenEntry.quota, providers), chosenEntry.name, exhaustedBy, now)
-          : changingSharing && chosenEntry
-            ? t("accountChoice.sharingChange.description", { name: isolate(chosenEntry.name) })
-            : undefined,
+        : changingSharing && chosenEntry
+          ? t("accountChoice.sharingChange.description", { name: isolate(chosenEntry.name) })
+          : undefined,
     /** With `allowSignedOut`, the name of the chosen account when it was last read as not logged in and nothing else
      * keeps it from running a session: the session opens all the same, and the field warns of it. */
     signInWarning: allowSignedOut && signedOut && !disabled && !changingSharing && chosenEntry ? chosenEntry.name : undefined,
@@ -173,7 +166,7 @@ export function useLaunchChoice(parentConsole: Console, project: Project | undef
      * has its default account. */
     account: {
       label: t("dialog.agentSettings.account", { agent: isolate(providerLabel(t, providers, choice.agent)) }),
-      options: accountEntries.map((entry) => accountOption(t, providers, entry, now, blocked, refuseUsedUp, allowSignedOut)),
+      options: accountEntries.map((entry) => accountOption(t, providers, entry, now, blocked, allowSignedOut)),
       value: choiceKey(choice),
       onChange: (key: string) => {
         const entry = findEntry(groups, key);

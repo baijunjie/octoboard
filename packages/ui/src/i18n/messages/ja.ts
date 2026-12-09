@@ -3892,8 +3892,6 @@ export const ja: Translation<"other"> = {
   "quota.usedUp": "上限に到達",
   "quota.usedUpDetail": "{quota} に到達",
   "quota.usedUpDetailResets": "{quota} に到達 · {resets}",
-  "quota.accountUsedUp": "{account} は {quota} に達しているため、現在は使用できません。",
-  "quota.accountUsedUp.resets": "{account} は {quota} に達しているため、現在は使用できません。{resets}。",
   "quota.usageSummary": "{main}、{thin}",
   "quota.resetCredits.available": {
     "other": "使用制限のリセットを {count} 回使用できます",

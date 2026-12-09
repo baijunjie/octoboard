@@ -938,11 +938,9 @@ async fn a_handoff_to_an_agent_that_is_not_added_is_refused() {
     assert_eq!(fixture.snapshot(), before);
 }
 
-/// A handoff onto a receiving account whose quota is used up, a stored one or the default one, is
-/// refused with `account_quota_exhausted` and nothing is recorded or launched, though a new session
-/// may open on such an account.
+/// A handoff can launch on either a stored account or the default account at its usage limit.
 #[tokio::test]
-async fn a_handoff_onto_an_account_whose_quota_is_used_up_is_refused_and_changes_nothing() {
+async fn a_handoff_can_launch_on_an_account_whose_quota_is_used_up() {
     use crate::protocol::{AccountQuota, QuotaWindow, QuotaWindowKind};
 
     let fixture = Fixture::new("target-used-up");
@@ -973,7 +971,7 @@ async fn a_handoff_onto_an_account_whose_quota_is_used_up_is_refused_and_changes
             kind: QuotaWindowKind::Session,
             label: None,
             used_percent: 100.0,
-            resets_at: Some(crate::time::now_millis() + 3_600_000),
+            resets_at: None,
             window_minutes: None,
         }],
         unavailable: None,
@@ -983,15 +981,13 @@ async fn a_handoff_onto_an_account_whose_quota_is_used_up_is_refused_and_changes
         .account_quotas
         .hold_in_dir_for_test(&used_up(Some("codex-spent")), &home.to_string_lossy());
     fixture.state.account_quotas.hold_for_test(&used_up(None));
-    fixture.run(session("original", true, "idle", None, false));
-    let before = fixture.snapshot();
-
-    for account in [Some("codex-spent"), None] {
-        let err = handoff_session_with(
+    for (original, account) in [("stored", Some("codex-spent")), ("default", None)] {
+        let _source = fixture.run(session(original, true, "idle", None, false));
+        let moved = handoff_session_with(
             &fixture.state,
             Handoff {
                 compatibility: Default::default(),
-                session: "original".to_string(),
+                session: original.to_string(),
                 agent: AgentId::CODEX,
                 account: Some(account.map(str::to_string)),
                 model: None,
@@ -1004,18 +1000,12 @@ async fn a_handoff_onto_an_account_whose_quota_is_used_up_is_refused_and_changes
             fixture.launch(),
         )
         .await
-        .map(|moved| moved.receiving)
-        .expect_err("refused");
-        let coded = err.downcast_ref::<CodedError>().expect("a coded error");
-        assert_eq!(
-            coded.code,
-            error_code::ACCOUNT_QUOTA_EXHAUSTED,
-            "{account:?}"
-        );
-        assert!(fixture.launches.lock().unwrap().is_empty());
-        assert_eq!(fixture.snapshot(), before, "{account:?}");
+        .expect("handed off to the chosen account");
+        let receiving = fixture.stored(&moved.receiving.id);
+        assert_eq!(receiving.account_id.as_deref(), account);
+        assert_eq!(fixture.stored(original).status, SessionStatus::Archived);
     }
-    assert_eq!(fixture.stored("original").status, SessionStatus::Idle);
+    assert_eq!(fixture.launches.lock().unwrap().len(), 2);
 }
 
 /// An agent that cannot be launched leaves the original, its branches and its sessions as they were,

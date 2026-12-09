@@ -3726,8 +3726,6 @@ export const vi: Translation<"other"> = {
   "quota.usedUp": "Đã đạt giới hạn",
   "quota.usedUpDetail": "Đã đạt {quota}",
   "quota.usedUpDetailResets": "Đã đạt {quota} · {resets}",
-  "quota.accountUsedUp": "Hiện không thể sử dụng {account} vì đã đạt {quota}.",
-  "quota.accountUsedUp.resets": "Hiện không thể sử dụng {account} vì đã đạt {quota}. Giới hạn {resets}.",
   "quota.usageSummary": "{main}, {thin}",
   "quota.resetCredits.available": { other: "Có {count} lượt đặt lại giới hạn sử dụng" },
   "quota.resetCredits.summary": "{available} · {expiry}",

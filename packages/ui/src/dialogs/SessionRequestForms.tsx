@@ -7,7 +7,6 @@ import { accountDisabledUnavailable, incompleteAccount, sharingChangeRuns } from
 import { handoffBlock, switchEntries, switchEntryBlock } from "../accounts/switchEntries";
 import { providerModelDisplay } from "../agents/providers";
 import { accountConfigDir } from "../accounts/accountDir";
-import { quotaNaming } from "../accounts/quotaFormat";
 import { inheritedSessionLaunch, launchWithOverrides } from "../agents/agents";
 import { ErrorAlert } from "../components/alerts/ErrorAlert";
 import { PathText } from "../components/text/PathText";
@@ -17,7 +16,6 @@ import { isolate } from "../i18n/isolate";
 import { useT } from "../i18n/react";
 import type { Account, Agent, Console, Project, Session } from "../protocol";
 import { accountUsage } from "../quota/accountUsage";
-import { quotaUsedUpMessage } from "../quota/quotaCopy";
 import type { SessionRequest } from "../store";
 import { useAccountSwitchHeld, useDaemonStore, useProviders } from "../store";
 import { HandoffBackgroundWarning } from "./HandoffBackgroundWarning";
@@ -101,7 +99,7 @@ function useReportForm(state: RequestFormState, onReport: OnReport): void {
  * and never the one the session is on, and the model and reasoning effort, starting on the session's
  * own. The model and effort the user changes become the session's own; those left alone are not
  * sent. The account entries follow the Switch account submenu's rules (`switchEntryBlock`), so an
- * account whose quota is used up, that is not logged in or whose sharing is being changed is listed but cannot be
+ * account that is not logged in or whose sharing is being changed is listed but cannot be
  * chosen, and an account that is turned off is left out unless it is the session's own or the one chosen,
  * when it is listed and cannot be chosen; a requested account that no longer exists is said so. */
 export function SwitchRequestForm({ request, onReport }: { request: SwitchRequest; onReport: OnReport }): React.ReactElement | null {
@@ -136,7 +134,7 @@ export function SwitchRequestForm({ request, onReport }: { request: SwitchReques
   // The menu leaves Switch account out for a session that is still starting or archived; an archived one ends the
   // dialog's purpose and is the dialog's own failure (`useSessionRequestDialogProps`).
   const sessionBlock = session?.status === "starting" ? t("dialog.sessionRequest.switch.starting") : undefined;
-  const notOffered = session !== undefined && (sessionBlock !== undefined || chosen === undefined || chosen.current || chosen.exhaustedBy !== undefined || chosenBlock !== undefined);
+  const notOffered = session !== undefined && (sessionBlock !== undefined || chosen === undefined || chosen.current || chosenBlock !== undefined);
   useReportForm({ requestId: request.requestId, edits: { account, ...changed }, unavailable: notOffered }, onReport);
   if (!session) return null;
 
@@ -151,9 +149,7 @@ export function SwitchRequestForm({ request, onReport }: { request: SwitchReques
         ? accountRefusalMessage("accountChoice.disabled.description", chosen.name)
         : chosenSignedOut
           ? accountRefusalMessage("accountChoice.signedOut.description", chosen.name, { providers, agent: session.agent, dir: accountConfigDir(accounts, agentAvailability, providers, session.agent, chosen.account) })
-          : chosen && chosen.exhaustedBy && chosen.quota
-            ? quotaUsedUpMessage(t, quotaNaming(chosen.quota, providers), chosen.name, chosen.exhaustedBy, now)
-            : sharingBlock;
+          : sharingBlock;
   const sessionHold = !chosenDisabled && !chosenSignedOut && sharingBlock === undefined ? chosenBlock?.detail : undefined;
   const options = entries.filter((entry) => entry.current || !entry.disabled || entry.account === account).map((entry): Option<string> => {
     const usage = accountUsage(t, providers, session.agent, entry.quota, entry.current ? undefined : entry.exhaustedBy, now);
@@ -169,7 +165,7 @@ export function SwitchRequestForm({ request, onReport }: { request: SwitchReques
       ...(entry.isPath ? { labelContent: <PathText path={entry.name} className="block" /> } : {}),
       icon: usage.icon,
       ...(entry.current ? { badge: t("dialog.sessionRequest.switch.current") } : {}),
-      isDisabled: entry.current || entry.exhaustedBy !== undefined || block !== undefined,
+      isDisabled: entry.current || block !== undefined,
     };
     return note.detail !== undefined ? { ...option, detail: note.detail, reason: note.reason } : option;
   });
@@ -262,7 +258,7 @@ function HandoffFields({ request, onReport, console: parentConsole, project, ori
     model: request.model,
     effort: request.effort,
     compatibility: request.compatibility,
-  }, request.kind === "project", { refuseUsedUp: true });
+  }, request.kind === "project");
   const sessionBlock = original && handoffBlock(t, original, { switching, ownChanging });
   const accounts = useDaemonStore((state) => state.settings.accounts);
   const sharing = useDaemonStore((state) => state.accountSharing);

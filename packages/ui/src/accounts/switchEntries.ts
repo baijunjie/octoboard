@@ -16,8 +16,7 @@ export interface SwitchEntry {
   current: boolean;
   /** `name` is the directory of an account that has been removed, not a name the user typed. */
   isPath: boolean;
-  /** The window that keeps the account from taking the session over (see `exhaustedQuotaWindow`); the
-   * entry is listed, but not offered. */
+  /** The exhausted window shown beside the account (see `exhaustedQuotaWindow`). */
   exhaustedBy: QuotaWindow | undefined;
   /** What the daemon last read of the account's quota, if it has; none for a removed account's directory. */
   quota: AccountQuota | undefined;
@@ -30,8 +29,7 @@ export interface SwitchEntry {
   disabled: boolean;
 }
 
-/** Why a Switch account entry cannot be chosen apart from its quota being used up, or `undefined`
- * when nothing else keeps it: the entry is not logged in, an account switch holds the session (`switching`, see
+/** Why a Switch account entry cannot be chosen, or `undefined` when it can: the entry is not logged in, an account switch holds the session (`switching`, see
  * `holdsAccountSwitch`), the entry's own sharing change runs, or the account the session is on is changing its sharing
  * (`ownChanging`, which keeps every other account from taking it). Not being logged in lasts, so it is checked first and comes with a
  * `reason` to draw under the entry's name; the others end on their own, so their `detail` is for a message where a

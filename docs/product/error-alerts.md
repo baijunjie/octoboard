@@ -5,7 +5,7 @@ Where a failure, a warning or a note is shown follows from how it arises, not fr
 | How it arises | Where it is shown |
 |---|---|
 | A failure of the user's own action, once it has been sent: a submitted form, a Save or a confirm, a switch, a menu or row action, copying, opening, and daemon and connection failures reported in reply | The **error alert**, a dialog that requires acknowledgement (see "The error alert" below). A submit or a save that fails inside a dialog opens it over that dialog, which keeps what was entered |
-| An error located at one input field: the form's own validation (a field left empty, a malformed or too long value, a duplicate of a name the window knows); a lookup the form makes on its own that finds the field's value wrong (a path that does not exist or is not a directory, a conversation ID found nowhere); a value the field holds that cannot be used (an account turned off, not logged in or having its sharing changed, or, where a session is switched or handed off onto it, used up) | Under its field, which is marked invalid (see "Errors under a field" below) |
+| An error located at one input field: the form's own validation (a field left empty, a malformed or too long value, a duplicate of a name the window knows); a lookup the form makes on its own that finds the field's value wrong (a path that does not exist or is not a directory, a conversation ID found nowhere); a value the field holds that cannot be used (an account turned off, not logged in or having its sharing changed) | Under its field, which is marked invalid (see "Errors under a field" below) |
 | An important failure of automatic behaviour — a load, a refresh, a lookup a form makes on its own that could not run — one that blocks what follows, or that a component cannot do its job without | On that screen: in place of a whole page, pane, panel or list that could not be loaded, an empty-state failure; among other content, a compact alert (see "Failures shown on the screen" below) |
 | A submenu that could not load its choices or could load only part of the list | A warning or error icon on the item that opens the submenu, with its explanation in a tooltip. A failed read closes the submenu (see "Switching the local branch" in `docs/product/project-git-actions.md`) |
 | A warning about the consequence of a choice the user is making: an option of a dialog that, selected, makes what the dialog does riskier; or the reason an option, selected, cannot be carried out | A warning alert directly under that option, only while it is selected, never a mark (see "Warnings about a choice being made" below). A warning about the state of what an option acts on is a mark beside it, as below |
@@ -55,8 +55,7 @@ submit, and goes when the value changes or stops being wrong; the submit button 
   conversation" in `docs/product/resuming-a-conversation-by-its-session-id.md`). A lookup that could not be made says nothing about the value and is a
   compact alert instead (see "Failures shown on the screen" below);
 - an account the field holds that cannot be used: turned off, not logged in or having its sharing changed, in the
-  session, handoff and session request dialogs, and used up in the handoff dialog and the session request dialogs,
-  which move a session onto the account, but not in the session dialog, which opens a session on a used-up account (see
+  session, handoff and session request dialogs (see
   the **Agent** field in "The session dialog" in `docs/product/opening-sessions.md`, "Handing off from the window" in
   `docs/product/handing-off-sessions.md` and "The user's approval of an owner's switch" in
   `docs/product/switching-session-accounts.md`), and, in a switch request, an account asked for that no longer exists
@@ -783,9 +782,8 @@ is the footer's primary, with no acknowledgement button (see "The error alert" a
 links, and there is no **Report issue**, it is a secondary button before the acknowledgement button.
 
 **A plain alert** is a known refusal that says what happened in its own sentences, with no remedy line added after them,
-no request to report an issue and nothing but its acknowledgement button. It is used for a switch confirmed onto an
-account that was used up after the confirmation opened (see "Confirming a switch" in
-`docs/product/switching-session-accounts.md`) and for a request the daemon refuses because it is shutting down
+no request to report an issue and nothing but its acknowledgement button. It is used for a request the daemon
+refuses because it is shutting down
 (`daemon_shutting_down`; see "Quitting" in `docs/product/application-lifecycle.md`), as for typing a planned stop
 dropped (see "While the terminals are handed over" in `docs/product/planned-restart-and-planned-stop.md`), and for a
 second push of a project whose push is still running (`push_in_progress`; see "Pushing the current branch" in

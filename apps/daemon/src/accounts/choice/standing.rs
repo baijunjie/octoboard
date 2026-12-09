@@ -1,7 +1,7 @@
 //! Whether an agent or an account is usable as things stand, and why one is not: the agent's
 //! availability and the account's own state, judged from what the daemon holds. An unusable account
-//! is passed over by automatic choices and refused a switch or a handoff; a new session the user
-//! names it for is refused only when it is turned off or logged out, not for a used-up quota.
+//! is passed over when an automatic choice looks for an account with quota left. Explicit choices
+//! can use accounts with exhausted quota.
 
 use std::sync::Arc;
 

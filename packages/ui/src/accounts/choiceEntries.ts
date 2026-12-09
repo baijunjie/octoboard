@@ -144,11 +144,6 @@ export function findEntry(groups: ChoiceGroup[], key: string): (ChoiceEntry & { 
   return undefined;
 }
 
-/** The window that keeps `choice`'s account from taking a handoff right now, if it is used up. */
-export function choiceExhaustion(choice: AccountChoice, groups: ChoiceGroup[]): QuotaWindow | undefined {
-  return findEntry(groups, choiceKey(choice))?.exhaustedBy;
-}
-
 /** Whether the last reading of the account `choice` names found it not logged in, which keeps a session from opening on it. */
 export function choiceSignedOut(choice: AccountChoice, groups: ChoiceGroup[]): boolean {
   return findEntry(groups, choiceKey(choice))?.signedOut === true;

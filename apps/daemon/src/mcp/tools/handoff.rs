@@ -690,10 +690,9 @@ mod tests {
         assert!(!state.session_requests.is_waiting_for("a"));
     }
 
-    /// A handoff that names an account whose quota is used up is refused, with the quota's code and
-    /// nothing launched or recorded, when it needs no approval.
+    /// A handoff with approval waived can name an account at its usage limit.
     #[tokio::test]
-    async fn a_handoff_to_a_used_up_account_is_refused_and_launches_nothing() {
+    async fn an_auto_approved_handoff_can_use_a_named_account_at_its_usage_limit() {
         let (state, _dir) = shared_console_state("handoff-used-up");
         state.store.set_auto_approve_handoffs(true).unwrap();
         state
@@ -717,7 +716,7 @@ mod tests {
                     kind: crate::protocol::QuotaWindowKind::Session,
                     label: None,
                     used_percent: 100.0,
-                    resets_at: Some(crate::time::now_millis() + 3_600_000),
+                    resets_at: None,
                     window_minutes: None,
                 }],
                 unavailable: None,
@@ -726,32 +725,39 @@ mod tests {
         );
         let _caller = running(&state, "a");
         let _original = running(&state, "of-a");
-        let sessions_before = state.store.list_sessions().unwrap().len();
         let (launches, started) = (Launches::default(), Started::default());
 
-        let err = handoff_session(
+        let result = handoff_session(
             &state,
             &state.session_record("a").unwrap(),
             &arguments(json!({ "session": "of-a", "agent": "codex", "account": "Spent" })),
             stand_in_launch(&started, &launches, || {}),
         )
         .await
-        .expect_err("refused");
-
+        .expect("handoff onto the named account");
+        assert_eq!(result["account"], "codex-spent");
+        let receiving = result["session"].as_str().unwrap();
         assert_eq!(
-            crate::test_support::code_of(&err),
-            crate::protocol::error_code::ACCOUNT_QUOTA_EXHAUSTED
+            state
+                .session_record(receiving)
+                .unwrap()
+                .account_id
+                .as_deref(),
+            Some("codex-spent")
         );
-        assert!(launches.lock().unwrap().is_empty());
-        assert_eq!(state.store.list_sessions().unwrap().len(), sessions_before);
+        assert_eq!(
+            state.session_record("of-a").unwrap().status,
+            SessionStatus::Archived
+        );
+        assert_eq!(launches.lock().unwrap().len(), 1);
         assert!(!state.session_requests.is_waiting_for("a"));
     }
 
-    /// With automatic selection on and no usable account of the agent, a handoff that names none is
-    /// refused naming the account that becomes usable soonest; with automatic selection off it
-    /// names the inherited one, here the turned-off default account.
+    /// A handoff can be approved on the soonest-resetting account when automatic selection has
+    /// only used-up accounts available. With automatic selection off, the turned-off inherited
+    /// account is refused.
     #[tokio::test]
-    async fn a_handoff_with_no_usable_account_names_the_soonest_one_when_selection_is_on() {
+    async fn a_handoff_can_be_approved_on_the_soonest_resetting_account() {
         let (state, _dir) = shared_console_state("handoff-soonest-available");
         state.store.set_auto_approve_handoffs(true).unwrap();
         state.store.set_auto_select_account(true).unwrap();
@@ -802,16 +808,6 @@ mod tests {
         let caller = state.session_record("a").unwrap();
         let input = arguments(json!({ "session": "of-a", "agent": "codex" }));
 
-        let err = handoff_session(
-            &state,
-            &caller,
-            &input,
-            stand_in_launch(&started, &launches, || {}),
-        )
-        .await
-        .expect_err("refused");
-        assert!(err.to_string().starts_with("sooner "), "{err}");
-
         state.store.set_auto_select_account(false).unwrap();
         let err = handoff_session(
             &state,
@@ -839,19 +835,18 @@ mod tests {
             panic!("a session request");
         };
         assert_eq!(account.as_deref(), Some("sooner"));
-        let refused = session_request::answer(&state, &request_id, true, Edits::default())
+        let moved = session_request::answer(&state, &request_id, true, Edits::default())
             .await
-            .expect_err("the displayed account is still used up");
-        assert!(refused.to_string().starts_with("sooner "), "{refused}");
-        let refused = call.await.unwrap().expect_err("refused at approval");
-        assert!(
-            refused.to_string().contains("sooner has used up"),
-            "{refused}"
-        );
-        assert!(launches.lock().unwrap().is_empty());
+            .expect("approval succeeds at the usage limit")
+            .expect("receiving session");
+        assert_eq!(moved.account_id.as_deref(), Some("sooner"));
+        let result = call.await.unwrap().unwrap();
+        assert_eq!(result["account"], "sooner");
+        assert_eq!(result["session"], moved.id);
+        assert_eq!(launches.lock().unwrap().len(), 1);
         assert_eq!(
             state.session_record("of-a").unwrap().status,
-            SessionStatus::Idle
+            SessionStatus::Archived
         );
     }
 

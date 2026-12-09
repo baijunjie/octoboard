@@ -4200,8 +4200,6 @@ export const en = {
   "quota.usedUp": "Limit reached",
   "quota.usedUpDetail": "Reached {quota}",
   "quota.usedUpDetailResets": "Reached {quota} · {resets}",
-  "quota.accountUsedUp": "{account} cannot be used for now because it has reached its {quota}.",
-  "quota.accountUsedUp.resets": "{account} cannot be used for now because it has reached its {quota}. It {resets}.",
   "quota.usageSummary": "{main}, {thin}",
   "quota.resetCredits.available": {
     one: "{count} usage limit reset available",

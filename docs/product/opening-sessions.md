@@ -241,8 +241,7 @@ for another reason raises nothing.
 that conversation view to log in. Whatever opens it — a console or project session's `open_session` tool, a handoff's receiving
 session, an approved session request — a new session whose account, once resolved, is found not logged in by the
 reading the daemon holds at that moment is refused with `account_not_signed_in`, and nothing is recorded; the user's own
-handoff is refused too. Where the quota is
-checked as well (a handoff's receiving session, below), it is checked after the quota. The refusal carries `agent`,
+handoff is refused too. The refusal carries `agent`,
 `agent_id` (the agent's id), `account` (the account's name) and `config_dir` (the account's configuration directory,
 the default account's as the daemon resolves it; absent while that is not known). In the window it is shown in an error alert, in the UI's language, saying the account is not logged in, so a session cannot be opened on it; the next step is to
 choose another account, or to log in to this one, and the alert has a **Manage accounts** button (see "Recovery and
@@ -251,39 +250,16 @@ in with the agent's own CLI instead and has no such button (see "Agents Octoboar
 `docs/product/logging-accounts-in.md`). An agent's tool call is refused with a reason in English naming
 the account and the agent and saying to choose another account or log in to it in Settings → Agent accounts. A session
 request is refused that way before the user is asked, and again on approval should the account be found not logged in
-by then; an owner's handoff the user is asked to approve is refused for it only on approval, as for a used-up account
-(below).
+by then. An owner's handoff that asks for approval checks sign-in when approved.
 Only a session being opened is checked: a session already on the account keeps running, and resuming, reopening or
 restarting it is never refused for this.
 
 **A used-up account does not keep a new session from opening.** Whatever opens it — the same openings as for a
-turned-off account above, other than a handoff's receiving session — a new session whose account, once resolved, is used
+turned-off account above, including a handoff's receiving session — a new session whose account, once resolved, is used
 up by the reading the daemon holds at that moment (see "A used-up account" in `docs/product/account-quotas.md`) opens on
 it as on any other account, whether the account was named or chosen automatically, and stops on its usage limit until
 that limit resets. Automatic choices still prefer a usable account (see "Which account a session uses" below), and the
 window still marks a used-up account where it lists one (see the **Agent** field in "The session dialog" above).
-
-**The daemon refuses a handoff's receiving session on a used-up account**, as it refuses a switch onto one (see "When a
-switch fails" in `docs/product/switching-session-accounts.md`): a handoff whose receiving session's account, once
-resolved, is used up by the reading the daemon holds at that moment is refused with `account_quota_exhausted`, and
-nothing is recorded; the user's own handoff is refused too. The refusal carries `agent`, `account` (the account's name),
-`window` (the used-up window's name in English, the same for every agent: `5-hour`, `Weekly`, `Monthly` or `Credits`,
-or a window's own label when it carries one), `window_kind` (session, weekly or credit period), `window_minutes` (its
-length, when known), `model_weekly` (when the same reading also has a model's own weekly window) and, when the agent
-gives a reset time, `resets_at` in milliseconds since the epoch. In the window it is shown in an error alert, in the UI's
-language, saying the account cannot run a session because it has reached that limit, the window named as everywhere
-else in the UI (see "Quota windows" in `docs/product/account-quotas.md`): Claude Code's "session limit", Codex's "5h
-limit", Claude Code's account-wide weekly window as "weekly limit for all models" when the reading also has a model's
-own weekly window, and so on; a refusal that does not say what the window is names it as a limit of its `window` name.
-The alert also says, when known, how long until it resets, counted from when the alert is shown; the next step is to
-choose another account that has not reached its limit, or to try again once the usage limit resets. An agent's tool
-call is refused with a reason in English naming the account, the agent and the window (the five-hour window as
-"session" for Claude Code and "5h" for Codex, Claude Code's account-wide weekly window as "Weekly · all models" when the
-reading also has a model's own weekly window, any other by its `window` name), about how long until it resets when
-known, and saying to choose another account or wait for the reset. An owner's handoff the user is asked to approve is
-refused for it only on approval, since its form lets the user choose another account (see "The user's approval of an
-owner's handoff" in `docs/product/handing-off-sessions.md`). A session already on the account keeps running, and
-resuming, reopening or restarting it is never refused for this.
 
 **Nothing is opened while the daemon shuts down.** Once it has begun to, every opening above, and every resume, is
 refused with `daemon_shutting_down` (see "Quitting" in `docs/product/application-lifecycle.md`).
@@ -458,10 +434,8 @@ window" in `docs/product/handing-off-sessions.md`.
 With automatic selection off, the new-session and handoff dialogs, and quick creation, still pass over an inherited
 account that is used up, not logged in, turned off or changing its sharing, choosing the first usable account of the
 same agent in saved display order; with none, an inherited account that is not logged in, turned off or changing its
-sharing gives way to the first account of the agent kept from being usable only by a used-up quota (the handoff
-dialog, which refuses a used-up account, then says why under its field; see "Handing off from the window" in
-`docs/product/handing-off-sessions.md`). MCP calls retain their caller/project/console inheritance rules in
-`docs/product/hub-orchestration.md`.
+sharing gives way to the first account of the agent kept from being usable only by a used-up quota. MCP calls retain
+their caller, project and console inheritance rules in `docs/product/hub-orchestration.md`.
 
 The dialog and the daemon rank the same way:
 

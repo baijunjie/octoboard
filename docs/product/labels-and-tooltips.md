@@ -451,7 +451,7 @@ its conditions as the strip shows them, wrapped (see "Filtering the project list
 and for the archive view's heading, the longer title that also names the project, console session or console the
 archive is for — shown while the pointer is on the label and not on keyboard focus; the label's whole text is in the
 document whether or not it is cut, so assistive technology is given it either way. This holds for an action-menu
-item that cannot be chosen too — one that is disabled, with or without a reason under its name, such as a used-up
+item that cannot be chosen too — one that is disabled, with or without a reason under its name, such as a signed-out
 account in a session's **Switch account** submenu: its clipped name shows its tooltip while the pointer is on the name,
 and pressing the name still runs nothing. A tooltip giving a label's full text shows it in the label's own font family
 (see "How a tooltip behaves" above). The diff separator's tooltip follows the operating system's rules instead.

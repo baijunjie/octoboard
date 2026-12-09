@@ -27,7 +27,7 @@ const agentNotAdded = (agent: Agent) => ({
 
 /** The replies about sessions. */
 export function createSessionReplies({ scenario, store, fail, refuseLocked, savedFiles }: FixtureContext, guards: AccountGuards, ledger: ProcessLedger): Handlers {
-  const { launchAccount, refuseIfSharingChanges, refuseIfDisabled, refuseIfQuotaExhausted, refuseIfNotSignedIn, signInUnconfirmed } = guards;
+  const { launchAccount, refuseIfSharingChanges, refuseIfDisabled, refuseIfNotSignedIn, signInUnconfirmed } = guards;
   const { treesOfSession, oldestFirst, keepTrees, refuseUnkeepable, unprobed, endSessions } = ledger;
   let openedSessionCount = 0;
   let pastedImageCount = 0;
@@ -123,7 +123,6 @@ export function createSessionReplies({ scenario, store, fail, refuseLocked, save
       refuseIfSharingChanges(session.account_id);
       refuseIfSharingChanges(account?.id);
       refuseIfDisabled(session.agent, account);
-      refuseIfQuotaExhausted(session.agent, account);
       refuseIfNotSignedIn(session.agent, account);
       // The daemon broadcasts the session as switching while the switch holds its claim, and the
       // session as it is once the switch ends.
@@ -202,8 +201,8 @@ export function createSessionReplies({ scenario, store, fail, refuseLocked, save
       const project = session.project_id ? current.projects.get(session.project_id) : undefined;
       const account = launchAccount(owner, project, body.agent, body.account);
       refuseIfDisabled(body.agent, account);
-      refuseIfQuotaExhausted(body.agent, account);
       refuseIfNotSignedIn(body.agent, account);
+      refuseIfSharingChanges(account?.id);
       const ordinal = nextConsoleOrdinals.get(owner.id) ?? 1;
       if (!project) nextConsoleOrdinals.set(owner.id, ordinal + 1);
       // The receiving session takes the original's place; the original is archived and what it

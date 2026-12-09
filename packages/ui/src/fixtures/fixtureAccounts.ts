@@ -3,12 +3,12 @@
 // the daemon has in effect outside Octoboard's directories (the accounts that share) with its clearing.
 import { consoleAccount, inheritedAccount } from "../accounts/accountInheritance";
 import { FIXTURE_AGENTS, FIXTURE_PROVIDERS, servedLabel } from "./fixtureProviders";
-import { type Account, type AccountLogin, type AccountQuota, type AccountSharing, type Agent, type PerAgent, type ResetCreditOutcome, type ProjectAccount, type Console, type Project, type QuotaWindow, type ClientRequestBody, type McpSignInState, type SharingCause, type Session, type StandingNotice } from "../protocol";
+import { type Account, type AccountLogin, type AccountQuota, type AccountSharing, type Agent, type PerAgent, type ResetCreditOutcome, type ProjectAccount, type Console, type Project, type ClientRequestBody, type McpSignInState, type SharingCause, type Session, type StandingNotice } from "../protocol";
 import { DEFAULT_ACCOUNT_NAME } from "../accounts/defaultAccount";
 import { accountQuotaOf } from "../accounts/accountQuotaOf";
 import { accountDisabled } from "../accounts/choiceEntries";
 import { isLive } from "../sessions/sessionStatus";
-import { exhaustedQuotaWindow, isNotLoggedIn } from "../accounts/quotaFormat";
+import { isNotLoggedIn } from "../accounts/quotaFormat";
 import { applyDaemonEvent } from "../store";
 import type { FixtureError } from "./sampleFiles";
 import { minutesAgo } from "./builders";
@@ -109,18 +109,7 @@ function mappedPerAgent<T>(group: PerAgent<T>, map: (value: T) => T): PerAgent<T
   return Object.fromEntries(FIXTURE_AGENTS.map((agent) => [agent, map(group[agent])])) as PerAgent<T>;
 }
 
-/** The window's name in a quota refusal; mirrors the daemon's English `window_name`. */
-function quotaWindowName(window: QuotaWindow): string {
-  if (window.label) return window.label;
-  if (window.kind === "session") return "5-hour";
-  if (window.kind !== "credit_period") return "Weekly";
-  const periodDays = (window.window_minutes ?? 0) / (24 * 60);
-  if (periodDays >= 6 && periodDays <= 8) return "Weekly";
-  return periodDays >= 28 && periodDays <= 31 ? "Monthly" : "Credits";
-}
-
-/** The refusals a session or a switch gets on an account, which the sessions' requests and the accounts' own share. A new
- * session is not refused for a used-up quota, only a switch or a handoff is. */
+/** Account checks shared by the fixture daemon's session requests. */
 export function createAccountGuards({ store, fail }: Pick<FixtureContext, "store" | "fail">) {
   /** The account a new session of `agent` launches under: the one named, or, when none is, the one
    * the project (else the console) resolves to. */
@@ -131,36 +120,8 @@ export function createAccountGuards({ store, fail }: Pick<FixtureContext, "store
       : account;
     return current.settings.accounts.find((candidate) => candidate.id === accountId && candidate.agent === agent);
   };
-  /** Refuses a switch to, or a handoff onto, an account whose last reading in the store has a session, weekly or
-   * credit-period window used up (100% or more) that has not reset, as the daemon does with the reading it holds:
-   * a model's weekly window never counts, an account not read yet is never refused, and of several used-up
-   * windows the one that resets last (one with no reset time after all) is named, in English, with its kind, length
-   * and whether the reading also has a model's weekly window, from which the app words it. */
-  const refuseIfQuotaExhausted = (agent: Agent, account: Account | undefined) => {
-    const current = store.getState();
-    const reading = accountQuotaOf(current.accountQuotas, agent, account?.id ?? null);
-    const blocking = exhaustedQuotaWindow(reading, Date.now());
-    if (!blocking) return;
-    const windowName = quotaWindowName(blocking);
-    const modelWeekly = typeof reading === "object" && reading.windows.some((window) => window.kind === "weekly_model");
-    const name = account?.name ?? current.settings.default_account_names?.[agent] ?? DEFAULT_ACCOUNT_NAME;
-    return fail({
-      code: "account_quota_exhausted",
-      params: {
-        agent: servedLabel(agent),
-        account: name,
-        window: windowName,
-        window_kind: blocking.kind,
-        ...(blocking.window_minutes != null && { window_minutes: String(blocking.window_minutes) }),
-        ...(modelWeekly && { model_weekly: "true" }),
-        ...(blocking.resets_at != null && { resets_at: String(blocking.resets_at) }),
-      },
-      message: `${name} has reached its ${servedLabel(agent)} usage limit (${windowName})`,
-    });
-  };
-  /** Refuses a session on, a handoff to, or a switch to an account the user turned off, as the daemon does before it
-   * looks at the quota: `account` is the account the launch resolves to, `undefined` the agent's default account. The
-   * name in the error is the account's, the default account's being the one the user gave it (else the reserved word). */
+  /** Refuses a session on, a handoff to, or a switch to an account the user turned off. The default account
+   * arrives as `undefined` and uses its display name in the error. */
   const refuseIfDisabled = (agent: Agent, account: Account | undefined) => {
     const current = store.getState();
     const disabled = account ? account.disabled === true : current.settings.disabled_default_accounts?.includes(agent) === true;
@@ -174,8 +135,7 @@ export function createAccountGuards({ store, fail }: Pick<FixtureContext, "store
   };
   /** Refuses a session on, a handoff to, or a switch to an account whose last reading in the store says it is not logged
    * in (`quota_not_signed_in`, or `quota_config_dir_missing` for a directory that does not exist yet), as the daemon does
-   * with the reading it holds, after the quota check. A reading that failed for another reason, and an account not read
-   * yet, never refuse. The name is the account's, as for `refuseIfDisabled`. */
+   * with the reading it holds. The name is the account's, as for `refuseIfDisabled`. */
   const refuseIfNotSignedIn = (agent: Agent, account: Account | undefined) => {
     const current = store.getState();
     const reading = accountQuotaOf(current.accountQuotas, agent, account?.id ?? null);
@@ -212,7 +172,7 @@ export function createAccountGuards({ store, fail }: Pick<FixtureContext, "store
     const name = current.settings.accounts.find((candidate) => candidate.id === accountId)?.name ?? accountId;
     return fail({ code: "account_sharing_in_progress", params: { account: accountId, name }, message: `a change of the sharing of account \`${name}\` is running` });
   };
-  return { launchAccount, refuseIfQuotaExhausted, refuseIfDisabled, refuseIfNotSignedIn, signInUnconfirmed, refuseIfSharingChanges };
+  return { launchAccount, refuseIfDisabled, refuseIfNotSignedIn, signInUnconfirmed, refuseIfSharingChanges };
 }
 
 /** The refusals of `createAccountGuards`. */

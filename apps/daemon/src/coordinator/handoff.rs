@@ -69,8 +69,8 @@ pub struct Handoff {
 /// changed, for a session that is missing, archived, locked or not at rest (`session_working`), a
 /// receiving agent that is the session's own, and what opening the receiving session would refuse
 /// (an agent that is not available or not added, an account of another agent, a disabled account,
-/// an account whose plan quota is used up, an account the last quota reading found not logged in,
-/// a model or effort the agent does not offer, an owner that can no longer be reported to).
+/// an account the last quota reading found not logged in, a model or effort the agent does not
+/// offer, or an owner that can no longer be reported to).
 pub async fn handoff_session(state: &Arc<AppState>, request: Handoff) -> Result<Moved> {
     handoff_session_with(state, request, term::launch).await
 }
@@ -100,7 +100,7 @@ pub(crate) async fn handoff_session_with(
     let open = receiving_request(state, &original, &request, Some(key.clone()));
 
     // Refused here for what opening would refuse, before the package is read and written.
-    super::open::check_handoff_open(state, &open).await?;
+    super::open::check_open(state, &open).await?;
 
     // The original's brief is not kept anywhere, so the package has none; the first user message in
     // its conversation is the same text.

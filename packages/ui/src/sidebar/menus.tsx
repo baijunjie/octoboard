@@ -241,8 +241,9 @@ function switchAccountSubmenu(
       // nor onto one whose sharing change runs, nor away from one, nor while a switch runs, which end on their own, so
       // the entry is disabled without a reason.
       const hold = switchEntryBlock(t, { current, changingSharing, signedOut }, { switching, ownChanging });
-      const held = hold !== undefined;
-      const { icon, detail, reason } = hold?.reason ? { icon: usage.icon, detail: hold.detail, reason: hold.reason } : usage;
+      const status = hold?.reason
+        ? { description: hold.detail, reason: hold.reason }
+        : { description: usage.detail, note: usage.reason };
       return {
         label: name,
         // A directory is a path, so it reads left to right and shows its end, as it does elsewhere.
@@ -250,10 +251,9 @@ function switchAccountSubmenu(
         ...(isPath ? { content: <PathText path={name} className="block" />, ariaLabel: name } : {}),
         // The key sits in the bar's width, so that the labels line up.
         // A provider with no plan quota has no bar; the space stays, so the labels line up.
-        icon: isPath ? <span aria-hidden="true" className="flex w-8 shrink-0 justify-center"><KeyRound className="size-4 text-app-muted" /></span> : icon ?? <span aria-hidden="true" className="w-8 shrink-0" />,
-        reason,
-        description: detail,
-        ...(held ? { disabled: true } : {}),
+        icon: isPath ? <span aria-hidden="true" className="flex w-8 shrink-0 justify-center"><KeyRound className="size-4 text-app-muted" /></span> : usage.icon ?? <span aria-hidden="true" className="w-8 shrink-0" />,
+        ...status,
+        ...(hold ? { disabled: true } : {}),
         selected: current,
         onClick: current
           ? () => {}
