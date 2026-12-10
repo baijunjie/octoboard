@@ -46,7 +46,7 @@ afterEach(() => {
 /** The command the daemon hands over for an upgrade by hand: its own, not one the application makes up. */
 const MANUAL_COMMAND = "curl -fsSL https://example.test/install.sh | sh -s -- --bin-dir /opt/octoboard --beta";
 const IDLE: DaemonUpdateStatus = { phase: "idle", available: null, progress: null, installed: null, last_check: null, install: null, manual: null, updated_from: null };
-const AVAILABLE = { version: "0.2.0", holder_floor: null, channel: "stable" } as const;
+const AVAILABLE = { version: "99.0.0", holder_floor: null, channel: "stable" } as const;
 
 function mount(status: DaemonUpdateStatus | null, request = vi.fn(answerDaemonUpdateRequest), { agentCliStatuses, notice = true }: { agentCliStatuses?: State["agentCliStatuses"]; notice?: boolean } = {}) {
   const daemon = testDaemon({
@@ -94,7 +94,7 @@ it("shows the section's rows from the daemon's status, and checks by asking the 
 
 it("offers the download of an update found, and asks the daemon for it", async () => {
   const { container, request } = mount({ ...IDLE, available: AVAILABLE });
-  expect(textOf(container)).toContain("Version 0.2.0 is available.");
+  expect(textOf(container)).toContain("Version 99.0.0 is available.");
   await act(async () => void button(container, "Download and install")!.click());
   expect(request).toHaveBeenCalledExactlyOnceWith({ type: "update_daemon" });
 });
@@ -129,8 +129,8 @@ it("rechecks an available update through the daemon and announces the newer offe
 });
 
 it("offers the restart of an installed update through the exit flow", async () => {
-  const { container } = mount({ ...IDLE, phase: "installed", installed: { version: "0.2.0", holder_floor: "0.1.0" } });
-  expect(textOf(container)).toContain("Version 0.2.0 is installed.");
+  const { container } = mount({ ...IDLE, phase: "installed", installed: { version: "99.0.0", holder_floor: "0.1.0" } });
+  expect(textOf(container)).toContain("Version 99.0.0 is installed.");
   expect(button(container, "Restart now")).toBeDefined();
 });
 
@@ -152,13 +152,13 @@ it("writes the automatic check and the channel as the daemon's settings", async 
 it("asks for a reload once the daemon runs another version than the page was loaded for", async () => {
   const { container, daemon } = mount(IDLE);
   expect(button(container, "Reload")).toBeUndefined();
-  act(() => daemon.store.setState({ daemon: { version: "0.2.0", generation: 1 } }));
-  expect(textOf(container)).toContain("now runs version 0.2.0");
+  act(() => daemon.store.setState({ daemon: { version: "99.0.0", generation: 1 } }));
+  expect(textOf(container)).toContain("now runs version 99.0.0");
   await act(async () => void button(container, "Reload")!.click());
   expect(reloadPage).toHaveBeenCalled();
 });
 
-const INSTALLED: DaemonUpdateStatus = { ...IDLE, phase: "installed", installed: { version: "0.2.0", holder_floor: "0.1.0" } };
+const INSTALLED: DaemonUpdateStatus = { ...IDLE, phase: "installed", installed: { version: "99.0.0", holder_floor: "0.1.0" } };
 const UPDATING_AGENT = agentCliStatusesOf([agentCliStatusOf("claude", { update: agentCliUpdateOf() })]);
 
 /** Found by their accessible name, which stays "Restart now" while the reason sits inside the button for a screen reader. */
@@ -167,7 +167,7 @@ const rowRestart = (container: HTMLElement) => restartButtons(container)[0]!;
 
 it("says in the row that the restart waits for an agent's update, and leaves Restart now unavailable with the reason, and a press does nothing", async () => {
   const { container, request } = mount(INSTALLED, undefined, { agentCliStatuses: UPDATING_AGENT, notice: false });
-  expect(textOf(container)).toContain("Version 0.2.0 is installed. Restart when the agent update finishes.");
+  expect(textOf(container)).toContain("Version 99.0.0 is installed. Restart when the agent update finishes.");
   expect(textOf(container)).not.toContain("takes effect after");
   const restart = rowRestart(container);
   expect(restart.getAttribute("aria-label")).toBe("Restart now");
@@ -181,7 +181,7 @@ it("says in the row that the restart waits for an agent's update, and leaves Res
 
 it("keeps the row's Restart now as it was while no agent's update runs", async () => {
   const { container } = mount(INSTALLED, undefined, { agentCliStatuses: agentCliStatusesOf([agentCliStatusOf("claude")]), notice: false });
-  expect(textOf(container)).toContain("Version 0.2.0 is installed. It takes effect after");
+  expect(textOf(container)).toContain("Version 99.0.0 is installed. It takes effect after");
   expect(textOf(container)).not.toContain("agent update");
   expect(rowRestart(container).hasAttribute("aria-disabled")).toBe(false);
   expect(rowRestart(container).hasAttribute("aria-describedby")).toBe(false);
@@ -234,9 +234,9 @@ it("speaks the row's new sentence when an agent's update holds the restart back 
   await act(async () => vi.advanceTimersByTime(FIRST_WRITE_DELAY_MS));
   expect(spoken()).toBe("");
   act(() => daemon.store.setState({ agentCliStatuses: UPDATING_AGENT }));
-  expect(spoken()).toContain("Version 0.2.0 is installed. Restart when the agent update finishes.");
+  expect(spoken()).toContain("Version 99.0.0 is installed. Restart when the agent update finishes.");
   act(() => daemon.store.setState({ agentCliStatuses: agentCliStatusesOf([agentCliStatusOf("claude")]) }));
-  expect(spoken()).toContain("Version 0.2.0 is installed. It takes effect after");
+  expect(spoken()).toContain("Version 99.0.0 is installed. It takes effect after");
 });
 
 it.each([
@@ -323,7 +323,7 @@ it("shows an update channel this build does not know as an empty choice, and rep
 });
 
 it("offers no download, restart or manual command for a status of a phase this build does not know", () => {
-  const { container } = mount({ ...IDLE, phase: "from_a_newer_daemon", available: AVAILABLE, installed: { version: "0.2.0", holder_floor: null }, manual: { reason: "not_writable", path: "/x", command: MANUAL_COMMAND } });
+  const { container } = mount({ ...IDLE, phase: "from_a_newer_daemon", available: AVAILABLE, installed: { version: "99.0.0", holder_floor: null }, manual: { reason: "not_writable", path: "/x", command: MANUAL_COMMAND } });
   for (const name of ["Download and install", "Restart now", "Copy install command"]) expect(button(container, name)).toBeUndefined();
   expect(button(container, "Check for updates")).toBeDefined();
 });
@@ -405,7 +405,7 @@ it("shows the daemon's download as a progress bar in place of the last check's l
   const { container } = mount({ ...IDLE, phase: "downloading", available: AVAILABLE, progress: { downloaded: 25, total: 100 }, last_check: CHECKED(NOW - 60_000) }, undefined, { notice: false });
   const bar = progressBar(container)!;
   expect(bar).not.toBeNull();
-  expect(accessibleName(bar)).toBe("Downloading version \u{2068}0.2.0\u{2069}…");
+  expect(accessibleName(bar)).toBe("Downloading version \u{2068}99.0.0\u{2069}…");
   expect(bar.getAttribute("aria-valuenow")).toBe("25");
   expect(bar.getAttribute("aria-valuetext")).toBe("25%");
   expect(textOf(versionDescription(container))).toContain("25%");

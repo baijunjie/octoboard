@@ -43,7 +43,7 @@ const console_ = consoleOf("c-main", "Main");
 const project = projectOf("p-site", console_.id, "Website");
 /** The version of the page's own build, which the daemon runs until it restarts into the installed one. */
 const OLD_VERSION = __OCTOBOARD_VERSION__;
-const INSTALLED: DaemonUpdateStatus = { phase: "installed", available: null, progress: null, installed: { version: "0.2.0", holder_floor: null }, last_check: null, install: null, manual: null, updated_from: null };
+const INSTALLED: DaemonUpdateStatus = { phase: "installed", available: null, progress: null, installed: { version: "99.0.0", holder_floor: null }, last_check: null, install: null, manual: null, updated_from: null };
 
 const HANDOVER_NOTHING = { type: "handover_check", id: null, known: true, sessions: [], shell_terminals: [], unreached_shell_terminals: [] };
 
@@ -65,7 +65,7 @@ it("raises the failure to restart, sends no restart and waits for no reload, whi
   expect(vi.mocked(daemon.request).mock.calls.some(([body]) => body.type === "restart_daemon")).toBe(false);
   expect(errorAlerts.getSnapshot()[0]?.title).toBe("Cannot restart");
   // The daemon coming back on the version it was meant to go to is no business of a page that sent nothing.
-  await deliver(daemon, { type: "hello", daemon_version: "0.2.0", generation: 1 } as never);
+  await deliver(daemon, { type: "hello", daemon_version: "99.0.0", generation: 1 } as never);
   await deliver(daemon, { type: "daemon_update_status_updated", status: { ...INSTALLED, phase: "idle", installed: null } });
   expect(reloadPage).not.toHaveBeenCalled();
   expect(byLabel("Application update")).not.toBeNull();
@@ -104,7 +104,7 @@ it("sends the restart, and once the daemon is back on the installed version relo
   connection(daemon, "open");
   expect(reloadPage).not.toHaveBeenCalled();
   // The next daemon: its greeting, then its status, which says it replaced the old one.
-  await deliver(daemon, { type: "hello", daemon_version: "0.2.0", generation: 1 } as never);
+  await deliver(daemon, { type: "hello", daemon_version: "99.0.0", generation: 1 } as never);
   expect(daemon.store.getState().restartAwaited).toBe(false);
   expect(reloadPage).not.toHaveBeenCalled();
   await deliver(daemon, { type: "daemon_update_status_updated", status: { ...IDLE, updated_from: OLD_VERSION } });
