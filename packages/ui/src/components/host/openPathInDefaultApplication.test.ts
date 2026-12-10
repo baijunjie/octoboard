@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { errorAlerts } from "../../components/alerts/errorAlerts";
 import { CodedError } from "../../errors/codedError";
 import type { RequestSender } from "../../requests";
+import { daemonError } from "../../test/daemonError";
 import { openPathInDefaultApplication } from "./openPathInDefaultApplication";
 
 afterEach(() => {
@@ -35,7 +36,7 @@ it("raises a failure under the default application's title, with the remedy of a
 });
 
 it("words the refusal of a file the system could launch for a button, not for a link", async () => {
-  const request = sender(async () => { throw new CodedError("not opened from a link", "path_link_refused", { path: "/tmp/run.sh", cause: "launchable" }); });
+  const request = sender(async () => { throw daemonError("path_link_refused", { path: "/tmp/run.sh", cause: "launchable" }); });
   await openPathInDefaultApplication({ path: "/tmp/run.sh", project: "p", request });
   const [alert] = errorAlerts.getSnapshot();
   expect(alert.message.replace(/[⁨⁩]/g, "")).toBe("/tmp/run.sh is something the system would run, so it is not opened in the default application.");

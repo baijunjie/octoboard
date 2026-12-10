@@ -5,6 +5,7 @@ import { expect, it, onTestFinished, vi } from "vitest";
 
 import { CodedError } from "../../errors/codedError";
 import { DaemonProvider } from "../../store";
+import { daemonError } from "../../test/daemonError";
 import { testDaemon } from "../../test/testDaemon";
 import { errorAlerts } from "../alerts/errorAlerts";
 import { type HostPath, useHostPathActions } from "./useHostPathActions";
@@ -46,13 +47,13 @@ it("leaves any other refusal to the remedy of its code", async () => {
 });
 
 it("words the daemon's refusal of a file the system could launch for the button that was pressed, with its own remedy", async () => {
-  const [title, , message, classification] = await refused("open_project_path", new CodedError("run.sh is something the system would run, so it is not opened from a link.", "path_link_refused", { path: "run.sh", cause: "launchable" }));
+  const [title, , message, classification] = await refused("open_project_path", daemonError("path_link_refused", { path: "run.sh", cause: "launchable" }));
   expect(title).toBe("Could not open in the default application");
   expect(message.replace(/[⁨⁩]/g, "")).toBe("run.sh is something the system would run, so it is not opened in the default application.");
   expect(classification).toEqual({ kind: "actionable", recovery: "pathLinkLaunchable" });
 });
 
-it("leaves that refusal of a reveal as the daemon worded it: showing a file launches nothing", async () => {
-  const [, , message] = await refused("reveal_project_path", new CodedError("daemon wording", "path_link_refused", { path: "run.sh", cause: "launchable" }));
-  expect(message).toContain("daemon wording");
+it("leaves that refusal of a reveal worded for a link: showing a file launches nothing", async () => {
+  const [, , message] = await refused("reveal_project_path", daemonError("path_link_refused", { path: "run.sh", cause: "launchable" }));
+  expect(message.replace(/[⁨⁩]/g, "")).toBe("run.sh is something the system would run, so it is not opened from a link.");
 });
