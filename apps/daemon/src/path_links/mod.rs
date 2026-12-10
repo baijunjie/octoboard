@@ -60,6 +60,7 @@ use crate::protocol::{error_code, CodedError, PathLink, PathLinkKind, PathLinkVi
 mod looks;
 use looks::{reach_within_deadline, roots_within_deadline, Looks};
 mod resolve;
+pub use resolve::joined_to;
 use resolve::{own_entry, place_of, private_in_temp, resolve, Refusal, Resolved, Unreached};
 
 /// The most paths one `probe_path_links` request may ask about.
@@ -455,9 +456,9 @@ fn locate_file(
 }
 
 /// What `path` names now, as [`read`] resolves it but from the project's roots as probes see them
-/// (found within the last few seconds), for the parts of one file's copy: each part resolves the
-/// path again, and a copy of hundreds of parts must not run `git` for each. Anything but a file is
-/// refused.
+/// (found within the last few seconds), for a caller resolving many paths in one go: the parts of
+/// one file's copy, each resolving the path again, or a report's attached images; hundreds of
+/// lookups must not run `git` for each. Anything but a file is refused.
 pub fn locate(
     state: &Arc<crate::state::AppState>,
     project: Option<&str>,

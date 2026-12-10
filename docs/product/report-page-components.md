@@ -164,12 +164,19 @@ or underscores.
 }
 ```
 
-Relative paths start at the session's registered working directory. For a project session this is the project
-directory, and for a console session it is the console's working directory. An absolute path must also lie inside
-that directory. This includes worktrees kept below it, such as `.worktrees/demo/screenshots/build.png`.
-Each attachment must be a regular local file reached without symbolic links. The supported formats are PNG, JPEG,
-GIF, WebP, BMP, ICO, AVIF and SVG, identified from their contents. SVG requires a root element in the SVG namespace
-and excludes documents with a DOCTYPE.
+An absolute path, or one under the home directory (`~/…`), names an image file anywhere on the machine the daemon runs
+on, such as an agent's own temporary or scratch directory. A relative path starts at the session's registered working
+directory — the project directory for a project session, the console's working directory for a console session — and
+may lead out of it (`../shots/build.png`). It is not looked for in each worktree, nor in the directory the agent's
+shell happens to be in: an agent working in a worktree names that worktree's files by absolute path.
+
+The file is then found by the same rules as a path link in the session's terminal, with the time limits a click that
+looks a path up has there (see "File paths" in `docs/product/terminal-links.md`). In particular, symbolic links are
+followed; a network or device path is refused without being looked at; and a file under a shared temporary directory,
+unless it belongs to the session's project kept there, is accepted only when it, and every folder from that directory
+down to it, belongs to the user the daemon runs as and is closed to writes by others. Each attachment must be a file,
+not a folder. The supported formats are PNG, JPEG, GIF, WebP, BMP, ICO, AVIF and SVG, identified from their contents.
+SVG requires a root element in the SVG namespace and excludes documents with a DOCTYPE.
 
 A push accepts up to 30 file bindings across all blocks. The complete MCP request with images embedded must fit in
 2 MiB. The daemon stores the images as Markdown reference definitions with typed data URLs. The historical page

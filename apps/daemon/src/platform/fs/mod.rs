@@ -166,8 +166,7 @@ pub enum Opens {
 /// canonical. An empty `below` opens `scope` itself. A file is opened without
 /// waiting for a writer, so a FIFO swapped in for it cannot block the open; the caller checks the
 /// type of what it got. Windows checks an intermediate link by the opened handle's final path:
-/// an open may follow such a link before refusing the handle. A local report attachment, which
-/// must refuse a reparse point during lookup, uses `open_local_file`.
+/// an open may follow such a link before refusing the handle.
 pub fn open_without_links(scope: &Path, below: &Path, opens: Opens) -> io::Result<File> {
     host_open_without_links(scope, below, opens)
 }

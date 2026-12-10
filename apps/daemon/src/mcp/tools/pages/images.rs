@@ -2,12 +2,15 @@
 //! definition becomes part of the block's Markdown before storage, so paging back needs only
 //! the stored bytes and the ordinary untrusted Markdown renderer.
 
+use std::path::PathBuf;
+use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 
 use anyhow::{anyhow, bail, ensure, Context, Result};
 use serde_json::{Map, Value};
 
-use crate::browse::{budget::READ_RESERVATION, report_images::ImageSource};
+use crate::browse::budget::{self, READ_RESERVATION};
+use crate::browse::{live, report_images};
 use crate::protocol::{PageContent, PageContentError, Session};
 use crate::request_body::REQUEST_BODY_LIMIT;
 use crate::state::AppState;
@@ -122,15 +125,39 @@ pub(super) async fn content(
         blocks.iter().map(|block| block.files.len()).sum::<usize>() <= MAX_FILES,
         "a report page can attach at most {MAX_FILES} local images"
     );
-    let directory = state.store.session_working_directory(session)?;
+    let images = ImageSource {
+        state: Arc::clone(state),
+        project: session.project_id.clone(),
+        working_directory: state.store.session_working_directory(session)?,
+    };
     let admission = state.browse_gate.admit(READ_RESERVATION).await;
     tokio::task::spawn_blocking(move || {
         let _admission = admission;
-        let images = ImageSource::resolve(&directory)?;
         embed_files(&mut page, blocks, &images)?;
         PageContent::parse(&page).map_err(refused_page)
     })
     .await?
+}
+
+/// Where a session's attached images are read from: any local file, found by the same rules as a
+/// path link in the session's terminal (see `docs/product/terminal-links.md`, "File paths"), so a
+/// network or device path is refused before it is touched and every look has a deadline. A
+/// relative path starts at the session's working directory rather than being looked for in each
+/// worktree.
+struct ImageSource {
+    state: Arc<AppState>,
+    project: Option<String>,
+    working_directory: PathBuf,
+}
+
+impl ImageSource {
+    fn read(&self, path: &str, max_bytes: usize) -> Result<String> {
+        let spelled = crate::path_links::joined_to(&self.working_directory, path);
+        let resolved = crate::path_links::locate(&self.state, self.project.as_deref(), &spelled)?;
+        let limit = max_bytes.min(budget::MAX_FILE_BYTES);
+        let file = live::read_resolved(&resolved.path, path, limit, &AtomicBool::new(false))?;
+        report_images::data_url(&file.bytes)
+    }
 }
 
 /// Insert CommonMark reference definitions ahead of each block, leaving its source intact.

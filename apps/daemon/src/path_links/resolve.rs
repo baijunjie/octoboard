@@ -113,7 +113,9 @@ impl Refusal {
 
     /// The error a refused request for `path` is answered with.
     pub(super) fn into_error(self, path: &str) -> anyhow::Error {
-        let (cause, detail) = match self {
+        // Agents read the reason as it is (a report's attached images are found by these rules);
+        // the UI words the refusal from the code and cause.
+        let (cause, reason, detail) = match self {
             Self::Denied(detail) => {
                 return CodedError::raised(
                     error_code::PERMISSION_DENIED,
@@ -121,23 +123,44 @@ impl Refusal {
                     &[("path", path), ("detail", &detail)],
                 )
             }
-            Self::Ambiguous => ("ambiguous", None),
-            Self::Launchable => ("launchable", None),
-            Self::NotPrivate => ("not_private", None),
-            Self::NotAFileOrFolder => ("not_a_file_or_folder", None),
-            Self::Unreadable(detail) => ("unreadable", Some(detail)),
-            Self::Unanswered => ("unanswered", None),
-            Self::Other => ("other", None),
+            Self::Ambiguous => (
+                "ambiguous",
+                "it is found in more than one of the project's directories",
+                None,
+            ),
+            Self::Launchable => ("launchable", "it is something the system would run", None),
+            Self::NotPrivate => (
+                "not_private",
+                "it lies in a shared temporary directory where other users could change it",
+                None,
+            ),
+            Self::NotAFileOrFolder => (
+                "not_a_file_or_folder",
+                "it is neither a file nor a folder",
+                None,
+            ),
+            Self::Unreadable(detail) => ("unreadable", "it could not be looked at", Some(detail)),
+            Self::Unanswered => (
+                "unanswered",
+                "the place it lies on did not answer in time",
+                None,
+            ),
+            Self::Other => (
+                "other",
+                "it cannot be looked up here \
+                 (a network or device path, an empty path, or `~` with no known home)",
+                None,
+            ),
         };
         let mut params = vec![("path", path), ("cause", cause)];
         if let Some(detail) = &detail {
             params.push(("detail", detail));
         }
-        CodedError::raised(
-            error_code::PATH_LINK_REFUSED,
-            format!("{path} is not opened from a link: {cause}"),
-            &params,
-        )
+        let message = match &detail {
+            Some(detail) => format!("{path} is refused: {reason}: {detail}"),
+            None => format!("{path} is refused: {reason}"),
+        };
+        CodedError::raised(error_code::PATH_LINK_REFUSED, message, &params)
     }
 }
 
@@ -284,6 +307,21 @@ pub(super) fn absolute_spelling(raw: &str, home: Option<&Path>) -> Result<Option
         Ok(Some(PathBuf::from(raw)))
     } else {
         Ok(None)
+    }
+}
+
+/// `raw` as [`reach`] would look for it if `base` were the one root a relative path starts at:
+/// joined to `base` when it is a relative path, as written otherwise (absolute, `~` and a
+/// separator, or a drive-relative spelling, which `reach` refuses). Text only.
+pub fn joined_to(base: &Path, raw: &str) -> String {
+    let relative = matches!(absolute_spelling(raw, None), Ok(None))
+        && !Path::new(raw)
+            .components()
+            .any(|component| matches!(component, Component::Prefix(_)));
+    if relative {
+        base.join(raw).to_string_lossy().into_owned()
+    } else {
+        raw.to_owned()
     }
 }
 

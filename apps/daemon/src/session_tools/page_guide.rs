@@ -118,14 +118,18 @@ a report, a set of choices, a question with a form.
 On a `markdown` or `callout` block, use a Markdown image reference and bind its label to a file, e.g.
 `{\"type\":\"markdown\",\"text\":\"![Build screenshot][shot]\",\"image_files\":{\"shot\":\"screenshots/build.png\"}}`.
 Each label is local to that block (1–64 lowercase ASCII letters, digits, hyphens or underscores).
-Use relative or absolute paths within this session's working directory: the project directory for a
-project session, or the console's own directory for a console session. A worktree kept inside the
-directory is reachable by its path, for example `.worktrees/demo/screenshots/build.png`.
+An absolute path, or one starting with `~/`, can name a file anywhere on this machine, such as your
+own temporary or scratch directory. A relative path starts at this session's working directory: the
+project directory for a project session, or the console's own directory for a console session. That
+is not your shell's current directory: when you work in a worktree, name its files by absolute path.
 The daemon identifies PNG, JPEG, GIF, WebP, BMP, ICO, AVIF and SVG from the file contents and embeds
 a snapshot when the page is pushed.
-Use regular files, with no symbolic links in the path. A page can attach up to 30 files and the
-expanded page must fit in a 2 MiB MCP request. A failed attachment refuses the entire page. Reading the
-page back returns self-contained Markdown. A Markdown path alone loads nothing.
+Symbolic links are followed. A file reached through a network or device path is refused. A file
+under a shared temporary directory such as `/tmp` is accepted only when it, and every folder below
+that directory leading to it, belongs to you and only you can write to it. A page can attach up to
+30 files and the expanded page must fit in a 2 MiB MCP request. A failed attachment refuses the
+entire page. Reading the page back returns self-contained Markdown. A Markdown path alone loads
+nothing.
 
 ## Lifetime, reading back and withdrawing
 

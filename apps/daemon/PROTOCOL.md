@@ -6699,8 +6699,12 @@ directory.
   `show_page` takes `title?` and `body`.
   A `markdown` or `callout` block can bind Markdown reference labels to file paths with
   `"image_files": {"shot": "screenshots/build.png"}`, and refer to them in its text with `![Build screenshot][shot]`.
-  Bindings are local to the block. Relative and absolute paths must stay within the calling session's working
-  directory (its project directory or the console's own directory), including worktrees kept inside it.
+  Bindings are local to the block. An absolute path, or one starting with `~/`, names a file anywhere on the daemon's
+  machine; a relative path starts at the calling session's working directory (its project directory or the console's
+  own directory). The file is then found by the same rules as a path link in the session's terminal (see
+  `docs/product/terminal-links.md`, "File paths"): symbolic links are followed, a network or device path is refused,
+  and a file under a shared temporary directory must, with every folder below that directory leading to it, belong
+  to the daemon's user and be closed to writes by others.
   The daemon embeds the file bytes as typed data URLs in reference definitions before storage. At most 30 files can
   be attached, and the expanded page must fit in a 2 MiB MCP request. An unreadable file or invalid image binding refuses the
   whole push. The daemon validates the page against the schema of each component's kind and the rules those cannot state, and stores and announces it

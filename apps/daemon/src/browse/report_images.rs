@@ -1,61 +1,28 @@
-//! Snapshots of local image files explicitly attached to a report, restricted to the caller's working directory.
+//! Snapshots of the image files a report attaches: the bytes read are kept only when they are an
+//! image, and become a typed data URL.
 
-use std::path::{Path, PathBuf};
-
-use anyhow::{anyhow, bail, Result};
+use anyhow::{anyhow, Result};
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine as _;
 use quick_xml::events::Event;
 use quick_xml::name::{Namespace, ResolveResult};
 use quick_xml::reader::NsReader;
 
-use super::{budget, content::sniff_image, live};
-use crate::platform::{fs::local_image_root, names};
-use crate::wire_path::RelPath;
+use super::content::sniff_image;
 
-/// The session's recorded working directory, in its stored spelling and the spelling used for link-free opens.
-pub(crate) struct ImageSource {
-    root: PathBuf,
-    spelling: PathBuf,
-}
-
-impl ImageSource {
-    pub(crate) fn resolve(stored: &Path) -> Result<Self> {
-        let root = local_image_root(stored)?;
-        Ok(Self {
-            root,
-            spelling: stored.to_owned(),
-        })
-    }
-
-    /// Reads one regular file through a link-free path. An absolute name must already start at
-    /// the working directory. Relative names are plain host paths, including spaces and literal percent signs.
-    pub(crate) fn read(&self, path: &str, max_bytes: usize) -> Result<String> {
-        let named = Path::new(path);
-        if path.starts_with("//")
-            || names::is_foreign_absolute(path)
-            || names::reaches_network_or_device(named)
-        {
-            bail!("a report image must be a local file inside the session working directory");
-        }
-        let joined = self.root.join(named);
-        let relative = RelPath::below(&self.root, &joined)
-            .or_else(|| RelPath::below(&self.spelling, named))
-            .filter(|path| !path.is_root())
-            .ok_or_else(|| {
-                anyhow!("a report image must name a file inside the session working directory")
-            })?;
-        let bytes =
-            live::read_local_file(&self.root, &relative, max_bytes.min(budget::MAX_FILE_BYTES))?
-                .bytes;
-        let media = sniff_image(&bytes)
-            .filter(|media| *media != "image/bmp" || bmp_header(&bytes))
-            .or_else(|| svg_root(&bytes).then_some("image/svg+xml"))
-            .ok_or_else(|| anyhow!("unrecognized image content (expected PNG, JPEG, GIF, WebP, BMP, ICO, AVIF or SVG)"))?;
-        let mut url = format!("data:{media};base64,");
-        STANDARD.encode_string(&bytes, &mut url);
-        Ok(url)
-    }
+/// `bytes` as a typed data URL, refused when they are not an image the report can show.
+pub(crate) fn data_url(bytes: &[u8]) -> Result<String> {
+    let media = sniff_image(bytes)
+        .filter(|media| *media != "image/bmp" || bmp_header(bytes))
+        .or_else(|| svg_root(bytes).then_some("image/svg+xml"))
+        .ok_or_else(|| {
+            anyhow!(
+                "unrecognized image content (expected PNG, JPEG, GIF, WebP, BMP, ICO, AVIF or SVG)"
+            )
+        })?;
+    let mut url = format!("data:{media};base64,");
+    STANDARD.encode_string(bytes, &mut url);
+    Ok(url)
 }
 
 /// The BMP signature is two printable letters. Check that its bitmap header fits before the

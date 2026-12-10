@@ -592,8 +592,8 @@ and deadline in `adapter/copilot/models.rs`.
   (the upstream-lookup budgets live in `git/remote_branches.rs`). `scope.rs` resolves the project, directory and
   worktree a request works in (and a path for a host action: `resolve_project_path`, `resolve_project_directory`,
   `project_live_roots`); `changes.rs` lists the worktree's changes and `change_read.rs` reads one change for them, for
-  `compare.rs` and for `commits.rs`. `report_images.rs` uses the session’s registered working directory, reads report
-  attachments through `live::read_local_file` and identifies their image type from the bytes.
+  `compare.rs` and for `commits.rs`. `report_images.rs` turns bytes it is given into a typed data URL (`data_url`),
+  identifying the image type from the bytes and refusing anything else; reading the file is not its work.
   `content.rs` encodes a body for the wire; `content_search/` searches the files' contents for `search_project_content` (`mod.rs` the parallel walk with ripgrep's libraries (`ignore`, `globset`, `grep-searcher`, `grep-regex`) and the batches its matches are handed back in, `mask.rs` the file mask, `line.rs` a matching line's clipped text and UTF-16 ranges, `refusal.rs` why a pattern or a mask is refused), streamed through `lane.rs`'s `Lane::submit_stream` (an `ack`, then events carved out of the request's reservation) from `mod.rs`'s `search_content`; `live.rs` reads the live files under a scope: a whole regular file (`read_file`, and `read_resolved` for a path already resolved, which `path_links::read` uses too), a part of one (`read_range`, answering `read_file_range`, which a client copying a file reads it in parts with), and what a content search opens without following a link: a file (`open_searchable`) and the directory it is limited to (`directory_within`).
 - `src/extensions/` — the extension library on disk, the skill and plugin packages Octoboard owns under `~/.octoboard/extensions/`
   (`paths::extensions_dir`; `AppState::extensions` is its `Library`) and hands to the sessions it launches without copying them
@@ -625,7 +625,7 @@ and deadline in `adapter/copilot/models.rs`.
 - `src/host_open/`, `src/path_links/` — opening the file manager, default application or terminal (every launcher is
   started by `host_open`'s `start`, which gives it the daemon's environment as `env_shell::outside_session` reads it and
   runs it through one bounded runner, and what each host's launcher is comes from `platform::open`; `host_open/native_app.rs`
-  opens an agent's desktop application at a URL its scheme names); probing, reading (`read`, the one way a click on a file shows it) and opening the paths a terminal shows, where
+  opens an agent's desktop application at a URL its scheme names); probing, reading (`read`, the one way a click on a file shows it) and opening the paths a terminal shows, and resolving the paths a session's report attaches (`mcp/tools/pages/images.rs` is the second consumer of `locate`, with `joined_to`, which makes a relative path absolute at a working directory), where
   `path_links/mod.rs` holds the routes (`probe`, `read`, `locate`, `open`, `reveal`), `path_links/resolve.rs` is the one place that decides what a path names, what a link may reach
   and what is only shown rather than launched (it refuses a network or device place as written, and a link into one
   through `hostfs::links::leads_into`), and `path_links/looks.rs` holds the deadlines under which the disk is looked at
@@ -1223,7 +1223,7 @@ another process, `/proc/<pid>/exe`, on Linux alone; `image_source`, for the
     `messaging.rs`, `archive.rs`, `bindings.rs`, `handoff.rs`, `transfer/` (branches and process trees), `settings.rs`,
     `claim_branches.rs` (a project session claiming branches no session is responsible for, through `session_request`
     unless `auto_approve_branch_claims` is on), `pages.rs` (report pages, with `pages/images.rs` resolving block-local
-    file bindings into self-contained Markdown before storage), `memory.rs` (the memory tools, over `coordinator::memory`; the memory is resolved from the calling session), `extensions.rs` with `extensions/connectors.rs` and `extensions/plugin_servers.rs` (the extension library's tools: reads for every session, writes for console sessions, through `session_request` unless `auto_approve_extension_changes` is on; `connectors.rs` the connector tools `create_connector` and `update_connector` and `plugin_servers.rs` `update_plugin_server`, which never take a secret's value),
+    file bindings into self-contained Markdown before storage, reading each file through `ImageSource`: `path_links::joined_to` starts a relative path at the session's working directory, `path_links::locate` finds it by the terminal path-link rules and `browse::live::read_resolved` reads it), `memory.rs` (the memory tools, over `coordinator::memory`; the memory is resolved from the calling session), `extensions.rs` with `extensions/connectors.rs` and `extensions/plugin_servers.rs` (the extension library's tools: reads for every session, writes for console sessions, through `session_request` unless `auto_approve_extension_changes` is on; `connectors.rs` the connector tools `create_connector` and `update_connector` and `plugin_servers.rs` `update_plugin_server`, which never take a secret's value),
     `account_switch.rs`, `session_model.rs`, `history.rs`, `agents.rs`, `models.rs` and `scheduled_tasks.rs` (the seven
     scheduled task tools of a console session and a project coordinator, whose five writes go through
     `session_request` unless `auto_approve_scheduled_task_changes` is on), and the reads

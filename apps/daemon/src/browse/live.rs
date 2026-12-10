@@ -95,33 +95,6 @@ pub(crate) fn read_resolved(
     read_open_file(&file, &opened, path, limit, cancel)
 }
 
-/// A report attachment is imported without a user click. Refuse links while opening the file,
-/// before doing even a metadata lookup through the path. The size and version checks use that handle.
-pub(super) fn read_local_file(scope: &Path, path: &RelPath, limit: usize) -> Result<LiveFile> {
-    let below = path.host_path().ok_or_else(|| unnameable(path))?;
-    if names::reaches_network_or_device(&scope.join(&below)) {
-        return Err(outside(path));
-    }
-    let file = platform::open_local_file(scope, &below).map_err(|err| {
-        if platform::is_symlink_loop(&err) {
-            anyhow::anyhow!(
-                "the image path `{}` traverses a symbolic link",
-                path.to_wire()
-            )
-        } else {
-            io_failure(path, &err)
-        }
-    })?;
-    let opened = platform::stat_of(&file).map_err(|err| io_failure(path, &err))?;
-    if !opened.metadata.is_file() {
-        return Err(unsupported(path, file_type_name(&opened.metadata)));
-    }
-    if opened.metadata.len() > limit as u64 {
-        return Err(too_large(limit, Some(opened.metadata.len())));
-    }
-    read_open_file(&file, &opened, path, limit, &AtomicBool::new(false))
-}
-
 fn read_open_file(
     file: &fs::File,
     opened: &Stat,

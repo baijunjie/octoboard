@@ -6,6 +6,7 @@ use serde_json::{json, Map, Value};
 
 use crate::mcp::dispatch::call;
 use crate::mcp::test_support::{arguments, console, console_session, project_session, RepoState};
+use crate::protocol::{error_code, CodedError};
 use crate::request_body::REQUEST_BODY_LIMIT;
 use crate::test_support::{git, ScratchDir};
 
@@ -86,6 +87,8 @@ async fn attaching_files_obeys_the_calling_sessions_directory() {
     let console_root = ScratchDir::new("report-images-console");
     let svg = "<svg xmlns='http://www.w3.org/2000/svg'/>";
     std::fs::write(console_root.join("shot.gif"), svg).unwrap();
+    close_to_others(&console_root);
+    close_to_others(&console_root.join("shot.gif"));
     let own_console = crate::protocol::Console {
         id: "image-console".into(),
         workdir: console_root.to_str().unwrap().into(),
@@ -126,10 +129,10 @@ async fn attaching_files_obeys_the_calling_sessions_directory() {
     }
 }
 
-/// A nested checkout is inside the project. A linked checkout elsewhere is its own scope:
-/// a caller can attach its images only through a project registered at that directory.
+/// A relative path starts at the caller's registered directory, and an absolute one is read
+/// wherever it lies, inside a nested checkout or a linked checkout elsewhere.
 #[tokio::test]
-async fn worktree_images_use_registered_project_directories_as_the_boundary() {
+async fn worktree_images_resolve_relative_paths_at_the_registered_directory() {
     let fixture = fixture("report-images-worktree");
     let checkouts = ScratchDir::new("report-images-checkouts");
     let outside = checkouts.join("external");
@@ -148,10 +151,9 @@ async fn worktree_images_use_registered_project_directories_as_the_boundary() {
         .await
         .unwrap();
     block["image_files"]["shot"] = json!(outside.join("result"));
-    let err = push(&fixture, "coordinator", json!({"body":[block]}))
+    push(&fixture, "coordinator", json!({"body":[block]}))
         .await
-        .unwrap_err();
-    assert!(format!("{err:#}").contains("directory"), "{err:#}");
+        .unwrap();
 
     let own = fixture.state.store.require_project("repo").unwrap();
     fixture
@@ -176,6 +178,221 @@ async fn worktree_images_use_registered_project_directories_as_the_boundary() {
     push(&fixture, "side-session", json!({"body":[block]}))
         .await
         .unwrap();
+}
+
+/// The text of the first block of the page `show_page` answered with, as stored.
+async fn stored_text(fixture: &RepoState, caller: &str, answer: Value) -> String {
+    let saved = call(&fixture.state, caller, "list_pages", &arguments(answer))
+        .await
+        .unwrap();
+    saved["content"]["body"][0]["text"]
+        .as_str()
+        .unwrap()
+        .to_owned()
+}
+
+/// Closes `path` to everyone but its owner. A file outside the project that lies in a shared
+/// temporary directory is read only when no one else can change it, which a permissive umask would
+/// otherwise decide.
+fn close_to_others(path: &std::path::Path) {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = if path.is_dir() { 0o700 } else { 0o600 };
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode)).unwrap();
+    }
+    #[cfg(not(unix))]
+    let _ = path;
+}
+
+/// The error a push was refused with, which names the coded refusal beneath the label it adds.
+fn refusal(err: &anyhow::Error) -> &CodedError {
+    err.downcast_ref::<CodedError>()
+        .unwrap_or_else(|| panic!("a coded refusal: {err:#}"))
+}
+
+fn bound_to(path: impl AsRef<std::path::Path>) -> Value {
+    let mut block = image();
+    block["image_files"]["shot"] = json!(path.as_ref());
+    block
+}
+
+/// An image file is attached from anywhere on the machine, not only from the project: named
+/// absolute, or relative to the working directory by leaving it with `..`.
+#[tokio::test]
+async fn images_outside_the_project_are_attached() {
+    let fixture = fixture("report-images-anywhere");
+    let elsewhere = ScratchDir::new("report-images-elsewhere");
+    let svg = "<svg xmlns='http://www.w3.org/2000/svg'/>";
+    std::fs::write(elsewhere.join("pic.svg"), svg).unwrap();
+    close_to_others(&elsewhere);
+    close_to_others(&elsewhere.join("pic.svg"));
+    let mut spellings = vec![bound_to(elsewhere.join("pic.svg"))];
+    // A relative spelling can leave the working directory by `..` only on a host without drives.
+    // More `..` than the repository has components: leaving the root stays at the root.
+    if cfg!(unix) {
+        let ups = "../".repeat(fixture.repo.components().count());
+        let target = crate::hostfs::canonical(elsewhere.join("pic.svg")).unwrap();
+        let target = target.to_str().unwrap().trim_start_matches('/');
+        spellings.push(bound_to(format!("{ups}{target}")));
+    }
+    for block in spellings {
+        let answer = push(&fixture, "coordinator", json!({"body": [block]}))
+            .await
+            .unwrap();
+        let text = stored_text(&fixture, "coordinator", answer).await;
+        assert!(
+            text.contains(&format!(
+                "[shot]: data:image/svg+xml;base64,{}",
+                STANDARD.encode(svg)
+            )),
+            "{text}"
+        );
+    }
+}
+
+/// A link to an image outside the project, to the file or to a directory holding it, is followed.
+#[tokio::test]
+async fn links_to_images_outside_the_project_are_followed() {
+    let fixture = fixture("report-images-links");
+    let elsewhere = ScratchDir::new("report-images-link-target");
+    std::fs::create_dir(elsewhere.join("gallery")).unwrap();
+    let pic = elsewhere.join("gallery/pic.gif");
+    std::fs::write(&pic, STANDARD.decode(GIF).unwrap()).unwrap();
+    close_to_others(&elsewhere);
+    close_to_others(&elsewhere.join("gallery"));
+    close_to_others(&pic);
+    crate::platform::fs::alias_file(&pic, &fixture.repo.join("file-link.gif")).unwrap();
+    crate::platform::fs::alias_dir(&elsewhere.join("gallery"), &fixture.repo.join("dir-link"))
+        .unwrap();
+    for path in ["file-link.gif", "dir-link/pic.gif"] {
+        let answer = push(&fixture, "coordinator", json!({"body": [bound_to(path)]}))
+            .await
+            .unwrap_or_else(|err| panic!("{path}: {err:#}"));
+        let text = stored_text(&fixture, "coordinator", answer).await;
+        assert!(
+            text.contains(&format!("[shot]: data:image/gif;base64,{GIF}")),
+            "{path}: {text}"
+        );
+    }
+}
+
+/// A relative path is read at the caller's working directory even where the same relative path
+/// exists in a worktree of the project too: it is not refused as ambiguous, nor read from there.
+#[tokio::test]
+async fn a_relative_path_is_not_ambiguous_with_the_same_path_in_a_worktree() {
+    let fixture = fixture("report-images-worktree-twin");
+    let checkouts = ScratchDir::new("report-images-twin-checkouts");
+    let linked = checkouts.join("linked");
+    let nested = fixture.repo.join(".worktrees/twin");
+    std::fs::create_dir(nested.parent().unwrap()).unwrap();
+    for path in [&linked, &nested] {
+        git(
+            &fixture.repo,
+            &["worktree", "add", "-q", "--detach", path.to_str().unwrap()],
+        );
+        std::fs::write(
+            path.join("shot.gif"),
+            "<svg xmlns='http://www.w3.org/2000/svg'/>",
+        )
+        .unwrap();
+    }
+    let answer = push(&fixture, "coordinator", json!({"body": [image()]}))
+        .await
+        .unwrap();
+    let text = stored_text(&fixture, "coordinator", answer).await;
+    assert!(
+        text.contains(&format!("[shot]: data:image/gif;base64,{GIF}")),
+        "{text}"
+    );
+}
+
+/// `~/` starts at the home directory, not at the working directory: a directory named `~` in the
+/// project is not what `~/name` reaches.
+#[tokio::test]
+async fn a_tilde_path_is_not_read_relative_to_the_working_directory() {
+    let fixture = fixture("report-images-tilde");
+    let name = "octoboard-report-images-no-such-file.gif";
+    std::fs::create_dir(fixture.repo.join("~")).unwrap();
+    std::fs::write(
+        fixture.repo.join("~").join(name),
+        STANDARD.decode(GIF).unwrap(),
+    )
+    .unwrap();
+    let err = push(
+        &fixture,
+        "coordinator",
+        json!({"body": [bound_to(format!("~/{name}"))]}),
+    )
+    .await
+    .unwrap_err();
+    let coded = refusal(&err);
+    assert_eq!(coded.code, error_code::FILE_NOT_FOUND, "{err:#}");
+    assert_eq!(coded.params["path"], format!("~/{name}"));
+    assert!(fixture
+        .state
+        .store
+        .list_pages("coordinator")
+        .unwrap()
+        .is_empty());
+}
+
+/// A directory is no image, however it is named.
+#[tokio::test]
+async fn a_directory_named_as_an_image_is_refused() {
+    let fixture = fixture("report-images-directory");
+    std::fs::create_dir(fixture.repo.join("folder.png")).unwrap();
+    // A folder of a project kept in a shared temporary directory is shown only when it and
+    // the project's own directory are closed.
+    close_to_others(&fixture.repo);
+    close_to_others(&fixture.repo.join("folder.png"));
+    let err = push(
+        &fixture,
+        "coordinator",
+        json!({"body": [bound_to("folder.png")]}),
+    )
+    .await
+    .unwrap_err();
+    assert!(format!("{err:#}").contains("shot"), "{err:#}");
+    let coded = refusal(&err);
+    assert_eq!(coded.code, error_code::UNSUPPORTED_FILE_TYPE, "{err:#}");
+    assert_eq!(coded.params["file_type"], "directory");
+    assert!(fixture
+        .state
+        .store
+        .list_pages("coordinator")
+        .unwrap()
+        .is_empty());
+}
+
+/// A network place is refused before it is touched, as written or through a link, and the page
+/// holding it is refused with the rest.
+#[cfg(unix)]
+#[tokio::test]
+async fn network_places_are_refused_as_written_and_through_a_link() {
+    let fixture = fixture("report-images-network");
+    let place = "/net/octoboard-no-such-host/pic.png";
+    crate::test_support::symlink(place, fixture.repo.join("net-link.png")).unwrap();
+    for path in [place, "net-link.png"] {
+        let mut events = fixture.state.subscribe();
+        let err = push(
+            &fixture,
+            "coordinator",
+            json!({"body": [image(), bound_to(path)]}),
+        )
+        .await
+        .unwrap_err();
+        let coded = refusal(&err);
+        assert_eq!(coded.code, error_code::PATH_LINK_REFUSED, "{err:#}");
+        assert_eq!(coded.params["cause"], "other", "{err:#}");
+        assert!(fixture
+            .state
+            .store
+            .list_pages("coordinator")
+            .unwrap()
+            .is_empty());
+        assert!(events.try_recv().is_err());
+    }
 }
 
 /// If one attachment fails, its label identifies the problem and the earlier successful read

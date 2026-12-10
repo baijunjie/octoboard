@@ -113,34 +113,6 @@ pub(super) fn host_open_without_links(
     open_refusing_links(&path, flags)
 }
 
-/// The stored session working directory as a link-free report open may spell it. Only resolve
-/// fixed system aliases: resolving a user-writable link here could grant access to its new target.
-pub fn local_image_root(stored: &Path) -> io::Result<PathBuf> {
-    if !stored.is_absolute()
-        || crate::platform::names::reaches_network_or_device(stored)
-        || stored
-            .components()
-            .any(|part| part == std::path::Component::ParentDir)
-    {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidInput,
-            "report images require a local session working directory",
-        ));
-    }
-    #[cfg(target_os = "macos")]
-    for alias in ["/tmp", "/var", "/etc"] {
-        if let Ok(below) = stored.strip_prefix(alias) {
-            return Ok(crate::platform::names::canonical(Path::new(alias))?.join(below));
-        }
-    }
-    Ok(stored.to_owned())
-}
-
-/// Opens a local attachment, refusing every symbolic link on the way to its bytes.
-pub fn open_local_file(scope: &Path, below: &Path) -> io::Result<File> {
-    host_open_without_links(scope, below, Opens::File)
-}
-
 /// Opens `path` for reading with `flags`, failing with `ELOOP` should any component of it be a
 /// symbolic link: `O_NOFOLLOW_ANY` on macOS, `openat2` with `RESOLVE_NO_SYMLINKS` on Linux. Where
 /// neither is available, open each component relative to the previous directory handle.
