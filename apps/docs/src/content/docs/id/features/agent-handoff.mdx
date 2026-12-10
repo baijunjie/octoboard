@@ -1,0 +1,56 @@
+---
+title: "Penyerahan ke agen lain"
+description: "Serahkan tugas yang belum selesai kepada agen lain dengan catatan berisi tugas, progres, dan pekerjaan yang tersisa, sehingga agen baru dapat melanjutkan tanpa pengarahan dari awal."
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import { handoff, productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Setiap agen punya keunggulan dan batas penggunaan sendiri. Saat tugas belum selesai dan Anda ingin agen lain melanjutkannya, {productName} memberi agen baru catatan penyerahan berisi tugas, progres, dan pekerjaan yang tersisa. Ini berguna jika Anda ingin sudut pandang baru, kuota agen saat ini habis, atau model lain lebih cocok untuk tahap berikutnya. Anda tidak perlu menjelaskan semuanya dari awal. Sesi baru mengambil tempat sesi asal, lalu sesi asal diarsipkan.
+
+<Screenshot id="handoff-dialog" alt="Dialog “Serahkan sesi” menampilkan bagian “Dipindahkan ke sesi baru”, pemilih agen dan akun “Serahkan kepada”, serta bagian “Lanjutan” untuk model, upaya penalaran, dan kompatibilitas." />
+
+## Cara kerja
+
+- <strong>Sesi baru membaca paket penyerahan.</strong> {productName} menyusunnya sebagai file Markdown dari catatan sesi asal tanpa melibatkan model. Isinya mencakup detail sesi asal, cabang yang menjadi tanggung jawabnya beserta statusnya, sesi yang dimilikinya, daftar tugas terbaru, file yang diubahnya, serta percakapan (pesan Anda dan jawaban agen, tanpa keluaran alat, isi file, atau penalaran). Sesi baru diminta membaca seluruh paket sebelum melakukan hal lain.
+- <strong>Sesi baru mengambil alih peran sesi asal sepenuhnya.</strong> Sesi baru berada di proyek atau konsol yang sama, dengan nama, pemilik, peran, sesi yang dimiliki, cabang yang menjadi tanggung jawabnya, dan status sematan yang sama. Proses yang dimulai sesi asal terus berjalan dan menjadi milik sesi baru, kecuali proses yang ikut berakhir saat proses agen berhenti, seperti shell latar belakang Claude Code. Pesan yang menunggu sesi asal ikut diteruskan.
+- <strong>Penyerahan terjadi hanya atas permintaan Anda atau pemilik sesi.</strong> {productName} tidak menyerahkan sesi dengan sendirinya, sekalipun kuota akun habis. Jika Anda mengaktifkannya, sesi dapat dialihkan ke akun lain dari agen yang sama (lihat [Kelangsungan sesi antarakun](../account-continuity/)). Penyerahan digunakan untuk mengganti agen.
+- <strong>Batasan.</strong> Agen baru hanya membaca catatan, sehingga dapat melewatkan hal yang tidak pernah dicatat. Cabang dan worktree sesi asal tidak dibersihkan karena sudah dipindahkan. Jika tidak ada agen lain, <strong>Serahkan</strong> dinonaktifkan.
+
+## Alasan desain ini
+
+- <strong>Pekerjaan diteruskan melalui catatan penyerahan.</strong> Agen yang berbeda tidak dapat melanjutkan catatan percakapan satu sama lain. Sesi baru dimulai dengan membaca paket penyerahan.
+- <strong>Paket penyerahan bersifat privat.</strong> Paket ditulis ke <code dir="ltr">{handoff.packageDir}</code> dan hanya pemiliknya yang dapat membacanya karena percakapan dapat memuat informasi rahasia.
+
+## Cara menggunakan
+
+<Steps>
+
+1. Tunggu hingga sesi siap menerima masukan, selesai, atau terinterupsi. Sesi yang berhenti karena batas penggunaan akunnya, atau yang masih memiliki pekerjaan di latar belakang, juga dianggap siap diserahkan. Sesi anak boleh tetap bekerja karena laporannya akan dikirim ke sesi baru. Buka kembali sesi yang telah diarsipkan sebelum menyerahkannya.
+2. Buka menu sesi dan pilih <strong>Serahkan</strong>. Jika dinonaktifkan, alasannya tertera di bawahnya, yaitu <strong>Sesi sibuk</strong>, <strong>Sesi terkunci</strong>, atau <strong>Tidak ada agen lain</strong>.
+3. Di dialog <strong>Serahkan sesi</strong>, baca <strong>Dipindahkan ke sesi baru</strong> untuk melihat cabang, sesi yang dimilikinya, dan kedudukannya di bawah pemiliknya. Dialog juga memberi tahu jika tidak ada yang dipindahkan. Jika ada pekerjaan yang masih berjalan di latar belakang, peringatan <strong>Tugas latar belakang mungkin berhenti</strong> menampilkan jumlahnya. Tugas itu bisa berakhir saat sesi asal diarsipkan. Sesi baru diberi tahu agar dapat memeriksa dan menjalankannya lagi.
+4. Di bagian <strong>Serahkan kepada</strong>, pilih agen dan akun. Pemilih menampilkan agen lain. Anda dapat memilih akun yang sudah mencapai batas penggunaan, dan agen tetap memberlakukan batas itu. Buka <strong>Lanjutan</strong> untuk mengatur model, upaya penalaran, dan opsi kompatibilitas. Nilai awalnya sama dengan sesi baru agen tersebut.
+5. Tekan <strong>Serahkan</strong>.
+
+</Steps>
+
+Penyerahan berhasil ketika dialog ditutup, sesi baru dipilih, dan sesi asal diarsipkan. Jika terjadi kegagalan setelah pekerjaan dipindahkan, peringatan <strong>Tidak dapat menyelesaikan penyerahan</strong> menunjukkan sesi yang perlu diarsipkan atau diperiksa.
+
+Sesi yang memiliki sesi lain, seperti sesi konsol atau koordinator, juga dapat menyerahkan sesi yang dimilikinya. Dialog <strong>Serahkan sesi?</strong> meminta persetujuan Anda terlebih dahulu. Anda dapat mengubah agen, akun, dan pengaturan atau menekan <strong>Tolak</strong>. Untuk melewati pertanyaan itu, aktifkan <strong>Setujui otomatis penyerahan</strong> di <strong>Pengaturan › Perilaku agen</strong>.
+
+## Menggunakan konfigurasi agen lain
+
+Beberapa agen dapat memuat konfigurasi agen lain, sehingga setelah penyerahan, sesi tetap mengikuti aturan yang Anda tulis untuk agen pertama. Pilihan <strong>kompatibilitas</strong> itu adalah <strong>Kompatibilitas Codex</strong> untuk Claude Code, <strong>Kompatibilitas Claude</strong> untuk Codex, dan keduanya untuk Grok Build. OpenCode dapat memakai instruksi dan skill Claude Code. Qwen Code dapat memakai file instruksinya. Pi, Antigravity CLI, dan GitHub Copilot CLI mengikuti aturan pencarian konfigurasi masing-masing. Opsi kompatibilitas mati secara default.
+
+- Untuk Claude Code, Codex, dan Grok Build, sesi yang diluncurkan dengan kompatibilitas aktif mendapat instruksi agen lain (<code dir="ltr">CLAUDE.md</code> beserta aturan, atau <code dir="ltr">AGENTS.md</code> beserta aturan), skill, perintah atau prompt kustom, serta server MCP. Sesi juga diminta mematuhi hook dan izin agen itu. Agen mengikutinya sebagai instruksi, tanpa pemeriksaan dari {productName} atas cara penerapannya. Sesi Grok Build yang dilanjutkan hanya memuat server MCP dan skill karena tetap memakai instruksi dari peluncuran pertamanya.
+- {productName} hanya membaca file agen lain itu. Konfigurasi ditentukan kembali pada setiap peluncuran, sehingga perubahan berlaku saat sesi dimulai, dilanjutkan, atau diserahkan.
+- Server yang tidak dapat diteruskan dengan aman oleh {productName} dilewati tanpa keterangan di jendela tentang server mana yang dilewati. Konfigurasi proyek Codex hanya berlaku di folder yang dipercaya Codex.
+- Grok Build memiliki dukungan Claude Code sendiri yang aktif kecuali dimatikan dalam konfigurasinya. Jadi meski opsi kompatibilitas mati, Grok Build mungkin masih memuat konfigurasi Claude Code.
+
+Untuk mengatur opsi bagi semua akun suatu agen, buka <strong>Pengaturan › Akun agen</strong>, pilih <strong>Pengaturan</strong> dari menu agen, lalu cari opsinya di dialog <strong>Pengaturan agen</strong>. Konsol, proyek, atau sesi dapat menetapkan nilai sendiri. Di <strong>Lanjutan</strong>, pilihannya antara lain <strong>Sama dengan proyek</strong>.
+
+## Selanjutnya
+
+- [Kelangsungan sesi antarakun](../account-continuity/): lanjutkan pekerjaan pada agen yang sama dengan akun lain.
+- [Penggunaan konteks dan sesi baru](../fresh-session/): mulai tahap berikutnya di sesi baru pada agen yang sama.

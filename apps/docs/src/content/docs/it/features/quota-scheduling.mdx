@@ -1,0 +1,44 @@
+---
+title: "Pianificazione in base alle quote"
+description: "Lascia che l’utilizzo residuo e l’ora di ripristino determinino l’account per una nuova sessione e che un’attività interrotta attenda la disponibilità di un account per riprendere."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+L’utilizzo di ogni account si ripristina a orari diversi. Tenere d’occhio tutti gli account per distribuire il lavoro richiede tempo e può lasciar sprecare parte della quota. {productName} sceglie l’account per una nuova sessione in base all’utilizzo disponibile, dando la precedenza a quello che sta per ripristinarsi, così puoi usare la quota che andrebbe persa. Se attivi il cambio automatico e un’attività si ferma al limite senza un account disponibile a cui passare, resta in attesa e prosegue quando un nuovo controllo conferma che può ripartire.
+
+<Screenshot id="new-session-account-picker" alt="Il selettore degli account nella finestra “Apri sessione”, con le barre di utilizzo accanto a ogni account e un account al limite." />
+
+## Come funziona
+
+- <strong>Una nuova sessione usa l’account che si ripristina prima.</strong> Con <strong>Seleziona automaticamente un account</strong> attivo, una nuova sessione usa l’account del suo agente il cui limite settimanale si ripristina per primo. I ripristini a meno di 5 ore di distanza contano come una sola scadenza. Fra questi ha la precedenza un account con una finestra di cinque ore già avviata, perché la quota rimasta in quella finestra va persa al ripristino. Un account che ha esaurito la finestra di cinque ore resta fuori da questa graduatoria, anche se la sua finestra settimanale si ripristina a breve.
+- <strong>Gli account che non possono lavorare vengono saltati.</strong> La selezione automatica per una nuova sessione salta un account che ha esaurito la quota, che non ha effettuato l’accesso, che è disattivato o che ha una modifica della condivisione in corso. Ripiega su un account a quota esaurita solo se nessun altro è utilizzabile. Il cambio automatico esclude sempre gli account a quota esaurita. Le due funzioni confrontano solo account dello stesso agente. La selezione automatica prova un altro agente aggiunto solo se il primo non ha account utilizzabili. Il cambio automatico mantiene l’agente della sessione.
+- <strong>Per gli agenti senza letture di utilizzo vale l’ordine nelle impostazioni.</strong> {productName} non legge l’utilizzo del piano di Pi, Qwen Code e OpenCode, quindi non ci sono quote o orari di ripristino da confrontare. Una nuova sessione usa il primo account utilizzabile nell’ordine mostrato in Impostazioni. Il cambio automatico fa lo stesso.
+- <strong>La tua scelta ha sempre la precedenza.</strong> Puoi aprire una sessione, cambiarne l’account o passarne le consegne su un account al limite di utilizzo. L’agente continua a far rispettare il limite fino al ripristino.
+- <strong>Un’attività interrotta attende la conferma di un account disponibile.</strong> Se <strong>Cambia automaticamente account al limite di utilizzo</strong> è attivo e un turno si interrompe per il raggiungimento del limite senza che un altro account possa subentrare, la sessione rimane ferma. Riprende solo quando una nuova lettura riuscita di un account dello stesso agente rileva almeno una finestra valida per tutto l’account e tutte le finestre di questo tipo sotto il 100% di utilizzo. Una lettura precedente all’interruzione del turno, una lettura fallita o il semplice trascorrere dell’ora di ripristino non bastano. La sessione può riprendere su un altro account o su quello originale.
+- <strong>Limiti.</strong> La scelta si basa sui dati già disponibili in {productName}, che li legge circa ogni 5 minuti e di nuovo poco dopo il ripristino di una finestra. Possono quindi avere qualche minuto di ritardo. Per una nuova sessione, un account di cui l’utilizzo non è ancora stato letto o non è leggibile rimane utilizzabile. Il cambio automatico evita di trasferire la sessione a un account del genere. Le attese durano solo mentre {productName} è in esecuzione. Disattivando il cambio automatico le annulli.
+
+## Come si usa
+
+<Steps>
+
+1. Apri <strong>Impostazioni › Account degli agenti</strong> e attiva <strong>Seleziona automaticamente un account</strong>. La descrizione sotto l’opzione spiega come funziona quando è attiva.
+2. Apri una nuova sessione. Il selettore degli account mostra già l’account scelto per te, con le barre di utilizzo accanto al nome di ciascun account. Se preferisci, scegli un altro account o agente.
+3. Se vuoi, attiva <strong>Avvia automaticamente le finestre di utilizzo</strong>. Il conto alla rovescia di una finestra appena ripristinata inizia con la richiesta successiva dell’account. L’attesa fa slittare il prossimo ripristino. Con questa opzione, {productName} invia una breve richiesta per avviarlo. La richiesta incide in misura minima sui limiti dell’account (vedi [Avviare automaticamente le finestre di utilizzo](../start-usage-windows/)).
+4. Se vuoi, attiva <strong>Cambia automaticamente account al limite di utilizzo</strong>, così una sessione che si ferma al limite cambia account o attende che un controllo confermi la disponibilità (vedi [Continuità tra account](../account-continuity/)).
+
+</Steps>
+
+Le nuove sessioni si aprono con l’account che sta per ripristinarsi e il selettore ne mostra le barre di utilizzo. Per sapere quale account usa una sessione, passa il puntatore sull’icona dell’agente nella sua riga.
+
+<Aside type="note">
+La stessa regola vale quando apri una sessione con le impostazioni predefinite o quando una sessione ne avvia un’altra. Se riprendi una conversazione, passi le consegne a un agente che hai scelto o cambi account, vale la scelta che hai specificato e l’agente rimane quello indicato.
+</Aside>
+
+## Passaggi successivi
+
+- [Avviare automaticamente le finestre di utilizzo](../start-usage-windows/) spiega come avviare il conto alla rovescia poco dopo il ripristino di una finestra.
+- [Monitoraggio dell’utilizzo](../usage-monitor/) mostra i dati di utilizzo e gli orari di ripristino su cui si basa la scelta.
+- [Continuità tra account](../account-continuity/) spiega come trasferire una sessione a un altro account.

@@ -1,0 +1,71 @@
+---
+title: "Continuità tra account"
+description: "Se una sessione si ferma al limite di utilizzo, spostala su un altro account dello stesso agente con quota disponibile e prosegui, a mano o automaticamente."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Il raggiungimento di un limite di utilizzo è la causa più comune di interruzione del lavoro. Se una sessione si ferma al limite, puoi spostarla su un altro account dello stesso agente che ha ancora quota disponibile. La conversazione riprende da dove si era interrotta, senza aprire una nuova sessione e rispiegare il contesto. Puoi cambiare account a mano o lasciare che {productName} lo faccia al raggiungimento del limite.
+
+<Screenshot id="switch-account-dialog" alt="La conferma “Cambia account” con il nome della sessione e l’account a cui verrà trasferita." />
+
+## Come funziona
+
+- <strong>La sessione si riavvia.</strong> Il processo dell’agente termina e riparte con il nuovo account. Ci vogliono alcuni secondi. Durante il cambio, la sessione risulta in transizione e non può essere ripresa né cambiata di nuovo. Quando è possibile, i processi in background della sessione proseguono dopo il riavvio. Se l’agente ne termina qualcuno durante la chiusura, la sessione riceve l’elenco dei processi terminati.
+- <strong>Un turno interrotto può proseguire.</strong> Se il cambio interrompe un turno, o se il turno si era fermato al limite di utilizzo, {productName} invia alla sessione un messaggio per chiederle di proseguire senza ripetere il lavoro già completato. Il messaggio è previsto solo per i turni interrotti, con esclusione dei turni annullati da te o già conclusi.
+- <strong>La sessione conserva il proprio agente.</strong> Il cambio è possibile solo fra account dell’agente della sessione. La sessione legge la configurazione del nuovo account e conserva il modello, il livello di ragionamento e le opzioni di compatibilità che hai impostato esplicitamente. Le impostazioni presenti solo nella cartella del vecchio account restano lì, quindi la stessa conversazione può aprirsi con valori predefiniti diversi.
+- <strong>Alcuni account non sono destinazioni valide.</strong> Gli account disconnessi o disattivati non si possono usare. Per un cambio manuale puoi scegliere un account che ha raggiunto il limite di utilizzo. Per il cambio automatico serve un account con disponibilità residua.
+- <strong>Alcuni agenti offrono un solo account.</strong> Antigravity CLI e OpenCode usano un solo accesso, indipendente dalla cartella di configurazione. Per questi agenti {productName} esclude il cambio di account e il trasferimento della conversazione.
+
+## Perché funziona così
+
+- <strong>La conversazione viene copiata.</strong> Ogni account ha una propria cartella e un agente trova la conversazione in quella dell’account con cui è in esecuzione. Il cambio copia la conversazione nella cartella dell’account di destinazione e riavvia lì la sessione. L’originale rimane nell’account di partenza, così il lavoro è al sicuro se il cambio fallisce e puoi tornare indietro senza una seconda copia.
+- <strong>Il cambio automatico va attivato.</strong> È disattivato per impostazione predefinita perché termina il processo di una sessione e usa la quota di un altro account senza chiedere conferma.
+
+## Cambiare account a mano
+
+<Steps>
+
+1. Nella barra laterale, apri il menu della sessione, scegli <strong>Cambia account</strong> e poi l’account. Il sottomenu compare solo quando l’agente ha almeno un altro account attivo. Gli account al limite si possono scegliere e mostrano quando si ripristina la quota, se l’orario è noto. Gli account che non hanno effettuato l’accesso appaiono come non disponibili.
+2. Nella conferma <strong>Cambia account</strong> verifica la sessione indicata. Se ci sono altre sessioni idonee nella console, puoi scegliere <strong>Questa sessione e le sessioni figlie</strong> o <strong>Tutte le sessioni di questa console</strong>. Ogni opzione indica quante sessioni cambierebbero account.
+3. Seleziona <strong>Cambia</strong>. La conferma si chiude e il cambio avviene in background su un massimo di quattro sessioni alla volta.
+
+</Steps>
+
+Al termine, la sessione esce dallo stato di cambio e riprende l’attività o torna in attesa di istruzioni. Passa il puntatore sull’icona dell’agente per vedere il nuovo account. Se una o più sessioni non hanno potuto cambiare account, un unico avviso elenca gli errori e ogni sessione interessata rimane sul proprio account. Le nuove sessioni continuano a usare le impostazioni predefinite degli account della console o dei progetti.
+
+<Screenshot id="switch-account-menu" alt="Il sottomenu “Cambia account” di una sessione, con l’indicazione del limite raggiunto e del tempo al ripristino sotto uno degli account." />
+
+## Cambiare account automaticamente al limite di utilizzo
+
+<Steps>
+
+1. Apri <strong>Impostazioni › Account degli agenti</strong> e attiva <strong>Cambia automaticamente account al limite di utilizzo</strong>.
+2. Continua a lavorare. Se un turno si ferma perché l’account ha raggiunto il limite di utilizzo del piano, {productName} trasferisce la sessione a un altro account con quota disponibile e la sessione prosegue l’attività. Una notifica indica quale account è subentrato.
+
+</Steps>
+
+La scelta dell’account segue queste regole.
+
+- Si usa l’account che sarebbe assegnato a una nuova sessione con <strong>Seleziona automaticamente un account</strong> attivo (vedi [Pianificazione in base alle quote](../quota-scheduling/)). Sono esclusi l’account attuale, ogni account che la sessione ha lasciato negli ultimi 30 minuti perché aveva raggiunto il limite e gli account a quota esaurita, senza accesso, disattivati o con utilizzo illeggibile.
+- Per gli agenti di cui {productName} non legge l’utilizzo (Pi, Qwen Code e OpenCode), non ci sono dati di utilizzo con cui ordinare gli account. Si passa al primo account utilizzabile nell’ordine mostrato in Impostazioni, escludendo come sopra l’account attuale e quelli lasciati di recente per il limite, oltre agli account disattivati o senza accesso.
+- Se in base all’ultima lettura mancano al massimo 5 minuti al ripristino del limite, {productName} aspetta perché il cambio costa più di qualche minuto di attesa. La sessione riprende sul proprio account poco dopo il ripristino.
+- Se nessun account è idoneo, la sessione rimane in attesa sull’account attuale. Vedi [Pianificazione in base alle quote](../quota-scheduling/).
+
+Il cambio scatta solo se il turno si è fermato proprio per il limite di utilizzo. Un sovraccarico, un errore di rete o una sessione in attesa della tua risposta sono esclusi. Se il cambio fallisce dopo la chiusura del processo, {productName} riavvia la sessione sul vecchio account e ti avvisa solo se fallisce anche il riavvio.
+
+### Messaggi trattenuti dopo il raggiungimento del limite
+
+Quando un turno si ferma al limite di utilizzo, con il cambio automatico attivo o disattivato, qualunque dato scritto da {productName} nella sessione, come un’istruzione della sessione proprietaria (vedi [Coordinamento tra progetti](../cross-project-work/)), farebbe partire un altro turno destinato a fallire allo stesso modo. {productName} mette quindi i messaggi in coda nell’ordine di arrivo. Li scrive quando una lettura mostra che l’account è tornato utilizzabile, quando la sessione riceve un nuovo processo, per esempio dopo un cambio di account, o quando un turno avviato da te finisce normalmente. I messaggi che invii tu passano subito.
+
+<Aside type="caution">
+I limiti di utilizzo si rilevano da ciò che l’agente registra sul turno, solo per Claude Code, Codex e Grok Build. Con gli altri agenti, raggiungere un limite durante un turno non innesca il cambio automatico. Per Grok Build il limite è riconosciuto dal testo dell’errore, che può cambiare da una versione all’altra. Se cambia, il limite di utilizzo smette di essere riconosciuto.
+</Aside>
+
+## Passaggi successivi
+
+- [Pianificazione in base alle quote](../quota-scheduling/) assegna il nuovo lavoro a un account con quota disponibile vicino al ripristino.
+- [Monitoraggio dell’utilizzo](../usage-monitor/) mostra la quota residua e gli orari di ripristino di ogni account.
+- [Account gestiti](../managed-accounts/) spiega come aggiungere gli account tra cui passare.

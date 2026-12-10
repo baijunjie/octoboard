@@ -1,0 +1,57 @@
+---
+title: "İşlem izleme"
+description: "Ajanların başlattığı geliştirme sunucularının ve dosya izleyicilerinin bellek kullanımını, bağlantı noktalarını ve yerel web bağlantılarını görün. Korumayı seçmedikleriniz oturum sonunda temizlenir."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { commands, productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Ajanların başlattığı geliştirme sunucuları ve dosya izleyicileri oturum bitince çoğu zaman unutulur ve bellekle bağlantı noktalarını kullanmayı sürdürür. {productName} bu işlemleri bellek kullanımları, bağlantı noktaları ve yerel web bağlantılarıyla birlikte anlık olarak listeler. Oturum sona erdiğinde bunları temizlemeye çalışır. Çalışmasını istediğiniz işlemleri koruyabilirsiniz.
+
+<Screenshot id="processes-of-session" alt="Bir oturumun “İşlemler” panelinde dört kart. Her kartta komut, klasör ve bellek kullanımı, iki sunucunun kartında ayrıca web bağlantısı var." />
+
+## Nasıl çalışır
+
+- <strong>İşlem, oturumun onu başlatan çalıştırmasına aittir.</strong> Nasıl başlarsa başlasın veya sonradan nereye taşınırsa taşınsın, üst işlemler zinciri ajana uzanan, ortamında o başlatmanın etiketini taşıyan ya da o başlatmadaki işlemlerden birinin açtığı terminal oturumunda çalışan işlem o başlatmaya aittir. Ayrıldıktan veya taşındıktan sonra da bu aidiyet sürer.
+- <strong>Oturumun başlattığı işlemler onunla birlikte sona erer.</strong> Ajanın işlemi herhangi bir nedenle sona erdiğinde, örneğin kendiliğinden çıktığında, siz oturumu arşivlediğinizde veya uygulama kapandığında, {productName} o başlatmaya ait işlemleri durdurur. Korumayı seçtikleriniz çalışmayı sürdürür. macOS ve Linux’ta işlemlerden çıkmaları istenir ve 3 saniye sonra hâlâ çalışanlar zorla sonlandırılır.
+- <strong>Bir işlemi çalışır durumda tutabilirsiniz.</strong> İşlemde <strong>Koru</strong> seçeneğini seçerseniz oturumla birlikte durmaz. Projenin kendi listesine taşınır. Kendiliğinden durdurulmaz ve siz durdurana kadar kalır.
+- <strong>Devirde veya yeniden başlatmada işlemler sürer.</strong> Oturumun hesabı veya modeli değiştiğinde ya da oturum devredildiğinde, çalışan işlemleri onun yerine geçen oturuma aktarılır. Korunan işlemler korunmaya devam eder.
+- <strong>İşlemleri çalıştıkları yerde görürsünüz.</strong> Gezinme çubuğu tüm proje ve konsol oturumlarının işlem ağaçlarını sayar. Projenin İşlemler paneli, her işlemin komutunu, klasörünü, bellek kullanımını, dinlediği bağlantı noktalarını ve web sayfası sunan her bağlantı noktasının bağlantısını listeler.
+- <strong>Uygulama yeniden başlatıldığında oturumlar sürer.</strong> Her oturumun terminali ayrı bir taşıyıcı işlem altında çalışır. Böylece güncelleme gibi planlı bir yeniden başlatmada oturumlar sonlandırılmadan devredilir. Olağan bir kapatma ise oturumları ve onların başlattığı işlemleri sonlandırır. Korunan işlemler çalışmaya devam eder.
+
+<Aside type="caution" title="Sınırlar">
+- Bazı işlemler korunamaz. Windows ana bilgisayarda ajanın terminaline bağlı bir işlem, macOS ve Linux’ta ise ajanın hâlâ çalıştırdığı bir komutun içindeki işlem buna dahildir. Bu işlemlerin <strong>Koru</strong> seçeneği kullanılamaz ve nedeni araç ipucunda görünür.
+- Bazı işlemlerin hangi oturuma ait olduğu belirlenemez. macOS’un ortam bilgilerini gizlediği bir sistem programı, yaklaşık 2 saniye içinde çıkan bir komut tarafından arka planda başlatılırsa listelenmez ve durdurulmaz.
+- Claude Code çıkarken başlattığı arka plan kabuklarını sonlandırır. Bu şekilde başlatılan sunucu devirden veya yeniden başlatmadan sonra çalışmaz. Ajan sunucuyu bağımsız başlatmışsa çalışmaya devam eder.
+- Durdurma işlemi reddedilebilir. Sistem, başka bir kullanıcının işlemi için izin vermeyebilir ya da işlem zorla sonlandırma girişiminden sonra hâlâ çalışabilir. Ağaç listede kalır ve uyarı nedeni bildirir.
+- Web bağlantıları <code dir="ltr">{commands.localhost}</code> adresleridir. Arka plan hizmetinin çalıştığı bilgisayarda açılır. Uzak bir pencereden {productName} bu adreslere yönlendirilen bir bağlantı noktası üzerinden erişir.
+</Aside>
+
+## Neden böyle çalışır
+
+- <strong>İşlemin sahibi, nasıl başlatıldığına göre belirlenir.</strong> Bu yöntem ajanın arka plan görevlerini bildirmesine ya da temizlik yapmayı hatırlamasına bağlı değildir. {productName} hangi programların korunacağını veya durdurulacağını listelemez ve işlemin türüne göre karar vermez. Bu yüzden ajan derleme hizmeti gibi paylaşılan bir hizmet başlatırsa, sonradan başka programlar da onu kullanmaya başlamış olsa bile hizmet oturumla birlikte durdurulur.
+
+## Nasıl kullanılır
+
+<Steps>
+
+1. Herhangi bir işlem çalışırken gezinme çubuğunda yeşil bir sayıyla <strong>İşlemler</strong> düğmesi görünür. İşaretçiyi düğmenin üzerinde tutun veya Enter’a basın. İşlemlerin nerede çalıştığını <strong>Konsol oturumları</strong> ve <strong>Projeler</strong> altında gruplar halinde görürsünüz.
+2. Bir satır seçin. Sağ bölme ilgili projenin veya konsol oturumunun <strong>İşlemler</strong> paneline geçer. Paneli üst çubuktaki <strong>İşlemler panelini göster</strong> seçeneğiyle de açabilirsiniz.
+3. Kartları inceleyin. <strong>Oturum işlemleri</strong> altında işlemler onları başlatan oturuma göre gruplanır. <strong>Proje işlemleri</strong> altında hiçbir oturuma ait olmayanlar bulunur. Sunucuyu tarayıcınızda açmak için kartındaki web bağlantısını seçin. <strong>Oturuma göre filtrele</strong> seçeneği listeyi tek bir oturumla sınırlar.
+4. Bir işlemi hemen sonlandırmak için işaretçiyi kartının üzerinde tutun veya karta odaklanın ve <strong>Durdur</strong> seçeneğini seçin. <strong>İşlemi durdur</strong> penceresinde onaylayın.
+5. Bir işlemin oturum bittikten sonra da çalışması için <strong>Koru</strong> seçeneğini seçip <strong>İşlemi koru</strong> penceresinde onaylayın. İşlem <strong>Proje işlemleri</strong> listesine taşınır. Yalnızca proje oturumu işlemleri korunabilir. Konsol oturumunun kartlarında yalnızca <strong>Durdur</strong> seçeneği bulunur.
+
+</Steps>
+
+<Screenshot id="processes-on-rail" alt="Gezinme çubuğundan açılan “İşlemler” penceresinde çalışan işlemler konsol oturumuna ve projeye göre listeleniyor." />
+
+Kısa bir bildirim işlemin durdurulduğunu veya korunduğunu bildirir. Kart listeden kalkar veya başka listeye taşınır. Arşivleme sonunda çalışmayı sürdürecek işlemler varsa onay penceresi bunları listeler ve korumak istediklerinizin işaretini kaldırmanıza izin verir.
+
+<Screenshot id="processes-stop-confirm" alt="“İşlemi durdur” penceresinde işlemin komutu, klasörü ve ayrıntıları ile “İptal” ve “Durdur” düğmeleri." />
+
+## Sonraki adım
+
+- [Oturum durumu ve müdahale](../session-intervention/) sayfasında işi arka planda süren bir oturumun durumunu öğrenin.
+- [Projeler arası koordinasyon](../cross-project-work/) sayfasında konsol oturumlarının kendi İşlemler panelini nasıl kullandığını görün.
+- [Uykuyu engelle](../keep-awake/) ile siz uzaktayken ve ajanlar çalışırken bilgisayarı uyanık tutun.

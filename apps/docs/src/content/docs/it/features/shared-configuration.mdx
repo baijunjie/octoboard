@@ -1,0 +1,52 @@
+---
+title: "Configurazione condivisa"
+description: "Condividi skill, plugin e impostazioni tra gli account di uno stesso agente. Configura ogni strumento una sola volta e usalo con tutti gli account, mantenendo gli accessi separati."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Avere più account può costringerti a installare le stesse skill e gli stessi plugin e a configurare gli stessi server MCP per ciascuno. Gli account dello stesso agente possono condividere la configurazione. Ti basta configurarla una volta perché ogni account possa usarla. I server MCP sono condivisi per Codex, Grok Build e GitHub Copilot CLI. I server MCP di Claude Code a livello utente rimangono propri di ogni account, così come l’accesso di ogni account.
+
+<Screenshot id="account-sharing-switch" alt="La finestra delle impostazioni di un account con gli interruttori “Condividi configurazione predefinita” e “Disattiva account”." />
+
+## Come funziona
+
+- <strong>Ogni agente ha un elenco fisso.</strong> La condivisione copre un insieme predefinito, senza selezione voce per voce. Comprende le impostazioni e i file di istruzioni dell’agente, le sue skill, i plugin, i comandi e le cartelle simili, oltre alla cronologia delle conversazioni. Per Codex, Grok Build e GitHub Copilot CLI comprende il file dei server MCP e quindi anche i server che vi sono definiti.
+- <strong>Elementi esclusi dalla condivisione.</strong> Restano separati le credenziali di accesso, gli accessi MCP degli account Codex, il file <code dir="ltr">.claude.json</code> di Claude Code, che contiene l’identità dell’account, i progetti dichiarati attendibili e i server MCP a livello utente, nonché le cache e i registri della singola macchina. Perciò i server MCP di Claude Code a livello utente restano separati per ogni account.
+- <strong>I dati si conservano all’attivazione e alla disattivazione.</strong> L’attivazione salva una copia di ogni elemento di configurazione dell’account e sposta le conversazioni nella cartella condivisa per consentirti di riprendere anche quelle precedenti. La disattivazione ripristina le copie e riporta indietro le conversazioni delle sessioni di quell’account. Il resto della cronologia trasferita rimane nella cartella dell’account predefinito.
+- <strong>Limiti.</strong> La cartella condivisa è quella dell’account predefinito. Antigravity CLI e OpenCode hanno solo un account predefinito. Pi condivide le impostazioni e le estensioni compatibili. Qwen Code condivide il file di istruzioni e le skill. Entrambi condividono la cronologia delle conversazioni. Puoi modificare la condivisione solo quando nessuna sessione dell’account sta lavorando e non ci sono accessi in corso. La modifica termina le sessioni inattive dell’account e poi le riprende. Il testo già digitato nel terminale di una sessione inattiva e ancora da inviare va perso. Su Windows il computer che esegue il servizio in background deve consentire i collegamenti ai file. Attiva la modalità sviluppatore nelle Impostazioni di Windows, poi chiudi e riapri {productName}.
+
+## Perché funziona così
+
+- <strong>La condivisione usa collegamenti.</strong> Quando è attiva, le parti condivisibili della cartella dell’account vengono sostituite da collegamenti alla cartella dell’account predefinito dell’agente. Basta installare qualcosa una volta perché tutti gli account che condividono la vedano. La conversazione resta in un solo posto, qualunque sia l’account che la esegue.
+- <strong>Gli accessi restano separati.</strong> Ogni account conserva le proprie credenziali, così gli account che condividono possono funzionare in parallelo, ognuno con il proprio accesso. Se si usasse una sola cartella scambiando le credenziali, ogni sessione in esecuzione seguirebbe ogni cambio e il rinnovo dell’accesso di una sessione comprometterebbe le credenziali salvate di un altro account.
+
+## Come si usa
+
+<Steps>
+
+1. Apri <strong>Impostazioni › Account degli agenti</strong>, scegli la scheda dell’agente, apri il menu delle azioni dell’account che hai aggiunto e scegli <strong>Impostazioni</strong>.
+2. Attiva <strong>Condividi configurazione predefinita</strong>. La descrizione della voce indica l’account predefinito a cui viene collegato.
+3. Aspetta che la barra di avanzamento sotto la voce arrivi al termine. Mostra quanti elementi sono stati elaborati. Se l’interruttore non è disponibile, il suggerimento ne indica il motivo. Potrebbero esserci sessioni dell’account al lavoro o un accesso in corso, oppure il computer potrebbe non poter creare collegamenti ai file.
+4. Verifica il risultato. La voce indica che la configurazione e la cronologia delle conversazioni dell’account sono collegate alla cartella dell’account predefinito. Le skill, i plugin e le impostazioni configurati per l’account predefinito sono ora disponibili anche per questo account.
+
+</Steps>
+
+Se una modifica non può essere completata, per esempio perché il disco è pieno, l’interruttore conserva la posizione precedente e un indicatore di avviso spiega il problema. Aziona di nuovo l’interruttore per richiedere la stessa modifica.
+
+### Vedere i connettori e i server MCP di ogni account
+
+Gli account possono differire anche quando condividono la configurazione, perché i connettori della piattaforma sono collegati dal lato della piattaforma con l’accesso dell’account stesso. Scegli <strong>Connettori e MCP</strong> nel menu delle azioni di un account per vedere i <strong>Connettori della piattaforma</strong> e i <strong>Server MCP locali</strong>, con lo stato di ciascuno. Con Codex puoi anche accedere a un server o disconnetterti. L’elenco viene letto a ogni apertura della finestra. Usa <strong>Aggiorna connettori e server MCP</strong> per leggerlo di nuovo. L’elenco dei connettori della piattaforma di Grok Build non è disponibile.
+
+<Screenshot id="account-connectors-mcp" alt="La finestra “Connettori e MCP” di un account Codex, con i connettori della piattaforma e i server MCP locali." />
+
+<Aside type="note">
+Se rimuovi un account che condivide la configurazione, prima ne viene disattivata la condivisione, secondo le stesse regole. Lo stesso avviene se assegni all’account un’altra cartella.
+</Aside>
+
+## Passaggi successivi
+
+- [Account gestiti](../managed-accounts/) spiega come aggiungere gli account che possono condividere la configurazione.
+- [Continuità tra account](../account-continuity/) spiega come una sessione ritrova la propria conversazione nell’account su cui viene spostata.

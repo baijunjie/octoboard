@@ -1,0 +1,48 @@
+---
+title: "Yerel proje oturumları"
+description: "Her oturum, ajanın kendi komut satırı programını tek bir projede çalıştırır. Projenin talimatları, becerileri, kancaları ve MCP sunucuları yeniden yapılandırma gerektirmeden her zamanki gibi çalışır."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+{productName} ajanlar için ayrı bir çalışma ortamı oluşturmaz. Her proje oturumu ajanın kendi komut satırı programını çalıştırır ve projenin talimatlarını, becerilerini, kancalarını ve MCP yapılandırmasını yükler. Klasöre güven verildiğinde projenin mevcut yapılandırması olduğu gibi geçerli olur. {productName} için yeniden ayar yapmanız gerekmez.
+
+<Screenshot id="native-session-terminal" alt="Kenar çubuğunda “Website” altındaki proje oturumu. Terminalde Claude Code’un kendi komut satırı ekranı, projenin CLAUDE.md dosyasının okunduğunu ve proje düzeninin özetlendiğini gösteriyor." />
+
+## Nasıl çalışır
+
+- <strong>Oturumda ajanın kendi programı çalışır.</strong> {productName} seçilen ajanı <code dir="ltr">PATH</code> üzerinden başlatır, çalışma dizini olarak projenin klasörünü kullanır ve ajanın terminalini gösterir. Doğrudan ajana yazarsınız. {productName} başlı başına bir ajan değildir.
+- <strong>Projenin mevcut düzeni korunur.</strong> Ajan, projenin talimat dosyasını, becerilerini, kancalarını ve izin kurallarını {productName} dışında olduğu gibi bulur. Projenin MCP sunucuları, {productName} uygulamasının MCP sunucusuyla birlikte çalışmaya devam eder. Proje ile {productName} ayrı ayrı birer kanca tanımlıyorsa ikisi de çalışır.
+- <strong>{productName} projenize veya ajanın ayarlarına hiçbir şey yazmaz.</strong> Projeye talimat dosyası, ayar dosyası ya da kanca eklemez ve ajanın kendi yapılandırmasını düzenlemez. Durum kancaları ve kendi MCP sunucusu gibi oturuma eklediği öğeleri yalnızca o başlatma için sağlar. Birkaç istisna yalnızca kullandığınız veya açtığınız özelliklerden kaynaklanır. [Sisteminiz olduğu gibi kalır](../../your-system/) sayfası bunları tek tek listeler ve her birinin nasıl geri alındığını ya da neden kalıcı olduğunu açıklar. Git işlemleri (otomatik çekme dahil çekme, dal değiştirme, geri yükleme ve gönderme) yalnızca siz seçtiğinizde veya etkinleştirdiğinizde projeyi değiştirir.
+- <strong>Proje klasörüne güvenme kararı size ve ajana aittir.</strong> {productName} bu kararı bir proje adına kendiliğinden vermez. Ajan proje klasörüne güvenilip güvenilmeyeceğini sorduğunda {productName} yalnızca o proje için izin verdiyseniz yanıtlar. Güven kaydını ajan tutar. Klasöre güven verilene kadar ajan projenin kendi yapılandırmasının bir bölümünü kullanmaz. Grok Build projenin hiçbir talimatını, kancasını veya MCP sunucusunu yüklemez. Claude Code ise projenin izin verme kurallarını dikkate almaz. Grok Build için {productName}, Grok’un yazdığı tek güven girdisini daha sonra kendi güven kayıtlarınıza aktarır.
+- <strong>Her proje kendi ajanını, hesabını ve modelini kullanabilir.</strong> Proje ayarlarında saptanmış ajan ile her ajan için oturumların kullanacağı hesap, model ve akıl yürütme düzeyi bulunur. Projede belirtilmeyen ayarlar konsoldan alınır. Farklı projelerin oturumları birbirinden bağımsız olarak kendi klasörlerinde çalışır.
+- <strong>İsteğe bağlı koruma, oturumu kendi projesiyle sınırlar.</strong> <strong>Oturumları kendi projesiyle sınırla</strong> açıkken başka bir kayıtlı projede dosya düzenleyen veya dal güncelleyen bir proje oturumu durdurulur. Oturuma, o proje için bir oturum istemesi söylenir.
+
+<Aside type="caution" title="Korumanın sınırları">
+Koruma başlangıçta kapalıdır ve yalnızca proje oturumları için geçerlidir. Konsol oturumlarını ve kendi terminalinizi kapsamaz. Ajanın dosya düzenleme araçlarını ve dal değişikliklerini denetler. Bu yüzden kabuk komutuyla yazılan bir dosya ancak Git’e işlendiğinde yakalanır. Dosya düzenleme denetimi oturum bir sonraki kez başlatıldığında devreye girer. Git işlemeleri ve dal güncellemeleri ise çalışan oturumlarda da hemen denetlenir. Koruma, başka bir projede Git’e işlenmeden bırakılan değişiklikleri asla geri almaz. Karar veremediği durumlarda işleme izin verir.
+</Aside>
+
+## Nasıl kullanılır
+
+<Steps>
+
+1. Projenizi eklemek için bir konsolun altında <strong>Proje ekle</strong> seçeneğini seçin. Projenin klasörünü, bir üst klasörü veya klonlanacak bir Git adresini seçin. {productName} klasörün hangi ajanla kullanıldığını okur ve o ajanı projenin saptanmış ajanı olarak önerir.
+2. Projeye özel ayarlar için proje menüsünden <strong>Proje ayarları</strong> seçeneğini seçin. Saptanmış ajanı belirleyin ve her ajan için oturumlarda kullanılacak hesabı, modeli ve akıl yürütme düzeyini ayarlayın.
+
+   <Screenshot id="project-launch-settings" alt="“Proje ayarları” penceresinde saptanmış ajan ve başlatma ayarları konsolu izleyecek şekilde bırakılmış." />
+3. Proje altında <strong>Yeni oturum</strong> seçeneğini seçin. <strong>Oturum aç</strong> penceresi önce sizin seçtiğiniz ajanı, seçim yapmadıysanız projenin ajanını, o da ayarlanmamışsa konsolun saptanmış ajanını kullanır. Oturumu açın.
+4. Projenin yapılandırmasının geçerli olduğunu doğrulayın. Beceri, kanca veya MCP sunucularını listelemek için ajanın kendi komutlarını kullanın. Oturum projenin klasöründe çalıştığı için komutlar projenin yapılandırmasını gösterir.
+5. Korumayı açmak için <strong>Ayarlar › Ajan davranışı</strong> sayfasını açın ve <strong>Oturumları kendi projesiyle sınırla</strong> seçeneğini etkinleştirin. Git işlemeleri ve dal güncellemeleri hemen denetlenir. Dosya düzenleme denetimi bundan sonra başlattığınız oturumlar için geçerli olur.
+
+</Steps>
+
+Oturumun ajanı projenin kendi talimatlarını, becerilerini ve kancalarını gösterdiğinde yapılandırma çalışıyordur. Koruma açıkken başka bir projeyi düzenlemeye çalışan oturum da durdurulur ve o projenin oturumuna başvurması istenir.
+
+<Screenshot id="keep-to-own-project-setting" alt="Ayarların “Ajan davranışı” sayfasında “Oturumları kendi projesiyle sınırla” anahtarı." />
+
+## Sonraki adım
+
+- [Projeler arası koordinasyon](../cross-project-work/) ile tek bir istekten her proje için bir oturum başlatın.
+- [Oturum durumu ve müdahale](../session-intervention/) sayfasında doğrudan oturumun terminaline yazmayı öğrenin.

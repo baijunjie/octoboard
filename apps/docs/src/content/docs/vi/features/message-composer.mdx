@@ -1,0 +1,44 @@
+---
+title: "Trình soạn tin nhắn"
+description: "Soạn và sửa chỉ dẫn nhiều dòng trong một ô riêng bên dưới terminal của tác tử, đính kèm tệp và chọn thời điểm gửi từng tin nhắn."
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+<strong>Trình soạn tin nhắn</strong> thêm một ô soạn thảo riêng bên dưới giao diện terminal (TUI) của tác tử. Bạn có thể viết chỉ dẫn trên nhiều dòng, sửa phần đã viết và đính kèm ảnh chụp màn hình hoặc tệp.
+
+<Screenshot id="message-composer" alt="Trình soạn tin nhắn đang trống, có biểu tượng kẹp giấy, bộ chọn “Gửi ngay” và nút gửi." />
+
+## Cách hoạt động
+
+Dùng <strong>Thời điểm gửi</strong> để chọn một trong ba chế độ gửi mặc định cho phiên. Lựa chọn này cũng áp dụng cho tin nhắn mới từ các ứng dụng khách khác kết nối với cùng daemon.
+
+| Chế độ | Thời điểm gửi tin nhắn |
+| --- | --- |
+| <strong>Gửi ngay</strong> | Nhấn <strong>Gửi</strong> để chuyển tin nhắn ngay. Nếu tác tử đang chờ bạn trả lời, nút đổi thành <strong>Thêm vào hàng đợi</strong>. Nhấn nút này để gửi sau khi bạn đã trả lời trong terminal và tác tử rảnh. |
+| <strong>Khi rảnh</strong> | Nhấn <strong>Thêm vào hàng đợi</strong>. Mỗi khi rảnh, tác tử nhận tin nhắn tiếp theo đang chờ ở chế độ này. |
+| <strong>Thủ công</strong> | Nhấn <strong>Thêm vào hàng đợi</strong>. Tin nhắn nằm đó cho đến khi bạn chọn <strong>Gửi ngay</strong> trong hàng đợi. |
+
+<strong>Giới hạn.</strong> Trình soạn tin nhắn xuất hiện trong các phiên chưa lưu trữ khi tính năng được bật trên ứng dụng khách này và daemon đang kết nối hỗ trợ hàng đợi tin nhắn.
+
+## Lý do thiết kế như vậy
+
+Giả sử bạn đang viết dở một chỉ dẫn thì phiên khác gửi tin nhắn đến phiên này. Nếu cả hai dùng chung ô nhập terminal, tin nhắn đến có thể lẫn vào phần đang viết. Trình soạn tin nhắn giữ bản nháp bên ngoài terminal. Tin nhắn kia vẫn có thể đến trong lúc bạn chỉnh sửa, và bạn gửi toàn bộ chỉ dẫn khi đã sẵn sàng.
+
+Cửa sổ này giữ bản nháp riêng cho từng phiên, nên bạn có thể đổi phiên rồi quay lại phần đang viết. Tải lại cửa sổ sẽ xóa bản nháp. Khi thêm tin nhắn vào hàng đợi, daemon giữ tin nhắn cho phiên. Bạn có thể quản lý tin nhắn từ ứng dụng khách khác đang kết nối, và tin nhắn vẫn được tự động gửi sau khi bạn đóng cửa sổ.
+
+## Cách sử dụng
+
+<Steps>
+
+1. Trong <strong>Cài đặt › Chung › Hội thoại</strong>, bật <strong>Trình soạn tin nhắn</strong>. Tính năng mặc định tắt. Mở một phiên để thấy ô soạn thảo bên dưới hội thoại.
+2. Viết chỉ dẫn. Theo mặc định, Shift+Enter xuống dòng và Enter gửi tin nhắn. Để Enter xuống dòng, đổi <strong>Phím gửi</strong> trong cùng mục cài đặt.
+3. Chọn <strong>Đính kèm tệp</strong> hoặc dán hay thả tệp vào ô soạn thảo. Để tham chiếu phiên khác, gõ <code dir="ltr">@</code> ở đầu tin nhắn hoặc sau khoảng trắng rồi chọn tiêu đề phiên. Trong phiên dự án, bạn cũng có thể chọn tệp hoặc thư mục để chèn đường dẫn.
+4. Chọn chế độ gửi rồi nhấn <strong>Gửi</strong> hoặc <strong>Thêm vào hàng đợi</strong>. Khi có tin nhắn chờ, chọn số đếm bên cạnh các nút gửi để xem lại. Bạn có thể sửa, đổi thứ tự, rút lại hoặc gửi ngay một tin nhắn đang chờ.
+
+</Steps>
+
+## Bước tiếp theo
+
+- [Trạng thái phiên và can thiệp](../session-intervention/) giúp bạn biết phiên nào đang cần bạn và trả lời câu hỏi hoặc yêu cầu cấp quyền trong terminal.

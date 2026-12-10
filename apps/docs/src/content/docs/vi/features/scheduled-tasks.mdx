@@ -1,0 +1,75 @@
+---
+title: "Tác vụ đã lên lịch"
+description: "Cho ứng dụng khởi động phiên vào giờ đã đặt, một lần hoặc theo lịch lặp, rồi giao prompt cho phiên xử lý. Có thể chạy tập lệnh trước để quyết định có mở phiên hay không. Tác tử có thể thiết lập tác vụ cho bạn nếu được chấp thuận."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName, scheduledTasks } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Một số công việc diễn ra theo lịch, chẳng hạn kiểm tra hằng đêm, tổng hợp vào thứ Hai hay chốt sổ cuối tháng. Tác vụ đã lên lịch yêu cầu {productName} khởi động phiên vào thời điểm bạn chọn, một lần hoặc theo lịch lặp, rồi giao prompt cho phiên xử lý. Phiên bắt tay vào việc ngay khi khởi động và bạn không phải tự mở.
+
+<Screenshot id="scheduled-tasks-page" alt="Trang “Tác vụ đã lên lịch”, với danh sách tác vụ ở thanh bên và cài đặt của tác vụ đang chọn ở bên cạnh, dưới thông tin lần chạy tới và lần chạy gần nhất." />
+
+## Cách hoạt động
+
+- <strong>Tác vụ xác định phiên cần khởi động và lịch chạy.</strong> Tác vụ lưu loại phiên cần mở (phiên bảng điều khiển trong một bảng điều khiển hoặc phiên dự án trong một dự án), các cài đặt khởi chạy như trong hộp thoại mở phiên (tên, tác tử, tài khoản, mô hình và các mục khác), <strong>Prompt</strong> giao cho mỗi phiên làm nhiệm vụ đầu tiên (bắt buộc trừ khi tập lệnh không bao giờ mở phiên), tập lệnh tùy chọn và lịch. Cài đặt bỏ trống được xác định vào mỗi lần chạy, như khi bạn mở phiên bằng giá trị mặc định.
+- <strong>Tác vụ có thể chạy tập lệnh trước khi khởi động phiên.</strong> Trong thẻ <strong>Tập lệnh</strong>, chọn <strong>Nội dung tập lệnh</strong> để chạy bằng shell đăng nhập (PowerShell trên Windows), hoặc <strong>Tệp</strong> để chạy trực tiếp tệp thực thi với <strong>Đối số</strong>, mỗi dòng một đối số. Đường dẫn tương đối có phần thư mục được tính từ thư mục làm việc đó. Tiền tố <code dir="ltr">~/</code> trỏ đến thư mục nhà. Tập lệnh chạy trong thư mục dự án (hoặc thư mục bảng điều khiển với tác vụ của bảng điều khiển), không có đầu vào chuẩn, ở mọi kiểu chạy, kể cả <strong>Chạy ngay</strong>. Môi trường chạy còn nhận <code dir="ltr">{scheduledTasks.taskIdVariable}</code>, <code dir="ltr">{scheduledTasks.runIdVariable}</code>, <code dir="ltr">{scheduledTasks.triggerVariable}</code> (<code dir="ltr">{scheduledTasks.triggerScheduled}</code>, <code dir="ltr">{scheduledTasks.triggerCatchUp}</code> hoặc <code dir="ltr">{scheduledTasks.triggerRunNow}</code>) và, với tác vụ dự án, <code dir="ltr">{scheduledTasks.projectDirVariable}</code>.
+- <strong>Kết quả của tập lệnh quyết định có khởi động phiên hay không.</strong> <strong>Bắt đầu một phiên</strong> có các lựa chọn <strong>Luôn luôn</strong>, <strong>Khi mã thoát là 0</strong>, <strong>Khi mã thoát khác 0</strong>, <strong>Khi đầu ra chuẩn không trống</strong> và <strong>Không bao giờ, chỉ chạy tập lệnh</strong>. Nếu thỏa điều kiện, phiên nhận prompt, theo sau là mã thoát và phần cuối của đầu ra chuẩn và lỗi chuẩn của tập lệnh (tối đa 16 KB mỗi loại). Nếu chọn <strong>Không bao giờ, chỉ chạy tập lệnh</strong>, không có phiên được khởi động và có thể bỏ trống prompt. Nếu điều kiện không thỏa, không có phiên được khởi động và lần chạy được ghi là <strong>Điều kiện không thỏa, không có phiên nào được bắt đầu</strong>. Kết quả đó không được tính là lỗi.
+- <strong>Tập lệnh chạy quá lâu sẽ bị dừng.</strong> <strong>Thời gian chờ</strong> nằm trong khoảng từ 1 giây đến một ngày. Nếu tập lệnh vẫn chạy khi hết thời gian chờ hoặc khi daemon dừng, nó cùng mọi tiến trình do nó khởi động sẽ bị kết thúc và lần chạy thất bại. Tập lệnh không khởi chạy được cũng khiến lần chạy thất bại.
+- <strong>Lịch không cần biểu thức cron.</strong> Có thể chọn <strong>Một lần</strong>, <strong>Mỗi giờ</strong> (vào phút chỉ định trong giờ), <strong>Mỗi ngày</strong>, <strong>Ngày làm việc</strong>, <strong>Mỗi tuần</strong> (vào những ngày được đánh dấu), <strong>Mỗi tháng</strong> (vào một ngày cụ thể, hoặc ngày cuối tháng nếu tháng đó không có ngày đã chọn), <strong>Mỗi năm</strong> (vào <strong>Tháng</strong> và <strong>Ngày</strong> đã chọn, với ngày 29 tháng 2 chuyển sang 28 tháng 2 ở năm không nhuận), hoặc <strong>Chỉ thủ công</strong> để tác vụ không tự chạy.
+- <strong>Phiên do tác vụ khởi động giống phiên bạn tự mở.</strong> Phiên khởi động theo cùng quy tắc như hộp thoại mở phiên và thuộc về bạn như mọi phiên khác. Khi bật <strong>Tự động lưu trữ phiên</strong>, mỗi phiên do một lần chạy mở được lưu trữ khi lượt đầu kết thúc. Dừng để chờ bạn chấp thuận hoặc trả lời chưa phải kết thúc lượt đầu. Phiên được lưu trữ sau khi bạn phản hồi và lượt hoàn tất. Nếu lượt bị hủy, thất bại, bị từ chối hoặc dừng vì giới hạn sử dụng của tài khoản, phiên được để nguyên. Phiên báo cáo cho phiên bảng điều khiển sẽ tự lưu trữ khi báo cáo đã xong. Tác vụ của dự án cũng có thể cho phiên báo cáo về một phiên bảng điều khiển, như trong [Điều phối giữa các dự án](../cross-project-work/).
+- <strong>Có thể chạy bù một lần bị lỡ khi {productName} tắt hoặc máy ngủ.</strong> Mỗi tác vụ có cài đặt <strong>Chạy bù lần bị lỡ</strong> với các lựa chọn <strong>Tắt</strong> (mặc định), 1 giờ, 6 giờ, 12 giờ, 24 giờ, 3 ngày hoặc 7 ngày. Khi <strong>Tắt</strong>, lần bị lỡ không được chạy bù. Khi chọn một khoảng, nếu daemon không chạy vào giờ đã định, hoặc nếu máy ngủ khiến lần chạy trễ hơn hai phút, lần bị lỡ gần nhất sẽ được chạy bù một lần nếu giờ đã định nằm trong khoảng đã chọn. Dù lỡ nhiều lần cũng chỉ chạy bù một lần. Cài đặt không hiển thị với <strong>Chỉ thủ công</strong>. Tác vụ tồn tại trước khi có cài đặt này được đặt thành <strong>Tắt</strong> khi {productName} cập nhật. Tác vụ bị tắt không chạy theo lịch và không được chạy bù.
+- <strong>Tác tử có thể thiết lập tác vụ cho bạn.</strong> Phiên bảng điều khiển có thể đọc và thay đổi tác vụ thuộc bảng điều khiển của nó. Phiên dự án có quyền mở phiên trực thuộc (phiên do bạn mở hoặc do phiên bảng điều khiển mở) chỉ có thể đọc và thay đổi các tác vụ khởi động phiên trong chính dự án của nó. Phiên do một phiên dự án khác mở để làm một phần việc không thể đọc hay thay đổi tác vụ nào. Trong phạm vi được phép, phiên có thể liệt kê tác vụ và các lần chạy, tạo, thay đổi (kể cả tập lệnh và chế độ lưu trữ tự động), bật, tắt, xóa hoặc chạy tác vụ. Phiên được chỉ dẫn chỉ thay đổi khi bạn yêu cầu. Đọc không cần chấp thuận. Các phiên do tác vụ như vậy mở vẫn thuộc về bạn và báo cáo trực tiếp cho bạn, trừ khi tác vụ chỉ định một phiên bảng điều khiển trong <strong>Báo cáo cho</strong>.
+- <strong>Bạn chấp thuận từng thay đổi mà tác tử yêu cầu.</strong> Nếu chưa bật chấp thuận tự động như mô tả bên dưới, mỗi thay đổi sẽ chờ bạn trả lời trong hộp thoại nêu tên phiên, tác vụ và nội dung sẽ thay đổi. Prompt và nội dung tập lệnh do phiên viết được thu gọn bên dưới. Đó là lời của chính tác tử và chấp thuận đồng nghĩa với cho chạy nội dung đó. Bạn có thể chấp thuận hoặc từ chối nguyên yêu cầu. Hộp thoại không cho chỉnh sửa.
+- <strong>Mỗi lần chạy đều được ghi lại.</strong> <strong>Lịch sử chạy</strong> giữ 50 lần gần nhất của từng tác vụ, gồm thời điểm, nguyên nhân khởi chạy (<strong>Theo lịch</strong>, <strong>Chạy bù</strong> hoặc <strong>Chạy ngay</strong>) và kết quả (đã mở phiên, <strong>Điều kiện không thỏa, không có phiên nào được bắt đầu</strong> hoặc lỗi). Với tác vụ có tập lệnh, lịch sử còn cho biết tập lệnh kết thúc ra sao, điều kiện có thỏa không và đầu ra.
+- <strong>Bạn chọn kết quả nào sẽ gửi thông báo.</strong> Trong <strong>Tác vụ đã lên lịch</strong> thuộc <strong>Cài đặt › Thông báo</strong>, có ba công tắc áp dụng cho mọi tác vụ. <strong>Thông báo khi lần chạy của tác vụ đã lên lịch thất bại</strong> mặc định bật. <strong>Thông báo khi điều kiện của tập lệnh không thỏa</strong> và <strong>Thông báo khi một lần chạy bắt đầu phiên</strong> đều mặc định tắt. Thông báo nêu tên tác vụ và lý do nếu thất bại. Chọn thông báo để mở tác vụ.
+
+<Aside type="caution" title="Giới hạn">
+- Tập lệnh chạy với quyền của tài khoản người dùng trên máy chạy daemon. Hãy viết như khi tự chạy. Trên Windows, nội dung tập lệnh chạy bằng PowerShell (<code dir="ltr">pwsh</code>, nếu không có thì dùng Windows PowerShell), hoặc bằng <code dir="ltr">bash</code> của Git for Windows hay <code dir="ltr">cmd</code> nếu không tìm thấy cả hai loại PowerShell. Tệp được chạy trực tiếp, nên phải khởi chạy <code dir="ltr">.ps1</code> qua nội dung tập lệnh.
+- Tác vụ chỉ chạy khi daemon đang chạy, nên máy đang tắt hoặc ngủ không chạy tác vụ trong khoảng đó. Các lần bỏ lỡ có thể được chạy bù theo cách nêu trên. Xem [Ngăn chế độ ngủ](../keep-awake/).
+- Nếu đến giờ chạy khi phiên của lần trước vẫn đang làm việc, tác vụ khởi động một phiên khác. Các lần chạy chồng lấp không bị bỏ qua.
+- Nếu tài khoản của tác vụ bị tắt, hết hạn mức hoặc chưa đăng nhập lúc chạy, tác vụ chỉ chuyển sang tài khoản khác khi <strong>Tự động chọn tài khoản</strong> đang bật. Nếu không, lần chạy thất bại và hiển thị lý do liên quan đến tài khoản.
+- Nếu phiên bảng điều khiển nhận báo cáo đã lưu trữ, bị xóa hoặc vẫn khởi động vào thời điểm đó, phiên vẫn khởi động và báo cáo trực tiếp cho bạn. Bản ghi của lần chạy cho biết điều này.
+- Khi múi giờ của máy đổi, lần chạy kế tiếp đã được tính vẫn dùng giờ theo múi giờ cũ. Những lần sau dùng múi giờ mới.
+- Thay đổi do phiên yêu cầu được kiểm tra lại khi bạn chấp thuận. Nếu trong lúc chờ tác vụ đã bị xóa hoặc ra ngoài phạm vi của phiên, dự án đã bị gỡ hoặc giờ chạy một lần đã qua, việc chấp thuận thất bại và không có thay đổi. Điều này cũng xảy ra nếu tài khoản của tác vụ bị tắt sau khi gửi yêu cầu. Yêu cầu mà ứng dụng vốn sẽ từ chối ngay trên trang, chẳng hạn prompt trống, bị từ chối trước khi hỏi bạn. Yêu cầu chờ bạn trả lời tối đa 8 phút.
+- Việc lưu trữ tự động được quyết định khi bắt đầu lần chạy và chỉ được duy trì khi daemon chạy. Quyết định đó mất khi daemon khởi động lại. Phiên có lượt đầu chưa kết thúc vào lúc đó sẽ không được lưu trữ theo cách này. Phiên bị từ chối lưu trữ cũng không được lưu trữ.
+- Tác vụ nằm trong dữ liệu riêng của daemon và không đi theo bản xuất cấu hình. Xóa bảng điều khiển hoặc gỡ dự án sẽ xóa các tác vụ của bảng điều khiển hoặc dự án đó.
+</Aside>
+
+## Lý do thiết kế như vậy
+
+- <strong>Giờ chạy được xác định trên máy thực thi tác vụ.</strong> Tác vụ dùng đồng hồ và múi giờ của máy chạy daemon, chương trình nền của {productName}, vì daemon là thành phần khởi động các lần chạy. Khi múi giờ đó khác với múi giờ của cửa sổ bạn đang xem, trang ghi rõ các mốc giờ dùng múi giờ nào.
+
+## Cách sử dụng
+
+<Steps>
+
+1. Chọn <strong>Tác vụ đã lên lịch</strong>, nút đồng hồ trên thanh biểu tượng, rồi chọn <strong>Tác vụ đã lên lịch mới</strong> (nút <strong>+</strong> ở đầu thanh bên). Tác vụ cần một bảng điều khiển để khởi động phiên.
+2. Trong thẻ <strong>Phiên</strong>, chọn <strong>Bảng điều khiển</strong> và, với tác vụ dự án, chọn <strong>Dự án</strong>. Chọn <strong>Không có (phiên bảng điều khiển)</strong> để tạo tác vụ của bảng điều khiển. Đặt <strong>Tên</strong> nếu muốn, rồi chọn <strong>Tác tử</strong> cùng tài khoản và, với tác vụ dự án, chọn phiên bảng điều khiển trong <strong>Báo cáo cho</strong>.
+3. Viết <strong>Prompt</strong> để giao cho mỗi phiên làm nhiệm vụ đầu tiên. Bật <strong>Tự động lưu trữ phiên</strong> nếu bạn không muốn tự dọn các phiên.
+4. Để chạy tập lệnh trước, chọn <strong>Nguồn</strong> trong thẻ <strong>Tập lệnh</strong> (mặc định là <strong>Không có</strong>), nhập tập lệnh hoặc đường dẫn tệp, chọn khi nào <strong>Bắt đầu một phiên</strong> và đặt <strong>Thời gian chờ</strong>. Có thể bỏ trống prompt nếu chọn <strong>Không bao giờ, chỉ chạy tập lệnh</strong>.
+5. Trong thẻ <strong>Lịch</strong>, chọn <strong>Chạy</strong> rồi điền các trường mà lịch cần, gồm <strong>Ngày và giờ</strong>, <strong>Phút trong giờ</strong>, <strong>Giờ</strong>, <strong>Các ngày</strong>, <strong>Ngày trong tháng</strong> hoặc <strong>Tháng</strong> và <strong>Ngày</strong>. Để chạy bù lần bị lỡ, chọn khoảng thời gian trong <strong>Chạy bù lần bị lỡ</strong>. Giữ công tắc <strong>Đã bật</strong> ở trạng thái bật.
+6. Chọn <strong>Lưu</strong>.
+
+</Steps>
+
+<Screenshot id="scheduled-task-new" alt="Biểu mẫu tác vụ đã lên lịch mới có các thẻ “Phiên”, “Tập lệnh” và “Lịch”, cùng hai nút “Lưu” và “Hủy” cố định bên dưới." />
+
+Tác vụ xuất hiện trong thanh bên kèm lịch và số đếm ngược đến lần chạy tới. Để thử ngay, chọn <strong>Chạy ngay</strong>. Tác vụ sẽ chạy một lần bất kể lịch hay trạng thái bật, và lịch được giữ nguyên. Menu trên hàng (nút ⋮ hoặc nhấp chuột phải) cũng có <strong>Bật</strong> hoặc <strong>Tắt</strong>, cùng <strong>Xóa</strong> để ngừng tác vụ mà vẫn giữ các phiên nó đã mở.
+
+Để xem tác vụ đã làm gì, mở tab <strong>Lịch sử chạy</strong>. Lần đã khởi động phiên có liên kết đến phiên. Lần thất bại hiển thị <strong>Không khởi động được phiên</strong> và nút <strong>Chi tiết</strong> cho biết lý do. Với tác vụ có tập lệnh, <strong>Đầu ra của tập lệnh</strong> hiển thị đầu ra chuẩn và lỗi chuẩn.
+
+<Screenshot id="scheduled-task-runs" alt="“Lịch sử chạy” của một tác vụ, liệt kê thời điểm, nguyên nhân khởi chạy và phiên được khởi động trong mỗi lần." />
+
+Để giao cho phiên thiết lập, yêu cầu bằng lời thông thường, chẳng hạn kiểm tra các gói phụ thuộc vào mỗi thứ Hai và thứ Năm lúc 10:00. Phiên hiện <strong>Đang chờ trả lời</strong> và hộp thoại <strong>Tạo tác vụ đã lên lịch?</strong> mở ra. Đọc câu mô tả và danh sách thông tin sẽ lưu cùng tác vụ. Prompt do phiên viết nằm trong mục thu gọn <strong>Prompt do phiên viết</strong>. Tập lệnh, nếu có, nằm trong <strong>Tập lệnh do phiên viết</strong>. Chọn <strong>Tạo tác vụ</strong> hoặc <strong>Từ chối</strong>. Các thay đổi khác hỏi theo cách tương tự qua các hộp thoại <strong>Thay đổi tác vụ đã lên lịch?</strong>, <strong>Bật tác vụ đã lên lịch?</strong>, <strong>Tắt tác vụ đã lên lịch?</strong>, <strong>Xóa tác vụ đã lên lịch?</strong> và <strong>Chạy tác vụ đã lên lịch?</strong>.
+
+<Screenshot id="scheduled-task-request" alt="Hộp thoại “Tạo tác vụ đã lên lịch?” nêu tên phiên yêu cầu, tác vụ sẽ tạo, lịch, tác tử và các cài đặt khác, cùng mục thu gọn “Prompt do phiên viết”, nút “Từ chối” và nút “Tạo tác vụ”." />
+
+Để bỏ qua bước hỏi, bật <strong>Tự động chấp thuận thay đổi tác vụ đã lên lịch</strong> trong <strong>Cài đặt › Hành vi tác tử</strong>. Tính năng mặc định tắt và chỉ bạn mới đổi được. Khi bật, thay đổi từ phiên được áp dụng ngay, không mở hộp thoại.
+
+## Bước tiếp theo
+
+- [Điều phối giữa các dự án](../cross-project-work/) mô tả cách phiên bảng điều khiển giao việc cho dự án và các phiên báo cáo lại.
+- [Trạng thái phiên và can thiệp](../session-intervention/) hướng dẫn tìm phiên do một lần chạy khởi động khi phiên đang chờ bạn.
+- [Ngăn chế độ ngủ](../keep-awake/) để giữ máy thức cho tác vụ chạy khi bạn vắng mặt.

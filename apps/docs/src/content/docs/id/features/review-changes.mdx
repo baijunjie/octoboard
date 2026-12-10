@@ -1,0 +1,57 @@
+---
+title: "Meninjau perubahan"
+description: "Jelajahi file proyek dan perubahan Git dari cabang lokal mana pun di samping sesi, sehingga Anda dapat menilai hasil agen langsung dari kodenya."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Untuk menilai hasil pekerjaan agen, periksa perubahan kodenya secara langsung. {productName} memungkinkan Anda menjelajahi file proyek dan diff Git di samping sesi, tanpa berpindah alat.
+
+<Screenshot id="git-changes-list" alt="Tab “Perubahan” untuk cabang feature/ranking-experiments, dengan satu perubahan yang belum di-stage dan empat commit di bagian “Sudah di-commit”, masing-masing dengan daftar filenya." />
+
+## Cara kerja
+
+- <strong>Panel proyek dapat dibuka tanpa sesi.</strong> Panel hanya membaca proyek. Saat berpindah antarsesi dalam proyek yang sama, pengaturan panel tetap seperti yang Anda atur. Tab <strong>Perubahan</strong> mengikuti cabang sesi.
+- <strong>Panel menampilkan kondisi di disk.</strong> Tab <strong>File</strong> membaca folder proyek secara langsung, termasuk perubahan yang sudah ditulis agen dan belum di-commit. Tab <strong>Perubahan</strong> merinci perubahan cabang yang belum di-commit (<strong>Berkonflik</strong>, <strong>Sudah di-stage</strong>, <strong>Belum di-stage</strong>, dan <strong>Tidak terlacak</strong>) serta yang <strong>Sudah di-commit</strong> sejak berpisah dari cabang yang sedang di-checkout di salinan kerja proyek. Untuk cabang yang di-checkout itu sendiri, tab menampilkan perubahan yang belum di-push ke cabang remote.
+- <strong>Panel mengikuti sesi.</strong> Memilih satu sesi proyek mengatur pemilih <strong>Cabang</strong> ke cabang yang menjadi tanggung jawab sesi tersebut, sehingga Anda melihat perubahan yang dibuatnya. Anda tetap dapat memilih sendiri cabang lokal lain.
+- <strong>Diff ditampilkan agar mudah dibaca.</strong> Perubahan teks dibuka sebagai diff terpadu atau berdampingan. Rangkaian panjang baris yang tidak berubah diciutkan sampai Anda memperluasnya. Perubahan gambar menampilkan <strong>Sebelum</strong> dan <strong>Sesudah</strong>. File Markdown dibuka sebagai dokumen yang sudah dirender.
+
+<Aside type="caution" title="Batasan">
+- Daftar dipotong jika melebihi 10.000 perubahan. Jika <strong>Kelompokkan menurut commit</strong> aktif, hanya 100 commit terbaru pada cabang yang ditampilkan. Tanda peringatan menunjukkan pemotongan. Patch lebih dari 1.000.000 karakter atau 10.000 baris ditampilkan sebagai teks biasa. File yang lebih besar dari 4 MiB tidak dapat ditampilkan di penampil.
+- Perbandingan cabang remote memakai hasil fetch terakhir repositori Anda.
+- Cabang yang tidak di-checkout di worktree mana pun tidak memiliki perubahan yang belum di-commit untuk ditampilkan. File yang diabaikan Git hanya muncul di tab <strong>File</strong>.
+- Proyek yang bukan repositori Git tidak memiliki daftar <strong>Perubahan</strong>.
+</Aside>
+
+## Alasan desain ini
+
+- <strong>Panel dirancang hanya untuk membaca.</strong> Panel dan penampil tidak dapat mengedit, menyimpan, men-stage, membuat commit, atau melakukan checkout. Tab <strong>Perubahan</strong> juga tidak mengambil data dari remote. Anda dapat meninjau tanpa mengganggu pekerjaan agen. Perubahan tetap dilakukan oleh agen atau melalui tindakan Git proyek yang Anda konfirmasi.
+
+## Cara menggunakan
+
+<Steps>
+
+1. Buka panel. Pilih salah satu sesi proyek, lalu pilih <strong>Tampilkan panel file</strong> di bilah atas. Anda juga dapat membuka menu proyek di bilah samping, lalu pilih <strong>Buka panel › File</strong> tanpa membuka sesi.
+2. Di tab <strong>File</strong>, telusuri pohon folder lalu pilih file untuk membacanya di penampil. Kolom filter mencari file berdasarkan nama di seluruh proyek.
+
+   <Screenshot id="files-tree" alt="Tab “File” menampilkan pohon folder proyek dengan satu file dipilih." />
+3. Pilih tab <strong>Perubahan</strong>. Pemilih <strong>Cabang</strong> menampilkan cabang dari sesi yang dipilih. Pilih cabang lain jika ingin meninjaunya.
+4. Baca bagian dari <strong>Berkonflik</strong> hingga <strong>Sudah di-commit</strong>. Gunakan <strong>Kelompokkan menurut commit</strong> untuk melihat perubahan tiap commit pada barisnya sendiri, <strong>Kelompokkan menurut folder</strong> untuk menata file dalam folder, dan filter untuk mempersempit daftar menurut nama file.
+5. Pilih perubahan untuk membukanya di penampil. Beralihlah antara <strong>Tampilkan diff terpadu</strong> dan <strong>Tampilkan diff terpisah</strong>, perluas baris yang diciutkan, dan gunakan <strong>File sebelumnya</strong> dan <strong>File berikutnya</strong> untuk menelusuri daftar. Tekan Escape untuk menutup penampil.
+6. Pilih <strong>Segarkan</strong> untuk membaca ulang proyek.
+
+</Steps>
+
+
+<Screenshot id="git-change-diff" alt="Perubahan yang dibuka sebagai diff di penampil." />
+
+Diff file yang diedit agen terbuka di samping sesi dan menampilkan baris yang diubahnya.
+
+<Screenshot id="files-tree-viewer" alt="File dari tab “File” yang dibuka di penampil." />
+
+## Selanjutnya
+
+- [Sesi proyek native](../native-project-sessions/): pahami mengapa sesi bekerja di folder proyeknya.
+- [Koordinasi lintas proyek](../cross-project-work/): sesi konsol memeriksa pekerjaan sesinya lewat daftar perubahan yang sama.

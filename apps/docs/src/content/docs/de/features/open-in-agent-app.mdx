@@ -1,0 +1,46 @@
+---
+title: "In der App des Agenten öffnen"
+description: "Setze die Arbeit einer Sitzung in der eigenen App des Agenten fort, auf dem Computer, auf dem der Daemon läuft. Die Koordination gibt die Sitzung ab, damit du in der App des Agenten ins Detail gehen kannst."
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+{productName} koordiniert Agenten über Projekte und Sitzungen hinweg. Für die Arbeit mit einem einzelnen Agenten bieten Claude, Codex und ähnliche Apps umfangreiche Funktionen und eine darauf zugeschnittene Oberfläche. {productName} überlässt diese Aufgabe den jeweiligen Apps. Wenn du für den nächsten Schritt mehr Funktionen brauchst, kannst du die Arbeit der Sitzung in der eigenen App des Agenten fortsetzen. Das Gespräch läuft dort weiter und du kannst direkt anknüpfen.
+
+<Screenshot id="open-in-app-menu" alt="Das Menü einer unterbrochenen Sitzung mit „In der Claude-App öffnen“ nach „Übergeben“ und dem Hinweis, dass die App des Agenten das Gespräch vielleicht nicht sieht." />
+
+## Funktionen
+
+- <strong>Die App öffnet das bestehende Gespräch.</strong> {productName} bittet die App lediglich, das Gespräch der Sitzung anzuzeigen. Dabei wird nichts kopiert.
+- <strong>Eine Sitzung außerhalb des Archivs wird nach deiner Bestätigung zuerst archiviert.</strong> Die ihr untergeordneten Sitzungen kommen mit ins Archiv. Ihre Branches und Worktrees bleiben erhalten, da die App im Ordner der Sitzung arbeitet. Du wählst, welche ihrer Hintergrundprozesse weiterlaufen. Wenn du in der App fertig bist, kannst du die Sitzung aus dem Archiv wieder öffnen und hier fortsetzen.
+- <strong>Die Aktion setzt die App des Agenten voraus.</strong> Sie unterstützt Claude Code und Codex auf einem Mac oder Windows-PC, auf dem die jeweilige App installiert ist.
+- <strong>Eine beschäftigte Sitzung lässt sich nicht öffnen.</strong> Solange die Sitzung arbeitet oder auf dich wartet, ist die Aktion deaktiviert und darunter steht <strong>Sitzung beschäftigt</strong>. Warte, bis sie auf Anweisungen wartet. Bei einer gesperrten Sitzung erscheint <strong>Sitzung gesperrt</strong>. Gibt es noch kein Gespräch zum Öffnen, erscheint <strong>Noch kein Gespräch</strong>.
+- <strong>Die App liest nur das Standardverzeichnis des Agenten.</strong> Liegt der jüngste Gesprächseintrag im eigenen Verzeichnis eines Kontos, das die Standardkonfiguration nicht mitbenutzt, erscheint der Hinweis <strong>Die App des Agenten sieht dieses Gespräch vielleicht nicht</strong>. Die Aktion bleibt verfügbar, doch die App kann einen älteren Stand oder gar kein Gespräch anzeigen.
+
+## Warum es so funktioniert
+
+- <strong>Wie bei einer Übergabe wird die Sitzung zuerst archiviert.</strong> Das Gespräch darf jeweils nur von einer Anwendung bearbeitet werden, von der App des Agenten oder von {productName}. Eine unterbrochene Sitzung würde dagegen schon beim Auswählen fortgesetzt.
+- <strong>Die App öffnet sich auf dem Computer mit dem Daemon.</strong> Wenn dein Fenster mit einem entfernten Daemon verbunden ist, öffnet sich die App auf dem entfernten Computer. Dort liegen der Ordner und das Gespräch der Sitzung.
+
+## So geht’s
+
+<Steps>
+
+1. Öffne das Menü der Sitzung und wähle, je nach Agent, <strong>In der Claude-App öffnen</strong> oder <strong>In der Codex-App öffnen</strong>. Bei einer unterbrochenen Sitzung steht die Aktion direkt nach <strong>Übergeben</strong>, bei einer archivierten direkt nach <strong>Erneut öffnen</strong>. Das Tastenkürzel ist <strong>W</strong>.
+2. Ist die Sitzung noch nicht archiviert, bestätige die Aktion. Der Dialog listet die mit zu archivierenden Sitzungen und die Hintergrundprozesse auf. Entferne das Häkchen bei jedem Prozess, der weiterlaufen soll.
+3. Du kannst bei einer archivierten Sitzung auch im Projektmenü <strong>Archiv anzeigen</strong> und dann <strong>Alle anzeigen</strong> wählen. Fahre mit dem Mauszeiger über die Sitzungszeile und klicke auf das Fenstersymbol. Es steht als erste Schaltfläche der Zeile vor <strong>Erneut öffnen</strong>.
+
+</Steps>
+
+<Screenshot id="open-in-app-archive" alt="Archivansicht mit drei Schaltflächen, die beim Überfahren einer Zeile erscheinen. Zuerst das Fenstersymbol zum Öffnen in der App des Agenten, dann „Erneut öffnen“ und „Löschen“." />
+
+Wenn die App mit dem Gespräch in den Vordergrund kommt, hat es geklappt. Andernfalls erscheint die Meldung <strong>App des Agenten konnte nicht geöffnet werden</strong>. Die App ist womöglich nicht installiert oder nicht gestartet, oder es gibt kein Gespräch zu öffnen. Die Details nennen den Grund und du kannst es erneut versuchen. Endet der Sitzungsprozess nicht rechtzeitig, bleibt die Sitzung archiviert und die App öffnet sich nicht. Warte kurz und versuche es erneut.
+
+Beim Archivieren oder beim Wechsel in die App endet jede Wartezeit, die {productName} für die automatische Fortsetzung vorgesehen hatte, etwa das Warten auf das Zurücksetzen eines Nutzungslimits.
+
+## Als Nächstes
+
+- Mit der [Übergabe an einen anderen Agenten](../agent-handoff/) setzt du die Arbeit mit einem anderen Agenten innerhalb von {productName} fort.
+- Unter [Kontextnutzung und neue Sitzungen](../fresh-session/) erfährst du, wie du den Verlauf einer archivierten Sitzung direkt hier liest.

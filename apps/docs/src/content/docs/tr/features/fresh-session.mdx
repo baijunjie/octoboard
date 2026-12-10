@@ -1,0 +1,45 @@
+---
+title: "Bağlam kullanımı ve temiz oturumlar"
+description: "Ajanın bağlamının ne kadar dolduğunu izleyin. İşin bir sonraki aşamasına temiz bir oturumla geçin ve gerektiğinde önceki konuşmaya dönün."
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Bağlam penceresi doldukça modeller talimatları daha az güvenilir biçimde izler ve her turun maliyeti artar. Uzun süredir devam eden bir oturum, işin bir sonraki aşamasına başlamak için elverişli değildir. {productName} bağlamı ajan adına sıkıştırmaz. Aşamalar arasında temiz bir oturum açabilmeniz için oturumun bağlamın ne kadarını kullandığını gösterir. Eski oturumun konuşmasına daha sonra başvurabilirsiniz.
+
+<Screenshot id="context-window-card" alt="Odak modunda “Bağlam penceresi” kartı açık bir oturum. Uyarı rengindeki kartta 200 binlik pencerenin 126,5 bininin (%63) kullanıldığı ve 73,6 bin kaldığı görülüyor." />
+
+## Nasıl çalışır
+
+- <strong>Ajanın bildirdiği değeri gösterir.</strong> Değer, ajanın ana konuşmadaki son istek için bildirdiği sayıdır. Claude Code için durum satırındaki, Codex için <code dir="ltr">/status</code> çıktısındaki, Grok Build için ise alt çubuktaki sayıdır. Pi, güncel bağlamını bir uzantı üzerinden bildirir. Qwen Code, GitHub Copilot CLI ve Antigravity CLI için son girdi belirteci sayısı kullanılır. OpenCode en son tamamlanan asistan isteğinin belirteç sayısını bildirir. Antigravity CLI ve OpenCode pencerenin boyutunu bildirmez. Bir yanıt akarken {productName} değeri tahmin etmez. Ajan çalışırken yaklaşık saniyede bir yenilendiğinden değer ekrandaki konuşmanın biraz gerisinde kalabilir. Bağlam sıkıştırıldığında, değişiklik geri alındığında veya konuşma önceki bir noktaya sarıldığında değer yeniden düşer.
+- <strong>Değer bağlamın boyutunu gösterir.</strong> Her turda konuşmanın tamamı yeniden gönderilir. Bu yüzden bağlamın boyutu, konuşmaya devam etmenin maliyetini belirler. Sayı toplam belirteç kullanımını, fiyatı veya süreyi göstermez. Ajanın alt ajanlarının işleri ve yan çağrıları hesaba katılmaz.
+- <strong>Temiz oturum sıfırdan başlar.</strong> {productName} konuşmayı sizin yerinize özetlemez veya taşımaz. Önceki oturum kaydını korur. Kaydı okuyup yeni oturuma bilmesi gerekenleri anlatabilirsiniz.
+- <strong>Geçmiş, ajanın kaydından gelir.</strong> Geçmişte sizin mesajlarınız ve ajanın her turdaki son yanıtı listelenir. Araç çağrıları, komut çıktıları ve modelin akıl yürütmesi gösterilmez. Ajanın kaydı silinmişse veya okunamıyorsa geçmişin kullanılamadığı belirtilir. Grok Build, sıkıştırmadan önceki konuşmanın yalnızca özetini tutar. Bu yüzden geçmişinde yalnızca sıkıştırmadan sonraki turlar listelenir.
+
+Gösterge iki durumda eksik görünebilir.
+
+- <strong>Halka görünmez.</strong> Halka yalnızca ajan bağlam penceresinin boyutunu {productName} uygulamasına bildirdiğinde görünür. Bu bilgi yoksa sadece sayıyı görürsünüz. Claude Code’da ilk bildirim, oturum başlatıldıktan sonraki ilk yanıtla gelir. Ayrıca Claude Code sürümü 2.0.0’dan eskiyse, durum satırını yönetilen bir ilke yapılandırıyorsa veya Claude Code hiç durum satırı çalıştırmıyorsa halka görünmez. Ajanın güvenmediği bir klasörde veya <code dir="ltr">disableAllHooks</code> ayarı açıkken durum satırı çalışmaz.
+- <strong>Gösterge görünmez.</strong> Boyut bilinmiyorsa veya sıfırsa hiçbir şey gösterilmez. Oturum başlatıldıktan hemen sonra ve Claude Code’da sıkıştırmadan sonraki ilk isteğe kadar bu durum görülür.
+
+## Nasıl kullanılır
+
+<Steps>
+
+1. Göstergeyi kenar çubuğundaki oturum satırında, odak modunda oturumun kartında veya arşivlenmiş bir oturumun geçmiş başlığında bulun. <strong>126.5K</strong> gibi küçük, gri bir sayıdır. Pencere boyutu biliniyorsa sayının önündeki halka kullanılan payı gösterir. %50’ye kadar vurgu, %50’nin üzerinde uyarı, %80’in üzerinde tehlike rengi kullanılır.
+2. <strong>Bağlam penceresi</strong> kartını görmek için işaretçiyi göstergenin üzerinde tutun. Kartta pencere boyutuna göre kullanılan miktar, bir çubuk, kullanım yüzdesi ve kalan miktar gösterilir.
+3. Bir oturum doluyorsa bir sonraki aşamayı yeni bir oturumda başlatın. Proje satırında <strong>+</strong> (<strong>Yeni oturum</strong>) düğmesine basın, <strong>Oturum aç</strong> penceresinde ajanı ve hesabı seçip oturumu açın. Yeni oturuma işin hangi aşamada olduğunu anlatın.
+4. İsterseniz eski oturumu arşivleyin. Menüsünü açıp <strong>Arşivle</strong> seçeneğini seçin. Git güvenle yapabiliyorsa arşivleme, oturumun üzerinde çalıştığı dalları ve bağlı çalışma ağaçlarını onay istemeden kaldırır. İsteminde bekleyen oturum hemen arşivlenir ve yalnızca Git’in kaldırmayı reddettiği öğeler için onay istenir. Bu yüzden eski oturumu ancak yeni oturum onun dalını veya çalışma ağacını kullanmayı bitirdikten sonra arşivleyin.
+5. Eski konuşmaya bakmak için arşivlenmiş oturumu seçin veya proje menüsünden <strong>Arşivi görüntüle</strong> seçeneğini açın. Arşivlenmiş oturumun <strong>Oturum geçmişi</strong> görünümü terminalin yerinde konuşmayı, başlıkta ise aynı göstergeyi gösterir. Konuşmaya devam etmek isterseniz <strong>Yeniden aç</strong> düğmesine basın.
+
+</Steps>
+
+<Screenshot id="session-history" alt="Arşivlenmiş bir oturumun “Oturum geçmişi” ekranında mesajlarınız ve ajanın yanıtları, başlıkta bağlam göstergesi ve altta “Yeniden aç” çubuğu." />
+
+Yeni oturum kenar çubuğunda belirir ve ajan yanıt verdiğinde göstergesi görünmeye başlar. Geçmişi okumak ajanın kaydına hiçbir şey yazmaz.
+
+## Sonraki adım
+
+- [Ajan devri](../agent-handoff/) ile bir sonraki aşamayı işin kaldığı yerden başka bir ajana verin.
+- [Kullanım izleyici](../usage-monitor/) sayfasında hesabın bağlam boyutundan ayrı olan kullanım sınırlarını görün.

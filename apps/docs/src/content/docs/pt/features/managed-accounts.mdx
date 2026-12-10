@@ -1,0 +1,53 @@
+---
+title: "Contas gerenciadas"
+description: "Gerencie várias contas por agente em paralelo para que cada sessão use sua própria conta, sem precisar sair e entrar novamente para trocar."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { accountFolders, productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Muitas pessoas têm mais de uma assinatura, como uma pessoal e outra de trabalho. Um agente reconhece apenas um login por vez, então trocar de conta costuma exigir sair e entrar novamente. O {productName} gerencia cada conta em um diretório de configuração com nome próprio. As contas ficam disponíveis em paralelo, e cada sessão escolhe a que usa, sem interromper seu trabalho.
+
+<Screenshot id="accounts-table" alt="A seção “Contas de agentes” em Ajustes, com a aba do Claude Code aberta. A tabela mostra as contas, o uso, o status da conexão e o controle “Desativar”." />
+
+## O que faz
+
+- <strong>Um console, um projeto ou uma sessão escolhe a conta que usa.</strong> O {productName} lista cada conta do agente pelo nome que você escolheu. Contas do mesmo agente podem funcionar em paralelo, cada uma com seu próprio login.
+- <strong>Uma conta é uma pasta com nome.</strong> A conta de um agente é um diretório de configuração onde ele guarda o acesso à conta e o histórico de conversas.
+- <strong>Todo agente tem uma conta padrão.</strong> É a pasta padrão do próprio agente, usada quando você não escolhe outra. Você pode renomear ou desativar a conta. A remoção e a troca de pasta não estão disponíveis para ela.
+- <strong>Uma conta pode ser desativada.</strong> Uma conta desativada sai das opções de conta e das visualizações de uso, e novas sessões deixam de usá-la. As sessões que já a usam continuam em execução. Só você pode reativá-la.
+- <strong>As credenciais ficam com o agente.</strong> Ao entrar, o {productName} executa em segundo plano o login do próprio agente com a pasta da conta. O {productName} lê o registro de login do agente apenas para exibir o e-mail associado a cada conta.
+- <strong>Limites.</strong> O agente deve estar instalado e disponível no <code dir="ltr">PATH</code> para que suas contas possam ser usadas. O {productName} só adiciona agentes instalados neste computador e, para os demais, fornece um link para as instruções de instalação do agente. A pasta de uma conta removida só é apagada se você pedir.
+
+## Como usar
+
+<Steps>
+
+1. Abra <strong>Ajustes › Contas de agentes</strong>. Cada agente adicionado tem uma aba. Inicialmente, as abas mostram os agentes instalados neste computador. Se o agente que você usa não aparecer, selecione <strong>Adicionar agente</strong> e depois <strong>Adicionar</strong> ao lado dele.
+2. Selecione <strong>Adicionar conta</strong>, o botão de ícone depois da última aba. Escolha o agente, dê à conta um nome único para esse agente e mantenha a pasta sugerida, como <code dir="ltr">{accountFolders.claude}</code>, <code dir="ltr">{accountFolders.codex}</code> ou <code dir="ltr">{accountFolders.grok}</code>, ou escolha outra. Você pode indicar uma pasta que ainda não existe. O Antigravity CLI e o OpenCode usam apenas suas contas padrão.
+3. Entre na conta. Uma conta nova exibe <strong>Conta desconectada</strong> na coluna <strong>Status</strong>, seguida do botão <strong>Entrar</strong>. <strong>Entrar</strong> também aparece no menu de ações da conta. Para Claude Code e Codex, o {productName} abre a página de autorização no navegador. O Grok Build abre sua própria página, e a caixa de diálogo mostra um código para confirmar ali. O GitHub Copilot CLI também usa um código de dispositivo e pode perguntar se deve armazenar o token em texto simples. O Pi permite entrar na xAI com um código de dispositivo. No Qwen Code, informe a chave do provedor no Web Shell do agente. O Antigravity CLI abre a página de autorização do Google e recebe o código resultante na caixa de diálogo. Para o OpenCode, execute <code dir="ltr">opencode auth login</code> no host que executa suas sessões. Use <strong>Cancelar início de sessão</strong> para interromper pelo app um login em andamento.
+4. Confira a linha. A coluna <strong>Status</strong> passa a exibir <strong>Conta conectada</strong>, a coluna <strong>Uso</strong> mostra o uso da conta e o e-mail aparece abaixo do nome.
+5. Organize as contas arrastando uma linha pela alça ou escolhendo <strong>Mover para antes</strong> ou <strong>Mover para depois</strong> no menu de ações. Essa é a ordem usada em todos os seletores de conta do {productName}. Use <strong>Desativar</strong> para desativar uma conta e <strong>Renomear</strong> para dar seu próprio nome à conta padrão.
+
+</Steps>
+
+A conta padrão se chama <strong>Padrão</strong> até que você a renomeie, por isso as capturas desta página podem mostrar outro nome. No menu de ações de uma conta, você encontra <strong>Detalhes</strong> (plano, pasta e uso), <strong>Ajustes</strong> (compartilhamento e desativação), <strong>Conectores e MCP</strong>, <strong>Editar</strong> (nome ou pasta de uma conta adicionada) e <strong>Remover</strong>.
+
+<Screenshot id="account-actions-menu" alt="O menu de ações de uma conta em Ajustes." />
+
+<Screenshot id="account-login-dialog" alt="A caixa de diálogo “Entrar” enquanto aguarda a autorização no navegador." />
+
+### Remover uma conta
+
+Escolha <strong>Remover</strong> no menu de ações da conta. Os consoles que a usavam voltam para a conta padrão do agente, os projetos voltam para a conta de seus consoles e as sessões que já estavam abertas continuam com a pasta em que começaram. A pasta da conta fica onde está. Para enviá-la ao Lixo (à Lixeira, no Windows), marque a opção na confirmação. As sessões arquivadas da conta deixam de poder ser retomadas, e as que estiverem em execução precisam ser encerradas ou trocadas de conta primeiro.
+
+<Aside type="note">
+As contas, sua ordem e as que estão desativadas ficam neste computador. Elas só vão para outro computador se você incluir as contas na exportação da configuração.
+</Aside>
+
+## Próximos passos
+
+- [Monitor de uso](../usage-monitor/). Consulte quanto uso resta em cada conta.
+- [Continuidade entre contas](../account-continuity/). Passe uma sessão para outra conta sem perder a conversa.
+- [Configuração compartilhada](../shared-configuration/). Compartilhe skills, plugins e ajustes entre as contas de um agente.

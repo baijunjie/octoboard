@@ -1,0 +1,44 @@
+---
+title: "Editor de mensagens"
+description: "Escreva e revise instruções de várias linhas em um editor separado abaixo do terminal do agente, anexe arquivos e escolha quando enviar cada mensagem."
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+O <strong>Editor de mensagens</strong> acrescenta um editor separado abaixo da interface de terminal (TUI) do agente. Você pode escrever instruções em várias linhas, revisar o texto e anexar uma captura de tela ou um arquivo.
+
+<Screenshot id="message-composer" alt="O editor de mensagens vazio, com um clipe, o seletor “Enviar agora” e o botão de envio." />
+
+## O que faz
+
+Use <strong>Quando enviar</strong> para escolher um dos três modos padrão de envio da sessão. A escolha também vale para novas mensagens de outros clientes conectados ao mesmo daemon.
+
+| Modo | Quando a mensagem é enviada |
+| --- | --- |
+| <strong>Enviar agora</strong> | Selecione <strong>Enviar</strong> para entregar a mensagem imediatamente. Se o agente estiver esperando sua resposta, o botão muda para <strong>Adicionar à fila</strong>. Selecione esse botão para enviar a mensagem depois que você responder no terminal e o agente estiver ocioso. |
+| <strong>Quando ocioso</strong> | Selecione <strong>Adicionar à fila</strong>. Sempre que o agente fica ocioso, ele recebe a próxima mensagem que aguarda nesse modo. |
+| <strong>Manual</strong> | Selecione <strong>Adicionar à fila</strong>. A mensagem permanece lá até que você escolha <strong>Enviar agora</strong> na fila. |
+
+<strong>Limites.</strong> O editor aparece em sessões não arquivadas quando está ativado neste cliente e o daemon conectado oferece suporte a filas de mensagens.
+
+## Por que funciona assim
+
+Imagine que você esteja no meio de uma instrução quando outra sessão envia uma mensagem para esta. Se as duas usarem a mesma entrada do terminal, a mensagem recebida pode acabar misturada com seu texto incompleto. O editor mantém seu rascunho fora do terminal. A outra mensagem pode chegar enquanto você continua editando, e sua instrução sai inteira quando estiver pronta.
+
+A janela mantém um rascunho separado por sessão, para que você possa trocar de sessão e voltar ao texto que estava escrevendo. Recarregar a janela limpa o rascunho. Depois que você adiciona uma mensagem à fila, o daemon a guarda para a sessão. Você pode gerenciá-la por outro cliente conectado, e a entrega automática continua após o fechamento da janela.
+
+## Como usar
+
+<Steps>
+
+1. Em <strong>Ajustes › Geral › Conversa</strong>, ative <strong>Editor de mensagens</strong>. Por padrão, ele fica desativado. Abra uma sessão para ver o editor abaixo da conversa.
+2. Escreva sua instrução. Por padrão, Shift+Enter inicia uma nova linha, e Enter envia. Para usar Enter para iniciar uma linha, altere <strong>Tecla de envio</strong> nos mesmos ajustes.
+3. Escolha <strong>Anexar arquivos</strong> ou cole ou arraste um arquivo para o editor. Para fazer referência a outra sessão, digite <code dir="ltr">@</code> no início da mensagem ou depois de um caractere de espaço em branco e escolha seu título. Em uma sessão de projeto, você também pode escolher um arquivo ou uma pasta para inserir seu caminho.
+4. Escolha o modo de envio e selecione <strong>Enviar</strong> ou <strong>Adicionar à fila</strong>. Quando houver mensagens na fila, selecione o número ao lado dos controles de envio para revisá-las. Você pode editar, reordenar, retirar ou enviar imediatamente uma mensagem da fila.
+
+</Steps>
+
+## Próximos passos
+
+- [Status da sessão e intervenção](../session-intervention/). Veja quais sessões precisam de você e responda a perguntas e pedidos de permissão na visualização da conversa.

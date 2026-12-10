@@ -1,0 +1,45 @@
+---
+title: "Mức sử dụng ngữ cảnh và phiên mới"
+description: "Theo dõi mức đầy của ngữ cảnh tác tử và mở phiên mới với ngữ cảnh trống khi chuyển giai đoạn, đồng thời giữ lại cuộc trò chuyện trước để xem lại."
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Khi cửa sổ ngữ cảnh đầy dần, mô hình thường làm theo chỉ dẫn kém ổn định hơn và mỗi lượt tốn kém hơn. Một phiên đã chạy lâu không phù hợp để bắt đầu giai đoạn tiếp theo. {productName} không thu gọn ngữ cảnh thay tác tử. Ứng dụng cho biết phiên đã dùng bao nhiêu ngữ cảnh để bạn có thể mở một phiên mới với ngữ cảnh trống khi chuyển giai đoạn. Bạn vẫn có thể xem lại cuộc trò chuyện của phiên cũ.
+
+<Screenshot id="context-window-card" alt="Thẻ phiên trong chế độ tập trung, đang mở thẻ “Cửa sổ ngữ cảnh” màu cảnh báo, hiển thị 126,5 nghìn trên 200 nghìn, đã dùng 63% và còn 73,6 nghìn." />
+
+## Cách hoạt động
+
+- <strong>Số liệu do chính tác tử báo.</strong> Đây là số liệu tác tử báo cho yêu cầu gần nhất của cuộc trò chuyện chính, lấy từ dòng trạng thái của Claude Code, <code dir="ltr">/status</code> của Codex hoặc chân trang của Grok Build. Pi báo ngữ cảnh hiện tại qua tiện ích mở rộng. Với Qwen Code, GitHub Copilot CLI và Antigravity CLI, số liệu lấy từ số token đầu vào gần nhất. OpenCode báo số token của yêu cầu gần nhất mà trợ lý đã xử lý xong. Antigravity CLI và OpenCode không báo kích thước cửa sổ. {productName} không ước tính số liệu khi phản hồi đang được truyền về. Số liệu có thể chậm hơn nội dung trên màn hình một chút vì chỉ cập nhật khoảng mỗi giây khi tác tử chạy. Số liệu giảm sau khi thu gọn, hoàn nguyên hoặc quay lại một mốc trước đó.
+- <strong>Số liệu thể hiện kích thước ngữ cảnh.</strong> Mỗi lượt gửi lại toàn bộ cuộc trò chuyện, nên kích thước ngữ cảnh quyết định chi phí tiếp tục. Con số này không phải tổng token đã dùng, chi phí hay thời lượng. Công việc do tác tử con thực hiện và các lượt gọi phụ không được tính.
+- <strong>Phiên mới bắt đầu với ngữ cảnh trống.</strong> {productName} không tóm tắt hay chuyển cuộc trò chuyện sang giúp bạn. Phiên trước giữ bản ghi để bạn có thể đọc lại và cung cấp thông tin cần thiết cho phiên mới.
+- <strong>Lịch sử lấy từ bản ghi của tác tử.</strong> Lịch sử liệt kê tin nhắn của bạn và câu trả lời cuối cùng của tác tử trong từng lượt. Lượt gọi công cụ, đầu ra lệnh và suy luận của mô hình không xuất hiện. Nếu bản ghi đã mất hoặc không đọc được, lịch sử sẽ báo không có dữ liệu. Grok Build chỉ giữ bản tóm tắt phần trước khi thu gọn, nên lịch sử chỉ liệt kê các lượt kể từ lần thu gọn đó.
+
+Có hai trường hợp chỉ báo hiển thị thiếu thông tin.
+
+- <strong>Không có vòng.</strong> Vòng chỉ xuất hiện khi tác tử đã báo kích thước cửa sổ ngữ cảnh cho {productName}. Khi chưa có kích thước, bạn chỉ thấy con số. Claude Code chỉ gửi báo cáo đầu tiên sau khi khởi chạy cùng với phản hồi đầu tiên của phiên. Vòng cũng không xuất hiện khi Claude Code cũ hơn 2.0.0, khi dòng trạng thái do chính sách quản lý đặt, hoặc khi Claude Code không chạy dòng trạng thái (trong thư mục chưa được tin cậy hoặc khi đặt <code dir="ltr">disableAllHooks</code>).
+- <strong>Không có chỉ báo.</strong> Khi kích thước ngữ cảnh chưa biết hoặc bằng 0, không có gì hiển thị. Điều này xảy ra ngay sau khi phiên bắt đầu và với Claude Code, sau khi thu gọn cho đến yêu cầu tiếp theo.
+
+## Cách sử dụng
+
+<Steps>
+
+1. Tìm chỉ báo trên hàng của phiên ở thanh bên, trên thẻ phiên ở chế độ tập trung hoặc trên đầu lịch sử của phiên đã lưu trữ. Chỉ báo là một số nhỏ màu xám, chẳng hạn như <strong>126.5K</strong>. Khi biết kích thước cửa sổ, vòng đứng trước con số thể hiện phần đã dùng, với màu nhấn đến 50%, màu cảnh báo trên 50% và màu nguy hiểm trên 80%.
+2. Di chuột qua chỉ báo để xem thẻ <strong>Cửa sổ ngữ cảnh</strong>, gồm kích thước đang dùng so với toàn bộ cửa sổ, thanh chỉ báo, phần trăm đã dùng và dung lượng còn lại.
+3. Khi phiên sắp đầy ngữ cảnh, bắt đầu giai đoạn tiếp theo trong phiên mới. Nhấn <strong>+</strong> (<strong>Phiên mới</strong>) trên hàng của dự án, chọn tác tử và tài khoản trong hộp thoại <strong>Mở phiên</strong> rồi mở phiên. Cho phiên mới biết công việc đã đến đâu.
+4. Nếu muốn, mở menu của phiên cũ và chọn <strong>Lưu trữ</strong>. Khi có thể thực hiện an toàn, Git xóa các nhánh và cây làm việc liên kết mà phiên đang phụ trách mà không hỏi trước. Phiên đang ở dấu nhắc được lưu trữ ngay, chỉ phần Git từ chối xóa mới cần xác nhận. Vì vậy, chỉ lưu trữ phiên cũ khi phiên mới đã thôi làm việc trên nhánh hoặc cây làm việc của phiên cũ.
+5. Để xem lại, chọn phiên đã lưu trữ hoặc mở <strong>Xem kho lưu trữ</strong> từ menu dự án. <strong>Lịch sử phiên</strong> của phiên đã lưu trữ hiển thị cuộc trò chuyện thay cho terminal, với cùng chỉ báo ở đầu. Nếu muốn tiếp tục cuộc trò chuyện đó, nhấn <strong>Mở lại</strong>.
+
+</Steps>
+
+<Screenshot id="session-history" alt="“Lịch sử phiên” của một phiên đã lưu trữ, hiển thị tin nhắn của bạn và phản hồi của tác tử, với chỉ báo ngữ cảnh ở đầu và thanh “Mở lại” ở cuối." />
+
+Phiên mới xuất hiện ở thanh bên và chỉ báo bắt đầu hiện sau khi tác tử trả lời. Đọc lịch sử không ghi gì vào bản ghi của tác tử.
+
+## Bước tiếp theo
+
+- [Bàn giao phiên cho tác tử khác](../agent-handoff/) để chuyển cả công việc sang tác tử khác cho giai đoạn tiếp theo.
+- [Theo dõi mức sử dụng](../usage-monitor/) giải thích giới hạn sử dụng của tài khoản, một số liệu khác với kích thước ngữ cảnh.

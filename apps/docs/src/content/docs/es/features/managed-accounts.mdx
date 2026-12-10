@@ -1,0 +1,53 @@
+---
+title: "Gestión de cuentas"
+description: "Gestiona varias cuentas de cada agente a la vez. Cada sesión puede elegir la suya y puedes cambiar de cuenta sin cerrar y volver a iniciar sesión."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { accountFolders, productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Es habitual tener varias suscripciones a la vez, por ejemplo una personal y otra de trabajo. Un agente solo reconoce un inicio de sesión a la vez, de modo que cambiar de cuenta requiere cerrar y volver a iniciar sesión. {productName} gestiona en paralelo cada cuenta como un directorio de configuración con nombre. Cada sesión elige la cuenta que usa y puedes cambiar de cuenta sin interrumpir tu trabajo.
+
+<Screenshot id="accounts-table" alt="En «Cuentas de agentes» de Ajustes está abierta la pestaña de Claude Code, con una tabla de cuentas, su uso, su estado de inicio de sesión y un interruptor «Desactivar»." />
+
+## Qué hace
+
+- <strong>Cada consola, proyecto o sesión elige la cuenta que usa.</strong> {productName} muestra cada cuenta del agente con el nombre que elijas. Las cuentas del mismo agente pueden funcionar a la vez, cada una con sus propias credenciales.
+- <strong>Una cuenta es una carpeta con nombre.</strong> Es un directorio de configuración del agente en el que este guarda su inicio de sesión y el historial de conversaciones.
+- <strong>Cada agente tiene una cuenta predeterminada.</strong> Corresponde a la carpeta que el agente usa si no haces ningún cambio. Puedes cambiarle el nombre o desactivarla. No puedes quitarla ni cambiar su carpeta.
+- <strong>Una cuenta se puede desactivar.</strong> Al desactivarla, desaparece de los selectores de cuenta y de las vistas de uso, y las sesiones nuevas dejan de usarla. Las sesiones que ya se ejecutan en ella siguen en marcha. Solo tú puedes volver a activarla.
+- <strong>{productName} no maneja tus credenciales.</strong> Para iniciar sesión, ejecuta en segundo plano el inicio de sesión del agente con la carpeta de la cuenta. {productName} solo lee el registro de inicio de sesión del agente para mostrar la dirección de correo electrónico de cada cuenta.
+- <strong>Límites.</strong> Para usar las cuentas de un agente, el agente debe estar instalado y disponible en el <code dir="ltr">PATH</code>. {productName} solo añade agentes instalados en el equipo donde se ejecutan las sesiones y, si falta uno, enlaza a sus instrucciones de instalación. Al quitar una cuenta, su carpeta solo se elimina si lo pides.
+
+## Cómo usarlo
+
+<Steps>
+
+1. Abre <strong>Ajustes › Cuentas de agentes</strong>. Cada agente añadido tiene una pestaña. Al principio aparecen los agentes instalados en el equipo donde se ejecutan las sesiones. Si falta uno que usas, selecciona <strong>Añadir agente</strong> y luego <strong>Añadir</strong> junto a él.
+2. Selecciona <strong>Añadir cuenta</strong>, el botón con icono después de la última pestaña. Elige el agente, da a la cuenta un nombre único para ese agente y conserva la carpeta sugerida, por ejemplo <code dir="ltr">{accountFolders.claude}</code>, <code dir="ltr">{accountFolders.codex}</code> o <code dir="ltr">{accountFolders.grok}</code>, o elige otra. Puedes elegir una carpeta que aún no se haya creado. Antigravity CLI y OpenCode solo usan su cuenta predeterminada.
+3. Inicia sesión en la cuenta. En la columna <strong>Estado</strong>, una cuenta nueva muestra <strong>Sin iniciar sesión</strong>, seguido del botón <strong>Iniciar sesión</strong>. <strong>Iniciar sesión</strong> también está en el menú de acciones de la cuenta. Para Claude Code y Codex, {productName} abre en tu navegador la página de autorización. Grok Build abre su propia página y el diálogo muestra un código para confirmar allí. GitHub Copilot CLI también usa un código de dispositivo y puede preguntar si quieres guardar su token en texto sin cifrar. Pi permite iniciar sesión en xAI con un código de dispositivo. Para Qwen Code, introduce la clave de tu proveedor en su Web Shell. Antigravity CLI abre la página de autorización de Google y recibe el código resultante en el diálogo. Para OpenCode, ejecuta <code dir="ltr">opencode auth login</code> en el equipo que ejecuta tus sesiones. <strong>Cancelar inicio de sesión</strong> detiene el inicio de sesión desde la aplicación.
+4. Comprueba la fila. El indicador de <strong>Estado</strong> muestra <strong>Sesión iniciada</strong>, la columna <strong>Uso</strong> muestra el uso de la cuenta y debajo de su nombre aparece el correo electrónico.
+5. Ordena las cuentas. Arrastra una fila por su asa o selecciona <strong>Mover antes</strong> o <strong>Mover después</strong> en su menú de acciones. Todos los selectores de cuentas de {productName} siguen ese orden. Usa <strong>Desactivar</strong> para desactivar una cuenta y <strong>Renombrar</strong> para dar un nombre propio a la cuenta predeterminada.
+
+</Steps>
+
+La cuenta predeterminada se llama <strong>Predeterminada</strong> salvo que le hayas dado otro nombre. Por eso puede aparecer con otro nombre en las capturas de esta página. Abre el menú de acciones de una cuenta para acceder a <strong>Detalles</strong> (plan, carpeta y uso), <strong>Ajustes</strong> (compartir configuración y desactivar), <strong>Conectores y MCP</strong>, <strong>Editar</strong> (el nombre o la carpeta de una cuenta que hayas añadido) y <strong>Quitar</strong>.
+
+<Screenshot id="account-actions-menu" alt="El menú de acciones de una cuenta en Ajustes." />
+
+<Screenshot id="account-login-dialog" alt="El diálogo «Iniciar sesión» espera la autorización en el navegador." />
+
+### Quitar una cuenta
+
+Elige <strong>Quitar</strong> en el menú de acciones de la cuenta. Las consolas que la usaban vuelven a la cuenta predeterminada del agente, los proyectos vuelven a la de su consola y las sesiones abiertas siguen con la carpeta desde la que se iniciaron. La carpeta de la cuenta se queda donde está. Si también quieres moverla a la papelera (la papelera de reciclaje en Windows), marca la opción en la confirmación. Las sesiones archivadas de la cuenta ya no se podrán reanudar y antes tendrás que terminar las sesiones de la cuenta que sigan en marcha o cambiarlas de cuenta.
+
+<Aside type="note">
+Las cuentas, su orden y cuáles están desactivadas quedan guardados en el equipo. Solo se trasladan a otro si incluyes las cuentas al exportar la configuración.
+</Aside>
+
+## Siguiente
+
+- [Monitor de uso](../usage-monitor/): consulta cuánta cuota le queda a cada cuenta.
+- [Continuidad entre cuentas](../account-continuity/): pasa una sesión a otra cuenta sin perder la conversación.
+- [Configuración compartida](../shared-configuration/): comparte skills, plugins y ajustes entre las cuentas de un agente.

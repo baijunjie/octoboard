@@ -1,0 +1,71 @@
+---
+title: "Continuidade entre contas"
+description: "Quando uma sessão parar no limite de uso da conta, passe-a para outra conta do mesmo agente que ainda tenha uso disponível e continue, manual ou automaticamente."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Atingir o limite de uso é a causa mais comum de interrupção do trabalho. Quando uma sessão para nesse limite, você pode continuar sem abrir outra sessão nem explicar o contexto novamente. O {productName} passa a sessão para outra conta do mesmo agente que ainda tenha uso disponível, e a conversa continua de onde parou. Você pode fazer a troca manualmente ou deixar o {productName} fazê-la quando o limite for atingido.
+
+<Screenshot id="switch-account-dialog" alt="A confirmação “Trocar conta”, com o nome da sessão e da conta para a qual ela será transferida." />
+
+## O que faz
+
+- <strong>A sessão reinicia.</strong> O processo do agente termina e começa novamente na nova conta, o que leva alguns segundos. Durante a troca, a sessão aparece como <strong>Trocando de conta</strong> e não pode ser retomada nem trocada outra vez. Sempre que possível, os processos em segundo plano da sessão passam para a sessão reiniciada. Os que o próprio agente encerra ao sair ficam de fora, e a sessão recebe uma lista deles.
+- <strong>Um turno interrompido é retomado.</strong> Se a troca interromper um turno ou se ele tiver parado no limite de uso, o {productName} envia à sessão uma mensagem pedindo que continue a tarefa sem repetir o trabalho concluído. Turnos que você cancelou ou que já terminaram não geram essa mensagem.
+- <strong>A sessão mantém seu agente.</strong> A troca só pode ocorrer entre contas do agente da própria sessão. A sessão lê a configuração da nova conta e mantém o modelo, o esforço de raciocínio e as opções de compatibilidade que você definiu explicitamente. Os ajustes que estão apenas na pasta da conta anterior ficam lá, por isso a mesma conversa pode reabrir com padrões diferentes.
+- <strong>Algumas contas não podem receber a sessão.</strong> Contas desconectadas ou desativadas não podem ser usadas. Na troca manual, você pode escolher uma conta que atingiu o limite de uso. A troca automática exige uma conta com uso disponível.
+- <strong>Alguns agentes não permitem a troca.</strong> O Antigravity CLI e o OpenCode usam um único login, independente da pasta de configuração. Para esses agentes, o {productName} não oferece troca de conta nem transfere a conversa.
+
+## Por que funciona assim
+
+- <strong>Cada conta fica com uma cópia da conversa.</strong> Cada conta tem sua própria pasta, e o agente procura a conversa na pasta da conta que está usando. A troca copia a conversa para a pasta da conta de destino e reinicia a sessão ali. O registro original fica na conta de origem, de modo que uma falha na troca não causa perda e que voltar para a conta anterior dispensa uma segunda cópia.
+- <strong>A troca automática depende da sua escolha.</strong> Por padrão, ela fica desativada porque encerra o processo de uma sessão e consome o uso disponível em outra conta sem pedir confirmação.
+
+## Trocar de conta manualmente
+
+<Steps>
+
+1. Na barra lateral, abra o menu da sessão, escolha <strong>Trocar conta</strong> e selecione a conta. O submenu aparece apenas quando o agente tem outra conta ativa. Você pode escolher contas no limite, que exibem o horário de redefinição da cota quando ele é conhecido. Contas desconectadas aparecem como indisponíveis.
+2. Na confirmação <strong>Trocar conta</strong>, confira o nome da sessão. Se houver outras sessões elegíveis no console, escolha <strong>Esta sessão e suas sessões subordinadas</strong> ou <strong>Todas as sessões deste console</strong>. Cada opção mostra quantas sessões trocariam de conta.
+3. Selecione <strong>Trocar</strong>. A confirmação fecha e a troca ocorre em segundo plano, em até quatro sessões de cada vez.
+
+</Steps>
+
+Quando a troca termina, o status de troca desaparece e a sessão volta à tarefa ou fica pronta para receber uma mensagem. Passe o cursor sobre o ícone do agente para ver a nova conta. Se alguma troca falhar, um único alerta lista cada falha e cada sessão correspondente permanece na conta atual. As novas sessões continuam a usar os padrões de conta do console ou do projeto.
+
+<Screenshot id="switch-account-menu" alt="O submenu “Trocar conta” de uma sessão mostra, abaixo de uma conta, que ela atingiu o limite de uso e quanto falta para a redefinição." />
+
+## Trocar automaticamente no limite de uso
+
+<Steps>
+
+1. Abra <strong>Ajustes › Contas de agentes</strong> e ative <strong>Trocar de conta automaticamente no limite de uso</strong>.
+2. Continue trabalhando. Quando um turno para porque a conta atingiu o limite de uso do plano, o {productName} passa a sessão para outra conta com uso disponível, e a sessão continua a tarefa. Uma notificação informa a conta de destino.
+
+</Steps>
+
+A escolha da conta segue estas regras.
+
+- A conta é a mesma que uma sessão nova receberia com <strong>Selecionar uma conta automaticamente</strong> ativado (veja [Seleção de contas por cota](../quota-scheduling/)). Ficam de fora a conta atual, as contas que a sessão deixou por atingir o limite nos últimos 30 minutos e as contas esgotadas, desconectadas, desativadas ou cuja leitura de uso falhou.
+- Para agentes cujo uso o {productName} não consulta (Pi, Qwen Code e OpenCode), a sessão passa para a primeira conta utilizável na ordem exibida em Ajustes. Ficam de fora as mesmas duas contas e as que estiverem desativadas ou desconectadas.
+- Se a última leitura indicar que o limite será redefinido em até 5 minutos, o {productName} espera pela redefinição, pois uma troca custa mais do que alguns minutos. A sessão continua na própria conta logo após a redefinição.
+- Se nenhuma conta atender às condições, a sessão espera. Veja [Seleção de contas por cota](../quota-scheduling/).
+
+A troca só ocorre quando um turno realmente para no limite de uso. Sobrecarga e erros de rede não a acionam, e uma sessão esperando por você fica como está. Se a troca falhar após o encerramento do processo, o {productName} reinicia a sessão na conta anterior e só avisa você se essa tentativa também falhar.
+
+### Mensagens retidas após atingir o limite
+
+Quando o turno de uma sessão para no limite de uso, com a troca automática ativada ou desativada, qualquer mensagem que o {productName} escrevesse na sessão iniciaria outro turno que falharia pelo mesmo motivo. Isso inclui instruções da sessão responsável por ela (veja [Coordenação entre projetos](../cross-project-work/)). Essas mensagens entram em uma fila, em ordem, e são entregues quando uma leitura indica que a conta voltou a ter uso disponível, quando a sessão recebe um novo processo, por exemplo após trocar de conta, ou quando um turno iniciado por você termina normalmente. As mensagens que você envia diretamente são entregues sem passar por essa fila.
+
+<Aside type="caution">
+O limite de uso é identificado pelo que o agente registra sobre o turno, apenas no Claude Code, no Codex e no Grok Build. Um turno de qualquer outro agente que pare no limite não aciona a troca automática. No Grok Build, o limite é identificado pelo texto do erro, que pode mudar entre versões do agente. Se isso acontecer, o limite deixa de ser reconhecido.
+</Aside>
+
+## Próximos passos
+
+- [Seleção de contas por cota](../quota-scheduling/). Direcione o novo trabalho para uma conta com uso disponível e uma redefinição próxima.
+- [Monitor de uso](../usage-monitor/). Consulte o uso restante e os horários de redefinição de cada conta.
+- [Contas gerenciadas](../managed-accounts/). Adicione as contas entre as quais você quer alternar.

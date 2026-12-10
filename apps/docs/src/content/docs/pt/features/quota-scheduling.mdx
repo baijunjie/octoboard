@@ -1,0 +1,44 @@
+---
+title: "Seleção de contas por cota"
+description: "Use o saldo de uso e o horário de redefinição de cada conta para escolher a conta de uma nova sessão e permita que uma tarefa parada espere até voltar a ter uso disponível."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+O uso de cada conta é redefinido em horários diferentes, e distribuir tarefas acompanhando esses horários manualmente é cansativo e pode desperdiçar a cota. O {productName} usa o saldo disponível para escolher a conta de uma nova sessão, dando preferência à que está prestes a ter o uso redefinido. Assim, o saldo prestes a expirar é aproveitado. Com a troca automática ativada, uma tarefa que parou no limite e não tem outra conta disponível espera e continua assim que uma nova leitura confirma que há uso disponível.
+
+<Screenshot id="new-session-account-picker" alt="O seletor de conta da caixa de diálogo “Abrir sessão”, com barras de uso ao lado de cada conta e uma conta no limite." />
+
+## O que faz
+
+- <strong>Uma nova sessão usa a conta cuja cota é redefinida primeiro.</strong> Com <strong>Selecionar uma conta automaticamente</strong> ativado, uma nova sessão usa a conta do agente com o limite semanal mais próximo de ser redefinido. Redefinições com menos de 5 horas de diferença são tratadas como se ocorressem no mesmo horário. Entre elas, a conta cuja janela de cinco horas já está em andamento vem primeiro, pois o saldo de uma janela ativa é perdido quando ela é redefinida. Uma conta que esgotou a janela de cinco horas fica fora dessa classificação, mesmo que a janela semanal esteja perto de ser redefinida.
+- <strong>Contas sem condições de executar são preteridas.</strong> A seleção automática para uma nova sessão pula contas esgotadas, desconectadas, desativadas ou cujo compartilhamento está sendo alterado. Ela só recorre a uma conta esgotada se não houver outra utilizável. A troca automática nunca escolhe uma conta esgotada. Nenhum dos mecanismos compara contas de agentes diferentes. A seleção automática só tenta outro agente adicionado se o primeiro não tiver conta utilizável. A troca automática mantém o agente da sessão.
+- <strong>Agentes sem leitura de uso seguem a ordem dos ajustes.</strong> O {productName} não consulta o uso do plano para Pi, Qwen Code e OpenCode. Nesse caso, a escolha não pode se basear no uso nem no horário de redefinição. Uma nova sessão usa a primeira conta utilizável na ordem exibida em Ajustes, e a troca automática faz o mesmo.
+- <strong>A conta que você escolher tem prioridade.</strong> Você pode abrir uma sessão, trocar de conta ou passar o trabalho para uma conta no limite de uso. O agente aplica o limite até a redefinição.
+- <strong>Uma tarefa parada espera pela confirmação de uso disponível.</strong> Com <strong>Trocar de conta automaticamente no limite de uso</strong> ativado, se um turno parar no limite e nenhuma outra conta puder assumi-lo, a sessão fica parada. Ela só continua depois que uma nova leitura bem-sucedida de uma conta do agente confirmar a disponibilidade, com pelo menos uma janela que se aplique à conta inteira e todas essas janelas abaixo de 100% de uso. Uma leitura anterior à falha do turno, uma leitura que falhou ou apenas a passagem do horário de redefinição não é suficiente. A sessão pode continuar em outra conta ou na original.
+- <strong>Limites.</strong> A escolha se baseia nas leituras que o {productName} já tem. Elas são feitas a cada 5 minutos, aproximadamente, e novamente pouco depois de uma janela ser redefinida. Por isso, podem estar alguns minutos defasadas. Para uma nova sessão, uma conta cujo uso ainda não foi lido ou não pode ser lido continua elegível. A troca automática não transfere uma sessão para uma conta assim. A espera só é mantida enquanto o {productName} estiver em execução. Desativar a troca automática cancela as esperas.
+
+## Como usar
+
+<Steps>
+
+1. Abra <strong>Ajustes › Contas de agentes</strong> e ative <strong>Selecionar uma conta automaticamente</strong>. A descrição da opção informa o que ela faz enquanto está ativada.
+2. Abra uma nova sessão. O seletor de conta já mostra a conta escolhida para você, com as barras de uso ao lado do nome de cada conta. Se preferir, escolha outra conta ou outro agente.
+3. Se quiser, ative <strong>Iniciar janelas de uso automaticamente</strong>. Uma janela redefinida só começa a contar na próxima solicitação da conta. Quanto mais essa solicitação demora, mais tarde vem a próxima redefinição. Com a opção ativa, o {productName} envia uma solicitação pequena para iniciar a janela. Ela consome uma pequena parte da cota da conta (veja [Iniciar janelas de uso automaticamente](../start-usage-windows/)).
+4. Se quiser, ative <strong>Trocar de conta automaticamente no limite de uso</strong> para que uma sessão parada no limite mude de conta ou aguarde a confirmação de que há uso disponível (veja [Continuidade entre contas](../account-continuity/)).
+
+</Steps>
+
+Você sabe que funcionou quando as novas sessões abrem na conta cujo uso está prestes a ser redefinido e o seletor mostra as barras dessa conta. Para ver qual conta uma sessão usa, passe o cursor sobre o ícone do agente na linha da sessão.
+
+<Aside type="note">
+Abrir uma sessão com os padrões e iniciar uma sessão a partir de outra seguem o mesmo critério. Retomar uma conversa, passar o trabalho para um agente escolhido e trocar de conta mantêm o que foi especificado, sem escolher outro agente por você.
+</Aside>
+
+## Próximos passos
+
+- [Iniciar janelas de uso automaticamente](../start-usage-windows/). Inicie a contagem regressiva de uma janela logo após sua redefinição.
+- [Monitor de uso](../usage-monitor/). Consulte o uso e os horários de redefinição que orientam a escolha.
+- [Continuidade entre contas](../account-continuity/). Veja como uma sessão passa para outra conta.

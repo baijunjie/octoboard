@@ -1,0 +1,46 @@
+---
+title: "Ouvrir dans l’app de l’agent"
+description: "Poursuivez le travail d’une session dans l’app de son agent, sur l’ordinateur qui exécute le daemon. L’orchestrateur lui passe la main pour approfondir le travail."
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+{productName} coordonne les agents entre vos projets et vos sessions. Claude, Codex et les apps du même type offrent des fonctions avancées et un environnement riche pour travailler avec un seul agent. {productName} s’appuie sur ces apps pour ce travail. Si la prochaine tâche demande des fonctions plus poussées, poursuivez le travail de la session dans l’app de l’agent. La conversation y reprend, sans travail à refaire.
+
+<Screenshot id="open-in-app-menu" alt="Le menu d’une session interrompue affiche « Ouvrir dans l’app Claude » après « Effectuer la passation » et indique que l’app de l’agent ne voit peut-être pas cette conversation." />
+
+## Fonctionnement
+
+- <strong>L’app ouvre directement la conversation.</strong> {productName} lui demande uniquement d’afficher la conversation de la session, sans rien copier.
+- <strong>Une session qui n’est pas encore archivée l’est d’abord après confirmation.</strong> Ses sessions enfants sont archivées avec elle. Ses branches et arbres de travail sont conservés, puisque l’app travaille dans le dossier de la session. Vous choisissez quels processus d’arrière-plan continuent à tourner. Une fois le travail terminé dans l’app, rouvrez la session depuis les archives pour reprendre ici.
+- <strong>L’app de l’agent doit être installée.</strong> L’action prend en charge Claude Code et Codex sur Mac et sur PC Windows si l’app correspondante est installée.
+- <strong>La session doit être au repos.</strong> Si elle travaille ou vous attend, l’action est désactivée et porte la mention <strong>Session occupée</strong>. Attendez qu’elle soit en attente d’instructions. Une session verrouillée affiche <strong>Session verrouillée</strong>. Une session sans conversation ne peut rien ouvrir et affiche <strong>Pas encore de conversation</strong>.
+- <strong>L’app lit uniquement le dossier par défaut de l’agent.</strong> Si la version la plus récente de la conversation se trouve dans le dossier propre à un compte qui ne partage pas la configuration par défaut, l’action affiche <strong>L’app de l’agent ne voit peut-être pas cette conversation</strong>. L’action reste disponible, mais l’app peut afficher une version plus ancienne ou ne rien afficher.
+
+## Pourquoi ce fonctionnement
+
+- <strong>La session est d’abord archivée, comme lors d’une passation.</strong> L’app et {productName} ne doivent pas écrire en même temps dans la conversation. Une session interrompue reprendrait dès que vous la sélectionnez.
+- <strong>L’app s’ouvre sur l’ordinateur qui exécute le daemon.</strong> Depuis une fenêtre distante, l’app s’ouvre sur la machine distante, où se trouvent le dossier et la conversation de la session.
+
+## Utilisation
+
+<Steps>
+
+1. Dans le menu de la session, choisissez <strong>Ouvrir dans l’app Claude</strong> ou <strong>Ouvrir dans l’app Codex</strong>, selon l’agent. Pour une session interrompue, l’action se trouve juste après <strong>Effectuer la passation</strong>. Pour une session archivée, elle suit <strong>Rouvrir</strong>. Son raccourci est <strong>W</strong>.
+2. Si la session n’est pas déjà archivée, confirmez. La confirmation liste les sessions archivées avec elle et ses processus d’arrière-plan. Décochez les processus à laisser tourner.
+3. Pour une session archivée, vous pouvez aussi choisir <strong>Voir les archives</strong> dans le menu du projet, puis <strong>Tout afficher</strong>. Survolez la ligne de la session et sélectionnez l’icône de fenêtre. C’est le premier bouton de la ligne, avant <strong>Rouvrir</strong>.
+
+</Steps>
+
+<Screenshot id="open-in-app-archive" alt="Dans les archives, trois boutons apparaissent au survol d’une ligne. « Ouvrir dans l’app de l’agent » avec l’icône de fenêtre vient en premier, suivi de « Rouvrir » et de « Supprimer »." />
+
+L’app passe au premier plan avec la conversation. En cas d’échec, l’alerte <strong>Impossible d’ouvrir l’app de l’agent</strong> indique que l’app n’est peut-être pas installée, n’a peut-être pas démarré ou n’a aucune conversation à ouvrir. Les détails donnent la cause et vous pouvez réessayer. Si le processus de la session ne s’arrête pas à temps, l’app ne s’ouvre pas et la session reste archivée. Attendez un instant avant de réessayer.
+
+Si {productName} attendait avant de relancer automatiquement la session, par exemple jusqu’à la réinitialisation du quota d’un compte, cette attente est annulée à l’archivage de la session ou lorsque l’app prend le relais.
+
+## Et ensuite
+
+- [Passation entre agents](../agent-handoff/) permet de poursuivre le travail avec un autre agent dans {productName}.
+- [Utilisation du contexte et nouvelles sessions](../fresh-session/) explique comment lire l’historique d’une session archivée sans ouvrir d’app.

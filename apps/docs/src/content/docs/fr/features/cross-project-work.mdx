@@ -1,0 +1,60 @@
+---
+title: "Coordination entre projets"
+description: "Confiez une demande à une session de console pour qu’elle répartisse le travail entre les agents de vos projets, suive leurs progrès et rassemble leurs rapports."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Une demande concerne souvent plusieurs projets, par exemple l’interface, le serveur et la documentation. Confiez-la à une session de console. Elle répartit le travail entre les agents des projets, suit leurs progrès et rassemble leurs rapports. Vous pouvez ainsi tout lancer au même endroit.
+
+<Screenshot id="console-sessions-sidebar" alt="La barre latérale affiche les sessions de console en haut et les sessions qu’elles ont lancées sous leurs projets respectifs, avec une icône d’état pour chacune." />
+
+## Fonctionnement
+
+- <strong>La session de console détermine les projets concernés.</strong> Elle choisit parmi les projets regroupés dans sa console. Une même console peut exécuter plusieurs sessions de console à la fois.
+- <strong>Les sessions qu’elle lance sont des sessions de projet ordinaires.</strong> Elles apparaissent sous leurs projets dans la barre latérale, avec un petit point de la couleur de la session de console. Vous pouvez ouvrir chacune d’entre elles et lui écrire (voir [État des sessions et intervention](../session-intervention/)).
+- <strong>Les sessions rendent compte de leur travail.</strong> Une session lancée par une session de console lui envoie un rapport indiquant si le travail est terminé, s’il a échoué ou s’il nécessite une décision. La session de console affiche le résultat dans son terminal et dans le panneau des rapports, qui peut contenir des tableaux, des graphiques et des formulaires.
+- <strong>Les sessions peuvent échanger des informations.</strong> Toute session peut voir les autres sessions en cours et leur transmettre des informations. Le responsable de la session destinataire reçoit également une copie.
+
+<Aside type="caution" title="Limites">
+- Une session de console travaille sur les projets de sa propre console. Pour travailler sur un projet d’une autre console, elle vous demande d’y démarrer une session.
+- Des agents d’IA réalisent toutes ces opérations. {productName} présente les informations de façon à les distinguer clairement des instructions. Chaque modèle décide lui-même de la suite à donner à un message, sans que {productName} puisse la lui imposer.
+- Les demandes d’autorisation propres aux agents s’appliquent toujours. Une session qui a besoin de votre accord s’arrête et vous attend.
+</Aside>
+
+## Pourquoi ce fonctionnement
+
+- <strong>Une session de console ne modifie aucun projet elle-même.</strong> Elle lance une session dans le projet pour chaque modification, afin que cette session charge les instructions, les skills et les réglages du projet (voir [Sessions natives de projet](../native-project-sessions/)). La session de console peut lire un projet. Elle consulte les modifications d’une session avec les outils de {productName} sans lancer <code dir="ltr">git status</code> dans le projet.
+- <strong>Les messages d’une autre session servent à informer.</strong> Une session reçoit pour consigne d’accepter du travail uniquement de vous ou de sa session responsable, seule session dont les outils peuvent lui donner des ordres. Les autres sessions peuvent la joindre sans pouvoir lui commander quoi que ce soit.
+
+## Utilisation
+
+<Steps>
+
+1. Dans la section des sessions de console de la barre latérale, sélectionnez <strong>Nouvelle session de console</strong>. Choisissez l’agent et le compte dans <strong>Ouvrir une session de console</strong>, puis ouvrez la session.
+
+   La nouvelle session apparaît sous <strong>Sessions de console</strong>, avec son icône d’état et celle de son agent.
+2. Décrivez votre demande en langage courant dans le terminal de la session de console. Nommez les projets si vous les connaissez. Sinon, elle détermine lesquels sont concernés.
+3. Suivez la répartition du travail. Les sessions lancées apparaissent sous leurs projets. Tant qu’un travail délégué est en cours, la session de console affiche <strong>Sessions enfants au travail</strong>.
+4. Dans la barre supérieure, sélectionnez <strong>Afficher le panneau des rapports</strong>. La session de console y publie ses synthèses. Si une page contient un formulaire, remplissez-le et soumettez-le une seule fois. Votre réponse parvient à la session de console en un seul message.
+5. Pour travailler directement sur un projet, sélectionnez sa session dans la barre latérale et écrivez-lui. Pour lancer votre propre session en parallèle, choisissez <strong>Nouvelle session</strong> sous un projet. Dans la boîte de dialogue, indiquez sous <strong>Rendre compte à</strong> la session de console à laquelle elle doit rendre compte.
+
+</Steps>
+
+La synthèse apparaît dans le terminal de la session de console ou dans le panneau des rapports. La session revient à un état de repos dès que ses sessions enfants ont terminé.
+
+<Screenshot id="report-interactive" alt="Le panneau des rapports d’une session de console affiche une page avec une question et plusieurs réponses au choix." />
+
+### Réglages associés
+
+- Dans les réglages de la console, <strong>Instructions des sessions de console</strong> ajoute vos instructions aux sessions de console. Elles priment sur les instructions intégrées, sauf sur la règle qui empêche une session de console de modifier directement un projet.
+- Dans <strong>Réglages › Comportement des agents</strong>, <strong>Approuver automatiquement les demandes de session</strong> et les autres options d’approbation déterminent les demandes que {productName} accepte sans vous consulter. Elles sont désactivées par défaut.
+
+## Et ensuite
+
+- [Sessions natives de projet](../native-project-sessions/) détaille ce que charge une session lancée dans un projet.
+- [État des sessions et intervention](../session-intervention/) explique comment retrouver une session qui vous attend et intervenir.
+- [Suivi des processus](../process-monitoring/) montre les processus que les sessions démarrent.
+- [Tâches planifiées](../scheduled-tasks/) permet de démarrer des sessions à des horaires précis, dans une console ou un projet.

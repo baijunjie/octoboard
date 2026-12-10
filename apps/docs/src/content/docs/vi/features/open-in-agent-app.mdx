@@ -1,0 +1,46 @@
+---
+title: "Mở trong ứng dụng của tác tử"
+description: "Tiếp tục công việc của phiên trong ứng dụng riêng của tác tử trên máy tính chạy daemon, để ứng dụng đó tiếp quản và hỗ trợ làm việc chuyên sâu."
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+{productName} được thiết kế để điều phối các tác tử trên nhiều dự án và phiên. Ứng dụng chuyên dùng như Claude và Codex mang đến nhiều tính năng mạnh và trải nghiệm phong phú khi làm việc với một tác tử. {productName} không lặp lại các tính năng đó. Nếu việc tiếp theo cần một ứng dụng nhiều tính năng hơn, bạn có thể tiếp tục công việc của phiên trong ứng dụng riêng của tác tử. Cuộc trò chuyện tiếp tục ở đó, nên bạn không phải làm lại.
+
+<Screenshot id="open-in-app-menu" alt="Menu của phiên bị gián đoạn, với “Mở trong ứng dụng Claude” ngay sau “Bàn giao” và ghi chú rằng ứng dụng của tác tử có thể không thấy cuộc trò chuyện này." />
+
+## Cách hoạt động
+
+- <strong>Ứng dụng mở cùng một cuộc trò chuyện.</strong> {productName} chỉ yêu cầu ứng dụng kia hiển thị cuộc trò chuyện của phiên. Không có dữ liệu nào được sao chép.
+- <strong>Phiên chưa lưu trữ sẽ được lưu trữ trước, sau khi bạn xác nhận.</strong> Các phiên trực thuộc cũng được lưu trữ cùng. Nhánh và cây làm việc của phiên được giữ lại vì ứng dụng làm việc trong thư mục của phiên. Bạn chọn tiến trình nền nào được tiếp tục chạy. Khi làm xong trong ứng dụng kia, mở lại phiên từ kho lưu trữ để tiếp tục ở đây.
+- <strong>Thao tác chỉ xuất hiện khi ứng dụng của tác tử đã được cài đặt.</strong> Tính năng hỗ trợ Claude Code và Codex trên máy Mac hoặc PC Windows đã cài ứng dụng tương ứng.
+- <strong>Chưa thể mở khi phiên đang làm việc.</strong> Khi phiên đang làm việc hoặc đang chờ bạn, thao tác bị vô hiệu hóa và có dòng <strong>Phiên đang bận</strong> bên dưới. Chờ đến khi phiên đợi chỉ dẫn. Phiên bị khóa hiển thị <strong>Phiên đang khóa</strong>. Phiên chưa có gì để mở hiển thị <strong>Chưa có cuộc trò chuyện</strong>.
+- <strong>Ứng dụng chỉ đọc thư mục mặc định của tác tử.</strong> Nếu bản ghi mới nhất của cuộc trò chuyện nằm trong thư mục riêng của một tài khoản không dùng chung cấu hình mặc định, mục thao tác có ghi chú <strong>Ứng dụng của tác tử có thể không thấy cuộc trò chuyện này</strong>. Bạn vẫn có thể mở, nhưng ứng dụng có thể hiển thị trạng thái cũ hơn hoặc không hiển thị gì.
+
+## Lý do thiết kế như vậy
+
+- <strong>Phiên được lưu trữ trước, giống như khi bàn giao.</strong> Ứng dụng của tác tử và {productName} không được đồng thời ghi vào cuộc trò chuyện. Nếu chỉ để phiên ở trạng thái gián đoạn, phiên sẽ chạy lại ngay khi bạn chọn.
+- <strong>Ứng dụng mở trên máy chạy daemon.</strong> Khi dùng cửa sổ từ xa, ứng dụng mở trên máy từ xa, nơi chứa thư mục và cuộc trò chuyện của phiên. Máy đang hiển thị cửa sổ không mở ứng dụng.
+
+## Cách sử dụng
+
+<Steps>
+
+1. Mở menu phiên rồi chọn <strong>Mở trong ứng dụng Claude</strong> hoặc <strong>Mở trong ứng dụng Codex</strong>, tùy tác tử. Với phiên bị gián đoạn, mục này đứng ngay sau <strong>Bàn giao</strong>. Với phiên đã lưu trữ, mục này đứng ngay sau <strong>Mở lại</strong>. Phím tắt là <strong>W</strong>.
+2. Nếu phiên chưa được lưu trữ, xác nhận thao tác. Hộp thoại xác nhận liệt kê các phiên sẽ được lưu trữ cùng và các tiến trình nền. Bỏ chọn tiến trình nào cần tiếp tục chạy.
+3. Với phiên đã lưu trữ, bạn cũng có thể mở <strong>Xem kho lưu trữ</strong> từ menu dự án, chọn <strong>Xem tất cả</strong>, di chuột lên hàng của phiên rồi nhấn biểu tượng cửa sổ. Đó là nút đầu tiên của hàng, trước <strong>Mở lại</strong>.
+
+</Steps>
+
+<Screenshot id="open-in-app-archive" alt="Kho lưu trữ hiển thị ba nút trên hàng đang được trỏ tới, lần lượt là “Mở trong ứng dụng của tác tử” (biểu tượng cửa sổ), “Mở lại” và “Xóa”." />
+
+Khi thao tác thành công, ứng dụng hiện lên phía trước cùng cuộc trò chuyện. Nếu không, cảnh báo <strong>Không mở được ứng dụng của tác tử</strong> cho biết ứng dụng có thể chưa được cài đặt, chưa khởi động hoặc không có cuộc trò chuyện để mở. Xem nguyên nhân trong phần chi tiết rồi thử lại. Nếu tiến trình của phiên không dừng kịp, ứng dụng không mở và phiên vẫn ở kho lưu trữ. Chờ một lúc rồi thử lại.
+
+Mọi khoảng chờ mà {productName} dùng để tự động đưa phiên trở lại, như chờ đặt lại giới hạn sử dụng của tài khoản, đều kết thúc khi phiên được lưu trữ hoặc ứng dụng kia tiếp quản.
+
+## Bước tiếp theo
+
+- [Bàn giao phiên cho tác tử khác](../agent-handoff/) để tiếp tục công việc với tác tử khác trong {productName}.
+- [Mức sử dụng ngữ cảnh và phiên mới](../fresh-session/) để đọc lịch sử của phiên đã lưu trữ mà không cần mở ứng dụng nào khác.

@@ -1,0 +1,56 @@
+---
+title: "Passaggio di consegne tra agenti"
+description: "Passa un’attività a metà a un altro agente con un registro dell’attività, dei progressi e del lavoro rimanente, così può proseguire senza che tu debba spiegare tutto da capo."
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import { handoff, productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Gli agenti hanno capacità diverse e ciascuno ha i propri limiti di utilizzo. Se un’attività è a metà e vuoi affidarla a un altro agente, per avere un nuovo punto di vista, perché l’agente attuale ha esaurito la quota o perché il prossimo passo si presta a un altro modello, {productName} fornisce al nuovo agente un registro dell’attività, dei progressi e del lavoro rimanente. Così puoi evitare di spiegare tutto da capo. La nuova sessione prende il posto di quella originale, che viene archiviata.
+
+<Screenshot id="handoff-dialog" alt="La finestra “Passa le consegne della sessione” con “Spostato nella nuova sessione”, i selettori dell’agente e dell’account in “Passa le consegne a” e la sezione “Avanzate” con modello, livello di ragionamento e compatibilità." />
+
+## Come funziona
+
+- <strong>La nuova sessione legge un pacchetto di passaggio di consegne.</strong> È un file Markdown che {productName} crea dai registri della sessione originale senza coinvolgere alcun modello. Contiene i dettagli della sessione, i branch sotto la sua responsabilità e il loro stato, le sessioni di sua proprietà, l’ultimo elenco di attività, i file che ha cambiato e la conversazione. Di questa conserva i tuoi messaggi e le risposte dell’agente, esclusi l’output degli strumenti, il contenuto dei file e il ragionamento. La nuova sessione riceve l’istruzione di leggere tutto il file prima di fare altro.
+- <strong>La nuova sessione subentra in tutto.</strong> Ha lo stesso progetto o console, lo stesso nome, lo stesso proprietario e ruolo, le sessioni possedute dall’originale, i branch sotto la sua responsabilità e la stessa posizione in evidenza. I processi avviati dall’originale continuano a girare e passano alla nuova sessione, salvo quelli che terminano insieme al processo dell’agente, come le shell in background di Claude Code. Anche i messaggi in attesa per l’originale passano alla nuova sessione.
+- <strong>Il passaggio avviene solo su richiesta tua o della sessione proprietaria.</strong> {productName} non passa mai le consegne da solo, neppure quando un account esaurisce la quota. Se attivi l’opzione, può spostare la sessione su un altro account dello stesso agente (vedi [Continuità tra account](../account-continuity/)). Il passaggio di consegne serve a cambiare agente.
+- <strong>Limiti.</strong> Il nuovo agente legge solo un registro e può quindi perdersi ciò che non è stato annotato. I branch e i worktree della sessione originale restano disponibili perché sono stati trasferiti. Se non ci sono altri agenti disponibili, <strong>Passa le consegne</strong> è disattivato.
+
+## Perché funziona così
+
+- <strong>Il nuovo agente riprende il lavoro dal registro.</strong> I registri delle conversazioni degli agenti sono incompatibili fra loro. La nuova sessione inizia leggendo il pacchetto di passaggio di consegne perché non può riprendere la conversazione originale.
+- <strong>Il pacchetto è privato.</strong> Viene scritto in <code dir="ltr">{handoff.packageDir}</code> e può leggerlo solo il proprietario, perché la conversazione può contenere segreti.
+
+## Come si usa
+
+<Steps>
+
+1. Aspetta che la sessione sia a riposo, cioè in attesa di istruzioni, conclusa o interrotta. Una sessione ferma al limite di utilizzo dell’account è considerata a riposo, così come una che ha ancora attività in esecuzione in background. Le sessioni di sua proprietà possono continuare a lavorare e invieranno i rapporti alla nuova sessione. Se la sessione è archiviata, prima va riaperta.
+2. Apri il menu della sessione e scegli <strong>Passa le consegne</strong>. Se è disattivato, la riga sotto indica il motivo, <strong>Sessione occupata</strong>, <strong>Sessione bloccata</strong> o <strong>Nessun altro agente</strong>.
+3. Nella finestra <strong>Passa le consegne della sessione</strong>, leggi <strong>Spostato nella nuova sessione</strong>. Mostra i branch e le sessioni che dipendono da essa, oltre al suo posto sotto la sessione proprietaria. Indica anche quando non c’è nulla da trasferire. Se ci sono ancora attività in background, l’avviso <strong>Le attività in background potrebbero interrompersi</strong> indica quante sono. Potrebbero terminare quando l’originale viene archiviata. La nuova sessione ne viene informata per poterle controllare e riavviare.
+4. In <strong>Passa le consegne a</strong>, scegli l’agente e l’account. Il selettore offre gli altri agenti. Puoi scegliere un account al limite di utilizzo, che l’agente continua a far rispettare. Apri <strong>Avanzate</strong> per impostare il modello, il livello di ragionamento e le opzioni di compatibilità, inizialmente uguali a quelle di una nuova sessione dello stesso agente.
+5. Premi <strong>Passa le consegne</strong>.
+
+</Steps>
+
+Quando il passaggio riesce, la finestra si chiude, la nuova sessione viene selezionata e l’originale viene archiviata. Se qualcosa va storto dopo il trasferimento del lavoro, l’avviso <strong>Impossibile completare il passaggio di consegne</strong> indica quale sessione archiviare o controllare.
+
+Anche una sessione proprietaria di altre sessioni, per esempio una sessione di console o una sessione coordinatrice, può passare le consegne delle proprie sessioni. Ti viene chiesta conferma in <strong>Passare le consegne di una sessione?</strong>, dove puoi cambiare agente, account e impostazioni, oppure premere <strong>Rifiuta</strong>. Per saltare la domanda, attiva <strong>Approva automaticamente i passaggi di consegne</strong> in <strong>Impostazioni › Comportamento degli agenti</strong>.
+
+## Usare la configurazione dell’altro agente
+
+Alcuni agenti possono caricare la configurazione di un altro agente. Dopo il passaggio, la sessione può quindi seguire le regole che avevi scritto per il primo. Le opzioni di <strong>compatibilità</strong> sono <strong>Compatibilità con Codex</strong> per Claude Code, <strong>Compatibilità con Claude</strong> per Codex ed entrambe per Grok Build. OpenCode può usare le istruzioni e le skill di Claude Code. Qwen Code può usare il suo file di istruzioni. Pi, Antigravity CLI e GitHub Copilot CLI seguono le proprie regole di ricerca. Per impostazione predefinita le opzioni di compatibilità sono disattivate.
+
+- Per Claude Code, Codex e Grok Build, un avvio con la compatibilità attiva fornisce alla sessione le istruzioni dell’altro agente (<code dir="ltr">CLAUDE.md</code> e le relative regole, o <code dir="ltr">AGENTS.md</code> e le relative regole), le skill, i comandi o i prompt personalizzati e i server MCP. Chiede anche all’agente di rispettare gli hook e i permessi dell’altro agente. L’agente li segue come istruzioni, senza che {productName} controlli come lo fa. Una sessione Grok Build ripresa carica solo i server MCP e le skill, perché conserva le istruzioni con cui era partita.
+- {productName} accede ai file dell’altro agente solo in lettura. La configurazione viene ricalcolata a ogni avvio, quindi le modifiche hanno effetto quando una sessione parte, riprende o passa le consegne.
+- I server che {productName} non può fornire in sicurezza sono omessi senza indicazioni nella finestra. La configurazione di progetto di Codex vale solo nelle cartelle attendibili per Codex.
+- Grok Build ha un proprio supporto per Claude Code, attivo salvo che venga disattivato nella sua configurazione. Può quindi caricare la configurazione di Claude Code anche se l’opzione è disattivata.
+
+Per impostare un’opzione per tutti gli account di un agente, apri <strong>Impostazioni › Account degli agenti</strong>, scegli <strong>Impostazioni</strong> nel menu dell’agente e cerca l’opzione nella finestra <strong>Impostazioni dell’agente</strong>. Una console, un progetto o una singola sessione possono avere un proprio valore. In <strong>Avanzate</strong> trovi voci come <strong>Come il progetto</strong>.
+
+## Passaggi successivi
+
+- [Continuità tra account](../account-continuity/) spiega come proseguire con un altro account dello stesso agente.
+- [Uso del contesto e nuove sessioni](../fresh-session/) spiega come avviare la fase successiva in una nuova sessione dello stesso agente.

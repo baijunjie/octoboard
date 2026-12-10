@@ -1,0 +1,58 @@
+---
+title: "Supervisión de procesos"
+description: "Consulta los servidores de desarrollo y los procesos de vigilancia que inician los agentes, con su memoria, sus puertos y sus enlaces web locales. Se limpian al terminar la sesión salvo que decidas conservarlos."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { commands, productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Los agentes inician servidores de desarrollo y procesos que vigilan cambios en los archivos. A menudo quedan olvidados al terminar la sesión y siguen ocupando memoria y puertos. {productName} los muestra en tiempo real con su memoria, sus puertos y sus enlaces web locales, e intenta limpiarlos cuando termina la sesión. Puedes conservar los que quieras dejar en marcha.
+
+<Screenshot id="processes-of-session" alt="El panel «Procesos» de una sesión muestra cuatro tarjetas con su comando, carpeta y memoria. Los dos servidores incluyen un enlace web." />
+
+## Qué hace
+
+- <strong>Cada proceso pertenece al inicio de la sesión que lo puso en marcha.</strong> Con independencia de cómo se iniciara o de adónde se trasladara después, un proceso se atribuye a ese inicio si su cadena de procesos padre llega al agente, si su entorno contiene la etiqueta del inicio o si se ejecuta en una sesión de terminal que abrió uno de esos procesos. Sigue perteneciendo al mismo inicio aunque se desvincule o se traslade.
+- <strong>Los procesos que inició una sesión terminan con ella.</strong> Si el proceso del agente termina por cualquier motivo, ya sea porque sale, porque archivas la sesión o porque se cierra la aplicación, {productName} detiene los procesos que atribuye a ese inicio, salvo los que hayas decidido conservar. En macOS y Linux les pide que salgan y fuerza el cierre de los que sigan en marcha después de 3 segundos.
+- <strong>Puedes conservar un proceso.</strong> Si eliges <strong>Conservar</strong>, el proceso deja de detenerse con la sesión. Pasa a la lista del proyecto y sigue ejecutándose hasta que tú lo detengas.
+- <strong>Los procesos siguen en marcha durante un relevo o un reinicio.</strong> Si cambias la cuenta o el modelo de una sesión, o si la relevas, los procesos activos pasan a la sesión que la reemplaza. Los procesos conservados siguen conservados.
+- <strong>Ves los procesos allí donde se ejecutan.</strong> La barra vertical cuenta los árboles de procesos de las sesiones de proyecto y de consola. El panel de procesos de un proyecto los enumera con su comando, carpeta, memoria, puertos de escucha y un enlace por cada puerto que sirve páginas web.
+- <strong>Las sesiones sobreviven al reinicio de la aplicación.</strong> La terminal de cada sesión se ejecuta bajo un proceso independiente que la mantiene activa. Un reinicio previsto, por ejemplo por una actualización, transfiere las sesiones en curso. Un cierre normal termina las sesiones y los procesos que iniciaron, salvo los que hayas conservado.
+
+<Aside type="caution" title="Límites">
+- Algunos procesos no se pueden conservar. En un equipo Windows, es el caso de los vinculados a la terminal del agente. En macOS y Linux, el de los que forman parte de un comando que el agente aún ejecuta. <strong>Conservar</strong> aparece desactivado y su texto emergente indica el motivo.
+- Algunos procesos no se pueden atribuir. Si un comando inicia en segundo plano un programa del sistema cuyo entorno macOS oculta y el comando termina en unos 2 segundos, ese programa no aparece en la lista ni se detiene.
+- Al salir, Claude Code termina los intérpretes de comandos que inició en segundo plano. Un servidor iniciado así no sobrevive a un relevo ni a un reinicio. Si el agente lo inició como proceso independiente, sí sobrevive.
+- Puede fallar un intento de detener un proceso. El sistema puede denegar el permiso si pertenece a otro usuario, o el proceso puede sobrevivir al cierre forzado. El árbol sigue en la lista y una alerta explica el motivo.
+- Los enlaces web son direcciones de <code dir="ltr">{commands.localhost}</code>, por lo que se abren en el equipo donde se ejecuta el servicio. Desde una ventana remota, {productName} accede a ellos mediante un puerto redirigido.
+</Aside>
+
+## Por qué funciona así
+
+- <strong>La atribución depende de cómo se inició el proceso.</strong> El agente no tiene que informar de sus tareas en segundo plano ni acordarse de limpiarlas. {productName} no mantiene listas de programas que conservar o detener ni evalúa qué hace cada proceso. Por eso, un servicio compartido que haya iniciado el agente, como un daemon de compilación, se detiene con la sesión aunque otros programas hayan empezado a usarlo desde entonces.
+
+## Cómo usarlo
+
+<Steps>
+
+1. El botón <strong>Procesos</strong> aparece en la barra vertical con un contador verde mientras haya algún proceso activo. Deja el puntero encima o pulsa Intro para ver dónde se ejecutan, agrupados en <strong>Sesiones de consola</strong> y <strong>Proyectos</strong>.
+2. Elige una fila. El panel derecho muestra <strong>Procesos</strong> para ese proyecto o sesión de consola. También puedes abrirlo con <strong>Mostrar panel de procesos</strong> en la barra superior.
+3. Consulta las tarjetas. En <strong>Procesos de sesiones</strong> se agrupan por la sesión que los inició. En <strong>Procesos del proyecto</strong> aparecen los que no pertenecen a ninguna sesión. Selecciona el enlace web de una tarjeta para abrir el servidor en tu navegador. <strong>Filtrar por sesión</strong> limita la lista a una sola sesión.
+4. Para terminar un proceso en el acto, pasa el puntero sobre su tarjeta o enfócala y elige <strong>Detener</strong>. Confirma en <strong>Detener proceso</strong>.
+5. Para mantenerlo activo después de que termine su sesión, elige <strong>Conservar</strong> y confirma en <strong>Conservar proceso</strong>. Pasa a <strong>Procesos del proyecto</strong>. Solo se pueden conservar procesos de sesiones de proyecto. Las tarjetas de una sesión de consola solo ofrecen <strong>Detener</strong>.
+
+</Steps>
+
+
+<Screenshot id="processes-on-rail" alt="El panel emergente «Procesos» de la barra vertical enumera los procesos activos por sesión de consola y proyecto." />
+
+Sabrás que ha funcionado cuando una notificación indique que se detuvo o se conservó el proceso y la tarjeta desaparezca o cambie de lista. Si al archivar una sesión quedarían procesos en marcha, la confirmación los enumera y te permite desmarcar los que quieras conservar.
+
+<Screenshot id="processes-stop-confirm" alt="El diálogo «Detener proceso» muestra el comando, la carpeta y los datos del proceso, con los botones «Cancelar» y «Detener»." />
+
+## Siguiente
+
+- [Estado de las sesiones e intervención](../session-intervention/): consulta el estado de una sesión cuyo trabajo continúa en segundo plano.
+- [Coordinación entre proyectos](../cross-project-work/): las sesiones de consola tienen su propio panel de procesos.
+- [Evitar la suspensión](../keep-awake/): mantén el equipo activo mientras los agentes trabajan en tu ausencia.

@@ -1,0 +1,48 @@
+---
+title: "Sessions natives de projet"
+description: "Chaque session exécute le programme en ligne de commande de l’agent dans un projet. Les instructions, skills, hooks et serveurs MCP du projet s’appliquent sans nouvelle configuration."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+{productName} ne crée pas d’environnement d’exécution propre aux agents. Chaque session de projet exécute le programme en ligne de commande natif de l’agent, qui charge les instructions, les skills, les hooks et la configuration MCP du projet. Une fois le dossier approuvé, la configuration existante du projet s’applique telle quelle, sans avoir à la recréer pour {productName}.
+
+<Screenshot id="native-session-terminal" alt="Une session du projet « Website » dans la barre latérale. L’interface en ligne de commande de Claude Code montre que l’agent a lu le fichier CLAUDE.md du projet et résumé sa configuration." />
+
+## Fonctionnement
+
+- <strong>Une session exécute le programme de l’agent.</strong> {productName} lance l’agent sélectionné depuis votre <code dir="ltr">PATH</code>, avec le dossier du projet comme répertoire de travail, et affiche son terminal. Vous écrivez directement à l’agent. {productName} n’est pas lui-même un agent.
+- <strong>Le projet conserve sa configuration.</strong> L’agent trouve le fichier d’instructions, les skills, les hooks et les règles d’autorisation du projet comme il le ferait hors de {productName}. Les serveurs MCP du projet continuent à fonctionner en parallèle de celui de {productName}. Si le projet et {productName} définissent chacun un hook, les deux s’exécutent.
+- <strong>{productName} n’écrit rien dans le projet ni dans les réglages de l’agent.</strong> Il n’ajoute aucun fichier d’instructions, fichier de réglages ou hook au projet et ne modifie pas la configuration de l’agent. Ce qu’il ajoute à une session, par exemple des hooks d’état et son propre serveur MCP, vaut uniquement pour ce lancement. Les rares exceptions résultent de fonctions que vous utilisez ou activez. [Votre système reste tel qu’il était](../../your-system/) les répertorie et explique comment les annuler ou pourquoi elles persistent. Les actions Git, comme récupérer les changements (automatiquement ou non), changer de branche, restaurer et pousser, modifient le projet uniquement si vous les choisissez ou les activez.
+- <strong>La confiance accordée au dossier dépend de vous et de l’agent.</strong> {productName} ne prend jamais cette décision de lui-même pour un projet. Lorsqu’un agent demande s’il peut faire confiance au dossier d’un projet, {productName} répond uniquement si vous l’y avez autorisé pour ce projet. L’agent enregistre lui-même cette décision. Tant que le dossier n’est pas approuvé, l’agent laisse de côté une partie de la configuration. Grok Build ne charge ni les instructions, ni les hooks, ni les serveurs MCP du projet, et Claude Code ignore les règles d’autorisation du projet. Pour Grok Build, {productName} reporte ensuite la seule entrée de confiance écrite par Grok dans votre propre registre de confiance.
+- <strong>Chaque projet peut avoir son agent, son compte et son modèle.</strong> Les réglages du projet définissent l’agent par défaut et, pour chaque agent, le compte, le modèle et l’effort de raisonnement que ses sessions utilisent. Les valeurs non définies sont héritées de la console. Les sessions de projets différents tournent indépendamment, chacune dans son dossier.
+- <strong>Une protection facultative limite les sessions à leur projet.</strong> Si <strong>Limiter les sessions à leur propre projet</strong> est activé, une session qui modifie des fichiers ou met à jour une branche dans un autre projet enregistré est stoppée et reçoit pour consigne de demander une session dans ce projet.
+
+<Aside type="caution" title="Limites de la protection">
+La protection est désactivée par défaut et s’applique uniquement aux sessions de projet. Les sessions de console et votre propre terminal n’y sont pas soumis. Elle surveille les outils de modification des fichiers de l’agent et les changements de branche. Un fichier modifié par une commande shell n’est donc détecté que lors du commit. Le contrôle des modifications de fichiers s’applique à partir du prochain lancement de la session. Celui des commits et des mises à jour de branches s’applique immédiatement aux sessions en cours. Les modifications laissées sans commit dans un autre projet ne sont jamais annulées. En cas de doute, l’action est autorisée.
+</Aside>
+
+## Utilisation
+
+<Steps>
+
+1. Sous une console, choisissez <strong>Ajouter un projet</strong> et sélectionnez son dossier, un dossier parent ou une adresse Git à cloner. {productName} détermine quel agent a été utilisé dans ce dossier et le propose comme agent par défaut du projet.
+2. Pour affiner la configuration, ouvrez le menu du projet et choisissez <strong>Réglages du projet</strong>. Définissez l’agent par défaut et, pour chaque agent, le compte, le modèle et l’effort de raisonnement de ses sessions.
+
+   <Screenshot id="project-launch-settings" alt="La boîte de dialogue « Réglages du projet » affiche l’agent par défaut et les réglages de lancement hérités de la console." />
+3. Choisissez <strong>Nouvelle session</strong> sous le projet. Dans <strong>Ouvrir une session</strong>, l’agent provient de votre choix ou, à défaut, du projet, puis des valeurs par défaut de la console. Ouvrez la session.
+4. Vérifiez que la configuration du projet s’applique en utilisant les commandes propres à l’agent pour lister ses skills, ses hooks ou ses serveurs MCP. Elles affichent la configuration du projet, puisque la session s’exécute dans son dossier.
+5. Pour activer la protection, ouvrez <strong>Réglages › Comportement des agents</strong> et activez <strong>Limiter les sessions à leur propre projet</strong>. Le contrôle des commits et des mises à jour de branches s’applique immédiatement. Celui des modifications de fichiers s’applique aux sessions que vous lancez ensuite.
+
+</Steps>
+
+L’agent de la session affiche les instructions, les skills et les hooks du projet. Si la protection est active, toute session de projet qui essaie de modifier un autre projet est stoppée et invitée à demander une session dans le projet concerné.
+
+<Screenshot id="keep-to-own-project-setting" alt="La page « Comportement des agents » des réglages affiche l’option « Limiter les sessions à leur propre projet »." />
+
+## Et ensuite
+
+- [Coordination entre projets](../cross-project-work/) permet de traiter une seule demande avec une session dans chaque projet.
+- [État des sessions et intervention](../session-intervention/) explique comment écrire dans le terminal d’une session.

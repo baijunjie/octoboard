@@ -1,0 +1,59 @@
+---
+title: "Paylaşılan bellek"
+description: "Hangi ajanla çalışırsa çalışsın, oturumlar öğrendiklerini daha sonraki oturumların okuyacağı ortak bir bellekte saklayabilir. Belleği kendiniz de okuyabilir ve düzeltebilirsiniz."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Ajanın kendi belleği varsa bu bellek ajana ve hesabına aittir. {productName} tüm ajanların paylaştığı bir bellek tutar. Bir oturum saklamaya değer bilgileri kaydeder. Sonraki oturumlar, hangi ajan veya hesapla çalışırsa çalışsın, bu bilgileri bilerek başlar. Belleği dilediğiniz zaman okuyabilir ve düzeltebilirsiniz.
+
+<Screenshot id="memory-dialog" alt="“Konsol belleği” penceresinde tek satırlık özetleriyle girdiler, her girdinin ne zaman ve kim tarafından güncellendiği, “Girdi ekle” ve “Tümünü sil” düğmeleri." />
+
+## Nasıl çalışır
+
+- <strong>İki tür bellek vardır.</strong> Konsol belleğini o konsolun tüm konsol oturumları okur ve yazar. Burada tercihleriniz, düzeltmeleriniz, hangi tür isteğin hangi projeyi ilgilendirdiği ve hiçbir projeyi ilgilendirmeyen işler için bilgisayara ilişkin bilgiler bulunur. Proje belleğini projede çalışan tüm oturumlar okur ve yazar. Burada projeyi barındıran bilgisayar hakkında ajanların bilmesi gereken yerel yollar, bağlantı noktaları veya yerel bir aracın o bilgisayardaki davranışı gibi bilgiler bulunur. Projeyle ilgili diğer bilgiler projenin kendi belgelerine yazılır.
+- <strong>Başlangıçta kapalıdır.</strong> {productName} belleği için <strong>Ayarlar › Bellek</strong> altında bulunan <strong>Oturumların uygulamanın belleğini paylaşmasına izin ver</strong> ayarı siz açana kadar kapalıdır. Kapalıyken oturumlar bellek yokmuş gibi davranır. Sonradan kapatmak hiçbir şeyi silmez.
+- <strong>Oturumlar bir özet listesiyle başlar ve gerektiğinde girdileri açar.</strong> Her girdinin tek cümlelik bir özeti vardır. Yeni oturuma en son güncellenen başta olacak şekilde özetlerin listesi verilir. Oturum, özeti işiyle ilgiliyse girdinin tamamını okur. Girdileri size sormadan kaydeder. Konsol oturumu yanıtında neyi kaydettiğini belirtir, böylece gerektiğinde düzeltebilirsiniz.
+- <strong>Girdiler okuyabileceğiniz kısa notlardır.</strong> Her girdide 200 karaktere kadar özet, 16.384 bayta kadar Markdown içerik, son güncelleme zamanı ve kimin güncellediği bulunur. Güncelleyen kişi siz veya Codex gibi bir ajan olabilir. Bir bellek en fazla 200 girdi tutar.
+
+<Aside type="caution" title="Sınırlar">
+- Ayar yalnızca değişiklikten sonra başlatılan oturumları etkiler. Çalışan oturumlar başladıkları ayarı kullanmaya devam eder.
+- Oturumun özet listesi, başlatıldığı andaki durumu yansıtır. Oturum güncel listeyi isteyebilir. O liste, diğer oturumların daha sonra kaydettiklerini de içerir.
+- Bellek arka plan bilgisi sağlar. Talimatlarınız, projenin kendi kuralları ve konuşmada söyledikleriniz önceliklidir. Oturum bellekteki bilgiyi kullanmadan önce doğrular.
+- Konsol belleğindeki girdi yalnızca {productName} arka plan hizmetinin çalıştığı bilgisayarda geçerliyse <strong>Yalnızca bu makine</strong> olarak işaretlenebilir. Yapılandırmayı dışa aktardığınızda konsol belleği bu girdiler hariç aktarılır. Proje belleği ve ayarın kendisi hiçbir zaman aktarılmaz.
+- Konsolu silmek belleğini de siler.
+</Aside>
+
+## Neden böyle çalışır
+
+- <strong>Paylaşılan bellek açıkken yeni oturumlar, destekleniyorsa ajanın kendi belleğini kapatır.</strong> Ajan tek bir oturum için kendi belleğini kapatamıyorsa o bellek ajanın ayarlarını izler.
+- <strong>Görülmemiş bir değişikliğin üzerine yazılmaz.</strong> Girdi okunduktan sonra başka biri onu kaydettiyse düzenlemeyi kaydetme isteği reddedilir. Hiçbir bilgi kaybolmaz. Oturuma veya doldurduğunuz forma güncel girdi verilir, böylece değişiklikleri birleştirip tekrar kaydedebilirsiniz.
+- <strong>Proje belleği klasöre bağlıdır.</strong> Aynı bilgisayarda aynı konumdaki her proje bu belleği paylaşır. Projeyi kaldırırken onay penceresinde <strong>Bu projenin belleğini de sil</strong> seçeneğini işaretlemezseniz bellek korunur. Aynı klasörde projeyi yeniden eklediğinizde belleği tekrar bulur.
+
+## Nasıl kullanılır
+
+<Steps>
+
+1. <strong>Ayarlar › Bellek</strong> sayfasını açıp <strong>Oturumların uygulamanın belleğini paylaşmasına izin ver</strong> seçeneğini etkinleştirin. Bundan sonra başlattığınız oturumlar {productName} belleğini okur ve bu belleğe kayıt yapar.
+2. Konsolun veya projenin işlemler menüsünden <strong>Bellek</strong> seçeneğini seçin. Açılan pencerenin başlığı <strong>Konsol belleği</strong> veya <strong>Proje belleği</strong> olur. Oturumların kaydettiği ve sizin eklediğiniz girdiler burada görünür. Menü seçeneği yalnızca ayar açıkken bulunur.
+3. Girdinin tamamını okumak için satırını seçin. Satırın menüsünde <strong>Görüntüle</strong>, <strong>Düzenle</strong> ve <strong>Sil</strong> seçenekleri bulunur.
+4. Kendiniz girdi eklemek için <strong>Girdi ekle</strong> seçeneğini seçip <strong>Özet</strong> ve <strong>İçerik</strong> alanlarını doldurun. Konsol formunda ayrıca <strong>Yalnızca bu makine</strong> onay kutusu bulunur.
+5. Belleği temizlemek için <strong>Tümünü sil</strong> seçeneğini seçip pencerenin istediği sözcüğü yazarak onaylayın.
+
+</Steps>
+
+<Screenshot id="memory-entry-edit" alt="“Bellek girdisini düzenle” penceresinde “Özet” ve “İçerik” alanları dolu, “Yalnızca bu makine” onay kutusu işaretli." />
+
+Oturumların kaydettiği girdiler pencereyi yeniden açmadan görünür. Eklediğiniz girdide <strong>Az önce senin tarafından güncellendi</strong> yazar.
+
+Projeyi kaldırdığınızda onay penceresindeki <strong>Bu projenin belleğini de sil</strong> seçeneğini işaretlemediyseniz belleği korunur. <strong>Ayarlar › Bellek</strong> altında <strong>Kaldırılan projelerin belleği</strong> bölümündeki <strong>Yönet</strong> seçeneği, belleği kalan her klasörü bilgisayarı, girdi sayısı ve son güncelleme zamanıyla birlikte listeler. Tek bir klasörün belleğini veya tüm klasörlerin belleklerini silebilirsiniz.
+
+<Screenshot id="memory-setting" alt="Ayarların “Bellek” bölümünde paylaşım anahtarı açık. “Kaldırılan projelerin belleği” satırında klasör sayısı ve “Yönet” düğmesi görünüyor." />
+
+## Sonraki adım
+
+- [Projeler arası koordinasyon](../cross-project-work/) sayfasında bu bellekleri kullanan konsol ve proje oturumlarını öğrenin.
+- [Ajan devri](../agent-handoff/) ile görevi aynı belleği okuyan başka bir ajana devredin.
+- [Bağlam kullanımı ve temiz oturumlar](../fresh-session/) ile paylaşılan bellekten bilgi alan yeni bir oturum başlatın.

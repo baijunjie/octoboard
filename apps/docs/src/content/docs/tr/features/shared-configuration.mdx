@@ -1,0 +1,52 @@
+---
+title: "Paylaşılan yapılandırma"
+description: "Aynı ajanın hesapları becerileri, eklentileri ve ayarları paylaşabilir. Bir aracı bir kez ayarlayın ve tüm hesaplarda kullanın. Her hesap kendi girişiyle çalışır."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Birden çok hesap kullanmak, her hesapta aynı becerileri ve eklentileri yüklemeyi ve aynı MCP sunucularını yeniden kurmayı gerektirebilir. Aynı ajanın hesapları bu yapılandırmayı paylaşabilir. Bir kez ayarladığınızda tüm hesaplar kullanabilir. Codex, Grok Build ve GitHub Copilot CLI MCP sunucularını paylaşır. Claude Code’da kullanıcı düzeyindeki MCP sunucuları her hesabın kendi yapılandırmasında kalır. Her hesap her zaman kendi girişiyle çalışır.
+
+<Screenshot id="account-sharing-switch" alt="Bir hesabın ayar penceresinde “Saptanmış yapılandırmayı paylaş” ve “Hesabı devre dışı bırak” anahtarları." />
+
+## Nasıl çalışır
+
+- <strong>Her ajan için paylaşılacak öğeler bellidir.</strong> Öğeleri tek tek seçmezsiniz. Paylaşım ajanın ayar ve talimat dosyalarını, beceri, eklenti, komut ve benzeri klasörlerini ve konuşma geçmişini kapsar. Codex, Grok Build ve GitHub Copilot CLI’da MCP sunucularını tanımlayan dosya da paylaşılır. Dolayısıyla o dosyada tanımlanan sunucular da paylaşılır.
+- <strong>Paylaşılmayanlar.</strong> Giriş kimlik bilgileri, Codex hesabının MCP girişleri, Claude Code’un <code dir="ltr">.claude.json</code> dosyası ve bilgisayara özgü önbelleklerle kayıtlar paylaşılmaz. Bu dosya hesabın kimliğini, proje bazındaki güven kayıtlarını ve kullanıcı düzeyindeki MCP sunucularını tutar. Bu nedenle Claude Code’da kullanıcı düzeyindeki MCP sunucuları her hesapta ayrı kalır.
+- <strong>Paylaşım açılıp kapatılırken veriler korunur.</strong> Paylaşım açıldığında hesabın mevcut tüm yapılandırma öğeleri yedeklenir ve önceki konuşmalar sürdürülebilsin diye paylaşılan klasöre taşınır. Paylaşım kapatıldığında yedekler geri yüklenir ve hesabın kendi oturumlarının konuşmaları geri alınır. Taşınan geçmişin geri kalanı saptanmış hesabın klasöründe kalır.
+- <strong>Sınırlar.</strong> Paylaşılan klasör saptanmış hesaba aittir. Antigravity CLI ve OpenCode yalnızca saptanmış hesabı kullanır. Pi, paylaşılabilen ayar ve uzantıları, Qwen Code ise talimat dosyası ve becerileri paylaşır. İkisi de konuşma geçmişini paylaşır. Hesapta çalışan oturum varken veya hesapta giriş işlemi sürerken paylaşım değiştirilemez. Paylaşım değiştiğinde boşta olan oturumlar sonlandırılır ve ardından yeniden sürdürülür. Boştaki bir oturumun terminaline yazılmış ama henüz gönderilmemiş metin kaybolur. Windows’ta arka plan hizmetini çalıştıran bilgisayar dosya bağlantılarına izin vermelidir. Bunun için Windows Ayarları’nda Geliştirici Modu’nu açın, ardından {productName} uygulamasını kapatıp yeniden açın.
+
+## Neden böyle çalışır
+
+- <strong>Birden çok hesap aynı dosyalara bağlanır.</strong> Paylaşım açıkken hesap klasörünün paylaşılabilen bölümleri, ajanın saptanmış hesabının klasörüne giden bağlantılarla değiştirilir. Bir kez yüklenen öğeyi paylaşan tüm hesaplar görür ve konuşmayı hangi hesap kullanırsa kullansın kayıt tek yerde kalır.
+- <strong>Her hesap kendi girişiyle çalışır.</strong> Kimlik bilgileri hiçbir zaman paylaşılmaz. Böylece hesaplar yapılandırmayı paylaşırken her biri kendi girişiyle yan yana çalışır. Aynı klasörü kullanıp yalnızca kimlik bilgilerini değiştirmek işe yaramazdı. Her çalışan oturum yapılan değişikliğe uyar ve bir oturum kendi girişini yenilediğinde başka bir hesabın saklanan kimlik bilgileri bozulurdu.
+
+## Nasıl kullanılır
+
+<Steps>
+
+1. <strong>Ayarlar › Ajan hesapları</strong> sayfasını açıp ajanın sekmesini seçin. Eklediğiniz hesabın işlemler menüsünden <strong>Ayarlar</strong> seçeneğini açın.
+2. <strong>Saptanmış yapılandırmayı paylaş</strong> ayarını açın. Satırın açıklaması bağlantı kurulan saptanmış hesabın adını gösterir.
+3. Satırın altındaki ilerleme çubuğunun tamamlanmasını bekleyin. Çubuk kaç öğenin işlendiğini gösterir. Anahtar kullanılamıyorsa nedeni araç ipucunda görünür. Hesabın oturumları çalışıyor, hesabın giriş işlemi sürüyor veya bilgisayar dosya bağlantısı kuramıyor olabilir.
+4. Sonucu kontrol edin. Satır, hesabın yapılandırmasının ve konuşma geçmişinin saptanmış hesabın klasörüne bağlı olduğunu belirtir. Saptanmış hesap için ayarladığınız beceriler, eklentiler ve ayarlar bu hesapta da kullanılabilir.
+
+</Steps>
+
+Örneğin disk dolu olduğu için değişiklik tamamlanamazsa anahtar önceki konumunda kalır ve uyarı işareti sorunun nedenini açıklar. Anahtarı tekrar değiştirmek aynı değişikliği yeniden başlatır.
+
+### Her hesabın bağlayıcılarını ve MCP sunucularını görme
+
+Hesaplar paylaşım açıkken bile bu konuda birbirinden farklı olabilir. Platform bağlayıcısı platform tarafında ve hesabın kendi girişiyle bağlanır. Hesabın işlemler menüsünden <strong>Bağlayıcılar ve MCP</strong> seçeneğini açarak hesaba ait <strong>Platform bağlayıcıları</strong> ve <strong>Yerel MCP sunucuları</strong> ile her birinin durumunu görün. Codex için sunucuda giriş ve çıkış yapma seçenekleri de bulunur. Pencere her açıldığında bilgi okunur. <strong>Bağlayıcıları ve MCP sunucularını yenile</strong> seçeneği bilgiyi yeniden okur. Grok Build’in platform bağlayıcıları listelenemez.
+
+<Screenshot id="account-connectors-mcp" alt="Bir Codex hesabının “Bağlayıcılar ve MCP” penceresinde platform bağlayıcıları ve yerel MCP sunucuları." />
+
+<Aside type="note">
+Paylaşan bir hesabı kaldırdığınızda önce aynı kurallara göre paylaşımı kapatılır. Hesabı başka bir klasöre yönlendirmek de aynı sonucu doğurur.
+</Aside>
+
+## Sonraki adım
+
+- [Yönetilen hesaplar](../managed-accounts/) ile yapılandırmayı paylaşacak hesapları ekleyin.
+- [Hesap değiştirerek devam etme](../account-continuity/) sayfasında hesap değiştiren oturumun konuşmasını yeni hesabında nasıl bulduğunu öğrenin.

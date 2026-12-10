@@ -1,0 +1,57 @@
+---
+title: "État des sessions et intervention"
+description: "Voyez d’un coup d’œil quelles sessions travaillent, attendent ou sont au repos. Recevez une notification quand une session vous attend et intervenez directement dans son terminal."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Quand plusieurs sessions tournent, le plus gênant est de ne pas savoir laquelle vous attend. {productName} affiche l’état de chaque session en un coup d’œil et vous avertit quand l’une d’elles attend. Ouvrez-la pour répondre ou modifier ses instructions directement dans le terminal. Même lorsque les agents se coordonnent, vous pouvez reprendre la main sur n’importe quelle session à tout moment.
+
+<Screenshot id="session-status-glyphs" alt="Les icônes d’état des sessions sont affichées côte à côte, chacune sur une ligne de session nommée d’après son état." />
+
+## Fonctionnement
+
+- <strong>L’état repose sur ce que l’agent signale.</strong> {productName} suit les hooks et les événements de l’agent de la session pour déterminer quand un tour commence, attend une réponse ou se termine. Quand un agent ne signale rien, {productName} se reporte à son terminal. Il lit par exemple le titre affiché par Codex lorsqu’il a besoin de vous.
+- <strong>La couleur indique ce qu’attend la session.</strong> En orange, elle a besoin de vous (<strong>Vous attend</strong>, <strong>En sommeil</strong>). En vert, elle est à son invite et peut recevoir un message (<strong>En pause</strong>, <strong>Terminé</strong>, <strong>Attend des instructions</strong>, <strong>Sessions enfants au travail</strong>, <strong>Travaille en arrière-plan</strong>). En bleu, elle est occupée (<strong>Travail en cours</strong>). En gris, elle ne peut pas recevoir de message pour le moment (<strong>Démarrage</strong>, <strong>Changement de compte</strong>, <strong>Reconnexion</strong>, <strong>Interrompue</strong>). Un cercle vide en pointillés indique <strong>État inconnu</strong> lorsque la fenêtre ne connaît pas l’état.
+- <strong>Une session qui vous attend se repère facilement.</strong> Sa ligne affiche une main levée, comme son projet lorsqu’il est replié et l’avatar de sa console dans la barre latérale. {productName} affiche aussi une notification système lorsqu’une session se met à attendre, sauf si vous avez désactivé <strong>Notifier lorsqu’une session vous attend</strong>.
+- <strong>Pour intervenir, écrivez à la session.</strong> La saisie dans son terminal est transmise directement à l’agent, comme dans n’importe quel terminal. Répondez à une question ou à une demande d’autorisation là où elle apparaît. Pour ajuster les instructions d’une session en cours, écrivez-lui un message, que vous l’ayez ouverte vous-même ou qu’une session de console l’ait lancée.
+- <strong>Pour interrompre un tour, utilisez la touche d’interruption de l’agent.</strong> La fenêtre ne comporte pas de bouton d’arrêt. Appuyez sur la touche dans le terminal de la session. Celle-ci garde son processus et sa conversation, et affiche <strong>En pause</strong> en attendant votre prochain message. Une session de console ou une session qui a lancé d’autres sessions peut interrompre ses sessions enfants de la même manière. L’état <strong>Interrompue</strong> indique que le processus de la session s’est terminé. Sélectionnez alors sa ligne pour la reprendre.
+
+<Aside type="caution" title="Limites">
+- Si un agent termine un tour par une question en texte libre, l’app considère que le tour est terminé. La session affiche donc <strong>Terminé</strong>.
+- Codex ne signale pas les questions posées avec son propre outil de sollicitation. La session affiche alors <strong>Travail en cours</strong>, sauf si le titre de Codex indique qu’il a besoin de vous.
+- L’état <strong>Travaille en arrière-plan</strong> est suivi pour Claude Code, Grok Build, Antigravity CLI, GitHub Copilot CLI et Qwen Code.
+- Une session dont {productName} ne peut pas joindre le processus affiche <strong>Reconnexion</strong>. Elle ne compte pas parmi les sessions en attente tant que la connexion n’est pas rétablie.
+- Sur macOS, la bannière de notification peut ne pas s’afficher lorsque {productName} est au premier plan.
+</Aside>
+
+## Utilisation
+
+<Steps>
+
+1. Regardez l’icône d’état sur la ligne d’une session dans la barre latérale. Un projet replié affiche l’icône de sa session la plus urgente. Vous pouvez donc laisser les projets fermés. Survolez une icône pour lire l’état.
+2. Repérez la session qui vous attend. La main levée en bas de la barre latérale indique le nombre de sessions en attente. Sélectionnez-la pour passer à la suivante, puis sélectionnez-la de nouveau pour avancer dans la liste. Vous pouvez aussi sélectionner l’avatar d’une console dans la barre latérale. Sa pastille signale l’état de sa session la plus urgente.
+3. Sélectionnez la session. Son terminal s’affiche devant vous. Répondez à sa question ou à sa demande d’autorisation, ou saisissez une nouvelle instruction.
+4. Pour arrêter un tour, appuyez sur la touche d’interruption de l’agent dans son terminal. La ligne de la session affiche <strong>En pause</strong>.
+5. Pour voir les sessions d’un projet ou les sessions enfants d’une session de console sous forme de cartes, choisissez <strong>Mode concentration</strong> dans le menu du projet ou de la session. Sélectionnez <strong>Quitter le mode concentration</strong> pour revenir.
+
+</Steps>
+
+<Screenshot id="focus-mode-sessions" alt="Le « Mode concentration » affiche les sessions d’un projet sous forme de cartes, chacune avec son état." />
+
+La session à laquelle vous avez répondu passe de <strong>Vous attend</strong> à <strong>Travail en cours</strong> et le compteur de la barre latérale diminue. Après une autorisation, la session affiche <strong>Vous attend</strong> jusqu’à la fin de la commande autorisée.
+
+### Réglages associés
+
+- Dans <strong>Réglages › Notifications</strong>, vous trouverez <strong>Notifications système</strong> et, sous <strong>Sessions</strong>, <strong>Notifier lorsqu’une session vous attend</strong>, qui est activé par défaut. Sur macOS et Windows, les notifications sont gérées par les réglages du système. Un bouton sur la ligne permet de les ouvrir.
+- Sur macOS, l’icône de la barre des menus liste les sessions qui vous attendent, sont en pause, sont terminées ou attendent des instructions. Elle affiche un point orange lorsqu’une session attend ou est en sommeil. Sous Windows, l’icône de la zone de notification ouvre un panneau avec la même liste.
+- <strong>Approuver automatiquement les demandes de session</strong> et les autres options de <strong>Réglages › Comportement des agents</strong> déterminent quelles demandes d’une session attendent votre réponse.
+
+## Et ensuite
+
+- [Éditeur de message](../message-composer/) permet de rédiger la prochaine instruction, de joindre des fichiers et de choisir quand l’envoyer.
+- [Coordination entre projets](../cross-project-work/) décrit comment les sessions lancées par une session de console lui rendent compte.
+- [Suivi des processus](../process-monitoring/) montre ce qui tourne encore après l’arrêt d’une session.
+- [Empêcher la mise en veille](../keep-awake/) garde l’ordinateur éveillé pendant que les agents travaillent en votre absence.

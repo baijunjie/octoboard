@@ -1,0 +1,55 @@
+---
+title: "Monitor de uso"
+description: "Consulta en un solo lugar la cuota restante y el tiempo hasta el restablecimiento de cada cuenta. Los datos se actualizan automáticamente, sin abrir los agentes uno por uno."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Para decidir qué cuenta debe recibir el trabajo, primero necesitas verlas todas. {productName} reúne la cuota restante y la cuenta atrás hasta el restablecimiento de cada cuenta y actualiza esos datos automáticamente. Así puedes consultarlos sin abrir cada agente por separado.
+
+<Screenshot id="rail-usage-panel" alt="El panel «Uso de las cuentas» se abre desde la barra vertical sin ninguna sesión seleccionada y muestra las cuentas de un agente con su cuota restante y sus cuentas atrás." />
+
+## Qué hace
+
+- <strong>Las ventanas usan los nombres de cada agente.</strong> Claude Code muestra la ventana de cinco horas como <strong>Sesión</strong>, la ventana semanal de toda la cuenta como <strong>Semanal</strong> (<strong>Semanal · todos los modelos</strong> si algún modelo tiene su propio límite semanal) y una ventana semanal con el nombre de cada modelo que tenga su propio límite. Codex muestra <strong>5 h</strong> y <strong>Semanal</strong>. Grok Build muestra un único cupo de créditos, llamado <strong>Semanal</strong>, <strong>Mensual</strong> o <strong>Créditos</strong> según su periodo. Antigravity CLI muestra los límites semanales por modelo, solo en el plan gratuito. GitHub Copilot CLI muestra su presupuesto mensual de créditos de IA, llamado <strong>Plan</strong>, también solo en el plan gratuito. OpenCode, Qwen Code y Pi no tienen pestaña de uso porque {productName} no lee la cuota del plan en esos agentes. Cada ventana muestra la cuota restante con un porcentaje, una barra y una cuenta atrás con «se restablece en».
+- <strong>Las lecturas se actualizan automáticamente.</strong> Cada cuenta se lee aproximadamente cada 5 minutos, poco después de que se restablezca una ventana, poco después de que añadas una cuenta o inicies sesión en ella y, si no se ha leído recientemente, cuando abres <strong>Ajustes › Cuentas de agentes</strong>, el panel de uso o el menú de la barra de menús. Una lectura fallida se reintenta con intervalos cada vez más largos, hasta uno de 40 minutos.
+- <strong>El monitor indica si los datos pueden estar desactualizados.</strong> Cada cuenta indica hace cuánto se leyó. Si falla la última lectura, conserva la última lectura válida marcada como desactualizada y muestra el motivo en un panel emergente. Las cuentas sin sesión iniciada se muestran como tales.
+- <strong>Límites.</strong> Solo se muestran el plan y sus ventanas. Quedan fuera el gasto, los saldos de créditos y las previsiones. Las lecturas permanecen en memoria y nunca se exportan, así que tras un reinicio cada cuenta aparece sin datos hasta la primera lectura. Las cuentas desactivadas no se leen. Una cuenta con clave de API o con otro proveedor sin cuota de plan no tiene datos de uso que mostrar.
+
+## Por qué funciona así
+
+- <strong>Consulta al propio agente.</strong> Para cada cuenta, {productName} ejecuta en su carpeta el comando del agente que informa del uso y muestra la respuesta. Así no usa credenciales propias ni consulta servicios propios.
+
+## Cómo usarlo
+
+<Steps>
+
+1. Deja el puntero sobre <strong>Uso de las cuentas</strong>, el botón con un medidor encima de Ajustes en la barra vertical izquierda. Se abre un panel con una pestaña por cada agente con cuota de plan. Debajo figuran sus cuentas con su plan, su cuota restante y sus cuentas atrás. Pulsa Intro o la barra espaciadora sobre el botón para abrirlo con el teclado.
+2. Si hay una sesión seleccionada, el botón también muestra un indicador compacto bajo el medidor, con la cuota que queda en las ventanas de la cuenta en la que se ejecuta esa sesión.
+3. Para ver todos los datos de una cuenta, abre <strong>Ajustes › Cuentas de agentes</strong>. La columna <strong>Uso</strong> muestra una barra compacta para cada cuenta. Elige <strong>Detalles</strong> en el menú de acciones de la cuenta para ver todas las ventanas, incluido el límite semanal propio de cada modelo.
+4. En macOS y Windows, el icono del pulpo en la barra de menús o en el área de notificación muestra el mismo indicador para la sesión seleccionada. Su menú tiene un submenú de uso por agente.
+
+</Steps>
+
+<Screenshot id="account-details-usage" alt="El diálogo «Detalles de la cuenta» muestra el plan, la carpeta y las ventanas de uso de la cuenta." />
+
+Cómo interpretar lo que ves:
+
+- Una cuenta que ha agotado una ventana muestra <strong>Límite alcanzado</strong> y sus barras se vuelven grises. Esto significa que ha agotado una ventana de cinco horas, semanal o de créditos. El límite semanal de un solo modelo no basta para que aparezca.
+- Una ventana restablecida que aún no ha empezado a contar no muestra ninguna cuenta atrás. Activa <strong>Iniciar automáticamente las ventanas de uso</strong> en <strong>Ajustes › Cuentas de agentes</strong> si quieres que {productName} la inicie.
+- Una cuenta de Codex que tenga restablecimientos del límite de uso indica cuántos tiene y muestra el botón <strong>Canjear restablecimiento</strong>.
+- La cuenta predeterminada aparece con el nombre que le hayas dado o como <strong>Predeterminada</strong>.
+- Las cuentas desactivadas no aparecen en el panel salvo que la sesión seleccionada se ejecute en una de ellas.
+
+<Aside type="note">
+El panel muestra el uso. Puedes abrir una sesión con una cuenta que haya alcanzado su límite, cambiar manualmente una sesión a esa cuenta o usarla para un relevo. El agente sigue aplicando el límite hasta que se restablezca.
+</Aside>
+
+## Siguiente
+
+- [Inicio automático de las ventanas de uso](../start-usage-windows/): pon en marcha la cuenta atrás de una ventana poco después de que se restablezca.
+- [Selección de cuenta según la cuota](../quota-scheduling/): deja que las lecturas determinen qué cuenta recibe las sesiones nuevas.
+- [Continuidad entre cuentas](../account-continuity/): cambia una sesión de cuenta al alcanzar el límite.
+- [Gestión de cuentas](../managed-accounts/): añade las cuentas que aparecen aquí.

@@ -1,0 +1,42 @@
+---
+title: "Mulai periode penggunaan secara otomatis"
+description: "Mulai hitung mundur periode penggunaan tak lama setelah direset dengan satu permintaan kecil, agar reset berikutnya tidak tertunda."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Setelah direset, periode penggunaan baru mulai menghitung mundur pada permintaan akun berikutnya. Saat Anda pergi, hitung mundur belum dimulai, sehingga reset berikutnya tertunda. Jika pengaturan ini aktif, {productName} mengirim satu permintaan kecil tak lama setelah periode direset agar hitung mundur segera dimulai dan reset berikutnya tidak tertunda.
+
+<Screenshot id="start-usage-windows-help" alt="Bagian “Akun agen” di Pengaturan menampilkan bantuan “Mulai periode penggunaan secara otomatis” yang menjelaskan mengapa periode yang sudah direset memerlukan permintaan untuk mulai menghitung mundur." />
+
+## Cara kerja
+
+- <strong>Periode yang sudah direset menunggu satu permintaan.</strong> Agen melaporkan periode itu tanpa waktu reset sampai akun membuat permintaan berikutnya, sehingga tidak ada hitung mundur. Semakin lama menunggu, semakin lambat reset berikutnya.
+- <strong>{productName} membuat permintaan pertama untuk Anda.</strong> Jika <strong>Mulai periode penggunaan secara otomatis</strong> aktif dan pembacaan menemukan periode yang sudah direset tetapi belum menghitung mundur, {productName} mengirim satu permintaan kecil melalui akun itu lalu membacanya kembali agar hitung mundur ditampilkan. Pengaturan berlaku untuk Claude Code, Codex, dan Grok Build. Antigravity CLI dan GitHub Copilot CLI melaporkan kuota, tetapi tidak menyediakan permintaan untuk memulai periode. OpenCode, Qwen Code, dan Pi tidak memiliki kuota paket yang dapat dimulai.
+- <strong>Permintaan dibuat sekecil mungkin sesuai kemampuan agen.</strong> Prompt terdiri dari satu kata dalam satu giliran, menggunakan model termurah agen dengan upaya penalaran terendah dan jawaban singkat jika agen dapat membatasinya. Agen tidak menyimpan permintaan dalam riwayatnya. Claude Code tidak menyimpan percakapan, Codex tidak menulis file sesi, dan permintaan Grok Build berjalan di folder milik {productName} sendiri yang dibersihkan oleh {productName} setelah permintaan selesai. Grok Build juga mengirim dua permintaan kecil sendiri untuk memberi judul.
+- <strong>Batasan.</strong> Fitur bekerja setelah pembacaan akun, yang dilakukan {productName} sekitar setiap 5 menit. Karena itu, periode dapat mulai hingga sekitar satu interval setelah reset, dan hitung mundur terlihat pada pembacaan berikutnya. Fitur melewati akun yang dinonaktifkan, belum login, gagal dibaca terakhir kali, atau tidak memiliki kuota paket. Fitur tidak memulai batas mingguan yang khusus untuk satu model. Permintaan yang gagal tidak dicoba ulang atau ditampilkan di jendela. Kegagalannya hanya dicatat di log {productName}. Akun Codex yang menggunakan penyimpanan kredensial atau penyedia model lain dalam konfigurasinya tidak dapat dimulai dengan cara ini.
+
+## Alasan desain ini
+
+- <strong>Fitur mati secara default karena memakai sedikit kuota.</strong> Permintaan dihitung sebagai sebagian kecil penggunaan terhadap batas akun.
+
+## Cara menggunakan
+
+<Steps>
+
+1. Buka <strong>Pengaturan › Akun agen</strong>.
+2. Aktifkan <strong>Mulai periode penggunaan secara otomatis</strong>. Tanda “?” setelah namanya membuka penjelasan. Saat diaktifkan, {productName} memeriksa pembacaan yang sudah dimiliki dan langsung memulai semua periode yang memenuhi syarat.
+3. Setelah akun dibaca lagi, periksa bahwa periode yang sebelumnya tidak memiliki hitung mundur kini menampilkan “direset dalam …” di panel <strong>Penggunaan akun</strong> atau detail akun (lihat [Pemantau penggunaan](../usage-monitor/)).
+
+</Steps>
+
+<Aside type="note">
+Pengaturan ini berlaku untuk seluruh aplikasi dan tidak dapat diubah dari sesi karena menggunakan kuota Anda. Pengaturan ikut diekspor jika akun disertakan dalam ekspor konfigurasi.
+</Aside>
+
+## Selanjutnya
+
+- [Pemantau penggunaan](../usage-monitor/): lihat periode penggunaan dan hitung mundur setiap akun.
+- [Penjadwalan kuota](../quota-scheduling/): pilih akun untuk pekerjaan baru berdasarkan sisa penggunaan dan waktu reset berikutnya.

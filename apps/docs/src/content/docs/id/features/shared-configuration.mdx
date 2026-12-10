@@ -1,0 +1,52 @@
+---
+title: "Konfigurasi bersama"
+description: "Bagikan skill, plugin, dan pengaturan antar akun dari agen yang sama. Siapkan alat sekali agar semua akun dapat memakainya, dengan login masing-masing."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Memiliki beberapa akun biasanya berarti memasang skill dan plugin serta menyiapkan server MCP yang sama berulang kali. Akun dari agen yang sama dapat berbagi konfigurasi tersebut. Siapkan sekali, lalu setiap akun dapat memakainya. Server MCP dibagikan untuk Codex, Grok Build, dan GitHub Copilot CLI. Pada Claude Code, server MCP tingkat pengguna tetap terpisah per akun. Setiap akun selalu memakai loginnya sendiri.
+
+<Screenshot id="account-sharing-switch" alt="Dialog pengaturan akun dengan sakelar “Bagikan konfigurasi default” dan “Nonaktifkan akun”." />
+
+## Cara kerja
+
+- <strong>Daftar yang dibagikan sudah ditetapkan per agen.</strong> Anda tidak memilih entri satu per satu. Konfigurasi bersama mencakup pengaturan dan file instruksi agen, skill, plugin, perintah dan folder serupa, serta riwayat percakapan. Untuk Codex, Grok Build, dan GitHub Copilot CLI, file yang memuat server MCP juga dibagikan, beserta semua server yang ditetapkan di dalamnya.
+- <strong>Beberapa data tetap terpisah.</strong> Ini mencakup kredensial login, login MCP untuk akun Codex, file <code dir="ltr">.claude.json</code> milik Claude Code yang menyimpan identitas akun, kepercayaan per proyek, dan server MCP tingkat pengguna, serta cache dan registri per perangkat. Karena itu, server MCP tingkat pengguna Claude Code tetap terpisah per akun.
+- <strong>Konfigurasi dan percakapan tetap tersimpan saat berbagi diaktifkan atau dinonaktifkan.</strong> Saat berbagi diaktifkan, setiap entri konfigurasi akun dicadangkan dan percakapannya dipindah ke folder bersama agar percakapan lama masih dapat dilanjutkan. Saat berbagi dinonaktifkan, cadangan dipulihkan dan percakapan dari sesi milik akun itu dipindahkan kembali. Riwayat lain yang ikut dipindahkan tetap berada di folder akun default.
+- <strong>Batasan.</strong> Akun default menyediakan folder bersama. Antigravity CLI dan OpenCode hanya memiliki akun default. Pi membagikan pengaturan dan ekstensi yang memenuhi syarat, sedangkan Qwen Code membagikan file instruksi dan skill. Keduanya membagikan riwayat percakapan. Pengaturan berbagi tidak dapat diubah saat akun memiliki sesi yang sedang bekerja atau sedang login. Mengubahnya mengakhiri sesi akun yang tidak sibuk, lalu melanjutkannya kembali. Teks yang sudah diketik di terminal sesi yang tidak sibuk tetapi belum dikirim akan hilang. Di Windows, komputer yang menjalankan daemon harus mengizinkan tautan file. Aktifkan Mode Pengembang di Pengaturan Windows, lalu keluar dari {productName} dan buka kembali.
+
+## Alasan desain ini
+
+- <strong>Konfigurasi dibagikan melalui tautan.</strong> Saat berbagi aktif, bagian folder akun yang dapat dibagikan diganti dengan tautan ke folder akun default agen. Dengan demikian, alat yang dipasang sekali terlihat oleh semua akun yang berbagi, dan setiap percakapan berada di satu tempat, apa pun akun yang menjalankannya.
+- <strong>Login tetap terpisah.</strong> Kredensial tidak dibagikan, sehingga akun dapat tetap berjalan berdampingan dengan login masing-masing. Jika satu folder dipakai bersama dengan mengganti kredensial saja, semua sesi yang berjalan akan ikut berganti. Saat satu sesi memperbarui login, salinan login akun lain yang tersimpan akan rusak.
+
+## Cara menggunakan
+
+<Steps>
+
+1. Buka <strong>Pengaturan › Akun agen</strong>, pilih tab agen, buka menu tindakan akun yang Anda tambahkan, lalu pilih <strong>Pengaturan</strong>.
+2. Aktifkan <strong>Bagikan konfigurasi default</strong>. Deskripsi baris menampilkan nama akun default yang ditautkan.
+3. Tunggu sampai bilah progres di bawah baris selesai. Bilah menampilkan jumlah entri yang sudah diproses. Jika sakelar tidak tersedia, arahkan penunjuk ke sakelar untuk melihat alasannya. Sesi akun mungkin sedang bekerja, proses login sedang berlangsung, atau komputer tidak dapat membuat tautan file.
+4. Periksa bahwa baris menyatakan konfigurasi dan riwayat percakapan akun telah ditautkan ke folder akun default. Skill, plugin, dan pengaturan yang disiapkan untuk akun default kini juga tersedia bagi akun ini.
+
+</Steps>
+
+Jika perubahan gagal diselesaikan, misalnya karena disk penuh, sakelar tetap di posisi sebelumnya dan tanda peringatan menjelaskan penyebabnya. Mengubah posisi sakelar lagi akan meminta perubahan yang sama.
+
+### Melihat konektor dan server MCP tiap akun
+
+Daftar ini dapat berbeda antarakun meskipun konfigurasi dibagikan, karena konektor platform terhubung di sisi platform dengan login akun masing-masing. Pilih <strong>Konektor dan MCP</strong> di menu tindakan akun untuk melihat <strong>Konektor platform</strong> dan <strong>Server MCP lokal</strong> milik akun beserta statusnya. Untuk Codex, Anda juga dapat masuk ke server dan keluar darinya. Data dibaca setiap kali dialog dibuka. Pilih <strong>Segarkan konektor dan server MCP</strong> untuk membacanya lagi. Konektor platform Grok Build tidak dapat dicantumkan.
+
+<Screenshot id="account-connectors-mcp" alt="Dialog “Konektor dan MCP” akun Codex dengan konektor platform dan server MCP lokal." />
+
+<Aside type="note">
+Melepas akun yang berbagi akan menonaktifkan pengaturan berbaginya dahulu dengan aturan yang sama. Hal yang sama berlaku saat akun diarahkan ke folder lain.
+</Aside>
+
+## Selanjutnya
+
+- [Akun terkelola](../managed-accounts/): tambahkan akun yang akan berbagi konfigurasi.
+- [Kelangsungan sesi antarakun](../account-continuity/): sesi yang dialihkan menemukan percakapannya di akun tujuan.

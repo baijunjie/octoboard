@@ -1,0 +1,71 @@
+---
+title: "Tiếp tục phiên khi đổi tài khoản"
+description: "Khi phiên dừng vì tài khoản chạm giới hạn sử dụng, chuyển phiên sang tài khoản khác của cùng tác tử còn hạn mức rồi tiếp tục, theo cách thủ công hoặc tự động."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Chạm giới hạn sử dụng là nguyên nhân gián đoạn công việc thường gặp nhất. Khi phiên dừng vì giới hạn, bạn không cần mở phiên mới rồi giải thích lại ngữ cảnh. {productName} chuyển phiên sang tài khoản khác của cùng tác tử còn hạn mức, để cuộc trò chuyện tiếp tục như trước. Bạn có thể tự chuyển hoặc để {productName} chuyển khi chạm giới hạn.
+
+<Screenshot id="switch-account-dialog" alt="Hộp thoại xác nhận “Chuyển tài khoản”, nêu tên phiên và tài khoản sẽ nhận phiên." />
+
+## Cách hoạt động
+
+- <strong>Phiên khởi động lại.</strong> Tiến trình tác tử kết thúc và chạy lại dưới tài khoản mới, mất vài giây. Trong lúc đó, phiên hiển thị trạng thái đang chuyển tài khoản và không thể tiếp tục hay chuyển lần nữa. Các tiến trình nền đang chạy của phiên được chuyển tiếp qua lần khởi động lại nếu có thể. Những tiến trình do tác tử tự dừng khi thoát không được chuyển, và phiên được báo cụ thể.
+- <strong>Lượt bị cắt ngang sẽ tiếp tục.</strong> Nếu việc chuyển tài khoản làm gián đoạn một lượt, hoặc lượt đã dừng do giới hạn sử dụng, {productName} gửi tin nhắn yêu cầu phiên tiếp tục nhiệm vụ mà không lặp lại phần đã xong. Nếu bạn đã hủy lượt hoặc lượt đã hoàn tất, ứng dụng không gửi tin nhắn này.
+- <strong>Phiên giữ nguyên tác tử.</strong> Đổi tài khoản không đổi tác tử của phiên. Bạn chỉ có thể chuyển giữa các tài khoản của tác tử đó. Phiên đọc cấu hình của tài khoản mới và giữ các lựa chọn mô hình, mức suy luận và tương thích mà bạn đã chỉ định. Cài đặt chỉ có trong thư mục tài khoản cũ không chuyển theo, nên cùng cuộc trò chuyện có thể mở với giá trị mặc định khác.
+- <strong>Một số tài khoản không hợp lệ làm đích.</strong> Tài khoản đã đăng xuất hoặc bị tắt không dùng được. Khi chuyển thủ công, bạn vẫn có thể chọn tài khoản đã chạm giới hạn sử dụng. Tính năng tự động chuyển cần một tài khoản còn hạn mức.
+- <strong>Một số tác tử không hỗ trợ chuyển tài khoản.</strong> Antigravity CLI và OpenCode chỉ có một thông tin đăng nhập, không phụ thuộc vào thư mục cấu hình. Vì vậy, {productName} không cung cấp thao tác chuyển tài khoản cho chúng và không chuyển cuộc trò chuyện.
+
+## Lý do thiết kế như vậy
+
+- <strong>Cuộc trò chuyện được sao chép.</strong> Mỗi tài khoản có thư mục riêng, và tác tử tìm cuộc trò chuyện trong thư mục của tài khoản đang chạy. Khi chuyển, ứng dụng sao chép cuộc trò chuyện của phiên vào thư mục tài khoản đích rồi khởi động lại phiên ở đó. Bản gốc vẫn ở tài khoản ban đầu, nên chuyển thất bại không làm mất dữ liệu và khi chuyển về không cần sao chép thêm lần nữa.
+- <strong>Chuyển tự động cần được bật trước.</strong> Tính năng mặc định tắt vì nó kết thúc tiến trình của phiên và sử dụng hạn mức của tài khoản khác mà không hỏi.
+
+## Chuyển tài khoản thủ công
+
+<Steps>
+
+1. Trong thanh bên, mở menu của phiên, chọn <strong>Chuyển tài khoản</strong> rồi chọn tài khoản. Menu con chỉ xuất hiện khi tác tử có tài khoản khác đang bật. Có thể chọn tài khoản đã chạm giới hạn, với thời điểm đặt lại hạn mức hiển thị nếu biết. Tài khoản đã đăng xuất được liệt kê là không khả dụng.
+2. Kiểm tra tên phiên trong hộp thoại xác nhận <strong>Chuyển tài khoản</strong>. Nếu có các phiên khác đủ điều kiện trong bảng điều khiển, chọn <strong>Phiên này và các phiên con</strong> hoặc <strong>Mọi phiên trong bảng điều khiển này</strong>. Mỗi lựa chọn hiển thị số phiên sẽ được chuyển.
+3. Chọn <strong>Chuyển</strong>. Hộp xác nhận đóng và việc chuyển chạy trong nền, tối đa bốn phiên một lúc.
+
+</Steps>
+
+Khi chuyển xong, phiên thôi hiển thị trạng thái đang chuyển và trở lại để tiếp tục nhiệm vụ hoặc chờ ở dấu nhắc. Di chuột lên biểu tượng tác tử để xem tên tài khoản mới. Nếu có phiên không chuyển được, một cảnh báo liệt kê từng lỗi và phiên vẫn dùng tài khoản hiện tại. Việc chuyển không đổi tài khoản mặc định của bảng điều khiển hay dự án, nên phiên mới không bị ảnh hưởng.
+
+<Screenshot id="switch-account-menu" alt="Menu con “Chuyển tài khoản” của một phiên, có thông báo đã chạm giới hạn và thời gian còn lại đến khi đặt lại bên dưới một tài khoản." />
+
+## Tự động chuyển khi chạm giới hạn sử dụng
+
+<Steps>
+
+1. Mở <strong>Cài đặt › Tài khoản tác tử</strong> và bật <strong>Tự động chuyển tài khoản khi đạt giới hạn sử dụng</strong>.
+2. Tiếp tục làm việc. Khi lượt dừng vì tài khoản chạm giới hạn sử dụng của gói, {productName} chuyển phiên sang tài khoản khác còn hạn mức và phiên tiếp tục nhiệm vụ. Thông báo ngắn cho biết tài khoản đích.
+
+</Steps>
+
+Cách chọn tài khoản
+
+- Ứng dụng chọn như khi mở phiên mới với <strong>Tự động chọn tài khoản</strong> đang bật (xem [Phân bổ theo hạn mức](../quota-scheduling/)). Ứng dụng loại tài khoản hiện tại, các tài khoản mà phiên đã chuyển khỏi trong 30 phút qua vì chạm giới hạn, và các tài khoản hết hạn mức, chưa đăng nhập, bị tắt hoặc không đọc được mức sử dụng.
+- Với tác tử mà {productName} không đọc mức sử dụng (Pi, Qwen Code và OpenCode), không có số liệu để xếp hạng tài khoản. Phiên chuyển sang tài khoản khả dụng đầu tiên theo thứ tự trong Cài đặt, bỏ qua hai nhóm tài khoản liên quan đến phiên vừa nêu và mọi tài khoản bị tắt hoặc chưa đăng nhập.
+- Nếu giới hạn sắp được đặt lại, trong vòng 5 phút theo lần đọc gần nhất, {productName} chờ vì việc chuyển tốn kém hơn chờ vài phút. Phiên tiếp tục trên tài khoản của nó ngay sau khi giới hạn được đặt lại.
+- Nếu không có tài khoản phù hợp, phiên vẫn ở tài khoản hiện tại và chờ. Xem [Phân bổ theo hạn mức](../quota-scheduling/).
+
+Chỉ lượt thực sự dừng vì giới hạn sử dụng mới kích hoạt việc chuyển. Quá tải hay lỗi mạng không kích hoạt và phiên đang chờ bạn cũng không bị chuyển. Nếu chuyển thất bại sau khi tiến trình của phiên đã kết thúc, {productName} khởi chạy lại phiên trên tài khoản cũ và chỉ báo cho bạn nếu bước đó cũng thất bại.
+
+### Tin nhắn được giữ lại sau khi chạm giới hạn
+
+Mỗi khi lượt của phiên dừng vì giới hạn sử dụng, dù có bật chuyển tự động hay không, nội dung mà {productName} định ghi vào phiên, chẳng hạn chỉ dẫn từ phiên quản lý (xem [Điều phối giữa các dự án](../cross-project-work/)), sẽ chỉ bắt đầu một lượt khác rồi thất bại vì cùng nguyên nhân. Vì vậy, nội dung được xếp vào hàng đợi theo thứ tự và được ghi khi một lần đọc xác nhận tài khoản đã phục hồi, khi phiên có tiến trình mới (chẳng hạn sau khi đổi tài khoản) hoặc khi một lượt do bạn tự bắt đầu kết thúc bình thường. Tin nhắn bạn tự gửi không bị giữ lại.
+
+<Aside type="caution">
+Giới hạn sử dụng được đọc từ thông tin tác tử ghi về lượt, chỉ áp dụng với Claude Code, Codex và Grok Build. Lượt của tác tử khác dừng vì giới hạn sẽ không kích hoạt việc chuyển tự động. Với Grok Build, ứng dụng nhận ra giới hạn từ nội dung lỗi. Nội dung này có thể đổi giữa các phiên bản, và nếu đổi thì ứng dụng không còn nhận ra giới hạn sử dụng của nó.
+</Aside>
+
+## Bước tiếp theo
+
+- [Phân bổ theo hạn mức](../quota-scheduling/) để giao việc mới cho tài khoản còn hạn mức và sắp được đặt lại.
+- [Theo dõi mức sử dụng](../usage-monitor/) để xem hạn mức còn lại và thời điểm đặt lại của từng tài khoản.
+- [Tài khoản được quản lý](../managed-accounts/) để thêm tài khoản có thể chuyển qua lại.

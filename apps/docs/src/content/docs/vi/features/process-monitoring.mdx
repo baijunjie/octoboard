@@ -1,0 +1,58 @@
+---
+title: "Theo dõi tiến trình"
+description: "Xem máy chủ phát triển và trình theo dõi do tác tử khởi động, cùng bộ nhớ, cổng và liên kết web cục bộ. Các tiến trình được dọn dẹp khi phiên kết thúc, trừ những tiến trình bạn chọn giữ."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { commands, productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Tác tử khởi động máy chủ phát triển và trình theo dõi. Khi phiên kết thúc, các tiến trình đó dễ bị bỏ quên và vẫn âm thầm chiếm bộ nhớ và cổng. {productName} liệt kê chúng theo thời gian thực, kèm bộ nhớ, cổng và liên kết web cục bộ, rồi tìm cách dọn dẹp khi phiên kết thúc. Bạn có thể chọn giữ tiến trình cần tiếp tục chạy.
+
+<Screenshot id="processes-of-session" alt="Bảng “Tiến trình” của một phiên, có bốn thẻ hiển thị lệnh, thư mục và bộ nhớ. Hai thẻ máy chủ có thêm liên kết web." />
+
+## Cách hoạt động
+
+- <strong>Tiến trình thuộc về lần khởi chạy phiên đã khởi động nó.</strong> Dù khởi động theo cách nào hay đã chuyển đi đâu, tiến trình thuộc lần khởi chạy nếu chuỗi tiến trình cha dẫn về tác tử, nếu môi trường của nó mang thẻ của lần khởi chạy hoặc nếu nó chạy trong phiên terminal do một tiến trình của lần khởi chạy mở. Tiến trình vẫn thuộc lần khởi chạy đó sau khi tách riêng hoặc chuyển đi.
+- <strong>Tiến trình do phiên khởi động sẽ dừng khi phiên kết thúc.</strong> Dù tiến trình tác tử kết thúc vì tự thoát, bạn lưu trữ phiên hay ứng dụng thoát, {productName} đều dừng các tiến trình được xác định là thuộc lần khởi chạy đó, trừ những tiến trình bạn đã chọn giữ. Trên macOS và Linux, ứng dụng yêu cầu chúng thoát và buộc những tiến trình còn lại dừng sau 3 giây.
+- <strong>Bạn có thể giữ một tiến trình chạy.</strong> Chọn <strong>Giữ</strong> để tiến trình tiếp tục sau khi phiên kết thúc. Tiến trình chuyển sang danh sách riêng của dự án và chạy cho đến khi bạn dừng thủ công.
+- <strong>Bàn giao hoặc khởi động lại sẽ chuyển tiếp tiến trình.</strong> Khi chuyển tài khoản, đổi mô hình hoặc bàn giao phiên, các tiến trình đang chạy được chuyển sang phiên thay thế. Các tiến trình đã chọn giữ vẫn được giữ.
+- <strong>Danh sách cho biết tiến trình chạy ở đâu.</strong> Thanh biểu tượng đếm các cây tiến trình của mọi phiên dự án và phiên bảng điều khiển. Bảng Tiến trình của dự án liệt kê từng cây cùng lệnh, thư mục, bộ nhớ, cổng đang lắng nghe và liên kết cho mỗi cổng phục vụ trang web.
+- <strong>Phiên tiếp tục chạy khi ứng dụng khởi động lại.</strong> Terminal của mỗi phiên chạy dưới một tiến trình duy trì riêng. Khi ứng dụng khởi động lại theo kế hoạch, chẳng hạn để cập nhật, các phiên được chuyển tiếp. Khi thoát ứng dụng theo cách thông thường, các phiên và tiến trình do chúng khởi động kết thúc, trừ các tiến trình bạn đã giữ.
+
+<Aside type="caution" title="Giới hạn">
+- Một số tiến trình không thể giữ. Trên máy chủ Windows, đó là tiến trình gắn với terminal của tác tử. Trên macOS và Linux, đó là tiến trình nằm trong một lệnh tác tử vẫn đang chạy. Nút <strong>Giữ</strong> bị vô hiệu hóa và chú giải công cụ cho biết lý do.
+- Một số tiến trình không thể quy về phiên. Ví dụ, nếu macOS không cho đọc môi trường của một chương trình hệ thống và chương trình được chạy nền từ một lệnh thoát trong khoảng 2 giây, chương trình đó sẽ không được liệt kê hay dừng.
+- Claude Code kết thúc các shell nền mà nó khởi động khi thoát. Máy chủ chạy từ shell như vậy không tiếp tục qua lần bàn giao hoặc khởi động lại, còn máy chủ được tác tử cho chạy tách riêng thì có.
+- Yêu cầu dừng có thể bị từ chối. Hệ thống có thể không cho dừng tiến trình của người dùng khác, hoặc tiến trình có thể tiếp tục chạy sau khi nhận lệnh buộc dừng. Cây tiến trình vẫn hiện trong danh sách và cảnh báo cho biết lý do.
+- Liên kết web dùng địa chỉ <code dir="ltr">{commands.localhost}</code>, nên chúng mở trên máy chạy daemon. Từ cửa sổ từ xa, {productName} truy cập qua cổng được chuyển tiếp.
+</Aside>
+
+## Lý do thiết kế như vậy
+
+- <strong>Tiến trình được quy về phiên theo cách nó khởi động.</strong> Cơ chế này không phụ thuộc vào việc tác tử báo cáo tác vụ nền hay nhớ dọn dẹp. {productName} không duy trì danh sách chương trình cần giữ hay dừng và không phân loại tiến trình. Vì vậy, một dịch vụ dùng chung do tác tử khởi động, chẳng hạn daemon biên dịch, sẽ dừng cùng phiên ngay cả khi chương trình khác đã bắt đầu sử dụng nó.
+
+## Cách sử dụng
+
+<Steps>
+
+1. Nút <strong>Tiến trình</strong> hiện trên thanh biểu tượng cùng số đếm màu xanh lá khi có tiến trình đang chạy. Đặt con trỏ lên nút hoặc nhấn Enter để xem nơi chúng chạy, theo nhóm <strong>Phiên bảng điều khiển</strong> và <strong>Dự án</strong>.
+2. Chọn một hàng. Ngăn bên phải chuyển sang bảng <strong>Tiến trình</strong> của dự án hoặc phiên bảng điều khiển đó. Bạn cũng có thể mở bằng <strong>Hiển thị bảng tiến trình</strong> ở thanh trên cùng.
+3. Đọc các thẻ. Trong <strong>Tiến trình phiên</strong>, các tiến trình được nhóm theo phiên đã khởi động chúng. <strong>Tiến trình dự án</strong> liệt kê các tiến trình không thuộc phiên nào. Chọn liên kết web trên thẻ để mở máy chủ trong trình duyệt. Dùng <strong>Lọc theo phiên</strong> để chỉ xem một phiên.
+4. Để dừng ngay, di chuột lên thẻ hoặc đưa tiêu điểm vào thẻ, rồi chọn <strong>Dừng</strong>. Xác nhận trong hộp thoại <strong>Dừng tiến trình</strong>.
+5. Để tiến trình tiếp tục sau khi phiên kết thúc, chọn <strong>Giữ</strong> rồi xác nhận trong <strong>Giữ tiến trình</strong>. Tiến trình chuyển sang <strong>Tiến trình dự án</strong>. Chỉ tiến trình của phiên dự án mới giữ được. Thẻ của phiên bảng điều khiển chỉ có nút <strong>Dừng</strong>.
+
+</Steps>
+
+
+<Screenshot id="processes-on-rail" alt="Cửa sổ nổi “Tiến trình” trên thanh biểu tượng, liệt kê các tiến trình đang chạy theo phiên bảng điều khiển và dự án." />
+
+Thông báo ngắn cho biết tiến trình đã dừng hoặc được giữ, và thẻ biến mất hoặc chuyển danh sách. Nếu thao tác lưu trữ có tiến trình vẫn đang chạy, hộp thoại xác nhận liệt kê chúng và cho phép bỏ chọn những tiến trình cần giữ.
+
+<Screenshot id="processes-stop-confirm" alt="Hộp thoại “Dừng tiến trình” hiển thị lệnh, thư mục và thông tin của tiến trình, cùng các nút “Hủy” và “Dừng”." />
+
+## Bước tiếp theo
+
+- [Trạng thái phiên và can thiệp](../session-intervention/) giải thích trạng thái của phiên khi công việc vẫn tiếp tục trong nền.
+- [Điều phối giữa các dự án](../cross-project-work/) mô tả bảng Tiến trình riêng của phiên bảng điều khiển.
+- [Ngăn chế độ ngủ](../keep-awake/) để giữ máy thức khi tác tử đang làm việc và bạn vắng mặt.

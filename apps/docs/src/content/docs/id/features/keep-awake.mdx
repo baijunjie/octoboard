@@ -1,0 +1,49 @@
+---
+title: "Cegah tidur"
+description: "Biarkan agen tetap bekerja saat Anda pergi dengan mencegah komputer tidur. Jika sistem mengizinkan, layar juga tetap menyala dan tidak terkunci."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Agen dapat terus bekerja saat Anda pergi selama komputer tidak tidur. {productName} dapat menjaga komputer tetap menyala serta mencegah layar mati atau terkunci, sehingga pekerjaan yang tidak membutuhkan interaksi Anda tetap berjalan. Ini terutama berguna untuk pekerjaan yang memerlukan layar aktif saat Anda pergi, seperti mengambil tangkapan layar atau mengoperasikan browser.
+
+<Screenshot id="prevent-sleep-setting" alt="Halaman “Umum” di Pengaturan dengan “Cegah tidur” aktif dan “Kapan mencegah tidur” diatur ke “Saat sesi berjalan”." />
+
+## Cara kerja
+
+- <strong>Fitur ini mati secara default.</strong> Setelah <strong>Cegah tidur</strong> diaktifkan, <strong>Kapan mencegah tidur</strong> menawarkan <strong>Saat sesi berjalan</strong> sebagai pilihan default dan <strong>Selalu</strong>. Pilihan <strong>Saat sesi berjalan</strong> menjaga komputer tetap menyala selama ada sesi yang sedang dimulai, bekerja, tidak aktif sementara, atau bekerja di latar belakang. Sesi yang menunggu Anda tidak dihitung. Jika tidak ada lagi sesi yang memenuhi syarat, pengaturan sistem berlaku kembali. Pilihan <strong>Selalu</strong> menjaga komputer tetap menyala selama daemon berjalan. Di aplikasi desktop, ini berlaku selama aplikasi berjalan, baik jendelanya tampil maupun ditutup ke latar belakang.
+- <strong>Yang tetap menyala bergantung pada sistem.</strong>
+  - macOS: layar dan sistem dicegah tidur saat tidak digunakan, sehingga layar tidak mati atau terkunci ketika Anda tidak beraktivitas.
+  - Windows: sistem diminta menjaga layar dan komputer tetap menyala. Layar dijaga jika memungkinkan. Dalam sesi tanpa layar, seperti layanan atau sesi SSH, hanya komputer yang dijaga tetap menyala.
+  - Linux: sistem dijaga tetap menyala melalui logind, layanan sesi sistem. {productName} juga meminta layanan penghemat layar desktop untuk berhenti sementara, sehingga layar tidak dikosongkan atau dikunci dan sistem tidak otomatis ditangguhkan jika desktop mematuhi permintaan itu. Bagian ini bekerja jika memungkinkan.
+
+<Aside type="caution" title="Batasan">
+- Fitur ini hanya mencegah tidur karena komputer tidak digunakan. Menutup penutup laptop atau memilih tidur secara manual tetap membuat komputer tidur.
+- Pengaturan ini hanya muncul jika host dapat dijaga tetap menyala. Di macOS dan Windows pengaturan selalu muncul, sedangkan di Linux hanya jika logind merespons pada bus sistem. Pada kondisi lain, baris pengaturan tidak ditampilkan.
+- Jika host menolak permintaan, fitur tidak berlaku dan daemon mencatat alasannya.
+- Pencegahan tidur berakhir ketika {productName} keluar atau daemon berhenti atau mengalami crash.
+</Aside>
+
+## Alasan desain ini
+
+- <strong>Komputer host yang dijaga tetap menyala.</strong> Sesi berjalan di komputer yang menjalankan daemon, program latar belakang {productName}. Jika Anda memakai {productName} di satu komputer dan daemon berjalan di komputer lain, fitur ini berlaku pada komputer yang menjalankan daemon.
+
+## Cara menggunakan
+
+<Steps>
+
+1. Buka <strong>Pengaturan › Umum</strong> dan cari grup <strong>Daya</strong>. Jika grup itu tidak ada, komputer yang menjalankan daemon tidak dapat dijaga tetap menyala.
+2. Aktifkan <strong>Cegah tidur</strong>. Perubahan langsung disimpan.
+3. Di bawahnya, pada <strong>Kapan mencegah tidur</strong>, pilih <strong>Saat sesi berjalan</strong> agar komputer tetap menyala hanya saat agen sibuk, atau <strong>Selalu</strong> agar tetap menyala selama daemon berjalan. Di aplikasi desktop, pilihan kedua berlaku selama aplikasi berjalan, baik jendelanya tampil maupun tertutup.
+4. Biarkan agen bekerja saat Anda pergi. Untuk memeriksa apakah fitur sedang bekerja, lihat ikon bilah menu aplikasi desktop (ikon area notifikasi di Windows). Mata pada ikon berubah merah saat {productName} menjaga komputer tetap menyala.
+
+</Steps>
+
+Fitur ini bekerja jika komputer dan layar tetap menyala saat sesi bekerja dan Anda tidak beraktivitas. Matikan <strong>Cegah tidur</strong> untuk langsung kembali ke pengaturan sistem.
+
+## Selanjutnya
+
+- [Status sesi dan intervensi](../session-intervention/): lihat sesi mana yang bekerja dan mana yang menunggu Anda.
+- [Pemantauan proses](../process-monitoring/): lihat proses yang dibiarkan berjalan oleh sesi.

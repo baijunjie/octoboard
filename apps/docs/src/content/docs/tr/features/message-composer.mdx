@@ -1,0 +1,44 @@
+---
+title: "Mesaj düzenleyici"
+description: "Ajanın terminalinin altındaki ayrı düzenleyicide çok satırlı talimatlar yazıp düzenleyin, dosya ekleyin ve her mesajın ne zaman gönderileceğini seçin."
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+<strong>Mesaj düzenleyici</strong>, ajanın terminal arayüzünün (TUI) altına ayrı bir düzenleyici ekler. Birden fazla satıra yayılan talimatlar yazabilir, daha önce yazdığınız metni düzenleyebilir ve ekran görüntüsü ya da dosya ekleyebilirsiniz.
+
+<Screenshot id="message-composer" alt="Boş mesaj düzenleyicide ataş simgesi, “Şimdi gönder” seçicisi ve gönderme düğmesi." />
+
+## Nasıl çalışır
+
+Oturum için üç saptanmış gönderim biçiminden birini <strong>Ne zaman gönderilsin</strong> seçicisiyle belirleyin. Bu seçim, aynı arka plan hizmetine bağlı diğer istemcilerden gelen yeni mesajlar için de geçerlidir.
+
+| Gönderim biçimi | Mesajın ne zaman gönderildiği |
+| --- | --- |
+| <strong>Şimdi gönder</strong> | Mesajı hemen iletmek için <strong>Gönder</strong> düğmesine basın. Ajan yanıtınızı bekliyorsa düğme <strong>Kuyruğa ekle</strong> olarak değişir. Düğmeye bastığınızda mesaj, terminalde yanıt verdikten sonra ajan boşta kaldığında gönderilir. |
+| <strong>Boşta olduğunda</strong> | <strong>Kuyruğa ekle</strong> düğmesine basın. Ajan her boşta kaldığında bu biçimde bekleyen sıradaki mesajı alır. |
+| <strong>Elle</strong> | <strong>Kuyruğa ekle</strong> düğmesine basın. Mesaj, kuyrukta <strong>Şimdi gönder</strong> seçeneğini seçene kadar orada kalır. |
+
+<strong>Sınırlar.</strong> Düzenleyici, bu istemcide etkinse ve bağlı arka plan hizmeti mesaj kuyruklarını destekliyorsa arşivlenmemiş oturumlarda görünür.
+
+## Neden böyle çalışır
+
+Bir talimatın ortasındayken başka bir oturumun bu oturuma mesaj gönderdiğini düşünün. İkisi de aynı terminal girdisini kullanırsa gelen mesaj yarım kalan metninize karışabilir. Düzenleyici taslağınızı terminalin dışında tutar. Diğer mesaj siz yazmaya devam ederken ulaşabilir. Talimatınız hazır olduğunda onu bir bütün olarak gönderirsiniz.
+
+Bu pencere her oturum için ayrı bir taslak tutar. Oturum değiştirip yazdığınız metne geri dönebilirsiniz. Pencereyi yeniden yüklemek taslağı temizler. Kuyruğa eklediğiniz mesajı arka plan hizmeti oturum için saklar. Mesajı başka bir bağlı istemciden yönetebilirsiniz ve pencereyi kapattıktan sonra da otomatik gönderim sürer.
+
+## Nasıl kullanılır
+
+<Steps>
+
+1. <strong>Ayarlar › Genel › Konuşma</strong> altında <strong>Mesaj düzenleyici</strong> ayarını açın. Başlangıçta kapalıdır. Bir oturum açınca düzenleyiciyi konuşmanın altında görürsünüz.
+2. Talimatınızı yazın. Saptanmış davranışta Shift+Enter yeni satır açar, Enter mesajı gönderir. Enter ile yeni satır açmak için aynı ayarlardaki <strong>Gönderme tuşu</strong> seçimini değiştirin.
+3. <strong>Dosya ekle</strong> seçeneğini kullanın veya bir dosyayı düzenleyiciye yapıştırın ya da sürükleyip bırakın. Başka bir oturuma atıfta bulunmak için mesajın başına veya bir boşluktan sonra <code dir="ltr">@</code> yazın ve oturumun başlığını seçin. Proje oturumunda bir dosya veya klasör seçerek yolunu da ekleyebilirsiniz.
+4. Gönderim biçimini seçin ve <strong>Gönder</strong> veya <strong>Kuyruğa ekle</strong> düğmesine basın. Kuyrukta mesaj olduğunda bunları görmek için gönderim denetimlerinin yanındaki sayıyı seçin. Kuyruktaki mesajları düzenleyebilir, sıralarını değiştirebilir, geri çekebilir veya hemen gönderebilirsiniz.
+
+</Steps>
+
+## Sonraki adım
+
+- [Oturum durumu ve müdahale](../session-intervention/) sayfasında hangi oturumların size ihtiyaç duyduğunu görmeyi ve terminalde sorularla izin istemlerine yanıt vermeyi öğrenin.

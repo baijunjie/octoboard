@@ -1,0 +1,56 @@
+---
+title: "Passation entre agents"
+description: "Confiez une tâche en cours à un autre agent avec un dossier de passation qui décrit la tâche, son avancement et le travail restant, sans avoir à tout réexpliquer."
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import { handoff, productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Chaque agent a ses points forts et ses propres limites d’utilisation. Si vous souhaitez confier une tâche en cours à un autre agent pour obtenir un regard neuf, parce que le quota de l’agent actuel est épuisé ou parce qu’un autre modèle convient mieux à la suite, {productName} lui transmet un dossier de passation. Il y trouve la tâche, son avancement et le travail restant, sans que vous ayez à tout réexpliquer. La nouvelle session prend la place de la précédente, qui est archivée.
+
+<Screenshot id="handoff-dialog" alt="La boîte de dialogue « Effectuer la passation de la session » affiche « Déplacé vers la nouvelle session », les sélecteurs d’agent et de compte sous « Effectuer la passation à », puis « Avancé » avec le modèle, l’effort de raisonnement et la compatibilité." />
+
+## Fonctionnement
+
+- <strong>La nouvelle session lit un dossier de passation.</strong> {productName} crée ce fichier Markdown à partir des données de la session d’origine, sans faire appel à un modèle. Il contient les détails de la session, les branches dont elle a la charge et leur état, les sessions dont elle est responsable, sa dernière liste de tâches, les fichiers qu’elle a modifiés et la conversation. Celle-ci comprend vos messages et les réponses de l’agent, sans les sorties d’outils, le contenu des fichiers ni le raisonnement. La nouvelle session reçoit pour consigne de lire le dossier en entier avant toute autre action.
+- <strong>La nouvelle session prend la place de la précédente.</strong> Elle garde le même projet ou la même console, le même nom, le même responsable, le même rôle et le même épinglage. Elle reprend également les sessions et les branches à la charge de la précédente. Les processus lancés par celle-ci continuent et lui sont rattachés, sauf ceux qui s’arrêtent en même temps que le processus de l’agent, comme les shells en arrière-plan de Claude Code. Les messages en attente lui sont transmis.
+- <strong>La passation se fait sur demande.</strong> Vous ou la session responsable pouvez la demander. {productName} ne déclenche jamais une passation de lui-même, même si le quota d’un compte est épuisé. Il peut passer à un autre compte du même agent si vous activez cette option (voir [Continuité entre comptes](../account-continuity/)). La passation sert à changer d’agent.
+- <strong>Limites.</strong> Le nouvel agent s’appuie sur un dossier et peut ignorer ce qui n’y a jamais été consigné. Les branches et arbres de travail de la session d’origine sont conservés, puisqu’ils ont été transférés. Si aucun autre agent n’est disponible, <strong>Effectuer la passation</strong> est grisé.
+
+## Pourquoi ce fonctionnement
+
+- <strong>La passation transmet le travail.</strong> Les formats d’historique des agents ne leur permettent pas de reprendre leurs conversations respectives. La nouvelle session commence donc par lire le dossier de passation.
+- <strong>Le dossier est privé.</strong> Il est enregistré dans <code dir="ltr">{handoff.packageDir}</code>. Seul son propriétaire peut le lire, car une conversation peut contenir des secrets.
+
+## Utilisation
+
+<Steps>
+
+1. Attendez que la session soit au repos, à son invite, terminée ou interrompue. Une session à la limite d’utilisation de son compte ou dont le travail se poursuit en arrière-plan compte aussi comme au repos. Ses sessions enfants peuvent continuer à travailler et transmettront leurs rapports à la nouvelle session. Rouvrez d’abord une session archivée.
+2. Ouvrez le menu de la session et choisissez <strong>Effectuer la passation</strong>. Si la commande est grisée, la ligne en dessous en indique la raison (<strong>Session occupée</strong>, <strong>Session verrouillée</strong> ou <strong>Aucun autre agent</strong>).
+3. Dans <strong>Effectuer la passation de la session</strong>, lisez <strong>Déplacé vers la nouvelle session</strong>. Vous y trouverez les branches, les sessions à sa charge et sa place sous la session responsable. La boîte de dialogue indique aussi si rien n’est transféré. Si des tâches tournent encore en arrière-plan, l’avertissement <strong>Des tâches en arrière-plan peuvent s’arrêter</strong> indique leur nombre. Elles peuvent s’arrêter à l’archivage de la session d’origine. La nouvelle session en est informée et peut les vérifier puis les relancer.
+4. Sous <strong>Effectuer la passation à</strong>, choisissez un agent parmi les autres agents proposés, puis un compte. Vous pouvez choisir un compte à sa limite d’utilisation, que l’agent continue de faire respecter. Ouvrez <strong>Avancé</strong> pour régler le modèle, l’effort de raisonnement et les options de compatibilité. Les valeurs de départ sont celles d’une nouvelle session de cet agent.
+5. Sélectionnez <strong>Effectuer la passation</strong>.
+
+</Steps>
+
+La passation a réussi lorsque la boîte de dialogue se ferme, que la nouvelle session est sélectionnée et que la précédente est archivée. Si une étape échoue après le transfert du travail, l’alerte <strong>Impossible de terminer la passation</strong> indique quelle session archiver ou vérifier.
+
+Une session qui en gère d’autres, comme une session de console ou de coordination, peut également demander leur passation. La boîte de dialogue <strong>Effectuer la passation d’une session ?</strong> vous demande d’abord votre accord. Vous pouvez y changer l’agent, le compte et les réglages ou choisir <strong>Refuser</strong>. Pour passer cette confirmation, activez <strong>Approuver automatiquement les passations</strong> dans <strong>Réglages › Comportement des agents</strong>.
+
+## Utiliser la configuration de l’autre agent
+
+Certains agents peuvent charger la configuration d’un autre agent. Après la passation, la nouvelle session peut ainsi suivre les règles que vous aviez écrites pour le premier. Claude Code propose <strong>Compatibilité Codex</strong>, Codex propose <strong>Compatibilité Claude</strong> et Grok Build propose les deux. OpenCode peut utiliser les instructions et les skills de Claude Code. Qwen Code peut utiliser son fichier d’instructions. Pi, Antigravity CLI et GitHub Copilot CLI suivent leurs propres règles de détection. Les options de compatibilité sont désactivées par défaut.
+
+- Pour Claude Code, Codex et Grok Build, un lancement avec la compatibilité activée fournit à la session les instructions de l’autre agent (<code dir="ltr">CLAUDE.md</code> et ses règles, ou <code dir="ltr">AGENTS.md</code> et ses règles), ses skills, ses commandes ou prompts personnalisés et ses serveurs MCP. Il lui demande aussi de respecter les hooks et permissions de cet agent. L’agent les suit comme des instructions et {productName} ne vérifie pas comment. Lorsqu’une session Grok Build reprend, elle ne récupère que les serveurs MCP et les skills, car elle garde ses instructions initiales.
+- {productName} lit les fichiers de l’autre agent sans y écrire. La configuration est recalculée à chaque lancement. Un changement prend donc effet à l’ouverture, à la reprise ou à la passation d’une session.
+- Les serveurs que {productName} ne peut pas transmettre en toute sécurité sont ignorés sans indication dans la fenêtre. La configuration de projet de Codex est prise en compte uniquement dans les dossiers auxquels Codex fait confiance.
+- Grok Build prend lui-même en charge Claude Code, sauf si sa propre configuration désactive cette prise en charge. Il peut donc charger la configuration de Claude Code même si l’option est désactivée.
+
+Pour régler une option pour tous les comptes d’un agent, ouvrez <strong>Réglages › Comptes des agents</strong>, choisissez <strong>Réglages</strong> dans le menu de l’agent et cherchez l’option dans <strong>Réglages de l’agent</strong>. Une console, un projet ou une session peut avoir sa propre valeur. Sous <strong>Avancé</strong>, vous trouverez notamment <strong>Comme le projet</strong>.
+
+## Et ensuite
+
+- [Continuité entre comptes](../account-continuity/) permet de poursuivre avec le même agent sur un autre compte.
+- [Utilisation du contexte et nouvelles sessions](../fresh-session/) explique comment démarrer l’étape suivante avec une nouvelle session du même agent.

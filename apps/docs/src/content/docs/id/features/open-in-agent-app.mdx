@@ -1,0 +1,46 @@
+---
+title: "Buka di aplikasi agen"
+description: "Lanjutkan pekerjaan sesi di aplikasi agen pada komputer yang menjalankan daemon. Pengelola sesi menyerahkan pekerjaan, lalu Anda dapat mengerjakannya lebih mendalam di aplikasi agen."
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+{productName} mengoordinasikan agen di berbagai proyek dan sesi. Claude, Codex, dan aplikasi sejenis menyediakan fitur canggih dan antarmuka lengkap untuk bekerja lebih mendalam dengan satu agen. {productName} berfokus pada koordinasi dan menyerahkan pekerjaan mendalam itu kepada aplikasi agen. Jika tugas berikutnya membutuhkan aplikasi dengan kemampuan lebih lengkap, lanjutkan pekerjaan sesi di aplikasi agen itu sendiri. Percakapan berlanjut di sana, sehingga pekerjaan tidak perlu diulang.
+
+<Screenshot id="open-in-app-menu" alt="Menu sesi yang terinterupsi dengan “Buka di aplikasi Claude” setelah “Serahkan” dan catatan bahwa aplikasi agen mungkin tidak dapat melihat percakapan tersebut." />
+
+## Cara kerja
+
+- <strong>Aplikasi agen membuka percakapan yang sudah ada.</strong> {productName} hanya meminta aplikasi menampilkan percakapan sesi tanpa menyalin apa pun.
+- <strong>Sesi yang belum diarsipkan akan diarsipkan terlebih dahulu setelah konfirmasi.</strong> Sesi di bawahnya ikut diarsipkan. Cabang dan worktree dipertahankan karena aplikasi bekerja di folder sesi. Anda memilih proses latar belakang mana yang tetap berjalan. Setelah selesai di aplikasi agen, buka kembali sesi dari arsip untuk melanjutkan di sini.
+- <strong>Opsi tersedia jika aplikasi agen terpasang.</strong> Tindakan ini mendukung Claude Code dan Codex pada Mac atau PC Windows yang sudah memasang aplikasi terkait.
+- <strong>Sesi yang sedang bekerja tidak dapat dibuka.</strong> Saat sesi bekerja atau menunggu Anda, tindakan dinonaktifkan dengan keterangan <strong>Sesi sibuk</strong>. Tunggu sampai sesi menunggu instruksi. Sesi yang terkunci menampilkan <strong>Sesi terkunci</strong>. Jika sesi belum memiliki percakapan untuk dibuka, keterangannya <strong>Belum ada percakapan</strong>.
+- <strong>Aplikasi hanya membaca direktori default agen.</strong> Jika catatan percakapan terbaru disimpan di direktori akun sendiri, yaitu akun yang tidak berbagi konfigurasi default, item menampilkan catatan <strong>Aplikasi agen mungkin tidak melihat percakapan ini</strong>. Tindakan tetap dapat dijalankan, tetapi aplikasi mungkin menampilkan keadaan sebelumnya atau tidak menampilkan apa pun.
+
+## Alasan desain ini
+
+- <strong>Sesi diarsipkan terlebih dahulu, seperti saat diserahkan.</strong> Pengarsipan mencegah aplikasi agen dan {productName} menulis ke percakapan yang sama. Tanpa diarsipkan, sesi yang terinterupsi langsung berjalan kembali saat dipilih.
+- <strong>Aplikasi dibuka di komputer yang menjalankan daemon.</strong> Jika jendela terhubung dari jarak jauh, aplikasi dibuka di komputer jarak jauh tempat folder sesi dan percakapannya tersimpan.
+
+## Cara menggunakan
+
+<Steps>
+
+1. Buka menu sesi lalu pilih <strong>Buka di aplikasi Claude</strong> atau <strong>Buka di aplikasi Codex</strong>, sesuai agen. Pada sesi yang terinterupsi, tindakan ini ada tepat setelah <strong>Serahkan</strong>. Pada sesi yang diarsipkan, letaknya tepat setelah <strong>Buka kembali</strong>. Pintasannya adalah <strong>W</strong>.
+2. Jika sesi belum diarsipkan, konfirmasi tindakan. Konfirmasi merinci sesi yang ikut diarsipkan dan proses latar belakangnya. Hapus centang pada proses yang perlu tetap berjalan.
+3. Untuk sesi yang sudah diarsipkan, Anda juga dapat membuka <strong>Lihat arsip</strong> dari menu proyek, memilih <strong>Lihat semua</strong>, mengarahkan penunjuk ke baris sesi, lalu menekan ikon jendela. Itu tombol pertama di baris, sebelum <strong>Buka kembali</strong>.
+
+</Steps>
+
+<Screenshot id="open-in-app-archive" alt="Tampilan arsip dengan tiga tombol yang muncul saat penunjuk berada di atas baris. Urutannya “Buka di aplikasi agen” dengan ikon jendela, “Buka kembali”, dan “Hapus”." />
+
+Jika berhasil, aplikasi tampil di depan dengan percakapan. Jika gagal, peringatan <strong>Tidak dapat membuka aplikasi agen</strong> menyebutkan kemungkinan aplikasi belum terpasang, gagal dimulai, atau tidak memiliki percakapan untuk dibuka. Lihat penyebabnya di detail, lalu coba lagi. Jika proses sesi tidak berhenti tepat waktu, aplikasi tidak dibuka dan sesi tetap diarsipkan. Tunggu sebentar, lalu coba lagi.
+
+Jika {productName} sedang menunggu untuk menjalankan kembali sesi secara otomatis, misalnya menunggu batas penggunaan akun direset, penantian berakhir ketika sesi diarsipkan atau aplikasi agen mengambil alih.
+
+## Selanjutnya
+
+- [Penyerahan ke agen lain](../agent-handoff/): lanjutkan pekerjaan dengan agen berbeda di dalam {productName}.
+- [Penggunaan konteks dan sesi baru](../fresh-session/): baca riwayat sesi yang diarsipkan tanpa membuka aplikasi lain.

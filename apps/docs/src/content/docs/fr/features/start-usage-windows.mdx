@@ -1,0 +1,42 @@
+---
+title: "Démarrer automatiquement les fenêtres d’utilisation"
+description: "Lancez le décompte d’une fenêtre d’utilisation peu après sa réinitialisation avec une petite requête, pour éviter de repousser la suivante."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Après la réinitialisation d’une fenêtre d’utilisation, le décompte ne commence qu’à la prochaine requête du compte. En votre absence, la fenêtre attend cette requête et la prochaine réinitialisation est repoussée. Si vous activez cette option, {productName} envoie une petite requête peu après la réinitialisation pour lancer le décompte et éviter de repousser l’échéance suivante.
+
+<Screenshot id="start-usage-windows-help" alt="Dans « Comptes des agents », l’aide de « Démarrer automatiquement les fenêtres d’utilisation » explique pourquoi une fenêtre réinitialisée a besoin d’une requête pour lancer son décompte." />
+
+## Fonctionnement
+
+- <strong>Une fenêtre réinitialisée attend une requête.</strong> L’agent ne communique aucune heure de réinitialisation pour cette fenêtre jusqu’à la prochaine requête du compte. Aucun décompte ne s’affiche. Plus la requête tarde, plus la prochaine réinitialisation est repoussée.
+- <strong>{productName} envoie la première requête pour vous.</strong> Avec <strong>Démarrer automatiquement les fenêtres d’utilisation</strong>, lorsqu’un relevé indique qu’une fenêtre a été réinitialisée mais que le décompte n’a pas commencé, {productName} envoie une petite requête avec le compte, puis le relit pour afficher le décompte. Le réglage s’applique à Claude Code, Codex et Grok Build. Antigravity CLI et GitHub Copilot CLI indiquent leurs quotas sans proposer de requête de démarrage. OpenCode, Qwen Code et Pi n’ont aucun quota de forfait à démarrer.
+- <strong>La requête est aussi courte que l’agent le permet.</strong> Il s’agit d’un prompt d’un seul mot, en un tour, avec le modèle le moins coûteux et l’effort de raisonnement le plus faible. Si l’agent peut limiter sa réponse, celle-ci est brève. Aucun agent ne conserve la requête dans son historique. Claude Code ne garde aucune conversation et Codex n’écrit aucun fichier de session. La requête de Grok Build s’exécute dans un dossier propre à {productName}, en dehors du dossier du compte, et {productName} nettoie ce dossier une fois la requête terminée. Grok Build envoie aussi deux petites requêtes de son côté pour donner un titre à la conversation.
+- <strong>Limites.</strong> L’action suit un relevé du compte, effectué environ toutes les 5 minutes par {productName}. Une fenêtre peut donc démarrer jusqu’à environ un intervalle après sa réinitialisation, et le décompte s’affiche lors d’un relevé ultérieur. Les comptes désactivés, déconnectés, sans quota de forfait ou dont le dernier relevé a échoué sont écartés. Les limites hebdomadaires propres à un modèle ne sont jamais démarrées de cette façon. Une requête qui échoue n’est pas retentée et n’apparaît pas dans la fenêtre. Elle est uniquement consignée dans le journal de {productName}. La fonction ne prend pas en charge un compte Codex configuré avec un autre gestionnaire d’identifiants ou fournisseur de modèles.
+
+## Pourquoi ce fonctionnement
+
+- <strong>L’option est désactivée par défaut car elle consomme une petite part du quota.</strong> La requête compte dans les limites du compte.
+
+## Utilisation
+
+<Steps>
+
+1. Ouvrez <strong>Réglages › Comptes des agents</strong>.
+2. Activez <strong>Démarrer automatiquement les fenêtres d’utilisation</strong>. Le « ? » après le nom ouvre l’aide. À l’activation, {productName} examine les relevés déjà disponibles et démarre aussitôt toutes les fenêtres qui le nécessitent.
+3. Après le relevé suivant, une fenêtre auparavant sans décompte affiche « se réinitialise dans… » dans le panneau <strong>Utilisation des comptes</strong> ou dans les détails du compte (voir [Suivi de l’utilisation](../usage-monitor/)).
+
+</Steps>
+
+<Aside type="note">
+Le réglage s’applique à toute l’application. Il ne peut pas être modifié depuis une session, car il consomme votre quota. Il est inclus dans les exports de configuration qui comprennent les comptes.
+</Aside>
+
+## Et ensuite
+
+- [Suivi de l’utilisation](../usage-monitor/) affiche les fenêtres et les décomptes de chaque compte.
+- [Planification selon les quotas](../quota-scheduling/) détermine le compte auquel confier le nouveau travail selon le quota restant et l’heure de réinitialisation.

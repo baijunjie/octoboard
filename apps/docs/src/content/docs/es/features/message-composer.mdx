@@ -1,0 +1,44 @@
+---
+title: "Editor de mensajes"
+description: "Redacta y corrige instrucciones de varias líneas en un editor independiente bajo la terminal del agente, adjunta archivos y elige cuándo enviar cada mensaje."
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+El <strong>Editor de mensajes</strong> añade un editor independiente debajo de la interfaz de terminal del agente (TUI). Puedes escribir instrucciones en varias líneas, corregir lo que ya has escrito y adjuntar una captura de pantalla o un archivo.
+
+<Screenshot id="message-composer" alt="El editor de mensajes vacío con un icono de clip, el selector «Enviar ahora» y el botón de envío." />
+
+## Qué hace
+
+Usa <strong>Cuándo enviar</strong> para elegir uno de los tres modos de envío como predeterminado para la sesión. La elección también se aplica a los mensajes nuevos de otros clientes conectados al mismo servicio.
+
+| Modo | Cuándo se envía el mensaje |
+| --- | --- |
+| <strong>Enviar ahora</strong> | Pulsa <strong>Enviar</strong> para entregarlo de inmediato. Si el agente espera tu respuesta, el botón cambia a <strong>Añadir a la cola</strong>. Púlsalo para que el mensaje se envíe una vez que hayas contestado en la vista de conversación y el agente esté inactivo. |
+| <strong>Cuando esté inactivo</strong> | Pulsa <strong>Añadir a la cola</strong>. Cada vez que el agente queda inactivo, recibe el siguiente mensaje en espera de este modo. |
+| <strong>Manual</strong> | Pulsa <strong>Añadir a la cola</strong>. El mensaje queda en la cola hasta que elijas <strong>Enviar ahora</strong> allí. |
+
+<strong>Límites.</strong> El editor aparece en las sesiones sin archivar si está activado en este cliente y el servicio conectado admite colas de mensajes.
+
+## Por qué funciona así
+
+Imagina que estás a medio escribir una instrucción cuando otra sesión envía un mensaje a esta. Si ambos usan la misma entrada de la vista de conversación, el mensaje entrante puede mezclarse con tu texto a medio escribir. El editor guarda tu borrador fuera de la vista de conversación. Puedes seguir editándolo mientras llega el otro mensaje y enviar tu instrucción completa cuando esté lista.
+
+La ventana conserva un borrador distinto por sesión, así que puedes cambiar de sesión y volver después a lo que estabas escribiendo. Al recargar la ventana se borra. Una vez que añades un mensaje a la cola, el servicio lo guarda para esa sesión. Puedes gestionarlo desde otro cliente conectado y la entrega automática continúa al cerrar la ventana.
+
+## Cómo usarlo
+
+<Steps>
+
+1. En <strong>Ajustes › General › Conversación</strong>, activa <strong>Editor de mensajes</strong>. Está desactivado de forma predeterminada. Abre una sesión para ver el editor debajo de la vista de conversación.
+2. Escribe tu instrucción. De forma predeterminada, Mayús+Intro empieza una línea nueva e Intro envía el mensaje. Para usar Intro para empezar una línea nueva, cambia <strong>Tecla de envío</strong> en los mismos ajustes.
+3. Selecciona <strong>Adjuntar archivos</strong>, o pega o suelta un archivo en el editor. Para hacer referencia a otra sesión, escribe <code dir="ltr">@</code> al comienzo del mensaje o después de un espacio en blanco y elige su título. En una sesión de proyecto también puedes elegir un archivo o una carpeta para insertar su ruta.
+4. Elige el modo de envío y pulsa <strong>Enviar</strong> o <strong>Añadir a la cola</strong>. Cuando haya mensajes en cola, selecciona el contador que aparece junto a los controles de envío para revisarlos. Puedes editar, reordenar, retirar o enviar de inmediato un mensaje en cola.
+
+</Steps>
+
+## Siguiente
+
+- [Estado de las sesiones e intervención](../session-intervention/): comprueba qué sesiones necesitan tu atención y responde a las preguntas y a las solicitudes de permiso en la vista de conversación.

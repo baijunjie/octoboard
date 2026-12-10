@@ -1,0 +1,55 @@
+---
+title: "Suivi de l’utilisation"
+description: "Consultez au même endroit le quota restant et le décompte de réinitialisation de chaque compte. Les valeurs s’actualisent automatiquement sans ouvrir chaque agent."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Pour choisir le compte qui prendra le travail, commencez par examiner les quotas. {productName} affiche au même endroit le quota restant et le décompte de réinitialisation de chaque compte, et les actualise automatiquement. Vous n’avez pas à ouvrir chaque agent pour les vérifier.
+
+<Screenshot id="rail-usage-panel" alt="Le panneau « Utilisation des comptes » ouvert depuis la barre latérale, sans session sélectionnée, liste les comptes d’un agent avec leurs quotas restants et leurs décomptes." />
+
+## Fonctionnement
+
+- <strong>Les fenêtres portent les noms donnés par l’agent.</strong> Claude Code affiche sa fenêtre de cinq heures sous <strong>Session</strong> et sa fenêtre hebdomadaire pour l’ensemble du compte sous <strong>Hebdomadaire</strong> (<strong>Hebdomadaire · tous les modèles</strong> si un modèle a aussi sa propre limite hebdomadaire). Chaque modèle ayant sa propre limite hebdomadaire a une fenêtre à son nom. Codex affiche <strong>5 h</strong> et <strong>Hebdomadaire</strong>. Grok Build affiche une seule réserve de crédits, sous <strong>Hebdomadaire</strong>, <strong>Mensuelle</strong> ou <strong>Crédits</strong> selon sa période. Antigravity CLI affiche ses limites hebdomadaires par modèle, uniquement avec le forfait gratuit. GitHub Copilot CLI affiche le budget mensuel de crédits IA sous <strong>Forfait</strong>, uniquement avec le forfait gratuit. OpenCode, Qwen Code et Pi n’ont pas d’onglet d’utilisation, car {productName} ne relève pas leurs quotas de forfait. Chaque fenêtre indique la part restante, en pourcentage et sous forme de barre, ainsi qu’un décompte jusqu’à la réinitialisation.
+- <strong>Les relevés s’actualisent automatiquement.</strong> Les comptes font l’objet d’un relevé environ toutes les 5 minutes, puis peu après la réinitialisation d’une fenêtre et peu après l’ajout ou la connexion d’un compte. Les comptes sans relevé récent sont aussi relus lorsque vous ouvrez <strong>Réglages › Comptes des agents</strong>, le panneau d’utilisation ou le menu de la barre des menus. Après un échec, les nouvelles tentatives s’espacent progressivement, jusqu’à une toutes les 40 minutes.
+- <strong>Les données incertaines sont signalées.</strong> Chaque compte indique de quand date son relevé. Si le dernier a échoué, le dernier relevé réussi reste visible et est marqué comme obsolète. Une fenêtre contextuelle indique la raison. Les comptes non connectés sont signalés comme tels.
+- <strong>Limites.</strong> Le suivi affiche uniquement le forfait et ses fenêtres. Il ne montre ni dépenses, ni soldes de crédits, ni prévisions. Les relevés restent en mémoire et ne sont jamais exportés. Après un redémarrage, les valeurs restent donc inconnues jusqu’au premier relevé de chaque compte. Un compte désactivé n’est pas relevé. Un compte utilisant une clé API ou un autre fournisseur sans quota de forfait n’a aucune utilisation à afficher.
+
+## Pourquoi ce fonctionnement
+
+- <strong>Le relevé provient directement de l’agent.</strong> Pour chaque compte, {productName} lance la commande d’utilisation propre à l’agent dans le dossier du compte et affiche sa réponse. Il n’utilise donc pas d’identifiants propres à l’app et ne contacte aucun service propre à l’app.
+
+## Utilisation
+
+<Steps>
+
+1. Survolez le bouton <strong>Utilisation des comptes</strong>, la jauge située au-dessus des réglages dans la barre latérale gauche. Le panneau affiche un onglet par agent qui a un quota de forfait et, sous cet onglet, les comptes de l’agent avec leur forfait, leur quota restant et leurs décomptes. Appuyez sur Entrée ou Espace lorsque le bouton a le focus pour l’ouvrir au clavier.
+2. Lorsqu’une session est sélectionnée, le bouton affiche aussi un indicateur compact sous la jauge. Il montre la part restante des fenêtres du compte utilisé par la session.
+3. Pour voir les détails d’un compte, ouvrez <strong>Réglages › Comptes des agents</strong>. La colonne <strong>Utilisation</strong> affiche une barre compacte pour chaque compte. Choisissez <strong>Détails</strong> dans le menu d’actions du compte pour voir toutes ses fenêtres, notamment les limites hebdomadaires propres aux modèles.
+4. Sous macOS et Windows, l’icône en forme de pieuvre dans la barre des menus ou la zone de notification affiche le même indicateur pour la session sélectionnée. Son menu propose un sous-menu d’utilisation par agent.
+
+</Steps>
+
+<Screenshot id="account-details-usage" alt="La boîte de dialogue « Détails du compte » affiche le forfait, le dossier et les fenêtres d’utilisation du compte." />
+
+Quelques points à retenir en lisant le panneau.
+
+- Pour un compte qui a épuisé une fenêtre, <strong>Limite atteinte</strong> s’affiche et ses barres deviennent grises. Cela correspond à une fenêtre de cinq heures, une fenêtre hebdomadaire ou une réserve de crédits épuisée. La limite hebdomadaire d’un modèle à elle seule ne compte pas.
+- Une fenêtre réinitialisée dont le décompte n’a pas commencé n’affiche aucun délai. Pour que {productName} la démarre, activez <strong>Démarrer automatiquement les fenêtres d’utilisation</strong> dans <strong>Réglages › Comptes des agents</strong>.
+- Si un compte Codex dispose de réinitialisations de limite d’utilisation, leur nombre s’affiche à côté de <strong>Échanger une réinitialisation</strong>.
+- Le compte par défaut apparaît sous le nom que vous lui avez donné ou sous <strong>Par défaut</strong>.
+- Les comptes désactivés sont masqués, sauf si la session sélectionnée utilise l’un d’eux.
+
+<Aside type="note">
+Le panneau est informatif. Vous pouvez ouvrir une session, changer son compte ou effectuer une passation vers un compte à sa limite d’utilisation. L’agent applique toujours la limite jusqu’à sa réinitialisation.
+</Aside>
+
+## Et ensuite
+
+- [Démarrer automatiquement les fenêtres d’utilisation](../start-usage-windows/) lance le décompte d’une fenêtre peu après sa réinitialisation.
+- [Planification selon les quotas](../quota-scheduling/) s’appuie sur les relevés pour choisir le compte des nouvelles sessions.
+- [Continuité entre comptes](../account-continuity/) permet de changer le compte d’une session lorsqu’elle atteint sa limite.
+- [Comptes gérés](../managed-accounts/) explique comment ajouter les comptes qui apparaissent ici.

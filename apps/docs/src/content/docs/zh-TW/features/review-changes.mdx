@@ -1,0 +1,56 @@
+---
+title: "審閱更改"
+description: "在工作階段旁瀏覽專案檔案和任一本機分支的 Git 更改，直接依程式碼評估代理程式的成果。"
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+要判斷代理程式做得如何，最後還是得檢查程式碼的更改。{productName} 讓你直接在工作階段旁瀏覽專案檔案和 Git 差異，無須切換到其他工具，也無須只依賴代理程式的摘要。
+
+<Screenshot id="git-changes-list" alt="feature/ranking-experiments 分支的「更改」分頁，顯示一項未暫存的更改，以及「已提交」下的四筆提交，各自附有檔案清單。" />
+
+## 功能說明
+
+- <strong>專案面板無須另外開啟工作階段。</strong>它只讀取專案。切換同一專案的工作階段時，面板會保留你的設定，只有<strong>更改</strong>分頁會跟隨工作階段的分支。
+- <strong>顯示磁碟上的實際狀態。</strong><strong>檔案</strong>分頁會即時讀取專案資料夾，包括代理程式已寫入但尚未提交的內容。<strong>更改</strong>分頁會列出分支尚未提交的項目（<strong>有衝突</strong>、<strong>已暫存</strong>、<strong>未暫存</strong>和<strong>未追蹤</strong>），以及自專案主工作複本所檢出的分支分出後<strong>已提交</strong>的項目。對於主工作複本所檢出的分支本身，會列出尚未推送到其遠端分支的項目。
+- <strong>分支會隨工作階段切換。</strong>選取專案的某個工作階段時，<strong>分支</strong>選擇器會切換到該工作階段負責的分支，讓你查看它做出的更改。你也可以自行選擇任何其他本機分支。
+- <strong>差異以易讀的形式呈現。</strong>文字更改可用統一或並排差異開啟，連續多行未更改的內容會折疊，可自行展開。圖片更改會顯示<strong>更改前</strong>和<strong>更改後</strong>。Markdown 檔案則會以排版後的文件開啟。
+
+<Aside type="caution" title="使用限制">
+- 超過 10,000 項更改時，清單會截短。開啟<strong>按提交分組</strong>後，只會列出分支最新的 100 筆提交，並顯示警示標記。修補內容超過 1,000,000 個字元或 10,000 行時會以純文字顯示。大於 4 MiB 的檔案無法在檢視器中顯示。
+- 遠端分支以儲存庫上次擷取的版本進行比較。
+- 若沒有任何工作樹檢出該分支，就沒有可顯示的未提交更改。Git 忽略的檔案只會出現在<strong>檔案</strong>分頁。
+- 專案如果不是 Git 儲存庫，就沒有可列出的<strong>更改</strong>。
+</Aside>
+
+## 為什麼這樣設計
+
+- <strong>面板刻意設計為唯讀。</strong>面板和檢視器都無法編輯、儲存、暫存、提交或檢出，<strong>更改</strong>分頁也不會從遠端擷取內容。審閱時不會干擾代理程式正在做的工作。更改仍由代理程式或你確認的專案 Git 操作執行。
+
+## 使用方式
+
+<Steps>
+
+1. 開啟面板。選取專案的一個工作階段，再到頂端列選擇<strong>顯示檔案面板</strong>。也可以在側邊欄開啟專案選單，再選擇<strong>開啟面板 › 檔案</strong>，無須開啟工作階段。
+2. 在<strong>檔案</strong>分頁瀏覽資料夾樹狀清單，選擇檔案以便在檢視器中閱讀。透過篩選欄，可以在整個專案中按名稱尋找檔案。
+
+   <Screenshot id="files-tree" alt="「檔案」分頁顯示專案的資料夾樹狀清單，其中一個檔案已選取。" />
+3. 選擇<strong>更改</strong>分頁。<strong>分支</strong>選擇器會顯示目前工作階段的分支，也可另選分支進行審閱。
+4. 從<strong>有衝突</strong>到<strong>已提交</strong>依序查看各區段。用<strong>按提交分組</strong>可在各筆提交所在列下查看其更改，用<strong>按資料夾分組</strong>可按資料夾排列檔案，也可以依檔案名稱篩選清單。
+5. 選擇其中一項更改，在檢視器中開啟。可在<strong>顯示統一差異</strong>和<strong>顯示並排差異</strong>之間切換、展開折疊的行，並使用<strong>上一個檔案</strong>和<strong>下一個檔案</strong>逐一查看。按 Escape 關閉檢視器。
+6. 選擇<strong>重新整理</strong>，再次讀取專案。
+
+</Steps>
+
+<Screenshot id="git-change-diff" alt="一項更改以差異形式在檢視器中開啟。" />
+
+代理程式編輯過的檔案會在工作階段旁顯示差異，列出它實際更改的每一行。
+
+<Screenshot id="files-tree-viewer" alt="從「檔案」分頁選取的檔案在檢視器中開啟。" />
+
+## 下一步
+
+- [原生專案工作階段](../native-project-sessions/)：了解工作階段為何在專案自己的資料夾中運作。
+- [跨專案協作](../cross-project-work/)：主控台工作階段也會透過相同的差異，查看下層工作階段的更改。

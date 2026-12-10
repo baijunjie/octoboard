@@ -1,0 +1,46 @@
+---
+title: "Abrir en la app del agente"
+description: "Continúa el trabajo de una sesión en la app del propio agente, en el equipo que ejecuta el servicio. El orquestador le cede el control y puedes profundizar en el trabajo desde la app del agente."
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+{productName} está pensado para coordinar agentes entre tus proyectos y sesiones. Para trabajar en profundidad con un solo agente, Claude, Codex y apps similares ofrecen funciones avanzadas y una experiencia más completa. {productName} deja ese trabajo a esas apps. Si la siguiente tarea requiere una app más completa, puedes continuar el trabajo de la sesión en la app del agente. La conversación se retoma allí sin repetir nada.
+
+<Screenshot id="open-in-app-menu" alt="El menú de una sesión interrumpida muestra «Abrir en la app de Claude» después de «Relevar», con un aviso de que la app del agente quizá no vea la conversación." />
+
+## Qué hace
+
+- <strong>Abre la conversación existente.</strong> {productName} solo pide a la app que muestre la conversación de la sesión, sin copiar nada.
+- <strong>Si la sesión aún no está archivada, primero se archiva tras confirmar.</strong> Las sesiones a su cargo se archivan con ella. Se conservan las ramas y los árboles de trabajo, ya que la app trabaja en la carpeta de la sesión, y puedes elegir qué procesos en segundo plano siguen en marcha. Cuando acabes en la app, vuelve a abrir la sesión desde el archivo para continuar aquí.
+- <strong>La opción solo aparece si la app del agente está instalada.</strong> Admite Claude Code y Codex en Mac o Windows con la app correspondiente instalada.
+- <strong>La sesión debe estar en reposo.</strong> Si está trabajando o espera tu respuesta, la acción está desactivada con <strong>Sesión ocupada</strong> debajo. Espera a que quede a la espera de instrucciones. Si está bloqueada, muestra <strong>Sesión bloqueada</strong>. Si aún no hay conversación que abrir, muestra <strong>Aún sin conversación</strong>.
+- <strong>La app solo lee el directorio predeterminado del agente.</strong> Si el registro más reciente está en el directorio propio de una cuenta que no comparte la configuración predeterminada, aparece la nota <strong>Puede que la app del agente no vea esta conversación</strong>. La acción sigue disponible aunque la app pueda mostrar un estado anterior o no mostrar nada.
+
+## Por qué funciona así
+
+- <strong>La sesión se archiva primero, igual que en un relevo.</strong> De ese modo la app y {productName} evitan escribir ambos en la conversación. Si la sesión quedara interrumpida, se reanudaría en cuanto la seleccionaras.
+- <strong>La app se abre en el equipo del servicio.</strong> Si usas una ventana remota, la app se abre en el equipo remoto, que es donde están la carpeta de la sesión y la conversación.
+
+## Cómo usarlo
+
+<Steps>
+
+1. Abre el menú de la sesión y elige <strong>Abrir en la app de Claude</strong> o <strong>Abrir en la app de Codex</strong>, según el agente. Si la sesión está interrumpida, aparece justo después de <strong>Relevar</strong>. Si está archivada, aparece justo después de <strong>Volver a abrir</strong>. Su atajo es <strong>W</strong>.
+2. Si la sesión aún no está archivada, confirma. La confirmación enumera las sesiones que se archivan con ella y sus procesos en segundo plano. Desmarca los procesos que deban seguir ejecutándose.
+3. Si la sesión ya está archivada, también puedes abrir <strong>Ver archivo</strong> en el menú del proyecto, elegir <strong>Ver todo</strong>, pasar el puntero sobre la fila de la sesión y pulsar el icono de ventana. Es el primer botón de la fila, antes de <strong>Volver a abrir</strong>.
+
+</Steps>
+
+<Screenshot id="open-in-app-archive" alt="En el archivo, al pasar el puntero sobre una fila aparecen tres botones: el icono de ventana para abrir en la app del agente, «Volver a abrir» y «Eliminar»." />
+
+Sabrás que ha funcionado cuando la app pase al primer plano con la conversación. Si eso falla, la alerta <strong>No se pudo abrir la app del agente</strong> indica que quizá no esté instalada, no se haya iniciado o no tenga una conversación que abrir. Los detalles indican la causa y puedes volver a intentarlo. Si el proceso de la sesión no se detiene a tiempo, la app no se abre y la sesión queda archivada. Espera un momento y vuelve a intentarlo.
+
+Si {productName} estaba esperando para reanudar la sesión automáticamente, por ejemplo hasta que se restableciera la cuota de la cuenta, esa espera termina cuando se archiva la sesión o la app toma el control.
+
+## Siguiente
+
+- [Relevo entre agentes](../agent-handoff/): continúa el trabajo con otro agente dentro de {productName}.
+- [Uso del contexto y sesiones nuevas](../fresh-session/): lee el historial de una sesión archivada sin abrir ninguna app.

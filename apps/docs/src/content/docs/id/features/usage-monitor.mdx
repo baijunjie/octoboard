@@ -1,0 +1,55 @@
+---
+title: "Pemantau penggunaan"
+description: "Lihat sisa penggunaan dan hitung mundur reset semua akun di satu tempat yang disegarkan secara otomatis, tanpa perlu membuka agen satu per satu."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Untuk menentukan akun yang akan menangani pekerjaan, lihat dulu sisa kuotanya. {productName} menampilkan sisa penggunaan dan hitung mundur reset setiap akun di satu tempat dan menyegarkannya secara otomatis. Anda dapat memeriksanya tanpa membuka agen satu per satu.
+
+<Screenshot id="rail-usage-panel" alt="Panel “Penggunaan akun” dibuka dari bilah navigasi tanpa sesi yang dipilih. Akun sebuah agen tercantum dengan sisa penggunaan dan hitung mundur reset." />
+
+## Cara kerja
+
+- <strong>Nama periode mengikuti penamaan agen.</strong> Claude Code menampilkan periode lima jam sebagai <strong>Sesi</strong>, periode mingguan untuk seluruh akun sebagai <strong>Mingguan</strong> (<strong>Mingguan · semua model</strong> jika ada model dengan batas mingguan sendiri), serta satu periode mingguan untuk setiap model yang punya batas sendiri, dengan nama model tersebut. Codex menampilkan <strong>5j</strong> dan <strong>Mingguan</strong>. Grok Build menampilkan satu alokasi kredit bernama <strong>Mingguan</strong>, <strong>Bulanan</strong>, atau <strong>Kredit</strong> sesuai periodenya. Antigravity CLI menampilkan batas mingguan per model hanya pada paket gratis. GitHub Copilot CLI menampilkan alokasi kredit AI bulanan bernama <strong>Paket</strong>, juga hanya pada paket gratis. OpenCode, Qwen Code, dan Pi tidak memiliki tab penggunaan karena {productName} tidak membaca kuota paket untuk ketiga agen itu. Setiap periode menampilkan sisa penggunaan dalam bentuk persentase dan bilah, serta hitung mundur “direset dalam”.
+- <strong>Pembacaan disegarkan otomatis.</strong> Setiap akun dibaca sekitar setiap 5 menit, tak lama setelah periode direset, tak lama setelah Anda menambahkan akun atau login, dan saat Anda membuka <strong>Pengaturan › Akun agen</strong>, panel penggunaan, atau menu bilah menu jika akun belum dibaca baru-baru ini. Jika pembacaan gagal, percobaan ulang dilakukan dengan jeda yang makin panjang, hingga 40 menit.
+- <strong>Tampilan menunjukkan saat informasi mungkin tidak terkini.</strong> Setiap akun menampilkan berapa lama sejak pembacaan terakhir. Jika pembacaan terbaru gagal, hasil terakhir yang berhasil tetap ditampilkan, ditandai sudah usang, dengan alasan di panel munculan. Akun yang belum login ditandai demikian.
+- <strong>Batasan.</strong> Tampilan hanya mencakup paket dan periode penggunaannya. Pengeluaran, saldo kredit, dan perkiraan tidak ditampilkan. Hasil pembacaan disimpan di memori dan tidak diekspor. Setelah aplikasi dimulai ulang, tiap akun dianggap belum dibaca sampai pembacaan pertama. Akun yang dinonaktifkan tidak dibaca. Akun yang memakai kunci API atau penyedia lain tanpa kuota paket tidak memiliki penggunaan untuk ditampilkan.
+
+## Alasan desain ini
+
+- <strong>Data diminta langsung dari agen.</strong> Untuk setiap akun, {productName} menjalankan perintah pelaporan penggunaan milik agen di folder akun dan menampilkan jawabannya. Aplikasi tidak memakai kredensial sendiri atau menghubungi layanan sendiri.
+
+## Cara menggunakan
+
+<Steps>
+
+1. Arahkan penunjuk ke tombol <strong>Penggunaan akun</strong>, yaitu ikon pengukur di atas Pengaturan pada bilah navigasi kiri. Panel terbuka dengan satu tab untuk setiap agen yang memiliki kuota paket. Akun agen tercantum di bawahnya, masing-masing dengan paket, sisa penggunaan, dan hitung mundur. Jika memakai papan ketik, tekan Enter atau Spasi pada tombol untuk membukanya.
+2. Jika sesi dipilih, tombol juga menampilkan indikator ringkas di bawah ikon pengukur. Indikator menunjukkan sisa kuota pada setiap periode akun yang dipakai sesi tersebut.
+3. Untuk melihat rincian satu akun, buka <strong>Pengaturan › Akun agen</strong>. Kolom <strong>Penggunaan</strong> menampilkan bilah ringkas per akun. Pilih <strong>Detail</strong> dari menu tindakan akun untuk melihat setiap periode, termasuk batas mingguan khusus model.
+4. Di macOS dan Windows, ikon gurita di bilah menu atau area notifikasi menampilkan indikator yang sama untuk sesi yang dipilih. Menunya memiliki submenu penggunaan untuk tiap agen.
+
+</Steps>
+
+<Screenshot id="account-details-usage" alt="Dialog “Detail akun” menampilkan paket, folder, dan periode penggunaan akun." />
+
+Cara membaca informasi penggunaan:
+
+- Akun yang kehabisan kuota satu periode menampilkan <strong>Batas tercapai</strong>, dan bilahnya berubah abu-abu. Ini mencakup periode lima jam, mingguan, atau alokasi kredit. Batas mingguan khusus model saja tidak dihitung.
+- Periode yang sudah direset tetapi belum mulai menghitung tidak menampilkan hitung mundur. Aktifkan <strong>Mulai periode penggunaan secara otomatis</strong> di <strong>Pengaturan › Akun agen</strong> jika ingin {productName} memulainya.
+- Akun Codex yang memiliki reset batas penggunaan menampilkan jumlah reset beserta tombol <strong>Tukarkan reset</strong>.
+- Akun default ditampilkan dengan nama yang Anda berikan, atau <strong>Default</strong>.
+- Akun yang dinonaktifkan tidak ditampilkan di panel, kecuali sesi yang dipilih berjalan dengan akun tersebut.
+
+<Aside type="note">
+Panel ini hanya melaporkan penggunaan. Anda tetap dapat membuka, mengalihkan, atau menyerahkan sesi ke akun yang sudah mencapai batas. Agen tetap memberlakukan batas hingga kuota direset.
+</Aside>
+
+## Selanjutnya
+
+- [Mulai periode penggunaan secara otomatis](../start-usage-windows/): mulai hitung mundur tak lama setelah periode direset.
+- [Penjadwalan kuota](../quota-scheduling/): gunakan hasil pembacaan untuk menentukan akun sesi baru.
+- [Kelangsungan sesi antarakun](../account-continuity/): alihkan sesi ketika akunnya mencapai batas.
+- [Akun terkelola](../managed-accounts/): tambahkan akun yang akan ditampilkan di panel.

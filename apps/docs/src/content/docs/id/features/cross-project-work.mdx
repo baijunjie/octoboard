@@ -1,0 +1,60 @@
+---
+title: "Koordinasi lintas proyek"
+description: "Berikan satu permintaan kepada sesi konsol. Sesi itu membagi pekerjaan kepada agen di proyek Anda, mengikuti progresnya, dan menghimpun laporannya."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Satu permintaan sering mencakup beberapa proyek, seperti frontend, backend, dan dokumentasi. Berikan satu permintaan kepada sesi konsol untuk membagi pekerjaan kepada agen di setiap proyek, mengikuti progresnya, dan menghimpun laporannya. Anda cukup memulai dari satu tempat.
+
+<Screenshot id="console-sessions-sidebar" alt="Bilah samping dengan sesi konsol di bagian atas dan sesi yang dimulainya di bawah proyek masing-masing, masing-masing dengan ikon status." />
+
+## Cara kerja
+
+- <strong>Sesi konsol menentukan proyek yang terkait dengan permintaan.</strong> Proyek tersebut berasal dari konsol yang sama, yang mengelompokkan proyek. Satu konsol dapat menjalankan beberapa sesi konsol sekaligus.
+- <strong>Sesi yang dimulai adalah sesi proyek biasa.</strong> Sesi muncul di bawah proyeknya di bilah samping, ditandai dengan titik kecil sewarna sesi konsol. Anda dapat membuka dan mengetik di sesi mana pun (lihat [Status sesi dan intervensi](../session-intervention/)).
+- <strong>Sesi mengirim laporan.</strong> Sesi yang dimulai oleh sesi konsol melaporkan apakah pekerjaan selesai, gagal, atau memerlukan keputusan. Sesi konsol menunjukkan hasilnya di terminalnya sendiri dan di panel laporan, yang dapat memuat tabel, bagan, dan formulir.
+- <strong>Sesi dapat saling memberi informasi.</strong> Setiap sesi dapat melihat dan memberi tahu sesi lain yang sedang berjalan. Pemilik sesi penerima mendapat salinannya.
+
+<Aside type="caution" title="Batasan">
+- Sesi konsol bekerja pada proyek di konsolnya sendiri. Jika proyek ada di konsol lain, sesi konsol meminta Anda memulai sesi di sana.
+- Semua pekerjaan di sini dilakukan oleh agen AI. {productName} menyajikan informasi dengan jelas sebagai pemberitahuan. Model sendiri yang memutuskan apakah akan bertindak atas pesan itu, dan {productName} tidak dapat memaksakan keputusan tersebut.
+- Permintaan izin dari agen tetap berlaku. Sesi yang memerlukan persetujuan berhenti dan menunggu Anda.
+</Aside>
+
+## Alasan desain ini
+
+- <strong>Perubahan proyek dilakukan oleh sesi proyek.</strong> Sesi konsol memulai sesi di proyek untuk setiap perubahan, sehingga sesi itu memuat instruksi, skill, dan pengaturan proyek tersebut (lihat [Sesi proyek native](../native-project-sessions/)). Sesi konsol masih dapat membaca proyek. Untuk melihat perubahan yang dibuat sesi, sesi konsol menggunakan alat {productName} tanpa menjalankan <code dir="ltr">git status</code> di proyek.
+- <strong>Pesan dari sesi lain bersifat informatif.</strong> Sesi diminta menerima tugas hanya dari pemiliknya atau dari Anda. Hanya alat milik pemiliknya yang dapat memberi perintah, meskipun sesi lain juga dapat mengirim informasi kepadanya.
+
+## Cara menggunakan
+
+<Steps>
+
+1. Di bagian sesi konsol pada bilah samping, pilih <strong>Sesi konsol baru</strong>. Pilih agen dan akun di dialog <strong>Buka sesi konsol</strong>, lalu buka sesi.
+
+   Baris sesi baru muncul di bawah <strong>Sesi konsol</strong>, dengan ikon status dan ikon agen.
+2. Jelaskan permintaan dalam bahasa sehari-hari di terminal sesi konsol. Jika tahu proyeknya, sebutkan namanya. Jika tidak, sesi akan menentukan sendiri proyek yang terkait.
+3. Pantau pembagian pekerjaan. Sesi yang dimulai muncul di bawah proyeknya. Selama pekerjaan yang dibagikan masih berjalan, sesi konsol menampilkan <strong>Sesi anak sedang bekerja</strong>.
+4. Buka panel laporan dengan <strong>Tampilkan panel laporan</strong> di bilah atas. Sesi konsol menaruh ringkasannya di sana. Jika halaman memuat formulir, isi dan kirim sekali. Jawaban diterima sesi konsol sebagai satu pesan.
+5. Untuk bekerja langsung dengan satu proyek, pilih sesinya di bilah samping dan ketik di sana. Untuk memulai sesi sendiri di samping sesi yang dibuat sesi konsol, pilih <strong>Sesi baru</strong> di bawah proyek. Di dialog, atur <strong>Melapor kepada</strong> ke sesi konsol yang ingin Anda jadikan penerima laporan.
+
+</Steps>
+
+Koordinasi berhasil ketika ringkasan sesi konsol muncul di terminalnya atau panel laporan, lalu status sesi konsol kembali ke status siap setelah sesi di bawahnya selesai.
+
+<Screenshot id="report-interactive" alt="Panel laporan sesi konsol menampilkan halaman berisi pertanyaan dan pilihan untuk pengguna." />
+
+### Pengaturan terkait
+
+- Di pengaturan konsol, <strong>Instruksi sesi konsol</strong> menambahkan instruksi Anda sendiri bagi sesi konsol di konsol itu. Instruksi tersebut diutamakan daripada instruksi bawaan, dengan tetap membatasi perubahan proyek pada sesi proyek.
+- Di <strong>Pengaturan › Perilaku agen</strong>, <strong>Setujui otomatis permintaan sesi</strong> dan opsi persetujuan lainnya menentukan permintaan sesi mana yang disetujui {productName} tanpa bertanya kepada Anda. Semua opsi itu mati secara default.
+
+## Selanjutnya
+
+- [Sesi proyek native](../native-project-sessions/): lihat apa yang dimuat sesi yang dimulai di sebuah proyek.
+- [Status sesi dan intervensi](../session-intervention/): cari sesi yang menunggu Anda dan tanggapi.
+- [Pemantauan proses](../process-monitoring/): lihat proses yang dimulai oleh sesi.
+- [Tugas terjadwal](../scheduled-tasks/): mulai sesi di konsol atau proyek sesuai jadwal.

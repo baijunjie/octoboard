@@ -1,0 +1,55 @@
+---
+title: "Monitoraggio dell’utilizzo"
+description: "Consulta in un unico posto la quota residua e il conto alla rovescia al ripristino di ogni account. I dati si aggiornano automaticamente, senza dover aprire un agente alla volta."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Per decidere a quale account assegnare il lavoro, devi prima sapere quanta quota ha a disposizione. {productName} mostra in un solo posto la quota residua di ogni account e il conto alla rovescia al ripristino. I dati si aggiornano automaticamente, così puoi consultarli senza aprire un agente alla volta.
+
+<Screenshot id="rail-usage-panel" alt="Il pannello “Utilizzo degli account” aperto dalla barra laterale, senza sessione selezionata, con gli account di un agente, la loro quota residua e i conti alla rovescia ai ripristini." />
+
+## Come funziona
+
+- <strong>Ogni finestra usa il nome indicato dall’agente.</strong> Claude Code mostra la finestra di cinque ore come <strong>Sessione</strong>, quella settimanale per l’intero account come <strong>Settimanale</strong> (<strong>Settimanale · tutti i modelli</strong> quando un modello ha anche un limite settimanale proprio) e una finestra settimanale con il nome di ogni modello che ha un limite proprio. Codex mostra <strong>5 h</strong> e <strong>Settimanale</strong>. Grok Build mostra un solo plafond di crediti, chiamato <strong>Settimanale</strong>, <strong>Mensile</strong> o <strong>Crediti</strong> in base al periodo. Antigravity CLI mostra i limiti settimanali per modello solo nel piano gratuito e GitHub Copilot CLI mostra il budget mensile di crediti IA, con il nome <strong>Piano</strong>, solo nel piano gratuito. OpenCode, Qwen Code e Pi non hanno una scheda di utilizzo perché {productName} non legge le quote dei loro piani. Per ogni finestra vedi la percentuale residua, una barra e la dicitura “si ripristina tra” seguita dal conto alla rovescia.
+- <strong>I dati si aggiornano da soli.</strong> Ogni account viene controllato circa ogni 5 minuti, di nuovo poco dopo il ripristino di una finestra e poco dopo che aggiungi un account o accedi. Quando apri <strong>Impostazioni › Account degli agenti</strong>, il pannello di utilizzo o il menu nella barra dei menu, vengono controllati anche gli account senza una lettura recente. Se il controllo fallisce, i tentativi successivi si diradano fino a uno ogni 40 minuti.
+- <strong>Segnala i dati non aggiornati.</strong> Ogni account mostra quanto tempo è passato dall’ultimo controllo. Se l’ultima lettura è fallita, rimane l’ultimo dato valido, contrassegnato come non aggiornato, con il motivo in un riquadro a comparsa. Viene indicato anche se l’account non ha effettuato l’accesso.
+- <strong>Limiti.</strong> Sono visibili solo il piano e le sue finestre, con esclusione di spesa, saldi dei crediti e previsioni. Le letture si conservano in memoria e sono escluse dalle esportazioni, quindi dopo un riavvio ogni account parte senza dati fino alla prima lettura. Gli account disattivati sono esclusi dalle letture. Un account che usa una chiave API o un altro fornitore senza quote di piano non ha dati di utilizzo da mostrare.
+
+## Perché funziona così
+
+- <strong>Interroga direttamente l’agente.</strong> Per ogni account, {productName} esegue nella sua cartella il comando con cui l’agente indica l’utilizzo e mostra la risposta. In questo modo agisce senza credenziali o servizi propri.
+
+## Come si usa
+
+<Steps>
+
+1. Lascia il puntatore sul pulsante <strong>Utilizzo degli account</strong>, l’indicatore a forma di quadrante sopra Impostazioni nella barra a sinistra. Si apre un pannello con una scheda per ogni agente che ha una quota di piano. Sotto trovi gli account di quell’agente, ciascuno con piano, quota residua e conti alla rovescia. Per aprire il pannello da tastiera, premi Invio o Spazio sul pulsante.
+2. Se hai selezionato una sessione, sul pulsante, sotto il quadrante, compare anche un indicatore compatto con la quota residua delle finestre dell’account su cui gira la sessione.
+3. Per consultare tutti i dati di un account, apri <strong>Impostazioni › Account degli agenti</strong>. La colonna <strong>Utilizzo</strong> mostra una barra compatta per ogni account. Scegli <strong>Dettagli</strong> nel menu delle azioni dell’account per vedere tutte le finestre, compresi i limiti settimanali dei singoli modelli.
+4. Su macOS e Windows l’icona a forma di polpo, nella barra dei menu o nell’area di notifica, mostra lo stesso indicatore per la sessione selezionata. Il suo menu ha un sottomenu di utilizzo per ogni agente.
+
+</Steps>
+
+<Screenshot id="account-details-usage" alt="La finestra “Dettagli dell’account” con il piano, la cartella e le finestre di utilizzo dell’account." />
+
+Come leggere i dati.
+
+- Quando un account esaurisce una finestra, compare <strong>Limite raggiunto</strong> e le barre diventano grigie. Vale per una finestra di cinque ore, una settimanale o un plafond di crediti. Il limite settimanale di un singolo modello da solo è escluso.
+- Una finestra che si è ripristinata ma il cui conteggio non è ancora partito è priva di conto alla rovescia. Attiva <strong>Avvia automaticamente le finestre di utilizzo</strong> in <strong>Impostazioni › Account degli agenti</strong> se vuoi che {productName} lo avvii.
+- Se un account Codex dispone di ripristini del limite di utilizzo, mostra quanti ne ha e offre il pulsante <strong>Riscatta ripristino</strong>.
+- L’account predefinito compare con il nome che gli hai dato oppure come <strong>Predefinito</strong>.
+- Gli account disattivati sono omessi dal pannello, salvo quello su cui eventualmente gira la sessione selezionata.
+
+<Aside type="note">
+Il pannello mostra i dati di utilizzo. Puoi aprire una sessione con un account che ha raggiunto il limite, passare manualmente a quell’account o usarlo per un passaggio di consegne. L’agente continua ad applicare il limite fino al ripristino.
+</Aside>
+
+## Passaggi successivi
+
+- [Avviare automaticamente le finestre di utilizzo](../start-usage-windows/) spiega come avviare il conto alla rovescia poco dopo il ripristino.
+- [Pianificazione in base alle quote](../quota-scheduling/) usa le letture per scegliere l’account delle nuove sessioni.
+- [Continuità tra account](../account-continuity/) spiega come trasferire una sessione quando il suo account raggiunge il limite.
+- [Account gestiti](../managed-accounts/) spiega come aggiungere gli account che vedi qui.

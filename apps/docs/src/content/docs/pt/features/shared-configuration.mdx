@@ -1,0 +1,52 @@
+---
+title: "Configuração compartilhada"
+description: "Compartilhe skills, plugins e ajustes entre contas do mesmo agente. Configure cada ferramenta uma vez para todas as contas, mantendo os logins separados."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Ter várias contas costuma significar instalar as mesmas skills e plugins e configurar os mesmos servidores MCP em cada uma. As contas do mesmo agente podem compartilhar a configuração, de modo que você a define uma vez e todas podem usá-la. Os servidores MCP são compartilhados no Codex, no Grok Build e no GitHub Copilot CLI. Os servidores MCP do Claude Code configurados no nível do usuário ficam em cada conta. Cada conta conserva o próprio login.
+
+<Screenshot id="account-sharing-switch" alt="A caixa de diálogo de ajustes de uma conta, com os controles “Compartilhar configuração padrão” e “Desativar conta”." />
+
+## O que faz
+
+- <strong>Cada agente tem sua própria lista fixa de itens compartilhados.</strong> A lista inclui os arquivos de configuração e instruções do agente, as pastas de skills, plugins, comandos e outras semelhantes, e o histórico de conversas. No Codex, no Grok Build e no GitHub Copilot CLI, também inclui o arquivo que guarda os servidores MCP, por isso um servidor definido ali é compartilhado.
+- <strong>Alguns dados ficam separados.</strong> As credenciais de login, os logins de MCP de uma conta do Codex e os caches e registros de cada computador ficam fora do compartilhamento. O mesmo vale para o <code dir="ltr">.claude.json</code> do Claude Code, que guarda a identidade da conta, a confiança de cada projeto e os servidores MCP no nível do usuário. Por isso, esses servidores do Claude Code ficam separados por conta.
+- <strong>Ativar ou desativar o compartilhamento preserva os dados.</strong> Ao ativar, o app faz uma cópia de segurança de cada item da configuração da conta e move as conversas para a pasta compartilhada, para que as anteriores ainda possam ser retomadas. Ao desativar, restaura as cópias de segurança e traz de volta as conversas das sessões da própria conta. O restante do histórico movido fica na pasta da conta padrão.
+- <strong>Limites.</strong> A conta padrão fornece a pasta compartilhada. O Antigravity CLI e o OpenCode só têm conta padrão. O Pi compartilha os ajustes e as extensões compatíveis, e o Qwen Code compartilha o arquivo de instruções e as skills. Os dois compartilham o histórico de conversas. A configuração de compartilhamento só pode mudar quando a conta não estiver iniciando um login nem tiver sessões em atividade. Alterá-la encerra as sessões ociosas da conta e as retoma em seguida. Textos digitados na visualização da conversa de uma sessão ociosa e ainda não enviados são perdidos. No Windows, o computador do daemon precisa permitir links de arquivos, o que o Modo de Desenvolvedor habilita. Ative-o nas configurações do Windows, encerre o {productName} e abra-o novamente.
+
+## Por que funciona assim
+
+- <strong>O compartilhamento usa links.</strong> Quando ele está ativo, as partes compartilháveis da pasta da conta são substituídas por links para a pasta da conta padrão do agente. Assim, uma instalação fica visível para todas as contas que compartilham a configuração, e cada conversa fica em um único lugar, independentemente da conta em que ela é executada.
+- <strong>Cada conta mantém o próprio login.</strong> As credenciais nunca são compartilhadas, por isso as contas continuam funcionando em paralelo, cada uma com seu login. Compartilhar uma pasta trocando apenas as credenciais faria todas as sessões em execução acompanharem cada troca. A atualização do login em uma sessão invalidaria a cópia armazenada para outra conta.
+
+## Como usar
+
+<Steps>
+
+1. Abra <strong>Ajustes › Contas de agentes</strong>, escolha a aba do agente e abra o menu de ações da conta adicionada. Selecione <strong>Ajustes</strong>.
+2. Ative <strong>Compartilhar configuração padrão</strong>. A descrição da linha indica a conta padrão à qual a configuração é vinculada.
+3. Aguarde a barra de progresso abaixo da linha terminar. Ela mostra quantos itens foram processados. Se o controle estiver indisponível, a dica indica o motivo. A conta pode ter sessões em atividade, estar entrando ou estar em um computador que não consegue criar links de arquivos.
+4. Confira se funcionou. A linha informa que a configuração e o histórico da conta estão vinculados à pasta da conta padrão. As skills, os plugins e os ajustes que você configurou na conta padrão também ficam disponíveis nesta conta.
+
+</Steps>
+
+Se a mudança não puder ser concluída, por exemplo por falta de espaço em disco, o controle mantém a posição anterior e um aviso explica o que ocorreu. Acione o controle novamente para repetir o pedido.
+
+### Ver os conectores e servidores MCP de cada conta
+
+Mesmo quando compartilham a configuração, as contas podem ter conectores diferentes, porque cada conector da plataforma é ligado no lado da plataforma com o login da própria conta. Escolha <strong>Conectores e MCP</strong> no menu de ações da conta para ver seus <strong>Conectores da plataforma</strong> e <strong>Servidores MCP locais</strong>, com o estado de cada um. Para o Codex, também é possível entrar em um servidor ou sair dele. Esses dados são consultados sempre que a caixa de diálogo abre, e <strong>Atualizar conectores e servidores MCP</strong> faz uma nova consulta. Os conectores da plataforma do Grok Build não podem ser listados.
+
+<Screenshot id="account-connectors-mcp" alt="A caixa de diálogo “Conectores e MCP” de uma conta do Codex, com conectores da plataforma e servidores MCP locais." />
+
+<Aside type="note">
+Remover uma conta que compartilha a configuração desativa primeiro o compartilhamento, sob as mesmas regras. O mesmo ocorre ao apontar uma conta para outra pasta.
+</Aside>
+
+## Próximos passos
+
+- [Contas gerenciadas](../managed-accounts/). Adicione as contas que usarão a configuração compartilhada.
+- [Continuidade entre contas](../account-continuity/). Uma sessão que troca de conta encontra a conversa na conta de destino.

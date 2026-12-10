@@ -1,0 +1,59 @@
+---
+title: "Memoria compartida"
+description: "Deja que las sesiones de cualquier agente guarden lo que aprenden en una memoria que puedan leer las sesiones futuras. Tú también puedes leerla y corregirla."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Si un agente tiene su propia memoria, esta pertenece a ese agente y a esa cuenta. {productName} guarda una memoria que comparten todos los agentes. Cada sesión guarda lo que merece la pena recordar y las siguientes pueden partir de esa información, con independencia de su agente o cuenta. Puedes leerla y corregirla en cualquier momento.
+
+<Screenshot id="memory-dialog" alt="El diálogo «Memoria de la consola» muestra las entradas con un resumen de una línea y cuándo y quién actualizó cada una, además de los botones «Añadir entrada» y «Eliminar todas»." />
+
+## Qué hace
+
+- <strong>Hay dos tipos de memoria.</strong> Todas las sesiones de consola de una consola leen y escriben su memoria. Contiene tus preferencias y correcciones, qué tipos de solicitudes corresponden a cada proyecto y datos del equipo necesarios para trabajos que no afectan a ningún proyecto. Todas las sesiones que trabajan en un proyecto leen y escriben su memoria. Contiene lo que los agentes necesitan saber del equipo en el que está el proyecto, como rutas locales, puertos y el comportamiento de una herramienta local allí. Los demás datos del proyecto van en sus propios documentos.
+- <strong>Está desactivada de forma predeterminada.</strong> La memoria de {productName} sigue desactivada hasta que actives <strong>Permitir que las sesiones compartan la memoria de la app</strong> en <strong>Ajustes › Memoria</strong>. Mientras esté desactivada, las sesiones se comportan como si no hubiera memoria. Si vuelves a desactivarla, no se borra nada.
+- <strong>Las sesiones reciben un índice y abren las entradas cuando las necesitan.</strong> Cada entrada tiene un resumen de una frase. Una sesión nueva recibe la lista de resúmenes, con los actualizados más recientemente al principio. Solo lee una entrada completa si su resumen es pertinente para el trabajo. Una sesión guarda datos sin preguntarte. Si es de consola, indica en su respuesta lo que ha guardado para que puedas corregirlo.
+- <strong>Las entradas son notas breves que puedes leer.</strong> Una entrada tiene un resumen de hasta 200 caracteres y contenido en Markdown de hasta 16 384 bytes. También indica cuándo se actualizó por última vez y quién lo hizo, tú o un agente como Codex. Cada memoria admite hasta 200 entradas.
+
+<Aside type="caution" title="Límites">
+- El ajuste solo afecta a las sesiones que se inicien después del cambio. Las que ya están en marcha conservan el ajuste con el que empezaron.
+- El índice de una sesión es una copia del momento en que se inició. Puede pedir el índice actual, que incluye lo que hayan guardado otras sesiones desde entonces.
+- La memoria aporta contexto. Tiene menos prioridad que tus instrucciones, las convenciones del proyecto y lo que digas en la conversación. La sesión comprueba los datos antes de usarlos.
+- Puedes marcar una entrada de la memoria de consola como <strong>Solo este equipo</strong> si solo se aplica al equipo donde se ejecuta el servicio, el programa en segundo plano de {productName}. Al exportar la configuración se incluye la memoria de la consola sin esas entradas. La exportación nunca incluye la memoria de proyecto ni el propio ajuste.
+- Al eliminar una consola se elimina su memoria.
+</Aside>
+
+## Por qué funciona así
+
+- <strong>Con la memoria compartida activa, las sesiones nuevas desactivan la memoria del agente si este lo permite.</strong> Si el agente no puede desactivar su memoria para una sola sesión, se aplican los ajustes del agente.
+- <strong>Nadie sobrescribe un cambio que aún no ha visto.</strong> Si alguien ha guardado una entrada desde que se leyó, el intento de guardar una edición se rechaza sin que se pierda nada. La sesión o tu formulario reciben la versión actual para combinar los cambios y volver a guardarlos.
+- <strong>La memoria de proyecto está vinculada a la carpeta.</strong> Todos los proyectos que apuntan al mismo lugar en el mismo equipo comparten esa memoria. Al quitar un proyecto, la memoria se conserva salvo que marques <strong>Eliminar también la memoria de este proyecto</strong> en la confirmación. Así, si vuelves a añadirlo en la misma carpeta, la recupera.
+
+## Cómo usarlo
+
+<Steps>
+
+1. Abre <strong>Ajustes › Memoria</strong> y activa <strong>Permitir que las sesiones compartan la memoria de la app</strong>. Las sesiones que inicies a partir de entonces pueden leer y guardar datos en la memoria de {productName}.
+2. Elige <strong>Memoria</strong> en el menú de acciones de una consola, o <strong>Memoria</strong> en el de un proyecto. El diálogo se llama <strong>Memoria de la consola</strong> o <strong>Memoria del proyecto</strong>. Muestra las entradas que guardaron sus sesiones y las que añadiste tú. La opción del menú solo aparece mientras el ajuste está activado.
+3. Selecciona una fila para leer una entrada completa. El menú de la fila ofrece <strong>Ver</strong>, <strong>Editar</strong> y <strong>Eliminar</strong>.
+4. Para añadir una entrada, elige <strong>Añadir entrada</strong> y rellena <strong>Resumen</strong> y <strong>Contenido</strong>. El formulario de una consola también tiene la casilla <strong>Solo este equipo</strong>.
+5. Para vaciar la memoria, selecciona <strong>Eliminar todas</strong> y confirma escribiendo la palabra que pide el diálogo.
+
+</Steps>
+
+<Screenshot id="memory-entry-edit" alt="El diálogo «Editar entrada de memoria» tiene «Resumen» y «Contenido» rellenados y la casilla «Solo este equipo» marcada." />
+
+Sabrás que ha funcionado cuando las entradas que guarden las sesiones aparezcan sin volver a abrir el diálogo y una entrada que añadas muestre <strong>Actualizada hace un momento por ti</strong>.
+
+Al quitar un proyecto, su memoria se conserva salvo que hayas marcado <strong>Eliminar también la memoria de este proyecto</strong> en la confirmación. En <strong>Ajustes › Memoria</strong>, bajo <strong>Memoria de proyectos quitados</strong>, el botón <strong>Gestionar</strong> lista las carpetas cuya memoria se ha conservado, con su equipo, el número de entradas y la última actualización. Puedes eliminar la memoria de una carpeta o de todas.
+
+<Screenshot id="memory-setting" alt="La sección «Memoria» de Ajustes muestra el interruptor para compartir activado y «Memoria de proyectos quitados» con un contador de carpetas y un botón «Gestionar»." />
+
+## Siguiente
+
+- [Coordinación entre proyectos](../cross-project-work/): descubre cómo trabajan las sesiones de consola y proyecto que usan estas memorias.
+- [Relevo entre agentes](../agent-handoff/): pasa una tarea a otro agente que puede leer la misma memoria.
+- [Uso del contexto y sesiones nuevas](../fresh-session/): abre una sesión nueva que parta de la memoria compartida.

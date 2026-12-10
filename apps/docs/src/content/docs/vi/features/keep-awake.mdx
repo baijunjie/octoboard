@@ -1,0 +1,49 @@
+---
+title: "Ngăn chế độ ngủ"
+description: "Giữ tác tử tiếp tục làm việc khi bạn vắng mặt bằng cách ngăn máy tính ngủ và, nếu hệ thống cho phép, ngăn màn hình tắt hoặc khóa."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Tác tử vẫn làm việc khi bạn rời máy, miễn là máy chưa chuyển sang chế độ ngủ. {productName} có thể giữ máy tính luôn thức và ngăn màn hình tắt hoặc khóa, để công việc không cần người thao tác vẫn tiếp tục. Tính năng đặc biệt hữu ích khi tác tử cần màn hình đang hoạt động lúc bạn vắng mặt, chẳng hạn để chụp ảnh màn hình hoặc điều khiển trình duyệt.
+
+<Screenshot id="prevent-sleep-setting" alt="Trang “Chung” trong Cài đặt, với “Ngăn chế độ ngủ” đang bật và “Khi nào ngăn chế độ ngủ” đặt thành “Khi phiên đang chạy”." />
+
+## Cách hoạt động
+
+- <strong>Mặc định, tính năng tắt.</strong> Sau khi bật <strong>Ngăn chế độ ngủ</strong>, <strong>Khi nào ngăn chế độ ngủ</strong> có hai lựa chọn là <strong>Khi phiên đang chạy</strong> (mặc định) và <strong>Luôn luôn</strong>. <strong>Khi phiên đang chạy</strong> giữ máy thức khi có phiên đang khởi động, đang làm việc, đang ngủ hoặc đang làm việc trong nền. Phiên đang chờ bạn không được tính. Khi không còn phiên nào thuộc các trạng thái được tính, hệ thống áp dụng lại cài đặt riêng. <strong>Luôn luôn</strong> giữ máy thức suốt thời gian daemon chạy. Với ứng dụng máy tính, tức là suốt thời gian ứng dụng chạy, dù cửa sổ đang hiện hay đã đóng để chạy nền.
+- <strong>Phạm vi giữ thức tùy hệ thống.</strong>
+  - macOS giữ cả màn hình lẫn hệ thống khỏi chế độ ngủ do không hoạt động. Màn hình không tắt hay khóa khi bạn không thao tác.
+  - Windows yêu cầu giữ thức cả màn hình lẫn hệ thống. Việc giữ màn hình thức tùy khả năng của hệ thống. Trong phiên không có màn hình, chẳng hạn dịch vụ hoặc phiên SSH, chỉ hệ thống được giữ thức.
+  - Linux giữ hệ thống thức qua logind, dịch vụ quản lý phiên của hệ thống. {productName} cũng yêu cầu dịch vụ bảo vệ màn hình của môi trường máy tính tạm ngừng. Nếu môi trường máy tính chấp nhận yêu cầu, cơ chế làm tối màn hình, khóa và tạm ngưng tự động của nó sẽ không hoạt động. Phần này tùy khả năng của môi trường máy tính.
+
+<Aside type="caution" title="Giới hạn">
+- Tính năng chỉ ngăn chế độ ngủ do không thao tác. Gập nắp máy tính xách tay hoặc chủ động cho máy ngủ vẫn đưa máy vào chế độ ngủ.
+- Cài đặt chỉ xuất hiện khi có thể giữ máy chủ thức. Cài đặt luôn hiện trên macOS và Windows, còn trên Linux chỉ hiện khi logind phản hồi qua bus hệ thống. Các trường hợp khác không hiển thị các mục này.
+- Nếu máy chủ từ chối yêu cầu giữ thức, chế độ ngủ vẫn hoạt động và daemon ghi lý do vào nhật ký.
+- Việc giữ thức kết thúc khi {productName} thoát hoặc daemon dừng hay gặp sự cố.
+</Aside>
+
+## Lý do thiết kế như vậy
+
+- <strong>Máy chạy daemon được giữ thức.</strong> Đó là máy chạy chương trình nền của {productName}, vì các phiên chạy ở đó. Khi dùng {productName} trên một máy và chạy daemon trên máy khác, máy chạy daemon được giữ thức, còn máy bạn đang dùng tuân theo cài đặt riêng của nó.
+
+## Cách sử dụng
+
+<Steps>
+
+1. Mở <strong>Cài đặt › Chung</strong> và tìm nhóm <strong>Nguồn</strong>. Nếu không thấy, máy chạy daemon không hỗ trợ giữ thức.
+2. Bật <strong>Ngăn chế độ ngủ</strong>. Cài đặt được lưu ngay khi bật.
+3. Bên dưới, chọn <strong>Khi nào ngăn chế độ ngủ</strong>. Chọn <strong>Khi phiên đang chạy</strong> để giữ máy thức trong lúc tác tử bận hoặc <strong>Luôn luôn</strong> để giữ máy thức suốt thời gian daemon chạy (với ứng dụng máy tính, suốt thời gian ứng dụng chạy dù cửa sổ đang mở hay đã đóng).
+4. Để tác tử làm việc rồi rời máy. Để kiểm tra chế độ giữ thức, xem biểu tượng trên thanh menu (trên Windows là biểu tượng trong vùng thông báo) của ứng dụng máy tính. Mắt trên biểu tượng chuyển sang màu đỏ khi {productName} đang giữ máy tính thức.
+
+</Steps>
+
+Khi tính năng hoạt động, máy tính và màn hình vẫn thức trong lúc phiên làm việc và bạn không thao tác. Tắt <strong>Ngăn chế độ ngủ</strong> để hệ thống áp dụng lại cài đặt riêng ngay lập tức.
+
+## Bước tiếp theo
+
+- [Trạng thái phiên và can thiệp](../session-intervention/) cho biết phiên nào đang làm việc và phiên nào đang chờ bạn.
+- [Theo dõi tiến trình](../process-monitoring/) cho biết tiến trình nào tiếp tục chạy sau khi phiên dừng.

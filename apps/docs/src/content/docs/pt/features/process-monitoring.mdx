@@ -1,0 +1,57 @@
+---
+title: "Monitoramento de processos"
+description: "Veja os servidores de desenvolvimento e os monitores que os agentes iniciam, com memória, portas e links web locais. Os processos são encerrados com a sessão, exceto os que você quiser manter."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { commands, productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Agentes iniciam servidores de desenvolvimento e monitores que muitas vezes ficam esquecidos ao fim da sessão, ainda ocupando memória e portas. O {productName} lista esses processos em tempo real, com memória, portas e links web locais, e tenta encerrá-los quando a sessão termina. Você pode manter os que quiser deixar em execução.
+
+<Screenshot id="processes-of-session" alt="O painel “Processos” de uma sessão com quatro cartões, cada um com comando, pasta e memória, e um link web em cada um dos dois servidores." />
+
+## O que faz
+
+- <strong>O processo pertence à inicialização da sessão que o iniciou.</strong> Independentemente de como começou ou para onde foi depois, um processo pertence à inicialização da sessão quando sua cadeia de processos pais leva ao agente, quando traz a etiqueta da inicialização em seu ambiente ou quando roda em uma sessão de terminal iniciada por um dos processos daquela inicialização. Ele mantém esse vínculo mesmo se for desvinculado ou movido.
+- <strong>Os processos iniciados pela sessão terminam com ela.</strong> Quando o processo do agente acaba por qualquer motivo, seja pela saída do agente, pelo arquivamento da sessão ou pelo encerramento do app, o {productName} para os processos atribuídos àquela inicialização, exceto os que você escolheu manter. No macOS e no Linux, ele solicita a saída e, depois de 3 segundos, força o encerramento dos processos restantes.
+- <strong>Você pode preservar um processo.</strong> Selecione <strong>Manter</strong> para que ele deixe de parar junto com a sessão. Ele passa para a lista do próprio projeto e permanece em execução até que você o pare.
+- <strong>As passagens de trabalho e reinicializações preservam os processos em execução.</strong> Trocar a conta ou o modelo de uma sessão ou passar seu trabalho a outro agente transfere esses processos para a sessão que assume seu lugar. Os processos que você escolheu manter continuam nessa condição.
+- <strong>Os processos aparecem onde são executados.</strong> A barra de navegação conta as árvores de processos das sessões de projeto e de console. O painel <strong>Processos</strong> do projeto lista os processos, seus comandos, pastas, memória, portas de escuta e um link para cada porta que serve páginas web.
+- <strong>As sessões sobrevivem à reinicialização do app.</strong> O terminal de cada sessão roda sob um processo supervisor separado. Assim, em uma reinicialização planejada, como a de uma atualização, as sessões são repassadas e continuam. Um encerramento normal termina as sessões e os processos que elas iniciaram, exceto os que você manteve.
+
+<Aside type="caution" title="Limites">
+- Alguns processos não podem ser mantidos. Em um host Windows, isso inclui processos vinculados ao terminal do próprio agente. No macOS e no Linux, inclui os que rodam dentro de um comando que o agente ainda está executando. Nesses casos, <strong>Manter</strong> fica indisponível, e a dica do botão informa o motivo.
+- Alguns processos não podem ser atribuídos. Um programa do sistema cujo ambiente esteja oculto pelo macOS, iniciado em segundo plano por um comando que sai em cerca de 2 segundos, fica fora da lista e não é encerrado.
+- Quando sai, o Claude Code encerra os shells em segundo plano que iniciou. Por isso, um servidor iniciado dessa forma não sobrevive a uma passagem de trabalho ou reinicialização. Um servidor que o agente iniciou desvinculado sobrevive.
+- Uma solicitação de encerramento pode ser recusada. O sistema pode negar permissão para um processo de outro usuário, ou o processo pode continuar mesmo após a tentativa de encerramento forçado. A árvore continua na lista, e um alerta informa o motivo.
+- Os links web são endereços <code dir="ltr">{commands.localhost}</code>, então abrem no computador em que o daemon roda. A partir de uma janela remota, o {productName} acessa esses endereços por uma porta encaminhada.
+</Aside>
+
+## Por que funciona assim
+
+- <strong>A atribuição depende de como o processo foi iniciado.</strong> O agente não precisa relatar suas tarefas em segundo plano nem lembrar de encerrá-las. O {productName} não mantém uma lista de programas a preservar ou parar e não avalia que tipo de processo está rodando. Por isso, um serviço compartilhado que o agente iniciou, como um daemon de build, é encerrado com a sessão mesmo que outros programas já estejam usando o serviço.
+
+## Como usar
+
+<Steps>
+
+1. O botão <strong>Processos</strong> aparece na barra de navegação com um contador verde enquanto houver processos em execução. Passe o cursor sobre ele ou pressione Enter para ver onde os processos rodam, agrupados em <strong>Sessões de console</strong> e <strong>Projetos</strong>.
+2. Escolha uma linha. O painel à direita muda para o painel <strong>Processos</strong> do projeto ou da sessão de console. Você também pode abri-lo com <strong>Mostrar painel de processos</strong> na barra superior.
+3. Consulte os cartões. Em <strong>Processos de sessões</strong>, eles são agrupados pela sessão que os iniciou. Em <strong>Processos do projeto</strong>, ficam os que não pertencem a nenhuma sessão. Selecione um link web em um cartão para abrir o servidor no navegador. <strong>Filtrar por sessão</strong> limita a lista a uma sessão.
+4. Para encerrar um processo na hora, passe o cursor sobre seu cartão ou coloque o foco nele e escolha <strong>Parar</strong>. Confirme na caixa de diálogo <strong>Parar processo</strong>.
+5. Para que um processo continue após o fim da sessão, escolha <strong>Manter</strong> e confirme em <strong>Manter processo</strong>. Ele passa para <strong>Processos do projeto</strong>. Só é possível manter processos de sessões de projeto. Os cartões de uma sessão de console oferecem apenas <strong>Parar</strong>.
+
+</Steps>
+
+<Screenshot id="processes-on-rail" alt="O menu flutuante “Processos” da barra de navegação, com os processos em execução agrupados por sessão de console e projeto." />
+
+Uma notificação informa que o processo foi parado ou mantido, e o cartão sai da lista ou muda de lista. Se houver processos em execução ao arquivar uma sessão, a confirmação os lista e permite desmarcar aqueles que devem continuar.
+
+<Screenshot id="processes-stop-confirm" alt="A caixa de diálogo “Parar processo”, mostrando comando, pasta e informações do processo, com os botões “Cancelar” e “Parar”." />
+
+## Próximos passos
+
+- [Status da sessão e intervenção](../session-intervention/). Veja o status de uma sessão cujo trabalho continua em segundo plano.
+- [Coordenação entre projetos](../cross-project-work/). As sessões de console têm seu próprio painel de processos.
+- [Impedir suspensão](../keep-awake/). Mantenha o computador ativo enquanto os agentes trabalham e você está longe.

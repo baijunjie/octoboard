@@ -1,0 +1,49 @@
+---
+title: "Empêcher la mise en veille"
+description: "Laissez vos agents travailler en votre absence en empêchant la mise en veille de l’ordinateur et, si le système le permet, l’extinction ou le verrouillage de l’écran."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Les agents continuent de travailler quand vous vous éloignez, tant que l’ordinateur reste éveillé. {productName} peut empêcher la mise en veille de l’ordinateur ainsi que l’extinction ou le verrouillage de l’écran, pour que le travail se poursuive sans intervention au clavier. C’est particulièrement important pour les tâches qu’un agent effectue en votre absence et qui nécessitent un écran actif, par exemple prendre des captures d’écran ou piloter un navigateur.
+
+<Screenshot id="prevent-sleep-setting" alt="La page « Général » des réglages affiche « Empêcher la mise en veille » activé et « Quand empêcher la mise en veille » réglé sur « Sessions en cours »." />
+
+## Fonctionnement
+
+- <strong>La fonction est désactivée par défaut.</strong> Une fois <strong>Empêcher la mise en veille</strong> activé, <strong>Quand empêcher la mise en veille</strong> propose <strong>Sessions en cours</strong>, le choix par défaut, et <strong>Toujours</strong>. Avec <strong>Sessions en cours</strong>, l’ordinateur reste éveillé tant qu’une session démarre, travaille, est en sommeil ou travaille en arrière-plan. Une session qui vous attend ne compte pas. Les réglages système reprennent effet dès qu’aucune session ne remplit ces conditions. <strong>Toujours</strong> maintient l’ordinateur éveillé tant que le daemon tourne. Dans l’app de bureau, cela correspond à toute la durée d’exécution de l’app, que sa fenêtre soit ouverte ou fermée et l’app en arrière-plan.
+- <strong>La protection dépend du système.</strong>
+  - Sur macOS, l’écran et le système sont tous deux protégés contre la mise en veille par inactivité. L’écran ne s’éteint ni ne se verrouille pendant votre absence.
+  - Sur Windows, la demande concerne l’écran et le système. La protection de l’écran s’applique dans la mesure du possible. Dans une session sans écran, comme un service ou une session SSH, seul le système reste éveillé.
+  - Sur Linux, le système est maintenu éveillé par logind, le service de gestion des sessions. {productName} demande aussi au service d’écran de veille du bureau de suspendre son action. Si l’environnement de bureau accepte cette demande, il n’éteint pas l’écran, ne le verrouille pas et ne met pas automatiquement le système en veille. Cette protection s’applique dans la mesure du possible.
+
+<Aside type="caution" title="Limites">
+- Seule la mise en veille due à l’inactivité est bloquée. Fermer le capot d’un portable ou mettre l’ordinateur en veille manuellement a toujours le même effet.
+- Le réglage apparaît uniquement si l’hôte peut être maintenu éveillé. Il est toujours proposé sur macOS et Windows. Sous Linux, il ne s’affiche que si logind répond sur le bus système. Ailleurs, les options sont masquées.
+- Si l’hôte refuse la demande, aucune protection ne s’applique et le daemon en consigne la raison.
+- La protection prend fin lorsque vous quittez {productName} ou que le daemon s’arrête ou plante.
+</Aside>
+
+## Pourquoi ce fonctionnement
+
+- <strong>L’ordinateur maintenu éveillé est l’hôte.</strong> Le daemon, programme d’arrière-plan de {productName}, s’exécute sur cet ordinateur, tout comme les sessions. Si vous utilisez {productName} depuis un ordinateur et le daemon depuis un autre, c’est ce dernier qui reste éveillé.
+
+## Utilisation
+
+<Steps>
+
+1. Ouvrez <strong>Réglages › Général</strong> et repérez la section <strong>Alimentation</strong>. Si elle n’apparaît pas, l’ordinateur qui exécute le daemon ne peut pas être maintenu éveillé.
+2. Activez <strong>Empêcher la mise en veille</strong>. Le réglage est enregistré aussitôt.
+3. Sous <strong>Quand empêcher la mise en veille</strong>, choisissez <strong>Sessions en cours</strong> pour garder l’ordinateur éveillé uniquement lorsque les agents travaillent, ou <strong>Toujours</strong> tant que le daemon tourne. Dans l’app de bureau, cela dure tant que l’app est en cours d’exécution, fenêtre ouverte ou fermée.
+4. Laissez vos agents travailler et éloignez-vous. Pour vérifier que la protection est active, regardez l’icône de l’app de bureau dans la barre des menus, ou dans la zone de notification sous Windows. Ses yeux deviennent rouges pendant que {productName} maintient l’ordinateur éveillé.
+
+</Steps>
+
+L’ordinateur et l’écran restent éveillés pendant que les sessions travaillent et que vous n’utilisez pas la machine. Désactivez <strong>Empêcher la mise en veille</strong> pour rétablir immédiatement les réglages système.
+
+## Et ensuite
+
+- [État des sessions et intervention](../session-intervention/) indique quelles sessions travaillent et lesquelles vous attendent.
+- [Suivi des processus](../process-monitoring/) montre ce que les sessions laissent tourner.

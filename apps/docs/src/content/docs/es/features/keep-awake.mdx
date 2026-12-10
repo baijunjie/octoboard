@@ -1,0 +1,49 @@
+---
+title: "Evitar la suspensión"
+description: "Deja que los agentes sigan trabajando en tu ausencia. Evita que el equipo entre en suspensión y, cuando el sistema lo permita, que se apague o se bloquee la pantalla."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Los agentes siguen trabajando cuando te ausentas, siempre que el equipo no entre en suspensión. {productName} puede mantener el equipo activo y evitar que la pantalla se apague o se bloquee, para que continúen las tareas que no requieren a nadie al teclado. Esto importa sobre todo si el agente necesita una pantalla activa en tu ausencia, por ejemplo para hacer capturas o manejar un navegador.
+
+<Screenshot id="prevent-sleep-setting" alt="La página «General» de Ajustes muestra «Evitar la suspensión» activado y «Cuándo evitar la suspensión» en «Mientras trabajan»." />
+
+## Qué hace
+
+- <strong>Está desactivado de forma predeterminada.</strong> Una vez que activas <strong>Evitar la suspensión</strong>, <strong>Cuándo evitar la suspensión</strong> ofrece <strong>Mientras trabajan</strong>, la opción predeterminada, y <strong>Siempre</strong>. <strong>Mientras trabajan</strong> mantiene el equipo activo si hay alguna sesión iniciándose, trabajando, inactiva o trabajando en segundo plano. Las sesiones que esperan tu respuesta no cuentan. Cuando ya no queda ninguna sesión que cuente, vuelven a aplicarse los ajustes del sistema. <strong>Siempre</strong> mantiene activo el equipo mientras se ejecuta el servicio. En la aplicación de escritorio, esto dura mientras la aplicación sigue abierta, con la ventana visible o cerrada en segundo plano.
+- <strong>El efecto depende del sistema.</strong>
+  - macOS: se evita la suspensión por inactividad de la pantalla y del sistema. La pantalla no se apaga ni se bloquea mientras no uses el equipo.
+  - Windows: se solicita mantener activos tanto la pantalla como el sistema. Mantener activa la pantalla depende de si está disponible. En una sesión sin pantalla, como un servicio o una sesión SSH, solo se mantiene activo el sistema.
+  - Linux: el sistema se mantiene activo mediante logind, el servicio de sesiones del sistema. {productName} también pide al servicio de salvapantallas del entorno de escritorio que se abstenga de actuar. Si el entorno admite la solicitud, se evita el apagado de pantalla, el bloqueo y la suspensión automática del propio escritorio.
+
+<Aside type="caution" title="Límites">
+- Solo se evita la suspensión por inactividad. Cerrar la tapa de un portátil o suspender el equipo manualmente sigue poniéndolo en suspensión.
+- El ajuste solo aparece si se puede mantener activo el equipo anfitrión: siempre en macOS y Windows, y en Linux solo si logind responde en el bus del sistema. En los demás casos, esos ajustes no aparecen.
+- Si el equipo rechaza la solicitud, no se mantiene nada activo y el servicio registra el motivo.
+- Al salir de {productName}, o si el servicio se detiene o falla, se deja de impedir la suspensión.
+</Aside>
+
+## Por qué funciona así
+
+- <strong>Se mantiene activo el equipo anfitrión.</strong> Las sesiones se ejecutan en el equipo donde funciona el servicio, el programa en segundo plano de {productName}. Si usas {productName} en un equipo y ejecutas el servicio en otro, se mantiene activo el equipo del servicio.
+
+## Cómo usarlo
+
+<Steps>
+
+1. Abre <strong>Ajustes › General</strong> y busca el grupo <strong>Energía</strong>. Si no aparece, el equipo donde se ejecuta el servicio no puede mantenerse activo.
+2. Activa <strong>Evitar la suspensión</strong>. El ajuste se guarda al cambiarlo.
+3. Debajo, elige <strong>Cuándo evitar la suspensión</strong>. <strong>Mientras trabajan</strong> mantiene activo el equipo solo mientras los agentes están ocupados. <strong>Siempre</strong> lo mantiene activo mientras se ejecuta el servicio. En la aplicación de escritorio, esto dura mientras se ejecuta la aplicación, tanto con la ventana visible como cerrada.
+4. Deja a tus agentes trabajando y aléjate. Para comprobar que el equipo se mantiene activo, mira el icono de la barra de menús de la aplicación de escritorio, o el del área de notificación en Windows. Sus ojos se ponen rojos mientras {productName} evita la suspensión.
+
+</Steps>
+
+Sabrás que ha funcionado cuando el equipo y su pantalla sigan activos mientras las sesiones trabajan aunque tú no uses el equipo. Si desactivas <strong>Evitar la suspensión</strong>, vuelven a aplicarse en el acto los ajustes propios del sistema.
+
+## Siguiente
+
+- [Estado de las sesiones e intervención](../session-intervention/): comprueba qué sesiones están trabajando y cuáles esperan tu respuesta.
+- [Supervisión de procesos](../process-monitoring/): consulta qué dejan ejecutándose las sesiones.

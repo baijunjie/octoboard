@@ -1,0 +1,42 @@
+---
+title: "Avviare automaticamente le finestre di utilizzo"
+description: "Avvia il conto alla rovescia di una finestra di utilizzo poco dopo il ripristino, con una breve richiesta, per evitare di ritardare il ripristino successivo."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Quando una finestra di utilizzo si ripristina, il conto alla rovescia parte alla richiesta successiva dell’account. Mentre sei via, il conto alla rovescia rimane in attesa e il prossimo ripristino slitta. Se attivi questa opzione, poco dopo il ripristino della finestra {productName} invia una breve richiesta per avviare il conto alla rovescia ed evitare che il prossimo ripristino slitti.
+
+<Screenshot id="start-usage-windows-help" alt="La sezione “Account degli agenti” di Impostazioni con la guida di “Avvia automaticamente le finestre di utilizzo” aperta. La guida spiega perché una finestra appena ripristinata ha bisogno di una richiesta per far partire il conto alla rovescia." />
+
+## Come funziona
+
+- <strong>Una finestra appena ripristinata attende una richiesta.</strong> L’agente segnala la finestra senza indicare l’ora di ripristino finché l’account non fa la richiesta successiva. Nel frattempo non compare alcun conto alla rovescia. Più lunga è l’attesa, più tardi arriva il prossimo ripristino.
+- <strong>{productName} fa la prima richiesta per te.</strong> Con <strong>Avvia automaticamente le finestre di utilizzo</strong> attivo, se un controllo rileva una finestra appena ripristinata il cui conto alla rovescia è ancora fermo, {productName} invia una breve richiesta con quell’account e ne controlla nuovamente l’utilizzo per mostrare il conto alla rovescia. L’impostazione vale per Claude Code, Codex e Grok Build. Antigravity CLI e GitHub Copilot CLI indicano la quota senza offrire una richiesta per avviare la finestra. OpenCode, Qwen Code e Pi non hanno quote del piano da avviare.
+- <strong>La richiesta è la più breve che l’agente consente.</strong> Consiste in un prompt di una sola parola in un solo turno, con il modello più economico e il livello di ragionamento più basso dell’agente. La risposta è breve se l’agente consente di limitarla. Nessun agente conserva la richiesta nella propria cronologia. Claude Code non conserva la conversazione e Codex non scrive file di sessione. Per Grok Build, la richiesta viene eseguita in una cartella di {productName}, separata da quella dell’account, e {productName} svuota la cartella al termine. Grok Build invia inoltre due brevi richieste proprie per assegnarle un titolo.
+- <strong>Limiti.</strong> L’avvio avviene dopo un controllo dell’account, che {productName} esegue circa ogni 5 minuti. Una finestra può quindi partire fino a circa un intervallo dopo il ripristino. Il conto alla rovescia compare a una lettura successiva. Sono esclusi gli account disattivati, quelli che non hanno effettuato l’accesso, quelli per cui l’ultimo controllo non è riuscito e quelli senza quota del piano. I limiti settimanali dei singoli modelli sono sempre esclusi. Una richiesta fallita viene registrata solo nel log di {productName} e non viene né ripetuta né mostrata nella finestra. Questo avvio è indisponibile per un account Codex configurato per usare un altro archivio delle credenziali o un altro fornitore del modello.
+
+## Perché funziona così
+
+- <strong>Consuma una piccola parte della quota e per questo è disattivato per impostazione predefinita.</strong> La richiesta incide in misura minima sui limiti dell’account.
+
+## Come si usa
+
+<Steps>
+
+1. Apri <strong>Impostazioni › Account degli agenti</strong>.
+2. Attiva <strong>Avvia automaticamente le finestre di utilizzo</strong>. Il “?” dopo il nome mostra la spiegazione. All’attivazione, {productName} esamina i dati già disponibili e avvia subito tutte le finestre che ne hanno bisogno.
+3. Verifica il risultato. Dopo il prossimo controllo dell’account, una finestra che prima non mostrava il conto alla rovescia mostra “si ripristina tra …” nel pannello <strong>Utilizzo degli account</strong> o nei dettagli dell’account (vedi [Monitoraggio dell’utilizzo](../usage-monitor/)).
+
+</Steps>
+
+<Aside type="note">
+L’impostazione vale per tutta l’applicazione. La modifica da una singola sessione è preclusa perché la funzione consuma parte della tua quota. L’esportazione della configurazione comprende questa impostazione se include gli account.
+</Aside>
+
+## Passaggi successivi
+
+- [Monitoraggio dell’utilizzo](../usage-monitor/) mostra le finestre e i conti alla rovescia di ogni account.
+- [Pianificazione in base alle quote](../quota-scheduling/) assegna il nuovo lavoro in base all’utilizzo residuo e al prossimo ripristino.

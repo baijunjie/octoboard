@@ -1,0 +1,57 @@
+---
+title: "Stato delle sessioni e interventi"
+description: "Vedi a colpo d’occhio quali sessioni lavorano, attendono o sono a riposo. Ricevi una notifica se una ti aspetta e intervieni rispondendo o cambiando le istruzioni direttamente nel suo terminale."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Con molte sessioni aperte, il problema più grande è capire quale ti sta aspettando. {productName} rende visibile a colpo d’occhio lo stato di ciascuna e ti invia una notifica quando una entra in attesa. Aprila e rispondi o cambia le sue istruzioni direttamente nel terminale. Puoi intervenire in qualsiasi sessione mentre coordini il lavoro degli agenti.
+
+<Screenshot id="session-status-glyphs" alt="I simboli di stato delle sessioni, ciascuno in una riga il cui nome corrisponde allo stato." />
+
+## Come funziona
+
+- <strong>Lo stato deriva dai segnali dell’agente.</strong> {productName} segue gli hook e gli eventi dell’agente della sessione per capire quando un turno inizia, attende un input o termina. Per alcune situazioni gli agenti non inviano un segnale e {productName} legge il terminale, per esempio il titolo che Codex mostra quando ha bisogno di te.
+- <strong>Il colore indica che cosa ti chiede la sessione.</strong> Arancione significa che ha bisogno di te (<strong>Ti sta aspettando</strong>, <strong>Inattiva</strong>). Verde significa che è pronta a ricevere istruzioni (<strong>In pausa</strong>, <strong>Completata</strong>, <strong>In attesa di istruzioni</strong>, <strong>Sessioni figlie al lavoro</strong>, <strong>Al lavoro in background</strong>). Blu significa che è occupata (<strong>Al lavoro</strong>). Grigio significa che al momento non puoi scriverle (<strong>Avvio</strong>, <strong>Cambio account</strong>, <strong>Riconnessione</strong>, <strong>Interrotta</strong>). <strong>Stato sconosciuto</strong> è un cerchio vuoto tratteggiato che indica uno stato sconosciuto a questa finestra.
+- <strong>Una sessione in attesa è facile da trovare.</strong> Nella sua riga compare una mano alzata. La stessa icona compare sul progetto quando è chiuso e sull’avatar della console nella barra a sinistra. {productName} mostra anche una notifica di sistema quando la sessione entra in attesa, una sola volta, a meno che tu abbia disattivato <strong>Notifica quando una sessione ti sta aspettando</strong>.
+- <strong>Per intervenire basta scrivere.</strong> Il terminale della sessione è attivo. Come in qualsiasi terminale, i tasti premuti arrivano direttamente all’agente. Rispondi alle domande o alle richieste di autorizzazione dove compaiono. Per cambiare le istruzioni di una sessione in esecuzione, scrivile un messaggio, sia che l’abbia avviata tu sia che l’abbia avviata una sessione di console.
+- <strong>Per interrompere un turno usa il tasto di interruzione dell’agente.</strong> L’interruzione si fa nel terminale della sessione, perché la finestra è priva di un pulsante di arresto. La sessione mantiene il processo e la conversazione e passa a <strong>In pausa</strong>, pronta per il prossimo messaggio. Una sessione di console, o una sessione che ne ha avviate altre, può interrompere allo stesso modo le sessioni di sua proprietà. Lo stato <strong>Interrotta</strong> indica invece che il processo della sessione è terminato. Seleziona la riga di una sessione in questo stato per riprenderla.
+
+<Aside type="caution" title="Limiti">
+- Se un agente chiude il turno con una domanda nel testo della risposta, per l’app il turno è finito e la sessione mostra <strong>Completata</strong>.
+- Codex non emette un segnale per le domande poste tramite il suo strumento per interrogare l’utente. In quel caso la sessione mostra <strong>Al lavoro</strong>, salvo quando il titolo di Codex indica che ha bisogno di te.
+- Lo stato <strong>Al lavoro in background</strong> viene rilevato per Claude Code, Grok Build, Antigravity CLI, GitHub Copilot CLI e Qwen Code.
+- Se {productName} non riesce a raggiungere il processo di una sessione, la sessione mostra <strong>Riconnessione</strong> ed è esclusa dal conteggio delle sessioni in attesa finché non torna raggiungibile.
+- Su macOS il banner di notifica può non comparire mentre {productName} è l’app in primo piano.
+</Aside>
+
+## Come si usa
+
+<Steps>
+
+1. Leggi il simbolo di stato nella riga di una sessione nella barra laterale. Un progetto chiuso mostra il simbolo della sua sessione più urgente, quindi puoi lasciarlo chiuso. Passa il puntatore sul simbolo per leggere il nome dello stato.
+2. Trova la sessione che ti aspetta. La mano alzata in fondo alla barra a sinistra conta le sessioni in attesa. Premila per selezionare la prossima e premila ancora per passare a quella dopo. Puoi anche selezionare l’avatar di una console, che mostra un indicatore per la sua sessione più urgente.
+3. Intervieni nella sessione selezionata. Nel terminale che hai davanti puoi rispondere alla domanda o alla richiesta di autorizzazione oppure scrivere una nuova istruzione.
+4. Per fermare il turno, premi il tasto di interruzione dell’agente nel suo terminale. La riga passa a <strong>In pausa</strong>.
+5. Per vedere come schede le sessioni di un progetto o di una sessione di console, scegli <strong>Modalità concentrazione</strong> nel menu del progetto o della sessione. Scegli <strong>Esci dalla modalità concentrazione</strong> per tornare indietro.
+
+</Steps>
+
+<Screenshot id="focus-mode-sessions" alt="La “Modalità concentrazione” mostra le sessioni di un progetto come schede, ognuna con il suo stato." />
+
+Quando rispondi, la sessione passa da <strong>Ti sta aspettando</strong> a <strong>Al lavoro</strong> e il conteggio nella barra diminuisce. Dopo che concedi un’autorizzazione, la sessione resta su <strong>Ti sta aspettando</strong> finché il comando autorizzato non termina.
+
+### Impostazioni correlate
+
+- In <strong>Impostazioni › Notifiche</strong> trovi <strong>Notifiche di sistema</strong> e, sotto <strong>Sessioni</strong>, <strong>Notifica quando una sessione ti sta aspettando</strong>, che è attivo per impostazione predefinita. Su macOS e Windows le notifiche sono gestite nelle impostazioni di sistema e la voce ha un pulsante per aprirle.
+- Su macOS l’icona nella barra dei menu elenca le sessioni che ti aspettano, sono in pausa, sono completate o attendono istruzioni, e mostra un puntino arancione quando una sessione ti aspetta o è inattiva. Su Windows l’icona nell’area di notifica apre un riquadro con lo stesso elenco.
+- <strong>Approva automaticamente le richieste di sessione</strong> e gli altri interruttori in <strong>Impostazioni › Comportamento degli agenti</strong> determinano quali richieste di una sessione attendono una tua risposta.
+
+## Passaggi successivi
+
+- [Editor dei messaggi](../message-composer/) spiega come scrivere la prossima istruzione, allegare file e scegliere quando inviarla.
+- [Coordinamento tra progetti](../cross-project-work/) spiega come le sessioni avviate da una sessione di console le riferiscono il risultato.
+- [Monitoraggio dei processi](../process-monitoring/) mostra che cosa rimane in esecuzione dopo che una sessione si ferma.
+- [Impedire la sospensione](../keep-awake/) spiega come lasciare attivo il computer mentre gli agenti lavorano e tu sei via.

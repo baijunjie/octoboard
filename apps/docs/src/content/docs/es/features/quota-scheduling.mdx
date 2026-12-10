@@ -1,0 +1,44 @@
+---
+title: "Selección de cuenta según la cuota"
+description: "Deja que la cuota restante y la hora de restablecimiento determinen la cuenta de cada sesión nueva. Una tarea detenida puede esperar a que se recupere la cuota en vez de fallar."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+La cuota de cada cuenta se restablece según su propio calendario. Repartir el trabajo vigilándolas todas a mano resulta tedioso y puede dejar cuota sin aprovechar. {productName} usa la cuota disponible para elegir la cuenta de cada sesión nueva y da prioridad a la que vaya a restablecerse antes, para aprovechar la cuota que está a punto de perderse. Con el cambio automático activado, si una tarea se detiene por un límite y ninguna cuenta puede asumirla, espera y continúa cuando una lectura nueva confirma que hay cuota disponible.
+
+<Screenshot id="new-session-account-picker" alt="El selector de cuentas del diálogo «Abrir sesión» muestra barras de uso junto a cada cuenta y una cuenta que ha alcanzado su límite." />
+
+## Qué hace
+
+- <strong>Una sesión nueva usa la cuenta cuya cuota se restablece antes.</strong> Con <strong>Seleccionar automáticamente una cuenta</strong> activado, una sesión nueva usa la cuenta de su agente cuyo límite semanal se restablece antes. Si dos restablecimientos están separados por menos de 5 horas, cuentan como el mismo plazo. Entre esas cuentas, tiene prioridad aquella cuya ventana de cinco horas ya está en marcha, porque la cuota que queda en una ventana activa se pierde al restablecerse. Las cuentas que han agotado su ventana de cinco horas quedan fuera de esta clasificación, aunque su ventana semanal esté a punto de restablecerse.
+- <strong>Se omiten las cuentas que no pueden trabajar.</strong> La selección automática para una sesión nueva se salta las cuentas con cuota agotada, sin sesión iniciada, desactivadas o cuya configuración compartida esté cambiando. Solo recurre a una cuenta agotada si no queda ninguna utilizable. El cambio automático nunca elige una cuenta agotada. Ninguna de las dos funciones compara cuentas de agentes distintos. La selección automática prueba con otro agente añadido solo si el primero no tiene una cuenta utilizable. El cambio automático conserva el agente de la sesión.
+- <strong>Si no se lee el uso de un agente, sus cuentas siguen el orden de Ajustes.</strong> {productName} no lee el uso del plan para Pi, Qwen Code ni OpenCode, así que para estos agentes no hay datos de uso ni de restablecimiento que sirvan para dar prioridad a una cuenta. Tanto una sesión nueva como un cambio automático usan la primera cuenta utilizable en el orden de Ajustes.
+- <strong>La cuenta que elijas tiene prioridad.</strong> Puedes abrir, cambiar de cuenta o relevar una sesión usando una cuenta que haya alcanzado su límite. El agente sigue aplicando el límite hasta que se restablezca.
+- <strong>Una tarea detenida espera a que se confirme que hay cuota.</strong> Con <strong>Cambiar automáticamente de cuenta al alcanzar el límite de uso</strong> activado, si un turno se detuvo por el límite y no hay otra cuenta que pueda asumirlo, la sesión queda detenida. Solo continúa cuando una lectura nueva y correcta de una cuenta de ese agente confirma que vuelve a tener cuota: debe haber al menos una ventana que se aplique a toda la cuenta y el uso de todas ellas debe estar por debajo del 100 %. No cuentan las lecturas anteriores al fallo del turno, las fallidas ni el mero hecho de que haya pasado la hora de restablecimiento. La sesión puede continuar en otra cuenta o en la original.
+- <strong>Límites.</strong> La elección usa las lecturas que {productName} ya tiene, que toma aproximadamente cada 5 minutos y poco después de que se restablezca una ventana. Por eso los datos pueden llevar unos minutos de retraso. Para una sesión nueva, una cuenta cuyo uso aún no se ha leído o no se puede leer se considera utilizable. El cambio automático no traslada una sesión a una de esas cuentas. Las esperas solo se mantienen mientras se ejecuta {productName} y se cancelan al desactivar el cambio automático.
+
+## Cómo usarlo
+
+<Steps>
+
+1. Abre <strong>Ajustes › Cuentas de agentes</strong> y activa <strong>Seleccionar automáticamente una cuenta</strong>. La descripción de la fila explica cómo funciona mientras está activada.
+2. Abre una sesión nueva. El <strong>selector de cuentas</strong> ya muestra la cuenta elegida y las barras de uso junto al nombre de cada cuenta. Puedes elegir otra cuenta u otro agente si lo prefieres.
+3. Si quieres, activa <strong>Iniciar automáticamente las ventanas de uso</strong>. Una ventana restablecida no empieza a contar hasta la siguiente solicitud de la cuenta, así que su siguiente restablecimiento se va retrasando. Si activas la opción, {productName} envía una solicitud pequeña para iniciarla, que consume una parte reducida de la cuota (consulta [Inicio automático de las ventanas de uso](../start-usage-windows/)).
+4. Si quieres, activa <strong>Cambiar automáticamente de cuenta al alcanzar el límite de uso</strong>, de modo que una sesión detenida por un límite cambie de cuenta o espere a que se confirme que vuelve a haber cuota (consulta [Continuidad entre cuentas](../account-continuity/)).
+
+</Steps>
+
+Sabrás que ha funcionado cuando las sesiones nuevas se abran en la cuenta cuya cuota está a punto de restablecerse y el selector muestre sus barras. Para ver el nombre de la cuenta con la que se ejecuta una sesión, pasa el puntero sobre el icono del agente en su fila.
+
+<Aside type="note">
+Abrir una sesión con los valores predeterminados e iniciarla desde otra sesión siguen el mismo criterio. Al reanudar una conversación, relevar una sesión con un agente elegido o cambiar de cuenta se conserva lo que hayas especificado. Ninguna de esas acciones cambia el agente por ti.
+</Aside>
+
+## Siguiente
+
+- [Inicio automático de las ventanas de uso](../start-usage-windows/): inicia la cuenta atrás de una ventana poco después de que se restablezca.
+- [Monitor de uso](../usage-monitor/): consulta los datos de uso y las horas de restablecimiento en los que se basa la selección.
+- [Continuidad entre cuentas](../account-continuity/): consulta cómo pasa una sesión a otra cuenta.

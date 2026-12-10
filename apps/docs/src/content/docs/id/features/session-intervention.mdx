@@ -1,0 +1,58 @@
+---
+title: "Status sesi dan intervensi"
+description: "Lihat sekilas sesi mana yang bekerja, menunggu, atau siap menerima instruksi. Dapatkan pemberitahuan saat sesi menunggu Anda, lalu jawab atau ubah instruksi langsung di terminalnya."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Saat banyak sesi berjalan, waktu mudah terbuang jika Anda tidak tahu sesi mana yang menunggu Anda. {productName} menampilkan status setiap sesi agar dapat dilihat sekilas dan memberi tahu Anda saat ada yang menunggu. Buka sesi untuk menjawab atau mengubah instruksinya langsung di terminal. Selama mengoordinasikan agen, Anda tetap dapat mengambil alih sesi mana pun kapan saja.
+
+<Screenshot id="session-status-glyphs" alt="Ikon status sesi ditampilkan berdampingan, masing-masing pada baris sesi yang dinamai sesuai statusnya." />
+
+## Cara kerja
+
+- <strong>Status berasal dari laporan agen sendiri.</strong> {productName} mengikuti hook dan peristiwa agen untuk mengetahui kapan giliran dimulai, menunggu masukan, atau berakhir. Dalam situasi yang tidak dilaporkan agen, {productName} membaca terminal, misalnya judul yang ditampilkan Codex saat membutuhkan Anda.
+- <strong>Warna menunjukkan apa yang dibutuhkan sesi.</strong> Oranye berarti sesi membutuhkan Anda (<strong>Menunggu Anda</strong>, <strong>Tidak aktif</strong>). Hijau berarti sesi siap menerima masukan (<strong>Dijeda</strong>, <strong>Selesai</strong>, <strong>Menunggu instruksi</strong>, <strong>Sesi anak sedang bekerja</strong>, <strong>Bekerja di latar belakang</strong>). Biru berarti sesi sibuk (<strong>Bekerja</strong>). Abu-abu berarti sesi belum dapat menerima masukan (<strong>Memulai</strong>, <strong>Beralih akun</strong>, <strong>Menghubungkan kembali</strong>, <strong>Terinterupsi</strong>). <strong>Status tidak diketahui</strong> ditampilkan sebagai lingkaran kosong bergaris putus-putus jika jendela ini tidak mengenali statusnya.
+- <strong>Sesi yang menunggu mudah ditemukan.</strong> Barisnya menampilkan ikon tangan terangkat. Ikon juga muncul pada proyek saat diciutkan dan pada avatar konsolnya di bilah navigasi. {productName} menampilkan satu pemberitahuan sistem ketika sesi mulai menunggu, kecuali Anda telah menonaktifkan <strong>Beri tahu saat sesi menunggu Anda</strong>.
+- <strong>Campur tangan dengan mengetik langsung.</strong> Terminal sesi aktif. Tombol yang Anda tekan langsung diteruskan ke agen, seperti di terminal biasa. Jawab permintaan izin atau pertanyaan di tempat pertanyaan itu muncul. Untuk mengubah instruksi sesi yang berjalan, ketik pesan, baik sesi dimulai oleh Anda maupun oleh sesi konsol.
+- <strong>Putus giliran dengan tombol interupsi agen.</strong> Tekan tombol interupsi agen di terminal sesi karena jendela tidak menyediakan tombol henti. Proses dan percakapan tetap ada, dan sesi menampilkan <strong>Dijeda</strong>, siap menerima pesan berikutnya. Sesi konsol atau sesi lain yang memulai sesi dapat memutus giliran sesi miliknya dengan cara sama. Pada status <strong>Terinterupsi</strong>, proses sesi sudah berakhir dan memilih barisnya akan melanjutkan sesi.
+
+<Aside type="caution" title="Batasan">
+- Aplikasi menganggap giliran sudah selesai jika agen mengakhiri giliran dengan pertanyaan berbentuk teks biasa. Sesi menampilkan <strong>Selesai</strong> alih-alih <strong>Menunggu Anda</strong>.
+- Codex tidak memberi sinyal saat bertanya melalui alatnya sendiri untuk bertanya kepada pengguna. Sesi tersebut menampilkan <strong>Bekerja</strong> kecuali judul Codex menandakan sesi membutuhkan Anda.
+- <strong>Bekerja di latar belakang</strong> dipantau untuk Claude Code, Grok Build, Antigravity CLI, GitHub Copilot CLI, dan Qwen Code.
+- Sesi yang prosesnya tidak dapat dijangkau {productName} menampilkan <strong>Menghubungkan kembali</strong> dan tidak dihitung sebagai sesi yang menunggu hingga terhubung kembali.
+- Di macOS, banner pemberitahuan mungkin tidak muncul saat {productName} menjadi aplikasi terdepan.
+</Aside>
+
+## Cara menggunakan
+
+<Steps>
+
+1. Lihat ikon status di baris sesi pada bilah samping. Proyek yang diciutkan menampilkan ikon sesi yang paling membutuhkan perhatian, sehingga proyek boleh tetap tertutup. Arahkan penunjuk ke ikon untuk membaca nama status.
+2. Cari sesi yang sedang menunggu Anda. Ikon tangan terangkat di bawah bilah navigasi menghitung jumlah sesi yang menunggu. Tekan untuk memilih sesi berikutnya, lalu tekan lagi untuk berpindah ke sesi setelahnya. Anda juga dapat memilih avatar konsol di bilah navigasi, yang memiliki lencana sesi paling mendesak.
+3. Tanggapi sesi. Setelah sesi dipilih, terminalnya tampil di depan Anda. Jawab pertanyaan atau permintaan izin, atau ketik instruksi baru.
+4. Untuk menghentikan giliran, tekan tombol interupsi agen di terminalnya. Baris sesi berubah ke <strong>Dijeda</strong>.
+5. Untuk melihat kartu sesi dari satu proyek atau satu sesi konsol, pilih <strong>Mode fokus</strong> dari menu proyek atau sesi. Pilih <strong>Keluar dari mode fokus</strong> untuk kembali.
+
+</Steps>
+
+
+<Screenshot id="focus-mode-sessions" alt="“Mode fokus” menampilkan sesi dari satu proyek sebagai kartu, masing-masing dengan statusnya." />
+
+Sesi yang Anda jawab beralih dari <strong>Menunggu Anda</strong> ke <strong>Bekerja</strong>, dan angka di bilah navigasi berkurang. Setelah Anda memberi izin, sesi tetap <strong>Menunggu Anda</strong> sampai perintah yang diizinkan selesai.
+
+### Pengaturan terkait
+
+- Di <strong>Pengaturan › Pemberitahuan</strong>, tersedia <strong>Notifikasi sistem</strong> dan, di bagian <strong>Sesi</strong>, sakelar <strong>Beri tahu saat sesi menunggu Anda</strong> yang aktif secara default. Di macOS dan Windows, pengaturannya dikelola oleh sistem, dan baris tersebut memiliki tombol untuk membukanya.
+- Di macOS, ikon bilah menu menampilkan daftar sesi yang menunggu Anda, dijeda, selesai, atau menunggu instruksi. Titik oranye muncul jika ada sesi yang menunggu atau tidak aktif. Di Windows, ikon area notifikasi membuka panel dengan daftar yang sama.
+- <strong>Setujui otomatis permintaan sesi</strong> dan sakelar lain di <strong>Pengaturan › Perilaku agen</strong> menentukan permintaan sesi mana yang menunggu jawaban Anda.
+
+## Selanjutnya
+
+- [Penyusun pesan](../message-composer/): siapkan instruksi berikutnya, lampirkan file, dan pilih waktu pengiriman.
+- [Koordinasi lintas proyek](../cross-project-work/): sesi yang dimulai sesi konsol mengirim laporan kepadanya.
+- [Pemantauan proses](../process-monitoring/): lihat apa yang masih berjalan setelah sesi berhenti.
+- [Cegah tidur](../keep-awake/): jaga komputer tetap menyala saat agen bekerja dan Anda pergi.

@@ -1,0 +1,59 @@
+---
+title: "Memoria condivisa"
+description: "Consenti alle sessioni di qualsiasi agente di salvare ciò che imparano in una memoria che le sessioni successive possono leggere. Puoi consultarla e correggerla anche tu."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+La memoria propria di un agente, se esiste, appartiene a quell’agente e a quell’account. {productName} conserva una memoria condivisa da tutti gli agenti. Una sessione salva ciò che vale la pena conservare e quelle successive possono partire da quelle informazioni, qualunque agente o account usino. Puoi leggere e correggere la memoria in qualsiasi momento.
+
+<Screenshot id="memory-dialog" alt="La finestra “Memoria della console” elenca le voci, ciascuna con un riepilogo di una riga e l’indicazione di chi l’ha aggiornata e quando. In basso ci sono i pulsanti “Aggiungi voce” ed “Elimina tutto”." />
+
+## Come funziona
+
+- <strong>Ci sono due memorie.</strong> Tutte le sessioni di console di una console leggono e scrivono la sua memoria. Vi trovano le tue preferenze e correzioni, i tipi di richieste che spettano a ciascun progetto e le informazioni sul computer per il lavoro che non riguarda alcun progetto. Tutte le sessioni che lavorano in un progetto leggono e scrivono la memoria di quel progetto. Vi trovano ciò che gli agenti devono sapere del computer su cui si trova il progetto, come percorsi locali, porte e comportamento degli strumenti installati lì. Tutte le altre informazioni sul progetto appartengono ai documenti del progetto.
+- <strong>Per impostazione predefinita è disattivata.</strong> In <strong>Impostazioni › Memoria</strong> di {productName}, la voce <strong>Consenti alle sessioni di condividere la memoria dell’app</strong> resta disattivata finché non la attivi. Finché è disattivata, le sessioni operano senza memoria. Se la disattivi in seguito, le voci salvate vengono conservate.
+- <strong>Le sessioni partono da un indice e aprono le voci che servono.</strong> Ogni voce ha un riepilogo di una frase. Una nuova sessione riceve l’elenco dei riepiloghi, dai più recenti, e legge una voce per intero solo quando il riepilogo è pertinente al lavoro. Una sessione può salvare le voci senza chiedere conferma. Nella risposta, una sessione di console ti dice che cosa ha salvato, così puoi correggerlo.
+- <strong>Le voci sono brevi note consultabili.</strong> Una voce contiene un riepilogo di massimo 200 caratteri e testo Markdown fino a 16.384 byte, con la data dell’ultimo aggiornamento e l’autore, ossia tu o un agente come Codex. Una memoria può contenere al massimo 200 voci.
+
+<Aside type="caution" title="Limiti">
+- L’impostazione vale solo per le sessioni avviate dopo la modifica. Una sessione in esecuzione conserva l’impostazione con cui è partita.
+- L’indice di una sessione è una copia dello stato al momento dell’avvio. La sessione può chiedere l’indice aggiornato, che comprende ciò che le altre sessioni hanno salvato nel frattempo.
+- La memoria è una fonte di informazioni subordinata alle tue istruzioni, alle convenzioni del progetto e a ciò che dici nella conversazione. La sessione la verifica prima di usarla.
+- Puoi contrassegnare una voce della memoria della console come <strong>Solo questo computer</strong> per le informazioni che valgono solo sul computer che esegue il servizio in background di {productName}. Un’esportazione della configurazione include la memoria della console senza quelle voci. La memoria dei progetti e l’impostazione stessa sono sempre escluse.
+- Se elimini una console, viene eliminata anche la sua memoria.
+</Aside>
+
+## Perché funziona così
+
+- <strong>Con la memoria condivisa attiva, le nuove sessioni disattivano quella integrata dell’agente quando è possibile.</strong> Se l’agente non consente di disattivare la propria memoria per una singola sessione, valgono le sue impostazioni.
+- <strong>Le modifiche concorrenti vengono protette.</strong> Il salvataggio di una modifica viene rifiutato se qualcun altro ha salvato la stessa voce dopo che è stata letta. Il contenuto viene conservato. La sessione o il modulo riceve la voce corrente per unire le modifiche e salvare di nuovo.
+- <strong>La memoria di un progetto è associata alla sua cartella.</strong> Tutti i progetti nella stessa cartella sullo stesso computer la condividono. Se rimuovi un progetto, la memoria è conservata a meno che tu scelga <strong>Elimina anche la memoria di questo progetto</strong> nella conferma di rimozione. Se aggiungi di nuovo il progetto nella stessa cartella, ritrovi la memoria.
+
+## Come si usa
+
+<Steps>
+
+1. In {productName}, apri <strong>Impostazioni › Memoria</strong> e attiva <strong>Consenti alle sessioni di condividere la memoria dell’app</strong>. Le sessioni che avvii da quel momento leggono e salvano la memoria.
+2. Apri il menu delle azioni di una console o di un progetto e scegli <strong>Memoria</strong>. La finestra si intitola <strong>Memoria della console</strong> o <strong>Memoria del progetto</strong> ed elenca le voci salvate dalle sue sessioni o aggiunte da te. La voce è disponibile solo se l’impostazione è attiva.
+3. Scegli una riga per leggere la voce per intero. Il menu della riga offre <strong>Visualizza</strong>, <strong>Modifica</strong> ed <strong>Elimina</strong>.
+4. Per aggiungere una voce, scegli <strong>Aggiungi voce</strong> e compila <strong>Riepilogo</strong> e <strong>Contenuto</strong>. Nel modulo della console trovi anche la casella <strong>Solo questo computer</strong>.
+5. Per svuotare la memoria, scegli <strong>Elimina tutto</strong> e conferma digitando la parola che la finestra ti chiede.
+
+</Steps>
+
+<Screenshot id="memory-entry-edit" alt="La finestra “Modifica voce di memoria”, con “Riepilogo” e “Contenuto” compilati e la casella “Solo questo computer” selezionata." />
+
+Le voci salvate dalle sessioni compaiono nella finestra senza doverla riaprire. Una voce che aggiungi mostra <strong>Aggiornata proprio ora da te</strong>.
+
+Se rimuovi un progetto, la sua memoria viene conservata a meno che tu abbia selezionato <strong>Elimina anche la memoria di questo progetto</strong> nella conferma. In <strong>Impostazioni › Memoria</strong>, sotto <strong>Memoria dei progetti rimossi</strong>, <strong>Gestisci</strong> elenca ogni cartella di cui rimane la memoria. Per ciascuna mostra il computer, il numero di voci e la data dell’ultimo aggiornamento. Puoi eliminare la memoria di una cartella o eliminarle tutte.
+
+<Screenshot id="memory-setting" alt="La sezione “Memoria” di Impostazioni con la condivisione attiva. La voce “Memoria dei progetti rimossi” mostra il numero di cartelle e il pulsante “Gestisci”." />
+
+## Passaggi successivi
+
+- [Coordinamento tra progetti](../cross-project-work/) descrive le sessioni di console e di progetto che usano queste memorie.
+- [Passaggio di consegne tra agenti](../agent-handoff/) spiega come trasferire un’attività a un altro agente, che leggerà la stessa memoria.
+- [Uso del contesto e nuove sessioni](../fresh-session/) spiega come avviare una nuova sessione che parte dalla memoria condivisa.

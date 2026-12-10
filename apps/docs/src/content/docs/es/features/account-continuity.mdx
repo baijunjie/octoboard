@@ -1,0 +1,71 @@
+---
+title: "Continuidad entre cuentas"
+description: "Si una sesión se detiene al alcanzar el límite de uso de su cuenta, pásala a otra cuenta del mismo agente con cuota disponible y sigue trabajando, de forma manual o automática."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Alcanzar un límite de uso es la causa más frecuente de interrupción del trabajo. Si una sesión se detiene por ese motivo, no tienes que abrir otra ni volver a explicar el contexto. {productName} la pasa a otra cuenta del mismo agente que aún tiene cuota disponible y la conversación continúa donde estaba. Puedes cambiar de cuenta a mano o dejar que {productName} lo haga al alcanzar el límite.
+
+<Screenshot id="switch-account-dialog" alt="La confirmación «Cambiar de cuenta» indica la sesión y la cuenta a la que se cambiará." />
+
+## Qué hace
+
+- <strong>La sesión se reinicia.</strong> El proceso del agente termina y vuelve a iniciarse con la cuenta nueva, lo que tarda unos segundos. Durante el cambio, la sesión indica que está cambiando de cuenta y no se puede reanudar ni volver a cambiar. Los procesos en segundo plano de la sesión se conservan tras el reinicio cuando es posible. La sesión recibe un aviso de cuáles terminó el propio agente al salir.
+- <strong>Un turno interrumpido continúa.</strong> Si el cambio interrumpió un turno o el turno se había detenido por el límite de uso, {productName} envía un mensaje a la sesión para que continúe la tarea sin repetir el trabajo ya hecho. Si cancelaste el turno o ya había terminado, no se envía ese mensaje.
+- <strong>La sesión conserva su agente.</strong> El cambio solo puede hacerse entre cuentas del mismo agente. La sesión lee la configuración de la cuenta nueva y conserva el modelo, el esfuerzo de razonamiento y las opciones de compatibilidad que elegiste explícitamente. Los ajustes guardados solo en la carpeta de la cuenta anterior se quedan allí, de modo que la misma conversación puede abrirse con otros valores predeterminados.
+- <strong>Algunas cuentas no pueden ser el destino del cambio.</strong> No se puede usar una cuenta desactivada o en la que no se haya iniciado sesión. En un cambio manual puedes elegir una cuenta que haya alcanzado su límite. El cambio automático requiere una cuenta con uso disponible.
+- <strong>Algunos agentes no admiten el cambio de cuenta.</strong> Antigravity CLI y OpenCode tienen un único inicio de sesión que no depende de una carpeta de configuración. Por eso {productName} no ofrece el cambio de cuenta ni traslada la conversación en estos agentes.
+
+## Por qué funciona así
+
+- <strong>El cambio crea una copia de la conversación.</strong> Cada cuenta tiene su propia carpeta, y el agente busca la conversación en la carpeta de la cuenta con la que se ejecuta. Al cambiar de cuenta se copia la conversación a la carpeta de destino y se reinicia la sesión allí. El original queda en la cuenta de origen, de modo que un cambio fallido no supone ninguna pérdida y puedes volver a la cuenta anterior sin hacer una segunda copia.
+- <strong>El cambio automático requiere que lo actives.</strong> Está desactivado de forma predeterminada porque termina el proceso de una sesión y consume cuota de otra cuenta sin preguntarte.
+
+## Cambiar de cuenta a mano
+
+<Steps>
+
+1. En la barra lateral, abre el menú de la sesión, elige <strong>Cambiar de cuenta</strong> y selecciona la cuenta. El submenú aparece solo si el agente tiene otra cuenta activada. Puedes elegir cuentas que hayan alcanzado su límite y ver cuándo se restablece su cuota, si se conoce el momento. Las cuentas sin sesión iniciada aparecen como no disponibles.
+2. En la confirmación de <strong>Cambiar de cuenta</strong>, comprueba la sesión indicada. Si hay otras sesiones de la consola que cumplen los requisitos, puedes elegir <strong>Esta sesión y sus sesiones secundarias</strong> o <strong>Todas las sesiones de esta consola</strong>. Cada opción indica cuántas sesiones cambiarían de cuenta.
+3. Selecciona <strong>Cambiar</strong>. La confirmación se cierra y el cambio se ejecuta en segundo plano, con hasta cuatro sesiones a la vez.
+
+</Steps>
+
+Sabrás que ha funcionado cuando desaparezca el estado de cambio de cuenta y la sesión vuelva a su tarea o quede lista para recibir tu mensaje. Pasa el puntero sobre el icono del agente para ver la nueva cuenta. Si alguna sesión no ha podido cambiar de cuenta, una alerta enumera cada fallo y la sesión sigue en su cuenta actual. El cambio conserva las cuentas predeterminadas de la consola y sus proyectos, por lo que las sesiones nuevas siguen abriéndose con las mismas cuentas.
+
+<Screenshot id="switch-account-menu" alt="Submenú «Cambiar de cuenta» de una sesión. Debajo de una cuenta se indica que ha alcanzado su límite y cuánto falta para que se restablezca." />
+
+## Cambiar de cuenta automáticamente al alcanzar el límite de uso
+
+<Steps>
+
+1. Abre <strong>Ajustes › Cuentas de agentes</strong> y activa <strong>Cambiar automáticamente de cuenta al alcanzar el límite de uso</strong>.
+2. Sigue trabajando. Si un turno se detiene porque la cuenta ha alcanzado el límite de uso del plan, {productName} pasa la sesión a otra cuenta con cuota disponible y la sesión continúa con su tarea. Una notificación breve indica la cuenta de destino.
+
+</Steps>
+
+La cuenta se elige así:
+
+- Se elige la cuenta que recibiría una sesión nueva con <strong>Seleccionar automáticamente una cuenta</strong> activado (consulta [Selección de cuenta según la cuota](../quota-scheduling/)). Se excluyen la cuenta actual, las cuentas que la sesión haya dejado por un límite de uso en los últimos 30 minutos y las cuentas con la cuota agotada, sin sesión iniciada, desactivadas o cuyo uso no se haya podido leer.
+- Si {productName} no lee el uso del agente (Pi, Qwen Code y OpenCode), no hay datos de uso para ordenar las cuentas. La sesión pasa a la primera cuenta disponible según el orden de Ajustes, con las mismas exclusiones para la cuenta actual y las anteriores, además de las cuentas desactivadas o sin sesión iniciada.
+- Si, según la última lectura, faltan como máximo 5 minutos para que se restablezca la cuota, {productName} espera, porque cambiar de cuenta cuesta más que esperar unos minutos. La sesión continúa en su cuenta poco después de que se restablezca la cuota.
+- Si ninguna cuenta cumple los requisitos, la sesión espera en su cuenta. Consulta [Selección de cuenta según la cuota](../quota-scheduling/).
+
+Solo un turno que se haya detenido por el límite de uso activa el cambio. Una sobrecarga o un error de red no lo activan y una sesión que está esperando tu respuesta sigue en su cuenta. Si el cambio falla después de que haya terminado el proceso de la sesión, {productName} vuelve a iniciarla en su cuenta anterior y solo te avisa si eso también falla.
+
+### Mensajes en cola tras alcanzar el límite
+
+Cada vez que un turno se detiene por el límite de uso, esté activado o no el cambio automático, cualquier mensaje que {productName} enviaría a la sesión, como una instrucción de la sesión de la que depende (consulta [Coordinación entre proyectos](../cross-project-work/)), solo iniciaría otro turno que fallaría del mismo modo. Por eso se guarda en cola y se entrega en orden cuando una lectura muestra que la cuenta vuelve a tener cuota, cuando la sesión obtiene un proceso nuevo, por ejemplo al cambiar de cuenta, o cuando un turno que inicias tú termina normalmente. Los mensajes que envías tú se entregan directamente.
+
+<Aside type="caution">
+Los límites de uso se detectan a partir de lo que el agente registra sobre el turno, y solo en Claude Code, Codex y Grok Build. En los demás agentes, un turno que se detiene por alcanzar un límite nunca activa un cambio automático. En Grok Build el límite se reconoce por el texto del error, que puede cambiar entre versiones del agente. Si cambia, el límite de uso deja de detectarse.
+</Aside>
+
+## Siguiente
+
+- [Selección de cuenta según la cuota](../quota-scheduling/): asigna el trabajo nuevo a una cuenta con cuota disponible y próxima a restablecerse.
+- [Monitor de uso](../usage-monitor/): consulta la cuota que le queda a cada cuenta y cuándo se restablece.
+- [Gestión de cuentas](../managed-accounts/): añade las cuentas entre las que quieres cambiar.

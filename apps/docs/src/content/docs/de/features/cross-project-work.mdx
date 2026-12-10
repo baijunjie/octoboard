@@ -1,0 +1,60 @@
+---
+title: "Projektübergreifende Koordination"
+description: "Gib einer Konsolensitzung einen Auftrag. Sie verteilt ihn auf die Agenten deiner Projekte, verfolgt deren Fortschritt und führt ihre Berichte zusammen."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Ein Auftrag betrifft oft mehrere Projekte, etwa Frontend, Backend und Dokumentation. Gib ihn einer Konsolensitzung. Sie verteilt die Arbeit auf die Agenten der beteiligten Projekte, verfolgt deren Fortschritt und führt ihre Berichte zusammen. Du kannst an einer Stelle beginnen.
+
+<Screenshot id="console-sessions-sidebar" alt="Die Seitenleiste zeigt oben die Konsolensitzungen und darunter in den jeweiligen Projekten die von ihnen gestarteten Projektsitzungen, jeweils mit einem Statussymbol." />
+
+## Funktionen
+
+- <strong>Die Konsolensitzung ermittelt, welche Projekte der Auftrag betrifft.</strong> Sie wählt unter den Projekten ihrer eigenen Konsole, die diese Projekte zusammenfasst. Eine Konsole kann mehrere Konsolensitzungen gleichzeitig ausführen.
+- <strong>Die gestarteten Sitzungen sind gewöhnliche Projektsitzungen.</strong> Sie erscheinen unter ihren Projekten in der Seitenleiste mit einem kleinen Punkt in der Farbe der Konsolensitzung. Du kannst jede davon öffnen und ihr schreiben (siehe [Sitzungsstatus und Eingreifen](../session-intervention/)).
+- <strong>Die Sitzungen berichten zurück.</strong> Eine von einer Konsolensitzung gestartete Sitzung berichtet ihr, ob die Arbeit erledigt oder fehlgeschlagen ist oder eine Entscheidung aussteht. Die Konsolensitzung zeigt das Ergebnis in ihrer Gesprächsansicht und im Berichtsbereich, der Tabellen, Diagramme und Formulare aufnehmen kann.
+- <strong>Sitzungen können einander Informationen geben.</strong> Jede Sitzung kann andere laufende Sitzungen sehen und ihnen Informationen mitteilen. Die übergeordnete Sitzung des Empfängers erhält eine Kopie.
+
+<Aside type="caution" title="Einschränkungen">
+- Eine Konsolensitzung arbeitet an den Projekten ihrer eigenen Konsole. Geht es um ein Projekt einer anderen Konsole, bittet sie dich, dort eine Sitzung zu starten.
+- Alle diese Aufgaben erledigen KI-Agenten. {productName} kennzeichnet Mitteilungen eindeutig als Informationen. Ob ein Modell auf eine Mitteilung reagiert, entscheidet das Modell selbst. {productName} kann das nicht erzwingen.
+- Die Berechtigungsanfragen der Agenten gelten weiterhin. Eine Sitzung, die deine Genehmigung braucht, hält an und wartet auf dich.
+</Aside>
+
+## Warum es so funktioniert
+
+- <strong>Änderungen laufen über Sitzungen im jeweiligen Projekt.</strong> Die Konsolensitzung startet für jede Projektänderung eine Sitzung im Projekt, die dessen eigene Anweisungen, Skills und Einstellungen lädt (siehe [Native Projektsitzungen](../native-project-sessions/)). Eine Konsolensitzung kann ein Projekt weiterhin lesen. Sie sieht Änderungen einer Sitzung über die Werkzeuge von {productName} und braucht dafür im Projekt kein <code dir="ltr">git status</code> auszuführen.
+- <strong>Mitteilungen anderer Sitzungen dienen als Information.</strong> Eine Sitzung erhält die Vorgabe, Aufträge nur von dir oder ihrer übergeordneten Sitzung anzunehmen. Nur die Werkzeuge der übergeordneten Sitzung können ihr Anweisungen erteilen, auch wenn jede Sitzung ihr Informationen senden kann.
+
+## So geht’s
+
+<Steps>
+
+1. Wähle im Konsolensitzungsbereich der Seitenleiste <strong>Neue Konsolensitzung</strong>. Wähle im Dialog <strong>Konsolensitzung öffnen</strong> den Agenten und das Konto und öffne die Sitzung.
+
+   Unter <strong>Konsolensitzungen</strong> erscheint eine Zeile für die neue Sitzung mit Status- und Agentensymbol.
+2. Beschreibe den Auftrag in einfachen Worten in der Gesprächsansicht der Konsolensitzung. Nenne die Projekte, wenn du sie kennst. Sonst ermittelt die Sitzung selbst, welche Projekte der Auftrag betrifft.
+3. Verfolge, wie sich die Arbeit verteilt. Gestartete Sitzungen erscheinen unter ihren Projekten. Solange delegierte Arbeit läuft, zeigt die Konsolensitzung <strong>Untergeordnete Sitzungen arbeiten</strong>.
+4. Wähle oben <strong>Berichtsbereich einblenden</strong>. Dort veröffentlicht die Konsolensitzung ihre Zusammenfassungen. Enthält eine Seite ein Formular, fülle es aus und sende es einmal ab. Deine Antwort erreicht die Konsolensitzung als eine Nachricht.
+5. Um direkt an einem Projekt zu arbeiten, wähle seine Sitzung in der Seitenleiste und schreibe ihr. Für eine eigene Sitzung neben den von der Konsolensitzung gestarteten wähle unter einem Projekt <strong>Neue Sitzung</strong> und im Dialog unter <strong>Berichten an</strong> die gewünschte Konsolensitzung.
+
+</Steps>
+
+Wenn die untergeordneten Sitzungen fertig sind, erscheint die Zusammenfassung der Konsolensitzung in ihrer Gesprächsansicht oder im Berichtsbereich, und ihr Status wechselt wieder in einen Ruhezustand.
+
+<Screenshot id="report-interactive" alt="Der Berichtsbereich einer Konsolensitzung zeigt eine Seite mit einer Frage und Auswahlmöglichkeiten." />
+
+### Zugehörige Einstellungen
+
+- Unter <strong>Anweisungen für Konsolensitzungen</strong> in den Konsoleneinstellungen kannst du eigene Vorgaben für die Konsolensitzungen dieser Konsole ergänzen. Sie haben Vorrang vor den eingebauten Anweisungen. Konsolensitzungen dürfen weiterhin keine Projekte selbst ändern.
+- Mit <strong>Sitzungsanfragen automatisch genehmigen</strong> und den übrigen Genehmigungsschaltern unter <strong>Einstellungen › Agentenverhalten</strong> legst du fest, welche Sitzungsanfragen {productName} ohne Rückfrage genehmigt. Standardmäßig sind sie ausgeschaltet.
+
+## Als Nächstes
+
+- Unter [Native Projektsitzungen](../native-project-sessions/) erfährst du, welche Konfiguration eine im Projekt gestartete Sitzung lädt.
+- Unter [Sitzungsstatus und Eingreifen](../session-intervention/) erfährst du, wie du wartende Sitzungen findest und eingreifst.
+- Unter [Prozessüberwachung](../process-monitoring/) siehst du, welche Prozesse die Sitzungen starten.
+- Mit [Geplante Aufgaben](../scheduled-tasks/) startest du eine Sitzung nach Zeitplan in einer Konsole oder einem Projekt.

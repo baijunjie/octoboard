@@ -1,0 +1,56 @@
+---
+title: "Änderungen prüfen"
+description: "Sieh neben der Sitzung die Projektdateien und Git-Änderungen jedes lokalen Branches an. So kannst du die Arbeit eines Agenten am Code selbst beurteilen."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Ob ein Agent gute Arbeit geleistet hat, siehst du letztlich an seinen Änderungen im Code. In {productName} kannst du die Projektdateien und den Git-Diff direkt neben der Sitzung ansehen, ohne das Werkzeug zu wechseln.
+
+<Screenshot id="git-changes-list" alt="Der Tab „Änderungen“ für den Branch feature/ranking-experiments mit einer nicht vorgemerkten Änderung und vier Commits unter „Committet“, jeweils mit den zugehörigen Dateien." />
+
+## Funktionen
+
+- <strong>Der Projektbereich braucht keine eigene Sitzung.</strong> Er liest nur das Projekt. Wenn du zwischen Sitzungen desselben Projekts wechselst, bleiben seine Einstellungen erhalten. Der Tab <strong>Änderungen</strong> folgt dabei dem Branch der Sitzung.
+- <strong>Die Anzeige zeigt den Stand auf dem Datenträger.</strong> Der Tab <strong>Dateien</strong> liest den Projektordner live, einschließlich der Dateien, die ein Agent bearbeitet und noch nicht committet hat. Der Tab <strong>Änderungen</strong> listet auf, was noch nicht committet wurde (<strong>Konflikte</strong>, <strong>Vorgemerkt</strong>, <strong>Nicht vorgemerkt</strong> und <strong>Nicht versioniert</strong>) und was seit dem Abzweigen vom Branch, der in der Arbeitskopie des Projekts ausgecheckt ist, <strong>Committet</strong> wurde. Für diesen ausgecheckten Branch listet er die Commits auf, die noch nicht zu seinem Remote-Branch gepusht wurden.
+- <strong>Die Anzeige folgt der Sitzung.</strong> Wenn du eine Projektsitzung auswählst, stellt die Auswahl <strong>Branch</strong> den Branch ein, für den die Sitzung verantwortlich ist. So siehst du die Änderungen dieser Sitzung. Du kannst selbst jeden anderen lokalen Branch auswählen.
+- <strong>Die Diff-Ansicht erleichtert das Lesen.</strong> Textänderungen erscheinen in einer vereinten Ansicht oder nebeneinander. Lange Blöcke unveränderter Zeilen sind eingeklappt, bis du sie aufklappst. Bei Bildänderungen siehst du <strong>Vorher</strong> und <strong>Nachher</strong>. Eine Markdown-Datei öffnet sich als formatiertes Dokument.
+
+<Aside type="caution" title="Einschränkungen">
+- Listen werden bei mehr als 10.000 Änderungen gekürzt. Mit <strong>Nach Commit gruppieren</strong> erscheinen nur die 100 neuesten Commits eines Branches. Ein Warnsymbol weist auf die Kürzung hin. Ein Patch mit mehr als 1.000.000 Zeichen oder 10.000 Zeilen erscheint als Klartext. Dateien über 4 MiB lassen sich in der Ansicht nicht anzeigen.
+- Beim Vergleich mit einem Remote-Branch gilt der Stand, den dein Repository zuletzt abgerufen hat.
+- Ein Branch, der in keinem Worktree ausgecheckt ist, hat keine anzeigbaren uncommitteten Änderungen. Dateien, die Git ignoriert, erscheinen nur unter <strong>Dateien</strong>.
+- Bei einem Projekt ohne Git-Repository gibt es keine <strong>Änderungen</strong> aufzulisten.
+</Aside>
+
+## Warum es so funktioniert
+
+- <strong>Der Bereich ist absichtlich schreibgeschützt.</strong> Im Bereich und in der Dateiansicht kannst du weder bearbeiten noch speichern, vormerken, committen oder auschecken. Der Tab <strong>Änderungen</strong> ruft keine Daten von Remote-Repositorys ab. So kannst du die laufende Arbeit eines Agenten beim Prüfen nicht stören. Änderungen nehmen die Agenten vor oder du bestätigst sie über die Git-Aktionen des Projekts.
+
+## So geht’s
+
+<Steps>
+
+1. Wähle zum Öffnen des Bereichs eine Projektsitzung und dann oben <strong>Dateibereich einblenden</strong>. Alternativ kannst du ohne Sitzung im Projektmenü in der Seitenleiste <strong>Bereich öffnen › Dateien</strong> wählen.
+2. Durchsuche unter <strong>Dateien</strong> den Ordnerbaum und wähle eine Datei, um sie in der Ansicht zu lesen. Über das Filterfeld findest du Dateien anhand ihres Namens im gesamten Projekt.
+
+   <Screenshot id="files-tree" alt="Der Tab „Dateien“ mit dem Ordnerbaum eines Projekts und einer ausgewählten Datei." />
+3. Wähle den Tab <strong>Änderungen</strong>. Unter <strong>Branch</strong> steht der Branch der ausgewählten Sitzung. Wenn du einen anderen prüfen möchtest, wähle ihn aus.
+4. Lies die Abschnitte von <strong>Konflikte</strong> bis <strong>Committet</strong>. Mit <strong>Nach Commit gruppieren</strong> erscheinen Änderungen unter einer eigenen Zeile je Commit. <strong>Nach Ordner gruppieren</strong> sortiert die Dateien nach Ordnern. Über den Filter grenzt du die Liste nach Dateinamen ein.
+5. Wähle eine Änderung, um sie in der Ansicht zu öffnen. Wechsle zwischen <strong>Vereinte Diff-Ansicht anzeigen</strong> und <strong>Geteilte Diff-Ansicht anzeigen</strong>, klappe verborgene Zeilen auf und blättere mit <strong>Vorherige Datei</strong> und <strong>Nächste Datei</strong> durch die Liste. Mit der Esc-Taste schließt du die Ansicht.
+6. Wähle <strong>Aktualisieren</strong>, um das Projekt erneut zu lesen.
+
+</Steps>
+
+<Screenshot id="git-change-diff" alt="Eine Änderung, die als Diff in der Ansicht geöffnet ist." />
+
+Der Diff einer vom Agenten bearbeiteten Datei öffnet sich neben der Sitzung und zeigt genau, welche Zeilen sich geändert haben.
+
+<Screenshot id="files-tree-viewer" alt="Eine aus dem Tab „Dateien“ in der Ansicht geöffnete Datei." />
+
+## Als Nächstes
+
+- Unter [Native Projektsitzungen](../native-project-sessions/) erfährst du, warum eine Sitzung im eigenen Projektordner arbeitet.
+- Bei der [Projektübergreifenden Koordination](../cross-project-work/) prüft eine Konsolensitzung anhand derselben Änderungen, was ihre Sitzungen bearbeitet haben.

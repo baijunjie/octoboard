@@ -1,0 +1,75 @@
+---
+title: "排程工作"
+description: "讓應用程式在指定時間啟動工作階段並交付提示詞，可執行一次或定期執行，也可先執行指令碼來決定是否啟動。代理程式可以代你設定工作，交由你批准。"
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName, scheduledTasks } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+有些工作按固定時程進行，例如每晚檢查、每週一彙整或月底結帳。排程工作會讓 {productName} 在你指定的時間開啟工作階段，執行一次或定期執行，並送入要處理的提示詞。工作階段一啟動就會開始工作，無須你親自開啟。
+
+<Screenshot id="scheduled-tasks-page" alt="「排程工作」頁面的側邊欄列出各項工作，旁邊顯示選取工作的設定，上方有下次與上次執行時間。" />
+
+## 功能說明
+
+- <strong>一項工作包含要啟動的工作階段和排程。</strong>工作設定會指定要啟動的內容（主控台中的主控台工作階段，或專案中的專案工作階段）、工作階段對話框的啟動設定（名稱、代理程式、帳號、模型等）、交給每個工作階段當作起始任務的<strong>提示詞</strong>（只有在指令碼永不啟動工作階段時可留空）、選用的指令碼，以及排程。未指定的設定會在每次執行時決定，規則與使用預設值開啟工作階段相同。
+- <strong>工作可在啟動工作階段前先執行指令碼。</strong>在<strong>指令碼</strong>卡片中，選擇<strong>指令碼文字</strong>，由登入 shell 執行（Windows 為 PowerShell），或選擇<strong>檔案</strong>，直接啟動執行檔，並在<strong>引數</strong>中逐行輸入引數。含有資料夾部分的相對路徑會以工作目錄為起點，開頭的 <code dir="ltr">~/</code> 表示你的個人專屬資料夾。所有執行方式（包括<strong>立即執行</strong>）都會在專案資料夾中執行指令碼，主控台工作則使用主控台資料夾。指令碼不會收到標準輸入。環境中也會提供 <code dir="ltr">{scheduledTasks.taskIdVariable}</code>、<code dir="ltr">{scheduledTasks.runIdVariable}</code>、<code dir="ltr">{scheduledTasks.triggerVariable}</code>（值為 <code dir="ltr">{scheduledTasks.triggerScheduled}</code>、<code dir="ltr">{scheduledTasks.triggerCatchUp}</code> 或 <code dir="ltr">{scheduledTasks.triggerRunNow}</code>）。專案工作還會收到 <code dir="ltr">{scheduledTasks.projectDirVariable}</code>。
+- <strong>是否啟動工作階段取決於指令碼結果。</strong><strong>啟動工作階段的時機</strong>提供<strong>一律</strong>、<strong>結束碼為 0 時</strong>、<strong>結束碼不為 0 時</strong>、<strong>標準輸出不是空的時</strong>及<strong>永不，只執行指令碼</strong>。條件符合時，會把提示詞交給工作階段，後面附上指令碼結束碼，以及標準輸出和標準錯誤的最後一部分（各最多 16 KB）。選擇<strong>永不，只執行指令碼</strong>時，不會啟動工作階段，提示詞也可以留空。條件不符合時，不會啟動工作階段，執行記錄會顯示<strong>條件未滿足，未啟動工作階段</strong>，此結果不算失敗。
+- <strong>執行過久的指令碼會停止。</strong><strong>逾時時間</strong>可設定為 1 秒至 1 天。超過時間或背景服務停止時，仍在執行的指令碼及其啟動的所有行程都會停止，並記為執行失敗。指令碼無法啟動也會記為執行失敗。
+- <strong>排程無須撰寫 cron 表達式。</strong>可選<strong>一次</strong>、<strong>每小時</strong>（整點後指定分鐘）、<strong>每天</strong>、<strong>平日</strong>、<strong>每週</strong>（在勾選的星期幾執行）、<strong>每月</strong>（在指定日執行，沒有該日期的月份則在月底執行）、<strong>每年</strong>（指定<strong>月份</strong>和<strong>日期</strong>，沒有 2 月 29 日的年份改在 2 月 28 日執行），或<strong>僅手動</strong>，完全由手動執行。
+- <strong>排程開啟的工作階段和手動開啟的一樣。</strong>它會依工作階段對話框的相同規則啟動，也和其他工作階段一樣由你掌控。開啟<strong>自動封存工作階段</strong>後，每次執行所啟動的工作階段都會在第一輪結束後封存。停下來等候你的批准或回答時，第一輪還沒結束。工作階段會等你回應且該輪完成後才封存。第一輪如果被取消、失敗、被拒絕或因帳號達到使用限制而停止，就不會自動封存。向主控台工作階段彙報的工作階段，會在彙報完成時自行封存。專案工作也可以讓它啟動的工作階段向主控台工作階段彙報，如同[跨專案協作](../cross-project-work/)。
+- <strong>{productName} 關閉或電腦睡眠期間錯過的執行可以補跑一次。</strong>每個工作都有<strong>補跑錯過的執行</strong>設定，可選<strong>關閉</strong>（預設）、1 小時、6 小時、12 小時、24 小時、3 天或 7 天。選擇<strong>關閉</strong>時不會補跑。若啟用，排程時間到時背景服務未執行，或電腦因睡眠使執行延誤超過兩分鐘，只會在最近一次錯過的執行原定於所選時限內時，補跑該次執行。即使錯過多次，也只會補跑一次。<strong>僅手動</strong>不會顯示此設定。這項設定推出前已存在的工作，在 {productName} 更新時會設為<strong>關閉</strong>。停用的工作不會按排程執行，也不會補跑。
+- <strong>代理程式可以代你設定工作。</strong>主控台工作階段可讀取及修改所屬主控台的工作。可自行啟動工作階段的專案工作階段（由你或主控台工作階段開啟），只能讀取及修改在自己專案啟動工作階段的工作。由另一個專案工作階段開啟來處理部分工作的工作階段，無法讀取或修改任何工作。工作階段可列出工作及執行記錄，建立、修改（包括指令碼及自動封存）、啟用、停用、刪除或執行工作。它會收到指示，只在你提出要求時進行變更。讀取無須批准。這類工作啟動的工作階段仍由你掌控，並向你彙報，除非工作已在<strong>彙報給</strong>指定主控台工作階段。
+- <strong>代理程式提出的每項變更都由你批准。</strong>除非開啟下方說明的自動批准，否則每項變更都會透過對話框等待回應，其中會列出工作階段、工作和預計變更的內容。工作階段寫的提示詞和指令碼文字會折疊在下方，因為這些是代理程式自行撰寫的文字，批准就表示會執行。你可以依原樣批准或拒絕，無法在對話框中編輯。
+- <strong>每次執行都有記錄。</strong><strong>執行記錄</strong>保留每項工作最近 50 次執行，包含執行時間、觸發原因（<strong>依排程</strong>、<strong>補跑</strong>或<strong>立即執行</strong>）和結果（啟動了工作階段、<strong>條件未滿足，未啟動工作階段</strong>或失敗）。如果工作包含指令碼，記錄還會顯示指令碼如何結束、條件是否符合及輸出內容。
+- <strong>可自行選擇要接收哪些結果的通知。</strong>在<strong>設定 › 通知</strong>的<strong>排程工作</strong>下，有三個適用於所有工作的開關。<strong>排程工作執行失敗時通知</strong>預設開啟，<strong>指令碼條件未滿足時通知</strong>和<strong>執行啟動工作階段時通知</strong>則預設關閉。通知會列出工作名稱，如果執行失敗也會附上原因。選取通知即可開啟工作。
+
+<Aside type="caution" title="使用限制">
+- 指令碼會在執行背景服務的電腦上，以你的使用者權限執行。請像撰寫自己要執行的程式一樣撰寫指令碼。在 Windows 上，指令碼文字會交給 PowerShell（<code dir="ltr">pwsh</code>，找不到則使用 Windows PowerShell）。兩者都找不到時，會交給 Git for Windows 的 <code dir="ltr">bash</code> 或 <code dir="ltr">cmd</code>。選擇檔案時會直接執行，因此 <code dir="ltr">.ps1</code> 必須透過指令碼文字啟動。
+- 只有背景服務執行時，工作才會執行。電腦關機或睡眠時不會執行，但之後可依前述規則補跑。請參閱[防止睡眠](../keep-awake/)。
+- 排程時間到時，若先前一次啟動的工作階段仍在工作，仍會啟動另一個工作階段。時間重疊的執行不會略過。
+- 若工作使用的帳號在執行時已停用、用量已用完或未登入，只有開啟<strong>自動選擇帳號</strong>才會改用另一個帳號，否則執行會失敗並顯示帳號無法使用的原因。
+- 若預定回報的主控台工作階段在執行當下已封存、已刪除或仍在啟動，工作仍會啟動工作階段，改為直接向你彙報，執行記錄也會註明。
+- 電腦時區改變時，已算出的下一次執行維持舊時區的時間，之後才按照新時區執行。
+- 批准工作階段要求的變更時，系統會再次檢查。若工作在這段時間被刪除或移出工作階段可存取的範圍、專案已移除、單次執行的時間已過，或指定帳號自提出請求後已停用，批准都會失敗，也不會進行變更。應用程式本來就會在頁面上拒絕的請求，例如空白提示詞，會在詢問你之前拒絕。每個請求最多等待 8 分鐘。
+- 是否自動封存是在開始執行時決定，且只在背景服務仍執行時有效。背景服務重新啟動後，第一輪尚未結束的工作階段不會再以這個方式封存，封存遭拒的工作階段也不會自動封存。
+- 工作儲存在背景服務自己的資料中，且不會隨設定匯出。刪除主控台或移除專案時，也會刪除其工作。
+</Aside>
+
+## 為什麼這樣設計
+
+- <strong>排程以執行工作的電腦時間為準。</strong>由於執行由背景服務（{productName} 的背景程式）啟動，排程會依照執行背景服務的電腦時鐘和時區。你查看的視窗若使用另一個時區，頁面會註明所顯示時間採用的時區。
+
+## 使用方式
+
+<Steps>
+
+1. 選擇側邊工具列的時鐘按鈕<strong>排程工作</strong>，再選擇<strong>新增排程工作</strong>（側邊欄標頭上的 <strong>+</strong>）。至少需要一個主控台才能啟動工作階段。
+2. 在<strong>工作階段</strong>卡片選擇<strong>主控台</strong>，若要建立專案工作，則再選擇<strong>專案</strong>（選擇<strong>無（主控台工作階段）</strong>會建立主控台工作）。視需要輸入<strong>名稱</strong>，選擇<strong>代理程式</strong>和帳號。專案工作還可以在<strong>彙報給</strong>選擇主控台工作階段。
+3. 撰寫<strong>提示詞</strong>，它會交給每個工作階段當作起始任務。如果不想手動整理工作階段，請開啟<strong>自動封存工作階段</strong>。
+4. 若要先執行指令碼，請在<strong>指令碼</strong>卡片選擇<strong>來源</strong>（預設為<strong>無</strong>），輸入指令碼或檔案路徑，再選擇<strong>啟動工作階段的時機</strong>並設定<strong>逾時時間</strong>。選擇<strong>永不，只執行指令碼</strong>時，提示詞可以留空。
+5. 在<strong>排程</strong>卡片設定<strong>執行</strong>，並填寫排程需要的欄位，包括<strong>日期和時間</strong>、<strong>每小時的第幾分鐘</strong>、<strong>時間</strong>、<strong>星期</strong>、<strong>每月幾日</strong>，或<strong>月份</strong>和<strong>日期</strong>。若要補跑錯過的執行，請在<strong>補跑錯過的執行</strong>選擇時限。保持<strong>啟用</strong>開啟。
+6. 選擇<strong>儲存</strong>。
+
+</Steps>
+
+<Screenshot id="scheduled-task-new" alt="新增排程工作的表單，顯示「工作階段」、「指令碼」和「排程」卡片，底部固定顯示「儲存」和「取消」按鈕。" />
+
+工作會出現在側邊欄，並顯示排程和下次執行的倒數。若要馬上試跑，請選擇<strong>立即執行</strong>。這會執行一次，無論排程如何設定或工作是否啟用，也不會更改排程。工作所在列的選單（按 ⋮ 按鈕或按滑鼠右鍵）還提供<strong>啟用</strong>或<strong>停用</strong>，以及<strong>刪除</strong>。刪除會停止工作，但保留已經啟動的工作階段。
+
+若要查看工作做了什麼，請開啟其<strong>執行記錄</strong>分頁。若這次執行啟動了工作階段，記錄會附上工作階段的連結，失敗的執行會顯示<strong>無法啟動工作階段</strong>，可按<strong>詳細資訊</strong>查看原因。對於含有指令碼的工作，<strong>指令碼輸出</strong>會顯示它的標準輸出和標準錯誤。
+
+<Screenshot id="scheduled-task-runs" alt="某項工作的「執行記錄」，列出每次執行的時間、觸發原因和所啟動的工作階段。" />
+
+如果要讓工作階段代為設定，用平常的話提出要求即可，例如請它每週一和週四 10:00 執行相依套件稽核。工作階段會顯示<strong>等你回應</strong>，並開啟<strong>建立排程工作？</strong>對話框。請閱讀說明和即將儲存的設定清單。工作階段寫的提示詞會折疊在<strong>工作階段寫的提示詞</strong>下，指令碼則在<strong>工作階段寫的指令碼</strong>下。選擇<strong>建立工作</strong>或<strong>拒絕</strong>。其他變更也會以同樣方式詢問，對話框標題依操作為<strong>修改排程工作？</strong>、<strong>啟用排程工作？</strong>、<strong>停用排程工作？</strong>、<strong>刪除排程工作？</strong>和<strong>執行排程工作？</strong>。
+
+<Screenshot id="scheduled-task-request" alt="「建立排程工作？」對話框顯示提出請求的工作階段、要建立的工作、排程、代理程式和其他設定，下面是折疊的「工作階段寫的提示詞」和「拒絕」、「建立工作」按鈕。" />
+
+若要略過詢問，請在<strong>設定 › 代理程式行為</strong>開啟<strong>自動批准排程工作變更</strong>。此設定預設關閉，只有你能更改。開啟後，工作階段提出的變更會立即執行，無須透過對話框確認。
+
+## 下一步
+
+- [跨專案協作](../cross-project-work/)：了解指派工作給各專案的主控台工作階段，以及向它彙報的工作階段。
+- [工作階段狀態與介入](../session-intervention/)：找出執行所啟動且正在等你回應的工作階段。
+- [防止睡眠](../keep-awake/)：讓電腦保持喚醒，以便在你離開時執行工作。

@@ -1,0 +1,42 @@
+---
+title: "Tự động bắt đầu chu kỳ sử dụng"
+description: "Dùng một yêu cầu nhỏ để chu kỳ sử dụng bắt đầu đếm ngược ngay sau khi được đặt lại, giúp mốc đặt lại tiếp theo không bị lùi."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Sau khi được đặt lại, chu kỳ sử dụng chỉ bắt đầu đếm ngược khi tài khoản gửi yêu cầu tiếp theo. Khi bạn vắng mặt, chu kỳ vẫn chưa bắt đầu, nên lần đặt lại tiếp theo bị lùi. Khi bật tính năng này, {productName} gửi một yêu cầu nhỏ ngay sau khi chu kỳ được đặt lại để bắt đầu đếm ngược và giữ mốc đặt lại tiếp theo khỏi bị lùi thêm.
+
+<Screenshot id="start-usage-windows-help" alt="Mục “Tài khoản tác tử” trong Cài đặt mở phần trợ giúp của “Tự động bắt đầu chu kỳ sử dụng”, giải thích vì sao chu kỳ đã đặt lại cần một yêu cầu để bắt đầu đếm." />
+
+## Cách hoạt động
+
+- <strong>Chu kỳ đã đặt lại chờ một yêu cầu.</strong> Tác tử báo chu kỳ này mà không có thời điểm đặt lại cho đến khi tài khoản gửi yêu cầu tiếp theo, nên không có số đếm ngược. Chờ càng lâu thì mốc đặt lại tiếp theo càng lùi.
+- <strong>{productName} gửi thay bạn yêu cầu đầu tiên.</strong> Khi bật <strong>Tự động bắt đầu chu kỳ sử dụng</strong>, nếu lần đọc cho thấy có chu kỳ đã đặt lại mà chưa bắt đầu đếm, {productName} gửi một yêu cầu nhỏ bằng tài khoản đó rồi đọc lại để hiển thị số đếm ngược. Tùy chọn áp dụng cho Claude Code, Codex và Grok Build. Antigravity CLI và GitHub Copilot CLI báo hạn mức nhưng không hỗ trợ gửi yêu cầu để bắt đầu chu kỳ. OpenCode, Qwen Code và Pi không có hạn mức gói để bắt đầu.
+- <strong>Yêu cầu nhỏ nhất có thể theo khả năng của tác tử.</strong> Ứng dụng gửi prompt gồm một từ trong một lượt, dùng mô hình rẻ nhất của tác tử ở mức suy luận thấp nhất và giới hạn câu trả lời ngắn nếu tác tử cho phép. Tác tử không giữ yêu cầu trong lịch sử riêng. Claude Code không lưu cuộc trò chuyện, Codex không ghi tệp phiên và yêu cầu của Grok Build chạy trong thư mục riêng của {productName} thay cho thư mục tài khoản. {productName} dọn thư mục đó khi yêu cầu kết thúc. Grok Build cũng tự gửi thêm hai yêu cầu nhỏ để đặt tiêu đề.
+- <strong>Giới hạn.</strong> Tính năng chạy sau lần đọc tài khoản, mà {productName} thực hiện khoảng mỗi 5 phút, nên chu kỳ có thể bắt đầu trễ tối đa khoảng một khoảng đọc sau khi được đặt lại. Số đếm ngược xuất hiện ở lần đọc sau. Tính năng bỏ qua tài khoản bị tắt, chưa đăng nhập, có lần đọc gần nhất thất bại hoặc không có hạn mức theo gói. Tính năng không bao giờ bắt đầu chu kỳ giới hạn tuần riêng của một mô hình. Yêu cầu thất bại không được thử lại và không hiện trong cửa sổ. Lỗi chỉ được ghi vào nhật ký của {productName}. Tài khoản Codex được cấu hình dùng kho thông tin xác thực hoặc nhà cung cấp mô hình khác không thể bắt đầu chu kỳ bằng cách này.
+
+## Lý do thiết kế như vậy
+
+- <strong>Tính năng mặc định tắt vì dùng một phần nhỏ hạn mức.</strong> Yêu cầu này được tính vào giới hạn sử dụng của tài khoản.
+
+## Cách sử dụng
+
+<Steps>
+
+1. Mở <strong>Cài đặt › Tài khoản tác tử</strong>.
+2. Bật <strong>Tự động bắt đầu chu kỳ sử dụng</strong>. Dấu “?” sau tên tùy chọn mở phần giải thích. Khi bật, ứng dụng kiểm tra dữ liệu {productName} đang giữ và bắt đầu ngay mọi chu kỳ đang cần.
+3. Kiểm tra kết quả. Chu kỳ trước đó không có số đếm ngược sẽ hiện “đặt lại sau …” sau lần đọc tài khoản tiếp theo, trong bảng <strong>Mức sử dụng tài khoản</strong> hoặc chi tiết tài khoản (xem [Theo dõi mức sử dụng](../usage-monitor/)).
+
+</Steps>
+
+<Aside type="note">
+Cài đặt áp dụng cho toàn ứng dụng và không thể đổi từ một phiên vì yêu cầu tiêu tốn hạn mức của bạn. Nếu bản xuất cấu hình có tài khoản thì sẽ mang theo cài đặt này.
+</Aside>
+
+## Bước tiếp theo
+
+- [Theo dõi mức sử dụng](../usage-monitor/) để xem các chu kỳ và số đếm ngược của từng tài khoản.
+- [Phân bổ theo hạn mức](../quota-scheduling/) để dùng hạn mức còn lại và mốc đặt lại sắp tới chọn tài khoản nhận việc mới.

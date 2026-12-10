@@ -1,0 +1,45 @@
+---
+title: "Kontextnutzung und neue Sitzungen"
+description: "Behalte im Blick, wie voll der Kontext eines Agenten ist. Beginne die nächste Arbeitsphase in einer neuen Sitzung und schlage bei Bedarf im bisherigen Gespräch nach."
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Je voller das Kontextfenster wird, desto weniger zuverlässig folgen Modelle ihren Anweisungen und desto mehr kostet jeder Gesprächsschritt. Eine schon lange laufende Sitzung eignet sich daher schlecht für eine neue Arbeitsphase. {productName} komprimiert den Kontext des Agenten nicht. Du siehst, wie viel Kontext die Sitzung belegt, und kannst beim Übergang zur nächsten Phase eine neue Sitzung beginnen. Das bisherige Gespräch bleibt zum Nachlesen verfügbar.
+
+<Screenshot id="context-window-card" alt="Eine Sitzungskarte im „Fokusmodus“ mit geöffneter Karte „Kontextfenster“. Sie zeigt in der Warnfarbe 126.5K von 200K, 63 % belegt und 73.6K verbleibend." />
+
+## Funktionen
+
+- <strong>Die Zahl stammt vom Agenten.</strong> Angezeigt wird der Wert, den der Agent für die letzte Anfrage des Hauptgesprächs meldet. Bei Claude Code stammt er aus der Statuszeile, bei Codex aus <code dir="ltr">/status</code> und bei Grok Build aus der Fußzeile. Pi meldet den aktuellen Kontext über eine Erweiterung. Für Qwen Code, GitHub Copilot CLI und Antigravity CLI stammt der Wert aus der letzten Anzahl von Eingabetokens. OpenCode meldet die Tokenanzahl der letzten abgeschlossenen Assistentenanfrage. Antigravity CLI und OpenCode melden keine Fenstergröße. {productName} schätzt die Größe während einer laufenden Antwort nicht. Die Anzeige kann dem Bildschirm daher etwas hinterherhinken und aktualisiert sich etwa einmal pro Sekunde, solange der Agent läuft. Nach dem Komprimieren, Rückgängigmachen oder Zurückspulen sinkt der Wert wieder.
+- <strong>Der Wert misst die Kontextgröße.</strong> Bei jedem Gesprächsschritt wird das ganze Gespräch erneut gesendet. Von seiner Größe hängt ab, wie teuer das Weiterarbeiten ist. Die Zahl gibt weder den gesamten Tokenverbrauch noch einen Preis oder eine Dauer an. Arbeit von Unteragenten und separate Aufrufe des Agenten zählen dabei nicht.
+- <strong>Eine neue Sitzung beginnt ohne Gesprächsverlauf.</strong> {productName} fasst das bisherige Gespräch nicht zusammen und übernimmt es nicht. Die bisherige Sitzung behält ihre Aufzeichnung. Du kannst sie lesen und der neuen Sitzung die nötigen Informationen geben.
+- <strong>Der Verlauf stammt aus der Aufzeichnung des Agenten.</strong> Er listet deine Nachrichten und die abschließende Antwort des Agenten auf jeden Gesprächsschritt auf. Werkzeugaufrufe, Befehlsausgaben und die Überlegungen des Modells fehlen. Ist die Aufzeichnung nicht mehr vorhanden oder kann sie nicht gelesen werden, meldet der Verlauf, dass er nicht verfügbar ist. Grok Build behält vom Gespräch vor einer Komprimierung nur eine Zusammenfassung. Sein Verlauf zeigt deshalb nur die Gesprächsschritte danach.
+
+In zwei Fällen ist die Anzeige unvollständig.
+
+- <strong>Ohne Ring.</strong> Der Ring erscheint erst, wenn der Agent {productName} die Größe seines Kontextfensters gemeldet hat. Bis dahin siehst du nur die Zahl. Bei Claude Code kommt die erste Meldung nach dem Start mit der ersten Antwort der Sitzung. Der Ring fehlt dauerhaft bei Claude Code vor Version 2.0.0, wenn eine verwaltete Richtlinie die Statuszeile vorgibt oder wenn Claude Code ganz ohne Statuszeile läuft, etwa in einem Ordner, dem es nicht vertraut, oder mit gesetztem <code dir="ltr">disableAllHooks</code>.
+- <strong>Ohne Anzeige.</strong> Solange die Größe unbekannt oder null ist, erscheint nichts. Das gilt direkt nach dem Start einer Sitzung und bei Claude Code nach einer Komprimierung bis zur nächsten Anfrage.
+
+## So geht’s
+
+<Steps>
+
+1. Suche die Anzeige in der Sitzungszeile der Seitenleiste, auf der Karte im Fokusmodus oder in der Kopfzeile des Verlaufs einer archivierten Sitzung. Es ist eine kleine graue Zahl, etwa <strong>126.5K</strong>. Ist die Fenstergröße bekannt, zeigt ein Ring vor der Zahl den belegten Anteil an. Bis 50 % erscheint er in der Akzentfarbe, über 50 % in der Warnfarbe und über 80 % in der Gefahrenfarbe.
+2. Fahre mit dem Mauszeiger über die Anzeige, um die Karte <strong>Kontextfenster</strong> zu sehen. Sie zeigt den belegten Kontext im Verhältnis zur Fenstergröße, einen Balken, den belegten Prozentsatz und den freien Anteil.
+3. Wenn sich der Kontext füllt, beginne die nächste Phase in einer neuen Sitzung. Wähle in der Projektzeile <strong>+</strong> (<strong>Neue Sitzung</strong>), wähle im Dialog <strong>Sitzung öffnen</strong> den Agenten und das Konto und öffne die Sitzung. Teile der neuen Sitzung den Arbeitsstand mit.
+4. Bei Bedarf kannst du die alte Sitzung über ihr Menü mit <strong>Archivieren</strong> archivieren. Dabei werden ihre Branches und verknüpften Worktrees ohne Rückfrage entfernt, sofern Git das sicher tun kann. Wartet die Sitzung auf eine Eingabe, wird sie sofort archiviert. Nur für Elemente, deren Entfernung Git verweigert, erscheint eine Bestätigung. Archiviere die alte Sitzung daher erst, wenn die neue keinen ihrer Branches oder Worktrees mehr verwendet.
+5. Wähle zum Nachlesen die archivierte Sitzung oder im Projektmenü <strong>Archiv anzeigen</strong>. Im <strong>Sitzungsverlauf</strong> erscheint das Gespräch anstelle der Gesprächsansicht, mit derselben Kontextanzeige in der Kopfzeile. Wenn du in diesem Gespräch doch weiterarbeiten möchtest, wähle <strong>Erneut öffnen</strong>.
+
+</Steps>
+
+<Screenshot id="session-history" alt="Der „Sitzungsverlauf“ einer archivierten Sitzung mit deinen Nachrichten und den Antworten des Agenten, der Kontextanzeige in der Kopfzeile und „Erneut öffnen“ am unteren Rand." />
+
+Die neue Sitzung erscheint in der Seitenleiste und zeigt ihren Kontextwert, sobald der Agent geantwortet hat. Beim Lesen des Verlaufs wird nichts in die Aufzeichnung des Agenten geschrieben.
+
+## Als Nächstes
+
+- Mit der [Übergabe an einen anderen Agenten](../agent-handoff/) übernimmt ein anderer Agent die nächste Phase samt bisheriger Arbeit.
+- Die [Nutzungsübersicht](../usage-monitor/) zeigt die Nutzungslimits des Kontos.

@@ -1,0 +1,57 @@
+---
+title: "Suivi des processus"
+description: "Consultez les serveurs de développement et les outils de surveillance lancés par les agents, avec leur mémoire, leurs ports et leurs liens web locaux. Ils sont arrêtés à la fin de la session, sauf si vous les conservez."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { commands, productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Les agents lancent des serveurs de développement et des outils de surveillance. On les oublie souvent à la fin d’une session, alors qu’ils continuent d’occuper de la mémoire et des ports. {productName} répertorie ces processus en temps réel avec leur mémoire, leurs ports et leurs liens web locaux, et essaie de les arrêter à la fin de la session. Vous pouvez conserver ceux que vous souhaitez laisser tourner.
+
+<Screenshot id="processes-of-session" alt="Le panneau « Processus » d’une session affiche quatre cartes avec leur commande, leur dossier et leur mémoire. Les deux serveurs affichent aussi un lien web." />
+
+## Fonctionnement
+
+- <strong>Un processus est rattaché au lancement de la session qui l’a démarré.</strong> Quels que soient son mode de démarrage et ses déplacements ultérieurs, un processus appartient à ce lancement si sa chaîne de parents remonte à l’agent, s’il porte le marqueur de lancement dans son environnement ou s’il tourne dans une session de terminal démarrée par un processus de ce lancement. Il reste rattaché après s’être détaché ou déplacé.
+- <strong>Les processus démarrés par une session s’arrêtent avec elle.</strong> Quand le processus de l’agent se termine, qu’il quitte de lui-même, que vous archiviez la session ou que l’application se ferme, {productName} arrête les processus qu’il rattache à ce lancement, sauf ceux que vous avez choisi de conserver. Sur macOS et Linux, il leur demande de se terminer, puis force l’arrêt de ceux qui tournent encore après 3 secondes.
+- <strong>Vous pouvez conserver un processus.</strong> Choisissez <strong>Conserver</strong> pour qu’il continue après la fin de sa session. Il rejoint la liste propre au projet et {productName} le laisse tourner jusqu’à ce que vous l’arrêtiez.
+- <strong>Les processus suivent la session lors d’une passation ou d’un redémarrage.</strong> Le changement de compte, le changement de modèle et la passation transfèrent les processus en cours à la session qui prend le relais. Les processus déjà conservés le restent.
+- <strong>Les processus sont visibles là où ils tournent.</strong> La barre latérale compte les arbres de processus de chaque projet et de chaque session de console. Le panneau <strong>Processus</strong> d’un projet donne pour chacun sa commande, son dossier, sa mémoire, ses ports d’écoute et un lien par port qui sert des pages web.
+- <strong>Les sessions survivent au redémarrage de l’app.</strong> Le terminal de chaque session s’exécute sous un processus distinct qui le maintient en vie. Un redémarrage prévu, par exemple pour une mise à jour, transmet donc les sessions au lieu de les arrêter. Lorsque l’app se ferme normalement, les sessions et les processus qu’elles ont démarrés s’arrêtent, sauf ceux que vous avez conservés.
+
+<Aside type="caution" title="Limites">
+- Certains processus ne peuvent pas être conservés. Sur un hôte Windows, c’est le cas d’un processus rattaché au terminal propre de l’agent. Sur macOS et Linux, c’est le cas d’un processus qui fait partie d’une commande toujours en cours. <strong>Conserver</strong> est alors indisponible et l’infobulle en indique la raison.
+- Certains processus ne peuvent pas être rattachés. Un programme système dont macOS masque l’environnement, lancé en arrière-plan par une commande qui se termine en deux secondes environ, n’est ni répertorié ni arrêté.
+- Claude Code ferme les shells d’arrière-plan qu’il a lancés lorsqu’il quitte. Un serveur lancé de cette façon ne survit donc pas à une passation ou à un redémarrage. Un serveur que l’agent a lancé en mode détaché y survit.
+- Un arrêt peut être refusé. Le système peut refuser l’autorisation d’arrêter le processus d’une autre personne, ou le processus peut survivre à la tentative d’arrêt forcé. Son arbre reste dans la liste et une alerte en indique la raison.
+- Les liens web sont des adresses <code dir="ltr">{commands.localhost}</code>. Ils s’ouvrent donc sur l’ordinateur qui exécute le daemon. Depuis une fenêtre distante, {productName} y accède via un port redirigé.
+</Aside>
+
+## Pourquoi ce fonctionnement
+
+- <strong>Le rattachement repose sur l’origine du processus.</strong> L’agent n’a pas besoin de signaler ses tâches d’arrière-plan ni de penser à faire le ménage. {productName} ne maintient aucune liste de programmes à arrêter ou à épargner et ne détermine pas le rôle d’un processus. Un service partagé lancé par l’agent, par exemple un daemon de compilation, s’arrête donc avec la session même si d’autres programmes ont commencé à l’utiliser depuis.
+
+## Utilisation
+
+<Steps>
+
+1. Le bouton <strong>Processus</strong> et son compteur vert sont visibles dans la barre latérale tant qu’un processus tourne. Survolez le bouton ou appuyez sur Entrée pour voir où les processus tournent, sous <strong>Sessions de console</strong> et <strong>Projets</strong>.
+2. Sélectionnez une ligne. Le volet de droite affiche le panneau <strong>Processus</strong> du projet ou de la session de console. Vous pouvez aussi l’ouvrir avec <strong>Afficher le panneau des processus</strong> dans la barre supérieure.
+3. Consultez les cartes. Sous <strong>Processus des sessions</strong>, les processus sont regroupés par session de lancement. Ceux qui ne sont rattachés à aucune session figurent sous <strong>Processus du projet</strong>. Sélectionnez le lien web d’une carte pour ouvrir le serveur dans votre navigateur. <strong>Filtrer par session</strong> limite la liste à une seule session.
+4. Pour arrêter un processus immédiatement, survolez sa carte ou placez-y le focus, puis choisissez <strong>Arrêter</strong>. Confirmez dans <strong>Arrêter le processus</strong>.
+5. Pour laisser un processus tourner après la fin de la session, choisissez <strong>Conserver</strong>, puis confirmez dans <strong>Conserver le processus</strong>. Le processus rejoint <strong>Processus du projet</strong>. Seuls les processus d’une session de projet peuvent être conservés. Les cartes d’une session de console proposent uniquement <strong>Arrêter</strong>.
+
+</Steps>
+
+<Screenshot id="processes-on-rail" alt="Le menu « Processus » de la barre latérale liste les processus en cours par session de console et par projet." />
+
+Une notification confirme l’arrêt ou la conservation du processus. Sa carte disparaît ou change de liste. Si des processus doivent continuer à tourner après l’archivage, la confirmation les répertorie et vous permet de décocher ceux que vous voulez conserver.
+
+<Screenshot id="processes-stop-confirm" alt="La boîte de dialogue « Arrêter le processus » affiche la commande, le dossier et les détails du processus, ainsi que les boutons « Annuler » et « Arrêter »." />
+
+## Et ensuite
+
+- [État des sessions et intervention](../session-intervention/) explique l’état d’une session dont le travail se poursuit en arrière-plan.
+- [Coordination entre projets](../cross-project-work/) présente les sessions de console, qui ont leur propre panneau <strong>Processus</strong>.
+- [Empêcher la mise en veille](../keep-awake/) garde l’ordinateur éveillé pendant que les agents travaillent en votre absence.

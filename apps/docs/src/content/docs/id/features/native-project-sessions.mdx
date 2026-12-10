@@ -1,0 +1,49 @@
+---
+title: "Sesi proyek native"
+description: "Setiap sesi menjalankan program baris perintah asli agen di dalam sebuah proyek. Instruksi, skill, hook, dan server MCP proyek tetap berlaku tanpa perlu disiapkan ulang."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Setiap sesi proyek menjalankan program baris perintah asli agen, tanpa runtime tambahan dari {productName}. Sesi memuat instruksi, skill, hook, dan konfigurasi MCP proyek tersebut. Setelah folder dipercaya, konfigurasi proyek yang sudah ada langsung berlaku tanpa perlu disiapkan ulang untuk {productName}.
+
+<Screenshot id="native-session-terminal" alt="Sesi proyek di bawah “Website” pada bilah samping, dengan antarmuka baris perintah Claude Code di terminal. Claude Code telah membaca CLAUDE.md proyek dan meringkas konfigurasinya." />
+
+## Cara kerja
+
+- <strong>Sesi menjalankan program agen langsung.</strong> {productName} memulai agen pilihan dari <code dir="ltr">PATH</code> Anda dengan folder proyek sebagai direktori kerja, lalu menampilkan terminalnya. Anda mengetik langsung ke agen. {productName} berperan sebagai pengelola sesi.
+- <strong>Konfigurasi proyek tetap berlaku.</strong> Agen menemukan file instruksi, skill, hook, dan aturan izin proyek dengan cara yang sama seperti di luar {productName}. Server MCP proyek bekerja bersama server MCP {productName}. Jika proyek dan {productName} masing-masing menetapkan hook, keduanya berjalan.
+- <strong>{productName} tidak menulis ke proyek atau pengaturan agen Anda.</strong> Aplikasi tidak menambahkan file instruksi, file pengaturan, atau hook ke proyek dan tidak mengedit konfigurasi agen. Tambahan untuk sesi, seperti hook status dan server MCP aplikasi, hanya diberikan untuk peluncuran itu. Beberapa pengecualian berasal dari fitur yang Anda gunakan atau aktifkan. [Sistem Anda tetap seperti semula](../../your-system/) merinci tiap pengecualian dan cara membatalkannya, atau alasan perubahan itu tetap ada. Tindakan Git (pull, termasuk pull otomatis, beralih cabang, pulihkan, dan push) hanya mengubah proyek ketika Anda memilih atau mengaktifkannya.
+- <strong>Kepercayaan pada folder proyek ditentukan oleh Anda dan agen.</strong> {productName} tidak mengambil keputusan tersebut sendiri. Saat agen bertanya apakah folder proyek dapat dipercaya, {productName} hanya menjawab setelah Anda memberi izin untuk proyek itu, dan agen mencatat kepercayaan tersebut. Sebelum folder dipercaya, agen menahan sebagian konfigurasi proyek. Grok Build tidak memuat instruksi, hook, atau server MCP proyek, dan Claude Code mengabaikan aturan izin proyek. Untuk Grok Build, {productName} kemudian meneruskan satu entri kepercayaan yang ditulis Grok ke penyimpanan kepercayaan Anda sendiri.
+- <strong>Setiap proyek dapat memiliki agen, akun, dan model sendiri.</strong> Di pengaturan proyek tersimpan agen default serta akun, model, dan upaya penalaran per agen yang digunakan oleh sesi-sesinya. Nilai yang tidak ditetapkan di proyek mengikuti konsol. Sesi dari proyek berbeda berjalan secara mandiri di folder masing-masing.
+- <strong>Pembatas opsional menjaga sesi tetap di proyeknya.</strong> Jika <strong>Batasi sesi pada proyeknya sendiri</strong> aktif, sesi proyek yang mengedit file atau memperbarui cabang di proyek terdaftar lain dihentikan dan diminta untuk meminta sesi di proyek tersebut.
+
+<Aside type="caution" title="Batasan pembatas proyek">
+Pembatas mati secara default dan hanya berlaku untuk sesi proyek. Sesi konsol dan terminal Anda sendiri tidak dikenai pembatasan. Pembatas memeriksa alat pengeditan file agen dan perubahan cabang, sehingga file yang ditulis melalui perintah shell baru terdeteksi saat di-commit. Pemeriksaan edit file berlaku mulai peluncuran sesi berikutnya, sedangkan pemeriksaan commit dan pembaruan cabang berlaku langsung pada sesi yang berjalan. Perubahan yang belum di-commit di proyek lain tidak dikembalikan. Jika pembatas tidak dapat mengambil keputusan, tindakan diizinkan.
+</Aside>
+
+## Cara menggunakan
+
+<Steps>
+
+1. Tambahkan proyek. Di bawah konsol, pilih <strong>Tambah proyek</strong>, lalu pilih folder proyek, folder induknya, atau alamat Git untuk di-clone. {productName} mendeteksi agen yang pernah memakai folder itu dan menawarkannya sebagai agen default proyek.
+2. Untuk menyesuaikan proyek, buka menunya dan pilih <strong>Pengaturan proyek</strong>. Tetapkan agen default serta akun, model, dan upaya penalaran per agen untuk sesi-sesinya.
+
+   <Screenshot id="project-launch-settings" alt="Dialog “Pengaturan proyek” dengan agen default dan pengaturan peluncuran yang mengikuti konsol." />
+3. Pilih <strong>Sesi baru</strong> di bawah proyek. Di dialog <strong>Buka sesi</strong>, agen mengikuti pilihan Anda, lalu pengaturan proyek jika tidak dipilih, lalu pengaturan default konsol. Buka sesi.
+4. Pastikan konfigurasi proyek berlaku. Gunakan perintah agen untuk menampilkan skill, hook, atau server MCP. Perintah itu menampilkan konfigurasi proyek karena sesi berjalan di folder proyek.
+5. Untuk mengaktifkan pembatas, buka <strong>Pengaturan › Perilaku agen</strong> dan aktifkan <strong>Batasi sesi pada proyeknya sendiri</strong>. Pemeriksaan commit dan pembaruan cabang berlaku langsung. Pemeriksaan edit file berlaku pada sesi yang diluncurkan setelahnya.
+
+</Steps>
+
+Konfigurasi berhasil diterapkan jika agen sesi menampilkan instruksi, skill, dan hook proyek. Jika pembatas aktif, sesi proyek yang mencoba mengedit proyek lain dihentikan dan diminta meminta sesi di proyek itu.
+
+
+<Screenshot id="keep-to-own-project-setting" alt="Halaman “Perilaku agen” di Pengaturan dengan sakelar “Batasi sesi pada proyeknya sendiri”." />
+
+## Selanjutnya
+
+- [Koordinasi lintas proyek](../cross-project-work/): ajukan satu permintaan dengan satu sesi di setiap proyek.
+- [Status sesi dan intervensi](../session-intervention/): gunakan terminal sesi untuk mengetik langsung.

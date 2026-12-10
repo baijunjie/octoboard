@@ -1,0 +1,57 @@
+---
+title: "Xem xét thay đổi"
+description: "Duyệt tệp của dự án và thay đổi Git trên bất kỳ nhánh cục bộ nào ngay cạnh phiên để đánh giá kết quả của tác tử từ chính mã nguồn."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Để đánh giá kết quả của tác tử, cần xem mã đã thay đổi thay vì chỉ đọc báo cáo của tác tử. {productName} cho phép duyệt tệp dự án và xem bản so sánh Git ngay cạnh phiên, không cần chuyển sang công cụ khác.
+
+<Screenshot id="git-changes-list" alt="Tab “Thay đổi” của nhánh feature/ranking-experiments, với một thay đổi chưa đưa vào vùng chờ và bốn commit trong mục “Đã commit”, mỗi commit có danh sách tệp." />
+
+## Cách hoạt động
+
+- <strong>Bảng của dự án hoạt động độc lập với phiên.</strong> Bảng chỉ đọc dự án. Khi chuyển giữa các phiên của cùng dự án, thiết lập của bảng được giữ nguyên, riêng tab <strong>Thay đổi</strong> chuyển theo nhánh của phiên.
+- <strong>Bảng hiển thị trạng thái trên ổ đĩa.</strong> Tab <strong>Tệp</strong> đọc thư mục dự án trực tiếp, kể cả nội dung tác tử vừa ghi mà chưa commit. Tab <strong>Thay đổi</strong> liệt kê phần chưa commit của nhánh (<strong>Có xung đột</strong>, <strong>Đã đưa vào vùng chờ</strong>, <strong>Chưa đưa vào vùng chờ</strong> và <strong>Chưa theo dõi</strong>) cùng phần <strong>Đã commit</strong> từ khi nhánh tách khỏi nhánh đang được checkout trong bản làm việc chính của dự án. Với chính nhánh đang được checkout đó, bảng liệt kê phần chưa push lên nhánh từ xa tương ứng.
+- <strong>Bảng chuyển theo phiên.</strong> Khi chọn một phiên của dự án, bộ chọn <strong>Nhánh</strong> chuyển sang nhánh phiên phụ trách để bạn thấy các thay đổi do phiên thực hiện. Bạn cũng có thể chọn bất kỳ nhánh cục bộ nào khác.
+- <strong>Bản so sánh được trình bày để dễ đọc.</strong> Thay đổi văn bản mở dưới dạng so sánh hợp nhất hoặc song song. Các đoạn dài không đổi được thu gọn cho đến khi bạn mở rộng. Thay đổi ảnh hiển thị <strong>Trước</strong> và <strong>Sau</strong>. Tệp Markdown mở dưới dạng tài liệu đã kết xuất.
+
+<Aside type="caution" title="Giới hạn">
+- Danh sách bị cắt sau 10.000 thay đổi. Khi bật <strong>Nhóm theo commit</strong>, danh sách chỉ hiện 100 commit mới nhất của nhánh, kèm dấu cảnh báo. Bản vá vượt 1.000.000 ký tự hoặc 10.000 dòng được hiển thị dưới dạng văn bản thuần. Tệp lớn hơn 4 MiB không hiển thị được trong trình xem.
+- Phép so sánh dùng trạng thái của nhánh từ xa ở lần fetch gần nhất của kho Git.
+- Nhánh chưa được checkout trong cây làm việc nào sẽ không có thay đổi chưa commit để hiển thị. Tệp bị Git bỏ qua chỉ xuất hiện trong tab <strong>Tệp</strong>.
+- Dự án không phải kho Git sẽ không có <strong>Thay đổi</strong> để liệt kê.
+</Aside>
+
+## Lý do thiết kế như vậy
+
+- <strong>Bảng được thiết kế chỉ để đọc.</strong> Bảng và trình xem không sửa, lưu, stage, commit hay checkout. Tab <strong>Thay đổi</strong> cũng không fetch từ xa. Vì vậy, việc xem xét không làm gián đoạn công việc của tác tử. Các thay đổi do tác tử thực hiện hoặc do bạn xác nhận qua thao tác Git của dự án.
+
+## Cách sử dụng
+
+<Steps>
+
+1. Để mở bảng, chọn một phiên của dự án rồi chọn <strong>Hiển thị bảng tệp</strong> trên thanh trên cùng. Nếu không cần mở phiên, dùng menu dự án ở thanh bên và chọn <strong>Mở bảng › Tệp</strong>.
+2. Trong tab <strong>Tệp</strong>, duyệt cây thư mục và chọn tệp để đọc trong trình xem. Ô lọc tìm tệp theo tên trên toàn dự án.
+
+   <Screenshot id="files-tree" alt="Tab “Tệp” hiển thị cây thư mục của dự án với một tệp được chọn." />
+3. Chọn tab <strong>Thay đổi</strong>. Bộ chọn <strong>Nhánh</strong> hiển thị nhánh của phiên đang chọn. Chọn một nhánh khác nếu muốn xem nhánh đó.
+4. Đọc các mục từ <strong>Có xung đột</strong> đến <strong>Đã commit</strong>. Dùng <strong>Nhóm theo commit</strong> để xem thay đổi dưới hàng của từng commit, <strong>Nhóm theo thư mục</strong> để sắp xếp tệp theo thư mục, và ô lọc để thu hẹp danh sách theo tên tệp.
+5. Chọn một thay đổi để mở trong trình xem. Chuyển giữa <strong>Hiển thị so sánh hợp nhất</strong> và <strong>Hiển thị so sánh song song</strong>, mở rộng dòng đã thu gọn, rồi dùng <strong>Tệp trước</strong> và <strong>Tệp sau</strong> để duyệt danh sách. Nhấn Escape để đóng trình xem.
+6. Chọn <strong>Làm mới</strong> để đọc lại dự án.
+
+</Steps>
+
+
+<Screenshot id="git-change-diff" alt="Một thay đổi được mở dưới dạng so sánh trong trình xem." />
+
+Bản so sánh của tệp tác tử đã sửa sẽ mở bên cạnh phiên và hiển thị chính xác những dòng đã thay đổi.
+
+<Screenshot id="files-tree-viewer" alt="Một tệp từ tab “Tệp” đang mở trong trình xem." />
+
+## Bước tiếp theo
+
+- [Phiên dự án dùng CLI gốc](../native-project-sessions/) giải thích vì sao phiên làm việc trong chính thư mục của dự án.
+- [Điều phối giữa các dự án](../cross-project-work/) trình bày cách phiên bảng điều khiển kiểm tra thay đổi của các phiên trực thuộc qua cùng danh sách thay đổi.

@@ -1,0 +1,53 @@
+---
+title: "Account gestiti"
+description: "Gestisci più account per agente in parallelo. Ogni sessione usa l’account che scegli e puoi passare da un account all’altro senza disconnetterti e accedere di nuovo."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { accountFolders, productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Molte persone hanno più abbonamenti, per esempio uno personale e uno di lavoro. Un agente riconosce un solo accesso per volta, quindi per cambiare account occorre uscire e accedere di nuovo. {productName} gestisce ogni account in una directory di configurazione con un nome proprio. Le directory convivono e ogni sessione sceglie quale usare, così puoi cambiare account senza interrompere il lavoro.
+
+<Screenshot id="accounts-table" alt="La sezione “Account degli agenti” di Impostazioni con la scheda Claude Code aperta. La tabella degli account mostra l’utilizzo, lo stato dell’accesso e l’interruttore “Disattiva”." />
+
+## Come funziona
+
+- <strong>Ogni console, progetto o sessione sceglie l’account che usa.</strong> {productName} elenca gli account di ciascun agente con i nomi che hai scelto. Gli account di uno stesso agente possono funzionare in parallelo, ognuno con il proprio accesso.
+- <strong>Ogni account è una cartella con un nome.</strong> Un account dell’agente corrisponde a una directory di configurazione in cui l’agente conserva l’accesso e la cronologia delle conversazioni.
+- <strong>Ogni agente ha un account predefinito.</strong> Corrisponde alla cartella che l’agente usa in assenza di altre indicazioni. Puoi rinominarlo o disattivarlo. La rimozione e la modifica della cartella sono precluse.
+- <strong>Puoi disattivare un account.</strong> Un account disattivato scompare dal selettore degli account e dalle viste di utilizzo ed è escluso dalle nuove sessioni. Le sessioni già in esecuzione su quell’account proseguono. In {productName}, solo tu puoi riattivarlo.
+- <strong>Le credenziali sono gestite dall’agente.</strong> L’accesso esegue in background la procedura dell’agente nella cartella dell’account. {productName} legge il registro di accesso dell’agente solo per mostrare l’indirizzo email con cui ogni account ha effettuato l’accesso.
+- <strong>Limiti.</strong> Per usare gli account di un agente, l’agente deve essere installato e presente nel <code dir="ltr">PATH</code>. {productName} aggiunge solo agenti installati su questo computer. Se un agente non è installato, mostra un link alle istruzioni di installazione dell’agente. La rimozione di un account elimina la cartella solo se lo chiedi.
+
+## Come si usa
+
+<Steps>
+
+1. Apri <strong>Impostazioni › Account degli agenti</strong>. Ogni agente aggiunto ha una scheda. All’inizio ci sono gli agenti installati su questo computer. Se manca un agente che usi, scegli <strong>Aggiungi agente</strong>, poi <strong>Aggiungi</strong> accanto all’agente.
+2. Seleziona <strong>Aggiungi account</strong>, il pulsante con l’icona dopo l’ultima scheda. Scegli l’agente, assegna all’account un nome univoco per quell’agente e mantieni la cartella suggerita (per esempio <code dir="ltr">{accountFolders.claude}</code>, <code dir="ltr">{accountFolders.codex}</code> o <code dir="ltr">{accountFolders.grok}</code>) oppure scegline un’altra. Puoi scegliere una cartella che deve ancora essere creata. Antigravity CLI e OpenCode usano solo l’account predefinito.
+3. Accedi all’account. Un nuovo account mostra <strong>Accesso non effettuato</strong> nella colonna <strong>Stato</strong>, con il pulsante <strong>Accedi</strong> subito dopo. La voce <strong>Accedi</strong> compare anche nel menu delle azioni dell’account. Per Claude Code e Codex, {productName} apre nel browser la pagina di autorizzazione. Grok Build apre una pagina propria e la finestra di dialogo mostra un codice da confermare lì. Anche GitHub Copilot CLI usa un codice dispositivo e può chiederti se salvare il token in chiaro. Pi offre l’accesso a xAI tramite un codice dispositivo. Per Qwen Code, inserisci la chiave del tuo fornitore nella sua Web Shell. Antigravity CLI apre la pagina di autorizzazione di Google e riceve il codice risultante nella finestra di dialogo. Per OpenCode, esegui <code dir="ltr">opencode auth login</code> sul computer che ospita le sessioni. <strong>Annulla accesso</strong> interrompe dall’app un accesso in corso.
+4. Controlla la riga. Nella colonna <strong>Stato</strong> ora compare <strong>Accesso effettuato</strong>, la colonna <strong>Utilizzo</strong> mostra i dati dell’account e l’indirizzo email compare sotto il nome.
+5. Riordina gli account trascinando le righe per la maniglia oppure scegliendo <strong>Sposta prima</strong> o <strong>Sposta dopo</strong> nel menu delle azioni. Tutti i selettori di account di {productName} seguono quest’ordine. Usa <strong>Disattiva</strong> per disattivare un account e <strong>Rinomina</strong> per assegnare un nome all’account predefinito.
+
+</Steps>
+
+L’account predefinito si chiama <strong>Predefinito</strong>, salvo che tu gli abbia dato un nome. Nelle schermate di questa pagina potresti quindi vedere un altro nome. Apri il menu delle azioni dell’account per trovare <strong>Dettagli</strong> (piano, cartella e utilizzo), <strong>Impostazioni</strong> (condivisione e disattivazione), <strong>Connettori e MCP</strong>, <strong>Modifica</strong> (nome o cartella di un account aggiunto) e <strong>Rimuovi</strong>.
+
+<Screenshot id="account-actions-menu" alt="Il menu delle azioni di un account in Impostazioni." />
+
+<Screenshot id="account-login-dialog" alt="La finestra “Accedi” in attesa dell’autorizzazione nel browser." />
+
+### Rimuovere un account
+
+Scegli <strong>Rimuovi</strong> nel menu delle azioni dell’account. Le console che lo usavano tornano all’account predefinito dell’agente, i progetti tornano a quello della propria console e le sessioni già aperte continuano con la cartella da cui sono partite. La cartella resta al suo posto. Per spostarla anche nel Cestino, su Windows come sugli altri sistemi, seleziona l’opzione nella conferma. In quel caso le sessioni archiviate dell’account non possono più essere riprese. Prima occorre terminare le sessioni dell’account ancora in esecuzione o spostarle su un altro account.
+
+<Aside type="note">
+Gli account, il loro ordine e lo stato di disattivazione restano su questo computer. Vengono trasferiti a un altro computer solo se includi gli account nell’esportazione della configurazione.
+</Aside>
+
+## Passaggi successivi
+
+- [Monitoraggio dell’utilizzo](../usage-monitor/) mostra quanta quota resta a ogni account.
+- [Continuità tra account](../account-continuity/) spiega come trasferire la sessione a un altro account conservando la conversazione.
+- [Configurazione condivisa](../shared-configuration/) spiega come condividere skill, plugin e impostazioni tra account di uno stesso agente.

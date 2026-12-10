@@ -1,0 +1,56 @@
+---
+title: "Examiner les modifications"
+description: "Parcourez les fichiers d’un projet et les modifications Git de n’importe quelle branche locale à côté de la session, pour juger le travail de l’agent en lisant le code."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Pour juger le travail d’un agent, il faut examiner les modifications du code au-delà de son compte rendu. {productName} permet de parcourir les fichiers du projet et les différences Git à côté de la session, sans basculer vers un autre outil.
+
+<Screenshot id="git-changes-list" alt="L’onglet « Modifications » de la branche feature/ranking-experiments montre une modification non indexée et quatre commits sous « Commitées », chacun accompagné de ses fichiers." />
+
+## Fonctionnement
+
+- <strong>Le panneau du projet peut s’ouvrir sans session.</strong> Il lit uniquement le projet. Vous conservez les réglages du panneau d’une session du projet à l’autre. Seul l’onglet <strong>Modifications</strong> suit la branche de la session.
+- <strong>Le panneau présente l’état sur le disque.</strong> L’onglet <strong>Fichiers</strong> lit le dossier du projet en temps réel, y compris les modifications que l’agent n’a pas encore commitées. L’onglet <strong>Modifications</strong> liste les changements sans commit (<strong>En conflit</strong>, <strong>Indexées</strong>, <strong>Non indexées</strong> et <strong>Non suivi</strong>) et les modifications <strong>Commitées</strong> depuis que la branche a divergé de celle extraite dans la copie de travail du projet. Pour cette dernière branche, il liste les changements qu’elle n’a pas poussés vers sa branche distante.
+- <strong>Le panneau suit la session.</strong> Sélectionner une session du projet règle le sélecteur <strong>Branche</strong> sur la branche dont la session a la charge. Vous voyez ainsi les modifications qu’elle a apportées. Vous pouvez aussi sélectionner vous-même n’importe quelle autre branche locale.
+- <strong>Les différences sont mises en forme pour faciliter la lecture.</strong> Une modification de texte s’ouvre en vue unifiée ou côte à côte. Les longues séries de lignes inchangées sont repliées jusqu’à ce que vous les développiez. Une image modifiée s’affiche en <strong>Avant</strong> et <strong>Après</strong>. Un fichier Markdown s’ouvre sous forme de document mis en page.
+
+<Aside type="caution" title="Limites">
+- La liste est tronquée au-delà de 10 000 modifications. Lorsque <strong>Grouper par commit</strong> est activé, seuls les 100 derniers commits de la branche sont listés. Un symbole d’avertissement le signale. Un patch de plus de 1 000 000 de caractères ou de 10 000 lignes s’affiche en texte brut. Un fichier de plus de 4 Mio ne peut pas s’ouvrir dans la visionneuse.
+- La comparaison utilise l’état de la branche distante tel qu’il a été récupéré la dernière fois par votre dépôt.
+- Une branche qui n’est extraite dans aucun arbre de travail n’a aucune modification sans commit à afficher. Les fichiers ignorés par Git apparaissent uniquement sous <strong>Fichiers</strong>.
+- Un projet qui n’est pas un dépôt Git n’a aucune entrée à lister sous <strong>Modifications</strong>.
+</Aside>
+
+## Pourquoi ce fonctionnement
+
+- <strong>La consultation est volontairement en lecture seule.</strong> Le panneau et la visionneuse ne peuvent ni modifier, ni enregistrer, ni indexer, ni commiter, ni extraire une branche. L’onglet <strong>Modifications</strong> ne récupère rien d’un dépôt distant. La consultation ne peut donc pas perturber le travail d’un agent. Les changements passent par les agents ou par les actions Git du projet que vous confirmez.
+
+## Utilisation
+
+<Steps>
+
+1. Pour ouvrir le panneau, sélectionnez une session du projet, puis <strong>Afficher le panneau des fichiers</strong> dans la barre supérieure. Vous pouvez aussi ouvrir le menu du projet dans la barre latérale et choisir <strong>Ouvrir un panneau › Fichiers</strong>, sans passer par une session.
+2. Dans l’onglet <strong>Fichiers</strong>, parcourez l’arborescence des dossiers et sélectionnez un fichier pour le lire dans la visionneuse. Le champ de filtre permet de retrouver un fichier par son nom dans tout le projet.
+
+   <Screenshot id="files-tree" alt="L’onglet « Fichiers » montre l’arborescence du projet avec un fichier sélectionné." />
+3. Sélectionnez l’onglet <strong>Modifications</strong>. Le sélecteur <strong>Branche</strong> affiche celle de la session sélectionnée. Choisissez-en une autre pour examiner ses modifications.
+4. Lisez les sections d’<strong>En conflit</strong> à <strong>Commitées</strong>. Utilisez <strong>Grouper par commit</strong> pour afficher les modifications sur la ligne de chaque commit, <strong>Grouper par dossier</strong> pour organiser les fichiers par dossier et le filtre pour limiter la liste par nom de fichier.
+5. Sélectionnez une modification pour ouvrir la visionneuse. Basculez entre <strong>Afficher les différences unifiées</strong> et <strong>Afficher les différences côte à côte</strong>, développez les lignes repliées et parcourez la liste avec <strong>Fichier précédent</strong> et <strong>Fichier suivant</strong>. Appuyez sur Échap pour fermer la visionneuse.
+6. Sélectionnez <strong>Actualiser</strong> pour relire le projet.
+
+</Steps>
+
+<Screenshot id="git-change-diff" alt="La visionneuse affiche les différences d’une modification." />
+
+La visionneuse s’ouvre à côté de la session et indique précisément les lignes que l’agent a modifiées.
+
+<Screenshot id="files-tree-viewer" alt="La visionneuse affiche un fichier ouvert depuis l’onglet « Fichiers »." />
+
+## Et ensuite
+
+- [Sessions natives de projet](../native-project-sessions/) explique pourquoi une session travaille dans le dossier du projet.
+- [Coordination entre projets](../cross-project-work/) décrit comment une session de console peut consulter les mêmes modifications pour voir ce que ses sessions ont changé.

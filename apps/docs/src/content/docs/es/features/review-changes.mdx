@@ -1,0 +1,57 @@
+---
+title: "Revisión de cambios"
+description: "Explora los archivos del proyecto y los cambios de Git de cualquier rama local junto a la sesión. Así puedes evaluar lo que entregó un agente a partir del código."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Para evaluar el trabajo de un agente, en última instancia necesitas mirar los cambios en el código. Su propio resumen no basta. {productName} te permite explorar los archivos del proyecto y las diferencias de Git junto a la sesión sin cambiar de herramienta.
+
+<Screenshot id="git-changes-list" alt="La pestaña «Cambios» de la rama feature/ranking-experiments muestra un cambio sin preparar y cuatro commits en «Con commit», con los archivos de cada uno." />
+
+## Qué hace
+
+- <strong>El panel del proyecto funciona sin abrir una sesión.</strong> Solo lee el proyecto. Al pasar de una sesión del proyecto a otra, el panel conserva tus ajustes. La pestaña <strong>Cambios</strong> sigue la rama de la sesión.
+- <strong>Muestra el estado en disco.</strong> La pestaña <strong>Archivos</strong> lee la carpeta del proyecto en directo e incluye lo que el agente ha escrito y aún no ha incluido en un commit. La pestaña <strong>Cambios</strong> enumera lo que la rama aún no ha incluido en un commit (<strong>En conflicto</strong>, <strong>Preparados</strong>, <strong>Sin preparar</strong> y <strong>Sin seguimiento</strong>) y lo que está <strong>Con commit</strong> desde que se separó de la rama activa en la copia de trabajo del proyecto. Para la propia rama activa, enumera lo que aún no se ha enviado a su rama remota.
+- <strong>Sigue a la sesión.</strong> Al seleccionar una sesión del proyecto, el selector <strong>Rama</strong> pasa a la rama a cargo de la sesión, para que veas los cambios que hizo. También puedes elegir cualquier otra rama local.
+- <strong>Las diferencias se presentan para facilitar la lectura.</strong> Un cambio de texto se abre en una vista de diferencias unificada o en paralelo, con los tramos largos de líneas sin cambios plegados hasta que los expandas. Un cambio en una imagen muestra <strong>Antes</strong> y <strong>Después</strong>. Un archivo Markdown se abre como documento renderizado.
+
+<Aside type="caution" title="Límites">
+- La lista se corta si hay más de 10 000 cambios. Con <strong>Agrupar por commit</strong> activado, solo aparecen los 100 commits más recientes de una rama. Un indicador de advertencia señala el recorte. Un parche de más de 1 000 000 de caracteres o 10 000 líneas se muestra como texto sin formato. Un archivo de más de 4 MiB no se puede mostrar en el visor.
+- Una rama remota se compara tal como quedó la última vez que el repositorio obtuvo sus datos.
+- Una rama que no está activa en ningún árbol de trabajo no tiene cambios sin commit que mostrar. Los archivos ignorados por Git aparecen solo en <strong>Archivos</strong>.
+- Si un proyecto no es un repositorio de Git, no hay <strong>Cambios</strong> que enumerar.
+</Aside>
+
+## Por qué funciona así
+
+- <strong>La revisión es de solo lectura.</strong> El panel y el visor no permiten editar, guardar, preparar cambios, crear commits ni cambiar de rama. La pestaña <strong>Cambios</strong> tampoco obtiene datos del remoto. Así la revisión no interfiere con el trabajo del agente. Los cambios quedan en manos de los agentes y de las acciones de Git del proyecto que tú confirmes.
+
+## Cómo usarlo
+
+<Steps>
+
+1. Abre el panel. Selecciona una sesión del proyecto y elige <strong>Mostrar panel de archivos</strong> en la barra superior. También puedes abrir el menú del proyecto en la barra lateral y elegir <strong>Abrir panel › Archivos</strong>, sin necesidad de abrir una sesión.
+2. En <strong>Archivos</strong>, explora el árbol de carpetas y elige un archivo para leerlo en el visor. El campo de filtro busca archivos por nombre en todo el proyecto.
+
+   <Screenshot id="files-tree" alt="La pestaña «Archivos» muestra el árbol de carpetas de un proyecto con un archivo seleccionado." />
+3. Abre la pestaña <strong>Cambios</strong>. El selector <strong>Rama</strong> muestra la rama de la sesión seleccionada. Elige otra si quieres revisarla.
+4. Lee las secciones desde <strong>En conflicto</strong> hasta <strong>Con commit</strong>. Usa <strong>Agrupar por commit</strong> para ver los cambios de cada commit bajo su propia fila, <strong>Agrupar por carpeta</strong> para organizar los archivos por carpetas y el filtro para limitar la lista por nombre de archivo.
+5. Elige un cambio para abrirlo en el visor. Alterna entre <strong>Mostrar diferencias unificadas</strong> y <strong>Mostrar diferencias en paralelo</strong>, expande las líneas plegadas y usa <strong>Archivo anterior</strong> y <strong>Archivo siguiente</strong> para recorrer la lista. Pulsa Escape para cerrar el visor.
+6. Elige <strong>Actualizar</strong> para volver a leer el proyecto.
+
+</Steps>
+
+
+<Screenshot id="git-change-diff" alt="Un cambio abierto en el visor como vista de diferencias." />
+
+Sabrás que ha funcionado cuando las diferencias del archivo que editó el agente se abran junto a la sesión y muestren exactamente las líneas que cambió.
+
+<Screenshot id="files-tree-viewer" alt="Un archivo de la pestaña «Archivos» abierto en el visor." />
+
+## Siguiente
+
+- [Sesiones nativas de proyecto](../native-project-sessions/): descubre por qué cada sesión trabaja en la carpeta del proyecto.
+- [Coordinación entre proyectos](../cross-project-work/): una sesión de consola comprueba lo que cambiaron sus sesiones a partir de esos mismos cambios.

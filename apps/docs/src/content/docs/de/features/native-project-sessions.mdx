@@ -1,0 +1,48 @@
+---
+title: "Native Projektsitzungen"
+description: "Jede Sitzung führt das eigene Befehlszeilenprogramm des Agenten in einem Projekt aus. Anweisungen, Skills, Hooks und MCP-Server des Projekts gelten wie gewohnt und brauchen keine neue Konfiguration."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+{productName} verwendet für Projektsitzungen das native Befehlszeilenprogramm des Agenten. Es lädt die Anweisungen, Skills, Hooks und die MCP-Konfiguration des jeweiligen Projekts. Sobald der Agent dem Ordner vertraut, greift die vorhandene Projektkonfiguration direkt. Du brauchst sie für {productName} nicht erneut einzurichten.
+
+<Screenshot id="native-session-terminal" alt="Eine Projektsitzung unter „Website“ in der Seitenleiste. Die Gesprächsansicht zeigt die eigene Befehlszeilenoberfläche von Claude Code. Der Agent hat die CLAUDE.md des Projekts gelesen und den Projektaufbau zusammengefasst." />
+
+## Funktionen
+
+- <strong>In der Sitzung läuft das eigene Programm des Agenten.</strong> {productName} startet den gewählten Agenten über <code dir="ltr">PATH</code> mit dem Projektordner als Arbeitsverzeichnis und zeigt seine Gesprächsansicht. Deine Eingaben gehen direkt an den Agenten. {productName} übernimmt die Koordination.
+- <strong>Die Projektkonfiguration bleibt in Gebrauch.</strong> Der Agent findet Anweisungsdatei, Skills, Hooks und Berechtigungsregeln des Projekts genauso wie außerhalb von {productName}. Die projektinternen MCP-Server laufen neben dem von {productName} weiter. Definieren das Projekt und {productName} jeweils einen Hook, werden beide ausgeführt.
+- <strong>{productName} schreibt nichts in dein Projekt oder die Einstellungen deines Agenten.</strong> Es fügt dem Projekt keine Anweisungsdatei, Einstellungsdatei und keinen Hook hinzu und ändert auch die eigene Konfiguration des Agenten nicht. Was die App der Sitzung mitgibt, etwa Status-Hooks und ihren eigenen MCP-Server, gilt nur für diesen Start. Die wenigen Ausnahmen kommen aus Funktionen, die du verwendest oder einschaltest. [Dein System bleibt, wie es war](../../your-system/) führt sie einzeln auf und erläutert, wie du sie rückgängig machst oder warum sie bestehen bleiben. Git-Aktionen wie Pull (auch automatisch), Branch-Wechsel, Wiederherstellen und Push ändern ein Projekt nur, wenn du sie auswählst oder einschaltest.
+- <strong>Ob der Agent dem Projektordner vertraut, entscheiden du und der Agent.</strong> {productName} trifft diese Entscheidung nie von sich aus für ein Projekt. Fragt ein Agent, ob er dem Projektordner vertrauen soll, antwortet {productName} erst, nachdem du es für dieses Projekt erlaubt hast. Der Agent speichert die Entscheidung selbst. Bis der Ordner als vertrauenswürdig gilt, lädt der Agent Teile der Projektkonfiguration nicht. Grok Build lädt keine Anweisungen, Hooks oder MCP-Server des Projekts, und Claude Code ignoriert dessen eigene Freigaberegeln. Bei Grok Build übernimmt {productName} anschließend den einzelnen von Grok geschriebenen Vertrauenseintrag in deinen eigenen Vertrauensspeicher.
+- <strong>Jedes Projekt kann eigene Vorgaben für Agent, Konto und Modell haben.</strong> In den Projekteinstellungen stehen der Standardagent sowie je Agent Konto, Modell und Denkintensität für die Sitzungen. Was du im Projekt offenlässt, folgt der Konsole. Sitzungen in verschiedenen Projekten laufen unabhängig voneinander und jeweils in ihrem eigenen Ordner.
+- <strong>Eine optionale Schutzfunktion beschränkt Sitzungen auf ihr eigenes Projekt.</strong> Ist <strong>Sitzungen auf ihr eigenes Projekt beschränken</strong> eingeschaltet, werden Dateibearbeitungen und Branch-Änderungen einer Projektsitzung in anderen registrierten Projekten gestoppt. Die Sitzung erhält die Anweisung, stattdessen eine Sitzung des betreffenden Projekts anzufragen.
+
+<Aside type="caution" title="Grenzen der Schutzfunktion">
+Standardmäßig ist sie ausgeschaltet und sie gilt ausschließlich für Projektsitzungen. Konsolensitzungen und dein eigenes Terminal sind ausgenommen. Sie prüft Dateibearbeitungswerkzeuge des Agenten und Änderungen an Branches. Eine über einen Shell-Befehl geschriebene Datei wird daher erst beim Commit erfasst. Die Prüfung der Dateibearbeitung gilt erst ab dem nächsten Start einer Sitzung. Die Prüfung von Commits und Branch-Aktualisierungen greift sofort auch bei laufenden Sitzungen. Die Schutzfunktion macht keine Änderungen rückgängig, die ohne Commit in einem anderen Projekt zurückbleiben. In unklaren Fällen lässt sie die Aktion zu.
+</Aside>
+
+## So geht’s
+
+<Steps>
+
+1. Wähle unter einer Konsole <strong>Projekt hinzufügen</strong>. Wähle den Projektordner, einen übergeordneten Ordner oder eine Git-Adresse zum Klonen. {productName} ermittelt, mit welchem Agenten der Ordner verwendet wurde, und schlägt ihn als Standard für das Projekt vor.
+2. Öffne für genauere Vorgaben das Projektmenü und wähle <strong>Projekteinstellungen</strong>. Lege den Standardagenten sowie für jeden Agenten das Konto, das Modell und die Denkintensität seiner Sitzungen fest.
+
+   <Screenshot id="project-launch-settings" alt="Der Dialog „Projekteinstellungen“. Standardagent und Starteinstellungen folgen den Vorgaben der Konsole." />
+3. Wähle unter dem Projekt <strong>Neue Sitzung</strong>. Im Dialog <strong>Sitzung öffnen</strong> gilt deine Auswahl des Agenten. Ohne eigene Auswahl gilt die Projektvorgabe und, falls diese fehlt, die Konsolenvorgabe. Öffne die Sitzung.
+4. Prüfe mit den eigenen Befehlen des Agenten zum Auflisten von Skills, Hooks oder MCP-Servern, ob die Projektkonfiguration greift. Sie zeigen die Projektkonfiguration, weil die Sitzung im Projektordner läuft.
+5. Öffne zum Einschalten der Schutzfunktion <strong>Einstellungen › Agentenverhalten</strong> und aktiviere <strong>Sitzungen auf ihr eigenes Projekt beschränken</strong>. Die Prüfung von Commits und Branch-Aktualisierungen greift sofort, die Prüfung der Dateibearbeitung bei danach gestarteten Sitzungen.
+
+</Steps>
+
+Wenn alles funktioniert, zeigt der Agent die projektspezifischen Anweisungen, Skills und Hooks an. Versucht eine Projektsitzung bei eingeschalteter Schutzfunktion, ein anderes Projekt zu bearbeiten, wird die Aktion gestoppt und die Sitzung soll eine Sitzung dieses Projekts anfragen.
+
+<Screenshot id="keep-to-own-project-setting" alt="Die Einstellungsseite „Agentenverhalten“ mit dem Schalter „Sitzungen auf ihr eigenes Projekt beschränken“." />
+
+## Als Nächstes
+
+- Bei der [Projektübergreifenden Koordination](../cross-project-work/) genügt ein Auftrag für je eine Sitzung in mehreren Projekten.
+- Unter [Sitzungsstatus und Eingreifen](../session-intervention/) erfährst du, wie du direkt in die Gesprächsansicht der Sitzung schreibst.

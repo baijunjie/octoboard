@@ -1,0 +1,42 @@
+---
+title: "Kullanım dönemlerini otomatik başlat"
+description: "Bir kullanım dönemi sıfırlandıktan kısa süre sonra küçük bir istekle geri sayımı başlatın. Böylece bir sonraki sıfırlanma zamanı ötelenmez."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Bir kullanım dönemi sıfırlandığında geri sayım hesabın bir sonraki isteğine kadar başlamaz. Siz uzaktayken dönem başlamadan bekler ve bir sonraki sıfırlanma zamanı ötelenir. Bu ayar açıkken bir dönem sıfırlandıktan kısa süre sonra {productName} geri sayımı başlatmak için küçük bir istek gönderir. Böylece bir sonraki sıfırlanma zamanı ötelenmez.
+
+<Screenshot id="start-usage-windows-help" alt="Ayarların “Ajan hesapları” bölümünde “Kullanım dönemlerini otomatik başlat” yardım metni açık. Sıfırlanan bir dönemin saymaya başlamak için neden istek beklediğini açıklıyor." />
+
+## Nasıl çalışır
+
+- <strong>Sıfırlanan dönem bir istek bekler.</strong> Ajan, hesap bir sonraki isteği yapana kadar bu dönemi sıfırlanma zamanı olmadan bildirir. Bu yüzden geri sayım gösterilmez. Bekleme uzadıkça bir sonraki sıfırlanma da gecikir.
+- <strong>{productName} ilk isteği sizin yerinize yapar.</strong> <strong>Kullanım dönemlerini otomatik başlat</strong> açıkken ölçüm, sıfırlanmış ama geri sayımı başlamamış bir dönem gösterirse {productName} o hesapta küçük bir istek gönderir. Ardından hesabı yeniden okur ve geri sayım görünür. Ayar Claude Code, Codex ve Grok Build için geçerlidir. Antigravity CLI ve GitHub Copilot CLI kotayı bildirir ancak istekle dönem başlatma olanağı sunmaz. OpenCode, Qwen Code ve Pi için başlatılacak plan kotası yoktur.
+- <strong>Ajanın izin verdiği en küçük istek gönderilir.</strong> İstek tek kelimelik bir istemden ve tek turdan oluşur. Ajanın en ucuz modeli en düşük akıl yürütme düzeyinde kullanılır ve ajan yanıt uzunluğunu sınırlayabiliyorsa kısa bir yanıt istenir. Hiçbir ajan isteği kendi geçmişinde tutmaz. Claude Code konuşma tutmaz ve Codex oturum dosyası yazmaz. Grok Build isteği hesabın klasörü yerine {productName} uygulamasına ait bir klasörde çalışır. {productName} istek bittiğinde bu klasörü temizler. Grok Build ayrıca konuşmaya başlık vermek için kendi iki küçük isteğini gönderir.
+- <strong>Sınırlar.</strong> Özellik, {productName} uygulamasının yaklaşık her 5 dakikada bir aldığı hesap ölçümünden sonra devreye girer. Bu yüzden dönem sıfırlandıktan sonra yaklaşık bir ölçüm aralığı içinde başlayabilir ve geri sayım sonraki bir ölçümde görünür. Devre dışı bırakılmış, giriş yapılmamış, son ölçümü başarısız olmuş veya plan kotası olmayan hesaplar atlanır. Modele özel haftalık sınır hiçbir zaman başlatılmaz. Başarısız istek yeniden denenmez ve pencerede gösterilmez. Yalnızca {productName} günlüğüne yazılır. Yapılandırmasında başka bir kimlik bilgisi deposu veya model sağlayıcısı seçilmiş Codex hesabının dönemi bu şekilde başlatılamaz.
+
+## Neden böyle çalışır
+
+- <strong>Bir miktar kullanım hakkı harcadığı için başlangıçta kapalıdır.</strong> İstek hesabın kullanım sınırına biraz yansır.
+
+## Nasıl kullanılır
+
+<Steps>
+
+1. <strong>Ayarlar › Ajan hesapları</strong> sayfasını açın.
+2. <strong>Kullanım dönemlerini otomatik başlat</strong> ayarını açın. Adının yanındaki “?” işareti ayarı açıklar. Ayarı açtığınızda {productName} elindeki ölçümleri inceler ve başlatılması gereken tüm dönemleri hemen başlatır.
+3. Sonucu kontrol edin. Hesabın bir sonraki ölçümünden sonra, daha önce geri sayımı olmayan dönemde “… sonra sıfırlanır” yazısı görünür. Bunu <strong>Hesap kullanımı</strong> panelinde veya hesabın ayrıntılarında görebilirsiniz. Bkz. [Kullanım izleyici](../usage-monitor/).
+
+</Steps>
+
+<Aside type="note">
+Ayar uygulamanın tamamı için geçerlidir ve kullanım hakkınızdan harcadığı için bir oturum içinden değiştirilemez. Hesapları içeren yapılandırma dışa aktarımına bu ayar da dahil edilir.
+</Aside>
+
+## Sonraki adım
+
+- [Kullanım izleyici](../usage-monitor/) ile her hesabın dönemlerini ve geri sayımlarını görün.
+- [Kota planlaması](../quota-scheduling/) ile yeni işin hesabını kalan kullanım hakkına ve sıfırlanma zamanına göre seçin.

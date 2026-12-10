@@ -1,0 +1,71 @@
+---
+title: "Kelangsungan sesi antarakun"
+description: "Saat sesi berhenti karena batas penggunaan akunnya tercapai, alihkan sesi ke akun lain dari agen yang sama yang masih memiliki sisa penggunaan, lalu lanjutkan pekerjaan. Pengalihan dapat dilakukan secara manual atau otomatis."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Mencapai batas penggunaan adalah penyebab paling umum pekerjaan terhenti. Ketika sesi berhenti karena batas itu, {productName} dapat mengalihkannya ke akun lain dari agen yang sama yang masih memiliki sisa penggunaan. Percakapan pun berlanjut tanpa perlu membuka sesi baru dan menjelaskan kembali konteksnya. Anda dapat beralih secara manual atau membiarkan {productName} melakukannya saat batas tercapai.
+
+<Screenshot id="switch-account-dialog" alt="Konfirmasi “Beralih akun” yang menampilkan nama sesi dan akun tujuan." />
+
+## Cara kerja
+
+- <strong>Sesi dimulai ulang.</strong> Proses agen berakhir dan dimulai lagi dengan akun baru dalam beberapa detik. Selama itu, sesi ditandai sedang beralih dan tidak dapat dilanjutkan atau dialihkan lagi. Jika memungkinkan, proses latar belakang yang sedang berjalan ikut diteruskan. Proses yang dihentikan sendiri oleh agen saat keluar tidak ikut diteruskan, dan sesi diberi tahu proses mana saja.
+- <strong>Giliran yang terputus dilanjutkan.</strong> Jika pengalihan memutus giliran atau giliran itu berhenti karena batas penggunaan, {productName} mengirim pesan agar sesi melanjutkan tugas tanpa mengulangi pekerjaan yang sudah selesai. Pesan itu tidak dikirim jika Anda membatalkan giliran atau giliran sudah selesai.
+- <strong>Sesi tetap memakai agen yang sama.</strong> Anda hanya dapat beralih di antara akun milik agen sesi itu. Sesi membaca konfigurasi akun baru. Pilihan model, upaya penalaran, dan kompatibilitas yang Anda tetapkan secara eksplisit tetap berlaku. Pengaturan yang hanya tersimpan di folder akun lama tidak ikut berpindah, sehingga percakapan yang sama dapat dibuka dengan pengaturan default yang berbeda.
+- <strong>Ada akun yang tidak dapat dijadikan tujuan.</strong> Akun yang belum login atau dinonaktifkan tidak dapat digunakan. Saat beralih secara manual, Anda dapat memilih akun yang sudah mencapai batas penggunaan. Pengalihan otomatis memerlukan akun yang masih memiliki sisa penggunaan.
+- <strong>Beberapa agen tidak mendukung pengalihan akun.</strong> Antigravity CLI dan OpenCode memiliki satu login yang tidak mengikuti folder konfigurasi, sehingga {productName} tidak menawarkan pengalihan akun atau menyalin percakapan untuk kedua agen tersebut.
+
+## Alasan desain ini
+
+- <strong>Setiap akun menyimpan salinan percakapannya sendiri.</strong> Agen mencari percakapan di folder akun yang sedang digunakannya. Saat beralih, {productName} menyalin percakapan sesi ke folder akun tujuan dan memulai ulang sesi di sana. Salinan asli tetap ada di akun asal. Jika pengalihan gagal, percakapan tetap utuh, dan jika beralih kembali, penyalinan kedua tidak diperlukan.
+- <strong>Pengalihan otomatis perlu diaktifkan.</strong> Fitur ini mati secara default karena mengakhiri proses sesi dan memakai kuota akun lain tanpa bertanya.
+
+## Beralih akun secara manual
+
+<Steps>
+
+1. Di bilah samping, buka menu sesi, pilih <strong>Beralih akun</strong>, lalu pilih akun. Submenu hanya muncul jika agen memiliki akun aktif lain. Akun yang sudah mencapai batas tetap dapat dipilih dan menampilkan waktu reset kuota jika diketahui. Akun yang belum login ditampilkan sebagai tidak tersedia.
+2. Di konfirmasi <strong>Beralih akun</strong>, periksa nama sesi yang tercantum. Jika ada sesi lain di konsol yang memenuhi syarat, pilih <strong>Sesi ini beserta sesi anaknya</strong> atau <strong>Setiap sesi di konsol ini</strong>. Setiap pilihan menampilkan jumlah sesi yang akan dialihkan.
+3. Pilih <strong>Beralih</strong>. Konfirmasi ditutup dan pengalihan berjalan di latar belakang, hingga empat sesi sekaligus.
+
+</Steps>
+
+Pengalihan berhasil ketika status beralih hilang dan sesi kembali mengerjakan tugasnya atau siap menerima masukan. Arahkan penunjuk ke ikon agen untuk melihat nama akun baru. Jika ada sesi yang gagal dialihkan, satu peringatan merinci semua kegagalan dan sesi tersebut tetap memakai akun saat ini. Pengaturan akun default konsol dan proyeknya tetap berlaku untuk sesi baru.
+
+<Screenshot id="switch-account-menu" alt="Submenu “Beralih akun” pada sebuah sesi, dengan keterangan bahwa batas penggunaan tercapai dan waktu tersisa hingga reset di bawah salah satu akun." />
+
+## Beralih otomatis saat batas penggunaan tercapai
+
+<Steps>
+
+1. Buka <strong>Pengaturan › Akun agen</strong>, lalu aktifkan <strong>Beralih akun otomatis saat batas penggunaan tercapai</strong>.
+2. Lanjutkan pekerjaan. Jika giliran berhenti karena akun mencapai batas penggunaan paketnya, {productName} mengalihkan sesi ke akun lain yang masih memiliki sisa penggunaan dan sesi melanjutkan tugasnya. Notifikasi singkat menampilkan akun tujuan.
+
+</Steps>
+
+Cara memilih akun:
+
+- Akun dipilih dengan cara yang sama seperti untuk sesi baru saat <strong>Pilih akun secara otomatis</strong> aktif (lihat [Penjadwalan kuota](../quota-scheduling/)). Pemilihan melewati akun saat ini, akun yang ditinggalkan sesi karena batas penggunaan dalam 30 menit terakhir, dan akun yang kuotanya habis, belum login, dinonaktifkan, atau penggunaan kuotanya tidak dapat dibaca.
+- Jika {productName} tidak membaca penggunaan agen (Pi, Qwen Code, dan OpenCode), akun tidak dapat diurutkan berdasarkan penggunaan. Sesi dialihkan ke akun pertama yang dapat dipakai sesuai urutan di Pengaturan, dengan melewati akun saat ini, akun yang baru ditinggalkan karena batas penggunaan seperti di atas, serta akun yang dinonaktifkan atau belum login.
+- Jika menurut pembacaan terakhir batas akan direset dalam 5 menit, {productName} menunggu karena biaya pengalihan melebihi biaya menunggu beberapa menit. Sesi melanjutkan pekerjaan dengan akun yang sama tak lama setelah reset.
+- Jika tidak ada akun yang memenuhi syarat, sesi tetap menunggu. Lihat [Penjadwalan kuota](../quota-scheduling/).
+
+Pengalihan hanya dipicu ketika giliran benar-benar berhenti karena batas penggunaan. Beban berlebih atau kesalahan jaringan tidak memicunya, dan sesi yang sedang menunggu Anda dibiarkan. Jika pengalihan gagal setelah proses sesi dihentikan, {productName} menjalankan kembali sesi dengan akun lama dan hanya memberi tahu Anda jika pemulihan itu juga gagal.
+
+### Pesan yang ditahan setelah batas tercapai
+
+Ketika giliran sesi berhenti karena batas penggunaan, baik pengalihan otomatis aktif maupun tidak, setiap pesan yang akan ditulis {productName} ke sesi itu hanya akan memulai giliran lain yang gagal dengan cara yang sama. Contohnya adalah instruksi dari sesi pemiliknya (lihat [Koordinasi lintas proyek](../cross-project-work/)). Pesan dimasukkan ke antrean sesuai urutan lalu ditulis setelah pembacaan menunjukkan akun sudah pulih, sesi mendapat proses baru, misalnya setelah beralih akun, atau giliran yang Anda mulai sendiri selesai secara normal. Pesan yang Anda kirim sendiri tidak ditahan.
+
+<Aside type="caution">
+Batas penggunaan dibaca dari catatan agen tentang giliran, dan hanya untuk Claude Code, Codex, serta Grok Build. Jika giliran agen lain berhenti karena batas, pengalihan otomatis tidak dipicu. Untuk Grok Build, batas dikenali dari teks kesalahan, yang bisa berubah antarversi agen. Jika teksnya berubah, batas penggunaannya tidak lagi dikenali.
+</Aside>
+
+## Selanjutnya
+
+- [Penjadwalan kuota](../quota-scheduling/): berikan pekerjaan baru kepada akun yang masih memiliki sisa penggunaan dan akan segera direset.
+- [Pemantau penggunaan](../usage-monitor/): lihat sisa penggunaan dan waktu reset setiap akun.
+- [Akun terkelola](../managed-accounts/): tambahkan akun yang dapat dijadikan tujuan pengalihan.

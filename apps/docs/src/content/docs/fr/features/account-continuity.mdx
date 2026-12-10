@@ -1,0 +1,71 @@
+---
+title: "Continuité entre comptes"
+description: "Lorsqu’une session atteint la limite d’utilisation de son compte, passez à un autre compte du même agent qui dispose encore d’un quota, manuellement ou automatiquement, puis reprenez le travail."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+La limite d’utilisation est la cause la plus fréquente d’interruption du travail. Lorsqu’une session s’arrête à cette limite, {productName} peut la faire passer à un autre compte du même agent qui dispose encore d’un quota. La conversation reprend là où elle s’est arrêtée, sans avoir à ouvrir une session ni à réexpliquer le contexte. Vous pouvez changer de compte manuellement ou laisser {productName} le faire à la limite.
+
+<Screenshot id="switch-account-dialog" alt="La confirmation « Changer de compte » indique la session et le compte de destination." />
+
+## Fonctionnement
+
+- <strong>La session redémarre.</strong> Le processus de l’agent s’arrête puis redémarre sous le nouveau compte en quelques secondes. Pendant ce temps, la session indique qu’elle change de compte et vous ne pouvez ni la reprendre ni la faire changer à nouveau. Les processus qui tournaient en arrière-plan suivent la session dans la mesure du possible. La session reçoit la liste de ceux que l’agent a arrêtés lui-même en quittant.
+- <strong>Un tour interrompu reprend.</strong> Si le changement a interrompu un tour, ou si le tour s’était arrêté à la limite d’utilisation, {productName} demande à la session de poursuivre la tâche sans refaire le travail terminé. Si vous aviez annulé le tour ou s’il était terminé, aucun message n’est envoyé.
+- <strong>La session garde son agent.</strong> Vous pouvez uniquement passer d’un compte à un autre du même agent. La session lit la configuration du nouveau compte et conserve vos choix explicites de modèle, d’effort de raisonnement et de compatibilité. Les réglages propres au dossier de l’ancien compte ne suivent pas la session. La conversation peut donc reprendre avec des valeurs par défaut différentes.
+- <strong>Certains comptes ne sont pas disponibles.</strong> Un compte déconnecté ou désactivé ne peut pas recevoir la session. Vous pouvez choisir manuellement un compte qui a atteint sa limite. Le changement automatique exige un compte dont le quota n’est pas épuisé.
+- <strong>Certains agents ne permettent pas de changer de compte.</strong> Antigravity CLI et OpenCode n’ont qu’une seule connexion, indépendante du dossier de configuration. {productName} ne propose donc aucun changement de compte et ne transfère aucune conversation pour ces agents.
+
+## Pourquoi ce fonctionnement
+
+- <strong>Chaque compte garde sa copie de la conversation.</strong> L’agent retrouve une conversation dans le dossier du compte sous lequel il s’exécute. Lors du changement, {productName} copie la conversation dans le dossier de destination et y redémarre la session. L’original reste dans son dossier, ce qui évite toute perte en cas d’échec et permet de revenir au compte précédent sans refaire la copie.
+- <strong>Le changement automatique est facultatif.</strong> Il est désactivé par défaut, car il arrête le processus d’une session et consomme le quota d’un autre compte sans vous consulter.
+
+## Changer de compte manuellement
+
+<Steps>
+
+1. Dans la barre latérale, ouvrez le menu de la session, choisissez <strong>Changer de compte</strong>, puis sélectionnez le compte. Le sous-menu apparaît uniquement si l’agent a un autre compte activé. Les comptes à leur limite sont sélectionnables et, si elle est connue, l’heure de réinitialisation de leur quota s’affiche. Les comptes déconnectés apparaissent comme indisponibles.
+2. Dans la confirmation <strong>Changer de compte</strong>, vérifiez la session indiquée. Si d’autres sessions de la console remplissent les conditions, choisissez <strong>Cette session et ses sessions enfants</strong> ou <strong>Toutes les sessions de cette console</strong>. Chaque option indique combien de sessions changeraient de compte.
+3. Sélectionnez <strong>Changer</strong>. La confirmation se ferme et les changements s’effectuent en arrière-plan, jusqu’à quatre sessions à la fois.
+
+</Steps>
+
+Lorsque le changement est terminé, la session reprend sa tâche ou revient à son invite. Survolez l’icône de l’agent pour voir le nouveau compte. Si des changements échouent, une seule alerte les répertorie et les sessions concernées gardent leur compte actuel. Les comptes par défaut de la console et de ses projets restent les mêmes pour les nouvelles sessions.
+
+<Screenshot id="switch-account-menu" alt="Le sous-menu « Changer de compte » d’une session affiche, sous un compte, que sa limite est atteinte et le délai avant la réinitialisation." />
+
+## Changer automatiquement de compte à la limite d’utilisation
+
+<Steps>
+
+1. Ouvrez <strong>Réglages › Comptes des agents</strong> et activez <strong>Changer automatiquement de compte à la limite d’utilisation</strong>.
+2. Continuez à travailler. Lorsqu’un tour s’arrête parce que son compte a atteint la limite d’utilisation du forfait, {productName} fait passer la session à un autre compte qui dispose encore d’un quota, et la tâche reprend. Une notification indique le compte de destination.
+
+</Steps>
+
+Le choix du compte suit ces règles.
+
+- Le compte est celui qu’obtiendrait une nouvelle session avec <strong>Sélectionner automatiquement un compte</strong> (voir [Planification selon les quotas](../quota-scheduling/)). Sont exclus le compte de la session, tout compte que la session a quitté à cause d’une limite dans les 30 dernières minutes et tout compte épuisé, déconnecté, désactivé ou dont l’utilisation n’a pas pu être lue.
+- Pour les agents dont {productName} ne relève pas l’utilisation (Pi, Qwen Code et OpenCode), la session passe au premier compte utilisable dans l’ordre affiché dans les réglages. Le compte actuel, les comptes quittés récemment pour cause de limite et les comptes désactivés ou déconnectés sont exclus.
+- Si le dernier relevé indique que la limite sera réinitialisée dans les 5 minutes, {productName} attend, car un changement coûte plus que quelques minutes d’attente. La session reprend sur son propre compte peu après la réinitialisation.
+- Si aucun compte ne remplit les conditions, la session attend sur le compte actuel. Voir [Planification selon les quotas](../quota-scheduling/).
+
+Seul un tour réellement arrêté à sa limite déclenche un changement. Une surcharge ou une erreur réseau n’en déclenche aucun, et une session qui vous attend reste en place. Si un changement échoue après l’arrêt du processus, {productName} relance la session sur son ancien compte et vous avertit seulement si cette relance échoue aussi.
+
+### Messages mis en attente après la limite
+
+Chaque fois qu’un tour s’arrête à la limite d’utilisation, que le changement automatique soit activé ou non, un message envoyé par {productName} ne ferait que lancer un autre tour qui échouerait de la même façon. Cela vaut par exemple pour une instruction de la session responsable (voir [Coordination entre projets](../cross-project-work/)). Ces messages sont mis en file dans l’ordre et envoyés lorsqu’un relevé confirme que le compte est de nouveau utilisable, que la session reçoit un nouveau processus, par exemple en changeant de compte, ou qu’un tour lancé par vous se termine normalement. Les messages que vous envoyez vous-même partent directement.
+
+<Aside type="caution">
+{productName} détermine si la limite est atteinte d’après ce que l’agent consigne sur le tour, et uniquement pour Claude Code, Codex et Grok Build. Un tour arrêté à la limite chez un autre agent ne déclenche jamais de changement automatique. Pour Grok Build, la limite est reconnue à partir du texte de l’erreur. Si ce texte change d’une version à l’autre, la limite n’est plus reconnue.
+</Aside>
+
+## Et ensuite
+
+- [Planification selon les quotas](../quota-scheduling/) explique comment confier le nouveau travail à un compte qui dispose encore d’un quota et dont la réinitialisation approche.
+- [Suivi de l’utilisation](../usage-monitor/) montre le quota restant de chaque compte et ses heures de réinitialisation.
+- [Comptes gérés](../managed-accounts/) explique comment ajouter les comptes entre lesquels passer.

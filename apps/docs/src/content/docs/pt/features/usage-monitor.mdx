@@ -1,0 +1,55 @@
+---
+title: "Monitor de uso"
+description: "Consulte em um só lugar quanto uso resta em cada conta e quanto falta para a redefinição, com atualização automática e sem abrir cada agente."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Para decidir qual conta deve receber o trabalho, primeiro você precisa ver quanto uso há em cada uma. O {productName} mostra o uso restante e a contagem regressiva para a redefinição de cada conta em um só lugar, com atualização automática. Assim você pode consultar tudo sem abrir os agentes um por um.
+
+<Screenshot id="rail-usage-panel" alt="O painel “Uso das contas” aberto pela barra de navegação, sem uma sessão selecionada, com as contas de um agente, o uso restante e as contagens para redefinição." />
+
+## O que faz
+
+- <strong>As janelas seguem os nomes usados pelo agente.</strong> O Claude Code mostra a janela de cinco horas como <strong>Sessão</strong>, a janela semanal da conta inteira como <strong>Semanal</strong> (<strong>Semanal · todos os modelos</strong> quando um modelo também tem limite semanal próprio) e uma janela semanal com o nome de cada modelo que tem seu próprio limite. O Codex mostra <strong>5h</strong> e <strong>Semanal</strong>. O Grok Build mostra uma única reserva de créditos, chamada <strong>Semanal</strong>, <strong>Mensal</strong> ou <strong>Créditos</strong>, conforme o período. O Antigravity CLI mostra os limites semanais por modelo apenas no plano gratuito. O GitHub Copilot CLI mostra seu orçamento mensal de créditos de IA, chamado <strong>Plano</strong>, também apenas no plano gratuito. O OpenCode, o Qwen Code e o Pi não têm aba de uso, pois o {productName} não consulta suas cotas de plano. Cada janela mostra o saldo como percentual, uma barra e a contagem regressiva com “será redefinido em”.
+- <strong>As leituras são atualizadas automaticamente.</strong> Cada conta é consultada aproximadamente a cada 5 minutos, novamente pouco depois de uma janela ser redefinida e logo depois de você adicionar ou conectar a conta. Ao abrir <strong>Ajustes › Contas de agentes</strong>, o painel de uso ou o menu da barra de menus, as contas que não foram consultadas recentemente são lidas de novo. Quando uma leitura falha, os intervalos entre tentativas aumentam até chegar a 40 minutos.
+- <strong>O painel identifica leituras desatualizadas.</strong> Cada conta mostra há quanto tempo foi consultada. Se a última leitura falhou, a última leitura bem-sucedida permanece marcada como desatualizada e um painel flutuante informa o motivo. Uma conta desconectada aparece como tal.
+- <strong>Limites.</strong> O monitor mostra apenas o plano e suas janelas, sem gastos, saldos de créditos ou previsões. As leituras ficam em memória e nunca são exportadas. Depois de uma reinicialização, cada conta aparece inicialmente sem dados até a primeira leitura. Contas desativadas não são consultadas. Uma conta que usa uma chave de API ou outro provedor sem cota de plano não tem uso para exibir.
+
+## Por que funciona assim
+
+- <strong>O uso é consultado no próprio agente.</strong> Para cada conta, o {productName} executa na pasta da conta o comando do próprio agente que informa o uso e mostra o resultado. Assim, ele não usa credenciais próprias nem entra em contato com um serviço próprio.
+
+## Como usar
+
+<Steps>
+
+1. Passe o cursor sobre <strong>Uso das contas</strong>, o botão com o medidor acima de <strong>Ajustes</strong> na barra de navegação à esquerda. Abre-se um painel com uma aba para cada agente que tem cota de plano. Nela, cada conta aparece com seu plano, uso restante e contagens regressivas. Com o botão em foco, pressione Enter ou Espaço para abrir pelo teclado.
+2. Com uma sessão selecionada, o botão também exibe um indicador compacto abaixo do medidor, mostrando quanto resta das janelas da conta em que a sessão roda.
+3. Para ver todas as informações de uma conta, abra <strong>Ajustes › Contas de agentes</strong>. A coluna <strong>Uso</strong> mostra uma barra compacta por conta. Escolha <strong>Detalhes</strong> no menu de ações da conta para ver todas as janelas, inclusive o limite semanal de cada modelo que tem seu próprio limite.
+4. No macOS e no Windows, o ícone de polvo na barra de menus ou na área de notificação mostra o mesmo indicador da sessão selecionada. O menu inclui um submenu de uso por agente.
+
+</Steps>
+
+<Screenshot id="account-details-usage" alt="A caixa de diálogo “Detalhes da conta”, com o plano, a pasta e as janelas de uso da conta." />
+
+Ao consultar o painel, considere o seguinte.
+
+- Quando uma conta esgota uma janela, ela mostra <strong>Limite atingido</strong> e as barras ficam cinza. Isso indica que uma janela de cinco horas, semanal ou de reserva de créditos se esgotou. O limite semanal de um modelo, por si só, fica fora desse indicador.
+- Uma janela que foi redefinida, mas ainda não começou a contar, fica sem contagem regressiva. Para que o {productName} inicie a janela, ative <strong>Iniciar janelas de uso automaticamente</strong> em <strong>Ajustes › Contas de agentes</strong>.
+- Uma conta do Codex que tenha redefinições de limite de uso mostra a quantidade e o botão <strong>Resgatar redefinição</strong>.
+- A conta padrão aparece com o nome que você deu a ela ou como <strong>Padrão</strong>.
+- Contas desativadas ficam fora do painel, a menos que a sessão selecionada esteja usando uma delas.
+
+<Aside type="note">
+O painel mostra o uso. Você pode abrir uma sessão em uma conta que atingiu o limite, trocar manualmente para essa conta ou escolhê-la para receber uma passagem de trabalho. O agente continua aplicando o limite até a redefinição.
+</Aside>
+
+## Próximos passos
+
+- [Iniciar janelas de uso automaticamente](../start-usage-windows/). Comece a contagem de uma janela logo depois da redefinição.
+- [Seleção de contas por cota](../quota-scheduling/). Deixe que as leituras determinem qual conta recebe as novas sessões.
+- [Continuidade entre contas](../account-continuity/). Passe uma sessão para outra conta quando chegar ao limite.
+- [Contas gerenciadas](../managed-accounts/). Adicione as contas que aparecem no painel.

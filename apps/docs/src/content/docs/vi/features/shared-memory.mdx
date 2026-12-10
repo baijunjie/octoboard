@@ -1,0 +1,59 @@
+---
+title: "Bộ nhớ dùng chung"
+description: "Cho phép phiên của mọi tác tử lưu điều đã học vào một bộ nhớ để các phiên sau đọc. Bạn cũng có thể đọc và sửa bộ nhớ."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Nếu tác tử có bộ nhớ riêng, bộ nhớ đó thuộc tác tử và tài khoản tương ứng. {productName} giữ một bộ nhớ dùng chung cho mọi tác tử. Phiên lưu điều đáng giữ, để các phiên sau có thể biết ngay từ đầu, bất kể tác tử hay tài khoản. Bạn có thể đọc và sửa bộ nhớ bất cứ lúc nào.
+
+<Screenshot id="memory-dialog" alt="Hộp thoại “Bộ nhớ của bảng điều khiển” liệt kê từng mục với một dòng tóm tắt, thời gian và người cập nhật, cùng các nút “Thêm mục” và “Xóa tất cả”." />
+
+## Cách hoạt động
+
+- <strong>Có hai loại bộ nhớ.</strong> Mọi phiên bảng điều khiển của cùng một bảng đều đọc và ghi bộ nhớ của bảng đó. Bộ nhớ lưu sở thích, điều bạn đã sửa, loại yêu cầu thuộc về dự án nào và thông tin về máy dùng cho công việc không liên quan đến dự án nào. Mọi phiên làm việc trong cùng dự án đều đọc và ghi bộ nhớ của dự án. Bộ nhớ này lưu những điều tác tử cần biết về máy chứa dự án, chẳng hạn đường dẫn cục bộ, cổng và cách công cụ cục bộ hoạt động trên máy đó. Những thông tin khác về dự án thuộc về tài liệu riêng của dự án.
+- <strong>Mặc định, tính năng tắt.</strong> <strong>Cho các phiên dùng chung bộ nhớ của ứng dụng</strong> trong <strong>Cài đặt › Bộ nhớ</strong> là công tắc bộ nhớ dùng chung của {productName} và tắt cho đến khi bạn bật. Trong lúc tắt, phiên hoạt động như không có bộ nhớ. Tắt lại tính năng không xóa gì.
+- <strong>Phiên bắt đầu với một chỉ mục và mở mục khi cần.</strong> Mỗi mục có một câu tóm tắt. Phiên mới nhận danh sách tóm tắt theo thứ tự cập nhật gần nhất trước, rồi chỉ đọc toàn văn khi phần tóm tắt liên quan đến công việc. Phiên lưu mà không hỏi bạn. Phiên bảng điều khiển cho biết trong câu trả lời những gì nó đã lưu, để bạn có thể sửa.
+- <strong>Mục bộ nhớ là ghi chú ngắn có thể đọc.</strong> Mỗi mục gồm tóm tắt tối đa 200 ký tự, nội dung Markdown tối đa 16.384 byte, thời điểm và người cập nhật gần nhất, có thể là bạn hoặc một tác tử như Codex. Mỗi bộ nhớ chứa tối đa 200 mục.
+
+<Aside type="caution" title="Giới hạn">
+- Cài đặt chỉ đến các phiên khởi chạy sau khi bạn thay đổi. Phiên đang chạy giữ thiết lập từ lúc bắt đầu.
+- Chỉ mục của phiên là bản chụp lúc khởi chạy. Phiên có thể yêu cầu chỉ mục hiện tại để xem cả những mục do phiên khác lưu sau đó.
+- Bộ nhớ cung cấp thông tin nền. Chỉ dẫn của bạn, quy ước riêng của dự án và lời bạn nói trong cuộc trò chuyện được ưu tiên hơn. Phiên kiểm tra trước khi dùng thông tin trong bộ nhớ.
+- Có thể đánh dấu mục của bộ nhớ bảng điều khiển là <strong>Chỉ máy này</strong> nếu thông tin chỉ đúng trên máy chạy daemon, chương trình chạy nền của {productName}. Bản xuất cấu hình mang theo bộ nhớ của bảng điều khiển trừ các mục đó. Bản xuất không mang theo bộ nhớ dự án hay chính cài đặt này.
+- Xóa bảng điều khiển sẽ xóa bộ nhớ của bảng đó.
+</Aside>
+
+## Lý do thiết kế như vậy
+
+- <strong>Khi bật bộ nhớ dùng chung, phiên mới tắt bộ nhớ riêng của tác tử nếu được hỗ trợ.</strong> Nếu tác tử không hỗ trợ tắt bộ nhớ riêng cho từng phiên, bộ nhớ đó theo cài đặt của tác tử.
+- <strong>Thay đổi mới hơn được bảo vệ khỏi ghi đè.</strong> Nếu người khác đã lưu mục sau lần đọc gần nhất, thao tác lưu bản sửa bị từ chối và không có dữ liệu bị mất. Phiên hoặc biểu mẫu nhận mục hiện tại để hợp nhất rồi lưu lại.
+- <strong>Bộ nhớ dự án gắn với thư mục.</strong> Mọi dự án ở cùng vị trí trên cùng máy dùng chung bộ nhớ đó. Gỡ dự án vẫn giữ bộ nhớ trừ khi đánh dấu <strong>Xóa cả bộ nhớ của dự án này</strong> trong hộp thoại xác nhận. Khi thêm lại dự án từ cùng thư mục, bộ nhớ lại xuất hiện.
+
+## Cách sử dụng
+
+<Steps>
+
+1. Mở <strong>Cài đặt › Bộ nhớ</strong> và bật <strong>Cho các phiên dùng chung bộ nhớ của ứng dụng</strong>. Từ đó, các phiên được khởi chạy sẽ đọc và lưu vào bộ nhớ của {productName}.
+2. Mở menu thao tác của bảng điều khiển rồi chọn <strong>Bộ nhớ</strong>, hoặc mở menu thao tác của dự án rồi chọn <strong>Bộ nhớ</strong>. Hộp thoại có tên <strong>Bộ nhớ của bảng điều khiển</strong> hoặc <strong>Bộ nhớ của dự án</strong>, liệt kê các mục phiên đã lưu và các mục bạn đã thêm. Mục menu chỉ hiện khi cài đặt đang bật.
+3. Chọn một hàng để đọc toàn bộ mục. Menu của hàng có <strong>Xem</strong>, <strong>Sửa</strong> và <strong>Xóa</strong>.
+4. Để tự thêm mục, chọn <strong>Thêm mục</strong> và điền <strong>Tóm tắt</strong> cùng <strong>Nội dung</strong>. Biểu mẫu của bảng điều khiển còn có ô <strong>Chỉ máy này</strong>.
+5. Để xóa hết các mục trong bộ nhớ, chọn <strong>Xóa tất cả</strong> và nhập từ mà hộp thoại yêu cầu để xác nhận.
+
+</Steps>
+
+<Screenshot id="memory-entry-edit" alt="Hộp thoại “Sửa mục bộ nhớ” với “Tóm tắt” và “Nội dung” đã điền, cùng ô “Chỉ máy này” được đánh dấu." />
+
+Các mục do phiên lưu xuất hiện trong hộp thoại mà không cần mở lại. Mục bạn vừa thêm hiển thị <strong>Bạn vừa cập nhật</strong>.
+
+Khi gỡ một dự án, bộ nhớ của dự án được giữ lại trừ khi bạn đánh dấu <strong>Xóa cả bộ nhớ của dự án này</strong> trong hộp thoại xác nhận. Trong <strong>Bộ nhớ của các dự án đã gỡ</strong> ở <strong>Cài đặt › Bộ nhớ</strong>, nút <strong>Quản lý</strong> liệt kê từng thư mục còn bộ nhớ, máy chứa thư mục, số mục và thời điểm cập nhật gần nhất. Bạn có thể xóa bộ nhớ của một thư mục hoặc tất cả.
+
+<Screenshot id="memory-setting" alt="Mục “Bộ nhớ” trong Cài đặt với công tắc dùng chung đang bật. “Bộ nhớ của các dự án đã gỡ” hiển thị số thư mục và nút “Quản lý”." />
+
+## Bước tiếp theo
+
+- [Điều phối giữa các dự án](../cross-project-work/) giải thích các phiên bảng điều khiển và phiên dự án dùng những bộ nhớ này.
+- [Bàn giao phiên cho tác tử khác](../agent-handoff/) để chuyển việc sang tác tử khác có thể đọc cùng bộ nhớ.
+- [Mức sử dụng ngữ cảnh và phiên mới](../fresh-session/) để mở phiên mới bắt đầu từ bộ nhớ dùng chung.

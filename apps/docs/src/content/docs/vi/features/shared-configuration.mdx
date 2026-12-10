@@ -1,0 +1,52 @@
+---
+title: "Cấu hình dùng chung"
+description: "Cho các tài khoản của cùng một tác tử dùng chung kỹ năng, plugin và cài đặt để chỉ cần thiết lập công cụ một lần. Mỗi tài khoản vẫn đăng nhập riêng."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Khi có nhiều tài khoản, bạn thường phải cài lại cùng kỹ năng, plugin và thiết lập cùng máy chủ MCP cho từng tài khoản. Các tài khoản của cùng tác tử có thể dùng chung cấu hình đó. Chỉ cần thiết lập một lần để mọi tài khoản dùng được. Máy chủ MCP được chia sẻ với Codex, Grok Build và GitHub Copilot CLI. Các máy chủ MCP cấp người dùng của Claude Code vẫn riêng theo từng tài khoản. Mỗi tài khoản luôn giữ thông tin đăng nhập riêng.
+
+<Screenshot id="account-sharing-switch" alt="Hộp thoại cài đặt tài khoản có các công tắc “Chia sẻ cấu hình mặc định” và “Tắt tài khoản”." />
+
+## Cách hoạt động
+
+- <strong>Danh sách mục dùng chung được cố định theo tác tử.</strong> Bạn không chọn từng mục. Danh sách gồm cài đặt và tệp chỉ dẫn, kỹ năng, plugin, lệnh, thư mục tương tự và lịch sử hội thoại của tác tử. Với Codex, Grok Build và GitHub Copilot CLI, danh sách có cả tệp chứa các máy chủ MCP, nên máy chủ khai báo trong đó cũng được chia sẻ.
+- <strong>Các mục được giữ riêng.</strong> Gồm thông tin đăng nhập, thông tin ủy quyền MCP của tài khoản Codex, <code dir="ltr">.claude.json</code> của Claude Code và các bộ nhớ đệm cùng sổ đăng ký riêng theo máy. Tệp đó chứa danh tính tài khoản, thông tin tin cậy từng dự án và máy chủ MCP cấp người dùng. Vì vậy, các máy chủ MCP cấp người dùng của Claude Code vẫn riêng theo từng tài khoản.
+- <strong>Bật hoặc tắt chia sẻ đều giữ dữ liệu.</strong> Khi bật, ứng dụng sao lưu từng mục cấu hình của tài khoản rồi chuyển các cuộc trò chuyện vào thư mục dùng chung để vẫn tiếp tục được các cuộc trò chuyện cũ. Khi tắt, ứng dụng khôi phục bản sao lưu và chuyển các cuộc trò chuyện của các phiên thuộc tài khoản về lại thư mục riêng. Phần lịch sử đã chuyển còn lại vẫn nằm trong thư mục của tài khoản mặc định.
+- <strong>Giới hạn.</strong> Tài khoản mặc định cung cấp thư mục dùng chung. Antigravity CLI và OpenCode chỉ có tài khoản mặc định. Pi chia sẻ cài đặt và tiện ích đủ điều kiện, còn Qwen Code chia sẻ tệp chỉ dẫn và kỹ năng. Cả hai đều chia sẻ lịch sử hội thoại. Không thể đổi chia sẻ khi tài khoản có phiên đang làm việc hoặc đang đăng nhập. Thao tác thay đổi sẽ kết thúc các phiên rảnh của tài khoản, rồi tiếp tục chúng sau đó. Văn bản đã gõ mà chưa gửi trong terminal của phiên rảnh sẽ mất. Trên Windows, máy chạy daemon phải cho phép tạo liên kết tệp. Bật Chế độ nhà phát triển trong Cài đặt Windows để cho phép, rồi thoát và mở lại {productName}.
+
+## Lý do thiết kế như vậy
+
+- <strong>Cấu hình được dùng chung qua liên kết.</strong> Khi bật chia sẻ, phần có thể chia sẻ trong thư mục tài khoản được thay bằng liên kết đến thư mục tài khoản mặc định của tác tử. Nhờ đó, cài một lần là mọi tài khoản đang chia sẻ đều thấy, và mỗi cuộc trò chuyện chỉ ở một chỗ dù tài khoản nào chạy phiên.
+- <strong>Mỗi tài khoản đăng nhập riêng.</strong> Thông tin đăng nhập không bao giờ được chia sẻ, nên các tài khoản dùng chung cấu hình vẫn chạy song song, mỗi tài khoản đăng nhập bằng danh tính của nó. Dùng chung trọn một thư mục rồi hoán đổi thông tin đăng nhập sẽ không hoạt động. Mỗi lần hoán đổi sẽ ảnh hưởng đến mọi phiên đang chạy, và nếu một phiên làm mới đăng nhập, bản thông tin đăng nhập đã lưu của tài khoản khác sẽ hỏng.
+
+## Cách sử dụng
+
+<Steps>
+
+1. Mở <strong>Cài đặt › Tài khoản tác tử</strong>, chọn tab của tác tử rồi mở menu thao tác của tài khoản đã thêm và chọn <strong>Cài đặt</strong>.
+2. Bật <strong>Chia sẻ cấu hình mặc định</strong>. Mô tả ở hàng này cho biết tên tài khoản mặc định được liên kết.
+3. Đợi thanh tiến độ bên dưới chạy xong. Thanh cho biết đã xử lý bao nhiêu mục. Nếu công tắc không khả dụng, chú giải công cụ sẽ cho biết lý do. Phiên của tài khoản có thể đang làm việc, tài khoản đang đăng nhập hoặc máy tính không tạo được liên kết tệp.
+4. Kiểm tra kết quả. Hàng cài đặt cho biết cấu hình và lịch sử hội thoại của tài khoản được liên kết với thư mục của tài khoản mặc định. Kỹ năng, plugin và cài đặt đã thiết lập cho tài khoản mặc định giờ cũng dùng được với tài khoản này.
+
+</Steps>
+
+Nếu không thể hoàn tất thay đổi, chẳng hạn vì ổ đĩa đầy, công tắc giữ trạng thái trước đó và dấu cảnh báo giải thích nguyên nhân. Gạt công tắc lần nữa để yêu cầu lại cùng thay đổi.
+
+### Xem trình kết nối và máy chủ MCP của từng tài khoản
+
+Các tài khoản có thể khác nhau ở đây ngay cả khi dùng chung cấu hình, vì trình kết nối nền tảng được kết nối ở phía nền tảng bằng thông tin đăng nhập riêng của tài khoản. Chọn <strong>Trình kết nối và MCP</strong> trong menu thao tác tài khoản để xem <strong>Trình kết nối nền tảng</strong> và <strong>Máy chủ MCP cục bộ</strong> cùng trạng thái từng mục. Với Codex, bạn cũng có thể ủy quyền hoặc thu hồi quyền cho từng máy chủ. Dữ liệu được đọc mỗi khi mở hộp thoại. Chọn <strong>Làm mới trình kết nối và máy chủ MCP</strong> để đọc lại. Không thể liệt kê trình kết nối nền tảng của Grok Build.
+
+<Screenshot id="account-connectors-mcp" alt="Hộp thoại “Trình kết nối và MCP” của tài khoản Codex, hiển thị trình kết nối nền tảng và máy chủ MCP cục bộ." />
+
+<Aside type="note">
+Khi gỡ tài khoản đang chia sẻ, ứng dụng tắt chia sẻ trước theo cùng các quy tắc. Việc đổi thư mục của tài khoản cũng vậy.
+</Aside>
+
+## Bước tiếp theo
+
+- [Tài khoản được quản lý](../managed-accounts/) để thêm tài khoản dùng chung cấu hình.
+- [Tiếp tục phiên khi đổi tài khoản](../account-continuity/) giải thích cách phiên tìm lại cuộc trò chuyện trong tài khoản đích.

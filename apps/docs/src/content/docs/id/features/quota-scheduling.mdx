@@ -1,0 +1,44 @@
+---
+title: "Penjadwalan kuota"
+description: "Gunakan sisa penggunaan dan waktu reset untuk menentukan akun sesi baru. Jika tugas terhenti, biarkan tugas menunggu sampai akun dapat digunakan kembali."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Penggunaan setiap akun direset dengan jadwal tersendiri. Memantaunya sendiri untuk membagi pekerjaan melelahkan dan dapat menyia-nyiakan kuota. {productName} memilih akun sesi baru berdasarkan sisa penggunaan, dengan mengutamakan akun yang akan segera direset agar kuota yang hampir kedaluwarsa dapat digunakan. Jika pengalihan otomatis aktif dan tugas terhenti karena batas tanpa akun lain yang dapat mengambil alih, tugas menunggu lalu berlanjut setelah pembacaan baru memastikan kuota sudah pulih.
+
+<Screenshot id="new-session-account-picker" alt="Pemilih akun di dialog “Buka sesi”, dengan bilah penggunaan di samping setiap akun dan satu akun yang sudah mencapai batas." />
+
+## Cara kerja
+
+- <strong>Sesi baru memakai akun yang paling cepat direset.</strong> Jika <strong>Pilih akun secara otomatis</strong> aktif, sesi baru memakai akun dari agennya yang batas mingguannya paling cepat direset. Waktu reset yang berselisih kurang dari 5 jam dianggap sebagai tenggat yang sama. Di antara akun tersebut, akun dengan periode lima jam yang sudah berjalan didahulukan karena sisanya hilang saat direset. Akun yang telah menghabiskan jatah pada jendela lima jam tidak masuk pemeringkatan ini, meskipun jendela mingguannya segera direset.
+- <strong>Akun yang tidak dapat dipakai dilewati.</strong> Pemilihan otomatis untuk sesi baru melewati akun yang kuotanya habis, belum login, dinonaktifkan, atau pengaturan berbaginya sedang diubah. Akun yang kuotanya habis baru dipakai jika tidak ada pilihan lain. Pengalihan otomatis tidak pernah memilih akun yang kuotanya habis. Keduanya tidak membandingkan akun dari agen berbeda. Pemilihan otomatis mencoba agen lain yang sudah ditambahkan hanya jika agen pertama tidak memiliki akun yang dapat digunakan. Pengalihan otomatis tidak pernah mengganti agen sesi.
+- <strong>Agen yang penggunaannya tidak dibaca tidak diberi peringkat.</strong> {productName} tidak membaca kuota paket Pi, Qwen Code, dan OpenCode, sehingga tidak ada sisa penggunaan atau waktu reset untuk diutamakan. Sesi baru memakai akun pertama yang dapat digunakan menurut urutan di Pengaturan. Pengalihan otomatis mengikuti urutan yang sama.
+- <strong>Pilihan akun Anda selalu diutamakan.</strong> Anda dapat membuka, mengalihkan, atau menyerahkan sesi ke akun yang telah mencapai batas penggunaan. Agen tetap memberlakukan batas sampai direset.
+- <strong>Tugas yang terhenti menunggu sampai kuota dipastikan pulih.</strong> Jika <strong>Beralih akun otomatis saat batas penggunaan tercapai</strong> aktif, sesi yang gilirannya berhenti karena batas dan tidak dapat dialihkan tetap terhenti. Sesi baru berlanjut setelah pembacaan baru yang berhasil atas akun agennya memastikan pemulihan. Harus ada setidaknya satu periode penggunaan tingkat akun, dan semuanya harus terpakai kurang dari 100%. Pembacaan sebelum giliran gagal, pembacaan yang gagal, atau sekadar lewatnya waktu reset tidak dihitung. Sesi dapat berlanjut di akun lain atau akun asal.
+- <strong>Batasan.</strong> Pemilihan memakai hasil pembacaan yang sudah dimiliki {productName}, yang diambil sekitar setiap 5 menit dan sekali lagi tak lama setelah periode direset. Karena itu, informasi dapat tertinggal beberapa menit. Akun yang penggunaannya belum atau tidak dapat dibaca tetap bisa dipilih untuk sesi baru. Pengalihan otomatis tidak memindahkan sesi ke akun itu. Status menunggu hanya disimpan selama {productName} berjalan dan dibatalkan saat pengalihan otomatis dimatikan.
+
+## Cara menggunakan
+
+<Steps>
+
+1. Buka <strong>Pengaturan › Akun agen</strong> dan aktifkan <strong>Pilih akun secara otomatis</strong>. Deskripsi pada baris itu menjelaskan cara kerjanya saat aktif.
+2. Buka sesi baru. <strong>Pemilih akun</strong> sudah berisi akun yang dipilih untuk Anda, dengan bilah penggunaan di samping nama setiap akun. Anda dapat memilih akun atau agen lain.
+3. Jika perlu, aktifkan <strong>Mulai periode penggunaan secara otomatis</strong>. Periode yang sudah direset belum menghitung mundur sampai permintaan berikutnya dari akun, sehingga waktu reset berikutnya terus mundur. Jika pengaturan aktif, {productName} mengirim satu permintaan kecil untuk memulainya. Permintaan ini memakai sedikit kuota akun (lihat [Mulai periode penggunaan secara otomatis](../start-usage-windows/)).
+4. Jika perlu, aktifkan <strong>Beralih akun otomatis saat batas penggunaan tercapai</strong> agar sesi yang berhenti karena batas dialihkan atau menunggu sampai pemulihan dipastikan (lihat [Kelangsungan sesi antarakun](../account-continuity/)).
+
+</Steps>
+
+Pengaturan bekerja jika sesi baru dibuka dengan akun yang penggunaannya akan segera direset dan pemilih menampilkan bilah penggunaan akun itu. Arahkan penunjuk ke ikon agen pada baris sesi untuk melihat nama akun yang menjalankannya.
+
+<Aside type="note">
+Membuka sesi dengan pengaturan default dan memulai sesi dari sesi lain mengikuti pemilihan yang sama. Melanjutkan percakapan, menyerahkan sesi ke agen pilihan, dan mengalihkan akun tetap mengikuti pilihan yang telah ditetapkan. Tindakan tersebut tidak memilih agen lain secara otomatis.
+</Aside>
+
+## Selanjutnya
+
+- [Mulai periode penggunaan secara otomatis](../start-usage-windows/): mulai hitung mundur periode tak lama setelah reset.
+- [Pemantau penggunaan](../usage-monitor/): lihat penggunaan dan waktu reset yang mendasari pilihan akun.
+- [Kelangsungan sesi antarakun](../account-continuity/): lihat cara sesi berpindah ke akun lain.

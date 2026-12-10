@@ -1,0 +1,46 @@
+---
+title: "Ajanın uygulamasında aç"
+description: "Oturumun işine, arka plan hizmetinin çalıştığı bilgisayarda ajanın kendi uygulamasında devam edin. Koordinasyonu sağlayan uygulama oturumu devreder ve ajan uygulaması ayrıntılı çalışmaya olanak verir."
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+{productName}, ajanları projeleriniz ve oturumlarınız arasında koordine etmek için tasarlanmıştır. Claude, Codex ve benzeri uygulamalar, zengin deneyimleri ve güçlü özellikleriyle tek bir ajanla ayrıntılı çalışmaya uygundur. {productName} bu özellikleri yeniden sunmayı amaçlamaz. Sıradaki iş daha kapsamlı bir uygulama gerektirdiğinde oturumun işine ajanın kendi uygulamasında devam edebilirsiniz. Konuşma kaldığı yerden sürer ve yaptığınız işi tekrarlamanız gerekmez.
+
+<Screenshot id="open-in-app-menu" alt="Kesintiye uğramış bir oturumun menüsünde “Devret” seçeneğinin ardından “Claude uygulamasında aç” seçeneği ve ajanın uygulamasının bu konuşmayı göremeyebileceğini belirten not." />
+
+## Nasıl çalışır
+
+- <strong>Aynı konuşma diğer uygulamada açılır.</strong> {productName} yalnızca uygulamadan oturum konuşmasını göstermesini ister. Hiçbir şey kopyalanmaz.
+- <strong>Henüz arşivlenmemiş oturum, onayınızın ardından önce arşivlenir.</strong> Alt oturumlar da onunla birlikte arşivlenir. Ajanın uygulaması oturumun klasöründe çalıştığı için dallar ve çalışma ağaçları korunur. Hangi arka plan işlemlerinin çalışmaya devam edeceğini siz seçersiniz. Uygulamadaki işiniz bittiğinde burada devam etmek için oturumu arşivden yeniden açın.
+- <strong>Seçenek, ajanın uygulaması yüklüyse sunulur.</strong> Bu işlem, ilgili uygulamanın yüklü olduğu Mac veya Windows bilgisayarlarda Claude Code ve Codex için desteklenir.
+- <strong>Çalışan oturum açılamaz.</strong> Oturum çalışırken veya sizi beklerken seçenek devre dışıdır ve altında <strong>Oturum meşgul</strong> yazısı görünür. Oturumun yönerge beklemesini bekleyin. Kilitli oturumda <strong>Oturum kilitli</strong> görünür. Oturumun henüz konuşması yoksa açılacak bir şey olmadığını belirten <strong>Henüz konuşma yok</strong> yazısı görünür.
+- <strong>Uygulama yalnızca ajanın saptanmış dizinini okur.</strong> Konuşmanın son kaydı saptanmış yapılandırmayı paylaşmayan bir hesabın kendi dizinindeyse seçeneğin yanında <strong>Ajanın uygulaması bu konuşmayı göremeyebilir</strong> notu görünür. Seçeneği yine kullanabilirsiniz. Uygulama daha eski bir durumu gösterebilir veya konuşmayı hiç göstermeyebilir.
+
+## Neden böyle çalışır
+
+- <strong>Devirde olduğu gibi önce oturum arşivlenir.</strong> Ajanın uygulaması ile {productName} aynı anda konuşmaya yazmamalıdır. Ayrıca kesintiye uğramış bir oturum, onu seçtiğiniz anda yeniden başlar.
+- <strong>İşlem, arka plan hizmetinin çalıştığı bilgisayarda gerçekleşir.</strong> Uzak bir pencere kullanıyorsanız uygulama pencerenin çalıştığı bilgisayarda değil, uzak bilgisayarda açılır. Oturumun klasörü ve konuşması oradadır.
+
+## Nasıl kullanılır
+
+<Steps>
+
+1. Oturum menüsünü açın ve ajanına göre <strong>Claude uygulamasında aç</strong> veya <strong>Codex uygulamasında aç</strong> seçeneğini seçin. Kesintiye uğramış bir oturumda seçenek <strong>Devret</strong> seçeneğinin, arşivlenmiş oturumda ise <strong>Yeniden aç</strong> seçeneğinin hemen ardından gelir. Klavye kısayolu <strong>W</strong> tuşudur.
+2. Oturum henüz arşivlenmemişse işlemi onaylayın. Onay penceresinde onunla beraber arşivlenecek oturumlar ve arka plan işlemleri listelenir. Çalışmayı sürdürmesini istediğiniz işlemlerin işaretini kaldırın.
+3. Arşivlenmiş bir oturumu açmanın bir başka yolu da proje menüsünden <strong>Arşivi görüntüle</strong> seçeneğini açıp <strong>Tümünü görüntüle</strong> seçeneğini seçmektir. İşaretçiyi oturum satırının üzerinde tutup pencere simgesine basın. Simge satırdaki düğmelerin ilki olarak, <strong>Yeniden aç</strong> düğmesinin önünde görünür.
+
+</Steps>
+
+<Screenshot id="open-in-app-archive" alt="Arşiv görünümünde işaretçinin durduğu satırdaki üç düğme. Önce ajanın uygulamasında açan pencere simgesi, ardından “Yeniden aç” ve “Sil” düğmeleri." />
+
+Uygulama konuşmayla birlikte öne geldiğinde işlem tamamlanır. Aksi durumda <strong>Ajanın uygulaması açılamadı</strong> başlıklı uyarı, uygulamanın yüklü olmayabileceğini, başlatılamamış olabileceğini veya açılacak bir konuşmasının bulunmayabileceğini belirtir. Ayrıntılarda nedeni görüp yeniden deneyebilirsiniz. Oturumun işlemi zamanında durmazsa uygulama açılmaz ve oturum arşivde kalır. Biraz bekleyip yeniden deneyin.
+
+Örneğin bir hesabın kullanım sınırının sıfırlanmasını beklerken {productName} oturumu kendiliğinden geri getirmek üzere beklemedeyse, oturum arşivlendiğinde veya ajan uygulaması devraldığında bu bekleme sona erer.
+
+## Sonraki adım
+
+- [Ajan devri](../agent-handoff/) ile işi {productName} içinde başka bir ajanla sürdürün.
+- [Bağlam kullanımı ve temiz oturumlar](../fresh-session/) sayfasında arşivlenmiş oturumun geçmişini başka bir uygulama açmadan okumayı öğrenin.

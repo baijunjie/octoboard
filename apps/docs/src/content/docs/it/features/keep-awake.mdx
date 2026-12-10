@@ -1,0 +1,49 @@
+---
+title: "Impedire la sospensione"
+description: "Lascia lavorare gli agenti mentre sei via. Evita che il computer entri in sospensione e, se il sistema lo consente, che lo schermo si spenga o si blocchi."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Gli agenti continuano a lavorare quando ti allontani finché il computer rimane attivo. {productName} può impedire che il computer entri in sospensione e che lo schermo si spenga o si blocchi, così il lavoro che non richiede il tuo intervento può proseguire. Serve soprattutto quando lasci a un agente un’attività che richiede uno schermo attivo, come acquisire schermate o controllare un browser.
+
+<Screenshot id="prevent-sleep-setting" alt="La pagina “Generali” di Impostazioni con “Impedisci la sospensione” attivo e “Quando impedire la sospensione” impostato su “Mentre lavorano”." />
+
+## Come funziona
+
+- <strong>Per impostazione predefinita è disattivato.</strong> Quando attivi <strong>Impedisci la sospensione</strong>, <strong>Quando impedire la sospensione</strong> offre due opzioni, <strong>Mentre lavorano</strong> (predefinita) e <strong>Sempre</strong>. <strong>Mentre lavorano</strong> mantiene attivo il computer mentre una sessione si avvia, lavora, è dormiente o lavora in background. Le sessioni che aspettano il tuo intervento sono escluse. Quando non ci sono più sessioni che rientrano in questi stati, tornano ad applicarsi le impostazioni del sistema. <strong>Sempre</strong> mantiene attivo il computer finché il servizio in background è in esecuzione. Nell’app desktop, vale finché l’app è in esecuzione, con la finestra visibile o chiusa in background.
+- <strong>Il comportamento dipende dal sistema.</strong>
+  - Su macOS, sia lo schermo sia il sistema sono protetti dalla sospensione per inattività, quindi lo schermo resta acceso e sbloccato quando sei inattivo.
+  - Su Windows viene chiesto di tenere attivi sia lo schermo sia il sistema. Lo schermo resta attivo se possibile. In una sessione senza schermo, come un servizio o una sessione SSH, rimane attivo solo il sistema.
+  - Su Linux il sistema resta attivo tramite logind, il servizio di sessione del sistema. {productName} chiede anche al servizio salvaschermo del desktop di sospendere le sue funzioni. Se il desktop accetta la richiesta, lo schermo non si oscura né si blocca e la sospensione automatica del desktop viene inibita. Questa parte dipende dal desktop.
+
+<Aside type="caution" title="Limiti">
+- Si impedisce solo la sospensione per inattività. Chiudere il coperchio di un portatile o mettere manualmente in sospensione il computer ha effetto come sempre.
+- L’impostazione è visibile solo dove si può mantenere attivo il computer host. Compare sempre su macOS e Windows, e su Linux solo se logind risponde sul bus di sistema. Negli altri casi le voci sono nascoste.
+- Se il computer host rifiuta la richiesta, la sospensione resta possibile e il servizio in background registra il motivo.
+- Quando {productName} si chiude, oppure il servizio in background si arresta o si interrompe in modo anomalo, la sospensione torna possibile.
+</Aside>
+
+## Perché funziona così
+
+- <strong>Rimane attivo il computer host.</strong> Le sessioni girano sul computer che esegue il servizio in background di {productName}. Se usi {productName} su un computer e il servizio in background su un altro, rimane attivo il secondo.
+
+## Come si usa
+
+<Steps>
+
+1. Apri <strong>Impostazioni › Generali</strong> e cerca il gruppo <strong>Alimentazione</strong>. Se manca, non è possibile mantenere attivo il computer che esegue il servizio in background.
+2. Attiva <strong>Impedisci la sospensione</strong>. L’impostazione viene salvata al momento dell’attivazione.
+3. Sotto <strong>Quando impedire la sospensione</strong>, scegli <strong>Mentre lavorano</strong> per mantenere attivo il computer solo mentre gli agenti sono occupati, oppure <strong>Sempre</strong> finché il servizio in background è in esecuzione. Nell’app desktop, questa seconda opzione vale finché l’app è in esecuzione, con la finestra visibile o chiusa.
+4. Lascia lavorare gli agenti e allontanati. Per verificare che la sospensione sia inibita, guarda l’icona dell’app desktop nella barra dei menu o, su Windows, nell’area di notifica. I suoi occhi diventano rossi mentre {productName} mantiene attivo il computer.
+
+</Steps>
+
+Il computer e lo schermo restano attivi anche quando ti allontani e le sessioni sono al lavoro. Se disattivi <strong>Impedisci la sospensione</strong>, si applicano subito le impostazioni del sistema.
+
+## Passaggi successivi
+
+- [Stato delle sessioni e interventi](../session-intervention/) mostra quali sessioni lavorano e quali ti aspettano.
+- [Monitoraggio dei processi](../process-monitoring/) mostra quali processi le sessioni lasciano in esecuzione.

@@ -1,0 +1,57 @@
+---
+title: "Oturum durumu ve müdahale"
+description: "Hangi oturumların çalıştığını, beklediğini veya boşta olduğunu bir bakışta görün. Bir oturum sizi beklediğinde bildirim alın ve doğrudan terminalinde yanıt verin ya da talimatlarını değiştirin."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Birçok oturum çalışırken en çok vakit kaybettiren şey hangisinin sizi beklediğini bilmemektir. {productName} her oturumun durumunu bir bakışta gösterir ve biri sizi beklediğinde bildirim gönderir. Oturumu açıp doğrudan terminalinde yanıt verebilir veya talimatlarını değiştirebilirsiniz. Ajanları koordine ederken dilediğiniz oturuma istediğiniz anda müdahale edebilirsiniz.
+
+<Screenshot id="session-status-glyphs" alt="Yan yana sıralanan oturum durum simgeleri. Her oturumun satırı, gösterdiği durumun adını taşıyor." />
+
+## Nasıl çalışır
+
+- <strong>Durum, ajanın bildirimlerine dayanır.</strong> {productName}, bir turun başladığını, girdi beklediğini veya bittiğini anlamak için ajanın kancalarını ve olaylarını izler. Ajan bazı durumları bildirmezse {productName} terminalini okur. Örneğin Codex’in size ihtiyaç duyduğunda gösterdiği başlığı kullanır.
+- <strong>Renk, oturumun sizden ne beklediğini gösterir.</strong> Turuncu, size ihtiyaç duyduğunu gösterir (<strong>Sizi bekliyor</strong>, <strong>Etkin değil</strong>). Yeşil, oturumun isteminde beklediğini ve mesaj alabileceğini gösterir (<strong>Duraklatıldı</strong>, <strong>Tamamlandı</strong>, <strong>Yönerge bekliyor</strong>, <strong>Alt oturumlar çalışıyor</strong>, <strong>Arka planda çalışıyor</strong>). Mavi, oturumun meşgul olduğunu gösterir (<strong>Çalışıyor</strong>). Gri, o anda oturuma yazamayacağınızı gösterir (<strong>Başlatılıyor</strong>, <strong>Hesap değiştiriliyor</strong>, <strong>Yeniden bağlanıyor</strong>, <strong>Kesintiye uğradı</strong>). Pencere durumu bilmiyorsa <strong>Durum bilinmiyor</strong> için kesikli çizgili, içi boş bir daire gösterir.
+- <strong>Bekleyen oturumu bulmak kolaydır.</strong> Satırında kalkık el simgesi görünür. Proje daraltılmışsa projenin satırında, ayrıca gezinme çubuğunda konsolun simgesinde de aynı işaret görünür. <strong>Bir oturum sizi beklediğinde bildir</strong> ayarını kapatmadıysanız {productName} ayrıca oturum sizi beklemeye başladığında bir kez sistem bildirimi gösterir.
+- <strong>Müdahale etmek için yazmanız yeterlidir.</strong> Oturumun terminali canlıdır. Her terminalde olduğu gibi tuşlarınız doğrudan ajana gider. İzin istemini veya soruyu gösterildiği yerde yanıtlayın. İster siz ister bir konsol oturumu başlatmış olsun, çalışan oturuma mesaj yazarak talimatlarını değiştirebilirsiniz.
+- <strong>Bir turu kesmek için ajanın kesme tuşunu kullanın.</strong> Pencerede durdurma düğmesi yoktur. Tuşa oturumun terminalinde basın. Oturum işlemini ve konuşmasını korur, <strong>Duraklatıldı</strong> durumuna geçer ve bir sonraki mesajınızı bekler. Bir konsol oturumu veya başka oturumlar başlatmış bir oturum, sahibi olduğu oturumların turunu aynı şekilde kesebilir. <strong>Kesintiye uğradı</strong> ise oturum işleminin sona erdiğini gösterir. Böyle bir oturumun satırını seçmek oturumu sürdürür.
+
+<Aside type="caution" title="Sınırlar">
+- Ajan bir turu düz metin olarak soru sorup bitirirse uygulama bunu tamamlanmış tur olarak görür. Oturumda <strong>Sizi bekliyor</strong> yerine <strong>Tamamlandı</strong> görünür.
+- Codex, kullanıcıya soru sormak için kendi aracını kullandığında bir sinyal göndermez. Codex’in başlığı size ihtiyaç duyduğunu belirtmedikçe oturumda <strong>Çalışıyor</strong> görünür.
+- <strong>Arka planda çalışıyor</strong> durumu Claude Code, Grok Build, Antigravity CLI, GitHub Copilot CLI ve Qwen Code için izlenir.
+- {productName} işlemiyle bağlantı kuramadığı oturumu <strong>Yeniden bağlanıyor</strong> olarak gösterir. Yeniden bağlantı kurulana kadar bu oturum bekleyenler arasında sayılmaz.
+- macOS’te {productName} ön plandaki uygulamaysa bildirim bandı görünmeyebilir.
+</Aside>
+
+## Nasıl kullanılır
+
+<Steps>
+
+1. Kenar çubuğunda oturum satırının durum simgesine bakın. Daraltılmış bir proje en acil oturumunun simgesini gösterir. Bu yüzden projeleri kapalı tutabilirsiniz. Durumu yazıyla görmek için işaretçiyi simgenin üzerinde tutun.
+2. Sizi bekleyen oturumu bulun. Gezinme çubuğunun altındaki kalkık el, bekleyen oturumların sayısını gösterir. Sıradaki oturumu seçmek için bir kez, bir sonrakine geçmek için tekrar basın. Gezinme çubuğunda, en acil oturumunun rozetini taşıyan konsol simgesini de seçebilirsiniz.
+3. Oturuma müdahale edin. Oturumu seçince terminali önünüze gelir. Soruyu veya izin istemini yanıtlayın ya da yeni bir talimat yazın.
+4. Bir turu durdurmak için ajanın kesme tuşuna terminalinde basın. Oturum satırı <strong>Duraklatıldı</strong> durumuna geçer.
+5. Bir projenin veya konsol oturumunun oturumlarını kartlar halinde görmek için proje ya da oturum menüsünde <strong>Odak modu</strong> seçeneğini seçin. Geri dönmek için <strong>Odak modundan çık</strong> seçeneğini kullanın.
+
+</Steps>
+
+<Screenshot id="focus-mode-sessions" alt="Bir projenin oturumlarını durum bilgileriyle birlikte kartlar halinde gösteren “Odak modu”." />
+
+Yanıt verdiğiniz oturum <strong>Sizi bekliyor</strong> durumundan <strong>Çalışıyor</strong> durumuna geçince gezinme çubuğundaki sayı azalır. İzin verdiğinizde oturum, izin verilen komut bitene kadar <strong>Sizi bekliyor</strong> durumunda kalır.
+
+### İlgili ayarlar
+
+- <strong>Ayarlar › Bildirimler</strong> bölümündeki <strong>Sistem bildirimleri</strong> ayarına ve <strong>Oturumlar</strong> altındaki, başlangıçta açık olan <strong>Bir oturum sizi beklediğinde bildir</strong> anahtarına bakın. macOS ve Windows’ta bildirimleri sistemin kendi ayarları yönetir. İlgili satırdaki düğme bu ayarları açar.
+- macOS’te menü çubuğu simgesi sizi bekleyen, duraklatılmış, tamamlanmış veya yönerge bekleyen oturumları listeler. Bir oturum sizi bekliyorsa veya etkin değilse turuncu nokta gösterir. Windows’ta bildirim alanı simgesi aynı listeyi açılır bir panelde gösterir.
+- <strong>Ayarlar › Ajan davranışı</strong> bölümündeki <strong>Oturum isteklerini otomatik onayla</strong> ve diğer anahtarlar, oturumdan gelen hangi isteklerin yanıtınızı bekleyeceğini belirler.
+
+## Sonraki adım
+
+- [Mesaj düzenleyici](../message-composer/) ile bir sonraki talimatı yazın, dosya ekleyin ve gönderim zamanını seçin.
+- [Projeler arası koordinasyon](../cross-project-work/) sayfasında konsol oturumunun başlattığı oturumların ona nasıl rapor verdiğini öğrenin.
+- [İşlem izleme](../process-monitoring/) ile bir oturum durduktan sonra nelerin hâlâ çalıştığını görün.
+- [Uykuyu engelle](../keep-awake/) ile siz uzaktayken ve ajanlar çalışırken bilgisayarı uyanık tutun.

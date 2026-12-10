@@ -1,0 +1,49 @@
+---
+title: "Ruhezustand verhindern"
+description: "Lass deine Agenten weiterarbeiten, während du weg bist. Verhindere den Ruhezustand des Computers und, soweit das System es erlaubt, das Ausschalten oder Sperren des Bildschirms."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Agenten arbeiten auch in deiner Abwesenheit weiter, solange der Computer wach bleibt. {productName} kann den Computer wach halten und verhindern, dass sich der Bildschirm ausschaltet oder sperrt. So laufen Aufgaben weiter, die keine Eingabe von dir erfordern. Besonders wichtig ist das für Aufgaben, bei denen ein Agent auf einen aktiven Bildschirm angewiesen ist, etwa wenn er Screenshots erstellt oder einen Browser bedient.
+
+<Screenshot id="prevent-sleep-setting" alt="Die Einstellungsseite „Allgemein“ mit eingeschalteter Option „Ruhezustand verhindern“ und der Auswahl „Bei aktiven Sitzungen“ unter „Wann der Ruhezustand verhindert wird“." />
+
+## Funktionen
+
+- <strong>Die Funktion ist standardmäßig ausgeschaltet.</strong> Wenn du <strong>Ruhezustand verhindern</strong> einschaltest, bietet <strong>Wann der Ruhezustand verhindert wird</strong> die Voreinstellung <strong>Bei aktiven Sitzungen</strong> und die Option <strong>Immer</strong>. <strong>Bei aktiven Sitzungen</strong> hält den Computer wach, solange eine Sitzung startet, arbeitet, ruht oder im Hintergrund arbeitet. Eine Sitzung, die auf dich wartet, zählt dabei nicht. Sobald keine Sitzung mehr zählt, gelten wieder die Systemeinstellungen. <strong>Immer</strong> hält den Computer wach, solange der Daemon läuft. Bei der Desktop-App gilt das, solange die App läuft, auch wenn du das Fenster geschlossen hast und sie im Hintergrund weiterläuft.
+- <strong>Was wach bleibt, hängt vom Betriebssystem ab.</strong>
+  - macOS: Das System geht bei Inaktivität nicht in den Ruhezustand. Der Bildschirm schaltet sich weder aus noch sperrt er sich.
+  - Windows: Für Bildschirm und System wird angefragt, dass sie wach bleiben. Beim Bildschirm gilt das, soweit möglich. In einer Sitzung ohne Bildschirm, etwa bei einem Dienst oder einer SSH-Sitzung, bleibt nur das System wach.
+  - Linux: Der Systemdienst für Sitzungen, logind, hält das System wach. {productName} bittet auch den Bildschirmschonerdienst der Desktopumgebung, inaktiv zu bleiben. Soweit die Desktopumgebung diese Anfrage unterstützt, verhindert sie damit das automatische Ausschalten oder Sperren des Bildschirms und den automatischen Ruhezustand.
+
+<Aside type="caution" title="Einschränkungen">
+- Die Einstellung verhindert nur den Ruhezustand durch Inaktivität. Wenn du einen Laptop zuklappst oder den Ruhezustand von Hand auslöst, wechselt der Computer weiterhin in den Ruhezustand.
+- Die Einstellung erscheint nur, wenn sich der Host wach halten lässt. Unter macOS und Windows erscheint sie immer, unter Linux nur, wenn logind auf dem Systembus antwortet. Auf anderen Systemen fehlen die entsprechenden Zeilen.
+- Lehnt der Host die Anfrage ab, bleibt nichts wach und der Daemon protokolliert den Grund.
+- Wenn {productName} beendet wird oder der Daemon stoppt oder abstürzt, endet auch das Wachhalten.
+</Aside>
+
+## Warum es so funktioniert
+
+- <strong>Wach bleibt der Host.</strong> Das ist der Computer, auf dem der Daemon läuft, also das Hintergrundprogramm von {productName}. Dort laufen die Sitzungen. Verwendest du {productName} auf einem Computer und den Daemon auf einem anderen, bleibt der Computer mit dem Daemon wach.
+
+## So geht’s
+
+<Steps>
+
+1. Öffne <strong>Einstellungen › Allgemein</strong> und suche die Gruppe <strong>Energie</strong>. Fehlt sie, lässt sich der Computer, auf dem der Daemon läuft, nicht wach halten.
+2. Schalte <strong>Ruhezustand verhindern</strong> ein. Die Einstellung wird sofort gespeichert.
+3. Wähle darunter unter <strong>Wann der Ruhezustand verhindert wird</strong> die Option <strong>Bei aktiven Sitzungen</strong>, wenn der Computer nur wach bleiben soll, solange Agenten beschäftigt sind. Mit <strong>Immer</strong> bleibt er wach, solange der Daemon läuft. Bei der Desktop-App gilt das, solange die App läuft, mit offenem oder geschlossenem Fenster.
+4. Lass die Agenten weiterarbeiten und geh vom Computer weg. Ob die Funktion aktiv ist, siehst du am Symbol in der Menüleiste der Desktop-App, unter Windows am Symbol im Infobereich. Seine Augen werden rot, solange {productName} den Computer wach hält.
+
+</Steps>
+
+Wenn Computer und Bildschirm bei laufenden Sitzungen trotz deiner Inaktivität wach bleiben, funktioniert die Einstellung. Sobald du <strong>Ruhezustand verhindern</strong> ausschaltest, gelten wieder die Systemeinstellungen.
+
+## Als Nächstes
+
+- Unter [Sitzungsstatus und Eingreifen](../session-intervention/) siehst du, welche Sitzungen arbeiten und welche auf dich warten.
+- Die [Prozessüberwachung](../process-monitoring/) zeigt, was Sitzungen weiter ausführen.

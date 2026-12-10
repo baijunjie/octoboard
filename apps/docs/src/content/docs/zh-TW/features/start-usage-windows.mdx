@@ -1,0 +1,42 @@
+---
+title: "自動啟動用量視窗"
+description: "在用量視窗重置後不久送出一個小型請求，開始倒數，以免下次重置時間延後。"
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+用量視窗重置後，要等帳號送出下一次請求才會開始倒數。如果你離開了一段時間，視窗會一直等候啟動，導致下次重置時間往後延。開啟這項功能後，{productName} 會在視窗重置後不久送出一個小型請求，開始倒數，讓下一次重置時間不再往後延。
+
+<Screenshot id="start-usage-windows-help" alt="設定中的「代理程式帳號」區段已開啟「自動啟動用量視窗」的說明，解釋已重置的視窗為何需要一次請求才會開始計時。" />
+
+## 功能說明
+
+- <strong>已重置的視窗會等待下一次請求。</strong>在帳號送出下一次請求前，代理程式回報的視窗沒有重置時間，因此也不會顯示倒數。等待越久，下次重置就越晚。
+- <strong>{productName} 會替你送出第一次請求。</strong>開啟<strong>自動啟動用量視窗</strong>後，若讀取結果顯示某個視窗已重置，但尚未開始計時，{productName} 會以該帳號送出一個小型請求，再次讀取用量，讓倒數出現。此設定適用於 Claude Code、Codex 和 Grok Build。Antigravity CLI 和 GitHub Copilot CLI 會回報額度，但不提供用於啟動視窗的請求。OpenCode、Qwen Code 和 Pi 沒有可啟動的方案用量額度。
+- <strong>請求會縮到代理程式允許的最小規模。</strong>提示詞只有一個詞，只執行一輪，使用該代理程式最便宜的模型及最低推理強度。若代理程式能限制回覆長度，也會縮短回覆。代理程式的歷史不會保留這個請求。Claude Code 不會儲存對話，Codex 不會寫入工作階段檔案，Grok Build 的請求則會在 {productName} 自己的資料夾中執行，請求結束後 {productName} 就會清理該資料夾。Grok Build 也會自行送出兩個小型請求，為對話命名。
+- <strong>使用限制。</strong>{productName} 大約每 5 分鐘讀取一次帳號用量，並依讀取結果採取行動，因此視窗可能在重置後約一個讀取間隔才啟動，倒數也要等後續讀取才會顯示。已停用、未登入、最近一次讀取失敗，或沒有方案用量額度的帳號都會略過，也不會啟動模型本身的每週限制。請求若失敗，不會重試或在視窗中顯示，只會寫入 {productName} 的記錄。組態選用其他憑證儲存區或模型供應商的 Codex 帳號，無法用這個方式啟動用量視窗。
+
+## 為什麼這樣設計
+
+- <strong>會消耗少量用量，因此預設關閉。</strong>請求會計入帳號的使用限制，消耗少量用量。
+
+## 使用方式
+
+<Steps>
+
+1. 開啟<strong>設定 › 代理程式帳號</strong>。
+2. 開啟<strong>自動啟動用量視窗</strong>。名稱後面的問號提供說明。啟用時會檢查 {productName} 已有的讀取結果，立即啟動所有符合條件的視窗。
+3. 查看<strong>帳號用量</strong>面板或帳號詳細資訊。下一次讀取該帳號的用量後，原本沒有倒數的視窗會顯示「…後重置」（見[用量監控](../usage-monitor/)）。
+
+</Steps>
+
+<Aside type="note">
+此設定適用於整個應用程式，因為會消耗你的用量，因此無法從工作階段更改。匯出設定時若納入帳號，也會一併匯出此設定。
+</Aside>
+
+## 下一步
+
+- [用量監控](../usage-monitor/)：查看各帳號的視窗和倒數。
+- [用量排程](../quota-scheduling/)：依剩餘用量和重置時間，選擇接手新工作的帳號。

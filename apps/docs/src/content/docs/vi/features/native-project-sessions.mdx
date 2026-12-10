@@ -1,0 +1,49 @@
+---
+title: "Phiên dự án dùng CLI gốc"
+description: "Mỗi phiên chạy chương trình dòng lệnh của tác tử trong một dự án. Chỉ dẫn, kỹ năng, hook và máy chủ MCP của dự án hoạt động như thường lệ, không cần cấu hình lại."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+{productName} không xây dựng môi trường chạy riêng cho tác tử. Mỗi phiên dự án chạy chương trình dòng lệnh gốc của tác tử. Chương trình tự nạp chỉ dẫn, kỹ năng, hook và cấu hình MCP của dự án. Khi thư mục đã được tin cậy, cấu hình sẵn có của dự án được áp dụng nguyên trạng, không cần thiết lập lại cho {productName}.
+
+<Screenshot id="native-session-terminal" alt="Phiên dự án dưới “Website” trong thanh bên. Terminal hiển thị giao diện dòng lệnh của Claude Code sau khi đọc CLAUDE.md và tóm tắt cách thiết lập dự án." />
+
+## Cách hoạt động
+
+- <strong>Phiên chạy chương trình riêng của tác tử.</strong> {productName} khởi chạy tác tử đã chọn từ <code dir="ltr">PATH</code>, dùng thư mục dự án làm thư mục làm việc và hiển thị terminal. Bạn gõ trực tiếp vào tác tử. {productName} chỉ điều phối phiên chứ không tự làm tác tử.
+- <strong>Phiên dùng nguyên cấu hình dự án.</strong> Tác tử tìm tệp chỉ dẫn, kỹ năng, hook và quy tắc cấp quyền của dự án như khi chạy bên ngoài {productName}. Máy chủ MCP của dự án hoạt động cùng với máy chủ của {productName}. Nếu cả dự án và {productName} đều có hook riêng, cả hai đều chạy.
+- <strong>{productName} không ghi gì vào dự án hay cài đặt của tác tử.</strong> Ứng dụng không thêm tệp chỉ dẫn, tệp cài đặt hay hook vào dự án và không sửa cấu hình riêng của tác tử. Những gì ứng dụng thêm cho phiên, như hook trạng thái và máy chủ MCP riêng, chỉ được cung cấp cho lần khởi chạy đó. Một vài ngoại lệ đều đến từ các tính năng bạn dùng hoặc bật. [Hệ thống của bạn vẫn như cũ](../../your-system/) liệt kê từng ngoại lệ và cách hoàn tác, hoặc lý do phần đó được giữ lại. Các thao tác Git (pull, kể cả pull tự động, đổi nhánh, khôi phục và push) chỉ thay đổi dự án khi bạn chọn hoặc bật chúng.
+- <strong>Việc tin cậy thư mục dự án do bạn và tác tử quyết định.</strong> {productName} không tự quyết định thay dự án. Khi tác tử hỏi có tin cậy thư mục dự án hay không, {productName} chỉ trả lời sau khi bạn cấp quyền cho dự án đó. Chính tác tử ghi lại việc tin cậy. Trước khi thư mục được tin cậy, tác tử giữ lại một phần cấu hình riêng của dự án. Grok Build không nạp chỉ dẫn, hook hay máy chủ MCP của dự án, còn Claude Code bỏ qua quy tắc cho phép của dự án. Với Grok Build, {productName} sau đó chuyển đúng mục tin cậy mà Grok đã ghi sang kho thông tin tin cậy của bạn.
+- <strong>Mỗi dự án có thể dùng tác tử, tài khoản và mô hình riêng.</strong> Cài đặt dự án lưu tác tử mặc định và tài khoản, mô hình cùng mức suy luận theo từng tác tử mà phiên sẽ dùng. Mục nào dự án chưa đặt sẽ theo cài đặt bảng điều khiển. Phiên của các dự án khác nhau chạy độc lập, mỗi phiên trong thư mục dự án của mình.
+- <strong>Có thể bật cơ chế giới hạn phiên trong dự án của nó.</strong> Khi bật <strong>Giữ phiên trong dự án của chính nó</strong>, phiên dự án sửa tệp hoặc cập nhật nhánh trong một dự án đã đăng ký khác sẽ bị chặn và được yêu cầu xin mở phiên của dự án kia.
+
+<Aside type="caution" title="Giới hạn của cơ chế bảo vệ">
+Cơ chế này mặc định tắt và chỉ áp dụng cho phiên dự án. Phiên bảng điều khiển và terminal của bạn nằm ngoài phạm vi. Cơ chế kiểm tra các công cụ sửa tệp của tác tử và thay đổi nhánh, nên tệp ghi bằng lệnh shell chỉ bị phát hiện khi được commit. Kiểm tra sửa tệp áp dụng từ lần khởi chạy tiếp theo của phiên, còn kiểm tra commit và cập nhật nhánh áp dụng ngay với cả phiên đang chạy. Cơ chế không hoàn nguyên thay đổi chưa commit trong dự án khác. Khi không đủ thông tin để quyết định, cơ chế cho phép thao tác tiếp tục.
+</Aside>
+
+## Cách sử dụng
+
+<Steps>
+
+1. Trong một bảng điều khiển, chọn <strong>Thêm dự án</strong> và chọn thư mục dự án, thư mục cha hoặc địa chỉ Git để sao chép. {productName} xác định tác tử đã được dùng với thư mục và đề xuất làm mặc định cho dự án.
+2. Để tinh chỉnh dự án, mở menu và chọn <strong>Cài đặt dự án</strong>. Đặt tác tử mặc định và chọn tài khoản, mô hình, mức suy luận mà các phiên dùng cho từng tác tử.
+
+   <Screenshot id="project-launch-settings" alt="Hộp thoại “Cài đặt dự án”, trong đó tác tử mặc định và cài đặt khởi chạy đều theo bảng điều khiển." />
+3. Chọn <strong>Phiên mới</strong> dưới dự án. Hộp thoại <strong>Mở phiên</strong> ưu tiên tác tử bạn chọn, rồi đến mặc định của dự án, rồi đến mặc định của bảng điều khiển. Mở phiên.
+4. Dùng lệnh riêng của tác tử để liệt kê kỹ năng, hook hoặc máy chủ MCP và kiểm tra cấu hình có được áp dụng hay không. Các lệnh hiển thị cấu hình dự án vì phiên chạy trong thư mục của dự án.
+5. Để bật cơ chế bảo vệ, mở <strong>Cài đặt › Hành vi tác tử</strong> và bật <strong>Giữ phiên trong dự án của chính nó</strong>. Kiểm tra commit và cập nhật nhánh có hiệu lực ngay. Kiểm tra sửa tệp áp dụng cho phiên khởi chạy sau đó.
+
+</Steps>
+
+Khi thiết lập hoạt động, tác tử trong phiên hiển thị chỉ dẫn, kỹ năng và hook của dự án. Nếu cơ chế bảo vệ đang bật, phiên tìm cách sửa dự án khác sẽ bị chặn và được yêu cầu xin mở phiên của dự án đó.
+
+
+<Screenshot id="keep-to-own-project-setting" alt="Trang “Hành vi tác tử” trong Cài đặt, với công tắc “Giữ phiên trong dự án của chính nó”." />
+
+## Bước tiếp theo
+
+- [Điều phối giữa các dự án](../cross-project-work/) để xử lý một yêu cầu bằng một phiên ở mỗi dự án.
+- [Trạng thái phiên và can thiệp](../session-intervention/) để tương tác trực tiếp trong terminal của phiên.

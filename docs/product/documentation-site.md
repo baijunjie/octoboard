@@ -16,11 +16,10 @@ Paths below are relative to the website's deployment root. Every page address en
   languages" in `docs/product/language.md`, the same 17 languages as the application and the website. Simplified Chinese
   is `/docs/zh-CN/`, Traditional Chinese `/docs/zh-TW/`.
 
-The pages of the Start here, Installation and Remote connections groups and the Extensions guide exist in all
-17 languages. The other Features pages exist in English and Simplified Chinese. A page a language does not have shows
-the English page at that language's address, marked as not translated yet. It is still listed in that language's
-sidebar and in the sitemap. Arabic pages are laid out right to left. Commands and code read left to right in every
-language.
+All 29 pages across Start here, Installation, Remote connections and Features are available in all 17 languages.
+If a future page is missing a translation, its address in that language shows the English page with a notice that
+the translation is pending. The page still appears in that language's sidebar and in the sitemap. Arabic pages are
+laid out right to left. Commands and code read left to right in every language.
 
 A language selector names each language in that language and opens the current page in the chosen one. The docs open
 in the language their address names: they do not follow the language the website remembers or detects. The website's
@@ -259,9 +258,9 @@ selectors.
 
 Each page names its own canonical address and has language alternates for all 17 languages plus an `x-default`
 alternate, the English page; the language values are the language tags. The docs publish their own sitemap index,
-`/docs/sitemap-index.xml`, listing every page in every language, including the pages shown in English as not
-translated yet (17 × 28 = 476 addresses), and none of the redirect pages; the website's `robots.txt` names it (see
-"Search indexing and agent-readable copies" in `docs/product/website-search-indexing.md`). The docs have no Markdown
+`/docs/sitemap-index.xml`, listing all 493 addresses (29 pages in 17 languages). It includes English fallback pages
+if a translation is pending and excludes redirect pages. The website's `robots.txt` names it (see "Search indexing
+and agent-readable copies" in `docs/product/website-search-indexing.md`). The docs have no Markdown
 copies or `llms.txt` of their own; the website's agent-readable files link to their pages.
 
 A missing address under `/docs/` gets the website's 404 page (see "Missing pages and errors" in

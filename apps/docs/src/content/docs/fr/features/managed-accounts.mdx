@@ -1,0 +1,53 @@
+---
+title: "Comptes gérés"
+description: "Gérez plusieurs comptes par agent pour choisir celui de chaque session et passer de l’un à l’autre sans vous déconnecter ni vous reconnecter."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { accountFolders, productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Beaucoup de personnes ont plusieurs abonnements, par exemple un pour le travail et un à titre personnel. Un agent ne connaît qu’une connexion à la fois, si bien que changer de compte demande normalement de se déconnecter puis de se reconnecter. {productName} gère chaque compte dans un dossier de configuration nommé. Chaque session sélectionne le sien, ce qui vous permet de changer de compte sans interrompre votre travail.
+
+<Screenshot id="accounts-table" alt="La section « Comptes des agents » des réglages est ouverte sur l’onglet Claude Code. Le tableau indique l’utilisation et l’état de connexion des comptes, avec une option « Désactiver »." />
+
+## Fonctionnement
+
+- <strong>Chaque console, projet ou session choisit son compte.</strong> {productName} répertorie tous les comptes d’un agent sous les noms que vous choisissez. Plusieurs comptes du même agent peuvent servir en parallèle, chacun avec sa propre connexion.
+- <strong>Un compte correspond à un dossier nommé.</strong> Ce dossier de configuration contient la connexion de l’agent et son historique de conversation.
+- <strong>Chaque agent a un compte par défaut.</strong> C’est le dossier que l’agent utilise en l’absence de réglage. Vous pouvez renommer ou désactiver le compte, mais vous ne pouvez ni le supprimer ni changer son dossier.
+- <strong>Vous pouvez désactiver un compte.</strong> Un compte désactivé disparaît des sélecteurs de compte et des affichages d’utilisation. Les nouvelles sessions ne l’utilisent pas. Les sessions déjà en cours continuent et vous seul pouvez réactiver le compte.
+- <strong>{productName} ne manipule jamais vos identifiants.</strong> La connexion propre à l’agent s’exécute en arrière-plan dans le dossier du compte. {productName} lit les données de connexion de l’agent uniquement pour afficher l’adresse e-mail utilisée par chaque compte.
+- <strong>Limites.</strong> Pour utiliser les comptes d’un agent, celui-ci doit être installé et accessible dans votre <code dir="ltr">PATH</code>. {productName} ajoute uniquement les agents installés sur cet ordinateur. Pour les autres, il propose un lien vers leurs instructions d’installation. Le dossier d’un compte retiré est conservé, sauf si vous demandez sa suppression.
+
+## Utilisation
+
+<Steps>
+
+1. Ouvrez <strong>Réglages › Comptes des agents</strong>. Chaque agent ajouté a son onglet. Au départ, les onglets correspondent aux agents installés sur cet ordinateur. Si un agent que vous utilisez ne figure pas dans la liste, sélectionnez <strong>Ajouter un agent</strong>, puis <strong>Ajouter</strong> à côté de son nom.
+2. Sélectionnez <strong>Ajouter un compte</strong>, le bouton avec une icône après le dernier onglet. Choisissez l’agent et donnez au compte un nom unique pour cet agent. Gardez le dossier proposé, par exemple <code dir="ltr">{accountFolders.claude}</code>, <code dir="ltr">{accountFolders.codex}</code> ou <code dir="ltr">{accountFolders.grok}</code>, ou choisissez-en un autre. Le dossier peut ne pas encore exister. Antigravity CLI et OpenCode utilisent exclusivement leur compte par défaut.
+3. Connectez le compte. Un nouveau compte indique <strong>Pas de connexion</strong> dans la colonne <strong>État</strong>, avec le bouton <strong>Se connecter</strong> juste après. <strong>Se connecter</strong> est aussi disponible dans le menu d’actions du compte. Pour Claude Code et Codex, {productName} ouvre la page d’autorisation dans votre navigateur. Grok Build ouvre sa propre page et la boîte de dialogue affiche un code à y confirmer. GitHub Copilot CLI utilise aussi un code d’appareil et peut demander si vous souhaitez stocker son jeton en clair. Pi permet de se connecter à xAI avec un code d’appareil. Pour Qwen Code, saisissez la clé de votre fournisseur dans son Web Shell. Antigravity CLI ouvre la page d’autorisation de Google. Saisissez ensuite le code obtenu dans la boîte de dialogue. Pour OpenCode, exécutez <code dir="ltr">opencode auth login</code> sur l’hôte de vos sessions. <strong>Annuler la connexion</strong> interrompt une connexion lancée depuis l’app.
+4. Vérifiez la ligne du compte. La pastille <strong>État</strong> indique désormais <strong>Connexion établie</strong>, la colonne <strong>Utilisation</strong> affiche la consommation du compte et l’adresse e-mail apparaît sous son nom.
+5. Pour organiser les comptes, faites glisser une ligne par sa poignée ou sélectionnez <strong>Avancer</strong> ou <strong>Reculer</strong> dans son menu d’actions. Tous les sélecteurs de compte de {productName} suivent cet ordre. <strong>Désactiver</strong> désactive un compte. <strong>Renommer</strong> permet de donner au compte par défaut le nom de votre choix.
+
+</Steps>
+
+Le compte par défaut s’appelle <strong>Par défaut</strong>, sauf si vous l’avez renommé. Les captures de cette page peuvent donc afficher un autre nom. Le menu d’actions d’un compte propose <strong>Détails</strong> pour voir son forfait, son dossier et son utilisation, <strong>Réglages</strong> pour gérer le partage et la désactivation, <strong>Connecteurs et MCP</strong>, <strong>Modifier</strong> pour changer le nom ou le dossier d’un compte ajouté, et <strong>Supprimer</strong>.
+
+<Screenshot id="account-actions-menu" alt="Le menu d’actions d’un compte dans les réglages." />
+
+<Screenshot id="account-login-dialog" alt="La boîte de dialogue « Se connecter » attend l’autorisation dans le navigateur." />
+
+### Retirer un compte
+
+Sélectionnez <strong>Supprimer</strong> dans le menu d’actions du compte. Les consoles qui l’utilisaient reviennent au compte par défaut de l’agent et les projets reprennent celui de leur console. Les sessions déjà ouvertes continuent avec leur dossier de départ. Le dossier du compte reste en place. Pour le placer aussi dans la corbeille, cochez l’option dans la confirmation. Vous ne pourrez alors plus reprendre les sessions archivées de ce compte et devrez d’abord arrêter ses sessions en cours ou leur faire changer de compte.
+
+<Aside type="note">
+Les comptes, leur ordre et leur état d’activation restent sur cet ordinateur. Pour les transférer vers un autre ordinateur, incluez les comptes lorsque vous exportez votre configuration.
+</Aside>
+
+## Et ensuite
+
+- [Suivi de l’utilisation](../usage-monitor/) montre ce qu’il reste à chaque compte.
+- [Continuité entre comptes](../account-continuity/) permet de changer le compte d’une session sans perdre la conversation.
+- [Configuration partagée](../shared-configuration/) permet aux comptes d’un agent de partager des skills, des plugins et des réglages.

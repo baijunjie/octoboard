@@ -1,0 +1,56 @@
+---
+title: "Passagem de trabalho entre agentes"
+description: "Passe uma tarefa em andamento para outro agente com um registro da tarefa, do progresso e do que falta fazer, sem precisar explicar tudo desde o início."
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import { handoff, productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Cada agente tem seus pontos fortes e limites de uso. Quando uma tarefa está em andamento, você pode querer que outro agente a assuma para obter uma nova perspectiva, porque a conta atual esgotou o uso ou porque o próximo passo pede outro modelo. O {productName} entrega ao novo agente um registro da tarefa, do progresso e do que falta fazer, para que você não precise explicar tudo desde o início. A nova sessão assume o lugar da original, que é arquivada.
+
+<Screenshot id="handoff-dialog" alt="A caixa de diálogo “Passar o trabalho da sessão”, com “Vai para a nova sessão”, os seletores de agente e conta em “Passar o trabalho para” e a seção “Avançado” com modelo, esforço de raciocínio e compatibilidade." />
+
+## O que faz
+
+- <strong>A nova sessão lê um pacote de passagem de trabalho.</strong> O {productName} monta esse arquivo Markdown com os registros da sessão original, sem usar um modelo. Ele inclui os detalhes da sessão original, as branches pelas quais ela é responsável e seus estados, as sessões sob sua responsabilidade, a lista de tarefas mais recente, os arquivos que ela alterou e a conversa. Da conversa, entram suas mensagens e as respostas do agente, sem saídas de ferramentas, conteúdo de arquivos ou raciocínio. A nova sessão recebe a instrução de ler o arquivo inteiro antes de agir.
+- <strong>A nova sessão assume o lugar da original.</strong> Ela fica no mesmo projeto ou console, com o mesmo nome, a mesma sessão responsável e a mesma função. Também assume as sessões e branches sob responsabilidade da original e o estado de fixação. Os processos iniciados pela original continuam em execução e passam para a nova sessão, com exceção dos que terminam junto com o processo do agente, como os shells em segundo plano do Claude Code. As mensagens que aguardavam a original também passam para a nova sessão.
+- <strong>A passagem ocorre a seu pedido ou a pedido da sessão responsável.</strong> O {productName} nunca passa o trabalho por conta própria, mesmo se o uso da conta se esgotar. Se você ativar a troca automática, ele pode mudar a conta de uma sessão do mesmo agente (veja [Continuidade entre contas](../account-continuity/)). A passagem de trabalho muda o agente.
+- <strong>Limites.</strong> O novo agente lê apenas o registro e pode deixar escapar o que nunca foi anotado. As branches e os worktrees da sessão original passam para a nova, por isso não são limpos. Se não houver outro agente disponível, <strong>Passar o trabalho</strong> fica desabilitado.
+
+## Por que funciona assim
+
+- <strong>O trabalho continua a partir de um registro.</strong> Os agentes não conseguem retomar os registros de conversa uns dos outros. Por isso, a nova sessão começa pela leitura do pacote de passagem de trabalho.
+- <strong>O pacote é privado.</strong> Como a conversa pode conter segredos, o pacote é gravado em <code dir="ltr">{handoff.packageDir}</code> e só pode ser lido pelo proprietário.
+
+## Como usar
+
+<Steps>
+
+1. Aguarde até que a sessão esteja em repouso, pronta para receber uma mensagem, concluída ou interrompida. Uma sessão que parou no limite de uso da conta também conta como em repouso, assim como uma que ainda tenha trabalho em segundo plano. As sessões subordinadas podem continuar trabalhando e passam a enviar seus relatórios à nova sessão. Se a sessão estiver arquivada, reabra-a primeiro.
+2. Abra o menu da sessão e escolha <strong>Passar o trabalho</strong>. Se a opção estiver desabilitada, a linha abaixo informa o motivo, que pode ser <strong>Sessão ocupada</strong>, <strong>Sessão bloqueada</strong> ou <strong>Nenhum outro agente</strong>.
+3. Na caixa de diálogo <strong>Passar o trabalho da sessão</strong>, consulte <strong>Vai para a nova sessão</strong> para ver as branches, as sessões sob responsabilidade da original e a posição dela sob a sessão à qual reporta. A seção também informa se nada for transferido. Se houver trabalho em segundo plano, o aviso <strong>As tarefas em segundo plano podem parar</strong> informa quantas tarefas ainda estão em execução. Elas podem terminar quando a sessão original for arquivada. A nova sessão recebe essa informação para verificá-las e executá-las novamente.
+4. Em <strong>Passar o trabalho para</strong>, escolha o agente e a conta. O seletor oferece os outros agentes. Você pode escolher uma conta no limite de uso, e o agente continua a aplicar esse limite. Abra <strong>Avançado</strong> para definir o modelo, o esforço de raciocínio e as opções de compatibilidade. Os valores iniciais são os de uma nova sessão desse agente.
+5. Selecione <strong>Passar o trabalho</strong>.
+
+</Steps>
+
+Quando a passagem funciona, a caixa de diálogo fecha, a nova sessão é selecionada e a original é arquivada. Se algo falhar após a transferência, o alerta <strong>Não foi possível concluir a passagem de trabalho</strong> indica qual sessão arquivar ou verificar.
+
+Uma sessão responsável por outras, como uma sessão de console ou uma coordenadora, também pode passar o trabalho das sessões subordinadas. A caixa de diálogo <strong>Passar o trabalho de uma sessão?</strong> pede sua aprovação e permite alterar o agente, a conta e os ajustes ou escolher <strong>Recusar</strong>. Para dispensar a pergunta, ative <strong>Aprovar automaticamente passagens de trabalho</strong> em <strong>Ajustes › Comportamento dos agentes</strong>.
+
+## Usar a configuração do outro agente
+
+Alguns agentes também conseguem carregar a configuração de outro agente, para que a sessão continue seguindo as regras que você escreveu para o primeiro. As opções de <strong>compatibilidade</strong> são <strong>Compatibilidade com Codex</strong> no Claude Code, <strong>Compatibilidade com Claude</strong> no Codex e ambas no Grok Build. O OpenCode pode usar as instruções e skills do Claude Code. O Qwen Code pode usar o arquivo de instruções do Claude Code. Pi, Antigravity CLI e GitHub Copilot CLI seguem suas próprias regras para localizar configurações. As opções de compatibilidade vêm desativadas.
+
+- Para Claude Code, Codex e Grok Build, iniciar com a compatibilidade ativada fornece à sessão as instruções do outro agente (<code dir="ltr">CLAUDE.md</code> e regras, ou <code dir="ltr">AGENTS.md</code> e regras), skills, comandos ou prompts personalizados e servidores MCP. A sessão também recebe a instrução de respeitar os hooks e as permissões desse agente. O agente segue essas instruções, e o {productName} não verifica como ele o faz. Ao retomar uma sessão do Grok Build, ela carrega apenas os servidores MCP e as skills, pois mantém as instruções da primeira inicialização.
+- O {productName} apenas lê os arquivos do outro agente. A configuração é resolvida a cada inicialização, de modo que uma alteração passa a valer quando uma sessão é iniciada, retomada ou assume o trabalho de outra.
+- Um servidor que o {productName} não pode repassar com segurança fica de fora, sem indicação na janela de qual foi omitido. A configuração de projeto do Codex só vale em pastas nas quais o Codex confia.
+- O Grok Build tem suporte próprio ao Claude Code, ativado a menos que sua configuração o desative. Por isso, ele ainda pode carregar a configuração do Claude Code mesmo com a opção desligada.
+
+Para definir uma opção para todas as contas de um agente, abra <strong>Ajustes › Contas de agentes</strong>, escolha <strong>Ajustes</strong> no menu do agente e localize a opção na caixa de diálogo <strong>Ajustes do agente</strong>. Um console, um projeto ou uma sessão pode ter um valor próprio. Em <strong>Avançado</strong>, aparecem opções como <strong>Igual ao projeto</strong>.
+
+## Próximos passos
+
+- [Continuidade entre contas](../account-continuity/). Continue com o mesmo agente em outra conta.
+- [Uso do contexto e novas sessões](../fresh-session/). Comece a próxima etapa em uma nova sessão do mesmo agente.

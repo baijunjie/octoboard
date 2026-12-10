@@ -1,0 +1,61 @@
+---
+title: "Điều phối giữa các dự án"
+description: "Giao một yêu cầu cho phiên bảng điều khiển để phiên chia việc cho các tác tử của từng dự án, theo dõi tiến độ và tổng hợp báo cáo."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Công việc thực tế thường trải trên nhiều dự án như giao diện, phần máy chủ và tài liệu. Giao một yêu cầu cho phiên bảng điều khiển để phiên chia việc cho tác tử của từng dự án, theo dõi tiến độ và tổng hợp báo cáo. Bạn chỉ cần bắt đầu ở một nơi.
+
+<Screenshot id="console-sessions-sidebar" alt="Thanh bên hiển thị các phiên bảng điều khiển ở trên cùng và các phiên do chúng mở bên dưới từng dự án, mỗi phiên có biểu tượng trạng thái." />
+
+## Cách hoạt động
+
+- <strong>Phiên bảng điều khiển xác định yêu cầu liên quan đến những dự án nào.</strong> Đó là các dự án được nhóm trong bảng điều khiển của phiên. Một bảng điều khiển có thể chạy nhiều phiên bảng điều khiển cùng lúc.
+- <strong>Các phiên được mở là phiên dự án thông thường.</strong> Chúng xuất hiện dưới dự án tương ứng ở thanh bên, có một chấm nhỏ cùng màu với phiên bảng điều khiển. Bạn có thể mở và gõ trực tiếp vào bất kỳ phiên nào (xem [Trạng thái phiên và can thiệp](../session-intervention/)).
+- <strong>Các phiên báo cáo lại kết quả.</strong> Mỗi phiên do phiên bảng điều khiển mở gửi báo cáo cho phiên đó, cho biết công việc đã xong, thất bại hay cần quyết định. Phiên bảng điều khiển hiển thị kết quả trong terminal riêng và bảng báo cáo, nơi có thể chứa bảng, biểu đồ và biểu mẫu.
+- <strong>Các phiên có thể gửi thông tin cho nhau.</strong> Mỗi phiên đều thấy các phiên khác đang chạy và có thể gửi thông tin cho chúng. Phiên quản lý bên nhận cũng nhận một bản sao.
+
+<Aside type="caution" title="Giới hạn">
+- Phiên bảng điều khiển làm việc với các dự án thuộc bảng điều khiển của nó. Với dự án của bảng điều khiển khác, phiên yêu cầu bạn mở một phiên ở đó.
+- Mọi công việc ở đây do tác tử AI thực hiện. {productName} đánh dấu rõ tin nhắn nào là thông tin để phân biệt với chỉ dẫn, nhưng mô hình tự quyết định có hành động theo tin nhắn hay không. {productName} không thể bắt buộc mô hình tuân theo.
+- Các yêu cầu cấp quyền của tác tử vẫn áp dụng. Phiên cần bạn chấp thuận sẽ dừng lại và chờ.
+</Aside>
+
+## Lý do thiết kế như vậy
+
+- <strong>Phiên bảng điều khiển không tự thay đổi dự án.</strong> Mọi thay đổi đi qua một phiên mà nó mở trong dự án để phiên đó nạp chỉ dẫn, kỹ năng và cài đặt riêng của dự án (xem [Phiên dự án dùng CLI gốc](../native-project-sessions/)). Phiên bảng điều khiển vẫn có thể đọc dự án và xem thay đổi qua công cụ của {productName} mà không chạy <code dir="ltr">git status</code> trong dự án.
+- <strong>Tin nhắn từ phiên khác chỉ cung cấp thông tin.</strong> Phiên được chỉ dẫn chỉ nhận việc từ bạn hoặc phiên quản lý nó. Chỉ các công cụ của phiên quản lý mới có thể ra lệnh cho phiên đó. Phiên nào cũng có thể gửi thông tin, nhưng không vì thế mà có quyền giao việc.
+
+## Cách sử dụng
+
+<Steps>
+
+1. Trong phần phiên bảng điều khiển ở thanh bên, chọn <strong>Phiên bảng điều khiển mới</strong>. Chọn tác tử và tài khoản trong hộp thoại <strong>Mở phiên bảng điều khiển</strong> rồi mở phiên.
+
+   Một hàng mới xuất hiện trong <strong>Phiên bảng điều khiển</strong>, cùng biểu tượng trạng thái và biểu tượng tác tử.
+2. Mô tả yêu cầu bằng lời thông thường trong terminal của phiên bảng điều khiển. Nêu tên các dự án nếu đã biết. Nếu không, phiên tự xác định yêu cầu thuộc dự án nào.
+3. Theo dõi cách công việc được phân bổ. Các phiên do phiên bảng điều khiển mở xuất hiện dưới dự án tương ứng. Trong lúc công việc đã giao vẫn đang chạy, phiên bảng điều khiển hiện <strong>Các phiên con đang làm việc</strong>.
+4. Chọn <strong>Hiển thị bảng báo cáo</strong> trên thanh trên cùng để mở bảng. Phiên bảng điều khiển đặt các bản tóm tắt ở đó. Nếu một trang có biểu mẫu, điền rồi gửi một lần. Câu trả lời đến phiên bảng điều khiển dưới dạng một tin nhắn.
+5. Để làm việc trực tiếp với một dự án, chọn phiên của dự án ở thanh bên và gõ vào đó. Để tự mở một phiên bên cạnh các phiên do phiên bảng điều khiển mở, chọn <strong>Phiên mới</strong> dưới dự án, rồi đặt <strong>Báo cáo cho</strong> trong hộp thoại thành phiên bảng điều khiển sẽ nhận báo cáo.
+
+</Steps>
+
+
+Khi các phiên trực thuộc hoàn tất, bản tóm tắt của phiên bảng điều khiển xuất hiện trong terminal hoặc bảng báo cáo và trạng thái của phiên trở về trạng thái nghỉ.
+
+<Screenshot id="report-interactive" alt="Bảng báo cáo của phiên bảng điều khiển hiển thị một trang có câu hỏi và các lựa chọn cho người dùng." />
+
+### Cài đặt liên quan
+
+- Trong cài đặt bảng điều khiển, <strong>Chỉ dẫn cho phiên bảng điều khiển</strong> thêm chỉ dẫn của bạn cho các phiên bảng điều khiển thuộc bảng đó. Chỉ dẫn này được ưu tiên hơn chỉ dẫn tích hợp, nhưng không thể cấp quyền cho phiên bảng điều khiển tự thay đổi dự án.
+- Trong <strong>Cài đặt › Hành vi tác tử</strong>, <strong>Tự động chấp thuận yêu cầu bắt đầu phiên</strong> và các công tắc chấp thuận khác quyết định yêu cầu nào từ phiên được {productName} chấp thuận mà không hỏi bạn. Các công tắc này mặc định tắt.
+
+## Bước tiếp theo
+
+- [Phiên dự án dùng CLI gốc](../native-project-sessions/) cho biết một phiên mở trong dự án sẽ nạp những gì.
+- [Trạng thái phiên và can thiệp](../session-intervention/) hướng dẫn tìm phiên đang chờ bạn và can thiệp.
+- [Theo dõi tiến trình](../process-monitoring/) mô tả các tiến trình do phiên khởi động.
+- [Tác vụ đã lên lịch](../scheduled-tasks/) để mở phiên theo lịch trong bảng điều khiển hoặc dự án.

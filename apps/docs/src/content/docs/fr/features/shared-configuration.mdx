@@ -1,0 +1,52 @@
+---
+title: "Configuration partagée"
+description: "Partagez les skills, les plugins et les réglages entre les comptes d’un agent pour configurer chaque outil une seule fois. Chaque compte conserve sa propre connexion."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Avec plusieurs comptes, il faut normalement réinstaller les mêmes skills et plugins et configurer les mêmes serveurs MCP pour chacun. Les comptes d’un même agent peuvent partager cette configuration. Il suffit de la préparer une fois pour que chaque compte puisse l’utiliser. Codex, Grok Build et GitHub Copilot CLI partagent les serveurs MCP. Chez Claude Code, les serveurs MCP de niveau utilisateur restent propres à chaque compte. Chaque compte conserve toujours sa propre connexion.
+
+<Screenshot id="account-sharing-switch" alt="Les réglages d’un compte affichent les options « Partager la configuration par défaut » et « Désactiver le compte »." />
+
+## Fonctionnement
+
+- <strong>Chaque agent a sa liste d’éléments partagés.</strong> Les éléments ne se choisissent pas un par un. Le partage couvre les réglages et fichiers d’instructions, les dossiers de skills, de plugins, de commandes et les dossiers similaires, ainsi que l’historique des conversations. Pour Codex, Grok Build et GitHub Copilot CLI, le fichier de configuration des serveurs MCP est partagé, donc les serveurs qu’il définit le sont aussi.
+- <strong>Certains éléments restent propres au compte ou à l’ordinateur.</strong> Le partage exclut les identifiants de connexion, les connexions aux serveurs MCP d’un compte Codex et les caches et registres propres à l’ordinateur. Il exclut aussi <code dir="ltr">.claude.json</code> chez Claude Code. Ce fichier contient l’identité du compte, les décisions de confiance par projet et les serveurs MCP de niveau utilisateur, qui restent donc propres à chaque compte.
+- <strong>L’activation et la désactivation ne font perdre aucune donnée de configuration ou d’historique.</strong> L’activation sauvegarde chaque élément de configuration que le compte possédait et déplace ses conversations dans le dossier partagé pour permettre de les reprendre. La désactivation restaure les sauvegardes et rapatrie les conversations des sessions propres au compte. Le reste de l’historique déplacé demeure dans le dossier du compte par défaut.
+- <strong>Limites.</strong> Le compte par défaut fournit le dossier partagé. Antigravity CLI et OpenCode n’ont qu’un compte par défaut. Pi partage les réglages et extensions compatibles. Qwen Code partage son fichier d’instructions et ses skills. Tous deux partagent leur historique de conversation. Le partage ne peut pas être modifié tant que des sessions du compte travaillent ou qu’une connexion au compte est en cours. Modifier le partage arrête puis reprend les sessions au repos du compte. Le texte saisi dans leur terminal mais pas encore envoyé est perdu. Sous Windows, l’ordinateur qui exécute le daemon doit pouvoir créer des liens de fichiers. Le mode développeur le permet. Activez-le dans les paramètres Windows, puis quittez et rouvrez {productName}.
+
+## Pourquoi ce fonctionnement
+
+- <strong>Le partage repose sur des liens.</strong> Lorsque le partage est activé, les parties partageables du dossier d’un compte sont remplacées par des liens vers le dossier du compte par défaut de l’agent. Un outil installé une fois est visible par tous les comptes qui partagent la configuration. Une conversation se trouve au même endroit quel que soit le compte partagé qui l’utilise.
+- <strong>Les connexions restent distinctes.</strong> Les identifiants ne sont jamais partagés, ce qui permet aux comptes de tourner côte à côte, chacun sous sa propre identité. Utiliser un seul dossier en échangeant les identifiants à chaque changement ne fonctionnerait pas. Toutes les sessions en cours subiraient chaque changement et une session qui actualise sa connexion rendrait inutilisable la copie des identifiants d’un autre compte.
+
+## Utilisation
+
+<Steps>
+
+1. Ouvrez <strong>Réglages › Comptes des agents</strong>, choisissez l’onglet de l’agent, puis ouvrez le menu d’actions du compte que vous avez ajouté. Sélectionnez <strong>Réglages</strong>.
+2. Activez <strong>Partager la configuration par défaut</strong>. La description du réglage indique le compte par défaut auquel le dossier sera lié.
+3. Attendez que la barre de progression sous la ligne se remplisse. Elle indique combien d’éléments ont été traités. Si l’option est indisponible, son infobulle indique pourquoi. Des sessions du compte travaillent, une connexion est en cours ou l’ordinateur ne peut pas créer de liens de fichiers.
+4. Vérifiez que la ligne confirme que la configuration et l’historique du compte sont liés au dossier du compte par défaut. Les skills, les plugins et les réglages du compte par défaut sont alors disponibles pour ce compte.
+
+</Steps>
+
+Si une modification ne peut pas aboutir, par exemple parce que le disque est plein, l’option reprend sa position précédente et un symbole d’avertissement explique le problème. Actionnez de nouveau l’option pour réessayer le même changement.
+
+### Voir les connecteurs et serveurs MCP de chaque compte
+
+Même avec le partage, ces éléments varient d’un compte à l’autre. Un connecteur de plateforme est relié du côté de la plateforme, avec la connexion propre au compte. Choisissez <strong>Connecteurs et MCP</strong> dans le menu d’actions d’un compte pour voir ses <strong>Connecteurs de plateforme</strong> et ses <strong>Serveurs MCP locaux</strong>, avec l’état de chacun. Pour Codex, vous pouvez aussi vous connecter à un serveur et vous en déconnecter. Les informations sont lues à chaque ouverture de la boîte de dialogue. Sélectionnez <strong>Actualiser les connecteurs et serveurs MCP</strong> pour les relire. Les connecteurs de plateforme de Grok Build ne peuvent pas être listés.
+
+<Screenshot id="account-connectors-mcp" alt="La boîte de dialogue « Connecteurs et MCP » d’un compte Codex affiche les connecteurs de plateforme et les serveurs MCP locaux." />
+
+<Aside type="note">
+Si vous retirez un compte qui partage sa configuration, le partage est d’abord désactivé selon les mêmes règles. Il en va de même si vous attribuez un autre dossier au compte.
+</Aside>
+
+## Et ensuite
+
+- [Comptes gérés](../managed-accounts/) explique comment ajouter les comptes qui partageront la configuration.
+- [Continuité entre comptes](../account-continuity/) explique comment une session retrouve sa conversation sur son compte de destination.

@@ -1,0 +1,53 @@
+---
+title: "Akun terkelola"
+description: "Kelola beberapa akun per agen secara berdampingan. Setiap sesi dapat memilih akunnya sendiri, dan Anda dapat berganti akun tanpa keluar lalu login lagi."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { accountFolders, productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Banyak orang memiliki beberapa langganan sekaligus, misalnya untuk pribadi dan pekerjaan. Agen hanya mengenali satu login pada suatu waktu, sehingga berganti akun biasanya berarti keluar lalu login lagi. {productName} mengelola setiap akun sebagai direktori konfigurasi bernama yang tersedia berdampingan. Setiap sesi cukup memilih akun yang akan dipakai, sehingga pergantian akun tidak mengganggu pekerjaan Anda.
+
+<Screenshot id="accounts-table" alt="Bagian “Akun agen” di Pengaturan dengan tab Claude Code terbuka. Tabel menampilkan penggunaan, status login, dan sakelar “Nonaktifkan” untuk setiap akun." />
+
+## Cara kerja
+
+- <strong>Konsol, proyek, atau sesi memilih akun yang dipakainya.</strong> {productName} menampilkan setiap akun agen dengan nama yang Anda pilih. Beberapa akun untuk agen yang sama dapat berjalan berdampingan, masing-masing dengan loginnya sendiri.
+- <strong>Akun adalah folder yang diberi nama.</strong> Akun agen merupakan direktori konfigurasi tempat agen menyimpan login dan riwayat percakapannya.
+- <strong>Setiap agen memiliki akun default.</strong> Akun itu memakai folder bawaan agen saat Anda tidak menetapkan pilihan lain. Anda dapat mengganti nama atau menonaktifkannya. Foldernya tetap sama dan akun tidak dapat dilepas.
+- <strong>Akun dapat dinonaktifkan.</strong> Akun yang dinonaktifkan hilang dari pilihan akun dan tampilan penggunaan. Sesi baru tidak akan memakainya. Sesi yang sudah berjalan dengan akun itu tetap berjalan. Hanya Anda yang dapat mengaktifkannya kembali.
+- <strong>{productName} tidak menangani kredensial Anda.</strong> Login menjalankan proses masuk milik agen sendiri di latar belakang dengan folder akun tersebut. {productName} hanya membaca catatan login agen untuk menampilkan alamat email yang digunakan setiap akun.
+- <strong>Batasan.</strong> Agen harus terpasang dan dapat ditemukan di <code dir="ltr">PATH</code> sebelum akunnya dapat digunakan. {productName} hanya menambahkan agen yang terpasang di komputer yang menjalankan sesi. Untuk agen yang belum terpasang, aplikasi menautkan petunjuk pemasangan agen tersebut. Melepas akun tidak menghapus foldernya kecuali Anda memilih untuk memindahkannya juga.
+
+## Cara menggunakan
+
+<Steps>
+
+1. Buka <strong>Pengaturan › Akun agen</strong>. Setiap agen yang ditambahkan memiliki satu tab. Pada awalnya, tab menampilkan agen yang terpasang di komputer yang menjalankan sesi. Jika agen yang Anda gunakan belum terlihat, pilih <strong>Tambah agen</strong>, lalu <strong>Tambah</strong> di sebelahnya.
+2. Pilih <strong>Tambah akun</strong>, tombol ikon setelah tab terakhir. Pilih agen, beri akun nama yang unik untuk agen itu, lalu gunakan folder yang disarankan (misalnya <code dir="ltr">{accountFolders.claude}</code>, <code dir="ltr">{accountFolders.codex}</code>, atau <code dir="ltr">{accountFolders.grok}</code>) atau pilih folder lain. Anda dapat memilih folder yang belum dibuat. Antigravity CLI dan OpenCode hanya menggunakan akun default mereka.
+3. Login ke akun. Akun baru menampilkan <strong>Belum login</strong> di kolom <strong>Status</strong>, diikuti tombol <strong>Login</strong>. <strong>Login</strong> juga tersedia di menu tindakan akun. Untuk Claude Code dan Codex, {productName} membuka halaman otorisasi di browser Anda. Grok Build membuka halamannya sendiri, dan dialog menampilkan kode untuk dikonfirmasi di sana. GitHub Copilot CLI juga memakai kode perangkat dan mungkin menanyakan apakah token boleh disimpan sebagai teks biasa. Pi menyediakan login xAI dengan kode perangkat. Untuk Qwen Code, masukkan kunci penyedia di Web Shell. Antigravity CLI membuka halaman otorisasi Google dan menerima kode yang dihasilkan di dialog. Untuk OpenCode, jalankan <code dir="ltr">opencode auth login</code> di host yang menjalankan sesi Anda. Pilih <strong>Batalkan login</strong> untuk menghentikan proses login dari aplikasi.
+4. Periksa baris akun. Lencana <strong>Status</strong> kini menampilkan <strong>Sudah login</strong>, kolom <strong>Penggunaan</strong> menampilkan penggunaan akun, dan alamat email muncul di bawah nama.
+5. Atur urutan akun dengan menyeret pegangan baris atau memilih <strong>Pindahkan lebih awal</strong> atau <strong>Pindahkan lebih akhir</strong> dari menu tindakannya. Semua pemilih akun di {productName} menggunakan urutan tersebut. Gunakan <strong>Nonaktifkan</strong> untuk menonaktifkan akun, dan gunakan <strong>Ganti nama</strong> pada akun default untuk memberinya nama sendiri.
+
+</Steps>
+
+Akun default bernama <strong>Default</strong> kecuali Anda telah memberinya nama sendiri. Karena itu, tangkapan layar di sini mungkin menampilkan nama lain. Buka menu tindakan akun untuk memilih <strong>Detail</strong> (paket, folder, dan penggunaan), <strong>Pengaturan</strong> (berbagi dan menonaktifkan akun), <strong>Konektor dan MCP</strong>, <strong>Edit</strong> (nama atau folder akun yang Anda tambahkan), atau <strong>Lepas</strong>.
+
+<Screenshot id="account-actions-menu" alt="Menu tindakan akun di Pengaturan." />
+
+<Screenshot id="account-login-dialog" alt="Dialog “Login” saat menunggu otorisasi di browser." />
+
+### Melepas akun
+
+Pilih <strong>Lepas</strong> dari menu tindakan akun. Konsol yang memakainya kembali ke akun default agen, proyek kembali ke akun konsol masing-masing, dan sesi yang sudah terbuka tetap berjalan dengan folder asalnya. Folder akun tetap di tempatnya. Untuk sekaligus memindahkannya ke Tong Sampah (Keranjang Sampah di Windows), centang opsi di konfirmasi. Setelah itu, sesi akun yang diarsipkan tidak dapat dilanjutkan. Akhiri atau alihkan sesi akun yang masih berjalan terlebih dahulu.
+
+<Aside type="note">
+Akun, urutan, dan status nonaktifnya tersimpan di komputer tempat daemon berjalan. Ketiganya hanya dibawa ke komputer lain jika Anda menyertakan akun saat mengekspor konfigurasi.
+</Aside>
+
+## Selanjutnya
+
+- [Pemantau penggunaan](../usage-monitor/): lihat sisa penggunaan setiap akun.
+- [Kelangsungan sesi antarakun](../account-continuity/): alihkan sesi ke akun lain sambil mempertahankan percakapan.
+- [Konfigurasi bersama](../shared-configuration/): gunakan skill, plugin, dan pengaturan yang sama pada beberapa akun satu agen.

@@ -1,0 +1,53 @@
+---
+title: "帳號管理"
+description: "為每個代理程式同時管理多個帳號。各工作階段可選擇自己的帳號，切換時無須登出再登入。"
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { accountFolders, productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+許多人同時擁有多份訂閱，例如個人和工作各一份。代理程式一次只認得一組登入狀態，平常換帳號得先登出再登入。{productName} 將每個帳號當成各自命名的設定目錄來管理，讓多個帳號可同時使用。每個工作階段只需選擇要使用的帳號，切換帳號也無須打斷你的工作。
+
+<Screenshot id="accounts-table" alt="設定中的「代理程式帳號」區段已開啟 Claude Code 分頁，帳號表格中有用量、登入狀態和「停用」開關。" />
+
+## 功能說明
+
+- <strong>主控台、專案或工作階段可以選擇所用帳號。</strong>{productName} 會依你指定的名稱列出代理程式的每個帳號。同一代理程式可同時執行多個帳號，各自維持登入。
+- <strong>每個帳號對應一個命名的資料夾。</strong>代理程式帳號就是代理程式的設定目錄，用來儲存登入狀態和對話歷史。
+- <strong>每個代理程式都有預設帳號。</strong>它對應代理程式原本使用的資料夾，在你未另行設定時使用。你可以重新命名或停用預設帳號，但不能移除它或更改其資料夾。
+- <strong>帳號可以停用。</strong>停用後，帳號會從帳號選項和用量顯示中消失，新工作階段也不會使用它。已使用該帳號執行的工作階段仍會繼續。帳號只能由你重新啟用。
+- <strong>{productName} 將登入憑證交由代理程式處理。</strong>登入時，代理程式自己的登入流程會在背景針對帳號的資料夾執行。{productName} 只在顯示各帳號登入用的電子郵件地址時讀取代理程式的登入記錄。
+- <strong>使用限制。</strong>代理程式必須先安裝好，且能從 <code dir="ltr">PATH</code> 找到，才能使用其帳號。{productName} 只會加入已安裝於執行工作階段的電腦上的代理程式。對於尚未安裝的代理程式，會提供其安裝說明連結。移除帳號會保留資料夾，除非你同時要求移除資料夾。
+
+## 使用方式
+
+<Steps>
+
+1. 開啟<strong>設定 › 代理程式帳號</strong>。每個已加入的代理程式都有自己的分頁。一開始會列出已安裝在執行工作階段的電腦上的代理程式。如果你使用的代理程式沒列出來，請選擇<strong>加入代理程式</strong>，再按它旁邊的<strong>加入</strong>。
+2. 選擇<strong>加入帳號</strong>，也就是最後一個分頁後的圖示按鈕。選取代理程式，為帳號取一個在該代理程式下未使用的名稱，然後沿用建議的資料夾（例如 <code dir="ltr">{accountFolders.claude}</code>、<code dir="ltr">{accountFolders.codex}</code> 或 <code dir="ltr">{accountFolders.grok}</code>），或另選資料夾。你可以選擇尚未建立的資料夾。Antigravity CLI 和 OpenCode 只能使用預設帳號。
+3. 登入帳號。新帳號的<strong>狀態</strong>欄會顯示<strong>未登入</strong>，旁邊有<strong>登入</strong>按鈕。帳號的操作選單也有<strong>登入</strong>。使用 Claude Code 或 Codex 時，{productName} 會在瀏覽器開啟授權頁面。Grok Build 會開啟自己的頁面，對話框會顯示要在該頁確認的驗證碼。GitHub Copilot CLI 也使用裝置驗證碼，並可能詢問是否以純文字儲存權杖。Pi 提供使用裝置驗證碼的 xAI 登入方式。Qwen Code 需要在它的 Web Shell 輸入服務供應商的金鑰。Antigravity CLI 會開啟 Google 授權頁面，取得的驗證碼要填進對話框。若使用 OpenCode，請在執行工作階段的主機上執行 <code dir="ltr">opencode auth login</code>。要停止從應用程式開始的登入流程，請選擇<strong>取消登入</strong>。
+4. 查看帳號所在列。<strong>狀態</strong>標記會變成<strong>已登入</strong>，<strong>用量</strong>欄會顯示帳號用量，電子郵件地址會出現在名稱下方。
+5. 整理帳號順序。拖曳列上的把手，或在操作選單中選擇<strong>前移</strong>或<strong>後移</strong>。{productName} 的所有帳號選項都會使用這個順序。可用<strong>停用</strong>關閉帳號，也可對預設帳號選擇<strong>重新命名</strong>，取一個自己的名稱。
+
+</Steps>
+
+預設帳號名為<strong>預設</strong>，除非你自行更名，因此本頁截圖可能會顯示其他名稱。開啟帳號操作選單，可選擇<strong>詳細資訊</strong>（方案、資料夾和用量）、<strong>設定</strong>（共用和停用）、<strong>連接器與 MCP</strong>、<strong>編輯</strong>（你加入的帳號名稱或資料夾）和<strong>移除</strong>。
+
+<Screenshot id="account-actions-menu" alt="設定中的帳號操作選單。" />
+
+<Screenshot id="account-login-dialog" alt="正在等待瀏覽器授權的「登入」對話框。" />
+
+### 移除帳號
+
+在帳號操作選單中選擇<strong>移除</strong>。使用它的主控台會改用代理程式的預設帳號，專案會改回沿用所屬主控台的帳號，已開啟的工作階段會繼續使用啟動時的資料夾。帳號資料夾會留在原處。若也要移到垃圾桶（Windows 為資源回收筒），請勾選確認對話框裡的選項。這樣做會使該帳號已封存的工作階段無法再恢復，而仍在執行的工作階段必須先結束或切換帳號。
+
+<Aside type="note">
+帳號、順序和停用狀態都會保存在執行工作階段的電腦上。只有匯出設定時一併納入帳號，才會將它們帶到另一台電腦。
+</Aside>
+
+## 下一步
+
+- [用量監控](../usage-monitor/)：查看每個帳號還剩多少用量。
+- [切換帳號繼續工作](../account-continuity/)：保留對話，同時將工作階段切換到另一個帳號。
+- [共用組態](../shared-configuration/)：讓同一代理程式的帳號共用技能、外掛和設定。

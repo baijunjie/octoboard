@@ -1,0 +1,56 @@
+---
+title: "Revisione delle modifiche"
+description: "Sfoglia i file di un progetto e le modifiche Git di qualsiasi branch locale accanto alla sessione, così puoi valutare il lavoro dell’agente dal codice, oltre che dal suo riepilogo."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Per valutare il lavoro di un agente, verifica le modifiche al codice oltre a leggere il suo riepilogo. {productName} ti permette di sfogliare i file del progetto e il diff di Git accanto alla sessione, senza passare a un altro strumento.
+
+<Screenshot id="git-changes-list" alt="La scheda “Modifiche” per il branch feature/ranking-experiments, con una modifica fuori stage e quattro commit elencati sotto “Nei commit”, ciascuno con i suoi file." />
+
+## Come funziona
+
+- <strong>Il pannello del progetto funziona anche senza una sessione.</strong> Legge solo il progetto. Se passi da una sessione all’altra nello stesso progetto, il pannello conserva la configurazione che hai scelto. Fa eccezione la scheda <strong>Modifiche</strong>, che segue il branch della sessione.
+- <strong>Mostra lo stato su disco.</strong> La scheda <strong>File</strong> legge la cartella del progetto in tempo reale, compreso quello che un agente ha scritto senza averne ancora fatto il commit. La scheda <strong>Modifiche</strong> elenca ciò che non è ancora in un commit sul branch (<strong>In conflitto</strong>, <strong>In stage</strong>, <strong>Fuori stage</strong> e <strong>Non tracciate</strong>) e ciò che è <strong>Nei commit</strong> da quando il branch si è staccato da quello attivo nella copia di lavoro del progetto. Per quest’ultimo branch mostra le modifiche di cui non è ancora stato fatto il push sul branch remoto.
+- <strong>Segue la sessione.</strong> Quando selezioni una sessione del progetto, il selettore <strong>Branch</strong> si imposta sul branch di cui la sessione è responsabile, così puoi vedere le modifiche che ha fatto. Puoi scegliere qualsiasi altro branch locale.
+- <strong>I diff sono impaginati per facilitare la lettura.</strong> Una modifica al testo si apre come diff unificato o affiancato. Le sequenze lunghe di righe invariate rimangono compresse finché non le espandi. Per una modifica a un’immagine compaiono <strong>Prima</strong> e <strong>Dopo</strong>. Un file Markdown si apre come documento formattato.
+
+<Aside type="caution" title="Limiti">
+- L’elenco si ferma a 10.000 modifiche. Con <strong>Raggruppa per commit</strong> attivo mostra solo i 100 commit più recenti del branch. Un indicatore segnala il limite. Una patch di oltre 1.000.000 di caratteri o 10.000 righe viene mostrata come testo semplice. I file più grandi di 4 MiB non si possono mostrare nel visualizzatore.
+- Il confronto con un branch remoto si basa sul suo stato all’ultimo fetch del repository.
+- Se il branch non è attivo in alcun worktree, non ha modifiche senza commit da mostrare. I file ignorati da Git compaiono solo nella scheda <strong>File</strong>.
+- Per un progetto privo di repository Git, la scheda <strong>Modifiche</strong> non ha elementi da elencare.
+</Aside>
+
+## Perché funziona così
+
+- <strong>La revisione è in sola lettura.</strong> Il pannello e il visualizzatore non possono modificare, salvare, mettere in stage, fare commit o cambiare branch. La scheda <strong>Modifiche</strong> non esegue fetch dai remoti. Puoi così esaminare il lavoro in corso senza interferire con l’agente. Le modifiche spettano agli agenti e alle operazioni Git del progetto che confermi.
+
+## Come si usa
+
+<Steps>
+
+1. Apri il pannello. Seleziona una sessione del progetto, poi scegli <strong>Mostra pannello dei file</strong> nella barra superiore. Puoi anche aprire il menu del progetto nella barra laterale e scegliere <strong>Apri pannello › File</strong> senza selezionare una sessione.
+2. Nella scheda <strong>File</strong>, sfoglia l’albero delle cartelle e scegli un file per leggerlo nel visualizzatore. Il campo del filtro trova i file per nome in tutto il progetto.
+
+   <Screenshot id="files-tree" alt="La scheda “File” mostra l’albero delle cartelle del progetto con un file selezionato." />
+3. Scegli la scheda <strong>Modifiche</strong>. Il selettore <strong>Branch</strong> mostra il branch della sessione selezionata. Scegline un altro per esaminarlo.
+4. Leggi le sezioni da <strong>In conflitto</strong> a <strong>Nei commit</strong>. Usa <strong>Raggruppa per commit</strong> per vedere le modifiche di ciascun commit sotto la sua riga, <strong>Raggruppa per cartella</strong> per disporre i file nelle rispettive cartelle e il filtro per cercare nell’elenco per nome del file.
+5. Scegli una modifica per aprirla nel visualizzatore. Passa da <strong>Mostra differenze unificate</strong> a <strong>Mostra differenze affiancate</strong>, espandi le righe compresse e usa <strong>File precedente</strong> e <strong>File successivo</strong> per scorrere l’elenco. Per chiudere il visualizzatore premi Esc.
+6. Scegli <strong>Aggiorna</strong> per leggere di nuovo il progetto.
+
+</Steps>
+
+<Screenshot id="git-change-diff" alt="Una modifica aperta nel visualizzatore come diff." />
+
+Il diff del file modificato dall’agente si apre accanto alla sessione e mostra esattamente quali righe sono cambiate.
+
+<Screenshot id="files-tree-viewer" alt="Un file aperto nel visualizzatore dalla scheda “File”." />
+
+## Passaggi successivi
+
+- [Sessioni native di progetto](../native-project-sessions/) spiega perché una sessione lavora nella cartella del proprio progetto.
+- [Coordinamento tra progetti](../cross-project-work/) spiega come una sessione di console consulta le stesse modifiche per controllare il lavoro delle sue sessioni.

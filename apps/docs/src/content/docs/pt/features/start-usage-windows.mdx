@@ -1,0 +1,42 @@
+---
+title: "Iniciar janelas de uso automaticamente"
+description: "Inicie a contagem regressiva de uma janela de uso logo após a redefinição com uma solicitação pequena, para evitar atrasos na redefinição seguinte."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Quando uma janela de uso é redefinida, a contagem regressiva só começa com a próxima solicitação da conta. Enquanto você está longe, a janela fica parada, e a próxima redefinição acaba ficando para mais tarde. Com este recurso ativado, o {productName} envia uma solicitação pequena logo depois da redefinição para começar a contagem e evitar esse atraso.
+
+<Screenshot id="start-usage-windows-help" alt="A seção “Contas de agentes” em Ajustes, com a ajuda de “Iniciar janelas de uso automaticamente” aberta e explicando por que a janela precisa de uma solicitação depois da redefinição para começar a contar." />
+
+## O que faz
+
+- <strong>Uma janela redefinida aguarda uma solicitação.</strong> O agente informa a janela sem horário de redefinição até a próxima solicitação da conta. Até lá, ela não exibe contagem regressiva. Quanto mais a janela espera, mais tarde ocorre a redefinição seguinte.
+- <strong>O {productName} envia a primeira solicitação por você.</strong> Com <strong>Iniciar janelas de uso automaticamente</strong> ativo, quando uma leitura encontra uma janela redefinida que ainda não começou a contar, o {productName} envia uma solicitação pequena naquela conta. Depois, consulta a conta novamente para mostrar a contagem regressiva. O ajuste vale para Claude Code, Codex e Grok Build. O Antigravity CLI e o GitHub Copilot CLI informam a cota, mas não oferecem uma solicitação para iniciar a janela. OpenCode, Qwen Code e Pi não têm cota de plano para iniciar.
+- <strong>A solicitação é a menor que o agente permite.</strong> Ela usa um prompt de uma palavra em um único turno, com o modelo mais barato do agente, o menor esforço de raciocínio e uma resposta curta quando o agente permite limitar seu tamanho. Nenhum agente guarda a solicitação em seu histórico. O Claude Code não guarda a conversa, o Codex não grava arquivos de sessão, e a solicitação do Grok Build roda em uma pasta do {productName} fora da conta, que o {productName} limpa quando a solicitação termina. O Grok Build também envia duas pequenas solicitações próprias para dar um título à conversa.
+- <strong>Limites.</strong> O recurso age após uma leitura da conta, feita pelo {productName} aproximadamente a cada 5 minutos. Assim, a janela pode começar até cerca de um intervalo depois da redefinição, e a contagem regressiva aparece em uma leitura posterior. O recurso pula contas desativadas, desconectadas, cuja última leitura falhou ou que não tenham cota de plano. Ele nunca inicia o limite semanal específico de um modelo. Se a solicitação falhar, ela fica apenas no log do {productName}, sem nova tentativa nem aviso na janela. Uma conta do Codex configurada com outro armazenamento de credenciais ou outro provedor de modelos não pode ser iniciada dessa forma.
+
+## Por que funciona assim
+
+- <strong>O recurso vem desativado porque consome uma parte da cota.</strong> A solicitação conta um pouco para os limites da conta.
+
+## Como usar
+
+<Steps>
+
+1. Abra <strong>Ajustes › Contas de agentes</strong>.
+2. Ative <strong>Iniciar janelas de uso automaticamente</strong>. O ícone “?” após o nome explica o recurso. Ao ativá-lo, o {productName} verifica as leituras que já tem e inicia de uma vez todas as janelas que precisam disso.
+3. Confira se funcionou. Uma janela que não mostrava contagem passa a exibir “será redefinido em …” depois da próxima leitura da conta. Veja a contagem no painel <strong>Uso das contas</strong> ou nos detalhes da conta (veja [Monitor de uso](../usage-monitor/)).
+
+</Steps>
+
+<Aside type="note">
+O ajuste vale para toda a aplicação. Uma sessão não pode alterá-lo porque ele consome parte da sua cota. Uma exportação de configuração que inclua as contas também inclui esse ajuste.
+</Aside>
+
+## Próximos passos
+
+- [Monitor de uso](../usage-monitor/). Consulte as janelas e as contagens regressivas de cada conta.
+- [Seleção de contas por cota](../quota-scheduling/). Use o saldo e a próxima redefinição para decidir qual conta recebe novos trabalhos.

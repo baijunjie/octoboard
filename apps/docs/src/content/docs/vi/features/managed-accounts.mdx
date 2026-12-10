@@ -1,0 +1,53 @@
+---
+title: "Tài khoản được quản lý"
+description: "Quản lý nhiều tài khoản song song cho mỗi tác tử, để mỗi phiên chọn tài khoản riêng và bạn có thể đổi tài khoản mà không phải đăng xuất rồi đăng nhập lại."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { accountFolders, productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Nhiều người dùng nhiều gói đăng ký cùng lúc, chẳng hạn một gói cá nhân và một gói cho công việc. Tác tử chỉ biết một thông tin đăng nhập tại một thời điểm, nên đổi tài khoản thường phải đăng xuất rồi đăng nhập lại. {productName} quản lý song song từng tài khoản dưới dạng thư mục cấu hình có tên. Mỗi phiên chỉ cần chọn tài khoản sẽ dùng, để việc đổi tài khoản không làm gián đoạn công việc.
+
+<Screenshot id="accounts-table" alt="Mục “Tài khoản tác tử” trong Cài đặt mở tab Claude Code. Bảng liệt kê các tài khoản cùng mức sử dụng, trạng thái đăng nhập và công tắc “Tắt”." />
+
+## Cách hoạt động
+
+- <strong>Bảng điều khiển, dự án hoặc phiên chọn tài khoản sẽ dùng.</strong> {productName} liệt kê mọi tài khoản của một tác tử theo tên bạn chọn. Các tài khoản của cùng tác tử có thể chạy song song, mỗi tài khoản đăng nhập riêng.
+- <strong>Tài khoản là một thư mục có tên.</strong> Tài khoản tác tử là thư mục cấu hình nơi tác tử lưu thông tin đăng nhập và lịch sử hội thoại.
+- <strong>Mỗi tác tử có một tài khoản mặc định.</strong> Đó là thư mục riêng mà tác tử dùng khi bạn không thiết lập gì. Bạn có thể đổi tên hoặc tắt tài khoản mặc định, nhưng không thể gỡ hay đổi thư mục của nó.
+- <strong>Có thể tắt tài khoản.</strong> Tài khoản bị tắt biến mất khỏi danh sách lựa chọn và phần hiển thị mức sử dụng, và phiên mới không dùng nó. Các phiên đã chạy trên tài khoản vẫn tiếp tục. Chỉ bạn có thể bật lại.
+- <strong>{productName} không xử lý thông tin xác thực của bạn.</strong> Khi đăng nhập, ứng dụng chạy quy trình đăng nhập riêng của tác tử trong nền, với thư mục của tài khoản. {productName} chỉ đọc bản ghi đăng nhập của tác tử để hiển thị email mà từng tài khoản dùng.
+- <strong>Giới hạn.</strong> Tác tử phải được cài đặt và tìm thấy trên <code dir="ltr">PATH</code> trước khi dùng được tài khoản. {productName} chỉ thêm tác tử đã cài trên máy này. Với tác tử chưa cài, ứng dụng dẫn đến hướng dẫn cài đặt của tác tử. Khi gỡ tài khoản, thư mục được giữ lại trừ khi bạn yêu cầu xóa.
+
+## Cách sử dụng
+
+<Steps>
+
+1. Mở <strong>Cài đặt › Tài khoản tác tử</strong>. Mỗi tác tử đã thêm có một tab. Ban đầu, các tab tương ứng với tác tử đã cài trên máy này. Nếu không thấy tác tử cần dùng, chọn <strong>Thêm tác tử</strong> rồi chọn <strong>Thêm</strong> bên cạnh tác tử.
+2. Chọn <strong>Thêm tài khoản</strong>, nút biểu tượng sau tab cuối. Chọn tác tử, đặt tên tài khoản khác với các tài khoản của tác tử đó và giữ thư mục gợi ý (chẳng hạn <code dir="ltr">{accountFolders.claude}</code>, <code dir="ltr">{accountFolders.codex}</code> hoặc <code dir="ltr">{accountFolders.grok}</code>) hoặc chọn thư mục khác. Bạn có thể chọn thư mục chưa được tạo. Antigravity CLI và OpenCode chỉ dùng tài khoản mặc định.
+3. Đăng nhập tài khoản. Tài khoản mới hiện <strong>Chưa đăng nhập</strong> trong cột <strong>Trạng thái</strong>, ngay trước nút <strong>Đăng nhập</strong>. Bạn cũng có thể chọn <strong>Đăng nhập</strong> trong menu thao tác của tài khoản. Với Claude Code và Codex, {productName} mở trang cấp quyền trong trình duyệt. Grok Build mở trang riêng và hộp thoại hiển thị mã để xác nhận ở đó. GitHub Copilot CLI cũng dùng mã thiết bị và có thể hỏi có lưu token dưới dạng văn bản thuần không. Pi hỗ trợ đăng nhập xAI bằng mã thiết bị. Với Qwen Code, nhập khóa của nhà cung cấp trong Web Shell của tác tử. Antigravity CLI mở trang cấp quyền của Google và nhận mã trả về trong hộp thoại. Với OpenCode, chạy <code dir="ltr">opencode auth login</code> trên máy chạy các phiên. Chọn <strong>Hủy đăng nhập</strong> để dừng lượt đăng nhập từ ứng dụng.
+4. Kiểm tra hàng tài khoản. Chỉ báo <strong>Trạng thái</strong> hiện <strong>Đã đăng nhập</strong>, cột <strong>Mức sử dụng</strong> có số liệu và email hiện dưới tên tài khoản.
+5. Để sắp xếp, kéo hàng bằng tay nắm hoặc chọn <strong>Chuyển lên trước</strong> hay <strong>Chuyển ra sau</strong> trong menu thao tác. Mọi bộ chọn tài khoản của {productName} dùng cùng thứ tự. Dùng <strong>Tắt</strong> để tắt tài khoản và <strong>Đổi tên</strong> trên tài khoản mặc định để đặt tên riêng.
+
+</Steps>
+
+Tài khoản mặc định có tên <strong>Mặc định</strong> nếu bạn chưa đổi tên, nên ảnh chụp trên trang này có thể hiển thị tên khác. Mở menu thao tác tài khoản để chọn <strong>Chi tiết</strong> (gói, thư mục và mức sử dụng), <strong>Cài đặt</strong> (chia sẻ và tắt tài khoản), <strong>Trình kết nối và MCP</strong>, <strong>Sửa</strong> (tên hoặc thư mục của tài khoản đã thêm) và <strong>Gỡ bỏ</strong>.
+
+<Screenshot id="account-actions-menu" alt="Menu thao tác của một tài khoản trong Cài đặt." />
+
+<Screenshot id="account-login-dialog" alt="Hộp thoại “Đăng nhập” đang chờ cấp quyền trong trình duyệt." />
+
+### Gỡ tài khoản
+
+Chọn <strong>Gỡ bỏ</strong> trong menu thao tác của tài khoản. Bảng điều khiển dùng tài khoản này quay về tài khoản mặc định của tác tử, dự án quay về tài khoản của bảng điều khiển tương ứng và phiên đã mở tiếp tục dùng thư mục ban đầu. Thư mục tài khoản vẫn ở chỗ cũ. Để chuyển cả thư mục vào Thùng rác (Recycle Bin trên Windows), đánh dấu tùy chọn trong hộp xác nhận. Khi đó, các phiên đã lưu trữ của tài khoản không thể tiếp tục và các phiên đang chạy phải được kết thúc hoặc chuyển tài khoản trước.
+
+<Aside type="note">
+Các tài khoản, thứ tự và trạng thái tắt được lưu trên máy này. Chúng chỉ chuyển sang máy khác nếu bạn đưa tài khoản vào bản xuất cấu hình.
+</Aside>
+
+## Bước tiếp theo
+
+- [Theo dõi mức sử dụng](../usage-monitor/) để xem hạn mức còn lại của từng tài khoản.
+- [Tiếp tục phiên khi đổi tài khoản](../account-continuity/) để chuyển phiên sang tài khoản khác mà vẫn giữ cuộc trò chuyện.
+- [Cấu hình dùng chung](../shared-configuration/) để các tài khoản của một tác tử dùng chung kỹ năng, plugin và cài đặt.

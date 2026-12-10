@@ -1,0 +1,46 @@
+---
+title: "Aprire la sessione nell’app dell’agente"
+description: "Continua il lavoro di una sessione nell’app del suo agente, sul computer che esegue il servizio in background. L’orchestratore cede il controllo e puoi lavorare in modo più approfondito nell’app dell’agente."
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+{productName} è pensato per coordinare gli agenti nei tuoi progetti e nelle tue sessioni. Per lavorare con un singolo agente, Claude, Codex e app simili offrono già un’esperienza ricca e funzioni avanzate che {productName} lascia alle rispettive app. Se per l’attività successiva ti serve un’app più potente, puoi continuare il lavoro della sessione nell’app dell’agente. La conversazione prosegue lì, senza dover rifare il lavoro.
+
+<Screenshot id="open-in-app-menu" alt="Il menu di una sessione interrotta con “Apri nell’app Claude” dopo “Passa le consegne” e la nota che indica che l’app dell’agente potrebbe non vedere la conversazione." />
+
+## Come funziona
+
+- <strong>La conversazione viene aperta sul posto.</strong> {productName} chiede soltanto all’app di mostrare la conversazione della sessione, senza copiarla.
+- <strong>Se la sessione non è ancora archiviata, viene prima archiviata con una conferma.</strong> Le sessioni che dipendono da essa vengono archiviate insieme. I branch e i worktree vengono conservati perché l’app lavora nella cartella della sessione. Scegli tu quali processi in background lasciare in esecuzione. Quando hai finito nell’app, riapri la sessione dall’archivio per continuare qui.
+- <strong>L’opzione compare solo se è installata l’app dell’agente.</strong> L’azione supporta Claude Code e Codex su Mac o PC Windows con l’app corrispondente installata.
+- <strong>Una sessione al lavoro non si può aprire.</strong> Se sta lavorando o attende una tua risposta, l’azione è disattivata e sotto compare <strong>Sessione occupata</strong>. Aspetta che sia in attesa di istruzioni. Una sessione bloccata mostra <strong>Sessione bloccata</strong>. Se non c’è ancora una conversazione da aprire, compare <strong>Ancora nessuna conversazione</strong>.
+- <strong>L’app legge solo la directory predefinita dell’agente.</strong> Se l’ultima versione registrata della conversazione si trova nella directory di un account che ha una configurazione separata da quella predefinita, sotto la voce compare <strong>L’app dell’agente potrebbe non vedere questa conversazione</strong>. L’azione rimane disponibile, ma l’app potrebbe mostrare una versione precedente o non mostrare la conversazione.
+
+## Perché funziona così
+
+- <strong>La sessione si archivia prima di aprirla, come nel passaggio di consegne.</strong> La scrittura simultanea nella conversazione da parte dell’app e di {productName} va evitata. Se la sessione fosse soltanto interrotta, ripartirebbe appena la selezioni.
+- <strong>L’app si apre sul computer che esegue il servizio in background.</strong> Da una finestra remota l’app si apre sul computer remoto, dove si trovano la cartella e la conversazione della sessione.
+
+## Come si usa
+
+<Steps>
+
+1. Apri il menu della sessione e scegli <strong>Apri nell’app Claude</strong> o <strong>Apri nell’app Codex</strong>, a seconda dell’agente. In una sessione interrotta la voce si trova subito dopo <strong>Passa le consegne</strong>. In una sessione archiviata è subito dopo <strong>Riapri</strong>. La scorciatoia è <strong>W</strong>.
+2. Se la sessione non è ancora archiviata, conferma. La conferma elenca le sessioni che verranno archiviate insieme e i suoi processi in background. Deseleziona tutti i processi che devono restare in esecuzione.
+3. Se la sessione è già archiviata, apri <strong>Mostra archivio</strong> dal menu del progetto, scegli <strong>Mostra tutto</strong>, passa il puntatore sulla riga della sessione e premi l’icona a forma di finestra. È il primo pulsante della riga, prima di <strong>Riapri</strong>.
+
+</Steps>
+
+<Screenshot id="open-in-app-archive" alt="L’archivio con i tre pulsanti di una riga visibili al passaggio del puntatore. Il primo, con l’icona a forma di finestra, apre nell’app dell’agente. Seguono “Riapri” ed “Elimina”." />
+
+Se l’apertura riesce, l’app passa in primo piano con la conversazione. In caso contrario, l’avviso <strong>Impossibile aprire l’app dell’agente</strong> indica che l’app potrebbe non essere installata, potrebbe non essersi avviata o potrebbe non avere una conversazione da aprire. Nei dettagli trovi la causa e puoi riprovare. Se il processo della sessione non si ferma in tempo, la sessione resta archiviata e l’app non si apre. Aspetta un momento e riprova.
+
+Se {productName} era in attesa di riprendere automaticamente la sessione, per esempio dopo il ripristino del limite di utilizzo di un account, l’attesa termina al momento dell’archiviazione o quando l’app dell’agente subentra.
+
+## Passaggi successivi
+
+- [Passaggio di consegne tra agenti](../agent-handoff/) spiega come proseguire il lavoro con un altro agente in {productName}.
+- [Uso del contesto e nuove sessioni](../fresh-session/) spiega come leggere la cronologia di una sessione archiviata senza aprire l’app dell’agente.

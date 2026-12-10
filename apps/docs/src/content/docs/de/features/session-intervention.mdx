@@ -1,0 +1,57 @@
+---
+title: "Sitzungsstatus und Eingreifen"
+description: "Sieh auf einen Blick, welche Sitzungen arbeiten, warten oder ruhen. Lass dich benachrichtigen, wenn eine Sitzung auf dich wartet, und antworte direkt in ihrer Gesprächsansicht oder passe ihre Anweisungen an."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Bei vielen laufenden Sitzungen kostet es vor allem Zeit, herauszufinden, welche auf dich warten. {productName} zeigt den Status jeder Sitzung auf einen Blick und benachrichtigt dich, sobald eine wartet. Öffne die Sitzung, um in ihrer Gesprächsansicht direkt zu antworten oder Anweisungen zu ändern. Du kannst bei der Koordination jederzeit selbst in eine Sitzung eingreifen.
+
+<Screenshot id="session-status-glyphs" alt="Die Symbole für den Sitzungsstatus nebeneinander, jeweils in einer nach ihrem Status benannten Sitzungszeile." />
+
+## Funktionen
+
+- <strong>Der Status beruht auf den Meldungen des Agenten.</strong> {productName} verfolgt die Hooks und Ereignisse des Sitzungsagenten, um zu erkennen, wann ein Gesprächsschritt beginnt, auf eine Eingabe wartet oder endet. Für manche Situationen senden Agenten keine Meldung. {productName} liest dann ihre Terminalausgabe, etwa den Titel, den Codex anzeigt, wenn es dich braucht.
+- <strong>Die Farbe zeigt, was die Sitzung gerade braucht.</strong> Orange bedeutet, dass sie dich braucht (<strong>Wartet auf dich</strong>, <strong>Ruhend</strong>). Grün bedeutet, dass sie Eingaben annimmt (<strong>Pausiert</strong>, <strong>Fertig</strong>, <strong>Wartet auf Anweisungen</strong>, <strong>Untergeordnete Sitzungen arbeiten</strong>, <strong>Arbeitet im Hintergrund</strong>). Blau zeigt an, dass sie beschäftigt ist (<strong>Arbeitet</strong>). Bei Grau kannst du ihr gerade nichts schreiben (<strong>Startet</strong>, <strong>Kontowechsel</strong>, <strong>Verbindung wird wiederhergestellt</strong>, <strong>Unterbrochen</strong>). <strong>Status unbekannt</strong> erscheint bei einem diesem Fenster unbekannten Status als leerer gestrichelter Kreis.
+- <strong>Wartende Sitzungen sind leicht zu finden.</strong> Eine erhobene Hand erscheint in ihrer Zeile, am eingeklappten Projekt und am Avatar ihrer Konsole in der Symbolleiste. Sobald eine Sitzung auf dich wartet, zeigt {productName} außerdem einmal eine Systembenachrichtigung an, sofern du <strong>Benachrichtigen, wenn eine Sitzung auf dich wartet</strong> eingeschaltet lässt.
+- <strong>Zum Eingreifen schreibst du direkt an den Agenten.</strong> Die Gesprächsansicht ist live. Tastatureingaben gehen wie in einem Terminal direkt an den Agenten. Du beantwortest eine Berechtigungsanfrage oder Frage dort, wo sie gestellt wird. Gib eine Nachricht ein, um die Anweisungen einer laufenden Sitzung anzupassen. Das funktioniert unabhängig davon, ob du die Sitzung gestartet hast oder eine Konsolensitzung.
+- <strong>Mit der Unterbrechungstaste des Agenten hältst du einen Gesprächsschritt an.</strong> Drücke die Taste in der Gesprächsansicht der Sitzung. Das Fenster selbst bietet keine Stoppschaltfläche. Prozess und Gespräch bleiben erhalten. Die Sitzung zeigt <strong>Pausiert</strong> und ist bereit für deine nächste Nachricht. Eine Konsolensitzung oder eine Sitzung, die andere Sitzungen gestartet hat, kann eigene Sitzungen ebenso anhalten. Bei <strong>Unterbrochen</strong> ist dagegen der Sitzungsprozess beendet. Wähle die entsprechende Sitzungszeile, um die Sitzung fortzusetzen.
+
+<Aside type="caution" title="Einschränkungen">
+- Beendet der Agent einen Gesprächsschritt mit einer Frage im normalen Antworttext, erscheint dieser Schritt der App als abgeschlossen. Die Sitzung zeigt <strong>Fertig</strong>.
+- Für eine Frage, die Codex über sein eigenes Werkzeug für Nutzerrückfragen stellt, gibt es kein Signal. Die Sitzung zeigt <strong>Arbeitet</strong>, sofern der Titel von Codex dich nicht anfordert.
+- <strong>Arbeitet im Hintergrund</strong> wird für Claude Code, Grok Build, Antigravity CLI, GitHub Copilot CLI und Qwen Code erfasst.
+- Kann {productName} den Prozess einer Sitzung nicht erreichen, zeigt die Sitzung <strong>Verbindung wird wiederhergestellt</strong>. Bis der Prozess wieder erreichbar ist, zählt sie nicht als wartend.
+- Unter macOS erscheint möglicherweise kein Banner, solange {productName} die vorderste App ist.
+</Aside>
+
+## So geht’s
+
+<Steps>
+
+1. Lies das Statussymbol in der Sitzungszeile in der Seitenleiste ab. Ein eingeklapptes Projekt zeigt das Symbol seiner dringendsten Sitzung. Du kannst die Projekte also geschlossen lassen. Fahre mit dem Mauszeiger über ein Symbol, um den Status als Text zu sehen.
+2. Suche eine Sitzung, die auf dich wartet. Die erhobene Hand unten in der Symbolleiste zeigt die Anzahl der wartenden Sitzungen. Wähle sie, um zur nächsten wartenden Sitzung zu gelangen, und wähle sie erneut für die darauffolgende. Du kannst auch den Avatar einer Konsole in der Symbolleiste auswählen. Er trägt die Kennzeichnung ihrer dringendsten Sitzung.
+3. Wähle die Sitzung aus. In ihrer Gesprächsansicht kannst du die Frage oder die Berechtigungsanfrage beantworten oder eine neue Anweisung eingeben.
+4. Drücke zum Anhalten eines Gesprächsschritts in der Gesprächsansicht die Unterbrechungstaste des Agenten. In der Zeile steht danach <strong>Pausiert</strong>.
+5. Wähle im Projekt- oder Sitzungsmenü <strong>Fokusmodus</strong>, um die Sitzungen eines Projekts oder einer Konsolensitzung als Karten anzuzeigen. Wähle <strong>Fokusmodus verlassen</strong>, um zurückzukehren.
+
+</Steps>
+
+<Screenshot id="focus-mode-sessions" alt="Der „Fokusmodus“ zeigt die Sitzungen eines Projekts als Karten mit ihrem jeweiligen Status." />
+
+Nach deiner Antwort wechselt die Sitzung von <strong>Wartet auf dich</strong> zu <strong>Arbeitet</strong> und die Anzahl in der Symbolleiste sinkt. Wenn du eine Berechtigung erteilst, bleibt die Sitzung auf <strong>Wartet auf dich</strong>, bis der erlaubte Befehl abgeschlossen ist.
+
+### Zugehörige Einstellungen
+
+- Unter <strong>Einstellungen › Mitteilungen</strong> findest du <strong>Systembenachrichtigungen</strong> und unter <strong>Sitzungen</strong> den Schalter <strong>Benachrichtigen, wenn eine Sitzung auf dich wartet</strong>, der standardmäßig eingeschaltet ist. Unter macOS und Windows werden die Benachrichtigungen in den Systemeinstellungen verwaltet. Eine Schaltfläche in der Zeile öffnet sie.
+- Unter macOS listet das Symbol in der Menüleiste Sitzungen auf, die auf dich warten, pausiert, fertig sind oder auf Anweisungen warten. Es zeigt einen orangefarbenen Punkt, solange eine Sitzung wartet oder ruht. Unter Windows öffnet das Symbol im Infobereich ein eingeblendetes Menü mit derselben Liste.
+- <strong>Sitzungsanfragen automatisch genehmigen</strong> und die übrigen Schalter unter <strong>Einstellungen › Agentenverhalten</strong> bestimmen, bei welchen Anfragen eine Sitzung auf deine Antwort wartet.
+
+## Als Nächstes
+
+- Im [Nachrichteneditor](../message-composer/) kannst du die nächste Anweisung entwerfen, Dateien anhängen und den Sendezeitpunkt wählen.
+- Bei der [Projektübergreifenden Koordination](../cross-project-work/) berichten die von einer Konsolensitzung gestarteten Sitzungen an sie zurück.
+- Die [Prozessüberwachung](../process-monitoring/) zeigt, was nach dem Anhalten einer Sitzung weiterläuft.
+- Mit [Ruhezustand verhindern](../keep-awake/) bleibt der Computer wach, während Agenten in deiner Abwesenheit arbeiten.

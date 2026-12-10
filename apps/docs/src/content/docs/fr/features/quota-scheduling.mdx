@@ -1,0 +1,44 @@
+---
+title: "Planification selon les quotas"
+description: "Laissez le quota restant de chaque compte et son heure de réinitialisation déterminer le compte d’une nouvelle session. Une tâche arrêtée peut attendre qu’un compte soit à nouveau utilisable."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Le quota de chaque compte se réinitialise selon son propre calendrier. Surveiller les comptes pour répartir le travail à la main est fastidieux et peut laisser du quota inutilisé. {productName} choisit le compte d’une nouvelle session selon le quota disponible et privilégie celui dont la réinitialisation approche, pour profiter du quota qui serait perdu. Si le changement automatique est activé, une tâche arrêtée à la limite attend lorsqu’aucun autre compte ne peut la reprendre. Elle continue dès qu’un nouveau relevé confirme qu’un compte est de nouveau utilisable.
+
+<Screenshot id="new-session-account-picker" alt="Le sélecteur de compte de « Ouvrir une session » montre les barres d’utilisation à côté de chaque compte, dont un à sa limite." />
+
+## Fonctionnement
+
+- <strong>Une nouvelle session privilégie le compte dont le quota se réinitialise le plus tôt.</strong> Avec <strong>Sélectionner automatiquement un compte</strong>, une nouvelle session utilise le compte de son agent dont la limite hebdomadaire se réinitialise le plus tôt. Deux réinitialisations espacées de moins de 5 heures comptent comme une seule échéance. Entre ces comptes, la priorité va à celui dont la fenêtre de cinq heures est déjà en cours, car le quota restant d’une fenêtre en cours est perdu à la réinitialisation. Un compte qui a épuisé sa fenêtre de cinq heures est écarté de ce classement, même si sa fenêtre hebdomadaire se réinitialise bientôt.
+- <strong>Les comptes inutilisables sont écartés.</strong> Pour une nouvelle session, la sélection automatique ignore les comptes épuisés, déconnectés, désactivés ou dont le réglage de partage est en cours de modification. Elle ne retient un compte épuisé qu’en dernier recours, si aucun autre n’est utilisable. Le changement automatique ne choisit jamais de compte épuisé. Les deux fonctions comparent uniquement les comptes d’un même agent. La sélection automatique essaie un autre agent ajouté uniquement si le premier n’a aucun compte utilisable. Le changement automatique conserve toujours l’agent de la session.
+- <strong>Les agents dont l’utilisation n’est pas relevée ne sont pas classés selon leur quota.</strong> {productName} ne relève pas l’utilisation du forfait pour Pi, Qwen Code et OpenCode. Aucune consommation ni heure de réinitialisation ne permet de départager leurs comptes. Une nouvelle session prend le premier compte utilisable dans l’ordre affiché dans les réglages, comme lors d’un changement automatique.
+- <strong>Votre choix de compte est prioritaire.</strong> Vous pouvez ouvrir une session, changer son compte ou effectuer une passation vers un compte à sa limite d’utilisation. L’agent continue d’appliquer la limite jusqu’à sa réinitialisation.
+- <strong>Une tâche arrêtée attend que le quota soit de nouveau disponible.</strong> Avec <strong>Changer automatiquement de compte à la limite d’utilisation</strong>, une session interrompue en cours de tour faute de quota reste arrêtée si aucun autre compte ne peut la reprendre. Elle reprend uniquement après un nouveau relevé réussi d’un compte de son agent qui confirme au moins une fenêtre couvrant tout le compte, chacune de ces fenêtres étant utilisée à moins de 100 %. Un relevé effectué avant l’échec du tour, un relevé qui échoue ou le simple passage de l’heure de réinitialisation ne compte pas. La session peut reprendre sur un autre compte ou sur son compte d’origine.
+- <strong>Limites.</strong> Le choix s’appuie sur les relevés dont {productName} dispose déjà. Ils sont actualisés environ toutes les 5 minutes, puis peu après la réinitialisation d’une fenêtre. Les valeurs peuvent donc avoir quelques minutes de retard. Pour une nouvelle session, un compte dont l’utilisation n’a pas été relevée ou n’a pas pu être lue reste utilisable. Le changement automatique ne fait pas passer une session sur un tel compte. Les attentes sont conservées uniquement pendant l’exécution de {productName} et sont annulées si vous désactivez le changement automatique.
+
+## Utilisation
+
+<Steps>
+
+1. Ouvrez <strong>Réglages › Comptes des agents</strong> et activez <strong>Sélectionner automatiquement un compte</strong>. La description du réglage indique ce qu’il fait quand il est actif.
+2. Ouvrez une nouvelle session. Le sélecteur de compte est déjà réglé sur le compte choisi pour vous et affiche les barres d’utilisation à côté de chaque nom. Vous pouvez sélectionner un autre compte ou agent.
+3. Vous pouvez aussi activer <strong>Démarrer automatiquement les fenêtres d’utilisation</strong>. Après une réinitialisation, une fenêtre ne commence à s’écouler qu’à la première requête du compte, ce qui repousse sa prochaine réinitialisation. Si vous activez cette option, {productName} envoie une petite requête pour démarrer la fenêtre. Cela consomme une petite part du quota (voir [Démarrer automatiquement les fenêtres d’utilisation](../start-usage-windows/)).
+4. Vous pouvez aussi activer <strong>Changer automatiquement de compte à la limite d’utilisation</strong>. Une session arrêtée à la limite change alors de compte ou attend qu’un compte soit de nouveau utilisable (voir [Continuité entre comptes](../account-continuity/)).
+
+</Steps>
+
+Les nouvelles sessions s’ouvrent sur le compte dont le quota va se réinitialiser et le sélecteur affiche ses barres. Survolez l’icône de l’agent sur la ligne de la session pour voir le compte utilisé.
+
+<Aside type="note">
+Ouvrir une session avec les réglages par défaut ou depuis une autre session suit la même règle de sélection. Reprendre une conversation, effectuer une passation vers un agent choisi et changer de compte respectent vos choix. Aucune de ces opérations ne choisit un autre agent à votre place.
+</Aside>
+
+## Et ensuite
+
+- [Démarrer automatiquement les fenêtres d’utilisation](../start-usage-windows/) lance le décompte de la fenêtre peu après sa réinitialisation.
+- [Suivi de l’utilisation](../usage-monitor/) montre la consommation et les heures de réinitialisation qui guident la sélection.
+- [Continuité entre comptes](../account-continuity/) explique comment une session change de compte.

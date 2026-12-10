@@ -1,0 +1,45 @@
+---
+title: "Penggunaan konteks dan sesi baru"
+description: "Lihat seberapa penuh jendela konteks sesi dan mulai tahap berikutnya di sesi baru, sambil tetap dapat membaca kembali percakapan sebelumnya."
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Saat jendela konteks makin penuh, model cenderung kurang andal mengikuti instruksi, dan setiap giliran menjadi lebih mahal. Sesi yang sudah lama berjalan kurang cocok untuk memulai tahap berikutnya. {productName} menampilkan ukuran konteks yang digunakan sesi tanpa memadatkannya untuk agen. Anda dapat memulai sesi baru dengan konteks kosong saat berpindah tahap. Percakapan sesi lama tetap tersedia untuk dibaca kembali.
+
+<Screenshot id="context-window-card" alt="Kartu sesi dalam “Mode fokus” dengan kartu “Jendela konteks” terbuka. Dari kapasitas 200 ribu, 126,5 ribu atau 63% terpakai, tersisa 73,6 ribu, dengan warna peringatan." />
+
+## Cara kerja
+
+- <strong>Angkanya berasal dari agen.</strong> Angka ini dilaporkan oleh agen untuk permintaan terbaru dalam percakapan utama. Claude Code melaporkannya di baris status, Codex di <code dir="ltr">/status</code>, dan Grok Build di bagian bawah layar. Pi melaporkan ukuran konteks saat ini lewat ekstensi. Untuk Qwen Code, GitHub Copilot CLI, dan Antigravity CLI, angkanya berasal dari jumlah token masukan terbaru. OpenCode melaporkan jumlah token dari permintaan asisten terakhir yang selesai. Antigravity CLI dan OpenCode tidak melaporkan ukuran jendela. {productName} tidak memperkirakan angkanya saat jawaban masih mengalir, sehingga angka dapat tertinggal sedikit dari tampilan. Angka disegarkan sekitar sekali per detik selama agen berjalan dan turun setelah pemadatan, pengembalian, atau pemunduran ke titik sebelumnya.
+- <strong>Angka menunjukkan ukuran konteks.</strong> Setiap giliran mengirim ulang seluruh percakapan, sehingga ukuran konteks menentukan biaya untuk melanjutkan. Angka ini tidak menunjukkan total penggunaan token, harga, atau durasi. Pekerjaan subagen dan panggilan tambahan tidak ikut dihitung.
+- <strong>Sesi baru dimulai dengan konteks kosong.</strong> {productName} tidak meringkas atau meneruskan percakapan untuk Anda. Sesi sebelumnya menyimpan catatannya, sehingga Anda dapat membacanya dan memberi tahu sesi baru apa yang perlu diketahui.
+- <strong>Riwayat berasal dari catatan agen.</strong> Riwayat berisi pesan Anda dan jawaban akhir agen untuk setiap giliran, tanpa panggilan alat, keluaran perintah, atau penalaran model. Jika catatan agen hilang atau tidak dapat dibaca, riwayat ditandai tidak tersedia. Grok Build hanya menyimpan ringkasan sebelum pemadatan, sehingga riwayatnya hanya menampilkan giliran setelah pemadatan.
+
+Ada dua kondisi yang membuat lencana tidak lengkap:
+
+- <strong>Tanpa cincin.</strong> Cincin hanya muncul jika agen telah memberi tahu {productName} ukuran jendela konteksnya. Jika belum, hanya angkanya yang muncul. Pada Claude Code, ini terjadi sampai laporan pertama setelah peluncuran, yang muncul bersama jawaban pertama sesi. Cincin juga tidak muncul jika versi Claude Code lebih lama dari 2.0.0, baris status ditetapkan oleh kebijakan terkelola, atau Claude Code berjalan tanpa baris status, misalnya di folder yang belum dipercaya atau saat <code dir="ltr">disableAllHooks</code> ditetapkan.
+- <strong>Tanpa lencana.</strong> Saat ukurannya belum diketahui atau nol, lencana tidak muncul. Ini terjadi sesaat setelah sesi dimulai, dan pada Claude Code setelah pemadatan hingga permintaan berikutnya.
+
+## Cara menggunakan
+
+<Steps>
+
+1. Cari lencana di baris sesi pada bilah samping, di kartu sesi dalam mode fokus, atau di bagian atas riwayat sesi yang diarsipkan. Lencana berupa angka kecil berwarna abu-abu, seperti <strong>126.5K</strong>. Jika ukuran jendela diketahui, cincin di depan angka menunjukkan penggunaan: warna aksen hingga 50%, warna peringatan di atas 50%, dan warna bahaya di atas 80%.
+2. Arahkan penunjuk ke lencana untuk melihat kartu <strong>Jendela konteks</strong>, yang menampilkan ukuran konteks terhadap kapasitas jendela, bilah, persentase yang terpakai, dan sisa kapasitas.
+3. Ketika konteks sesi hampir penuh, mulai tahap berikutnya di sesi baru. Tekan <strong>+</strong> (<strong>Sesi baru</strong>) di baris proyek, pilih agen dan akun di dialog <strong>Buka sesi</strong>, lalu buka sesi. Beri tahu sesi baru sampai di mana pekerjaan berlangsung.
+4. Jika perlu, arsipkan sesi lama dengan memilih <strong>Arsipkan</strong> dari menunya. Pengarsipan menghapus cabang dan worktree tertaut yang dipakai sesi jika Git dapat menghapusnya dengan aman. Sesi yang siap menerima masukan langsung diarsipkan. Konfirmasi hanya muncul untuk hal yang tidak dapat dihapus Git. Arsipkan sesi lama setelah sesi baru tidak lagi bekerja di cabang atau worktree sesi lama.
+5. Untuk membacanya kembali, pilih sesi yang diarsipkan atau buka <strong>Lihat arsip</strong> dari menu proyek. <strong>Riwayat sesi</strong> menampilkan percakapan di tempat terminal, dengan lencana yang sama di bagian atas. Jika akhirnya Anda ingin melanjutkan percakapan itu, tekan <strong>Buka kembali</strong>.
+
+</Steps>
+
+<Screenshot id="session-history" alt="“Riwayat sesi” dari sesi yang diarsipkan, menampilkan pesan Anda dan jawaban agen, lencana konteks di bagian atas, serta bilah “Buka kembali” di bagian bawah." />
+
+Sesi baru muncul di bilah samping dan lencananya mulai terlihat setelah agen menjawab. Membaca riwayat tidak menulis apa pun ke catatan agen.
+
+## Selanjutnya
+
+- [Penyerahan ke agen lain](../agent-handoff/): pindahkan pekerjaan jika tahap berikutnya perlu ditangani agen yang berbeda.
+- [Pemantau penggunaan](../usage-monitor/): lihat batas penggunaan akun, yang terpisah dari ukuran konteks.

@@ -1,0 +1,42 @@
+---
+title: "Nutzungsfenster automatisch starten"
+description: "Starte den Countdown eines Nutzungsfensters kurz nach dem Zurücksetzen mit einer kleinen Anfrage, damit sich der nächste Reset nicht nach hinten verschiebt."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Wenn ein Nutzungsfenster zurückgesetzt wird, beginnt sein Countdown erst mit der nächsten Anfrage des Kontos. Während du abwesend bist, läuft er noch nicht und der nächste Reset verschiebt sich nach hinten. Ist die Funktion eingeschaltet, sendet {productName} kurz nach dem Zurücksetzen eines Fensters eine kleine Anfrage. Damit beginnt der Countdown und der nächste Reset verzögert sich nicht weiter.
+
+<Screenshot id="start-usage-windows-help" alt="Der Einstellungsbereich „Agentenkonten“ mit der geöffneten Hilfe zu „Nutzungsfenster automatisch starten“. Sie erklärt, warum das Fenster nach einem Reset erst mit einer Anfrage zu zählen beginnt." />
+
+## Funktionen
+
+- <strong>Ein zurückgesetztes Fenster wartet auf eine Anfrage.</strong> Bis zur nächsten Anfrage des Kontos meldet der Agent für das Fenster keinen Zeitpunkt zum Zurücksetzen. Solange erscheint auch kein Countdown. Je länger das Fenster wartet, desto später wird es erneut zurückgesetzt.
+- <strong>{productName} sendet die erste Anfrage für dich.</strong> Ist <strong>Nutzungsfenster automatisch starten</strong> eingeschaltet und zeigt eine Abfrage ein zurückgesetztes Fenster, dessen Countdown noch nicht läuft, sendet {productName} eine kleine Anfrage über das Konto und fragt es erneut ab. Dann erscheint der Countdown. Die Einstellung gilt für Claude Code, Codex und Grok Build. Antigravity CLI und GitHub Copilot CLI melden Nutzungslimits, bieten aber keine Anfrage zum Starten eines Fensters an. OpenCode, Qwen Code und Pi haben keine tarifgebundenen Nutzungslimits, die sich so starten lassen.
+- <strong>Die Anfrage ist so klein, wie der Agent es zulässt.</strong> Sie besteht aus einem Prompt mit einem Wort und einem einzigen Gesprächsschritt. Dafür kommen das günstigste Modell des Agenten und die geringste Denkintensität zum Einsatz. Wenn der Agent die Länge der Antwort begrenzen kann, fällt sie kurz aus. Kein Agent behält die Anfrage in seinem eigenen Verlauf. Claude Code speichert kein Gespräch und Codex schreibt keine Sitzungsdateien. Bei Grok Build läuft die Anfrage in einem separaten Ordner von {productName}, den {productName} nach Abschluss der Anfrage leert. Grok Build sendet außerdem selbst zwei kleine Anfragen, um einen Titel zu vergeben.
+- <strong>Einschränkungen.</strong> {productName} prüft das Konto etwa alle 5 Minuten und handelt erst nach einer solchen Abfrage. Das Fenster kann also mit bis zu ungefähr einem Abfrageintervall Verzögerung starten, und der Countdown erscheint bei einer späteren Abfrage. Deaktivierte und abgemeldete Konten, Konten ohne tarifgebundene Nutzungslimits sowie Konten, deren letzte Abfrage fehlgeschlagen ist, werden übersprungen. Das eigene Wochenlimit eines Modells wird nie auf diese Weise gestartet. Schlägt eine Anfrage fehl, gibt es keinen weiteren Versuch. Der Fehler erscheint nur im Protokoll von {productName}. Bei einem Codex-Konto, dessen Konfiguration einen anderen Anmeldedatenspeicher oder Modellanbieter vorgibt, lässt sich das Fenster auf diese Weise nicht starten.
+
+## Warum es so funktioniert
+
+- <strong>Die Funktion ist standardmäßig ausgeschaltet, weil sie ein wenig Kontingent verbraucht.</strong> Die Anfrage zählt in geringem Umfang zu den Nutzungslimits des Kontos.
+
+## So geht’s
+
+<Steps>
+
+1. Öffne <strong>Einstellungen › Agentenkonten</strong>.
+2. Schalte <strong>Nutzungsfenster automatisch starten</strong> ein. Das Fragezeichen neben dem Namen öffnet die Erläuterung. Beim Einschalten prüft {productName} die schon vorliegenden Abfragewerte und startet sofort alle Fenster, die noch auf eine Anfrage warten.
+3. Prüfe nach der nächsten Abfrage, ob im Bereich <strong>Kontonutzung</strong> oder in den Kontodetails beim Fenster der Hinweis „wird in … zurückgesetzt“ erscheint. Siehe [Nutzungsübersicht](../usage-monitor/).
+
+</Steps>
+
+<Aside type="note">
+Die Einstellung gilt für die gesamte Anwendung und lässt sich innerhalb einer Sitzung nicht ändern, da sie Kontingent verbraucht. Wenn du die Konfiguration einschließlich der Konten exportierst, ist die Einstellung enthalten.
+</Aside>
+
+## Als Nächstes
+
+- In der [Nutzungsübersicht](../usage-monitor/) siehst du die Nutzungsfenster und Countdowns jedes Kontos.
+- Mit der [Kontowahl nach verbleibender Nutzung](../quota-scheduling/) entscheiden die verbleibende Nutzung und der nächste Reset darüber, welches Konto neue Arbeit übernimmt.

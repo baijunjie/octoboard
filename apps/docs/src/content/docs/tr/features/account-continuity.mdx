@@ -1,0 +1,71 @@
+---
+title: "Hesap değiştirerek devam etme"
+description: "Oturum, hesabının kullanım sınırına ulaşıp durduğunda onu aynı ajanın kullanım hakkı kalan başka bir hesabına elle veya otomatik olarak geçirip çalışmaya devam edin."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+İşin kesintiye uğramasının en sık nedeni kullanım sınırına ulaşmaktır. Bir oturum sınırda durduğunda yeni oturum açıp bağlamı yeniden anlatmanız gerekmez. {productName} oturumu aynı ajanın kullanım hakkı kalan başka bir hesabına geçirir ve konuşma kaldığı yerden devam eder. Hesabı elle değiştirebilir veya sınır dolduğunda değişikliği {productName} uygulamasına bırakabilirsiniz.
+
+<Screenshot id="switch-account-dialog" alt="Oturumun ve geçilecek hesabın adını gösteren “Hesap değiştir” onayı." />
+
+## Nasıl çalışır
+
+- <strong>Oturum yeniden başlar.</strong> Ajanın işlemi sona erer ve yeni hesapla yeniden başlar. Bu birkaç saniye sürer. Bu sırada oturum hesap değiştiriyor olarak görünür. Oturumu sürdüremez veya hesabını tekrar değiştiremezsiniz. Oturumun çalışır durumdaki arka plan işlemleri mümkün olduğunda yeniden başlatılan oturuma aktarılır. Ajanın çıkarken kendisinin sonlandırdığı işlemler aktarılamaz ve oturuma hangilerinin sonlandığı bildirilir.
+- <strong>Kesilen tur devam eder.</strong> Hesap değişikliği bir turu yarıda kestiyse veya tur kullanım sınırında durmuşsa {productName} oturuma bitmiş işleri tekrarlamadan göreve devam etmesini isteyen bir mesaj yollar. Turu siz iptal ettiyseniz veya tur tamamlanmışsa bu mesaj gönderilmez.
+- <strong>Oturum aynı ajanı kullanmaya devam eder.</strong> Hesap değişikliği oturumun ajanını değiştirmez. Bu yüzden yalnızca oturumun kendi ajanının hesapları arasında geçiş yapabilirsiniz. Oturum yeni hesabın yapılandırmasını okur. Açıkça belirlediğiniz model, akıl yürütme düzeyi ve uyumluluk seçimleri korunur. Yalnızca eski hesabın klasöründe saklanan ayarlar taşınmaz. Bu yüzden aynı konuşma farklı saptanmış ayarlarla açılabilir.
+- <strong>Bazı hesaplara geçilemez.</strong> Oturumu kapatılmış veya devre dışı bırakılmış hesaplar kullanılamaz. Elle geçiş yaparken kullanım sınırına ulaşmış bir hesap seçilebilir. Otomatik geçiş için kullanım kotası kalmış bir hesap gerekir.
+- <strong>Bazı ajanlar hesap değiştiremez.</strong> Antigravity CLI ve OpenCode, yapılandırma klasörüne bağlı olmayan tek bir giriş kullanır. Bu nedenle {productName} bu ajanlar için hesap değiştirme seçeneği sunmaz ve konuşmayı başka hesaba aktarmaz.
+
+## Neden böyle çalışır
+
+- <strong>Konuşmanın bir kopyası alınır.</strong> Her hesabın kendi klasörü vardır ve ajan konuşmayı çalıştığı hesabın klasöründe bulur. Hesap değiştiğinde oturumun konuşması hedef hesabın klasörüne kopyalanır ve oturum orada yeniden başlatılır. Asıl kayıt önceki hesapta kalır. Böylece geçiş başarısız olursa hiçbir şey kaybolmaz ve geri dönerken ikinci bir kopya gerekmez.
+- <strong>Otomatik hesap değiştirmeyi siz açarsınız.</strong> Bu özellik başlangıçta kapalıdır, çünkü oturumun işlemini sonlandırır ve size sormadan başka bir hesabın kullanım hakkından harcar.
+
+## Hesabı elle değiştirme
+
+<Steps>
+
+1. Kenar çubuğunda oturumun menüsünü açın, <strong>Hesap değiştir</strong> seçeneğini ve ardından hesabı seçin. Bu alt menü yalnızca ajanın etkin başka bir hesabı varsa görünür. Sınırına ulaşmış hesapları seçebilirsiniz. Biliniyorsa kotalarının ne zaman sıfırlanacağı gösterilir. Giriş yapılmamış hesaplar kullanılamaz olarak listelenir.
+2. <strong>Hesap değiştir</strong> onayında adı verilen oturumu kontrol edin. Konsoldaki başka oturumlar da uygunsa <strong>Bu oturum ve alt oturumları</strong> veya <strong>Bu konsoldaki tüm oturumlar</strong> seçeneğini seçin. Her seçenekte kaç oturumun hesabının değişeceği gösterilir.
+3. <strong>Değiştir</strong> seçeneğini seçin. Onay penceresi kapanır ve hesap değişikliği arka planda, aynı anda en fazla dört oturum için yürütülür.
+
+</Steps>
+
+Oturum hesap değiştirme durumundan çıkıp işine devam ettiğinde veya isteminde beklemeye başladığında geçiş tamamlanmıştır. Yeni hesabın adını görmek için işaretçiyi ajanın simgesi üzerinde tutun. Bir oturumun hesabı değiştirilemezse tek bir uyarıda tüm başarısız geçişler listelenir. Oturum mevcut hesabında kalır. Hesap değişikliği konsolun veya projelerinin saptanmış hesaplarını değiştirmez. Yeni oturumlar etkilenmez.
+
+<Screenshot id="switch-account-menu" alt="Bir oturumun “Hesap değiştir” alt menüsü. Bir hesabın altında kullanım sınırına ulaşıldığı ve sıfırlamaya kalan süre gösteriliyor." />
+
+## Kullanım sınırında hesabı otomatik değiştirme
+
+<Steps>
+
+1. <strong>Ayarlar › Ajan hesapları</strong> sayfasını açın ve <strong>Kullanım sınırında hesabı otomatik değiştir</strong> ayarını açın.
+2. Çalışmaya devam edin. Bir tur hesabın planındaki kullanım sınırına ulaştığı için durduğunda {productName} oturumu kullanım hakkı kalan başka bir hesaba geçirir ve oturum işine devam eder. Kısa bir bildirim hangi hesaba geçildiğini bildirir.
+
+</Steps>
+
+Hesap şu şekilde seçilir.
+
+- <strong>Hesabı otomatik seç</strong> açıkken yeni oturumun kullanacağı hesap seçilir. Bkz. [Kota planlaması](../quota-scheduling/). Oturumun mevcut hesabı, son 30 dakikada kullanım sınırı nedeniyle oturumun ayrıldığı hesaplar ve kullanım hakkı tükenmiş, giriş yapılmamış, devre dışı bırakılmış veya kullanım bilgisi okunamamış hesaplar seçime dahil edilmez.
+- {productName} ajanın kullanımını okumuyorsa (Pi, Qwen Code ve OpenCode) hesapları kullanım miktarına göre sıralayamaz. Oturum, Ayarlar’da gösterilen sıradaki ilk kullanılabilir hesaba geçirilir. Yukarıdaki aynı iki hesap ile devre dışı bırakılmış ya da giriş yapılmamış hesaplar hariç tutulur.
+- Son ölçüme göre sınır 5 dakika içinde sıfırlanacaksa {productName} sıfırlamayı bekler, çünkü hesap değiştirmenin maliyeti birkaç dakika beklemekten daha fazladır. Sıfırlamadan kısa süre sonra oturum kendi hesabında devam eder.
+- Uygun hesap yoksa hesap değiştirilmez ve oturum bekler. Bkz. [Kota planlaması](../quota-scheduling/).
+
+Yalnızca gerçekten kullanım sınırında duran bir tur hesap değişikliğini tetikler. Aşırı yük veya ağ hatası geçişi tetiklemez. Sizi bekleyen oturuma da dokunulmaz. Hesap değişikliği oturumun işlemi sonlandırıldıktan sonra başarısız olursa {productName} oturumu eski hesabıyla yeniden başlatır. Yalnızca bu da başarısız olursa size bildirir.
+
+### Sınırda bekletilen mesajlar
+
+Otomatik hesap değiştirme açık da olsa kapalı da olsa, bir oturumun turu kullanım sınırında durduğunda {productName} oturuma yazacağı her şeyle yalnızca aynı şekilde başarısız olacak yeni bir tur başlatır. Oturumun sahibinden gelen bir talimat buna örnektir. Bkz. [Projeler arası koordinasyon](../cross-project-work/). Bu yüzden mesajlar sırayla kuyruğa alınır. Bir ölçüm hesabın yeniden kullanılabilir olduğunu gösterdiğinde, örneğin başka bir hesaba geçişle oturumun işlemi yeniden başlatıldığında veya sizin başlattığınız bir tur normal şekilde sona erdiğinde oturuma yazılırlar. Kendiniz gönderdiğiniz mesaj bekletilmez.
+
+<Aside type="caution">
+Kullanım sınırları ajanın tura ilişkin kaydından okunur ve bu yalnızca Claude Code, Codex ve Grok Build için yapılır. Diğer ajanlarda sınırda duran tur otomatik hesap değişikliğini tetiklemez. Grok Build’de sınır hata metninden anlaşılır. Metin ajanın sürümleri arasında değişirse kullanım sınırı artık tanınmaz.
+</Aside>
+
+## Sonraki adım
+
+- [Kota planlaması](../quota-scheduling/) ile yeni işi kullanım hakkı kalan ve yakında sıfırlanacak hesaba verin.
+- [Kullanım izleyici](../usage-monitor/) ile her hesabın kalan kullanım hakkını ve sıfırlanma zamanlarını görün.
+- [Yönetilen hesaplar](../managed-accounts/) ile aralarında geçiş yapacağınız hesapları ekleyin.

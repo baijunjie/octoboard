@@ -1,0 +1,60 @@
+---
+title: "Coordenação entre projetos"
+description: "Envie uma solicitação a uma sessão de console, que divide o trabalho entre os agentes dos seus projetos, acompanha o progresso e reúne os relatórios."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Uma solicitação muitas vezes envolve vários projetos, como o front-end, o back-end e a documentação. Envie uma única solicitação a uma sessão de console para que ela divida o trabalho entre os agentes de cada projeto, acompanhe o progresso e reúna os relatórios. Assim, você pode começar por um só lugar.
+
+<Screenshot id="console-sessions-sidebar" alt="A barra lateral com as sessões de console no topo e as sessões que elas iniciaram sob seus respectivos projetos, cada uma com um ícone de status." />
+
+## O que faz
+
+- <strong>A sessão de console identifica os projetos a que a solicitação se refere.</strong> Ela procura entre os projetos agrupados no próprio console. Um console pode executar várias sessões de console ao mesmo tempo.
+- <strong>As sessões que ela inicia são sessões de projeto comuns.</strong> Elas aparecem sob seus projetos na barra lateral, marcadas com um ponto na cor da sessão de console. Você pode abrir qualquer uma e escrever para ela ([Status da sessão e intervenção](../session-intervention/)).
+- <strong>As sessões entregam relatórios.</strong> Uma sessão iniciada por uma sessão de console envia a ela um relatório indicando se o trabalho foi concluído, falhou ou precisa de uma decisão. A sessão de console mostra o resultado em sua própria visualização da conversa e no painel de relatório, que pode conter tabelas, gráficos e formulários.
+- <strong>As sessões podem trocar informações.</strong> Qualquer sessão pode ver as outras sessões em execução e enviar informações a elas. A sessão responsável pela que recebe a informação recebe uma cópia.
+
+<Aside type="caution" title="Limites">
+- Uma sessão de console trabalha nos projetos do próprio console. Para um projeto de outro console, ela pede que você inicie uma sessão lá.
+- Todo o trabalho é feito por agentes de IA. O {productName} apresenta as informações de forma a distingui-las de instruções, mas cabe ao modelo decidir se age com base em uma mensagem. O {productName} não pode impor essa decisão.
+- Os pedidos de permissão dos próprios agentes continuam valendo. Uma sessão que precisa da sua aprovação para e espera por você.
+</Aside>
+
+## Por que funciona assim
+
+- <strong>As alterações passam pelas sessões de projeto.</strong> Toda mudança em um projeto passa por uma sessão iniciada ali pela sessão de console, para que ela carregue as instruções, skills e configurações próprias do projeto (veja [Sessões de projeto nativas](../native-project-sessions/)). Uma sessão de console ainda pode ler um projeto. Para ver o que uma sessão mudou, ela usa as ferramentas do próprio {productName} sem executar <code dir="ltr">git status</code> no projeto.
+- <strong>As mensagens de outras sessões servem como informação.</strong> A sessão recebe a instrução de aceitar tarefas apenas da sessão à qual reporta ou de você. Só as ferramentas da sessão responsável podem dar ordens, mesmo que outras sessões possam enviar mensagens.
+
+## Como usar
+
+<Steps>
+
+1. Na seção de sessões de console da barra lateral, selecione <strong>Nova sessão de console</strong>. Escolha o agente e a conta na caixa de diálogo <strong>Abrir sessão de console</strong> e abra a sessão.
+
+   Uma linha para a nova sessão aparece em <strong>Sessões de console</strong>, com seu ícone de status e o ícone do agente.
+2. Descreva a solicitação em linguagem natural na visualização da conversa da sessão de console. Se souber quais são os projetos, informe os nomes. Caso contrário, a sessão identifica a quais projetos a solicitação pertence.
+3. Acompanhe a distribuição do trabalho. As sessões iniciadas aparecem sob seus respectivos projetos. Enquanto houver trabalho delegado em andamento, a sessão de console exibe <strong>Sessões subordinadas em atividade</strong>.
+4. Abra o painel pela opção <strong>Mostrar painel de relatório</strong> na barra superior. A sessão de console coloca os resumos ali. Se uma página tiver um formulário, preencha-o e envie uma vez. A resposta chega à sessão de console em uma única mensagem.
+5. Para trabalhar diretamente com um projeto, selecione sua sessão na barra lateral e escreva para ela. Para iniciar uma sessão sua ao lado das iniciadas pela sessão de console, escolha <strong>Nova sessão</strong> no projeto. Na caixa de diálogo, use <strong>Reportar a</strong> para escolher a sessão de console à qual a nova sessão deve responder.
+
+</Steps>
+
+Quando as sessões subordinadas terminam, o resumo da sessão de console aparece na visualização da conversa ou no painel de relatório, e seu status volta a indicar repouso.
+
+<Screenshot id="report-interactive" alt="O painel de relatório de uma sessão de console com uma página que apresenta uma pergunta e opções de resposta." />
+
+### Ajustes relacionados
+
+- Nos ajustes do console, <strong>Instruções das sessões de console</strong> adiciona suas instruções para as sessões desse console. Elas têm prioridade sobre as instruções integradas, exceto pela regra que impede a sessão de console de alterar diretamente um projeto.
+- Em <strong>Ajustes › Comportamento dos agentes</strong>, <strong>Aprovar automaticamente solicitações de sessões</strong> e as outras opções de aprovação definem quais solicitações das sessões o {productName} aprova sem consultar você. Por padrão, elas ficam desativadas.
+
+## Próximos passos
+
+- [Sessões de projeto nativas](../native-project-sessions/). Veja o que uma sessão iniciada em um projeto carrega.
+- [Status da sessão e intervenção](../session-intervention/). Encontre a sessão esperando por você e intervenha.
+- [Monitoramento de processos](../process-monitoring/). Veja os processos iniciados pelas sessões.
+- [Tarefas agendadas](../scheduled-tasks/). Inicie sessões de console ou de projeto segundo um agendamento.

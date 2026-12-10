@@ -1,0 +1,56 @@
+---
+title: "Ajan devri"
+description: "Yarım kalan görevi, işi, ilerlemeyi ve kalan adımları anlatan bir devir kaydıyla başka bir ajana verin. Yeni ajana her şeyi baştan açıklamanız gerekmez."
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import { handoff, productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Farklı ajanlar farklı işlerde başarılıdır ve her birinin kendi kullanım sınırları vardır. Yeni bir bakış açısı istiyorsanız, mevcut ajanın kullanım hakkı bittiyse veya bir sonraki adıma başka bir model daha uygunsa yarım kalan görevi başka bir ajana verebilirsiniz. {productName} yeni ajana görevi, ilerlemeyi ve kalan işleri içeren bir devir kaydı verir. Böylece her şeyi baştan anlatmanız gerekmez. Yeni oturum öncekinin yerini alır ve önceki oturum arşivlenir.
+
+<Screenshot id="handoff-dialog" alt="“Oturumu devret” penceresinde “Yeni oturuma taşınanlar”, “Devralacak ajan” için ajan ve hesap seçicileri ve model, akıl yürütme düzeyi ve uyumluluk için “İleri düzey” bölümü." />
+
+## Nasıl çalışır
+
+- <strong>Yeni oturum bir devir paketi okur.</strong> Paket, {productName} uygulamasının önceki oturumun kayıtlarından model kullanmadan oluşturduğu bir Markdown dosyasıdır. Önceki oturumun ayrıntılarını, sorumlu olduğu dalları ve durumlarını, sahibi olduğu oturumları, son yapılacaklar listesini, düzenlediği dosyaları ve konuşmayı içerir. Konuşmada sizin mesajlarınız ve ajanın yanıtları bulunur. Araç çıktısı, dosya içeriği ve akıl yürütme kaydı bulunmaz. Yeni oturuma başka bir şey yapmadan önce dosyanın tamamını okuması söylenir.
+- <strong>Yeni oturum öncekinin yerini tamamen alır.</strong> Aynı projeyi veya konsolu, adı, sahibi, rolü ve sabitleme durumunu korur. Önceki oturumun sahip olduğu oturumları ve sorumlu olduğu dalları devralır. Ajanın işlemi sonlandığında kapanan Claude Code arka plan kabukları gibi işlemler hariç, önceki oturumun başlattığı işlemler çalışmaya devam eder ve yeni oturuma bağlanır. Önceki oturum için bekleyen mesajlar da yeni oturuma geçer.
+- <strong>Devir ancak siz veya oturumun sahibi istediğinde gerçekleşir.</strong> Hesabın kullanım hakkı tükense bile {productName} oturumu kendiliğinden devretmez. İlgili ayarı açarsanız oturumu aynı ajanın başka hesabına geçirebilir. Bkz. [Hesap değiştirerek devam etme](../account-continuity/). Devir, ajanı değiştirmek içindir.
+- <strong>Sınırlar.</strong> Yeni ajan yalnızca kaydı okur. Yazıya geçirilmemiş bilgileri gözden kaçırabilir. Dallar ve çalışma ağaçları yeni oturuma geçtiği için temizlenmez. Başka kullanılabilir ajan yoksa <strong>Devret</strong> seçeneği devre dışı görünür.
+
+## Neden böyle çalışır
+
+- <strong>Görev, kayıt üzerinden devredilir.</strong> Ajanlar birbirlerinin konuşma kayıtlarını sürdüremez. Bu yüzden yeni oturum öncekinin konuşmasına devam etmek yerine işe devir paketini okuyarak başlar.
+- <strong>Paket özeldir.</strong> <code dir="ltr">{handoff.packageDir}</code> dizinine yazılır. Konuşma gizli bilgiler içerebileceği için paketi yalnızca sahibi okuyabilir.
+
+## Nasıl kullanılır
+
+<Steps>
+
+1. Oturumun boşta kalmasını bekleyin. Oturum isteminde bekliyor, tamamlanmış veya kesintiye uğramış olabilir. Hesabının kullanım sınırında duran ya da işi arka planda süren oturum da boşta sayılır. Alt oturumlar çalışmaya devam edebilir. Raporları yeni oturuma gider. Arşivlenmiş bir oturumu önce yeniden açın.
+2. Oturumun menüsünü açıp <strong>Devret</strong> seçeneğini seçin. Seçenek devre dışıysa altındaki satır nedenini gösterir. <strong>Oturum meşgul</strong>, <strong>Oturum kilitli</strong> veya <strong>Başka ajan yok</strong> mesajlarından biri görünür.
+3. <strong>Oturumu devret</strong> penceresinde <strong>Yeni oturuma taşınanlar</strong> bölümünü okuyun. Bu bölüm dalları, oturumun sahip olduğu oturumları ve sahibinin altındaki yerini gösterir. Taşınacak bir şey yoksa bu da belirtilir. Oturumun arka planda çalışan işleri varsa <strong>Arka plan görevleri durabilir</strong> uyarısı kaç görev olduğunu bildirir. Bu görevler önceki oturum arşivlendiğinde sona erebilir. Yeni oturum bunlardan haberdar edilir, böylece görevleri kontrol edip yeniden çalıştırabilir.
+4. <strong>Devralacak ajan</strong> bölümünde ajanı ve hesabı seçin. Seçicide diğer ajanlar gösterilir. Kullanım sınırına ulaşmış bir hesap seçebilirsiniz. Ajan sınırı uygulamayı sürdürür. Modeli, akıl yürütme düzeyini ve uyumluluk anahtarlarını ayarlamak için <strong>İleri düzey</strong> bölümünü açın. Başlangıç değerleri o ajanla açılan yeni oturumun değerleridir.
+5. <strong>Devret</strong> düğmesine basın.
+
+</Steps>
+
+Pencere kapandığında, yeni oturum seçildiğinde ve önceki arşivlendiğinde devir tamamlanır. İş taşındıktan sonra bir sorun çıkarsa <strong>Devir tamamlanamadı</strong> başlıklı uyarı hangi oturumu arşivlemeniz veya kontrol etmeniz gerektiğini söyler.
+
+Konsol oturumu veya koordinatör gibi başka oturumların sahibi olan bir oturum da kendi oturumlarını devredebilir. Önce <strong>Oturum devredilsin mi?</strong> başlıklı pencerede onayınız istenir. Ajanı, hesabı ve ayarları değiştirebilir veya <strong>Reddet</strong> seçeneğini seçebilirsiniz. Soruyu atlamak için <strong>Ayarlar › Ajan davranışı</strong> altında <strong>Devirleri otomatik onayla</strong> ayarını açın.
+
+## Diğer ajanın yapılandırmasını kullanma
+
+Bazı ajanlar başka bir ajanın yapılandırmasını da yükleyebilir. Böylece devirden sonra oturum ilk ajan için yazdığınız kuralları uygulamayı sürdürür. <strong>Uyumluluk</strong> anahtarları Claude Code’da <strong>Codex uyumluluğu</strong>, Codex’te <strong>Claude uyumluluğu</strong> olarak sunulur. Grok Build’de ikisi de bulunur. OpenCode, Claude Code’un talimatlarını ve becerilerini kullanabilir. Qwen Code onun talimat dosyasını kullanabilir. Pi, Antigravity CLI ve GitHub Copilot CLI kendi keşif kurallarını izler. Uyumluluk anahtarları başlangıçta kapalıdır.
+
+- Claude Code, Codex ve Grok Build’de uyumluluk açık başlatıldığında oturuma diğer ajanın talimatları (<code dir="ltr">CLAUDE.md</code> ile kuralları veya <code dir="ltr">AGENTS.md</code> ile kuralları), becerileri, komutları veya özel istemleri ve MCP sunucuları verilir. Oturuma diğer ajanın kancalarına ve izinlerine uyması da söylenir. Ajan bunları talimat olarak izler. {productName} nasıl uygulandıklarını denetlemez. Sürdürülen bir Grok Build oturumu başlangıçtaki talimatlarını koruduğu için yalnızca MCP sunucularını ve becerileri alır.
+- {productName} diğer ajanın dosyalarını yalnızca okur ve bu dosyalara yazmaz. Yapılandırma her başlatmada yeniden belirlenir. Değişiklikler oturum başlatıldığında, sürdürüldüğünde veya devredildiğinde geçerli olur.
+- {productName} güvenle aktaramadığı sunucuyu atlar. Pencerede hangi sunucunun atlandığı belirtilmez. Codex’in proje yapılandırması yalnızca Codex’in güvendiği klasörlerde geçerlidir.
+- Grok Build’in kendi Claude Code desteği vardır ve yapılandırması bunu kapatmadıkça açıktır. Bu yüzden anahtar kapalıyken de Claude Code yapılandırmasını yükleyebilir.
+
+Bir ajanın tüm hesaplarına uygulanacak anahtarı ayarlamak için <strong>Ayarlar › Ajan hesapları</strong> sayfasını açın ve ajanın menüsünden <strong>Ayarlar</strong> seçeneğini seçin. Anahtarı <strong>Ajan ayarları</strong> penceresinde bulun. Bir konsol, proje veya tek bir oturum kendi değerini belirleyebilir. <strong>İleri düzey</strong> bölümünde <strong>Projeyle aynı</strong> gibi seçenekler görünür.
+
+## Sonraki adım
+
+- [Hesap değiştirerek devam etme](../account-continuity/) ile aynı ajanı başka hesapla kullanmaya devam edin.
+- [Bağlam kullanımı ve temiz oturumlar](../fresh-session/) ile sıradaki aşamayı aynı ajanın yeni bir oturumunda başlatın.

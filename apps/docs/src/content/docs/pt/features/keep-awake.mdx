@@ -1,0 +1,49 @@
+---
+title: "Impedir suspensão"
+description: "Mantenha os agentes trabalhando enquanto você estiver longe. Impeça a suspensão do computador e, quando o sistema permitir, que a tela desligue ou seja bloqueada."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Os agentes continuam trabalhando quando você se afasta, mas o trabalho para se o computador entrar em suspensão. O {productName} pode manter o computador ativo e impedir que a tela desligue ou seja bloqueada, para que tarefas que dispensam sua presença continuem. Isso é especialmente importante quando o agente precisa da tela ativa, por exemplo para fazer capturas ou controlar um navegador enquanto você está longe.
+
+<Screenshot id="prevent-sleep-setting" alt="A página “Geral” em Ajustes, com “Impedir suspensão” ativado e “Quando impedir a suspensão” definido como “Enquanto trabalham”." />
+
+## O que faz
+
+- <strong>Vem desativado.</strong> Quando você ativa <strong>Impedir suspensão</strong>, <strong>Quando impedir a suspensão</strong> oferece as opções <strong>Enquanto trabalham</strong>, que é a padrão, e <strong>Sempre</strong>. <strong>Enquanto trabalham</strong> mantém o computador ativo enquanto houver uma sessão iniciando, em atividade, em repouso ou em atividade em segundo plano. Uma sessão que espera por você fica fora da contagem. Quando já não houver sessões nessas condições, os ajustes do próprio sistema voltam a valer. <strong>Sempre</strong> mantém o computador ativo enquanto o daemon estiver em execução. No app para desktop, isso vale enquanto o app estiver aberto, com a janela visível ou fechada e o app em segundo plano.
+- <strong>O que permanece ativo depende do sistema.</strong>
+  - macOS. A suspensão por inatividade do sistema e da tela é impedida, de modo que a tela fica ligada e desbloqueada enquanto você não usa o computador.
+  - Windows. O recurso solicita que o sistema e a tela permaneçam ativos. Manter a tela ativa depende da disponibilidade. Em uma sessão sem tela, como um serviço ou uma sessão SSH, só o sistema é mantido ativo.
+  - Linux. O sistema é mantido ativo via logind, o serviço de sessões do sistema. O {productName} também pede que o serviço de proteção de tela do ambiente gráfico suspenda suas ações. Quando o ambiente atende ao pedido, a tela não apaga nem é bloqueada, e a suspensão automática do ambiente gráfico fica inativa. Essa parte depende do suporte do ambiente.
+
+<Aside type="caution" title="Limites">
+- O recurso impede apenas a suspensão por inatividade. Fechar a tampa do notebook ou colocar o computador em suspensão manualmente ainda o suspende.
+- O ajuste só aparece onde é possível manter o host ativo. Ele sempre aparece no macOS e no Windows. No Linux, aparece apenas se o logind responder pelo barramento do sistema. Nos demais casos, as linhas ficam ocultas.
+- Se o host recusar o pedido, o recurso não entra em vigor e o daemon registra o motivo.
+- Quando o {productName} é encerrado ou o daemon para ou falha, a suspensão volta a seguir os ajustes do sistema.
+</Aside>
+
+## Por que funciona assim
+
+- <strong>O host é o computador que permanece ativo.</strong> As sessões rodam no computador que executa o daemon, o programa em segundo plano do {productName}. Se você usar o {productName} em um computador e o daemon em outro, o computador remoto é que permanece ativo.
+
+## Como usar
+
+<Steps>
+
+1. Abra <strong>Ajustes › Geral</strong> e procure o grupo <strong>Energia</strong>. Se ele não aparecer, o computador que executa o daemon não pode ser mantido ativo.
+2. Ative <strong>Impedir suspensão</strong>. A mudança é salva na hora.
+3. Em <strong>Quando impedir a suspensão</strong>, escolha <strong>Enquanto trabalham</strong> para manter o computador ativo apenas enquanto os agentes estão ocupados ou <strong>Sempre</strong> enquanto o daemon estiver em execução. No app para desktop, isso dura enquanto o app estiver em execução, com a janela visível ou fechada.
+4. Deixe os agentes trabalhando e se afaste. Para verificar se o recurso está ativo, veja o ícone do app para desktop na barra de menus ou, no Windows, na área de notificação. Os olhos do ícone ficam vermelhos enquanto o {productName} mantém o computador ativo.
+
+</Steps>
+
+Quando o recurso funciona, o computador e a tela permanecem ativos durante o trabalho das sessões, mesmo sem interação sua. Ao desativar <strong>Impedir suspensão</strong>, os ajustes do próprio sistema voltam a valer imediatamente.
+
+## Próximos passos
+
+- [Status da sessão e intervenção](../session-intervention/). Veja quais sessões estão em atividade e quais esperam por você.
+- [Monitoramento de processos](../process-monitoring/). Veja o que as sessões deixam em execução.

@@ -1,0 +1,44 @@
+---
+title: "Editor dei messaggi"
+description: "Scrivi e rivedi istruzioni su più righe in un editor separato sotto il terminale dell’agente, allega file e scegli quando inviare ogni messaggio."
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+L’<strong>Editor dei messaggi</strong> aggiunge un riquadro separato sotto l’interfaccia testuale (TUI) dell’agente. Puoi scrivere istruzioni su più righe, rivedere il testo già scritto e allegare una schermata o un file.
+
+<Screenshot id="message-composer" alt="L’editor dei messaggi vuoto con una graffetta, il selettore “Invia ora” e il pulsante di invio." />
+
+## Come funziona
+
+Con <strong>Quando inviare</strong> scegli una delle tre modalità di invio predefinite per la sessione. La scelta si applica anche ai nuovi messaggi inviati da altri client connessi allo stesso servizio in background.
+
+| Modalità | Quando parte il messaggio |
+| --- | --- |
+| <strong>Invia ora</strong> | Premi <strong>Invia</strong> per consegnarlo subito. Se l’agente attende una tua risposta, il pulsante diventa <strong>Aggiungi alla coda</strong>. Premilo per inviare il messaggio dopo che avrai risposto nel terminale e l’agente sarà inattivo. |
+| <strong>Quando è inattivo</strong> | Premi <strong>Aggiungi alla coda</strong>. Ogni volta che l’agente torna inattivo, riceve il prossimo messaggio in attesa in questa modalità. |
+| <strong>Manuale</strong> | Premi <strong>Aggiungi alla coda</strong>. Il messaggio rimane in coda finché non scegli <strong>Invia ora</strong> nella coda. |
+
+<strong>Limiti.</strong> L’editor compare nelle sessioni non archiviate se lo hai attivato in questo client e il servizio in background connesso supporta le code di messaggi.
+
+## Perché funziona così
+
+Supponi che un’altra sessione invii un messaggio a questa mentre stai scrivendo un’istruzione. Se entrambi passano dallo stesso input del terminale, il messaggio in arrivo può mescolarsi al testo ancora incompleto. L’editor conserva la bozza fuori dal terminale. L’altro messaggio può arrivare mentre continui a scrivere e puoi inviare l’istruzione per intero quando è pronta.
+
+Questa finestra conserva una bozza distinta per ogni sessione. Puoi cambiare sessione e tornare a quanto stavi scrivendo. Se ricarichi la finestra, la bozza si cancella. Quando aggiungi un messaggio alla coda, il servizio in background lo conserva per la sessione. Puoi gestirlo da un altro client connesso e l’invio automatico prosegue dopo che chiudi la finestra.
+
+## Come si usa
+
+<Steps>
+
+1. In <strong>Impostazioni › Generali › Conversazione</strong>, attiva <strong>Editor dei messaggi</strong>. Per impostazione predefinita è disattivato. Apri una sessione per vedere l’editor sotto la conversazione.
+2. Scrivi l’istruzione. Per impostazione predefinita, Maiusc+Invio va a capo e Invio invia il messaggio. Per andare a capo con Invio, cambia il <strong>Tasto di invio</strong> nelle stesse impostazioni.
+3. Scegli <strong>Allega file</strong>, oppure incolla o trascina un file nell’editor. Per citare un’altra sessione, scrivi <code dir="ltr">@</code> all’inizio del messaggio o dopo uno spazio e scegli il suo titolo. In una sessione di progetto puoi anche scegliere un file o una cartella per inserirne il percorso.
+4. Scegli la modalità di invio e premi <strong>Invia</strong> o <strong>Aggiungi alla coda</strong>. Quando ci sono messaggi in coda, seleziona il numero accanto ai comandi di invio per esaminarli. Puoi modificare, riordinare, ritirare o inviare subito un messaggio in coda.
+
+</Steps>
+
+## Passaggi successivi
+
+- [Stato delle sessioni e interventi](../session-intervention/) indica quali sessioni hanno bisogno di te e come rispondere alle domande e alle richieste di autorizzazione nel terminale.

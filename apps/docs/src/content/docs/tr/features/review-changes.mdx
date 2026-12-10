@@ -1,0 +1,56 @@
+---
+title: "Değişiklikleri inceleme"
+description: "Oturumun yanında proje dosyalarına ve herhangi bir yerel dalın Git değişikliklerine göz atın. Ajanın teslim ettiği işi doğrudan koddan değerlendirin."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Ajanın işini değerlendirmek için sonunda kod değişikliklerini kendiniz incelemeniz gerekir. Ajanın özeti tek başına yeterli olmaz. {productName}, başka bir araca geçmeden proje dosyalarını ve Git farklarını oturumun yanında incelemenizi sağlar.
+
+<Screenshot id="git-changes-list" alt="feature/ranking-experiments dalının “Değişiklikler” sekmesinde bir hazırlanmamış değişiklik ve “İşlenmiş” altında dosyalarıyla birlikte listelenen dört Git işlemesi." />
+
+## Nasıl çalışır
+
+- <strong>Proje paneli oturum açmayı gerektirmez.</strong> Panel yalnızca projeyi okur. Bir projenin oturumları arasında geçiş yaptığınızda panel ayarladığınız gibi kalır. Yalnızca <strong>Değişiklikler</strong> sekmesi oturumun dalını izler.
+- <strong>Diskteki durumu gösterir.</strong> <strong>Dosyalar</strong> sekmesi, ajanın yazdığı ama henüz Git’e işlemediği dosyalar dahil, proje klasörünü anlık okur. <strong>Değişiklikler</strong> sekmesi dalın henüz işlemediği değişiklikleri (<strong>Çakışanlar</strong>, <strong>Hazırlananlar</strong>, <strong>Hazırlanmayanlar</strong> ve <strong>İzlenmeyenler</strong>) listeler. Ayrıca, projenin kendi çalışma kopyasında açık olan daldan ayrıldığından beri <strong>İşlenmiş</strong> değişiklikleri gösterir. Bakılan dal, çalışma kopyasında açık olan dalın kendisiyse uzak dalına henüz gönderilmemiş değişiklikler listelenir.
+- <strong>Oturumu izler.</strong> Projedeki bir oturumu seçtiğinizde <strong>Dal</strong> seçicisi o oturumun sorumlu olduğu dalı gösterir. Böylece oturumun yaptığı değişiklikleri görürsünüz. Başka bir yerel dalı kendiniz de seçebilirsiniz.
+- <strong>Farklar okumaya uygun gösterilir.</strong> Metin değişikliği birleşik veya yan yana fark görünümünde açılır. Değişmemiş uzun satır dizileri siz genişletene kadar daraltılır. Görsel değişikliklerinde <strong>Önce</strong> ve <strong>Sonra</strong> görünümleri açılır. Markdown dosyası biçimlendirilmiş belge olarak açılır.
+
+<Aside type="caution" title="Sınırlar">
+- Liste 10.000 değişiklikten sonra kesilir. <strong>İşlemeye göre grupla</strong> açıkken dalın yalnızca en yeni 100 Git işlemesi listelenir. Uyarı işareti bu sınırları belirtir. 1.000.000 karakteri veya 10.000 satırı aşan yama düz metin olarak gösterilir. 4 MiB’den büyük dosya görüntüleyicide açılamaz.
+- Uzak dal, deponuzun onu son getirdiği durumuyla karşılaştırılır.
+- Hiçbir çalışma ağacında açık olmayan bir dalın gösterilecek işlenmemiş değişikliği yoktur. Git’in yok saydığı dosyalar yalnızca <strong>Dosyalar</strong> sekmesinde görünür.
+- Git deposu olmayan bir projenin listelenecek <strong>Değişiklikler</strong> sekmesi yoktur.
+</Aside>
+
+## Neden böyle çalışır
+
+- <strong>Panel ve görüntüleyici salt okunurdur.</strong> Bu alanlardan dosya düzenlenemez, kaydedilemez, hazırlama alanına alınamaz, Git’e işlenemez veya başka bir dala geçilemez. <strong>Değişiklikler</strong> sekmesi uzak depodan hiçbir şey getirmez. Bu yüzden inceleme ajanın işini kesintiye uğratmaz. Değişiklikleri ajanlar veya onayladığınız proje Git işlemleri yapar.
+
+## Nasıl kullanılır
+
+<Steps>
+
+1. Paneli açın. Projenin oturumlarından birini seçip üst çubukta <strong>Dosyalar panelini göster</strong> seçeneğini kullanın. Oturum açmadan da kenar çubuğundaki proje menüsünden <strong>Panel aç › Dosyalar</strong> seçeneğini kullanabilirsiniz.
+2. <strong>Dosyalar</strong> sekmesinde klasör ağacına göz atın ve görüntüleyicide okumak için bir dosya seçin. Filtre alanı proje genelinde dosyaları ada göre bulur.
+
+   <Screenshot id="files-tree" alt="“Dosyalar” sekmesinde bir dosyanın seçili olduğu proje klasör ağacı." />
+3. <strong>Değişiklikler</strong> sekmesini seçin. <strong>Dal</strong> seçicisi, seçili oturumun dalını gösterir. Başka bir dalı incelemek için onu seçin.
+4. <strong>Çakışanlar</strong> bölümünden <strong>İşlenmiş</strong> bölümüne kadar bölümleri inceleyin. Her Git işlemesinin değişikliklerini kendi satırında görmek için <strong>İşlemeye göre grupla</strong>, dosyaları klasöre göre dizmek için <strong>Klasöre göre grupla</strong> seçeneğini kullanın. Filtreyle listeyi dosya adına göre daraltın.
+5. Görüntüleyicide açmak için bir değişiklik seçin. <strong>Birleşik farkı göster</strong> ile <strong>Bölünmüş farkı göster</strong> arasında geçiş yapın, daraltılmış satırları açın ve listede gezinmek için <strong>Önceki dosya</strong> ve <strong>Sonraki dosya</strong> seçeneklerini kullanın. Görüntüleyiciyi kapatmak için Escape tuşuna basın.
+6. Projeyi yeniden okumak için <strong>Yenile</strong> seçeneğini seçin.
+
+</Steps>
+
+<Screenshot id="git-change-diff" alt="Görüntüleyicide fark olarak açılmış bir değişiklik." />
+
+Ajanın düzenlediği dosyanın farkı oturumun yanında açıldığında hangi satırları değiştirdiğini tam olarak görürsünüz.
+
+<Screenshot id="files-tree-viewer" alt="“Dosyalar” sekmesinden açılmış bir dosya görüntüleyicide görünüyor." />
+
+## Sonraki adım
+
+- [Yerel proje oturumları](../native-project-sessions/) sayfasında oturumun neden projenin kendi klasöründe çalıştığını öğrenin.
+- [Projeler arası koordinasyon](../cross-project-work/) sayfasında konsol oturumunun kendi oturumlarının değişikliklerini aynı farklar üzerinden nasıl incelediğini öğrenin.

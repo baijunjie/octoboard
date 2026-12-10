@@ -1,0 +1,60 @@
+---
+title: "Projeler arası koordinasyon"
+description: "Tek bir isteği konsol oturumuna verin. Oturum işi projelerinizin ajanları arasında dağıtır, ilerlemeyi izler ve raporlarını bir araya getirir."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Gerçek hayattaki istekler çoğu zaman ön yüz, arka uç ve dokümantasyon gibi birden çok projeyi kapsar. Tek bir isteği konsol oturumuna verin. Oturum işi her projenin ajanlarına dağıtır, ilerlemelerini izler ve raporlarını bir araya getirir. Böylece işe tek bir yerden başlarsınız.
+
+<Screenshot id="console-sessions-sidebar" alt="Kenar çubuğunun üstünde konsol oturumları, ilgili projelerin altında da bunların başlattığı proje oturumları ve her oturumun durum simgesi." />
+
+## Nasıl çalışır
+
+- <strong>Konsol oturumu isteğin hangi projeleri ilgilendirdiğini belirler.</strong> Bunlar, projeleri bir araya getiren kendi konsolunun projeleridir. Bir konsol aynı anda birden çok konsol oturumu çalıştırabilir.
+- <strong>Başlattığı oturumlar normal proje oturumlarıdır.</strong> Kenar çubuğunda kendi projelerinin altında, konsol oturumunun renginde küçük bir noktayla işaretlenirler. Dilediğinizi açıp doğrudan yazabilirsiniz. Bkz. [Oturum durumu ve müdahale](../session-intervention/).
+- <strong>Oturumlar sonuçlarını raporlar.</strong> Bir konsol oturumunun başlattığı oturum, işin tamamlandığını, başarısız olduğunu veya bir karar gerektiğini bildiren bir rapor yollar. Konsol oturumu sonucu hem kendi terminalinde hem de tablo, grafik ve form içerebilen rapor panelinde gösterir.
+- <strong>Oturumlar birbirine bilgi aktarabilir.</strong> Her oturum diğer çalışan oturumları görebilir ve onlara bilgi gönderebilir. Alıcı oturumun sahibine de bir kopya gider.
+
+<Aside type="caution" title="Sınırlar">
+- Konsol oturumu kendi konsolundaki projelerde çalışır. Başka bir konsolun projesi için sizden orada bir oturum başlatmanızı ister.
+- Buradaki işlerin tamamını yapay zekâ ajanları yapar. {productName} bilgiyi talimat olarak anlaşılmayacak biçimde iletir. Yine de mesaja göre hareket edip etmeyeceğine model karar verir ve {productName} bunu denetleyemez.
+- Ajanların kendi izin istemleri geçerli kalır. Onayınıza ihtiyaç duyan oturum durur ve sizi bekler.
+</Aside>
+
+## Neden böyle çalışır
+
+- <strong>Konsol oturumu projeleri doğrudan değiştirmez.</strong> Her değişiklik, konsol oturumunun projede başlattığı bir oturum üzerinden yapılır. Böylece o oturum projenin talimatlarını, becerilerini ve ayarlarını yükler. Bkz. [Yerel proje oturumları](../native-project-sessions/). Konsol oturumu projeyi yine okuyabilir. Bir oturumun yaptığı değişiklikleri görmek için projede <code dir="ltr">git status</code> çalıştırmak yerine {productName} araçlarını kullanır.
+- <strong>Bir oturumdan diğerine bilgi iletilir.</strong> Oturuma yalnızca sahibinden veya sizden iş alması söylenir. Ayrıca oturuma komut verebilen araçlar yalnızca sahibine aittir. Diğer oturumların ona ulaşabilmesi, komut verebileceği anlamına gelmez.
+
+## Nasıl kullanılır
+
+<Steps>
+
+1. Kenar çubuğunun konsol oturumları bölümünde <strong>Yeni konsol oturumu</strong> seçeneğini seçin. <strong>Konsol oturumu aç</strong> penceresinde ajanı ve hesabı seçip oturumu açın.
+
+   <strong>Konsol oturumları</strong> altında yeni oturumun satırı, durum simgesi ve ajanının simgesiyle birlikte görünür.
+2. İsteğinizi konsol oturumunun terminalinde kendi sözlerinizle anlatın. İlgili projeleri biliyorsanız adlarını yazın. Yazmazsanız hangi projelerin ilgili olduğunu oturum belirler.
+3. İşin nasıl dağıtıldığını izleyin. Başlatılan oturumlar kendi projelerinin altında görünür. Dağıtılan işler sürerken konsol oturumunda <strong>Alt oturumlar çalışıyor</strong> yazar.
+4. Üst çubuktaki <strong>Rapor panelini göster</strong> seçeneğiyle paneli açın. Konsol oturumu özetlerini buraya koyar. Sayfada bir form varsa doldurup bir kez gönderin. Yanıtınız konsol oturumuna tek mesaj olarak ulaşır.
+5. Bir projeyle doğrudan çalışmak için kenar çubuğunda o projenin oturumunu seçip yazın. Konsol oturumunun başlattıklarının yanında kendiniz de bir oturum başlatmak isterseniz projenin altında <strong>Yeni oturum</strong> seçeneğini seçin. Açılan pencerede <strong>Rapor alıcısı</strong> olarak yanıt vermesi gereken konsol oturumunu seçin.
+
+</Steps>
+
+Konsol oturumunun özeti terminalde veya rapor panelinde göründüğünde ve altındaki oturumlar bitince durumu yeniden boşta olduğunu gösterdiğinde işlem tamamlanır.
+
+<Screenshot id="report-interactive" alt="Konsol oturumunun rapor panelinde kullanıcıya bir soru ve seçenekler sunan sayfa." />
+
+### İlgili ayarlar
+
+- Konsol ayarlarındaki <strong>Konsol oturumu yönergeleri</strong>, o konsolun konsol oturumlarına kendi talimatlarınızı ekler. Bunlar yerleşik talimatlardan önce gelir, ancak konsol oturumunun projeyi doğrudan değiştirmesine izin vermez.
+- <strong>Ayarlar › Ajan davranışı</strong> altındaki <strong>Oturum isteklerini otomatik onayla</strong> ve diğer onay anahtarları, {productName} uygulamasının oturumlardan gelen hangi istekleri size sormadan onaylayacağını belirler. Başlangıçta kapalıdırlar.
+
+## Sonraki adım
+
+- [Yerel proje oturumları](../native-project-sessions/) sayfasında projede açılan bir oturumun neleri yüklediğini görün.
+- [Oturum durumu ve müdahale](../session-intervention/) ile sizi bekleyen oturumu bulun ve müdahale edin.
+- [İşlem izleme](../process-monitoring/) ile oturumların başlattığı işlemleri görün.
+- [Zamanlanmış görevler](../scheduled-tasks/) ile bir konsolda veya projede belirli zamanlarda oturum başlatın.

@@ -1,0 +1,53 @@
+---
+title: "Yönetilen hesaplar"
+description: "Her ajan için birden çok hesabı yan yana yönetin. Her oturum kendi hesabını seçebilir ve hesap değiştirirken çıkış yapıp yeniden giriş yapmanız gerekmez."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { accountFolders, productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Birçok kişi aynı anda kişisel abonelik ve iş aboneliği gibi birden çok abonelik kullanır. Ajan bir seferde yalnızca tek bir giriş tanır. Bu yüzden hesap değiştirmek için çıkış yapıp yeniden giriş yapmak gerekir. {productName} her hesabı adlandırılmış bir yapılandırma dizini olarak diğerleriyle birlikte yönetir. Her oturum kullanacağı hesabı seçer ve hesap değiştirmek işinizi kesintiye uğratmaz.
+
+<Screenshot id="accounts-table" alt="Ayarların “Ajan hesapları” bölümünde Claude Code sekmesi açık. Tabloda hesapların kullanım bilgileri, giriş durumları ve “Devre dışı bırak” anahtarı görünüyor." />
+
+## Nasıl çalışır
+
+- <strong>Konsol, proje veya oturum kendi hesabını seçer.</strong> {productName} bir ajanın her hesabını seçtiğiniz adla listeler. Aynı ajanın hesapları, her biri kendi girişiyle aynı anda çalışabilir.
+- <strong>Hesap, adı olan bir klasördür.</strong> Ajan hesabı, ajanın giriş bilgilerini ve konuşma geçmişini sakladığı yapılandırma dizinidir.
+- <strong>Her ajanın saptanmış bir hesabı vardır.</strong> Bu, siz bir ayar yapmadığınızda ajanın kullandığı kendi klasörüdür. Hesabı yeniden adlandırabilir veya devre dışı bırakabilirsiniz. Hesabı kaldıramaz ve klasörünü değiştiremezsiniz.
+- <strong>Hesap devre dışı bırakılabilir.</strong> Devre dışı bırakılan hesap, hesap seçeneklerinden ve kullanım görünümlerinden kaldırılır. Yeni oturumlar bu hesabı kullanmaz. Hesapta çalışan oturumlar devam eder. Hesabı yalnızca siz yeniden etkinleştirebilirsiniz.
+- <strong>{productName} kimlik bilgilerinizi işlemez.</strong> Giriş yaptığınızda ajanın kendi giriş işlemi arka planda hesabın klasörüyle çalışır. {productName}, her hesabın hangi e-posta adresiyle giriş yaptığını göstermek için ajanın giriş kaydını okur.
+- <strong>Sınırlar.</strong> Bir ajanın hesaplarını kullanabilmeniz için ajan yüklü ve <code dir="ltr">PATH</code> üzerinden bulunabilir olmalıdır. {productName} yalnızca bu bilgisayarda yüklü ajanları ekler. Yüklü olmayanlar için ajanın kendi kurulum talimatlarına bağlantı verir. Hesabı kaldırmanız, ayrıca istemediğiniz sürece klasörünü silmez.
+
+## Nasıl kullanılır
+
+<Steps>
+
+1. <strong>Ayarlar › Ajan hesapları</strong> sayfasını açın. Eklenen her ajanın bir sekmesi vardır. Başlangıçta bilgisayarda yüklü ajanların sekmeleri görünür. Kullandığınız ajan görünmüyorsa <strong>Ajan ekle</strong> seçeneğini, ardından ajanın yanındaki <strong>Ekle</strong> seçeneğini seçin.
+2. Son sekmeden sonraki simge düğmesi olan <strong>Hesap ekle</strong> seçeneğini seçin. Ajanı seçip hesaba o ajan için benzersiz bir ad verin. Önerilen klasörü kullanabilir (örneğin <code dir="ltr">{accountFolders.claude}</code>, <code dir="ltr">{accountFolders.codex}</code> veya <code dir="ltr">{accountFolders.grok}</code>) ya da başka bir klasör seçebilirsiniz. Henüz oluşturulmamış bir klasörü de seçebilirsiniz. Antigravity CLI ve OpenCode yalnızca saptanmış hesabı kullanır.
+3. Hesapta giriş yapın. Yeni hesabın <strong>Durum</strong> sütununda <strong>Giriş yapılmadı</strong> ve hemen yanında <strong>Giriş yap</strong> düğmesi görünür. <strong>Giriş yap</strong> seçeneği hesabın işlemler menüsünde de vardır. Claude Code ve Codex için {productName} yetkilendirme sayfasını tarayıcınızda açar. Grok Build kendi sayfasını açar ve iletişim kutusunda orada onaylamanız gereken kod görünür. GitHub Copilot CLI da cihaz kodu kullanır ve erişim belirtecinin düz metin olarak saklanmasını isteyip istemediğinizi sorabilir. Pi, cihaz koduyla xAI hesabına giriş sunar. Qwen Code için kendi Web Shell arayüzüne sağlayıcı anahtarınızı girin. Antigravity CLI Google’ın yetkilendirme sayfasını açar ve alınan kodu iletişim kutusuna girmenizi ister. OpenCode için oturumlarınızın çalıştığı ana bilgisayarda <code dir="ltr">opencode auth login</code> komutunu çalıştırın. Giriş işlemini uygulamadan durdurmak için <strong>Girişi iptal et</strong> seçeneğini seçin.
+4. Satırı kontrol edin. <strong>Durum</strong> rozetinde artık <strong>Giriş yapıldı</strong> yazar, <strong>Kullanım</strong> sütununda hesabın kullanımı, adının altında da e-posta adresi görünür.
+5. Hesapları düzenleyin. Satırı tutamacından sürükleyin veya işlemler menüsünden <strong>Öne taşı</strong> ya da <strong>Arkaya taşı</strong> seçeneğini seçin. {productName} içindeki tüm hesap seçimleri bu sırayı izler. Hesabı kullanıma kapatmak için <strong>Devre dışı bırak</strong>, saptanmış hesaba istediğiniz adı vermek için <strong>Yeniden adlandır</strong> seçeneğini kullanın.
+
+</Steps>
+
+Siz başka bir ad vermediyseniz saptanmış hesabın adı <strong>Saptanmış</strong> olarak görünür. Bu sayfadaki ekran görüntüleri bu hesabı başka bir adla gösterebilir. Hesabın işlemler menüsünden <strong>Ayrıntılar</strong> (plan, klasör ve kullanım), <strong>Ayarlar</strong> (paylaşma ve devre dışı bırakma), <strong>Bağlayıcılar ve MCP</strong>, <strong>Düzenle</strong> (eklediğiniz hesabın adı veya klasörü) ve <strong>Kaldır</strong> seçeneklerine ulaşabilirsiniz.
+
+<Screenshot id="account-actions-menu" alt="Ayarlarda bir hesabın işlemler menüsü." />
+
+<Screenshot id="account-login-dialog" alt="Tarayıcıda yetkilendirme bekleyen “Giriş yap” penceresi." />
+
+### Hesap kaldırma
+
+Hesabın işlemler menüsünde <strong>Kaldır</strong> seçeneğini seçin. Hesabı kullanan konsollar ajanın saptanmış hesabına, projeler kendi konsollarının hesabına döner. Zaten açık olan oturumlar başladıkları klasörü kullanmayı sürdürür. Hesabın klasörü yerinde kalır. Klasörü de Çöp Sepeti’ne (Windows’ta Geri Dönüşüm Kutusu’na) taşımak için onay penceresindeki seçeneği işaretleyin. Bu durumda hesabın arşivlenmiş oturumları artık sürdürülemez. Çalışan oturumları önce sonlandırmanız veya başka bir hesaba geçirmeniz gerekir.
+
+<Aside type="note">
+Hesaplar, sıraları ve hangilerinin devre dışı olduğu bu bilgisayarda kalır. Başka bilgisayara ancak yapılandırmanızı dışa aktarırken hesapları da dahil ederseniz aktarılır.
+</Aside>
+
+## Sonraki adım
+
+- [Kullanım izleyici](../usage-monitor/) ile her hesabın kalan kullanım hakkını görün.
+- [Hesap değiştirerek devam etme](../account-continuity/) ile konuşmayı kaybetmeden oturumu başka bir hesaba geçirin.
+- [Paylaşılan yapılandırma](../shared-configuration/) ile aynı ajanın hesaplarının becerileri, eklentileri ve ayarları paylaşmasını sağlayın.

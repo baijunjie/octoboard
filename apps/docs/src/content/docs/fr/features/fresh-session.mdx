@@ -1,0 +1,45 @@
+---
+title: "Utilisation du contexte et nouvelles sessions"
+description: "Suivez le remplissage du contexte d’un agent et ouvrez une nouvelle session entre deux étapes, tout en gardant la conversation précédente à portée de main."
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+À mesure que la fenêtre de contexte se remplit, les modèles suivent généralement moins bien les instructions et chaque tour coûte plus cher. Une session de longue durée se prête donc mal au démarrage d’une nouvelle étape. {productName} ne compacte pas le contexte à la place de l’agent. Il affiche la part utilisée par la session pour vous aider à repartir dans une nouvelle session entre deux étapes. Vous pouvez toujours consulter la conversation précédente.
+
+<Screenshot id="context-window-card" alt="Une carte de session en mode concentration affiche « Fenêtre de contexte ». Sur une capacité de 200 k, 126,5 k sont utilisés, soit 63 %, et il reste 73,6 k. L’indicateur est dans la couleur d’avertissement." />
+
+## Fonctionnement
+
+- <strong>Le chiffre vient de l’agent.</strong> Il correspond à la dernière requête de la conversation principale. Il vient de la ligne d’état de Claude Code, de <code dir="ltr">/status</code> dans Codex ou du pied de page de Grok Build. Pi indique son contexte courant par une extension. Pour Qwen Code, GitHub Copilot CLI et Antigravity CLI, le chiffre vient du dernier nombre de jetons en entrée. OpenCode indique le nombre de jetons de la dernière requête terminée de l’assistant. Antigravity CLI et OpenCode n’indiquent pas la taille de la fenêtre. {productName} ne fait pas d’estimation durant la génération d’une réponse. Le chiffre peut donc être légèrement en retard sur l’affichage. Il s’actualise environ une fois par seconde pendant que l’agent tourne et redescend après une compaction, une annulation ou un retour en arrière.
+- <strong>L’indicateur mesure la taille du contexte.</strong> Chaque tour renvoie toute la conversation, donc la taille du contexte détermine le coût de sa poursuite. Le chiffre ne correspond ni à la consommation totale de jetons, ni à un prix, ni à une durée. Le travail des sous-agents et les appels annexes ne sont pas comptés.
+- <strong>Une nouvelle session part de zéro.</strong> {productName} ne résume pas la conversation et ne la transfère pas automatiquement. La session précédente conserve son historique. Vous pouvez le consulter et transmettre à la nouvelle session les éléments dont elle a besoin.
+- <strong>L’historique vient des données de l’agent.</strong> Il montre vos messages et la réponse finale de l’agent à chaque tour, sans les appels d’outils, les sorties de commandes ni le raisonnement du modèle. Si les données de l’agent ont disparu ou sont illisibles, l’historique est signalé comme indisponible. Grok Build conserve uniquement un résumé des échanges antérieurs à une compaction. Son historique ne présente donc que les tours suivants.
+
+L’indicateur peut être incomplet dans deux cas.
+
+- <strong>Sans anneau.</strong> L’anneau apparaît uniquement si l’agent a communiqué à {productName} la taille de sa fenêtre de contexte. Sinon, seul le chiffre s’affiche. Avec Claude Code, c’est le cas jusqu’au premier relevé après le lancement, qui accompagne la première réponse de la session. C’est aussi toujours le cas avant Claude Code 2.0.0, lorsqu’une politique administrée définit la ligne d’état ou lorsque Claude Code ne lance aucune ligne d’état, notamment dans un dossier auquel il ne fait pas confiance ou si <code dir="ltr">disableAllHooks</code> est activé.
+- <strong>Sans indicateur.</strong> Rien ne s’affiche tant que la taille du contexte est inconnue ou nulle, juste après le démarrage d’une session et, avec Claude Code, après une compaction jusqu’à la requête suivante.
+
+## Utilisation
+
+<Steps>
+
+1. Repérez l’indicateur sur la ligne de la session dans la barre latérale, sur sa carte en mode concentration ou dans l’en-tête de l’historique d’une session archivée. Il se présente sous la forme d’un petit chiffre gris, par exemple <strong>126.5K</strong>. Si la taille de la fenêtre est connue, un anneau devant le chiffre indique la part utilisée. Il prend la couleur d’accentuation jusqu’à 50 %, la couleur d’avertissement au-delà de 50 % et la couleur de danger au-delà de 80 %.
+2. Survolez l’indicateur pour voir la carte <strong>Fenêtre de contexte</strong>. Elle affiche la taille du contexte par rapport à celle de la fenêtre, une barre, le pourcentage utilisé et la capacité restante.
+3. Si une session se remplit, lancez l’étape suivante dans une nouvelle session. Sélectionnez <strong>+</strong> (<strong>Nouvelle session</strong>) sur la ligne du projet, choisissez l’agent et le compte dans <strong>Ouvrir une session</strong>, puis ouvrez la session. Indiquez-lui où en est le travail.
+4. Vous pouvez aussi archiver l’ancienne session en sélectionnant <strong>Archiver</strong> dans son menu. L’archivage supprime les branches et arbres de travail associés sur lesquels la session travaillait, dès lors que Git peut les supprimer sans risque. Une session à son invite est archivée immédiatement. Une confirmation ne s’affiche que pour les éléments que Git refuse de supprimer. Attendez donc que la nouvelle session n’utilise plus la branche ni l’arbre de travail de l’ancienne avant de l’archiver.
+5. Pour revenir sur les échanges, sélectionnez la session archivée ou choisissez <strong>Voir les archives</strong> dans le menu du projet. L’<strong>Historique de la session</strong> affiche la conversation à la place du terminal, avec le même indicateur dans l’en-tête. Si vous souhaitez reprendre cette conversation, choisissez <strong>Rouvrir</strong>.
+
+</Steps>
+
+<Screenshot id="session-history" alt="L’« Historique de la session » d’une session archivée affiche vos messages et les réponses de l’agent. L’indicateur de contexte est dans l’en-tête et la barre « Rouvrir » tout en bas." />
+
+La nouvelle session apparaît dans la barre latérale et son indicateur s’affiche après la première réponse de l’agent. La consultation de l’historique n’écrit rien dans les données de l’agent.
+
+## Et ensuite
+
+- [Passation entre agents](../agent-handoff/) permet de confier la suite à un autre agent en lui transmettant le travail.
+- [Suivi de l’utilisation](../usage-monitor/) concerne les limites d’utilisation du compte, distinctes de la taille du contexte.

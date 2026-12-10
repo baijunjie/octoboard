@@ -1,0 +1,56 @@
+---
+title: "Übergabe an einen anderen Agenten"
+description: "Übergib eine begonnene Aufgabe an einen anderen Agenten. Das Übergabeprotokoll hält die Aufgabe, den Arbeitsstand und die offenen Schritte fest, damit du dem neuen Agenten nicht alles von Anfang an erklären musst."
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import { handoff, productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Agenten haben unterschiedliche Stärken und jeweils eigene Nutzungslimits. Vielleicht soll ein anderer Agent eine begonnene Aufgabe übernehmen, weil du eine frische Sicht brauchst, die Nutzung des aktuellen Agenten ausgeschöpft ist oder ein anderes Modell besser zum nächsten Schritt passt. {productName} gibt dem neuen Agenten ein Übergabeprotokoll mit Aufgabe, Arbeitsstand und offenen Schritten. So brauchst du den Kontext nicht erneut zu erklären. Die neue Sitzung nimmt den Platz der ursprünglichen ein und die ursprüngliche wird archiviert.
+
+<Screenshot id="handoff-dialog" alt="Der Dialog „Sitzung übergeben“ zeigt „Wird in die neue Sitzung verschoben“, darunter „Übergeben an“ mit der Auswahl von Agent und Konto sowie „Erweitert“ mit Modell, Denkintensität und Kompatibilität." />
+
+## Funktionen
+
+- <strong>Die neue Sitzung liest ein Übergabepaket.</strong> Das ist eine Markdown-Datei, die {productName} ohne Modell aus den Aufzeichnungen der ursprünglichen Sitzung erstellt. Sie enthält deren Details, die von ihr verantworteten Branches samt Zustand, ihre eigenen Sitzungen, ihre aktuelle Aufgabenliste, die von ihr bearbeiteten Dateien sowie das Gespräch mit deinen Nachrichten und den Antworten des Agenten. Werkzeugausgaben, Dateiinhalte und die Überlegungen des Modells bleiben außen vor. Die neue Sitzung erhält die Anweisung, zuerst die gesamte Datei zu lesen.
+- <strong>Die neue Sitzung übernimmt den Platz der bisherigen Sitzung vollständig.</strong> Sie hat dasselbe Projekt oder dieselbe Konsole, denselben Namen, dieselbe übergeordnete Sitzung und Rolle. Sie übernimmt die Sitzungen und Branches, für die die ursprüngliche Sitzung verantwortlich war, und bleibt gegebenenfalls angeheftet. Von der ursprünglichen Sitzung gestartete Prozesse laufen weiter und gehören zur neuen Sitzung. Ausgenommen sind Prozesse, die mit dem Agentenprozess enden, etwa Hintergrund-Shells von Claude Code. Nachrichten, die auf die ursprüngliche Sitzung warteten, werden ebenfalls übernommen.
+- <strong>Eine Übergabe setzt deine Anweisung oder eine Anfrage der übergeordneten Sitzung voraus.</strong> {productName} übergibt eine Sitzung nie von sich aus, auch wenn ein Konto seine Nutzung ausgeschöpft hat. Wenn du den automatischen Kontowechsel einschaltest, kann die App mit der Sitzung zu einem anderen Konto desselben Agenten wechseln (siehe [Mit einem anderen Konto weiterarbeiten](../account-continuity/)). Die Übergabe wechselt den Agenten.
+- <strong>Einschränkungen.</strong> Der neue Agent liest nur die Aufzeichnung. Informationen, die nie festgehalten wurden, können ihm daher fehlen. Die Branches und Worktrees der ursprünglichen Sitzung werden übernommen und deshalb beim Archivieren nicht entfernt. Ist kein anderer Agent verfügbar, ist <strong>Übergeben</strong> deaktiviert.
+
+## Warum es so funktioniert
+
+- <strong>Die neue Sitzung knüpft über das Übergabepaket an die Arbeit an.</strong> Agenten können die Gesprächsaufzeichnungen anderer Agenten nicht fortsetzen. Daher beginnt die neue Sitzung mit dem Lesen des Übergabepakets.
+- <strong>Das Übergabepaket ist privat.</strong> Es wird unter <code dir="ltr">{handoff.packageDir}</code> gespeichert und ist nur für seinen Eigentümer lesbar, weil das Gespräch vertrauliche Informationen enthalten kann.
+
+## So geht’s
+
+<Steps>
+
+1. Warte, bis die Sitzung auf eine Eingabe wartet, fertig oder unterbrochen ist. Auch eine am Nutzungslimit angehaltene Sitzung oder eine Sitzung mit laufender Hintergrundarbeit gilt als bereit. Untergeordnete Sitzungen dürfen weiterarbeiten. Ihre Berichte gehen an die neue Sitzung. Eine archivierte Sitzung musst du zuerst erneut öffnen.
+2. Öffne das Sitzungsmenü und wähle <strong>Übergeben</strong>. Ist die Aktion deaktiviert, steht darunter der Grund <strong>Sitzung beschäftigt</strong>, <strong>Sitzung gesperrt</strong> oder <strong>Kein anderer Agent</strong>.
+3. Prüfe im Dialog <strong>Sitzung übergeben</strong> unter <strong>Wird in die neue Sitzung verschoben</strong>, welche Branches und untergeordneten Sitzungen sowie welcher Platz unter der übergeordneten Sitzung übernommen werden. Der Dialog zeigt auch an, wenn nichts verschoben wird. Läuft noch Arbeit im Hintergrund, nennt der Hinweis <strong>Hintergrundaufgaben können enden</strong> die Anzahl der betroffenen Aufgaben. Sie können enden, wenn die ursprüngliche Sitzung archiviert wird. Die neue Sitzung erfährt davon und kann die Aufgaben prüfen und erneut starten.
+4. Wähle unter <strong>Übergeben an</strong> den Agenten und das Konto. Zur Auswahl stehen die anderen Agenten. Du kannst ein Konto am Nutzungslimit auswählen. Der Agent setzt dieses Limit weiterhin durch. Unter <strong>Erweitert</strong> stellst du Modell, Denkintensität und Kompatibilität ein. Die Ausgangswerte entsprechen einer neuen Sitzung dieses Agenten.
+5. Wähle <strong>Übergeben</strong>.
+
+</Steps>
+
+Nach erfolgreicher Übergabe schließt sich der Dialog, die neue Sitzung ist ausgewählt und die ursprüngliche ist archiviert. Schlägt nach der Übernahme der Arbeit noch etwas fehl, nennt die Meldung <strong>Übergabe konnte nicht abgeschlossen werden</strong> die Sitzung, die du archivieren oder prüfen sollst.
+
+Eine Sitzung mit eigenen Sitzungen, etwa eine Konsolensitzung oder ein Koordinator, kann auch eigene Sitzungen übergeben. Der Dialog <strong>Sitzung übergeben?</strong> fragt dich vorher. Du kannst Agent, Konto und Einstellungen ändern oder <strong>Ablehnen</strong> wählen. Wenn du diese Rückfrage überspringen möchtest, schalte unter <strong>Einstellungen › Agentenverhalten</strong> die Option <strong>Übergaben automatisch genehmigen</strong> ein.
+
+## Die Konfiguration des anderen Agenten verwenden
+
+Einige Agenten können auch die Konfiguration eines anderen Agenten laden. So folgt eine Sitzung nach der Übergabe weiter den Regeln, die du für den ersten Agenten geschrieben hast. Dafür gibt es <strong>Codex-Kompatibilität</strong> bei Claude Code, <strong>Claude-Kompatibilität</strong> bei Codex und beide Optionen bei Grok Build. OpenCode kann Anweisungen und Skills von Claude Code nutzen. Qwen Code kann dessen Anweisungsdatei nutzen. Pi, Antigravity CLI und GitHub Copilot CLI folgen eigenen Regeln zum Auffinden der Konfiguration. Die Kompatibilitätsoptionen sind standardmäßig ausgeschaltet.
+
+- Startest du Claude Code, Codex oder Grok Build mit eingeschalteter Kompatibilität, erhält die Sitzung die Anweisungen des anderen Agenten (<code dir="ltr">CLAUDE.md</code> und Regeln oder <code dir="ltr">AGENTS.md</code> und Regeln), Skills, Befehle oder benutzerdefinierte Prompts und MCP-Server. Außerdem erhält sie die Anweisung, dessen Hooks und Berechtigungen zu beachten. Der Agent folgt diesen Vorgaben als Anweisungen. {productName} prüft die Umsetzung nicht. Eine fortgesetzte Grok-Build-Sitzung übernimmt nur MCP-Server und Skills, da sie die Anweisungen vom ersten Start beibehält.
+- {productName} liest die Dateien des anderen Agenten und schreibt nie hinein. Die Konfiguration wird bei jedem Start neu ermittelt. Änderungen greifen also, wenn eine Sitzung startet, fortgesetzt oder übergeben wird.
+- Lässt sich ein Server nicht sicher weitergeben, lässt {productName} ihn weg. Im Fenster erscheint dazu kein Hinweis. Bei Codex zählt die Projektkonfiguration nur in Ordnern, denen Codex vertraut.
+- Grok Build unterstützt Claude Code auch selbst. Diese Unterstützung ist aktiv, sofern sie nicht in seiner Konfiguration ausgeschaltet ist. Daher kann Grok Build die Konfiguration von Claude Code auch bei ausgeschalteter Kompatibilitätsoption laden.
+
+Um eine Option für alle Konten eines Agenten zu setzen, öffne <strong>Einstellungen › Agentenkonten</strong> und wähle im Menü des Agenten <strong>Einstellungen</strong>. Die Option steht im Dialog <strong>Agenten-Einstellungen</strong>. Eine Konsole, ein Projekt oder eine einzelne Sitzung kann einen eigenen Wert setzen. Unter <strong>Erweitert</strong> stehen Optionen wie <strong>Wie im Projekt</strong>.
+
+## Als Nächstes
+
+- Unter [Mit einem anderen Konto weiterarbeiten](../account-continuity/) erfährst du, wie du mit demselben Agenten und einem anderen Konto weitermachst.
+- Unter [Kontextnutzung und neue Sitzungen](../fresh-session/) erfährst du, wie du die nächste Arbeitsphase in einer neuen Sitzung desselben Agenten beginnst.

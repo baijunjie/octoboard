@@ -1,0 +1,42 @@
+---
+title: "Inicio automático de las ventanas de uso"
+description: "Inicia la cuenta atrás de una ventana de uso poco después de que se restablezca, con una sola solicitud pequeña, para que el siguiente restablecimiento no se retrase."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Cuando se restablece una ventana de uso, la cuenta atrás solo empieza con la siguiente solicitud de la cuenta. En tu ausencia, la ventana sigue sin empezar y el siguiente restablecimiento se retrasa. Si activas esta función, {productName} envía una solicitud pequeña poco después del restablecimiento para iniciar la cuenta atrás y evitar que se retrase el siguiente restablecimiento.
+
+<Screenshot id="start-usage-windows-help" alt="En «Cuentas de agentes» de Ajustes está abierta la ayuda de «Iniciar automáticamente las ventanas de uso». Explica por qué una ventana restablecida necesita una solicitud para empezar a contar." />
+
+## Qué hace
+
+- <strong>Una ventana restablecida espera una solicitud.</strong> Hasta la siguiente solicitud de la cuenta, el agente indica que la ventana no tiene hora de restablecimiento y no se muestra ninguna cuenta atrás. Cuanto más espera, más tarde llega el siguiente restablecimiento.
+- <strong>{productName} hace por ti esa primera solicitud.</strong> Con <strong>Iniciar automáticamente las ventanas de uso</strong> activado, si una lectura detecta una ventana restablecida que aún no ha empezado a contar, {productName} envía una solicitud pequeña desde esa cuenta y vuelve a leerla para mostrar la cuenta atrás. El ajuste se aplica a Claude Code, Codex y Grok Build. Antigravity CLI y GitHub Copilot CLI informan de la cuota, pero no ofrecen una solicitud que inicie la ventana. OpenCode, Qwen Code y Pi no tienen ventanas de cuota del plan que iniciar.
+- <strong>La solicitud es lo más pequeña que permite el agente.</strong> Usa un prompt de una sola palabra, un solo turno, el modelo más barato del agente y su esfuerzo de razonamiento más bajo, con una respuesta corta si el agente permite limitarla. Ningún agente guarda la solicitud en su historial. Claude Code no conserva la conversación, Codex no escribe archivos de sesión y Grok Build ejecuta la solicitud en una carpeta de {productName}, fuera de la carpeta de la cuenta. {productName} vacía esa carpeta al terminar la solicitud. Grok Build también envía dos solicitudes pequeñas propias para ponerle un título.
+- <strong>Límites.</strong> La acción ocurre tras una lectura de la cuenta, que {productName} realiza aproximadamente cada 5 minutos. Una ventana puede empezar hasta aproximadamente un intervalo después de restablecerse y su cuenta atrás aparece en una lectura posterior. Se omiten las cuentas desactivadas, sin sesión iniciada, sin cuota de plan o cuya última lectura haya fallado. Nunca se inicia el límite semanal propio de un modelo. Una solicitud fallida no se reintenta ni aparece en la ventana. Solo se anota en el registro de {productName}. Si la configuración de una cuenta de Codex elige otro almacén de credenciales u otro proveedor de modelos, su ventana no se puede iniciar así.
+
+## Por qué funciona así
+
+- <strong>Está desactivado de forma predeterminada porque consume algo de cuota.</strong> La solicitud cuenta en pequeña medida para los límites de la cuenta.
+
+## Cómo usarlo
+
+<Steps>
+
+1. Abre <strong>Ajustes › Cuentas de agentes</strong>.
+2. Activa <strong>Iniciar automáticamente las ventanas de uso</strong>. El signo «?» junto al nombre explica la opción. Al activarla, se comprueban las lecturas que {productName} ya tiene y se inician de inmediato todas las ventanas que lo necesitan.
+3. Comprueba que ha funcionado. Después de la siguiente lectura de la cuenta, una ventana que no mostraba cuenta atrás indica «se restablece en …» en el panel <strong>Uso de las cuentas</strong> o en los detalles de la cuenta (consulta [Monitor de uso](../usage-monitor/)).
+
+</Steps>
+
+<Aside type="note">
+El ajuste se aplica a toda la aplicación. No se puede cambiar desde una sesión porque consume tu cuota. Si exportas la configuración con las cuentas, se incluye el ajuste.
+</Aside>
+
+## Siguiente
+
+- [Monitor de uso](../usage-monitor/): consulta las ventanas y cuentas atrás de cada cuenta.
+- [Selección de cuenta según la cuota](../quota-scheduling/): deja que la cuota disponible y el próximo restablecimiento decidan qué cuenta recibe el trabajo nuevo.

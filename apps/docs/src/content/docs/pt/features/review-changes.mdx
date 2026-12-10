@@ -1,0 +1,56 @@
+---
+title: "Revisão de alterações"
+description: "Explore os arquivos de um projeto e as alterações no Git de qualquer branch local ao lado da sessão, para avaliar pelo código o que um agente entregou."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Para avaliar o trabalho de um agente, é preciso examinar as alterações no código, além de ler o relato dele. O {productName} permite explorar os arquivos do projeto e as diferenças no Git ao lado da sessão, sem abrir outra ferramenta.
+
+<Screenshot id="git-changes-list" alt="A aba “Alterações” da branch feature/ranking-experiments, com uma alteração não preparada e quatro commits em “Com commit”, cada um com seus arquivos." />
+
+## O que faz
+
+- <strong>O painel do projeto dispensa uma sessão própria.</strong> Ele lê apenas o projeto. Ao mudar de sessão no mesmo projeto, o painel conserva seus ajustes, mas a aba <strong>Alterações</strong> acompanha a branch da sessão.
+- <strong>O painel mostra o estado no disco.</strong> A aba <strong>Arquivos</strong> lê a pasta do projeto em tempo real, incluindo o que um agente gravou e ainda não incluiu em um commit. A aba <strong>Alterações</strong> lista as alterações ainda sem commit na branch (<strong>Em conflito</strong>, <strong>Preparadas</strong>, <strong>Não preparadas</strong> e <strong>Não rastreadas</strong>) e o que está <strong>Com commit</strong> desde que ela se separou da branch ativa na cópia de trabalho do projeto. Para a própria branch ativa, a aba lista o que ainda não foi enviado à branch remota.
+- <strong>O painel acompanha a sessão.</strong> Selecionar uma sessão do projeto muda o seletor <strong>Branch</strong> para a branch sob responsabilidade daquela sessão, para que você veja as alterações que ela fez. Você também pode escolher qualquer outra branch local.
+- <strong>As diferenças têm visualizações próprias para leitura.</strong> Uma alteração de texto abre em uma visualização unificada ou lado a lado, com longos trechos sem alterações recolhidos até você expandi-los. Uma alteração de imagem mostra <strong>Antes</strong> e <strong>Depois</strong>. Um arquivo Markdown abre como documento renderizado.
+
+<Aside type="caution" title="Limites">
+- A lista é cortada após 10.000 alterações. Com <strong>Agrupar por commit</strong> ativado, ela exibe apenas os 100 commits mais recentes da branch. Um aviso indica o corte. Um patch com mais de 1.000.000 de caracteres ou 10.000 linhas é mostrado como texto simples, e arquivos maiores que 4 MiB não abrem no visualizador.
+- A comparação usa a branch remota como estava na última busca feita pelo seu repositório.
+- Uma branch que não está ativa em nenhum worktree não tem alterações sem commit para mostrar. Arquivos ignorados pelo Git aparecem apenas na aba <strong>Arquivos</strong>.
+- Um projeto que não é um repositório Git não tem <strong>Alterações</strong> para listar.
+</Aside>
+
+## Por que funciona assim
+
+- <strong>A revisão é deliberadamente somente leitura.</strong> O painel e o visualizador não editam, salvam, preparam ou registram alterações em commits, nem mudam a branch ativa. A aba <strong>Alterações</strong> também não busca dados no remoto. Assim, revisar o código não interfere no trabalho em andamento do agente. As mudanças ficam a cargo dos agentes e das ações Git que você confirma no projeto.
+
+## Como usar
+
+<Steps>
+
+1. Abra o painel. Selecione uma das sessões do projeto e escolha <strong>Mostrar painel de arquivos</strong> na barra superior. Você também pode abrir o menu do projeto na barra lateral e escolher <strong>Abrir painel › Arquivos</strong> sem precisar de uma sessão.
+2. Na aba <strong>Arquivos</strong>, explore a árvore de pastas e selecione um arquivo para lê-lo no visualizador. O campo de filtro localiza arquivos pelo nome em todo o projeto.
+
+   <Screenshot id="files-tree" alt="A aba “Arquivos” com a árvore de pastas de um projeto e um arquivo selecionado." />
+3. Escolha a aba <strong>Alterações</strong>. O seletor <strong>Branch</strong> mostra a branch da sessão selecionada. Escolha outra para revisar as alterações dela.
+4. Percorra as seções de <strong>Em conflito</strong> a <strong>Com commit</strong>. Use <strong>Agrupar por commit</strong> para ver as alterações de cada commit em sua própria linha, <strong>Agrupar por pasta</strong> para organizar os arquivos em pastas e o filtro para limitar a lista pelo nome do arquivo.
+5. Escolha uma alteração para abrir no visualizador. Alterne entre <strong>Mostrar diferenças unificadas</strong> e <strong>Mostrar diferenças lado a lado</strong>, expanda linhas recolhidas e percorra a lista com <strong>Arquivo anterior</strong> e <strong>Próximo arquivo</strong>. Pressione Escape para fechar o visualizador.
+6. Escolha <strong>Atualizar</strong> para ler o projeto novamente.
+
+</Steps>
+
+<Screenshot id="git-change-diff" alt="Uma alteração aberta no visualizador como uma comparação de diferenças." />
+
+Você sabe que funcionou quando as diferenças no arquivo editado pelo agente aparecem ao lado da sessão, com as linhas exatas que foram alteradas.
+
+<Screenshot id="files-tree-viewer" alt="Um arquivo da aba “Arquivos” aberto no visualizador." />
+
+## Próximos passos
+
+- [Sessões de projeto nativas](../native-project-sessions/). Entenda por que uma sessão trabalha na pasta do próprio projeto.
+- [Coordenação entre projetos](../cross-project-work/). Uma sessão de console usa as mesmas alterações para conferir o que suas sessões mudaram.

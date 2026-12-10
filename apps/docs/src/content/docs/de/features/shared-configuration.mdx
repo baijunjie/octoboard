@@ -1,0 +1,52 @@
+---
+title: "Gemeinsame Konfiguration"
+description: "Teile Skills, Plugins und Einstellungen zwischen Konten eines Agenten. Du richtest ein Werkzeug einmal ein, jedes Konto kann es nutzen und die Anmeldungen bleiben getrennt."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Mehrere Konten bedeuten normalerweise, dieselben Skills und Plugins für jedes Konto zu installieren und dieselben MCP-Server erneut einzurichten. Konten desselben Agenten können die Konfiguration teilen. Du richtest sie einmal ein und jedes Konto kann sie nutzen. Codex, Grok Build und GitHub Copilot CLI teilen auch MCP-Server. MCP-Server auf Benutzerebene bleiben bei Claude Code pro Konto getrennt. Jedes Konto behält seine eigene Anmeldung.
+
+<Screenshot id="account-sharing-switch" alt="Der Einstellungsdialog eines Kontos mit den Schaltern „Standardkonfiguration teilen“ und „Konto deaktivieren“." />
+
+## Funktionen
+
+- <strong>Für jeden Agenten gilt eine feste Liste.</strong> Du wählst die zu teilenden Elemente nicht einzeln aus. Die gemeinsame Konfiguration umfasst die Einstellungen und Anweisungsdateien des Agenten, seine Skills, Plugins, Befehle und ähnliche Ordner sowie den Gesprächsverlauf. Bei Codex, Grok Build und GitHub Copilot CLI gehört auch die Datei mit den MCP-Servern dazu. Dort definierte Server können die Konten daher gemeinsam verwenden.
+- <strong>Einige Daten bleiben getrennt.</strong> Dazu gehören Zugangsdaten, MCP-Anmeldungen eines Codex-Kontos, die <code dir="ltr">.claude.json</code> von Claude Code sowie rechnerbezogene Caches und Registrierungen. Diese Datei enthält die Kontoidentität, das Vertrauen je Projekt und die MCP-Server auf Benutzerebene. Daher bleiben diese MCP-Server bei Claude Code je Konto getrennt.
+- <strong>Beim Ein- oder Ausschalten geht keine Konfiguration verloren.</strong> Beim Einschalten sichert die App jeden bisherigen Konfigurationseintrag des Kontos und verschiebt seine Gespräche in den gemeinsamen Ordner, damit sich frühere Gespräche weiterhin fortsetzen lassen. Beim Ausschalten stellt sie die Sicherungen wieder her und holt die Gespräche der eigenen Sitzungen des Kontos zurück. Der Rest des verschobenen Verlaufs bleibt im Ordner des Standardkontos.
+- <strong>Einschränkungen.</strong> Der gemeinsame Ordner stammt vom Standardkonto. Antigravity CLI und OpenCode haben nur ein Standardkonto. Pi teilt geeignete Einstellungen und Erweiterungen, Qwen Code seine Anweisungsdatei und Skills. Beide teilen den Gesprächsverlauf. Solange Sitzungen des Kontos arbeiten oder die Anmeldung läuft, kannst du diese Einstellung nicht ändern. Beim Ändern werden untätige Sitzungen des Kontos beendet und anschließend fortgesetzt. Text, den du in einer untätigen Sitzung in die Gesprächsansicht eingegeben, aber noch nicht gesendet hast, geht dabei verloren. Unter Windows muss der Computer mit dem Daemon Dateiverknüpfungen erlauben. Das ist im Entwicklermodus möglich. Schalte ihn in den Windows-Einstellungen ein, beende {productName} und öffne es erneut.
+
+## Warum es so funktioniert
+
+- <strong>Verknüpfungen halten die Konfiguration an einer Stelle.</strong> Wenn das Teilen eingeschaltet ist, ersetzen Verknüpfungen zum Ordner des Standardkontos die teilbaren Teile des Kontoordners. Das einmal Installierte steht so allen teilenden Konten zur Verfügung. Ein Gespräch liegt an einem Ort, unabhängig davon, welches dieser Konten es gerade fortsetzt.
+- <strong>Jedes Konto behält seine eigene Anmeldung.</strong> Zugangsdaten werden nie geteilt, damit Konten mit gemeinsamer Konfiguration parallel jeweils mit ihrer eigenen Anmeldung laufen können. Ein einzelner Ordner, in dem nur die Zugangsdaten ausgetauscht werden, würde dieses Verhalten verhindern. Alle laufenden Sitzungen würden jedem Wechsel folgen. Aktualisiert eine Sitzung ihre Anmeldung, würde sie zudem die gespeicherten Zugangsdaten eines anderen Kontos unbrauchbar machen.
+
+## So geht’s
+
+<Steps>
+
+1. Öffne <strong>Einstellungen › Agentenkonten</strong>, wähle den Tab des Agenten und im Aktionsmenü des hinzugefügten Kontos <strong>Einstellungen</strong>.
+2. Schalte <strong>Standardkonfiguration teilen</strong> ein. Die Beschreibung nennt das Standardkonto, mit dem verknüpft wird.
+3. Warte, bis der Fortschrittsbalken unter der Zeile fertig ist. Er zeigt, wie viele Einträge verarbeitet wurden. Wenn der Schalter nicht verfügbar ist, steht der Grund in der Kurzinfo. Entweder arbeiten noch Sitzungen des Kontos, das Konto wird gerade angemeldet oder der Computer kann keine Dateiverknüpfungen erstellen.
+4. Die Zeile meldet nach erfolgreicher Umstellung, dass Konfiguration und Gesprächsverlauf des Kontos mit dem Ordner des Standardkontos verknüpft sind. Skills, Plugins und Einstellungen, die du für das Standardkonto eingerichtet hast, sind nun auch für dieses Konto verfügbar.
+
+</Steps>
+
+Kann eine Änderung nicht abgeschlossen werden, etwa weil der Datenträger voll ist, bleibt der Schalter in seiner bisherigen Position und ein Warnsymbol erläutert den Fehler. Wenn du ihn erneut betätigst, wird dieselbe Änderung erneut angefordert.
+
+### Konnektoren und MCP-Server eines Kontos ansehen
+
+Auch Konten mit gemeinsamer Konfiguration können sich hier unterscheiden, weil ein Plattform-Konnektor auf der Plattform selbst unter der jeweiligen Anmeldung verbunden wird. Wähle im Aktionsmenü eines Kontos <strong>Konnektoren und MCP</strong>, um seine <strong>Plattform-Konnektoren</strong> und <strong>Lokale MCP-Server</strong> mit ihrem jeweiligen Status zu sehen. Bei Codex kannst du dich dort bei einem Server an- und abmelden. Die Daten werden bei jedem Öffnen des Dialogs eingelesen. <strong>Konnektoren und MCP-Server aktualisieren</strong> liest sie erneut. Die Plattform-Konnektoren von Grok Build lassen sich nicht auflisten.
+
+<Screenshot id="account-connectors-mcp" alt="Der Dialog „Konnektoren und MCP“ eines Codex-Kontos mit Plattform-Konnektoren und lokalen MCP-Servern." />
+
+<Aside type="note">
+Wenn du ein Konto mit gemeinsamer Konfiguration entfernst, wird das Teilen zuerst nach denselben Regeln ausgeschaltet. Das gilt auch, wenn du einem Konto einen anderen Ordner zuweist.
+</Aside>
+
+## Als Nächstes
+
+- Unter [Konten verwalten](../managed-accounts/) erfährst du, wie du Konten hinzufügst, die sich eine Konfiguration teilen.
+- Unter [Mit einem anderen Konto weiterarbeiten](../account-continuity/) erfährst du, wie eine Sitzung ihr Gespräch im neuen Konto wiederfindet.

@@ -1,0 +1,49 @@
+---
+title: "Sesiones nativas de proyecto"
+description: "Cada sesión ejecuta el programa de línea de comandos del agente en un proyecto. Las instrucciones, los skills, los hooks y los servidores MCP del proyecto se aplican como siempre, sin volver a configurarlos."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+{productName} ejecuta directamente el programa de línea de comandos de cada agente. Cada sesión de proyecto carga las instrucciones, los skills, los hooks y la configuración de MCP propios del proyecto. Una vez que la carpeta es de confianza, se aplica lo que ya tiene el proyecto sin configurarlo de nuevo para {productName}.
+
+<Screenshot id="native-session-terminal" alt="Una sesión de proyecto bajo «Website» en la barra lateral muestra en su vista de conversación la interfaz de línea de comandos de Claude Code. Ha leído el archivo CLAUDE.md del proyecto y ha resumido su configuración." />
+
+## Qué hace
+
+- <strong>La sesión ejecuta el programa del agente.</strong> {productName} inicia el agente elegido desde tu <code dir="ltr">PATH</code>, usa la carpeta del proyecto como directorio de trabajo y muestra su vista de conversación. Escribes directamente al agente. {productName} no actúa como agente.
+- <strong>El proyecto conserva su configuración.</strong> El agente encuentra el archivo de instrucciones, los skills, los hooks y las reglas de permisos del proyecto igual que fuera de {productName}. Los servidores MCP del proyecto funcionan junto al de {productName}. Si el proyecto define un hook y {productName} tiene el suyo, se ejecutan los dos.
+- <strong>{productName} no escribe en el proyecto ni en los ajustes del agente.</strong> No añade archivos de instrucciones, archivos de ajustes ni hooks al proyecto ni modifica la configuración del agente. Cuando añade algo a una sesión, como hooks de estado o su propio servidor MCP, solo lo proporciona al iniciarla. Las pocas excepciones corresponden a funciones que usas o activas. [Tu sistema queda como estaba](../../your-system/) enumera cada una y explica cómo deshacerla o por qué se conserva. Las acciones de Git (hacer pull, incluso de forma automática, cambiar de rama, restaurar y hacer push) modifican el proyecto solo cuando las eliges o las activas.
+- <strong>La decisión de confiar en la carpeta de un proyecto depende de ti y del agente.</strong> {productName} nunca decide por su cuenta. Si un agente pregunta si puede confiar en la carpeta, {productName} solo responde después de que le hayas dado permiso para ese proyecto. El propio agente guarda la decisión. Hasta que se confíe en la carpeta, el agente deja sin aplicar parte de la configuración del proyecto: Grok Build no carga sus instrucciones, hooks ni servidores MCP y Claude Code ignora las reglas de autorización del proyecto. En el caso de Grok Build, {productName} copia a tu registro de confianza la entrada que escribió Grok.
+- <strong>Cada proyecto puede tener su propio agente, cuenta y modelo.</strong> Los ajustes del proyecto guardan su agente predeterminado y, por cada agente, la cuenta, el modelo y el esfuerzo de razonamiento que usan sus sesiones. Lo que dejes sin configurar se hereda de la consola. Las sesiones de proyectos distintos funcionan de forma independiente, cada una en su propia carpeta.
+- <strong>Una protección opcional limita cada sesión a su proyecto.</strong> Con <strong>Limitar las sesiones a su propio proyecto</strong> activado, si una sesión de proyecto edita archivos o actualiza una rama de otro proyecto registrado, se detiene y recibe la indicación de pedir una sesión de ese proyecto.
+
+<Aside type="caution" title="Límites de la protección">
+La protección está desactivada de forma predeterminada y solo se aplica a las sesiones de proyecto. Las sesiones de consola y tu propia terminal quedan fuera de su alcance. Comprueba las herramientas de edición del agente y los cambios en las ramas, así que un archivo escrito mediante un comando de shell solo se detecta al incluirlo en un commit. La comprobación de ediciones se aplica a partir del siguiente inicio de cada sesión, mientras que la de commits y ramas se aplica de inmediato a las sesiones que ya se ejecutan. La protección nunca revierte cambios sin commit en otro proyecto. Si no puede decidir, permite la acción.
+</Aside>
+
+## Cómo usarlo
+
+<Steps>
+
+1. Añade el proyecto. Bajo una consola, elige <strong>Añadir proyecto</strong> y selecciona su carpeta, una carpeta superior o una dirección de Git para clonar. {productName} detecta qué agente se usó con la carpeta y lo propone como predeterminado.
+2. Para personalizar el proyecto, abre su menú y elige <strong>Ajustes del proyecto</strong>. Configura el agente predeterminado y, para cada agente, la cuenta, el modelo y el esfuerzo de razonamiento de sus sesiones.
+
+   <Screenshot id="project-launch-settings" alt="El diálogo «Ajustes del proyecto» muestra que el agente predeterminado y los ajustes de inicio se heredan de la consola." />
+3. Elige <strong>Nueva sesión</strong> bajo el proyecto. En el diálogo <strong>Abrir sesión</strong> se usa el agente que elijas o, si no eliges ninguno, el predeterminado del proyecto o de la consola, por ese orden. Abre la sesión.
+4. Comprueba que se aplica la configuración del proyecto con los comandos del agente que enumeran sus skills, hooks o servidores MCP. Muestran la configuración del proyecto porque la sesión se ejecuta en su carpeta.
+5. Para activar la protección, abre <strong>Ajustes › Comportamiento de los agentes</strong> y activa <strong>Limitar las sesiones a su propio proyecto</strong>. La comprobación de commits y actualizaciones de ramas se aplica de inmediato. La de ediciones se aplica a las sesiones que inicies a partir de entonces.
+
+</Steps>
+
+Sabrás que ha funcionado cuando el agente de la sesión muestre las instrucciones, los skills y los hooks del proyecto. Si la protección está activada y una sesión intenta editar otro proyecto, se detendrá y recibirá la indicación de pedir una sesión de ese proyecto.
+
+
+<Screenshot id="keep-to-own-project-setting" alt="La página «Comportamiento de los agentes» en Ajustes, con el interruptor «Limitar las sesiones a su propio proyecto»." />
+
+## Siguiente
+
+- [Coordinación entre proyectos](../cross-project-work/): encarga una solicitud y abre una sesión en cada proyecto.
+- [Estado de las sesiones e intervención](../session-intervention/): escribe directamente en la vista de conversación de la sesión.

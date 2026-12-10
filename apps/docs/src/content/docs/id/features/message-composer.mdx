@@ -1,0 +1,44 @@
+---
+title: "Penyusun pesan"
+description: "Tulis dan revisi instruksi beberapa baris pada editor terpisah di bawah terminal agen, lampirkan file, dan pilih kapan setiap pesan dikirim."
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+<strong>Penyusun pesan</strong> menambahkan editor terpisah di bawah antarmuka terminal agen (TUI). Anda dapat menulis instruksi beberapa baris, merevisi teks sebelumnya, dan melampirkan tangkapan layar atau file.
+
+<Screenshot id="message-composer" alt="Penyusun pesan yang kosong, dengan ikon penjepit kertas, pemilih “Kirim sekarang”, dan tombol kirim." />
+
+## Cara kerja
+
+Gunakan <strong>Kapan dikirim</strong> untuk memilih satu dari tiga mode pengiriman default untuk sesi. Pilihan ini juga berlaku pada pesan baru yang dibuat dari klien lain yang terhubung ke daemon yang sama.
+
+| Mode | Waktu pengiriman pesan |
+| --- | --- |
+| <strong>Kirim sekarang</strong> | Tekan <strong>Kirim</strong> untuk langsung mengirim pesan. Jika agen sedang menunggu jawaban Anda, tombol berubah menjadi <strong>Tambahkan ke antrean</strong>. Tekan tombol itu agar pesan dikirim setelah Anda menjawab di terminal dan agen sudah tidak sibuk. |
+| <strong>Saat diam</strong> | Tekan <strong>Tambahkan ke antrean</strong>. Setiap kali agen tidak sibuk, agen menerima pesan berikutnya yang sedang menunggu dalam mode ini. |
+| <strong>Manual</strong> | Tekan <strong>Tambahkan ke antrean</strong>. Pesan tetap di antrean sampai Anda memilih <strong>Kirim sekarang</strong> di antrean. |
+
+<strong>Batasan.</strong> Penyusun pesan muncul untuk sesi yang belum diarsipkan jika fitur diaktifkan di klien ini dan daemon yang terhubung mendukung antrean pesan.
+
+## Alasan desain ini
+
+Misalnya, saat Anda baru menulis separuh instruksi, sesi lain mengirim pesan ke sesi yang sama. Jika keduanya memakai masukan terminal yang sama, pesan yang masuk bisa bercampur dengan teks Anda yang belum selesai. Penyusun menyimpan draf di luar terminal. Pesan lain dapat masuk sementara Anda terus mengedit, lalu Anda dapat mengirim instruksi secara utuh saat sudah siap.
+
+Jendela menyimpan draf terpisah untuk setiap sesi. Anda dapat berpindah sesi lalu kembali ke tulisan tadi. Memuat ulang jendela akan mengosongkan draf. Setelah pesan dimasukkan ke antrean, daemon menyimpannya untuk sesi tersebut. Anda dapat mengelolanya dari klien lain yang terhubung, dan pengiriman otomatis tetap berjalan setelah jendela ditutup.
+
+## Cara menggunakan
+
+<Steps>
+
+1. Di <strong>Pengaturan › Umum › Percakapan</strong>, aktifkan <strong>Penyusun pesan</strong>. Fitur ini mati secara default. Buka sesi untuk melihat editor di bawah percakapan.
+2. Tulis instruksi. Secara default, Shift+Enter membuat baris baru dan Enter mengirim pesan. Agar Enter membuat baris baru, ubah <strong>Tombol kirim</strong> di pengaturan yang sama.
+3. Pilih <strong>Lampirkan file</strong>, atau tempel atau seret file ke editor. Untuk merujuk sesi lain, ketik <code dir="ltr">@</code> di awal pesan atau setelah spasi, lalu pilih judulnya. Dalam sesi proyek, Anda juga dapat memilih file atau folder untuk menyisipkan jalurnya.
+4. Pilih mode pengiriman, lalu tekan <strong>Kirim</strong> atau <strong>Tambahkan ke antrean</strong>. Jika sudah ada pesan dalam antrean, pilih angka di samping kontrol pengiriman untuk meninjaunya. Anda dapat mengedit, mengurutkan ulang, menarik, atau langsung mengirim pesan dari antrean.
+
+</Steps>
+
+## Selanjutnya
+
+- [Status sesi dan intervensi](../session-intervention/): lihat sesi yang membutuhkan Anda, lalu jawab pertanyaan dan permintaan izin di terminal.

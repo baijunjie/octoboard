@@ -1,0 +1,55 @@
+---
+title: "Kullanım izleyici"
+description: "Her hesabın kalan kullanım hakkını ve sıfırlanmaya kalan süreyi tek bir yerden görün. Bilgiler otomatik yenilenir ve her ajanı ayrı ayrı açmanız gerekmez."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+İşi hangi hesabın alacağına karar vermek için önce hesapların durumunu görmeniz gerekir. {productName}, her hesabın kalan kullanım hakkını ve sıfırlanma geri sayımını tek bir yerde gösterir ve kendiliğinden yeniler. Kontrol etmek için her ajanı sırayla açmanız gerekmez.
+
+<Screenshot id="rail-usage-panel" alt="Gezinme çubuğundan açılan “Hesap kullanımı” paneli. Oturum seçili değilken bir ajanın hesapları, kalan kullanım hakları ve sıfırlanmaya kalan süreleriyle listeleniyor." />
+
+## Nasıl çalışır
+
+- <strong>Dönemlerin adlarını ajan belirler.</strong> Claude Code beş saatlik dönemini <strong>Oturum</strong>, hesap genelindeki haftalık dönemini <strong>Haftalık</strong> olarak gösterir. Bir modelin ayrıca kendi haftalık sınırı varsa hesap genelindeki dönem <strong>Haftalık · tüm modeller</strong> adını alır. Kendi sınırı olan her model için model adıyla bir haftalık dönem gösterilir. Codex <strong>5 sa</strong> ve <strong>Haftalık</strong> dönemlerini gösterir. Grok Build, dönemine göre <strong>Haftalık</strong>, <strong>Aylık</strong> veya <strong>Krediler</strong> adı verilen tek bir kredi havuzu gösterir. Antigravity CLI yalnızca ücretsiz planda modele göre haftalık sınırları, GitHub Copilot CLI ise yalnızca ücretsiz planda <strong>Plan</strong> adıyla aylık yapay zekâ kredisi bütçesini gösterir. {productName} OpenCode, Qwen Code ve Pi için plan kotasını okumadığından bu ajanların kullanım sekmesi yoktur. Her dönemin kalan payı yüzdeyle ve çubukla gösterilir, sıfırlanmaya kalan süre de geri sayım olarak görünür.
+- <strong>Ölçümler kendiliğinden yenilenir.</strong> Her hesabın kullanımı yaklaşık 5 dakikada bir, dönem sıfırlandıktan kısa süre sonra ve hesabı ekledikten veya hesabınızda giriş yaptıktan kısa süre sonra okunur. <strong>Ayarlar › Ajan hesapları</strong> sayfasını, kullanım panelini veya menü çubuğundaki menüyü açtığınızda yakın zamanda okunmamış hesaplar da okunur. Başarısız ölçümler giderek daha seyrek, en fazla 40 dakika arayla yeniden denenir.
+- <strong>Bilgi güncel olmayabilir ve bu durum belirtilir.</strong> Her hesap için kullanımın ne kadar önce okunduğu gösterilir. Son ölçüm başarısız olursa son başarılı ölçüm kalır ve güncel değil olarak işaretlenir. Açılır kutu nedeni gösterir. Giriş yapılmamış hesapların durumu da belirtilir.
+- <strong>Sınırlar.</strong> Yalnızca plan ve dönemleri gösterilir. Harcama, kredi bakiyesi ve tahminler gösterilmez. Ölçümler bellekte tutulur ve dışa aktarılmaz. Bu yüzden yeniden başlatmadan sonra her hesap ilk ölçüme kadar okunmamış görünür. Devre dışı hesaplar okunmaz. API anahtarıyla çalışan veya arkasında plan kotası olmayan başka bir sağlayıcıyı kullanan hesaplar için gösterilecek kullanım bilgisi yoktur.
+
+## Neden böyle çalışır
+
+- <strong>Kullanımı ajanın kendisine sorar.</strong> {productName}, her hesabın kendi klasöründe ajanın kullanım bildiren komutunu çalıştırıp aldığı yanıtı gösterir. Bu yüzden kendi kimlik bilgilerini kullanmaz veya kendi hizmetine bağlanmaz.
+
+## Nasıl kullanılır
+
+<Steps>
+
+1. İşaretçiyi soldaki gezinme çubuğunda Ayarlar’ın üstünde bulunan gösterge biçimindeki <strong>Hesap kullanımı</strong> düğmesinin üzerinde tutun. Açılan panelde plan kotası bulunan her ajan için bir sekme ve altında ajanın hesapları görünür. Her hesap planını, kalan kullanım hakkını ve geri sayımlarını gösterir. Paneli klavyeyle açmak için düğmede Enter’a veya Boşluk tuşuna basın.
+2. Bir oturum seçiliyken düğme, göstergenin altında oturumun çalıştığı hesabın dönemlerinde ne kadar hak kaldığını gösteren küçük bir işaret de taşır.
+3. Bir hesabın tüm bilgilerini görmek için <strong>Ayarlar › Ajan hesapları</strong> sayfasını açın. <strong>Kullanım</strong> sütunu her hesap için küçük bir çubuk gösterir. Modele özel haftalık sınır dahil tüm dönemleri görmek için hesabın işlemler menüsünden <strong>Ayrıntılar</strong> seçeneğini seçin.
+4. macOS ve Windows’ta menü çubuğundaki veya bildirim alanındaki ahtapot simgesi, seçili oturum için aynı göstergeyi taşır. Simgenin menüsünde her ajan için bir kullanım alt menüsü bulunur.
+
+</Steps>
+
+<Screenshot id="account-details-usage" alt="Hesabın planını, klasörünü ve kullanım dönemlerini gösteren “Hesap ayrıntıları” penceresi." />
+
+Göstergeleri okurken şunlara dikkat edin.
+
+- Bir dönemin kullanım hakkını tüketen hesapta <strong>Sınıra ulaşıldı</strong> yazısı görünür ve çubukları griye döner. Bu, beş saatlik, haftalık veya kredi havuzu döneminin tükendiği anlamına gelir. Yalnızca modele özel bir haftalık sınır bu kapsama girmez.
+- Sıfırlanmış ama saymaya başlamamış dönemde geri sayım görünmez. {productName} uygulamasının dönemi başlatmasını isterseniz <strong>Ayarlar › Ajan hesapları</strong> sayfasında <strong>Kullanım dönemlerini otomatik başlat</strong> ayarını açın.
+- Kullanım sınırı sıfırlaması olan bir Codex hesabı, kaç sıfırlaması olduğunu <strong>Sıfırlamayı kullanıma aç</strong> düğmesiyle birlikte gösterir.
+- Saptanmış hesap verdiğiniz adla, ad vermediyseniz <strong>Saptanmış</strong> olarak görünür.
+- Devre dışı hesaplar panelde görünmez. Seçili oturum bu hesaplardan birinde çalışıyorsa o hesap gösterilir.
+
+<Aside type="note">
+Panel yalnızca bilgi verir. Kullanım sınırındaki bir hesapta yeni oturum açılabilir ve oturum sıfırlamaya kadar durur. Bir oturumu elle böyle bir hesaba geçirebilir veya devredebilirsiniz. Ajan, sınır sıfırlanana kadar sınırı uygulamayı sürdürür.
+</Aside>
+
+## Sonraki adım
+
+- [Kullanım dönemlerini otomatik başlat](../start-usage-windows/) ile dönem sıfırlandıktan kısa süre sonra geri sayımını başlatın.
+- [Kota planlaması](../quota-scheduling/) ile ölçümlere göre yeni oturumların hangi hesapla açılacağını belirleyin.
+- [Hesap değiştirerek devam etme](../account-continuity/) ile hesabı sınırına ulaşan oturumu başka bir hesaba geçirin.
+- [Yönetilen hesaplar](../managed-accounts/) ile burada görünecek hesapları ekleyin.

@@ -1,0 +1,59 @@
+---
+title: "Mémoire partagée"
+description: "Permettez aux sessions de tous les agents de partager ce qu’elles apprennent avec les sessions suivantes. Vous pouvez lire et corriger cette mémoire."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Lorsqu’un agent a sa propre mémoire, celle-ci est liée à l’agent et à son compte. {productName} propose une mémoire commune à tous les agents. Une session y enregistre ce qui mérite d’être conservé, et les suivantes en bénéficient dès leur lancement, quel que soit leur agent ou leur compte. Vous pouvez consulter et corriger la mémoire à tout moment.
+
+<Screenshot id="memory-dialog" alt="La boîte de dialogue « Mémoire de la console » affiche les entrées avec leur résumé sur une ligne, la date de modification et son auteur, ainsi que les boutons « Ajouter une entrée » et « Tout supprimer »." />
+
+## Fonctionnement
+
+- <strong>Il existe deux mémoires.</strong> Toutes les sessions de console d’une même console lisent et alimentent sa mémoire. Elle contient vos préférences et corrections, le type de demande qui revient à chaque projet et les informations sur l’ordinateur utiles aux tâches qui ne touchent aucun projet. Toutes les sessions qui travaillent dans un projet lisent et alimentent sa mémoire. Elle contient ce que les agents doivent savoir sur l’ordinateur du projet, comme les chemins locaux, les ports et le comportement d’un outil local. Tout le reste appartient à la documentation du projet.
+- <strong>Le partage est désactivé par défaut.</strong> <strong>Laisser les sessions partager la mémoire de l’app</strong> dans <strong>Réglages › Mémoire</strong> reste désactivé tant que vous ne l’activez pas. Tant que le partage est désactivé, les sessions se comportent comme si la mémoire n’existait pas. Le désactiver plus tard ne supprime aucune entrée.
+- <strong>Les sessions reçoivent un index au lancement et ouvrent les entrées au besoin.</strong> Chaque entrée est résumée en une phrase. La session reçoit la liste des résumés, du plus récemment modifié au plus ancien. Elle ne lit une entrée en entier que si son résumé est pertinent pour la tâche. Une session enregistre ses entrées sans vous consulter. Une session de console indique dans sa réponse ce qu’elle a enregistré pour vous permettre de le corriger.
+- <strong>Les entrées sont de courtes notes consultables.</strong> Une entrée comprend un résumé de 200 caractères au plus, un contenu Markdown de 16 384 octets au plus, ainsi que la date et l’auteur de la dernière modification, qu’il s’agisse de vous ou d’un agent comme Codex. Une mémoire contient au maximum 200 entrées.
+
+<Aside type="caution" title="Limites">
+- Le réglage s’applique uniquement aux sessions lancées après sa modification. Une session en cours conserve le réglage de départ.
+- L’index d’une session est un instantané pris au démarrage. Elle peut demander l’index actuel, qui contient aussi ce que les autres sessions ont enregistré depuis.
+- La mémoire fournit du contexte. Vos instructions, les conventions du projet et ce que vous dites dans la conversation sont prioritaires. Une session vérifie la mémoire avant de s’y fier.
+- Une entrée de la mémoire d’une console peut être marquée <strong>Cette machine uniquement</strong> pour une information qui vaut uniquement sur l’ordinateur qui exécute le daemon, le programme d’arrière-plan de {productName}. Un export de configuration inclut la mémoire de la console sans ces entrées, et n’inclut jamais la mémoire d’un projet ni le réglage lui-même.
+- Supprimer une console supprime sa mémoire.
+</Aside>
+
+## Pourquoi ce fonctionnement
+
+- <strong>Lorsque la mémoire partagée est active, les nouvelles sessions désactivent la mémoire propre à l’agent lorsqu’il le permet.</strong> Si l’agent ne permet pas de désactiver sa mémoire pour une seule session, celle-ci suit les réglages de l’agent.
+- <strong>Vous ne risquez pas d’écraser une modification que vous n’avez pas vue.</strong> Si une autre personne ou session a enregistré l’entrée depuis sa lecture, l’enregistrement est refusé sans perte de données. La session ou le formulaire reçoit l’entrée actuelle pour fusionner les modifications et réessayer.
+- <strong>La mémoire d’un projet est liée à son dossier.</strong> Tous les projets au même emplacement sur le même ordinateur la partagent. Quand vous retirez un projet, sa mémoire est conservée sauf si vous cochez <strong>Supprimer aussi la mémoire de ce projet</strong> dans la confirmation. Si vous rajoutez le projet depuis le même dossier, vous retrouvez ainsi sa mémoire.
+
+## Utilisation
+
+<Steps>
+
+1. Ouvrez <strong>Réglages › Mémoire</strong> et activez <strong>Laisser les sessions partager la mémoire de l’app</strong>. Les sessions lancées ensuite lisent et alimentent la mémoire.
+2. Dans le menu d’actions d’une console ou d’un projet, choisissez <strong>Mémoire</strong>. La boîte de dialogue <strong>Mémoire de la console</strong> ou <strong>Mémoire du projet</strong> affiche les entrées enregistrées par les sessions et celles que vous avez ajoutées. L’option est visible uniquement si le partage est activé.
+3. Choisissez une ligne pour lire l’entrée en entier. Le menu de la ligne propose <strong>Afficher</strong>, <strong>Modifier</strong> et <strong>Supprimer</strong>.
+4. Pour ajouter une entrée, choisissez <strong>Ajouter une entrée</strong> et remplissez <strong>Résumé</strong> et <strong>Contenu</strong>. Le formulaire de la console comprend aussi la case <strong>Cette machine uniquement</strong>.
+5. Pour vider une mémoire, choisissez <strong>Tout supprimer</strong>, puis confirmez en saisissant le mot demandé par la boîte de dialogue.
+
+</Steps>
+
+<Screenshot id="memory-entry-edit" alt="La boîte de dialogue « Modifier l’entrée de mémoire » affiche les champs « Résumé » et « Contenu » remplis et la case « Cette machine uniquement » cochée." />
+
+Les entrées enregistrées par les sessions apparaissent sans rouvrir la boîte de dialogue. Une entrée que vous ajoutez indique <strong>Mise à jour à l’instant par vous</strong>.
+
+Quand vous retirez un projet, sa mémoire est conservée sauf si vous avez coché <strong>Supprimer aussi la mémoire de ce projet</strong> dans la confirmation. Dans <strong>Réglages › Mémoire</strong>, sous <strong>Mémoire des projets retirés</strong>, <strong>Gérer</strong> liste les dossiers dont la mémoire a été conservée, avec leur ordinateur, le nombre d’entrées et la date de dernière modification. Vous pouvez y supprimer la mémoire d’un seul dossier ou de tous les dossiers.
+
+<Screenshot id="memory-setting" alt="La section « Mémoire » des réglages montre le partage activé et « Mémoire des projets retirés » avec un nombre de dossiers et le bouton « Gérer »." />
+
+## Et ensuite
+
+- [Coordination entre projets](../cross-project-work/) présente les sessions de console et de projet qui utilisent ces mémoires.
+- [Passation entre agents](../agent-handoff/) permet de transmettre une tâche à un autre agent qui lira la même mémoire.
+- [Utilisation du contexte et nouvelles sessions](../fresh-session/) explique comment repartir dans une nouvelle session qui s’appuie sur la mémoire partagée.

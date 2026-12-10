@@ -1,0 +1,71 @@
+---
+title: "Mit einem anderen Konto weiterarbeiten"
+description: "Wenn eine Sitzung am Nutzungslimit ihres Kontos anhält, kannst du sie von Hand oder automatisch zu einem anderen Konto desselben Agenten mit verfügbarer Nutzung wechseln und weiterarbeiten."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Ein erreichtes Nutzungslimit ist der häufigste Grund für eine Unterbrechung. Hält eine Sitzung deshalb an, brauchst du keine neue Sitzung zu öffnen und den Kontext erneut zu erklären. {productName} wechselt mit ihr zu einem anderen Konto desselben Agenten, das noch Nutzung übrig hat, und setzt das Gespräch fort. Du kannst selbst wechseln oder {productName} den Wechsel beim Erreichen des Limits überlassen.
+
+<Screenshot id="switch-account-dialog" alt="Die Bestätigung „Konto wechseln“ nennt die Sitzung und das Konto, zu dem sie wechselt." />
+
+## Funktionen
+
+- <strong>Die Sitzung startet neu.</strong> Der Prozess des Agenten endet und startet unter dem neuen Konto erneut. Das dauert einige Sekunden. Währenddessen wird der Wechsel angezeigt und du kannst die Sitzung weder fortsetzen noch erneut wechseln. Laufende Hintergrundprozesse der Sitzung werden nach Möglichkeit übernommen. Die Sitzung erfährt, welche Prozesse der Agent beim Beenden selbst beendet hat.
+- <strong>Ein unterbrochener Gesprächsschritt wird fortgesetzt.</strong> Wenn der Wechsel einen Schritt unterbricht oder der Schritt am Nutzungslimit angehalten hat, bittet die App die Sitzung per Nachricht, die Aufgabe fortzusetzen und bereits erledigte Arbeit zu überspringen. Bei einem abgebrochenen oder abgeschlossenen Schritt wird keine solche Nachricht gesendet.
+- <strong>Die Sitzung behält ihren Agenten.</strong> Du kannst nur zwischen Konten des Agenten der Sitzung wechseln. Die Sitzung liest die Konfiguration des neuen Kontos. Deine ausdrückliche Auswahl von Modell, Denkintensität und Kompatibilität bleibt erhalten. Einstellungen, die nur im Ordner des alten Kontos stehen, werden nicht übernommen. Dasselbe Gespräch kann daher mit anderen Voreinstellungen wieder erscheinen.
+- <strong>Manche Konten kommen als Ziel nicht infrage.</strong> Abgemeldete und deaktivierte Konten sind als Ziel nicht verfügbar. Beim manuellen Wechsel kannst du ein Konto wählen, das sein Nutzungslimit erreicht hat. Für einen automatischen Wechsel muss auf dem Zielkonto noch Nutzung verfügbar sein.
+- <strong>Manche Agenten unterstützen keinen Wechsel.</strong> Antigravity CLI und OpenCode haben jeweils nur eine Anmeldung, die unabhängig vom Konfigurationsordner ist. {productName} bietet daher für sie keinen Kontowechsel an und übernimmt kein Gespräch.
+
+## Warum es so funktioniert
+
+- <strong>Das Gespräch bleibt auch im ursprünglichen Konto erhalten.</strong> Jedes Konto hat seinen eigenen Ordner. Der Agent sucht ein Gespräch im Ordner des Kontos, unter dem er läuft. Beim Wechsel wird das Gespräch in den Ordner des Zielkontos kopiert und die Sitzung dort neu gestartet. Das Original bleibt im bisherigen Konto. So geht beim Fehlschlagen des Wechsels nichts verloren und beim Zurückwechseln braucht es keine zweite Kopie.
+- <strong>Du entscheidest, ob automatisch gewechselt wird.</strong> Die Funktion ist standardmäßig ausgeschaltet, weil sie den Sitzungsprozess beendet und ohne Rückfrage Nutzung eines anderen Kontos verbraucht.
+
+## Das Konto von Hand wechseln
+
+<Steps>
+
+1. Öffne in der Seitenleiste das Menü der Sitzung, wähle <strong>Konto wechseln</strong> und dann das Konto. Das Untermenü erscheint nur, wenn der Agent ein weiteres aktives Konto hat. Konten, die ihr Limit erreicht haben, bleiben auswählbar und zeigen, sofern bekannt, den Zeitpunkt für das Zurücksetzen. Abgemeldete Konten erscheinen als nicht verfügbar.
+2. Prüfe in der Bestätigung <strong>Konto wechseln</strong> die angegebene Sitzung. Wenn weitere Sitzungen in der Konsole infrage kommen, wähle <strong>Diese Sitzung und ihre untergeordneten Sitzungen</strong> oder <strong>Alle Sitzungen dieser Konsole</strong>. Bei jeder Option siehst du, wie viele Sitzungen wechseln würden.
+3. Wähle <strong>Wechseln</strong>. Die Bestätigung schließt sich und der Wechsel läuft im Hintergrund für bis zu vier Sitzungen gleichzeitig.
+
+</Steps>
+
+Wenn der Wechsel abgeschlossen ist, setzt die Sitzung ihre Aufgabe fort oder wartet wieder auf eine Eingabe. Fahre mit dem Mauszeiger über das Agentensymbol, um das neue Konto zu sehen. Konnte eine Sitzung nicht wechseln, listet eine Meldung alle Fehler auf und die Sitzung bleibt beim bisherigen Konto. Die Standardkonten der Konsole und ihrer Projekte gelten weiterhin für neue Sitzungen.
+
+<Screenshot id="switch-account-menu" alt="Das Untermenü „Konto wechseln“ einer Sitzung. Unter einem Konto stehen der Hinweis zum erreichten Limit und die verbleibende Zeit bis zur Rücksetzung." />
+
+## Beim Nutzungslimit automatisch wechseln
+
+<Steps>
+
+1. Öffne <strong>Einstellungen › Agentenkonten</strong> und schalte <strong>Konten beim Nutzungslimit automatisch wechseln</strong> ein.
+2. Arbeite weiter. Wenn ein Gesprächsschritt anhält, weil das Konto das Nutzungslimit seines Tarifs erreicht hat, wechselt {productName} mit der Sitzung zu einem anderen Konto mit verbleibender Nutzung. Die Sitzung setzt die Aufgabe fort. Eine kurze Meldung nennt das neue Konto.
+
+</Steps>
+
+So wird das Konto ausgewählt.
+
+- Es gilt dieselbe Auswahl wie für eine neue Sitzung mit <strong>Konto automatisch auswählen</strong> (siehe [Kontowahl nach verbleibender Nutzung](../quota-scheduling/)). Ausgeschlossen sind das aktuelle Konto, Konten, von denen die Sitzung in den letzten 30 Minuten wegen eines Nutzungslimits weggewechselt ist, sowie ausgeschöpfte, abgemeldete oder deaktivierte Konten und Konten, deren Nutzung nicht gelesen werden konnte.
+- Bei Agenten, deren Nutzung {productName} nicht liest (Pi, Qwen Code und OpenCode), lassen sich die Konten nicht nach Nutzung sortieren. Die Sitzung wechselt zum ersten verwendbaren Konto in der Reihenfolge der Einstellungen. Dabei gelten dieselben beiden kontobezogenen Ausschlüsse. Deaktivierte oder abgemeldete Konten werden ebenfalls übersprungen.
+- Steht das Zurücksetzen unmittelbar bevor, laut letzter Abfrage innerhalb von 5 Minuten, wartet {productName} darauf, weil sich ein Wechsel für wenige Minuten nicht lohnt. Kurz nach dem Zurücksetzen arbeitet die Sitzung mit ihrem eigenen Konto weiter.
+- Kommt kein Konto infrage, wartet die Sitzung ohne Wechsel. Siehe [Kontowahl nach verbleibender Nutzung](../quota-scheduling/).
+
+Nur ein Gesprächsschritt, der tatsächlich am Nutzungslimit angehalten hat, löst einen Wechsel aus. Eine Überlastung oder ein Netzwerkfehler löst keinen Wechsel aus. Eine Sitzung, die auf dich wartet, bleibt beim bisherigen Konto. Schlägt der Wechsel nach dem Beenden des Sitzungsprozesses fehl, startet {productName} die Sitzung wieder mit dem alten Konto. Du erhältst erst dann eine Meldung, wenn auch das fehlschlägt.
+
+### Nachrichten nach Erreichen des Limits
+
+Wenn ein Gesprächsschritt am Nutzungslimit anhält, würde jede Nachricht, die {productName} in die Sitzung schreibt, denselben Fehler erneut auslösen. Dazu zählen etwa Anweisungen der übergeordneten Sitzung (siehe [Projektübergreifende Koordination](../cross-project-work/)). Unabhängig davon, ob der automatische Wechsel eingeschaltet ist, reiht {productName} solche Nachrichten deshalb der Reihe nach ein. Sie werden zugestellt, sobald eine Abfrage wieder verfügbare Nutzung meldet, die Sitzung einen neuen Prozess bekommt, etwa durch einen Kontowechsel, oder ein von dir gestarteter Gesprächsschritt regulär endet. Nachrichten, die du selbst sendest, werden sofort weitergegeben.
+
+<Aside type="caution">
+Die Erkennung von Nutzungslimits beruht auf den Aufzeichnungen des Agenten zum Gesprächsschritt und funktioniert nur für Claude Code, Codex und Grok Build. Bei jedem anderen Agenten löst ein am Limit angehaltener Schritt daher keinen automatischen Wechsel aus. Bei Grok Build wird das Limit am Fehlertext erkannt. Ändert sich dieser mit einer neuen Version des Agenten, wird das Nutzungslimit nicht mehr erkannt.
+</Aside>
+
+## Als Nächstes
+
+- Mit der [Kontowahl nach verbleibender Nutzung](../quota-scheduling/) übernimmt ein Konto mit verfügbarer Nutzung und einem baldigen Reset neue Arbeit.
+- In der [Nutzungsübersicht](../usage-monitor/) siehst du, wie viel Nutzung pro Konto verbleibt und wann sie zurückgesetzt wird.
+- Unter [Konten verwalten](../managed-accounts/) erfährst du, wie du Konten zum Wechseln hinzufügst.

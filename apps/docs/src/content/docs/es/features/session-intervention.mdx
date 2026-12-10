@@ -1,0 +1,58 @@
+---
+title: "Estado de las sesiones e intervención"
+description: "Ve de un vistazo qué sesiones trabajan, esperan o están en reposo. Recibe un aviso cuando alguna necesite tu respuesta e intervén directamente en su vista de conversación para responder o ajustar las instrucciones."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Cuando hay muchas sesiones en marcha, lo más costoso es no saber cuál está esperando tu respuesta. {productName} te permite ver el estado de cada sesión de un vistazo y te avisa cuando una te espera. Ábrela para responder o cambiar sus instrucciones directamente en la vista de conversación. Mientras coordinas a los agentes, puedes hacerte cargo de cualquier sesión en cualquier momento.
+
+<Screenshot id="session-status-glyphs" alt="Los iconos de estado de las sesiones aparecen juntos, cada uno en una fila con el nombre de su estado." />
+
+## Qué hace
+
+- <strong>El estado se basa en lo que comunica el propio agente.</strong> {productName} sigue los hooks y eventos del agente de la sesión para saber cuándo empieza un turno, cuándo espera una respuesta y cuándo termina. En algunas situaciones los agentes no emiten ningún aviso. En ese caso, {productName} lee la vista de conversación, por ejemplo el título que muestra Codex cuando necesita tu atención.
+- <strong>El color indica qué necesita la sesión.</strong> El naranja significa que necesita tu atención (<strong>Te está esperando</strong>, <strong>Inactiva</strong>). El verde significa que está lista para recibir un mensaje (<strong>En pausa</strong>, <strong>Finalizada</strong>, <strong>Esperando instrucciones</strong>, <strong>Sesiones secundarias trabajando</strong>, <strong>Trabajando en segundo plano</strong>). El azul indica que está ocupada (<strong>Trabajando</strong>). El gris significa que no puedes escribirle en ese momento (<strong>Iniciándose</strong>, <strong>Cambiando de cuenta</strong>, <strong>Reconectando</strong>, <strong>Interrumpida</strong>). <strong>Estado desconocido</strong> aparece como un círculo vacío de trazo discontinuo cuando la ventana no reconoce el estado.
+- <strong>Las sesiones que esperan son fáciles de encontrar.</strong> Aparece una mano levantada en su fila, en su proyecto si está plegado y en el avatar de su consola en la barra vertical. {productName} también muestra una notificación del sistema una vez cuando la sesión empieza a esperar, salvo que hayas desactivado <strong>Notificar cuando una sesión te esté esperando</strong>.
+- <strong>Para intervenir, basta con escribir.</strong> La vista de conversación de la sesión está activa. Las pulsaciones llegan directamente al agente como en cualquier terminal. Puedes responder a una solicitud de permiso o a una pregunta donde aparezca, y enviar un mensaje para ajustar las instrucciones de una sesión en marcha, la hayas iniciado tú o una sesión de consola.
+- <strong>Para interrumpir un turno se usa la tecla de interrupción del agente.</strong> La ventana no tiene botón de parada. Pulsa la tecla en la vista de conversación de la sesión. La sesión conserva su proceso y su conversación y muestra <strong>En pausa</strong>, lista para tu siguiente mensaje. Una sesión de consola, o cualquier sesión que haya iniciado otras, puede interrumpir del mismo modo las sesiones a su cargo. El estado <strong>Interrumpida</strong> indica que el proceso ha terminado. Al seleccionar la fila de una sesión interrumpida, se reanuda.
+
+<Aside type="caution" title="Límites">
+- Si el agente acaba un turno formulando una pregunta en texto corriente, la aplicación lo interpreta como un turno terminado y la sesión aparece como <strong>Finalizada</strong> en lugar de <strong>Te está esperando</strong>.
+- Codex no emite una señal para las preguntas que hace con su propia herramienta de consulta al usuario. La sesión muestra <strong>Trabajando</strong> salvo que el título de Codex indique que necesita tu atención.
+- <strong>Trabajando en segundo plano</strong> se detecta en Claude Code, Grok Build, Antigravity CLI, GitHub Copilot CLI y Qwen Code.
+- Cuando {productName} no puede comunicarse con el proceso de una sesión, esta muestra <strong>Reconectando</strong> y no cuenta como sesión en espera hasta que se restablece la conexión.
+- En macOS, el aviso de notificación puede no aparecer mientras {productName} sea la aplicación en primer plano.
+</Aside>
+
+## Cómo usarlo
+
+<Steps>
+
+1. Consulta el icono de estado en la fila de la sesión en la barra lateral. Un proyecto plegado muestra el icono de su sesión más urgente, así que puedes dejar los proyectos plegados. Pasa el puntero sobre el icono para leer el estado.
+2. Busca la sesión que espera tu respuesta. La mano levantada al pie de la barra vertical cuenta las sesiones en espera. Púlsala para seleccionar la siguiente y vuelve a pulsarla para pasar a la posterior. También puedes seleccionar el avatar de una consola en la barra vertical, que muestra el indicador de su sesión más urgente.
+3. Intervén. Al seleccionar la sesión, tienes delante su vista de conversación. Responde a la pregunta o a la solicitud de permiso, o escribe una instrucción nueva.
+4. Para detener un turno, pulsa la tecla de interrupción del agente en su vista de conversación. La fila pasa a <strong>En pausa</strong>.
+5. Para ver como tarjetas las sesiones de un proyecto o de una sesión de consola, elige <strong>Modo de concentración</strong> en el menú del proyecto o de la sesión. Elige <strong>Salir del modo de concentración</strong> para volver.
+
+</Steps>
+
+
+<Screenshot id="focus-mode-sessions" alt="El «Modo de concentración» muestra las sesiones de un proyecto como tarjetas, cada una con su estado." />
+
+Sabrás que ha funcionado cuando la sesión a la que respondiste pase de <strong>Te está esperando</strong> a <strong>Trabajando</strong> y disminuya el contador de la barra vertical. Después de conceder un permiso, la sesión sigue mostrando <strong>Te está esperando</strong> hasta que termina el comando autorizado.
+
+### Ajustes relacionados
+
+- En <strong>Ajustes › Notificaciones</strong> está <strong>Notificaciones del sistema</strong> y, en <strong>Sesiones</strong>, el interruptor <strong>Notificar cuando una sesión te esté esperando</strong>, activado de forma predeterminada. En macOS y Windows, los ajustes del sistema gestionan las notificaciones y la fila tiene un botón para abrirlos.
+- En macOS, el icono de la barra de menús enumera las sesiones que esperan tu respuesta, están en pausa, han terminado o esperan instrucciones. Muestra un punto naranja mientras haya alguna sesión en espera o inactiva. En Windows, el icono del área de notificación abre un panel emergente con la misma lista.
+- <strong>Aprobar automáticamente las solicitudes de sesión</strong> y los demás controles de <strong>Ajustes › Comportamiento de los agentes</strong> determinan qué solicitudes de las sesiones esperan tu respuesta.
+
+## Siguiente
+
+- [Editor de mensajes](../message-composer/): redacta la siguiente instrucción, adjunta archivos y elige cuándo enviarla.
+- [Coordinación entre proyectos](../cross-project-work/): las sesiones que inicia una sesión de consola le informan de sus resultados.
+- [Supervisión de procesos](../process-monitoring/): descubre qué sigue en marcha después de que una sesión se detenga.
+- [Evitar la suspensión](../keep-awake/): mantén el equipo activo mientras los agentes trabajan en tu ausencia.

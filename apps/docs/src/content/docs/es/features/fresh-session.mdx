@@ -1,0 +1,45 @@
+---
+title: "Uso del contexto y sesiones nuevas"
+description: "Consulta cuánto se ha llenado el contexto de un agente e inicia una sesión nueva al pasar de una etapa a otra. Puedes volver a consultar la conversación anterior."
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+A medida que se llena la ventana de contexto, los modelos tienden a seguir las instrucciones con menos fiabilidad y cada turno cuesta más. Una sesión larga es un mal punto de partida para la siguiente etapa. {productName} te muestra cuánto contexto usa una sesión para que puedas iniciar otra desde cero al cambiar de etapa. La compactación queda en manos del agente y puedes volver a consultar la conversación anterior.
+
+<Screenshot id="context-window-card" alt="Una tarjeta de sesión en «Modo de concentración» tiene abierta la tarjeta «Ventana de contexto». Muestra 126,5 mil de una ventana de 200 mil, con un 63 % usado y 73,6 mil disponibles, en el color de advertencia." />
+
+## Qué hace
+
+- <strong>Muestra la cifra del propio agente.</strong> Es la que el agente comunica para la última solicitud de la conversación principal: la de la línea de estado de Claude Code, la de <code dir="ltr">/status</code> en Codex y la del pie de Grok Build. Pi informa del contexto actual mediante una extensión. En Qwen Code, GitHub Copilot CLI y Antigravity CLI la cifra se obtiene del último recuento de tokens de entrada. OpenCode informa del recuento de tokens de la última solicitud que completó el asistente. Antigravity CLI y OpenCode no comunican el tamaño de la ventana. {productName} no calcula una estimación mientras llega una respuesta, así que la cifra puede ir algo por detrás de lo que ves en pantalla. Se actualiza aproximadamente una vez por segundo mientras el agente está en ejecución y vuelve a bajar tras una compactación, una reversión o un retroceso.
+- <strong>Indica el tamaño del contexto.</strong> Cada turno vuelve a enviar toda la conversación, por lo que el tamaño del contexto determina cuánto cuesta continuar. La cifra no representa el total de tokens consumidos, un precio ni una duración. El trabajo de los subagentes y las llamadas auxiliares tampoco se incluye.
+- <strong>Una sesión nueva empieza desde cero.</strong> {productName} no resume ni traslada la conversación. El registro de la sesión anterior queda disponible para que lo leas y le cuentes a la nueva lo que necesita saber.
+- <strong>El historial procede del registro del agente.</strong> Incluye tus mensajes y la respuesta final del agente en cada turno. Omite llamadas a herramientas, resultados de comandos y el razonamiento del modelo. Si el registro ha desaparecido o no se puede leer, el historial aparece como no disponible. Grok Build conserva solo un resumen de lo anterior a una compactación, por lo que su historial solo muestra los turnos posteriores.
+
+El indicador puede quedar incompleto en dos casos:
+
+- <strong>Sin anillo.</strong> El anillo aparece solo si el agente ha comunicado a {productName} el tamaño de su ventana de contexto. Mientras no lo haga, solo se muestra la cifra. En Claude Code ocurre hasta el primer informe tras el inicio, que llega con la primera respuesta de la sesión. También ocurre siempre con versiones anteriores a 2.0.0, cuando una política administrada fija la línea de estado o cuando no se ejecuta ninguna línea de estado, ya sea por estar en una carpeta en la que Claude Code aún no confía o por tener activado <code dir="ltr">disableAllHooks</code>.
+- <strong>Sin indicador.</strong> Si el tamaño es desconocido o cero, no aparece nada. Esto ocurre justo al iniciar una sesión y, en Claude Code, tras una compactación, hasta la siguiente solicitud.
+
+## Cómo usarlo
+
+<Steps>
+
+1. Busca el indicador en la fila de la sesión en la barra lateral, en su tarjeta en el modo de concentración o en el encabezado del historial de una sesión archivada. Es una cifra pequeña en gris, como <strong>126,5 mil</strong>. Cuando se conoce el tamaño de la ventana, un anillo delante de la cifra muestra qué parte se está usando: color de énfasis hasta el 50 %, de advertencia por encima del 50 % y de peligro por encima del 80 %.
+2. Pasa el puntero sobre el indicador para ver la tarjeta <strong>Ventana de contexto</strong>. Muestra el tamaño ocupado respecto al de la ventana, una barra, el porcentaje usado y cuánto queda.
+3. Cuando se esté llenando una sesión, empieza la siguiente etapa en otra. Pulsa <strong>+</strong> (<strong>Nueva sesión</strong>) en la fila del proyecto, elige el agente y la cuenta en <strong>Abrir sesión</strong> y ábrela. Cuéntale a la sesión nueva en qué punto está el trabajo.
+4. Si quieres archivar la sesión anterior, abre su menú y elige <strong>Archivar</strong>. Al archivar se eliminan las ramas y los árboles de trabajo vinculados en los que trabajaba la sesión, siempre que Git pueda hacerlo de forma segura, sin preguntar. Si la sesión está esperando un mensaje, se archiva en el acto y solo se pide confirmación para lo que Git se niega a eliminar. Archiva la sesión anterior solo cuando la sesión nueva ya no trabaje en su rama ni en su árbol de trabajo.
+5. Para revisar lo anterior, selecciona la sesión archivada o abre <strong>Ver archivo</strong> en el menú del proyecto. El <strong>Historial de la sesión</strong> archivada muestra la conversación en el lugar de la vista de conversación, con el mismo indicador en el encabezado. Si al final prefieres continuar esa conversación, pulsa <strong>Volver a abrir</strong>.
+
+</Steps>
+
+<Screenshot id="session-history" alt="En «Historial de la sesión» de una sesión archivada aparecen tus mensajes y las respuestas del agente, con el indicador de contexto en el encabezado y la barra «Volver a abrir» abajo." />
+
+Sabrás que ha funcionado cuando aparezca la nueva sesión en la barra lateral y su indicador se muestre después de que responda el agente. Leer el historial no escribe nada en el registro del agente.
+
+## Siguiente
+
+- [Relevo entre agentes](../agent-handoff/): pasa la siguiente etapa a otro agente, junto con el trabajo hecho.
+- [Monitor de uso](../usage-monitor/): consulta los límites de uso de la cuenta, que se miden por separado del tamaño del contexto.

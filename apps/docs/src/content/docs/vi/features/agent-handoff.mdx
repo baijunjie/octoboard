@@ -1,0 +1,56 @@
+---
+title: "Bàn giao phiên cho tác tử khác"
+description: "Chuyển công việc đang làm dở sang tác tử khác bằng bản ghi bàn giao gồm nhiệm vụ, tiến độ và phần còn lại, để khỏi phải giải thích lại từ đầu."
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import { handoff, productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Mỗi tác tử có thế mạnh và giới hạn sử dụng riêng. Khi muốn tác tử khác tiếp quản công việc đang làm dở, chẳng hạn để có một góc nhìn mới, vì tác tử hiện tại đã hết hạn mức hoặc vì bước tiếp theo hợp với mô hình khác hơn, {productName} cung cấp cho tác tử mới bản ghi bàn giao gồm nhiệm vụ, tiến độ và phần còn lại. Bạn không phải giải thích lại từ đầu. Phiên mới thế chỗ phiên gốc, còn phiên gốc được lưu trữ.
+
+<Screenshot id="handoff-dialog" alt="Hộp thoại “Bàn giao phiên” có mục “Chuyển sang phiên mới”, bộ chọn tác tử và tài khoản “Bàn giao cho”, cùng phần “Nâng cao” với mô hình, mức suy luận và khả năng tương thích." />
+
+## Cách hoạt động
+
+- <strong>Phiên mới đọc một gói bàn giao.</strong> Đây là tệp Markdown do {productName} tạo từ bản ghi của phiên gốc mà không dùng mô hình. Tệp chứa chi tiết phiên gốc, các nhánh phiên phụ trách và trạng thái của chúng, các phiên trực thuộc, danh sách việc cần làm mới nhất, tệp đã thay đổi và cuộc trò chuyện. Cuộc trò chuyện gồm tin nhắn của bạn và phản hồi của tác tử, không gồm đầu ra công cụ, nội dung tệp hay suy luận. Phiên mới được chỉ dẫn đọc hết tệp trước khi làm việc khác.
+- <strong>Phiên mới tiếp quản toàn bộ vị trí của phiên gốc.</strong> Phiên giữ cùng dự án (hoặc bảng điều khiển), tên, phiên quản lý, vai trò, các phiên trực thuộc, các nhánh phụ trách và trạng thái ghim. Tiến trình do phiên gốc khởi động tiếp tục chạy và chuyển sang phiên mới, trừ tiến trình kết thúc cùng tiến trình của tác tử, như shell nền của Claude Code. Tin nhắn đang chờ phiên gốc cũng chuyển theo.
+- <strong>Chỉ bàn giao khi bạn hoặc phiên quản lý yêu cầu.</strong> {productName} không tự bàn giao phiên, kể cả khi tài khoản hết hạn mức. Nếu bạn bật tùy chọn, ứng dụng có thể chuyển phiên sang tài khoản khác của cùng tác tử (xem [Tiếp tục phiên khi đổi tài khoản](../account-continuity/)). Bàn giao dùng khi cần đổi tác tử.
+- <strong>Giới hạn.</strong> Tác tử mới chỉ đọc bản ghi, nên có thể bỏ sót những gì chưa được ghi lại. Các nhánh và cây làm việc của phiên gốc đã được chuyển đi nên không bị dọn dẹp. Nếu không có tác tử khác khả dụng, <strong>Bàn giao</strong> bị vô hiệu hóa.
+
+## Lý do thiết kế như vậy
+
+- <strong>Phiên mới tiếp quản công việc qua bản ghi.</strong> Bản ghi cuộc trò chuyện của các tác tử không thể tiếp tục lẫn nhau. Phiên mới bắt đầu bằng cách đọc gói bàn giao thay vì tiếp tục trực tiếp cuộc trò chuyện của phiên gốc.
+- <strong>Gói bàn giao có quyền truy cập riêng.</strong> Gói được ghi vào <code dir="ltr">{handoff.packageDir}</code> và chỉ chủ sở hữu tệp đọc được, vì cuộc trò chuyện có thể chứa thông tin bí mật.
+
+## Cách sử dụng
+
+<Steps>
+
+1. Chờ phiên về trạng thái nghỉ, tức là ở dấu nhắc, đã hoàn tất hoặc đã ngắt. Phiên dừng vì chạm giới hạn sử dụng, hoặc còn công việc đang chạy trong nền, cũng được tính là đang nghỉ. Các phiên trực thuộc vẫn có thể đang làm việc và sẽ báo cáo cho phiên mới. Nếu phiên đã lưu trữ, mở lại trước.
+2. Mở menu phiên và chọn <strong>Bàn giao</strong>. Nếu mục bị vô hiệu hóa, dòng bên dưới cho biết lý do là <strong>Phiên đang bận</strong>, <strong>Phiên đang khóa</strong> hoặc <strong>Không có tác tử khác</strong>.
+3. Trong hộp thoại <strong>Bàn giao phiên</strong>, đọc mục <strong>Chuyển sang phiên mới</strong> để xem các nhánh, các phiên trực thuộc và vị trí dưới phiên quản lý. Hộp thoại cho biết nếu không có gì để chuyển. Nếu phiên còn công việc chạy nền, cảnh báo <strong>Tác vụ nền có thể dừng</strong> cho biết số tác vụ. Chúng có thể kết thúc khi phiên gốc được lưu trữ. Phiên mới được báo về chúng để kiểm tra và chạy lại.
+4. Trong <strong>Bàn giao cho</strong>, chọn tác tử và tài khoản. Bộ chọn liệt kê các tác tử khác. Bạn có thể chọn tài khoản đã chạm giới hạn sử dụng, nhưng tác tử vẫn áp dụng giới hạn đó. Mở <strong>Nâng cao</strong> để đặt mô hình, mức suy luận và các công tắc tương thích. Giá trị ban đầu là giá trị mà một phiên mới của tác tử đó sẽ dùng.
+5. Nhấn <strong>Bàn giao</strong>.
+
+</Steps>
+
+Khi bàn giao thành công, hộp thoại đóng, phiên mới được chọn và phiên gốc được lưu trữ. Nếu có lỗi sau khi đã chuyển công việc, cảnh báo <strong>Không hoàn tất được bàn giao</strong> cho biết cần lưu trữ hay kiểm tra phiên nào.
+
+Phiên có các phiên trực thuộc, chẳng hạn phiên bảng điều khiển hoặc phiên điều phối, cũng có thể bàn giao các phiên đó. Bạn được hỏi trước trong hộp thoại <strong>Bàn giao phiên?</strong>. Tại đó, bạn có thể đổi tác tử, tài khoản, cài đặt hoặc nhấn <strong>Từ chối</strong>. Để bỏ qua bước hỏi, bật <strong>Tự động chấp thuận bàn giao</strong> trong <strong>Cài đặt › Hành vi tác tử</strong>.
+
+## Dùng cấu hình của tác tử kia
+
+Một số tác tử có thể nạp cấu hình của tác tử khác, để phiên sau khi bàn giao vẫn theo các quy tắc bạn viết cho tác tử ban đầu. Các công tắc <strong>tương thích</strong> gồm <strong>Tương thích Codex</strong> cho Claude Code, <strong>Tương thích Claude</strong> cho Codex và cả hai cho Grok Build. OpenCode có thể dùng chỉ dẫn và kỹ năng của Claude Code. Qwen Code có thể dùng tệp chỉ dẫn của Claude Code. Pi, Antigravity CLI và GitHub Copilot CLI dùng quy tắc tìm cấu hình riêng. Các công tắc mặc định tắt.
+
+- Với Claude Code, Codex và Grok Build, khởi chạy khi bật tương thích sẽ cung cấp cho phiên chỉ dẫn của tác tử kia (<code dir="ltr">CLAUDE.md</code> và các quy tắc, hoặc <code dir="ltr">AGENTS.md</code> và các quy tắc), kỹ năng, lệnh hoặc prompt tùy chỉnh và máy chủ MCP. Phiên được yêu cầu tôn trọng hook và quyền của tác tử kia. Tác tử làm theo dưới dạng chỉ dẫn. {productName} không kiểm tra cách tác tử thực hiện. Phiên Grok Build được tiếp tục chỉ nhận máy chủ MCP và kỹ năng vì vẫn giữ chỉ dẫn từ lần khởi chạy đầu.
+- {productName} chỉ đọc tệp của tác tử kia và không ghi vào chúng. Cấu hình được xác định lại mỗi lần khởi chạy, nên thay đổi có hiệu lực khi mở, tiếp tục hoặc bàn giao phiên.
+- Máy chủ mà {productName} không thể chuyển vào an toàn sẽ bị bỏ qua. Cửa sổ không liệt kê máy chủ bị bỏ qua. Cấu hình dự án của Codex chỉ được tính trong thư mục Codex tin cậy.
+- Grok Build có hỗ trợ Claude Code riêng, được bật trừ khi cấu hình của Grok Build tắt nó. Vì vậy, khi công tắc tắt, Grok Build vẫn có thể nạp cấu hình Claude Code.
+
+Để đặt công tắc cho mọi tài khoản của một tác tử, mở <strong>Cài đặt › Tài khoản tác tử</strong>, chọn <strong>Cài đặt</strong> trong menu của tác tử và tìm công tắc trong hộp thoại <strong>Cài đặt tác tử</strong>. Bảng điều khiển, dự án hoặc từng phiên cũng có thể đặt giá trị riêng. Trong <strong>Nâng cao</strong> có các lựa chọn như <strong>Giống dự án</strong>.
+
+## Bước tiếp theo
+
+- [Tiếp tục phiên khi đổi tài khoản](../account-continuity/) để dùng tài khoản khác với cùng tác tử.
+- [Mức sử dụng ngữ cảnh và phiên mới](../fresh-session/) để bắt đầu giai đoạn tiếp theo trong một phiên mới của cùng tác tử.

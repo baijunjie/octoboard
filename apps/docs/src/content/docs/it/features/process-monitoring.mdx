@@ -1,0 +1,57 @@
+---
+title: "Monitoraggio dei processi"
+description: "Vedi i server di sviluppo e i processi di monitoraggio avviati dagli agenti, con memoria, porte e link web locali. Alla fine della sessione vengono fermati, a meno che tu scelga di conservarli."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { commands, productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Gli agenti avviano server di sviluppo e processi per tenere sotto controllo i file. Quando la sessione termina, quei processi spesso vengono dimenticati e continuano a occupare memoria e porte. {productName} li elenca in tempo reale insieme alla memoria, alle porte e ai link web locali e, alla fine della sessione, prova a fermarli. Puoi conservare quelli che vuoi lasciare in esecuzione.
+
+<Screenshot id="processes-of-session" alt="Il pannello “Processi” di una sessione con quattro schede, ciascuna con comando, cartella e memoria. Le due schede dei server mostrano anche un link web." />
+
+## Come funziona
+
+- <strong>Il processo appartiene alla sessione dal cui avvio ha origine.</strong> Qualunque sia il modo in cui è partito o dove si sia spostato, un processo appartiene all’avvio della sessione se la sua catena di processi genitori risale all’agente, se il suo ambiente contiene il contrassegno di quell’avvio o se gira in una sessione di terminale avviata da uno dei processi di quell’avvio. Rimane associato allo stesso avvio anche se si scollega o si sposta.
+- <strong>I processi avviati da una sessione terminano con essa.</strong> Se il processo dell’agente termina per qualsiasi motivo, per esempio perché esce, perché archivi la sessione o perché chiudi l’app, {productName} ferma i processi attribuiti a quell’avvio, salvo quelli che hai scelto di conservare. Su macOS e Linux chiede loro di terminare e dopo 3 secondi forza l’arresto di quelli ancora in esecuzione.
+- <strong>Puoi mantenere in esecuzione un processo.</strong> Scegli <strong>Conserva</strong> per farlo proseguire oltre la fine della sessione. Passa all’elenco del progetto e rimane in esecuzione finché non lo fermi tu.
+- <strong>Il passaggio di consegne e il riavvio conservano i processi in esecuzione.</strong> Un cambio di account, una modifica del modello o un passaggio di consegne trasferiscono i processi in corso alla sessione che subentra. I processi già conservati continuano a esserlo.
+- <strong>Vedi i processi dove girano.</strong> La barra a sinistra conta gli alberi dei processi di ogni progetto e sessione di console. Il pannello Processi di un progetto li elenca con comando, cartella, memoria, porte in ascolto e un link per ogni porta che serve pagine web.
+- <strong>Le sessioni proseguono quando l’app si riavvia.</strong> Il terminale di ogni sessione gira sotto un processo separato che lo mantiene attivo. Un riavvio pianificato, per esempio per un aggiornamento, trasferisce quindi le sessioni alla nuova istanza. L’uscita normale termina le sessioni e i processi che hanno avviato, eccetto quelli che hai conservato.
+
+<Aside type="caution" title="Limiti">
+- Alcuni processi non si possono conservare. Su un host Windows vale per i processi collegati al terminale dell’agente. Su macOS e Linux vale per i processi che fanno parte di un comando che l’agente sta ancora eseguendo. <strong>Conserva</strong> è disattivato e il suggerimento indica il motivo.
+- Alcuni processi non si possono attribuire. Un programma di sistema il cui ambiente è nascosto da macOS, avviato in background da un comando che termina entro circa 2 secondi, è escluso dall’elenco e dall’arresto.
+- Quando esce, Claude Code termina le shell in background che ha avviato. Un server avviato in questo modo si ferma durante un passaggio di consegne o un riavvio. Un server avviato dall’agente come processo scollegato prosegue.
+- Un arresto può essere rifiutato. Il sistema può negare il permesso per un processo di un altro utente, oppure un processo può continuare dopo un tentativo di arresto forzato. Il suo albero rimane nell’elenco e un avviso ne spiega il motivo.
+- I link web sono indirizzi <code dir="ltr">{commands.localhost}</code>, quindi si aprono sul computer che esegue il servizio in background. Da una finestra remota, {productName} li raggiunge tramite l’inoltro di una porta.
+</Aside>
+
+## Perché funziona così
+
+- <strong>L’attribuzione di un processo dipende da come è partito.</strong> Funziona anche se l’agente non segnala le sue attività in background o dimentica di terminarle. {productName} opera senza un elenco dei programmi da risparmiare o fermare e senza distinguere i tipi di processo. Un servizio condiviso avviato dall’agente, per esempio un servizio di compilazione in background, termina quindi con la sessione anche se altri programmi hanno iniziato a usarlo nel frattempo.
+
+## Come si usa
+
+<Steps>
+
+1. Il pulsante <strong>Processi</strong>, con un conteggio verde, compare nella barra a sinistra mentre c’è un processo in esecuzione. Lascia il puntatore sul pulsante o premi Invio per vedere dove girano, raggruppati sotto <strong>Sessioni di console</strong> e <strong>Progetti</strong>.
+2. Scegli una riga. Il riquadro a destra mostra il pannello <strong>Processi</strong> del progetto o della sessione di console. Puoi anche aprirlo con <strong>Mostra pannello dei processi</strong> nella barra superiore.
+3. Leggi le schede. Sotto <strong>Processi delle sessioni</strong> sono raggruppate per la sessione che le ha avviate. Sotto <strong>Processi del progetto</strong> compaiono i processi che non appartengono a una sessione. Scegli un link web sulla scheda per aprire il server nel browser. <strong>Filtra per sessione</strong> restringe l’elenco a una sola sessione.
+4. Per terminare subito un processo, passa il puntatore sulla scheda o selezionala con la tastiera e scegli <strong>Ferma</strong>. Conferma nella finestra <strong>Ferma processo</strong>.
+5. Per lasciarlo in esecuzione dopo la fine della sessione, scegli <strong>Conserva</strong> e conferma in <strong>Conserva processo</strong>. Passa a <strong>Processi del progetto</strong>. Puoi conservare solo i processi di una sessione di progetto. Le schede dei processi di una sessione di console offrono solo <strong>Ferma</strong>.
+
+</Steps>
+
+<Screenshot id="processes-on-rail" alt="Il riquadro a comparsa “Processi” nella barra a sinistra, con i processi in esecuzione per sessione di console e progetto." />
+
+Una notifica conferma che il processo è stato fermato o conservato e la sua scheda scompare o passa a un altro elenco. Se archiviare una sessione lascerebbe processi in esecuzione, la conferma li elenca e ti consente di deselezionare quelli da conservare.
+
+<Screenshot id="processes-stop-confirm" alt="La finestra “Ferma processo”, con comando, cartella e dettagli del processo e i pulsanti “Annulla” e “Ferma”." />
+
+## Passaggi successivi
+
+- [Stato delle sessioni e interventi](../session-intervention/) spiega quale stato assume la sessione quando il lavoro prosegue in background.
+- [Coordinamento tra progetti](../cross-project-work/) tratta le sessioni di console, che hanno un proprio pannello Processi.
+- [Impedire la sospensione](../keep-awake/) spiega come lasciare attivo il computer mentre gli agenti lavorano e tu sei via.

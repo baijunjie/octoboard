@@ -1,0 +1,55 @@
+---
+title: "Theo dõi mức sử dụng"
+description: "Xem hạn mức còn lại và số đếm ngược đến lúc đặt lại của mọi tài khoản ở một nơi. Số liệu tự cập nhật, không cần lần lượt mở từng tác tử."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Để chọn tài khoản nhận việc, trước tiên cần xem hạn mức của từng tài khoản. {productName} hiển thị hạn mức còn lại và số đếm ngược đến lúc đặt lại của tất cả tài khoản ở cùng một nơi. Số liệu tự cập nhật nên bạn không cần mở lần lượt từng tác tử để kiểm tra.
+
+<Screenshot id="rail-usage-panel" alt="Bảng “Mức sử dụng tài khoản” mở từ thanh biểu tượng khi chưa chọn phiên, liệt kê các tài khoản của một tác tử cùng hạn mức còn lại và số đếm ngược đến lúc đặt lại." />
+
+## Cách hoạt động
+
+- <strong>Chu kỳ mang tên theo cách gọi của tác tử.</strong> Claude Code hiển thị chu kỳ 5 giờ là <strong>Phiên</strong>, chu kỳ tuần của toàn tài khoản là <strong>Hằng tuần</strong> (<strong>Hằng tuần · mọi mô hình</strong> nếu có mô hình cũng có giới hạn tuần riêng), và thêm một chu kỳ tuần mang tên từng mô hình có giới hạn riêng. Codex hiển thị <strong>5 giờ</strong> và <strong>Hằng tuần</strong>. Grok Build hiển thị một hạn mức tín dụng chung, có tên <strong>Hằng tuần</strong>, <strong>Hằng tháng</strong> hoặc <strong>Tín dụng</strong> theo kỳ. Antigravity CLI chỉ hiển thị giới hạn tuần theo mô hình ở gói miễn phí. GitHub Copilot CLI cũng chỉ hiển thị trong gói miễn phí, với hạn mức tín dụng AI hằng tháng mang tên <strong>Gói</strong>. OpenCode, Qwen Code và Pi không có tab mức sử dụng vì {productName} không đọc hạn mức gói cho chúng. Mỗi chu kỳ hiển thị phần còn lại dưới dạng phần trăm và thanh chỉ báo, kèm số đếm ngược “đặt lại sau”.
+- <strong>Số liệu tự làm mới.</strong> Mỗi tài khoản được đọc khoảng 5 phút một lần, rồi đọc thêm ngay sau khi chu kỳ được đặt lại hoặc khi bạn mới thêm hay đăng nhập tài khoản. Tài khoản chưa được đọc gần đây cũng được đọc khi bạn mở <strong>Cài đặt › Tài khoản tác tử</strong>, bảng mức sử dụng hoặc menu trên thanh menu. Khi một lần đọc thất bại, khoảng cách giữa các lần thử lại tăng dần, tối đa 40 phút.
+- <strong>Bảng báo khi dữ liệu chưa chắc còn đúng.</strong> Mỗi tài khoản hiển thị thời gian kể từ lần đọc. Nếu lần đọc gần nhất thất bại, số liệu thành công gần nhất vẫn hiện, được đánh dấu đã cũ và có lý do trong cửa sổ nổi. Tài khoản chưa đăng nhập cũng được ghi rõ.
+- <strong>Giới hạn.</strong> Bảng chỉ hiển thị gói và các chu kỳ, không hiển thị chi phí, số dư tín dụng hay dự báo. Số liệu được giữ trong bộ nhớ và không xuất ra ngoài, nên sau khi khởi động lại, mỗi tài khoản ở trạng thái chưa đọc cho đến lần đọc đầu tiên. Tài khoản bị tắt không được đọc. Tài khoản dùng khóa API hoặc nhà cung cấp khác không có hạn mức gói sẽ không có mức sử dụng để hiển thị.
+
+## Lý do thiết kế như vậy
+
+- <strong>Ứng dụng hỏi chính tác tử.</strong> Với mỗi tài khoản, {productName} chạy lệnh báo mức sử dụng của tác tử trong thư mục của tài khoản rồi hiển thị kết quả. Ứng dụng không dùng thông tin xác thực riêng và không liên hệ dịch vụ riêng nào.
+
+## Cách sử dụng
+
+<Steps>
+
+1. Đặt con trỏ lên nút <strong>Mức sử dụng tài khoản</strong>, có biểu tượng đồng hồ đo phía trên Cài đặt ở thanh biểu tượng bên trái. Bảng mở với một tab cho mỗi tác tử có hạn mức gói. Trong mỗi tab, tài khoản hiển thị gói, hạn mức còn lại và các số đếm ngược. Để mở bằng bàn phím, nhấn Enter hoặc phím cách trên nút.
+2. Khi đã chọn phiên, bên dưới biểu tượng đồng hồ của nút có chỉ báo nhỏ, cho thấy phần còn lại trong các chu kỳ của tài khoản phiên đang dùng.
+3. Để xem đầy đủ một tài khoản, mở <strong>Cài đặt › Tài khoản tác tử</strong>. Cột <strong>Mức sử dụng</strong> hiển thị thanh thu gọn của từng tài khoản. Chọn <strong>Chi tiết</strong> trong menu thao tác tài khoản để xem mọi chu kỳ, kể cả giới hạn tuần riêng của mô hình.
+4. Trên macOS và Windows, biểu tượng bạch tuộc trong thanh menu hoặc vùng thông báo hiển thị cùng chỉ báo cho phiên đang chọn. Menu của biểu tượng có một menu con về mức sử dụng cho từng tác tử.
+
+</Steps>
+
+<Screenshot id="account-details-usage" alt="Hộp thoại “Chi tiết tài khoản” hiển thị gói, thư mục và các chu kỳ sử dụng của tài khoản." />
+
+Khi đọc bảng, lưu ý các trường hợp sau.
+
+- Tài khoản dùng hết một chu kỳ hiện <strong>Đã đạt giới hạn</strong> và các thanh chuyển sang màu xám. Trạng thái này áp dụng khi hết hạn mức 5 giờ, tuần hoặc tín dụng chung. Chỉ hết giới hạn tuần riêng của một mô hình thì chưa tính.
+- Chu kỳ đã được đặt lại mà chưa bắt đầu đếm sẽ không có số đếm ngược. Nếu muốn {productName} bắt đầu chu kỳ, bật <strong>Tự động bắt đầu chu kỳ sử dụng</strong> trong <strong>Cài đặt › Tài khoản tác tử</strong>.
+- Nếu tài khoản Codex có lượt đặt lại giới hạn sử dụng, bảng hiển thị số lượt và nút <strong>Đổi lượt đặt lại</strong>.
+- Tài khoản mặc định hiển thị tên bạn đã đặt hoặc <strong>Mặc định</strong>.
+- Tài khoản bị tắt không xuất hiện trong bảng, trừ khi phiên được chọn đang chạy bằng tài khoản đó.
+
+<Aside type="note">
+Bảng hiển thị mức sử dụng. Bạn có thể mở phiên bằng tài khoản đã chạm giới hạn, chuyển một phiên sang tài khoản đó theo cách thủ công hoặc chọn tài khoản đó để nhận bàn giao. Tác nhân vẫn áp dụng giới hạn cho đến khi hạn mức được đặt lại.
+</Aside>
+
+## Bước tiếp theo
+
+- [Tự động bắt đầu chu kỳ sử dụng](../start-usage-windows/) để bắt đầu đếm ngược ngay sau khi chu kỳ được đặt lại.
+- [Phân bổ theo hạn mức](../quota-scheduling/) để dùng số liệu chọn tài khoản nhận phiên mới.
+- [Tiếp tục phiên khi đổi tài khoản](../account-continuity/) để chuyển phiên khi tài khoản chạm giới hạn.
+- [Tài khoản được quản lý](../managed-accounts/) để thêm các tài khoản xuất hiện ở đây.

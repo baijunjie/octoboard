@@ -1,0 +1,58 @@
+---
+title: "Pemantauan proses"
+description: "Lihat server pengembangan dan pemantau yang dimulai agen, beserta memori, port, dan tautan web lokalnya. Proses dibersihkan saat sesi berakhir, kecuali yang Anda pilih untuk dipertahankan."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { commands, productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Agen memulai server pengembangan dan proses pemantau yang sering terlupakan setelah sesi berakhir, padahal keduanya masih memakai memori dan port. {productName} menampilkan daftar proses secara langsung, beserta penggunaan memori, port, dan tautan web lokalnya, lalu mencoba membersihkannya saat sesi berakhir. Anda dapat memilih proses yang perlu tetap berjalan.
+
+<Screenshot id="processes-of-session" alt="Panel “Proses” sesi dengan empat kartu. Setiap kartu menampilkan perintah, folder, dan memori. Kedua server juga menampilkan tautan web." />
+
+## Cara kerja
+
+- <strong>Proses menjadi milik peluncuran sesi yang memulainya.</strong> Apa pun cara proses dimulai dan ke mana proses berpindah, proses dianggap milik peluncuran sesi jika rantai proses induknya mengarah ke agen, lingkungannya memuat tag peluncuran tersebut, atau proses berjalan di sesi terminal yang dimulai oleh salah satu proses peluncuran. Kepemilikannya tetap setelah proses melepaskan diri atau berpindah.
+- <strong>Proses yang dimulai sesi berhenti bersama sesi.</strong> Saat proses agen berakhir karena alasan apa pun (agen keluar, Anda mengarsipkan sesi, atau aplikasi ditutup), {productName} menghentikan proses yang dikaitkan dengan peluncuran itu, kecuali proses yang Anda pertahankan. Di macOS dan Linux, aplikasi meminta proses keluar dan memaksa proses yang masih berjalan untuk berhenti setelah 3 detik.
+- <strong>Anda dapat mempertahankan proses.</strong> Pilih <strong>Pertahankan</strong> agar proses tidak ikut berhenti saat sesi berakhir. Proses pindah ke daftar proyek dan tetap berjalan sampai Anda menghentikannya.
+- <strong>Proses tetap berjalan saat sesi diserahkan atau dimulai ulang.</strong> Beralih akun, mengganti model, atau menyerahkan sesi meneruskan proses yang masih berjalan kepada sesi pengganti. Proses yang dipertahankan tetap dipertahankan.
+- <strong>Proses terlihat di tempatnya berjalan.</strong> Bilah navigasi menghitung pohon proses setiap proyek dan sesi konsol. Panel Proses proyek menampilkan daftar proses beserta perintah, folder, memori, port yang didengarkan, dan tautan untuk setiap port yang menyajikan halaman web.
+- <strong>Sesi bertahan saat aplikasi dimulai ulang.</strong> Terminal setiap sesi berjalan di bawah proses penampung yang terpisah. Saat aplikasi dimulai ulang secara terencana, misalnya untuk pembaruan, sesi diteruskan. Keluar dari aplikasi secara biasa mengakhiri sesi beserta proses yang dimulainya, kecuali yang Anda pertahankan.
+
+<Aside type="caution" title="Batasan">
+- Beberapa proses tidak dapat dipertahankan. Di host Windows, ini mencakup proses yang terhubung ke terminal agen sendiri. Di macOS dan Linux, ini mencakup proses dalam perintah yang masih dijalankan agen. Tombol <strong>Pertahankan</strong> dinonaktifkan, dengan keterangan saat penunjuk diarahkan ke tombol.
+- Beberapa proses tidak dapat dikaitkan ke sesi. Jika program sistem yang lingkungannya disembunyikan macOS dimulai di latar belakang oleh perintah yang keluar dalam sekitar 2 detik, program itu tidak dicantumkan atau dihentikan.
+- Saat keluar, Claude Code mengakhiri shell latar belakang yang dimulainya. Server yang dimulai melalui shell itu ikut berhenti ketika sesi diserahkan atau dimulai ulang. Server yang dijalankan agen sebagai proses terpisah tetap berjalan.
+- Penghentian dapat gagal. Sistem bisa menolak izin untuk proses milik pengguna lain, atau proses tetap berjalan setelah dicoba dihentikan paksa. Pohon proses tetap tercantum dan peringatan menjelaskan alasannya.
+- Tautan web memakai alamat <code dir="ltr">{commands.localhost}</code>, sehingga dibuka di komputer yang menjalankan daemon. Dari jendela yang terhubung jarak jauh, {productName} mengaksesnya melalui port yang diteruskan.
+</Aside>
+
+## Alasan desain ini
+
+- <strong>Kepemilikan mengikuti cara proses dimulai.</strong> Cara ini tidak bergantung pada laporan tugas latar belakang dari agen atau pada agen yang ingat untuk membersihkannya. {productName} tidak menyimpan daftar program yang perlu dipertahankan atau dihentikan dan tidak menilai jenis proses. Karena itu, layanan bersama yang dimulai agen, seperti daemon build, dihentikan bersama sesi sekalipun program lain sudah ikut memakainya.
+
+## Cara menggunakan
+
+<Steps>
+
+1. Tombol <strong>Proses</strong> dengan angka hijau muncul di bilah navigasi selama ada proses yang berjalan. Arahkan penunjuk ke tombol itu atau tekan Enter untuk melihat lokasi proses, yang dikelompokkan di bawah <strong>Sesi konsol</strong> dan <strong>Proyek</strong>.
+2. Pilih satu baris. Panel kanan beralih ke panel <strong>Proses</strong> milik proyek atau sesi konsol tersebut. Anda juga dapat membukanya lewat <strong>Tampilkan panel proses</strong> di bilah atas.
+3. Baca kartu proses. Bagian <strong>Proses sesi</strong> mengelompokkan proses menurut sesi yang memulainya. Bagian <strong>Proses proyek</strong> memuat proses yang tidak dimiliki sesi mana pun. Pilih tautan web pada kartu untuk membuka server di browser. Gunakan <strong>Filter berdasarkan sesi</strong> untuk menampilkan proses dari satu sesi.
+4. Untuk mengakhiri proses saat ini, arahkan penunjuk ke kartunya atau fokuskan kartu, lalu pilih <strong>Hentikan</strong>. Konfirmasi di dialog <strong>Hentikan proses</strong>.
+5. Agar proses tetap berjalan setelah sesi berakhir, pilih <strong>Pertahankan</strong> dan konfirmasi di <strong>Pertahankan proses</strong>. Proses pindah ke <strong>Proses proyek</strong>. Hanya proses milik sesi proyek yang dapat dipertahankan. Kartu sesi konsol hanya menyediakan <strong>Hentikan</strong>.
+
+</Steps>
+
+
+<Screenshot id="processes-on-rail" alt="Panel munculan “Proses” di bilah navigasi yang menampilkan proses berjalan menurut sesi konsol dan proyek." />
+
+Notifikasi singkat memberi tahu bahwa proses dihentikan atau dipertahankan, lalu kartunya hilang atau pindah daftar. Jika pengarsipan akan menyisakan proses yang berjalan, konfirmasi pengarsipan merinci proses itu dan memungkinkan Anda menghapus centang pada proses yang ingin dipertahankan.
+
+<Screenshot id="processes-stop-confirm" alt="Dialog “Hentikan proses” menampilkan perintah, folder, dan detail proses, serta tombol “Batal” dan “Hentikan”." />
+
+## Selanjutnya
+
+- [Status sesi dan intervensi](../session-intervention/): lihat status sesi saat pekerjaannya berlanjut di latar belakang.
+- [Koordinasi lintas proyek](../cross-project-work/): sesi konsol memiliki panel Proses sendiri.
+- [Cegah tidur](../keep-awake/): jaga komputer tetap menyala saat agen bekerja dan Anda pergi.

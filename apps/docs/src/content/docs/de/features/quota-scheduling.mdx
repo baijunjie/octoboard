@@ -1,0 +1,44 @@
+---
+title: "Kontowahl nach verbleibender Nutzung"
+description: "Lass die verbleibende Nutzung und den Zeitpunkt des Zurücksetzens bestimmen, welches Konto eine neue Sitzung verwendet. Angehaltene Aufgaben können warten, bis wieder Nutzung verfügbar ist."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Die Nutzung wird für jedes Konto zu eigenen Zeiten zurückgesetzt. Diese Zeiten selbst im Auge zu behalten und die Arbeit danach zu verteilen, ist aufwendig und kann Nutzung ungenutzt lassen. {productName} wählt das Konto für eine neue Sitzung anhand der verfügbaren Nutzung aus. Bald zurückgesetzte Konten haben Vorrang, damit die verbleibende Nutzung vor dem Reset noch zum Einsatz kommt. Bei eingeschaltetem automatischem Wechsel wartet eine am Limit angehaltene Aufgabe, für die es kein anderes Konto gibt. Sie läuft weiter, sobald eine neue Abfrage wieder verfügbare Nutzung bestätigt.
+
+<Screenshot id="new-session-account-picker" alt="Die Kontoauswahl im Dialog „Sitzung öffnen“ mit Nutzungsbalken neben den Konten und einem Konto am Limit." />
+
+## Funktionen
+
+- <strong>Eine neue Sitzung verwendet das Konto mit dem frühesten Reset.</strong> Ist <strong>Konto automatisch auswählen</strong> eingeschaltet, verwendet eine neue Sitzung das Konto ihres Agenten, dessen Wochenlimit zuerst zurückgesetzt wird. Liegen zwei Zeitpunkte weniger als 5 Stunden auseinander, gelten sie als gleich. Dann hat ein Konto mit bereits laufendem Fünf-Stunden-Fenster Vorrang, weil die verbleibende Nutzung eines laufenden Fensters beim Zurücksetzen verfällt. Ein Konto, das sein Fünf-Stunden-Fenster ausgeschöpft hat, bleibt in dieser Rangfolge außen vor, selbst wenn sein Wochenfenster bald zurückgesetzt wird.
+- <strong>Derzeit nicht nutzbare Konten werden übersprungen.</strong> Die automatische Auswahl für neue Sitzungen überspringt ausgeschöpfte, abgemeldete oder deaktivierte Konten und Konten, deren Konfigurationsfreigabe gerade geändert wird. Erst wenn kein anderes Konto verwendbar ist, greift die Auswahl auf ein ausgeschöpftes zurück. Der automatische Wechsel wählt nie ein ausgeschöpftes Konto. Beide Funktionen vergleichen nur Konten desselben Agenten. Die automatische Auswahl prüft weitere hinzugefügte Agenten erst, wenn der erste Agent kein nutzbares Konto hat. Beim automatischen Wechsel behält die Sitzung ihren Agenten immer.
+- <strong>Für Agenten ohne Nutzungsdaten gilt die Kontoreihenfolge.</strong> {productName} liest für Pi, Qwen Code und OpenCode keine tarifgebundene Nutzung und hat für sie daher keine Nutzungs- oder Reset-Daten zum Vergleichen. Neue Sitzungen und der automatische Wechsel verwenden das erste nutzbare Konto in der Reihenfolge der Einstellungen.
+- <strong>Deine eigene Auswahl hat immer Vorrang.</strong> Du kannst eine Sitzung auch mit einem Konto am Nutzungslimit öffnen, dorthin wechseln oder dorthin übergeben. Der Agent setzt das Limit weiterhin durch, bis es zurückgesetzt wird.
+- <strong>Eine angehaltene Aufgabe wartet auf eine bestätigte Erholung.</strong> Ist <strong>Konten beim Nutzungslimit automatisch wechseln</strong> eingeschaltet und der Gesprächsschritt einer Sitzung am Limit angehalten, wartet die Sitzung, wenn kein anderes Konto übernehmen kann. Sie setzt ihre Arbeit erst nach einer neuen erfolgreichen Abfrage eines Kontos ihres Agenten fort. Das Konto muss mindestens ein kontoweites Nutzungsfenster haben und jedes davon muss zu weniger als 100 % ausgeschöpft sein. Eine Abfrage vor dem Fehler, eine fehlgeschlagene Abfrage oder das bloße Überschreiten des Reset-Zeitpunkts reichen nicht aus. Die Sitzung kann mit einem anderen oder ihrem ursprünglichen Konto weiterlaufen.
+- <strong>Einschränkungen.</strong> Die Auswahl verwendet vorhandene Abfragen. {productName} fragt die Nutzung etwa alle 5 Minuten und erneut kurz nach dem Zurücksetzen eines Fensters ab. Die Daten können daher einige Minuten alt sein. Für eine neue Sitzung bleibt ein Konto verwendbar, dessen Nutzung noch nicht gelesen wurde oder sich nicht lesen lässt. Beim automatischen Wechsel kommt es nicht infrage. Wartezeiten gelten nur, solange {productName} läuft. Wenn du den automatischen Wechsel ausschaltest, enden sie.
+
+## So geht’s
+
+<Steps>
+
+1. Öffne <strong>Einstellungen › Agentenkonten</strong> und schalte <strong>Konto automatisch auswählen</strong> ein. Die Beschreibung der Einstellung erläutert, was sie im eingeschalteten Zustand tut.
+2. Öffne eine neue Sitzung. In der <strong>Kontoauswahl</strong> ist das für dich gewählte Konto bereits eingestellt. Neben jedem Konto stehen seine Nutzungsbalken. Bei Bedarf kannst du ein anderes Konto oder einen anderen Agenten wählen.
+3. Schalte bei Bedarf <strong>Nutzungsfenster automatisch starten</strong> ein. Ein zurückgesetztes Fenster beginnt erst mit der nächsten Anfrage des Kontos zu zählen, sodass sich sein Reset weiter nach hinten verschiebt. Mit dieser Einstellung startet {productName} es durch eine kleine Anfrage. Das zählt in geringem Umfang zu den Limits des Kontos (siehe [Nutzungsfenster automatisch starten](../start-usage-windows/)).
+4. Schalte bei Bedarf <strong>Konten beim Nutzungslimit automatisch wechseln</strong> ein. Dann wechselt eine am Limit angehaltene Sitzung zu einem anderen Konto oder wartet, bis wieder verfügbare Nutzung bestätigt wurde (siehe [Mit einem anderen Konto weiterarbeiten](../account-continuity/)).
+
+</Steps>
+
+Wenn die Auswahl greift, öffnen sich neue Sitzungen mit dem Konto, dessen Nutzung bald zurückgesetzt wird. In der Kontoauswahl siehst du seine Balken. Welches Konto eine Sitzung verwendet, erfährst du, wenn du mit dem Mauszeiger über das Agentensymbol in ihrer Zeile fährst.
+
+<Aside type="note">
+Dieselbe Auswahl gilt für Sitzungen, die du mit Voreinstellungen öffnest oder aus einer anderen Sitzung startest. Wenn du ein Gespräch fortsetzt, eine Sitzung an einen gewählten Agenten übergibst oder das Konto wechselst, gilt deine jeweilige Vorgabe. Die App wechselt bei diesen Aktionen nicht von sich aus zu einem anderen Agenten.
+</Aside>
+
+## Als Nächstes
+
+- Mit [Nutzungsfenster automatisch starten](../start-usage-windows/) beginnt der Countdown kurz nach dem Zurücksetzen.
+- Die [Nutzungsübersicht](../usage-monitor/) zeigt die Nutzungsdaten und Reset-Zeitpunkte, auf denen die Auswahl beruht.
+- Unter [Mit einem anderen Konto weiterarbeiten](../account-continuity/) erfährst du, wie eine Sitzung das Konto wechselt.

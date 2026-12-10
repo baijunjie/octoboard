@@ -1,0 +1,49 @@
+---
+title: "Uykuyu engelle"
+description: "Siz uzaktayken ajanlar çalışmaya devam etsin. Bilgisayarın uykuya geçmesini, sistem izin veriyorsa ekranın kapanmasını veya kilitlenmesini engelleyin."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Siz bilgisayarın başından kalktığınızda ajanlar çalışmaya devam eder. Bilgisayar uykuya geçerse çalışma durur. {productName} bilgisayarı uyanık tutabilir ve ekranın kapanmasını ya da kilitlenmesini engelleyebilir. Böylece başında kimse olmasa da işler sürer. Bu, özellikle siz uzaktayken ekran görüntüsü almak veya bir tarayıcıyı kullanmak gibi, ajanın etkin bir ekrana ihtiyaç duyduğu işlerde önemlidir.
+
+<Screenshot id="prevent-sleep-setting" alt="Ayarların “Genel” sayfası. “Uykuyu engelle” açık ve “Uykunun ne zaman engelleneceği” ayarı “Oturumlar çalışırken” olarak seçili." />
+
+## Nasıl çalışır
+
+- <strong>Başlangıçta kapalıdır.</strong> <strong>Uykuyu engelle</strong> ayarını açınca <strong>Uykunun ne zaman engelleneceği</strong> altında saptanmış <strong>Oturumlar çalışırken</strong> seçeneği ile <strong>Her zaman</strong> seçeneği görünür. <strong>Oturumlar çalışırken</strong> seçiliyse başlatılan, çalışan, etkin olmayan veya arka planda çalışan bir oturum olduğu sürece bilgisayar uyanık kalır. Sizi bekleyen oturumlar bu kapsama girmez. Kapsama giren oturum kalmadığında sistemin kendi ayarları yeniden geçerli olur. <strong>Her zaman</strong> seçiliyse arka plan hizmeti çalıştığı sürece bilgisayar uyanık kalır. Masaüstü uygulamasında, pencere açık olsa da kapatılıp uygulama arka planda kalsa da bu durum uygulama çalıştığı sürece devam eder.
+- <strong>Uyanık tutulan bileşenler sisteme göre değişir.</strong>
+  - macOS: Boşta kaldığında hem ekranın hem sistemin uykuya geçmesi engellenir. Siz bilgisayarı kullanmazken ekran kapanmaz ve kilitlenmez.
+  - Windows: Hem ekranın hem sistemin uyanık tutulması istenir. Ekran yalnızca mümkün olduğunda uyanık tutulur. Hizmet veya SSH oturumu gibi ekransız oturumlarda yalnızca sistem uyanık kalır.
+  - Linux: Sistem, oturum hizmeti logind aracılığıyla uyanık tutulur. {productName} ayrıca masaüstünün ekran koruyucu hizmetinden devreye girmemesini ister. Masaüstü bu isteğe uyarsa kendi ekran karartma, kilitleme ve otomatik askıya alma işlevleri devreye girmez. Bu kısım yalnızca mümkün olduğunda çalışır.
+
+<Aside type="caution" title="Sınırlar">
+- Yalnızca boşta kalmaktan kaynaklanan uyku engellenir. Dizüstü bilgisayarın kapağını kapatırsanız veya bilgisayarı elle uykuya alırsanız bilgisayar yine uykuya geçer.
+- Ayar yalnızca ana bilgisayar uyanık tutulabiliyorsa görünür. macOS ve Windows’ta her zaman, Linux’ta ise yalnızca logind sistem veri yolunda yanıt verdiğinde görünür. Diğer ortamlarda bu satırlar görünmez.
+- Ana bilgisayar isteği reddederse hiçbir bileşen uyanık tutulmaz ve arka plan hizmeti nedeni günlüğe yazar.
+- {productName} kapandığında ya da arka plan hizmeti durduğunda veya çöktüğünde uyku engeli kalkar.
+</Aside>
+
+## Neden böyle çalışır
+
+- <strong>Ana bilgisayar uyanık tutulur.</strong> Oturumlar, {productName} arka plan hizmetinin çalıştığı bilgisayarda yürütülür. {productName} arayüzünü bir bilgisayarda, arka plan hizmetini başka bir bilgisayarda kullanıyorsanız oturumların çalıştığı o diğer bilgisayar uyanık tutulur.
+
+## Nasıl kullanılır
+
+<Steps>
+
+1. <strong>Ayarlar › Genel</strong> sayfasını açın ve <strong>Güç</strong> grubunu bulun. Bu grup yoksa arka plan hizmetini çalıştıran bilgisayar uyanık tutulamaz.
+2. <strong>Uykuyu engelle</strong> ayarını açın. Değişiklik anında kaydedilir.
+3. Hemen altındaki <strong>Uykunun ne zaman engelleneceği</strong> ayarını yapın. Bilgisayarı yalnızca ajanlar meşgulken uyanık tutmak için <strong>Oturumlar çalışırken</strong>, arka plan hizmeti çalıştığı sürece uyanık tutmak için <strong>Her zaman</strong> seçin. Masaüstü uygulamasında bu süre, pencere açık ya da kapalı olsun, uygulamanın çalıştığı süredir.
+4. Ajanları çalışır durumda bırakıp bilgisayarın başından kalkın. Uyku engelinin açık olduğunu masaüstü uygulamasının menü çubuğu simgesinden, Windows’ta ise bildirim alanındaki simgeden kontrol edin. {productName} bilgisayarı uyanık tutarken simgenin gözleri kırmızıya döner.
+
+</Steps>
+
+Siz bilgisayarı kullanmazken oturumlar çalışıyor ve ekranla birlikte bilgisayar da uyanık kalıyorsa ayar çalışıyordur. <strong>Uykuyu engelle</strong> ayarını kapatınca sistemin kendi ayarları hemen yeniden geçerli olur.
+
+## Sonraki adım
+
+- [Oturum durumu ve müdahale](../session-intervention/) sayfasında hangi oturumların çalıştığını ve hangilerinin sizi beklediğini öğrenin.
+- [İşlem izleme](../process-monitoring/) sayfasında oturumların çalışır durumda bıraktığı işlemleri görün.

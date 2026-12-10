@@ -1,0 +1,44 @@
+---
+title: "Nachrichteneditor"
+description: "Schreibe und überarbeite mehrzeilige Anweisungen in einem separaten Editor unter der Gesprächsansicht des Agenten, hänge Dateien an und wähle den Sendezeitpunkt für jede Nachricht."
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Der <strong>Nachrichteneditor</strong> fügt unter der textbasierten Gesprächsansicht (TUI) des Agenten einen separaten Editor hinzu. Du kannst mehrzeilige Anweisungen schreiben, bereits eingegebenen Text überarbeiten und einen Screenshot oder eine Datei anhängen.
+
+<Screenshot id="message-composer" alt="Der leere Nachrichteneditor mit einer Büroklammer, der Auswahl „Sofort senden“ und der Schaltfläche zum Senden." />
+
+## Funktionen
+
+Wähle unter <strong>Wann senden</strong> einen von drei voreingestellten Sendemodi für die Sitzung. Die Auswahl gilt auch für neue Nachrichten von anderen Clients, die mit demselben Daemon verbunden sind.
+
+| Modus | Wann die Nachricht gesendet wird |
+| --- | --- |
+| <strong>Sofort senden</strong> | Wähle <strong>Senden</strong>, um sie sofort zuzustellen. Wartet der Agent auf deine Antwort, wird daraus <strong>Einreihen</strong>. Wähle diese Schaltfläche, damit die Nachricht gesendet wird, sobald du in der Gesprächsansicht geantwortet hast und der Agent untätig ist. |
+| <strong>Wenn untätig</strong> | Wähle <strong>Einreihen</strong>. Jedes Mal, wenn der Agent untätig ist, erhält er die nächste Nachricht, die in diesem Modus wartet. |
+| <strong>Manuell</strong> | Wähle <strong>Einreihen</strong>. Die Nachricht bleibt in der Warteschlange, bis du dort <strong>Sofort senden</strong> wählst. |
+
+<strong>Einschränkungen.</strong> Der Editor erscheint bei Sitzungen außerhalb des Archivs, wenn er in diesem Client eingeschaltet ist und der verbundene Daemon Nachrichtenwarteschlangen unterstützt.
+
+## Warum es so funktioniert
+
+Stell dir vor, du schreibst gerade eine Anweisung, während eine andere Sitzung eine Nachricht an diese Sitzung sendet. Wenn beides über dieselbe Terminaleingabe läuft, kann sich die eingehende Nachricht mit deinem unfertigen Text vermischen. Der Editor hält deinen Entwurf außerhalb der Terminaleingabe bereit. Du kannst weiterschreiben, während die andere Nachricht ankommt, und deine Anweisung anschließend als Ganzes senden.
+
+Das Fenster hält für jede Sitzung einen eigenen Entwurf bereit. Du kannst also die Sitzung wechseln und später an deinem Text weiterschreiben. Beim Neuladen des Fensters geht der Entwurf verloren. Sobald du eine Nachricht einreihst, speichert der Daemon sie für die Sitzung. Du kannst sie von einem anderen verbundenen Client aus verwalten. Die automatische Zustellung läuft auch nach dem Schließen des Fensters weiter.
+
+## So geht’s
+
+<Steps>
+
+1. Schalte unter <strong>Einstellungen › Allgemein › Gespräch</strong> den <strong>Nachrichteneditor</strong> ein. Standardmäßig ist er ausgeschaltet. Öffne eine Sitzung, um den Editor unter der Gesprächsansicht zu sehen.
+2. Schreibe deine Anweisung. Standardmäßig beginnt Umschalt+Eingabetaste eine neue Zeile und die Eingabetaste sendet. Soll die Eingabetaste eine neue Zeile beginnen, ändere die <strong>Sendetaste</strong> in denselben Einstellungen.
+3. Wähle <strong>Dateien anhängen</strong>, füge eine Datei aus der Zwischenablage ein oder ziehe sie in den Editor. Um auf eine andere Sitzung zu verweisen, gib am Anfang der Nachricht oder nach einem Leerraumzeichen <code dir="ltr">@</code> ein und wähle ihren Titel. In einer Projektsitzung kannst du auch eine Datei oder einen Ordner wählen, um den Pfad einzufügen.
+4. Wähle den Sendemodus und dann <strong>Senden</strong> oder <strong>Einreihen</strong>. Sobald Nachrichten in der Warteschlange stehen, kannst du sie über die Anzahl neben den Sendesteuerelementen ansehen. Du kannst sie bearbeiten, umsortieren, zurückziehen oder sofort senden.
+
+</Steps>
+
+## Als Nächstes
+
+- Unter [Sitzungsstatus und Eingreifen](../session-intervention/) erfährst du, welche Sitzungen deine Aufmerksamkeit brauchen und wie du Fragen und Berechtigungsanfragen in der Gesprächsansicht beantwortest.

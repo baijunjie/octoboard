@@ -1,0 +1,44 @@
+---
+title: "Éditeur de message"
+description: "Rédigez et révisez des instructions sur plusieurs lignes dans un éditeur distinct sous le terminal de l’agent, joignez des fichiers et choisissez quand envoyer chaque message."
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+L’<strong>Éditeur de message</strong> ajoute une zone de rédaction distincte sous l’interface en mode texte (TUI) de l’agent. Vous pouvez écrire des instructions sur plusieurs lignes, revenir sur le texte déjà saisi et joindre une capture d’écran ou un fichier.
+
+<Screenshot id="message-composer" alt="L’éditeur de message vide affiche un trombone, le sélecteur « Envoyer maintenant » et le bouton d’envoi." />
+
+## Fonctionnement
+
+Dans <strong>Quand envoyer</strong>, choisissez l’un des trois modes d’envoi par défaut de la session. Ce choix s’applique aussi aux nouveaux messages provenant des autres clients connectés au même daemon.
+
+| Mode | Quand le message part |
+| --- | --- |
+| <strong>Envoyer maintenant</strong> | Appuyez sur <strong>Envoyer</strong> pour transmettre le message immédiatement. Si l’agent attend votre réponse, le bouton devient <strong>Ajouter à la file</strong>. Appuyez dessus pour envoyer le message dès que vous aurez répondu dans le terminal et que l’agent sera inactif. |
+| <strong>Une fois inactif</strong> | Appuyez sur <strong>Ajouter à la file</strong>. Chaque fois que l’agent est inactif, il reçoit le prochain message en attente dans ce mode. |
+| <strong>Manuel</strong> | Appuyez sur <strong>Ajouter à la file</strong>. Le message reste en attente jusqu’à ce que vous choisissiez <strong>Envoyer maintenant</strong> dans la file. |
+
+<strong>Limites.</strong> L’éditeur apparaît dans les sessions non archivées si vous l’avez activé dans ce client et si le daemon connecté prend en charge la mise en file des messages.
+
+## Pourquoi ce fonctionnement
+
+Supposons qu’une autre session envoie un message pendant que vous rédigez une instruction. Si les deux passent par la même entrée du terminal, le message reçu peut se mêler à votre texte en cours. L’éditeur conserve votre brouillon hors du terminal. L’autre message peut arriver pendant que vous continuez à écrire, et vous envoyez votre instruction d’un seul bloc quand elle est prête.
+
+Cette fenêtre conserve un brouillon par session. Vous pouvez passer à une autre session et retrouver votre texte ensuite. Recharger la fenêtre efface le brouillon. Dès que vous ajoutez un message à la file, le daemon le conserve pour la session. Vous pouvez le gérer depuis un autre client connecté, et l’envoi automatique se poursuit après la fermeture de la fenêtre.
+
+## Utilisation
+
+<Steps>
+
+1. Dans <strong>Réglages › Général › Conversation</strong>, activez <strong>Éditeur de message</strong>. Il est désactivé par défaut. Ouvrez une session pour voir l’éditeur sous la conversation.
+2. Rédigez votre instruction. Par défaut, Maj+Entrée insère un saut de ligne et Entrée envoie le message. Pour insérer un saut de ligne avec Entrée, modifiez la <strong>Touche d’envoi</strong> dans les mêmes réglages.
+3. Sélectionnez <strong>Joindre des fichiers</strong>, ou collez ou déposez un fichier dans l’éditeur. Pour mentionner une autre session, saisissez <code dir="ltr">@</code> au début du message ou après un caractère d’espacement, puis choisissez son titre. Dans une session de projet, vous pouvez aussi sélectionner un fichier ou un dossier pour insérer son chemin.
+4. Choisissez le mode d’envoi et appuyez sur <strong>Envoyer</strong> ou <strong>Ajouter à la file</strong>. Lorsque des messages sont en attente, sélectionnez le nombre qui apparaît à côté des commandes d’envoi pour les consulter. Vous pouvez modifier un message en attente, le déplacer dans la file, le retirer ou l’envoyer immédiatement.
+
+</Steps>
+
+## Et ensuite
+
+- [État des sessions et intervention](../session-intervention/) explique comment repérer les sessions qui ont besoin de vous et répondre à leurs questions et demandes d’autorisation dans le terminal.

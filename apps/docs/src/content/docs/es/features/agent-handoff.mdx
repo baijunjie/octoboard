@@ -1,0 +1,56 @@
+---
+title: "Relevo entre agentes"
+description: "Pasa una tarea a medio hacer a otro agente con un registro de la tarea, el avance y lo que queda por hacer, para que pueda continuar sin que tengas que explicárselo todo de nuevo."
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import { handoff, productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Cada agente tiene sus puntos fuertes y sus propios límites de uso. Si quieres que otro agente se haga cargo de una tarea a medio hacer, porque te vendría bien otro punto de vista, porque el agente actual ha agotado su cuota o porque otro modelo encaja mejor en el siguiente paso, {productName} entrega al nuevo agente un registro con la tarea, el avance y el trabajo pendiente. Así no tienes que volver a explicarlo todo. La sesión nueva ocupa el lugar de la original y la original se archiva.
+
+<Screenshot id="handoff-dialog" alt="El diálogo «Relevar sesión» muestra «Se mueve a la sesión nueva», los selectores de agente y cuenta de «Relevar con» y la sección «Avanzado» con el modelo, el esfuerzo de razonamiento y la compatibilidad." />
+
+## Qué hace
+
+- <strong>La sesión nueva lee un paquete de relevo.</strong> Es un archivo Markdown que {productName} genera a partir de los registros originales sin usar un modelo. Contiene los datos de la sesión original, las ramas a su cargo y su estado, las sesiones que dependen de ella, su última lista de tareas, los archivos que modificó y la conversación (tus mensajes y las respuestas del agente, sin resultados de herramientas, contenido de archivos ni razonamiento). La sesión nueva recibe la instrucción de leerlo entero antes de hacer nada más.
+- <strong>La sesión nueva ocupa por completo el lugar de la anterior.</strong> Conserva el proyecto o la consola, el nombre, la sesión de la que depende, el rol, las sesiones y ramas a su cargo y su estado de fijación. Los procesos que inició la original siguen ejecutándose y pasan a la nueva, salvo los que terminan al salir el proceso del agente, como los intérpretes de comandos en segundo plano de Claude Code. Los mensajes que esperaban a la sesión original también pasan a la nueva.
+- <strong>El relevo solo ocurre si lo pides tú o la sesión responsable.</strong> {productName} nunca releva una sesión por sí solo, ni siquiera si se agota la cuota de una cuenta. Puede pasar una sesión a otra cuenta del mismo agente si activas esa opción (consulta [Continuidad entre cuentas](../account-continuity/)). El relevo sirve para cambiar de agente.
+- <strong>Límites.</strong> El nuevo agente solo lee un registro, de modo que puede perderse algo que nunca se anotó. Las ramas y los árboles de trabajo de la sesión original se conservan porque pasan a la nueva. Si no hay otro agente disponible, <strong>Relevar</strong> aparece desactivado.
+
+## Por qué funciona así
+
+- <strong>El trabajo continúa a partir del registro.</strong> Los registros de conversación de un agente no se pueden reanudar en otro. La sesión nueva empieza leyendo el paquete de relevo en lugar de continuar la conversación original.
+- <strong>El paquete es privado.</strong> Se guarda en <code dir="ltr">{handoff.packageDir}</code> y solo su propietario puede leerlo, porque una conversación puede contener secretos.
+
+## Cómo usarlo
+
+<Steps>
+
+1. Espera a que la sesión esté en reposo, lista para recibir un mensaje, terminada o interrumpida. Una sesión detenida por el límite de uso y una que aún tiene trabajo en segundo plano también cuentan como en reposo. Las sesiones a su cargo pueden seguir trabajando y enviarán sus informes a la nueva sesión. Si la sesión está archivada, primero debes volver a abrirla.
+2. Abre el menú de la sesión y elige <strong>Relevar</strong>. Si aparece desactivado, debajo verás el motivo: <strong>Sesión ocupada</strong>, <strong>Sesión bloqueada</strong> o <strong>No hay otro agente</strong>.
+3. En el diálogo <strong>Relevar sesión</strong>, consulta <strong>Se mueve a la sesión nueva</strong>. Ahí figuran las ramas, las sesiones que dependen de ella y el lugar que ocupa bajo su sesión responsable. También se indica si no se mueve nada. Si queda trabajo en segundo plano, <strong>Las tareas en segundo plano pueden detenerse</strong> indica cuántas tareas pueden terminar al archivar la sesión original. La sesión nueva recibe un aviso para que pueda comprobarlas y volver a ejecutarlas.
+4. En <strong>Relevar con</strong>, selecciona el agente y la cuenta. El selector ofrece los demás agentes. Puedes elegir una cuenta que haya alcanzado su límite de uso, que el agente seguirá aplicando. Abre <strong>Avanzado</strong> para ajustar el modelo, el esfuerzo de razonamiento y las opciones de compatibilidad. Los valores iniciales son los de una sesión nueva de ese agente.
+5. Pulsa <strong>Relevar</strong>.
+
+</Steps>
+
+Sabrás que ha funcionado cuando se cierre el diálogo, quede seleccionada la sesión nueva y se archive la original. Si algo falla después de transferir el trabajo, la alerta <strong>No se pudo completar el relevo</strong> indica qué sesión debes archivar o revisar.
+
+Una sesión con otras a su cargo, como una sesión de consola o una coordinadora, también puede pedir su relevo. Primero aparece el diálogo <strong>¿Relevar una sesión?</strong>, donde puedes cambiar el agente, la cuenta y los ajustes, o pulsar <strong>Rechazar</strong>. Para omitir la pregunta, activa <strong>Aprobar automáticamente los relevos</strong> en <strong>Ajustes › Comportamiento de los agentes</strong>.
+
+## Usar la configuración del otro agente
+
+Algunos agentes también pueden cargar la configuración de otro agente para que la sesión siga las reglas que escribiste para el primero tras el relevo. Las opciones de <strong>compatibilidad</strong> son <strong>Compatibilidad con Codex</strong> para Claude Code, <strong>Compatibilidad con Claude</strong> para Codex y ambas para Grok Build. OpenCode puede usar las instrucciones y los skills de Claude Code. Qwen Code puede usar su archivo de instrucciones. Pi, Antigravity CLI y GitHub Copilot CLI siguen sus propias reglas para encontrar la configuración. Las opciones de compatibilidad están desactivadas de forma predeterminada.
+
+- Si inicias Claude Code, Codex o Grok Build con la compatibilidad activada, la sesión recibe las instrucciones del otro agente (<code dir="ltr">CLAUDE.md</code> y las reglas, o <code dir="ltr">AGENTS.md</code> y las reglas), sus skills, comandos o prompts personalizados y servidores MCP, además de la indicación de respetar sus hooks y permisos. El agente los sigue como instrucciones y {productName} no comprueba cómo lo hace. Una sesión reanudada de Grok Build solo carga los servidores MCP y los skills, ya que conserva las instrucciones con las que se inició.
+- {productName} se limita a leer los archivos del otro agente. Vuelve a consultar la configuración cada vez, por lo que los cambios se aplican cuando una sesión se inicia, se reanuda o pasa a otro agente.
+- Si {productName} no puede pasar un servidor de forma segura, lo omite sin indicarlo en la ventana. La configuración de proyecto de Codex solo cuenta en las carpetas en las que Codex confía.
+- Grok Build tiene su propia compatibilidad con Claude Code, activa salvo que su configuración la deshabilite. Por eso puede cargar la configuración de Claude Code incluso con la opción desactivada.
+
+Para ajustar la opción en todas las cuentas de un agente, abre <strong>Ajustes › Cuentas de agentes</strong>, elige <strong>Ajustes</strong> en el menú del agente y busca la opción en <strong>Ajustes del agente</strong>. La consola, el proyecto o una sesión pueden tener su propio valor. En <strong>Avanzado</strong> verás opciones como <strong>Igual que el proyecto</strong>.
+
+## Siguiente
+
+- [Continuidad entre cuentas](../account-continuity/): sigue trabajando con el mismo agente en otra cuenta.
+- [Uso del contexto y sesiones nuevas](../fresh-session/): empieza la siguiente etapa en una sesión nueva del mismo agente.

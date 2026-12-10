@@ -1,0 +1,45 @@
+---
+title: "Uso del contesto e nuove sessioni"
+description: "Controlla quanto contesto usa un agente e avvia una nuova sessione da zero al passaggio tra due fasi di lavoro. La conversazione precedente resta consultabile."
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Man mano che la finestra di contesto si riempie, i modelli tendono a seguire le istruzioni con meno precisione e ogni turno costa di più. Una sessione che dura da tempo è poco adatta per iniziare la fase successiva del lavoro. La compattazione del contesto spetta all’agente. {productName} mostra quanto contesto usa la sessione, così puoi iniziarne una nuova da zero al passaggio tra due fasi. La conversazione precedente resta consultabile.
+
+<Screenshot id="context-window-card" alt="Una scheda di sessione in modalità concentrazione con la scheda “Finestra di contesto” aperta. La finestra è di 200K token, con 126.5K in uso (63%) e 73.6K residui. L’indicatore ha il colore di avviso." />
+
+## Come funziona
+
+- <strong>Mostra il valore comunicato dall’agente.</strong> La cifra è quella che l’agente indica per l’ultima richiesta della conversazione principale. Per Claude Code arriva dalla riga di stato, per Codex da <code dir="ltr">/status</code> e per Grok Build dal piè di pagina. Pi comunica il contesto corrente tramite un’estensione. Per Qwen Code, GitHub Copilot CLI e Antigravity CLI il dato deriva dal conteggio dei token di input più recente. OpenCode indica il numero di token dell’ultima richiesta completata dall’assistente. Antigravity CLI e OpenCode non indicano le dimensioni della finestra. {productName} non stima il valore mentre la risposta è in arrivo, perciò l’indicatore può essere un po’ indietro rispetto a ciò che vedi. Si aggiorna circa una volta al secondo mentre l’agente lavora. Il valore cala di nuovo dopo una compattazione, un ripristino o un ritorno a un punto precedente.
+- <strong>Indica le dimensioni del contesto.</strong> Ogni turno invia di nuovo tutta la conversazione, quindi le dimensioni del contesto determinano il costo del turno successivo. Il valore riguarda solo il contesto corrente ed esclude il consumo totale di token, il prezzo, la durata, il lavoro dei subagenti e le chiamate ausiliarie dell’agente.
+- <strong>Una nuova sessione parte da zero.</strong> {productName} lascia a te il compito di riassumere o riportare la conversazione. Il registro della sessione precedente rimane disponibile, così puoi leggerlo e dare alla nuova sessione le informazioni che le servono.
+- <strong>La cronologia proviene dal registro dell’agente.</strong> Elenca ciò che vi siete detti, cioè i tuoi messaggi e la risposta finale dell’agente a ogni turno. Le chiamate agli strumenti, l’output dei comandi e il ragionamento del modello sono esclusi. Se il registro è scomparso o illeggibile, la cronologia risulta indisponibile. Grok Build conserva soltanto un riepilogo di ciò che precede una compattazione, quindi la sua cronologia elenca solo i turni successivi.
+
+L’indicatore può risultare incompleto in due casi.
+
+- <strong>Senza anello.</strong> L’anello compare solo se l’agente comunica a {productName} le dimensioni della propria finestra di contesto. Altrimenti vedi solo il numero. Con Claude Code succede prima della prima rilevazione dopo l’avvio, che arriva con la prima risposta della sessione. Succede sempre se la versione è precedente alla 2.0.0, se un criterio gestito imposta la riga di stato oppure se Claude Code non esegue la riga di stato, perché la cartella non è stata dichiarata attendibile o perché è impostato <code dir="ltr">disableAllHooks</code>.
+- <strong>Senza indicatore.</strong> L’indicatore è invisibile finché le dimensioni sono sconosciute o pari a zero. Succede appena avviata una sessione e, con Claude Code, anche dopo una compattazione, fino alla richiesta successiva.
+
+## Come si usa
+
+<Steps>
+
+1. Cerca l’indicatore nella riga della sessione nella barra laterale, sulla sua scheda in modalità concentrazione o nell’intestazione della cronologia di una sessione archiviata. È un piccolo numero grigio come <strong>126.5K</strong>. Se le dimensioni della finestra sono note, un anello davanti al numero indica quanto contesto è in uso. Usa il colore di accento fino al 50%, quello di avviso sopra il 50% e quello di pericolo sopra l’80%.
+2. Passa il puntatore sull’indicatore per vedere la scheda <strong>Finestra di contesto</strong>, con le dimensioni del contesto in rapporto alla finestra, una barra, la percentuale usata e il margine residuo.
+3. Se la sessione si sta riempiendo, avvia la prossima fase in una nuova sessione. Premi <strong>+</strong> (<strong>Nuova sessione</strong>) nella riga del progetto, scegli l’agente e l’account nella finestra <strong>Apri sessione</strong> e avviala. Comunica alla nuova sessione a che punto è il lavoro.
+4. Se vuoi, archivia la vecchia sessione. Apri il suo menu e scegli <strong>Archivia</strong>. L’archiviazione rimuove senza chiedere conferma i branch e i worktree collegati usati dalla sessione, se Git può farlo in sicurezza. Una sessione in attesa di istruzioni viene archiviata subito. La conferma compare solo per gli elementi che Git rifiuta di rimuovere. Archivia quindi la vecchia sessione solo quando la nuova ha finito di usare il suo branch o worktree.
+5. Per rileggere la conversazione, seleziona la sessione archiviata o apri <strong>Mostra archivio</strong> dal menu del progetto. La <strong>Cronologia della sessione</strong> archiviata mostra la conversazione al posto del terminale, con lo stesso indicatore nell’intestazione. Se poi vuoi riprendere quella conversazione, premi <strong>Riapri</strong>.
+
+</Steps>
+
+<Screenshot id="session-history" alt="La “Cronologia della sessione” di una sessione archiviata con i tuoi messaggi e le risposte dell’agente, l’indicatore del contesto nell’intestazione e la barra “Riapri” in basso." />
+
+La nuova sessione compare nella barra laterale e il suo indicatore appare dopo che l’agente ha risposto. La consultazione della cronologia lascia intatto il registro dell’agente.
+
+## Passaggi successivi
+
+- [Passaggio di consegne tra agenti](../agent-handoff/) spiega come trasferire il lavoro a un agente diverso per la fase successiva.
+- [Monitoraggio dell’utilizzo](../usage-monitor/) tratta i limiti di utilizzo dell’account.

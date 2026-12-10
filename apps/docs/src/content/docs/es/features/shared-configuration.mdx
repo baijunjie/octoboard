@@ -1,0 +1,52 @@
+---
+title: "Configuración compartida"
+description: "Comparte skills, plugins y ajustes entre las cuentas de un agente. Configura cada herramienta una sola vez para que todas las cuentas puedan usarla, cada una con su propio inicio de sesión."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Tener varias cuentas suele implicar volver a instalar los mismos skills y plugins y configurar los mismos servidores MCP para cada una. Las cuentas del mismo agente pueden compartir esa configuración, de modo que basta con configurarla una vez para que todas la usen. Codex, Grok Build y GitHub Copilot CLI comparten los servidores MCP. En Claude Code, los servidores MCP de usuario permanecen en cada cuenta. Cada cuenta conserva siempre su propio inicio de sesión.
+
+<Screenshot id="account-sharing-switch" alt="El diálogo de ajustes de una cuenta muestra los interruptores «Compartir configuración predeterminada» y «Desactivar cuenta»." />
+
+## Qué hace
+
+- <strong>La lista de elementos que se comparten es fija para cada agente.</strong> No se eligen uno por uno. Abarcan los ajustes y archivos de instrucciones del agente, sus skills, plugins, comandos y carpetas similares, y su historial de conversaciones. En Codex, Grok Build y GitHub Copilot CLI incluyen el archivo que guarda los servidores MCP, por lo que cualquier servidor definido allí también se comparte.
+- <strong>Algunos elementos quedan separados por cuenta o equipo.</strong> No se comparten las credenciales de inicio de sesión, los inicios de sesión de MCP de Codex, el archivo <code dir="ltr">.claude.json</code> de Claude Code ni las cachés y los registros propios de cada equipo. Ese archivo guarda la identidad de la cuenta, la confianza por proyecto y los servidores MCP de usuario. Por eso en Claude Code cada cuenta tiene sus propios servidores MCP de usuario.
+- <strong>La configuración y las conversaciones se conservan al activar o desactivar la opción.</strong> Al activarla, se guarda una copia de seguridad de cada elemento de configuración que tenía la cuenta y se trasladan sus conversaciones a la carpeta compartida para que puedan reanudarse. Al desactivarla, se restauran las copias de seguridad y se devuelven a la cuenta las conversaciones de sus propias sesiones. El resto del historial trasladado permanece en la carpeta de la cuenta predeterminada.
+- <strong>Límites.</strong> La cuenta predeterminada proporciona la carpeta compartida. Antigravity CLI y OpenCode solo tienen una cuenta predeterminada. Pi comparte los ajustes y extensiones compatibles, y Qwen Code comparte su archivo de instrucciones y sus skills. Ambos comparten el historial de conversaciones. No se puede cambiar esta opción mientras la cuenta tiene sesiones trabajando o está iniciando sesión. Cambiarla termina las sesiones inactivas de la cuenta y las reanuda después. Se pierde el texto escrito en la vista de conversación de una sesión inactiva que aún no se haya enviado. En Windows, el equipo que ejecuta el servicio debe permitir la creación de enlaces a archivos. Para ello, activa el modo de desarrollador en Configuración de Windows, sal de {productName} y vuelve a abrirlo.
+
+## Por qué funciona así
+
+- <strong>La configuración se comparte mediante enlaces.</strong> Cuando la opción está activada, las partes que se pueden compartir de la carpeta de una cuenta se sustituyen por enlaces a la carpeta de la cuenta predeterminada del agente. Así, lo que instales una vez está disponible para todas las cuentas que comparten la configuración. Cada conversación queda en un solo lugar, sea cual sea la cuenta que la ejecute.
+- <strong>El inicio de sesión es independiente.</strong> Las credenciales nunca se comparten, de modo que las cuentas pueden funcionar en paralelo con su propio inicio de sesión. Si usaran una sola carpeta cambiando las credenciales, cada sesión en marcha seguiría cada cambio y, al actualizar su inicio de sesión, una sesión invalidaría la copia guardada de otra cuenta.
+
+## Cómo usarlo
+
+<Steps>
+
+1. Abre <strong>Ajustes › Cuentas de agentes</strong>, elige la pestaña del agente, abre el menú de acciones de la cuenta que añadiste y selecciona <strong>Ajustes</strong>.
+2. Activa <strong>Compartir configuración predeterminada</strong>. La descripción de la fila indica la cuenta predeterminada con la que se enlaza.
+3. Espera a que termine la barra de progreso bajo la fila. Indica cuántos elementos se han procesado. Si el interruptor no está disponible, su texto emergente indica el motivo: hay sesiones de la cuenta trabajando, se está iniciando sesión en la cuenta o el equipo no puede crear enlaces a archivos.
+4. Comprueba que ha funcionado. La fila indica que la configuración y el historial de conversaciones están enlazados a la carpeta de la cuenta predeterminada. Los skills, plugins y ajustes que configuraste en la cuenta predeterminada también están disponibles en esta cuenta.
+
+</Steps>
+
+Si no se puede completar un cambio, por ejemplo porque el disco está lleno, el interruptor conserva su posición anterior y un indicador de advertencia explica el motivo. Si vuelves a pulsarlo, se vuelve a solicitar el mismo cambio.
+
+### Consultar los conectores y servidores MCP de cada cuenta
+
+Aunque compartan configuración, las cuentas pueden diferir en este punto porque cada conector de plataforma se conecta en la propia plataforma, con el inicio de sesión de la cuenta. Elige <strong>Conectores y MCP</strong> en el menú de acciones de la cuenta para ver sus <strong>Conectores de plataforma</strong> y <strong>Servidores MCP locales</strong>, el estado de cada uno y, en Codex, las opciones para iniciar y cerrar sesión en un servidor. Los datos se leen cada vez que se abre el diálogo. <strong>Actualizar conectores y servidores MCP</strong> vuelve a leerlos. Los conectores de plataforma de Grok Build no se pueden enumerar.
+
+<Screenshot id="account-connectors-mcp" alt="El diálogo «Conectores y MCP» de una cuenta de Codex muestra los conectores de plataforma y los servidores MCP locales." />
+
+<Aside type="note">
+Si quitas una cuenta que comparte la configuración, primero se desactiva la opción siguiendo las mismas reglas. Lo mismo ocurre si cambias la carpeta de la cuenta.
+</Aside>
+
+## Siguiente
+
+- [Gestión de cuentas](../managed-accounts/): añade las cuentas que compartirán la configuración.
+- [Continuidad entre cuentas](../account-continuity/): al cambiar de cuenta, la sesión encuentra la conversación en la cuenta de destino.

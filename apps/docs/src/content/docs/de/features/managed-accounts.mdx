@@ -1,0 +1,53 @@
+---
+title: "Konten verwalten"
+description: "Verwalte mehrere Konten je Agent parallel. So kann jede Sitzung ihr eigenes Konto verwenden und du wechselst ohne erneute Anmeldung."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { accountFolders, productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Viele haben mehrere Abonnements, etwa eines für private und eines für berufliche Aufgaben. Ein Agent kennt jeweils nur eine Anmeldung. Für einen Kontowechsel müsstest du dich also ab- und wieder anmelden. {productName} verwaltet jedes Konto in einem eigenen benannten Konfigurationsverzeichnis. Jede Sitzung verwendet das für sie gewählte Konto und du kannst ohne Arbeitsunterbrechung zwischen Konten wechseln.
+
+<Screenshot id="accounts-table" alt="Die Einstellungen „Agentenkonten“ mit geöffnetem Tab für Claude Code. Die Tabelle zeigt die Konten mit Nutzung, Anmeldestatus und dem Schalter „Deaktivieren“." />
+
+## Funktionen
+
+- <strong>Für jede Konsole, jedes Projekt und jede Sitzung lässt sich ein Konto wählen.</strong> {productName} führt jedes Konto eines Agenten unter einem Namen deiner Wahl auf. Konten desselben Agenten können parallel laufen, jeweils mit ihrer eigenen Anmeldung.
+- <strong>Ein Konto ist ein benannter Ordner.</strong> Ein Agentenkonto ist ein Konfigurationsverzeichnis des Agenten. Darin speichert er seine Anmeldung und seinen Gesprächsverlauf.
+- <strong>Jeder Agent hat ein Standardkonto.</strong> Es entspricht dem Ordner, den der Agent ohne weitere Einstellungen verwendet. Du kannst das Konto umbenennen oder deaktivieren. Sein Ordner ist fest vorgegeben und das Standardkonto lässt sich nicht entfernen.
+- <strong>Du kannst ein Konto deaktivieren.</strong> Ein deaktiviertes Konto verschwindet aus der Kontoauswahl und den Nutzungsanzeigen und wird von neuen Sitzungen nicht verwendet. Sitzungen, die bereits mit diesem Konto laufen, arbeiten weiter. Nur du kannst es wieder aktivieren.
+- <strong>{productName} verarbeitet deine Zugangsdaten nicht.</strong> Bei der Anmeldung läuft der Anmeldevorgang des Agenten im Hintergrund mit dem Ordner des Kontos. {productName} liest aus dem Anmeldeeintrag des Agenten nur, mit welcher E-Mail-Adresse das jeweilige Konto angemeldet ist.
+- <strong>Einschränkungen.</strong> Bevor du die Konten eines Agenten verwenden kannst, muss er installiert und über <code dir="ltr">PATH</code> auffindbar sein. {productName} fügt nur Agenten hinzu, die auf dem Computer installiert sind, auf dem die Sitzungen laufen. Für fehlende Agenten verlinkt die App deren eigene Installationsanleitungen. Beim Entfernen eines Kontos bleibt sein Ordner erhalten, sofern du nicht ausdrücklich auch den Ordner entfernen lässt.
+
+## So geht’s
+
+<Steps>
+
+1. Öffne <strong>Einstellungen › Agentenkonten</strong>. Jeder hinzugefügte Agent hat einen Tab. Zu Beginn entsprechen die Tabs den auf dem Sitzungscomputer installierten Agenten. Fehlt einer, den du nutzt, wähle <strong>Agent hinzufügen</strong> und dann <strong>Hinzufügen</strong> neben dem gewünschten Agenten.
+2. Wähle <strong>Konto hinzufügen</strong>, die Symbolschaltfläche nach dem letzten Tab. Wähle den Agenten und vergib einen Namen, der für diesen Agenten noch nicht vergeben ist. Übernimm den vorgeschlagenen Ordner (z. B. <code dir="ltr">{accountFolders.claude}</code>, <code dir="ltr">{accountFolders.codex}</code> oder <code dir="ltr">{accountFolders.grok}</code>) oder wähle einen anderen. Der Ordner muss noch nicht existieren. Antigravity CLI und OpenCode verwenden ausschließlich ihr Standardkonto.
+3. Melde das Konto an. Bei einem neuen Konto steht in der Spalte <strong>Status</strong> zunächst <strong>Nicht angemeldet</strong>, direkt gefolgt von <strong>Anmelden</strong>. Diese Aktion gibt es auch im Kontomenü. Für Claude Code und Codex öffnet {productName} die Autorisierungsseite im Browser. Grok Build öffnet seine eigene Seite und im Dialog steht der Code, den du dort bestätigen musst. GitHub Copilot CLI verwendet ebenfalls einen Gerätecode und fragt möglicherweise, ob das Token im Klartext gespeichert werden soll. Pi bietet für xAI die Anmeldung mit einem Gerätecode an. Gib für Qwen Code deinen Anbieterschlüssel in dessen Web Shell ein. Antigravity CLI öffnet die Autorisierungsseite von Google. Gib den dort erhaltenen Code im Dialog ein. Führe für OpenCode <code dir="ltr">opencode auth login</code> auf dem Host aus, auf dem deine Sitzungen laufen. Mit <strong>Anmeldung abbrechen</strong> brichst du die Anmeldung in der App ab.
+4. Prüfe den Eintrag. Unter <strong>Status</strong> steht jetzt <strong>Angemeldet</strong>, unter <strong>Nutzung</strong> erscheinen die Nutzungsdaten und unter dem Namen steht die E-Mail-Adresse.
+5. Sortiere die Konten, indem du eine Zeile an ihrem Griff ziehst oder im Aktionsmenü <strong>Nach vorne verschieben</strong> oder <strong>Nach hinten verschieben</strong> wählst. Diese Reihenfolge gilt für jede Kontoauswahl in {productName}. Mit <strong>Deaktivieren</strong> schaltest du ein Konto aus. Über <strong>Umbenennen</strong> kannst du dem Standardkonto einen eigenen Namen geben.
+
+</Steps>
+
+Das Standardkonto heißt <strong>Standard</strong>, sofern du ihm keinen eigenen Namen gegeben hast. Auf den Screenshots kann daher ein anderer Name stehen. Im Aktionsmenü eines Kontos findest du <strong>Details</strong> (Tarif, Ordner und Nutzung), <strong>Einstellungen</strong> (Konfiguration teilen und Konto deaktivieren), <strong>Konnektoren und MCP</strong>, <strong>Bearbeiten</strong> (Name oder Ordner eines hinzugefügten Kontos) und <strong>Entfernen</strong>.
+
+<Screenshot id="account-actions-menu" alt="Das Aktionsmenü eines Kontos in den Einstellungen." />
+
+<Screenshot id="account-login-dialog" alt="Der Dialog „Anmelden“, während er auf die Autorisierung im Browser wartet." />
+
+### Ein Konto entfernen
+
+Wähle im Aktionsmenü des Kontos <strong>Entfernen</strong>. Konsolen, die es verwendet haben, greifen wieder auf das Standardkonto des Agenten zurück. Projekte übernehmen wieder das Konto ihrer Konsole. Bereits geöffnete Sitzungen laufen mit dem Ordner weiter, mit dem sie gestartet sind. Der Ordner bleibt an seinem bisherigen Ort. Wenn du ihn ebenfalls in den Papierkorb verschieben möchtest, aktiviere die Option in der Bestätigung. Danach lassen sich archivierte Sitzungen des Kontos nicht mehr fortsetzen. Laufende Sitzungen musst du vorher beenden oder zu einem anderen Konto wechseln.
+
+<Aside type="note">
+Die Konten, ihre Reihenfolge und ihr Aktivierungsstatus bleiben auf dem Sitzungscomputer. Auf einen anderen Computer werden sie nur übertragen, wenn du beim Konfigurationsexport die Konten einschließt.
+</Aside>
+
+## Als Nächstes
+
+- Die [Nutzungsübersicht](../usage-monitor/) zeigt, wie viel Nutzung jedem Konto bleibt.
+- Unter [Mit einem anderen Konto weiterarbeiten](../account-continuity/) erfährst du, wie du mit einer Sitzung das Konto wechselst und das Gespräch behältst.
+- Mit der [Gemeinsamen Konfiguration](../shared-configuration/) können Konten eines Agenten dieselben Skills, Plugins und Einstellungen nutzen.

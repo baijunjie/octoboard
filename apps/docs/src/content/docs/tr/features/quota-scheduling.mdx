@@ -1,0 +1,44 @@
+---
+title: "Kota planlaması"
+description: "Yeni oturumun hesabı, hesapların kalan kullanım hakkına ve sıfırlanma zamanına göre seçilsin. Duran görev başarısız olmak yerine hesabın yeniden kullanılabilir olmasını beklesin."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Her hesabın kullanım sınırı kendi zamanına göre sıfırlanır. Bunları kendiniz izleyerek işleri dağıtmak yorucudur ve kullanım hakkı boşa gidebilir. {productName} yeni oturumun hesabını kullanılabilir hakka göre seçer. Sıfırlamaya en yakın hesabı öne alır, böylece sıfırlamada silinecek hak boşa gitmez. Otomatik hesap değiştirme açıkken sınırda duran bir görevi devralacak hesap yoksa görev bekler. Yeni bir ölçüm bir hesabın yeniden kullanılabilir olduğunu doğruladığında görev başarısız sayılmadan kaldığı yerden devam eder.
+
+<Screenshot id="new-session-account-picker" alt="“Oturum aç” penceresindeki hesap seçicide her hesabın kullanım çubukları ve sınırına ulaşmış bir hesap görünüyor." />
+
+## Nasıl çalışır
+
+- <strong>Yeni oturum, en erken sıfırlanacak hesabı kullanır.</strong> <strong>Hesabı otomatik seç</strong> açıkken yeni oturum, kendi ajanının haftalık sınırı en erken sıfırlanacak hesabını kullanır. Aralarında 5 saatten az olan sıfırlamalar aynı zamanda sayılır. Bu hesaplar arasında beş saatlik dönemi başlamış olan tercih edilir, çünkü başlayan dönemin kalan hakkı sıfırlamada kaybolur. Beş saatlik penceredeki kotasını tüketen hesap, haftalık penceresi yakında sıfırlanacak olsa bile bu sıralamaya alınmaz.
+- <strong>Kullanılamayan hesaplar atlanır.</strong> Yeni oturum için otomatik seçim, kullanım hakkı bitmiş, giriş yapılmamış, devre dışı bırakılmış veya paylaşım ayarı değiştirilmekte olan hesabı atlar. Hakkı bitmiş hesabı ancak kullanılabilir başka hesap kalmadığında seçer. Otomatik hesap değiştirme hakkı bitmiş hesabı hiçbir zaman seçmez. İki özellik de farklı ajanların hesaplarını birbiriyle karşılaştırmaz. Otomatik seçim yalnızca ilk ajanın kullanılabilir hesabı yoksa eklenmiş başka bir ajanı dener. Otomatik hesap değiştirme oturumun ajanını hiç değiştirmez.
+- <strong>Kullanımı okunmayan ajanların hesapları ölçüme göre sıralanmaz.</strong> {productName} Pi, Qwen Code ve OpenCode için plan kullanımını okumaz. Bu nedenle bu ajanlarda tercihe temel olacak kullanım miktarı veya sıfırlanma zamanı yoktur. Yeni oturum, Ayarlar’da gösterilen sıradaki ilk kullanılabilir hesabı alır. Otomatik hesap değiştirme de aynı sırayı izler.
+- <strong>Kendiniz seçtiğiniz hesap her zaman önceliklidir.</strong> Kullanım sınırındaki hesapta oturum açabilir, bir oturumun hesabını ona geçirebilir veya oturumu o hesaba devredebilirsiniz. Sınır sıfırlanana kadar ajan sınırı uygulamayı sürdürür.
+- <strong>Duran görev, hesabın yeniden kullanılabildiği doğrulanana kadar bekler.</strong> <strong>Kullanım sınırında hesabı otomatik değiştir</strong> açıkken turu sınırda durmuş bir oturumu devralacak başka hesap yoksa oturum bekler. Ajanın hesaplarından biri için alınan yeni ve başarılı bir ölçüm, hesap genelinde en az bir kullanım dönemi bulunduğunu ve bu dönemlerin her birinin kullanımının %100’ün altında olduğunu gösterdiğinde oturum devam eder. Tur başarısız olmadan önceki ölçüm, başarısız ölçüm veya yalnızca sıfırlanma zamanının geçmiş olması yeterli değildir. Oturum başka bir hesapta veya başlangıçtaki hesabında devam edebilir.
+- <strong>Sınırlar.</strong> Seçim, {productName} uygulamasının yaklaşık 5 dakikada bir ve ayrıca dönem sıfırlandıktan kısa süre sonra aldığı mevcut ölçümlere dayanır. Bu nedenle birkaç dakika geriden gelebilir. Yeni oturum açılırken kullanımı henüz okunmamış veya okunamayan hesap, kullanılamaz sayılmaz. Otomatik hesap değiştirme ise oturumu böyle bir hesaba geçirmez. Bu beklemeler yalnızca {productName} çalışırken tutulur. Otomatik hesap değiştirmeyi kapatmak beklemeleri iptal eder.
+
+## Nasıl kullanılır
+
+<Steps>
+
+1. <strong>Ayarlar › Ajan hesapları</strong> sayfasını açıp <strong>Hesabı otomatik seç</strong> ayarını açın. Satırın açıklamasında ayar açıkken ne olduğu yazar.
+2. Yeni bir oturum açın. <strong>Hesap seçici</strong> sizin için seçilen hesabı gösterir. Her hesabın kullanım çubukları adının yanındadır. İsterseniz başka bir hesap veya ajan seçin.
+3. İsterseniz <strong>Kullanım dönemlerini otomatik başlat</strong> ayarını açın. Sıfırlanan dönemin geri sayımı hesabın bir sonraki isteğine kadar başlamaz ve sıradaki sıfırlanma zamanı ötelenir. Ayar açıkken {productName} dönemi başlatmak için küçük bir istek gönderir. Bu istek hesabın kullanım hakkından biraz harcar. Bkz. [Kullanım dönemlerini otomatik başlat](../start-usage-windows/).
+4. İsterseniz <strong>Kullanım sınırında hesabı otomatik değiştir</strong> ayarını açın. Böylece sınırda duran oturum başka bir hesaba geçer veya bir hesabın yeniden kullanılabilir olduğu doğrulanana kadar bekler. Bkz. [Hesap değiştirerek devam etme](../account-continuity/).
+
+</Steps>
+
+Yeni oturumlar, kullanım sınırı yakında sıfırlanacak hesapla açılır ve hesap seçicide o hesabın çubukları görünür. Bir oturumun hangi hesapla çalıştığını görmek için işaretçiyi satırındaki ajan simgesi üzerinde tutun.
+
+<Aside type="note">
+Saptanmış ayarlarla oturum açmak ve başka bir oturumdan oturum başlatmak aynı seçime uyar. Bir konuşmayı sürdürdüğünüzde, oturumu belirli bir ajana devrettiğinizde veya hesabı değiştirdiğinizde belirtilen seçimler korunur. Bu işlemlerin hiçbiri sizin yerinize ajanı değiştirmez.
+</Aside>
+
+## Sonraki adım
+
+- [Kullanım dönemlerini otomatik başlat](../start-usage-windows/) ile sıfırlanan dönemin geri sayımını kısa sürede başlatın.
+- [Kullanım izleyici](../usage-monitor/) ile seçimde kullanılan kullanım ve sıfırlanma zamanlarını görün.
+- [Hesap değiştirerek devam etme](../account-continuity/) sayfasında bir oturumun nasıl başka hesaba geçtiğini öğrenin.

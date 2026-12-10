@@ -1,0 +1,45 @@
+---
+title: "Uso do contexto e novas sessões"
+description: "Acompanhe quanto do contexto de um agente está ocupado e comece uma sessão do zero na transição entre etapas, com a conversa anterior disponível para consulta."
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+À medida que a janela de contexto enche, os modelos tendem a seguir instruções com menos precisão, e cada turno custa mais. Uma sessão longa acaba sendo um mau ponto de partida para a próxima etapa do trabalho. O {productName} mostra quanto do contexto a sessão usa para que você possa abrir outra sessão na transição entre etapas. A compactação do contexto fica a cargo do agente, e a conversa da sessão anterior continua disponível para consulta.
+
+<Screenshot id="context-window-card" alt="Um cartão de sessão no “Modo de foco” com o cartão “Janela de contexto” aberto. Ele mostra 126,5 mil de uma janela de 200 mil, com 63% usados e 73,6 mil restantes, na cor de aviso." />
+
+## O que faz
+
+- <strong>Mostra o número informado pelo agente.</strong> O valor é o que o próprio agente informa sobre a solicitação mais recente da conversa principal. No Claude Code, vem da linha de status. No Codex, do comando <code dir="ltr">/status</code>. No Grok Build, do rodapé. O Pi informa o contexto em uso por meio de uma extensão. No Qwen Code, no GitHub Copilot CLI e no Antigravity CLI, vem da contagem mais recente de tokens de entrada. O OpenCode informa a contagem de tokens da última solicitação concluída pelo assistente. O Antigravity CLI e o OpenCode não informam o tamanho da janela. O {productName} não faz estimativas enquanto a resposta é gerada, por isso o número pode ficar um pouco atrás do que aparece na tela. Ele é atualizado cerca de uma vez por segundo enquanto o agente está em execução. O valor cai após uma compactação, reversão ou retorno a um ponto anterior.
+- <strong>O número indica o tamanho do contexto.</strong> Cada turno envia novamente a conversa inteira, então o tamanho do contexto determina o custo de continuar. O número não representa o total de tokens usados, um preço ou uma duração. O trabalho de subagentes e de chamadas auxiliares do agente fica fora da contagem.
+- <strong>Uma nova sessão começa do zero.</strong> O {productName} não resume nem transfere a conversa. A sessão anterior mantém seu registro para que você possa consultá-lo e passar à nova sessão o que ela precisa saber.
+- <strong>O histórico vem do registro do agente.</strong> Ele mostra o que você e o agente disseram, com suas mensagens e a resposta final do agente a cada turno. Chamadas de ferramentas, saídas de comandos e raciocínio do modelo ficam de fora. Se o registro tiver sido apagado ou não puder ser lido, o histórico aparece como indisponível. O Grok Build guarda apenas um resumo do que ocorreu antes de uma compactação, então o histórico lista apenas os turnos posteriores.
+
+O indicador pode aparecer incompleto em duas situações.
+
+- <strong>Sem anel.</strong> O anel aparece apenas quando o agente informa o tamanho da janela de contexto ao {productName}. Até lá, você vê só o número. No Claude Code, isso acontece até o primeiro relato após a inicialização, que vem com a primeira resposta da sessão. Também acontece sempre em versões anteriores à 2.0.0, quando uma política gerenciada define a linha de status ou quando o Claude Code não executa linha de status alguma, como em uma pasta ainda não confiável ou com <code dir="ltr">disableAllHooks</code> definido.
+- <strong>Sem indicador.</strong> O indicador some enquanto o tamanho é desconhecido ou zero. Isso ocorre logo depois de iniciar uma sessão e, no Claude Code, após uma compactação até a solicitação seguinte.
+
+## Como usar
+
+<Steps>
+
+1. Localize o indicador na linha da sessão na barra lateral, no cartão no modo de foco ou no cabeçalho do histórico de uma sessão arquivada. É um número pequeno em cinza, como <strong>126.5K</strong>. Quando o tamanho da janela é conhecido, um anel antes do número mostra quanto foi usado. Ele usa a cor de destaque até 50%, a de aviso acima de 50% e a de perigo acima de 80%.
+2. Passe o cursor sobre o indicador para ver o cartão <strong>Janela de contexto</strong>, que mostra o tamanho usado em relação ao total, uma barra, o percentual usado e quanto resta.
+3. Quando o contexto de uma sessão estiver enchendo, comece a próxima etapa em uma nova sessão. Selecione <strong>+</strong> (<strong>Nova sessão</strong>) na linha do projeto, escolha o agente e a conta na caixa de diálogo <strong>Abrir sessão</strong> e abra a sessão. Informe à nova sessão em que ponto o trabalho está.
+4. Se quiser, arquive a sessão anterior pelo menu dela, em <strong>Arquivar</strong>. O arquivamento remove as branches e os worktrees vinculados em que a sessão trabalhava quando o Git consegue removê-los com segurança, sem pedir confirmação. Uma sessão pronta para receber instruções é arquivada na hora, com confirmação apenas para o que o Git se recusar a remover. Por isso, arquive a sessão antiga só quando a nova já não trabalhar na branch ou no worktree dela.
+5. Para consultar a conversa, selecione a sessão arquivada ou abra <strong>Ver arquivo</strong> no menu do projeto. O <strong>Histórico da sessão</strong> mostra a conversa no lugar da visualização interativa e exibe o mesmo indicador no cabeçalho. Se decidir continuar naquela conversa, selecione <strong>Reabrir</strong>.
+
+</Steps>
+
+<Screenshot id="session-history" alt="O “Histórico da sessão” de uma sessão arquivada, com suas mensagens e as respostas do agente, o indicador de contexto no cabeçalho e uma barra “Reabrir” na parte inferior." />
+
+A nova sessão aparece na barra lateral e o indicador começa a aparecer assim que o agente responde. Ler o histórico não grava nada no registro do agente.
+
+## Próximos passos
+
+- [Passagem de trabalho entre agentes](../agent-handoff/). Passe a próxima etapa para outro agente levando o trabalho já feito.
+- [Monitor de uso](../usage-monitor/). Consulte os limites de uso da conta, que são distintos do tamanho do contexto.

@@ -1,0 +1,58 @@
+---
+title: "Trạng thái phiên và can thiệp"
+description: "Nhìn nhanh phiên nào đang làm việc, đang chờ hay đang nghỉ. Nhận thông báo khi có phiên chờ bạn và can thiệp bằng cách trả lời hoặc điều chỉnh chỉ dẫn ngay trong terminal của phiên."
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+import { productName } from "../../../../commands.ts";
+import Screenshot from "../../../../components/Screenshot.astro";
+
+Khi nhiều phiên cùng chạy, điều bất tiện nhất là không biết phiên nào đang chờ bạn. {productName} hiển thị trạng thái từng phiên để dễ nhận ra và gửi thông báo khi có phiên cần bạn. Mở phiên để trả lời hoặc đổi chỉ dẫn trực tiếp trong terminal. Trong lúc điều phối các tác tử, bạn vẫn có thể tiếp quản bất kỳ phiên nào vào bất cứ lúc nào.
+
+<Screenshot id="session-status-glyphs" alt="Các biểu tượng trạng thái đặt cạnh nhau, mỗi biểu tượng nằm trên một hàng phiên mang tên trạng thái tương ứng." />
+
+## Cách hoạt động
+
+- <strong>Trạng thái lấy từ báo cáo của chính tác tử.</strong> {productName} theo dõi hook và sự kiện của tác tử trong phiên để biết khi nào một lượt bắt đầu, chờ nhập hoặc kết thúc. Trong một số tình huống tác tử không báo, {productName} đọc terminal, chẳng hạn tiêu đề mà Codex hiển thị khi cần bạn.
+- <strong>Màu sắc cho biết phiên đang cần gì.</strong> Màu cam nghĩa là phiên cần bạn (<strong>Đang chờ trả lời</strong>, <strong>Ngủ</strong>). Màu xanh lá nghĩa là phiên đang ở dấu nhắc và có thể nhận tin nhắn (<strong>Tạm dừng</strong>, <strong>Hoàn tất</strong>, <strong>Đang chờ chỉ dẫn</strong>, <strong>Các phiên con đang làm việc</strong>, <strong>Đang làm việc nền</strong>). Màu xanh dương nghĩa là phiên đang bận (<strong>Đang làm việc</strong>). Màu xám nghĩa là hiện chưa thể tương tác (<strong>Đang khởi động</strong>, <strong>Đang chuyển tài khoản</strong>, <strong>Đang kết nối lại</strong>, <strong>Đã ngắt</strong>). <strong>Không rõ trạng thái</strong> là vòng trống nét đứt, dùng khi cửa sổ này không nhận ra trạng thái.
+- <strong>Dễ tìm phiên đang chờ.</strong> Hàng của phiên có biểu tượng bàn tay giơ lên. Dự án cũng hiện biểu tượng này khi thu gọn, và ảnh đại diện bảng điều khiển có biểu tượng tương tự trên thanh biểu tượng. Khi một phiên bắt đầu chờ, {productName} gửi một thông báo hệ thống, trừ khi bạn đã tắt <strong>Thông báo khi phiên đang chờ bạn</strong>.
+- <strong>Gõ trực tiếp để can thiệp.</strong> Terminal của phiên đang hoạt động. Các phím bạn gõ được gửi thẳng đến tác tử như trong mọi terminal. Trả lời câu hỏi hay yêu cầu cấp quyền ngay nơi nó xuất hiện. Để chỉnh chỉ dẫn của phiên đang chạy, gõ tin nhắn cho phiên, dù phiên do bạn hay phiên bảng điều khiển mở.
+- <strong>Dùng phím ngắt của tác tử để ngắt một lượt.</strong> Cửa sổ không có nút dừng. Nhấn phím đó trong terminal của phiên. Phiên giữ tiến trình và cuộc trò chuyện, chuyển sang <strong>Tạm dừng</strong> và sẵn sàng nhận tin nhắn tiếp theo. Phiên bảng điều khiển hoặc phiên đã mở các phiên khác cũng có thể ngắt lượt của các phiên trực thuộc theo cách đó. Với <strong>Đã ngắt</strong>, tiến trình của phiên đã kết thúc. Chọn hàng của phiên đó để tiếp tục.
+
+<Aside type="caution" title="Giới hạn">
+- Nếu tác tử kết thúc lượt bằng một câu hỏi trong văn bản thường, ứng dụng xem lượt đó đã xong. Phiên hiển thị <strong>Hoàn tất</strong> thay vì <strong>Đang chờ trả lời</strong>.
+- Codex không phát tín hiệu cho câu hỏi qua công cụ hỏi người dùng riêng. Phiên hiển thị <strong>Đang làm việc</strong> trừ khi tiêu đề Codex cho biết cần bạn.
+- <strong>Đang làm việc nền</strong> được theo dõi cho Claude Code, Grok Build, Antigravity CLI, GitHub Copilot CLI và Qwen Code.
+- Nếu {productName} không liên lạc được với tiến trình của phiên, phiên hiện <strong>Đang kết nối lại</strong> và không được tính là đang chờ cho đến khi kết nối lại được.
+- Trên macOS, biểu ngữ thông báo có thể không xuất hiện khi {productName} là ứng dụng đang ở phía trước.
+</Aside>
+
+## Cách sử dụng
+
+<Steps>
+
+1. Xem biểu tượng trạng thái trên hàng của phiên ở thanh bên. Dự án thu gọn hiển thị biểu tượng của phiên cần chú ý nhất, nên bạn có thể để dự án thu gọn. Di chuột qua biểu tượng để đọc tên trạng thái.
+2. Tìm phiên đang chờ bạn. Bàn tay giơ lên ở cuối thanh biểu tượng hiển thị số phiên đang chờ. Nhấn để chọn phiên tiếp theo rồi nhấn lại để chuyển tiếp. Bạn cũng có thể chọn ảnh đại diện bảng điều khiển trên thanh này, nơi có chỉ báo của phiên cần chú ý nhất.
+3. Chọn phiên để đưa terminal ra trước. Trả lời câu hỏi hoặc yêu cầu cấp quyền, hoặc gõ chỉ dẫn mới.
+4. Để dừng một lượt, nhấn phím ngắt của tác tử trong terminal. Hàng của phiên chuyển sang <strong>Tạm dừng</strong>.
+5. Để xem các phiên của một dự án hoặc một phiên bảng điều khiển dưới dạng thẻ, chọn <strong>Chế độ tập trung</strong> trong menu của dự án hoặc phiên. Chọn <strong>Thoát chế độ tập trung</strong> để quay lại.
+
+</Steps>
+
+
+<Screenshot id="focus-mode-sessions" alt="“Chế độ tập trung” liệt kê các phiên của một dự án dưới dạng thẻ, mỗi thẻ có trạng thái riêng." />
+
+Khi bạn trả lời, phiên chuyển từ <strong>Đang chờ trả lời</strong> sang <strong>Đang làm việc</strong> và số đếm trên thanh biểu tượng giảm. Sau khi cấp quyền, phiên vẫn hiện <strong>Đang chờ trả lời</strong> cho đến khi lệnh được cấp quyền chạy xong.
+
+### Cài đặt liên quan
+
+- Trong <strong>Cài đặt › Thông báo</strong> có mục <strong>Thông báo hệ thống</strong>. Bên dưới <strong>Phiên</strong> có công tắc <strong>Thông báo khi phiên đang chờ bạn</strong>, mặc định bật. Trên macOS và Windows, thông báo do cài đặt hệ thống quản lý và hàng cài đặt có nút để mở phần đó.
+- Trên macOS, biểu tượng thanh menu liệt kê các phiên đang chờ bạn, tạm dừng, đã hoàn tất hoặc đang chờ chỉ dẫn. Biểu tượng có chấm cam khi có phiên đang chờ bạn hoặc đang ngủ. Trên Windows, biểu tượng trong vùng thông báo mở bảng nổi có cùng danh sách.
+- <strong>Tự động chấp thuận yêu cầu bắt đầu phiên</strong> và các công tắc khác trong <strong>Cài đặt › Hành vi tác tử</strong> quyết định yêu cầu nào từ phiên phải chờ bạn trả lời.
+
+## Bước tiếp theo
+
+- [Trình soạn tin nhắn](../message-composer/) để soạn chỉ dẫn tiếp theo, đính kèm tệp và chọn lúc gửi.
+- [Điều phối giữa các dự án](../cross-project-work/) giải thích cách các phiên được phiên bảng điều khiển mở báo cáo lại cho phiên đó.
+- [Theo dõi tiến trình](../process-monitoring/) cho biết tiến trình nào vẫn chạy sau khi phiên dừng.
+- [Ngăn chế độ ngủ](../keep-awake/) để giữ máy tính thức khi tác tử đang làm việc và bạn vắng mặt.
