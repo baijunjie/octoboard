@@ -1360,7 +1360,7 @@ export const viewerScenarios: Scenario[] = [
     title: "Default application refused for a file the system would run",
     description: "Default application was pressed in the header of scripts/deploy, a script with no extension that carries an executable bit, which no name says: the daemon refuses it, and the error alert is titled \"Could not open in the default application\" and says the path is something the system would run, so it is not opened in the default application, with the remedy line to open it yourself from the file manager. Its wording is for a button, not for a link. A script whose name says it runs (deploy.sh) has no Default application in its header at all.",
     state: GALLERY_PROJECT,
-    projectPathActionError: { code: "path_link_refused", params: { path: "scripts/deploy", cause: "launchable" }, message: "scripts/deploy is not opened from a link: launchable" },
+    projectPathActionError: { code: "path_link_refused", params: { path: "scripts/deploy", cause: "launchable" }, message: "scripts/deploy is refused: it is something the system would run" },
     viewer: { subjects: async () => [file("scripts/deploy", text("scripts/deploy", DEPLOY_SCRIPT))] },
     steps: [(ui) => ui.press(ui.t("viewer.openInDefaultApplication"))],
   },

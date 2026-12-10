@@ -1,5 +1,6 @@
 // What the fixture daemon answers for files and folders: the files of a project, the folders the add-project dialog lists
 // and the paths a terminal shows as links.
+import type { PathLinkRefusedCause } from "../errors/causes";
 import type { BrowseEntry, DirEntry, FileContent, PathLinkKind, PathLinkView } from "../protocol";
 import { refuseUnfillable } from "./banner";
 import { SAMPLE_FILES, type FixtureFile, type FixtureFiles } from "./sampleFiles";
@@ -21,6 +22,23 @@ const LEFT_OUT_NAMES = new Set([
   "thumbs.db",
   "desktop.ini",
 ]);
+
+/** What the daemon's English message says of each cause of a `path_link_refused`, as `Refusal::into_error` words it:
+ * `<path> is refused: <reason>`, with `: <detail>` after it where the system's text is carried. */
+const REFUSAL_REASONS: Record<PathLinkRefusedCause, string> = {
+  ambiguous: "it is found in more than one of the project's directories",
+  launchable: "it is something the system would run",
+  not_private: "it lies in a shared temporary directory where other users could change it",
+  not_a_file_or_folder: "it is neither a file nor a folder",
+  unreadable: "it could not be looked at",
+  unanswered: "the place it lies on did not answer in time",
+  other: "it cannot be looked up here (a network or device path, an empty path, or `~` with no known home)",
+};
+
+/** The daemon's English message for a `path_link_refused`: the same for opening, revealing and reading. */
+function pathLinkRefusedMessage(path: string, cause: PathLinkRefusedCause, detail?: string): string {
+  return `${path} is refused: ${REFUSAL_REASONS[cause]}${detail === undefined ? "" : `: ${detail}`}`;
+}
 
 /** Only A to Z are folded, as the daemon's `eq_ignore_ascii_case` does; `toLowerCase` would also fold
  * characters like the Kelvin sign into a letter. */
@@ -136,10 +154,9 @@ export function createFileReplies({ scenario, store, fail, restored, savedFiles 
    * launchable file is let through to a reveal and a read, as the daemon refuses only opening it (a launchable folder is
    * never found, and is refused by every request). */
   const refuseUnreachableLink = (body: { project?: string; path: string }, found: ReturnType<typeof pathLinkFound>, action: "open" | "reveal" | "read"): void => {
-    const done = action === "open" ? "opened" : action === "reveal" ? "shown" : "read";
     // A relative path with no project folder to try it from names nothing: the daemon refuses it as `other`.
     if (!body.path.startsWith("/") && !body.path.startsWith("~") && (body.project === undefined ? undefined : store.getState().projects.get(body.project)?.path) === undefined) {
-      fail({ code: "path_link_refused", params: { path: body.path, cause: "other" }, message: `${body.path} is not ${done} from a link: other` });
+      fail({ code: "path_link_refused", params: { path: body.path, cause: "other" }, message: pathLinkRefusedMessage(body.path, "other") });
     }
     if (typeof found === "object" && "gone" in found) {
       // `root` says where the path was spelled: only the project has files to find it in again.
@@ -151,7 +168,7 @@ export function createFileReplies({ scenario, store, fail, restored, savedFiles 
       fail({
         code: "path_link_refused",
         params: { path: body.path, cause: found.refused, ...(detail !== undefined && { detail }) },
-        message: `${body.path} is not ${done} from a link: ${found.refused}`,
+        message: pathLinkRefusedMessage(body.path, found.refused, detail),
       });
     }
   };
