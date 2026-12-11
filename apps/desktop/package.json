@@ -1,7 +1,7 @@
 {
   "name": "@octoboard/desktop",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Octoboard desktop application: a Tauri 2 shell that packages the UI from @octoboard/ui and the octoboardd sidecar.",
   "type": "module",
   "scripts": {

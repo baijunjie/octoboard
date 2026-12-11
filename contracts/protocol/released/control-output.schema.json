@@ -6562,6 +6562,71 @@
                 "null"
               ]
             },
+            "package": {
+              "$ref": "#/$defs/InspectedPackage"
+            },
+            "skills": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/InspectedSkill"
+              }
+            },
+            "truncated": {
+              "type": "boolean",
+              "description": "True only where the list is not complete: the search for skills stopped on its budget\n(at most 20,000 entries looked at, or 10 seconds), or the list was cut at 500; `skills`\nis then what was kept, possibly none; absent otherwise. A search that stops on its\nbudget is never refused."
+            },
+            "marketplace": {
+              "type": "boolean"
+            },
+            "type": {
+              "type": "string",
+              "const": "extension_source_inspected"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "skills",
+            "marketplace"
+          ],
+          "description": "The reply to `inspect_extension_source`: what the source holds. `package` is set where the\nsource is itself a package (`skills` is then empty); otherwise `skills` lists the skills\nbelow it, sorted by `path`; both are empty where the source is only a marketplace.\n`marketplace` is true where the source's top holds a plugin marketplace's catalogue, in the\nformat of any registered provider, and the source as given is one `add_extension_marketplace`\ntakes: a folder, or a git repository at its top (no folder inside it, no reference), never\nan unpacked archive."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "extensions": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ExtensionPackage"
+              }
+            },
+            "type": {
+              "type": "string",
+              "const": "extension_skills_imported"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "extensions"
+          ],
+          "description": "The reply to `import_extension_skills`: the packages as recorded, in the order requested."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "extension": {
               "$ref": "#/$defs/ExtensionPackage"
             },
@@ -8442,7 +8507,7 @@
           "items": {
             "$ref": "#/$defs/ExtensionSkill"
           },
-          "description": "The skills the current version holds, recorded when it was stored: a skill package's one\nskill, or those of a plugin's `skills/` directory; empty for a plugin with none."
+          "description": "The skills the current version holds, recorded when it was stored: a skill package's one\nskill, or those of a plugin's `skills/` directory and the directories its manifest's `skills`\nnames; empty for a plugin with none."
         },
         "servers": {
           "type": "array",
@@ -8621,7 +8686,7 @@
         "name",
         "dir"
       ],
-      "description": "One skill a package holds: the skill of a skill package, or one of the skills a plugin keeps in\nits `skills/` directory."
+      "description": "One skill a package holds: the skill of a skill package, or one of the skills a plugin keeps in\nits `skills/` directory or in a directory its manifest's `skills` names."
     },
     "ExtensionSupport": {
       "type": "object",
@@ -9960,6 +10025,26 @@
         "projects"
       ]
     },
+    "InspectedPackage": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/ExtensionKind"
+        },
+        "name": {
+          "type": "string",
+          "description": "The name the package would be imported under."
+        },
+        "description": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "name"
+      ],
+      "description": "What a source holds that is a package of its own (`inspect_extension_source`): the package\n`import_extension` would import from it."
+    },
     "InspectedProject": {
       "type": "object",
       "properties": {
@@ -10184,6 +10269,27 @@
         "current_default_clone_dir"
       ],
       "description": "The application settings a document carries, beside the value this machine has now, so a client\ncan show what applying them would change. A key the document does not carry is reported as this\nmachine's value, so its line reads as no change."
+    },
+    "InspectedSkill": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "The skill's folder below the source's top, in the wire form of paths; what\n`import_extension_skills` takes."
+        },
+        "name": {
+          "type": "string",
+          "description": "The name the skill would be imported under: its `SKILL.md`'s, else its folder's name."
+        },
+        "description": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "name"
+      ],
+      "description": "A skill a source holds below its top (`inspect_extension_source`)."
     },
     "InteractionKinds": {
       "type": "object",
@@ -10518,7 +10624,7 @@
         },
         "version": {
           "type": "string",
-          "description": "The version the catalogue states, else the one the plugin's own manifest states where the\nplugin lies in the marketplace's folder; absent where neither is known without fetching it."
+          "description": "The version the plugin's own manifest states where the plugin lies in the marketplace's\nfolder, else the one the catalogue states; for an entry that is the plugin's manifest\n(`\"strict\": false`) only the catalogue's. Absent where neither is known without fetching it."
         },
         "installable": {
           "type": "boolean",
