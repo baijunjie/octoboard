@@ -10,13 +10,13 @@ import { AddMarketplaceDialog } from "./AddMarketplaceDialog";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-async function mount() {
+async function mount(initialSource?: string) {
   const daemon = createFixtureDaemon({
     state: snapshotState({}),
     extensions: { addable: { "acme/agent-plugins": { name: "acme-plugins", format: "claude" } } },
   });
   const onAdded = vi.fn();
-  mountHost(<AddMarketplaceDialog onAdded={onAdded} onClose={() => {}} />, { daemon });
+  mountHost(<AddMarketplaceDialog initialSource={initialSource} onAdded={onAdded} onClose={() => {}} />, { daemon });
   await settle();
   return { daemon, onAdded };
 }
@@ -50,4 +50,19 @@ it("offers the formats of the agents that define one, named by their labels, aft
   await mount();
   await click(pickerNamed("Format"));
   expect(optionElements().map((option) => option.textContent)).toEqual(["Detect automatically", "Claude Code", "Codex"]);
+});
+
+it("offers choosing a local folder under the field, not a Browse button beside it", async () => {
+  await mount();
+  const names = [...dialog().querySelectorAll("button")].map((element) => element.textContent);
+  expect(names).toContain("Choose a folder");
+  expect(names).not.toContain("Browse");
+  await click([...dialog().querySelectorAll("button")].find((element) => element.textContent === "Choose a folder"));
+  await settle();
+  expect(document.body.textContent).toContain("Choose a directory");
+});
+
+it("starts with the source it is given", async () => {
+  await mount("acme/agent-plugins");
+  expect(dialog().querySelector<HTMLInputElement>("input")!.value).toBe("acme/agent-plugins");
 });

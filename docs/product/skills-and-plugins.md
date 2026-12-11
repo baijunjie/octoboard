@@ -2,8 +2,8 @@
 
 Octoboard keeps a library of skills and plugins of its own and hands each to the sessions its rules pick, whatever
 their agent or account. A **skill** is a directory holding a `SKILL.md`; a **plugin** is a directory with a plugin
-manifest, which may hold skills (each a directory below its `skills/` with a `SKILL.md`), MCP servers, and, for the
-agents that load a plugin whole, hooks, agents and commands. Each skill or plugin in the library is a **package**: a
+manifest, which may hold skills (see "A plugin's skills" below), MCP servers, and, for the agents that load a plugin
+whole, hooks, agents and commands. Each skill or plugin in the library is a **package**: a
 standalone skill is a package of its own, and a plugin is one package with every skill it holds. A **connector** is a
 third kind of package: one standalone MCP server defined in Octoboard, a local command or a remote server, with no files
 and no versions (see "Connectors" below).
@@ -25,7 +25,8 @@ Each package has an **origin**:
 
 - **Built in**: shipped with Octoboard and versioned with the application (see "The built-in orchestration plugin"
   below).
-- **Imported**: from a folder or a zip archive on the daemon's host (see "Importing a skill or plugin" below).
+- **Imported**: from a folder or a zip archive on the daemon's host, or from a git repository (see
+  `docs/product/importing-skills-and-plugins.md`).
 - **From a marketplace**: installed from a plugin marketplace the user added (see
   `docs/product/plugin-marketplaces-and-updates.md`). It keeps the name of its marketplace after that marketplace is
   removed.
@@ -44,25 +45,14 @@ Windows reserves for a device. A connector's name is the name sessions know its 
 digits, `-` and `_`, never `octoboard` (Octoboard's own server), and unique among connectors, compared without regard to
 case.
 
-## Importing a skill or plugin
+## A plugin's skills
 
-An import takes the path of a folder or a zip archive on the daemon's host, absolute or starting with `~`:
-
-- **What it is.** A `plugin.json` at the package's top, in `.claude-plugin/` or in `.codex-plugin/` makes a plugin; else
-  a `SKILL.md` at its top makes a standalone skill. Where the folder or archive has neither but holds a single folder
-  at its top, that folder is the package. Anything else is refused as neither a skill nor a plugin.
-- **Its name** is the manifest's `name` (a skill's, from its `SKILL.md` front matter), else the folder's or archive's
-  name; **its version** is the manifest's `version`, else none.
-- **A name already taken** by an imported package is refused; nothing is overwritten. The other package has to be
-  deleted first.
-- **Refused as unsafe**: an archive entry that would land outside the package (an absolute path, a `..`, a name with a
-  backslash or starting with a drive such as `C:`, a link leading out), or anything but a file, a directory or a link
-  to a file inside the package.
-- **Size limits**: at most 64 MiB and 10,000 files and directories, unpacked.
-- A file that is no readable zip archive, a manifest that cannot be read, or a name or version that breaks the rules
-  above is refused too. A refused import leaves nothing behind.
-
-An imported package keeps the version it was imported with: it has no updates.
+The skills a plugin holds are each directory directly below its `skills/` that holds a `SKILL.md` (one level), then
+those its manifest's `skills` names: a path, or a list of paths, below the plugin, each either a skill's directory (one
+holding a `SKILL.md`) or a directory whose child directories holding a `SKILL.md` are skills. A path that is absolute,
+climbs out with `..`, or leads out of the plugin through a link is ignored, and a directory reached twice counts once.
+They are read when a version is stored, and are what Settings lists, what can be turned off one by one, and what a
+launch gives.
 
 ## Deleting a skill or plugin
 
@@ -171,7 +161,9 @@ OpenCode's **Yes** is measured on OpenCode 1; how OpenCode 2 handles an entry of
 Where an agent loads plugins whole, a plugin's skills and servers come with the plugin and are given nowhere else, so
 nothing is given twice. Such an agent is given a plugin that has skills turned off as a copy of it, made of links to the
 plugin's entries without those skills, in the session's scratch directory; the library's files are untouched and the
-copy goes with the scratch directory. The skill picker lists the library's skills for an agent that names its skills in
+copy goes with the scratch directory. A manifest whose `skills` reaches a skill turned off is written in the copy
+without it: a path that is that skill's directory is dropped, and a directory of skills holding it is replaced by the
+directories of its other skills; every other path, and a manifest reaching no skill turned off, stays as it is. The skill picker lists the library's skills for an agent that names its skills in
 messages and takes them natively (see "Claude Code's skills and commands" in `docs/product/session-skills.md`); Codex,
 which takes them through the skill index, lists none of them.
 

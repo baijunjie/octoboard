@@ -15,10 +15,11 @@ use std::sync::Arc;
 
 use anyhow::Result;
 
+use super::source::{Forms, Located};
 use super::{announce, lock_library_writes, on_own_thread, refuse_once_stop_asked};
 use crate::extensions::fetch;
 use crate::extensions::marketplace::{self, Catalogue, Entry, PluginSource};
-use crate::extensions::{Scratch, Staged};
+use crate::extensions::{GeneratedManifest, Scratch, Staged};
 use crate::git::run::Runner;
 use crate::host_tools::Pace;
 use crate::protocol::{
@@ -41,17 +42,10 @@ impl Source {
     /// The source as the user gave it: an absolute folder (or one starting with `~`), a git URL,
     /// or a GitHub repository as `owner/repo`.
     fn parse(given: &str) -> Result<Self> {
-        let given = given.trim();
-        if marketplace::is_git_url(given) {
-            return Ok(Self::Git(given.to_string()));
-        }
-        if given.starts_with('~') || Path::new(given).is_absolute() {
-            return Ok(Self::Folder(super::super::validate::absolute_path(given)?));
-        }
-        match marketplace::github_url(given) {
-            Some(url) if !given.starts_with('.') => Ok(Self::Git(url)),
-            _ => Err(marketplace::not_recognised(given)),
-        }
+        Ok(match super::source::parse(given, Forms::Marketplace)? {
+            Located::Path(path) => Self::Folder(path),
+            Located::Git(git) => Self::Git(git.url),
+        })
     }
 
     /// The source of a recorded marketplace, as stored by [`Source::text`].
@@ -72,7 +66,7 @@ impl Source {
 }
 
 /// The user's `git` for the library's fetches, as `pace` resolves it.
-fn git(state: &AppState, pace: Pace) -> Result<Runner> {
+pub(super) fn git(state: &AppState, pace: Pace) -> Result<Runner> {
     Ok(fetch::runner(state.host_tools.get().git_for(pace)?))
 }
 
@@ -224,7 +218,7 @@ fn listed(
     installed: &[ExtensionPackage],
 ) -> MarketplacePlugin {
     let (described, stated) = match &entry.source {
-        PluginSource::Path(relative) => marketplace::plugin_details(&root.join(relative)),
+        PluginSource::Path(relative) => stated_by_folder(entry, &root.join(relative)),
         _ => (None, None),
     };
     MarketplacePlugin {
@@ -703,7 +697,7 @@ fn latest_version(
     let entry = entry_named(&catalogue, &marketplace, &package.name)?;
     match &entry.source {
         PluginSource::Path(relative) => {
-            let (_, stated) = marketplace::plugin_details(&root.join(relative));
+            let (_, stated) = stated_by_folder(entry, &root.join(relative));
             Ok(stated
                 .or_else(|| entry.version.clone())
                 .or_else(|| folder_revision(state, &marketplace, &root, pace)))
@@ -827,7 +821,7 @@ fn fetch_plugin(
     match &entry.source {
         PluginSource::Path(relative) => {
             let dir = root.join(relative);
-            let staged = state.extensions.stage(&dir)?;
+            let staged = stage_entry(state, marketplace, &dir, entry)?;
             let version = staged
                 .manifest()
                 .version
@@ -857,7 +851,7 @@ fn fetch_plugin(
                 Some(subdir) => scratch.path().join(subdir),
                 None => scratch.path().to_path_buf(),
             };
-            let staged = state.extensions.stage(&dir)?;
+            let staged = stage_entry(state, marketplace, &dir, entry)?;
             let version = staged
                 .manifest()
                 .version
@@ -877,6 +871,35 @@ fn fetch_plugin(
             ),
             &[("plugin", &entry.name), ("kind", kind)],
         )),
+    }
+}
+
+/// Stages the plugin of `entry` held in the folder `dir`. The staged copy gets a plugin manifest
+/// built from the entry, in the plugin format of the marketplace's provider, where the entry is the
+/// plugin's manifest (`strict: false`) or the folder has none (and no `SKILL.md` at its top); the
+/// folder itself is not touched.
+fn stage_entry(
+    state: &AppState,
+    marketplace: &ExtensionMarketplace,
+    dir: &Path,
+    entry: &Entry,
+) -> Result<Staged> {
+    let generated = GeneratedManifest {
+        name: &entry.name,
+        path: marketplace::plugin_manifest_of(marketplace.format)?,
+        fields: &entry.manifest,
+        replace: !entry.strict,
+    };
+    state.extensions.stage_plugin(dir, &generated)
+}
+
+/// The description and version the folder `dir` of the plugin of `entry` states of itself: none for
+/// an entry that is the plugin's manifest, as the installed copy holds only what the entry says.
+fn stated_by_folder(entry: &Entry, dir: &Path) -> (Option<String>, Option<String>) {
+    if entry.strict {
+        marketplace::plugin_details(dir)
+    } else {
+        (None, None)
     }
 }
 

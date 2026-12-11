@@ -1,4 +1,4 @@
-import { CircleAlert, CircleMinus, CircleSlash, Folder, Info, type LucideIcon } from "lucide-react";
+import { CircleAlert, CircleMinus, CircleSlash, Folder, type LucideIcon } from "lucide-react";
 import React from "react";
 
 import { FlatCard } from "../components/card/FlatCard";
@@ -32,16 +32,6 @@ export function CardTitle({ name, fallbacks, className }: { name: string; fallba
       </FlatCard.Heading>
       <FallbackMark subject={name} fallbacks={fallbacks} size="text-base" />
     </div>
-  );
-}
-
-/** A note: a line marked by the circled `i`. */
-export function ToneLine({ children }: { children: React.ReactNode }): React.ReactElement {
-  return (
-    <p className="flex items-start gap-2 text-sm">
-      <Info className="mt-0.5 size-4 shrink-0 text-accent-soft-foreground" />
-      <span className="min-w-0">{children}</span>
-    </p>
   );
 }
 

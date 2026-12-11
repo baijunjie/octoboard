@@ -188,7 +188,7 @@ it("imports a package from a typed path, says so, and shows its default rule", a
   // The section reads `showNotice` when it renders: a tab change renders it again, with the spy.
   await click(tab("Skills"));
   await settle();
-  await click(byLabel("Import a folder or zip archive"));
+  await click(byLabel("Import from a repository, folder or zip archive"));
   await settle();
   const field = dialog()!.querySelector<HTMLInputElement>("input")!;
   type(field, "/downloads/pr-summary.zip");
@@ -206,13 +206,51 @@ it("turns to the Skills tab when an import adds a skill from another tab", async
   await click(tab("Plugins"));
   await settle();
   expect(selectedTab()).toEqual(["Plugins"]);
-  await click(byLabel("Import a folder or zip archive"));
+  await click(byLabel("Import from a repository, folder or zip archive"));
   await settle();
   type(dialog()!.querySelector<HTMLInputElement>("input")!, "/downloads/pr-summary.zip");
   await click(button(dialog()!, "Import"));
   await settle();
   expect(dialog()).toBeUndefined();
   expect(selectedTab()).toEqual(["Skills"]);
+});
+
+it("imports the skills ticked from a repository as one import, turning to the Skills tab and counting them in one notice", async () => {
+  const skills = [{ path: "skills/review", name: "review" }, { path: "skills/deploy", name: "deploy" }, { path: "skills/lint", name: "lint" }];
+  const { daemon } = await mount({ ...library, collections: { "acme/agent-skills": { skills } } }, "Plugins");
+  const notice = vi.spyOn(daemon, "showNotice");
+  await click(tab("Plugins"));
+  await settle();
+  expect(selectedTab()).toEqual(["Plugins"]);
+  await click(byLabel("Import from a repository, folder or zip archive"));
+  await settle();
+  type(dialog()!.querySelector<HTMLInputElement>("input")!, "acme/agent-skills");
+  await click(button(dialog()!, "Import"));
+  await settle();
+  const boxes = [...dialog()!.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')];
+  expect(boxes).toHaveLength(3);
+  await click(boxes[0]);
+  await click(boxes[2]);
+  await click(button(dialog()!, "Import 2 skills"));
+  await settle();
+  expect(dialog()).toBeUndefined();
+  expect(selectedTab()).toEqual(["Skills"]);
+  expect(notice).toHaveBeenCalledTimes(1);
+  expect(strip(notice.mock.calls[0]?.[0])).toBe("Imported 2 skills");
+});
+
+it("opens Add marketplace with the source carried over when the source typed is a marketplace", async () => {
+  await mount({ ...library, collections: { "acme/agent-plugins": { marketplace: true } } }, "Skills");
+  await click(byLabel("Import from a repository, folder or zip archive"));
+  await settle();
+  type(dialog()!.querySelector<HTMLInputElement>("input")!, "acme/agent-plugins");
+  await click(button(dialog()!, "Import"));
+  await settle();
+  await click(button(dialog()!, "Add marketplace"));
+  await settle();
+  expect(dialog()?.querySelector("h2")?.textContent).toBe("Add marketplace");
+  expect(dialog()!.querySelector<HTMLInputElement>("input")!.value).toBe("acme/agent-plugins");
+  expect(document.body.querySelectorAll('[role="dialog"]')).toHaveLength(1);
 });
 
 it("creates a connector from the Add menu on the Connectors tab, closing the dialog, saying so and staying on that tab", async () => {
@@ -810,7 +848,7 @@ it("offers New connector and Import MCP JSON with no connector, and in the Add m
 it("offers Add on the Connectors tab as a menu of New connector and Import MCP JSON, each opening its dialog", async () => {
   await mount(library, null);
   expect(selectedTab()).toEqual(["Connectors"]);
-  expect(byLabel("Import a folder or zip archive")).toBeNull();
+  expect(byLabel("Import from a repository, folder or zip archive")).toBeNull();
   expect(byLabel("Add marketplace")).toBeNull();
   await click(byLabel("Add"));
   expect(menuItems()).toEqual(["New connector", "Import MCP JSON"]);
@@ -824,7 +862,7 @@ it.each(["Skills", "Plugins"])("offers a single import button, no menu, on the %
   expect(selectedTab()).toEqual([name]);
   expect(byLabel("Add")).toBeNull();
   expect(byLabel("Add marketplace")).toBeNull();
-  await click(byLabel("Import a folder or zip archive"));
+  await click(byLabel("Import from a repository, folder or zip archive"));
   await settle();
   expect(document.body.querySelector('[role="menuitem"]')).toBeNull();
   expect(dialog()?.querySelector("h2")?.textContent).toBe("Import a skill or plugin");
@@ -833,7 +871,7 @@ it.each(["Skills", "Plugins"])("offers a single import button, no menu, on the %
 it("offers a single Add marketplace button, no menu, on the Marketplace tab, opening the add-marketplace dialog", async () => {
   await mount(library, "Marketplace");
   expect(byLabel("Add")).toBeNull();
-  expect(byLabel("Import a folder or zip archive")).toBeNull();
+  expect(byLabel("Import from a repository, folder or zip archive")).toBeNull();
   await click(byLabel("Add marketplace"));
   await settle();
   expect(document.body.querySelector('[role="menuitem"]')).toBeNull();

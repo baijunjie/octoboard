@@ -143,13 +143,15 @@ export function useSubmitValidation(): {
  * technology, focus passes through it and back, so `target` takes focus anew and is read again.
  *
  * `target` is called once per showing, right before the move, so it may also prepare the move (the ring of a move the
- * user did not make).
+ * user did not make). `preventScroll` focuses `target` without scrolling it into view, for a subject that appears while
+ * its dialog is still changing size, where the scrolling would carry the dialog's body past what stands above it.
  */
 export function useFocusWhenShown(
   target: () => HTMLElement | null | undefined,
   enabled: boolean,
   key: unknown,
   relay?: React.RefObject<HTMLElement | null>,
+  preventScroll = false,
 ): void {
   // A new object each time, so the subject counts as shown anew even when `key` is undefined.
   const [shown, setShown] = useState<object>();
@@ -161,6 +163,6 @@ export function useFocusWhenShown(
     const element = target();
     if (!element) return;
     if (element === document.activeElement) relay?.current?.focus({ preventScroll: true });
-    element.focus();
+    element.focus({ preventScroll });
   }, [shown]);
 }

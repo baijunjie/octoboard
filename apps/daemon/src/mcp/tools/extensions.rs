@@ -577,9 +577,9 @@ pub(in crate::mcp) fn import_extension<'a>(
 ) -> CallFuture<'a> {
     Box::pin(async move {
         let path = required_str(arguments, "path")?.trim().to_string();
-        // What is at the path is read by the import itself, which refuses a path with nothing
-        // there (`path_not_found`) or nothing it can read.
-        crate::coordinator::validate::absolute_path(&path)?;
+        // What is at the path, or in the repository, is read by the import itself, which refuses
+        // a source with nothing there (`path_not_found`) or nothing it can read.
+        extensions::require_package_source(&path)?;
         let rules = optional_rules(state, arguments)?;
         let asked = ExtensionAsked {
             source: Some(path.clone()),
@@ -594,7 +594,7 @@ pub(in crate::mcp) fn import_extension<'a>(
             SessionRequestAction::ImportExtension,
             asked,
             async move {
-                match extensions::import(&state_for_run, None, path).await? {
+                match extensions::import(&state_for_run, None, path, Pace::Scheduled).await? {
                     Some(Event::ExtensionImported { extension, .. }) => {
                         added(&state_for_run, &extension, rules, "Imported").await
                     }

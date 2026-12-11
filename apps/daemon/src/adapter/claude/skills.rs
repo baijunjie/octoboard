@@ -154,12 +154,12 @@ fn library(walk: &mut Walk, scope: &SkillScope<'_>) {
     let manifest = crate::providers::claude::PLUGIN_FORMAT.manifest;
     for plugin in &scope.extensions.plugins {
         let prefix = format!("{}:", name_with_manifest(plugin, manifest));
-        for (_, dir) in children(&plugin.dir.join("skills")) {
+        for skill in crate::extensions::launch::plugin_skills(&plugin.dir) {
             if !walk.budget.visit() {
                 return;
             }
-            if !plugin.omitted_skills.contains(&dir) {
-                walk.skill(&dir, &prefix, None);
+            if !plugin.omitted_skills.contains(&skill.dir) {
+                walk.skill(&skill.dir, &prefix, None);
             }
         }
         walk.commands(&plugin.dir.join("commands"), &prefix, "", 0, None);

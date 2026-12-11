@@ -1,14 +1,16 @@
-//! The client requests on the extension library (`crate::extensions`): importing a package,
-//! listing the library, reading a package's files, turning a package on or off and deleting a
-//! package. An import is copied into the library, checked, then recorded; a delete removes the
-//! record and every stored version. Each change tells every client the library as it now stands
-//! (`extension_list`).
+//! The client requests on the extension library (`crate::extensions`): importing a package (from a
+//! folder, an archive or a git source, or the skills a source holds), listing the library, reading
+//! a package's files, turning a package on or off and deleting a package. An import is copied into
+//! the library, checked, then recorded; a delete removes the record and every stored version. Each
+//! change tells every client the library as it now stands (`extension_list`).
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use anyhow::{anyhow, Context, Result};
 
+use crate::extensions::Staged;
+use crate::host_tools::Pace;
 use crate::protocol::{
     error_code, CodedError, Event, ExtensionKind, ExtensionOrigin, ExtensionPackage, ExtensionRule,
     ExtensionSessionKinds, ExtensionVersion,
@@ -221,20 +223,22 @@ pub(crate) fn served_with(
     extensions
 }
 
-/// `import_extension`: imports the folder or zip archive `path` as an imported package, and
-/// answers with its record.
+/// `import_extension`: imports the folder, zip archive or git source `path` as an imported
+/// package, and answers with its record. `pace` is the one a person's request or an agent's tool
+/// runs `git` at.
 pub async fn import(
     state: &Arc<AppState>,
     request_id: Option<String>,
     path: String,
+    pace: Pace,
 ) -> Result<Option<Event>> {
-    let source = super::validate::absolute_path(&path)?;
+    let located = source::parse(&path, source::Forms::Package)?;
     let imported = {
         let state = state.clone();
-        tokio::task::spawn_blocking(move || {
-            import_blocking(&state, source, ExtensionOrigin::Import)
+        on_own_thread("extension-import", move || {
+            import_located(&state, &located, pace)
         })
-        .await??
+        .await?
     };
     Ok(Some(Event::ExtensionImported {
         id: request_id,
@@ -242,17 +246,56 @@ pub async fn import(
     }))
 }
 
+/// Refuses, as `import_extension` would, a `path` that is no folder, archive or git source in any
+/// form it takes, without reading anything: for an agent's tool to refuse before it asks.
+pub(crate) fn require_package_source(path: &str) -> Result<()> {
+    source::parse(path, source::Forms::Package).map(|_| ())
+}
+
+/// Imports what `located` names: a folder or archive where it is, a git source from its clone.
+fn import_located(
+    state: &Arc<AppState>,
+    located: &source::Located,
+    pace: Pace,
+) -> Result<ExtensionPackage> {
+    match located {
+        source::Located::Path(path) => import_blocking(state, path, None, ExtensionOrigin::Import),
+        source::Located::Git(_) => {
+            let prepared = source::prepare(state, located, pace)?;
+            import_blocking(
+                state,
+                &prepared.root,
+                prepared.fallback_name.as_deref(),
+                ExtensionOrigin::Import,
+            )
+        }
+    }
+}
+
 /// Stages `source`, moves it into the library as a package of `origin` and records it, then
-/// tells every client. A refusal at any step leaves nothing behind.
+/// tells every client. A refusal at any step leaves nothing behind. A package with no name of its
+/// own takes `fallback_name`, where given, in place of its folder's.
 fn import_blocking(
     state: &Arc<AppState>,
-    source: PathBuf,
+    source: &Path,
+    fallback_name: Option<&str>,
     origin: ExtensionOrigin,
 ) -> Result<ExtensionPackage> {
-    let library = &state.extensions;
-    let staged = library.stage(&source)?;
-    let manifest = staged.manifest().clone();
+    let staged = state.extensions.stage_named(source, fallback_name)?;
     let _writes = lock_library_writes();
+    let package = install_staged(state, staged, origin)?;
+    give_default_rules(state, &package.id);
+    announce(state);
+    Ok(package)
+}
+
+/// Refuses, with `extension_name_taken`, a package of `origin` named as `manifest` says where the
+/// library holds one. The caller holds [`LIBRARY_WRITES`] where it acts on the answer.
+fn refuse_name_taken(
+    state: &AppState,
+    origin: ExtensionOrigin,
+    manifest: &crate::extensions::Manifest,
+) -> Result<()> {
     if state
         .store
         .extension_named(origin, None, &manifest.name)?
@@ -267,6 +310,21 @@ fn import_blocking(
             &[("name", &manifest.name), ("kind", manifest.kind.as_str())],
         ));
     }
+    Ok(())
+}
+
+/// Moves `staged` into the library as a package of `origin` and records it, without its rules or
+/// telling clients (the caller does, once). The caller holds [`LIBRARY_WRITES`]. A refusal leaves
+/// nothing behind.
+fn install_staged(
+    state: &Arc<AppState>,
+    staged: Staged,
+    origin: ExtensionOrigin,
+) -> Result<ExtensionPackage> {
+    let library = &state.extensions;
+    let manifest = staged.manifest().clone();
+    refuse_name_taken(state, origin, &manifest)?;
+    refuse_once_stop_asked(state)?;
     let dir = library.install(staged, origin)?;
     let now = now_millis();
     let version_id = uuid::Uuid::new_v4().to_string();
@@ -308,8 +366,6 @@ fn import_blocking(
         library.discard(&dir);
         return Err(err.into());
     }
-    give_default_rules(state, &package.id);
-    announce(state);
     Ok(package)
 }
 
@@ -608,12 +664,15 @@ pub(crate) use plugin_servers::{
 };
 pub use plugin_servers::{read_missing_definitions, update as update_plugin_server};
 mod marketplaces;
+mod skills;
+mod source;
 use marketplaces::remove_unused_versions;
 pub use marketplaces::{
     add as add_marketplace, check_updates, install as install_plugin, install_update,
     list as list_marketplaces, list_plugins, refresh as refresh_marketplace, release_after_exit,
     remove as remove_marketplace, set_auto_update, spawn_automatic_updates,
 };
+pub use skills::{import as import_skills, inspect as inspect_source};
 
 /// The packages the launch of `session` is given (`Store::resolve_extensions`), recorded as the
 /// session's in place of what an earlier launch of it was given, in one store transaction, so that

@@ -41,8 +41,8 @@ use serde_json::{json, Map, Value};
 use super::launch_servers::{settled_for_copy, Settling};
 use super::LaunchSpec;
 use crate::extensions::launch::{
-    server_declarations_replacing, server_declarations_without, stated_name, LaunchExtensions,
-    LaunchPlugin, LaunchSkill, PLUGIN_SKILLS,
+    server_declarations_replacing, server_declarations_without, skill_declarations_without,
+    stated_name, LaunchExtensions, LaunchPlugin, LaunchSkill, PLUGIN_SKILLS,
 };
 
 /// The scratch directory of the skill links, and of the plugin holding them.
@@ -194,7 +194,8 @@ fn settled_plugin(
 }
 
 /// `<copies>/<name>`: `plugin`'s entries linked but its `skills/`, whose entries are linked but
-/// the omitted ones, and the files declaring an omitted server written without it.
+/// the omitted ones, the files declaring an omitted server written without it, and the manifests naming skill
+/// directories written without the omitted ones.
 fn trimmed_plugin(copies: &Path, plugin: &LaunchPlugin) -> std::io::Result<PathBuf> {
     if !is_entry_name(&plugin.plugin_name) {
         return Err(std::io::Error::other(
@@ -224,6 +225,14 @@ fn trimmed_plugin(copies: &Path, plugin: &LaunchPlugin) -> std::io::Result<PathB
     }
     if !plugin.omitted_servers.is_empty() {
         for (path, declared) in server_declarations_without(&plugin.dir, &plugin.omitted_servers) {
+            write_over(&dir, &plugin.dir, &path, &declared, false)?;
+        }
+    }
+    // After the servers, whose rewrite of a manifest the skills' goes on from.
+    if !plugin.omitted_skills.is_empty() {
+        for (path, declared) in
+            skill_declarations_without(&plugin.dir, &dir, &plugin.omitted_skills)
+        {
             write_over(&dir, &plugin.dir, &path, &declared, false)?;
         }
     }

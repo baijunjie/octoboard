@@ -40,6 +40,21 @@ pub fn format_of(agent: AgentId) -> Result<MarketplaceFormat> {
     )
 }
 
+/// The path below a plugin's top of the manifest in the plugin format of the provider `agent`
+/// whose marketplace format a catalogue is in; refused with `provider_unsupported`
+/// (`marketplace_format`) for one that defines no plugin format.
+pub fn plugin_manifest_of(agent: AgentId) -> Result<&'static str> {
+    CodedError::require_offered(
+        agent,
+        crate::protocol::ProviderOperation::MarketplaceFormat,
+        agent
+            .descriptor()
+            .extension_formats
+            .plugin
+            .map(|format| format.manifest),
+    )
+}
+
 /// The provider whose format the catalogue of the marketplace at `root` is in: the first, in the
 /// registry's order, whose catalogue is a file there.
 pub fn detect(root: &Path) -> Option<AgentId> {
@@ -77,6 +92,13 @@ pub struct Entry {
     /// The version the catalogue states for it.
     pub version: Option<String>,
     pub source: PluginSource,
+    /// Whether the plugin's own manifest, where it has one, is the whole of what it states; false
+    /// for an entry that is the plugin's manifest itself (`strict: false`).
+    pub strict: bool,
+    /// The plugin-manifest fields the entry carries (`skills`, `mcpServers`, `author`, …): its
+    /// object but the `name`, the `source`, the `strict` flag and the keys only a catalogue
+    /// reads.
+    pub manifest: Map<String, Value>,
 }
 
 /// Where a plugin is fetched from.
@@ -162,23 +184,50 @@ fn parse(value: &Value, format: &MarketplaceFormat) -> Result<Catalogue, String>
         .and_then(Value::as_array)
         .ok_or_else(|| "it has no `plugins` list".to_string())?
         .iter()
-        .filter_map(|entry| entry_of(entry.as_object()?, plugin_root.as_deref()))
+        .filter_map(|entry| entry_of(entry.as_object()?, plugin_root.as_deref(), format))
         .collect();
     Ok(Catalogue { name, plugins })
 }
 
-fn entry_of(object: &Map<String, Value>, plugin_root: Option<&str>) -> Option<Entry> {
+fn entry_of(
+    object: &Map<String, Value>,
+    plugin_root: Option<&str>,
+    format: &MarketplaceFormat,
+) -> Option<Entry> {
     let name = text(object, "name")?;
     if !super::is_valid_name(&name) {
         return None;
     }
     let version = text(object, "version").filter(|version| super::is_valid_version(version));
+    let mut manifest: Map<String, Value> = object
+        .iter()
+        .filter(|(key, _)| {
+            format.entry_manifest
+                && !["name", "source", "strict"].contains(&key.as_str())
+                && !format.catalogue_only_keys.contains(&key.as_str())
+        })
+        .map(|(key, value)| (key.clone(), value.clone()))
+        .collect();
+    // The entry's version, where valid, is the manifest's whatever the format says of the rest of
+    // the entry, so that a manifest generated for a plugin holding none installs the version the
+    // catalogue offers; one that is no valid version would fail the manifest built from the entry.
+    match &version {
+        Some(version) => {
+            manifest.insert("version".to_string(), Value::from(version.as_str()));
+        }
+        None => {
+            manifest.remove("version");
+        }
+    }
     Some(Entry {
         name,
         description: text(object, "description")
             .map(|text| text.chars().take(MAX_DESCRIPTION_CHARS).collect()),
         version,
         source: source_of(object.get("source"), plugin_root),
+        strict: !format.entry_manifest
+            || object.get("strict").and_then(Value::as_bool) != Some(false),
+        manifest,
     })
 }
 
@@ -261,7 +310,7 @@ fn inside(path: &str) -> Option<PluginSource> {
 
 /// `path` (`/`-separated) as a relative path with no `..` and nothing absolute; empty for the
 /// top itself.
-fn relative_inside(path: &str) -> Option<PathBuf> {
+pub fn relative_inside(path: &str) -> Option<PathBuf> {
     let mut relative = PathBuf::new();
     for component in Path::new(path).components() {
         match component {
@@ -575,6 +624,79 @@ mod tests {
                 error_code::EXTENSION_MARKETPLACE_NOT_RECOGNISED,
                 "{agent:?}"
             );
+        }
+    }
+
+    #[test]
+    fn an_entry_keeps_its_manifest_fields_and_its_strict_flag() {
+        let catalogue = parse(
+            &json!({
+                "name": "tools",
+                "plugins": [
+                    {"name": "bare", "source": "./", "strict": false, "category": "dev",
+                     "tags": ["x"], "version": "1.2.0", "skills": ["./a", "./b"]},
+                    {"name": "plain", "source": "./p", "version": "not a version?"}
+                ]
+            }),
+            &format_of(AgentId::CLAUDE).unwrap(),
+        )
+        .unwrap();
+        let bare = &catalogue.plugins[0];
+        assert!(!bare.strict);
+        assert_eq!(
+            Value::Object(bare.manifest.clone()),
+            json!({"version": "1.2.0", "skills": ["./a", "./b"]})
+        );
+        let plain = &catalogue.plugins[1];
+        assert!(plain.strict);
+        assert_eq!(plain.version, None);
+        assert!(
+            plain.manifest.is_empty(),
+            "an invalid version is not carried"
+        );
+    }
+
+    /// Where the format lets an entry be the plugin's manifest the entry's fields are kept; where it
+    /// does not, they are not, and `strict` is not read.
+    #[test]
+    fn only_a_format_that_allows_it_lets_an_entry_be_the_manifest() {
+        let value = json!({
+            "name": "tools",
+            "plugins": [{"name": "p", "source": "./", "strict": false, "category": "dev",
+                         "skills": ["./a"]}]
+        });
+        let claude = &parse(&value, &format_of(AgentId::CLAUDE).unwrap())
+            .unwrap()
+            .plugins[0];
+        assert!(!claude.strict);
+        assert_eq!(
+            Value::Object(claude.manifest.clone()),
+            json!({"skills": ["./a"]})
+        );
+        let codex = &parse(&value, &format_of(AgentId::CODEX).unwrap())
+            .unwrap()
+            .plugins[0];
+        assert!(codex.strict);
+        assert!(codex.manifest.is_empty());
+    }
+
+    /// A valid version of an entry is in its manifest in every format, so that a manifest generated
+    /// for a plugin that holds none installs the version the catalogue offers.
+    #[test]
+    fn an_entrys_valid_version_is_its_manifest_in_every_format() {
+        let value = json!({
+            "name": "tools",
+            "plugins": [{"name": "p", "source": "./p", "version": "2.0.0"},
+                        {"name": "q", "source": "./q", "version": "not a version?"}]
+        });
+        for agent in [AgentId::CLAUDE, AgentId::CODEX] {
+            let plugins = parse(&value, &format_of(agent).unwrap()).unwrap().plugins;
+            assert_eq!(
+                Value::Object(plugins[0].manifest.clone()),
+                json!({"version": "2.0.0"}),
+                "{agent:?}"
+            );
+            assert!(plugins[1].manifest.is_empty(), "{agent:?}");
         }
     }
 }

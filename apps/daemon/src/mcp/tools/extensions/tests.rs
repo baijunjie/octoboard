@@ -63,9 +63,14 @@ fn skill_folder(name: &str) -> ScratchDir {
 /// Imports `name` as a skill package straight through the coordinator, as the user's client would.
 async fn imported(state: &Arc<AppState>, name: &str) -> ExtensionPackage {
     let dir = skill_folder(name);
-    match extensions::import(state, None, dir.to_string_lossy().into_owned())
-        .await
-        .unwrap()
+    match extensions::import(
+        state,
+        None,
+        dir.to_string_lossy().into_owned(),
+        Pace::Person,
+    )
+    .await
+    .unwrap()
     {
         Some(Event::ExtensionImported { extension, .. }) => extension,
         other => panic!("{other:?}"),
@@ -381,9 +386,14 @@ async fn a_plugins_skill_is_turned_off_after_approval() {
             ("skills/lint/SKILL.md", "---\nname: lint\n---\nDo it.\n"),
         ],
     );
-    let plugin = match extensions::import(&state, None, folder.to_string_lossy().into_owned())
-        .await
-        .unwrap()
+    let plugin = match extensions::import(
+        &state,
+        None,
+        folder.to_string_lossy().into_owned(),
+        Pace::Person,
+    )
+    .await
+    .unwrap()
     {
         Some(Event::ExtensionImported { extension, .. }) => extension,
         other => panic!("{other:?}"),
@@ -449,9 +459,14 @@ async fn a_plugins_server_is_given_values_after_approval() {
             ),
         ],
     );
-    let plugin = match extensions::import(&state, None, folder.to_string_lossy().into_owned())
-        .await
-        .unwrap()
+    let plugin = match extensions::import(
+        &state,
+        None,
+        folder.to_string_lossy().into_owned(),
+        Pace::Person,
+    )
+    .await
+    .unwrap()
     {
         Some(Event::ExtensionImported { extension, .. }) => extension,
         other => panic!("{other:?}"),
@@ -522,9 +537,14 @@ async fn a_plugins_server_is_turned_off_after_approval() {
             ),
         ],
     );
-    let plugin = match extensions::import(&state, None, folder.to_string_lossy().into_owned())
-        .await
-        .unwrap()
+    let plugin = match extensions::import(
+        &state,
+        None,
+        folder.to_string_lossy().into_owned(),
+        Pace::Person,
+    )
+    .await
+    .unwrap()
     {
         Some(Event::ExtensionImported { extension, .. }) => extension,
         other => panic!("{other:?}"),

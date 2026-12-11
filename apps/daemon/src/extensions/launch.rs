@@ -1,9 +1,10 @@
 //! What a launch is given of the extension library: the content of the packages the session's
 //! assignment rules resolve (`Store::resolve_extensions`), read out of their directories. A skill
 //! package is one skill; a plugin is a directory the agent may load whole, the skills it holds
-//! under `skills/<name>/SKILL.md`, and the MCP servers it declares, which every launch merges into
-//! the MCP configuration it injects. Which of these a provider takes, and how, is its declared
-//! `Capabilities::extensions` ([`LaunchExtensions::for_provider`]).
+//! under `skills/<name>/SKILL.md` and in the directories its manifest's `skills` names, and the MCP
+//! servers it declares, which every launch merges into the MCP configuration it injects. Which of
+//! these a provider takes, and how, is its declared `Capabilities::extensions`
+//! ([`LaunchExtensions::for_provider`]).
 //!
 //! A connector is one standalone MCP server defined in Octoboard, given as its record holds it
 //! ([`LaunchExtensions::connectors`]): its values are settled against the launch's environment
@@ -40,8 +41,7 @@ use crate::protocol::{ConnectorSecretField, ConnectorServer, ConnectorValue, Ext
 use crate::providers::{ExtensionDelivery, ExtensionSupport};
 use crate::store::{ResolvedExtension, Store};
 
-/// A skill's own file, in its directory.
-const SKILL_FILE: &str = "SKILL.md";
+use super::SKILL_MANIFEST as SKILL_FILE;
 
 /// Where a plugin keeps its skills, one directory each.
 pub(crate) const PLUGIN_SKILLS: &str = "skills";
@@ -98,9 +98,10 @@ pub struct LaunchPlugin {
     pub plugin_name: String,
     /// The directory of the package's version, which holds the plugin.
     pub dir: PathBuf,
-    /// The directories below `dir`'s `skills/` of the skills turned off, which the agent must not
-    /// load with the plugin. Where there are any, the launch gives the agent a copy of the plugin
-    /// without them (`crate::adapter::trim_plugins`) in place of `dir`.
+    /// The directories of the skills turned off (below `dir`'s `skills/`, or where its manifest's
+    /// `skills` puts them), which the agent must not load with the plugin. Where there are any, the
+    /// launch gives the agent a copy of the plugin without them (`crate::adapter::trim_plugins`)
+    /// in place of `dir`.
     pub omitted_skills: Vec<PathBuf>,
     /// The MCP servers the plugin declares, by name, in the common format (see the module's
     /// text), but those turned off: what an agent loading the plugin whole starts of it, which its
@@ -580,26 +581,113 @@ fn read_skill(
     })
 }
 
-/// The skills the plugin at `dir` holds, one per directory of its `skills/` holding a `SKILL.md`,
-/// in the order of their directories: each named as its front matter states, else after its
-/// directory.
-pub(super) fn plugin_skills(dir: &Path) -> Vec<LaunchSkill> {
-    let Ok(entries) = std::fs::read_dir(dir.join(PLUGIN_SKILLS)) else {
-        return Vec::new();
-    };
-    let mut dirs: Vec<PathBuf> = entries
+/// The skills the plugin at `dir` holds: one per directory of its `skills/` holding a `SKILL.md`,
+/// in the order of their directories, then those its manifest's `skills` names
+/// ([`declared_skill_dirs`]), in its order; a directory found twice counts once. Each is named as
+/// its front matter states, else after its directory.
+pub(crate) fn plugin_skills(dir: &Path) -> Vec<LaunchSkill> {
+    let mut dirs: Vec<PathBuf> = std::fs::read_dir(dir.join(PLUGIN_SKILLS))
+        .into_iter()
+        .flatten()
         .filter_map(|entry| entry.ok())
         .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
         .map(|entry| entry.path())
         .filter(|path| path.join(SKILL_FILE).is_file())
         .collect();
     dirs.sort();
+    dirs.extend(declared_skill_dirs(dir));
+    let mut seen = std::collections::HashSet::new();
+    dirs.retain(|path| {
+        seen.insert(crate::hostfs::canonical(path).unwrap_or_else(|_| path.clone()))
+    });
     dirs.iter()
         .filter_map(|dir| {
             let named = dir.file_name()?.to_string_lossy().into_owned();
             read_skill(dir, &named, None)
         })
         .collect()
+}
+
+/// The skill directories the manifest of the plugin at `dir` (the first manifest file present) names
+/// in its `skills`, a path or a list of paths below the plugin: each is a skill's directory (it
+/// holds a `SKILL.md`) or a directory of skill directories, whose own are taken in order. A path
+/// that is absolute, climbs out with `..`, or leads out through a link, and a skill reached through
+/// such a link, is left out.
+fn declared_skill_dirs(dir: &Path) -> Vec<PathBuf> {
+    let declared = crate::providers::plugin_manifests()
+        .into_iter()
+        .map(|path| dir.join(path))
+        .find(|path| path.is_file())
+        .and_then(|path| read_json(&path))
+        .and_then(|manifest| manifest.get("skills").cloned());
+    let paths = match declared {
+        Some(Value::String(path)) => vec![path],
+        Some(Value::Array(paths)) => paths
+            .into_iter()
+            .filter_map(|path| path.as_str().map(str::to_string))
+            .collect(),
+        _ => return Vec::new(),
+    };
+    let mut found = Vec::new();
+    for path in paths {
+        match skills_entry(dir, &path) {
+            Some(SkillsEntry::Skill(at)) => found.push(at),
+            Some(SkillsEntry::Group { children, .. }) => found.extend(children),
+            None => {}
+        }
+    }
+    found
+}
+
+/// What one path of a manifest's `skills` names.
+enum SkillsEntry {
+    /// A skill's directory.
+    Skill(PathBuf),
+    /// A directory `at` of skill directories, `children` in order.
+    Group { at: PathBuf, children: Vec<PathBuf> },
+}
+
+/// What the path `path` of the `skills` of the manifest of the plugin at `dir` names; `None`, with
+/// a warning, for one that is absolute, climbs out with `..`, or leads out through a link or to
+/// nothing.
+fn skills_entry(dir: &Path, path: &str) -> Option<SkillsEntry> {
+    if !Path::new(path).components().all(|part| {
+        matches!(
+            part,
+            std::path::Component::CurDir | std::path::Component::Normal(_)
+        )
+    }) {
+        tracing::warn!(plugin = %dir.display(), %path, "a plugin's skills path is not below the plugin; it is left out");
+        return None;
+    }
+    let Some(relative) = file_inside(dir, path) else {
+        tracing::warn!(plugin = %dir.display(), %path, "a plugin's skills path leads out of the plugin or to nothing; it is left out");
+        return None;
+    };
+    let at = dir.join(relative);
+    if at.join(SKILL_FILE).is_file() {
+        return Some(SkillsEntry::Skill(at));
+    }
+    let mut children: Vec<PathBuf> = std::fs::read_dir(&at)
+        .into_iter()
+        .flatten()
+        .filter_map(|entry| entry.ok())
+        .map(|entry| entry.path())
+        .filter(|path| path.is_dir() && path.join(SKILL_FILE).is_file())
+        .filter(|path| file_inside(dir, &relative_below(dir, path)).is_some())
+        .collect();
+    children.sort();
+    Some(SkillsEntry::Group { at, children })
+}
+
+/// `path` below `dir` as the text [`file_inside`] takes.
+fn relative_below(dir: &Path, path: &Path) -> String {
+    path.strip_prefix(dir)
+        .unwrap_or(path)
+        .components()
+        .map(|part| part.as_os_str().to_string_lossy())
+        .collect::<Vec<_>>()
+        .join("/")
 }
 
 /// The MCP servers the plugin at `dir` declares: those its manifest's `mcpServers` gives (an
@@ -669,6 +757,62 @@ fn file_inside(dir: &Path, relative: &str) -> Option<PathBuf> {
         (Ok(path), Ok(dir)) if path.starts_with(&dir) && path != dir => Some(relative),
         _ => None,
     }
+}
+
+/// The manifests of the plugin at `dir` whose `skills` reach a skill of `omitted`, each with what
+/// it is to hold in a copy of the plugin at `copy` without those skills: by its path below the
+/// plugin, the manifest as `copy` holds it. A path of `skills` that reaches no omitted skill stays
+/// as it is, and so does the plugin's own `skills/`, which the copy rebuilds. A path that is an
+/// omitted skill's directory is dropped, and a directory of skills holding one is replaced by its
+/// other skills' directories, so a string comes to a list only then.
+pub(crate) fn skill_declarations_without(
+    dir: &Path,
+    copy: &Path,
+    omitted: &[PathBuf],
+) -> Vec<(PathBuf, Value)> {
+    let own = dir.join(PLUGIN_SKILLS);
+    // Compared as the file system resolves them, so a path aliasing a skill turned off counts as it.
+    let resolved =
+        |path: &Path| crate::hostfs::canonical(path).unwrap_or_else(|_| path.to_path_buf());
+    let omitted: Vec<PathBuf> = omitted.iter().map(|path| resolved(path)).collect();
+    let omits = |path: &Path| omitted.contains(&resolved(path));
+    let mut declarations = Vec::new();
+    for manifest in crate::providers::plugin_manifests() {
+        let Some(Value::Object(mut object)) = read_json(&copy.join(manifest)) else {
+            continue;
+        };
+        let listed = match object.get("skills") {
+            Some(Value::String(path)) => vec![Value::String(path.clone())],
+            Some(Value::Array(paths)) => paths.clone(),
+            _ => continue,
+        };
+        let mut changed = false;
+        let mut paths = Vec::new();
+        for entry in listed {
+            let reached = entry.as_str().and_then(|path| skills_entry(dir, path));
+            match reached {
+                Some(SkillsEntry::Skill(at)) if omits(&at) => changed = true,
+                Some(SkillsEntry::Group { at, children })
+                    if resolved(&at) != resolved(&own)
+                        && children.iter().any(|child| omits(child)) =>
+                {
+                    changed = true;
+                    paths.extend(
+                        children.iter().filter(|child| !omits(child)).map(|child| {
+                            Value::String(format!("./{}", relative_below(dir, child)))
+                        }),
+                    );
+                }
+                _ => paths.push(entry),
+            }
+        }
+        if !changed {
+            continue;
+        }
+        object.insert("skills".to_string(), Value::Array(paths));
+        declarations.push((PathBuf::from(manifest), Value::Object(object)));
+    }
+    declarations
 }
 
 /// The files below the plugin at `dir` that declare one of the MCP servers `omitted`, each with

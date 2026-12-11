@@ -57,7 +57,8 @@ that marketplace, with automatic updates turned off: they can no longer be updat
 
 A marketplace lists its plugins in the catalogue's order, as last read (a folder marketplace as it is now), each with
 its name, description and version where the catalogue, or for a plugin inside the marketplace the plugin's own
-manifest, states them, and whether it is installed. A plugin is **installable** when its source is one Octoboard
+manifest, states them (for an entry that is the plugin's manifest, the entry alone: see "A catalogue entry as a
+plugin's manifest" below), and whether it is installed. A plugin is **installable** when its source is one Octoboard
 installs:
 
 - a path inside the marketplace (`./…`, or the catalogue's `local` source);
@@ -67,11 +68,31 @@ installs:
 Any other source — an npm or pip package, or a path or repository written so that it leads out of the marketplace or
 names no git repository — is listed as not installable.
 
+### A catalogue entry as a plugin's manifest
+
+In the Claude Code format, a catalogue entry may carry plugin-manifest fields beside its name and source (`skills`,
+`mcpServers`, `commands`, …), and a `strict` flag; `category` and `tags` are the catalogue's own and no manifest field.
+The Codex format's entries carry none: only their name, source, description and version are read, and `strict` is not.
+
+- **An entry with `"strict": false` is the plugin's whole manifest.** The installed copy is given a manifest built from
+  the entry, at the plugin manifest path of the marketplace's format: the entry's name, its manifest fields, and its
+  version where it is a valid one. It takes the place of the folder's own manifest, and the manifests of the other
+  format are left out of the copy. The description and version the marketplace lists for the plugin, and the version
+  an update is offered, are then the entry's alone, never the folder's manifest's; an entry stating no version is
+  versioned by its git commit, as any plugin stating none is (see "Versions" below).
+- **Any other entry** leaves the plugin's own manifest in charge. Only where the plugin's folder holds neither a plugin
+  manifest nor a `SKILL.md` at its top does the installed copy get a manifest built from the entry as above (in the
+  Codex format, the entry's name and valid version only), so that the folder installs as a plugin.
+
+Only the installed copy is given the manifest: the marketplace's folder or clone is never written to.
+
 ## Installing a plugin
 
 Installing fetches the plugin into the library as a package from that marketplace, named as the catalogue names it:
-copied from a path inside the marketplace, or cloned (without its `.git`) from its repository. It is then checked as an
-import is (see "Importing a skill or plugin" in `docs/product/skills-and-plugins.md`), and recorded with the default
+copied from a path inside the marketplace, or cloned (without its `.git`) from its repository, with a manifest built
+from its catalogue entry where the entry calls for one (see "A catalogue entry as a plugin's manifest" above). It is
+then checked as an import is (see "Importing one package" in `docs/product/importing-skills-and-plugins.md`), and
+recorded with the default
 rule and with automatic updates **off**. A plugin the library already holds from the same marketplace under that name
 is refused; a plugin with the same name from another marketplace is not.
 
@@ -98,8 +119,9 @@ A package from a marketplace that is still added can be updated; a built-in pack
 marketplace was removed, is never updated.
 
 **An update checks and installs in one.** It reads the marketplace again and installs the version the marketplace
-offers now (the catalogue's `version`, the plugin manifest's for a path inside the marketplace, or, for a git source the
-catalogue gives no version of, the version a fetch would install), when that differs from the current one:
+offers now (the catalogue's `version`, the plugin manifest's for a path inside the marketplace — for an entry that is
+the plugin's manifest, the entry's, else the commit — or, for a git source the catalogue gives no version of, the
+version a fetch would install), when that differs from the current one:
 
 - the new version is installed beside the stored ones and made current, so sessions launched from then on are given it
   while running sessions keep theirs; a version still stored is made current again rather than fetched;

@@ -3,12 +3,13 @@ import React from "react";
 
 import { StatusAnnouncer } from "../components/announce/StatusAnnouncer";
 import { FlatCard } from "../components/card/FlatCard";
+import { SelectionSummary } from "../components/form/SelectionSummary";
 import { FadeOverflow } from "../components/text/FadeOverflow";
 import { useListMotion } from "../components/motion/useListMotion";
 import { EmptyPanel } from "../components/panel/EmptyPanel";
 import { useScrollFade } from "../components/scroll/scrollFade";
 import { useT } from "../i18n/react";
-import { Button, Checkbox, liveAnnouncerProps } from "../primitives";
+import { Checkbox, liveAnnouncerProps } from "../primitives";
 import type { Project } from "../protocol";
 import { applyProjectFilter, type FilterUpdate, isFiltering, type ProjectFilter, ProjectFilterButton, ProjectFilterSummary } from "../sidebar/ProjectFilter";
 
@@ -57,19 +58,7 @@ export function ExportProjectPicker({
     // strip gives way in a narrow window, clipping with a fade.
     <FlatCard>
       <FlatCard.Header compact className="flex items-center gap-2">
-        {/* Select all first, its label over the boxes it acts on (the button's own inset taken back), then the count as
-            the card's heading: the bare fraction on screen, drawn left to right as a count is, the full sentence to a screen reader. */}
-        {shown.length > 0 && (
-          <span className="-ms-2 flex shrink-0">
-            <Button size="xs" variant="ghost" onPress={() => setChosen(shown.map((p) => p.id), !allShownChosen)}>
-              {t(allShownChosen ? "configuration.export.projects.deselectAll" : "configuration.export.projects.selectAll")}
-            </Button>
-          </span>
-        )}
-        <FlatCard.Heading quiet className="shrink-0 tabular-nums">
-          <span aria-hidden="true" dir="ltr">{t("configuration.export.projects.fraction", { count: selected, total: projects.length })}</span>
-          <span className="sr-only">{t("configuration.export.projects", { count: selected, total: projects.length })}</span>
-        </FlatCard.Heading>
+        <SelectionSummary heading hideToggle={shown.length === 0} allChosen={allShownChosen} selected={selected} total={projects.length} onToggle={() => setChosen(shown.map((p) => p.id), !allShownChosen)} />
         {isFiltering(filter) ? <ProjectFilterSummary filter={filter} /> : <span className="flex-1" />}
         <span className="flex shrink-0">
           <ProjectFilterButton filter={filter} vocabulary={vocabulary} onChange={onFilterChange} />

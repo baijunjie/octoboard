@@ -25,7 +25,8 @@ import {
   type RowState,
 } from "./importPlan";
 import { FlatCard } from "../components/card/FlatCard";
-import { CardTitle, DirectoryChoiceField, EmptyLine, FallbackLines, FallbackMark, Field, FieldList, ItemName, ReviewRow, type Shown, STATUS_TONE, type StatusEntry, StatusGlyph, ToneLine } from "./importParts";
+import { CardTitle, DirectoryChoiceField, EmptyLine, FallbackLines, FallbackMark, Field, FieldList, ItemName, ReviewRow, type Shown, STATUS_TONE, type StatusEntry, StatusGlyph } from "./importParts";
+import { ToneLine } from "../components/text/ToneLine";
 import { Button } from "../primitives";
 
 const CHOICE_LABEL: Record<RowState["choice"], PlainMessageKey> = {

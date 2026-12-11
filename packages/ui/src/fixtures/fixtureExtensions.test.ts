@@ -210,3 +210,41 @@ describe("the fixture daemon's plugin servers and connection tests", () => {
     expect(outcome).toBe("pending");
   });
 });
+
+describe("the fixture daemon's import sources", () => {
+  const extensions = {
+    importable: { "/Users/dev/Downloads/pr-summary": { kind: "skill" as const, name: "pr-summary", description: "Summarizes a pull request." } },
+    collections: {
+      "acme/agent-skills": { skills: [{ path: "skills/pdf", name: "pdf", description: "Fills PDF forms." }, { path: "skills/xlsx", name: "xlsx" }], marketplace: true },
+      "acme/agent-plugins": { marketplace: true },
+    },
+  };
+
+  it("inspects a path as the one package it holds, and a collection as its skills and whether it is a marketplace", async () => {
+    const { daemon } = daemonOf([], { extensions });
+    await expect(daemon.request({ type: "inspect_extension_source", source: "/Users/dev/Downloads/pr-summary" })).resolves.toMatchObject({ type: "extension_source_inspected", package: { kind: "skill", name: "pr-summary" }, skills: [], marketplace: false });
+    await expect(daemon.request({ type: "inspect_extension_source", source: " acme/agent-skills " })).resolves.toMatchObject({ skills: [{ path: "skills/pdf" }, { path: "skills/xlsx" }], marketplace: true });
+    const plugins = await daemon.request({ type: "inspect_extension_source", source: "acme/agent-plugins" });
+    expect(plugins).toMatchObject({ skills: [], marketplace: true });
+    expect(plugins.type === "extension_source_inspected" && plugins.package).toBeUndefined();
+    await expect(daemon.request({ type: "inspect_extension_source", source: "./skills" })).rejects.toMatchObject({ code: "path_not_absolute" });
+    await expect(daemon.request({ type: "inspect_extension_source", source: "acme/unknown" })).rejects.toMatchObject({ code: "extension_marketplace_fetch_failed", params: { source: "acme/unknown" } });
+    await expect(daemon.request({ type: "inspect_extension_source", source: "/nowhere" })).rejects.toMatchObject({ code: "path_not_found" });
+  });
+
+  it("imports the chosen skills of a collection as skill packages with the default rule, broadcasting the library", async () => {
+    const { daemon, heard } = daemonOf([], { extensions });
+    const reply = await daemon.request({ type: "import_extension_skills", source: "acme/agent-skills", skills: ["skills/xlsx", "skills/pdf"] });
+    expect(reply).toMatchObject({ type: "extension_skills_imported", extensions: [{ kind: "skill", origin: "import", name: "xlsx" }, { kind: "skill", origin: "import", name: "pdf", description: "Fills PDF forms." }] });
+    expect(heard.at(-1)).toMatchObject({ type: "extension_list", extensions: [{ name: "xlsx" }, { name: "pdf" }] });
+    const id = reply.type === "extension_skills_imported" ? reply.extensions[0]!.id : "";
+    await expect(daemon.request({ type: "get_extension_rules", extension: id })).resolves.toMatchObject({ rules: [{ session_kinds: "both" }] });
+  });
+
+  it("refuses a skill the source does not hold, importing none, and a source that holds no skills", async () => {
+    const { daemon } = daemonOf([], { extensions });
+    await expect(daemon.request({ type: "import_extension_skills", source: "acme/agent-skills", skills: ["skills/pdf", "skills/gone"] })).rejects.toMatchObject({ code: "path_not_found", params: { path: "skills/gone" } });
+    await expect(daemon.request({ type: "list_extensions" })).resolves.toMatchObject({ extensions: [] });
+    await expect(daemon.request({ type: "import_extension_skills", source: "acme/elsewhere", skills: ["skills/pdf"] })).rejects.toMatchObject({ code: "path_not_found" });
+  });
+});

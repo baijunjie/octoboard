@@ -232,6 +232,8 @@ pub(super) const DESCRIPTOR: ProviderDescriptor = ProviderDescriptor {
         marketplace: Some(super::MarketplaceFormat {
             catalogue: ".claude-plugin/marketplace.json",
             plugin_root: true,
+            entry_manifest: true,
+            catalogue_only_keys: &["category", "tags"],
         }),
     },
 };

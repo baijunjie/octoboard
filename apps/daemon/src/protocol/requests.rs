@@ -1123,18 +1123,58 @@ pub enum RequestBody {
     DeleteOrphanedMemories,
     /// The extension library, every package with its versions. Answered with `extension_list`.
     ListExtensions,
-    /// Imports a skill or plugin package into the extension library from `path`, a folder or a
-    /// zip archive on the daemon's host (absolute, or starting with `~`). A folder or archive
-    /// holding a `plugin.json` manifest (at its top, or in `.claude-plugin/` or `.codex-plugin/`)
-    /// is a plugin, one holding a `SKILL.md` is a skill; an archive whose top is a single folder is
-    /// read from that folder. The package is copied into the library and never changed there.
-    /// Refused with `path_not_absolute`, `path_not_found`, `extension_not_recognised`,
-    /// `extension_manifest_invalid`, `extension_archive_unreadable`, `extension_package_unsafe`,
-    /// `extension_too_large`, or `extension_name_taken` when an imported package of the same name
-    /// is in the library; nothing is left behind by a refused import. Answered with
-    /// `extension_imported`; every client hears of the library from `extension_list`.
+    /// Imports a skill or plugin package into the extension library from `path`: a folder or a
+    /// zip archive on the daemon's host (absolute, or starting with `~`), or a git source, which
+    /// is shallow-cloned with the user's `git` and imported as the folder it holds. A git source
+    /// is a git URL (`https://`, `ssh://`, `file://` or scp-like, never `http://` or `git://`), a
+    /// GitHub repository as `owner/repo`, a folder inside one as `owner/repo/<path>`, the
+    /// repository's `https://github.com/owner/repo` URL, or `https://github.com/owner/repo/tree/<ref>/<path>`
+    /// (the first segment after `tree/` is the branch or tag, the rest the folder). A folder or
+    /// archive holding a `plugin.json` manifest (at its top, or in `.claude-plugin/` or
+    /// `.codex-plugin/`) is a plugin, one holding a `SKILL.md` is a skill; an archive whose top is
+    /// a single folder is read from that folder. The package is copied into the library and
+    /// never changed there. Refused with `path_not_absolute` for a source that is neither, `path_not_found`,
+    /// `extension_not_recognised`, `extension_manifest_invalid`, `extension_archive_unreadable`,
+    /// `extension_package_unsafe`, `extension_too_large`,
+    /// `extension_marketplace_fetch_failed` for a repository that cannot be cloned, or
+    /// `extension_name_taken` when an imported package of the same name is in the library; nothing
+    /// is left behind by a refused import. Answered with `extension_imported`; every client hears
+    /// of the library from `extension_list`.
     ImportExtension {
         path: String,
+    },
+    /// Looks at what `source` holds before it is imported: a folder, a zip archive or a git
+    /// source, in any form `import_extension`'s `path` takes. When the source (the folder inside
+    /// the repository, for a git source naming one) is itself a package, as `import_extension`
+    /// would accept, the reply names it; otherwise it lists every skill below it, one per folder
+    /// holding a `SKILL.md`, found at most 6 folders deep and at most 500 of them, never inside
+    /// a hidden folder, `node_modules` or another skill, and never through a link. A git source
+    /// is cloned once and kept for 10 minutes, for the requests that follow on it. The search looks
+    /// at no more than 20,000 entries and runs no longer than 10 seconds: where that stops it,
+    /// the reply says `truncated` and lists what was found, possibly nothing, and is not refused;
+    /// `truncated` is also set where the list was cut at 500. Refused as `import_extension` is for
+    /// a source that cannot be read, and with `extension_not_recognised` for one that is neither a
+    /// package, nor holds a skill, nor holds a marketplace's catalogue at its top (which is
+    /// answered with no `package`, no `skills` and `marketplace` true). `marketplace` is true only for a source `add_extension_marketplace`
+    /// takes as given: a folder, or a git repository at its top (no folder inside it, no
+    /// reference); a zip archive, a folder of a repository and a reference are never reported as
+    /// marketplaces. Answered with `extension_source_inspected`.
+    InspectExtensionSource {
+        source: String,
+    },
+    /// Imports each of `skills`, folders of `source` as `inspect_extension_source` lists them
+    /// (`path`, below the source's top), as a skill package of its own, imported as
+    /// `import_extension` imports one. All or nothing: every skill is staged and checked before
+    /// any is installed, and the first refusal refuses the whole request, as does a failure to
+    /// install one, which removes those installed by then. Refused with `field_required` for no
+    /// `skills`, `extension_not_recognised` for a path that holds no `SKILL.md`,
+    /// `extension_package_unsafe` for one that leaves the source or is not a folder inside it,
+    /// `extension_name_taken` for a name already in the library or given twice in the request,
+    /// and as `import_extension` is. Answered with `extension_skills_imported`; every client
+    /// hears of the library from one `extension_list`.
+    ImportExtensionSkills {
+        source: String,
+        skills: Vec<String>,
     },
     /// The file tree of the current version of the package `extension`. Answered with
     /// `extension_files`; refused with `unknown_extension`.
@@ -2359,6 +2399,8 @@ impl RequestBody {
             | Self::ListPages { .. }
             | Self::ListExtensions
             | Self::ImportExtension { .. }
+            | Self::InspectExtensionSource { .. }
+            | Self::ImportExtensionSkills { .. }
             | Self::ListExtensionFiles { .. }
             | Self::ReadExtensionFile { .. }
             | Self::DeleteExtension { .. }

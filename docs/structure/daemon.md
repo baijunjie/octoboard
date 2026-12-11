@@ -388,7 +388,7 @@ which the Linux release archive ships and the website's `install.sh` installs wi
   only the reference), `parse.rs` the servers of an MCP JSON as the connectors that would be created, `sign_in.rs` signing
   Octoboard in to and out of a connector's remote server with OAuth, `forward.rs` forwarding a session's MCP messages to such a
   server with the sign-in's token (`forward_to_connector`, behind `POST /connector/:token/:id`), and `clean_up.rs` the
-  connectors' items of the clean-up before uninstalling; `plugin_servers.rs` configuring the MCP servers a plugin declares
+  connectors' items of the clean-up before uninstalling; `source.rs` where a package or marketplace is read from, as it is written (a folder, a zip, a git URL, `owner/repo[/path]` or a GitHub tree URL: parsed, then prepared by a clone or an unpacking), shared by the import and marketplace requests; `skills.rs` `inspect_extension_source` and `import_extension_skills`, which list what a source holds and import the skills picked from it, each as a package of its own; `plugin_servers.rs` configuring the MCP servers a plugin declares
   (`update_plugin_server`, what a new version does to what the user gave) and the listing's marks that follow the login
   shell's environment (`on_capture_changed` is hooked here); `connection_test.rs` the connection test of a connector's or a
   plugin's server (`test_connector`), which connects as an agent would and keeps the outcome in `state/connection_checks.rs`, and
@@ -599,9 +599,10 @@ and deadline in `adapter/copilot/models.rs`.
   (`paths::extensions_dir`; `AppState::extensions` is its `Library`) and hands to the sessions it launches without copying them
   into a project or an account's configuration: `mod.rs` the `Library` (one directory per package per version, never edited
   once stored; staging and set-aside directories cleared at start), `stage.rs` the unpacking of an import from a folder or a zip
-  into a staging directory under the size and path rules, `fetch.rs` the clone of a marketplace or a plugin by the user's `git`,
+  into a staging directory under the size and path rules (it can write a manifest generated from a marketplace's catalogue entry into the staged copy, where the plugin has none of its own), `fetch.rs` the clone of a marketplace or a plugin by the user's `git`,
+  `clones.rs` the git clones kept for ten minutes so that the requests that follow on one source clone it once, `inspect.rs` the bounded search of a folder, without copying it, for the skills it holds and a marketplace catalogue,
   `manifest.rs` what a package says of itself (kind, name, description, version), `marketplace.rs` a marketplace's catalogue and
-  where each plugin is fetched from, `files.rs` the read-only file tree and file reads, `launch.rs` what a launch is given of
+  where each plugin is fetched from (the providers' `MarketplaceFormat` says per agent whether an entry stands in for a manifest, `entry_manifest`, and which entry keys belong to the catalogue alone, `catalogue_only_keys`), `files.rs` the read-only file tree and file reads, `launch.rs` what a launch is given of
   the library (`LaunchExtensions::gather` reads the resolved packages; `for_provider` keeps what a provider's
   `Capabilities::extensions` takes and moves the skills it takes by the fallback into the skill index; it carries the launch's
   connectors, which have no files, beside the packages), and `built_in/` the packages shipped with the
@@ -1392,7 +1393,7 @@ them is `docs/README.md`, "Coding conventions".
   sessions' tools are `src/mcp/tools/memory.rs` over the catalogue's `memory.rs`, and the text a session is told is
   `src/session_tools/console_instructions.rs`, `role.rs` and `memory_index.rs`.
 - A change to the extension library or to what a launch is given of it: the files and records are `src/extensions/` and
-  `src/store/extensions.rs`, the requests `src/coordinator/extensions.rs` (marketplaces in `extensions/marketplaces.rs`) and
+  `src/store/extensions.rs`, the requests `src/coordinator/extensions.rs` (marketplaces in `extensions/marketplaces.rs`, reading a source in `extensions/source.rs`, importing skills out of one in `extensions/skills.rs`) and
   `extension_rules.rs`, the tools `src/mcp/tools/extensions.rs` over the catalogue's `extensions.rs`, with the guide
   `src/session_tools/extensions_guide.rs`. How an agent receives the packages is the provider's: its
   `Capabilities::extensions` and `extension_formats` in `src/providers/<id>.rs`, and its way in in `src/adapter/<id>/`, over the

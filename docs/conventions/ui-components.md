@@ -97,7 +97,9 @@ The helper for each need is in `docs/structure/ui.md`, "Shared entry points"; th
   `secondary` for an action that fills or submits it (Paste, Browse, Go), `tertiary` for one that leaves it alone
   (copying the value it shows), by the user's decision. A select whose label stands beside it (`OptionSelect`'s
   `besideLabel`) stands in a `labelled` `FieldRow`. A control drawn inside the field's frame and a compact toolbar cut
-  to the row-control height are outside the rule.
+  to the row-control height are outside the rule. Browse stands beside a field only where the field takes nothing but a
+  local path; a field that also takes something not local (a repository, a URL) puts its pickers under it as
+  `FieldActions`, small secondary buttons with icons, by the user's decision: a Browse beside it reads as local-only.
 - **A pinned row or strip that is not a heading spreads `useStickyHeadingFocus`** (headings use `StickyHeading`); the
   scroll fade's padding would otherwise scroll the list on every focus move onto the pinned element.
 - **Settings: a new row or block gets a `searchId` (or `SettingsSearchBlock`) and an entry in `SETTINGS_SEARCH_INDEX` in

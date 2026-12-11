@@ -21,7 +21,7 @@ One underline tab strip runs across the section, with four tabs, **Connectors**,
   it. The Connectors tab has neither: a connector has no versions.
 - **Add** (a plus icon), offering only what adds to the tab shown: on the Connectors tab a menu of **New connector**
   (see "The connector editor" below) and **Import MCP JSON** (see "The Import MCP JSON dialog" below); on the Skills
-  and Plugins tabs a button, named **Import a folder or zip archive**, that opens the Import dialog directly (see "The
+  and Plugins tabs a button, named **Import from a repository, folder or zip archive**, that opens the Import dialog directly (see "The
   Import dialog" below); on the Marketplace tab a button, named **Add marketplace**, that opens the Add marketplace
   dialog directly (see "The Add marketplace dialog" below).
 
@@ -331,28 +331,58 @@ Update always checks the marketplace and installs what it offers, in one; nothin
 
 ## The Import dialog
 
-A path field for a folder or a zip archive on the daemon's host, with **Browse**. In the desktop application's window of
-its own daemon, Browse is a menu offering the system's folder dialog and its open dialog for a zip archive; elsewhere
-(a browser, a window of a daemon on another machine) Browse picks a folder through the daemon's directory listing, and
-an archive's path is typed. The field's description says how a skill is told from a plugin. **Import** imports it; a
-refusal (see "Importing a skill or plugin" in `docs/product/skills-and-plugins.md`) is an error alert over the dialog,
-which keeps the path. Once imported, the dialog closes, the section shows the Skills or Plugins tab for what was
-imported, and a notice names it.
+Titled **Import a skill or plugin**, it imports from one source, in up to two steps (see
+`docs/product/importing-skills-and-plugins.md` for what a source can be and what is refused).
+
+- **The source step.** One **Source** field, whose description names the forms a source takes (a GitHub repository
+  written `owner/repo`, a git URL, a folder or zip archive on the computer where sessions run) and how a skill is told
+  from a plugin. Under it, small secondary buttons fill it in another way than typing: **Choose a folder**, through the
+  system's folder dialog in the desktop application's window of its own daemon and through the daemon's directory
+  listing elsewhere; and, only in the desktop application's window of its own daemon, **Choose a zip archive**, through
+  the system's open dialog. An empty field is held at Import with a message.
+- **Import** first asks the daemon what the source holds, the dialog busy meanwhile (a repository is cloned, which can
+  take seconds). A source that is one package is imported at once. A refusal is an error alert over the dialog, which
+  keeps the source.
+- **A source holding skills rather than being one package** moves the dialog, wider, to a list of them (even of one): a line saying how many skills the
+  source holds, then **Select all** (**Deselect all** once all are ticked) beside the count ticked of all, then one
+  checkbox per skill, with its name, its description and its path in the source, none ticked to begin with. Focus moves
+  to Select all, and a screen reader is told how many skills were found. The primary button reads **Import N skills**,
+  for the number ticked, and is unavailable while none is; **Back** returns to the source step with the source kept.
+- **A source that is also a plugin marketplace** one could add says so in a note above the list, with a small **Add
+  marketplace** button.
+- **A source that is only a plugin marketplace** says so in a note under the field, that it holds nothing to import
+  and is to be added as a marketplace; the buttons under the field are hidden, and the primary button becomes **Add
+  marketplace**.
+- **A search cut short** (see "Looking at what a source holds" in `docs/product/importing-skills-and-plugins.md`) says
+  that the source is too large to search fully: above the list, that only some of its skills are listed; with none
+  found, in a note under the field, that none was found in the part searched. Either advises choosing a folder inside
+  it, or, for a GitHub repository, adding the folder to the source as `owner/repo/path`. A source that is a marketplace
+  as well and lists no skill keeps the buttons under the field, and its marketplace note says only that it is one.
+- **Editing the source** takes a note under the field away, and the primary button is **Import** again. Each note is
+  told to a screen reader as it shows.
+- **Add marketplace**, from either note, closes this dialog and opens the Add marketplace dialog with the source filled
+  in (see "The Add marketplace dialog" below).
+
+Once imported, the dialog closes. One package imported shows the Skills or Plugins tab for what it is, with a notice
+naming it; several skills ticked in the list show the Skills tab, with one notice of how many were imported.
 
 ## The Add marketplace dialog
 
-A field for the source — a folder on the daemon's host (Browse picks one), a git URL, or a GitHub repository written
-`owner/repo` — and a **Format** choice: **Detect automatically**, or each agent that defines a marketplace format, by
-its name. **Add** adds it; a refusal is an error alert over the dialog, which keeps what was typed. Once added, the
-dialog closes and the section shows the Marketplace tab.
+A field for the source, whose description names, first, a GitHub repository written `owner/repo`, then a git URL, or a
+folder on the computer where sessions run, with a small secondary **Choose a folder** button under it, working as the
+Import dialog's does; and a **Format** choice: **Detect automatically**, or each agent that defines a marketplace
+format, by its name. Opened from the Import dialog, the field starts with that dialog's source. **Add** adds it; a
+refusal is an error alert over the dialog, which keeps what was typed. Once added, the dialog closes.
 
 ## The Plugins of a marketplace dialog
 
-Every plugin the marketplace offers, installed or not: its name, its version as a badge, and its description. An
-installed plugin is marked **Installed**; any other has **Install**, which is unavailable, saying why, for a plugin
-whose source Octoboard does not install from. Installing holds that plugin's button pending, one install at a time,
-and the dialog cannot be closed meanwhile; a refusal is an error alert. Once installed, the dialog closes, the section
-shows the Plugins tab, and a notice names the plugin. A catalogue still being read says so; one that could not be read
+Every plugin the marketplace offers, installed or not: its name, its version as a badge, and its description, wrapping
+onto as many lines as it needs. An installed plugin is marked **Installed**; any other has **Install**, which is
+unavailable, saying why, for a plugin whose source Octoboard does not install from. Installing holds that plugin's
+button pending, one install at a time, and the dialog cannot be closed meanwhile; a refusal is an error alert. Once
+installed, the dialog stays open with the plugin's row marked Installed, focus moving to the next Install still there
+(else the one before it, else the dialog's close button), the section stays on its tab, and a notice names the
+plugin. A catalogue still being read says so; one that could not be read
 shows the failure with **Try again**, which also updates the marketplace's row; one offering no plugin says so.
 
 ## The Files dialog

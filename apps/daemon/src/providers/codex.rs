@@ -258,6 +258,9 @@ pub(super) const DESCRIPTOR: ProviderDescriptor = ProviderDescriptor {
         marketplace: Some(super::MarketplaceFormat {
             catalogue: ".agents/plugins/marketplace.json",
             plugin_root: false,
+            // Nothing in `docs/agent-cli-reference.md` says a Codex entry can be the manifest.
+            entry_manifest: false,
+            catalogue_only_keys: &[],
         }),
     },
 };

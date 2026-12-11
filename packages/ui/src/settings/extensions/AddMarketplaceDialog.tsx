@@ -1,8 +1,10 @@
+import { Folder } from "lucide-react";
 import React, { useState } from "react";
 
 import { Dialog } from "../../components/dialog/Dialog";
 import { useDirectoryBrowse } from "../../components/dialog/DirectoryPicker";
 import { useDialogAction, useSubmitValidation } from "../../components/dialog/dialogHooks";
+import { FieldActions } from "../../components/form/FieldActions";
 import { OptionSelect } from "../../components/form/OptionSelect";
 import { TextInput } from "../../components/form/TextInput";
 import { fieldHasText } from "../../components/form/useTrimmedField";
@@ -15,14 +17,14 @@ import { useDaemon, useProviders } from "../../store";
 /** The format choice: found from what the source holds, or the provider whose format it is. */
 type FormatChoice = "detect" | Agent;
 
-/** Adds a plugin marketplace: a folder on the daemon's host (Browse picks one) or a git repository, a GitHub
- * `owner/repo` included, in the format of an agent that defines one, found from what it holds unless one is named. A refusal is
- * the error alert over the dialog, which keeps what was typed. `onAdded` is given the marketplace once it is added. */
-export function AddMarketplaceDialog({ onAdded, onClose }: { onAdded: (marketplace: ExtensionMarketplace) => void; onClose: () => void }): React.ReactElement {
+/** Adds a plugin marketplace: a git repository, a GitHub `owner/repo` included, or a folder on the daemon's host (the
+ * small button under the field picks one), in the format of an agent that defines one, found from what it holds unless one is named. A refusal is
+ * the error alert over the dialog, which keeps what was typed. `onAdded` is given the marketplace once it is added. `initialSource` is what the field starts with (a source another dialog found to be a marketplace). */
+export function AddMarketplaceDialog({ initialSource = "", onAdded, onClose }: { initialSource?: string; onAdded: (marketplace: ExtensionMarketplace) => void; onClose: () => void }): React.ReactElement {
   const t = useT();
   const { request } = useDaemon();
   const providers = useProviders();
-  const [source, setSource] = useState("");
+  const [source, setSource] = useState(initialSource);
   const [format, setFormat] = useState<FormatChoice>("detect");
   const { busy, run } = useDialogAction(undefined, t("settings.extensions.marketplace.add.failedTitle"));
   const { shown, attempt } = useSubmitValidation();
@@ -41,17 +43,19 @@ export function AddMarketplaceDialog({ onAdded, onClose }: { onAdded: (marketpla
     <>
       <Dialog title={t("settings.extensions.marketplace.add.title")} onClose={onClose} submitLabel={t("settings.extensions.marketplace.add.submit")} busy={busy} onSubmit={submit}>
         <div className="flex flex-col gap-4">
-          <TextInput
-            label={t("settings.extensions.marketplace.add.sourceLabel")}
-            value={source}
-            onChange={setSource}
-            placeholder={t("settings.extensions.marketplace.add.sourcePlaceholder")}
-            description={<Message id="settings.extensions.marketplace.add.sourceDescription" params={{ repoForm: <InlineReference monospace>owner/repo</InlineReference> }} />}
-            errorMessage={shown(sourceError)}
-            dir="ltr"
-            trailing={browse.browseButton()}
-            autoFocus
-          />
+          <div className="flex flex-col gap-2">
+            <TextInput
+              label={t("settings.extensions.marketplace.add.sourceLabel")}
+              value={source}
+              onChange={setSource}
+              placeholder={t("settings.extensions.marketplace.add.sourcePlaceholder")}
+              description={<Message id="settings.extensions.marketplace.add.sourceDescription" params={{ repoForm: <InlineReference monospace>owner/repo</InlineReference> }} />}
+              errorMessage={shown(sourceError)}
+              dir="ltr"
+              autoFocus
+            />
+            <FieldActions actions={[{ key: "folder", icon: Folder, label: t("settings.extensions.import.chooseFolder"), pending: browse.picking, onPress: browse.open }]} />
+          </div>
           <OptionSelect<FormatChoice>
             label={t("settings.extensions.marketplace.add.formatLabel")}
             value={format}

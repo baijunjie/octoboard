@@ -39,13 +39,17 @@ import { useMarketplaceRefresh } from "./useMarketplaceRefresh";
 /** What the section has open over it: one dialog at a time, about one package (by id, so it follows the library as it
  * changes and closes when its subject goes). */
 type Open =
-  | { kind: "import" | "add-marketplace" | "support" | "new-connector" | "import-json" }
+  | { kind: "import" | "support" | "new-connector" | "import-json" }
+  | { kind: "add-marketplace"; source?: string }
   | { kind: "edit-connector"; extension: string }
   | { kind: "configure-server"; extension: string; server: string }
   | { kind: "marketplace-plugins" | "remove-marketplace"; marketplace: string }
   | { kind: PackageDialog; extension: string; skill?: ExtensionSkill };
 
 type Tab = "connectors" | "skills" | "plugins" | "marketplace";
+
+/** The tab a package is listed on. */
+const tabOf = (pkg: ExtensionPackage): Tab => (pkg.kind === "plugin" ? "plugins" : pkg.kind === "connector" ? "connectors" : "skills");
 
 /**
  * The Extensions section: the skills, plugins and connectors of the extension library, and the plugin
@@ -89,9 +93,16 @@ export function ExtensionsSection(): React.ReactElement {
   const openedServer = open?.kind === "configure-server" ? openedPackage?.plugin_servers?.find((held) => held.name === open.server) : undefined;
   // An import or a creation closes its dialog and turns to the tab of what it added.
   const added = (how: "imported" | "created") => (pkg: ExtensionPackage) => {
-    setTab(pkg.kind === "plugin" ? "plugins" : pkg.kind === "connector" ? "connectors" : "skills");
+    setTab(tabOf(pkg));
     close();
     showNotice(t(`settings.extensions.${how}`, { name: isolate(pkg.name) }));
+  };
+  // The skills ticked from a source are imported together: the section turns to the Skills tab, and one notice counts them.
+  const importedAll = (imported: ExtensionPackage[]) => {
+    if (imported.length === 1) return added("imported")(imported[0]);
+    setTab("skills");
+    close();
+    showNotice(t("settings.extensions.importedMany", { count: imported.length }));
   };
   // A plugin installed from a marketplace's catalogue leaves the catalogue open, its row now marked Installed, so that
   // more of its plugins can be installed, and the section stays on the tab it was on.
@@ -211,7 +222,7 @@ export function ExtensionsSection(): React.ReactElement {
         </Tabs>
       </SettingsSearchBlock>
 
-      {open?.kind === "import" && <ImportExtensionDialog onImported={added("imported")} onClose={close} />}
+      {open?.kind === "import" && <ImportExtensionDialog onImported={importedAll} onAddMarketplace={(source) => setOpen({ kind: "add-marketplace", source })} onClose={close} />}
       {open?.kind === "new-connector" && <ConnectorEditorDialog subject={{ kind: "new" }} onSaved={(created) => created && added("created")(created)} onClose={close} />}
       {open?.kind === "edit-connector" && openedPackage && <ConnectorEditorDialog subject={{ kind: "edit", connector: openedPackage }} onSaved={close} onClose={close} />}
       {open?.kind === "configure-server" && openedPackage && openedServer && <PluginServerEditorDialog plugin={openedPackage} server={openedServer} onSaved={close} onClose={close} />}
@@ -224,7 +235,7 @@ export function ExtensionsSection(): React.ReactElement {
           onClose={close}
         />
       )}
-      {open?.kind === "add-marketplace" && <AddMarketplaceDialog onAdded={close} onClose={close} />}
+      {open?.kind === "add-marketplace" && <AddMarketplaceDialog initialSource={open.source} onAdded={close} onClose={close} />}
       {open?.kind === "marketplace-plugins" && openedMarketplace && <MarketplaceCatalogueDialog marketplace={openedMarketplace} catalogue={catalogues.of(openedMarketplace)} packages={packages.items} onInstalled={onInstalled} onClose={close} />}
       {open?.kind === "remove-marketplace" && openedMarketplace && (
         <ConfirmDialog

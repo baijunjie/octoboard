@@ -556,7 +556,7 @@ pub struct ExtensionVersion {
 }
 
 /// One skill a package holds: the skill of a skill package, or one of the skills a plugin keeps in
-/// its `skills/` directory.
+/// its `skills/` directory or in a directory its manifest's `skills` names.
 #[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ExtensionSkill {
@@ -827,7 +827,8 @@ pub struct ExtensionPackage {
     #[cfg_attr(test, ts(optional))]
     pub description: Option<String>,
     /// The skills the current version holds, recorded when it was stored: a skill package's one
-    /// skill, or those of a plugin's `skills/` directory; empty for a plugin with none.
+    /// skill, or those of a plugin's `skills/` directory and the directories its manifest's `skills`
+    /// names; empty for a plugin with none.
     #[serde(default)]
     pub skills: Vec<ExtensionSkill>,
     /// The names of the MCP servers a plugin's current version declares, recorded when it was
@@ -958,8 +959,9 @@ pub struct MarketplacePlugin {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(optional))]
     pub description: Option<String>,
-    /// The version the catalogue states, else the one the plugin's own manifest states where the
-    /// plugin lies in the marketplace's folder; absent where neither is known without fetching it.
+    /// The version the plugin's own manifest states where the plugin lies in the marketplace's
+    /// folder, else the one the catalogue states; for an entry that is the plugin's manifest
+    /// (`"strict": false`) only the catalogue's. Absent where neither is known without fetching it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(optional))]
     pub version: Option<String>,
@@ -970,6 +972,33 @@ pub struct MarketplacePlugin {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(optional))]
     pub extension: Option<String>,
+}
+
+/// What a source holds that is a package of its own (`inspect_extension_source`): the package
+/// `import_extension` would import from it.
+#[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct InspectedPackage {
+    pub kind: ExtensionKind,
+    /// The name the package would be imported under.
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub description: Option<String>,
+}
+
+/// A skill a source holds below its top (`inspect_extension_source`).
+#[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct InspectedSkill {
+    /// The skill's folder below the source's top, in the wire form of paths; what
+    /// `import_extension_skills` takes.
+    pub path: String,
+    /// The name the skill would be imported under: its `SKILL.md`'s, else its folder's name.
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub description: Option<String>,
 }
 
 /// A marketplace's package whose marketplace offers a version other than the one installed.

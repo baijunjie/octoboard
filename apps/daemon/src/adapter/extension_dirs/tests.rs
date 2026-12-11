@@ -467,3 +467,124 @@ fn a_plugin_server_given_values_is_written_settled_into_a_private_copy() {
         "the library is untouched"
     );
 }
+
+/// A skill a manifest names outside `skills/` that is turned off is left out of the copy's
+/// manifest, beside a server turned off whose rewrite of the same manifest it goes on from.
+#[test]
+fn a_skill_named_by_the_manifest_is_left_out_of_the_copy() {
+    let library = ScratchDir::new("extension-dirs-trimmed-declared");
+    let plugin = library.join("kit/v-1");
+    write(
+        &plugin.join(".claude-plugin/plugin.json"),
+        r#"{"name":"kit","skills":["./router","./groups"],"mcpServers":{"a":{"command":"a"},"b":{"command":"b"}}}"#,
+    );
+    write(&plugin.join("router/SKILL.md"), "x");
+    write(&plugin.join("groups/one/SKILL.md"), "x");
+    write(&plugin.join("groups/two/SKILL.md"), "x");
+    let scratch = ScratchDir::new("extension-dirs-trimmed-declared-scratch");
+    let mut extensions = LaunchExtensions {
+        plugins: vec![LaunchPlugin {
+            name: "kit".to_string(),
+            plugin_name: "kit".to_string(),
+            dir: plugin.clone(),
+            omitted_skills: vec![plugin.join("router"), plugin.join("groups/two")],
+            omitted_servers: vec!["a".to_string()],
+            configured: Default::default(),
+            mcp_servers: Default::default(),
+        }],
+        ..Default::default()
+    };
+    trim_plugins(&mut extensions, &scratch);
+    let copy = scratch.join("octoboard-trimmed-plugins/1/kit");
+    let manifest: Value = serde_json::from_str(
+        &std::fs::read_to_string(copy.join(".claude-plugin/plugin.json")).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(manifest["skills"], json!(["./groups/one"]));
+    assert_eq!(manifest["mcpServers"], json!({"b": {"command": "b"}}));
+    assert!(
+        std::fs::read_to_string(plugin.join(".claude-plugin/plugin.json"))
+            .unwrap()
+            .contains("./router"),
+        "the library is untouched"
+    );
+}
+
+/// A manifest's `skills` keeps its form unless a skill turned off is reached through it: a string
+/// naming the plugin's own `skills/` stays a string, an untouched path stays, and a path that is
+/// a directory of skills holding an omitted one is expanded into the others.
+#[test]
+fn a_manifests_skills_are_rewritten_only_where_an_omitted_skill_is_reached() {
+    let library = ScratchDir::new("extension-dirs-trimmed-forms");
+    let scratch = ScratchDir::new("extension-dirs-trimmed-forms-scratch");
+    let trimmed = |case: &str, manifest: &str, omitted: &[&str]| -> Value {
+        let plugin = library.join(case);
+        write(&plugin.join(".claude-plugin/plugin.json"), manifest);
+        for skill in ["skills/a", "skills/b", "other/c", "other/d", "solo"] {
+            write(&plugin.join(skill).join("SKILL.md"), "x");
+        }
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(plugin.join("solo"), plugin.join("alias")).unwrap();
+        let mut extensions = LaunchExtensions {
+            plugins: vec![LaunchPlugin {
+                name: "kit".to_string(),
+                plugin_name: "kit".to_string(),
+                dir: plugin.clone(),
+                omitted_skills: omitted.iter().map(|skill| plugin.join(skill)).collect(),
+                omitted_servers: Vec::new(),
+                configured: Default::default(),
+                mcp_servers: Default::default(),
+            }],
+            ..Default::default()
+        };
+        trim_plugins(&mut extensions, &scratch);
+        let copy = extensions.plugins[0].dir.clone();
+        serde_json::from_str(
+            &std::fs::read_to_string(copy.join(".claude-plugin/plugin.json")).unwrap(),
+        )
+        .unwrap()
+    };
+    let both = r#"{"name":"kit","skills":["./solo","./other"]}"#;
+    // The plugin's own `skills/` is rebuilt in the copy, so a string for it stays as it is.
+    assert_eq!(
+        trimmed(
+            "string-own",
+            r#"{"name":"kit","skills":"./skills/"}"#,
+            &["skills/a"]
+        )["skills"],
+        json!("./skills/")
+    );
+    // An omitted skill reached by no path of the list leaves it as it is.
+    assert_eq!(
+        trimmed("untouched", both, &["skills/a"])["skills"],
+        json!(["./solo", "./other"])
+    );
+    // A directory of skills holding an omitted one is expanded, the other paths kept.
+    assert_eq!(
+        trimmed("expanded", both, &["other/c"])["skills"],
+        json!(["./solo", "./other/d"])
+    );
+    // A string for such a directory becomes a list, and an omitted skill's own path is dropped.
+    assert_eq!(
+        trimmed(
+            "string-expanded",
+            r#"{"name":"kit","skills":"./other"}"#,
+            &["other/d"]
+        )["skills"],
+        json!(["./other/c"])
+    );
+    assert_eq!(
+        trimmed("dropped", both, &["solo"])["skills"],
+        json!(["./other"])
+    );
+    // A path aliasing an omitted skill through a link is dropped with it.
+    #[cfg(unix)]
+    assert_eq!(
+        trimmed(
+            "alias",
+            r#"{"name":"kit","skills":["./alias","./other"]}"#,
+            &["solo"]
+        )["skills"],
+        json!(["./other"])
+    );
+}

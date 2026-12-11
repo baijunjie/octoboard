@@ -383,6 +383,26 @@ fn file_url(dir: &Path) -> String {
 }
 
 #[tokio::test]
+async fn a_codex_plugin_with_no_manifest_installs_the_version_its_entry_offers() {
+    let (state, _dir) = console_with_project_and_accounts("extensions-marketplace-codex-version");
+    let catalogue = r#"{"name":"versions-mkt","plugins":[
+        {"name":"gamma","version":"3.0.0",
+         "source":{"source":"local","path":"./plugins/gamma"}}]}"#;
+    let market = repository(
+        "extensions-marketplace-codex-version-repo",
+        &[
+            (".agents/plugins/marketplace.json", catalogue),
+            ("plugins/gamma/skills/g/SKILL.md", "---\nname: g\n---\nG.\n"),
+        ],
+    );
+    let marketplace = add(&state, &file_url(&market), None).await.unwrap();
+    let listed = plugins(&state, &marketplace.id).await;
+    assert_eq!(listed[0].version.as_deref(), Some("3.0.0"));
+    let gamma = install(&state, &marketplace.id, "gamma").await.unwrap();
+    assert_eq!(gamma.version.as_deref(), Some("3.0.0"));
+}
+
+#[tokio::test]
 async fn a_codex_git_marketplace_updates_by_itself_only_where_the_flag_is_on() {
     let (state, _dir) = console_with_project_and_accounts("extensions-marketplace-codex");
     let beta = repository(
@@ -850,4 +870,181 @@ async fn a_plugins_servers_are_listed_and_a_server_turned_off_stays_off_through_
     let updated = update(&state, &installed.id).await.unwrap();
     assert_eq!(updated.servers, ["alpha", "beta"]);
     assert_eq!(updated.disabled_servers, ["beta"]);
+}
+
+/// A marketplace shaped like a collection of skills: entries that are the plugin's manifest
+/// (`strict: false`, source `./`, skill paths two levels deep) and an entry whose folder has no
+/// manifest, only a `skills/` directory. Each installs as a plugin holding exactly the skills the
+/// entry lists, the generated manifest in the installed copy only.
+#[tokio::test]
+async fn a_catalogue_entry_stands_in_for_the_plugin_manifest() {
+    let (state, _dir) = console_with_project_and_accounts("extensions-marketplace-entries");
+    let market = ScratchDir::new("extensions-marketplace-entries-folder");
+    write(
+        &market,
+        &[
+            (
+                ".claude-plugin/marketplace.json",
+                r#"{"name":"skill-hub","plugins":[
+                    {"name":"router","source":"./","description":"Routes.","strict":false,"skills":["./router"]},
+                    {"name":"everything","source":"./","strict":false,"version":"2.0.0",
+                     "skills":["./router","./skills/godot/gdscript","./skills/godot/shaders"]},
+                    {"name":"plain","source":"./plain","description":"Plain skills."}
+                ]}"#,
+            ),
+            ("router/SKILL.md", "---\nname: router\n---\n"),
+            (
+                "skills/godot/gdscript/SKILL.md",
+                "---\nname: gdscript\n---\n",
+            ),
+            ("skills/godot/shaders/SKILL.md", "---\nname: shaders\n---\n"),
+            ("plain/skills/only/SKILL.md", "---\nname: only\n---\n"),
+        ],
+    );
+    let marketplace = add(&state, &market.to_string_lossy(), None).await.unwrap();
+    let listed = plugins(&state, &marketplace.id).await;
+    assert_eq!(
+        listed
+            .iter()
+            .map(|plugin| (
+                plugin.name.as_str(),
+                plugin.description.as_deref(),
+                plugin.version.as_deref()
+            ))
+            .collect::<Vec<_>>(),
+        [
+            ("router", Some("Routes."), None),
+            ("everything", None, Some("2.0.0")),
+            ("plain", Some("Plain skills."), None),
+        ]
+        .map(|(name, description, version)| (name, description, version)),
+    );
+
+    let skills_of = |package: &ExtensionPackage| {
+        let mut names: Vec<String> = package
+            .skills
+            .iter()
+            .map(|skill| skill.name.clone())
+            .collect();
+        names.sort();
+        names
+    };
+    let router = install(&state, &marketplace.id, "router").await.unwrap();
+    assert_eq!(router.kind, crate::protocol::ExtensionKind::Plugin);
+    assert_eq!(skills_of(&router), ["router"]);
+    let everything = install(&state, &marketplace.id, "everything")
+        .await
+        .unwrap();
+    assert_eq!(everything.kind, crate::protocol::ExtensionKind::Plugin);
+    assert_eq!(skills_of(&everything), ["gdscript", "router", "shaders"]);
+    assert_eq!(everything.version.as_deref(), Some("2.0.0"));
+    let plain = install(&state, &marketplace.id, "plain").await.unwrap();
+    assert_eq!(plain.kind, crate::protocol::ExtensionKind::Plugin);
+    assert_eq!(skills_of(&plain), ["only"]);
+
+    assert!(
+        current_path(&router)
+            .join(".claude-plugin/plugin.json")
+            .is_file(),
+        "the installed copy holds the generated manifest"
+    );
+    assert!(
+        !market.join(".claude-plugin/plugin.json").exists()
+            && !market.join("plain/.claude-plugin").exists(),
+        "the marketplace's folder is not written into"
+    );
+}
+
+/// An entry that is the plugin's manifest (`strict: false`) names the version first and replaces
+/// what the plugin's own manifest and another format's state, in the installed copy only; a strict
+/// entry leaves the plugin's own manifest, and so its version, the say. An update follows the entry.
+#[tokio::test]
+async fn an_entry_that_is_the_manifest_outranks_the_folders_own_in_name_and_version() {
+    let (state, _dir) = console_with_project_and_accounts("extensions-marketplace-entry-wins");
+    let market = ScratchDir::new("extensions-marketplace-entry-wins-folder");
+    let catalogue = |version: &str| {
+        format!(
+            r#"{{"name":"hub","plugins":[
+                {{"name":"listed","source":"./kit","strict":false,"version":"{version}"}},
+                {{"name":"loyal","source":"./loyal","version":"2.0.0"}},
+                {{"name":"silent","source":"./silent","strict":false}}
+            ]}}"#
+        )
+    };
+    write(
+        &market,
+        &[
+            (".claude-plugin/marketplace.json", &catalogue("2.0.0")),
+            (
+                "kit/.claude-plugin/plugin.json",
+                r#"{"name":"own","version":"9.0.0"}"#,
+            ),
+            ("kit/.codex-plugin/plugin.json", r#"{"name":"foreign"}"#),
+            ("kit/skills/a/SKILL.md", "---\nname: a\n---\n"),
+            (
+                "loyal/.claude-plugin/plugin.json",
+                r#"{"name":"loyal","version":"9.0.0"}"#,
+            ),
+            (
+                "silent/.claude-plugin/plugin.json",
+                r#"{"name":"silent","version":"9.0.0","description":"The folder's own."}"#,
+            ),
+            ("silent/skills/s/SKILL.md", "---\nname: s\n---\n"),
+        ],
+    );
+    let marketplace = add(&state, &market.to_string_lossy(), None).await.unwrap();
+    let listed = plugins(&state, &marketplace.id).await;
+    let versions: Vec<_> = listed
+        .iter()
+        .map(|plugin| (plugin.name.as_str(), plugin.version.as_deref()))
+        .collect();
+    // An entry that says nothing of its version or description is not given the folder's: the
+    // installed copy holds only what the entry says.
+    assert_eq!(
+        versions,
+        [
+            ("listed", Some("2.0.0")),
+            ("loyal", Some("9.0.0")),
+            ("silent", None)
+        ]
+    );
+    assert_eq!(listed[2].description, None);
+    let silent = install(&state, &marketplace.id, "silent").await.unwrap();
+    assert_eq!(silent.version, None);
+    assert_eq!(silent.description, None);
+    assert_eq!(
+        update(&state, &silent.id).await.unwrap().version,
+        None,
+        "nothing is offered as an update"
+    );
+
+    let installed = install(&state, &marketplace.id, "listed").await.unwrap();
+    assert_eq!(installed.name, "listed");
+    assert_eq!(installed.version.as_deref(), Some("2.0.0"));
+    let copy = current_path(&installed);
+    let copy_manifest: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(copy.join(".claude-plugin/plugin.json")).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(copy_manifest["name"], "listed");
+    assert!(
+        !copy.join(".codex-plugin/plugin.json").exists(),
+        "another format's manifest is not in the copy"
+    );
+    assert!(
+        market.join("kit/.codex-plugin/plugin.json").is_file(),
+        "but is still in the marketplace's folder"
+    );
+    assert_eq!(
+        std::fs::read_to_string(market.join("kit/.claude-plugin/plugin.json")).unwrap(),
+        r#"{"name":"own","version":"9.0.0"}"#,
+        "the marketplace's folder is not written into"
+    );
+
+    write(
+        &market,
+        &[(".claude-plugin/marketplace.json", &catalogue("3.0.0"))],
+    );
+    let updated = update(&state, &installed.id).await.unwrap();
+    assert_eq!(updated.version.as_deref(), Some("3.0.0"));
 }

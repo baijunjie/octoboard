@@ -8,6 +8,7 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
+use serde_json::{Map, Value};
 
 use super::manifest::{self, Manifest};
 use crate::protocol::{error_code, CodedError, EXTENSION_MAX_BYTES, EXTENSION_MAX_ENTRIES};
@@ -46,6 +47,7 @@ impl Drop for Staged {
 }
 
 /// Removes a staging directory unless it is handed over.
+#[derive(Debug)]
 struct StagingDir(Option<PathBuf>);
 
 impl StagingDir {
@@ -68,8 +70,26 @@ impl Drop for StagingDir {
     }
 }
 
-pub(super) fn stage(staging: &Path, source: &Path) -> Result<Staged> {
-    let metadata = std::fs::metadata(source).map_err(|err| {
+/// A plugin manifest generated into a staged copy of a folder, from a marketplace's catalogue entry
+/// that is the plugin's manifest or stands in for a missing one.
+#[derive(Debug)]
+pub struct GeneratedManifest<'a> {
+    /// The plugin's name.
+    pub name: &'a str,
+    /// The manifest's path below the plugin's top, in the plugin format of the marketplace's
+    /// provider.
+    pub path: &'static str,
+    /// The manifest's fields beside the name.
+    pub fields: &'a Map<String, Value>,
+    /// Whether it replaces the manifests the folder holds, those of other plugin formats too;
+    /// otherwise it is written only where the
+    /// folder holds neither a plugin manifest nor a `SKILL.md` at its top.
+    pub replace: bool,
+}
+
+/// The metadata of `source`, refused with `path_not_found` where there is nothing at it.
+fn metadata_of(source: &Path) -> Result<std::fs::Metadata> {
+    std::fs::metadata(source).map_err(|err| {
         if err.kind() == std::io::ErrorKind::NotFound {
             CodedError::raised(
                 error_code::PATH_NOT_FOUND,
@@ -79,7 +99,27 @@ pub(super) fn stage(staging: &Path, source: &Path) -> Result<Staged> {
         } else {
             anyhow::Error::new(err).context(format!("looking at `{}`", source.display()))
         }
-    })?;
+    })
+}
+
+pub(super) fn stage(
+    staging: &Path,
+    source: &Path,
+    generated: Option<&GeneratedManifest<'_>>,
+) -> Result<Staged> {
+    stage_as(staging, source, generated, None)
+}
+
+/// Stages `source`; `fallback` is the name a folder's package takes where its manifest states
+/// none, in place of the folder's own name (a folder inside a clone is named for what it came
+/// from, not for the clone's directory).
+pub(super) fn stage_as(
+    staging: &Path,
+    source: &Path,
+    generated: Option<&GeneratedManifest<'_>>,
+    fallback: Option<&str>,
+) -> Result<Staged> {
+    let metadata = metadata_of(source)?;
     let dir = staging.join(uuid::Uuid::new_v4().simple().to_string());
     std::fs::create_dir_all(&dir).with_context(|| format!("creating `{}`", dir.display()))?;
     let dir = StagingDir(Some(dir));
@@ -88,9 +128,11 @@ pub(super) fn stage(staging: &Path, source: &Path) -> Result<Staged> {
         let source = crate::hostfs::canonical(source)
             .with_context(|| format!("resolving `{}`", source.display()))?;
         copy_folder(&source, &source, dir.path(), &mut budget)?;
-        source
-            .file_name()
-            .map(|name| name.to_string_lossy().into_owned())
+        fallback.map(str::to_string).or_else(|| {
+            source
+                .file_name()
+                .map(|name| name.to_string_lossy().into_owned())
+        })
     } else if metadata.is_file() {
         extract_zip(source, dir.path(), &mut budget)?;
         source
@@ -102,7 +144,11 @@ pub(super) fn stage(staging: &Path, source: &Path) -> Result<Staged> {
     let mut root = dir.path().to_path_buf();
     let mut fallback_name = fallback_name;
     let mut found = manifest::find(&root)?;
-    if found.is_none() {
+    if let Some(generated) = generated.filter(|_| metadata.is_dir()) {
+        if generated.replace || found.is_none() {
+            found = Some(write_generated(&root, generated)?);
+        }
+    } else if found.is_none() {
         if let Some(only) = single_folder(&root)? {
             fallback_name = only
                 .file_name()
@@ -122,7 +168,87 @@ pub(super) fn stage(staging: &Path, source: &Path) -> Result<Staged> {
     })
 }
 
-fn not_recognised(source: &Path) -> anyhow::Error {
+/// A folder or archive opened for reading what it holds: the folder itself, or an archive
+/// unpacked into a path of the staging area that goes when this is dropped.
+#[derive(Debug)]
+pub struct Opened {
+    root: PathBuf,
+    fallback_name: Option<String>,
+    _unpacked: Option<StagingDir>,
+}
+
+impl Opened {
+    /// The folder to read.
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
+    /// The name of the folder or archive opened, which a package without a name of its own takes.
+    pub fn fallback_name(&self) -> Option<&str> {
+        self.fallback_name.as_deref()
+    }
+}
+
+/// Opens the folder or zip archive `source`: a folder in place, an archive unpacked, under the
+/// library's limits and rules for an archive's entries, into a fresh directory of `staging`.
+pub(super) fn open(staging: &Path, source: &Path) -> Result<Opened> {
+    let metadata = metadata_of(source)?;
+    if metadata.is_dir() {
+        return Ok(Opened {
+            root: source.to_path_buf(),
+            fallback_name: source
+                .file_name()
+                .map(|name| name.to_string_lossy().into_owned()),
+            _unpacked: None,
+        });
+    }
+    if !metadata.is_file() {
+        return Err(not_recognised(source));
+    }
+    let dir = staging.join(uuid::Uuid::new_v4().simple().to_string());
+    std::fs::create_dir_all(&dir).with_context(|| format!("creating `{}`", dir.display()))?;
+    let dir = StagingDir(Some(dir));
+    extract_zip(source, dir.path(), &mut Budget::default())?;
+    Ok(Opened {
+        root: dir.path().to_path_buf(),
+        fallback_name: source
+            .file_stem()
+            .map(|name| name.to_string_lossy().into_owned()),
+        _unpacked: Some(dir),
+    })
+}
+
+/// Writes `generated` into the staged folder `root`, replacing what is at its path.
+fn write_generated(root: &Path, generated: &GeneratedManifest<'_>) -> Result<manifest::Found> {
+    let mut object = Map::new();
+    object.insert("name".to_string(), Value::from(generated.name));
+    for (key, value) in generated.fields {
+        if key != "name" {
+            object.insert(key.clone(), value.clone());
+        }
+    }
+    let file = root.join(generated.path);
+    if let Some(parent) = file.parent() {
+        std::fs::create_dir_all(parent)
+            .with_context(|| format!("creating `{}`", parent.display()))?;
+    }
+    crate::hostfs::remove_any(&file).with_context(|| format!("replacing `{}`", file.display()))?;
+    if generated.replace {
+        // The entry is the plugin's manifest: another format's would be the one a reader of the
+        // package picks first, or a second say on what it holds.
+        for other in crate::providers::plugin_manifests() {
+            if other != generated.path {
+                crate::hostfs::remove_any(&root.join(other))
+                    .with_context(|| format!("removing `{other}`"))?;
+            }
+        }
+    }
+    std::fs::write(&file, Value::Object(object).to_string())
+        .with_context(|| format!("writing `{}`", file.display()))?;
+    Ok(manifest::Found::plugin(generated.path))
+}
+
+pub(super) fn not_recognised(source: &Path) -> anyhow::Error {
     CodedError::raised(
         error_code::EXTENSION_NOT_RECOGNISED,
         format!(
@@ -153,7 +279,7 @@ fn unreadable_archive(source: &Path, err: impl std::fmt::Display) -> anyhow::Err
 }
 
 /// The single folder at the top of `root`, archive noise aside, if that is all it holds.
-fn single_folder(root: &Path) -> Result<Option<PathBuf>> {
+pub(super) fn single_folder(root: &Path) -> Result<Option<PathBuf>> {
     let mut only = None;
     for entry in std::fs::read_dir(root)? {
         let entry = entry?;
@@ -430,5 +556,109 @@ mod resolve_tests {
         assert_eq!(resolve_link(&rel("link"), "/etc/passwd"), None);
         assert_eq!(resolve_link(&rel("link"), "C:\\Windows"), None);
         assert_eq!(resolve_link(&rel("a/link"), ".."), None);
+    }
+}
+
+#[cfg(test)]
+mod generated_tests {
+    use super::*;
+    use crate::test_support::ScratchDir;
+
+    const MANIFEST: &str = ".claude-plugin/plugin.json";
+
+    fn write(path: &Path, text: &str) {
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+
+    fn fields(value: serde_json::Value) -> Map<String, Value> {
+        value.as_object().unwrap().clone()
+    }
+
+    /// An entry that is the plugin's manifest replaces the manifest the folder holds, in the staged
+    /// copy only.
+    #[test]
+    fn a_non_strict_entry_is_written_over_the_manifest_of_the_staged_copy() {
+        let root = ScratchDir::new("stage-generated-replace");
+        let source = root.join("source");
+        write(
+            &source.join(MANIFEST),
+            r#"{"name":"own","version":"9.0.0"}"#,
+        );
+        write(&source.join("deep/one/SKILL.md"), "# one\n");
+        let other = crate::providers::plugin_manifests()
+            .into_iter()
+            .find(|path| *path != MANIFEST)
+            .expect("a second plugin format");
+        write(&source.join(other), r#"{"name":"foreign"}"#);
+        let fields = fields(serde_json::json!({"skills": ["./deep/one"], "version": "1.0.0"}));
+        let staged = stage(
+            &root.join("staging"),
+            &source,
+            Some(&GeneratedManifest {
+                name: "listed",
+                path: MANIFEST,
+                fields: &fields,
+                replace: true,
+            }),
+        )
+        .unwrap();
+        assert_eq!(staged.manifest().name, "listed");
+        assert_eq!(staged.manifest().version.as_deref(), Some("1.0.0"));
+        assert_eq!(
+            staged
+                .manifest()
+                .skills
+                .iter()
+                .map(|skill| skill.dir.as_str())
+                .collect::<Vec<_>>(),
+            ["deep/one"]
+        );
+        assert_eq!(
+            std::fs::read_to_string(source.join(MANIFEST)).unwrap(),
+            r#"{"name":"own","version":"9.0.0"}"#,
+            "the source is untouched"
+        );
+        assert!(source.join(other).is_file());
+        assert!(
+            !staged.package_root().join(other).exists(),
+            "another format's manifest does not outrank the entry"
+        );
+    }
+
+    /// A folder with no manifest and no `SKILL.md` becomes a plugin named by the entry; one with its
+    /// own manifest, or a `SKILL.md` at its top, is taken as it is.
+    #[test]
+    fn a_strict_entry_stands_in_only_for_a_missing_manifest() {
+        let root = ScratchDir::new("stage-generated-missing");
+        let fields = Map::new();
+        let generated = GeneratedManifest {
+            name: "listed",
+            path: MANIFEST,
+            fields: &fields,
+            replace: false,
+        };
+        let bare = root.join("bare");
+        write(&bare.join("skills/a/SKILL.md"), "# a\n");
+        let staged = stage(&root.join("staging"), &bare, Some(&generated)).unwrap();
+        assert_eq!(
+            staged.manifest().kind,
+            crate::protocol::ExtensionKind::Plugin
+        );
+        assert_eq!(staged.manifest().name, "listed");
+        assert_eq!(staged.manifest().skills.len(), 1);
+
+        let own = root.join("own");
+        write(&own.join(MANIFEST), r#"{"name":"mine"}"#);
+        let staged = stage(&root.join("staging"), &own, Some(&generated)).unwrap();
+        assert_eq!(staged.manifest().name, "mine");
+
+        let skill = root.join("skill");
+        write(&skill.join("SKILL.md"), "# s\n");
+        let staged = stage(&root.join("staging"), &skill, Some(&generated)).unwrap();
+        assert_eq!(
+            staged.manifest().kind,
+            crate::protocol::ExtensionKind::Skill
+        );
     }
 }

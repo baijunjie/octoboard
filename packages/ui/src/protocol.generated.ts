@@ -3014,6 +3014,25 @@ export type Event = {
   extension: ExtensionPackage,
 }
 | {
+  "type": "extension_source_inspected",
+  id: string | null,
+  package?: InspectedPackage,
+  skills: Array<InspectedSkill>,
+  /**
+   * True only where the list is not complete: the search for skills stopped on its budget
+   * (at most 20,000 entries looked at, or 10 seconds), or the list was cut at 500; `skills`
+   * is then what was kept, possibly none; absent otherwise. A search that stops on its
+   * budget is never refused.
+   */
+  truncated?: boolean,
+  marketplace: boolean,
+}
+| {
+  "type": "extension_skills_imported",
+  id: string | null,
+  extensions: Array<ExtensionPackage>,
+}
+| {
   "type": "connector_created",
   id: string | null,
   extension: ExtensionPackage,
@@ -3606,7 +3625,8 @@ export type ExtensionPackage = {
   description?: string,
   /**
    * The skills the current version holds, recorded when it was stored: a skill package's one
-   * skill, or those of a plugin's `skills/` directory; empty for a plugin with none.
+   * skill, or those of a plugin's `skills/` directory and the directories its manifest's `skills`
+   * names; empty for a plugin with none.
    */
   skills: Array<ExtensionSkill>,
   /**
@@ -3740,7 +3760,7 @@ export type ExtensionSessionKinds = "console" | "project" | "both";
 
 /**
  * One skill a package holds: the skill of a skill package, or one of the skills a plugin keeps in
- * its `skills/` directory.
+ * its `skills/` directory or in a directory its manifest's `skills` names.
  */
 export type ExtensionSkill = {
   /**
@@ -4335,6 +4355,19 @@ export type InspectedConsole = {
   projects: Array<InspectedProject>,
 };
 
+/**
+ * What a source holds that is a package of its own (`inspect_extension_source`): the package
+ * `import_extension` would import from it.
+ */
+export type InspectedPackage = {
+  kind: Received<ExtensionKind>,
+  /**
+   * The name the package would be imported under.
+   */
+  name: string,
+  description?: string,
+};
+
 export type InspectedProject = {
   name: string,
   /**
@@ -4425,6 +4458,22 @@ export type InspectedSettings = {
    * This machine's default clone directory.
    */
   current_default_clone_dir: string,
+};
+
+/**
+ * A skill a source holds below its top (`inspect_extension_source`).
+ */
+export type InspectedSkill = {
+  /**
+   * The skill's folder below the source's top, in the wire form of paths; what
+   * `import_extension_skills` takes.
+   */
+  path: string,
+  /**
+   * The name the skill would be imported under: its `SKILL.md`'s, else its folder's name.
+   */
+  name: string,
+  description?: string,
 };
 
 /**
@@ -4610,8 +4659,9 @@ export type MarketplacePlugin = {
   name: string,
   description?: string,
   /**
-   * The version the catalogue states, else the one the plugin's own manifest states where the
-   * plugin lies in the marketplace's folder; absent where neither is known without fetching it.
+   * The version the plugin's own manifest states where the plugin lies in the marketplace's
+   * folder, else the one the catalogue states; for an entry that is the plugin's manifest
+   * (`"strict": false`) only the catalogue's. Absent where neither is known without fetching it.
    */
   version?: string,
   /**
@@ -6681,6 +6731,15 @@ export type Request = {
   path: string,
 }
   | {
+  "type": "inspect_extension_source",
+  source: string,
+}
+  | {
+  "type": "import_extension_skills",
+  source: string,
+  skills: Array<string>,
+}
+  | {
   "type": "list_extension_files",
   extension: string,
 }
@@ -8096,6 +8155,15 @@ export type RequestBody = {
 | {
   "type": "import_extension",
   path: string,
+}
+| {
+  "type": "inspect_extension_source",
+  source: string,
+}
+| {
+  "type": "import_extension_skills",
+  source: string,
+  skills: Array<string>,
 }
 | {
   "type": "list_extension_files",

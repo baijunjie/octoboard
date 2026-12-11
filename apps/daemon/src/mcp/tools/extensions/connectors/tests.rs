@@ -8,6 +8,7 @@ use std::sync::Arc;
 use serde_json::{json, Value};
 
 use crate::coordinator::extensions;
+use crate::host_tools::Pace;
 use crate::mcp::dispatch::call;
 use crate::mcp::test_support::{arguments, shared_console_state, wait_for_request};
 use crate::protocol::{
@@ -268,9 +269,14 @@ async fn what_could_never_be_carried_out_is_refused_before_the_user_is_asked() {
         "---\nname: notes\ndescription: Notes.\n---\nDo it.\n",
     )
     .unwrap();
-    let skill = match extensions::import(&state, None, skill_dir.to_string_lossy().into_owned())
-        .await
-        .unwrap()
+    let skill = match extensions::import(
+        &state,
+        None,
+        skill_dir.to_string_lossy().into_owned(),
+        Pace::Person,
+    )
+    .await
+    .unwrap()
     {
         Some(Event::ExtensionImported { extension, .. }) => extension,
         other => panic!("{other:?}"),

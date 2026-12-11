@@ -11,7 +11,7 @@ use anyhow::{Context, Result};
 use crate::protocol::{error_code, CodedError, ExtensionKind, ExtensionSkill};
 
 /// A skill's manifest, at the package's top.
-const SKILL_MANIFEST: &str = "SKILL.md";
+pub const SKILL_MANIFEST: &str = "SKILL.md";
 
 /// The most bytes of a manifest read.
 const MAX_MANIFEST_BYTES: u64 = 1024 * 1024;
@@ -49,7 +49,15 @@ enum FoundKind {
 }
 
 impl Found {
-    fn kind(&self) -> ExtensionKind {
+    /// The plugin manifest at `path` below the package's top.
+    pub(super) fn plugin(path: &'static str) -> Self {
+        Self {
+            files: FoundKind::Plugin,
+            path,
+        }
+    }
+
+    pub(super) fn kind(&self) -> ExtensionKind {
         match self.files {
             FoundKind::Skill => ExtensionKind::Skill,
             FoundKind::Plugin => ExtensionKind::Plugin,

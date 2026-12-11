@@ -1173,7 +1173,17 @@ async fn handle_inner(
             tokio::task::spawn_blocking(move || extensions::list(&state, request_id)).await?
         }
 
-        RequestBody::ImportExtension { path } => extensions::import(state, request_id, path).await,
+        RequestBody::ImportExtension { path } => {
+            extensions::import(state, request_id, path, Pace::Person).await
+        }
+
+        RequestBody::InspectExtensionSource { source } => {
+            extensions::inspect_source(state, request_id, source, Pace::Person).await
+        }
+
+        RequestBody::ImportExtensionSkills { source, skills } => {
+            extensions::import_skills(state, request_id, source, skills, Pace::Person).await
+        }
 
         RequestBody::ListExtensionFiles { extension } => {
             extensions::list_files(state, request_id, extension).await

@@ -19,7 +19,8 @@ import { AgentCardSections, AgentSettingsCard, type CurrentAgentSettings, useAge
 import { useFailureNode } from "../components/alerts/failureNode";
 import { accountChoicesFor, agentImported, cardAgents, directoryProblem, hasForeignDirectoryProblem, hasUnfixableProblem, withAccountRow, withAgentImported, type DirectoryProblem, type AccountReviewState, type AccountRowState } from "./importPlan";
 import { FlatCard } from "../components/card/FlatCard";
-import { choiceHeader, DirectoryChoiceField, DirectoryLine, ItemName, ReviewRow, type Shown, type StatusEntry, ToneLine } from "./importParts";
+import { choiceHeader, DirectoryChoiceField, DirectoryLine, ItemName, ReviewRow, type Shown, type StatusEntry } from "./importParts";
+import { ToneLine } from "../components/text/ToneLine";
 
 const CHOICE_LABEL: Record<AccountRowState["choice"], PlainMessageKey> = {
   create: "configuration.import.accounts.choice.create",

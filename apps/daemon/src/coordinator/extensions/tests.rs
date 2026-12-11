@@ -377,7 +377,7 @@ async fn an_import_that_breaks_a_rule_is_refused_and_leaves_nothing() {
                 &state,
                 None,
                 RequestBody::ImportExtension {
-                    path: "relative/dir".to_string(),
+                    path: "./relative/dir".to_string(),
                 },
             )
             .await

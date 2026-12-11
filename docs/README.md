@@ -73,8 +73,11 @@ Where to start, by question:
 - [A session's skills](product/session-skills.md) — which agents have skills (`skill_mention`), what
   `list_session_skills` lists for Claude Code and Codex, and its limits and timeout.
 - [Skills and plugins](product/skills-and-plugins.md) — the application's library of skills and plugins: origins,
-  importing, deleting, turning packages and single plugin skills on and off, assignment rules, when a change takes
-  effect, support by agent, the skill index, plugin MCP servers and the built-in orchestration plugin.
+  deleting, turning packages and single plugin skills on and off, a plugin's skills, assignment rules, when a change
+  takes effect, support by agent, the skill index, plugin MCP servers and the built-in orchestration plugin.
+- [Importing skills and plugins](product/importing-skills-and-plugins.md) — the sources an import takes (folder, zip,
+  git URL, GitHub `owner/repo[/path]`), importing one package, looking at what a source holds, and importing several of
+  its skills at once.
 - [Plugin marketplaces and updates](product/plugin-marketplaces-and-updates.md) — marketplace formats, adding,
   refreshing and removing a marketplace, installing its plugins, versions, Update, and automatic updates.
 - [Composer queue](product/composer-queue.md) — the daemon's queue of unsent messages shared by all clients: send modes,

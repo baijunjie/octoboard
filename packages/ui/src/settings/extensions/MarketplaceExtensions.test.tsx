@@ -222,3 +222,17 @@ it("spins every row's Refresh together for at least the minimum time while Refre
   expect(spinning()).toBe(0);
   expect(vi.getTimerCount()).toBe(0);
 });
+
+it("lets a plugin's long description wrap onto as many lines as it needs, not clipped to one", async () => {
+  const long = "Reviews every change for correctness, style and missing tests, then explains each finding in plain language so the author can act on it without a second round of questions about what was meant.";
+  const { container } = await mount({ ...library, plugins: { ...library.plugins, [acme.id]: [{ name: "long-winded", description: long, installable: true }] } });
+  await click(opener(rowOf(container, "acme-plugins")));
+  await settle();
+  const text = [...dialog()!.querySelectorAll<HTMLElement>("*")].find((element) => element.children.length === 0 && element.textContent === long)!;
+  expect(text).toBeDefined();
+  expect(text.getAttribute("title")).toBeNull();
+  const clipping = /(^|\s)(truncate|whitespace-nowrap|overflow-hidden|line-clamp-\d+|text-ellipsis)(\s|$)/;
+  for (let element: HTMLElement | null = text; element && element !== dialog(); element = element.parentElement) {
+    expect(element.className, element.outerHTML.slice(0, 120)).not.toMatch(clipping);
+  }
+});

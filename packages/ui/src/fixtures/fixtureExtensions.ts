@@ -1,7 +1,7 @@
 // What the fixture daemon answers for the extension library: its packages, their files, their assignment rules and their
 // updates, and the plugin marketplaces packages are installed from. Every change is broadcast to the window (`extension_list`,
 // `extension_marketplace_list`, `extension_rules` with no `id`), as the daemon broadcasts it to every client.
-import type { Agent, ConnectionCheck, ConnectorOAuth, ConnectorOAuthInput, ConnectorServer, ConnectorSignIn, ConnectorServerInput, ConnectorValue, ConnectorValueInput, ExtensionFile, ExtensionKind, ExtensionMarketplace, ExtensionPackage, ExtensionRule, ExtensionSkill, ExtensionUpdate, MarketplacePlugin, PluginServer } from "../protocol";
+import type { Agent, ConnectionCheck, ConnectorOAuth, ConnectorOAuthInput, ConnectorServer, ConnectorSignIn, ConnectorServerInput, ConnectorValue, ConnectorValueInput, ExtensionFile, ExtensionKind, ExtensionMarketplace, ExtensionPackage, ExtensionRule, ExtensionSkill, ExtensionUpdate, InspectedSkill, MarketplacePlugin, PluginServer } from "../protocol";
 import type { ExtensionChangeEvent } from "../store";
 import { neverReplied, normalizedPath, type FixtureContext, type Handlers } from "./fixtureContext";
 import { CONNECTOR_NAME, RESERVED_CONNECTOR_NAME } from "../values/connectorName";
@@ -17,6 +17,16 @@ export interface ExtensionFixtureFile {
   size?: number;
   mediaType?: string;
   data?: string;
+}
+
+/** What a source that is not one package holds: the skills it keeps below its top (as `inspect_extension_source` lists them,
+ * each with the folder it sits in, which `import_extension_skills` names), and whether it is also, or only, a plugin
+ * marketplace. A source with no skill and `marketplace` set is a marketplace and nothing else. */
+export interface ExtensionFixtureCollection {
+  skills?: readonly InspectedSkill[];
+  marketplace?: boolean;
+  /** The search of the source stopped on its budget, so `skills` is only what was found. */
+  truncated?: boolean;
 }
 
 /** What a folder or archive on the daemon's host holds as a package, for `import_extension` and for what a marketplace's
@@ -71,6 +81,10 @@ export interface ExtensionsFixture {
   updates?: readonly ExtensionUpdate[];
   /** The folders and archives on the daemon's host that hold a package, by their path. Any other path is not found. */
   importable?: Readonly<Record<string, ExtensionFixtureSource>>;
+  /** The sources that hold several skills, or a plugin marketplace, rather than one package, by source as typed (a repository,
+   * a URL, a path). `inspect_extension_source` lists what one holds and `import_extension_skills` imports the chosen skills
+   * from it as skill packages. A source left out is looked up in `importable`. */
+  collections?: Readonly<Record<string, ExtensionFixtureCollection>>;
   /** The marketplace sources that can be added, by source as typed, with the catalogue's name and the provider whose format
    * it is in. */
   addable?: Readonly<Record<string, { name: string; format: Agent; revision?: string }>>;
@@ -294,6 +308,23 @@ export function createExtensionReplies({ scenario, fail }: FixtureContext, deliv
     return created;
   };
 
+  /** What the source holds when it is a folder or archive on the host, or the refusal the daemon gives for it: a source
+   * that reads as a repository (a git URL, `owner/repo`, `owner/repo/<folder>`) and is not a staged collection is a clone
+   * that fails; any other form that is not absolute is no path. */
+  const importable = (path: string): ExtensionFixtureSource => {
+    const given = path.trim();
+    const absolute = given.startsWith("/") || given.startsWith("~");
+    const repository = /^(?:[a-z][a-z0-9+.-]*:\/\/|git@)/i.test(given) || (!absolute && !given.startsWith(".") && given.replace(/\/+$/, "").split("/").length >= 2);
+    if (repository) fail({ code: "extension_marketplace_fetch_failed", params: { source: given, detail: `fatal: repository '${given}' not found` }, message: `${given} could not be cloned` });
+    if (!absolute) fail({ code: "path_not_absolute", params: { path, tilde: "~" }, message: `${path} is not absolute` });
+    const source = Object.entries(staged?.importable ?? {}).find(([at]) => normalizedPath(at) === normalizedPath(path))?.[1];
+    if (!source) fail({ code: "path_not_found", params: { path }, message: `${path} does not exist` });
+    return source!;
+  };
+
+  /** What the source holds when it is one of the staged collections, matched as typed less its surrounding space. */
+  const collectionOf = (source: string): ExtensionFixtureCollection | undefined => Object.entries(staged?.collections ?? {}).find(([at]) => at === source.trim())?.[1];
+
   return {
     list_extensions: () => {
       const listing = staged?.listing;
@@ -301,11 +332,18 @@ export function createExtensionReplies({ scenario, fail }: FixtureContext, deliv
       if (listing) return fail(listing);
       return { type: "extension_list", id: null, extensions: packages };
     },
-    import_extension: ({ path }) => {
-      if (!path.startsWith("/") && !path.startsWith("~")) fail({ code: "path_not_absolute", params: { path, tilde: "~" }, message: `${path} is not absolute` });
-      const source = Object.entries(staged?.importable ?? {}).find(([at]) => normalizedPath(at) === normalizedPath(path))?.[1];
-      if (!source) fail({ code: "path_not_found", params: { path }, message: `${path} does not exist` });
-      return { type: "extension_imported", id: null, extension: add(source!, "import") };
+    inspect_extension_source: ({ source }) => {
+      const collection = collectionOf(source);
+      if (collection) return { type: "extension_source_inspected", id: null, skills: [...(collection.skills ?? [])], marketplace: collection.marketplace === true, ...(collection.truncated && { truncated: true }) };
+      const found = importable(source);
+      return { type: "extension_source_inspected", id: null, package: { kind: found.kind, name: found.name, ...(found.description !== undefined && { description: found.description }) }, skills: [], marketplace: false };
+    },
+    import_extension: ({ path }) => ({ type: "extension_imported", id: null, extension: add(importable(path), "import") }),
+    import_extension_skills: ({ source, skills }) => {
+      const held = collectionOf(source)?.skills ?? fail({ code: "path_not_found", params: { path: source }, message: `${source} holds no skills` });
+      // Every named skill is checked before one is imported, so a refusal leaves the library as it was.
+      const chosen = skills.map((path) => held.find((skill) => skill.path === path) ?? fail({ code: "path_not_found", params: { path }, message: `${source} holds no skill at ${path}` }));
+      return { type: "extension_skills_imported", id: null, extensions: chosen.map((skill) => add({ kind: "skill", name: skill.name, ...(skill.description !== undefined && { description: skill.description }) }, "import")) };
     },
     list_extension_files: ({ extension }) => ({ type: "extension_files", id: null, extension, files: treeOf(filesOf(packageOf(extension))) }),
     read_extension_file: ({ extension, path }) => {

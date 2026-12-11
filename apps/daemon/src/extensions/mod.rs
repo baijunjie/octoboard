@@ -11,18 +11,20 @@
 //! marketplace's name as well, `<root>/marketplace/<marketplace>/<name>/<version>/`, as two
 //! marketplaces may each offer a plugin of one name. A package's files are never edited once
 //! stored. Work in progress lives in directories of the root that no package can be named after:
-//! `.staging/`, where an import is unpacked and checked, or a repository cloned, before it is
-//! moved into place, and `.removing/`, where a deleted package's versions are moved before they
-//! are removed; whatever is left in either is a crashed daemon's and is cleared at startup
-//! ([`Library::clear_leftovers`]). `.marketplaces/<id>/` holds the copy of a marketplace's git
-//! repository its catalogue is read from (see [`marketplace`]); a marketplace in a folder is read
-//! where it is.
+//! `.staging/`, where an import is unpacked and checked, or a repository cloned (a git source's
+//! clone is kept there for ten minutes, [`Library::cloned`]), before it is moved into place, and
+//! `.removing/`, where a deleted package's versions are moved before they are removed; whatever is
+//! left in either is a crashed daemon's and is cleared at startup ([`Library::clear_leftovers`]).
+//! `.marketplaces/<id>/` holds the copy of a marketplace's git repository its catalogue is read
+//! from (see [`marketplace`]); a marketplace in a folder is read where it is.
 //!
 //! Every function here blocks on the file system: a request runs it on a blocking thread.
 
 pub mod built_in;
+mod clones;
 pub mod fetch;
 mod files;
+pub mod inspect;
 pub mod launch;
 mod manifest;
 pub mod marketplace;
@@ -33,14 +35,15 @@ pub mod secrets;
 mod stage;
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use anyhow::{Context, Result};
 
 use crate::protocol::{error_code, CodedError, ExtensionOrigin, EXTENSION_MAX_NAME_CHARS};
 
 pub use files::{list_files, read_file};
-pub use manifest::Manifest;
-pub use stage::Staged;
+pub use manifest::{Manifest, SKILL_MANIFEST};
+pub use stage::{GeneratedManifest, Opened, Staged};
 
 const STAGING: &str = ".staging";
 const REMOVING: &str = ".removing";
@@ -50,11 +53,25 @@ const MARKETPLACES: &str = ".marketplaces";
 #[derive(Debug, Clone)]
 pub struct Library {
     root: PathBuf,
+    clones: Arc<clones::Clones>,
 }
 
 impl Library {
     pub fn new(root: PathBuf) -> Self {
-        Self { root }
+        Self::keeping_clones(root, clones::KEEP)
+    }
+
+    /// A library that keeps a git source's clone for `keep` instead of the usual time.
+    #[cfg(test)]
+    pub fn with_clones_kept_for(root: PathBuf, keep: std::time::Duration) -> Self {
+        Self::keeping_clones(root, keep)
+    }
+
+    fn keeping_clones(root: PathBuf, keep: std::time::Duration) -> Self {
+        Self {
+            root,
+            clones: clones::Clones::new(keep),
+        }
     }
 
     #[cfg(test)]
@@ -137,12 +154,43 @@ impl Library {
         ))
     }
 
+    /// The clone of the git repository `url` at `reference`, kept for ten minutes in the staging
+    /// area for the requests that follow on it: the kept one, or the one `clone` makes into the
+    /// path it is given. The clone goes once the time is up and the last holder of the returned
+    /// guard lets go.
+    pub fn cloned(
+        &self,
+        url: &str,
+        reference: Option<&str>,
+        clone: impl FnOnce(&Path) -> Result<()>,
+    ) -> Result<Arc<Scratch>> {
+        clones::Clones::get(&self.clones, url, reference, || self.scratch(), clone)
+    }
+
+    /// Opens the folder or zip archive `source` to read what it holds: a folder where it is, an
+    /// archive unpacked into the staging area for as long as the returned [`Opened`] lives.
+    pub fn open(&self, source: &Path) -> Result<Opened> {
+        stage::open(&self.root.join(STAGING), source)
+    }
+
+    /// [`Library::stage`] for the folder `source`, a package with no name of its own taking
+    /// `fallback_name` in place of the folder's.
+    pub fn stage_named(&self, source: &Path, fallback_name: Option<&str>) -> Result<Staged> {
+        stage::stage_as(&self.root.join(STAGING), source, None, fallback_name)
+    }
+
     /// Unpacks the folder or zip archive `source` into a fresh staging directory and reads its
     /// manifest, refusing a source that is no package or breaks the library's rules. Nothing is
     /// left behind when it is refused, and the staged copy goes when the [`Staged`] is dropped
     /// without being installed.
     pub fn stage(&self, source: &Path) -> Result<Staged> {
-        stage::stage(&self.root.join(STAGING), source)
+        stage::stage(&self.root.join(STAGING), source, None)
+    }
+
+    /// [`Library::stage`] for the folder `source` of a marketplace's plugin, `generated` written
+    /// into the staged copy as its plugin manifest where it says so; `source` itself is not touched.
+    pub fn stage_plugin(&self, source: &Path, generated: &GeneratedManifest<'_>) -> Result<Staged> {
+        stage::stage(&self.root.join(STAGING), source, Some(generated))
     }
 
     /// Moves `staged` into place as the version its manifest states of the package of `origin`,

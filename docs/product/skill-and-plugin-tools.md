@@ -85,7 +85,10 @@ A console session also has:
   - `remove_extension_marketplace` (`marketplace`; returns `removed` and a `note`);
   - `install_marketplace_plugin` (`marketplace`, `plugin`, `rules?`) and `import_extension` (`path`, `rules?`), each
     returning `extension` (the package, as `list_extensions` shows it) and a `note`; `rules`, when given, are set on
-    the new package in the same approval, in place of the default rule;
+    the new package in the same approval, in place of the default rule. `import_extension` imports one package per call,
+    from a folder, a zip archive or a git source (see "Sources" in `docs/product/importing-skills-and-plugins.md`); the
+    repository, or the folder of it the source names, is the package. Choosing several skills out of a source has no
+    tool;
   - `install_extension_update` (`extension`; returns `extension` and a `note` saying whether a new version was
     installed);
   - `set_extension_auto_update` (`extension`, `auto_update`; returns both and a `note`);
@@ -181,7 +184,7 @@ A package is named by its `id`, a marketplace by its `id`, and a plugin of a mar
 compared without regard to case. A rule is `{console_ids?, session_kinds, agents?}`: `console_ids` the consoles whose
 sessions it matches (absent for every console), `session_kinds` `console`, `project` or `both`, and `agents` the agent
 ids whose sessions it matches (absent for every agent; an empty list matches none). A `path` to import is absolute or
-starts with `~`.
+starts with `~`, or is a git source in one of the forms of "Sources" in `docs/product/importing-skills-and-plugins.md`.
 
 ## The user's approval of a change
 
@@ -194,7 +197,7 @@ answer", "How a request ends" and "The outcome message" in `docs/product/session
 
 **What can be told to be refused is refused before the user is asked**, with no dialog: an unknown package or
 marketplace; a plugin the marketplace does not offer, whose source Octoboard does not install from, or that is
-installed already; an import path that is not absolute or holds nothing; an update, or automatic updates, for a package
+installed already; an import path that is neither absolute nor a git source; an update, or automatic updates, for a package
 of no marketplace still added; a skill the plugin does not hold, or a server it does not declare; values or a sign-in a
 plugin's server cannot be given (a reference as a variable's value, or a variable under a name no environment variable
 can have; environment variables for a remote server; headers or a sign-in for a local one; a sign-in for a server that
@@ -233,7 +236,7 @@ marketplace have a destructive confirm button.
   automatic updates install new versions at daemon start and once a day, or, turned off, only when the user updates
   the plugin; turning off keeps the rules.
 - **A list of values**: a marketplace's source and format (the agent's name, or found automatically); an import's
-  folder or archive; the kind and the marketplace of the package acted on; the rules an install, an import or a new
+  source; the kind and the marketplace of the package acted on; the rules an install, an import or a new
   connector gives the new package (those the call gave, else the default rule); for a new connector its description and
   server, and for a connector's change its new name, its new description (or that it is removed) and its new server,
   where the call changes them — a local server's command line, working directory and environment variables, a remote

@@ -92,6 +92,8 @@ export const REPLY_TYPES = {
   submit_page: "ack",
   list_extensions: "extension_list",
   import_extension: "extension_imported",
+  inspect_extension_source: "extension_source_inspected",
+  import_extension_skills: "extension_skills_imported",
   list_extension_files: "extension_files",
   read_extension_file: "extension_file_read",
   delete_extension: "ack",

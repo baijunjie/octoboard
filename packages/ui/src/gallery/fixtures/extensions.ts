@@ -1,7 +1,7 @@
 import { DEFAULT_SETTINGS } from "../../store/defaultSettings";
 import type { ExtensionsFixture } from "../../fixtures/fixtureExtensions";
 import { describing, type Step } from "../../fixtures/interact";
-import type { ConnectionCheck, ConnectorServer, ExtensionPackage, ExtensionSkill, PluginServer } from "../../protocol";
+import type { ConnectionCheck, ConnectorServer, ExtensionPackage, ExtensionSkill, InspectedSkill, PluginServer } from "../../protocol";
 import { consoleOf, SAMPLE, snapshotState } from "../../fixtures/builders";
 import type { Scenario } from "../scenario";
 import { ORCHESTRATE_CHILD_SESSIONS_SKILL, PLUGIN_ICON_PNG, WRITE_PRODUCT_DOCS_SKILL } from "./extensionFiles";
@@ -182,6 +182,40 @@ const teamPlugin = packageOf(
 );
 const orphan = packageOf("ext-orphan", { kind: "skill", origin: "marketplace", name: "release-notes", description: "Drafts release notes from the merged pull requests.", version: "1.0.0", enabled: false }, ["1.0.0"]);
 
+/** The sources the import dialog is given in the scenarios that list a repository's skills or find only a marketplace. */
+const SKILLS_REPOSITORY = "acme/agent-skills";
+const MARKETPLACE_REPOSITORY = "acme/agent-plugins";
+const HUGE_REPOSITORY = "acme/huge-monorepo";
+
+/** The skills of a repository, in the order the daemon lists them: some with a long description that wraps, some with none,
+ * and one deep in the tree, so the list is long enough to scroll and its rows differ in height. */
+const repositorySkills: InspectedSkill[] = [
+  { path: "skills/api-design-review", name: "api-design-review", description: "Reviews a new or changed HTTP API for naming, versioning, pagination, error shape and backwards compatibility, and lists what a client would have to change." },
+  { path: "skills/branch-hygiene", name: "branch-hygiene", description: "Keeps a branch small and current: rebases it onto its target, splits unrelated changes out and clears what a merge left behind." },
+  { path: "skills/changelog-entry", name: "changelog-entry", description: "Writes the changelog line for a merged change in the wording the changelog already uses." },
+  { path: "skills/commit-message", name: "commit-message", description: "Drafts a Conventional Commits message from the staged diff." },
+  { path: "skills/dependency-audit", name: "dependency-audit", description: "Checks the project's dependencies for known vulnerabilities, abandoned packages and licences the project cannot ship, and proposes the smallest upgrade that clears each finding. Use when a dependency changes and before a release." },
+  { path: "skills/docs-sync", name: "docs-sync", description: "Finds statements in the docs that the code no longer bears out." },
+  { path: "skills/error-handling", name: "error-handling", description: "Checks that every failure path reports something a person can act on." },
+  { path: "skills/flaky-test-triage", name: "flaky-test-triage", description: "Reruns a failing test in isolation and in the full suite, tells an intermittent failure from a real one, and says which change introduced it." },
+  { path: "skills/git-bisect-guide", name: "git-bisect-guide" },
+  { path: "skills/incident-timeline", name: "incident-timeline", description: "Builds a timeline of an incident from the deploys, alerts and chat messages around it, marking what is known and what is a guess." },
+  { path: "skills/migration-planner", name: "migration-planner", description: "Plans a database migration as steps that can each be deployed and rolled back on their own, with the order they must run in and the check that tells each one worked." },
+  { path: "skills/onboarding-tour", name: "onboarding-tour", description: "Walks a new contributor through the repository: what each top-level folder is for, how to run it, and where to look first." },
+  { path: "skills/performance-profile", name: "performance-profile", description: "Profiles a slow path, finds the dominant cost and proposes a change with the measurement that would show it worked." },
+  { path: "skills/pr-description", name: "pr-description", description: "Writes the description of a pull request from its commits: what changed, why, and how to check it." },
+  { path: "skills/pr-review", name: "pr-review", description: "Reviews the current diff for correctness bugs and broken project rules." },
+  { path: "skills/refactor-safely", name: "refactor-safely", description: "Changes structure without changing behaviour: pins the current behaviour with tests first, then moves in steps that each keep them green." },
+  { path: "skills/release-notes", name: "release-notes", description: "Drafts release notes from the merged pull requests since the last tag, grouped by what a user would notice." },
+  { path: "skills/secrets-scan", name: "secrets-scan", description: "Looks for credentials in the diff and in the history it adds." },
+  { path: "skills/security-review", name: "security-review", description: "Reviews the pending changes for injection, unsafe deserialisation, missing authorisation checks and secrets, and says how each could be exploited." },
+  { path: "skills/test-plan", name: "test-plan", description: "Turns a requirement into the cases that must be covered, including the empty, the failed and the extreme." },
+  { path: "skills/type-tightening", name: "type-tightening", description: "Replaces loose types (any, unknown casts, optional fields that are always set) with ones the compiler can check." },
+  { path: "skills/ui-accessibility", name: "ui-accessibility", description: "Checks a screen against keyboard use, focus order, names for controls, contrast and what a screen reader says." },
+  { path: "skills/writing/technical-blog-post", name: "technical-blog-post", description: "Shapes a write-up of a change for readers outside the team." },
+  { path: "plugins/data-tools/skills/sql-explain/skills/query-plan-reader", name: "query-plan-reader", description: "Reads the plan of a slow query and says which scan, join or sort costs the most." },
+];
+
 /** The library as the section shows it in use: the built-in plugin, an imported skill, three plugins from two
  * marketplaces (one with an update, one turned off), a skill whose marketplace was removed and that is turned off, rules on most, and four marketplaces: one
  * offering plugins that are not installed beside installed ones, one whose plugins are all installed, one offering none
@@ -226,7 +260,7 @@ const library: ExtensionsFixture = {
   ],
   plugins: {
     "mkt-acme": [
-      { name: "docs-writer", description: "Writes and checks product documentation against the code.", version: "2.2.0", installable: true, extension: docsPlugin.id },
+      { name: "docs-writer", description: "Writes and checks product documentation against the code: drafts the page for a feature from its code and its tests, finds statements the code no longer bears out, and adds the merged changes to the changelog in the project's own wording.", version: "2.2.0", installable: true, extension: docsPlugin.id },
       { name: "lint-fixer", description: "Runs the project's linters and fixes what they report.", version: "0.9.2", installable: true, extension: lintPlugin.id },
       {
         name: "test-writer",
@@ -252,6 +286,16 @@ const library: ExtensionsFixture = {
   importable: {
     "/Users/dev/Downloads/pr-summary": { kind: "skill", name: "pr-summary", description: "Summarizes a pull request for its reviewers." },
     "/Users/dev/Downloads/pr-summary.zip": { kind: "skill", name: "pr-summary", description: "Summarizes a pull request for its reviewers." },
+  },
+  collections: {
+    // A repository of many skills that is also a plugin marketplace, and too large to search fully: the list step with
+    // both notes above the list.
+    [SKILLS_REPOSITORY]: { skills: repositorySkills, marketplace: true, truncated: true },
+    // A repository that is a plugin marketplace and holds no skill: the source step with its note.
+    [MARKETPLACE_REPOSITORY]: { marketplace: true },
+    // A repository too large to search that is no marketplace and where the search found no skill: the source step with
+    // the truncation note.
+    [HUGE_REPOSITORY]: { truncated: true },
   },
   addable: { "openai/codex-plugins": { name: "codex-plugins", format: "codex", revision: "a81d3f0" } },
 };
@@ -563,7 +607,7 @@ export const extensionsScenarios: Scenario[] = [
     category: "normal",
     title: "Marketplace plugins dialog",
     description:
-      "The dialog titled Marketplace plugins, opened from the row of acme-plugins, with the subtitle naming it. It lists all four plugins it offers: docs-writer and lint-fixer with an Installed badge, test-writer with Install, and cloud-deploy, whose long description truncates and whose Install is unavailable since the app cannot install from its source. Installing test-writer keeps the dialog open and its row says Installed in place of Install, so more plugins can be installed; the section behind it stays on the Marketplace tab, an Installed test-writer notice shows, and the plugin gets the default rule, every session of every agent, with no Rules dialog. Keyboard focus moves to the next Install that can be pressed (an unavailable one is skipped), else the previous one, else the dialog's close button.",
+      "The dialog titled Marketplace plugins, opened from the row of acme-plugins, with the subtitle naming it. It lists all four plugins it offers: docs-writer and lint-fixer with an Installed badge, test-writer with Install, and cloud-deploy, whose Install is unavailable since the app cannot install from its source. The descriptions of docs-writer and cloud-deploy are long and wrap onto several lines beside the badge or button, in place of fading out on one line. Installing test-writer keeps the dialog open and its row says Installed in place of Install, so more plugins can be installed; the section behind it stays on the Marketplace tab, an Installed test-writer notice shows, and the plugin gets the default rule, every session of every agent, with no Rules dialog. Keyboard focus moves to the next Install that can be pressed (an unavailable one is skipped), else the previous one, else the dialog's close button.",
     state,
     extensions: library,
     steps: [...openMarketplace, openCatalogueOf("acme-plugins")],
@@ -634,7 +678,7 @@ export const extensionsScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Import a skill or plugin dialog",
-    description: "The dialog titled \"Import a skill or plugin\" with one field, \"Folder or zip archive\", its example placeholder, a Browse button that picks a folder, and a description naming SKILL.md and plugin.json in monospace and saying an archive's path is typed. Import with an empty field says to type a path. /Users/dev/Downloads/pr-summary imports a skill, shown on the Skills tab with the default rule (every session of every agent), and says Imported pr-summary in a notice; any other path is refused in the error alert as not found, and a relative one as not absolute.",
+    description: "The dialog titled \"Import a skill or plugin\" with one field, \"Source\", its example placeholder and a description naming owner/repo, SKILL.md and plugin.json in monospace, and under it a small secondary Choose a folder button with a folder icon. Import with an empty field says to enter a repository, a folder or a zip archive. /Users/dev/Downloads/pr-summary imports a skill, shown on the Skills tab with the default rule (every session of every agent), and says Imported pr-summary in a notice; any other path is refused in the error alert as not found, and a relative one as not absolute.",
     state,
     extensions: library,
     steps: openImport,
@@ -643,16 +687,60 @@ export const extensionsScenarios: Scenario[] = [
     id: "settings-extensions-import-browse",
     group: GROUP,
     category: "normal",
-    title: "Import dialog, Browse waiting on the system's dialog",
-    description: "The Import dialog in the desktop app's window of the local daemon, where Browse is a menu (a folder, or a zip archive) rather than a button: Folder was chosen and the system's dialog has not been closed, so the Browse trigger shows a spinner over its word and chevron, cannot open its menu and stays focusable. Its description says an archive can be chosen with Browse. In a browser the same dialog has a plain Browse button for a folder.",
+    title: "Import dialog, Choose a folder waiting on the system's dialog",
+    description: "The Import dialog in the desktop app's window of the local daemon, where a Choose a zip archive action stands beside Choose a folder under the Source field: Choose a folder was pressed and the system's dialog has not been closed, so that action shows a spinner and stays focusable. In a browser only Choose a folder is offered.",
     state,
     desktopApp: true,
     systemPickers: true,
     extensions: library,
     steps: [
       ...openImport,
-      (ui) => ui.press(ui.t("common.browse")),
-      (ui) => ui.pressMenuItem(ui.t("settings.extensions.import.browseFolder")),
+      (ui) => ui.press(ui.t("settings.extensions.import.chooseFolder")),
+    ],
+  },
+  {
+    id: "settings-extensions-import-skills",
+    group: GROUP,
+    category: "normal",
+    title: "Import dialog, the skills a repository holds",
+    description: "The Import dialog after Import was pressed with a repository (acme/agent-skills) that holds 24 skills, is also a plugin marketplace and was too large to search fully: the dialog is wider and shows one sentence saying the source holds 24 skills, then two notes, each with a circled i: that the source is too large to search fully so only some of its skills are listed, with how to narrow the search (a folder inside it, or for a GitHub repository the folder added to the source, written in monospace), and that the source is also a plugin marketplace, with a small secondary Add marketplace button inside the note. Under them Select all stands beside the bare count \"0/24\" and then the list, one checkbox each, none ticked: the name, the description wrapping over as many lines as it needs (git-bisect-guide has none) and the skill's folder in the source in small muted monospace (the last two are nested deeper). The list is longer than the dialog, so it scrolls with the dialog's body while the footer stays: Back and Import 0 skills, which is unavailable until one is ticked. Ticking skills counts them (\"3/24\", Import 3 skills), Select all becomes Deselect all once every one is ticked, and Import adds the ticked skills to the Skills tab with the default rule.",
+    state,
+    extensions: library,
+    steps: [
+      ...openImport,
+      (ui) => ui.focus(ui.t("settings.extensions.import.pathLabel")),
+      (ui) => ui.type(SKILLS_REPOSITORY),
+      (ui) => ui.press(ui.t("settings.extensions.import.submit")),
+    ],
+  },
+  {
+    id: "settings-extensions-import-marketplace-only",
+    group: GROUP,
+    category: "normal",
+    title: "Import dialog, a source that is only a plugin marketplace",
+    description: "The Import dialog after Import was pressed with a repository (acme/agent-plugins) that holds no skill or plugin to import and is a plugin marketplace: the dialog stays on its first step with the source kept in the field, and a note with a circled i directly under the field's description says the source is a plugin marketplace with nothing to import there and that adding it as one installs its plugins. The buttons that fill the field (Choose a folder) are gone and the confirm button reads Add marketplace, which leaves for the Add marketplace dialog with the source already in its field. Editing the source takes the note away, brings the buttons back and the confirm button reads Import again.",
+    state,
+    extensions: library,
+    steps: [
+      ...openImport,
+      (ui) => ui.focus(ui.t("settings.extensions.import.pathLabel")),
+      (ui) => ui.type(MARKETPLACE_REPOSITORY),
+      (ui) => ui.press(ui.t("settings.extensions.import.submit")),
+    ],
+  },
+  {
+    id: "settings-extensions-import-truncated-none",
+    group: GROUP,
+    category: "exceptional",
+    title: "Import dialog, a source too large to search that held no skill",
+    description: "The Import dialog after Import was pressed with a repository (acme/huge-monorepo) that is no plugin marketplace and whose search stopped on its budget before finding any skill: the dialog stays on its first step with the source kept in the field, the Choose a folder button under it, and under that a note with a circled i saying the source is too large to search fully and no skill was found in the part searched, with how to narrow the search (a folder inside it, or for a GitHub repository the folder added to the source, written in monospace). The confirm button still reads Import; editing the source takes the note away. In the desktop app's window of the local daemon a Choose a zip archive button stands beside Choose a folder.",
+    state,
+    extensions: library,
+    steps: [
+      ...openImport,
+      (ui) => ui.focus(ui.t("settings.extensions.import.pathLabel")),
+      (ui) => ui.type(HUGE_REPOSITORY),
+      (ui) => ui.press(ui.t("settings.extensions.import.submit")),
     ],
   },
   {
@@ -660,7 +748,7 @@ export const extensionsScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Add marketplace dialog",
-    description: "The dialog titled \"Add marketplace\": a \"Folder or repository\" field with Browse and an example placeholder, and a Format select with its list open: Detect automatically (selected) and then one option for each agent that defines a marketplace format, by the agent's own name (Claude Code, Codex). openai/codex-plugins adds a Codex marketplace, which the Marketplace tab behind the dialog then lists; any other source is refused in the error alert.",
+    description: "The dialog titled \"Add marketplace\": a \"Folder or repository\" field with an example placeholder and a description that leads with the repository form (owner/repo in monospace), a git URL and a folder, a small secondary Choose a folder button with a folder icon under the field (no Browse button beside it), and a Format select with its list open: Detect automatically (selected) and then one option for each agent that defines a marketplace format, by the agent's own name (Claude Code, Codex). openai/codex-plugins adds a Codex marketplace, which the Marketplace tab behind the dialog then lists; any other source is refused in the error alert.",
     state,
     extensions: library,
     steps: [...openAddMarketplace, (ui) => ui.press(describing("the Format select, still on its automatic choice", (name) => name.includes(ui.t("settings.extensions.marketplace.format.detect"))))],

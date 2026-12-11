@@ -3677,7 +3677,48 @@
             "type",
             "path"
           ],
-          "description": "Imports a skill or plugin package into the extension library from `path`, a folder or a\nzip archive on the daemon's host (absolute, or starting with `~`). A folder or archive\nholding a `plugin.json` manifest (at its top, or in `.claude-plugin/` or `.codex-plugin/`)\nis a plugin, one holding a `SKILL.md` is a skill; an archive whose top is a single folder is\nread from that folder. The package is copied into the library and never changed there.\nRefused with `path_not_absolute`, `path_not_found`, `extension_not_recognised`,\n`extension_manifest_invalid`, `extension_archive_unreadable`, `extension_package_unsafe`,\n`extension_too_large`, or `extension_name_taken` when an imported package of the same name\nis in the library; nothing is left behind by a refused import. Answered with\n`extension_imported`; every client hears of the library from `extension_list`."
+          "description": "Imports a skill or plugin package into the extension library from `path`: a folder or a\nzip archive on the daemon's host (absolute, or starting with `~`), or a git source, which\nis shallow-cloned with the user's `git` and imported as the folder it holds. A git source\nis a git URL (`https://`, `ssh://`, `file://` or scp-like, never `http://` or `git://`), a\nGitHub repository as `owner/repo`, a folder inside one as `owner/repo/<path>`, the\nrepository's `https://github.com/owner/repo` URL, or `https://github.com/owner/repo/tree/<ref>/<path>`\n(the first segment after `tree/` is the branch or tag, the rest the folder). A folder or\narchive holding a `plugin.json` manifest (at its top, or in `.claude-plugin/` or\n`.codex-plugin/`) is a plugin, one holding a `SKILL.md` is a skill; an archive whose top is\na single folder is read from that folder. The package is copied into the library and\nnever changed there. Refused with `path_not_absolute` for a source that is neither, `path_not_found`,\n`extension_not_recognised`, `extension_manifest_invalid`, `extension_archive_unreadable`,\n`extension_package_unsafe`, `extension_too_large`,\n`extension_marketplace_fetch_failed` for a repository that cannot be cloned, or\n`extension_name_taken` when an imported package of the same name is in the library; nothing\nis left behind by a refused import. Answered with `extension_imported`; every client hears\nof the library from `extension_list`."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "source": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "inspect_extension_source"
+            }
+          },
+          "required": [
+            "type",
+            "source"
+          ],
+          "description": "Looks at what `source` holds before it is imported: a folder, a zip archive or a git\nsource, in any form `import_extension`'s `path` takes. When the source (the folder inside\nthe repository, for a git source naming one) is itself a package, as `import_extension`\nwould accept, the reply names it; otherwise it lists every skill below it, one per folder\nholding a `SKILL.md`, found at most 6 folders deep and at most 500 of them, never inside\na hidden folder, `node_modules` or another skill, and never through a link. A git source\nis cloned once and kept for 10 minutes, for the requests that follow on it. The search looks\nat no more than 20,000 entries and runs no longer than 10 seconds: where that stops it,\nthe reply says `truncated` and lists what was found, possibly nothing, and is not refused;\n`truncated` is also set where the list was cut at 500. Refused as `import_extension` is for\na source that cannot be read, and with `extension_not_recognised` for one that is neither a\npackage, nor holds a skill, nor holds a marketplace's catalogue at its top (which is\nanswered with no `package`, no `skills` and `marketplace` true). `marketplace` is true only for a source `add_extension_marketplace`\ntakes as given: a folder, or a git repository at its top (no folder inside it, no\nreference); a zip archive, a folder of a repository and a reference are never reported as\nmarketplaces. Answered with `extension_source_inspected`."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "source": {
+              "type": "string"
+            },
+            "skills": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "type": {
+              "type": "string",
+              "const": "import_extension_skills"
+            }
+          },
+          "required": [
+            "type",
+            "source",
+            "skills"
+          ],
+          "description": "Imports each of `skills`, folders of `source` as `inspect_extension_source` lists them\n(`path`, below the source's top), as a skill package of its own, imported as\n`import_extension` imports one. All or nothing: every skill is staged and checked before\nany is installed, and the first refusal refuses the whole request, as does a failure to\ninstall one, which removes those installed by then. Refused with `field_required` for no\n`skills`, `extension_not_recognised` for a path that holds no `SKILL.md`,\n`extension_package_unsafe` for one that leaves the source or is not a folder inside it,\n`extension_name_taken` for a name already in the library or given twice in the request,\nand as `import_extension` is. Answered with `extension_skills_imported`; every client\nhears of the library from one `extension_list`."
         },
         {
           "type": "object",

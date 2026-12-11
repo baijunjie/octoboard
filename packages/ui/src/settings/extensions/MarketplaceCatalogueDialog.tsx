@@ -8,7 +8,6 @@ import { useListMotion } from "../../components/motion/useListMotion";
 import { EmptyPanel } from "../../components/panel/EmptyPanel";
 import { LoadingState } from "../../components/panel/LoadingState";
 import { StatusBadge } from "../../components/status/StatusBadge";
-import { FadeOverflow } from "../../components/text/FadeOverflow";
 import { errorPresentation } from "../../errors/errorPresentation";
 import { InlineReference } from "../../i18n/InlineReference";
 import { isolate } from "../../i18n/isolate";
@@ -21,7 +20,7 @@ import { ListItem } from "./ListGroup";
 import { type MarketplaceCatalogue, pluginInstalled } from "./useMarketplaceCatalogue";
 
 /**
- * Every plugin one marketplace offers, installed or not: its name, version and description, and for an installed one
+ * Every plugin one marketplace offers, installed or not: its name, version and description (wrapping onto as many lines as it needs), and for an installed one
  * the Installed mark where the others have Install. A plugin whose source Octoboard cannot install from keeps Install
  * unavailable, saying why. Installing holds that plugin's button pending (one install at a time) and the dialog
  * unclosable; a refusal is the error alert, and `onInstalled` is given the new package once the daemon has it, the dialog
@@ -103,9 +102,7 @@ export function MarketplaceCatalogueDialog({ marketplace, catalogue, packages, o
                     {plugin.version !== undefined && <StatusBadge dir="ltr">{plugin.version}</StatusBadge>}
                   </span>
                 }
-                description={plugin.description && (
-                  <span className="flex min-w-0"><FadeOverflow as="span" dir="auto" className="min-w-0" titleWhenClipped={plugin.description}>{plugin.description}</FadeOverflow></span>
-                )}
+                description={plugin.description && <span dir="auto" className="block break-words">{plugin.description}</span>}
               >
                 {pluginInstalled(packages, marketplace, plugin) ? (
                   <StatusBadge variant="soft" color="accent">{t("settings.extensions.marketplace.plugins.installed")}</StatusBadge>

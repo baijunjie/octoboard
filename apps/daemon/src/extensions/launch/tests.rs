@@ -403,3 +403,94 @@ fn a_launch_is_granted_only_the_oauth_connectors_it_is_given() {
     );
     assert!(none.forwarded_connector_ids().is_empty());
 }
+
+/// A plugin's manifest names skill directories beside `skills/`: a skill's own directory or a
+/// directory of skills; a directory named twice counts once, and a path climbing out, absolute, or
+/// leading out through a link is left out.
+#[test]
+fn a_manifest_names_skill_directories_beside_the_skills_directory() {
+    let root = ScratchDir::new("extension-launch-declared-skills");
+    let plugin = root.join("pack");
+    write(
+        &plugin.join(".claude-plugin/plugin.json"),
+        r#"{"name":"pack","skills":["./router","./groups","./skills/own","../outside",
+            "/etc","./escape"]}"#,
+    );
+    write(&plugin.join("skills/own/SKILL.md"), "---\nname: own\n---\n");
+    write(&plugin.join("router/SKILL.md"), "---\nname: router\n---\n");
+    write(&plugin.join("groups/a/x/SKILL.md"), "---\nname: x\n---\n");
+    write(&plugin.join("groups/b/SKILL.md"), "---\nname: b\n---\n");
+    write(&plugin.join("groups/c/SKILL.md"), "---\nname: c\n---\n");
+    write(&root.join("outside/SKILL.md"), "---\nname: outside\n---\n");
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(root.join("outside"), plugin.join("escape")).unwrap();
+    let names: Vec<String> = plugin_skills(&plugin)
+        .into_iter()
+        .map(|skill| skill.name)
+        .collect();
+    assert_eq!(names, ["own", "router", "b", "c"]);
+}
+
+/// A gathered plugin records the skills turned off that lie outside `skills/` too.
+#[test]
+fn a_skill_outside_the_skills_directory_can_be_turned_off() {
+    let root = ScratchDir::new("extension-launch-declared-off");
+    let plugin = root.join("pack");
+    write(
+        &plugin.join(".claude-plugin/plugin.json"),
+        r#"{"name":"pack","skills":["./router"]}"#,
+    );
+    write(&plugin.join("router/SKILL.md"), "---\nname: router\n---\n");
+    let mut package = package(ExtensionKind::Plugin, "pack", &plugin);
+    package.disabled_skills = vec!["router".to_string()];
+    let gathered = LaunchExtensions::gather(&[package]);
+    assert!(gathered.skills.is_empty());
+    assert_eq!(gathered.plugins[0].omitted_skills, [plugin.join("router")]);
+}
+
+/// A manifest's `skills` may be one path in a string; with none, only `skills/` is read, and a skill
+/// inside a directory of skills that is a link out is left out.
+#[test]
+fn a_manifests_skills_as_a_string_and_a_group_holding_a_link_out_are_read() {
+    let root = ScratchDir::new("extension-launch-declared-string");
+    let single = root.join("single");
+    write(
+        &single.join(".claude-plugin/plugin.json"),
+        r#"{"name":"single","skills":"./router"}"#,
+    );
+    write(&single.join("router/SKILL.md"), "---\nname: router\n---\n");
+    write(&single.join("skills/own/SKILL.md"), "---\nname: own\n---\n");
+    let names: Vec<String> = plugin_skills(&single)
+        .into_iter()
+        .map(|skill| skill.name)
+        .collect();
+    assert_eq!(names, ["own", "router"]);
+
+    let bare = root.join("bare");
+    write(
+        &bare.join(".claude-plugin/plugin.json"),
+        r#"{"name":"bare"}"#,
+    );
+    write(&bare.join("router/SKILL.md"), "---\nname: router\n---\n");
+    assert!(plugin_skills(&bare).is_empty());
+
+    #[cfg(unix)]
+    {
+        let grouped = root.join("grouped");
+        write(
+            &grouped.join(".claude-plugin/plugin.json"),
+            r#"{"name":"grouped","skills":["./groups"]}"#,
+        );
+        write(&grouped.join("groups/in/SKILL.md"), "---\nname: in\n---\n");
+        write(
+            &root.join("elsewhere/SKILL.md"),
+            "---\nname: elsewhere\n---\n",
+        );
+        std::os::unix::fs::symlink(root.join("elsewhere"), grouped.join("groups/out")).unwrap();
+        let names: Vec<String> = plugin_skills(&grouped)
+            .into_iter()
+            .map(|skill| skill.name)
+            .collect();
+        assert_eq!(names, ["in"]);
+    }
+}

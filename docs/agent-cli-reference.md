@@ -6101,8 +6101,10 @@ account's configuration directory.
 (`./…`, or a bare name below `metadata.pluginRoot`), or an object tagged by `source`: `github` with `repo`
 (`owner/repo`) and `url` with a git `url`, each with an optional `ref` and `sha`; `npm` and `pip` exist too.
 Octoboard also accepts Codex's `git-subdir` object in this format; whether Claude Code does was not checked. A plugin's manifest is `.claude-plugin/plugin.json`. Octoboard installs the path, `github`, `url` and `git-subdir`
-sources, and lists the others as not installable. An entry with `"strict": false` whose plugin has no `plugin.json` of
-its own is refused by Octoboard's install as no package.
+sources, and lists the others as not installable. An entry may carry any plugin-manifest field (`skills`, `commands`,
+`mcpServers`, …): with `"strict": false` the entry is the plugin's whole manifest and the plugin needs no `plugin.json`
+(the form of `gamedev-skills/awesome-gamedev-agent-skills`, whose entries point `source` at `./` and list nested skill
+directories in `skills`); a manifest's `skills` names skill directories, or directories of them, besides `skills/`.
 
 ## Skills and plugins per launch
 

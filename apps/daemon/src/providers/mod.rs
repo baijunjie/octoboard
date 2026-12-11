@@ -674,6 +674,13 @@ pub struct MarketplaceFormat {
     /// catalogue's `metadata.pluginRoot` where it sets one; otherwise such a source is no path
     /// the marketplace holds.
     pub plugin_root: bool,
+    /// Whether an entry may carry plugin-manifest fields (`skills`, `version`, `mcpServers`, …) and
+    /// a `strict` flag, so that it can be the plugin's manifest itself (`strict: false`);
+    /// otherwise an entry states only its name, source, description and version.
+    pub entry_manifest: bool,
+    /// The keys of an entry, besides `name`, `source` and `strict`, that only the catalogue reads
+    /// and that are no plugin-manifest field; read only where `entry_manifest` is set.
+    pub catalogue_only_keys: &'static [&'static str],
 }
 
 /// Every registered provider whose agent defines a plugin marketplace format, with it, in the

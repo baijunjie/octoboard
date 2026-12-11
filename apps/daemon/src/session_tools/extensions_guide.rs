@@ -68,8 +68,8 @@ pub(crate) const GUIDED_TOOLS: &[GuidedTool] = &[
     },
     GuidedTool {
         name: "import_extension",
-        when: "import a skill or plugin from a folder or zip archive (given the rule for every \
-               session unless you pass others in the same approval)",
+        when: "import a skill or plugin from a folder, zip archive or git repository (given the \
+               rule for every session unless you pass others in the same approval)",
     },
     GuidedTool {
         name: "install_extension_update",

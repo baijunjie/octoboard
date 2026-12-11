@@ -113,7 +113,8 @@ reduced motion.
   trailing edge; a start-aligned or centred group (an empty state's row, a status strip) puts the primary first. A
   group has at most one primary, and a centred row at most two buttons.
 - **A dialog's footer holds at most two buttons.** With two actions besides dismissing, the dialog's × dismisses it and
-  the footer drops Cancel. Quiet status about the dialog's content (a count) goes in `footerStart`, text only. The
+  the footer drops Cancel. Quiet status about the dialog's content (a count) goes in `footerStart`, text only, except a
+  selection count, which stands beside its own Select all over the list it counts (`SelectionSummary`). The
   trailing buttons wrap together, never one without the other.
 - **Every button is the wrapper layer's `Button`**; a band or row that is itself the control is `BareButton`; a native
   `<button>` only where neither can serve, with the reason in a comment. Tree chevrons are `TreeExpandButton`.

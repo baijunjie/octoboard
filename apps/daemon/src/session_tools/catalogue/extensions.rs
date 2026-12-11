@@ -391,8 +391,9 @@ pub(super) const IMPORT_EXTENSION: ToolDef = ToolDef {
     name: "import_extension",
     description: concat!(
         "Import a skill or plugin package into Octoboard's extension library from a folder or a \
-         zip archive on the daemon's machine: a skill is a directory with a `SKILL.md`, a plugin \
-         one with a plugin manifest. It is copied into the library, so the source can go \
+         zip archive on the daemon's machine, or from a git repository (cloned with the user's \
+         `git`): a skill is a directory with a `SKILL.md`, a plugin one with a plugin manifest. \
+         It is copied into the library, so the source can go \
          afterwards; an imported package is never updated, and a package of the same name \
          imported before is refused. A new package is given a default \
          rule, every console's console and project sessions of every agent: pass `rules` to give \
@@ -406,8 +407,14 @@ pub(super) const IMPORT_EXTENSION: ToolDef = ToolDef {
             json!({
                 "path": {
                     "type": "string",
-                    "description": "The folder or zip archive to import: an absolute path on the \
-                                    daemon's machine, or one starting with `~`.",
+                    "description": "What to import: an absolute path on the daemon's machine (or one \
+                                    starting with `~`) to a folder or zip archive, or a git \
+                                    source: a git URL (`https://`, `ssh://`, `file://` or \
+                                    `user@host:path`), a GitHub repository as `owner/repo`, a \
+                                    folder inside one as `owner/repo/<path>`, or a GitHub \
+                                    `https://github.com/owner/repo/tree/<ref>/<path>` URL. The \
+                                    repository, or the folder, is the package: one package per \
+                                    call.",
                 },
                 "rules": optional_rules_schema(),
             }),

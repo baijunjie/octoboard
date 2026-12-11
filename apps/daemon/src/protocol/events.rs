@@ -27,7 +27,8 @@ use super::errors::{params, Params};
 use super::extension_rules::ExtensionRule;
 use super::extensions::{
     ConnectionCheck, ConnectorServer, ConnectorSignInOutcome, ExtensionFile, ExtensionFileContent,
-    ExtensionMarketplace, ExtensionPackage, ExtensionUpdate, MarketplacePlugin, ParsedMcpServer,
+    ExtensionMarketplace, ExtensionPackage, ExtensionUpdate, InspectedPackage, InspectedSkill,
+    MarketplacePlugin, ParsedMcpServer,
 };
 use super::fields::is_true;
 use super::history::{ConversationLocation, HistoryMessage, SessionRecordPresence};
@@ -768,6 +769,33 @@ pub enum Event {
     ExtensionImported {
         id: Option<String>,
         extension: ExtensionPackage,
+    },
+    /// The reply to `inspect_extension_source`: what the source holds. `package` is set where the
+    /// source is itself a package (`skills` is then empty); otherwise `skills` lists the skills
+    /// below it, sorted by `path`; both are empty where the source is only a marketplace.
+    /// `marketplace` is true where the source's top holds a plugin marketplace's catalogue, in the
+    /// format of any registered provider, and the source as given is one `add_extension_marketplace`
+    /// takes: a folder, or a git repository at its top (no folder inside it, no reference), never
+    /// an unpacked archive.
+    ExtensionSourceInspected {
+        id: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        package: Option<InspectedPackage>,
+        skills: Vec<InspectedSkill>,
+        /// True only where the list is not complete: the search for skills stopped on its budget
+        /// (at most 20,000 entries looked at, or 10 seconds), or the list was cut at 500; `skills`
+        /// is then what was kept, possibly none; absent otherwise. A search that stops on its
+        /// budget is never refused.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        #[cfg_attr(test, ts(optional = nullable))]
+        truncated: bool,
+        marketplace: bool,
+    },
+    /// The reply to `import_extension_skills`: the packages as recorded, in the order requested.
+    ExtensionSkillsImported {
+        id: Option<String>,
+        extensions: Vec<ExtensionPackage>,
     },
     /// The reply to `create_connector`: the connector as it was recorded.
     ConnectorCreated {
