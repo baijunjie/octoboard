@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { expect, it, vi } from "vitest";
 
-import { codeLineOf, lineStart, scrollTextToLine, scrollToLine } from "./rendererDom";
+import { codeLineOf, diffRowColumns, isSeparatorRow, lineStart, scrollTextToLine, scrollToLine } from "./rendererDom";
 
 /** A scrolling region 100px tall holding a library host with a shadow root of numbered lines, as the library draws them,
  * each 20px tall at 20px times its number. */
@@ -76,4 +76,50 @@ it.each([
   ["", 2, undefined],
 ] as const)("starts line %2$s of %1$j at %3$s", (text, line, start) => {
   expect(lineStart(text, line)).toBe(start);
+});
+
+function columnOf(kind: "content" | "gutter", name: string): HTMLElement {
+  const column = document.createElement("div");
+  column.setAttribute(`data-${kind}`, "");
+  column.dataset.name = name;
+  return column;
+}
+
+it("lists the code columns of a host's shadow root before its gutters, each in document order", () => {
+  const host = document.createElement("div");
+  const shadow = host.attachShadow({ mode: "open" });
+  const columns = [columnOf("gutter", "gutter-a"), columnOf("content", "code-a"), columnOf("gutter", "gutter-b"), columnOf("content", "code-b")];
+  shadow.append(...columns, document.createElement("div"));
+  // What is in the host's light tree is not what the library drew.
+  host.append(columnOf("content", "light"));
+  expect(diffRowColumns(host).map((column) => (column as HTMLElement).dataset.name)).toEqual(["code-a", "code-b", "gutter-a", "gutter-b"]);
+});
+
+it("lists columns nested below the shadow root's top level", () => {
+  const host = document.createElement("div");
+  const shadow = host.attachShadow({ mode: "open" });
+  const wrapper = shadow.appendChild(document.createElement("div"));
+  wrapper.append(columnOf("gutter", "gutter"), columnOf("content", "code"));
+  expect(diffRowColumns(host).map((column) => (column as HTMLElement).dataset.name)).toEqual(["code", "gutter"]);
+});
+
+it("lists the columns of a host with no shadow root from the host itself", () => {
+  const host = document.createElement("div");
+  host.append(columnOf("gutter", "gutter"), columnOf("content", "code"));
+  expect(diffRowColumns(host).map((column) => (column as HTMLElement).dataset.name)).toEqual(["code", "gutter"]);
+});
+
+it("lists no column for a host that has drawn none", () => {
+  expect(diffRowColumns(document.createElement("div"))).toEqual([]);
+});
+
+it("takes a row for a separator only when it is marked as one", () => {
+  const separator = document.createElement("div");
+  separator.setAttribute("data-separator", "");
+  const line = document.createElement("div");
+  line.setAttribute("data-line", "1");
+  const inside = separator.appendChild(document.createElement("span"));
+  expect(isSeparatorRow(separator)).toBe(true);
+  expect(isSeparatorRow(line)).toBe(false);
+  expect(isSeparatorRow(inside)).toBe(false);
 });

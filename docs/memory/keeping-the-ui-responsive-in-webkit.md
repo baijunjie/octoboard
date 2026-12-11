@@ -23,10 +23,22 @@ Moving a `:where()` off the rightmost compound gives the rule the weight of what
 still loses to a utility class on the element, but one carrying a pseudo-class or an attribute now beats it, so check
 what the rule is meant to lose to.
 
+## Keep scroll-tied decorations off the rows of a large grid or list
+
+A decoration whose set of rows changes on every scroll frame (an edge fade, a highlight following the viewport) never
+gives those rows a positioned or masked box, or takes one away, by any route (a pseudo-element, a mask, a class or
+custom property that switches one on): on a grid of a few thousand rows each such change held the frame for about half
+a second in WebKit. A permanent box on every row costs every frame instead, and `contain` or dropping the `z-index`
+does not help. Draw it in a small layer of its own beside the grid, placed from the rows' measured rects, as
+`packages/ui/src/components/scroll/scrollRowFade.ts` does.
+
 ## Measure latency only in the system WKWebView
 
 Playwright's headless WebKit reports style-recalculation cost several times too low and Chrome lower still, so a cause
 that dominates in the app can look negligible in both: never conclude from either that styling is not the bottleneck.
+Judge scrolling by frame intervals (worst frame gap, gaps over 50 ms), never by time spent in the scroll handler: a
+frame's style, layout and paint run after its callback, so a handler of a few milliseconds can sit in half-second
+frames.
 
 - `pnpm bench:wkwebview` in `packages/ui` (base against branch, same machine, nothing else busy) is the measure;
   `packages/ui/scripts/wkbench/README.md`, "Running it" and "Reading the tables", has the options and columns.

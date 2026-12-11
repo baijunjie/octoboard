@@ -64,9 +64,17 @@ export function shadowRootsIn(container: ParentNode): ShadowRoot[] {
   return Array.from(container.querySelectorAll("*")).flatMap((element) => (element.shadowRoot ? [element.shadowRoot] : []));
 }
 
-/** Each diff column in row order, including its gutter, for measuring the scroll fade. */
-export function diffRowColumns(host: HTMLElement): NodeListOf<Element> {
-  return (host.shadowRoot ?? host).querySelectorAll("[data-gutter], [data-content]");
+/** Each diff column holding rows, in the order the scroll fade paints them: the code columns, then
+ * the gutters, which stay pinned over the code when it scrolls sideways. */
+export function diffRowColumns(host: HTMLElement): Element[] {
+  const root = host.shadowRoot ?? host;
+  return [...root.querySelectorAll("[data-content]"), ...root.querySelectorAll("[data-gutter]")];
+}
+
+/** Whether a row of a diff column is the bar of collapsed lines, which fades as a whole: its
+ * controls reach across the code column from the gutter. */
+export function isSeparatorRow(row: Element): boolean {
+  return row.matches("[data-separator]");
 }
 
 /** The elements holding the code of a shadow root's lines, in reading order: the code columns
