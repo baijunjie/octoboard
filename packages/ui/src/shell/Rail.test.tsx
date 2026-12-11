@@ -143,9 +143,12 @@ it.each([{ statuses: [] }, { statuses: ["archived"] }] as { statuses: Case[] }[]
   runOutTimers();
 });
 
-it.each(["working", "starting", "dormant", "background", "delegated", "switching", "reconnecting", "interrupted"] as Case[])("counts %s even without an avatar badge", (status) => {
+it.each(["working", "starting", "dormant", "background", "switching", "reconnecting", "interrupted", "paused", "done", "idle"] as Case[])("badges a console whose one session shows %s with the count 1", (status) => {
   const avatar = avatarOf([status]);
-  expect(avatar.closest('[data-slot="badge-anchor"]')!.children).toHaveLength(1);
+  const badge = avatar.closest('[data-slot="badge-anchor"]')!.lastElementChild!;
+  expect(badge.classList.contains("badge--top-right")).toBe(true);
+  expect(badge.classList.contains("badge--success")).toBe(true);
+  expect(badge.textContent).toBe("1");
 });
 
 it("includes project sessions, excludes other consoles, and ignores archived project sessions", () => {
@@ -162,20 +165,24 @@ it("includes project sessions, excludes other consoles, and ignores archived pro
   runOutTimers();
 });
 
-const EVERY_STATUS: Array<[Case, string]> = [
-  ["waiting_user", "Waiting for you"],
-  ["paused", "Paused"],
-  ["done", "Done"],
-  ["idle", "Awaiting instructions"],
-];
-
-it.each(EVERY_STATUS)("marks an avatar whose top status is %s with a badge, and names the status", (status, words) => {
-  const avatar = avatarOf([status]);
+it("counts every unarchived session of the console on the avatar's badge", () => {
+  const avatar = avatarOf(["done", "working", "archived"], false, [
+    sessionOf("project-work", main.id, "project-1", "Work", "working"),
+    sessionOf("other-console", "c-2", "project-2", "Other", "working"),
+  ]);
   const badge = avatar.closest('[data-slot="badge-anchor"]')!.lastElementChild!;
   expect(badge.getAttribute("aria-hidden")).toBe("true");
-  expect(badge.classList.contains("badge")).toBe(true);
-  expect(badge.classList.contains("badge--bottom-right")).toBe(true);
-  expect(avatar.getAttribute("aria-label")).toBe(`${isolate("Main")}, ${words} 1`);
+  expect(badge.textContent).toBe("3");
+});
+
+it("shows the waving hand instead of the count while a session waits for the user", () => {
+  const avatar = avatarOf(["working", "waiting_user", "done"]);
+  const badge = avatar.closest('[data-slot="badge-anchor"]')!.lastElementChild!;
+  expect(badge.getAttribute("aria-hidden")).toBe("true");
+  expect(badge.classList.contains("badge--top-right")).toBe(true);
+  expect(badge.classList.contains("badge--warning")).toBe(true);
+  expect(badge.querySelector("svg")).not.toBeNull();
+  expect(badge.textContent).toBe("");
 });
 
 it("gives the badge no tooltip or name of its own", () => {

@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from "vitest";
+import { expect, it, vi } from "vitest";
 
 import type { ShownStatusKind } from "../../sessions/sessionStatus";
-import { AvatarStatusBadge, TopStatusMarker } from "./TopStatusMarker";
+import { TopStatusMarker } from "./TopStatusMarker";
 import { enter, leave, mountForTooltip, openPopover, openTooltip, press, trigger } from "../hint/tooltipTestSupport";
 import { fakeTimers, runOutTimers } from "../../test/clock";
 
@@ -72,23 +72,4 @@ it("opens no popover on a tap: both places it stands in are pressable, and the t
   const container = mountForTooltip(<TopStatusMarker status="waiting_user" />);
   press(trigger(container));
   expect(openPopover()).toBeNull();
-});
-
-describe("AvatarStatusBadge", () => {
-  const badge = (status: ShownStatusKind | undefined) => mountForTooltip(<AvatarStatusBadge status={status} />).firstElementChild;
-
-  it.each(STATUS_TEXT.filter(([status]) => ["waiting_user", "paused", "done", "idle"].includes(status)))("gives a console showing %s a decorative badge", (status) => {
-    const element = badge(status);
-    expect(element).not.toBeNull();
-    expect(element?.getAttribute("aria-hidden")).toBe("true");
-  });
-
-  it.each([undefined, "archived", "starting", "switching", "reconnecting", "dormant", "delegated", "background", "working", "interrupted"] as const)("draws none for %s", (status) => {
-    expect(badge(status)).toBeNull();
-  });
-
-  it("gives each summary status a different glyph", () => {
-    const glyphs = (["waiting_user", "paused", "done", "idle"] as const).map((status) => badge(status)!.firstElementChild!.outerHTML);
-    expect(new Set(glyphs).size).toBe(4);
-  });
 });

@@ -1,12 +1,7 @@
-import { Check, Hand, MessageCircleMore, Pause } from "lucide-react";
 import React from "react";
 
-import { textDirection } from "../../i18n/languages";
-import { useCurrentLanguage } from "../../i18n/react";
 import { type ShownStatusKind } from "../../sessions/sessionStatus";
-import { BUBBLE_SHIFT, HAND_SHIFT, shiftedViewBox } from "./opticalCentring";
 import { StatusIcon } from "./StatusIcon";
-import { Badge } from "../../primitives";
 
 /** The marker a collapsed project row shows for the sessions beneath it, and focus mode's
  * console-switch chip for the sessions of that console session: the glyph of the top status among
@@ -30,31 +25,4 @@ import { Badge } from "../../primitives";
 export function TopStatusMarker({ status }: { status: ShownStatusKind | undefined }): React.ReactElement | null {
   if (status === undefined) return null;
   return <StatusIcon status={status} decorative withTooltip touchPopover={false} small />;
-}
-
-/** A decorative console summary; the avatar supplies its tooltip and accessible name. */
-export function AvatarStatusBadge({ status }: { status: ShownStatusKind | undefined }): React.ReactElement | null {
-  const rtl = textDirection(useCurrentLanguage()) === "rtl";
-  let icon: React.ReactElement;
-  switch (status) {
-    case "waiting_user":
-      icon = <Hand strokeWidth={2.5} viewBox={shiftedViewBox(HAND_SHIFT)} size={10} className="motion-safe:animate-status-wave" />;
-      break;
-    case "idle":
-      icon = <MessageCircleMore strokeWidth={2.5} viewBox={shiftedViewBox(BUBBLE_SHIFT)} size={10} />;
-      break;
-    case "paused":
-      icon = <Pause strokeWidth={2.5} size={10} />;
-      break;
-    case "done":
-      icon = <Check strokeWidth={2.5} size={10} />;
-      break;
-    default:
-      return null;
-  }
-  return (
-    <Badge color={status === "waiting_user" ? "warning" : "success"} placement={rtl ? "bottom-left" : "bottom-right"}>
-      {icon}
-    </Badge>
-  );
 }

@@ -157,8 +157,8 @@ export function sessionShownStatusKind(
   return showsSwitching(session, queuedSwitches) ? "switching" : sessionStatusKind(session, delegating);
 }
 
-/** The statuses surfaced by the menu bar list and console avatars. Other statuses stay on session rows, so a
- * reconnecting session is none of Done, Idle or Waiting for you there. */
+/** The statuses surfaced by the menu bar list. Other statuses stay on session rows, so a reconnecting session is none
+ * of Done, Idle or Waiting for you there. */
 export const SUMMARY_STATUSES = ["waiting_user", "paused", "done", "idle"] as const satisfies readonly ShownStatusKind[];
 
 export type SummaryStatus = (typeof SUMMARY_STATUSES)[number];

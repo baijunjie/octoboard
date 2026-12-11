@@ -33,10 +33,10 @@ const sessions = [
 
 const state = snapshotState({ consoles: [console_], projects: [archived, empty, website, api, mobile, billing, docs], sessions });
 
-// `state` with every collapsed-project status and a console for each possible rail summary input.
-// Project rows retain their full status vocabulary; rail badges show only waiting, paused, done and idle.
-// Consoles containing only other display statuses remain visible without a badge. Working sessions
-// beside eligible ones demonstrate that the rail chooses its top status after filtering.
+// `state` with every collapsed-project status, and consoles for each rail badge: Main shows the hand
+// (it has waiting sessions), Build counts the sessions of its project, Review those of the console itself,
+// and Shelved, with only an archived session, has no badge. Project rows retain their full status
+// vocabulary, which is why Main's projects carry every status.
 const analytics = projectOf("p-analytics", console_.id, "Analytics");
 const infrastructure = projectOf("p-infrastructure", console_.id, "Infrastructure");
 const designSystem = projectOf("p-design-system", console_.id, "Design system");
@@ -44,18 +44,10 @@ const pipeline = projectOf("p-pipeline", console_.id, "Data pipeline");
 const onboarding = projectOf("p-onboarding", console_.id, "Onboarding");
 const integrations = projectOf("p-integrations", console_.id, "Integrations");
 const payments = projectOf("p-payments", console_.id, "Payments");
-const staging = consoleOf("c-staging", "Staging");
-const preview = projectOf("p-preview", staging.id, "Preview site");
 const build = consoleOf("c-build", "Build");
 const release = projectOf("p-release", build.id, "Release");
-const ready = consoleOf("c-ready", "Ready");
-const starting = consoleOf("c-starting", "Starting");
-const switching = consoleOf("c-switching", "Switching");
-const interrupted = consoleOf("c-interrupted", "Interrupted");
-const finished = consoleOf("c-finished", "Finished");
-const dormant = consoleOf("c-dormant", "Dormant");
-const paused = consoleOf("c-paused", "Paused");
-const delegating = consoleOf("c-delegating", "Delegating");
+const review = consoleOf("c-review", "Review");
+const shelved = consoleOf("c-shelved", "Shelved");
 const markerSessions = [
   ...sessions,
   sessionOf("s-main-hub", console_.id, undefined, "Choose the next release", "waiting_user"),
@@ -71,31 +63,19 @@ const markerSessions = [
   sessionOf("s-onboarding-1", console_.id, onboarding.id, "Launch the agent", "starting", { prompt_on_launch: true }),
   sessionOf("s-payments-1", console_.id, payments.id, "Update the card form", "idle"),
   sessionOf("s-integrations-1", console_.id, integrations.id, "Check the webhook delivery", "working", { holder_link: "pending" }),
-  sessionOf("s-preview-1", staging.id, preview.id, "Serve the preview", "idle", watching),
-  sessionOf("s-preview-2", staging.id, preview.id, "Update the preview", "working"),
   sessionOf("s-release-1", build.id, release.id, "Prepare the release", "working"),
   sessionOf("s-release-2", build.id, release.id, "Launch the release check", "starting", { prompt_on_launch: true }),
-  sessionOf("s-ready-1", ready.id, undefined, "Await the next instruction", "idle", { has_conversation: false }),
-  sessionOf("s-ready-2", ready.id, undefined, "Compile the bundle", "working"),
-  sessionOf("s-starting-1", starting.id, undefined, "Launch the agent", "starting"),
-  sessionOf("s-switching-1", switching.id, undefined, "Move to the other account", "idle"),
-  sessionOf("s-interrupted-1", interrupted.id, undefined, "Old draft", "interrupted"),
-  sessionOf("s-finished-1", finished.id, undefined, "Summarize the release", "idle"),
-  sessionOf("s-finished-2", finished.id, undefined, "Compile the notes", "working"),
-  sessionOf("s-dormant-1", dormant.id, undefined, "Watch the background agents", "dormant"),
-  sessionOf("s-dormant-2", dormant.id, undefined, "Compile the report", "working"),
-  sessionOf("s-paused-1", paused.id, undefined, "Retry the failed build", "idle", { paused: true }),
-  sessionOf("s-paused-2", paused.id, undefined, "Compile the report", "working"),
-  sessionOf("s-delegating-1", delegating.id, undefined, "Coordinate the migration", "idle"),
-  sessionOf("s-delegating-2", delegating.id, undefined, "Port the schema", "working", { bound_to: "s-delegating-1" }),
+  sessionOf("s-review-1", review.id, undefined, "Summarize the release", "idle"),
+  sessionOf("s-review-2", review.id, undefined, "Compile the notes", "working"),
+  sessionOf("s-shelved-1", shelved.id, undefined, "Previous release", "archived"),
 ];
 const markerState = switchingAccount(
   snapshotState({
-    consoles: [console_, dormant, paused, finished, delegating, staging, build, starting, switching, interrupted, ready],
-    projects: [archived, empty, website, api, mobile, billing, docs, analytics, infrastructure, designSystem, pipeline, onboarding, payments, integrations, preview, release],
+    consoles: [console_, build, review, shelved],
+    projects: [archived, empty, website, api, mobile, billing, docs, analytics, infrastructure, designSystem, pipeline, onboarding, payments, integrations, release],
     sessions: markerSessions,
   }),
-  ["s-payments-1", "s-switching-1"],
+  ["s-payments-1"],
 );
 
 // Starting is newer than Switching account to show the start-time tie-break at their shared status rank.
@@ -145,7 +125,7 @@ export const activityScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Collapsed project statuses and rail session counts",
-    description: "Collapsed project rows retain every status glyph, while avatar badges show only Waiting for you, Paused, Done and Awaiting instructions by priority. Main's tooltip starts open: its name sits above a divider and a two-column list, with muted status labels at the start and numeric counts aligned at the end. The rows have no icons or coloured chips. Its two waiting sessions include one console session and one project session; its two Done sessions and the remaining project sessions demonstrate grouping by displayed status, including Dormant, Child sessions working, Working in background, Starting, Switching account and Interrupted. The collapsed Integrations row shows the compact grey Reconnecting spinner. Onboarding (Starting) and Payments (Switching account) share a rank, so they appear by name after the Working projects and before interrupted Docs. Archived project and console sessions are excluded. The avatar's accessible name carries the same counts once. Focus or hover another avatar to compare: consoles without an eligible avatar badge still show all their session counts in their tooltips. Ready is the last avatar, with a complete green speech-bubble badge outside its button; scroll to the bottom at a short window height to check that the badge stays clear of the scroller's edge. The pinned Archived only and No sessions yet projects remain dimmed and folded after the active projects; expand from Projects to open only the twelve active projects.",
+    description: "Collapsed project rows retain every status glyph, while the rail's avatar badges, at each avatar's top end corner, show a console's unarchived session count on a green disc, or the waving hand on an orange one while one of its sessions waits for you. Main's tooltip starts open: its name sits above a divider and a two-column list, with muted status labels at the start and numeric counts aligned at the end. The rows have no icons or coloured chips. Its two waiting sessions include one console session and one project session; its two Done sessions and the remaining project sessions demonstrate grouping by displayed status, including Dormant, Child sessions working, Working in background, Starting, Switching account and Interrupted. The collapsed Integrations row shows the compact grey Reconnecting spinner. Onboarding (Starting) and Payments (Switching account) share a rank, so they appear by name after the Working projects and before interrupted Docs. Archived project and console sessions are excluded. The avatar's accessible name carries the same counts once. Main, with waiting sessions, wears the hand. Build counts the two sessions of its Release project and Review its two console sessions, so both read 2, whatever their statuses; Shelved, whose only session is archived, has no badge. Focus or hover another avatar to compare its tooltip's counts with its badge. The pinned Archived only and No sessions yet projects remain dimmed and folded after the active projects; expand from Projects to open only the twelve active projects.",
     state: markerState,
     steps: [
       (ui) => ui.press(ui.t("sidebar.collapseAll")),

@@ -29,7 +29,6 @@ export {
   useAccountSwitchHeld,
   useArchivedOwnerSessions,
   useConsoleSessions,
-  useConsoleStatus,
   useConsoleStatusCounts,
   useDelegatingIds,
   useHasBoundSessions,

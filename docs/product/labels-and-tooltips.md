@@ -383,9 +383,9 @@ These are:
   (see "Project rows" in `docs/product/sidebar-project-rows.md`) or inside focus mode's **console-switch chip** (see
   "The switch strip" in `docs/product/focus-mode.md`), whose tooltip says that status in the same words as everywhere
   else it is named, the words the name of the row or chip around it says after the project's or console session's own
-  name (see "The top status" in `docs/product/session-statuses.md`). The rail's console avatar selects a badge only
-  among sessions waiting for the user, paused, done or awaiting instructions (see "The console switcher" in
-  `docs/product/console-switcher.md`); that decorative badge has no tooltip of its own;
+  name (see "The top status" in `docs/product/session-statuses.md`). The rail's console avatar carries a decorative badge,
+  the waving hand or the count of its unarchived sessions (see "The console switcher" in
+  `docs/product/console-switcher.md`), which has no tooltip of its own;
 - the binding badge, the coloured dot on a project session's row bound to a console session, whose tooltip names that
   console session (see "The binding badge" in `docs/product/sidebar-session-rows.md`);
 - a session's agent icon on its row, on a focus mode's card or archived row, on the archive view's row and on each

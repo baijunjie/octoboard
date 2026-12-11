@@ -456,7 +456,7 @@ and nothing is decided from that status:
 - **It counts as neither running nor without a process, and neither at work nor waiting for the user.** It does not make
   a quit or a restart of the daemon ask for confirmation, and is not among the sessions their confirmation names (see
   "Quitting" in `docs/product/application-lifecycle.md`); it raises no hand (see "The raised hand" below); it is not
-  among the statuses of the menu bar icon's session list or a console's avatar badge (see "The top status" above); and
+  among the statuses of the menu bar icon's session list (see "The top status" above); and
   it is not among the running sessions a removal of its account or a deletion of its project lists.
 - **Nothing resumes or reconnects it**: selecting it does not resume it, and its conversation view offers neither Resume nor
   Reconnect.
@@ -482,14 +482,14 @@ chip is its own name followed by that status ("Name, Working"; for a pinned proj
 each is drawn is in "Project rows" in `docs/product/sidebar-project-rows.md` and "The switch strip" in
 `docs/product/focus-mode.md`.
 
-**A console's avatar badge on the rail selects only among sessions whose shown status is waiting for the user, paused,
-done or awaiting instructions**, in that priority order, with the most recently started breaking a tie. Other shown
-statuses are excluded before choosing the top status, including starting, switching account and reconnecting. With no
-eligible session, it has no badge. The avatar's tooltip and accessible name count all its console's unarchived sessions
-by shown status, as described with the badges in "The console switcher" in `docs/product/console-switcher.md`.
+**A console's avatar badge on the rail does not show a top status**: it shows the raised hand while any of the
+console's sessions is waiting for the user, and otherwise how many of its sessions are not archived. The avatar's
+tooltip and accessible name count all its console's unarchived sessions by shown status. Both are described in "The
+console switcher" in `docs/product/console-switcher.md`.
 
-The menu bar icon's session list uses the same four eligible statuses and their priority (see "The icon's menu" in
-`docs/product/menu-bar-icon.md`). This filtering does not change session rows, collapsed-project markers or focus-mode
+The menu bar icon's session list selects only among sessions whose shown status is waiting for the user, paused, done
+or awaiting instructions, in that priority order, with the most recently started breaking a tie (see "The icon's menu"
+in `docs/product/menu-bar-icon.md`). This filtering does not change session rows, collapsed-project markers or focus-mode
 switch-strip chips.
 
 ## The raised hand

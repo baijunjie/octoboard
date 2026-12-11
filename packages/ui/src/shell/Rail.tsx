@@ -20,11 +20,11 @@ import { RailUpdateEntry } from "./RailUpdateEntry";
 import { RailForwardsEntry } from "./RailForwardsEntry";
 import { RailCountBadge } from "./RailCountBadge";
 import type { ProcessJump } from "../process/processJump";
-import { useArchivedOwnerSessions, useConsoleStatus, useConsoleStatusCounts, useDaemonStore } from "../store";
+import { useArchivedOwnerSessions, useConsoleStatusCounts, useDaemonStore } from "../store";
 import { ActionMenu } from "../components/menus/ActionMenu";
-import { AvatarStatusBadge } from "../components/status/TopStatusMarker";
 import { CHROME_BUTTON_FILLS, CHROME_CURRENT_FILLS, ChromeButton } from "./ChromeButton";
 import { ConsoleAvatar } from "./ConsoleAvatar";
+import { ConsoleAvatarBadge } from "./ConsoleAvatarBadge";
 import { NotificationsBell } from "./NotificationsBell";
 import { useListMotion } from "../components/motion/useListMotion";
 import { HeadedTooltip } from "../components/hint/HeadedTooltip";
@@ -81,7 +81,6 @@ const ConsoleTile = memo(function ConsoleTile({
   const t = useT();
   const memory = useDaemonStore((s) => s.settings.memory_enabled);
   // Read here rather than handed down, so an event about a session renders only its console's tile.
-  const status = useConsoleStatus(thisConsole.id);
   const counts = useConsoleStatusCounts(thisConsole.id);
   const language = useCurrentLanguage();
   const sessions = useArchivedOwnerSessions(thisConsole.id);
@@ -132,7 +131,7 @@ const ConsoleTile = memo(function ConsoleTile({
         >
           <ConsoleAvatar name={thisConsole.name} icon={thisConsole.icon} className="size-6" />
         </Button>
-        <AvatarStatusBadge status={status} />
+        <ConsoleAvatarBadge waiting={Boolean(counts.waiting_user)} count={Object.values(counts).reduce((sum, count) => sum + count, 0)} />
       </BadgeAnchor>
       <ActionMenu
         className="hidden"
@@ -255,9 +254,10 @@ export function Rail({
           <div ref={consolesRef} className="relative flex min-h-0 shrink flex-col items-center gap-2">
             {/* More consoles than fit scroll here, the scrollbar left out: the rail is too narrow for
                 one, which leaves the fade as the only thing saying there are more. Its padding keeps the
-                tiles' focus rings and badges (which overhang their box by 4px) inside the scroll viewport,
-                and the negative margin takes the room of that padding back out of the stack. */}
-            <FadedScroller hideScrollBar className="relative -my-1 flex min-h-0 flex-col items-center gap-2 overscroll-contain px-1 py-1">
+                tiles' focus rings and badges inside the scroll viewport: 8px at the sides, where an avatar's
+                widest count badge (99+) overhangs by about 6px, and 4px above and below, where every badge and
+                ring overhangs by 4px; the negative margin takes the room of that padding back out of the stack. */}
+            <FadedScroller hideScrollBar className="relative -my-1 flex min-h-0 flex-col items-center gap-2 overscroll-contain px-2 py-1">
               {consoles.map((c) => (
                 <ConsoleTile
                   key={c.id}

@@ -4,12 +4,11 @@ import { consoleOf, markdownContent, pageOf, projectOf, sessionOf, shellTerminal
 
 const GROUP = "Window layout";
 
-// `railState` has five consoles covering the rail's common badges: a raised hand (Main,
-// which has two waiting sessions there, and the one with the long name, which has one, so the waiting
-// count reads 3 across both), a Done status (Operations, whose hub outranks its working session, and Billing), and
-// nothing going on (Docs). Main and Website are also borrowed by `layout-waiting-overflow`, which
-// gives them sessions of its own. `collapsed-project-activity` also shows Paused and Awaiting instructions
-// and consoles whose other statuses are filtered out of the rail badges.
+// `railState` has five consoles covering the rail's avatar badges: a raised hand (Main, which has two
+// waiting sessions there, and the one with the long name, which has one, so the waiting count reads 3
+// across both), a session count (Operations, with its hub and its project's session, and Billing, with
+// one) and no badge (Docs, whose only session is archived). Main and Website are also borrowed by
+// `layout-waiting-overflow`, which gives them sessions of its own.
 const main = consoleOf("c-main", "Main");
 const operations = consoleOf("c-ops", "Operations");
 const billing = consoleOf("c-billing", "Billing");
@@ -76,7 +75,7 @@ export const layoutScenarios: Scenario[] = [
     category: "normal",
     title: "Rail with five consoles",
     description:
-      "Waiting, done and inactive avatars appear together, including a long name; each badge is the console's top status (Operations' Done hub outranks its working session). Hover an avatar for its status. Delete the inactive Docs console from its context menu: its avatar fades out while sliding to the right while the remaining avatars slide into place. Use the rail’s New console button to add an avatar and inspect its entrance.",
+      "Waiting, counted and badge-less avatars appear together, including a long name; Main and the long-named console, which have sessions waiting for you, wear the orange waving hand; Operations (its hub and its project's session) and Billing (one session) show a green count at the avatar's top end corner; Docs, whose only session is archived, has no badge. Hover an avatar for its status counts. Delete the inactive Docs console from its context menu: its avatar fades out while sliding to the right while the remaining avatars slide into place. Use the rail’s New console button to add an avatar and inspect its entrance.",
     state: railState,
     steps: [
       (ui) => ui.press(ui.session("Hub")),
@@ -88,7 +87,7 @@ export const layoutScenarios: Scenario[] = [
     category: "normal",
     title: "More consoles than the rail holds",
     description:
-      "More consoles than the column holds, which scrolls with no scrollbar to say so: the avatars fade at the bottom edge, where more are waiting. Scroll it and both edges fade until the end, where that edge stops. Rail with five consoles shows the same column with everything in view, and no fade.",
+      "More consoles than the column holds, which scrolls with no scrollbar to say so: the avatars fade at the bottom edge, where more are waiting. Scroll it and both edges fade until the end, where that edge stops. Rail with five consoles shows the same column with everything in view, and no fade. The first console's green count badge sits at its avatar's top end corner, whole beneath the column's top edge.",
     state: crowdState,
   },
   {

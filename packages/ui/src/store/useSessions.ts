@@ -3,7 +3,7 @@ import { useShallow } from "zustand/react/shallow";
 import type { Session } from "../protocol";
 import { useDaemonStore } from "./react";
 import { topStatus } from "../sessions/order";
-import { holdsAccountSwitch, isSummaryStatus, sessionShownStatusKind, type ShownStatusKind } from "../sessions/sessionStatus";
+import { holdsAccountSwitch, sessionShownStatusKind, type ShownStatusKind } from "../sessions/sessionStatus";
 import { countWaiting, countWaitingInTree } from "../sessions/waiting";
 import { indexSessions, sessionsOf } from "../sessions/sessionIndex";
 
@@ -32,15 +32,6 @@ export function useArchivedOwnerSessions(consoleId: string): Session[] {
       sessionsOf(indexSessions(s.sessions).byConsole, consoleId).filter((x) => x.kind === "console" && x.status === "archived"),
     ),
   );
-}
-
-/** The avatar status: the top eligible status among this console's sessions. */
-export function useConsoleStatus(consoleId: string): ShownStatusKind | undefined {
-  return useDaemonStore((s) => {
-    const index = indexSessions(s.sessions);
-    const listed = sessionsOf(index.byConsole, consoleId).filter((session) => isSummaryStatus(sessionShownStatusKind(session, index.delegatingIds, s.queuedAccountSwitches)));
-    return topStatus(listed, index.delegatingIds, s.queuedAccountSwitches);
-  });
 }
 
 /** Counts the shown statuses of a console's unarchived sessions, including its console sessions. */
