@@ -44,21 +44,41 @@ impl ProcessLedger {
         };
         scans.tags.retain(|id, _| table.has(id));
         scans.unreadable.retain(|id, _| table.has(id));
+        scans.helpers_read.retain(|id| table.has(id));
         // Which environments the attribution may ask for is decided under the book's lock, with
         // no system call; they are read outside it, so that a launch being registered on the
         // runtime never waits behind them.
-        let (horizon, wanted) = {
+        let (horizon, wanted, children) = {
             let mut book = self.book();
             // What a session read back would decide is decided first, as `attribute` does.
             attribute::prove_read_back(&mut book, &table);
             book.refresh_contained();
+            let children = book.helper_candidates(&table, &scans.helpers_read);
             let horizon = if full { Some(0) } else { book.horizon };
             (
                 horizon,
                 attribute::tag_candidates(&book, &table, self.own, horizon),
+                children,
             )
         };
         let settled_before = table::now().saturating_sub(settled().as_micros() as u64);
+        // Read outside the book's lock, as the environments are. A child that has just started
+        // may still show its parent's arguments, so one that is no helper is read again until it
+        // is older than `SETTLED`.
+        let helpers: Vec<Identity> = children
+            .into_iter()
+            .filter_map(|(id, markers)| {
+                // A line that cannot be read is no helper's, once the child is settled.
+                let line = table::argv(id).map(|argv| argv.join(" "));
+                let helper = line
+                    .as_deref()
+                    .is_some_and(|line| markers.iter().any(|marker| line.contains(marker)));
+                if helper || id.start_micros < settled_before {
+                    scans.helpers_read.insert(id);
+                }
+                helper.then_some(id)
+            })
+            .collect();
         let mut read: HashMap<Identity, EnvTag> = HashMap::new();
         for proc in wanted {
             if scans.tags.contains_key(&proc.id)
@@ -99,6 +119,7 @@ impl ProcessLedger {
             }
         };
         book.refresh_contained();
+        book.helper_roots.extend(helpers);
         attribute::attribute(&mut book, &table, self.own, &mut tag_of);
         drop(book);
         self.advance_listings(&table);

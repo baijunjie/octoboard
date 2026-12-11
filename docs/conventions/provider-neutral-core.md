@@ -33,7 +33,8 @@ the structure docs (`docs/structure/daemon.md` and `docs/structure/ui.md`, "Wher
   method.** A yes/no fact or small value that clients are served, or that launch planning or a refusal reads, is a field
   of `Capabilities` (or of the descriptor), set in every descriptor; a fact about how the agent's terminal, hooks or
   reports behave, read only by the daemon code handling that behaviour, is a default method of the trait handing out
-  that behaviour (or of `AgentProvider`); something the agent does its own way is a method of `AgentProvider` or the trait it hands out for that kind of thing,
+  that behaviour (or of `AgentProvider`), or, where the code reading it sits below `adapter` in the layering, a
+  `Capabilities` field kept off the wire (`#[serde(skip)]`, `ts(skip)`); something the agent does its own way is a method of `AgentProvider` or the trait it hands out for that kind of thing,
   implemented in each adapter that has the behaviour. A fact the UI needs travels in what the daemon serves, never in a
   table keyed by id. Do not branch on the id meanwhile.
 - **Adding or updating an agent follows P10, "Terminal first"** (`docs/conventions/principles.md`): no version

@@ -31,7 +31,7 @@ all: on a Windows daemon host one on the agent's own console, and on macOS and L
 still running (see "Processes that cannot be kept" below). What
 Octoboard keeps without being asked, after a restart that fails or when its saved records cannot be read, and the
 processes outside these rules altogether (the daemon's own and its process holders', the user's shell terminals, the
-agent's own terminal session), are in "Automatic stopping and its boundaries" below.
+agent's own terminal session, the agent's own helpers), are in "Automatic stopping and its boundaries" below.
 
 Attribution cannot follow everything. Octoboard cannot attribute a program whose environment macOS withholds (a system
 binary such as `/bin/sleep` or `/usr/bin/tail`) that a command left running in the background when the shell that
@@ -213,14 +213,28 @@ and cleanup described here; closing those terminals still follows "Closing a she
 
 Except on a Windows daemon host, the agent itself and processes in its own terminal session are not offered in these
 lists; that terminal's remaining processes are killed outright when the agent exits and cannot be kept through the
-controls described here. On a Windows daemon host, where a process has no terminal session, only the agent itself is
-left out: its own internals, the
+controls described here. On a Windows daemon host, where a process has no terminal session, only the agent itself and
+its declared helpers (below) are left out: its other internals, the
 MCP servers and other helpers the agent's CLI starts as its children, reach the agent through their chain of parents
 and are listed among that launch's process trees in the Processes panel, where the user can see and stop them like
 any other background process, and keep them unless they are on the agent's own console (see "Processes on the agent's
 own console" below). The same goes there for what a Codex session's private app server starts, which is in the
 launch's job; the server itself, a direct child of the process holder that runs the session (of the daemon where
 holders cannot be set up), is not listed.
+
+**The agent's own helpers** are left out as well, on every daemon host. An agent's provider may declare text that marks,
+in its command line, a helper the agent starts as a direct child for its own use and that ends by itself when the agent
+exits. Claude Code's provider declares one: the wrapper through which Claude Code runs git's file-system monitor
+(`git fsmonitor--daemon run`) in a terminal session of its own, and which ends that session when the agent exits; no
+other agent's provider declares any. A direct child of the agent whose command line carries such text, everything it
+starts and every process in the terminal session it leads belong to no launch: they are never listed among a session's
+process trees nor counted, cannot be kept or stopped through the controls described here, are not stopped with the
+launch's processes when the session's process ends (they end with the agent; where the launch has a cgroup group, its
+kill reaches whatever of them is still in it, as it reaches the agent's own terminal session), and are never left
+behind in a project. One a scan took for
+the launch's in the moment before its command line was read is let go once it is recognised, and a keep recorded for one
+is dropped. Only a direct child of the agent is matched: what a command of the agent's or the user's starts, a
+background command running the same git command included, stays subject to the rules above.
 
 **Keeping a tree transfers its management to the user.** No session owns it any more: it leaves its session's list, is
 no longer stopped automatically, and remains kept across daemon restarts. It stays listed in its project's list among
@@ -403,8 +417,9 @@ tree is asked afresh. Only a few ports are asked at once.
 
 **Left behind** covers processes of the daemon's user with a deleted working directory under the local project's
 directory, including worktrees inside that directory, that belong to no followed launch and have not been kept.
-Worktrees outside the project directory are not searched by this rule. Protected daemon processes and the user's
-shell terminal sessions do not qualify.
+Worktrees outside the project directory are not searched by this rule. Protected daemon processes, the user's shell
+terminal sessions, the agents' own terminal sessions and the agents' own helpers (see "Automatic stopping and its
+boundaries" above) do not qualify.
 
 These processes are **only listed**: they are never stopped automatically just because they qualify as leftovers.
 The user can stop each tree from the Processes panel, which offers no Keep for it (see "Stop and Keep" in

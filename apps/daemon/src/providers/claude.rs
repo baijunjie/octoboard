@@ -133,6 +133,15 @@ pub(super) const DESCRIPTOR: ProviderDescriptor = ProviderDescriptor {
         // Measured: on exit it kills the group of each shell it still runs, a shell that leads a
         // group of its own as a direct child of the agent.
         ends_command_groups_on_exit: true,
+        // Claude Code starts a git file-system monitor daemon per session through a wrapper that
+        // leads a session of its own and ends its group when the agent's pipe on fd 3 closes, so
+        // it always ends with the agent: `/bin/sh -c exec 3<&0; "$@" & watcher=$!; (read -r _
+        // <&3; kill 0) & stopper=$!; wait $watcher; kill $stopper sh /usr/bin/git -c ...
+        // fsmonitor--daemon run`, a direct child of the agent (measured on 2.1.345). The marker is
+        // the wrapper's script, which no command of the user's holds: a background command of
+        // theirs runs under the `eval '<command>'` shell, so `git fsmonitor--daemon run` typed by
+        // the user is not matched.
+        helper_process_markers: &["exec 3<&0; \"$@\" & watcher=$!; (read -r _ <&3; kill 0)"],
         delivery: DeliveryQuirks {
             confirms_by_reported_prompt: true,
             holds_report_for_completion_notice: true,
@@ -241,6 +250,33 @@ pub(super) const DESCRIPTOR: ProviderDescriptor = ProviderDescriptor {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The git monitor wrapper is matched by its script, as the command line shows it; a user's
+    /// background command that runs the same git command under the shell Claude Code runs
+    /// commands in is not.
+    #[test]
+    fn the_git_monitor_wrapper_is_a_helper_and_a_users_command_is_not() {
+        let wrapper = concat!(
+            "/bin/sh -c exec 3<&0; \"$@\" & watcher=$!; (read -r _ <&3; kill 0) & stopper=$!; ",
+            "wait $watcher; kill $stopper sh /usr/bin/git -c core.hooksPath=/dev/null ",
+            "fsmonitor--daemon run"
+        );
+        let users = concat!(
+            "/bin/zsh -c source /Users/u/.claude/shell-snapshots/snapshot-zsh.sh 2>/dev/null || true ",
+            "&& setopt NO_EXTENDED_GLOB && eval 'git fsmonitor--daemon run' < /dev/null ",
+            "&& pwd -P >| /tmp/claude-cwd"
+        );
+        let matches = |line: &str| {
+            AgentId::CLAUDE
+                .descriptor()
+                .capabilities
+                .helper_process_markers
+                .iter()
+                .any(|marker| line.contains(marker))
+        };
+        assert!(matches(wrapper));
+        assert!(!matches(users));
+    }
 
     #[test]
     fn its_launch_overrides_are_these_compatibility_switches() {

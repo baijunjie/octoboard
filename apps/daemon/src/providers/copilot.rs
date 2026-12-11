@@ -80,6 +80,7 @@ pub(super) const DESCRIPTOR: ProviderDescriptor = ProviderDescriptor {
         login_flow: true,
         mcp_inventory: true,
         ends_command_groups_on_exit: true,
+        helper_process_markers: &[],
         interactions: InteractionKinds::ALL,
         message_images: true,
         slash_commands: true,

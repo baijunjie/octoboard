@@ -184,6 +184,15 @@ impl AppState {
         });
         self.process_ledger
             .launch_started(&session.launch_id, &session.id, session.process_id());
+        let helper_markers = session
+            .agent
+            .descriptor()
+            .capabilities
+            .helper_process_markers;
+        if !helper_markers.is_empty() {
+            self.process_ledger
+                .agent_helpers(&session.launch_id, helper_markers);
+        }
         if session
             .agent
             .descriptor()

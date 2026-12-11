@@ -124,6 +124,14 @@ signals that follow what started meanwhile, and `table.rs` the table as the ledg
   `Capabilities::ends_command_groups_on_exit`, that its agent ends the process groups of its running commands on exit,
   with the launch's command host (`MessageTransport::command_host`) where the agent runs its commands through a server of
   its own; `apps/daemon/src/state/live.rs` calls it once the launch is followed.
+- `ProcessLedger::agent_helpers` — record, for a launch, the markers its provider declares
+  (`Capabilities::helper_process_markers`) for the agent's own helper processes, which end with the agent by
+  themselves (Claude Code's git monitor wrapper); `apps/daemon/src/state/live.rs` calls it once the launch is followed.
+  The scanner reads the command line of each direct child of such an agent once (a child younger than `SETTLED` that
+  is no helper is read again, since it may still show its parent's arguments; a settled one whose line cannot be read
+  counts as no helper), outside the book's lock. A child carrying a marker, what descends from it and the terminal session it leads are internals as the agent's own session
+  is: rule 1 of `attribute.rs` attributes them to no launch, releases them when an earlier scan or run attributed them,
+  so they are never listed, counted, kept or stopped (`Book::refresh_helpers` finds them).
 - `ProcessLedger::project_processes`, `ProcessLedger::stop_project_processes` — list and stop a project's processes,
   for its removal.
 - `carry.rs`: `HeldForLaunch::keep_what_is_held` — keep what a failed restart (an account switch, a model change, a

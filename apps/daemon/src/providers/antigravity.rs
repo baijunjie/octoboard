@@ -132,6 +132,7 @@ pub(super) const DESCRIPTOR: ProviderDescriptor = ProviderDescriptor {
         // exit ended it, but a process of that group that ignores SIGHUP, SIGTERM and SIGINT
         // outlived both (1.5.14): the CLI does not end the groups whatever keeps them.
         ends_command_groups_on_exit: false,
+        helper_process_markers: &[],
         // Its numbered permission prompts and its `ask_question` form, read from the screen and
         // answered by digits (1.5.14).
         interactions: InteractionKinds::ALL,

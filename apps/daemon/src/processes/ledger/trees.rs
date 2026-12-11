@@ -12,7 +12,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use super::attribute::{keep, Attributed, Book, Launch, ENDED};
+use super::attribute::{keep, never_attributed, Attributed, Book, Launch, ENDED};
 use super::keepable::Unkeepable;
 use super::looks::Roots;
 use super::table::{self, Cwd, Identity, Table};
@@ -889,24 +889,16 @@ impl ProcessLedger {
         let protected = table.protected(self.own);
         let candidates: Vec<Identity> = {
             let book = self.book();
-            let agents: Vec<Identity> = book
-                .launches
-                .values()
-                .filter_map(|launch| launch.agent)
-                .collect();
+            let agent_pids = book.agent_pids();
             table
                 .procs()
                 .filter(|proc| {
-                    !protected.covers(proc)
+                    !never_attributed(&book, &protected, &agent_pids, proc)
                         && !book.kept.contains(&proc.id)
                         && book
                             .attributed
                             .get(&proc.id)
                             .is_none_or(|attributed| attributed.launch == ENDED)
-                        && !agents.iter().any(|agent| {
-                            *agent == proc.id
-                                || proc.sid.is_some_and(|sid| sid.leader() == agent.pid)
-                        })
                 })
                 .map(|proc| proc.id)
                 .collect()

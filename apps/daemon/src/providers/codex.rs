@@ -176,6 +176,7 @@ pub(super) const DESCRIPTOR: ProviderDescriptor = ProviderDescriptor {
         // a direct child of the process that runs commands (its private app server where it has
         // one).
         ends_command_groups_on_exit: true,
+        helper_process_markers: &[],
         delivery: DeliveryQuirks {
             confirms_by_reported_prompt: false,
             holds_report_for_completion_notice: false,

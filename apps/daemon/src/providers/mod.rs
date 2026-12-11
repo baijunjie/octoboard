@@ -542,6 +542,16 @@ pub struct Capabilities {
     /// from, `crate::session::term::MessageTransport::command_host`), reached from the runner
     /// without another group leader in between.
     pub ends_command_groups_on_exit: bool,
+    /// What marks one of the agent's own helper processes among its direct children, as text the
+    /// child's command line carries (every argument joined with a space): a program the agent
+    /// starts for its own use that ends with the agent by itself (a file-system watcher it keeps
+    /// beside its session). Such a child, and what it leads or starts, is an internal of the
+    /// agent, like the agent's own terminal session: no launch is attributed it, so it is never
+    /// listed, counted, offered to keep or stopped by the process ledger. Empty where the agent
+    /// starts none, or none that tells itself by its command line. Not sent to a client.
+    #[serde(skip)]
+    #[cfg_attr(test, ts(skip))]
+    pub helper_process_markers: &'static [&'static str],
     pub delivery: DeliveryQuirks,
     /// Which of the prompts its agent shows while a session waits on the user Octoboard publishes
     /// and answers (`Session.interaction`, `answer_interaction`;

@@ -95,6 +95,7 @@ pub(super) const DESCRIPTOR: ProviderDescriptor = ProviderDescriptor {
         // and it ends those groups as it exits on the host's request to end, a process the command
         // left behind included (1.19.6).
         ends_command_groups_on_exit: true,
+        helper_process_markers: &[],
         // Its permission prompt and its question are read off the screen, matched to the calls
         // its plugin forwards, and answered by keys (1.19.6).
         interactions: InteractionKinds::ALL,
@@ -257,6 +258,7 @@ mod tests {
                 login_flow: true,
                 mcp_inventory: true,
                 ends_command_groups_on_exit: true,
+                helper_process_markers: &[],
                 interactions: InteractionKinds::ALL,
                 message_images: true,
                 slash_commands: true,

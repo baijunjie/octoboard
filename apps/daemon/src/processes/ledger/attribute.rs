@@ -9,6 +9,10 @@
 //!    sessions hold internals whose lifetimes the daemon manages separately. The holders are the
 //!    ones the table was given ([`Table::with_holders`]): the programs the daemon starts are
 //!    their children.
+//!    The same holds for the agent's own helpers: a direct child of an agent whose command line
+//!    carries one of its provider's helper markers
+//!    ([`crate::providers::Capabilities::helper_process_markers`]), what descends from it, and the
+//!    terminal session it leads. They end with the agent by themselves.
 //! 2. P was attributed before and is still running (same pid, same start): L stays.
 //! 3. P's chain of parents, as this read shows it, reaches L's agent or a process of L's.
 //! 4. P sits in the terminal session of a kept process, or in one recorded as kept: it is kept
@@ -82,6 +86,10 @@ pub(crate) struct Launch {
     /// The process that runs the agent's commands where that is not the agent itself, such as
     /// the server the agent's commands go through. `None` where the agent runs them.
     pub command_host: Option<Identity>,
+    /// What the command line of a direct child of the agent carries when the child is one of the
+    /// agent's own helpers ([`crate::providers::Capabilities::helper_process_markers`]). Empty
+    /// where there are none.
+    pub helper_markers: &'static [&'static str],
     /// Its processes are being stopped, or carried over (see [`Self::heir`]).
     pub ending: bool,
     /// The session whose launch takes the launch's processes over when its agent process ends,
@@ -141,6 +149,14 @@ pub(crate) struct Book {
     /// The processes the containments of the launches list as members, with the launch each is
     /// of, as the last read of the table found them ([`Self::refresh_contained`]).
     pub contained: HashMap<ProcessId, String>,
+    /// The agents' own helpers, direct children of an agent that carry its helper markers, as the
+    /// scanner read their command lines ([`Self::helper_candidates`]).
+    pub helper_roots: HashSet<Identity>,
+    /// Every running process that is an agent's helper, descends from one, or sits in a terminal
+    /// session one leads, as [`Self::refresh_helpers`] found them.
+    pub helpers: HashSet<Identity>,
+    /// The terminal sessions the agents' helpers lead, as [`Self::refresh_helpers`] found them.
+    pub helper_sessions: HashSet<ContainerId>,
     /// The terminal sessions read back from a previous run's ledger file, not yet proven to be
     /// the ones it recorded (see [`Self::read_back_sessions`]).
     pub read_back: ReadBack,
@@ -177,6 +193,9 @@ impl Default for Book {
             awaited: HashMap::new(),
             horizon: None,
             contained: HashMap::new(),
+            helper_roots: HashSet::new(),
+            helpers: HashSet::new(),
+            helper_sessions: HashSet::new(),
             read_back: ReadBack::default(),
             dirty: false,
         }
@@ -200,7 +219,7 @@ impl Book {
             .map(|(launch_id, _)| launch_id.as_str())
     }
 
-    fn agent_pids(&self) -> HashSet<ProcessId> {
+    pub(super) fn agent_pids(&self) -> HashSet<ProcessId> {
         self.launches
             .values()
             .filter_map(|launch| launch.agent.map(|agent| agent.pid))
@@ -224,6 +243,64 @@ impl Book {
                 );
                 listed || !ended
             });
+        }
+    }
+
+    /// The direct children of agents whose launch has helper markers that are not in `read`, the
+    /// processes whose command line has not been read, each with the markers to look for: a
+    /// system call per process, so asked only of these.
+    pub fn helper_candidates(
+        &self,
+        table: &Table,
+        read: &HashSet<Identity>,
+    ) -> Vec<(Identity, &'static [&'static str])> {
+        let agents: HashMap<Identity, &'static [&'static str]> = self
+            .launches
+            .values()
+            .filter(|launch| !launch.helper_markers.is_empty())
+            .filter_map(|launch| Some((launch.agent?, launch.helper_markers)))
+            .collect();
+        if agents.is_empty() {
+            return Vec::new();
+        }
+        table
+            .procs()
+            .filter(|proc| !read.contains(&proc.id))
+            .filter_map(|proc| {
+                let parent = table.parent(proc)?;
+                let markers = agents.get(&parent.id)?;
+                Some((proc.id, *markers))
+            })
+            .collect()
+    }
+
+    /// Forgets the helpers `table` no longer shows, and finds what is covered by those it does:
+    /// each helper, what descends from it and what sits in the session it leads.
+    pub fn refresh_helpers(&mut self, table: &Table) {
+        self.helper_roots.retain(|id| table.has(id));
+        self.helpers.clear();
+        self.helper_sessions.clear();
+        if self.helper_roots.is_empty() {
+            return;
+        }
+        for root in &self.helper_roots {
+            self.helpers.insert(*root);
+            if let Some(sid) = table.get(root.pid).and_then(|proc| proc.sid) {
+                if sid.leader() == root.pid {
+                    self.helper_sessions.insert(sid);
+                }
+            }
+        }
+        for proc in table.procs() {
+            let below = table
+                .ancestors(proc)
+                .any(|ancestor| self.helper_roots.contains(&ancestor.id));
+            let inside = proc
+                .sid
+                .is_some_and(|sid| self.helper_sessions.contains(&sid));
+            if below || inside {
+                self.helpers.insert(proc.id);
+            }
         }
     }
 
@@ -451,13 +528,14 @@ impl Book {
 }
 
 /// Whether `proc` is never any launch's (rule 1).
-fn never_attributed(
+pub(super) fn never_attributed(
     book: &Book,
     protected: &Protected,
     agent_pids: &HashSet<ProcessId>,
     proc: &Proc,
 ) -> bool {
     protected.covers(proc)
+        || book.helpers.contains(&proc.id)
         || proc
             .sid
             .is_some_and(|sid| agent_pids.contains(&sid.leader()))
@@ -527,6 +605,7 @@ pub(crate) fn attribute(
 ) {
     prove_read_back(book, table);
     forget_gone(book, table);
+    book.refresh_helpers(table);
     let order = table.by_start();
     let protected = table.protected(own);
     let agent_pids = book.agent_pids();
@@ -541,10 +620,15 @@ pub(crate) fn attribute(
             book.kept_projects.remove(&proc.id);
         }
     }
-    book.kept_sessions
-        .retain(|sid, _| !agent_pids.contains(&sid.leader()) && !protected.covers_session(*sid));
+    let helper_sessions = book.helper_sessions.clone();
+    let internal_session = |sid: &ContainerId| {
+        agent_pids.contains(&sid.leader())
+            || protected.covers_session(*sid)
+            || helper_sessions.contains(sid)
+    };
+    book.kept_sessions.retain(|sid, _| !internal_session(sid));
     book.kept_session_projects
-        .retain(|sid, _| !agent_pids.contains(&sid.leader()) && !protected.covers_session(*sid));
+        .retain(|sid, _| !internal_session(sid));
     book.dirty |= kept_count
         != book.kept.len()
             + book.kept_projects.len()
@@ -572,9 +656,7 @@ pub(crate) fn attribute(
         }
     }
     for launch in book.launches.values_mut() {
-        launch.sessions.retain(|sid, _| {
-            !agent_pids.contains(&sid.leader()) && !protected.covers_session(*sid)
-        });
+        launch.sessions.retain(|sid, _| !internal_session(sid));
     }
 
     let mut tags: HashMap<Identity, Option<String>> = HashMap::new();
@@ -912,6 +994,166 @@ mod tests {
         attribute(&mut book, &table, OWN, &mut untagged);
         assert_eq!(launch_of(&book, 202), Some(LAUNCH));
         assert_eq!(launch_of(&book, 300), None);
+    }
+
+    /// An agent's helper (a direct child that leads a session of its own), what it started and
+    /// the session's members belong to no launch, while another child of the agent still does.
+    #[test]
+    fn an_agents_helper_and_its_session_belong_to_no_launch() {
+        let mut book = book();
+        book.helper_roots.insert(proc(200, 1002, 100, 200).id);
+        let table = Table::from_procs([
+            agent(),
+            proc(200, 1002, 100, 200),
+            proc(201, 1003, 200, 200),
+            proc(202, 1004, 200, 202),
+            proc(203, 1005, 1, 200),
+            proc(300, 1006, 100, 300),
+        ]);
+        let mut asked = Vec::new();
+        attribute(&mut book, &table, OWN, &mut |proc: &Proc| {
+            asked.push(proc.id.pid.0 as i32);
+            None
+        });
+        for pid in [200, 201, 202, 203] {
+            assert_eq!(launch_of(&book, pid), None, "{pid}");
+        }
+        assert_eq!(launch_of(&book, 300), Some(LAUNCH));
+        assert_eq!(asked, Vec::<i32>::new());
+        assert!(!book.launches[LAUNCH].sessions.contains_key(&sid(200)));
+    }
+
+    /// A helper attributed before it was known to be one (by a scan ahead of its command line
+    /// being read, or by an earlier run's file) is released, with the session recorded for it.
+    #[test]
+    fn a_helper_attributed_before_it_was_known_is_released() {
+        let mut book = book();
+        let table = Table::from_procs([
+            agent(),
+            proc(200, 1002, 100, 200),
+            proc(201, 1003, 200, 200),
+        ]);
+        attribute(&mut book, &table, OWN, &mut untagged);
+        assert_eq!(launch_of(&book, 200), Some(LAUNCH));
+        assert_eq!(launch_of(&book, 201), Some(LAUNCH));
+        assert!(book.launches[LAUNCH].sessions.contains_key(&sid(200)));
+
+        book.helper_roots.insert(proc(200, 1002, 100, 200).id);
+        attribute(&mut book, &table, OWN, &mut untagged);
+        assert_eq!(launch_of(&book, 200), None);
+        assert_eq!(launch_of(&book, 201), None);
+        assert!(!book.launches[LAUNCH].sessions.contains_key(&sid(200)));
+    }
+
+    /// Only the direct children of an agent whose launch has markers are read, each once it is
+    /// not yet read.
+    #[test]
+    fn only_children_of_agents_with_markers_are_candidates() {
+        let mut book = book();
+        let table = Table::from_procs([
+            agent(),
+            proc(200, 1002, 100, 200),
+            proc(201, 1003, 200, 200),
+            proc(300, 1004, 100, 300),
+        ]);
+        assert_eq!(book.helper_candidates(&table, &HashSet::new()), vec![]);
+        book.launches.get_mut(LAUNCH).unwrap().helper_markers = &["marker"];
+        let ids = |read: &HashSet<Identity>| {
+            let mut ids: Vec<u32> = book
+                .helper_candidates(&table, read)
+                .into_iter()
+                .map(|(id, markers)| {
+                    assert_eq!(markers, &["marker"]);
+                    id.pid.0
+                })
+                .collect();
+            ids.sort();
+            ids
+        };
+        assert_eq!(ids(&HashSet::new()), vec![200, 300]);
+        assert_eq!(
+            ids(&HashSet::from([proc(200, 1002, 100, 200).id])),
+            vec![300]
+        );
+    }
+
+    /// What the book kept of a helper, its tree and its session, is released with it, while what
+    /// was kept of another child of the agent stays kept.
+    #[test]
+    fn what_was_kept_of_a_helper_is_released() {
+        let mut book = book();
+        let helper = proc(200, 1002, 100, 200);
+        let other = proc(300, 1004, 100, 300);
+        let table = Table::from_procs([
+            agent(),
+            helper.clone(),
+            proc(201, 1003, 200, 200),
+            other.clone(),
+        ]);
+        for proc in [&helper, &other] {
+            book.kept.insert(proc.id);
+            book.kept_projects.insert(proc.id, "p".to_string());
+        }
+        book.kept_sessions.insert(sid(200), Some(1002));
+        book.kept_session_projects.insert(sid(200), "p".to_string());
+        book.kept_sessions.insert(sid(300), Some(1004));
+        book.helper_roots.insert(helper.id);
+
+        attribute(&mut book, &table, OWN, &mut untagged);
+        assert_eq!(book.kept, HashSet::from([other.id]));
+        assert_eq!(
+            book.kept_projects,
+            HashMap::from([(other.id, "p".to_string())])
+        );
+        assert_eq!(book.kept_sessions, HashMap::from([(sid(300), Some(1004))]));
+        assert!(book.kept_session_projects.is_empty());
+        assert_eq!(launch_of(&book, 201), None);
+    }
+
+    /// A helper the table no longer shows is forgotten: a process that took its pid afterwards is
+    /// no helper, and is attributed as any child of the agent.
+    #[test]
+    fn a_helper_that_is_gone_is_forgotten_and_a_reused_pid_is_not_taken_for_it() {
+        let mut book = book();
+        book.helper_roots.insert(proc(200, 1002, 100, 200).id);
+        let table = Table::from_procs([agent(), proc(200, 1002, 100, 200)]);
+        attribute(&mut book, &table, OWN, &mut untagged);
+        assert_eq!(launch_of(&book, 200), None);
+        assert_eq!(book.helper_roots.len(), 1);
+
+        let table = Table::from_procs([agent(), proc(200, 5000, 100, 200)]);
+        attribute(&mut book, &table, OWN, &mut untagged);
+        assert!(book.helper_roots.is_empty());
+        assert_eq!(launch_of(&book, 200), Some(LAUNCH));
+    }
+
+    /// The markers of a launch are looked for only among the direct children of its own agent:
+    /// another agent's children are no candidates for them, and an agent's grandchildren are
+    /// none either.
+    #[test]
+    fn a_launchs_markers_are_looked_for_only_among_its_own_agents_children() {
+        let mut book = book();
+        book.launches.get_mut(LAUNCH).unwrap().helper_markers = &["mine"];
+        book.launches.insert(
+            "other".to_string(),
+            Launch {
+                session_id: Some("o".to_string()),
+                started: true,
+                agent: Some(proc(400, 1010, 1, 400).id),
+                ..Launch::default()
+            },
+        );
+        let table = Table::from_procs([
+            agent(),
+            proc(200, 1002, 100, 200),
+            proc(201, 1003, 200, 200),
+            proc(400, 1010, 1, 400),
+            proc(500, 1011, 400, 500),
+        ]);
+        let candidates = book.helper_candidates(&table, &HashSet::new());
+        assert_eq!(candidates.len(), 1);
+        assert_eq!(candidates[0].0.pid.0, 200);
+        assert_eq!(candidates[0].1, &["mine"]);
     }
 
     /// `proc` on a host that has no terminal sessions to group processes by.

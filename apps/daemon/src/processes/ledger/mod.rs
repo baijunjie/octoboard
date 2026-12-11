@@ -210,6 +210,10 @@ struct Scans {
     /// The processes whose environment could not be read, with the program each ran then: read
     /// again only once it runs another, since a process that execs can become readable.
     unreadable: HashMap<Identity, String>,
+    /// The children of agents whose command line was read for the helper markers, recorded once
+    /// found to be a helper, or once settled whatever the line held (or none, when it could not
+    /// be read): each is read once after that. A younger child that is no helper is read again.
+    helpers_read: HashSet<Identity>,
     /// Since when each attributed process has been seen working in a removed directory.
     missing_since: HashMap<Identity, Instant>,
     /// How many times each process's environment was read.
@@ -708,6 +712,17 @@ impl ProcessLedger {
         if let Some(launch) = book.launches.get_mut(launch_id) {
             launch.ends_command_groups = true;
             launch.command_host = command_host;
+        }
+    }
+
+    /// Records the helper markers of the agent of the launch `launch_id`
+    /// ([`crate::providers::Capabilities::helper_process_markers`]): a direct child of the agent
+    /// whose command line carries one, and what it leads or starts, are the agent's internals,
+    /// attributed to no launch.
+    pub fn agent_helpers(&self, launch_id: &str, markers: &'static [&'static str]) {
+        let mut book = self.book();
+        if let Some(launch) = book.launches.get_mut(launch_id) {
+            launch.helper_markers = markers;
         }
     }
 

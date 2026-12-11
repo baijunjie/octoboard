@@ -333,6 +333,7 @@ const fn descriptor(
             login_flow: false,
             mcp_inventory: false,
             ends_command_groups_on_exit: false,
+            helper_process_markers: &[],
             delivery: DeliveryQuirks {
                 confirms_by_reported_prompt: false,
                 holds_report_for_completion_notice: false,

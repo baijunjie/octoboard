@@ -102,6 +102,7 @@ pub(super) const DESCRIPTOR: ProviderDescriptor = ProviderDescriptor {
         // Measured on 0.28.3: a command's shell leads a process group of its own, and the groups
         // still running, an orphan of the group included, end as Qwen Code exits.
         ends_command_groups_on_exit: true,
+        helper_process_markers: &[],
         interactions: InteractionKinds::ALL,
         message_images: true,
         slash_commands: true,

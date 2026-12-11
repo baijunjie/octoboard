@@ -1912,6 +1912,239 @@ fn an_untagged_read_stands_only_for_a_settled_process() {
     );
 }
 
+/// What an agent stand-in runs as its child in a terminal session of its own, as an agent CLI
+/// starts a helper: a Perl that writes its pid to `shell`, starts a `sleep` it writes the pid of
+/// to `child`, and then waits for `go` to exist (when given) before it exits, or stays up. The
+/// `argument` is on its command line, which is how a marker is carried.
+#[cfg(unix)]
+fn session_leader_with_child(
+    shell: &Path,
+    child: &Path,
+    go: Option<&Path>,
+    argument: &str,
+) -> String {
+    format!(
+        "{} >/dev/null 2>&1 &",
+        in_own_session(&format!(
+            "{} my $c = fork(); if ($c == 0) {{ exec \"/bin/sleep\", \"300\" }} {} {} sleep 300;",
+            perl_write(shell, "$$"),
+            perl_write(child, "$c"),
+            go.map_or_else(String::new, |go| format!("{} exit 0;", perl_wait_for(go))),
+        )) + &format!(" {argument}")
+    )
+}
+
+/// A direct child of an agent whose command line carries one of the markers recorded for its
+/// launch, and what it started in its session, belong to no launch; another child of the same
+/// agent is the launch's as before.
+#[test]
+// Unix only: a command line and a terminal session are read from the system's process table.
+#[cfg(unix)]
+fn a_direct_child_of_an_agent_that_carries_a_helper_marker_belongs_to_no_launch() {
+    const MARKER: &str = "octoboardd-test-helper-marker";
+    let (state, dir) = app_state("ledger-helper-marker");
+    let helper = (dir.join("helper-shell"), dir.join("helper-child"));
+    let plain = (dir.join("plain-shell"), dir.join("plain-child"));
+    let script = format!(
+        "{}\n{}",
+        session_leader_with_child(&helper.0, &helper.1, None, MARKER),
+        session_leader_with_child(&plain.0, &plain.1, None, "unmarked"),
+    );
+    let live = agent(&state, "s1", &script);
+    let ledger = &state.process_ledger;
+    let pids = [&helper.0, &helper.1, &plain.0, &plain.1].map(|file| wait_for_pid(file));
+    let _guard = KillOnDrop(pids.to_vec());
+    ledger.agent_helpers(&live.launch_id, &[MARKER]);
+
+    ledger.scan(false);
+    for pid in &pids[..2] {
+        assert_eq!(launch_of(ledger, *pid), None, "{pid}");
+    }
+    for pid in &pids[2..] {
+        assert_eq!(
+            launch_of(ledger, *pid).as_deref(),
+            Some(live.launch_id.as_str()),
+            "{pid}"
+        );
+    }
+}
+
+/// A launch without markers reads no command line and takes its children as before, even one
+/// that carries what another launch's markers look for.
+#[test]
+// Unix only: a command line and a terminal session are read from the system's process table.
+#[cfg(unix)]
+fn a_launch_without_markers_is_not_affected_by_the_markers_of_another() {
+    const MARKER: &str = "octoboardd-test-other-launchs-marker";
+    let (state, dir) = app_state("ledger-helper-other-launch");
+    let (shell, child) = (dir.join("shell"), dir.join("child"));
+    let live = agent(
+        &state,
+        "s1",
+        &session_leader_with_child(&shell, &child, None, MARKER),
+    );
+    let other = following(&state);
+    let ledger = &state.process_ledger;
+    let pids = [wait_for_pid(&shell), wait_for_pid(&child)];
+    let _guard = KillOnDrop(pids.to_vec());
+    ledger.agent_helpers(&other.launch_id, &[MARKER]);
+
+    ledger.scan(false);
+    for pid in pids {
+        assert_eq!(
+            launch_of(ledger, pid).as_deref(),
+            Some(live.launch_id.as_str()),
+            "{pid}"
+        );
+    }
+}
+
+/// Markers are recorded for a launch the ledger follows; for one it does not, nothing is.
+#[test]
+fn markers_are_recorded_for_a_followed_launch_only() {
+    let (state, _dir) = app_state("ledger-helper-record");
+    let live = following(&state);
+    let ledger = &state.process_ledger;
+    ledger.agent_helpers("unknown", &["marker"]);
+    assert!(!ledger.book().launches.contains_key("unknown"));
+    ledger.agent_helpers(&live.launch_id, &["marker"]);
+    assert_eq!(
+        ledger.book().launches[&live.launch_id].helper_markers,
+        &["marker"]
+    );
+}
+
+/// A child that is no helper is read again while it is younger than the settled age, since it
+/// may still show its parent's arguments, and is read once it is older; a helper is told at
+/// once. What a read found stands afterwards: markers recorded later do not take a child already
+/// read for no helper for one.
+#[test]
+// Unix only: a command line is read from the system's process table.
+#[cfg(unix)]
+fn a_child_that_is_no_helper_is_read_again_only_until_it_has_settled() {
+    const NEVER: &[&str] = &["octoboardd-test-never-on-a-command-line"];
+    const YOUNG: &str = "octoboardd-test-young-child";
+    const OLD: &str = "octoboardd-test-old-child";
+    let (state, dir) = app_state("ledger-helper-settled");
+    let young = (dir.join("young-shell"), dir.join("young-child"));
+    let old = (dir.join("old-shell"), dir.join("old-child"));
+    let script = format!(
+        "{}\n{}",
+        session_leader_with_child(&young.0, &young.1, None, YOUNG),
+        session_leader_with_child(&old.0, &old.1, None, OLD),
+    );
+    let live = agent(&state, "s1", &script);
+    let ledger = &state.process_ledger;
+    let (young, old) = (wait_for_pid(&young.0), wait_for_pid(&old.0));
+    let _guard = KillOnDrop(vec![young, old]);
+    let launch = live.launch_id.as_str();
+    ledger.agent_helpers(launch, NEVER);
+
+    // Neither has settled: both are read, neither is a helper, and neither's verdict is kept.
+    SETTLED_OVERRIDE.set(Some(Duration::from_secs(3600)));
+    ledger.scan(false);
+    SETTLED_OVERRIDE.set(None);
+    assert_eq!(launch_of(ledger, young).as_deref(), Some(launch));
+    assert_eq!(launch_of(ledger, old).as_deref(), Some(launch));
+
+    // Looked for now, while neither has settled: the young one is read again and is the helper.
+    ledger.agent_helpers(launch, &[YOUNG]);
+    SETTLED_OVERRIDE.set(Some(Duration::from_secs(3600)));
+    ledger.scan(false);
+    SETTLED_OVERRIDE.set(None);
+    assert_eq!(launch_of(ledger, young), None, "read again while young");
+    assert_eq!(launch_of(ledger, old).as_deref(), Some(launch));
+
+    // Once the old one has settled it is read, found no helper, and not read again.
+    ledger.agent_helpers(launch, NEVER);
+    SETTLED_OVERRIDE.set(Some(Duration::ZERO));
+    ledger.scan(false);
+    SETTLED_OVERRIDE.set(None);
+    ledger.agent_helpers(launch, &[OLD]);
+    ledger.scan(false);
+    assert_eq!(
+        launch_of(ledger, old).as_deref(),
+        Some(launch),
+        "read once it had settled, and not again"
+    );
+    assert_eq!(launch_of(ledger, young), None, "a helper stays one");
+}
+
+/// An agent's helper working in a removed directory is not left behind, as the agent's own
+/// internals are not; a process the daemon started nowhere in a launch, in the same directory, is.
+#[test]
+// Unix only: a leftover is a process working in a removed directory, which Windows never lets a
+// process's directory be.
+#[cfg(unix)]
+fn an_agents_helper_in_a_removed_directory_is_not_a_leftover() {
+    const MARKER: &str = "octoboardd-test-leftover-helper-marker";
+    let (state, dir) = app_state("ledger-helper-leftover");
+    let project = dir.join("project");
+    let removed = project.join(".worktrees").join("gone");
+    std::fs::create_dir_all(&removed).unwrap();
+    let (shell, child) = (dir.join("shell"), dir.join("child"));
+    let live = agent(
+        &state,
+        "s1",
+        &format!(
+            "cd '{}'\n{}\ncd \"$OLDPWD\"",
+            removed.display(),
+            session_leader_with_child(&shell, &child, None, MARKER)
+        ),
+    );
+    let ledger = &state.process_ledger;
+    let left = detached_in(&removed, "/bin/sleep", &["60"], &[]);
+    let pids = [wait_for_pid(&shell), wait_for_pid(&child)];
+    let _guard = KillOnDrop(vec![left, pids[0], pids[1]]);
+    ledger.agent_helpers(&live.launch_id, &[MARKER]);
+    std::fs::remove_dir(&removed).unwrap();
+
+    ledger.scan(false);
+    let leftovers = ledger.trees_of_project(&[], "project", std::slice::from_ref(&project));
+    assert_eq!(
+        leftovers
+            .iter()
+            .map(|tree| tree.id.as_str())
+            .collect::<Vec<_>>(),
+        vec![identity(left).key().as_str()]
+    );
+}
+
+/// A helper that has ended is forgotten, with what the scanner remembers of its command line.
+#[test]
+// Unix only: a command line and a terminal session are read from the system's process table.
+#[cfg(unix)]
+fn a_helper_that_has_ended_is_forgotten() {
+    const MARKER: &str = "octoboardd-test-ending-helper-marker";
+    let (state, dir) = app_state("ledger-helper-ended");
+    let (shell, child, go) = (dir.join("shell"), dir.join("child"), dir.join("go"));
+    let live = agent(
+        &state,
+        "s1",
+        &session_leader_with_child(&shell, &child, Some(&go), MARKER),
+    );
+    let ledger = &state.process_ledger;
+    let (helper, child) = (wait_for_pid(&shell), wait_for_pid(&child));
+    let _guard = KillOnDrop(vec![helper, child]);
+    ledger.agent_helpers(&live.launch_id, &[MARKER]);
+    let id = identity(helper);
+
+    ledger.scan(false);
+    assert_eq!(launch_of(ledger, helper), None);
+    assert!(ledger.book().helper_roots.contains(&id));
+    assert!(ledger.scans.lock().unwrap().helpers_read.contains(&id));
+
+    std::fs::write(&go, "").unwrap();
+    let deadline = Instant::now() + PATIENCE;
+    while table::start_of(ProcessId(helper as u32)).is_some() {
+        assert!(Instant::now() < deadline, "the helper never exited");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    ledger.scan(false);
+    assert!(!ledger.book().helper_roots.contains(&id));
+    assert!(!ledger.scans.lock().unwrap().helpers_read.contains(&id));
+}
+
 /// An environment that cannot be read is read again only once its process runs another program.
 #[cfg(target_os = "macos")]
 #[test]

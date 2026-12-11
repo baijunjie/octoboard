@@ -73,6 +73,7 @@ pub(super) const DESCRIPTOR: ProviderDescriptor = ProviderDescriptor {
         // It runs each command in a process group of its own, which it kills as it exits, on a
         // quit and on SIGHUP or SIGTERM alike (1.5.2).
         ends_command_groups_on_exit: true,
+        helper_process_markers: &[],
         // Pi 1.5.2 asks for no approval and offers no tool for asking the user: neither kind
         // exists. A dialog a user's own extension draws, and a sign-in that waits, are no tool
         // call of either kind; Pi's `blocked` report raises the hand for them.
@@ -191,6 +192,7 @@ mod tests {
                 login_flow: true,
                 mcp_inventory: true,
                 ends_command_groups_on_exit: true,
+                helper_process_markers: &[],
                 interactions: InteractionKinds::NONE,
                 message_images: true,
                 slash_commands: true,

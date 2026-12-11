@@ -138,6 +138,7 @@ pub(super) const DESCRIPTOR: ProviderDescriptor = ProviderDescriptor {
         // (`posix_spawnattr_setpgroup`, `setpgid`) and kills child groups with `killpg`; headless
         // runs stop their background work on exit, an interactive exit was not tried.
         ends_command_groups_on_exit: true,
+        helper_process_markers: &[],
         delivery: DeliveryQuirks {
             confirms_by_reported_prompt: false,
             holds_report_for_completion_notice: false,
