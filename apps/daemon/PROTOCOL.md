@@ -4428,8 +4428,15 @@ MessageSegment { kind: "text", text }
   stands for `content` (the full project-relative path, in single quotes where it holds whitespace; a session's id); an
   image, by its path; and a file, by its path, written as the path bare or in single quotes as a POSIX shell quotes it.
   What is written of the message as text is each text as it is, each mention's `content` and each file's path, in
-  order; its images are handed to its provider in their place among them (see "Slash commands and images"). A command
-  holds one text, the command. A message an earlier daemon queued was given its segments by the store's migration:
+  order; its images are handed to its provider in their place among them (see "Slash commands and images"). As a
+  message that is not a command is written, a blank line is put between two lines of different blocks, so the agent
+  reads the lines as the composer shows them rather than as Markdown would join them: between two lines of text, and
+  between a quote or a list item and a line under it with no `>` or list mark of its own. Lines that run on as one block
+  are left together: one quote's lines, a list's items and the indented lines under them, a table's rows (from a row
+  holding `|` over a delimiter row such as `|---|---|`), a fenced code block (which also ends with the quote or list item
+  it opened in), a heading's `===` or `---` underline; a line under a deeper quote gets a `>` line of the
+  shallower depth instead. Lines a blank line already separates get none, and the queue keeps the segments as given. A
+  command holds one text, the command. A message an earlier daemon queued was given its segments by the store's migration:
   its images first, then its text, then its files on a line of their own, as it was sent then. A client shows a segment of a `kind` or `mention` it does not
   know by nothing it can act on; it never sends it back changed.
 

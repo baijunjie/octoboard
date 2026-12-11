@@ -488,7 +488,7 @@ async fn a_message_queued_now_goes_at_once_with_its_files_after_its_text() {
     ]);
     queue(&state, content, SendMode::Now).await;
     until("it is sent", || {
-        sent(&agent) == ["SENT look\\nsrc/main.rs 'docs/a b.md'"]
+        sent(&agent) == ["SENT look\\n\\nsrc/main.rs 'docs/a b.md'"]
     })
     .await;
     until("it leaves the queue", || texts(&state).is_empty()).await;
@@ -1046,21 +1046,22 @@ async fn at_most_ten_images_a_message_and_a_kept_image_keeps_its_path_when_edite
     assert!(std::path::Path::new(&kept[0]).is_file());
 }
 
-/// A message's files are written after its text on a line of their own, bare or, where a path
-/// holds a space, in single quotes as a POSIX shell quotes it (a quote inside as `'\''`), joined
-/// by spaces; a message of files alone is only that line.
+/// A message's files are written after its text on a line of their own, set apart from the text by
+/// a blank line as any other line under text is (`paragraph_breaks`), bare or, where a path holds
+/// a space, in single quotes as a POSIX shell quotes it (a quote inside as `'\''`), joined by
+/// spaces; a message of files alone is only that line.
 #[tokio::test]
 async fn files_are_written_after_the_text_quoted_as_dropped_paths_are() {
     let (state, agent, _dir) = running("composer-files", SessionStatus::Idle);
     let cases: [(Vec<MessageSegment>, &str); 3] = [
-        (vec![say("see\n"), file("a.rs")], "SENT see\\na.rs"),
+        (vec![say("see\n"), file("a.rs")], "SENT see\\n\\na.rs"),
         (
             vec![file("a.rs"), say(" "), file("b c.md")],
             "SENT a.rs 'b c.md'",
         ),
         (
             vec![say("quote\n"), file("it's a.md")],
-            "SENT quote\\n'it'\\''s a.md'",
+            "SENT quote\\n\\n'it'\\''s a.md'",
         ),
     ];
     for (n, (given, expected)) in cases.into_iter().enumerate() {

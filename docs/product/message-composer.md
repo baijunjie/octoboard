@@ -122,8 +122,9 @@ always, on the caret's line too, so the line's text stays where it is as the car
 - a quote's `>` needs no space after it, as CommonMark reads it: it is hidden, with the space after it if there is one,
   once a space or text follows it. A lone `>` (or `>>`) on what would be a quote's first line, nothing after it, reads
   as typed plain text, focused or not, until a space or text follows; on a later line of a quote it is a blank line of
-  the quote. A line with no `>` of its own that Markdown takes into the quote before it (a lazy continuation line) is
-  drawn in the quote. A quote's marks on the lines of a fenced code block inside it are hidden as well.
+  the quote. A line with no `>` of its own under a quote, which Markdown would take into the quote (a lazy continuation
+  line), is drawn as a line of its own, outside the quote, as the agent is sent it (see "Lines as they are sent" in
+  "Sending a message"). A quote's marks on the lines of a fenced code block inside it are hidden as well.
 
 **A line of `-`s or `=`s right under a line of text** is that text's setext heading underline, as CommonMark reads it,
 and the text above is drawn as a heading (level 1 for `=`, level 2 for `-`); the underline is hidden as "Other marks are
@@ -222,6 +223,15 @@ an image or file chip, and while a placed image or file is still on its way to t
 `/`, optionally followed by arguments, with no image or file placed in it, goes as a slash command for the agent to run
 where its agent takes slash commands (see "Sending a slash command" in
 `docs/product/slash-commands-and-image-messages.md`), and as text otherwise.
+
+**Lines as they are sent.** Each line ended with Enter is its own line in the editor, while Markdown joins lines no
+blank line sets apart: two lines of text into one paragraph, a line under a quote or a list item into it. So that the
+agent reads the message as the editor shows it, a blank line is put between two lines of different blocks as the message
+is written to the agent: between lines of text, and between a quote or a list and a line under it without a `>` or list
+mark of its own. A quote's lines, a list's items and the indented lines under them, a table's rows, a fenced code block
+and a heading's underline stay together, and a line under a nested quote that keeps only the outer `>` is set apart by a
+`>` line. The editor never shows the added lines: the queue keeps the message as it was written, so editing it brings
+back the same text (see "The composer queue" in `apps/daemon/PROTOCOL.md`).
 
 Sending hands the message to the session's queue with the chosen mode: with Send now it goes to the session's message
 delivery at once; with When idle or Manual it joins the end of the queue (see "Sending a queued message now" and "Send
@@ -330,6 +340,8 @@ the composer instead of the conversation view, without sending anything:
   writes the entry's path as text, relative to the project's root and quoted as a file mention's path is sent.
 
 The quote is built as everywhere (see "What Quote writes" in `docs/product/terminal-copy-paste-and-selection.md`), but
-the rules that read the conversation view's screen and its bracketed paste mode do not apply. What is written goes at the end of
-the composer's text, on a line of its own: after a line break where the text does not end with one; a composer holding
-only whitespace is replaced. It is written also while the composer is not on screen, and is there when it next shows.
+the rules that read the conversation view's screen and its bracketed paste mode do not apply. What is written goes at
+the end of the composer's text, on a line of its own: after a line break where the text does not end with one; a
+composer holding only whitespace is replaced. A caret at the end of the composer's text, an empty one included, moves to
+the end of what is written, so the user goes on typing under it; a caret elsewhere stays where it was. It is written
+also while the composer is not on screen, and is there when it next shows.

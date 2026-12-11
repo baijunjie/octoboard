@@ -450,12 +450,13 @@ fn put_back(state: &Arc<AppState>, session: &str, id: &str, how: How, err: &anyh
 }
 
 /// The text a message is written as, and how it is written besides its text: a command as one,
-/// any other as `send_message` writes its segments ([`super::messages::shaped_message`]).
+/// any other as `send_message` writes its segments ([`super::messages::shaped_message`]), with a
+/// blank line between its blocks ([`paragraph_breaks`]).
 fn written(message: &QueuedMessage) -> (String, Option<Shape>) {
     if message.command {
         return (segments_text(&message.segments), Some(Shape::Command));
     }
-    super::messages::shaped_message(&message.segments)
+    super::messages::shaped_message(&paragraph_breaks::with_paragraph_breaks(&message.segments))
 }
 
 /// The content checked as a queued message of the session takes it, with the plan of its files'
@@ -561,6 +562,8 @@ pub(crate) fn after_drain(state: &Arc<AppState>, id: &str) {
         }
     }
 }
+
+mod paragraph_breaks;
 
 #[cfg(all(test, unix))]
 mod tests;

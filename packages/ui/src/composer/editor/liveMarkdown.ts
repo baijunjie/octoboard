@@ -189,6 +189,16 @@ function render(state: EditorState): DecorationSet {
   // A mark and the space after it (`# `, `> `).
   const hideWithSpace = (from: number, to: number) => hide(from, doc.sliceString(to, to + 1) === " " ? to + 1 : to);
 
+  // How many quote marks each line holds, whichever quote each belongs to.
+  const quoteMarksOn = new Map<number, number>();
+  syntaxTree(state).iterate({
+    enter: ({ name, from }) => {
+      if (name !== "QuoteMark") return;
+      const number = doc.lineAt(from).number;
+      quoteMarksOn.set(number, (quoteMarksOn.get(number) ?? 0) + 1);
+    },
+  });
+
   syntaxTree(state).iterate({
     enter: (node) => {
       const { name, from, to } = node;
@@ -252,10 +262,12 @@ function render(state: EditorState): DecorationSet {
         }
         case "Blockquote": {
           // A line whose `>` was just typed, nothing after it yet, reads as typed, plain text, until a space or text
-          // makes it the quote's; so do the lines after it with no `>` of their own, which Markdown takes into the
-          // quote lazily. Each line goes by this quote's own mark on it, wherever the line starts (in a list item,
-          // inside another quote): the mark sits in the paragraph the line continues, not always in the quote itself,
-          // and a quote inside holds marks of its own. A line of a quote read as typed text stays so.
+          // makes it the quote's; so do the lines after it. A line without as many `>` as the quote is deep, which
+          // Markdown takes into the quote lazily, is not drawn in it either: the daemon sets such a line apart from
+          // the quote as it writes the message, so it shows as the agent reads it. Each line goes by this quote's own
+          // mark on it, wherever the line starts (in a list item, inside another quote): the mark sits in the
+          // paragraph the line continues, not always in the quote itself, and a quote inside holds marks of its own.
+          // A line of a quote read as typed text stays so.
           const marks = new Map<number, SyntaxNode>();
           const collect = (parent: SyntaxNode) => {
             for (let child = parent.firstChild; child; child = child.nextSibling) {
@@ -264,10 +276,13 @@ function render(state: EditorState): DecorationSet {
             }
           };
           collect(node.node);
+          let depth = 0;
+          for (let quote: SyntaxNode | null = node.node; quote; quote = quote.parent) if (quote.name === "Blockquote") depth++;
           for (let position = from, pending = false; position <= to; position = doc.lineAt(position).to + 1) {
             const line = doc.lineAt(position);
             const mark = marks.get(line.number);
             if (mark) pending = quoteMarkEnd(doc, mark) === null;
+            if ((quoteMarksOn.get(line.number) ?? 0) < depth) continue;
             if (pending || plainLines.has(line.number)) {
               plainLines.add(line.number);
               if (Math.min(line.to, to) > position) ranges.push(plain.range(position, Math.min(line.to, to)));

@@ -225,12 +225,22 @@ export function ComposerEditor({ ref, contentRef, value, attachments = NO_ATTACH
 
   // The value given, brought into the editor where it differs (a send that emptied it, an edit that loaded a queued
   // message, a Quote appended, an attachment refused): kept out of the undo history, which holds the user's own edits.
+  // A caret at the end of the text stays at its end, so what the user types next follows what was appended (a Quote
+  // ends on a line of its own for that), and is scrolled into view, as a long quote would leave it below the editor's
+  // height; CodeMirror's mapping would leave it before text inserted where it stands.
   useLayoutEffect(() => {
     const view = viewRef.current;
     if (!view) return;
     const current = view.state.doc.toString();
     if (current === value) return;
-    view.dispatch({ changes: changeBetween(current, value), annotations: [fromValue.of(true), Transaction.addToHistory.of(false)] });
+    const main = view.state.selection.main;
+    const atEnd = main.empty && main.head === current.length;
+    view.dispatch({
+      changes: changeBetween(current, value),
+      selection: atEnd ? { anchor: value.length } : undefined,
+      scrollIntoView: atEnd,
+      annotations: [fromValue.of(true), Transaction.addToHistory.of(false)],
+    });
   }, [value]);
 
   // Another text to write (another session's draft, a queued message's edit begun or ended, the text left once a

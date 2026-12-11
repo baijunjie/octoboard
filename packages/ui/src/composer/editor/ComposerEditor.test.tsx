@@ -207,6 +207,56 @@ describe("the composer's editor", () => {
     expect(changes).toEqual([]);
   });
 
+  describe("the caret when a text is appended from outside", () => {
+    const quote = "> quoted\n";
+
+    /** The editor starting from `initial`, with a way to give it another value as a Quote does. */
+    function givenFrom(initial: string) {
+      let give: (value: string) => void = () => {};
+      function Given() {
+        const [value, setValue] = useState(initial);
+        give = setValue;
+        return <ComposerEditor value={value} onChange={setValue} label="Message" height={80} />;
+      }
+      const container = mountHost(<Given />, { daemon: testDaemon() });
+      const field = editorField(container);
+      return { field, view: editorOf(field), give: (value: string) => act(() => give(value)) };
+    }
+
+    it("moves the caret of an empty text to the end of the text given, under the quote", () => {
+      const { view, give } = givenFrom("");
+      give(quote);
+      expect(view.state.doc.toString()).toBe(quote);
+      expect(view.state.selection.main.empty).toBe(true);
+      expect(view.state.selection.main.head).toBe(quote.length);
+    });
+
+    it("keeps a caret at the end of a text at the end once something is appended", () => {
+      const { field, view, give } = givenFrom("draft");
+      setEditorSelection(field, 5);
+      give(`draft\n${quote}`);
+      expect(view.state.doc.toString()).toBe(`draft\n${quote}`);
+      expect(view.state.selection.main.empty).toBe(true);
+      expect(view.state.selection.main.head).toBe(`draft\n${quote}`.length);
+    });
+
+    it("does not move a caret in the middle of the text to its end", () => {
+      const { field, view, give } = givenFrom("hello world");
+      setEditorSelection(field, 5);
+      give(`hello world\n${quote}`);
+      expect(view.state.selection.main.empty).toBe(true);
+      expect(view.state.selection.main.head).toBe(5);
+    });
+
+    it("does not collapse a selection that reaches the end of the text", () => {
+      const { field, view, give } = givenFrom("hello world");
+      setEditorSelection(field, 6, 11);
+      give(`hello world\n${quote}`);
+      expect(view.state.selection.main.empty).toBe(false);
+      expect(view.state.selection.main.from).toBe(6);
+    });
+  });
+
   it("copies a chip as its full content in plain text, and pastes it back as a chip from its own copy", () => {
     const marked = `see ${tokenMarker(file)} now`;
     const { field, view, text } = setUp(marked);
@@ -784,7 +834,7 @@ describe("the composer's editor", () => {
     ["text after it", "intro\n\n>text", "text", ""],
     ["a heading after it", "intro\n\n># Title", "Title", "md-h1"],
     ["a list item after it", "intro\n\n>- item", "\u2022item", ""],
-    ["a list item it is in", "intro\n\n- >a\nlazy", "\u2022a", ""],
+    ["a list item it is in", "intro\n\n- >a", "\u2022a", ""],
   ])("renders a `>` with no space after it as the quote's mark, hidden, with %s", (_name, source, shown, heading) => {
     fakeEditorClock();
     const { field, view, text } = setUp(source);
@@ -837,11 +887,12 @@ describe("the composer's editor", () => {
   });
 
   it.each([
-    ["a `>` with no space above a paragraph", ">dsa\nCheck the port", [[true, "dsa"], [true, "Check the port"]]],
-    ["a `>` with no space above a paragraph of several lines", ">dsa\nCheck\nthe port", [[true, "dsa"], [true, "Check"], [true, "the port"]]],
-    ["a `>` with no space after a quoted line", "> a\n>b\nlazy", [[true, "a"], [true, "b"], [true, "lazy"]]],
-    ["a spaced quote above a paragraph", "> dsa\nCheck the port", [[true, "dsa"], [true, "Check the port"]]],
-  ])("reads the lazy lines after %s as the quote's", (_name, source, expected) => {
+    ["a `>` with no space above a paragraph", ">dsa\nCheck the port", [[true, "dsa"], [false, "Check the port"]]],
+    ["a `>` with no space above a paragraph of several lines", ">dsa\nCheck\nthe port", [[true, "dsa"], [false, "Check"], [false, "the port"]]],
+    ["a `>` with no space after a quoted line", "> a\n>b\nlazy", [[true, "a"], [true, "b"], [false, "lazy"]]],
+    ["a spaced quote above a paragraph", "> dsa\nCheck the port", [[true, "dsa"], [false, "Check the port"]]],
+    ["a spaced quote above a paragraph of several lines", "> dsa\nCheck\nthe port", [[true, "dsa"], [false, "Check"], [false, "the port"]]],
+  ])("draws the lazy lines after %s as ordinary lines, outside the quote and not as plain text", (_name, source, expected) => {
     fakeEditorClock();
     const { field, view, text } = setUp(source);
     const lines = () => [...field.querySelectorAll<HTMLElement>(".cm-line")];
@@ -890,7 +941,7 @@ describe("the composer's editor", () => {
   });
 
   it.each([
-    ["an unspaced quote and its lazy line after a list mark", "intro\n\n- >a\nlazy", [[true, "•a", null], [true, "lazy", null]]],
+    ["an unspaced quote after a list mark, its lazy line outside the quote", "intro\n\n- >a\nlazy", [[true, "•a", null], [false, "lazy", null]]],
     ["a lone `>` after a quote's `>`, which starts its own quote", "intro\n\n> >", [[true, ">", ">"]]],
     ["an unspaced quote in a spaced one", "intro\n\n> >a", [[true, "a", null]]],
   ])("reads each quote line by its own `>`: %s", (_name, source, expected) => {
@@ -914,6 +965,11 @@ describe("the composer's editor", () => {
     ["an unspaced quote inside a quote", "> >a", ["md-quote-depth-2"]],
     ["an unspaced quote", ">a", [""]],
     ["an unspaced quote in a list item", "- >a", [""]],
+    ["an unspaced quote in a list item, its lazy line outside the quote", "- >a\nlazy", ["", null]],
+    ["a spaced quote, its lazy line outside the quote", "> a\nlazy", ["", null]],
+    ["a nested quote, its lazy line outside every quote", "> > a\nlazy", ["md-quote-depth-2", null]],
+    ["a nested quote, a line with only the outer mark in the outer quote", "> > a\n> b", ["md-quote-depth-2", ""]],
+    ["a nested quote's line with only the outer mark, then a line with both", "> > a\n> b\n> > c", ["md-quote-depth-2", "", "md-quote-depth-2"]],
     ["marks alone on the quote's first line, read as plain text", ">>", [null]],
   ])("draws a rule per level of nested quotes, as the line class for %s", (_name, source, depth) => {
     fakeEditorClock();

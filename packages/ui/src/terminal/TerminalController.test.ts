@@ -900,7 +900,7 @@ describe("quoting text into the input", () => {
   it("pastes the quote as one bracketed paste, sending nothing else and never Enter", async () => {
     await attached();
     controller.quote("first\nsecond", "s-quote");
-    expect(sentText()).toEqual([bracketed("> first\n> second\n")]);
+    expect(sentText()).toEqual([bracketed("> first\n> second\n\n")]);
   });
 
   it("starts the quote on a new line, in the same paste, where the input already holds text left of the cursor", async () => {
@@ -910,7 +910,7 @@ describe("quoting text into the input", () => {
     active.cursorY = 1;
     active.cursorX = "❯ typed words".length;
     controller.quote("first\nsecond", "s-quote");
-    expect(sentText()).toEqual([bracketed("\n> first\n> second\n")]);
+    expect(sentText()).toEqual([bracketed("\n> first\n> second\n\n")]);
   });
 
   it("adds no line break where only the prompt mark is left of the cursor", async () => {
@@ -920,7 +920,7 @@ describe("quoting text into the input", () => {
     active.cursorY = 1;
     active.cursorX = 2;
     controller.quote("text", "s-quote");
-    expect(sentText()).toEqual([bracketed("> text\n")]);
+    expect(sentText()).toEqual([bracketed("> text\n\n")]);
   });
 
   it.each([

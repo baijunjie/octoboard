@@ -61,12 +61,14 @@ terminal, and only the first three rules below apply to it (see "Text from elsew
 - Every line of the text is prefixed with `> `; a blank line inside the text becomes `>` alone.
 - Blank lines before the first and after the last line with text are dropped, and so is whitespace at the end of each
   line. A text of nothing but blank lines writes nothing.
-- One line break follows the last quoted line, so what the user types next starts on a line of its own under the quote.
+- A blank line follows the last quoted line, so what the user types next starts a paragraph of its own under the
+  quote; a line right under it would be taken into the quote by Markdown. In the message composer, the quote ends with
+  one line break instead, and the line typed under it is set apart as the message is sent.
 - A quote added to an input that already holds text starts on a new line. The terminal cannot read the agent's input,
   so it judges by its own screen: one line break goes before the quote, inside the same paste, when the text left of
   the cursor on its row holds a letter or a digit, or when the cursor sits directly after a character that is not
   blank — so an input wrapped onto a last row of punctuation alone gets one too. An empty input, whose prompt mark is
-  followed by a space, gets none, and neither does the empty line under an earlier quote, where the cursor is at the
+  followed by a space, gets none, and neither does the empty line after an earlier quote, where the cursor is at the
   start of the row.
 - The quote is written as one paste. It is taken only while the program on the session's screen has bracketed paste
   mode on, which makes it read a paste as one piece: without it the quote's line breaks would arrive as Enter presses

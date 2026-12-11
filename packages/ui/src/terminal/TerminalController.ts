@@ -656,12 +656,14 @@ export class TerminalController {
 
   /**
    * Pastes `text` as a block quote (see `quotedText`) into the input of `sessionId`, which is not sent. A quote added
-   * to an input that already holds text starts on a new line (`quoteLead`), in the same paste.
+   * to an input that already holds text starts on a new line (`quoteLead`), in the same paste. A blank line follows
+   * it, since the agent reads the input as it is typed, where Markdown would take a line right under the quote into it
+   * (the message composer's are set apart by the daemon as it writes a message).
    */
   quote(text: string, sessionId: string): void {
     const quoted = quotedText(text);
     if (quoted === "" || this.quoteBlock(sessionId) !== undefined) return;
-    this.term.paste(quoteLead(this.term.buffer.active) + quoted);
+    this.term.paste(`${quoteLead(this.term.buffer.active)}${quoted}\n`);
   }
 
   /**
