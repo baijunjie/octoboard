@@ -189,6 +189,7 @@ mod tests {
 
     use crate::hooks::{HookInterpreter, TurnMessage};
     use crate::protocol::AgentId;
+    use crate::test_support::{hook_applied, reports_applied};
 
     /// What the extension forwarded as Pi 1.5.2 settled against a stand-in model
     /// (`testdata/pi-captures.md`): in a session named `Fix - the build`, after a turn that
@@ -299,7 +300,8 @@ mod tests {
             ("idle", SessionStatus::Idle),
         ] {
             let payload = json!({"hook_event_name": "agent_status", "turn_status": report});
-            state.hook_queues.push(
+            hook_applied(
+                &state,
                 "s",
                 QueuedHook {
                     body: payload.to_string().into(),
@@ -307,7 +309,6 @@ mod tests {
                     event: None,
                 },
             );
-            crate::hooks::apply::drain_hook_queue(&state, "s");
             live.settle_program_status().await;
             assert_eq!(state.session_record("s").unwrap().status, expected);
         }
@@ -324,23 +325,18 @@ mod tests {
         let (state, _dir, _hub, live) = pi_child("pi-late-opening-prompt");
         let prompt = |text: &str| {
             let payload = json!({"hook_event_name": "message_start", "prompt": text});
-            state
-                .hook_queues
-                .push("s", bytes::Bytes::from(payload.to_string()));
-            crate::hooks::apply::drain_hook_queue(&state, "s");
+            hook_applied(&state, "s", bytes::Bytes::from(payload.to_string()));
         };
         state.credit_turn_opened_by("s", "Message from Octoboard".to_string());
 
-        live.on_output(&named_report("working"));
-        live.settle_program_status().await;
+        reports_applied(&live, &named_report("working")).await;
         prompt("typed by the user");
         assert!(state.turn_is_open("s"));
         assert_eq!(state.close_turn("s", false), TurnClose::OwesReport);
 
         // The credit the user's turn spent on starting went back, for the turn it is for.
         live.on_output(&named_report("done"));
-        live.on_output(&named_report("working"));
-        live.settle_program_status().await;
+        reports_applied(&live, &named_report("working")).await;
         prompt("Message from Octoboard about it");
         assert_eq!(state.close_turn("s", false), TurnClose::Reported);
     }
@@ -355,8 +351,7 @@ mod tests {
         assert!(!super::PiHooks.report_msg_is_turn_message());
 
         let (_state, _dir, hub, live) = pi_child("pi-named-turn-said-nothing");
-        live.on_output(&named_report("working"));
-        live.settle_program_status().await;
+        reports_applied(&live, &named_report("working")).await;
         live.supply_turn_message(settled(2));
         live.on_output(&named_report("done"));
         let heard = hub_heard_of(&hub, "it said nothing").await;
@@ -372,8 +367,7 @@ mod tests {
         let (_state, _dir, hub, live) = pi_child("pi-named-turn-hook-failed");
         let _bound =
             crate::session::shorten_turn_message_bound(std::time::Duration::from_millis(50));
-        live.on_output(&named_report("working"));
-        live.settle_program_status().await;
+        reports_applied(&live, &named_report("working")).await;
         live.on_output(&named_report("done"));
         let heard = hub_heard_of(&hub, "it said nothing").await;
         assert!(heard.contains("it said nothing"), "{heard}");
@@ -386,8 +380,7 @@ mod tests {
     async fn a_named_sessions_turn_is_told_by_what_the_extension_forwarded() {
         use crate::test_support::owner_team::hub_heard_of;
         let (_state, _dir, hub, live) = pi_child("pi-named-turn-answered");
-        live.on_output(&named_report("working"));
-        live.settle_program_status().await;
+        reports_applied(&live, &named_report("working")).await;
         live.supply_turn_message(settled(0));
         live.on_output(&named_report("done"));
         let heard = hub_heard_of(&hub, "ANSWER[9 users; last=named plain]").await;

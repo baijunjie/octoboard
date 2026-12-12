@@ -8,8 +8,8 @@
 //!   the second real path a macOS firmlink gives it.
 //! - [`app`]: an `AppState` over a store in one, the host tools and environment, and the records
 //!   it seeds.
-//! - [`stand_in`]: a stand-in live session on a PTY that ends itself, the fake agent CLIs, and
-//!   the reads of what reached them.
+//! - [`stand_in`]: a stand-in live session on a PTY that ends itself, the fake agent CLIs, the
+//!   reads of what reached them, and the status reports fed to one and waited out.
 //! - [`background`]: the commands a stand-in agent starts in the background, spelled for each host.
 //! - [`body_first`]: a request driven in memory with a body the test holds back, for the tests of
 //!   what answers before a body is in.
@@ -36,8 +36,8 @@
 //!   write.
 //! - [`programs`]: the small programs a test starts (sleep, echo, hold stdin, ignore the hang-up,
 //!   print a variable), spelled for each host; named as `programs::sleep`, not re-exported.
-//! - [`sessions`]: session records, Codex rollout chains and report pages, and the tool calls the
-//!   hooks report for a session.
+//! - [`sessions`]: session records, Codex rollout chains and report pages, the tool calls the hooks
+//!   report for a session, and a hook event applied as the hook route applies it.
 //! - [`screens`]: what an agent's terminal shows at a usage limit.
 //! - [`owner_team`]: an owner with sessions bound to it, for the tests of what is written into
 //!   an owner.

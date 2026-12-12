@@ -1827,11 +1827,18 @@ mod declared_keys {
     static CTRL_C_AFTER_CLEARING: Interrupt =
         declaring(InterruptKey::CtrlCAfterClearing { undo: None });
 
-    /// A session of the test-only provider in a turn: working by its hooks, and its terminal
-    /// reporting the turn running.
-    fn working_test_agent(name: &str) -> Fixture {
+    /// A session of the test-only provider in a turn: stored as `Working`, its terminal reporting
+    /// the turn running, and that report applied, so the turn is open. The test-only provider
+    /// takes its status from its reports, and a report is applied by a blocking task of its own:
+    /// one still pending when the stand-in agent moves the session back to its prompt would write
+    /// `Working` over that afterwards, and the interrupt would never see the turn end.
+    async fn working_test_agent(name: &str) -> Fixture {
         let fixture = fixture(name, AgentId::TEST, SessionStatus::Working, false);
-        fixture.live.on_output(TEST_REPORTS_WORKING);
+        crate::test_support::reports_applied(&fixture.live, TEST_REPORTS_WORKING).await;
+        assert!(
+            fixture.state.turn_is_open("s"),
+            "the working report was not applied"
+        );
         fixture
     }
 
@@ -1851,7 +1858,7 @@ mod declared_keys {
             ),
         ] {
             let _declared = declaring_interrupt(interrupt);
-            let fixture = working_test_agent(&format!("declared-{name}"));
+            let fixture = working_test_agent(&format!("declared-{name}")).await;
             let last = keys.len() - 1;
             let steps: Vec<Step> = keys
                 .iter()
@@ -1987,7 +1994,7 @@ mod declared_keys {
     async fn a_message_the_interrupt_clears_is_held_and_written_after_the_next_message() {
         let _reader = crate::test_support::test_provider::declaring_screen(&GivesBack);
         let _declared = declaring_interrupt(&ESC_RESTORING);
-        let fixture = working_test_agent("held-message");
+        let fixture = working_test_agent("held-message").await;
         // The writes this test makes itself do not wait a whole test's patience for the message
         // written before them to leave the box.
         let _settle = crate::session::swap::message_seen_at_once();
@@ -2036,6 +2043,8 @@ mod declared_keys {
 
         let result = interrupt_session(&fixture.state, "s").await.unwrap();
         agent.join().unwrap();
+        // The agent's `idle` report is applied on a task of its own.
+        fixture.live.settle_program_status().await;
         assert!(result.interrupted, "{result:?}");
 
         // Queued again, and held: a drain takes nothing, and nothing but the interrupt's keys has
@@ -2090,7 +2099,7 @@ mod declared_keys {
     #[tokio::test]
     async fn the_second_esc_is_withheld_once_the_turn_has_ended() {
         let _declared = declaring_interrupt(&ESC_TWICE);
-        let fixture = working_test_agent("esc-twice-ended");
+        let fixture = working_test_agent("esc-twice-ended").await;
         let acted = agent_says_when_it_has_acted();
         let agent = respond(
             &fixture,
@@ -2135,7 +2144,7 @@ mod declared_keys {
     #[tokio::test]
     async fn the_second_esc_is_withheld_when_something_else_writes_between_the_presses() {
         let _declared = declaring_interrupt(&ESC_TWICE);
-        let fixture = working_test_agent("esc-twice-touched");
+        let fixture = working_test_agent("esc-twice-touched").await;
         let live = fixture.live();
         let acted = agent_says_when_it_has_acted();
         let agent = respond(
@@ -2169,8 +2178,7 @@ mod declared_keys {
     #[tokio::test]
     async fn the_second_esc_is_withheld_from_a_turn_started_since_the_first() {
         let _declared = declaring_interrupt(&ESC_TWICE);
-        let fixture = working_test_agent("esc-twice-next-turn");
-        fixture.state.turn_started("s", None);
+        let fixture = working_test_agent("esc-twice-next-turn").await;
         let state = fixture.state.clone();
         let acted = agent_says_when_it_has_acted();
         let agent = respond(
@@ -2207,7 +2215,7 @@ mod declared_keys {
     #[tokio::test]
     async fn a_plain_ctrl_c_leaves_a_draft_in_the_input_box_alone() {
         let _declared = declaring_interrupt(&CTRL_C_ONLY);
-        let fixture = working_test_agent("ctrl-c-draft");
+        let fixture = working_test_agent("ctrl-c-draft").await;
         draw(&fixture.live, "INPUT> a draft in progress");
         let agent = respond(&fixture, vec![(CTRL_C, back_at_prompt(&fixture.state))]);
 

@@ -1664,10 +1664,11 @@ mod tests {
 
         state.turn_started("waiting", Some("Another Claude session sent a message"));
         close_turn_and_report(&state, "waiting", turn("waiting-for-the-subagent"));
-        state
-            .hook_queues
-            .push("waiting", bytes::Bytes::from(hand_back.to_string()));
-        crate::hooks::apply::drain_hook_queue(&state, "waiting");
+        crate::test_support::hook_applied(
+            &state,
+            "waiting",
+            bytes::Bytes::from(hand_back.to_string()),
+        );
         assert_eq!(state.completion_notices("waiting"), 1);
         crate::test_support::runtime_advanced(COMPLETION_NOTICE_SETTLE).await;
         let heard = hub_heard(&state, &hub).await;
@@ -1681,10 +1682,7 @@ mod tests {
         // A peer's message is not a notice: the report owed before it goes out.
         state.turn_started("waiting", Some("go on"));
         close_turn_and_report(&state, "waiting", turn("stopped-before-the-peer"));
-        state
-            .hook_queues
-            .push("waiting", bytes::Bytes::from(peer.to_string()));
-        crate::hooks::apply::drain_hook_queue(&state, "waiting");
+        crate::test_support::hook_applied(&state, "waiting", bytes::Bytes::from(peer.to_string()));
         assert_eq!(state.completion_notices("waiting"), 1);
         let heard = hub_heard_of(&hub, "stopped-before-the-peer").await;
         assert!(heard.contains("stopped-before-the-peer"), "{heard}");

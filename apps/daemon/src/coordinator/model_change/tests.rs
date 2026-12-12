@@ -986,10 +986,7 @@ async fn compatibility_only_change_relaunches_running_session_and_failure_restor
 /// One hook event of session `s`, applied the way the hook route applies it: queued, then
 /// drained.
 fn hook(state: &Arc<AppState>, payload: serde_json::Value) {
-    state
-        .hook_queues
-        .push("s", bytes::Bytes::from(payload.to_string()));
-    crate::hooks::apply::drain_hook_queue(state, "s");
+    crate::test_support::hook_applied(state, "s", bytes::Bytes::from(payload.to_string()));
 }
 
 /// The background subagent Claude Code (2.1.322) lists in a `Stop` or `SubagentStop`, as it

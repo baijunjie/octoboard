@@ -685,6 +685,12 @@ impl LiveSession {
     }
 
     /// Called from the PTY reader thread for every chunk read; see [`PtyCore::push_output`].
+    ///
+    /// A status report (OSC 7501) in the chunk moves the title activity, and so the turn reading,
+    /// before this returns. Where the reports give the session its status, what one does to the
+    /// stored status and the turn is applied later, on a blocking task
+    /// (`Self::apply_program_status`): a caller that needs that awaits
+    /// [`Self::settle_program_status`].
     pub fn on_output(&self, data: &[u8]) {
         // Where the host renders, the title the chunk completes is known once the parsed screen
         // has taken it in, which is still before any client is handed the chunk.

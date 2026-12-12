@@ -956,20 +956,15 @@ mod tests {
     use serde_json::json;
 
     fn post_context_hook(state: &Arc<AppState>, launch: &str, payload: serde_json::Value) {
-        use crate::hooks::queue::{Push, QueuedHook};
-
-        assert_eq!(
-            state.hook_queues.push(
-                "s",
-                QueuedHook {
-                    body: payload.to_string().into(),
-                    launch: Some(launch.to_owned()),
-                    event: None,
-                },
-            ),
-            Push::StartWorker
+        crate::test_support::hook_applied(
+            state,
+            "s",
+            crate::hooks::queue::QueuedHook {
+                body: payload.to_string().into(),
+                launch: Some(launch.to_owned()),
+                event: None,
+            },
         );
-        crate::hooks::apply::drain_hook_queue(state, "s");
     }
 
     #[tokio::test]

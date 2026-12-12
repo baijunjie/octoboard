@@ -1,5 +1,5 @@
-//! Session, Codex rollout and page records for tests of what is stored about a session, and the
-//! tool calls the hooks report for one.
+//! Session, Codex rollout and page records for tests of what is stored about a session, the tool
+//! calls the hooks report for one, and a hook event applied as the hook route applies it.
 
 use std::path::{Path, PathBuf};
 
@@ -223,4 +223,22 @@ pub(crate) fn tool_call_ended(state: &crate::state::AppState, session: &str, id:
         session,
         crate::hooks::ToolCallChange::Ended { id: Some(id) },
     );
+}
+
+/// Applies hook `event` of session `session` the way the hook route applies it, queued and then
+/// drained, and returns once it is applied: the route answers before the event is applied, on a
+/// blocking task of its own, so a test posting there would have to wait the queue out
+/// (`HookQueues::settled`) before reading what the event changes. The session's queue must be
+/// empty, so that this call's drain is the only one.
+pub(crate) fn hook_applied(
+    state: &std::sync::Arc<crate::state::AppState>,
+    session: &str,
+    event: impl Into<crate::hooks::queue::QueuedHook>,
+) {
+    assert_eq!(
+        state.hook_queues.push(session, event),
+        crate::hooks::queue::Push::StartWorker,
+        "another event of the session is queued"
+    );
+    crate::hooks::apply::drain_hook_queue(state, session);
 }

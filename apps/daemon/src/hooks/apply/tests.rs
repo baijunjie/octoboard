@@ -3125,8 +3125,7 @@ fn reporting_session(
 async fn a_turn_message_an_event_carries_reaches_the_turn_end_the_report_closes() {
     let _declared = crate::test_support::test_provider::declaring_hooks(&MESSAGE_HOOKS);
     let (state, _dir, hub, live) = reporting_session("server-turn-message-said");
-    live.on_output(b"\x1b]7501;state=working\x07");
-    live.settle_program_status().await;
+    crate::test_support::reports_applied(&live, b"\x1b]7501;state=working\x07").await;
 
     apply_hook(
         &state,
@@ -3147,8 +3146,7 @@ async fn a_turn_message_an_event_carries_reaches_the_turn_end_the_report_closes(
 async fn a_turn_message_that_has_to_be_read_is_read_off_the_hook_queue() {
     let _declared = crate::test_support::test_provider::declaring_hooks(&MESSAGE_HOOKS);
     let (state, _dir, hub, live) = reporting_session("server-turn-message-read");
-    live.on_output(b"\x1b]7501;state=working\x07");
-    live.settle_program_status().await;
+    crate::test_support::reports_applied(&live, b"\x1b]7501;state=working\x07").await;
 
     apply_hook(&state, "s", br#"{"hook_event_name": "Transcript"}"#, None);
     live.on_output(b"\x1b]7501;state=done:msg=Y3V0IHNob3J0\x07");

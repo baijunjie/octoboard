@@ -1,5 +1,5 @@
-//! Stand-in live sessions on a PTY, the fake agent CLIs they run, and the reads of what reached
-//! them.
+//! Stand-in live sessions on a PTY, the fake agent CLIs they run, the reads of what reached them,
+//! and the status reports fed to them and waited out.
 
 use std::collections::HashMap;
 use std::ops::Deref;
@@ -399,6 +399,19 @@ pub(crate) async fn exit_settled(live: &Arc<LiveSession>) {
         within(PATIENCE, move || live.is_exit_settled()).await,
         "the exit watcher was done with the end"
     );
+}
+
+/// Feeds `output` to `live` as its program's, and returns once the moves its status reports
+/// (OSC 7501) made, and any made before them, are applied as `LiveSession::settle_program_status`
+/// counts them: a move held for its settle (a `blocked` on a sign-in, an `idle` before a launch's
+/// first turn) is not waited for, and the wait is bounded. A report moves the title activity, and
+/// so the turn reading, at once, on the caller's thread; where the reports give the session its
+/// status, its move of the status and the turn is applied later, on a blocking task, so a test that
+/// then reads either, writes either through another channel or starts what depends on them feeds
+/// its reports through here.
+pub(crate) async fn reports_applied(live: &LiveSession, output: &[u8]) {
+    live.on_output(output);
+    live.settle_program_status().await;
 }
 
 /// What a stand-in has printed, from the last `max_bytes` of its output: without what the host

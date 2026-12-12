@@ -1156,19 +1156,21 @@ impl Fixture {
     /// The hook event of a cancelled turn, applied the way the hook route applies it: queued,
     /// then drained.
     fn hook_cancel(&self) {
-        self.state.hook_queues.push(
+        crate::test_support::hook_applied(
+            &self.state,
             "s",
             bytes::Bytes::from_static(br#"{"hook_event_name": "Cancelled"}"#),
         );
-        crate::hooks::apply::drain_hook_queue(&self.state, "s");
     }
 
     /// The session's program reporting `report` (`working`, `idle`), with every report it made
     /// applied.
     async fn reports(&self, report: &str) {
-        self.live
-            .on_output(format!("\x1b]7501;state={report}\x07").as_bytes());
-        self.live.settle_program_status().await;
+        crate::test_support::reports_applied(
+            &self.live,
+            format!("\x1b]7501;state={report}\x07").as_bytes(),
+        )
+        .await;
     }
 }
 
@@ -1849,11 +1851,7 @@ async fn a_message_quoting_a_self_sent_prompt_is_taken_when_reported() {
     let grace = GraceOverride::held();
     fixture.state.watch_untaken_messages("s");
     let payload = serde_json::json!({"hook_event_name": "Prompt", "prompt": quoting});
-    fixture
-        .state
-        .hook_queues
-        .push("s", bytes::Bytes::from(payload.to_string()));
-    crate::hooks::apply::drain_hook_queue(&fixture.state, "s");
+    crate::test_support::hook_applied(&fixture.state, "s", bytes::Bytes::from(payload.to_string()));
     grace.release();
     assert!(grace.told_within(PATIENCE), "the wait never ended");
     assert!(Fixture::not_taken(&mut events).is_empty());

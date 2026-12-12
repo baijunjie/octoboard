@@ -221,6 +221,12 @@ collection say on their doc comments when a test needs them.
 - **Where the code under test turns its own wait running out into an outcome, a test asserting any other outcome first
   makes sure the work has ended** (join, await the handle, or wait on a `#[cfg(test)]` observable); only the case where
   running out is the outcome goes through the timed wait.
+- **A test that feeds an input whose effect on state is applied later, on a queue or task of its own, waits for that
+  effect before it writes the same state another way, starts the operation under test or asserts on it:**
+  `test_support::reports_applied` for a status report, `test_support::hook_applied` for a hook event, or
+  `LiveSession::settle_program_status` / `HookQueues::settled` after a feed the test makes itself. Where the reports
+  give a session its status, a report moves the title activity at once but the stored status only once its blocking
+  task runs, so an unwaited report can land after the test's own write and undo it under load.
 - **On tokio's paused clock nothing blocks or times out on real I/O.** A test on real I/O stays on the real clock
   bounded by `PATIENCE`; a paused test does not call `test_support::within`, `output_containing` or
   `heard_after_marker`; `tasks_idle` and `runtime_settled` are trusted only where everything before the wait is CPU work

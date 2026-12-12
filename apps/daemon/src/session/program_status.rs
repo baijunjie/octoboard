@@ -405,7 +405,8 @@ impl LiveSession {
     }
 
     /// Starts a task applying the pending moves, unless one runs or the session is not yet bound
-    /// to the daemon's state (`Self::observe_titles` calls this again once it is).
+    /// to the daemon's state (`Self::observe_titles` calls this again once it is). Returns before
+    /// they are applied: a caller that needs them applied awaits [`Self::settle_program_status`].
     pub(super) fn apply_program_status(&self) {
         let Some((state, runtime)) = self.state_and_runtime() else {
             return;
