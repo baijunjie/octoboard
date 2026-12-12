@@ -1,5 +1,5 @@
 import type { Console, Project, Session } from "../protocol";
-import { type SessionOrder, sessionsInTreeOrder } from "./order";
+import { type SessionOrder, type SessionRanking, sessionsInTreeOrder } from "./order";
 import { holdsPendingLink } from "./sessionStatus";
 
 /** Whether `session` counts as waiting for the user: its stored status says so and it shows that status. One whose
@@ -10,8 +10,8 @@ export function waitsForUser(session: Session): boolean {
 }
 
 /** The sessions waiting for the user (`waitsForUser`), in the order of `sessionsInTreeOrder`. */
-export function waitingSessionsInTreeOrder(consoles: Console[], projects: Project[], sessions: Session[], delegating: ReadonlySet<string>, queuedSwitches: ReadonlySet<string>, order: SessionOrder): Session[] {
-  return sessionsInTreeOrder(consoles, projects, sessions, waitsForUser, delegating, queuedSwitches, order);
+export function waitingSessionsInTreeOrder(consoles: Console[], projects: Project[], sessions: Session[], ranking: SessionRanking, order: SessionOrder): Session[] {
+  return sessionsInTreeOrder(consoles, projects, sessions, waitsForUser, ranking, order);
 }
 
 /** How many sessions `waitingSessionsInTreeOrder` lists, counted without ordering them: the waiting

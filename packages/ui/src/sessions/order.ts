@@ -58,18 +58,89 @@ export interface SessionOrder {
 
 export const DEFAULT_SESSION_ORDER: SessionOrder = { sessions: "status", activeProjects: "status", inactiveProjects: "name" };
 
-/** Pinned first; then by status (`STATUS_RANK`) unless `sort` is `started`; then newest first. */
-export function compareSessions(a: Session, b: Session, delegating: ReadonlySet<string>, queuedSwitches: ReadonlySet<string>, sort: SessionSort = "status"): number {
-  return (
-    Number(b.pinned) - Number(a.pinned) ||
-    (sort === "status" ? rankOf(a, delegating, queuedSwitches) - rankOf(b, delegating, queuedSwitches) : 0) ||
-    b.started_at - a.started_at
-  );
+/** When this window saw a session's rank (`rankOf`) change last, by session id, and the rank it held then. Client
+ * state, which the daemon knows nothing of: the rank includes what the client derives (delegated work, a queued account
+ * switch), so only the client can tell when a session entered it. `since` is 0 for a session first seen with this rank,
+ * which has no observed change. */
+export type RankEntries = ReadonlyMap<string, { rank: number; since: number }>;
+
+export const NO_RANK_ENTRIES: RankEntries = new Map();
+
+/** `previous` brought up to date with `sessions` as of `now`: a session whose rank differs from the one held enters
+ * the new rank at `now`, one seen for the first time is held with no observed change, and one gone is dropped.
+ * An observed entry is also placed after every entry time known for any session, the daemon's included: `now` is this
+ * window's clock and `status_changed_at` the daemon's, which may be a remote machine's and ahead, and a session that
+ * has just arrived must still sort after its peers whatever the skew. Where several sessions change rank in one step
+ * (a snapshot after a reconnect), they are placed in the order of the daemon's stamps, then by id, rather than the
+ * order the sessions happen to be listed in.
+ * `previous` itself when nothing changed, so what reads it renders again only when a rank did change. */
+export function trackRankEntries(
+  previous: RankEntries,
+  sessions: Iterable<Session>,
+  delegating: ReadonlySet<string>,
+  queuedSwitches: ReadonlySet<string>,
+  now: number,
+): RankEntries {
+  const all = Array.from(sessions);
+  const next = new Map<string, { rank: number; since: number }>();
+  const moved: { session: Session; rank: number }[] = [];
+  for (const session of all) {
+    const rank = rankOf(session, delegating, queuedSwitches);
+    const held = previous.get(session.id);
+    if (held?.rank === rank) next.set(session.id, held);
+    else if (held) moved.push({ session, rank });
+    else next.set(session.id, { rank, since: 0 });
+  }
+  let latest = all.reduce((latest, session) => Math.max(latest, enteredRankAt(session, previous)), 0);
+  moved.sort((a, b) => (a.session.status_changed_at ?? 0) - (b.session.status_changed_at ?? 0) || (a.session.id < b.session.id ? -1 : 1));
+  for (const { session, rank } of moved) {
+    const since = Math.max(now, latest + 1);
+    latest = since;
+    next.set(session.id, { rank, since });
+  }
+  const changed = moved.length > 0 || all.some((session) => !previous.has(session.id));
+  return changed || next.size !== previous.size ? next : previous;
+}
+
+/** When `session` entered the rank it is in: the later of the daemon's `status_changed_at` and the change of rank this
+ * window observed, which also covers a rank only the client derives. */
+function enteredRankAt(session: Session, entries: RankEntries): number {
+  // A daemon that predates the field (same protocol generation, older build) does not send it; 0 leaves the order to
+  // what this window observed and to the start.
+  return Math.max(session.status_changed_at ?? 0, entries.get(session.id)?.since ?? 0);
+}
+
+/** What ranks sessions in this window besides their own records: the ids with delegated work in progress, the
+ * sessions held by an account switch of this window, and when each session last changed rank here. They always travel
+ * together, built from the store by `sessionRankingOf`. */
+export interface SessionRanking {
+  delegating: ReadonlySet<string>;
+  queuedSwitches: ReadonlySet<string>;
+  entries: RankEntries;
+}
+
+/** Pinned first; then, unless `sort` is `started`, by status (`STATUS_RANK`) and, within a rank, by when each session
+ * entered it, earliest first, so a session that has just reached a status goes to the end of its group and the group
+ * keeps its order otherwise; then newest started first, then by id. */
+export function compareSessions(a: Session, b: Session, ranking: SessionRanking, sort: SessionSort = "status"): number {
+  return Number(b.pinned) - Number(a.pinned) || (sort === "status" ? compareByStatus(a, b, ranking) : compareByStart(a, b));
+}
+
+/** The order of sessions by status alone, pins aside: `STATUS_RANK`, then earliest entry into the rank, then
+ * `compareByStart`. */
+function compareByStatus(a: Session, b: Session, ranking: SessionRanking): number {
+  const { delegating, queuedSwitches, entries } = ranking;
+  return rankOf(a, delegating, queuedSwitches) - rankOf(b, delegating, queuedSwitches) || enteredRankAt(a, entries) - enteredRankAt(b, entries) || compareByStart(a, b);
+}
+
+/** Newest started first, then by id. */
+function compareByStart(a: Session, b: Session): number {
+  return b.started_at - a.started_at || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 }
 
 /** `compareSessions` with `sort` bound, for `Array.prototype.sort`. */
-function sessionComparator(delegating: ReadonlySet<string>, queuedSwitches: ReadonlySet<string>, sort: SessionSort): (a: Session, b: Session) => number {
-  return (a, b) => compareSessions(a, b, delegating, queuedSwitches, sort);
+function sessionComparator(ranking: SessionRanking, sort: SessionSort): (a: Session, b: Session) => number {
+  return (a, b) => compareSessions(a, b, ranking, sort);
 }
 
 /** The rank of a project with no unarchived session, which ends the list. */
@@ -134,9 +205,9 @@ export function sortProjectsByStanding(projects: Project[], standing: ReadonlyMa
   );
 }
 
-/** A project's sessions in sidebar order: the ones not archived, ranked by `compareSessions`. */
-export function liveSessions(sessions: Session[], delegating: ReadonlySet<string>, queuedSwitches: ReadonlySet<string>, sort: SessionSort = "status"): Session[] {
-  return sessions.filter((s) => s.status !== "archived").sort(sessionComparator(delegating, queuedSwitches, sort));
+/** A project's sessions in sidebar order: the ones not archived, ordered by `compareSessions`. */
+export function liveSessions(sessions: Session[], ranking: SessionRanking, sort: SessionSort = "status"): Session[] {
+  return sessions.filter((s) => s.status !== "archived").sort(sessionComparator(ranking, sort));
 }
 
 /** Archived sessions, most recently ended first. */
@@ -187,8 +258,8 @@ function nest(ordered: Session[]): NestedSession[] {
 
 /** The sessions that are not archived, in the sidebar's order (`liveSessions`), with the sessions
  * bound to a project session nested under it. */
-export function liveSessionRows(sessions: Session[], delegating: ReadonlySet<string>, queuedSwitches: ReadonlySet<string>, sort: SessionSort = "status"): NestedSession[] {
-  return nest(liveSessions(sessions, delegating, queuedSwitches, sort));
+export function liveSessionRows(sessions: Session[], ranking: SessionRanking, sort: SessionSort = "status"): NestedSession[] {
+  return nest(liveSessions(sessions, ranking, sort));
 }
 
 /** The archived sessions, most recently ended first (`archivedSessions`), with the ones bound to an
@@ -249,8 +320,8 @@ export function transferTargets(sessions: Iterable<Session>, session: Session): 
 
 /** The sessions bound to the session `ownerId` (a console session, or a project session that started
  * some), in any status: pinned first, then most pressing (`compareSessions`, by status). */
-export function boundSessions(sessions: Session[], ownerId: string, delegating: ReadonlySet<string>, queuedSwitches: ReadonlySet<string>): Session[] {
-  return sessions.filter((s) => s.bound_to === ownerId).sort((a, b) => compareSessions(a, b, delegating, queuedSwitches));
+export function boundSessions(sessions: Session[], ownerId: string, ranking: SessionRanking): Session[] {
+  return sessions.filter((s) => s.bound_to === ownerId).sort((a, b) => compareSessions(a, b, ranking));
 }
 
 /** `root` and every session under it, however deep: the sessions bound to it, those bound to them, and so
@@ -324,11 +395,11 @@ export function archiveNeedsConfirmation(sessions: Iterable<Session>, session: S
 /** The unarchived sessions bound to `ownerId` or to one bound to it. Every process in
  * this group ends on confirmation, regardless of how the session was opened or bound. An
  * archived coordinator still links its descendants to the owner. */
-export function boundSessionsArchivedWith(sessions: Session[], ownerId: string, delegating: ReadonlySet<string>, queuedSwitches: ReadonlySet<string>): Session[] {
-  const direct = boundSessions(sessions, ownerId, delegating, queuedSwitches);
+export function boundSessionsArchivedWith(sessions: Session[], ownerId: string, ranking: SessionRanking): Session[] {
+  const direct = boundSessions(sessions, ownerId, ranking);
   const ids = new Set(direct.map((s) => s.id));
   const nested = sessions.filter((s) => s.bound_to && ids.has(s.bound_to));
-  return [...direct, ...nested.sort((a, b) => compareSessions(a, b, delegating, queuedSwitches))].filter((s) => s.status !== "archived");
+  return [...direct, ...nested.sort((a, b) => compareSessions(a, b, ranking))].filter((s) => s.status !== "archived");
 }
 
 /** The console session above `session`, which it reports to directly or through the bound coordinator
@@ -373,8 +444,7 @@ export function notUnderConsoleSession(sessions: Session[], owners: Map<string, 
 export function boundElsewhere(
   sessions: Session[],
   owners: Map<string, Session>,
-  delegating: ReadonlySet<string>,
-  queuedSwitches: ReadonlySet<string>,
+  ranking: SessionRanking,
   sort: SessionSort = "status",
 ): { count: number; owners: { owner: Session; count: number }[] } | undefined {
   const byId = new Map(sessions.map((s) => [s.id, s]));
@@ -390,7 +460,7 @@ export function boundElsewhere(
     else counts.set(owner.id, { owner, count: 1 });
   }
   if (count === 0) return undefined;
-  return { count, owners: [...counts.values()].sort((a, b) => compareSessions(a.owner, b.owner, delegating, queuedSwitches, sort)) };
+  return { count, owners: [...counts.values()].sort((a, b) => compareSessions(a.owner, b.owner, ranking, sort)) };
 }
 
 /** The sessions a console session's focus mode lists, in whatever project and status: those bound
@@ -412,8 +482,7 @@ export function focusGroups(
   projects: Project[],
   sessions: Session[],
   consoleSessionId: string,
-  delegating: ReadonlySet<string>,
-  queuedSwitches: ReadonlySet<string>,
+  ranking: SessionRanking,
   order: SessionOrder = DEFAULT_SESSION_ORDER,
 ): { project: Project; sessions: NestedSession[] }[] {
   const listed = focusListed(sessions, consoleSessionId);
@@ -421,33 +490,29 @@ export function focusGroups(
   return sortProjects(
     projects.filter((p) => sessionsOf(p).length > 0),
     sessionsOf,
-    delegating,
-    queuedSwitches,
+    ranking.delegating,
+    ranking.queuedSwitches,
     order,
-  ).map((project) => ({ project, sessions: liveSessionRows(sessionsOf(project), delegating, queuedSwitches, order.sessions) }));
+  ).map((project) => ({ project, sessions: liveSessionRows(sessionsOf(project), ranking, order.sessions) }));
 }
 
 /** One group of `focusGroups`: the rows of `project` alone, out of every session of the console. */
-export function focusGroupRows(sessions: Session[], project: Project, consoleSessionId: string, delegating: ReadonlySet<string>, queuedSwitches: ReadonlySet<string>, sort: SessionSort = "status"): NestedSession[] {
-  return liveSessionRows(liveInProject(focusListed(sessions, consoleSessionId), project), delegating, queuedSwitches, sort);
+export function focusGroupRows(sessions: Session[], project: Project, consoleSessionId: string, ranking: SessionRanking, sort: SessionSort = "status"): NestedSession[] {
+  return liveSessionRows(liveInProject(focusListed(sessions, consoleSessionId), project), ranking, sort);
 }
 
 /** The status of the most urgent session of `sessions` by the sidebar's status rank, independent of
  * pins or the user's choice to sort rows by date: what the console's avatar on the rail, a collapsed
  * project's row and a focus-mode switch chip each mark their sessions with. Archived sessions are
- * left out, so `undefined` when none is left. Ties take the newest session, as rows do. */
-export function topStatus(sessions: Iterable<Session>, delegating: ReadonlySet<string>, queuedSwitches: ReadonlySet<string>): ShownStatusKind | undefined {
+ * left out, so `undefined` when none is left. Ties go to the session rows list first: the one that
+ * entered the rank earliest. */
+export function topStatus(sessions: Iterable<Session>, ranking: SessionRanking): ShownStatusKind | undefined {
   let selected: Session | undefined;
-  let selectedRank = Infinity;
   for (const session of sessions) {
     if (session.status === "archived") continue;
-    const rank = rankOf(session, delegating, queuedSwitches);
-    if (!selected || rank < selectedRank || (rank === selectedRank && session.started_at > selected.started_at)) {
-      selected = session;
-      selectedRank = rank;
-    }
+    if (!selected || compareByStatus(session, selected, ranking) < 0) selected = session;
   }
-  return selected ? sessionShownStatusKind(selected, delegating, queuedSwitches) : undefined;
+  return selected ? sessionShownStatusKind(selected, ranking.delegating, ranking.queuedSwitches) : undefined;
 }
 
 /** One chip of a console session's focus mode's switch strip: a console session and the top status
@@ -461,14 +526,14 @@ export interface SwitchStripEntry {
  * top status among itself and its bound sessions. The order is fixed, pinned first and
  * then by when they started (ties by id), not ranked by status like the sidebar's list: a chip stays
  * where it is while statuses change, so cycling through them never skips or repeats one. */
-export function switchStrip(sessions: Session[], consoleId: string, delegating: ReadonlySet<string>, queuedSwitches: ReadonlySet<string>): SwitchStripEntry[] {
+export function switchStrip(sessions: Session[], consoleId: string, ranking: SessionRanking): SwitchStripEntry[] {
   const consoleSessions = sessions
     .filter((s) => s.console_id === consoleId && s.kind === "console" && s.status !== "archived")
     .sort((a, b) => Number(b.pinned) - Number(a.pinned) || a.started_at - b.started_at || (a.id < b.id ? -1 : 1));
   return consoleSessions.map((consoleSession) => ({
     consoleSession,
     // The fallback is never taken: the chip's own console session is not archived.
-    status: topStatus([consoleSession, ...sessions.filter((s) => s.bound_to === consoleSession.id)], delegating, queuedSwitches) ?? sessionShownStatusKind(consoleSession, delegating, queuedSwitches),
+    status: topStatus([consoleSession, ...sessions.filter((s) => s.bound_to === consoleSession.id)], ranking) ?? sessionShownStatusKind(consoleSession, ranking.delegating, ranking.queuedSwitches),
   }));
 }
 
@@ -480,11 +545,10 @@ export function sessionsInTreeOrder(
   projects: Project[],
   sessions: Session[],
   include: (session: Session) => boolean,
-  delegating: ReadonlySet<string>,
-  queuedSwitches: ReadonlySet<string>,
+  ranking: SessionRanking,
   order: SessionOrder = DEFAULT_SESSION_ORDER,
 ): Session[] {
-  const compare = sessionComparator(delegating, queuedSwitches, order.sessions);
+  const compare = sessionComparator(ranking, order.sessions);
   const picked = sessions.filter(include);
   return consoles.flatMap((console) => {
     const mine = picked.filter((s) => s.console_id === console.id);
@@ -493,8 +557,8 @@ export function sessionsInTreeOrder(
       ...sortProjects(
         projects.filter((p) => p.console_id === console.id),
         (project) => sessions.filter((s) => s.project_id === project.id),
-        delegating,
-        queuedSwitches,
+        ranking.delegating,
+        ranking.queuedSwitches,
         order,
       ).flatMap((project) =>
         // Nested as the project's list nests them, so a session bound to a project session follows

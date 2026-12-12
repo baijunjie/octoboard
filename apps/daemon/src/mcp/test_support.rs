@@ -374,3 +374,17 @@ pub(super) fn sessions_as_stored(state: &Arc<AppState>) -> Value {
     sessions.sort_by(|a, b| a.id.cmp(&b.id));
     json!(sessions)
 }
+
+/// [`sessions_as_stored`] with the `status_changed_at` of session `id` set to 0, and the stamp it
+/// had: for a refusal after which the session `id` that asked, held waiting while its request was
+/// open and put back, has a later stamp for those two real changes of status and nothing else
+/// changed.
+pub(super) fn sessions_as_stored_but_stamp_of(state: &Arc<AppState>, id: &str) -> (Value, i64) {
+    let mut sessions = state.store.list_sessions().unwrap();
+    sessions.sort_by(|a, b| a.id.cmp(&b.id));
+    let mut stamp = 0;
+    for session in sessions.iter_mut().filter(|session| session.id == id) {
+        stamp = std::mem::take(&mut session.status_changed_at);
+    }
+    (json!(sessions), stamp)
+}

@@ -386,6 +386,7 @@ async fn begin_open(
     )
     .await?;
     let title = trimmed_or_none(title.as_deref());
+    let started_at = now_millis();
 
     let session = Session {
         id: session_id.unwrap_or_else(|| Uuid::new_v4().to_string()),
@@ -434,7 +435,8 @@ async fn begin_open(
         pinned: false,
         locked: false,
         send_mode: Default::default(),
-        started_at: now_millis(),
+        started_at,
+        status_changed_at: started_at,
         ended_at: None,
     };
     let session = if kind == SessionKind::Console {

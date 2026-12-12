@@ -95,7 +95,7 @@ const crowd = [
   sessionOf("o-5", console_.id, undefined, "Billing migration", "idle", { colour: "violet" }),
   sessionOf("o-6", console_.id, undefined, "Docs", "idle", { colour: "lime" }),
   sessionOf("o-7", console_.id, undefined, "Search tuning", "working", { colour: "teal" }),
-].map((s, i) => ({ ...s, started_at: minutesAgo(700 - i * 10) }));
+].map((s, i) => ({ ...s, started_at: minutesAgo(700 - i * 10), status_changed_at: minutesAgo(700 - i * 10) }));
 
 // Empty and overflow cases belong to separate entities in the same workspace.
 const loneConsole = consoleOf("c-lone", "One console session");
@@ -395,7 +395,7 @@ export const focusScenarios: Scenario[] = [
     title: "Project focus, sessions switching their account",
     state: switchingAccount(state, ["s-3", "s-3b"]),
     preferences: { sidebarConsole: console_.id, sidebarFocus: `project:${project.id}` },
-    description: "Profile the slow query and Write the migration show \"Switching account\" with grey spinners. Profile the slow query is newer and comes first. Check the index sizes stays nested under Write the migration and reads Interrupted.",
+    description: "Profile the slow query and Write the migration show \"Switching account\" with grey spinners. They share a rank, so Write the migration, which entered it earlier, comes first. Check the index sizes stays nested under Write the migration and reads Interrupted.",
   },
   {
     id: "focus-project-menu",

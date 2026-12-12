@@ -2,7 +2,8 @@ import { useShallow } from "zustand/react/shallow";
 
 import type { Session } from "../protocol";
 import { useDaemonStore } from "./react";
-import { topStatus } from "../sessions/order";
+import type { State } from "./state";
+import { type SessionRanking, topStatus } from "../sessions/order";
 import { holdsAccountSwitch, sessionShownStatusKind, type ShownStatusKind } from "../sessions/sessionStatus";
 import { countWaiting, countWaitingInTree } from "../sessions/waiting";
 import { indexSessions, sessionsOf } from "../sessions/sessionIndex";
@@ -52,21 +53,32 @@ export function useConsoleStatusCounts(consoleId: string): Partial<Record<ShownS
  * when its marker changes. */
 export function useProjectStatus(projectId: string): ShownStatusKind | undefined {
   return useDaemonStore((s) => {
-    const index = indexSessions(s.sessions);
-    return topStatus(sessionsOf(index.byProject, projectId), index.delegatingIds, s.queuedAccountSwitches);
+    return topStatus(sessionsOf(indexSessions(s.sessions).byProject, projectId), sessionRankingOf(s));
   });
 }
 
-/** The ids of the sessions with delegated work in progress (`delegatingSessionIds`): the same set
- * until a session starts or stops delegating, for what ranks or names sessions by their status. */
-export function useDelegatingIds(): ReadonlySet<string> {
-  return useDaemonStore((s) => indexSessions(s.sessions).delegatingIds);
+/** The rankings built so far, by the three parts that make one: rank entries, then queued switches, then delegating ids.
+ * Keyed on the parts rather than held in one slot, so any number of stores in one realm each get a stable object. */
+const rankings = new WeakMap<object, WeakMap<object, WeakMap<object, SessionRanking>>>();
+
+/** What ranks the sessions of `state` in this window (`SessionRanking`). The same object while none of its three parts
+ * changes, in any store, so what reads it renders again, and a memo keyed on it recomputes, only when the order can
+ * differ. */
+export function sessionRankingOf(state: Pick<State, "sessions" | "queuedAccountSwitches" | "rankEntries">): SessionRanking {
+  const delegating = indexSessions(state.sessions).delegatingIds;
+  const { queuedAccountSwitches: queuedSwitches, rankEntries: entries } = state;
+  let byQueued = rankings.get(entries);
+  if (!byQueued) rankings.set(entries, (byQueued = new WeakMap()));
+  let byDelegating = byQueued.get(queuedSwitches);
+  if (!byDelegating) byQueued.set(queuedSwitches, (byDelegating = new WeakMap()));
+  let ranking = byDelegating.get(delegating);
+  if (!ranking) byDelegating.set(delegating, (ranking = { delegating, queuedSwitches, entries }));
+  return ranking;
 }
 
-/** The sessions an account-switch batch of this window has not finished with (`State.queuedAccountSwitches`): the
- * same set until a session joins or leaves one, for what ranks or shows sessions by their status. */
-export function useQueuedAccountSwitches(): ReadonlySet<string> {
-  return useDaemonStore((s) => s.queuedAccountSwitches);
+/** `sessionRankingOf` of the store's state, for what orders sessions by their status. */
+export function useSessionRanking(): SessionRanking {
+  return useDaemonStore((s) => sessionRankingOf(s));
 }
 
 /** What `session` shows as its status: a kind, so a row renders again only when its kind changes. */

@@ -1,8 +1,10 @@
 import { expect, it } from "vitest";
 
 import { consoleOf, projectOf, sessionOf } from "../fixtures/builders";
-import { DEFAULT_SESSION_ORDER } from "./order";
+import { DEFAULT_SESSION_ORDER, type SessionRanking, NO_RANK_ENTRIES } from "./order";
 import { countWaiting, countWaitingInTree, waitingSessionsInTreeOrder } from "./waiting";
+
+const NO_RANKING: SessionRanking = { delegating: new Set(), queuedSwitches: new Set(), entries: NO_RANK_ENTRIES };
 
 it("counts the waiting sessions the tree lists, and leaves out those of a console or project that is not held", () => {
   const main = consoleOf("c-1", "Main");
@@ -20,7 +22,7 @@ it("counts the waiting sessions the tree lists, and leaves out those of a consol
   const consoles = new Map([main, other].map((c) => [c.id, c]));
   const projects = new Map([[web.id, web]]);
   const count = countWaitingInTree(consoles, projects, new Map(sessions.map((s) => [s.id, s])));
-  expect(count).toBe(waitingSessionsInTreeOrder([main, other], [web], sessions, new Set(), new Set(), DEFAULT_SESSION_ORDER).length);
+  expect(count).toBe(waitingSessionsInTreeOrder([main, other], [web], sessions, NO_RANKING, DEFAULT_SESSION_ORDER).length);
   expect(count).toBe(2);
 });
 
@@ -34,7 +36,7 @@ it("leaves out a waiting session whose process cannot be reached, which shows re
   const consoles = new Map([[main.id, main]]);
   const projects = new Map([[web.id, web]]);
   expect(countWaitingInTree(consoles, projects, new Map(sessions.map((s) => [s.id, s])))).toBe(1);
-  expect(waitingSessionsInTreeOrder([main], [web], sessions, new Set(), new Set(), DEFAULT_SESSION_ORDER).map((s) => s.id)).toEqual(["waiting"]);
+  expect(waitingSessionsInTreeOrder([main], [web], sessions, NO_RANKING, DEFAULT_SESSION_ORDER).map((s) => s.id)).toEqual(["waiting"]);
 });
 
 it("counts every waiting session for the app icon, leaving out one whose process cannot be reached until the link is back", () => {

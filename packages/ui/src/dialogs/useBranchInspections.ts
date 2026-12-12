@@ -7,8 +7,7 @@ import { CodedError } from "../errors/codedError";
 import type { ErrorPresentation } from "../errors/errorPresentation";
 import type { ProcessTree, Session, SessionBranchItem } from "../protocol";
 import { boundSessionsArchivedWith } from "../sessions/order";
-import { indexSessions } from "../sessions/sessionIndex";
-import { useDaemon, useDaemonStore, useSession } from "../store";
+import { sessionRankingOf, useDaemon, useDaemonStore, useSession } from "../store";
 import { shownError } from "./shownError";
 import { inspectSessionBranches, isRemovalRefusal, type Inspected, type SessionInspection } from "./branchInspection";
 
@@ -64,7 +63,7 @@ export function useArchiveInspection(sessionIds: string[], initial?: SessionInsp
  * inspection already made for this archive. */
 export function useArchiveScope(requested: Session, initial?: SessionInspection): { session: Session; withIt: Session[]; inspected: ReturnType<typeof useArchiveInspection> } {
   const session = useSession(requested.id) ?? requested;
-  const withIt = useDaemonStore(useShallow((s) => boundSessionsArchivedWith(Array.from(s.sessions.values()), requested.id, indexSessions(s.sessions).delegatingIds, s.queuedAccountSwitches)));
+  const withIt = useDaemonStore(useShallow((s) => boundSessionsArchivedWith(Array.from(s.sessions.values()), requested.id, sessionRankingOf(s))));
   const inspected = useArchiveInspection([session.id, ...withIt.map((s) => s.id)], initial);
   return { session, withIt, inspected };
 }

@@ -1176,7 +1176,7 @@ Session { id, agent, agent_session_id?, console_id, project_id?, host_id,
           has_conversation, bound_to?, colour?: "<family>", ordinal?,
           account_id?, config_dir?, model?: string|null, effort?: string|null,
           compatibility: { <setting id>: bool },   // only the switches the session holds; empty while it follows
-          pinned, locked, send_mode: "now"|"when_idle"|"manual", started_at, ended_at? }
+          pinned, locked, send_mode: "now"|"when_idle"|"manual", started_at, status_changed_at, ended_at? }
 BackgroundTask { id, type?, description? }
 PendingInteraction { id,                     // this sighting of the prompt; an answer names it
                      call_id?,               // the tool call it belongs to, as the conversation feed's `tool_call.call_id`
@@ -1946,7 +1946,7 @@ form of the one permission every agent shares, a trusted directory being the oth
 record. It is only ever set by `confirm_trust` with `remember`; `update_project` neither sets nor clears it, and
 removing the project removes it. `pinned` (on a project and on a session) is the user's pin, false until set: by
 `update_project` for a project and `set_session_pinned` for a session. It is only a flag for the client to order by;
-archiving and resuming leave it alone. `Session.send_mode` is the default send mode of the session's composer for new messages, `now` until the user sets it with `set_session_send_mode` (see "The composer queue"). `Session.locked` is false until the user sets it with `set_session_locked`;
+archiving and resuming leave it alone. `Session.send_mode` is the default send mode of the session's composer for new messages, `now` until the user sets it with `set_session_send_mode` (see "The composer queue"). `Session.status_changed_at` is when the session's stored `status` last changed to a different value, in milliseconds since the Unix epoch (`started_at` for a session just created); a write that keeps the status leaves it alone. It is what a client orders sessions of one status by, the one that reached it first coming first. A daemon that predates the field does not send it, and the client then orders by the rank changes it saw itself. `Session.locked` is false until the user sets it with `set_session_locked`;
 locking an archived session is refused with `session_archived`, while unlocking one stays allowed. It survives reopening
 and account switching and does not change ordering. Archive, delete and bulk delete refuse the operation with
 `session_locked` (`session`: the locked session id) if the selected session or any session included by its cascade is

@@ -8,6 +8,8 @@ import { DEFAULT_SETTINGS } from "./defaultSettings";
 import { unsentSettingsOf } from "./settingsOffered";
 import type { ConnectorSignInNote, ConnectorSignInRun, PageSubmission, State, TrustPrompt } from "./state";
 import { sessionRequestOf, withRequest } from "./sessionRequests";
+import { trackRankEntries } from "../sessions/order";
+import { indexSessions } from "../sessions/sessionIndex";
 import { standingNoticeSession } from "./standingNotices";
 
 export type Action =
@@ -195,7 +197,16 @@ function snapshotQueues(previous: State["messageQueues"], queues: Array<{ sessio
   return previous !== null && next.size === previous.size && [...next].every(([id, messages]) => previous.get(id) === messages) ? previous : next;
 }
 
+/** `state` after `action`, with the rank entries of its sessions brought up to date as of the moment the action is
+ * applied (`State.rankEntries`). */
 export function reducer(state: State, action: Action): State {
+  const next = reduce(state, action);
+  if (next.sessions === state.sessions && next.queuedAccountSwitches === state.queuedAccountSwitches) return next;
+  const rankEntries = trackRankEntries(next.rankEntries, next.sessions.values(), indexSessions(next.sessions).delegatingIds, next.queuedAccountSwitches, Date.now());
+  return rankEntries === next.rankEntries ? next : { ...next, rankEntries };
+}
+
+function reduce(state: State, action: Action): State {
   switch (action.kind) {
     case "connection":
       // A dropped connection forgets the daemon its hello described: the next one may meet another daemon, which

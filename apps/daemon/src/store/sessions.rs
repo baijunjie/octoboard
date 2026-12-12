@@ -63,6 +63,17 @@ fn cut_short_turn(agents_own: &str) -> String {
     )
 }
 
+/// The SQL assignment that records the moment a session's stored status changes: `status_changed_at`
+/// becomes now where the status is not already `new_status` (an SQL expression), and stays as it is
+/// where the write keeps the status. Used in an `UPDATE` that sets `status = new_status`, where the
+/// `status` it reads is still the old one.
+fn status_changed_at_now(new_status: &str) -> String {
+    format!(
+        "status_changed_at = CASE WHEN status IS ({new_status}) THEN status_changed_at ELSE {} END",
+        crate::time::now_millis()
+    )
+}
+
 /// `statuses` as an SQL list of their stored texts.
 fn sql_statuses(statuses: &[SessionStatus]) -> String {
     statuses
@@ -79,7 +90,7 @@ pub(super) const SESSION_COLUMNS: &str =
                                role, terminal_title, model, effort, model_override,
                                effort_override, context, record_title, record_prompt, locked,
                                observed_model, observed_effort, last_turn_abnormal, compatibility,
-                               record_roots, send_mode";
+                               record_roots, send_mode, status_changed_at";
 
 impl Store {
     pub(crate) fn session_working_directory(&self, session: &Session) -> Result<PathBuf> {
@@ -187,7 +198,7 @@ impl Store {
         let changed = self.lock().execute(
             "UPDATE sessions SET agent = ?2, agent_session_id = ?3, title = ?4, status = ?5,
                                  has_conversation = ?6, started_at = ?7, ended_at = ?8,
-                                 last_turn_abnormal = ?9,
+                                 last_turn_abnormal = ?9, status_changed_at = ?10,
                                  context = CASE WHEN agent = ?2 AND agent_session_id IS ?3 THEN context ELSE NULL END,
                                  record_title = CASE WHEN agent = ?2 AND agent_session_id IS ?3 THEN record_title ELSE NULL END,
                                  record_prompt = CASE WHEN agent = ?2 AND agent_session_id IS ?3 THEN record_prompt ELSE NULL END,
@@ -205,6 +216,7 @@ impl Store {
                 session.started_at,
                 session.ended_at,
                 session.paused,
+                session.status_changed_at,
             ],
         )?;
         Ok(changed > 0)
@@ -378,10 +390,13 @@ impl Store {
         debug_assert!(!status.has_no_process());
         self.update_session_row(
             id,
-            "UPDATE sessions SET status = ?2,
-                                 last_turn_abnormal = CASE WHEN ?6 = 0 OR ?2 = ?5
-                                                           THEN last_turn_abnormal ELSE 0 END
-             WHERE id = ?1 AND status != ?2 AND status NOT IN (?3, ?4)",
+            &format!(
+                "UPDATE sessions SET {}, status = ?2,
+                                     last_turn_abnormal = CASE WHEN ?6 = 0 OR ?2 = ?5
+                                                               THEN last_turn_abnormal ELSE 0 END
+                 WHERE id = ?1 AND status != ?2 AND status NOT IN (?3, ?4)",
+                status_changed_at_now("?2")
+            ),
             params![
                 id,
                 enum_to_text(&status),
@@ -425,7 +440,8 @@ impl Store {
         self.end_session_row(
             id,
             &format!(
-                "UPDATE sessions SET status = ?2, ended_at = ?3, {} WHERE id = ?1",
+                "UPDATE sessions SET {}, status = ?2, ended_at = ?3, {} WHERE id = ?1",
+                status_changed_at_now("?2"),
                 cut_short_turn("?4")
             ),
             params![
@@ -451,8 +467,9 @@ impl Store {
         self.end_session_row(
             id,
             &format!(
-                "UPDATE sessions SET status = ?2, ended_at = ?3, {}
+                "UPDATE sessions SET {}, status = ?2, ended_at = ?3, {}
                  WHERE id = ?1 AND status != ?4",
+                status_changed_at_now("?2"),
                 cut_short_turn("?5")
             ),
             params![
@@ -479,9 +496,11 @@ impl Store {
         self.end_session_row(
             id,
             &format!(
-                "UPDATE sessions SET status = CASE WHEN status = ?2 THEN status ELSE ?3 END,
+                "UPDATE sessions SET {},
+                                     status = CASE WHEN status = ?2 THEN status ELSE ?3 END,
                                      ended_at = ?4, {}
                  WHERE id = ?1",
+                status_changed_at_now("CASE WHEN status = ?2 THEN status ELSE ?3 END"),
                 cut_short_turn("?5")
             ),
             params![
@@ -690,11 +709,14 @@ impl Store {
     ) -> Result<Option<Session>> {
         self.update_session_row(
             id,
-            "UPDATE sessions SET status = ?3,
-                                 last_turn_abnormal = CASE WHEN ?5 IS NOT NULL THEN ?5
-                                                           WHEN ?3 = ?4 THEN last_turn_abnormal
-                                                           ELSE 0 END
-             WHERE id = ?1 AND status = ?2",
+            &format!(
+                "UPDATE sessions SET {}, status = ?3,
+                                     last_turn_abnormal = CASE WHEN ?5 IS NOT NULL THEN ?5
+                                                               WHEN ?3 = ?4 THEN last_turn_abnormal
+                                                               ELSE 0 END
+                 WHERE id = ?1 AND status = ?2",
+                status_changed_at_now("?3")
+            ),
             params![
                 id,
                 enum_to_text(&expected),
@@ -716,7 +738,10 @@ impl Store {
     ) -> Result<Option<Session>> {
         self.update_session_row(
             id,
-            "UPDATE sessions SET status = ?3, ended_at = ?4 WHERE id = ?1 AND status = ?2",
+            &format!(
+                "UPDATE sessions SET {}, status = ?3, ended_at = ?4 WHERE id = ?1 AND status = ?2",
+                status_changed_at_now("?3")
+            ),
             params![id, enum_to_text(&expected), enum_to_text(&status), ended_at],
         )
     }
@@ -1046,8 +1071,9 @@ impl Store {
         };
         let changed = self.lock().execute(
             &format!(
-                "UPDATE sessions SET status = ?1, ended_at = ?2, {}
+                "UPDATE sessions SET {}, status = ?1, ended_at = ?2, {}
                  WHERE status NOT IN (?1, ?3) {except}",
+                status_changed_at_now("?1"),
                 cut_short_turn("NULL")
             ),
             rusqlite::params_from_iter(values),
@@ -1083,10 +1109,10 @@ fn insert_session_row(conn: &Connection, session: &Session) -> Result<()> {
              status, has_conversation, bound_to, colour, ordinal, account_id, config_dir, pinned,
              started_at, ended_at, role, terminal_title, model, effort, model_override,
              effort_override, context, record_title, record_prompt, locked, observed_model, observed_effort,
-             last_turn_abnormal, compatibility, record_roots, send_mode)
+             last_turn_abnormal, compatibility, record_roots, send_mode, status_changed_at)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18,
                  ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26, ?27, ?28, ?29, ?30, ?31, ?32, ?33, ?34,
-                 ?35)",
+                 ?35, ?36)",
         params![
             session.id,
             enum_to_text(&session.agent),
@@ -1123,6 +1149,7 @@ fn insert_session_row(conn: &Connection, session: &Session) -> Result<()> {
             compatibility_to_text(&session.compatibility),
             record_roots_to_text(&session.record_roots),
             enum_to_text(&session.send_mode),
+            session.status_changed_at,
         ],
     )?;
     Ok(())
@@ -1168,6 +1195,7 @@ pub(super) fn read_session(row: &Row<'_>) -> rusqlite::Result<Option<Session>> {
         observed_model: row.get(29)?,
         observed_effort: row.get(30)?,
         started_at: row.get(17)?,
+        status_changed_at: row.get(35)?,
         ended_at: row.get(18)?,
         terminal_title: row.get(20)?,
         record_titles: RecordTitles {
@@ -1400,6 +1428,167 @@ mod tests {
             .unwrap()
             .is_none());
         drop(store);
+    }
+
+    /// A session's `status_changed_at` is the moment its stored status last changed: every write that
+    /// moves it to another status stamps it, and one that keeps the status, whatever else it writes,
+    /// leaves it alone.
+    #[test]
+    fn the_time_a_status_was_entered_moves_only_with_a_change_of_status() {
+        let path = temp_db("status-changed-at");
+        let store = Store::open(&path).expect("store");
+        store
+            .insert_console(&console(None, None, None))
+            .expect("console");
+        let mut idle = session(None);
+        idle.status = SessionStatus::Idle;
+        idle.status_changed_at = 1;
+        store.insert_session(&idle).expect("insert");
+        let entered = || {
+            store
+                .get_session("session-1")
+                .unwrap()
+                .unwrap()
+                .status_changed_at
+        };
+        let reset = || {
+            store
+                .lock()
+                .execute("UPDATE sessions SET status_changed_at = 1", [])
+                .unwrap();
+        };
+        assert_eq!(entered(), 1, "a new session keeps the time it was given");
+
+        // The same status again, by each write that can repeat it, changes nothing.
+        store
+            .update_session_status_if("session-1", SessionStatus::Idle, SessionStatus::Idle)
+            .unwrap()
+            .expect("moved to its own status");
+        assert_eq!(entered(), 1);
+        assert!(store
+            .set_running_status("session-1", SessionStatus::Idle)
+            .unwrap()
+            .is_none());
+        store.set_session_title("session-1", "Renamed").unwrap();
+        store.set_last_turn_abnormal("session-1", true).unwrap();
+        assert_eq!(entered(), 1);
+
+        // Each write that changes the status stamps the moment.
+        store
+            .set_running_status("session-1", SessionStatus::Working)
+            .unwrap()
+            .expect("working");
+        assert!(entered() > 1, "set_running_status");
+        reset();
+        store
+            .hold_waiting_user("session-1")
+            .unwrap()
+            .expect("waiting");
+        assert!(entered() > 1, "hold_waiting_user");
+        reset();
+        store
+            .update_session_status_if("session-1", SessionStatus::WaitingUser, SessionStatus::Idle)
+            .unwrap()
+            .expect("idle");
+        assert!(entered() > 1, "update_session_status_if");
+        reset();
+        store
+            .update_session_lifecycle_if(
+                "session-1",
+                SessionStatus::Idle,
+                SessionStatus::Interrupted,
+                Some(5),
+            )
+            .unwrap()
+            .expect("interrupted");
+        assert!(entered() > 1, "update_session_lifecycle_if");
+        reset();
+
+        // An exit that finds the session already interrupted, or archived, keeps the status and the time.
+        store.record_session_exit("session-1", 6, None).unwrap();
+        assert_eq!(entered(), 1, "an exit repeated at another time");
+        store
+            .archive_session("session-1", 7, None)
+            .unwrap()
+            .expect("archived");
+        assert!(entered() > 1, "archive_session");
+        reset();
+        store.record_session_exit("session-1", 8, None).unwrap();
+        assert_eq!(entered(), 1, "an exit of an archived session");
+        store.archive_session("session-1", 9, None).unwrap();
+        assert_eq!(entered(), 1, "an archive repeated");
+    }
+
+    /// Interrupting a session stamps the moment only where it changes the status; an interrupt of one
+    /// already interrupted keeps the time it entered that status, and an archived session is left whole.
+    #[test]
+    fn interrupting_a_session_stamps_the_time_only_when_it_changes_the_status() {
+        let path = temp_db("status-changed-at-interrupt");
+        let store = Store::open(&path).expect("store");
+        store
+            .insert_console(&console(None, None, None))
+            .expect("console");
+        let mut working = session(None);
+        working.status = SessionStatus::Working;
+        working.status_changed_at = 1;
+        store.insert_session(&working).expect("insert");
+        let entered = || {
+            store
+                .get_session("session-1")
+                .unwrap()
+                .unwrap()
+                .status_changed_at
+        };
+
+        store
+            .interrupt_session("session-1", 5, None)
+            .unwrap()
+            .expect("interrupted");
+        let stamped = entered();
+        assert!(stamped > 1, "a working session interrupted");
+
+        store.interrupt_session("session-1", 6, None).unwrap();
+        assert_eq!(entered(), stamped, "an interrupt repeated");
+
+        store
+            .archive_session("session-1", 7, None)
+            .unwrap()
+            .expect("archived");
+        let archived_at = entered();
+        assert!(store
+            .interrupt_session("session-1", 8, None)
+            .unwrap()
+            .is_none());
+        assert_eq!(
+            entered(),
+            archived_at,
+            "an interrupt of an archived session"
+        );
+    }
+
+    /// The daemon's start moves the sessions a previous daemon left running to interrupted, and stamps
+    /// those, but not the ones that were already without a process.
+    #[test]
+    fn the_start_stamps_only_the_sessions_it_interrupts() {
+        let path = temp_db("status-changed-at-start");
+        let store = Store::open(&path).expect("store");
+        store
+            .insert_console(&console(None, None, None))
+            .expect("console");
+        let mut working = session(None);
+        working.status = SessionStatus::Working;
+        working.status_changed_at = 1;
+        store.insert_session(&working).expect("insert");
+        let mut archived = session(None);
+        archived.id = "session-2".to_string();
+        archived.status = SessionStatus::Archived;
+        archived.status_changed_at = 1;
+        store.insert_session(&archived).expect("insert");
+
+        store.mark_unheld_sessions_interrupted(&[]).unwrap();
+        let at = |id: &str| store.get_session(id).unwrap().unwrap().status_changed_at;
+        assert!(at("session-1") > 1);
+        assert_eq!(at("session-2"), 1);
     }
 
     /// A running status reported after the session lost its process — a Stop hook landing after

@@ -6,7 +6,7 @@ import type { Translate } from "../i18n/catalog";
 import { isolate } from "../i18n/isolate";
 import type { Account, AccountQuota, Agent, QuotaWindow, Session, SessionStatus } from "../protocol";
 import { displayColumns } from "../i18n/displayColumns";
-import { DEFAULT_SESSION_ORDER } from "../sessions/order";
+import { DEFAULT_SESSION_ORDER, NO_RANK_ENTRIES, type RankEntries, type SessionRanking, STATUS_RANK } from "../sessions/order";
 import { delegatingSessionIds } from "../sessions/sessionStatus";
 import { TEST_PROVIDERS } from "../test/testProviders";
 import { iconKeysOf } from "./statusItemIcons";
@@ -23,6 +23,7 @@ const MINUTE = 60_000;
 
 const NO_QUOTA: StatusItemQuotaSource = { language: "en", now: NOW, accounts: [], addedAgents: null, agentAvailability: new Map(), accountQuotas: [], providers: TEST_PROVIDERS };
 
+const NO_RANKING: SessionRanking = { delegating: new Set(), queuedSwitches: new Set(), entries: NO_RANK_ENTRIES };
 const menuOf = (sessions: Session[], quota: StatusItemQuotaSource = NO_QUOTA, queuedSwitches: ReadonlySet<string> = new Set(), os?: "macos" | "windows" | "linux") =>
   buildStatusItemMenu(t, {
     os,
@@ -32,8 +33,7 @@ const menuOf = (sessions: Session[], quota: StatusItemQuotaSource = NO_QUOTA, qu
     sessions,
     consoleMap: new Map(consoles.map((c) => [c.id, c])),
     projectMap: new Map(projects.map((p) => [p.id, p])),
-    delegating: delegatingSessionIds(sessions),
-    queuedSwitches,
+    ranking: { delegating: delegatingSessionIds(sessions), queuedSwitches, entries: NO_RANK_ENTRIES },
     order: DEFAULT_SESSION_ORDER,
   });
 
@@ -94,10 +94,22 @@ describe("buildStatusItemMenu", () => {
 
   it("orders each section on its own, so a waiting session bound to an idle owner stays where waiting sessions are ordered", () => {
     const owner = inProject("l", "idle");
-    const bound = sessionOf("m", "c", "p", "m", "waiting_user", { bound_to: "l", started_at: NOW - MINUTE });
-    const older = sessionOf("x", "c", "p", "x", "waiting_user", { started_at: NOW - 60 * MINUTE });
+    const bound = sessionOf("m", "c", "p", "m", "waiting_user", { bound_to: "l", started_at: NOW - MINUTE, status_changed_at: NOW });
+    const older = sessionOf("x", "c", "p", "x", "waiting_user", { started_at: NOW - 60 * MINUTE, status_changed_at: NOW });
     const waiting = menuOf([older, bound, owner]).sections.find((section) => section.icon === "status:waiting_user");
     expect(waiting?.items.map((item) => item.session)).toEqual(["m", "x"]);
+  });
+
+  it("orders the sessions of one section by when each entered its status, the one that just arrived last", () => {
+    const waiting = (id: string, status_changed_at: number) => sessionOf(id, "c", "p", id, "waiting_user", { status_changed_at, started_at: NOW });
+    const sessions = [waiting("first", 10), waiting("middle", 20), waiting("arrived", 5)];
+    const menuWith = (rankEntries: RankEntries) =>
+      buildStatusItemMenu(t, {
+        quota: NO_QUOTA, consoles, projects, sessions, consoleMap: new Map(consoles.map((c) => [c.id, c])), projectMap: new Map(projects.map((p) => [p.id, p])),
+        ranking: { delegating: new Set(), queuedSwitches: new Set(), entries: rankEntries }, order: DEFAULT_SESSION_ORDER,
+      }).sections.find((section) => section.icon === "status:waiting_user")?.items.map((item) => item.session);
+    expect(menuWith(NO_RANK_ENTRIES)).toEqual(["arrived", "first", "middle"]);
+    expect(menuWith(new Map([["arrived", { rank: STATUS_RANK.waiting_user, since: NOW }]]))).toEqual(["first", "middle", "arrived"]);
   });
 
   it("keeps a reconnecting session out of the list and the attention dot even when its stored status is eligible", () => {
@@ -305,8 +317,7 @@ describe("buildStatusItemMenu quota submenus", () => {
       sessions: sessionsOf,
       consoleMap: new Map(consoles.map((c) => [c.id, c])),
       projectMap: new Map(projects.map((p) => [p.id, p])),
-      delegating: new Set(),
-      queuedSwitches: new Set(),
+      ranking: NO_RANKING,
       order: DEFAULT_SESSION_ORDER,
       selectedSessionId,
       currentConsoleId: "c",
@@ -551,7 +562,7 @@ describe("buildStatusItemMenu quota submenus", () => {
     const quota = source({ accounts: [work], disabledDefaultAccounts: ["claude"], agentAvailability: available("claude"), accountQuotas: [quotaOf("claude", null), quotaOf("claude", "work")] });
     const on = (status: SessionStatus) => ({ ...inProject("s", status), account_id: "work", config_dir: "/w" });
     const menu = (status: SessionStatus) => buildStatusItemMenu(t, {
-      quota, consoles, projects, sessions: [on(status)], selectedSessionId: "s", delegating: new Set(), queuedSwitches: new Set(), order: DEFAULT_SESSION_ORDER,
+      quota, consoles, projects, sessions: [on(status)], selectedSessionId: "s", ranking: NO_RANKING, order: DEFAULT_SESSION_ORDER,
       consoleMap: new Map(consoles.map((c) => [c.id, c])), projectMap: new Map(projects.map((p) => [p.id, p])),
     });
     const headers = (status: SessionStatus) => menu(status).submenus.flatMap((submenu) => submenu.items.filter((item) => item.kind === "header").map((item) => (item as { title: string }).title.replace(/[\u2068\u2069]/g, "")));
@@ -567,7 +578,7 @@ describe("buildStatusItemMenu quota submenus", () => {
     const quota = source({ accounts: [work], agentAvailability: available("claude"), accountQuotas: [quotaOf("claude", null), quotaOf("claude", "work")] });
     const on = (status: SessionStatus) => ({ ...inProject("s", status), account_id: "work", config_dir: "/w" });
     const menu = (status: SessionStatus) => buildStatusItemMenu(t, {
-      quota, consoles, projects, sessions: [on(status)], selectedSessionId: "s", delegating: new Set(), queuedSwitches: new Set(), order: DEFAULT_SESSION_ORDER,
+      quota, consoles, projects, sessions: [on(status)], selectedSessionId: "s", ranking: NO_RANKING, order: DEFAULT_SESSION_ORDER,
       consoleMap: new Map(consoles.map((c) => [c.id, c])), projectMap: new Map(projects.map((p) => [p.id, p])),
     });
     expect(menu("idle").quota_label).toContain("Work");

@@ -6,7 +6,7 @@ import { remainingPercentAt } from "../accounts/quotaFormat";
 import { accountInUse, accountQuotaLabel, sessionQuotaBarOf } from "../quota/sessionQuota";
 import { sessionWithLocation, statusLabel } from "../sessions/sessionLabel";
 import { sessionShownStatusKind, SUMMARY_STATUSES, type ShownStatusKind } from "../sessions/sessionStatus";
-import { type SessionOrder, sessionsInTreeOrder } from "../sessions/order";
+import { type SessionOrder, type SessionRanking, sessionsInTreeOrder } from "../sessions/order";
 import { menuKey, menuKeyOf } from "./macosMenuKeys";
 import { agentIconKey, statusIconKey } from "./statusItemIconKeys";
 import { buildQuotaSubmenus, type StatusItemQuotaSource } from "./statusItemQuota";
@@ -31,10 +31,8 @@ export interface StatusItemMenuSource {
   sessions: Session[];
   consoleMap: Map<string, Console>;
   projectMap: Map<string, Project>;
-  /** The ids of the sessions with delegated work in progress (`delegatingSessionIds`). */
-  delegating: ReadonlySet<string>;
-  /** The sessions an account-switch batch of this window has not finished with (`State.queuedAccountSwitches`). */
-  queuedSwitches: ReadonlySet<string>;
+  /** What ranks the sessions in this window: delegated work, queued account switches and rank entry times. */
+  ranking: SessionRanking;
   /** How sessions and projects are ordered, which this menu's order follows. */
   order: SessionOrder;
   quota: StatusItemQuotaSource;
@@ -59,9 +57,9 @@ export function statusItemAppLabels(t: Translate, os: StatusItemMenuSource["os"]
 export function buildStatusItemMenu(t: Translate, source: StatusItemMenuSource): StatusItemMenuDraft {
   const { consoles, projects, sessions, consoleMap, projectMap, quota } = source;
   const macos = (source.os ?? "macos") === "macos";
-  const statuses = new Map(sessions.map((session) => [session, sessionShownStatusKind(session, source.delegating, source.queuedSwitches)]));
+  const statuses = new Map(sessions.map((session) => [session, sessionShownStatusKind(session, source.ranking.delegating, source.ranking.queuedSwitches)]));
   const inOrder = (listed: (status: ShownStatusKind) => boolean) =>
-    sessionsInTreeOrder(consoles, projects, sessions, (session) => listed(statuses.get(session)!), source.delegating, source.queuedSwitches, source.order);
+    sessionsInTreeOrder(consoles, projects, sessions, (session) => listed(statuses.get(session)!), source.ranking, source.order);
   // Each section is ordered with only its own status present, as the sidebar orders a list of them alone.
   const perStatus = SUMMARY_STATUSES.map((status) => ({ status, listed: inOrder((shown) => shown === status) }));
   const sections = perStatus.flatMap(({ status, listed }): StatusItemSection[] => {

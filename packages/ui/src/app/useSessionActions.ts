@@ -1,11 +1,10 @@
 import { useStableHandler } from "../components/hooks/useLatest";
 import { ownerForSession, type AsideOwner } from "../layout/asideOwner";
 import type { Console, Project, Session } from "../protocol";
-import { indexSessions } from "../sessions/sessionIndex";
 import { holdsAccountSwitch } from "../sessions/sessionStatus";
 import { focusAfterSelect } from "../sidebar/focus";
 import type { ArchiveScope, FocusTarget } from "../sidebar/types";
-import { sessionOrderPreference, useDaemon } from "../store";
+import { sessionOrderPreference, sessionRankingOf, useDaemon } from "../store";
 import { nextWaitingSession, waitingSessionsInTreeOrder } from "../sessions/waiting";
 
 /**
@@ -108,7 +107,7 @@ export function useSessionActions({
   const selectNextWaiting = () => {
     const state = store.getState();
     const sessions = Array.from(state.sessions.values());
-    const next = nextWaitingSession(waitingSessionsInTreeOrder(consoleList, projectList, sessions, indexSessions(state.sessions).delegatingIds, state.queuedAccountSwitches, sessionOrderPreference.get()), selectedSessionId);
+    const next = nextWaitingSession(waitingSessionsInTreeOrder(consoleList, projectList, sessions, sessionRankingOf(state), sessionOrderPreference.get()), selectedSessionId);
     if (!next) return;
     leavePage(() => {
       showSession(next);

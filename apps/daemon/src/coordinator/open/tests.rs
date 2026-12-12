@@ -67,6 +67,10 @@ async fn a_session_is_shown_as_starting_while_its_agent_is_still_being_launched(
     assert_eq!(opened.status, SessionStatus::Starting);
     let stored = state.store.get_session(&opened.id).unwrap().unwrap();
     assert_eq!(stored.status, SessionStatus::Starting);
+    assert_eq!(
+        stored.status_changed_at, stored.started_at,
+        "a new session entered its status when it started"
+    );
     assert!(state.is_launching(&opened.id));
     assert!(state.live_session(&opened.id).is_none());
     let published = loop {
@@ -431,6 +435,10 @@ async fn a_session_whose_instruction_was_queued_settles_idle() {
     let settled = settle_started(&state, &session, false, true).unwrap();
 
     assert_eq!(settled.status, SessionStatus::Idle);
+    assert!(
+        settled.status_changed_at > session.status_changed_at,
+        "settling from starting to idle is a change of status"
+    );
 }
 
 /// A session that is starting cannot be deleted or relaunched out from under its launch.

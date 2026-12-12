@@ -11,6 +11,7 @@ import { sessionIsBusy, sessionStopsAHandoff } from "../sessions/sessionStatus";
 import { applyDaemonEvent } from "../store";
 import type { AccountGuards } from "./fixtureAccounts";
 import type { ProcessLedger } from "./fixtureProcesses";
+import { withStatus } from "./builders";
 import { IMAGES } from "./viewerImages";
 import { HOME, neverReplied, type FixtureContext, type Handler, type Handlers } from "./fixtureContext";
 
@@ -81,7 +82,7 @@ export function createSessionReplies({ scenario, store, fail, refuseLocked, save
     const descendants = team.filter((child) => child.status !== "archived");
     const sessions = new Map(current.sessions);
     const ended_at = Date.now();
-    for (const record of [...descendants, session]) sessions.set(record.id, { ...record, status: "archived", ended_at });
+    for (const record of [...descendants, session]) sessions.set(record.id, withStatus(record, "archived", { ended_at }));
     store.setState({ sessions });
     // The processes of the sessions archived end with them.
     const ended = new Set([...descendants, session].map((record) => record.id));
@@ -100,7 +101,7 @@ export function createSessionReplies({ scenario, store, fail, refuseLocked, save
       refuseIfSharingChanges(session.account_id);
       // Reopening a child brings back archived owners, while siblings stay archived.
       const sessions = new Map(current.sessions);
-      const reopen = (record: Session) => sessions.set(record.id, { ...record, status: "idle", ended_at: null });
+      const reopen = (record: Session) => sessions.set(record.id, withStatus(record, "idle", { ended_at: null }));
       reopen(session);
       let owner = session.bound_to;
       while (owner) {
@@ -134,7 +135,7 @@ export function createSessionReplies({ scenario, store, fail, refuseLocked, save
         // A relaunch under the new account that ended at once leaves the session interrupted on the account it had;
         // any other refusal leaves it as it was.
         const interrupted = reply.code === "switch_did_not_come_up";
-        applyDaemonEvent(store, { type: "session_upserted", session: interrupted ? { ...resting, status: "interrupted" } : resting });
+        applyDaemonEvent(store, { type: "session_upserted", session: interrupted ? withStatus(resting, "interrupted") : resting });
         return fail(reply);
       }
       applyDaemonEvent(store, { type: "session_upserted", session: { ...resting, account_id: account?.id ?? null, config_dir: account?.config_dir ?? null } });
@@ -166,16 +167,16 @@ export function createSessionReplies({ scenario, store, fail, refuseLocked, save
       // The daemon shows the session starting from the moment the restart is decided.
       const reply = scenario.sessionModelChanges?.[body.session];
       if (reply === "pending") {
-        applyDaemonEvent(store, { type: "session_upserted", session: { ...forgotten, status: "starting" } });
+        applyDaemonEvent(store, { type: "session_upserted", session: withStatus(forgotten, "starting") });
         return neverReplied();
       }
       if (reply) {
         // Only a relaunch that ended at once leaves the process down; a process that did not stop is as it was.
         const interrupted = reply.code === "model_change_did_not_come_up";
-        applyDaemonEvent(store, { type: "session_upserted", session: interrupted ? { ...forgotten, status: "interrupted" } : session });
+        applyDaemonEvent(store, { type: "session_upserted", session: interrupted ? withStatus(forgotten, "interrupted") : session });
         return fail(reply);
       }
-      applyDaemonEvent(store, { type: "session_upserted", session: { ...forgotten, status: "idle", model, effort, compatibility } });
+      applyDaemonEvent(store, { type: "session_upserted", session: withStatus(forgotten, "idle", { model, effort, compatibility }) });
       return { type: "session_model_set", id: null, session: session.id, outcome: "restarted", continued: true };
     },
     handoff_session: (body) => {
@@ -223,6 +224,7 @@ export function createSessionReplies({ scenario, store, fail, refuseLocked, save
         locked: false,
         send_mode: "now",
         started_at: Date.now(),
+        status_changed_at: Date.now(),
         agent_session_id: null,
         bound_to: project ? session.bound_to : null,
         ordinal: project ? null : ordinal,
@@ -236,7 +238,7 @@ export function createSessionReplies({ scenario, store, fail, refuseLocked, save
       };
       const sessions = new Map(current.sessions);
       for (const owned of current.sessions.values()) if (owned.bound_to === session.id) sessions.set(owned.id, { ...owned, bound_to: received.id });
-      sessions.set(session.id, { ...session, status: "archived", ended_at: Date.now() });
+      sessions.set(session.id, withStatus(session, "archived", { ended_at: Date.now() }));
       sessions.set(received.id, received);
       store.setState({ sessions });
       return { type: "session_opened", id: null, session: received };
@@ -408,6 +410,7 @@ export function createSessionReplies({ scenario, store, fail, refuseLocked, save
         locked: false,
         send_mode: "now",
         started_at: Date.now(),
+        status_changed_at: Date.now(),
         agent_session_id: resumeId ?? null,
         bound_to: project ? body.bound_to ?? null : null,
         ordinal: project ? null : ordinal,

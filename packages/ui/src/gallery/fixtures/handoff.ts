@@ -53,8 +53,8 @@ const state = snapshotState({
 });
 
 // The session a handoff of `bare` created before archiving the original failed, which the failure names. It carries the
-// original's title and, both being idle, is listed after it (newest first), so the original's menu is the first one named so.
-const received = sessionOf("s-handoff-received", console_.id, api.id, "Add idempotency keys", "idle", { agent: "codex", started_at: minutesAgo(31) });
+// original's title and, both being idle, is listed after it (it entered the status later), so the original's menu is the first one named so.
+const received = sessionOf("s-handoff-received", console_.id, api.id, "Add idempotency keys", "idle", { agent: "codex", started_at: minutesAgo(29) });
 const receivedState = snapshotState({
   consoles: [console_],
   projects: [web, api],

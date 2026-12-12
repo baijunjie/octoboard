@@ -5,12 +5,14 @@ import { describe, expect, it } from "vitest";
 
 import { consoleOf, projectOf, sessionOf } from "../fixtures/builders";
 import type { Project, Received, Session, SessionStatus } from "../protocol";
-import { DEFAULT_SESSION_ORDER, type SessionOrder, archiveNeedsConfirmation, archivedDeletionScope, isUnusedSession, topStatus, INACTIVE_PROJECT_RANK, STATUS_RANK, archivePreviewSessions, projectRank, liveConsoleSessions, bindableOwners, type BindOwners, transferTargets, transferableBetween, archivedSessionRows, boundArchivedSessions, boundElsewhere, boundSessionsArchivedWith, focusGroups, liveSessionRows, liveSessions, notUnderConsoleSession, sessionsInTreeOrder, sortProjects, switchStrip, compareProjectNames } from "./order";
+import { DEFAULT_SESSION_ORDER, type SessionOrder, archiveNeedsConfirmation, archivedDeletionScope, isUnusedSession, topStatus, INACTIVE_PROJECT_RANK, STATUS_RANK, archivePreviewSessions, projectRank, liveConsoleSessions, bindableOwners, type BindOwners, transferTargets, transferableBetween, archivedSessionRows, boundArchivedSessions, boundElsewhere, boundSessionsArchivedWith, NO_RANK_ENTRIES, trackRankEntries, compareSessions, type SessionRanking, focusGroups, liveSessionRows, liveSessions, notUnderConsoleSession, sessionsInTreeOrder, sortProjects, switchStrip, compareProjectNames } from "./order";
 import { FOLLOWING_GIT_WORKFLOW } from "../git/gitWorkflow";
 import { delegatingSessionIds, type ShownStatusKind } from "./sessionStatus";
 
 /** No session delegates: the sessions of a test that does not look at delegated work. */
 const NONE: ReadonlySet<string> = new Set();
+const NO_RANKING: SessionRanking = { delegating: NONE, queuedSwitches: NONE, entries: NO_RANK_ENTRIES };
+const rankingWith = (parts: Partial<SessionRanking>): SessionRanking => ({ ...NO_RANKING, ...parts });
 
 const session = (id: string, status: Received<SessionStatus>, started_at: number, pinned = false, bound_to: string | null = null): Session => ({ compatibility: {}, send_mode: "now",
   id,
@@ -26,6 +28,7 @@ const session = (id: string, status: Received<SessionStatus>, started_at: number
   has_conversation: false,
   bound_to,
   started_at,
+  status_changed_at: 0,
   pinned,
   locked: false, agent_session_id: null, colour: null, ordinal: null, account_id: null, config_dir: null, ended_at: null,
 });
@@ -59,7 +62,7 @@ describe("liveSessions", () => {
       session("archived", "archived", 10),
       session("waiting", "waiting_user", 3),
       session("pinned", "interrupted", 0, true),
-    ], NONE, NONE);
+    ], NO_RANKING);
     expect(ordered.map((s) => s.id)).toEqual(["pinned", "waiting", "new-idle", "old-idle", "working", "interrupted"]);
   });
 
@@ -71,15 +74,15 @@ describe("liveSessions", () => {
       session("archived", "archived", 10),
       session("pinned-old", "working", 0, true),
       session("pinned-new", "interrupted", 2, true),
-    ], NONE, NONE, "started");
+    ], NO_RANKING, "started");
     expect(ordered.map((s) => s.id)).toEqual(["pinned-new", "pinned-old", "interrupted", "working", "old-waiting"]);
   });
 
   it("counts a session that is still starting as a running one, not as no session at all", () => {
     const starting = [session("starting", "starting", 1)];
-    expect(liveSessions(starting, NONE, NONE).map((s) => s.id)).toEqual(["starting"]);
+    expect(liveSessions(starting, NO_RANKING).map((s) => s.id)).toEqual(["starting"]);
     expect(projectRank(starting, NONE, NONE)).not.toBe(INACTIVE_PROJECT_RANK);
-    expect(topStatus(starting, NONE, NONE)).toBe("starting");
+    expect(topStatus(starting, NO_RANKING)).toBe("starting");
   });
 
   it("does not offer a console session that is still starting as an owner", () => {
@@ -148,9 +151,9 @@ describe("topStatus", () => {
     ];
     const kinds = ["waiting_user", "idle", "background", "working"];
     for (let index = 0; index < ordered.length; index++) {
-      expect(topStatus(ordered.slice(index).reverse(), NONE, NONE)).toBe(kinds[index]);
+      expect(topStatus(ordered.slice(index).reverse(), NO_RANKING)).toBe(kinds[index]);
     }
-    expect(liveSessions(ordered.map((s) => ({ ...s, pinned: false })), NONE, NONE).map((s) => s.id))
+    expect(liveSessions(ordered.map((s) => ({ ...s, pinned: false })), NO_RANKING).map((s) => s.id))
       .toEqual(["waiting", "idle", "background", "working"]);
   });
 
@@ -171,35 +174,35 @@ describe("topStatus", () => {
       interrupted: session("interrupted", "interrupted", 1),
     };
     const delegating = delegatingSessionIds([...Object.values(sessions), session("child", "working", 2, false, "delegated")]);
-    for (const [kind, one] of Object.entries(sessions)) expect(topStatus([one], delegating, NONE)).toBe(kind);
+    for (const [kind, one] of Object.entries(sessions)) expect(topStatus([one], rankingWith({ delegating }))).toBe(kind);
   });
 
   it("gives working priority over loading and loading priority over status unknown", () => {
     const starting = { ...session("starting", "starting", 3), prompt_on_launch: true };
     const unknown = session("unknown", "from_a_newer_daemon", 9);
     const working = session("working", "working", 1);
-    expect(topStatus([unknown, starting, working], NONE, NONE)).toBe("working");
-    expect(topStatus([unknown, starting], NONE, NONE)).toBe("starting");
+    expect(topStatus([unknown, starting, working], NO_RANKING)).toBe("working");
+    expect(topStatus([unknown, starting], NO_RANKING)).toBe("starting");
   });
 
   it("puts interrupted last, and leaves out archived sessions", () => {
-    expect(topStatus([], NONE, NONE)).toBeUndefined();
-    expect(topStatus([session("interrupted", "interrupted", 1), session("archived", "archived", 2)], NONE, NONE)).toBe("interrupted");
-    expect(topStatus([session("interrupted", "interrupted", 1), session("working", "working", 0)], NONE, NONE)).toBe("working");
-    expect(topStatus([session("archived", "archived", 2)], NONE, NONE)).toBeUndefined();
-    expect(topStatus([{ ...session("switching", "idle", 3), switching_account: true }], NONE, NONE)).toBe("switching");
+    expect(topStatus([], NO_RANKING)).toBeUndefined();
+    expect(topStatus([session("interrupted", "interrupted", 1), session("archived", "archived", 2)], NO_RANKING)).toBe("interrupted");
+    expect(topStatus([session("interrupted", "interrupted", 1), session("working", "working", 0)], NO_RANKING)).toBe("working");
+    expect(topStatus([session("archived", "archived", 2)], NO_RANKING)).toBeUndefined();
+    expect(topStatus([{ ...session("switching", "idle", 3), switching_account: true }], NO_RANKING)).toBe("switching");
   });
 
   it("lists a session in a status this client does not know after the working ones and before interrupted", () => {
     const sessions = [session("interrupted", "interrupted", 3), session("unknown", "from_a_newer_daemon", 2), session("working", "working", 1)];
-    expect(liveSessions(sessions, NONE, NONE).map((s) => s.id)).toEqual(["working", "unknown", "interrupted"]);
+    expect(liveSessions(sessions, NO_RANKING).map((s) => s.id)).toEqual(["working", "unknown", "interrupted"]);
   });
 
   it("shows the actual status of the newest loading session", () => {
     const starting = { ...session("starting", "starting", 2), prompt_on_launch: true };
     const switching = { ...session("switching", "interrupted", 1), switching_account: true, has_conversation: true };
-    expect(topStatus([switching, starting], NONE, NONE)).toBe("starting");
-    expect(topStatus([starting, { ...switching, started_at: 3 }], NONE, NONE)).toBe("switching");
+    expect(topStatus([switching, starting], NO_RANKING)).toBe("starting");
+    expect(topStatus([starting, { ...switching, started_at: 3 }], NO_RANKING)).toBe("switching");
   });
 });
 
@@ -207,9 +210,9 @@ describe("a session whose process cannot be reached", () => {
   it("ranks by its stored status, so a project is not promoted for it, and is drawn as reconnecting where it is the top", () => {
     const working = { ...session("working", "working", 1), holder_link: "pending" as const };
     const idle = session("idle", "idle", 2);
-    expect(topStatus([working, idle], NONE, NONE)).toBe("idle");
-    expect(topStatus([working, session("w", "working", 0)], NONE, NONE)).toBe("reconnecting");
-    expect(topStatus([working], NONE, NONE)).toBe("reconnecting");
+    expect(topStatus([working, idle], NO_RANKING)).toBe("idle");
+    expect(topStatus([working, session("w", "working", 0)], NO_RANKING)).toBe("reconnecting");
+    expect(topStatus([working], NO_RANKING)).toBe("reconnecting");
     expect(projectRank([working], NONE, NONE)).toBe(STATUS_RANK.working);
   });
 
@@ -223,13 +226,186 @@ describe("a session whose process cannot be reached", () => {
     const queuedSwitches = switchState === "queued" ? new Set([reconnecting.id]) : NONE;
     const working = session("working", "working", 2);
     expect(projectRank([reconnecting], NONE, queuedSwitches)).toBe(STATUS_RANK.done);
-    expect(topStatus([working, reconnecting], NONE, queuedSwitches)).toBe("reconnecting");
+    expect(topStatus([working, reconnecting], rankingWith({ queuedSwitches }))).toBe("reconnecting");
   });
 
   it("keeps the loading rank for a starting session while it reconnects", () => {
     const starting: Session = { ...session("starting", "starting", 1), holder_link: "pending" };
     expect(projectRank([starting], NONE, NONE)).toBe(STATUS_RANK.loading);
-    expect(topStatus([starting], NONE, NONE)).toBe("reconnecting");
+    expect(topStatus([starting], NO_RANKING)).toBe("reconnecting");
+  });
+});
+
+describe("the order within one status", () => {
+  const changedAt = (id: string, status: Received<SessionStatus>, started_at: number, status_changed_at: number): Session => ({ ...session(id, status, started_at), status_changed_at });
+
+  it("orders sessions of one status by when they entered it, earliest first, so one that just arrived goes last", () => {
+    const ordered = liveSessions([
+      changedAt("new-start-old-entry", "idle", 9, 10),
+      changedAt("just-arrived", "idle", 1, 30),
+      changedAt("old-start-late-entry", "idle", 2, 20),
+      changedAt("working", "working", 5, 1),
+    ], NO_RANKING);
+    expect(ordered.map((s) => s.id)).toEqual(["new-start-old-entry", "old-start-late-entry", "just-arrived", "working"]);
+  });
+
+  it("breaks a tie of entry times by the newest start, then by id", () => {
+    const ordered = liveSessions([
+      changedAt("b", "idle", 1, 7),
+      changedAt("a", "idle", 1, 7),
+      changedAt("newer", "idle", 3, 7),
+    ], NO_RANKING);
+    expect(ordered.map((s) => s.id)).toEqual(["newer", "a", "b"]);
+  });
+
+  it("leaves the entry time out when sorted by start", () => {
+    const ordered = liveSessions([changedAt("old", "idle", 1, 1), changedAt("new", "working", 2, 99)], NO_RANKING, "started");
+    expect(ordered.map((s) => s.id)).toEqual(["new", "old"]);
+  });
+
+  it("takes the later of the daemon's time and the rank change this window saw", () => {
+    const a = changedAt("a", "idle", 1, 10);
+    const b = changedAt("b", "idle", 2, 20);
+    const entries = new Map([["a", { rank: STATUS_RANK.idle, since: 50 }]]);
+    expect(compareSessions(a, b, NO_RANKING)).toBeLessThan(0);
+    expect(compareSessions(a, b, rankingWith({ entries }))).toBeGreaterThan(0);
+  });
+});
+
+describe("the order within one status, through every list that orders sessions", () => {
+  const idleAt = (id: string, status_changed_at: number, extra: Partial<Session> = {}): Session => ({ ...session(id, "idle", 1), status_changed_at, ...extra });
+  // "late" started first and entered idle last; the entry time, not the start, puts it at the end of its group.
+  const entries = new Map([["late", { rank: STATUS_RANK.idle, since: 90 }]]);
+  const ids = (list: readonly Session[]) => list.map((s) => s.id);
+
+  it("puts pinned sessions first whatever time they entered their status", () => {
+    const ordered = liveSessions([idleAt("early", 1), idleAt("pinned-late", 50, { pinned: true }), idleAt("late-unpinned", 40)], NO_RANKING);
+    expect(ids(ordered)).toEqual(["pinned-late", "early", "late-unpinned"]);
+  });
+
+  it("gives the same order whatever order the sessions arrive in", () => {
+    const all = [idleAt("a", 10), idleAt("b", 20), idleAt("c", 30), idleAt("w", 5, { status: "working" })];
+    const permutations = [all, [...all].reverse(), [all[2], all[0], all[3], all[1]], [all[1], all[3], all[2], all[0]]];
+    for (const input of permutations) expect(ids(liveSessions(input, NO_RANKING))).toEqual(["a", "b", "c", "w"]);
+  });
+
+  it("applies the entry time in the bound, nested, grouped and tree listings", () => {
+    const owner: Session = { ...idleAt("hub", 0), kind: "console", project_id: null, started_at: 0 };
+    const mine = (id: string, status_changed_at: number): Session => idleAt(id, status_changed_at, { bound_to: "hub" });
+    const bound = [mine("late", 5), mine("early", 20)];
+    // Without the observed change `late` entered idle first; with it, last.
+    expect(ids(boundSessionsArchivedWith(bound, "hub", NO_RANKING))).toEqual(["late", "early"]);
+    expect(ids(boundSessionsArchivedWith(bound, "hub", rankingWith({ entries })))).toEqual(["early", "late"]);
+    expect(liveSessionRows(bound, rankingWith({ entries })).map((row) => row.session.id)).toEqual(["early", "late"]);
+    const owners = new Map([["hub", { ...owner, id: "hub" }], ["hub2", { ...owner, id: "hub2" }]]);
+    const twoOwners = [idleAt("x", 1, { bound_to: "hub" }), idleAt("y", 1, { bound_to: "hub2" })];
+    expect(boundElsewhere(twoOwners, owners, rankingWith({ entries: new Map([["hub", { rank: STATUS_RANK.idle, since: 70 }]]) }))?.owners.map((o) => o.owner.id)).toEqual(["hub2", "hub"]);
+    const inProject = (list: Session[]) => list.map((s) => ({ ...s, project_id: "a", console_id: "c" }));
+    const groups = focusGroups([project("a", "alpha")], inProject(bound), "hub", rankingWith({ entries }));
+    expect(groups[0].sessions.map((row) => row.session.id)).toEqual(["early", "late"]);
+    const tree = sessionsInTreeOrder([consoleOf("c", "Main")], [project("a", "alpha")], inProject(bound), () => true, rankingWith({ entries }));
+    expect(ids(tree)).toEqual(["early", "late"]);
+  });
+
+  // A rank the client alone derives, or one only a field other than `status` changes, gives the daemon's stamp no
+  // news: the window's own observation puts the session at the end of the group it joined.
+  it.each([
+    { name: "an idle session that has a conversation (done)", from: { patch: { has_conversation: false } }, to: { patch: { has_conversation: true } } },
+    { name: "a session that starts delegating", from: { patch: {} }, to: { patch: {}, delegating: true } },
+    { name: "a session that gets paused", from: { patch: {} }, to: { patch: { paused: true } } },
+    { name: "a session that starts running in the background", from: { patch: {} }, to: { patch: { background_tasks: [{ id: "b1" }] } } },
+    { name: "a session an account switch queued in this window holds", from: { patch: {} }, to: { patch: {}, queued: true } },
+  ] as { name: string; from: { patch: Partial<Session>; delegating?: boolean; queued?: boolean }; to: { patch: Partial<Session>; delegating?: boolean; queued?: boolean } }[])(
+    "puts $name at the end of the group it joins",
+    ({ from, to }) => {
+      const world = (x: typeof from) => {
+        const marked = (id: string, at: number, config: typeof from) => ({ ...idleAt(id, at), ...config.patch });
+        const everyone = ["p1", "p2", "x"];
+        const flagged = (key: "delegating" | "queued") => new Set(everyone.filter((id) => (id === "x" ? x[key] : to[key])));
+        return { sessions: [marked("p1", 10, to), marked("p2", 20, to), marked("x", 5, x)], delegating: flagged("delegating"), queued: flagged("queued") };
+      };
+      const before = world(from);
+      const after = world(to);
+      const seen = trackRankEntries(NO_RANK_ENTRIES, before.sessions, before.delegating, before.queued, 100);
+      const tracked = trackRankEntries(seen, after.sessions, after.delegating, after.queued, 200);
+      expect(ids(liveSessions(after.sessions, rankingWith({ delegating: after.delegating, queuedSwitches: after.queued })))).toEqual(["x", "p1", "p2"]);
+      expect(ids(liveSessions(after.sessions, rankingWith({ delegating: after.delegating, queuedSwitches: after.queued, entries: tracked })))).toEqual(["p1", "p2", "x"]);
+    },
+  );
+});
+
+describe("trackRankEntries", () => {
+  const idle = session("a", "idle", 1);
+
+  it("holds a session first seen with no observed change", () => {
+    expect(trackRankEntries(NO_RANK_ENTRIES, [idle], NONE, NONE, 100).get("a")).toEqual({ rank: STATUS_RANK.idle, since: 0 });
+  });
+
+  it("keeps the same map while no rank changes", () => {
+    const first = trackRankEntries(NO_RANK_ENTRIES, [idle], NONE, NONE, 100);
+    expect(trackRankEntries(first, [{ ...idle, title: "renamed" }], NONE, NONE, 200)).toBe(first);
+  });
+
+  it("records the time a session's rank changes, including one only the client derives", () => {
+    const first = trackRankEntries(NO_RANK_ENTRIES, [idle], NONE, NONE, 100);
+    const working = trackRankEntries(first, [{ ...idle, status: "working" }], NONE, NONE, 200);
+    expect(working.get("a")).toEqual({ rank: STATUS_RANK.working, since: 200 });
+    const delegated = trackRankEntries(working, [{ ...idle, status: "idle" }], new Set(["a"]), NONE, 300);
+    expect(delegated.get("a")).toEqual({ rank: STATUS_RANK.delegated, since: 300 });
+  });
+
+  it("holds a session that comes back after it was gone as one first seen", () => {
+    const seen = trackRankEntries(NO_RANK_ENTRIES, [idle], NONE, NONE, 100);
+    const gone = trackRankEntries(seen, [], NONE, NONE, 150);
+    expect(trackRankEntries(gone, [idle], NONE, NONE, 200).get("a")).toEqual({ rank: STATUS_RANK.idle, since: 0 });
+  });
+
+  it("returns a new map when a session joins or leaves, though no held rank changed", () => {
+    const first = trackRankEntries(NO_RANK_ENTRIES, [idle], NONE, NONE, 100);
+    const joined = trackRankEntries(first, [idle, session("b", "idle", 2)], NONE, NONE, 200);
+    expect(joined).not.toBe(first);
+    expect(trackRankEntries(joined, [idle], NONE, NONE, 300)).not.toBe(joined);
+  });
+
+  it("places an observed arrival after every known entry time, though the daemon's clock is ahead of this window's", () => {
+    const ahead = { ...session("ahead", "idle", 1), status_changed_at: 1_000_000 };
+    const mover = session("mover", "working", 2);
+    const first = trackRankEntries(NO_RANK_ENTRIES, [ahead, mover], NONE, NONE, 100);
+    const arrived = { ...mover, status: "idle" as const, status_changed_at: 0 };
+    const entries = trackRankEntries(first, [ahead, arrived], NONE, NONE, 200);
+    expect(entries.get("mover")!.since).toBeGreaterThan(1_000_000);
+    expect(liveSessions([arrived, ahead], rankingWith({ entries })).map((s) => s.id)).toEqual(["ahead", "mover"]);
+  });
+
+  it("places sessions that change rank in one step in the order of the daemon's stamps, then by id", () => {
+    const at = (id: string, status: Received<SessionStatus>, status_changed_at: number): Session => ({ ...session(id, status, 1), status_changed_at });
+    const first = trackRankEntries(NO_RANK_ENTRIES, [at("a", "working", 1), at("b", "working", 1), at("c", "working", 1)], NONE, NONE, 100);
+    const entries = trackRankEntries(first, [at("c", "idle", 30), at("b", "idle", 10), at("a", "idle", 10)], NONE, NONE, 200);
+    const since = (id: string) => entries.get(id)!.since;
+    expect(since("a")).toBeLessThan(since("b"));
+    expect(since("b")).toBeLessThan(since("c"));
+  });
+
+  it("reads a session of a daemon that sends no status_changed_at as having none, without breaking the order", () => {
+    const { status_changed_at: _omitted, ...bare } = session("old", "idle", 1);
+    const old = bare as Session;
+    const tracked = trackRankEntries(trackRankEntries(NO_RANK_ENTRIES, [{ ...old, status: "working" }, session("peer", "working", 2)], NONE, NONE, 100), [old, session("peer", "working", 2)], NONE, NONE, 200);
+    expect(Number.isFinite(tracked.get("old")!.since)).toBe(true);
+    expect(liveSessions([old, { ...session("new", "idle", 5), status_changed_at: 50 }], rankingWith({ entries: tracked })).map((s) => s.id)).toEqual(["new", "old"]);
+  });
+
+  it("marks a rank by the session that rows list first: the one that entered it earliest", () => {
+    // Starting and switching account share the loading rank but show as different statuses.
+    const starting = { ...session("starting", "starting", 1), status_changed_at: 10 };
+    const switching = { ...session("switching", "idle", 9), status_changed_at: 20, switching_account: true as const };
+    expect(topStatus([switching, starting], NO_RANKING)).toBe("starting");
+    expect(liveSessions([switching, starting], NO_RANKING).map((s) => s.id)[0]).toBe("starting");
+    expect(topStatus([starting, { ...switching, status_changed_at: 5 }], NO_RANKING)).toBe("switching");
+  });
+
+  it("drops a session that is gone", () => {
+    const first = trackRankEntries(NO_RANK_ENTRIES, [idle, session("b", "idle", 2)], NONE, NONE, 100);
+    expect([...trackRankEntries(first, [idle], NONE, NONE, 200).keys()]).toEqual(["a"]);
   });
 });
 
@@ -245,7 +421,7 @@ describe("a session running in the background", () => {
       session("interrupted", "interrupted", 40),
       session("waiting", "waiting_user", 4),
       session("pinned-work", "working", 0, true),
-    ], NONE, NONE);
+    ], NO_RANKING);
     expect(ordered.map((s) => s.id)).toEqual(["pinned-work", "waiting", "idle", "new-bg", "bg", "working", "interrupted"]);
   });
 
@@ -253,9 +429,9 @@ describe("a session running in the background", () => {
     expect(projectRank([background], NONE, NONE)).toBeLessThan(projectRank([session("w", "working", 1)], NONE, NONE));
     expect(projectRank([background], NONE, NONE)).toBeGreaterThan(projectRank([session("i", "idle", 2)], NONE, NONE));
     expect(projectRank([background, session("i", "idle", 2)], NONE, NONE)).toBe(projectRank([session("i", "idle", 2)], NONE, NONE));
-    expect(topStatus([background], NONE, NONE)).toBe("background");
-    expect(topStatus([background, session("w", "working", 3)], NONE, NONE)).toBe("background");
-    expect(topStatus([background, session("i", "idle", 2)], NONE, NONE)).toBe("idle");
+    expect(topStatus([background], NO_RANKING)).toBe("background");
+    expect(topStatus([background, session("w", "working", 3)], NO_RANKING)).toBe("background");
+    expect(topStatus([background, session("i", "idle", 2)], NO_RANKING)).toBe("idle");
   });
 });
 
@@ -265,15 +441,15 @@ describe("a dormant or paused session", () => {
 
   it("sorts after a raised hand and before done and idle, dormant ahead of paused", () => {
     const done = { ...session("done", "idle", 4), has_conversation: true };
-    const ordered = liveSessions([session("idle", "idle", 5), done, paused, dormant, session("waiting", "waiting_user", 0)], NONE, NONE);
+    const ordered = liveSessions([session("idle", "idle", 5), done, paused, dormant, session("waiting", "waiting_user", 0)], NO_RANKING);
     expect(ordered.map((s) => s.id)).toEqual(["waiting", "dormant", "paused", "done", "idle"]);
-    expect(topStatus([session("idle", "idle", 5), paused], NONE, NONE)).toBe("paused");
-    expect(topStatus([paused, dormant], NONE, NONE)).toBe("dormant");
+    expect(topStatus([session("idle", "idle", 5), paused], NO_RANKING)).toBe("paused");
+    expect(topStatus([paused, dormant], NO_RANKING)).toBe("dormant");
   });
 
   it("is the top status of a project over the work beneath it", () => {
-    expect(topStatus([dormant, paused, session("w", "working", 3)], NONE, NONE)).toBe("dormant");
-    expect(topStatus([paused, session("w", "working", 3)], NONE, NONE)).toBe("paused");
+    expect(topStatus([dormant, paused, session("w", "working", 3)], NO_RANKING)).toBe("dormant");
+    expect(topStatus([paused, session("w", "working", 3)], NO_RANKING)).toBe("paused");
   });
 });
 
@@ -330,7 +506,7 @@ describe("boundSessionsArchivedWith", () => {
       session("other-owner", "working", 9, false, "elsewhere"),
       session("old-child", "archived", 10, false, "coordinator"),
     ];
-    expect(boundSessionsArchivedWith(sessions, "s-console", NONE, NONE).map((s) => s.id)).toEqual(["bound-live", "coordinator", "under-coordinator-live", "under-archived", "under-live", "under-coordinator"]);
+    expect(boundSessionsArchivedWith(sessions, "s-console", NO_RANKING).map((s) => s.id)).toEqual(["bound-live", "coordinator", "under-coordinator-live", "under-archived", "under-live", "under-coordinator"]);
   });
 });
 
@@ -511,7 +687,7 @@ describe("sessionsInTreeOrder", () => {
       { ...session("a-new", "working", 2), project_id: "a" },
       { ...session("b-waiting", "waiting_user", 3), project_id: "b" },
     ];
-    const ids = (order: SessionOrder) => sessionsInTreeOrder(consoles, projects, sessions, () => true, NONE, NONE, order).map((s) => s.id);
+    const ids = (order: SessionOrder) => sessionsInTreeOrder(consoles, projects, sessions, () => true, NO_RANKING, order).map((s) => s.id);
     expect(ids(DEFAULT_SESSION_ORDER)).toEqual(["b-waiting", "a-old", "a-new"]);
     expect(ids({ ...DEFAULT_SESSION_ORDER, sessions: "started", activeProjects: "name" })).toEqual(["a-new", "a-old", "b-waiting"]);
     // Recently used: the project whose newest session started last comes first.
@@ -526,7 +702,7 @@ describe("sessionsInTreeOrder", () => {
       { ...session("hub", "idle", 2), kind: "console" as const, project_id: null },
       { ...session("odd", "idle", 3), kind: "from_a_newer_daemon", project_id: null },
     ];
-    const ids = sessionsInTreeOrder(consoles, projects, sessions, () => true, NONE, NONE, { ...DEFAULT_SESSION_ORDER, sessions: "started" }).map((s) => s.id);
+    const ids = sessionsInTreeOrder(consoles, projects, sessions, () => true, NO_RANKING, { ...DEFAULT_SESSION_ORDER, sessions: "started" }).map((s) => s.id);
     expect(ids).toEqual(["odd", "hub", "a-1"]);
   });
 
@@ -537,7 +713,7 @@ describe("sessionsInTreeOrder", () => {
       { ...session("a-1", "idle", 1), project_id: "a" },
       { ...session("odd", "idle", 3), kind: "from_a_newer_daemon", project_id: "a" },
     ];
-    const ids = sessionsInTreeOrder(consoles, projects, sessions, () => true, NONE, NONE, { ...DEFAULT_SESSION_ORDER, sessions: "started" }).map((s) => s.id);
+    const ids = sessionsInTreeOrder(consoles, projects, sessions, () => true, NO_RANKING, { ...DEFAULT_SESSION_ORDER, sessions: "started" }).map((s) => s.id);
     expect(ids).toEqual(["odd", "a-1"]);
   });
 });
@@ -565,7 +741,7 @@ describe("liveSessionRows", () => {
       session("pinned-under-unbound", "idle", 3, true, "unbound"),
       session("archived-under-unbound", "archived", 4, false, "unbound"),
       session("under-an-owner-elsewhere", "idle", 5, false, "s-console"),
-    ], NONE, NONE);
+    ], NO_RANKING);
     expect(rows.map((row) => [row.session.id, row.under?.id])).toEqual([
       ["newer-unbound", undefined],
       ["under-an-owner-elsewhere", undefined],
@@ -581,7 +757,7 @@ describe("liveSessionRows", () => {
       session("newer", "interrupted", 9),
       session("under-old", "waiting_user", 2, false, "owner"),
       session("under-new", "interrupted", 3, false, "owner"),
-    ], NONE, NONE, "started");
+    ], NO_RANKING, "started");
     expect(rows.map((row) => [row.session.id, row.under?.id])).toEqual([
       ["newer", undefined],
       ["owner", undefined],
@@ -595,7 +771,7 @@ describe("liveSessionRows", () => {
       session("unbound", "idle", 1),
       session("under-unbound", "idle", 2, false, "unbound"),
       session("a-third-level", "idle", 3, false, "under-unbound"),
-    ], NONE, NONE);
+    ], NO_RANKING);
     expect(rows.map((row) => [row.session.id, row.under?.id])).toEqual([
       ["unbound", undefined],
       ["under-unbound", "unbound"],
@@ -629,15 +805,15 @@ describe("boundElsewhere", () => {
     { name: "leaves out unbound, archived, unknown-owner and archived-owner sessions", sessions: [session("a", "idle", 1), session("b", "archived", 2, false, "hub-1"), session("c", "idle", 3, false, "gone"), session("d", "idle", 4, false, "hub-old")], expected: undefined },
     { name: "counts a bound coordinator's own sessions with the console session above them", sessions: [session("coordinator", "idle", 1, false, "hub-1"), session("under-coordinator", "idle", 2, false, "coordinator"), session("under-unbound", "idle", 3, false, "unbound"), session("unbound", "idle", 4)], expected: { count: 2, owners: [["hub-1", 2]] } },
   ])("$name", ({ sessions, expected }) => {
-    const summary = boundElsewhere(sessions, owners, NONE, NONE);
+    const summary = boundElsewhere(sessions, owners, NO_RANKING);
     expect(summary && { count: summary.count, owners: summary.owners.map((o) => [o.owner.id, o.count]) }).toEqual(expected);
   });
 
   it("names the owners newest first, whatever their status, when the sessions are sorted by start", () => {
     const busy = new Map([{ ...owner("hub-old", 1), status: "waiting_user" as const }, owner("hub-new", 2)].map((o) => [o.id, o]));
     const sessions = [session("a", "idle", 1, false, "hub-old"), session("b", "idle", 2, false, "hub-new")];
-    expect(boundElsewhere(sessions, busy, NONE, NONE)?.owners.map((o) => o.owner.id)).toEqual(["hub-old", "hub-new"]);
-    expect(boundElsewhere(sessions, busy, NONE, NONE, "started")?.owners.map((o) => o.owner.id)).toEqual(["hub-new", "hub-old"]);
+    expect(boundElsewhere(sessions, busy, NO_RANKING)?.owners.map((o) => o.owner.id)).toEqual(["hub-old", "hub-new"]);
+    expect(boundElsewhere(sessions, busy, NO_RANKING, "started")?.owners.map((o) => o.owner.id)).toEqual(["hub-new", "hub-old"]);
   });
 });
 
@@ -656,7 +832,7 @@ describe("focusGroups", () => {
         in_("a-archived-under-mine", "a", "archived", "a-mine"),
       ],
       "hub",
-      NONE, NONE,
+      NO_RANKING,
     );
     expect(groups.map((g) => [g.project.id, g.sessions.map((row) => [row.session.id, row.under?.id])])).toEqual([
       ["a", [["a-mine", undefined], ["a-under-mine", "a-mine"]]],
@@ -666,7 +842,7 @@ describe("focusGroups", () => {
       [project("a", "alpha"), project("b", "beta")],
       [in_("a-mine", "a", "idle", "hub"), in_("b-mine", "b", "working", "hub")],
       "hub",
-      NONE, NONE,
+      NO_RANKING,
       { ...DEFAULT_SESSION_ORDER, sessions: "started", activeProjects: "name" },
     );
     expect(byName.map((g) => g.project.id)).toEqual(["a", "b"]);
@@ -696,7 +872,7 @@ describe("switchStrip", () => {
         session("project-session", "working", 3),
       ],
       "c",
-      NONE, NONE,
+      NO_RANKING,
     );
     expect(strip.map((e) => e.consoleSession.id)).toEqual(["pinned", "idle-old", "idle-new", "waiting", "tie-a", "tie-b"]);
   });
@@ -704,7 +880,7 @@ describe("switchStrip", () => {
   it("keeps its order when statuses change", () => {
     const before = [hub("a", "idle", 1), hub("b", "idle", 2), hub("c", "idle", 3)];
     const after = [hub("a", "interrupted", 1), hub("b", "waiting_user", 2), hub("c", "working", 3)];
-    const ids = (sessions: Session[]) => switchStrip(sessions, "c", NONE, NONE).map((e) => e.consoleSession.id);
+    const ids = (sessions: Session[]) => switchStrip(sessions, "c", NO_RANKING).map((e) => e.consoleSession.id);
     expect(ids(after)).toEqual(ids(before));
   });
 
@@ -726,7 +902,7 @@ describe("switchStrip", () => {
       { ...session("e-1", "idle", 1, false, "e"), background_tasks: [{ id: "bg" }] },
       { ...session("f-1", "idle", 1, false, "f"), paused: true },
     ];
-    const strip = switchStrip(sessions, "c", delegatingSessionIds(sessions), NONE);
+    const strip = switchStrip(sessions, "c", rankingWith({ delegating: delegatingSessionIds(sessions) }));
     expect(Object.fromEntries(strip.map((e) => [e.consoleSession.id, e.status]))).toEqual({
       a: "dormant",
       b: "delegated",
@@ -740,7 +916,7 @@ describe("switchStrip", () => {
   });
 
   it("shows the chip of a console session whose sessions are all archived as its own status alone", () => {
-    const strip = switchStrip([hub("a", "idle", 1), session("a-1", "archived", 1, false, "a")], "c", NONE, NONE);
+    const strip = switchStrip([hub("a", "idle", 1), session("a-1", "archived", 1, false, "a")], "c", NO_RANKING);
     expect(strip.map((e) => e.status)).toEqual(["idle"]);
   });
 });
@@ -770,7 +946,7 @@ describe("STATUS_RANK", () => {
       queued,
     ];
     const delegating = delegatingSessionIds(sessions);
-    expect(liveSessions(sessions, delegating, new Set([queued.id])).map((s) => s.id)).toEqual([
+    expect(liveSessions(sessions, rankingWith({ delegating, queuedSwitches: new Set([queued.id]) })).map((s) => s.id)).toEqual([
       "waiting", "done", "fresh", "delegating", "background", "child", "working",
       "queued", "switching-done", "starting", "switching", "unknown", "interrupted",
     ]);
@@ -789,23 +965,23 @@ describe("STATUS_RANK", () => {
     const queued = { ...session("queued", "interrupted", 1), has_conversation: true };
     const held = new Set([queued.id]);
     expect(projectRank([queued], NONE, held)).toBe(STATUS_RANK.loading);
-    expect(topStatus([queued], NONE, held)).toBe("switching");
+    expect(topStatus([queued], rankingWith({ queuedSwitches: held }))).toBe("switching");
     expect(projectRank([queued], NONE, NONE)).toBe(STATUS_RANK.interrupted);
-    expect(topStatus([queued], NONE, NONE)).toBe("interrupted");
+    expect(topStatus([queued], NO_RANKING)).toBe("interrupted");
   });
 
   it("takes the most urgent kind for a project and for the console's avatar", () => {
     const sessions = [session("parent", "idle", 1), session("child", "working", 2, false, "parent")];
     const delegating = delegatingSessionIds(sessions);
     expect(projectRank([sessions[0]], delegating, NONE)).toBe(STATUS_RANK.delegated);
-    expect(topStatus([sessions[0]], delegating, NONE)).toBe("delegated");
-    expect(topStatus([{ ...sessions[0], has_conversation: true }], NONE, NONE)).toBe("done");
+    expect(topStatus([sessions[0]], rankingWith({ delegating }))).toBe("delegated");
+    expect(topStatus([{ ...sessions[0], has_conversation: true }], NO_RANKING)).toBe("done");
   });
 
   it("does not count delegated work, or a done session, as working", () => {
     const parent = session("parent", "idle", 1);
-    expect(topStatus([parent], NONE, NONE)).toBe("idle");
-    expect(topStatus([{ ...parent, has_conversation: true }], NONE, NONE)).toBe("done");
+    expect(topStatus([parent], NO_RANKING)).toBe("idle");
+    expect(topStatus([{ ...parent, has_conversation: true }], NO_RANKING)).toBe("done");
   });
 });
 

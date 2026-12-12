@@ -4,6 +4,7 @@ import { translatorFor, type Translate } from "../i18n/catalog";
 import type { Language } from "../i18n/languages";
 import type { StatusItemMenu, TrayFlyoutLine, TrayFlyoutModel } from "../platform";
 import type { Appearance } from "../preferences/cssColour";
+import { NO_RANK_ENTRIES } from "../sessions/order";
 import { indexSessions } from "../sessions/sessionIndex";
 import { withIcons } from "../statusItem/statusItemIcons";
 import { buildStatusItemMenu, statusItemAppLabels } from "../statusItem/statusItemMenu";
@@ -26,8 +27,7 @@ async function menuOf(t: Translate, language: Language, appearance: Appearance, 
     sessions: [...sessions.values()],
     consoleMap: consoles,
     projectMap: projects,
-    delegating: indexSessions(sessions).delegatingIds,
-    queuedSwitches: state.queuedAccountSwitches ?? new Set(),
+    ranking: { delegating: indexSessions(sessions).delegatingIds, queuedSwitches: state.queuedAccountSwitches ?? new Set(), entries: state.rankEntries ?? NO_RANK_ENTRIES },
     order: sessionOrderPreference.get(),
     quota: {
       language,

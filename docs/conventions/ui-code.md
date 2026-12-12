@@ -104,9 +104,9 @@ kind.
   (`useListMotion`'s `ResizeObserver`).
 - **Daemon collections in the store hold each record exactly as the last event sent it.** State only this window has
   (the queued account switches) is a field of its own, never written into the records; a component that sorts or shows
-  sessions selects it (`useQueuedAccountSwitches`) or it does not render when the queue changes. Because the store keeps
-  the daemon's record as sent, read whether an account switch holds a session with `holdsAccountSwitch` (in a component,
-  `useAccountSwitchHeld`), never `Session.switching_account` alone: that misses a switch this window queued.
+  sessions selects it (`useSessionRanking`, or `sessionRankingOf` in a store selector) or it does not render when the
+  queue changes. Because the store keeps the daemon's record as sent, read whether an account switch holds a session
+  with `holdsAccountSwitch` (in a component, `useAccountSwitchHeld`), never `Session.switching_account` alone: that misses a switch this window queued.
 - **Skip a state set that may change nothing**: a daemon polling answer, a reset in an effect on mount or dependency
   change, a per-commit measurement, a reconcile after an event. React does not reliably drop an equal set. Compare with
   the current state and skip the setter, or clear during render behind the same check. Polling hooks in `App` read the

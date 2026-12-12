@@ -749,7 +749,7 @@ it("follows the selected session's actual agent and account, account switches an
   const session: Session = { compatibility: {}, send_mode: "now",
     id: "selected", agent: "claude", account_id: "claude-work", config_dir: accounts[0]!.config_dir, console_id: "console", host_id: "local",
     kind: "console", role: "coordinator", origin: "console", title: "Selected", status: "idle", has_conversation: true,
-    pinned: false, locked: false, started_at: NOW, agent_session_id: null, project_id: null, bound_to: null, colour: null, ordinal: null, ended_at: null,
+    pinned: false, locked: false, started_at: NOW, status_changed_at: NOW, agent_session_id: null, project_id: null, bound_to: null, colour: null, ordinal: null, ended_at: null,
   };
   act(() => store.setState({ sessions: new Map([[session.id, session]]) }));
   const select = (id?: string) => act(() => root.render(
@@ -795,7 +795,7 @@ it("opens on the tab of the agent whose quota the button shows, each time, and o
   const session: Session = { compatibility: {}, send_mode: "now",
     id: "selected", agent: "codex", account_id: null, config_dir: null, console_id: "console", host_id: "local",
     kind: "console", role: "coordinator", origin: "console", title: "Selected", status: "idle", has_conversation: true,
-    pinned: false, locked: false, started_at: NOW, agent_session_id: null, project_id: null, bound_to: null, colour: null, ordinal: null, ended_at: null,
+    pinned: false, locked: false, started_at: NOW, status_changed_at: NOW, agent_session_id: null, project_id: null, bound_to: null, colour: null, ordinal: null, ended_at: null,
   };
   act(() => store.setState({ sessions: new Map([[session.id, session]]) }));
   const select = (id?: string) => act(() => root.render(
@@ -845,7 +845,7 @@ it("opens the shown agent's list scrolled to the selected session's account, wit
   const session: Session = { compatibility: {}, send_mode: "now",
     id: "selected", agent: "claude", account_id: "claude-work", config_dir: accounts[0]!.config_dir, console_id: "console", host_id: "local",
     kind: "console", role: "coordinator", origin: "console", title: "Selected", status: "idle", has_conversation: true,
-    pinned: false, locked: false, started_at: NOW, agent_session_id: null, project_id: null, bound_to: null, colour: null, ordinal: null, ended_at: null,
+    pinned: false, locked: false, started_at: NOW, status_changed_at: NOW, agent_session_id: null, project_id: null, bound_to: null, colour: null, ordinal: null, ended_at: null,
   };
   act(() => store.setState({ sessions: new Map([[session.id, session]]) }));
   const select = (id?: string) => act(() => root.render(
@@ -880,7 +880,7 @@ it("draws the button's window full, and says so, once its reset time passes whil
   const session: Session = { compatibility: {}, send_mode: "now",
     id: "selected", agent: "codex", account_id: null, config_dir: null, console_id: "console", host_id: "local",
     kind: "console", role: "coordinator", origin: "console", title: "Selected", status: "idle", has_conversation: true,
-    pinned: false, locked: false, started_at: NOW, agent_session_id: null, project_id: null, bound_to: null, colour: null, ordinal: null, ended_at: null,
+    pinned: false, locked: false, started_at: NOW, status_changed_at: NOW, agent_session_id: null, project_id: null, bound_to: null, colour: null, ordinal: null, ended_at: null,
   };
   const used = quota("codex", null, "plus");
   used.windows = [{ ...used.windows[0]!, used_percent: 100, resets_at: NOW + 10 * MINUTE }];
@@ -907,7 +907,7 @@ it("hides the mini bar for unread, failed, stale or unavailable quota instead of
   const session: Session = { compatibility: {}, send_mode: "now",
     id: "selected", agent: "claude", account_id: "claude-work", console_id: "console", host_id: "local",
     kind: "console", role: "coordinator", origin: "console", title: "Selected", status: "idle", has_conversation: true,
-    pinned: false, locked: false, started_at: NOW, agent_session_id: null, project_id: null, bound_to: null, colour: null, ordinal: null, config_dir: null, ended_at: null,
+    pinned: false, locked: false, started_at: NOW, status_changed_at: NOW, agent_session_id: null, project_id: null, bound_to: null, colour: null, ordinal: null, config_dir: null, ended_at: null,
   };
   act(() => store.setState({ sessions: new Map([[session.id, session]]), accountQuotas: [] }));
   act(() => root.render(<DaemonProvider value={testDaemon({ store, request })}>
@@ -935,7 +935,7 @@ it("keeps the mini bar of a session whose agent was removed", () => {
   const session: Session = { compatibility: {}, send_mode: "now",
     id: "selected", agent: "claude", account_id: "claude-work", console_id: "console", host_id: "local",
     kind: "console", role: "coordinator", origin: "console", title: "Selected", status: "idle", has_conversation: true,
-    pinned: false, locked: false, started_at: NOW, agent_session_id: null, project_id: null, bound_to: null, colour: null, ordinal: null, config_dir: null, ended_at: null,
+    pinned: false, locked: false, started_at: NOW, status_changed_at: NOW, agent_session_id: null, project_id: null, bound_to: null, colour: null, ordinal: null, config_dir: null, ended_at: null,
   };
   act(() => store.setState({ sessions: new Map([[session.id, session]]) }));
   act(() => root.render(<DaemonProvider value={testDaemon({ store, request })}>
@@ -994,7 +994,7 @@ function mountWithSession(accountId: string | null = "claude-work") {
   const session: Session = { compatibility: {}, send_mode: "now",
     id: "selected", agent: "claude", account_id: accountId, config_dir: null, console_id: "console", host_id: "local",
     kind: "console", role: "coordinator", origin: "console", title: "Selected", status: "idle", has_conversation: true,
-    pinned: false, locked: false, started_at: NOW, agent_session_id: null, project_id: null, bound_to: null, colour: null, ordinal: null, ended_at: null,
+    pinned: false, locked: false, started_at: NOW, status_changed_at: NOW, agent_session_id: null, project_id: null, bound_to: null, colour: null, ordinal: null, ended_at: null,
   };
   act(() => store.setState({ sessions: new Map([[session.id, session]]) }));
   act(() => root.render(
@@ -1080,7 +1080,7 @@ it("lists a turned-off account only for the selected session that is still runni
   const session: Session = { compatibility: {}, send_mode: "now",
     id: "selected", agent: "claude", account_id: "claude-work", config_dir: accounts[0]!.config_dir, console_id: "console", host_id: "local",
     kind: "console", role: "coordinator", origin: "console", title: "Selected", status: "idle", has_conversation: true,
-    pinned: false, locked: false, started_at: NOW, agent_session_id: null, project_id: null, bound_to: null, colour: null, ordinal: null, ended_at: null,
+    pinned: false, locked: false, started_at: NOW, status_changed_at: NOW, agent_session_id: null, project_id: null, bound_to: null, colour: null, ordinal: null, ended_at: null,
   };
   act(() => store.setState({ sessions: new Map([[session.id, session]]) }));
   const select = (id?: string) => act(() => root.render(
@@ -1126,7 +1126,7 @@ it("drops the tab of an agent whose accounts are all turned off, bar the one the
   const session: Session = { compatibility: {}, send_mode: "now",
     id: "selected", agent: "claude", account_id: "claude-work", config_dir: accounts[0]!.config_dir, console_id: "console", host_id: "local",
     kind: "console", role: "coordinator", origin: "console", title: "Selected", status: "idle", has_conversation: true,
-    pinned: false, locked: false, started_at: NOW, agent_session_id: null, project_id: null, bound_to: null, colour: null, ordinal: null, ended_at: null,
+    pinned: false, locked: false, started_at: NOW, status_changed_at: NOW, agent_session_id: null, project_id: null, bound_to: null, colour: null, ordinal: null, ended_at: null,
   };
   act(() => store.setState({ sessions: new Map([[session.id, session]]) }));
   const select = (id?: string) => act(() => root.render(
@@ -1177,7 +1177,7 @@ function mountOnTurnedOff(status: Session["status"] = "idle") {
   const session: Session = { compatibility: {}, send_mode: "now",
     id: "selected", agent: "claude", account_id: "claude-work", config_dir: accounts[0]!.config_dir, console_id: "console", host_id: "local",
     kind: "console", role: "coordinator", origin: "console", title: "Selected", status, has_conversation: true,
-    pinned: false, locked: false, started_at: NOW, agent_session_id: null, project_id: null, bound_to: null, colour: null, ordinal: null, ended_at: null,
+    pinned: false, locked: false, started_at: NOW, status_changed_at: NOW, agent_session_id: null, project_id: null, bound_to: null, colour: null, ordinal: null, ended_at: null,
   };
   const setStatus = (next: Session["status"]) => act(() => store.setState({ sessions: new Map([[session.id, { ...session, status: next }]]) }));
   setStatus(status);

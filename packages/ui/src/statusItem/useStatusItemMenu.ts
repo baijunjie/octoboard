@@ -6,8 +6,7 @@ import { localTranslator, useLocalLanguage } from "../i18n/language";
 import type { StatusItemCapability } from "../platform";
 import { usePlatform } from "../platform/react";
 import type { Session } from "../protocol";
-import { indexSessions } from "../sessions/sessionIndex";
-import { sessionOrderPreference, useDaemon } from "../store";
+import { sessionOrderPreference, sessionRankingOf, useDaemon } from "../store";
 import { menuKey } from "./macosMenuKeys";
 import { withIcons } from "./statusItemIcons";
 import { buildStatusItemMenu } from "./statusItemMenu";
@@ -88,7 +87,7 @@ export function useStatusItemMenu({ ready, selectedSessionId, currentConsoleId, 
     if (!statusItem || !ready || !appearance) return;
     let tickTimer: ReturnType<typeof setTimeout> | undefined;
     const push = () => {
-      const { consoles, projects, sessions, settings, agentAvailability, accountQuotas, providers, queuedAccountSwitches } = store.getState();
+      const { consoles, projects, sessions, settings, agentAvailability, accountQuotas, providers } = store.getState();
       const now = Date.now();
       const draft = buildStatusItemMenu(t, {
         os: host.os,
@@ -99,8 +98,7 @@ export function useStatusItemMenu({ ready, selectedSessionId, currentConsoleId, 
         sessions: Array.from(sessions.values()),
         consoleMap: consoles,
         projectMap: projects,
-        delegating: indexSessions(sessions).delegatingIds,
-        queuedSwitches: queuedAccountSwitches,
+        ranking: sessionRankingOf(store.getState()),
         order: sessionOrderPreference.get(),
         // Countdowns and ages are as of this push, which the clock alone also causes (`nextQuotaTick`).
         quota: { language, now, accounts: settings.accounts, accountOrder: settings.account_order, addedAgents: settings.added_agents, defaultAccountNames: settings.default_account_names, disabledDefaultAccounts: settings.disabled_default_accounts, agentAvailability, accountQuotas, providers },

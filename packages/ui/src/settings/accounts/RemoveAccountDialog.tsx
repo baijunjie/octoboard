@@ -16,8 +16,7 @@ import { Message, useT } from "../../i18n/react";
 import { type Account, type AccountTrashOutcome } from "../../protocol";
 import { isLive } from "../../sessions/sessionStatus";
 import { compareSessions } from "../../sessions/order";
-import { indexSessions } from "../../sessions/sessionIndex";
-import { sessionOrderPreference, useDaemon, useDaemonStoreEqual } from "../../store";
+import { sessionOrderPreference, sessionRankingOf, useDaemon, useDaemonStoreEqual } from "../../store";
 import { ProviderName } from "../../components/text/ProviderName";
 
 /** What removing account `accountId` with its directory moved to the Trash would be let or refused now, asked afresh
@@ -110,10 +109,10 @@ export function RemoveAccountDialog({ account, onRemoved, onCancel }: { account:
   // again for no other change among the sessions.
   const { sessions: sort } = sessionOrderPreference.useValue();
   const running = useDaemonStoreEqual((s) => {
-    const { delegatingIds } = indexSessions(s.sessions);
+    const ranking = sessionRankingOf(s);
     return Array.from(s.sessions.values())
       .filter((session) => session.agent === account.agent && isLive(session.status) && (session.account_id === account.id || session.config_dir === account.config_dir))
-      .sort((a, b) => compareSessions(a, b, delegatingIds, s.queuedAccountSwitches, sort));
+      .sort((a, b) => compareSessions(a, b, ranking, sort));
   });
   const inspection = useAccountTrashInspection(account.id, trash);
   const afterErrorAlert = useAfterErrorAlert();

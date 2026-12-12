@@ -169,6 +169,18 @@ export function contextOf(percent: number, window = 200_000): SessionContext {
   return { tokens: Math.round((window * percent) / 100), window, used_percent: percent };
 }
 
+/** How many sessions `sessionOf` has built. Sessions built with the same start would enter their status at the same
+ * instant and fall to the order's id tie-break, so each is a millisecond after the one built before it, and they keep
+ * the order they are built in. */
+let sessionsBuilt = 0;
+
+/** `session` taking `status` as the daemon stores it: stamped as having entered it now (`Session.status_changed_at`) when
+ * it is a different one, and left as it was when the write brings the status it already has. `changes` are the other
+ * fields the write sets. */
+export function withStatus(session: Session, status: Session["status"], changes: Partial<Session> = {}): Session {
+  return { ...session, ...changes, status, ...(status !== session.status && { status_changed_at: Date.now() }) };
+}
+
 export function sessionOf(
   id: string,
   consoleId: string,
@@ -178,6 +190,7 @@ export function sessionOf(
   status: Received<SessionStatus>,
   extra: Partial<Session> = {},
 ): Session {
+  const started_at = extra.started_at ?? minutesAgo(90);
   return {
     id,
     agent: "claude" satisfies Agent,
@@ -194,7 +207,9 @@ export function sessionOf(
     pinned: false,
     locked: false,
     send_mode: "now",
-    started_at: minutesAgo(90),
+    started_at,
+    // As the daemon records a new session: it entered its status when it started.
+    status_changed_at: started_at + sessionsBuilt++,
     bound_to: null,
     colour: null,
     ordinal: null,

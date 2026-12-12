@@ -26,16 +26,16 @@ export type { ConnectorSignInRun, State, TrustPrompt } from "./state";
 export { errorNotification } from "./notifications";
 export type { AlertOptions, NoticeWithdrawal, NotificationRequest, WindowNotification } from "./notifications";
 export {
+  sessionRankingOf,
   useAccountSwitchHeld,
   useArchivedOwnerSessions,
   useConsoleSessions,
   useConsoleStatusCounts,
-  useDelegatingIds,
   useHasBoundSessions,
   useOwnerSessions,
   useProjectSessions,
   useProjectStatus,
-  useQueuedAccountSwitches,
+  useSessionRanking,
   useSession,
   useSessionShownStatus,
   useSessionProjectId,

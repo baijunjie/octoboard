@@ -3,6 +3,7 @@ import { createStore, type StoreApi } from "zustand";
 import type { ConnectionState } from "../daemon-client";
 import { DEFAULT_SETTINGS } from "./defaultSettings";
 import { type AccountLogin, type AccountQuota, type AccountSharing, type Agent, type AgentAvailability, type AgentCliStatus, type AttachmentLimits, type Console, type DaemonUpdateStatus, type GitStatus, type Host, type HostInfo, type Page, type Project, type ProviderInfo, type QueuedMessage, type RemoteAccess, type ScheduledTask, type ScheduledTaskRun, type Session, type Settings, type ShellTerminal } from "../protocol";
+import { NO_RANK_ENTRIES, type RankEntries } from "../sessions/order";
 import type { SessionRequest } from "./sessionRequests";
 
 /** A page's submission at one of its revisions, as `Page` and `page_submission` carry it. */
@@ -207,6 +208,10 @@ export interface State {
    * the daemon's records as sent, and what a session shows or allows adds this set to their
    * `Session.switching_account` (`holdsAccountSwitch`). */
   queuedAccountSwitches: ReadonlySet<string>;
+  /** When each session of `sessions` last changed rank in this window (`trackRankEntries`), kept up to date by the
+   * reducer whenever the sessions or `queuedAccountSwitches` change. Client state, which the daemon knows nothing of:
+   * what orders sessions that share a status. */
+  rankEntries: RankEntries;
   /** This window asked the daemon to restart (`restart_daemon`, see `setRestartAwaited`) and no daemon has greeted it
    * since: the next `hello` ends it. Client state, which the daemon knows nothing of. */
   restartAwaited: boolean;
@@ -257,6 +262,7 @@ const initialState: State = {
   remoteAccess: null,
   shellTerminals: new Map(),
   queuedAccountSwitches: new Set(),
+  rankEntries: NO_RANK_ENTRIES,
   restartAwaited: false,
   dismissedStandingNotices: new Set(),
 };

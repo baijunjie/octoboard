@@ -19,7 +19,7 @@ use rusqlite::Connection;
 /// result with a fresh one. A version is released once a `desktop-v*` tag is on a commit that carries
 /// it; prerelease tags count. The number is also stated in docs/product/files-octoboard-owns.md's
 /// "The database's schema version" section.
-pub(super) const SCHEMA_VERSION: i64 = 11;
+pub(super) const SCHEMA_VERSION: i64 = 12;
 
 /// The `application_id` of an Octoboard database, "OCTB" in ASCII, written into the file's header
 /// when it is created, so that a SQLite file of another program is told apart from one of ours.
@@ -513,6 +513,11 @@ CREATE INDEX extension_rules_console_id ON extension_rules (console_id);
      WHERE console_id IS NOT NULL;
      DROP TABLE extension_rules_v10;\n"
     ),
+    // 11 to 12: when a session's status last changed (`Session::status_changed_at`), which sessions of one
+    // status are ordered by. A session that has ended is dated by its end, the one moment its status is
+    // known to have changed; any other by its start.
+    "ALTER TABLE sessions ADD COLUMN status_changed_at INTEGER NOT NULL DEFAULT 0;
+     UPDATE sessions SET status_changed_at = COALESCE(ended_at, started_at);",
 ];
 
 /// Every table, index and trigger of the current schema.
@@ -709,7 +714,7 @@ CREATE TABLE sessions (
     locked           INTEGER NOT NULL DEFAULT 0,
     started_at       INTEGER NOT NULL,
     ended_at         INTEGER ,
-    owner_notice_former_owner TEXT, compatibility TEXT, record_roots TEXT, send_mode TEXT NOT NULL DEFAULT 'now');
+    owner_notice_former_owner TEXT, compatibility TEXT, record_roots TEXT, send_mode TEXT NOT NULL DEFAULT 'now', status_changed_at INTEGER NOT NULL DEFAULT 0);
 -- `owner_notice_former_owner` is the id of the owner that released the session while it was
 -- not running, named in the notice with the parting note; NULL for none. Written and cleared
 -- with `owner_notice_note`. `compatibility` is a JSON object of the compatibility switches the
@@ -717,7 +722,8 @@ CREATE TABLE sessions (
 -- `record_roots` is a JSON array of the records directories the session's launches selected
 -- through their environment instead of the account's (see `Session::record_roots`); NULL for
 -- none. `send_mode` is the session composer's default send mode for new messages (`now`,
--- `when_idle` or `manual`). They are the last columns, spelled as a migration leaves them.
+-- `when_idle` or `manual`). `status_changed_at` is when `status` last changed to another value
+-- (see `Session::status_changed_at`). They are the last columns, spelled as a migration leaves them.
 -- The lookups by the columns that other rows and the daemon's queries hold sessions by.
 CREATE INDEX sessions_console_id ON sessions (console_id);
 CREATE INDEX sessions_project_id ON sessions (project_id);
@@ -1582,6 +1588,7 @@ mod tests {
         include_str!("schema/v8.sql"),
         include_str!("schema/v9.sql"),
         include_str!("schema/v10.sql"),
+        include_str!("schema/v11.sql"),
     ];
 
     /// The files next to `path` that are backups from before a migration.
@@ -1876,6 +1883,39 @@ mod tests {
                 .map(|(session, paths)| (session.as_str(), paths.as_slice())),
             Some(("s", &["/a.png".to_string()][..]))
         );
+    }
+
+    /// Migrating a version 11 database dates each session's last change of status by when it ended, or,
+    /// with no end, when it started.
+    #[test]
+    fn migrating_a_version_11_database_dates_each_sessions_status_by_its_end_or_start() {
+        let path = temp_db("migrate-status-changed-at-v11");
+        {
+            let conn = Connection::open(&path).expect("version 11 database");
+            conn.execute_batch(PAST_SCHEMAS[10])
+                .expect("version 11 schema");
+            conn.pragma_update(None, "user_version", 11)
+                .expect("version");
+            conn.pragma_update(None, "application_id", APPLICATION_ID)
+                .expect("application id");
+            conn.execute_batch(
+                r#"INSERT INTO consoles (id, name, workdir, default_agent, created_at)
+                   VALUES ('console-1', 'Console', '/work', 'claude', 0);
+                   INSERT INTO sessions (id, agent, console_id, host_id, kind, origin, title,
+                                         status, role, started_at, ended_at)
+                   VALUES ('running', 'claude', 'console-1', 'local', 'console', 'user', 't', 'idle',
+                           'coordinator', 100, NULL),
+                          ('ended', 'claude', 'console-1', 'local', 'console', 'user', 't', 'archived',
+                           'coordinator', 100, 500);"#,
+            )
+            .expect("rows");
+        }
+
+        let store = Store::open(&path).expect("migrated");
+        assert_eq!(user_version(&store.lock()).unwrap(), SCHEMA_VERSION);
+        let at = |id: &str| store.get_session(id).unwrap().unwrap().status_changed_at;
+        assert_eq!(at("running"), 100);
+        assert_eq!(at("ended"), 500);
     }
 
     /// Migrating a version 10 database makes a rule's one console the set of that console alone, and

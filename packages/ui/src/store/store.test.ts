@@ -5,10 +5,12 @@ import { accountOf, markdownContent, pageOf, sessionOf } from "../fixtures/build
 import { DEFAULT_SETTINGS } from "./defaultSettings";
 import { offersCatchUp, offersScriptStep, offersSetting } from "./settingsOffered";
 import { BRIEF_RECONNECT, ENDLESS_RECONNECT, type ConnectionState, type ReconnectPolicy } from "../daemon-client";
-import type { Event, Project, ProviderInfo, ShellTerminal } from "../protocol";
+import type { Event, Project, ProviderInfo, Session, ShellTerminal } from "../protocol";
 import { TEST_PROVIDERS } from "../test/testProviders";
 import { accountQuotaOf } from "../accounts/accountQuotaOf";
-import { createDaemon, dismissAccountLogin, reconcileConnectorSignIns, setAccountSwitchesQueued, trackAccountLogin, trackAgentCliUpdate, trackConnectionTest, trackConnectorSignIn, trackPagesListing } from ".";
+import { liveSessions } from "../sessions/order";
+import { fakeTimers } from "../test/clock";
+import { createDaemon, dismissAccountLogin, reconcileConnectorSignIns, setAccountSwitchesQueued, trackAccountLogin, trackAgentCliUpdate, trackConnectionTest, trackConnectorSignIn, trackPagesListing, sessionRankingOf } from ".";
 
 const client = vi.hoisted(() => ({
   onEvent: undefined as ((event: Event) => void) | undefined,
@@ -190,6 +192,106 @@ it("stores every session as the daemon sent it while this window has it queued f
   client.onEvents!([{ type: "session_upserted", session: done }]);
   expect(daemon.store.getState().sessions.get("s")).toBe(done);
   expect(daemon.store.getState().queuedAccountSwitches).toEqual(new Set(["s"]));
+});
+
+it("notes when a session changes rank in this window, and nothing for one first seen or one that keeps its rank", () => {
+  fakeTimers({ now: 5_000 });
+  const daemon = createDaemon({ origin: "http://localhost:1234", key: "k" });
+  const session = sessionOf("s", "c", "p", "Same", "idle");
+  client.onEvents!([{ type: "session_upserted", session }]);
+  expect(daemon.store.getState().rankEntries.get("s")?.since).toBe(0);
+  const first = daemon.store.getState().rankEntries;
+  client.onEvents!([{ type: "session_upserted", session: { ...session, title: "Renamed" } }]);
+  expect(daemon.store.getState().rankEntries).toBe(first);
+  vi.setSystemTime(6_000);
+  client.onEvents!([{ type: "session_upserted", session: { ...session, status: "working" } }]);
+  // The fixture's daemon stamp is ahead of the faked clock, so the observed entry goes after it.
+  expect(daemon.store.getState().rankEntries.get("s")?.since).toBe(session.status_changed_at + 1);
+  client.onEvents!([{ type: "session_deleted", session: "s" }]);
+  expect(daemon.store.getState().rankEntries.has("s")).toBe(false);
+});
+
+it("keeps the ranking the same object across actions that leave its parts alone, and apart between two stores", () => {
+  const other = createDaemon({ origin: "http://localhost:5678", key: "k" });
+  // The mocked client serves the daemon created last, so the one under test comes second.
+  const daemon = createDaemon({ origin: "http://localhost:1234", key: "k" });
+  client.onEvents!([{ type: "session_upserted", session: sessionOf("s", "c", "p", "Same", "idle") }]);
+  const held = sessionRankingOf(daemon.store.getState());
+  client.onEvents!([{ type: "session_upserted", session: { ...sessionOf("s", "c", "p", "Same", "idle"), title: "Renamed" } }]);
+  expect(sessionRankingOf(daemon.store.getState())).toBe(held);
+  const alone = sessionRankingOf(other.store.getState());
+  expect(sessionRankingOf(other.store.getState())).toBe(alone);
+  expect(sessionRankingOf(daemon.store.getState())).toBe(held);
+  setAccountSwitchesQueued(daemon.store, ["s"], true);
+  expect(sessionRankingOf(daemon.store.getState())).not.toBe(held);
+});
+
+describe("the order of the sessions of one status", () => {
+  /** The state's sessions in the sidebar's status order, as a project lists them. */
+  const listed = (daemon: ReturnType<typeof createDaemon>) => {
+    return liveSessions([...daemon.store.getState().sessions.values()], sessionRankingOf(daemon.store.getState())).map((s) => s.id);
+  };
+  const done = (id: string, status_changed_at: number) => sessionOf(id, "c", "p", id, "idle", { status_changed_at });
+
+  it("puts a session that has just finished working after the done ones it joins, and keeps their order", () => {
+    fakeTimers({ now: 1_000 });
+    const daemon = createDaemon({ origin: "http://localhost:1234", key: "k" });
+    const working = sessionOf("w", "c", "p", "w", "working", { status_changed_at: 100, started_at: 1 });
+    client.onEvents!([working, done("d1", 200), done("d2", 300)].map((session) => ({ type: "session_upserted" as const, session })));
+    expect(listed(daemon)).toEqual(["d1", "d2", "w"]);
+
+    vi.setSystemTime(2_000);
+    client.onEvents!([{ type: "session_upserted", session: { ...working, status: "idle", status_changed_at: 2_000 } }]);
+    expect(listed(daemon)).toEqual(["d1", "d2", "w"]);
+    // The ones that were there keep their places as another reaches the group.
+    vi.setSystemTime(3_000);
+    client.onEvents!([{ type: "session_upserted", session: { ...done("d1", 200), status: "working", status_changed_at: 3_000 } }]);
+    client.onEvents!([{ type: "session_upserted", session: done("d1", 4_000) }]);
+    expect(listed(daemon)).toEqual(["d2", "w", "d1"]);
+  });
+
+  it("puts a session at the end of the group it joins when only the client sees its rank change", () => {
+    fakeTimers({ now: 1_000 });
+    const daemon = createDaemon({ origin: "http://localhost:1234", key: "k" });
+    const fresh = sessionOf("f", "c", "p", "f", "idle", { has_conversation: false, status_changed_at: 10 });
+    client.onEvents!([fresh, done("d1", 200), done("d2", 300)].map((session) => ({ type: "session_upserted" as const, session })));
+    expect(listed(daemon)).toEqual(["d1", "d2", "f"]);
+
+    vi.setSystemTime(2_000);
+    // The daemon's stamp stays at 10: the session's status did not change, it only has a conversation now.
+    client.onEvents!([{ type: "session_upserted", session: { ...fresh, has_conversation: true } }]);
+    expect(listed(daemon)).toEqual(["d1", "d2", "f"]);
+
+    vi.setSystemTime(3_000);
+    setAccountSwitchesQueued(daemon.store, ["d1"], true);
+    setAccountSwitchesQueued(daemon.store, ["d1"], false);
+    vi.setSystemTime(4_000);
+    setAccountSwitchesQueued(daemon.store, ["d2"], true);
+    setAccountSwitchesQueued(daemon.store, ["d2"], false);
+    expect(listed(daemon)).toEqual(["f", "d1", "d2"]);
+  });
+
+  it("places sessions that change rank in one snapshot by the daemon's times, not by the order they are listed in", () => {
+    fakeTimers({ now: 1_000 });
+    const daemon = createDaemon({ origin: "http://localhost:1234", key: "k" });
+    const working = (id: string) => sessionOf(id, "c", "p", id, "working", { status_changed_at: 1 });
+    const snapshotOf = (...sessions: Session[]) => ({
+      type: "snapshot", hosts: [], consoles: [], projects: [], sessions, trusted_directories: [], settings: {}, git_statuses: [],
+      agent_availability: [], account_quotas: [], account_logins: [], account_sharing: [], agent_cli_statuses: [], home_dir: null, host: { os: "macos", path_style: "unix", file_links: true, trash: "trash", settings: "system_settings", keep_awake: false }, keep_awake_held: false, shell_terminals: [],
+    }) as unknown as Event;
+    client.onEvents!([snapshotOf(working("a"), working("b"))]);
+    vi.setSystemTime(2_000);
+    // A snapshot after a reconnect names both as finished, in the order opposite to their stamps.
+    client.onEvents!([snapshotOf({ ...working("b"), status: "idle", status_changed_at: 200 }, { ...working("a"), status: "idle", status_changed_at: 100 })]);
+    expect(listed(daemon)).toEqual(["a", "b"]);
+  });
+
+  it("orders by the daemon's times alone for sessions first seen in one batch", () => {
+    fakeTimers({ now: 9_000 });
+    const daemon = createDaemon({ origin: "http://localhost:1234", key: "k" });
+    client.onEvents!([done("late", 500), done("early", 100), done("middle", 300)].map((session) => ({ type: "session_upserted" as const, session })));
+    expect(listed(daemon)).toEqual(["early", "middle", "late"]);
+  });
 });
 
 it("replaces the account quotas with each update and keeps the entry of an account whose reading did not change", () => {

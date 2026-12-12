@@ -661,6 +661,11 @@ pub struct Session {
     #[serde(default)]
     pub send_mode: super::SendMode,
     pub started_at: i64,
+    /// When the session's stored `status` last changed to a different value (milliseconds since the
+    /// Unix epoch); `started_at` for a session just created. A write that keeps the status leaves it alone.
+    /// What a client orders sessions of one status by: the one that reached it first comes first.
+    #[serde(default)]
+    pub status_changed_at: i64,
     pub ended_at: Option<i64>,
 }
 

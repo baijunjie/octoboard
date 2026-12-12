@@ -14,7 +14,7 @@ import type { Console, Project } from "../protocol";
 import { archivedSessions, liveSessionRows } from "../sessions/order";
 import { statusLabel } from "../sessions/sessionLabel";
 import { indexSessions, sessionsOf } from "../sessions/sessionIndex";
-import { sessionOrderPreference, useDaemonStore, useDaemonStoreEqual, useProjectSessions, useProjectStatus } from "../store";
+import { sessionOrderPreference, sessionRankingOf, useDaemonStore, useDaemonStoreEqual, useProjectSessions, useProjectStatus } from "../store";
 import { GitBadge } from "./GitBadge";
 import { PinButton } from "./MarkButtons";
 import { projectMenu } from "./menus";
@@ -61,7 +61,7 @@ export const ProjectNode = memo(function ProjectNode({
   const gitRetry = useGitRetryAnnouncement(project.id);
   const rows = useDaemonStoreEqual((s) => {
     const index = indexSessions(s.sessions);
-    return liveSessionRows(sessionsOf(index.byProject, project.id), index.delegatingIds, s.queuedAccountSwitches, order.sessions);
+    return liveSessionRows(sessionsOf(index.byProject, project.id), sessionRankingOf(s), order.sessions);
   });
   const lastRootIndex = rows.reduce((last, row, index) => row.under ? last : index, -1);
   const archived = archivedSessions(sessions);

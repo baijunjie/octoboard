@@ -9,7 +9,7 @@ import { KEY_SWITCH_SELECTION, selectedSessionFocusTarget } from "../sidebar/foc
 import { useFocusShortcut } from "../sidebar/focusShortcut";
 import { useSwitchShortcut } from "../sidebar/switchShortcut";
 import type { FocusTarget } from "../sidebar/types";
-import { useDaemonStore } from "../store";
+import { sessionRankingOf, useDaemonStore } from "../store";
 
 /**
  * The sidebar's focus mode from the keyboard: one key enters the selected session's context, another leaves focus
@@ -63,7 +63,7 @@ export function useFocusMode({
     useShallow((s) => {
       if (stripConsoleId === undefined) return NO_SESSIONS;
       const index = indexSessions(s.sessions);
-      return switchStrip(sessionsOf(index.byConsole, stripConsoleId), stripConsoleId, index.delegatingIds, s.queuedAccountSwitches).map((e) => e.consoleSession);
+      return switchStrip(sessionsOf(index.byConsole, stripConsoleId), stripConsoleId, sessionRankingOf(s)).map((e) => e.consoleSession);
     }),
   );
   // ⌃Tab only shows the console session, without resuming an interrupted one (`KEY_SWITCH_SELECTION`),

@@ -78,7 +78,7 @@ const markerState = switchingAccount(
   ["s-payments-1"],
 );
 
-// Starting is newer than Switching account to show the start-time tie-break at their shared status rank.
+// Starting entered the loading rank before Switching account did, to show the entry-time tie-break at their shared rank.
 // The unknown session carries a status this client has no name for, as a newer daemon would send.
 const glyphConsole = consoleOf("c-glyphs", "Main");
 const glyphProject = projectOf("p-glyphs", glyphConsole.id, "Status glyphs");
@@ -93,8 +93,8 @@ const glyphSessions = [
   sessionOf("s-glyph-child", glyphConsole.id, glyphProject.id, "Watch the first paint build", "idle", { started_at: minutesAgo(5), bound_to: "s-glyph-delegated", background_tasks: watching.background_tasks }),
   sessionOf("s-glyph-background", glyphConsole.id, glyphProject.id, "Working in background", "idle", { started_at: minutesAgo(60), background_tasks: watching.background_tasks }),
   sessionOf("s-glyph-working", glyphConsole.id, glyphProject.id, "Working", "working", { started_at: minutesAgo(70) }),
-  sessionOf("s-glyph-starting", glyphConsole.id, glyphProject.id, "Starting", "starting", { started_at: minutesAgo(75), prompt_on_launch: true }),
-  sessionOf("s-glyph-switching", glyphConsole.id, glyphProject.id, "Switching account", "idle", { started_at: minutesAgo(80) }),
+  sessionOf("s-glyph-starting", glyphConsole.id, glyphProject.id, "Starting", "starting", { started_at: minutesAgo(80), prompt_on_launch: true }),
+  sessionOf("s-glyph-switching", glyphConsole.id, glyphProject.id, "Switching account", "idle", { started_at: minutesAgo(75) }),
   sessionOf("s-glyph-unknown", glyphConsole.id, glyphProject.id, "Status unknown", "paused_for_review", { started_at: minutesAgo(85) }),
   sessionOf("s-glyph-interrupted", glyphConsole.id, glyphProject.id, "Interrupted", "interrupted", { started_at: minutesAgo(90) }),
 ];
@@ -117,7 +117,7 @@ export const activityScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Every session status glyph, side by side",
-    description: "One session per status, titled by its status and in the order the sidebar ranks them: Waiting for you (orange waving hand), Dormant (orange zz, Zs growing as they rise from the bottom left to the top right, or a still pair with the small Z at the bottom left and the large Z at the top right under reduced motion, between the hand and the green glyphs), Paused (green circled pause sign, ranked above Done), Done (green circled check mark; Done with a dev server running right below it reads the same, as a server on a port is no work to wait for), Awaiting instructions (green speech bubble), Child sessions working (pinging green ring with a dot in its centre; its only child, nested below, is idle with a watcher still running and shows Working in background, which is enough to read as delegated rather than Done), Working in background (pinging hollow green ring), Working (solid blue dot), Starting and Switching account (grey spinners), Status unknown (muted dashed empty circle, a status from a newer daemon) and Interrupted (grey pause). Starting and Switching account share a rank, so the newer Starting session comes first. Hover a glyph for its label.",
+    description: "One session per status, titled by its status and in the order the sidebar ranks them: Waiting for you (orange waving hand), Dormant (orange zz, Zs growing as they rise from the bottom left to the top right, or a still pair with the small Z at the bottom left and the large Z at the top right under reduced motion, between the hand and the green glyphs), Paused (green circled pause sign, ranked above Done), Done (green circled check mark; Done with a dev server running right below it reads the same, as a server on a port is no work to wait for), Awaiting instructions (green speech bubble), Child sessions working (pinging green ring with a dot in its centre; its only child, nested below, is idle with a watcher still running and shows Working in background, which is enough to read as delegated rather than Done), Working in background (pinging hollow green ring), Working (solid blue dot), Starting and Switching account (grey spinners), Status unknown (muted dashed empty circle, a status from a newer daemon) and Interrupted (grey pause). Starting and Switching account share a rank, so Starting, which entered it earlier, comes first. Hover a glyph for its label.",
     state: glyphState,
   },
   {

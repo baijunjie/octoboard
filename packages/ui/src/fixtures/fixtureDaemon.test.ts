@@ -47,6 +47,18 @@ describe("the fixture daemon's session archiving", () => {
     await expect(daemon.request({ type: "archive_session", session: "missing" })).rejects.toMatchObject({ code: "unknown_session" });
   });
 
+  it("stamps the instant a session enters a different status, as the daemon does, and no other", async () => {
+    const owner = sessionOf("owner", "c", undefined, "Hub", "idle");
+    const archived = sessionOf("archived", "c", "p", "Archived", "archived");
+    const daemon = createFixtureDaemon({ state: snapshotState({ sessions: [owner, archived] }) });
+    await daemon.request({ type: "archive_session", session: owner.id });
+    expect(daemon.store.getState().sessions.get(owner.id)!.status_changed_at).toBeGreaterThan(owner.status_changed_at);
+    // A session archived already is not written again, and a rename keeps the status as it was.
+    await daemon.request({ type: "archive_session", session: archived.id });
+    await daemon.request({ type: "rename_session", session: archived.id, title: "Renamed" });
+    expect(daemon.store.getState().sessions.get(archived.id)!.status_changed_at).toBe(archived.status_changed_at);
+  });
+
   it("leaves the whole team intact when runtime archiving fails", async () => {
     const owner = sessionOf("owner", "c", undefined, "Hub", "idle");
     const child = sessionOf("child", "c", "p", "Child", "working", { bound_to: owner.id });
@@ -297,8 +309,10 @@ describe("the fixture daemon's session reopening", () => {
     const child = sessionOf("child", "c", "p", "Child", "archived", { bound_to: coordinator.id, ended_at: 30 });
     const daemon = createFixtureDaemon({ state: snapshotState({ sessions: [owner, coordinator, child] }) });
     await expect(daemon.request({ type: "resume_session", session: coordinator.id })).resolves.toEqual({ type: "ack", id: null });
-    expect(daemon.store.getState().sessions.get(coordinator.id)).toEqual({ ...coordinator, status: "idle", ended_at: null });
-    expect(daemon.store.getState().sessions.get(owner.id)).toEqual({ ...owner, status: "idle", ended_at: null });
+    const entered = { status: "idle", ended_at: null, status_changed_at: expect.any(Number) };
+    expect(daemon.store.getState().sessions.get(coordinator.id)).toEqual({ ...coordinator, ...entered });
+    expect(daemon.store.getState().sessions.get(owner.id)).toEqual({ ...owner, ...entered });
+    expect(daemon.store.getState().sessions.get(coordinator.id)!.status_changed_at).toBeGreaterThan(coordinator.status_changed_at);
     expect(daemon.store.getState().sessions.get(child.id)).toEqual(child);
     await expect(daemon.request({ type: "resume_session", session: coordinator.id })).rejects.toMatchObject({ code: "session_already_running" });
     await expect(daemon.request({ type: "resume_session", session: "missing" })).rejects.toMatchObject({ code: "unknown_session" });
@@ -1295,7 +1309,7 @@ describe("the fixture daemon's account switches", () => {
   it("leaves a session whose relaunch under the new account ended at once interrupted on the account it had", async () => {
     const daemon = createFixtureDaemon({ ...scenario, sessionAccountSwitches: { s: { code: "switch_did_not_come_up", params: { session: "s" }, message: "x" } } });
     await expect(daemon.request({ type: "switch_session_account", session: "s", account: "work" })).rejects.toMatchObject({ code: "switch_did_not_come_up" });
-    expect(daemon.store.getState().sessions.get("s")).toEqual({ ...session, status: "interrupted" });
+    expect(daemon.store.getState().sessions.get("s")).toEqual({ ...session, status: "interrupted", status_changed_at: expect.any(Number) });
   });
 
   it("refuses invalid targets and configured failures without changing the session", async () => {
@@ -1349,7 +1363,8 @@ describe("the fixture daemon's model changes", () => {
   it("shows the session starting while the change is held, and as it was or interrupted when the change fails", async () => {
     const pending = createFixtureDaemon({ ...scenario, sessionModelChanges: { s: "pending" } });
     void pending.request({ type: "set_session_model", session: "s", model: "opus" });
-    expect(pending.store.getState().sessions.get("s")).toEqual({ ...forgotten, status: "starting" });
+    expect(pending.store.getState().sessions.get("s")).toEqual({ ...forgotten, status: "starting", status_changed_at: expect.any(Number) });
+    expect(pending.store.getState().sessions.get("s")!.status_changed_at).toBeGreaterThan(forgotten.status_changed_at);
     const didNotStop = { code: "model_change_did_not_stop", params: { session: "s" }, message: "x" };
     const stuck = createFixtureDaemon({ ...scenario, sessionModelChanges: { s: didNotStop } });
     await expect(stuck.request({ type: "set_session_model", session: "s", model: "opus" })).rejects.toMatchObject({ code: didNotStop.code });
@@ -1357,7 +1372,7 @@ describe("the fixture daemon's model changes", () => {
     const didNotComeUp = { code: "model_change_did_not_come_up", params: { session: "s" }, message: "x" };
     const ended = createFixtureDaemon({ ...scenario, sessionModelChanges: { s: didNotComeUp } });
     await expect(ended.request({ type: "set_session_model", session: "s", model: "opus" })).rejects.toMatchObject({ code: didNotComeUp.code });
-    expect(ended.store.getState().sessions.get("s")).toEqual({ ...forgotten, status: "interrupted" });
+    expect(ended.store.getState().sessions.get("s")).toEqual({ ...forgotten, status: "interrupted", status_changed_at: expect.any(Number) });
   });
 
   it("refuses what the daemon refuses", async () => {

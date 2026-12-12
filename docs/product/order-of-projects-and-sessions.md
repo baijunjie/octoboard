@@ -34,13 +34,15 @@ menu in one brings the whole inactive group back to full strength while it lasts
 
 1. pinned sessions first;
 2. then by the choice for sessions:
-   - **Status**: by status, in the status order below;
+   - **Status**: by status, in the status order below, and among sessions of one rank by when each entered that rank,
+     earliest first (see "The order within one status" below);
    - **Recently started**: this rule is skipped;
-3. then the most recently started first.
+3. then the most recently started first;
+4. then by session id.
 
 The console sessions section lists its console sessions by that same session scheme.
 
-These three rules apply **within one level** of the project's list: the sessions the project lists at its own level are
+These rules apply **within one level** of the project's list: the sessions the project lists at its own level are
 ranked against each other, and the sessions under one owner against each other, each group following its owner wherever
 the rules put it (see "Project rows" in `docs/product/sidebar-project-rows.md`). So a pinned session comes first among
 the sessions beside it, not first in the whole project, and a session under an owner is never ranked against that owner.
@@ -74,10 +76,35 @@ status is unknown and interrupted sessions. The statuses are those of "Session s
 Archived sessions are not in the lists this order ranks; they are listed separately.
 
 **Starting and switching account** share a rank, including switches still queued in the window that confirmed them.
-Among sessions tied at that rank, the most recently started comes first. Each session keeps its own status label.
+Sessions at that rank are ordered among themselves like those of any other rank (see "The order within one status"
+below). Each session keeps its own status label.
 
 **Reconnecting** sorts by the session's stored status even while an account switch is under way (see "Which status a
 session shows" in `docs/product/session-statuses.md`).
+
+## The order within one status
+
+Where Status is chosen, sessions of one rank of the status order are listed by when each entered that rank, earliest
+first: a session that has just reached a status goes to the end of its group, and the rest of the group keeps its
+order.
+
+When a session entered its rank is the later of two moments:
+
+- **When its stored status last changed**, as the daemon records it with the session: a new session's start, then
+  every change of its stored status to a different one; a write that keeps the same status leaves it as it was. The
+  daemon keeps it across restarts. A session recorded before the daemon kept this moment counts from when it ended, or,
+  if it has not ended, from when it started.
+- **When this window saw the session's rank change.** The rank includes what the window works out beyond the stored
+  status — paused, working in background, child sessions working, done rather than awaiting instructions, and the
+  loading rank of an account switch, including one queued in this window — so a session moving between such ranks
+  without a change of its stored status also goes to the end of its new group.
+
+A change of rank this window sees is placed after every entry moment the window knows of, the daemon's included, so
+the session goes to the end of its group even when the daemon's clock is ahead of the window's. Sessions that change
+rank together, as in the sessions the window receives when it reconnects, are placed in the order of their stored
+status changes. What a window saw is its own and lasts only as long as the page: after a reload it starts from the
+daemon's record alone. A daemon that does not send that record (a build from before it was kept) leaves the window
+ordering by the changes of rank it saw itself. Sessions left tied follow rules 3 and 4 of the session scheme above.
 
 ## Choosing the sort
 

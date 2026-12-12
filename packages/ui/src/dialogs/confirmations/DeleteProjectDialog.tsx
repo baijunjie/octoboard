@@ -10,7 +10,7 @@ import { useProjectProcesses } from "../../process/useProjectProcesses";
 import { type Project } from "../../protocol";
 import { isLive } from "../../sessions/sessionStatus";
 import { compareSessions } from "../../sessions/order";
-import { sessionOrderPreference, useDaemon, useDaemonStore, useDelegatingIds, useProjectSessions, useQueuedAccountSwitches } from "../../store";
+import { sessionOrderPreference, useDaemon, useDaemonStore, useProjectSessions, useSessionRanking } from "../../store";
 import { useProjectRemovalCleanup } from "../BranchCleanupOptions";
 import { isRemovalRefusal } from "../branchInspection";
 import { useMemory } from "../memory/useMemory";
@@ -43,12 +43,11 @@ export function DeleteProjectDialog({ project, onClose }: { project: Project; on
   const cleanup = useProjectRemovalCleanup(project.id, trash, setTrash);
   const projectProcesses = useProjectProcesses([project.id]);
   const projectSessions = useProjectSessions(project.id);
-  const delegatingIds = useDelegatingIds();
-  const queuedSwitches = useQueuedAccountSwitches();
+  const ranking = useSessionRanking();
   const { sessions: sort } = sessionOrderPreference.useValue();
   const running = projectSessions
     .filter((s) => isLive(s.status))
-    .sort((a, b) => compareSessions(a, b, delegatingIds, queuedSwitches, sort));
+    .sort((a, b) => compareSessions(a, b, ranking, sort));
   const showRunning = running.length > 0;
   return (
     <ConfirmDialog

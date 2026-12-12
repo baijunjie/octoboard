@@ -15,6 +15,7 @@ import { type ShownStatusKind } from "../sessions/sessionStatus";
 import { eventKey, type Binding, type ModifierHost } from "../shortcuts/binding";
 import type { Daemon, State } from "../store";
 import { isMemoryChangeEvent } from "../store/memoryListeners";
+import { withStatus } from "./builders";
 import type { FixtureDaemon } from "./fixtureDaemon";
 import type { TerminalElement } from "../terminal/terminalTextView";
 import { readHost } from "../platform/host";
@@ -1070,7 +1071,7 @@ export function createUi(doc: Document, language: Language, daemon?: Daemon | Fi
       if (!daemon) throw new Error("This scenario has no daemon behind it to archive a session of");
       const session = daemon.store.getState().sessions.get(id);
       if (!session) throw new Error(`The window has no session ${id} to archive`);
-      daemon.store.setState({ sessions: new Map(daemon.store.getState().sessions).set(id, { ...session, status: "archived", ended_at: Date.now() }) });
+      daemon.store.setState({ sessions: new Map(daemon.store.getState().sessions).set(id, withStatus(session, "archived", { ended_at: Date.now() })) });
       await wait(300);
     },
     async daemonEvents(...events) {

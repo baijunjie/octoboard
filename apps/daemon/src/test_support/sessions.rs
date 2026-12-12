@@ -61,6 +61,7 @@ pub(crate) fn bare_session(id: &str, kind: SessionKind) -> Session {
         locked: false,
         send_mode: Default::default(),
         started_at: 0,
+        status_changed_at: 0,
         ended_at: None,
     }
 }

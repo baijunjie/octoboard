@@ -192,7 +192,8 @@ mod tests {
     use super::*;
     use crate::mcp::test_support::{
         account, arguments, default_env, live_and_watched, peer_state, prepare_relaunch,
-        sessions_as_stored, shared_console_state, Launches, Started, CONVERSATION,
+        sessions_as_stored, sessions_as_stored_but_stamp_of, shared_console_state, Launches,
+        Started, CONVERSATION,
     };
     use crate::protocol::{
         AgentId, Event, SessionRequestAction, SessionStatus, DEFAULT_ACCOUNT_NAME,
@@ -622,7 +623,7 @@ mod tests {
         let snapshot = prepare(&state, &dir, "of-a");
         let _caller = running(&state, "a");
         let original = live_and_watched(&state, "of-a");
-        let before = sessions_as_stored(&state);
+        let (before, stamped) = sessions_as_stored_but_stamp_of(&state, "a");
         let (launches, started, resumed): (Launches, Started, Resumed) = Default::default();
         let call = spawn_switch(
             &state,
@@ -650,7 +651,11 @@ mod tests {
         assert!(launches.lock().unwrap().is_empty());
         assert!(!original.poll_exit(), "the process was left running");
         assert!(!state.session_requests.is_waiting_for("a"));
-        assert_eq!(sessions_as_stored(&state), before);
+        // The asking session was held waiting while its request was open and put back: two real changes
+        // of its status, which move its stamp and nothing else.
+        let (after, restamped) = sessions_as_stored_but_stamp_of(&state, "a");
+        assert_eq!(after, before);
+        assert!(restamped >= stamped, "the stamp went back");
     }
 
     /// A switch the user approves with another account and a model and effort change, whose

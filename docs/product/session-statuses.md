@@ -470,8 +470,9 @@ and nothing is decided from that status:
 
 A collapsed project's row and a console session's focus-mode switch-strip chip mark several sessions with their **top
 status**: the shown status, as "Which status a session shows" above gives it, of the session that comes first in the
-status order (see "The status order" in `docs/product/order-of-projects-and-sessions.md`), the most recently started
-breaking a tie. Archived sessions are left out. *Starting* and *switching account* share the loading rank, and the
+status order (see "The status order" in `docs/product/order-of-projects-and-sessions.md`), a tie going to the one
+that entered that rank first, as the rows under Status order them (see "The order within one status" in
+`docs/product/order-of-projects-and-sessions.md`). Archived sessions are left out. *Starting* and *switching account* share the loading rank, and the
 mark uses the chosen session's own label. A session shown as *reconnecting* ranks by its stored status, including
 during an account switch, and is marked as *reconnecting* when chosen. Pins and the sort chosen in Settings have no
 effect on the choice (see "Choosing the sort" in `docs/product/order-of-projects-and-sessions.md`).
@@ -488,8 +489,8 @@ tooltip and accessible name count all its console's unarchived sessions by shown
 console switcher" in `docs/product/console-switcher.md`.
 
 The menu bar icon's session list selects only among sessions whose shown status is waiting for the user, paused, done
-or awaiting instructions, in that priority order, with the most recently started breaking a tie (see "The icon's menu"
-in `docs/product/menu-bar-icon.md`). This filtering does not change session rows, collapsed-project markers or focus-mode
+or awaiting instructions, in that priority order, each status's sessions in the order the sidebar lists them (see
+"The icon's menu" in `docs/product/menu-bar-icon.md`). This filtering does not change session rows, collapsed-project markers or focus-mode
 switch-strip chips.
 
 ## The raised hand

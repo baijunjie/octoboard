@@ -9374,6 +9374,12 @@ export type Session = {
    */
   send_mode: Received<SendMode>,
   started_at: number,
+  /**
+   * When the session's stored `status` last changed to a different value (milliseconds since the
+   * Unix epoch); `started_at` for a session just created. A write that keeps the status leaves it alone.
+   * What a client orders sessions of one status by: the one that reached it first comes first.
+   */
+  status_changed_at: number,
   ended_at: number | null,
 };
 
