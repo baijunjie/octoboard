@@ -85,6 +85,18 @@ extension Localizer {
     return text
   }
 
+  /// The raw text a failure's details show, as the desktop's `rawFailureText` takes it: the system's text a code
+  /// carries apart (`detail` of a `detailBlock` code, such as what an agent's CLI said of a failed login), else the
+  /// English text its words leave out (`unwordedText`); nil with neither.
+  func rawFailureText(_ error: DaemonError) -> String? {
+    if Self.daemonCodes[error.code]?.detailBlock == true, let detail = error.params["detail"],
+      !detail.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    {
+      return detail
+    }
+    return unwordedText(error)
+  }
+
   /// Whether the desktop's alert would treat `error` as unexpected: a failure the app has no words for whose system
   /// text names no cause (`SystemFailureCause.other`), which the alert titles "Unexpected error" and asks to report.
   // TODO(docs/plans/20261213-ios-app-level-with-0.2.1/07b-recovery-guidance-and-issue-report.md):
@@ -129,7 +141,7 @@ extension Localizer {
   }
 
   /// `address` as a link that can be opened: an http or https URL with a host.
-  static func reportLink(_ address: String) -> URL? {
+  private static func reportLink(_ address: String) -> URL? {
     guard let url = URL(string: address), let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http",
       url.host?.isEmpty == false
     else { return nil }

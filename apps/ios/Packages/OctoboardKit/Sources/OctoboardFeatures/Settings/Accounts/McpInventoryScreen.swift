@@ -175,7 +175,7 @@ private struct McpInventoryContent: View {
         Footnote(text: l.shared("settings.accounts.mcp.unavailable.\(reason).summary", l.isolated(agentName)))
       }
       Footnote(text: l.shared("settings.accounts.mcp.unavailable.\(reason).remedy", l.isolated(agentName)))
-      FailureDetails(unavailable.detail.flatMap { $0.isEmpty ? nil : $0 })
+      FailureDetails(unavailable.detail)
       Button(l.shared("error.tryAgain")) { model.refresh() }.disabled(model.reading)
     }
   }
@@ -258,7 +258,13 @@ private struct ServerRow: View {
       Text(verbatim: server.name)
       HStack(spacing: 12) {
         Text(verbatim: signIn).font(.footnote)
-        Text(verbatim: runtime).font(.footnote)
+        HStack(spacing: 4) {
+          Text(verbatim: runtime).font(.footnote)
+          // What the server said as it failed to start, in a mark's popover as the desktop's status mark holds it.
+          if server.runtime == .failed {
+            FailureMark(title: l.shared("settings.accounts.mcp.server.failedLabel"), detail: server.runtimeMessage)
+          }
+        }
       }
       .foregroundStyle(.secondary)
       if let origin = server.origin {
@@ -268,7 +274,6 @@ private struct ServerRow: View {
         Footnote(text: l.shared("settings.accounts.mcp.fromPlugins", l.isolated(plugin), 1))
       }
       if let tools = server.toolCount { Footnote(text: l.shared("settings.accounts.mcp.toolCount", tools)) }
-      if server.runtime == .failed { FailureDetails(server.runtimeMessage.flatMap { $0.isEmpty ? nil : $0 }) }
       if waiting {
         HStack(spacing: 8) {
           ProgressView().controlSize(.small)

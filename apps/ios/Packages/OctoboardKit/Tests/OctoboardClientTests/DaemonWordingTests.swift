@@ -70,13 +70,13 @@ private func rule(_ json: String) throws -> DaemonVariantRule {
     let json = """
       {"variant": {"literals": [], "tree": {"variant": "other"}}, "defaultAccountParams": ["account"],
        "nested": true, "failureAndRemedy": true, "recoveryLine": true, "summaryForDetail": true,
-       "recordIds": ["session"]}
+       "detailBlock": true, "recordIds": ["session"]}
       """
     let record = try JSONDecoder().decode(DaemonCodeRecord.self, from: Data(json.utf8))
     #expect(record.variant?.variant(for: [:], os: "macos") == "other")
     #expect(record.defaultAccountParams == ["account"])
     #expect(record.nested)
-    #expect(record.failureAndRemedy && record.recoveryLine && record.summaryForDetail)
+    #expect(record.failureAndRemedy && record.recoveryLine && record.summaryForDetail && record.detailBlock)
     #expect(record.recordIds == ["session"])
     let empty = try JSONDecoder().decode(DaemonCodeRecord.self, from: Data("{}".utf8))
     #expect(empty == DaemonCodeRecord())

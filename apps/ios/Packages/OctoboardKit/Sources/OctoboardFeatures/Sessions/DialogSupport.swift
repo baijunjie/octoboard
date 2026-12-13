@@ -42,11 +42,7 @@ struct DialogFailure: Identifiable, Equatable {
     switch content {
     case .text: []
     case .daemon(let error, _): [error]
-    case .accountSwitch(let failures, _):
-      failures.compactMap { failure in
-        guard case .daemon(let error) = failure.error else { return nil }
-        return error
-      }
+    case .accountSwitch(let failures, _): failures.compactMap(\.error.daemonError)
     }
   }
 }

@@ -139,4 +139,18 @@ import Testing
     #expect(l.issueReportURL(worded, issueURL: issueURL) == nil)
     #expect(l.alertTitle(of: PresentedError(device: "Mac", title: nil, error: worded)) == l.shared("error.title"))
   }
+
+  @Test func onlyAWebLinkWithAHostIsOpenedForAReport() {
+    let l = Localizer(daemonLanguage: "en")
+    let unexpected = DaemonError(code: "a_future_code", message: "Newer words.")
+    #expect(l.issueReportURL(unexpected, issueURL: "https://example.com/issues/new") != nil)
+    #expect(l.issueReportURL(unexpected, issueURL: "http://example.com") != nil)
+    for address in ["https://", "http:///issues", "example.com/issues", "mailto:someone@example.com", ""] {
+      #expect(l.issueReportURL(unexpected, issueURL: address) == nil, "\(address)")
+    }
+    // An alert of several failures offers the report where one of them is unexpected.
+    let worded = DaemonError(code: "file_not_found", message: "gone")
+    #expect(l.issueReportURL([worded], issueURL: issueURL) == nil)
+    #expect(l.issueReportURL([worded, unexpected], issueURL: issueURL) != nil)
+  }
 }

@@ -174,6 +174,7 @@ export function keyConstants(base, english, providerReferences, codes = {}) {
  * whether that failure's remedy line stands for the code's own (`nested: "failureAndRemedy"`); `recoveryLine`, whether
  * the code has a remedy line of its own (`<message key>.recovery`); `summaryForDetail`, whether a failure carrying the
  * system's text (`detail`), shown apart, is worded by its summary (`detailBlock`, unless `summaryForDetail` is false);
+ * `detailBlock`, whether that `detail` is the system's text a failure's details show;
  * `recordIds`, the params that hold a record's id, which the desktop shows by the record's name; `failureNotice`, whether
  * a session notice of the code is a failure, shown as an error alert; `alertTitle`, whether the code has an alert title
  * of its own (`daemon.<code>.alertTitle`); `detailLabel`, whether its `detail` is text the user wrote, handed back under
@@ -193,6 +194,7 @@ export function daemonCodes(codes, causesSource = "") {
     if (record.nested !== undefined) entry.nested = true;
     if (record.nested === "failureAndRemedy") entry.failureAndRemedy = true;
     if (record.recoveryLine) entry.recoveryLine = true;
+    if (record.detailBlock) entry.detailBlock = true;
     if (record.detailBlock && record.summaryForDetail !== false) entry.summaryForDetail = true;
     if (record.recordIds?.length) entry.recordIds = [...record.recordIds];
     if (record.failureNotice) entry.failureNotice = true;

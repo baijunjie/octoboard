@@ -476,7 +476,6 @@ struct ImportResultView: View {
       .textCase(nil)
     }
   }
-
 }
 
 /// Why an item was not imported, and the daemon's text its words leave out behind Error details, as the desktop's

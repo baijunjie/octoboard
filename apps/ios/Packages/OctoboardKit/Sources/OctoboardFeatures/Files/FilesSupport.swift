@@ -128,6 +128,14 @@ struct FailureMark: View {
     self.detail = detail
   }
 
+  /// A mark whose popover holds only `detail`, the system's text, beside a status that already says what failed (the
+  /// desktop's diagnostic status mark); none for no text.
+  init?(title: String, detail: String?) {
+    guard FailureDetailLine(detail) != nil else { return nil }
+    self.title = title
+    self.detail = detail
+  }
+
   /// The daemon's English text under the reason.
   private var shownDetail: String? {
     detail ?? failure.flatMap { l.failureDetail($0) }
@@ -149,7 +157,9 @@ struct FailureMark: View {
     .accessibilityLabel(title)
     .popover(isPresented: $shown) {
       VStack(alignment: .leading, spacing: 10) {
-        Text(verbatim: message ?? failure.map { l.failureText($0) } ?? "").font(.subheadline)
+        if let reason = message ?? failure.map({ l.failureText($0) }) {
+          Text(verbatim: reason).font(.subheadline)
+        }
         FailureDetailLine(shownDetail)
         if let retry {
           Button {

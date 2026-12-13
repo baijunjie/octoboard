@@ -74,7 +74,7 @@ struct AccountSharingRows: View {
     }
     .accessibilityElement(children: .combine)
     // What the daemon said, behind Error details as the desktop keeps it, a control of its own outside the combined text.
-    FailureDetails((failure?.detail).flatMap { $0.isEmpty ? nil : $0 })
+    FailureDetails(failure?.detail)
   }
 
   /// What turning sharing on and off does, behind the label's help on the desktop.

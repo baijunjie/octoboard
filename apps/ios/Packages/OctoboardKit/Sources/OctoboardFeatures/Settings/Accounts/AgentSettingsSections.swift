@@ -200,7 +200,7 @@ struct CliVersionSection: View {
           Label {
             VStack(alignment: .leading, spacing: 2) {
               Text(verbatim: Self.problemText(problem, agent: label, l)).font(.footnote)
-              FailureDetails(problem.detail.flatMap { $0.isEmpty ? nil : $0 })
+              FailureDetails(problem.detail)
             }
           } icon: {
             Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)

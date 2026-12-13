@@ -123,22 +123,25 @@ Paths in this doc that do not start with `apps/`, `packages/` or `scripts/` are 
   (the remedy for a full disk or a denied access, else, under the title "Unexpected error", the guidance to report an
   Issue with the alert's Report issue button, which opens the Issue page, `Localizer.issueReportURL`), a hint, a
   further remedy and the device. The account switch's failure alert (`DialogFailure`'s `.accountSwitch` content,
-  `Localizer.accountSwitchFailureText`) lists each session with its short reason ("Failed unexpectedly." for an
-  unexpected failure), adds the guidance to report and Report issue where one of them is unexpected, and ends with
-  each session's English text under the session's name. A failed account login offers the same guidance and Report
-  issue, with what was said behind Error details. For now the app counts a failure as unexpected, and adds guidance
-  or a full-disk or denied-access remedy, only for a failure it has no words for, and Report issue opens the bare Issue
-  page with no description of the failure filled in (transitional, TODO:
+  `Localizer.accountSwitchFailureText`) lists each session with its short reason (its summary, or "Failed
+  unexpectedly." for an unexpected failure), says they stay on their current account, adds the guidance to report and
+  Report issue where one of them is unexpected, and ends with each session's raw text under the session's name. A
+  failed account login offers the same guidance and Report issue, with its raw text behind Error details
+  (`Localizer.rawFailureText`: what the agent's CLI said, else the English text its words leave out). For now the app
+  counts a failure as unexpected, and adds guidance or a full-disk or denied-access remedy, only for a failure it has
+  no words for, and Report issue opens the bare Issue page with no description of the failure filled in (transitional,
+  TODO:
   `docs/plans/20261213-ios-app-level-with-0.2.1/07b-recovery-guidance-and-issue-report.md`). Behind Error details are
   the panes and forms whose desktop counterpart is a `PaneFailure`, `FailureAlert`, `FailureBody`, `FailureReason`,
   `DetailsDisclosure`, a diagnostic status mark or a retry status mark: a list that failed to load (the Files and Git
   panes through `Localizer.failureDetail(BrowseFailure)`, a change that could not be read, the processes panel), a
   failed lookup or detection, the models a launch could not list, the handoff dialog's branch check, a configuration
   import's failed item, settings write and an inspected account or connector it cannot create, an account's sharing
-  change that did not finish, an agent CLI's problem, an agent's connectors that could not be read and a connector
-  that failed to start, and the viewer's failure. The bare line stays where it already sits behind a disclosure or in
-  a popover: an interaction card's failed answer, behind its Details, a failure mark's popover (whose browse failure
-  takes the same `failureDetail`), a failed run's Details and a standing notice's entry in the banner's list. Where the
+  change that did not finish, an agent CLI's problem, an agent's connectors that could not be read, and the viewer's
+  failure. The bare line stays where it already sits behind a disclosure or in a popover: an interaction card's failed
+  answer, behind its Details, a failure mark's popover (whose browse failure takes the same `failureDetail`, and
+  whose mark beside a local MCP server that failed to start holds only what the server said), a failed run's Details
+  and a standing notice's entry in the banner's list. Where the
   desktop says the failure inside a sentence of its own or on a status line (a toast, the composer's notice, a system
   notification), the app shows the generic sentence alone (`Localizer.message`, `failureSentence`). A standing notice
   of a code the app has no words for stays its English text, as the desktop's banner shows it. A failure nesting a

@@ -440,26 +440,37 @@ private let providerCode: (key: String, provider: String, names: [String])? = {
     let lines = paragraphs[0].components(separatedBy: "\n")
     #expect(lines.count == 6)
     #expect(plain(lines[0]).contains("Work"))
-    // An unexpected failure says so alone; a cause the system's text names is its sentence.
+    // An unexpected failure says so alone; a cause the system's text names is its summary.
     #expect(plain(lines[1]).contains("One") && lines[1].contains("Failed unexpectedly."))
     #expect(lines[2].contains(english.shared("dialog.switchAccount.stopReason")))
     #expect(lines[3].contains("The disk is full."))
     #expect(lines[4].contains("Failed unexpectedly."))
     #expect(lines[5].contains(english.shared("connection.error.connectionClosed")))
     #expect(!paragraphs[0].contains("First words."))
-    // The guidance to report, as one of them is unexpected, then each session's English text under its name.
-    #expect(paragraphs[1] == english.reportGuidance(issueURL: issueURL))
+    // That they stay on their account, the guidance to report, as one of them is unexpected, then each session's raw
+    // text under its name.
+    #expect(paragraphs[1] == "They stay on their current account.")
+    #expect(paragraphs[2] == english.reportGuidance(issueURL: issueURL))
     #expect(
-      Array(paragraphs[2...]) == [
+      Array(paragraphs[3...]) == [
         "One\nFirst words.", "Three\nNo space left on device (os error 28)", "Four\nFirst words.",
       ])
-    let errors = failures.compactMap { failure -> DaemonError? in
-      guard case .daemon(let error) = failure.error else { return nil }
-      return error
-    }
-    #expect(english.issueReportURL(errors, issueURL: issueURL) != nil)
-    // With none unexpected, no guidance.
+    // The alert offers Report issue from the failures it says.
+    let alert = DialogFailure(title: "t", content: .accountSwitch(failures, account: "Work"))
+    #expect(alert.errors.count == 4)
+    #expect(english.issueReportURL(alert.errors, issueURL: issueURL) != nil)
+    // With none unexpected, no guidance and no Report issue.
+    let expected = DialogFailure(title: "t", content: .accountSwitch([failures[1], failures[2]], account: "Work"))
+    #expect(english.issueReportURL(expected.errors, issueURL: issueURL) == nil)
     let full = english.accountSwitchFailureText([failures[1], failures[2]], account: "Work", issueURL: issueURL)
     #expect(!full.contains(english.reportGuidance(issueURL: issueURL)!))
+  }
+
+  @Test func aFailuresRawTextIsTheSystemsDetailOfItsCodeElseTheTextItsWordsLeaveOut() {
+    let login = DaemonError(code: "login_failed", params: ["detail": "The CLI said no."], message: "Login failed.")
+    #expect(english.rawFailureText(login) == "The CLI said no.")
+    #expect(english.rawFailureText(DaemonError(code: "login_failed", params: ["detail": " "], message: "x")) == nil)
+    #expect(english.rawFailureText(DaemonError(code: "a_future_code", message: "Newer words.")) == "Newer words.")
+    #expect(english.rawFailureText(DaemonError(code: "file_not_found", message: "gone")) == nil)
   }
 }

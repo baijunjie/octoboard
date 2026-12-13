@@ -72,7 +72,8 @@ test("the daemon codes list only what wording needs beyond the message", () => {
     queued_message_discarded: { failureNotice: true, alertTitle: true, detailLabel: true },
     handoff_move_failed: { nested: true },
     launch_failed: { nested: true, failureAndRemedy: true },
-    permission_denied: { summaryForDetail: true },
+    permission_denied: { detailBlock: true, summaryForDetail: true },
+    account_sharing_failed: { detailBlock: true },
     path_link_refused: {
       variant: {
         literals: ["ambiguous", "other"],

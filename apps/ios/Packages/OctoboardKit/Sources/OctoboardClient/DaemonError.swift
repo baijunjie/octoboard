@@ -29,6 +29,12 @@ public enum RequestError: Error, Equatable, Sendable {
   case connectionLost
   /// There was no connection to send it on.
   case notConnected
+
+  /// The daemon's refusal, if the daemon refused it.
+  public var daemonError: DaemonError? {
+    guard case .daemon(let error) = self else { return nil }
+    return error
+  }
 }
 
 /// A failure waiting to be shown, with the device it came from.

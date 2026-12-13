@@ -16,6 +16,8 @@ public struct DaemonCodeRecord: Decodable, Equatable, Sendable {
   /// Whether a failure of the code that carries the system's text (`detail`), shown apart, is worded by its summary
   /// (`detailBlock` in `codes.ts`, unless `summaryForDetail` is false).
   public var summaryForDetail: Bool
+  /// Whether the failure's `detail` is the system's text, which its details show (`detailBlock` in `codes.ts`).
+  public var detailBlock: Bool
   /// The params that hold a record's id, which the desktop shows by the record's name.
   public var recordIds: [String]
   /// Whether a session notice of the code is a failure, which the desktop shows as an error alert (`failureNotice`).
@@ -29,6 +31,7 @@ public struct DaemonCodeRecord: Decodable, Equatable, Sendable {
   public init(
     variant: DaemonVariantRule? = nil, defaultAccountParams: [String] = [], nested: Bool = false,
     failureAndRemedy: Bool = false, recoveryLine: Bool = false, summaryForDetail: Bool = false,
+    detailBlock: Bool = false,
     recordIds: [String] = [], failureNotice: Bool = false, alertTitle: Bool = false, detailLabel: Bool = false
   ) {
     self.variant = variant
@@ -37,6 +40,7 @@ public struct DaemonCodeRecord: Decodable, Equatable, Sendable {
     self.failureAndRemedy = failureAndRemedy
     self.recoveryLine = recoveryLine
     self.summaryForDetail = summaryForDetail
+    self.detailBlock = detailBlock
     self.recordIds = recordIds
     self.failureNotice = failureNotice
     self.alertTitle = alertTitle
@@ -45,7 +49,7 @@ public struct DaemonCodeRecord: Decodable, Equatable, Sendable {
 
   enum CodingKeys: String, CodingKey {
     case variant, defaultAccountParams, nested, failureAndRemedy, recoveryLine, summaryForDetail, recordIds
-    case failureNotice, alertTitle, detailLabel
+    case failureNotice, alertTitle, detailLabel, detailBlock
   }
 
   /// What the generator read of each daemon code from the desktop's `codes.ts`, as the app's bundle holds it
@@ -66,6 +70,7 @@ public struct DaemonCodeRecord: Decodable, Equatable, Sendable {
     failureAndRemedy = try container.decodeIfPresent(Bool.self, forKey: .failureAndRemedy) ?? false
     recoveryLine = try container.decodeIfPresent(Bool.self, forKey: .recoveryLine) ?? false
     summaryForDetail = try container.decodeIfPresent(Bool.self, forKey: .summaryForDetail) ?? false
+    detailBlock = try container.decodeIfPresent(Bool.self, forKey: .detailBlock) ?? false
     recordIds = try container.decodeIfPresent([String].self, forKey: .recordIds) ?? []
     failureNotice = try container.decodeIfPresent(Bool.self, forKey: .failureNotice) ?? false
     alertTitle = try container.decodeIfPresent(Bool.self, forKey: .alertTitle) ?? false

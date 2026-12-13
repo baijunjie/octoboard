@@ -57,17 +57,13 @@ struct ImportConnectorsReview: View {
     VStack(alignment: .leading, spacing: 4) {
       row(connector)
       if connector.status == .invalid {
-        FailureDetails(
-          connector.error.flatMap { l.unwordedText($0.daemonError) }
-        )
+        FailureDetails(connector.error.flatMap { l.unwordedText($0.daemonError) })
       }
     }
   }
 
   private func invalidReason(_ connector: ControlOutput.InspectedConnector) -> String {
     guard let error = connector.error else { return l.shared("configuration.import.connectors.status.invalid") }
-    return l.shared(
-      "configuration.import.connectors.status.invalidReason",
-      l.message(error.daemonError))
+    return l.shared("configuration.import.connectors.status.invalidReason", l.message(error.daemonError))
   }
 }

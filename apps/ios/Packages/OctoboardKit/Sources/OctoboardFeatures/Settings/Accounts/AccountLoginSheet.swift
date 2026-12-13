@@ -94,7 +94,7 @@ struct AccountLoginSheet: View {
   private var title: String {
     if ended {
       return l.shared(
-        step == .timedOut && refusal == nil
+        loginTimedOut
           ? "settings.accounts.login.timedOutTitle" : "settings.accounts.login.failedTitle")
     }
     switch asking?.wording {
@@ -344,16 +344,15 @@ struct AccountLoginSheet: View {
 
   private var failure: some View {
     let agentName = l.providerLabel(agent, store.providers)
-    let timedOut = step == .timedOut && refusal == nil
-    let cause = refusal ?? failedCause
+    let cause = endCause
     let reason: String? = {
-      guard let cause, !timedOut, cause.code != "login_failed" else { return nil }
+      guard let cause, cause.code != "login_failed" else { return nil }
       return cause.code == "account_being_removed"
         ? l.shared("settings.accounts.login.failedBeingRemoved") : l.message(cause)
     }()
     return Group {
       Section {
-        if timedOut {
+        if loginTimedOut {
           Text(verbatim: l.shared("settings.accounts.login.timedOutLead", l.isolated(agentName), l.isolated(name)))
         } else if let reason {
           Text(
@@ -363,13 +362,11 @@ struct AccountLoginSheet: View {
           Text(verbatim: l.shared("settings.accounts.login.failedLead", l.isolated(agentName), l.isolated(name)))
         }
         // An unexpected failure asks to be reported, as the desktop's failed login does with the alert's guidance.
-        if let guidance = reportURL.flatMap({ _ in l.reportGuidance(issueURL: info.issueURL) }) {
+        if let cause, l.isUnexpected(cause), let guidance = l.reportGuidance(issueURL: info.issueURL) {
           Text(verbatim: guidance)
         }
-        // What the agent's CLI or the daemon said, behind Error details as the desktop's failed login keeps it.
-        if !timedOut, let detail = cause?.message.trimmingCharacters(in: .whitespacesAndNewlines), !detail.isEmpty {
-          FailureDetails(detail)
-        }
+        // The raw text, behind Error details as the desktop's failed login keeps it.
+        FailureDetails(cause.flatMap { l.rawFailureText($0) })
       }
       Section {
         Button(l.shared("settings.accounts.login.again"), action: begin)
@@ -380,10 +377,15 @@ struct AccountLoginSheet: View {
     }
   }
 
+  /// Whether the login ended by timing out, with no refusal to say instead.
+  private var loginTimedOut: Bool { step == .timedOut && refusal == nil }
+
+  /// Why the login ended, said as its cause: the refusal, else what the agent's CLI said; none for a timeout.
+  private var endCause: DaemonError? { loginTimedOut ? nil : refusal ?? failedCause }
+
   /// Where Report issue opens the Issue page for a login that failed unexpectedly; nil for any other end.
   private var reportURL: URL? {
-    guard step != .timedOut || refusal != nil, let cause = refusal ?? failedCause else { return nil }
-    return l.issueReportURL(cause, issueURL: info.issueURL)
+    endCause.flatMap { l.issueReportURL($0, issueURL: info.issueURL) }
   }
 
   /// What the agent's CLI said when the login failed, where it said anything.

@@ -207,8 +207,7 @@ private struct AccountReviewRow: View {
         verbatim: ImportReviewState.hasNameProblem(account)
           ? l.shared("configuration.import.accounts.status.leftOut")
           : l.shared("configuration.import.accounts.status.remedy"))
-      FailureDetails(
-        account.error.flatMap { l.unwordedText($0.daemonError) })
+      FailureDetails(account.error.flatMap { l.unwordedText($0.daemonError) })
     }
     .font(.footnote)
   }
@@ -221,9 +220,7 @@ private struct AccountReviewRow: View {
       return l.shared("configuration.import.accounts.status.directoryInUse", l.isolated(account.inUseBy ?? ""))
     }
     guard let error = account.error else { return l.shared("configuration.import.accounts.status.invalid") }
-    return l.shared(
-      "configuration.import.accounts.status.invalidReason",
-      l.message(error.daemonError))
+    return l.shared("configuration.import.accounts.status.invalidReason", l.message(error.daemonError))
   }
 
   private var choice: Binding<AccountRow.Choice> {

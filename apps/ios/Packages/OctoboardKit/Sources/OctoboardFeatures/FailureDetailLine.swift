@@ -7,8 +7,9 @@ import SwiftUI
 struct FailureDetailLine: View {
   let text: String
 
+  /// None for no text: nil, empty or only white space.
   init?(_ text: String?) {
-    guard let text else { return nil }
+    guard let text = text?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
     self.text = text
   }
 
@@ -35,8 +36,9 @@ struct FailureDetails: View {
   let text: String
   @Environment(\.localizer) private var l
 
+  /// None for no text: nil, empty or only white space.
   init?(_ text: String?) {
-    guard let text else { return nil }
+    guard let text = text?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
     self.text = text
   }
 
