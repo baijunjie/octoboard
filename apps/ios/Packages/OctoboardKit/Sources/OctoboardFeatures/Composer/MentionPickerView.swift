@@ -4,10 +4,11 @@ import SwiftUI
 
 /// The picker the composer opens above its field as a mention is typed
 /// (`docs/product/composer-mentions-and-skills.md`): for `@`, the other sessions, then the files and directories of the
-/// session's project (none for a console session), led inside a folder by that folder itself, under a heading each; for
-/// the agent's skill prefix, its skills, under one. A row picked goes in place of what was typed; Return picks the first row, as the desktop's Enter picks the one
-/// moved to. Where a list has nothing to show, a note says why, which VoiceOver is told. The @ picker's name ("Files and
-/// sessions") is VoiceOver's alone, as the desktop's is; the skill picker shows its own.
+/// session's project (none for a console session), led inside a folder by that folder itself, each group under its
+/// heading where it has rows; for the agent's skill prefix, its skills, under one. A row picked goes in place of what
+/// was typed; Return picks the first row, as the desktop's Enter picks the one moved to. Where the files (or, for a
+/// console session, the sessions, or the skills) have nothing to show, a note says why, which VoiceOver is told. The @
+/// picker's name ("Files and sessions") is VoiceOver's alone, as the desktop's is; the skill picker shows its own.
 struct MentionPickerView: View {
   let picker: MentionPicker
   let options: [MentionPicker.Option]
@@ -17,6 +18,8 @@ struct MentionPickerView: View {
   var pick: (MentionPicker.Option) -> Void
   var close: () -> Void
   @Environment(\.localizer) private var l
+  /// The picker's width, which caps a row's detail at 40% of it, as the desktop's does.
+  @State private var width: CGFloat = 0
 
   private var skills: Bool { picker.token?.skillPrefix != nil }
 
@@ -49,16 +52,22 @@ struct MentionPickerView: View {
             rows(options)
             if options.isEmpty { note(skillsNote, phase: picker.skillPhase) }
           } else {
-            heading("composer.mention.sessions")
             let sessions = options.filter { $0.kind == .session }
-            rows(sessions)
-            if sessions.isEmpty { note(l.shared("composer.mention.none"), phase: .loaded) }
+            if !sessions.isEmpty {
+              heading("composer.mention.sessions")
+              rows(sessions)
+            }
             if listsFiles {
-              heading("composer.mention.files")
               let files = options.filter { $0.kind == .file || $0.kind == .directory }
-              rows(files)
+              if !files.isEmpty {
+                heading("composer.mention.files")
+                rows(files)
+              }
               // An empty folder walked into still says that none of its entries match, below the folder itself.
-              if !files.contains(where: { !$0.walked }) { note(filesNote, phase: picker.pathPhase) }
+              if noFileEntries { note(filesNote, phase: picker.pathPhase) }
+            } else if sessions.isEmpty {
+              // A console session lists no files, so its note says that no session matches.
+              note(l.shared("composer.mention.none"), phase: .loaded)
             }
           }
         }
@@ -68,6 +77,7 @@ struct MentionPickerView: View {
     }
     .frame(maxWidth: .infinity, maxHeight: maxHeight, alignment: .top)
     .fixedSize(horizontal: false, vertical: true)
+    .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
     .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
     .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.secondary.opacity(0.2)))
     .shadow(color: .black.opacity(0.12), radius: 8, y: 2)
@@ -82,9 +92,14 @@ struct MentionPickerView: View {
   /// The note shown where a list has nothing to show, which VoiceOver is told as it appears.
   private var shownNote: String? {
     if skills { return options.isEmpty ? skillsNote : nil }
-    if listsFiles, !options.contains(where: { $0.kind != .session && !$0.walked }) { return filesNote }
+    if listsFiles, noFileEntries { return filesNote }
     if !listsFiles, options.isEmpty { return l.shared("composer.mention.none") }
     return nil
+  }
+
+  /// Whether no file or directory is listed besides the folder walked into, which is not one of its own entries.
+  private var noFileEntries: Bool {
+    !options.contains(where: { ($0.kind == .file || $0.kind == .directory) && !$0.walked })
   }
 
   private var filesNote: String {
@@ -124,13 +139,14 @@ struct MentionPickerView: View {
             .frame(width: 20)
             .accessibilityHidden(true)
           label(option)
+          Spacer(minLength: 0)
+          // The detail keeps its width, up to 40% of the picker, against a long name, which gives way first.
           if let detail = option.walked ? l.shared("composer.mention.thisFolder") : option.detail, !detail.isEmpty {
             Text(verbatim: detail)
               .lineLimit(1)
               .foregroundStyle(.secondary)
-              .frame(maxWidth: .infinity, alignment: .trailing)
-          } else {
-            Spacer(minLength: 0)
+              .frame(maxWidth: width > 0 ? width * 0.4 : nil, alignment: .trailing)
+              .layoutPriority(2)
           }
         }
         .font(.callout)

@@ -28,7 +28,8 @@ extension ComposerBar {
       project: session.projectId, browse: browse, request: request)
   }
 
-  /// Puts `option` in place of the mention being typed: a directory goes on into its entries; anything else ends it.
+  /// Puts `option` in place of the mention being typed: a directory the picker lists goes on into its entries; anything
+  /// else, the folder walked into included, ends it.
   func pick(_ option: MentionPicker.Option) {
     guard let applied = composer.mentions.applying(option, to: text) else { return }
     caretRequest = applied.caret
