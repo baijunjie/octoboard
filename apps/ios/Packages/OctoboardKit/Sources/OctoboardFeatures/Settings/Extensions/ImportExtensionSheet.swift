@@ -7,11 +7,13 @@ import SwiftUI
 /// `ExtensionImport`'s). The source is a GitHub repository (`owner/repo`), a git URL, or a folder or zip archive on the
 /// daemon's host, a folder picked through the daemon's directory listing. Import asks the daemon what the source holds,
 /// the sheet busy meanwhile: one package is imported at once; skills move the sheet to their list, none ticked, with
-/// Select all and "Import N skills", focus on Select all and Back returning to the source, kept; a source that is only a
+/// Select all and the count ticked, focus on Select all and Back returning to the source, kept; a source that is only a
 /// marketplace, or whose search was cut short finding nothing, says so in a note under the field, a marketplace turning
-/// the primary button into Add marketplace, which leaves for that sheet with the source. A source that is also a
-/// marketplace says so above its skills, with the same button. Editing the source takes a note away. A refusal is an
-/// alert over the sheet, which keeps the source.
+/// the primary button into Add, which leaves for the Add marketplace sheet with the source. A source that is also a
+/// marketplace says so above its skills, with an Add marketplace button. Editing the source takes a note away. A refusal
+/// is an alert over the sheet, which keeps the source. The sheet is titled with the short Import, the desktop's title
+/// its subtitle on iOS 26, and the primary button shows a short word (Import, Add) whose VoiceOver name is the
+/// desktop's full action ("Import N skills", Add marketplace).
 ///
 /// A daemon older than 0.2.1 inspects no source (`DeviceClient.offersSourceInspection`): Import then sends a folder or
 /// zip archive in one step, and the field says only those, as that daemon's own window did.
@@ -235,9 +237,10 @@ struct ImportExtensionSheet: View {
   // MARK: - Submitting
 
   /// The primary button's word, short as every sheet's is so the title keeps its room: Import, or Add where the source
-  /// is only a marketplace. The count ticked stays in the Select all row.
+  /// is only a marketplace, the Add marketplace sheet's own button. The count ticked stays in the Select all row.
   private var primaryLabel: String {
-    none?.marketplace == true ? l.shared("common.add") : l.shared("settings.extensions.import.submit")
+    none?.marketplace == true
+      ? l.shared("settings.extensions.marketplace.add.submit") : l.shared("settings.extensions.import.submit")
   }
 
   /// What the primary button does, in the desktop's words, for VoiceOver: "Import N skills", Add marketplace or Import.

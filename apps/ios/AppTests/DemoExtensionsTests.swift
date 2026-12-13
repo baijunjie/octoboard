@@ -10,7 +10,8 @@ import Testing
   /// (`docs/product/skills-and-plugins-settings.md`): a connection test is broadcast with the library and answered with
   /// `connector_tested`, a plugin server's save from the revision held moves it on and one from an earlier revision is
   /// refused with `plugin_server_changed`, and a switch, a sign-out or a cancel naming a plugin's server changes only
-  /// that server. The demo's library is process-wide, so the suite runs one test at a time and each starts it again.
+  /// that server; Import's tests (`DemoImportTests.swift`) are of the suite too. The demo's library is process-wide, so
+  /// the suite runs one test at a time and each starts it again.
   @MainActor
   @Suite(.serialized, .timeLimit(.minutes(1))) struct DemoExtensionsTests {
     /// What the daemon sent back for one request: the last library it broadcast on the way, then its reply.

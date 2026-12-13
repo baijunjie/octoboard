@@ -7,9 +7,7 @@ import Testing
 
 private typealias F = ProtocolFixtures
 
-/// The Import sheet's steps (`docs/product/skills-and-plugins-settings.md`, "The Import dialog"): a daemon from 0.2.1
-/// is asked what a source holds first and imports the skills chosen; an older daemon of the generation imports the
-/// source in one step with `import_extension`.
+/// The Import sheet's pure steps: the skills chosen, the toggle over the list, and the notes under the field.
 @Suite struct ExtensionImportStepTests {
   private let listing = ExtensionImport.Listing(
     source: "o/r",
@@ -81,6 +79,9 @@ private func sent(_ link: ScriptedLink) -> [ControlInput.RequestBody] {
   link.current?.sent.map(\.body).filter { $0 != .ping } ?? []
 }
 
+/// The Import sheet's steps (`docs/product/skills-and-plugins-settings.md`, "The Import dialog"): a daemon from 0.2.1
+/// is asked what a source holds first and imports the skills chosen; an older daemon of the generation imports the
+/// source in one step with `import_extension`.
 @MainActor
 @Suite(.timeLimit(.minutes(1))) struct ExtensionImportDaemonTests {
   @Test func belowVersion021TheSourceIsImportedInOneStep() async throws {
@@ -115,7 +116,7 @@ private func sent(_ link: ScriptedLink) -> [ControlInput.RequestBody] {
     defer { client.stop() }
     let outcome = try await ExtensionImport.importSource("o/r", client: client)
     guard case .step(.skills(let listing, let chosen)) = outcome else {
-      Issue.record("no list: \(outcome)")
+      Issue.record("no list: \(String(describing: outcome))")
       return
     }
     #expect(chosen.isEmpty && listing.marketplace && listing.truncated && listing.source == "o/r")

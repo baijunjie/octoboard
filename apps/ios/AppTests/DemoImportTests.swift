@@ -43,7 +43,7 @@ import Testing
       #expect(client.offersSourceInspection)
       let outcome = try await ExtensionImport.importSource("acme/agent-skills", client: client)
       guard case .step(.skills(let listing, let chosen)) = outcome else {
-        Issue.record("no list: \(outcome)")
+        Issue.record("no list: \(String(describing: outcome))")
         return
       }
       #expect(chosen.isEmpty && listing.marketplace && !listing.truncated)
@@ -71,7 +71,7 @@ import Testing
       defer { client.stop() }
       let outcome = try await ExtensionImport.importSource("acme/release-kit", client: client)
       guard case .imported(let packages) = outcome else {
-        Issue.record("not imported: \(outcome)")
+        Issue.record("not imported: \(String(describing: outcome))")
         return
       }
       #expect(packages.map(\.name) == ["release-kit"] && packages.first?.kind == .plugin)
@@ -91,7 +91,7 @@ import Testing
       #expect(!client.offersSourceInspection)
       let outcome = try await ExtensionImport.importSource("~/skills/tidy-notes", client: client)
       guard case .imported(let packages) = outcome else {
-        Issue.record("not imported: \(outcome)")
+        Issue.record("not imported: \(String(describing: outcome))")
         return
       }
       #expect(packages.map(\.name) == ["tidy-notes"])

@@ -504,8 +504,9 @@ and does everything above, following the library as broadcast, with these differ
 - **Choose a folder** in the Import and Add marketplace dialogs, and **Browse** in the connector editor, pick a folder
   through the daemon's directory listing, on a screen pushed over the dialog; an archive's path is typed. A missing
   source is said under the field from a pressed Import or Add on.
-- **The Import dialog is titled Import**, so the title is not cut short between the toolbar's buttons on a compact
-  phone; on iOS 26 and later **Import a skill or plugin** is its subtitle, and earlier systems show the title alone.
+- **The Import dialog is titled Import**, short enough to fit between the toolbar's buttons on a compact phone; on
+  iOS 26 and later **Import a skill or plugin** is its subtitle, which a compact phone may cut short, and earlier
+  systems show the title alone.
   Its primary button reads Import (Add where the source is only a marketplace), VoiceOver saying the desktop's full
   action ("Import N skills", Add marketplace).
 - **The Import dialog's skill list** is a group of rows, each a switch with the skill's name, its description and its
