@@ -125,8 +125,9 @@ public enum MarkdownLists {
 
   // MARK: - Backspace
 
-  /// What Backspace at `caret` does right after a line's marks, which the editor hides or draws once typed
-  /// (`LiveMarkdown`), so that it takes away what the line visibly loses (the desktop's `deleteMarkup`):
+  /// What Backspace deleting `range`, the one character before the caret, does right after a line's marks, which the
+  /// editor hides or draws once typed (`LiveMarkdown`), so that it takes away what the line visibly loses (the
+  /// desktop's `deleteMarkup`):
   /// - after the marks of an empty list item or quote, all of them, the line left at its indentation; after an empty
   ///   quote's inside another quote or a list item, only its own, so each press takes one level away;
   /// - after the only character of a quote's text that follows its mark with no space, a space in its place, so the
@@ -141,7 +142,17 @@ public enum MarkdownLists {
   ///
   /// None of it on a line of code, whose text only looks like marks. Nil anywhere else, where the key deletes as it
   /// does.
-  public static func backspace(in text: String, caret: Int) -> Edit? {
+  public static func backspace(in text: String, deleting range: NSRange) -> Edit? {
+    // The key deletes one character, which may take several units (an emoji): the rules apply to it as to one.
+    let string = text as NSString
+    guard range.length > 0, NSMaxRange(range) <= string.length,
+      string.rangeOfComposedCharacterSequence(at: range.location) == range
+    else { return nil }
+    return backspace(in: text, caret: NSMaxRange(range))
+  }
+
+  /// What Backspace does with the caret at `caret` (`backspace(in:deleting:)`).
+  static func backspace(in text: String, caret: Int) -> Edit? {
     let document = Document(text)
     guard caret > 0, caret <= document.string.length else { return nil }
     let index = document.lineIndex(at: caret)
@@ -261,13 +272,13 @@ public enum MarkdownLists {
 
   enum Patterns {
     /// A list item's bullet or number starting an item's text, with the spaces after it.
-    static let innerMark = LiveMarkdown.Patterns.expression(#"([-+*]|\d{1,9}[.)])(?: +|$)"#)
-    static let ordered = LiveMarkdown.Patterns.expression(#"^( *)(\d{1,9})([.)])( *)"#)
-    static let bullet = LiveMarkdown.Patterns.expression(#"^( *)([-+*])( {1,4}\[[ xX]\])?( +)"#)
-    static let trailingQuote = LiveMarkdown.Patterns.expression(#">\s*$"#)
-    static let emptyMarkup = LiveMarkdown.Patterns.expression(
+    static let innerMark = MarkdownLines.Patterns.expression(#"([-+*]|\d{1,9}[.)])(?: +|$)"#)
+    static let ordered = MarkdownLines.Patterns.expression(#"^( *)(\d{1,9})([.)])( *)"#)
+    static let bullet = MarkdownLines.Patterns.expression(#"^( *)([-+*])( {1,4}\[[ xX]\])?( +)"#)
+    static let trailingQuote = MarkdownLines.Patterns.expression(#">\s*$"#)
+    static let emptyMarkup = MarkdownLines.Patterns.expression(
       #"^(\s*)(?:(?:[-+*]|\d{1,9}[.)])\s+(?:\[[ xX]\]\s+)?|>\s?)+$"#)
-    static let leadingMarkup = LiveMarkdown.Patterns.expression(#"^[\s\d.)\-+*>]*"#)
+    static let leadingMarkup = MarkdownLines.Patterns.expression(#"^[\s\d.)\-+*>]*"#)
   }
 
   /// A list or quote a line is in, as CodeMirror's `Context`: its marks on the line it starts (`from` to `to`, columns
@@ -337,23 +348,17 @@ public enum MarkdownLists {
     /// The column after its quote marks.
     var base: Int
     /// What the line is as the quotes and fenced code blocks around it read it.
-    var facts: LiveMarkdown.LineFacts
+    var facts: MarkdownLines.LineFacts
 
     /// Whether the line is in a fenced code block, its fences included.
     var isCode: Bool { facts.fence != nil }
 
-    /// Its heading's opening `#`s and the space after them, after its quote marks or its item's mark, which the editor
-    /// hides; nil for a line that is no ATX heading, or whose `#`s have no space after them yet.
+    /// Its heading's opening `#`s and the space after them, after its quote marks, its item's mark and the quotes
+    /// starting the item's text, which the editor hides; nil for a line that is no ATX heading, or whose `#`s have no
+    /// space after them yet.
     var headingMarks: NSRange? {
-      guard !isCode, facts.drawnQuotes == facts.quotes.count else { return nil }
-      let base = item?.to ?? self.base
-      let rest = text.substring(from: base)
-      guard
-        let found = LiveMarkdown.Patterns.heading.firstMatch(
-          in: rest, range: NSRange(location: 0, length: (rest as NSString).length))
-      else { return nil }
-      let start = base + found.range(at: 1).location
-      return NSRange(location: start, length: base + found.range.length - start)
+      guard !isCode, let heading = facts.heading else { return nil }
+      return NSRange(location: heading.column, length: heading.end - heading.column)
     }
 
     /// The column its text starts at after its quote marks: its mark's, for an item.
@@ -396,13 +401,16 @@ public enum MarkdownLists {
 
     init(_ text: String) {
       string = text as NSString
-      for facts in LiveMarkdown.facts(string) {
+      for facts in MarkdownLines.facts(string) {
         let lineText = string.substring(with: facts.range) as NSString
+        var previous = 0
         let quotes = facts.quotes.map { mark in
-          let spaced = mark.column + 1 < lineText.length && lineText.character(at: mark.column + 1) == 0x20
+          // The spaces before its mark, which a new line inside it writes too (`- a` then `  > b`).
+          let spaceBefore = String(repeating: " ", count: mark.column - previous)
+          previous = mark.column + (mark.spaced ? 2 : 1)
           return Context(
-            kind: .quote, line: lines.count, from: mark.column, to: mark.column + (spaced ? 2 : 1), spaceBefore: "",
-            spaceAfter: spaced ? " " : "", type: ">", number: nil, bulletLength: 1)
+            kind: .quote, line: lines.count, from: mark.column, to: previous, spaceBefore: spaceBefore,
+            spaceAfter: mark.spaced ? " " : "", type: ">", number: nil, bulletLength: 1)
         }
         var line = Line(range: facts.range, text: lineText, quotes: quotes, item: nil, base: facts.base, facts: facts)
         // A line of code holds no item, whatever its text looks like.
@@ -429,14 +437,9 @@ public enum MarkdownLists {
         position += line.leadingSpaces(from: position)
         let rest = NSRange(location: position, length: line.text.length - position)
         if position < line.text.length, line.text.character(at: position) == 0x3E {
-          let spaced = position + 1 < line.text.length && line.text.character(at: position + 1) == 0x20
-          let after = line.text.substring(from: position + 1)
-          let typed = !after.contains { $0 != ">" && !$0.isWhitespace } && !after.contains("> ")
-          result.append(
-            LineMark(
-              isQuote: true, from: position, to: position + 1,
-              shownEnd: spaced ? position + 2 : typed ? nil : position + 1, continued: false))
-          position += spaced ? 2 : 1
+          let end = MarkdownLines.quoteMarkEnd(line.text, column: position, continued: false)
+          result.append(LineMark(isQuote: true, from: position, to: position + 1, shownEnd: end, continued: false))
+          position = end ?? position + 1
         } else if let found = Patterns.innerMark.firstMatch(in: line.text as String, options: .anchored, range: rest) {
           result.append(
             LineMark(
@@ -455,7 +458,7 @@ public enum MarkdownLists {
     private func item(of line: Line, index: Int) -> Context? {
       let rest = line.text.substring(from: line.base)
       let restRange = NSRange(location: 0, length: (rest as NSString).length)
-      if LiveMarkdown.isRule(rest) { return nil }
+      if MarkdownLines.isRule(rest) { return nil }
       var context: Context
       if let found = Patterns.ordered.firstMatch(in: rest, range: restRange) {
         var after = (rest as NSString).substring(with: found.range(at: 4))

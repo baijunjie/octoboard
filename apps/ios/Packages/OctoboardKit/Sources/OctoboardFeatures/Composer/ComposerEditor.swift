@@ -70,8 +70,7 @@ struct ComposerEditor: View {
 #if os(iOS)
   /// The editor's text view. A copy writes the selection's text as it sends, and beside it its chips
   /// (`ComposerClip`), which a paste into a composer of the same device brings back; a paste from elsewhere takes plain
-  /// text alone. Tab and Shift+Tab on a hardware keyboard indent and outdent list items, and the arrow toward a line's
-  /// start takes the caret from the start of its text past its leading marks. While the caret is beside an
+  /// text alone. Tab and Shift+Tab on a hardware keyboard indent and outdent list items. While the caret is beside an
   /// image or file chip, VoiceOver offers to open it and to remove it (to cancel its upload while it is on its way).
   final class ComposerUITextView: UITextView {
     /// The draft of a range of the text, each chip its marker.
@@ -90,9 +89,6 @@ struct ComposerEditor: View {
     /// Indents (or, given true, outdents) the list items of the selection where `apply`; whether the selection is in a
     /// list, where Tab is taken.
     var listEdit: (_ outdent: Bool, _ apply: Bool) -> Bool = { _, _ in false }
-    /// Takes the caret back past the leading marks of its line (`LiveMarkdown.backPastLeadingMarks`) for Left (or,
-    /// given false, Right) where `apply`; whether that key does so here, where it is taken.
-    var backPastMarks: (_ left: Bool, _ apply: Bool) -> Bool = { _, _ in false }
     var chipActions: () -> [UIAccessibilityCustomAction] = { [] }
     /// The text as VoiceOver reads it, each chip by its name; nil without chips.
     var spokenText: () -> String? = { nil }
@@ -137,24 +133,15 @@ struct ComposerEditor: View {
       if action == #selector(pasteAndMatchStyle(_:)) { return false }
       if action == #selector(indentListItems) { return listEdit(false, false) }
       if action == #selector(outdentListItems) { return listEdit(true, false) }
-      if action == #selector(leftPastMarks) { return backPastMarks(true, false) }
-      if action == #selector(rightPastMarks) { return backPastMarks(false, false) }
       return super.canPerformAction(action, withSender: sender)
     }
 
     override var keyCommands: [UIKeyCommand]? {
       let indent = UIKeyCommand(input: "\t", modifierFlags: [], action: #selector(indentListItems))
       let outdent = UIKeyCommand(input: "\t", modifierFlags: .shift, action: #selector(outdentListItems))
-      let left = UIKeyCommand(input: UIKeyCommand.inputLeftArrow, modifierFlags: [], action: #selector(leftPastMarks))
-      let right = UIKeyCommand(
-        input: UIKeyCommand.inputRightArrow, modifierFlags: [], action: #selector(rightPastMarks))
-      for command in [indent, outdent, left, right] { command.wantsPriorityOverSystemBehavior = true }
-      return (super.keyCommands ?? []) + [indent, outdent, left, right]
+      for command in [indent, outdent] { command.wantsPriorityOverSystemBehavior = true }
+      return (super.keyCommands ?? []) + [indent, outdent]
     }
-
-    @objc func leftPastMarks() { _ = backPastMarks(true, true) }
-
-    @objc func rightPastMarks() { _ = backPastMarks(false, true) }
 
     @objc func indentListItems() { _ = listEdit(false, true) }
 
@@ -268,24 +255,27 @@ struct ComposerEditor: View {
     @MainActor
     final class Coordinator: NSObject, UITextViewDelegate, UIGestureRecognizerDelegate {
       var editor: ComposerEditor?
-      private weak var view: ComposerUITextView?
+      weak var view: ComposerUITextView?
       private weak var placeholder: UILabel?
       /// The draft the editor's text was last written from or read as, and the history it was written in.
       private var shown: String?
       private var history: Int?
-      private var shownLooks: [ChipLook] = []
+      var shownLooks: [ChipLook] = []
       /// The paragraphs as last styled, which the next restyle rewrites only where they changed; and the text and
       /// selection that styling was for.
-      private var styled: [StyledParagraph] = []
-      private var styledFor: (text: String, selection: NSRange?)?
+      var styled: [StyledParagraph] = []
+      var styledFor: (text: String, selection: NSRange?)?
       /// The rendering last styled, whose leading marks the caret is kept out of.
-      private var rendering = LiveMarkdown.Rendering()
+      var rendering = LiveMarkdown.Rendering()
+      /// Where the caret last rested and in what text, which tells whether it was moved back from a line's text into
+      /// its leading marks.
+      private var lastCaret: (text: String, offset: Int)?
       /// The chip whose name VoiceOver was told last, and when focus came to the editor.
       private var toldChip: (offset: Int, token: ComposerToken)?
       private var focusedAt: Date?
       private var announcement: Task<Void, Never>?
       /// Set while the editor restyles its text, whose selection it puts back: no change of the user's.
-      private var restyling = false
+      var restyling = false
       /// Set as a touch begins on an image or file chip that opens, whose tap does not raise the keyboard.
       private var chipTouched = false
 
@@ -326,7 +316,6 @@ struct ComposerEditor: View {
             selection: NSRange(location: view.selectedRange.location, length: 0))
         }
         view.listEdit = { [weak self] outdent, apply in self?.listEdit(outdent: outdent, apply: apply) ?? false }
-        view.backPastMarks = { [weak self] left, apply in self?.backPastMarks(left: left, apply: apply) ?? false }
         view.chipActions = { [weak self] in self?.chipActions() ?? [] }
         view.spokenText = { [weak self] in self?.spokenText() }
         view.tintChanged = { [weak self] in self?.restyle(redrawChips: true) }
@@ -531,246 +520,32 @@ struct ComposerEditor: View {
         return true
       }
 
-      // MARK: Styling
-
-      private func currentLooks() -> [ChipLook] {
-        guard let view, let editor else { return [] }
-        var looks: [ChipLook] = []
-        view.attributedText.enumerateAttribute(
-          .attachment, in: NSRange(location: 0, length: view.attributedText.length)
-        ) { value, _, _ in
-          if let chip = value as? ChipAttachment {
-            looks.append(ChipLook.of(chip.token, in: editor))
-          }
-        }
-        return looks
-      }
-
-      /// Styles the text as its Markdown reads, the marks the caret is not at hidden, rewriting only the paragraphs
-      /// whose styling changed since it last did; chips are drawn again where `redrawChips` (their looks changed, or
-      /// the text size, appearance or tint did), which styles every paragraph afresh. Holds still while an input
-      /// method composes, and does nothing for the text and selection it last styled.
-      func restyle(redrawChips: Bool) {
-        guard let view, let editor, view.markedTextRange == nil, !restyling else { return }
-        let text = view.text ?? ""
-        let selection = view.isFirstResponder ? view.selectedRange : nil
-        if !redrawChips, let last = styledFor, last.text == text, last.selection == selection { return }
-        restyling = true
-        defer { restyling = false }
-        if redrawChips { styled = [] }
-        styledFor = (text, selection)
-        let storage = view.textStorage
-        let font = Self.bodyFont
-        let kept = view.selectedRange
-        let rendering = LiveMarkdown.render(text, selection: selection)
-        self.rendering = rendering
-        let paragraphs = Self.paragraphs(of: text as NSString, rendering: rendering)
-        storage.beginEditing()
-        let changes = Self.changes(of: paragraphs.map(\.styled), from: styled)
-        for (paragraph, changed) in zip(paragraphs, changes) where changed {
-          restyle(paragraph.range, as: paragraph.styled, in: storage, font: font)
-        }
-        styled = paragraphs.map(\.styled)
-        let tint = view.tintColor ?? .tintColor
-        var looks: [ChipLook] = []
-        storage.enumerateAttribute(.attachment, in: NSRange(location: 0, length: storage.length)) { value, range, _ in
-          guard let chip = value as? ChipAttachment else { return }
-          let look = ChipLook.of(chip.token, in: editor)
-          looks.append(look)
-          if redrawChips || chip.image == nil {
-            let image = look.image(font: font, tint: tint)
-            chip.image = image
-            chip.bounds = CGRect(x: 0, y: font.descender - 1, width: image.size.width, height: image.size.height)
-            chip.accessibilityLabel = look.accessibility
-            storage.edited(.editedAttributes, range: range, changeInLength: 0)
-          }
-        }
-        storage.endEditing()
-        shownLooks = looks
-        view.selectedRange = kept
-        view.typingAttributes = [.font: font, .foregroundColor: UIColor.label]
-      }
-
-      /// The text's paragraphs, each with its line break, and what styles each: the rendering's spans and hidden marks
-      /// within it, from its start.
-      private static func paragraphs(
-        of text: NSString, rendering: LiveMarkdown.Rendering
-      ) -> [(range: NSRange, styled: StyledParagraph)] {
-        var ranges: [NSRange] = []
-        var start = 0
-        while start <= text.length {
-          let rest = NSRange(location: start, length: text.length - start)
-          let found = text.range(of: "\n", range: rest)
-          let end = found.location == NSNotFound ? text.length : NSMaxRange(found)
-          ranges.append(NSRange(location: start, length: end - start))
-          if found.location == NSNotFound { break }
-          start = end
-        }
-        var spans = Array(repeating: [LiveMarkdown.Span](), count: ranges.count)
-        var hidden = Array(repeating: [NSRange](), count: ranges.count)
-        func each(_ range: NSRange, _ body: (Int, NSRange) -> Void) {
-          var index = paragraph(at: range.location, in: ranges)
-          while index < ranges.count, ranges[index].location < NSMaxRange(range) {
-            let part = NSIntersectionRange(range, ranges[index])
-            if part.length > 0 {
-              body(index, NSRange(location: part.location - ranges[index].location, length: part.length))
-            }
-            index += 1
-          }
-        }
-        for span in rendering.spans {
-          each(span.range) { index, part in spans[index].append(LiveMarkdown.Span(part, span.style)) }
-        }
-        for range in rendering.hidden {
-          each(range) { index, part in hidden[index].append(part) }
-        }
-        return ranges.indices.map { index in
-          (
-            ranges[index],
-            StyledParagraph(
-              text: text.substring(with: ranges[index]), spans: spans[index], hidden: hidden[index])
-          )
-        }
-      }
-
-      /// The index of the paragraph holding `offset`.
-      private static func paragraph(at offset: Int, in ranges: [NSRange]) -> Int {
-        var low = 0
-        var high = ranges.count - 1
-        while low < high {
-          let middle = (low + high + 1) / 2
-          if ranges[middle].location <= offset { low = middle } else { high = middle - 1 }
-        }
-        return low
-      }
-
-      /// Which of `paragraphs` are styled otherwise than they were: they are matched to those last styled by the run of
-      /// paragraphs of the same text at either end, and those between the two runs are all new.
-      private static func changes(
-        of paragraphs: [StyledParagraph], from old: [StyledParagraph]
-      ) -> [Bool] {
-        var prefix = 0
-        while prefix < paragraphs.count, prefix < old.count, paragraphs[prefix].text == old[prefix].text { prefix += 1 }
-        var suffix = 0
-        while suffix < paragraphs.count - prefix, suffix < old.count - prefix,
-          paragraphs[paragraphs.count - 1 - suffix].text == old[old.count - 1 - suffix].text
-        {
-          suffix += 1
-        }
-        return paragraphs.indices.map { index in
-          if index < prefix { return paragraphs[index] != old[index] }
-          let fromEnd = paragraphs.count - index
-          if fromEnd <= suffix { return paragraphs[index] != old[old.count - fromEnd] }
-          return true
-        }
-      }
-
-      /// Styles one paragraph afresh.
-      private func restyle(_ range: NSRange, as paragraph: StyledParagraph, in storage: NSTextStorage, font: UIFont) {
-        guard range.length > 0, NSMaxRange(range) <= storage.length else { return }
-        for key in [NSAttributedString.Key.backgroundColor, .strikethroughStyle, .paragraphStyle, .underlineStyle] {
-          storage.removeAttribute(key, range: range)
-        }
-        storage.addAttributes([.font: font, .foregroundColor: UIColor.label], range: range)
-        for span in paragraph.spans {
-          apply(
-            LiveMarkdown.Span(
-              NSRange(location: range.location + span.range.location, length: span.range.length), span.style),
-            to: storage, font: font)
-        }
-        for hidden in paragraph.hidden {
-          storage.addAttributes(
-            [.font: font.withSize(0.01), .foregroundColor: UIColor.clear],
-            range: NSRange(location: range.location + hidden.location, length: hidden.length))
-        }
-      }
-
-      private func apply(_ span: LiveMarkdown.Span, to storage: NSTextStorage, font: UIFont) {
-        let range = span.range
-        guard NSMaxRange(range) <= storage.length else { return }
-        func traits(_ traits: UIFontDescriptor.SymbolicTraits, size: CGFloat? = nil) {
-          storage.enumerateAttribute(.font, in: range) { value, part, _ in
-            let current = (value as? UIFont) ?? font
-            guard current.pointSize > 1 else { return }
-            let descriptor =
-              current.fontDescriptor.withSymbolicTraits(current.fontDescriptor.symbolicTraits.union(traits))
-              ?? current.fontDescriptor
-            storage.addAttribute(
-              .font, value: UIFont(descriptor: descriptor, size: size ?? current.pointSize), range: part)
-          }
-        }
-        switch span.style {
-        case .heading(let level):
-          let scale: [CGFloat] = [1.5, 1.3, 1.15, 1.05, 1, 1]
-          traits(.traitBold, size: font.pointSize * scale[min(max(level, 1), 6) - 1])
-        case .strong:
-          traits(.traitBold)
-        case .emphasis:
-          traits(.traitItalic)
-        case .strike:
-          storage.addAttribute(.strikethroughStyle, value: NSUnderlineStyle.single.rawValue, range: range)
-        case .code, .codeBlock:
-          storage.addAttributes(
-            [
-              .font: UIFont.monospacedSystemFont(ofSize: font.pointSize * 0.92, weight: .regular),
-              .backgroundColor: UIColor.secondarySystemFill,
-            ], range: range)
-        case .quote(let depth):
-          storage.addAttribute(.foregroundColor, value: UIColor.secondaryLabel, range: range)
-          let style = paragraphStyle(at: range, in: storage)
-          style.firstLineHeadIndent += CGFloat(10 * depth)
-          style.headIndent += CGFloat(10 * depth)
-          storage.addAttribute(.paragraphStyle, value: style, range: range)
-        case .link:
-          storage.addAttributes(
-            [.foregroundColor: UIColor.link, .underlineStyle: NSUnderlineStyle.single.rawValue], range: range)
-        case .listMark, .task:
-          storage.addAttribute(.foregroundColor, value: UIColor.secondaryLabel, range: range)
-        case .rule:
-          storage.addAttribute(.foregroundColor, value: UIColor.tertiaryLabel, range: range)
-        case .listItem(let level, let markWidth):
-          let style = paragraphStyle(at: range, in: storage)
-          let space = (" " as NSString).size(withAttributes: [.font: font]).width
-          style.headIndent += CGFloat(level * 2 + markWidth) * space
-          storage.addAttribute(.paragraphStyle, value: style, range: range)
-        }
-      }
-
-      /// The paragraph style `range` starts with, to add to: a list item's indentation adds to its quote's.
-      private func paragraphStyle(at range: NSRange, in storage: NSTextStorage) -> NSMutableParagraphStyle {
-        let current =
-          range.length > 0 ? storage.attribute(.paragraphStyle, at: range.location, effectiveRange: nil) : nil
-        return ((current as? NSParagraphStyle)?.mutableCopy() as? NSMutableParagraphStyle) ?? NSMutableParagraphStyle()
-      }
-
       // MARK: The caret
 
-      /// Moves a caret put inside a line's leading marks, which show no text to be in, to the start of the line's text
-      /// (`LiveMarkdown.caretOutsideLeadingMarks`), while the editor has focus and no input method composes.
-      private func keepCaretOutOfLeadingMarks() {
+      /// Moves a caret put inside a line's leading marks, which show no text to be in, out of them while the editor has
+      /// focus and no input method composes (`LiveMarkdown.caretOutsideLeadingMarks`): one moved back a unit from the
+      /// start of the line's text goes on to the end of the line before, so whatever moved it — a hardware arrow,
+      /// VoiceOver's character navigation, a braille display's cursor routing, the keyboard's trackpad — can take it
+      /// back past the marks as past any line's start; one put there otherwise (a tap, a line up or down) goes to the
+      /// start of the line's text.
+      func keepCaretOutOfLeadingMarks() {
         guard let view, view.isFirstResponder, view.markedTextRange == nil, view.selectedRange.length == 0,
-          styledFor?.text == view.text,
-          let caret = LiveMarkdown.caretOutsideLeadingMarks(rendering, caret: view.selectedRange.location)
-        else { return }
-        view.selectedRange = NSRange(location: caret, length: 0)
-      }
-
-      /// Takes the caret from the start of a line's text past its leading marks to the end of the line before, for the
-      /// arrow toward the line's start: Left (`left`) in a left-to-right line, Right in a right-to-left one. Whether it
-      /// does here; it moves the caret only where `apply`.
-      private func backPastMarks(left: Bool, apply: Bool) -> Bool {
-        guard let view, view.markedTextRange == nil, view.selectedRange.length == 0, styledFor?.text == view.text,
-          let position = view.position(from: view.beginningOfDocument, offset: view.selectedRange.location)
-        else { return false }
-        let rightToLeft = view.baseWritingDirection(for: position, in: .forward) == .rightToLeft
-        guard left != rightToLeft,
-          let caret = LiveMarkdown.backPastLeadingMarks(rendering, caret: view.selectedRange.location)
-        else { return false }
-        if apply {
+          styledFor?.text == view.text
+        else {
+          lastCaret = nil
+          return
+        }
+        let text = view.text ?? ""
+        let previous = lastCaret.flatMap { $0.text == text ? $0.offset : nil }
+        if let caret = LiveMarkdown.caretOutsideLeadingMarks(
+          rendering, caret: view.selectedRange.location, from: previous)
+        {
+          lastCaret = (text, caret)
           view.selectedRange = NSRange(location: caret, length: 0)
           view.scrollRangeToVisible(view.selectedRange)
+        } else {
+          lastCaret = (text, view.selectedRange.location)
         }
-        return true
       }
 
       private func setCaret(characters: Int) {
@@ -905,6 +680,7 @@ struct ComposerEditor: View {
         focusedAt = Date()
         if let editor, !editor.focused { editor.focused = true }
         restyle(redrawChips: false)
+        keepCaretOutOfLeadingMarks()
         reportCaret()
       }
 
@@ -923,8 +699,8 @@ struct ComposerEditor: View {
             apply(edit)
             return false
           }
-        } else if text.isEmpty, range.length == 1, textView.selectedRange.length == 0,
-          let edit = MarkdownLists.backspace(in: textView.text, caret: NSMaxRange(range))
+        } else if text.isEmpty, textView.selectedRange.length == 0,
+          let edit = MarkdownLists.backspace(in: textView.text, deleting: range)
         {
           apply(edit)
           return false
